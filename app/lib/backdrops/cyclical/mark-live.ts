@@ -126,7 +126,7 @@ type Live = {
 };
 
 /** What of OMEGA's state is read here (its own type is `dive.ts`'s, which imports this). */
-type Omega = { rung: string; galaxy: StarState | null; go?: unknown; held?: unknown; edit?: EditLive | null; drift?: { alone: number } };
+type Omega = { rung: string; galaxy: StarState | null; go?: unknown; held?: unknown; edit?: EditLive | null; editShut?: boolean; drift?: { alone: number } };
 
 const LIVE = new WeakMap<object, Live>();
 /** The system marked in this sky (-1: none), the rolls made toward it and the whole way in rolls: for the checks. */
@@ -700,13 +700,15 @@ function marks({ visit }: StarState, [k, planet]: Hit): boolean {
 /**
  * A press, as it is made: what is under it is what the click will be about. (Asked again when it was let go, a star could have slid from under the hand:
  * the EDIT card opened on the press, the bare desk was another, and the view moves to its middle. Out at GALAXY a click on nothing leaves the visit, so it flew off.)
- * True: it will mark a star, and opens no card (one open of another body is put away).
+ * True: it will mark a star, and opens no card.
  */
 export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
   PRESSED.delete(state);
   if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
   const hit = bodyUnder(galaxy, x, y);
   PRESSED.set(state, { x, y, hit });
+  const told = (globalThis as Record<string, unknown>).__debaserMarkSeen;
+  if (typeof told === 'object' && told !== null) Object.assign(told, { clicked: { star: hit?.[0] ?? -1, planet: hit?.[1] ?? -1 } }); // (The drive's window: `tellDrive`.)
   if (!MARK_LIVE.quiet || hit === null || !marks(galaxy, hit)) return false;
   // (Somebody else has the camera: the click is not the mark's, and the card is as ever. An edited body's hold is let go by the next card, as ever.)
   if (state.go !== undefined || (state.held ?? null) !== null || (state.edit?.hold ?? null) !== null || galaxy.rushing || rushMode(values)) return false;
@@ -715,12 +717,11 @@ export function markPress(state: Omega & object, galaxy: StarState, x: number, y
   // (A body let loose, a comet, over the star: its own card.)
   const picked = pickAt(galaxy, x, y);
   if (picked !== null && 'free' in picked && picked.free.part?.k !== hit[0]) return false;
-  state.edit = null;
   return true;
 }
 
 /** A press let go where it was made. True: it marked, or let go of the mark, and the sky is not to act on it. */
-function click(state: object, galaxy: StarState, live: Live | undefined, x: number, y: number, values: Values, pressed?: { x: number; y: number; hit: Hit | null }): boolean {
+function click(state: Omega & object, galaxy: StarState, live: Live | undefined, x: number, y: number, values: Values, pressed?: { x: number; y: number; hit: Hit | null }): boolean {
   const { visit } = galaxy;
   const now = bodyUnder(galaxy, x, y);
   const hit = (pressed !== undefined && pressed.x === x && pressed.y === y ? pressed.hit : null) ?? now;
@@ -731,8 +732,8 @@ function click(state: object, galaxy: StarState, live: Live | undefined, x: numb
   }
   const [k, planet] = hit;
   if (!marks(galaxy, hit)) {
-    // (One of his own system's, and another system's star has slid under the hand since: it is still the one pressed.)
-    if (visit === null || now === null || now[0] === k) return false;
+    // (One of his own system's, and it has slid from under the hand since, for another system's star or for nothing: it is still the one pressed.)
+    if (visit === null || now?.[0] === k || (now === null && pressed?.hit !== hit)) return false;
     if (planet !== visit.planet) goTo(galaxy, k, values, planet);
     return true;
   }
@@ -740,6 +741,8 @@ function click(state: object, galaxy: StarState, live: Live | undefined, x: numb
   if (live !== undefined) letGo(live, values);
   const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, held: null, drift: null };
   Object.assign(mark, { star: k, back: false, ink: 0 });
+  // (Another body's card is put away, now that it is a click and no drag; `editShut`: the page is told.)
+  if (MARK_LIVE.quiet && state.edit) [state.edit, state.editShut] = [null, true];
   LIVE.set(state, mark);
   return true;
 }

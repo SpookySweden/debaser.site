@@ -45,8 +45,7 @@ const PLANTS = {
   'a light left dim': [9, [/Math\.max\(exports\.MARK_LIVE\.light, now\.light\)/, 'now.light * 0.7']],
   'every click is the mark\'s': [6, [/return visit\.planet < 0 && Math\.min\(visit\.zoom, visit\.shown\) > [^;]*;/, 'return true;']],
   'the star asked for when he lets go': [10, [/\(pressed !== undefined && [^?]*\? pressed\.hit : null\) \?\? now/, 'now'], [/live\.star === hit\[0\] && [^)]*\)\s*return false;/, 'true) return false;']],
-  'a world of another system flown to': [10, [/if \(visit === null \|\| visit\.spot !== undefined \|\| [^)]*\)\s*return true;/, 'if (planet >= 0) return false; if (visit === null || visit.spot !== undefined || visit.heart !== undefined || k !== visit.system) return true;']],
-  'the big card on the click that marks': [11, [/state\.edit = null;\s*return true;/, 'return false;'], 'still'],
+  'the big card on the click that marks': [11, [/MARK_LIVE\.quiet && state\.edit/, 'false'], 'still'],
   'the view turns by itself while one is marked': [11, [/if \(live\.star >= 0\)\s*hold\(live, values, env\);/, ''], 'still'],
   'held still for ever after': [11, [/free\(live\.held\);\s*live\.held = live\.drift = null;/, ''], 'still'],
 };
@@ -110,7 +109,7 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
     });
   };
   Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, next)).then(() => {
-    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14;
+    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5;
     if (thin) red.push('FAIL 0. too little of it was tried to say anything');
     console.log(red.length === 0 ? `11/11 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
     for (const line of lines) console.log(line);
@@ -166,7 +165,7 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0 };
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0 };
 const bad = (what, said) => {
   const first = `${hereName}: ${said}`;
   const f = problems.get(what) ?? { n: 0, first };
@@ -535,6 +534,30 @@ part('still', inFour(() => {
     if (go.mark().star !== -1) bad('5. let go, it was still marked', place);
     if (place !== 'the heart' && turned(free, go.camera()) < 0.01 && off(free, go.camera()) < 1e-3) bad('11. let go, the view never turned again', place);
     told.held += 1;
+  }
+  // Another body's card is open: the click that marks puts it away, and the page is told; a drag from the star does not.
+  {
+    const go = to(inHere(), 'a system');
+    const star = stars(go)[0];
+    const s = DL.scratch;
+    let open = false;
+    for (let n = 0; n < DL.drawnLast.is && !open; n += 1) if (s.kind[n] === 0 && s.system[n] === go.state.galaxy.visit.system) { go.click(s.sx[n], s.sy[n]); open = !!go.state.edit; }
+    if (star !== undefined && open) {
+      go.step(2);
+      go.draw();
+      if (!engine.card(go.state, go.v, go.env)) bad('11. his own sun clicked, and no card', '');
+      const [x, y] = drawnAtNow(star);
+      go.press(x, y);
+      for (let n = 0; n < 6; n += 1) { go.env.pointer = { x: x + n, y, down: true }; go.step(); }
+      go.lift();
+      go.step(2);
+      go.draw();
+      if (!go.state.edit || engine.card(go.state, go.v, go.env) === null) bad('11. a drag from a star put the open card away', '');
+      go.click(...drawnAtNow(star));
+      if (go.mark().star !== star.k) bad('1. a click on a star did not mark it', 'a card open');
+      if (engine.card(go.state, go.v, go.env) !== null) bad('11. the click that marks left the old card on the page', '');
+      told.cards += 1;
+    }
   }
   // Looking steeply down on his sun: a press does not tip the view.
   const go = to(inHere(), 'a system');
@@ -950,16 +973,20 @@ part('walk', () => {
           const said = engine.probe(go.state, x, y, go.v, go.env);
           const { visit } = galaxy;
           told.walked += 1;
+          if (hit[1] >= 0) told.worlds += 1;
           (at[name] ??= [0, 0])[1] += 1;
           // A tenth of a second under the finger, a picture each frame or so, the page's card laid when there is one.
           go.press(x, y);
+          // (In a system a sinking moon or world under the finger is held, as ever, star or no star behind it.)
+          const sinking = galaxy.pending === null && zoom <= 14 && q('cyclical/fated-hookup.js').fatedHolding(galaxy);
           for (let n = 0; n < 3; n += 1) { desk(go); go.step(2); }
           go.draw();
           go.lift();
           go.step();
           const m = go.mark().star;
           const flew = galaxy.visit !== visit;
-          if (m !== hit[0] || flew) {
+          if (sinking && !flew) told.sinking += 1;
+          else if (m !== hit[0] || flew) {
             at[name][0] += 1;
             wrong.push(`${kind}, ${w} by ${h}: from ${from} at ${name}, on ${hit} (${said}), marked ${m}${flew ? `, flew to ${galaxy.visit === null ? 'the open sky' : `${galaxy.visit.system}/${galaxy.visit.planet}`}` : ''}`);
           } else if (go.state.edit) bad('11. the click that marks opened the big card', `${kind}, ${name}`);

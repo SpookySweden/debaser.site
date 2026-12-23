@@ -2438,9 +2438,9 @@ export const omegaEngine: Engine<OmegaState> = {
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       // (Not a plain press on a storm's ring: that is a click to ride it, `storms.ts`.)
       const toStorm = move !== true && (values.press ?? 'look') === 'look' && !state.galaxy.visit?.terrain && stormRingAt(state.galaxy.storms, x, y);
-      const toMark = !toStorm && markPress(state, state.galaxy, x, y, values, move === true); // MARK AND GO: a press that will mark a star: no card, nor a sinking moon beside it taken
-      // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
-      if (!toMark && fatedPressAt(state.galaxy, x, y)) return;
+      const toMark = !toStorm && markPress(state, state.galaxy, x, y, values, move === true); // MARK AND GO: a press that will mark a star: no card
+      // FATED (F4): a press on a sinking moon or world holds it, and goes no further. (Out between the suns none is seen: a star there is the star's.)
+      if ((!toMark || scaleOf(state) >= 2) && fatedPressAt(state.galaxy, x, y)) return;
       if (!toStorm && !toMark) state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
       // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would, and the camera stays on it ("Stay
