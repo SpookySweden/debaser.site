@@ -213,7 +213,8 @@ async function differ(a, b) {
     fs.writeFileSync(path.join(SHOTS, 'first.png'), a);
     fs.writeFileSync(path.join(SHOTS, 'second.png'), b);
     fs.writeFileSync(path.join(SHOTS, 'later.png'), later);
-    say(two < on / 2, `the two pages' world differs over ${(two * 100).toFixed(1)}% of its picture, one page 20 s on over ${(on * 100).toFixed(1)}%`);
+    // (Said, not asked: each page looks from where its own way left it, and turns slowly by itself. That it is one world, cell for cell from one view: the check's `same`.)
+    console.log(`       the two pages' world differs over ${(two * 100).toFixed(1)}% of its picture, each from its own side; one page 20 s on over ${(on * 100).toFixed(1)}%`);
     await sharp({ create: { width: WIDE + 12, height: TALL, channels: 3, background: '#808080' } })
       .composite([{ input: await sharp(a).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: 0, top: 0 }, { input: await sharp(b).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: WIDE / 2 + 12, top: 0 }])
       .png().toFile(path.join(SHOTS, 'two-pages.png'));
