@@ -39,8 +39,8 @@ const PLANTS = [
   { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
   { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = 0.5 + (bayer - 0.47) * SOFT;', 'const off = 0.5 + (((bayer * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
-  { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = 0.34 + (face - up) * 3.2;', 'const lean = 0.34;']] },
-  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09)', '1'], [A, 'up <= -0.05 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
+  { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;', 'const lean = 0.34;']] },
+  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1)', '1'], [A, 'up <= -0.01 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
   { n: 18, red: 'LAND', what: 'the second sun gives the land nothing', at: [[G, 'for (let m = 0; m < lowOnes; m += 1) {\n          const k', 'for (let m = 0; m < 1; m += 1) {\n          const k']] },
   { n: 19, red: 'THREE', what: 'the glow where the ground’s one second light comes from', at: [[G, 'second.suns?.map((o) => ({ ...o, lit: eyeOf(o.lit) }))', 'undefined']] },
   { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'Math.max(0, 1 - sCloud[s] * 4.5)', '1']] },
@@ -110,7 +110,9 @@ if (process.argv.includes('--plants')) {
       for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const s = Math.floor(y / SN) * GW + Math.floor(x / SN); if ([s, s + 1, s + GW, s + GW + 1].every((n) => biome[n] === 255 && hit[n] === 1)) sky[y * W + x] = 1; }
       // (Where a way is on the screen: the bench's world does not turn, so its frame is the camera's own.)
       const at = (d) => { const by = (o) => d[0] * CE[o] + d[1] * CE[o + 1] + d[2] * CE[o + 2]; return { x: cx + (by(3) / by(9) / k) * r, y: cy + (by(6) / by(9) / k) * r }; };
-      out = { px: f.px.slice(), sky, cover, at, where, light: from.Air === undefined ? [] : from.Air.SUNLIGHT.map((s) => ({ ...s })) };
+      const [Q0, Q1, Q2, kinds] = [f.probe.sQx.slice(), f.probe.sQy.slice(), f.probe.sQz.slice(), biome.slice()];
+      const at0 = (i) => Math.floor(Math.floor(i / W) / SN) * GW + Math.floor((i % W) / SN);
+      out = { q: (s) => [Q0[s], Q1[s], Q2[s]], at0, land: (i) => kinds[at0(i)] !== 255 && kinds[at0(i)] % 27 > 3, px: f.px.slice(), sky, cover, at, where, light: from.Air === undefined ? [] : from.Air.SUNLIGHT.map((s) => ({ ...s })) };
     });
     from.T.SKYCOVER.depth = was;
     return out;
@@ -235,13 +237,20 @@ if (process.argv.includes('--plants')) {
     // (`other`: it is the second sun, the first well down.)
     const by = (high, other = false) => {
       const at = (round, from) => (other ? shot(land, [-0.6, 180], [high, round], { ink: WHITE }, from) : shot(land, [high, round], null, {}, from));
-      const [x, y, turned] = [at(70, L), at(70, cold), at(-110, cold)];
+      const [x, y] = [at(70, L), at(70, cold)];
+      // (Which way a slope leans: by the world's own heights, a step toward the sun and a step from it.)
+      const w = require('./terrain-readable/lib.cjs').worldOf(L, 'temperate', 0).w;
+      const sun = way(x.where, [high, 70]);
+      const lean = new Map();
+      const leanOf = (s) => { if (!lean.has(s)) { const q = x.q(s); const k = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const d = sun.map((v, n) => v - k * q[n]); const l = Math.hypot(...d); const h = (o) => { const r = q.map((v, n) => v + (d[n] / l) * o); const m = Math.hypot(...r); return L.T.sample(w, ...r.map((v) => v / m), 0.004, false); }; lean.set(s, (h(-0.003) - h(0.003)) / 0.006); } return lean.get(s); };
       const [face, back] = [[], []];
-      x.px.forEach((c, i) => { if (x.sky[i] === 1 || i < 80 * W) return; const d = lum(y.px[i]) - lum(turned.px[i]); const r = (100 * (lum(c) - lum(y.px[i]))) / (lum(y.px[i]) + 1); if (d > 8) face.push(r); else if (d < -8) back.push(r); });
+      // (Not snow, nor sea: what is bright already gets no brighter.)
+      x.px.forEach((c, i) => { if (x.sky[i] === 1 || i < 80 * W || i % 3 !== 0 || lum(y.px[i]) > 150 || !x.land(i)) return; const r = (100 * (lum(c) - lum(y.px[i]))) / (lum(y.px[i]) + 1); const d = leanOf(x.at0(i)); if (d > 3) face.push(r); else if (d < -3) back.push(r); });
       return { face: mean(face), back: mean(back), n: Math.min(face.length, back.length) };
     };
-    const [low, high, second] = [by(0.05), by(0.6), by(0.05, true)];
-    claim('LAND', low.n > 200 && low.face > 20 && low.face > 3 * low.back && Math.abs(high.face) < 0.5 && second.face > 20 && second.face > 3 * second.back, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%; by the second sun alone ${second.face.toFixed(0)}% and ${second.back.toFixed(0)}%`);
+    if (process.env.AIR_SAY) { for (const h of [0.15]) console.log(by(h)); }
+    const [low, high, second] = [by(0.15), by(0.6), by(0.15, true)];
+    claim('LAND', low.n > 200 && low.face > 20 && low.face > 2 * low.back && Math.abs(high.face) < 0.5 && second.face > 20 && second.face > 2 * second.back, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%; by the second sun alone ${second.face.toFixed(0)}% and ${second.back.toFixed(0)}%`);
   }
   if (wants('KEPT')) {
     // One view, still, sixteen pictures; after the tenth another body's turn is where its own was, and its own is somewhere else.

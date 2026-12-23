@@ -144,7 +144,7 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
  * SECOND SUNS 4: what lights the night of planet `p` of system `k`: each of its moons as it hangs there (where `drawMoons` puts it, as wide, by how much of its lit side is seen), the other worlds
  * of its system big enough in that sky, and its galaxy's heart. The ways are in `face`, as its sun's is; which of them are up the ground asks for itself.
  */
-function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
+export function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
   const system = state.systems[k];
   const planet = system.planets[p];
   const time = simTime(state);

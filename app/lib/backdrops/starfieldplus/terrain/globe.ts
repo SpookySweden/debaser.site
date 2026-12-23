@@ -40,7 +40,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { HERE as GLOWS_HERE, MOST_SUNS, WARMTHS, airFrame, evenings, alight, burning, coreAt, coreNear, glowAt, glows, lit as litSky, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun } from './sunair';
-import { DUSK_FROM, type NightLight, banded, darkFrame, darkOf, EVEN_FROM, EVEN_FULL, evenBy, toneBy, duskLand, duskSea, seaOf, shadowBy, upBy } from './nightlight';
+import { DUSK_FROM, type NightLight, banded, darkFrame, darkOf, EVEN_FROM, EVEN_FULL, MIDDLE, evenBy, toneBy, duskLand, duskSea, seaOf, shadowBy, thrownBy, upBy } from './nightlight';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -837,6 +837,8 @@ let MIRROR = new Uint32Array(0);
 let WAVES = new Uint32Array(0);
 const LAND_OF = new Uint32Array(256);
 const GLOW_STEP = new Float64Array(MOST_SUNS);
+/** Steps from one tone of the ground to the next as its sun goes down. */
+const EVEN_STEPS = 6;
 const WARM_AT = new Float64Array(MOST_SUNS);
 /** SECOND SUNS 4: how much of each low sun's light falls on the ground at a sample: MOST_SUNS numbers each. */
 let sWarm = new Float32Array(0);
@@ -1154,6 +1156,8 @@ function rippleAt(x: number, y: number, z: number, time: number): number {
   return way < 32768 ? way * 2 : 131071 - way * 2;
 }
 
+/** A colour's light, 0 to 255. */
+const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /** Two pixels blended, `t` (0 to 1) of the way to the second: integer arithmetic, for the cell loop. */
 function blend(from: number, to: number, t: number): number {
   const k = t <= 0 ? 0 : t >= 1 ? 256 : (t * 256) | 0;
@@ -1510,12 +1514,13 @@ const SHADOW_LOW = 0.24;
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
 const SHADOW_NONE = -0.07;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
-function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number): number {
+function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number, far = 1): number {
   // (Well into the night none falls: none is looked for.)
   if (mu < SHADOW_NONE) return -1;
-  const x = qx + (px - mu * qx) * SHADOW_STEP;
-  const y = qy + (py - mu * qy) * SHADOW_STEP;
-  const z = qz + (pz - mu * qz) * SHADOW_STEP;
+  const step = SHADOW_STEP * far;
+  const x = qx + (px - mu * qx) * step;
+  const y = qy + (py - mu * qy) * step;
+  const z = qz + (pz - mu * qz) * step;
   const n = 1 / Math.sqrt(x * x + y * y + z * z);
   return cloudNear(g, detail, x * n, y * n, z * n, sunLon, drift, false);
 }
@@ -2334,7 +2339,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
         // (TERRAIN READABLE: one tone by day, darker only as its sun goes down: a line across open water read as a coast.)
-        if (read && mu > 0.12) tv = 2.2;
+        if (read && (mu > 0.12 || darkens)) tv = 2.2; // (Under air it keeps its day tone: what is left of its light then is the sky's, mirrored in it.)
         if (starIn > 0 && mu < DAY_FROM) {
           // By starlight: the sky's own faint light on the water.
           const day = mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
@@ -2540,9 +2545,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // (The far ground is the sky's colour already. Nought when no sun is low: a set kept at rest may outlast the hour it was begun in.)
       if (read) {
         // (The night's shadows are its strongest light's: a cloud between it and here.)
-        const clear = moon === null || moonUp <= 0 || cast === null || mu > 0.02 ? 1 : Math.max(0, 1 - 2.2 * Math.max(0, sunward(cast, detail, qx, qy, qz, moonX, moonY, moonZ, moonUp, sunLon, drift)));
+        const clear = moon === null || moonUp <= 0 || cast === null || mu > 0.02 ? 1 : Math.max(0, 1 - 2.2 * Math.max(0, sunward(cast, detail, qx, qy, qz, moonX, moonY, moonZ, moonUp, sunLon, drift, thrownBy(moonUp))));
         sMoon[s] = moonUp <= -0.02 || moonOn <= 0 ? 0 : Math.min(1, 0.25 + 0.75 * moonOn) * upBy(moonUp) * clear;
-        sBase[s] = Math.floor(level < 0 ? tv : level) + 0.5;
+        sBase[s] = level < 0 ? tv : Math.max(1, Math.floor(level)) + MIDDLE;
         sEven[s] = level < 0 ? tv : level;
         sHair[s] = hair < 0 ? 0 : hair > 1 ? 1 : hair;
       }
@@ -3346,22 +3351,32 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (mu >= EVEN_FROM || GLOW_OF[biome] === 1) return c;
     const even = evenBy(mu) * skyS;
     // (A sun's path on the sea lies on it as it was drawn, and goes out into the mirror more slowly.)
-    const path = sea && 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255) > SEA_BRIGHT;
+    const path = sea && lumaOf(c) > SEA_BRIGHT;
     if (even > 0 && !path) {
       // The sun's light goes down evenly, not a tone at a time for a whole country: from the tone level ground is drawn in toward the next one's, by where between the two it is.
       // (Sea by the sea's samples, land by the land's, as its tone was.)
       const own = SEA_OF[biome];
       const [v00, v10, v01, v11] = [SEA_OF[sBiome[s00]] === own ? w00 : 0, SEA_OF[sBiome[s10]] === own ? w10 : 0, SEA_OF[sBiome[s01]] === own ? w01 : 0, SEA_OF[sBiome[s11]] === own ? w11 : 0];
       const sum = v00 + v10 + v01 + v11;
-      const [near, base, level] = sum > 1e-6 ? [0, (sBase[s00] * v00 + sBase[s10] * v10 + sBase[s01] * v01 + sBase[s11] * v11) / sum, (sEven[s00] * v00 + sEven[s10] * v10 + sEven[s01] * v01 + sEven[s11] * v11) / sum] : [fu > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00, 0, 0];
-      const from = Math.floor(sum > 1e-6 ? base : sBase[near]);
-      const part = Math.min(1, Math.max(0, (sum > 1e-6 ? level : sEven[near]) - from));
+      const near = fu > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00;
+      const of = (a: Float32Array): number => (sum > 1e-6 ? (a[s00] * v00 + a[s10] * v10 + a[s01] * v01 + a[s11] * v11) / sum : a[near]);
+      // (The tone it is drawn in, and where between that one and the next it truly is: level ground's own place, and as many tones off it as its slope is.)
       const most = sea ? 3 : TONES - 1;
+      const tv = of(sTv);
+      const tone = Math.min(most, Math.max(0, Math.floor(tv)));
+      const off = Math.min(1, Math.max(tone > 0 ? -1 : 0, of(sEven) - Math.floor(of(sBase))));
       const k = biome * TONES;
-      const [a, b] = [pal[k + Math.min(most, from)], pal[k + Math.min(most, from + 1)]];
+      // (A clump on it is a tone darker, and goes with that tone; and an edge between two may fall a cell off from here: it is in the tone it looks to be in.)
+      const own1 = lumaOf(c);
+      let drawn = tone;
+      if (tone > 0 && 2 * own1 < lumaOf(pal[k + tone]) + lumaOf(pal[k + tone - 1])) drawn = tone - 1;
+      else if (tone < most && 2 * own1 > lumaOf(pal[k + tone]) + lumaOf(pal[k + tone + 1])) drawn = tone + 1;
+      // (In steps that lie on the ground: a smooth wash would change every cell a little as the view moves.)
+      const part = Math.round(Math.abs(off - (drawn > tone ? 1 : 0)) * even * EVEN_STEPS) / EVEN_STEPS;
+      const [a, b] = [pal[k + drawn], pal[k + (off - (drawn > tone ? 1 : 0) >= 0 ? Math.min(most, drawn + 1) : Math.max(0, drawn - 1))]];
       const lift = (v: number, at: number): number => {
-        const was = ((a >>> at) & 255) + 6;
-        return Math.min(255, Math.round(v * (1 + ((((b >>> at) & 255) + 6 - was) / was) * part * even)));
+        const was = (a >>> at) & 255;
+        return Math.min(255, Math.max(0, Math.round(v + (((b >>> at) & 255) - was) * part * Math.min(1.5, (v + 1) / (was + 1)))));
       };
       c = pixel(lift(c & 255, 0), lift((c >>> 8) & 255, 8), lift((c >>> 16) & 255, 16));
     }

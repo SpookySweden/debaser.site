@@ -246,11 +246,13 @@ export function burning(c: number, k: number, n: number, thick: number, bayer: n
 export function warmth(n: number, up: number, face: number): number {
   const s = SUNS[n];
   if (s === undefined || up <= -0.01 || up >= 0.4) return 0;
-  const lean = 0.34 + (face - up) * 3.2;
-  return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1) * (lean <= 0 ? 0 : lean >= 1 ? 1 : lean);
+  // (The slope in steps, level ground and a gentle one alike; the light itself evenly, or a whole country would warm in one step.)
+  const d = (face - up) * 3.2;
+  const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;
+  return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1) * lean;
 }
-/** Steps of it: clear ones, each side of a rise a flat colour. */
-export const WARMTHS = 6;
+/** Steps of it: so fine that none is seen; the clear ones are the slope's (`warmth`). */
+export const WARMTHS = 16;
 /** For each sun and step: what the ground's red, green and blue are times (of 256), and what is added. */
 const WARM = [0, 1, 2].map(() => new Int32Array((WARMTHS + 1) * 6));
 /** The frame's tables, `within` how far into the air the camera is. */

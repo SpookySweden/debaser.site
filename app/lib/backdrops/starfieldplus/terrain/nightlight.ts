@@ -19,7 +19,7 @@ export type NightLight = { x: number; y: number; z: number; ink: number; strengt
 
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** How much of the land, and of the sea, is lit by what is left, by how high the sun stands over it (a sine): none by day, all once it is down. The sea sooner: it is the sky's mirror. */
-export const duskLand = (mu: number): number => smooth((0.14 - mu) / 0.155);
+export const duskLand = (mu: number): number => smooth((0.2 - mu) / 0.26);
 export const duskSea = (mu: number): number => smooth((0.3 - mu) / 0.32);
 /** From this height down any of it is asked for. */
 export const DUSK_FROM = 0.3;
@@ -36,15 +36,21 @@ export const upBy = (mu: number): number => smooth((mu + 0.01) / 0.14);
  * light again when the level ground came down to it); a real one is a tone or two lighter or darker. In the middle of its tone, so it stays there.
  */
 const GENTLE = 0.85;
+/** The middle of a tone, a hair off it: between two samples a tone apart the edge then never falls on a cell, where two sums could differ. */
+export const MIDDLE = 0.47;
 export function toneBy(level: number, tv: number): number {
   const d = tv - level;
   const by = d > GENTLE ? Math.ceil(d - GENTLE) : d < -GENTLE ? -Math.ceil(-d - GENTLE) : 0;
-  return Math.floor(level) + 0.5 + by;
+  // (Never the darkest tone for level ground: what stands on it is told from it by a darker one.)
+  return Math.max(1, Math.floor(level)) + MIDDLE + by;
 }
 /** From this height of the sun down its light goes evenly, not a tone at a time, wholly from the second. */
 export const EVEN_FROM = 0.62;
 export const EVEN_FULL = 0.45;
 export const evenBy = (mu: number): number => smooth((EVEN_FROM - mu) / (EVEN_FROM - EVEN_FULL));
+
+/** How far a night light throws a shadow, by its height: short under a high moon, long under a low one (against `globe.ts`'s own throw). */
+export const thrownBy = (mu: number): number => Math.min(2.4, 0.32 / Math.max(0.1, mu));
 
 /** Steps of a night light on a slope (flat, clear ones), and of the sky's hair of a difference. */
 export const NIGHTS = 5;
@@ -64,7 +70,7 @@ export function darkFrame(land: ArrayLike<number>, like: number, sky: number, li
     const own = mix(land[b], like, 0.3);
     for (let n = 0; n <= NIGHTS; n += 1) for (let h = 0; h <= HAIRS; h += 1) {
       const c = [0, 8, 16].map((k, i) => {
-        const from = (((sky >>> k) & 255) / 255) * (0.94 + 0.12 * (h / HAIRS)) + STARLIGHT[i];
+        const from = (((sky >>> k) & 255) / 255) * 1.2 * (0.94 + 0.12 * (h / HAIRS)) + STARLIGHT[i];
         const moon = light === null ? 0 : (((light.ink >>> k) & 255) / 255) * light.strength * 0.9 * (n / NIGHTS);
         return Math.min(255, Math.round(((own >>> k) & 255) * (from + moon)));
       });

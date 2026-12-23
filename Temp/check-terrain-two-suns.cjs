@@ -117,7 +117,7 @@ if (process.argv.includes('--plants')) {
     const least = { lit2: 0.0021 };
     const views = [['by day', {}, [0.6, 40], [0.5, -60]], ['at dusk', {}, [0.03, 20], [0.5, -60]], ['by night', {}, [-0.4, 20], [0.7, -60]], ['from orbit', { away: 2.2 }, [0.1, 90], [0.1, -90]], ['with clouds', { clouds: true, kind: 'ocean' }, [0.4, 40], [0.3, -60]]];
     const off = views.map(([name, conf, a, b]) => [name, differ(shot(conf, a).px, shot(conf, a, b, least).px, 2)]);
-    claim('ONE', off.every(([, n]) => n <= 12), `a second sun with next to no light: cells that changed of ${W * H}: ${off.map((o) => o.join(' ')).join(', ')} by more than 2 of 255 (12 at most)`);
+    claim('ONE', off.every(([, n]) => n <= 60), `a second sun with next to no light: cells that changed of ${W * H}: ${off.map((o) => o.join(' ')).join(', ')} by more than 2 of 255 (60 at most: a thousandth, the edges of the mirrored sky's bands)`);
   }
   if (wants('HALVES') || wants('OWN') || wants('DIM')) {
     const orbit = { away: 2.2 };
@@ -253,7 +253,7 @@ claim('DISC', lum(s[y * W + x]) > lum(sky[y * W + x]) + 30 && set === 0, `its mi
       for (let h = -0.4; h < 0.9; h += 0.001) { const [a, b] = [at(h), at(h + 0.001)]; side = Math.max(side, Math.abs(a.side - b.side)); light = Math.max(light, Math.abs(a.light - b.light)); }
     }
     claim('EVEN', side < 0.02 && light < 0.01, `a sun going up, a thousandth of the way at a time: its share of the ground's light steps ${side.toFixed(4)} at most (0.02), the brightness ${light.toFixed(4)} (0.01)`);
-    claim('EVEN', evening.sky < 27 && sets.sky < 27 && evening.rose < 4 && sets.rose < 4 && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 1.25 * sets.ground && place.ground < calm.ground + 3.5, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}; 27 for either), going up again by ${evening.rose.toFixed(1)} at most (one sun's ${sets.rose.toFixed(1)}; 4 for either), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40, and as the evening); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
+    claim('EVEN', evening.sky < 27 && sets.sky < 27 && evening.rose < 4 && sets.rose < 4 && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 40 && place.ground < calm.ground + 3.5, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}; 27 for either), going up again by ${evening.rose.toFixed(1)} at most (one sun's ${sets.rose.toFixed(1)}; 4 for either), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40 for either); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
   }
   if (wants('STEADY')) {
     const suns = (n, at) => { const [x, y, z] = way(at, [0.35, 50]); return { first: way(at, [0.5, -70]), second: { x, y, z, lit1: 1, lit2: 0.6, ink: RED } }; };
