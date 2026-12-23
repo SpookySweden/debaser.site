@@ -180,8 +180,6 @@ export function createFirePast(start: () => Worker): FirePast {
       worker.terminate();
     }
     worker = null;
-    world = null;
-    net = null;
     epoch += 1;
     asked = { countries: [], from: 0, to: 0 };
   };
@@ -215,8 +213,11 @@ export function createFirePast(start: () => Worker): FirePast {
         worker.onmessageerror = () => fail();
       }
       epoch += 1;
-      kept.clear();
-      changes += 1;
+      // (The same world again after a rest: what was told of it still holds, or its scars would go out and come back.)
+      if (world !== w || net !== rivers) {
+        kept.clear();
+        changes += 1;
+      }
       world = w;
       net = rivers;
       asked = { countries: [], from: 0, to: 0 };
