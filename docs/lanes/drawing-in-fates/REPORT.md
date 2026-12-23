@@ -35,6 +35,11 @@ No new sentence. Left out where they would have been false:
 ends as heavy as today; a cycle before 456 is the old one to the last number; LOW, MEDIUM and HIGH agree on every date; nothing dims before the turn.
 `check-omega-drawing-in.cjs`, the law's own, holds at the wider reach with 22 breaks. The counts: `COUNTS.md`.
 
+`same-sky.cjs` against `main`: 1,604 pictures in 27 scenes, all the same (STARFIELDPLUS, and OMEGA before cycle 456). `npm run verify` passes. `npm run checks:changed`: 156 of 161 at the first go. Three of the red
+are red on `main` too (`check-floating-player`, `check-owed-renders`, `check-starfieldplus-descent`); `check-starfieldplus-grand` times itself, and passes run again alone. (`check-structure` was the fifth: the law
+was still on its list of files waiting to be wired. Mended, and green.) Four older checks were brought up to the new law: `check-omega-way-out`, `-red-glow`, `-seeds`, `check-structure`. A fresh
+review found three things, all in THE BLOCK: two mended, the third is below.
+
 The softness of the edge, at 42:00, 43:00 and 44:00 in three universes along 72 lines: the light climbs from a tenth to nine tenths over 15 to 50 cells in all nine.
 **Counting lit cells, however dim, it is 8, 11 and 11 cells in three of the nine, where the brief asks 12** (the nine together: 22). A galaxy at a quarter of its light still
 counts as a lit cell. With no band at all it is 5 to 7. The rim's distance differs by 0.40 to 0.66 of its mean (asked: 0.25).
