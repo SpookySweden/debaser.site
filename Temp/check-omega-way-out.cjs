@@ -37,7 +37,7 @@ const PLANTS = {
   'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {", "if (false) {"],
   'a way into a galaxy that is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset))) return;\n', ''],
   'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
-  'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? openCam(spreadAt(rails.f)) :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
+  'the new web seen off to one side': [DIVE, 'root.camTo = at === null ? openCam(spreadAt(rails.f)) :', 'root.camTo = at === null ? { ...root.camTo, z: 1 } :'],
 };
 const names = Object.keys(PLANTS);
 const planted = process.env.WAY_OUT_PLANT;

@@ -40,6 +40,8 @@ are red on `main` too (`check-floating-player`, `check-owed-renders`, `check-sta
 was still on its list of files waiting to be wired. Mended, and green.) Four older checks were brought up to the new law: `check-omega-way-out`, `-red-glow`, `-seeds`, `check-structure`. A fresh
 review found three things, all in THE BLOCK: two mended, the third is below.
 
+All of that is on `main` as of `dc25babc`, merged in. `main` has moved on since: joined with it in a copy, nothing conflicts, and `check-omega-drawn-fates`, `-way-out`, `-nightsky` and `check-structure` pass there; the rest wasn't run again.
+
 The softness of the edge, at 42:00, 43:00 and 44:00 in three universes along 72 lines: the light climbs from a tenth to nine tenths over 15 to 50 cells in all nine.
 **Counting lit cells, however dim, it is 8, 11 and 11 cells in three of the nine, where the brief asks 12** (the nine together: 22). A galaxy at a quarter of its light still
 counts as a lit cell. With no band at all it is 5 to 7. The rim's distance differs by 0.40 to 0.66 of its mean (asked: 0.25).
