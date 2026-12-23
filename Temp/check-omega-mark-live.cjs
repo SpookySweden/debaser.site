@@ -3,7 +3,8 @@
  * `app/lib/backdrops/cyclical/mark-live.ts`), driven as a hand drives it: pressed, let go, rolled, every frame looked at.
  *   1. a click on another system's sun marks it and moves nothing: every camera, and every picture under the mark, is the unclicked sky's;
  *   2. rolled in 40 times and out 40, the first camera is back to the last bit (from a system, from the gulf, from the far end, from the drift);
- *   3. on the way no frame turns the view by more than 2.4 degrees, nor brings a sun or a world more than 1.2 times nearer, nor passes through a sun;
+ *   3. on the way no frame turns the view by more than 2.4 degrees, nor brings a sun or a world more than 1.2 times nearer, nor passes through a sun
+ *      (3w: a world that sweeps by of itself, farther in the frame than it is off, no more than 1.25 times);
  *   4. at the hand-over, and half way where the ruler changes, nothing drawn jumps by more than a cell beyond how it was moving; no flight plays;
  *      the ruler's reading goes on as it went (but the gas round the star followed takes its colour at once, half way, as at any pick today);
  *   5. let go (a click on empty sky, ESC): the view stays, and the sky is the unmarked sky's, cell for cell; let go on the way it stays too;
@@ -35,6 +36,7 @@ const PLANTS = {
   'a mark left behind after leaving the galaxy': [7, [/if \(live !== undefined && \(state\.rung !== 'galaxy' \|\| live\.galaxy !== galaxy\)\)/, 'if (false)'], [/live\.star < 0 \|\| live\.galaxy !== state\.galaxy/, 'live.star < 0']],
   'a way back that is not the way in': [2, [/if \(t <= 0\)\s*return out;/, 'if (t <= 0) { out.x += 1e-6; return out; }'], [/const viewOf = \(galaxy, go, view = go\.view\) => \{/, 'const viewOf = (galaxy, go, view = go.view) => { go.home && !go.far && (go.home.yaw += 1e-9);']],
   'no cap on what comes near': [3, [/if \(may\(want\)\)/, 'if (true)'], [/\(0, mark_go_1\.stepT\)\(go\.leg, go\.t, ([^;]*)\);/, 'go.goal > go.t ? Math.min(go.goal, go.t + 0.4) : Math.max(go.goal, go.t - 0.4);']],
+  'no cap on a world that sweeps by': ['3w', [/ && worlds\.every\(\(v\) => within\(a, b, v\)\)/, ''], 'ways'],
   'the way goes through a sun': [3, [/go\.round = roundsOf\([^;]*;/, 'go.round = [];']],
   'let go, it goes back by itself': [5, [/if \(live\.back\)/, 'if (true)']],
   'a turn left on the next flight': [7, [/if \(live\.aside !== null && galaxy\.visit !== live\.left\)/, 'if (false)'], 'hands'],
@@ -336,7 +338,7 @@ const ride = (go, how, gap, until, name, look = false) => {
     }
     // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it. One that swept by of itself, farther in the frame than it is off, a hair more.)
     const stand = places();
-    stand.forEach((at, p) => { if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (off(stood[p], at) > off(now, at) ? 1.25 : 1.21)) bad('3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
+    stand.forEach((at, p) => { const swept = off(stood[p], at) > off(now, at); if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (swept ? 1.25 : 1.21)) bad(swept ? '3w. a world sweeping by came nearer too fast' : '3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
     stood = stand;
     const [read1, scale1] = [ruler(go), O.scaleOf(go.state)];
     // (From the drift, the heart or the galaxy's middle it is counted from the star once he is half way: a number, not the picture.)
