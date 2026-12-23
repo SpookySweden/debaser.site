@@ -130,6 +130,8 @@ function takeSuns(f: AirFrame): void {
   const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));
   [LOOK.ux, LOOK.uy, LOOK.uz] = f.up;
   Object.assign(LOOK, { depth: f.depth + (f.dusty ? 0.15 : 0), soft, plain: f.plain, dip: f.dip, turn: (f.seed & 1023) * 0.0061, wide: f.camK * f.camK });
+  // (The way of a cell: ahead, and by half heights to the right and down.)
+  for (let n = 0; n < 9; n += 1) CAM[n] = f.cam[n + 3] * (n < 6 ? f.camK : 1);
   // (East and north there, for the haze's layers: they stand over the land, not on the screen.)
   let [ex, ey, ez] = [f.pole[1] * f.up[2] - f.pole[2] * f.up[1], f.pole[2] * f.up[0] - f.pole[0] * f.up[2], f.pole[0] * f.up[1] - f.pole[1] * f.up[0]];
   const el = Math.hypot(ex, ey, ez);
@@ -340,18 +342,29 @@ export function litNear(c: number, d: number, k: Float64Array, at: number, t: nu
   for (let n = 0; n < suns; n += 1) {
     const from = k[at + n];
     let glow = from + (k[at + suns + n] - from) * t;
-    if ((cores >>> n) & 1) glow = 1 - (1 - glow) * (1 - coreToward(GLOWS[n], u, v));
+    if ((cores >>> n) & 1) glow = nearGlow(GLOWS[n], glow, u, v);
     const p = (glow * STEPS + OFFS[d]) | 0;
     key |= (p > STEPS ? STEPS : p) << (n * 4);
   }
   return key === 0 ? c : laidOnce(c, key);
 }
-/** A sun's core toward the place (u, v) of the screen: by how far round the sky that is from it. */
-function coreToward(g: Glow, u: number, v: number): number {
-  const round = 2 - (2 * (g.ahead + u * g.right + v * g.down)) / Math.sqrt(1 + (u * u + v * v) * LOOK.wide);
-  // (Three of its widths off and more there is nothing of it: a five-hundredth of a step.)
-  const out = round / (g.coreBy * g.coreBy);
-  return out < 9 ? g.litCore * g.core * Math.exp(-out) : 0;
+/** The way of the cell in hand, in the facing frame (`nearGlow`). */
+const CAM = new Float64Array(9);
+/** How far from a sun its glow is worked out for every cell (the square of it, in its core's widths). */
+const POINT = 2;
+/** A sun's glow at the place (u, v) of the screen, `glow` by the net. At the sun itself the glow comes to a point, which lies between the net's places: there it is worked out, and its core over it. */
+function nearGlow(g: Glow, glow: number, u: number, v: number): number {
+  const k = 1 / Math.sqrt(1 + (u * u + v * v) * LOOK.wide);
+  // (Three of the core's widths off and more there is nothing of it: a five-hundredth of a step.)
+  const out = (2 - 2 * (g.ahead + u * g.right + v * g.down) * k) / (g.coreBy * g.coreBy);
+  if (out >= 9) return glow;
+  const rest = 1 - g.litCore * g.core * Math.exp(-out);
+  if (out > POINT) return 1 - (1 - glow) * rest;
+  const x = (CAM[6] + u * CAM[0] + v * CAM[3]) * k;
+  const y = (CAM[7] + u * CAM[1] + v * CAM[4]) * k;
+  const z = (CAM[8] + u * CAM[2] + v * CAM[5]) * k;
+  const up = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
+  return 1 - (1 - glowOf(g, x, y, z, up, g.low > 0 ? layers(x, y, z, up - LOOK.dip) : 0)) * rest;
 }
 /** The same evenly, with no steps in it (what the sea mirrors is dithered there): `c` red, green and blue, changed in place. */
 export function litEven(c: Float64Array): void {

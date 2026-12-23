@@ -2900,6 +2900,27 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const k = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
     glowsAt(dx * k, dy * k, dz * k, GLOW, at);
   };
+  /** ...and at samples `from` to `to` of the row of them that begins at `s0`. */
+  const netRow = (s0: number, from: number, to: number): void => {
+    const net = GLOW;
+    const vy = (y0 + ((s0 / GW) | 0) * SN + 0.5 - cy) / r;
+    const near = coreAcross(vy, (NET_FINE * SN) / r);
+    for (let g0 = from - (from % NET_WIDE); g0 <= to; g0 += NET_WIDE) {
+      if (near || g0 + NET_WIDE >= GW) {
+        for (let gi = Math.max(from, g0); gi < g0 + NET_WIDE && gi <= to; gi += 1) if (net[(s0 + gi) * glowing] !== net[(s0 + gi) * glowing]) netAt(s0 + gi);
+        continue;
+      }
+      const a = (s0 + g0) * glowing;
+      const b = a + NET_WIDE * glowing;
+      if (net[a] !== net[a]) netAt(s0 + g0);
+      if (net[b] !== net[b]) netAt(s0 + g0 + NET_WIDE);
+      if (net[a + glowing] === net[a + glowing] && net[a + 2 * glowing] === net[a + 2 * glowing] && net[b - glowing] === net[b - glowing]) continue;
+      for (let n = 0; n < glowing; n += 1) {
+        const by = (net[b + n] - net[a + n]) / NET_WIDE;
+        for (let j = 1; j < NET_WIDE; j += 1) net[a + j * glowing + n] = net[a + n] + by * j;
+      }
+    }
+  };
   /** The suns whose cores reach into a block. */
   const coresIn = (xs: number, ys: number): number => coresNear((xs + SN / 2 - cx) / r, (ys + SN / 2 - cy) / r, SN / r);
   /** The glows over the row `fv` down the block at s00 (its four samples ready) into GLOW_EDGE. */
@@ -2921,11 +2942,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const net = GLOW;
       const rows = GLOW_ROWS;
       const under = GW * glowing;
+      netRow(bj * GW, from, to + 1);
+      netRow((bj + 1) * GW, from, to + 1);
       for (let gi = from; gi <= to + 1; gi += 1) {
         const s = bj * GW + gi;
         const at = s * glowing;
-        if (net[at] !== net[at]) netAt(s);
-        if (net[at + under] !== net[at + under]) netAt(s + GW);
         for (let n = 0; n < glowing; n += 1) {
           const top = net[at + n];
           const by = (net[at + under + n] - top) / SN;

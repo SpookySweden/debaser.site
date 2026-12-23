@@ -31,7 +31,7 @@ const PLANTS = [
   { n: 4, red: 'RED', what: 'its light never reddens', at: [[A, 'Math.exp(-TAKEN[i] * mass * depth)', '1']] },
   { n: 5, red: 'RED', what: 'round on the horizon too', at: [[A, 'if (g.low > 0) {', 'if (false) {']] },
   { n: 6, red: 'LAYERS', what: 'no layers', at: [[A, 'const cut = g.low > 0 ? 1 - 0.62 *', 'const cut = g.low > 0 ? 1 - 0 *']] },
-  { n: 7, red: 'FIRE', what: 'the clouds as they were', at: [[A, 'const t = k * (0.45 + 0.55 * g.low)', 'const t = 0 * (0.45 + 0.55 * g.low)']] },
+  { n: 7, red: 'FIRE', what: 'the clouds as they were', at: [[A, '= 8 * (0.45 + 0.55 * g.low)', '= 0 * (0.45 + 0.55 * g.low)']] },
   { n: 8, red: 'BOTH', what: 'the second in the first one’s colours', at: [[A, 'over(ink, GLOWS[n].ramp[p], k / sum)', 'over(ink, GLOWS[0].ramp[p], k / sum)']] },
   { n: 9, red: 'BOTH', what: 'one glow only', at: [[G, 'const glowing = glows();', 'const glowing = Math.min(1, glows());'], [A, 'n < GLOWS.length; n += 1) {\n    const p', 'n < 1; n += 1) {\n    const p']] },
   { n: 10, red: 'DIM', what: 'a dim one glows as a bright one', at: [[A, 'f.within * s.lit * (over', 'f.within * (over']] },
