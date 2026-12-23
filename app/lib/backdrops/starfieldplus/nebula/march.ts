@@ -248,8 +248,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const thick = g * Math.exp(LOOK.threads * fine);
     let haze = 0;
     if (cold < 1) {
-      const near = here[2];
-      const pale = here[3];
+      const near = Math.max(0, Math.min(1, here[2]));
+      const pale = Math.max(0, Math.min(1, here[3]));
       if (near > 0 && ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)
         const way = f / age;

@@ -4,7 +4,7 @@
  */
 const path = require('node:path');
 const { loader } = require('../NEBULAE/loader.cjs'), { dyes } = require('../NEBULAE/png.cjs');
-const L = loader(path.join(__dirname, '..', '..')), V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/kept.ts'), C = L.of('starfieldplus/nebula/march.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+const L = loader(process.argv[2] ?? path.join(__dirname, '..', '..')), V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/kept.ts'), C = L.of('starfieldplus/nebula/march.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
 const D = dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))])), inks = { eye: Y.eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 };
 const lamps = [{ x: 0.1, y: 0.2, z: 0, heat: 0.95, power: 1 }, { x: -0.35, y: -0.1, z: 0.2, heat: 0.85, power: 0.7 }, { x: 0.3, y: -0.2, z: -0.1, heat: 0.8, power: 0.5 }];
 const AGE = 0.5, sees = [[0, 0.2, -1.9], [1.9, 0.2, 0], [0, 0.2, 1.9], [-1.9, 0.2, 0], [0, 1.9, 0.01], [0, -1.9, 0.01]];
@@ -13,7 +13,7 @@ const between = (v, a, b) => { const d = b.map((q, i) => q - a[i]), l = Math.hyp
 const paint = (v, on, eye, dots = 120, layer = 'natural') => V.finish(K.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], K.outside(...eye, dots), { ...inks, eye: Y.eyeOf(layer, palette) }));
 const lum = (c) => (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255)) / 255;
 /** A dot's light: of its two inks, by the share of each. */
-const lightOf = (t) => Array.from(t.over, (o, n) => { const s = (t.under[n] >>> 24) / 255; const a = lum(t.under[n] & 0xffffff), b = lum(o & 0xffffff); return o === 0 && t.under[n] === 0 ? 0 : a * s + b * (1 - s); });
+const lightOf = (t) => Array.from(t.over, (o, n) => { const s = (t.under[n] >>> 24) / 255; const a = lum(t.under[n] & 0xffffff), b = lum(o & 0xffffff); return o === 0 && t.under[n] === 0 ? 0 : a * (1 - s) + b * s; });
 const pct = (a, b) => `${((100 * a) / Math.max(1e-9, b)).toFixed(1)}%`;
 for (const seed of [8, 21, 3]) {
   const v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, lamps, long: 1.5, thick: 0.5, side: 96 }));

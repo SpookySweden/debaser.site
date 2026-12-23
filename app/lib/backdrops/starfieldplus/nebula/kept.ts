@@ -44,7 +44,7 @@ export type Inks = { eye: Eye; ground: number; expose: number };
  * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white; `black`: what is fainter than this share is
  * the sky's own black, so a cloud ends in the dark and not in a ring of scattered dots.
  */
-export const INK = { tones: 14, clear: 0.45, stretch: 2, full: 6, pale: 6, black: 0.07 };
+export const INK = { tones: 14, clear: 0.45, stretch: 2, full: 6, pale: 12, black: 0.07 };
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
@@ -62,7 +62,7 @@ export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides
 
 const [told, seen] = [newTold(), newSeen()];
 /** A layer's eye set for a cloud: starlight on dust is a tenth as bright as gas that glows, not a hundredth. */
-export const BACK = { much: 0.0022 };
+export const BACK = { much: 0.0012 };
 const sets = new WeakMap<Eye, Eye>();
 function setFor(eye: Eye): Eye {
   let mine = sets.get(eye);

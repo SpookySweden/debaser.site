@@ -54,7 +54,7 @@ export type Volume = {
   readonly cold: Uint8Array;
   /** How much torn gas fills each place at `age` (`m` samples a side): hot, it spreads into whatever hollow it is beside. */
   readonly torn: Float32Array;
-  /** THE HARD LIGHT at `age` (`m` samples a side, three numbers each): how much of the gas there it keeps stripped (0 to 1), the same for the harder light that strips oxygen, and how much of it falls there (what a wall standing there would spend). */
+  /** THE HARD LIGHT at `age` (`m` samples a side, three numbers each): how much of the gas there it keeps stripped (0 and less: none, 1 and more: all of it), the same for the harder light that strips oxygen, and how much of it falls there (what a wall standing there would spend). */
   readonly hard: Float32Array;
   /** The way it falls there, and the way the starlight does (three numbers each, as long as it is strong). */
   readonly ways: Float32Array;
@@ -442,7 +442,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
     left[at] = gas < LEAST_GAS ? gas : gas * coldOf(cells[at * 2 + 1] * FRONT_BY, age);
   }
   lit.fill(0);
-  hard.fill(0);
+  for (let at = 0; at < hard.length; at += 1) hard[at] = at % 3 === 2 ? 0 : -1;
   ways.fill(0);
   yield;
   tearing(v, age);
@@ -458,10 +458,11 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
       ways[at * 6 + 3] += arrives * x * by;
       ways[at * 6 + 4] += arrives * y * by;
       ways[at * 6 + 5] += arrives * z * by;
+      // (Kept past nothing and past enough, and only cut off where it is read: so where the light gives out is a clean line between the samples.)
+      hard[at * 3] = Math.max(hard[at * 3], Math.min(2, red / HARD.last));
+      hard[at * 3 + 1] = Math.max(hard[at * 3 + 1], Math.min(2, pale / HARD.last));
       if (red > 0) {
         const falls = red / (r2 + 0.01);
-        hard[at * 3] = Math.min(1, hard[at * 3] + red / HARD.last);
-        hard[at * 3 + 1] = Math.min(1, hard[at * 3 + 1] + pale / HARD.last);
         hard[at * 3 + 2] += falls;
         ways[at * 6] += falls * x * by;
         ways[at * 6 + 1] += falls * y * by;
@@ -515,14 +516,14 @@ function* shineFrom(from: Lamp, v: Volume, cold: Float32Array, gives: number, gi
           const [x, y, z] = [from.x + dx * r, from.y + dy * r, from.z + dz * r];
           const gas = sample(cold, n, x, y, z);
           sum += gas * step;
-          if (red > 0) {
+          if (red > -HARD.last) {
             const t = sample(torn, m, x, y, z);
             const used = HARD.spends * t * t * r * r * step;
             const past = Math.exp(-HARD.stops * gas * step);
             red = red * past - used;
             pale = pale * past - used * HARD.pale;
-            if (red < 1e-4) red = 0;
-            if (pale < 1e-4) pale = 0;
+            red = Math.max(-HARD.last, red);
+            pale = Math.max(-HARD.last, pale);
           }
           rays[at] = sum;
           rays[at + 1] = red;
