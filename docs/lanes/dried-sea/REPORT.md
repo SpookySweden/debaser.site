@@ -21,7 +21,7 @@
 | Asked | Now |
 |---|---|
 | cracks from 1.05 down, two or three sizes, depth in the gaps | plates a third smaller, seen sooner; great cracks, lesser ones, and hair cracks inside a plate |
-| the red a third of what it was | pink and red are under a third of their old width; the ridges stand on salt and pink |
+| the red a third of what it was | the red is under a third of its old width, the pink about half, the two together two fifths; the ridges stand on salt and pink |
 | the film's way; a lit edge to the pool | as asked; the water's edge is a thin pale band |
 | the dark half on the ball | it was neither cloud nor night: level ground turns to its shaded tone along one line as the sun gets low, and a flat pan shows that line dead straight. Bare SALT has it too. The dried floor's shaded tone is now close to its lit one, so it reads as evening |
 
@@ -36,14 +36,15 @@
 Two choices of my own: one more kind of ground than the brief's three (CRUST, the pale ridge); and the soft grain is left off these worlds' level ground, because it laid pale spots on it.
 
 ## Proof
-Everything ran on my own machine, on this branch with the newest `main` of 12:50Z or so merged in.
+Everything ran on my own machine, on this branch with `main` at `e06adb5f` merged in (since then `main` has only gained lines in `cyclical/readout.ts` among the backdrops).
 - **Off, it is `main`:** `same-sky.cjs origin/main .`: 1,604 pictures in 27 scenes, cell for cell the same, STARFIELDPLUS among them. The ten SALT worlds without the dried sea are as `claude/new-worlds` made them, to the bit.
 - **`Temp/check-terrain-dried-sea.cjs`:** 14 claims, 17 planted faults, each seen red; about a minute. No crack hangs in the open (0 of 2.6 million samples); 2.3 million steps over the cube's edges and no crack begins at once; plates by the salt 2.7 times as wide; no ring ever passed over on ten worlds; every pool lies at one height.
 - `check-terrain-drowned-salt` and `check-terrain-new-worlds` hold with the sea off and on. With it on, four claims of the first ask for something else, in words at the top of the file (`DRIED`): water may lie in the pans, the pan has more kinds of ground, a noon frame may hold a dark pool, and from afar the world is mud.
 - All `check-terrain-*`, the laws check (726 cells) and `npm run verify`: passed.
 - `checks:changed` picks 152. All were run before the last changes, and those that touch the ground, its colours or its words again after them. Red and staying red, on `main` too: `check-floating-player`, `check-starfieldplus-descent` (a pinned print) and `check-starfieldplus` (a speed figure this machine is too slow for).
 - A table with 27 places was found, in `check-terrain-readable`: there are 31 kinds of ground now, and it asks how many.
-BUILD_HERE
+- **A build with the switches on** (SALT, READ and `GROWN.dry`, in a throwaway copy): it builds, every built file is good JavaScript, it starts, and OMEGA draws with no error. `Temp/switch-on.cjs` now takes a switch by its full name, such as `GROWN.dry`. In the branch all are off.
+- **A fresh clone of the pushed branch:** the three checks above run there and hold.
 
 ## Speed
 `node Temp/dried-sea/laptop.cjs` on a quiet machine (about a minute), for Luke's laptop. On my own computer, which is only a pointer, in milliseconds a picture at 600 x 323 (in brackets the slowest of twenty):
@@ -69,4 +70,5 @@ A tile is cheaper than bare SALT's, not dearer, at every height: in a pan the hi
 ## Not done, not proved
 - **Step 8, the EYE worlds' white pans:** not begun. It changes a look Luke has already judged and wants its own film; `layAt` is ready for it.
 - **Luke's laptop:** no time from there.
+- **Nobody has flown to a dried sea on the site itself.** The film and stills are drawn by the site's own ground code outside a browser. I tried `Temp/terrain-readable/drive-real.cjs`, which flies there in a real browser: it can no longer get into a galaxy on today's OMEGA, so it showed nothing either way.
 - The look was judged on four of the ten worlds from the ground and eight from above. The checks cover all ten, but for some that ask four or five.
