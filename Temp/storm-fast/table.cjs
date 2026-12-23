@@ -1,6 +1,7 @@
 /*
  * The storm's own share, second by second: the switch off, the storm as it was (`--copy before`) and as it is, one after the other's heels in three processes at once,
- * so all three meet the same machine. `node Temp/storm-fast/table.cjs <water|gas> [--all]`. What it adds = a second's middle picture with it, less the same second without.
+ * so all three meet the same machine; `--rounds 3` times over, and of each second the quietest round, for all three alike (a busy machine's hiccups fall on any second).
+ * `node Temp/storm-fast/table.cjs <water|gas> [--all] [--rounds 3]`. What it adds = a second's middle picture with it, less the same second without.
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -9,8 +10,13 @@ const path = require('node:path');
 const which = process.argv[2];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storm-fast-'));
 const runs = { off: ['--off'], was: ['--copy', 'before'], now: [] };
-Promise.all(Object.entries(runs).map(([name, more]) => new Promise((done) => spawn(process.execPath, [path.join(__dirname, 'flight.cjs'), which, ...more, '--json', path.join(dir, name)], { stdio: 'ignore' }).on('close', done)))).then(() => {
-  const [off, was, now] = Object.keys(runs).map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+const rounds = process.argv.includes('--rounds') ? Number(process.argv[process.argv.indexOf('--rounds') + 1]) : 3;
+(async () => {
+  const [off, was, now] = [[], [], []];
+  for (let r = 0; r < rounds; r += 1) {
+    await Promise.all(Object.entries(runs).map(([name, more]) => new Promise((done) => spawn(process.execPath, [path.join(__dirname, 'flight.cjs'), which, ...more, '--json', path.join(dir, name)], { stdio: 'ignore' }).on('close', done))));
+    Object.keys(runs).forEach((name, k) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).forEach((row, n) => { const all = [off, was, now][k]; if (all[n] === undefined || row.ms < all[n].ms) all[n] = row; }));
+  }
   const mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
   if (process.argv.includes('--all')) off.forEach((o, n) => console.log(`${String(o.second).padStart(3)} s  off ${o.ms.toFixed(1).padStart(5)}  was ${was[n].ms.toFixed(1).padStart(5)}  now ${now[n].ms.toFixed(1).padStart(5)}   adds ${(was[n].ms - o.ms).toFixed(1).padStart(5)} -> ${(now[n].ms - o.ms).toFixed(1).padStart(5)}`));
   // (The first two seconds are the machine warming up.)
@@ -19,4 +25,4 @@ Promise.all(Object.entries(runs).map(([name, more]) => new Promise((done) => spa
   const worst = a.indexOf(Math.max(...a));
   console.log(`${which}: the middle second off ${mid(off.map((r) => r.ms)).toFixed(1)}, was ${mid(was.map((r) => r.ms)).toFixed(1)}, now ${mid(now.map((r) => r.ms)).toFixed(1)}. The storm adds, middle second: ${mid(a).toFixed(1)} -> ${mid(b).toFixed(1)} (${(mid(b) / mid(a)).toFixed(2)}); its worst second: ${a[worst].toFixed(1)} -> ${Math.max(...b).toFixed(1)}`);
   fs.rmSync(dir, { recursive: true });
-});
+})();
