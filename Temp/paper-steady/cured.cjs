@@ -88,11 +88,11 @@ function slopeIn(t, a, b, part) {
 const up = (t, n) => { let q = t; for (let c = 0; c < n && q.parent !== null; c += 1) q = q.parent; return q; };
 
 /** One place of the walk, all that is known of it. */
-const spot = () => ({ tau: 0, x: 0, y: 0, z: 0, wide: 1, long: 1, h: 0, wet: 0, gl: 0, gr: 0, land: 0, water: 0, high: 0, step: 0, cast: -1, lean: 0, aspect: 0, broad: 0, mu: 1, tall: 0, part: 0, share: 0, pool: 1, dw: 1 });
+const spot = () => ({ tau: 0, x: 0, y: 0, z: 0, wide: 1, long: 1, h: 0, wet: 0, gl: 0, gr: 0, land: 0, water: 0, high: 0, step: 0, cast: -1, lean: 0, aspect: 0, broad: 0, mu: 1, tall: 0, part: 0, share: 0, pool: 1, dw: 1, sure: 1 });
 let A = spot(), B = spot();
 let relief = 1;
 /** The dials, to try others by name: `SET=flat:0.4,cap:1`. (rows: a sheet's; flat, cap: how much broader land is read where it is seen flat; faint: a line weaker than this is none; ink: in how many even steps a line's strength goes.) */
-const SET = { rows: 10, flat: 0.8, cap: 3, faint: 0.3, ink: 2, crowd: 4 };
+const SET = { rows: 10, flat: 0.4, cap: 1.2, faint: 0.3, ink: 2, crowd: 4, sure: 1.5 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 /** A line's strength in even steps: few inks, and none too faint to be a line. */
 const strong = (x) => (x < SET.faint ? 0 : Math.min(1, Math.ceil(x * SET.ink) / SET.ink));
@@ -128,7 +128,7 @@ function lookAt(p, x, y, z, Cx, Cy, Cz, nx, ny, nz) {
   else if (t1.born > -1e9) m = Math.min(m, Math.max(0, (v.clock - t1.born) / 0.45));
   const t0 = t1.parent;
   if (t0 === null) m = 1;
-  else if (m < 1) ask(R[0], t0, a, b, lit);
+  else ask(R[0], t0, a, b, lit);
   const P0 = m < 1 ? R[0] : R[1], P1 = R[1], k0 = 1 - m;
   p.h = P0.h * k0 + P1.h * m;
   p.wet = P0.wet * k0 + P1.wet * m;
@@ -148,6 +148,8 @@ function lookAt(p, x, y, z, Cx, Cy, Cz, nx, ny, nz) {
   rx *= rl; ry *= rl; rz *= rl;
   const rn = rx * f[0] + ry * f[1] + rz * f[2];
   p.gr = ga * ((rx * f[3] + ry * f[4] + rz * f[5] - a * rn) / qn) + gb * ((rx * f[6] + ry * f[7] + rz * f[8] - b * rn) / qn);
+  // HAS AN EDGE A PLACE HERE? How many cells it goes between this map of the land and the broader one: the height they differ by over the slope. A level line on nearly flat land has none, and is not drawn.
+  p.sure = t0 === null || SET.sure <= 0 ? 1 : 1 - smooth((Math.abs(P1.h - R[0].h) / (Math.sqrt(p.gl * p.gl + p.gr * p.gr) * wide + 1e-9) - SET.sure) / SET.sure);
   // The broad lie of the land: two levels up, going evenly to three.
   SL.fill(0);
   const q = up(t1, 2);
@@ -319,7 +321,7 @@ function column(x) {
             // Its own foot and the next one's, in heights: they part as the sheets between rise.
             const foot = even ? low : low + thin * r, roof = even ? low + 2 * thin - thin * r : low + 2 * thin, hh = h + LIFT;
             const lies = id * thin, stands = (even ? 2 - r : r) * thin * L('tall');
-            const line = strong((1 - smooth((stands - 1) / 1.5)) * (even ? 1 : r) * smooth((2 * thin / (1 + r) / g - SET.crowd) / 3));
+            const line = strong(L('sure') * (1 - smooth((stands - 1) / 1.5)) * (even ? 1 : r) * smooth((2 * thin / (1 + r) / g - SET.crowd) / 3));
             if (line > 0 && hh - lies < 2 * g) { const w = L('aspect'); c1 = lightOn(sheet, ink(base + 1), ink(base + 2), w, line); tone = w > 0 ? 2 : 0; }
             const lean = L('lean'), over = L('cast') + LIFT - roof;
             if (roof - hh < Math.min(1.01, Math.max(0, lean) * 1.12) * (roof - foot)) shaded = 1;
@@ -341,7 +343,7 @@ function column(x) {
           const kind = kindOf(t1 < 0.5 ? A.land : B.land, L('h'), mu);
           const base = (kind * O.TINTS + O.tintOf(low)) * O.PARTS;
           const sheet = ink(base), plain = lightOn(sheet, ink(base + 1), ink(base + 2), w === 0 ? -0.01 : w, 1);
-          const shown = smooth((rows - 1) / 1.5);
+          const shown = smooth((rows - 1) / 1.5) * (what === 0 ? L('sure') : 1);
           const cut = smooth((broad - 7) / 6), perBed = (1 / 16) * L('tall'), told = smooth((perBed - 1.2) / 1.5);
           const yTop = at(tau + (next - tau) * t1, z1, sg), y00 = at(tau + (next - tau) * t1, z0, sg);
           reach(yTop, (rw) => {
