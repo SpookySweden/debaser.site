@@ -1,14 +1,15 @@
 /* OMEGA's picture, 5c, THE MOONS of one world, their rails and their halo. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { mix } from '../engine';
 import { nightShare } from '../seeing/looking';
+import type { Companion } from '../cyclical/variety';
 import type { Values } from '../knobs';
 import { GLINT_LIGHT, LAYERS, RING_LIGHT, dataMoonsOf, railsOf } from './layers';
 import { HALO_LIGHT, ORBIT_FADE, farCell } from './stages';
 import { BEACONS, DISC_FULL, moonHaloWeight } from './beacons';
-import { type Camera, NEAR_PLANE, type Planet, type StarSystem, placeOnOrbit, project } from './universe';
+import { type Camera, NEAR_PLANE, type Planet, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import {
   MOON_PICKS, SUN_TINT, at, depthBehind, farCells, glintAt, glintCol, glintDepth, glintOver, haloAt, hiddenByFollowed, layerAt, layerWhere,
-  moonAt, moonPick, scratch, where,
+  moonAt, moonPick, scratch, twoLight, where,
 } from './draw-lists';
 import { beaconed } from './draw-marks';
 import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
@@ -130,9 +131,11 @@ export function drawRails({
   return { out };
 }
 
+/** Where a moon is, from its system's first sun. */
+const MOON_FROM: Vec = { x: 0, y: 0, z: 0 };
 /** One world's moons, put in the list of bodies. */
 export function drawMoons({
-  state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, p, planet, px, py,
+  state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, pair, p, planet, px, py,
   pz, out,
 }: {
   state: StarState;
@@ -154,6 +157,7 @@ export function drawMoons({
   bentY: number;
   sunCol: number;
   fade: number;
+  pair: readonly Companion[] | null;
   p: number;
   planet: Planet;
   px: number;
@@ -195,6 +199,11 @@ export function drawMoons({
     s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
     s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
     s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
+    // SECOND SUNS: a moon of a system with two is lit by both, as its planet is.
+    if (pair !== null) {
+      [MOON_FROM.x, MOON_FROM.y, MOON_FROM.z] = [-mx, -my, -mz];
+      twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);
+    }
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
     // (OMEGA draws its face close up: a number of its own, below any planet's, and no air.)

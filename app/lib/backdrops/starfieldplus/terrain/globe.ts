@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -695,7 +695,7 @@ const SOLID = 1 / 4.5 + 1e-3;
  * CLOUD_DARK; the land's own light fading over DAY_FROM to DAY_TO. On the sphere these are circles about the sun's point,
  * so the band bends with the globe. (T2 had them about 3.5 times wider: a column across the disc in ORBIT LOW.)
  */
-const NIGHT_FROM = 0.02;
+export const NIGHT_FROM = 0.02;
 export const NIGHT_TO = -0.045;
 const NIGHT_SPAN = NIGHT_FROM - NIGHT_TO;
 const DUSK_HALF = 0.02;
@@ -1449,7 +1449,7 @@ function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz
   // (Half the way between the eye and the sun, less the eye's own way: |L - d|^2 = 2 - 2 L.d.)
   const n = Math.sqrt(Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz)));
   const thin = (mu - (hx * dx + hy * dy + hz * dz)) / n;
-  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) : 0;
+  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit() : 0;
   return gl < GLINT_LEAST * 0.5 ? 0 : gl;
 }
 function anyCloud(g: Weather): boolean {
@@ -1841,7 +1841,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const up1 = Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3));
     const up2 = Math.min(1, Math.max(0, (mu2 + 0.25) / 0.3));
     const by2 = second.lit2 * (0.05 * up2 + lightAt(air, mu2));
-    ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 1e-3);
+    ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 0.02);
     twoSky = up2;
     skyTop = mix(skyTop, skyInTwo(topOf(mu2), up2), ofTwo);
   }
@@ -1865,8 +1865,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
   const duskAt = (mu: number): number => (!covered || mu >= 0 ? 0 : mu <= -duskEnd ? 0 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
-  const day1 = Math.max(lightAt(air, mu1), duskAt(mu1));
-  const dayLit = second === undefined ? day1 : Math.max(day1 * second.lit1, Math.max(lightAt(air, mu2), duskAt(mu2)) * second.lit2);
+  // (SECOND SUNS: under two the glow a sun leaves is there before it has set as well as after, or each would set with a flash; coming in as the second does.)
+  const lowGlow = second === undefined || !covered ? 0 : 0.5 * Math.min(1, second.lit2 * 2);
+  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), mu >= 0 ? lowGlow : duskAt(mu));
+  const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   const twi1 = thick * Math.max(0, 1 - Math.abs(mu1) / 0.3) * (second === undefined ? 1 : second.lit1);
   const twi2 = second === undefined ? 0 : thick * Math.max(0, 1 - Math.abs(mu2) / 0.3) * second.lit2;
