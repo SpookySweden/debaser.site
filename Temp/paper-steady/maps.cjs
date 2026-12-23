@@ -85,6 +85,11 @@ function slopeIn(t, a, b, part) {
 }
 const up = (t, n) => { let q = t; for (let c = 0; c < n && q.parent !== null; c += 1) q = q.parent; return q; };
 
+/** The dials, to try others by name: `SET=flat:0.4,cap:1`. (rows: a sheet's; flat, cap: how much broader land is read where it is seen flat; faint: a line weaker than this is none; ink: in how many even steps a line's strength goes.) */
+const SET = { rows: 10, flat: 0.4, cap: 1.2, fadeFrom: 0.35, fade: 0.3, faint: 0.3, ink: 2, crowd: 4 };
+for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
+/** A line's strength in even steps: few inks, and none too faint to be a line. */
+const strong = (x) => (x < SET.faint ? 0 : Math.min(1, Math.ceil(x * SET.ink) / SET.ink));
 /** One place of the walk: where it is, how it is seen, and the maps asked there so far (of at most two scales). */
 const spot = () => ({ tau: 0, x: 0, y: 0, z: 0, wide: 1, long: 1, mu: 1, tall: 0, part: 0, face: 0, a: 0, b: 0, la: 0, lb: 0, ra: 0, rb: 0, n: 0, m: 0, free: 0, own: [map(), map()] });
 let A = spot(), B = spot();
