@@ -329,6 +329,8 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
 export const FAR_SKY = { on: true, again: 40, wait: 12, day: 0.05, open: 0.07 };
 /** A cell of it counts as seen from this many steps of 255 on, and so many of them may be. */
 const FAR_SEEN = { by: 3, cells: 6 };
+/** ...or, where the storm's cloud is all over the sky (it leaves at most this share of it open), a few specks of it, no brighter than this, may go: they were its stars, seen as grains in the cloud. */
+const FAR_SPECKS = { open: 0.34, by: 12, cells: 45 };
 /** Whether this picture goes without it. Asked once a picture, before any of it is drawn. */
 export function farSkyShut(state: { storms: Storms; clock: number; features: { omega?: boolean } }): boolean {
   if (!INSIDE.on || !state.features.omega) return false;
@@ -351,7 +353,7 @@ export function farSkyDrawn(state: { storms: Storms; clock: number }, pixels: Ui
   farKept = state.storms;
 }
 /** How many of its cells can still be told, the planet and its air over it, and the storm (read off the grid) over them. */
-function farSkyLeft(pixels: Uint32Array, w: number, h: number, cols: number): number {
+function farSkyLeft(pixels: Uint32Array, w: number, h: number, cols: number, by: number): number {
   let seenOf = 0;
   for (let y = 0; y < h; y += 1) {
     const row = Math.round(y / STEP) * cols;
@@ -362,7 +364,7 @@ function farSkyLeft(pixels: Uint32Array, w: number, h: number, cols: number): nu
       const g = row + i;
       const [H, M] = todo[0][g] === TODO.done ? [hides[0][g], dims[0][g]] : [0, 0];
       const left = (1 - H) * DIM[Math.round(M * STEEPS) * 768 + 256 + 255] / 255;
-      if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) * left > FAR_SEEN.by) seenOf += 1;
+      if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) * left > by) seenOf += 1;
     }
   }
   return seenOf;
@@ -384,6 +386,8 @@ let deeps = [new Float64Array(0), new Float64Array(0)];
 let froms = [new Float64Array(0), new Float64Array(0)];
 let fars = new Float64Array(0);
 let fines = [new Float32Array(0), new Float32Array(0)];
+/** The greater billows of the cloud there, and how fine they are (NaN: not asked). */
+let lows = [new Float32Array(0), new Float32Array(0)];
 /** The squares of the wide grid that are soft, by their corner. */
 let softs = [new Uint8Array(0), new Uint8Array(0)];
 let todo = [new Uint8Array(0), new Uint8Array(0)];
@@ -395,7 +399,7 @@ function room(n: number, cols: number): void {
   cap = n;
   const two = (): Float32Array<ArrayBuffer>[] => [new Float32Array(n), new Float32Array(n)];
   [hides, tones, glows, dims, struck] = [two(), two(), two(), two(), new Float32Array(n)];
-  [softs, fines, deeps, froms, fars, todo] = [[new Uint8Array(n), new Uint8Array(n)], two(), [new Float64Array(n), new Float64Array(n)], [new Float64Array(n), new Float64Array(n)], new Float64Array(n), [new Uint8Array(n), new Uint8Array(n)]];
+  [lows, softs, fines, deeps, froms, fars, todo] = [two(), [new Uint8Array(n), new Uint8Array(n)], two(), [new Float64Array(n), new Float64Array(n)], [new Float64Array(n), new Float64Array(n)], new Float64Array(n), [new Uint8Array(n), new Uint8Array(n)]];
 }
 
 /** For the check: the grid spoiled, so a cell read off a place no look has filled since shows (as black). */
@@ -499,7 +503,7 @@ function chord(r: number, aside: number, along: number, near: number, far: numbe
 }
 
 /** How fine the cloud may be between two places of the wide grid, and how far those about a place may differ (in tones; in shares hidden, dimmed, lit), for it to be read off them. */
-export const SOFT = { fine: 0.7, tone: 0.9, share: 0.1, far: 0.12 };
+export const SOFT = { fine: 0.5, tone: 0.9, share: 0.1, far: 0.12 };
 /** Whether the cloud is soft, and all but the same, over a square of the wide grid, its corner `g`: then its four corners say all there is to say of it. */
 function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   const what = todo[k];
@@ -513,7 +517,9 @@ function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   if (k === 0) return true;
   // (A hill between them, or a valley: looked at itself. And all of it land, to its last cell.)
   const mean = (fars[g] + fars[b] + fars[c] + fars[d]) / 4;
-  for (let j = 0; j <= 2; j += 1) for (let i = 0; i <= 2; i += 1) if (!(Math.abs(fars[g + j * cols + i] - mean) <= SOFT.far * mean)) return false;
+  // (A giant's round is as smooth between them as at them.)
+  const by = Number.isNaN(fars[g + 1]) ? 2 : 1;
+  for (let j = 0; j <= 2; j += by) for (let i = 0; i <= 2; i += by) if (!(Math.abs(fars[g + j * cols + i] - mean) <= SOFT.far * mean)) return false;
   return true;
 }
 function apart(F: Float32Array, a: number, b: number, c: number, d: number): number {
@@ -526,6 +532,25 @@ function apart(F: Float32Array, a: number, b: number, c: number, d: number): num
   if (F[d] < low) low = F[d];
   else if (F[d] > high) high = F[d];
   return high - low;
+}
+/** How far two places of the wide grid may differ in how deep the cloud is there (as a share of what it hides), where the eye's wall is, how dim it is, for one between them to be read off them. */
+const EASY = { deep: 0.35, from: 0.004, dim: 0.12, far: 0.12 };
+/** A place between two of the wide grid (or in the middle of four, then two across it): how deep the cloud is, where the wall is, how dim: read off them if they are near enough the same. */
+function eased(k: 0 | 1, g: number, a: number, b: number, thickness: number): boolean {
+  if (todo[k][a] !== TODO.done || todo[k][b] !== TODO.done) return false;
+  const [D, F, M] = [deeps[k], froms[k], dims[k]];
+  if (Math.abs(D[a] - D[b]) * thickness > EASY.deep || Math.abs(F[a] - F[b]) > EASY.from || Math.abs(M[a] - M[b]) > EASY.dim) return false;
+  if (k === 1) {
+    const mean = (fars[a] + fars[b]) / 2;
+    if (Number.isNaN(fars[g])) fars[g] = mean;
+    if (!(Math.abs(fars[a] - fars[b]) <= EASY.far * mean && Math.abs(fars[g] - mean) <= EASY.far * mean)) return false;
+  }
+  D[g] = (D[a] + D[b]) / 2;
+  F[g] = (F[a] + F[b]) / 2;
+  M[g] = (M[a] + M[b]) / 2;
+  lows[k][g] = (lows[k][a] + lows[k][b]) / 2;
+  todo[k][g] = TODO.cloud;
+  return true;
 }
 /** A place half way between two of the wide grid, on the side of a soft square: read off them, so that the squares on both its sides meet there. */
 function halfWay(k: 0 | 1, g: number, a: number, b: number): void {
@@ -856,7 +881,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   const glowFrom = glowOn ? light * Math.exp(-near * thickness * 0.1) : 0;
   const drift = 0.0011 * gust;
   /** THE SECOND, where there is cloud: its tone, the torn cloud of the decks, the lightning in it. */
-  const second = (k: 0 | 1, g: number, nx: number, ny: number, nz: number): void => {
+  const second = (k: 0 | 1, g: number, nx: number, ny: number, nz: number, between: boolean): void => {
     WORK.whole += 1;
     const far = k === 1 ? fars[g] : Infinity;
     const rise = nx * ux + ny * uy + nz * uz;
@@ -878,9 +903,13 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     const qx = (ox + nx * lost - inside.blown[0] * drift) * big;
     const qy = (oy + ny * lost - inside.blown[1] * drift) * big;
     const qz = (oz + nz * lost - inside.blown[2] * drift) * big;
-    const billow = noise(qx, qy, qz) - 0.5 + 0.6 * (noise(qx * 2.6 + 7, qy * 2.6, qz * 2.6) - 0.5) + 0.35 * (noise(qx * 6.1, qy * 6.1 + 3, qz * 6.1) - 0.5);
+    // (The two greater ones are broad: between two places that have them, read off those, unless you look a long way in.)
+    let low = beside || !between ? NaN : lows[k][g];
+    if (Number.isNaN(low) || lost * wide * big > 0.12) low = noise(qx, qy, qz) - 0.5 + 0.6 * (noise(qx * 2.6 + 7, qy * 2.6, qz * 2.6) - 0.5);
+    lows[k][g] = low;
+    const billow = low + 0.35 * (noise(qx * 6.1, qy * 6.1 + 3, qz * 6.1) - 0.5);
     // (How much of its smallest billow, or of a deck's cloud below, there is between one place on the grid and the next.)
-    let fine = lost * wide * big * 2;
+    let fine = lost * wide * big * 6.1;
     let tone = 3.5 + billow * 4.2 - 2.6 * clamp01(rise * 2) + (from > 0 ? 2.4 * Math.min(1, from / (tall * 1.5)) : 0);
     // THE DECKS, the farthest first: each where the ray meets its height, before the ground.
     for (let n = 0; n < DECKS.length && !beside; n += 1) {
@@ -905,7 +934,6 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
         if (cos > c.edge) here = Math.max(here, c.worst * standing(c, Math.acos(Math.min(1, cos)), deck.at));
       }
       if (here <= 0.02) continue;
-      fine = Math.max(fine, (t * wide * 3) / size);
       const go = (deck.speed * gust) / size;
       let ax = (px - cx) / size - inside.blown[0] * go;
       let ay = (py - cy) / size - inside.blown[1] * go;
@@ -918,6 +946,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       // (Its cloud in three sizes, each asked for only where it could still make any: most of a deck is the gaps in it.)
       const gap = 1 - deck.cover * (0.45 + 0.75 * here);
       let cloud = noise(ax, ay, az);
+      if (cloud + 0.31 + (1.5 * t * wide) / size > gap) fine = Math.max(fine, (t * wide * 6.3) / size);
       if (cloud + 0.31 <= gap) continue;
       cloud += 0.42 * (noise(ax * 2.7 + 11, ay * 2.7, az * 2.7) - 0.5);
       if (cloud + 0.1 <= gap) continue;
@@ -964,7 +993,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       fars[g] = far;
     }
     first(k, g, nx, ny, nz, far);
-    if (both && todo[k][g] === TODO.cloud) second(k, g, nx, ny, nz);
+    if (both && todo[k][g] === TODO.cloud) second(k, g, nx, ny, nz, false);
   };
   // What each place is of: the sky, the land, or both, near the skyline; and how far the land is there.
   for (let i = 0; i < cols; i += 1) {
@@ -982,7 +1011,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       // (Up to a step over the skyline too, as far as the land there: its cells are read off it.)
       const far = groundFar(x, y);
       if (!Number.isNaN(far)) lastFar = far;
-      fars[g] = ground === null ? NaN : lastFar;
+      fars[g] = lastFar;
     }
   }
   for (let j = 0; j < rows; j += 2) for (let i = 0; i < cols; i += 2) {
@@ -1004,6 +1033,10 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
       if (todo[k][g] !== TODO.wanted) continue;
       if ((i & 1) === 1 && (j & 1) === 1 && soft[g - cols - 1] === 1) continue;
+      // (Beside, above or aslant: the two of the wide grid it stands between.)
+      const off = (i & 1) + (j & 1) * cols;
+      if (i + 1 < cols && j + 1 < rows && eased(k, g, g - off, g + off, thickness)) continue;
+      lows[k][g] = NaN;
       looked(i, j, k, g, k === 1 ? fars[g] : Infinity, false);
     }
   }
@@ -1030,19 +1063,23 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     nx *= l;
     ny *= l;
     nz *= l;
-    if (sky) second(0, g, nx, ny, nz);
-    if (land) second(1, g, nx, ny, nz);
+    if (sky) second(0, g, nx, ny, nz, true);
+    if (land) second(1, g, nx, ny, nz, true);
     if (lit) struck[g] = lightOnGround(view, eye[0] + nx * fars[g], eye[1] + ny * fars[g], eye[2] + nz * fars[g], spark, tall) * light;
   }
 
   // THE SKY FAR BEHIND: is any of it to be seen? (`farSkyShut`)
   const { far: sky } = inside;
   let open = 0;
-  for (let g = 0; g < size; g += 1) if (todo[0][g] !== TODO.none) open = Math.max(open, todo[0][g] === TODO.done ? 1 - hides[0][g] : 1);
+  for (let g = 0; g < size; g += 1) if (todo[0][g] === TODO.done || todo[0][g] === TODO.clear) open = Math.max(open, todo[0][g] === TODO.done ? 1 - hides[0][g] : 1);
   sky.at = view.real;
   if (farKept === storms) {
     farKept = null;
-    const shut = (L.sun > FAR_SKY.day || open < FAR_SKY.open) && farSkyLeft(pixels, w, h, cols) <= FAR_SEEN.cells;
+    // (The middles of the soft squares, which are not worked out, are read here too.)
+    for (let j = 0; j + 2 < rows; j += 2) for (let i = 0; i + 2 < cols; i += 2) if (softs[0][j * cols + i] === 1) halfWay(0, (j + 1) * cols + i + 1, (j + 1) * cols + i, (j + 1) * cols + i + 2);
+    const shut = (L.sun > FAR_SKY.day || open < FAR_SKY.open) && (farSkyLeft(pixels, w, h, cols, FAR_SEEN.by) <= FAR_SEEN.cells || (open < FAR_SPECKS.open && farSkyLeft(pixels, w, h, cols, FAR_SPECKS.by) <= FAR_SPECKS.cells));
+    // (This picture too is as those to come: what was looked for does not blink in it.)
+    if (shut) for (let o = 0; o < pixels.length; o += 1) if (farWas[o] !== 0 && farWas[o] === pixels[o]) pixels[o] = 0;
     [sky.shut, sky.wait, sky.open] = shut ? [FAR_SKY.again, 0, open] : [0, FAR_SKY.wait, open];
   } else if (open > sky.open + 0.06) sky.shut = 0;
   // THE CELLS, read off the grid: what is behind, dimmed; the storm's ink over it, in steps, so a cell changes only as a step is crossed.

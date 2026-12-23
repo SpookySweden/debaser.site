@@ -28,6 +28,7 @@ const OUT = path.join(B.ROOT, 'Temp/storm-inside/out', flag('copy', 'tree'), 'ba
 const need = (f) => require(path.join(OUT, `${f}.js`));
 const I = need('starfieldplus/inside');
 I.INSIDE.on = !argv.includes('--off');
+if (flag('soft') && I.SOFT) Object.assign(I.SOFT, JSON.parse(flag('soft')));
 // (The keeper of time in the code stands: neither run sheds any of its work.)
 need('starfieldplus/grand').CARE.now = () => 0;
 const spent = {};
