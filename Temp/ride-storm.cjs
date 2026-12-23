@@ -37,7 +37,17 @@ const places = which === 'gas' ? [[3, 0, 1], [3, 0, 2], [3, 0, 3], [1, 0, 1], [1
     break;
   }
   if (name === null) { console.log('RED no storm could be ridden'); process.exit(1); }
-  for (let k = 1; k <= 16; k += 1) { await page.waitForTimeout(1500); await page.screenshot({ path: `Temp/shots/ride-${which}-${String(k).padStart(2, '0')}.png` }); }
-  console.log(`RODE ${name}: ${await page.evaluate(() => window.__drawn)} pictures drawn, still riding ${(await page.$('[data-storm-riding]')) !== null}, ${errors.length} errors ${errors.slice(0, 3).join(' | ').slice(0, 300)}`);
+  // (A storm may be over before you are down in it: then the next one is ridden, from as near as you have come.)
+  let rides = 1;
+  for (let k = 1; k <= 28; k += 1) {
+    if ((await page.$('[data-storm-riding]')) === null) for (const tag of await page.$$('[data-storm-tag]')) {
+      if (/IS OVER/.test(await tag.textContent().catch(() => 'IS OVER'))) continue;
+      name = await tag.getAttribute('data-storm-tag');
+      await tag.click({ force: true, timeout: 2000 }).catch(() => {});
+      rides += 1;
+      break;
+    }
+    await page.waitForTimeout(1500); await page.screenshot({ path: `Temp/shots/ride-${which}-${String(k).padStart(2, '0')}.png` }); }
+  console.log(`RODE ${rides} storms, the last ${name}: ${await page.evaluate(() => window.__drawn)} pictures drawn, still riding ${(await page.$('[data-storm-riding]')) !== null}, ${errors.length} errors ${errors.slice(0, 3).join(' | ').slice(0, 300)}`);
   await browser.close(); process.exit(errors.length ? 1 : 0);
 })().catch((e) => { console.log('RED ' + e.stack); process.exit(1); });
