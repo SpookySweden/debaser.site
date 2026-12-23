@@ -104,6 +104,22 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 
 A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
 
+## A hand on a world
+
+`starfieldplus/terrain/hand/` (2026-12-23; `docs/lanes/hand-on-a-world/`). One switch: `HAND.on` in `switch.ts`; off, none of it is downloaded. The rest of OMEGA knows only `door.ts`.
+
+| File | What it does |
+|---|---|
+| `places.ts`, `ground.ts` | the level 11 tiles as 16 x 16 places, who lies beside whom over a cube's edge; a tile as whole amounts before any hand |
+| `land.ts`, `step.ts` | the tiles awake, the book of every amount, sleeping and waking; one step |
+| `water.ts`, `slides.ts`, `lava.ts`, `fire.ts`, `weather.ts`, `heat.ts` | the laws, one file each |
+| `hands.ts` | the eight hands |
+| `look.ts` (the helper's side), `shown.ts` (the picture's) | the difference from the untouched ground, made calm, and laid on the picture's tiles (`Tile.bare` what a tile was baked as, `Tile.changed` how often) |
+| `helper.ts`, `hand.worker.ts`, `hand-boot.ts` | the helper thread, 90 steps a second |
+| `sky.ts`, `pick.ts` | the ring, the drops, the place under the pointer |
+
+Its keys: `components/backdrops/HandStrip.tsx`. Its proof: `node Temp/check-omega-hand.cjs` (`--plants` for the faults); in a browser `Temp/hand/browser.cjs`.
+
 ## The hot soup (3:00 to 4:58 of the hour)
 
 | File | What it does |

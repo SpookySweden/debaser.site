@@ -24,7 +24,7 @@ function mark(p) {
   const x = W / 2 + ((d[0] * b.rx + d[1] * b.ry + d[2] * b.rz) / f / k) * (H / 2), y = H / 2 + ((d[0] * b.dx + d[1] * b.dy + d[2] * b.dz) / f / k) * (H / 2), r = Math.max(14, (0.0085 / f / k) * (H / 2)), many = Math.round(r * 1.1);
   for (let n = 0; n < many; n += 1) { const cx = Math.round(x + Math.cos((n / many) * 6.2832) * r), cy = Math.round(y + Math.sin((n / many) * 6.2832) * r * 0.8); for (let v = 0; v < 2; v += 1) for (let u = 0; u < 2; u += 1) if (cx + u >= 0 && cx + u < W && cy + v >= 0 && cy + v < H) S.px[(cy + v) * W + cx + u] = 0xffffffff; }
 }
-const words = (s) => (s < 7 ? 'DOWN TO A RIVER' : s >= 58 ? s >= 66 ? 'HIGHER STILL, 1.05 RADII: IT IS THERE' : 'THE LAKE FROM ABOVE, IN THE RING' : DOES.find(([a, b]) => s >= a && s < b)?.[3] ?? '');
+const words = (s) => (s < 7 ? 'DOWN TO A RIVER' : s >= 58 ? s >= 66 ? 'HIGHER STILL: NOW A WIDE PLACE IN THE RIVER' : 'THE LAKE FROM ABOVE, IN THE RING' : DOES.find(([a, b]) => s >= a && s < b)?.[3] ?? '');
 const label = async (text) => (text === '' ? null : sharp({ create: { width: 1920, height: 70, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: Buffer.from(`<svg width="1920" height="70"><rect x="24" y="8" width="${text.length * 21 + 32}" height="54" fill="#000"/><text x="40" y="47" fill="#fff" font-size="35" font-weight="600" font-family="monospace">${text}</text></svg>`), left: 0, top: 0 }]).raw().toBuffer());
 (async () => {
   const stills = opt('stills', ''); if (stills !== '') fs.mkdirSync(stills, { recursive: true });

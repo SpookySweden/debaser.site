@@ -28,7 +28,7 @@ const PLANTS = {
   'lost-drop': ['totals', ['hand/water.ts', '          L.gone.water += f >> 6;', '']],
   'not-woken': ['sleep', ['hand/water.ts', 'if (stirs !== 0 && canMove(L, b)) {', 'if (stirs !== 0 && canMove(L, b) && (L.key[b] & 1) === 0) {']],
   'dry-side': ['river', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = state[mate[slot * 4 + (k >> 4)]] === AWAKE ? w : 0;\n    FACE[to] = rimFace[from] - (state[mate[slot * 4 + (k >> 4)]] === AWAKE ? 0 : w);'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest, state, mate } = L;']],
-  'no-current': ['dam', ['hand/water.ts', 's < crest[j]) more += BRINGS;', 's < crest[j]) more += 0;']],
+  'no-current': ['dam', ['hand/water.ts', 's < crest[j] + PRESSES) more = BRINGS;', 's < crest[j] + PRESSES) more = 0;']],
   'edge-wall': ['edge', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = colour[slot * 4 + (k >> 4)] > 1 ? 0 : w;\n    FACE[to] = colour[slot * 4 + (k >> 4)] > 1 ? 1e6 : rimFace[from];'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest, colour } = L;']],
   'other-sum': ['border', ['hand/water.ts', 'const s = Math.floor((ss * go) / w);', 'const s = Math.floor(ss * go * (1 / w));']],
   'no-limit': ['crowd', ['hand/hands.ts', '!L.slotOf.has(tile.key) && !hasRoom(L)', 'false']],
