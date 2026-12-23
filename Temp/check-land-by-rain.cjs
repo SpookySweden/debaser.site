@@ -238,7 +238,7 @@ const CLAIMS = {
     const draw = () => { const ts = G.makeTerrainState(); G.terrainDraw(ts, w, new Uint32Array(64 * 64), 64, 64, view); }; draw(); assert.equal(asked, 0, 'OFF: a world drawn with the switch off asked for land');
     L.switch.GROWN.rain = true; draw(); L.switch.GROWN.rain = false; assert.equal(asked, 1, 'OFF: with the switch on it asks');
     const seen = new Set(); const go = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"](\.[^'"]+)['"]/gm)) { const b = path.resolve(path.dirname(f), m[1]); const c = [`${b}.ts`, `${b}.tsx`, path.join(b, 'index.ts'), b].find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); if (c) go(c); } };
-    go(path.join(ROOT, 'app/layout.tsx')); go(path.join(ROOT, 'app/BackdropThreads.tsx')); go(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts')); const held = [...seen].filter((f) => f.startsWith(GROWN + path.sep)).map((f) => path.basename(f));
+    go(path.join(ROOT, 'app/layout.tsx')); go(path.join(ROOT, 'app/BackdropThreads.tsx')); go(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts')); const held = [...seen].filter((f) => f.startsWith(GROWN + path.sep)).map((f) => path.basename(f)).filter((n) => !['life.ts', 'water.ts'].includes(n)); // (Those two are WHO LIVES WHERE's, which has a switch of its own.)
     assert.ok(seen.size > 100); assert.deepEqual(held, ['switch.ts'], `OFF: the pages' own code holds ${held}`); say('OFF', `off, nothing is asked for; of its files the pages' code (${seen.size} files) holds the switch alone`);
   },
 };
