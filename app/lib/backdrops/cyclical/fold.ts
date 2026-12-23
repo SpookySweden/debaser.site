@@ -51,6 +51,8 @@ export const FOLD = {
   tenth: 0.1,
   /** The wanted sweeps, in turns (20.9 T2). */
   turns: { least: 0.5, most: 1.5, stream: 1 },
+  /** The most of its turning (turns over the span) a grain carries far out; one swinging close by its heart at the hand-over turns faster, and loses the rest within a third of `spend` radians. */
+  whirl: { most: 8, spend: 1.5 },
   /** How near its own heart a grain may swing: this share of the lesser of its start and home distances (20.9 T1). */
   swingFloor: 0.5,
   /** A kept grain's height is this many times its dealt height; a grain dealt flat gets a height by seed within `flat` R. */
@@ -444,7 +446,12 @@ function windInto(rem: Remnant, f: number, disc: 0 | 1, grain: number): void {
   let d0 = a1 - a0;
   d0 -= TAU * Math.round(d0 / TAU);
   const sweep = sweepOf(kind, d0, va, span, rem.discs[disc].turn);
-  const a = herm(a0, va * span, a0 + sweep, 0, s);
+  // Its turning falls as it goes out (it would else be whipped round at the rate it had beside the heart): what is over `whirl.most` is spent at once.
+  const m0 = va * span;
+  const over = m0 - Math.max(-FOLD.whirl.most * TAU, Math.min(FOLD.whirl.most * TAU, m0));
+  const spend = over === 0 ? 1 : Math.min(1, FOLD.whirl.spend / Math.abs(over));
+  const spent = (over * spend) / 3;
+  const a = herm(a0, m0 - over, a0 + sweep - spent, 0, s) + spent * (1 - Math.pow(1 - Math.min(1, s / spend), 3));
   const r = distanceAt(r0, r1, vr * span, tau, s);
   const y = herm(y0, vy * span, HOME[1], 0, s);
   if (!stream) LIGHT = light0 + (1 - light0) * Math.pow(ease(s), FOLD.lightLate);

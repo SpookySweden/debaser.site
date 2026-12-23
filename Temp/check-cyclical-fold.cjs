@@ -19,6 +19,7 @@
  *   6. ARMS: KEPT 0.8's host grains at 1 show the arms, 0.1's none (ARMS_HIGH, ARMS_LOW times an even disc's share).
  *   7. NO JOLT: in the world (the hearts' own path included) every grain's speed just before and just after the join, the meeting, the breath's
  *      turn, the event's end and `fEnd` is the same, and at a true 60 frames a second of HOME's eight minutes no step is over 0.06 R (one pair of frames in 41).
+ *   8. NO WHIP: every grain close by its heart and fast at the join keeps under 0.06 R a frame to the meeting (all of them, no sample).
  *   Also: the short form has one shell and no stream; a tearing is refused with its named error; each grain's home and start take at most
  *   36 bytes; a lone read before `fold` is untouched. Printed: the least distance from the OTHER heart before `meet`, the fastest inward
  *   speed, the shortest swing, an unequal pair's figures.
@@ -614,5 +615,28 @@ assert.ok(WITH.rem.stream[0].count > 0 && WITH.rem.stream[1].count > 0, 'a disc 
     if (Math.hypot(w[0] + hv[0], w[1] + hv[1], w[2] + hv[2]) < Math.hypot(w[0], w[1], w[2])) nearer += 1;
   }
   say(`UNEQUAL pair (visitor at half the radius and a third of the mass): ${(100 * nearer / n).toFixed(1)}% of the visitor's grains are nearer the host's heart than their own at the hand-over; the stream takes ${(100 * ctx.rem.stream[1].count / GRAINS[1].n).toFixed(1)}% of them`);
+}
+// ---- 8. NO WHIP: the grains that swing close by their heart at the join (2026-12-22, GALAXIES MEET: a sample had missed them) ----
+{
+  let worst = 0; let who = ''; let n = 0;
+  for (const [name, ctx, frames] of [['SHORT', SHORT, 14400], ['BOTH WITH', WITH, 28800]]) {
+    const meet = ctx.sw.moments.meet;
+    const p = [0, 0, 0]; const q = [0, 0, 0]; const st = new Float64Array(8);
+    for (const d of [0, 1]) for (let g = 0; g < ctx.grains[d].n; g += 1) {
+      F.startOf(ctx.rem, d, g, st);
+      if (Math.hypot(st[0], st[2]) > 0.16 * R || Math.hypot(st[3], st[5]) < 2 * circleSpeed(ctx)) continue;
+      n += 1;
+      grainAt(ctx, d, g, ctx.fold, p);
+      for (let k = 1; ctx.fold + k / 1920 <= meet; k += 1) {
+        grainAt(ctx, d, g, ctx.fold + k / 1920, q);
+        const s = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / R / (frames / 1920);
+        if (s > worst) { worst = s; who = `${name} disc ${d} grain ${g}`; }
+        p[0] = q[0]; p[1] = q[1]; p[2] = q[2];
+      }
+    }
+  }
+  assert.ok(n > 20, `8 NO WHIP: there are such grains (${n})`);
+  assert.ok(worst < 0.06, `8 NO WHIP: no grain that swung close by its heart moves over 0.06 R a frame (${worst.toFixed(3)}, ${who})`);
+  say(`8 NO WHIP: ${n} grains that swung close by their heart, at most ${worst.toFixed(3)} R a frame (${who})`);
 }
 say('check-cyclical-fold: ok');
