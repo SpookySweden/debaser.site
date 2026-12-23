@@ -159,7 +159,10 @@ function landed(q: Float64Array, fp: number): number {
   if (wet > 0.35) h = Math.min(h, heightOn(face, a, b, Math.max(fp, 6e-5)));
   // (How near water is, in one smooth reading: asked in jumps, walls and woods came and went along every shore as posts.)
   readOn(face, a, b, 7e-4);
-  const shore = Math.max(R.wet, wet);
+  const broad = R.wet;
+  // (A pond is narrower than those samples stand apart: asked once more, nearer.)
+  readOn(face, a, b, 2.6e-4);
+  const shore = Math.max(broad, R.wet, wet);
   AT.h = h;
   if (h <= 0) {
     AT.falls = 0;
