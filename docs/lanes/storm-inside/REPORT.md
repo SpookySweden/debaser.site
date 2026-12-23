@@ -37,12 +37,13 @@ Rain and flashes aside, the share of the picture that changes from one to the ne
 | a giant | 0.1% (the most 1.5%) | 0.4% (the most 1.6%) |
 
 ## Proof
-- `Temp/check-omega-inside-storm.cjs`: 83 claims, green on this branch, and on a throwaway merge with `claude/ground-and-clouds` with its new ground on. (That merge has a conflict in `draw-gas.ts`; it is that branch's own with `main`, not this one's.)
+- `Temp/check-omega-inside-storm.cjs`: 83 claims, green on `main`'s new ground both switched off (as it landed) and on.
 - `node Temp/storm-inside/prove.cjs`: 21 faults put in on purpose, each seen red.
 - A fresh review found four faults that had to be mended. All four are. Three have a claim in the check; the fourth (the slow glow, seen from orbit) was mended and has none. The mended code was not reviewed a second time.
 - `npm run verify`: green. `same-sky.cjs` against `main`: 1,604 pictures in 27 scenes, all the same (STARFIELDPLUS, and OMEGA with the switch off).
 - `check-cyclical-storms.cjs` with the switch **on** (in a copy): all 113 green, so ESC, TIME, BACKWARDS, EDIT, rings and names hold inside a storm too.
-- `npm run checks:changed`: 125 of 130 green. The five red ones are red on plain `main` too, run on the same machine with the same words: `check-floating-player`, `check-owed-renders`, `check-starfieldplus-descent`, `check-starfieldplus-grand`, and the time limit of `check-starfieldplus`.
+- `npm run checks:changed`: 125 of 130 green, on the commit before the last merge of `main`. After it: `verify`, `same-sky`, the storms checks and this lane's own again, all green; the other checks not again.
+  The five red ones are red on plain `main` too, run on the same machine with the same words: `check-floating-player`, `check-owed-renders`, `check-starfieldplus-descent`, `check-starfieldplus-grand`, and the time limit of `check-starfieldplus`.
 
 ## Not proved, and small things left
 - **Speed is not judged here.** To time on the laptop, 600 x 323, switch on against off: (1) galaxy 23, sun 1, planet 4 (ocean), its strongest storm ridden from 15 seconds in, once down low; the pictures of a near flash over land are the dearest; (2) galaxy 3, sun 0, planet 1 (giant), the same.
