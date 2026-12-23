@@ -116,6 +116,8 @@ export interface LandMind {
   low: number;
   fear: number;
   taught: number;
+  base: number; // (what `lesson` was before that, and how bad the times were: one winter teaches once, by the worst of it)
+  bad: number;
   goes: number; // mornings running that more has pulled it down the road than held it here
   stays: boolean; // (told already why it stays)
   outside: number; // it said it would live by no store here, up to then (world time)
@@ -337,7 +339,7 @@ export class Farming implements LandBrain {
     const m = this.data.mind;
     const between = ([a, b]: [number, number]) => a + (b - a) * rng.next();
     const farmed = grown && rng.next() < m.farmed;
-    return { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, winter: grown ? between(m.winter) : 0, lean: 0, days: 0, saw: new Map(), fruit: 0, fruits: 0, bush: null, asked: new Map(), cold: null, colder: { days: 0, gave: 0 }, lesson: 1, low: 1, fear: 0, taught: -Infinity, goes: 0, stays: false, outside: -Infinity };
+    return { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, winter: grown ? between(m.winter) : 0, lean: 0, days: 0, saw: new Map(), fruit: 0, fruits: 0, bush: null, asked: new Map(), cold: null, colder: { days: 0, gave: 0 }, lesson: 1, low: 1, fear: 0, taught: this.day, base: 1, bad: 0, goes: 0, stays: false, outside: -Infinity };
   }
 
   knows(npc: Npc): boolean {
@@ -779,9 +781,13 @@ export class Farming implements LandBrain {
   private taught(npc: Npc, mine: LandMind, hard: boolean): void {
     const was = mine.lesson;
     const [starved, feared] = [clamp01(1 - 2 * mine.low), mine.fear / 2];
-    const bad = hard ? Math.max(starved, feared) : 0;
+    const same = hard && mine.bad > 0 && this.day - mine.taught <= 180; // (the same hard times, come back after a few good weeks)
+    const bad = hard ? Math.max(starved, feared, same ? mine.bad : 0) : 0;
     const { forgets } = this.data.mind;
-    mine.lesson = bad > 0 ? was * (1 + bad) : (1 + (was - 1) * (1 - forgets)) * (1 - forgets * (1 - mine.dread));
+    if (hard && bad <= 0 && this.day - mine.taught <= 180) return;
+    if (!same) mine.base = was;
+    mine.bad = bad;
+    mine.lesson = bad > 0 ? mine.base * (1 + bad) : (1 + (was - 1) * (1 - forgets)) * (1 - forgets * (1 - mine.dread));
     [mine.low, mine.fear, mine.taught] = [1, 0, this.day];
     if (!can(npc, 'fend') || Math.abs(mine.lesson - was) < 0.1) return;
     this.causes?.event('lesson', npc.id, bad <= 0 ? 'AN EASY WINTER' : starved >= feared ? 'WENT HUNGRY' : 'FEARED TO GO HUNGRY', { detail: { was: Math.round(was * 100), now: Math.round(mine.lesson * 100), plans: Math.round(this.dreads(npc)) } });
@@ -803,7 +809,7 @@ export class Farming implements LandBrain {
     const pull: [string, number][] = [['HAD NOBODY LEFT', this.hooks.alone(npc)], ['THE BREAD WOULD NOT LAST', (1 - lasts) * Math.max(m.dread, 1 - heartOf(npc))]];
     const hold: [string, number][] = [[`THE GRAVE OF ${grave?.name ?? ''}`, grave?.hold ?? 0], ['A FIELD SOWN', sown ? this.trust(npc) : 0], ['BREAD TO STAY FOR', lasts * m.dread], ['DREADS THE ROAD', m.dread * ((l?.thin ?? 0) >= 0.5 ? 1 : 0.5)]];
     const all = (parts: [string, number][]) => parts.reduce((a, [, n]) => a + n, 0);
-    return { pull, hold, much: all(pull) - all(hold) };
+    return { pull, hold, much: all(pull) - all(hold) - this.data.join.yesFrom }; // (nobody leaves home over a trifle)
   }
 
   // Whoever is left alone here, and two with nothing in store: only they could shut the door behind them.
@@ -900,6 +906,7 @@ export class Farming implements LandBrain {
   settles(npcs: Npc[], c: Caller, v: Verdict | null): void {
     const [npc] = npcs;
     npc.land = c.land;
+    npc.land.taught = this.day; // (whatever the winters were where they come from, they weren't here for them)
     npc.sack = null;
     const host = v ? this.storeOf(v.by) : null;
     const { sack } = c;
@@ -1040,12 +1047,15 @@ export class Farming implements LandBrain {
     if (!by) return null;
     const alone = this.hooks.alone(by);
     let said: Verdict | null = null;
+    const tried = new Set<Offer>();
     for (const offers of c ? this.offers(by, c) : [[]]) {
       const food = c ? { food: c.sack.grain + c.sack.dried, seed: c.sack.seed, outside: offers.includes('outside') } : {};
       const lasts = this.lasts(by, c ? c.hands + c.kids : 1, false, food);
       said = { by, lasts, offers, alone, ...this.weigh(by, c ? this.sees(by, c, offers) : [], lasts, 1 + (c?.kids ?? 0), this.staysFor(by)) };
       if (said.yes) break;
+      for (const o of offers) tried.add(o);
     }
+    if (said && !said.yes) said.offers = [...tried];
     this.hooks.spoke(by);
     return said;
   }
