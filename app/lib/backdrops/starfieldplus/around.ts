@@ -15,7 +15,7 @@
  * those in front after. Only cells; and only in so many colours (`ink`).
  */
 import { mix } from '../engine';
-import { arc, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
+import { arc, clearWithin, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
 import { onPage } from './on-page';
@@ -245,13 +245,17 @@ function stroke(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
 }
 const toneOf = (table: Uint32Array, light: number): number => table[light <= 0 ? 0 : light >= 1 ? TONES : Math.round(light * TONES)];
 
-/** This picture's hole is so far off the screen that neither what is bent round it nor a second picture close in to it is on it: past this cosine from straight ahead (-2: not so). */
+/** Past this cosine from straight ahead a thing is off the screen, bent or not; `beside`: and so is the hole, with whatever is seen close in to it. */
 let aside = -2;
+let beside = false;
+/** ...and all that is within so many radii of it is off the screen (`clearWithin`). */
+let clear = 0;
 /** So many cells past the screen's edge a thing may stand and still put a cell on it (`body`, `stroke`'s start). */
 const EDGE = 12;
 /** `place`, for a thing nobody asks after where it is off the screen: what lies behind such a hole, and out of sight, is not bent. */
-function placeSeen(camera: Camera, w: number, h: number, p: number, q: number, n: number): boolean {
-  if (aside > -2) {
+function placeSeen(camera: Camera, w: number, h: number, p: number, q: number, n: number, twice: boolean): boolean {
+  // (One with a second picture close in to the hole, `body`'s: only where that is off the screen too.)
+  if (!twice || beside) {
     const [x, y, z] = [p * PX + q * QX + n * NX, q * QY + n * NY, p * PZ + q * QZ + n * NZ];
     if (x * grand.ex + y * grand.ey + z * grand.ez > 0) {
       const [vx, vy, vz] = [grand.ex * grand.far + x, grand.ey * grand.far + y, grand.ez * grand.far + z];
@@ -323,7 +327,7 @@ function streamed(pixels: Uint32Array, look: AroundLook, w: number, h: number, w
   const x = (g.at + clock / IN_TIME) % 1;
   along(way, x, g.aside, g.over);
   const r = at3.r;
-  if (!placeSeen(camera, w, h, at3.p, at3.q, at3.n)) return;
+  if (!placeSeen(camera, w, h, at3.p, at3.q, at3.n, false)) return;
   inFront = put.past <= 0;
   // (None of it still out of the disc's plane across the dark itself.)
   if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) return;
@@ -344,9 +348,10 @@ function streamed(pixels: Uint32Array, look: AroundLook, w: number, h: number, w
 function crowded(pixels: Uint32Array, look: AroundLook, w: number, h: number, j: number, dark: number): void {
   const { camera, clock, black } = look;
   const s = star[j];
+  if (s.off * 1.001 < clear) return;
   const turn = s.at + clock * s.pace;
   const [c, n] = [Math.cos(turn) * s.off, Math.sin(turn) * s.off];
-  if (!placeSeen(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n)) return;
+  if (!placeSeen(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n, s.light > 0.5)) return;
   inFront = put.past <= 0;
   // (Few of them across the dark itself.)
   if (inFront && (j & 3) !== 0 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) return;
@@ -369,7 +374,9 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   if (ink !== undefined) for (const table of [hot, gold, pale, ...streamInk, ...skyInk]) for (const c of table) ink.add(c).add(onPage(c));
   const far = grand.far;
   const wide = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(w / 2 + EDGE, h / 2 + EDGE) / camera.focal) + grand.ring + 0.01));
-  aside = grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz < wide ? wide : -2;
+  aside = wide;
+  beside = grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz < wide;
+  clear = clearWithin(camera, w, h, 60);
   // Seen from far off it is all a few cells: fewer of them do.
   const detail = look.share ?? 1;
   const share = part * Math.min(1, 26 / far) * detail;
@@ -398,6 +405,7 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   const streaks = Math.round(STREAKS * near * share);
   for (let j = 0; j < streaks; j += 1) {
     const s = streak[j];
+    if (s.off * 1.1 < clear) continue;
     let turn = s.at + clock * s.pace;
     let [x0, y0, was] = [0, 0, 0];
     const table = s.warm < 0.75 ? hot : s.warm < 0.9 ? gold : streamInk[j % 3];

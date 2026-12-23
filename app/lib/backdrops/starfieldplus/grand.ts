@@ -283,6 +283,16 @@ export function setGrand(camera: Camera, x: number, y: number, z: number, size: 
 /** The cosine of how far from the hole a thing may truly lie and still have a twin (`twinOf`). */
 export const twinWithin = (): number => 1 - (imageS[0] * 2.2 + 0.03) ** 2 / 2 - 1e-6;
 
+/**
+ * Of what lies round the hole `setGrand` took: all that is nearer to it than this many of its own radii is off the screen, by
+ * `spills` cells and more, bent or not (0: none can be said to be). By how far the hole itself is aside, or behind.
+ */
+export function clearWithin(camera: Camera, w: number, h: number, spills: number): number {
+  const off = Math.acos(Math.max(-1, Math.min(1, grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz)));
+  const room = off - Math.atan(Math.hypot(w / 2 + spills, h / 2 + spills) / camera.focal) - grand.ring - 0.02;
+  return room <= 0 ? 0 : grand.far * Math.sin(Math.min(Math.PI / 2, room));
+}
+
 /** Everything there is round a hole, its streams and the suns pulled apart with it (`./around.ts`), lies within so many of its own radii. */
 const ALL_WITHIN = 120;
 /** How many cells past the screen's edge a thing may stand and still draw a cell on it (an arc, a stroke, a small hole's least size). */
@@ -905,6 +915,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     tapeN = 0;
   }
   tapeAt = 0;
+  // (Behind you or well aside, not a line of sight on the screen comes near its disc: `grandReach`'s measure of it.)
+  if (clearWithin(camera, w, h, 24) > DISC_OUT * 1.12 + 1) return;
   const reach = grandReach(focal);
   const whole = reach === Infinity || !grand.front;
   const x0 = whole ? 0 : Math.max(0, Math.floor(grand.hx - reach));
