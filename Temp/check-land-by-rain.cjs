@@ -50,7 +50,7 @@ const PLANTS = [
   { red: 'RIVERS', what: "no water let in", at: [['grown/doors.ts', 'inflow[d.at] += water / cell;', '']] },
   { red: 'DOWN', what: 'beds left as the soil left them', at: [['grown/pieces.ts', '  downhill(way, g);\n', '']] },
   { red: 'DOORS', what: 'the rim left open beside a door', at: [['grown/doors.ts', 'const SHUT = 6', 'const SHUT = -1'], ['grown/doors.ts', 'const SHUT_SMALL = 1', 'const SHUT_SMALL = -1']] },
-  { red: 'COAST', what: 'the coarse coast blown up', at: [['grown/rough.ts', 'if (near >= COAST[l])', 'if (near >= 0)']] },
+  { red: 'COAST', what: 'the finer coast wherever the coarse land has got to', at: [['grown/rough.ts', '(own <= 0 ? Math.min(to, own) : Math.max(to, DRY)) - g', 'to - g']] },
   { red: 'KINDS', what: 'ice worlds grown too', at: [['grown/pieces.ts', "'temperate', 'ocean', 'desert'", "'temperate', 'ocean', 'desert', 'ice'"]] },
   { red: 'DROP', what: 'a piece let go is finished all the same', at: [['grown/helper.ts', 'if (doing !== null && doing.id === msg.id) doing = null;', '']] },
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
@@ -86,10 +86,10 @@ const CLAIMS = {
     assert.deepEqual(now, PRINTS, 'SAME: the fingerprints written down'); say('SAME', `three worlds, asked for in two orders: ${Object.values(now).map((v) => v.join(' ')).join(' | ')}`);
   },
   BROWSER(L, plants) {
-    // Every function whose last digit a browser may choose, one step up or down by its own number.
+    // Every function whose last digit a browser may choose, up or down by its own number: by a thousand steps and not one, so that these few pieces stand for many worlds.
     const other = Object.create(Math); for (const k of Object.getOwnPropertyNames(Math)) other[k] = Math[k];
     const f = new Float64Array(1), b = new BigInt64Array(f.buffer); let moved = 0;
-    for (const k of ['pow', 'exp', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'log', 'log2', 'log10', 'hypot', 'cbrt']) other[k] = (...a) => { f[0] = Math[k](...a); if (f[0] !== 0 && f[0] !== 1 && Number.isFinite(f[0])) { b[0] += (b[0] & 4n) === 0n ? 1n : -1n; moved += 1; } return f[0]; };
+    for (const k of ['pow', 'exp', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'log', 'log2', 'log10', 'hypot', 'cbrt']) other[k] = (...a) => { f[0] = Math[k](...a); if (f[0] !== 0 && f[0] !== 1 && Number.isFinite(f[0])) { b[0] += (b[0] & 4n) === 0n ? 1000n : -1000n; moved += 1; } return f[0]; };
     const O = load({ plants, math: other });
     for (const [kind, nth] of [['temperate', 11], ['desert', 1]]) {
       const a = worldLand(L, worldOf(L, kind, nth)), z = worldLand(O, worldOf(O, kind, nth)); const [q] = spots(L, a, 1);
@@ -99,7 +99,7 @@ const CLAIMS = {
     assert.ok(moved > 1000, 'BROWSER: the other browser is another');
     const LAND = ['grid', 'way', 'rain', 'beds', 'doors', 'coarse', 'rough', 'lines', 'ball', 'pieces'];
     for (const n of LAND) { const text = fs.readFileSync(path.join(GROWN, `${n}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); const bad = [...text.matchAll(/Math\.(\w+)/g)].map((m) => m[1]).filter((m) => !['floor', 'ceil', 'round', 'sqrt', 'min', 'max', 'abs', 'imul', 'SQRT2'].includes(m)); assert.deepEqual(bad, [], `BROWSER: ${n}.ts uses ${bad}`); assert.ok(!text.includes('**') && !text.includes('Math.random') && !/\bstream\(/.test(text), `BROWSER: ${n}.ts: a power, or a draw`); }
-    say('BROWSER', `the same land with ${moved} last digits moved; ${LAND.length} files of laws use only + - * /, floor and sqrt`);
+    say('BROWSER', `the same land with ${moved} last digits moved a thousandfold; ${LAND.length} files of laws use only + - * /, floor and sqrt`);
   },
   CHOICE(L, plants) {
     // Ground in flat steps with drowned hollows: ties everywhere. The eight ways looked at in another order.

@@ -3,7 +3,7 @@
  * the picture will read (`ask.ts`). Loaded only once `GROWN.rain` is on (`switch.ts`, `boot.ts`).
  *
  * How land and tiles share the two helpers: every tile is asked for as before and nothing waits for land; a helper has at most two pieces, and grows in slices of
- * a few milliseconds with the tiles that have come in baked between them (`helper.ts`). So a tile waits one slice at the most, and land takes what is left.
+ * a few milliseconds with the tiles that have come in baked between them (`helper.ts`). So a tile waits one slice at the most where it comes alone, and where many wait in a row land has one slice after every third.
  */
 import { bakeHand, facePoint } from '../tiles';
 import type { World } from '../planet';
@@ -21,6 +21,7 @@ const OUT_MOST = 2;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down. */
 export const ROUND = [0, 0.2, 0.1, 0.03];
 export const HIGH = [0, 1.2, 0.25, 0.05];
+const WIDER = 1.5;
 /** The coming place and height are where the camera would be in so long (seconds) if it went on as it does. */
 const AHEAD = 1.4;
 /** A place is wanted again only so often (milliseconds): the helpers' answers ask on by themselves. */
@@ -28,7 +29,7 @@ const LOOK_MS = 60;
 
 type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; failed: boolean; /** What is wanted now, coarse first and nearest first. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
+type Kept = { land: Land; w: World; failed: boolean; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -53,8 +54,8 @@ const apart = (name: number, at: readonly number[]): number => {
   return x * x + y * y + z * z;
 };
 
-/** The pieces wanted at a place from so high, its parents among them: coarse first, then the nearest. */
-export function wantedAt(at: readonly [number, number, number], high: number): number[] {
+/** The pieces wanted at a place from so high, its parents among them: coarse first, then the nearest. `round`: so much wider all round. */
+export function wantedAt(at: readonly [number, number, number], high: number, round = 1): number[] {
   const el = Math.sqrt(at[0] * at[0] + at[2] * at[2]) || 1;
   const e = [at[2] / el, 0, -at[0] / el];
   const n = [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]];
@@ -62,7 +63,7 @@ export function wantedAt(at: readonly [number, number, number], high: number): n
   for (let l = 1; l <= 3; l += 1) {
     if (high > HIGH[l]) break;
     // (Every piece that has a say anywhere in that round, its joints among them: asked at places closer together than two blends are wide.)
-    const r = ROUND[l];
+    const r = ROUND[l] * round;
     const step = Math.min(r / 2, (0.3 / ACROSS[l]));
     const many = Math.ceil(r / step);
     for (let v = -many; v <= many; v += 1) {
@@ -138,7 +139,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     };
     const free = (): Helper | undefined => [...helpers].filter((h) => h.bound === k.w && h.out < OUT_MOST).sort((a, b) => a.out - b.out)[0];
     if (k.land.world === null) {
-      const h = free();
+      // (By the last of them: the first has the world's rivers to work out at that very time.)
+      const h = [...helpers].filter((o) => o.bound === k.w).pop();
       if (h !== undefined && !out.has(-1)) send(h, -1);
       return;
     }
@@ -207,7 +209,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       k.asked = t;
       k.was = { ...at, t };
       if (k.failed) return;
-      // Where it will be if it goes on so: the place by its last way over the ground, the height by the share it lost.
+      // Where it will be if it goes on so: the height by the share of it that it lost since the last look, the place by its way over the ground.
       let high = at.high;
       let [x, y, z] = [at.x, at.y, at.z];
       if (was !== null && t - was.t < 500) {
@@ -215,13 +217,17 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         const kept = at.high / Math.max(1e-9, was.high);
         if (kept < 1) {
           high = at.high * kept ** steps;
-          const move = Math.min(steps, 0.5 / Math.max(1e-9, Math.sqrt((at.x - was.x) ** 2 + (at.y - was.y) ** 2 + (at.z - was.z) ** 2)));
+          // (Over the ground it goes slower as it comes lower, as it does on the screen: what is left of its way is the last step's, each next one less by the same share.)
+          const move = Math.min((kept * (1 - kept ** steps)) / (1 - kept), 0.5 / Math.max(1e-9, Math.sqrt((at.x - was.x) ** 2 + (at.y - was.y) ** 2 + (at.z - was.z) ** 2)));
           [x, y, z] = [at.x + (at.x - was.x) * move, at.y + (at.y - was.y) * move, at.z + (at.z - was.z) * move];
         }
       }
       const l = Math.sqrt(x * x + y * y + z * z);
       k.at = [x / l, y / l, z / l];
-      k.want = wantedAt(k.at, high);
+      const first = wantedAt(k.at, high);
+      const known = new Set(first);
+      // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
+      k.want = [...first, ...wantedAt(k.at, high, WIDER).filter((n) => !known.has(n))];
       const wanted = new Set(k.want);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
       const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n));

@@ -164,10 +164,14 @@ const makeWork = (): Work => {
 const HALF = N / 2 + 1;
 const WIDE = N / EVERY + 1;
 
+const PARENTS = new Map<number, readonly number[]>();
+const NONE: readonly number[] = [];
 /** The pieces of the fineness before that a piece is made from: every one that has a say anywhere in it or its margin. */
-export function parentsOf(name: number): number[] {
+export function parentsOf(name: number): readonly number[] {
+  const had = PARENTS.get(name);
+  if (had !== undefined) return had;
   const { l, f, a0, b0, side } = whereIs(name);
-  if (l < 2) return [];
+  if (l < 2) return NONE;
   const found = new Set<number>();
   const P = new Float64Array(3);
   // (Every place where a joint can be crossed is met at this step: it is under half a blend of the parent's.)
@@ -178,7 +182,10 @@ export function parentsOf(name: number): number[] {
       for (let k = 0; k < n; k += 1) found.add(WHO.name[k]);
     }
   }
-  return [...found];
+  if (PARENTS.size > 2000) PARENTS.clear();
+  const all = [...found];
+  PARENTS.set(name, all);
+  return all;
 }
 
 /** A piece grown (its parents first, if they are not kept): it is put in `land.kept` by its last step and not before. */

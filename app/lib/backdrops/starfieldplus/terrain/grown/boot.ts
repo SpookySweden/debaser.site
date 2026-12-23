@@ -16,5 +16,5 @@ if (typeof Worker !== 'undefined') {
     bake: () => hand.tap(new Worker(new URL('./land.worker.ts', import.meta.url))),
   });
   landHand.see = hand.see;
+  landHand.landOf = hand.landOf;
 }
-export const landOf = hand.landOf;

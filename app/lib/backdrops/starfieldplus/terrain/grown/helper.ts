@@ -22,6 +22,8 @@ export type FromLand =
 
 /** A slice of growing, at the most (milliseconds; a step already begun is ended: up to about a dozen on a laptop). */
 export const SLICE_MS = 5;
+/** Where tiles are waiting in a row, so many are baked between two slices. */
+export const TILES_A_SLICE = 3;
 
 type Post = (msg: unknown, transfer: Transferable[]) => void;
 
@@ -33,9 +35,11 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   let jobs: { id: number; name: number }[] = [];
   let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece>; ms: number } | null = null;
   let going = false;
+  let tiles = 0;
 
-  const slice = (): void => {
-    going = false;
+  const slice = (between = false): void => {
+    tiles = 0;
+    if (!between) going = false;
     if (doing === null) {
       const job = jobs.shift();
       if (job === undefined || land === null) return;
@@ -65,7 +69,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   const go = (): void => {
     if (going || (doing === null && jobs.length === 0)) return;
     going = true;
-    later(slice);
+    later(() => slice());
   };
 
   return (msg) => {
@@ -90,6 +94,9 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
       }
       const out = bake(msg);
       if (out !== null) post(out.reply, out.transfer);
+      // (Many tiles come in at once: land has a slice after every few of them, or a long fall would leave it nothing.)
+      if (msg.type === 'job') tiles += 1;
+      if (tiles >= TILES_A_SLICE && going) slice(true);
     }
   };
 }
