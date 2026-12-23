@@ -1,5 +1,5 @@
 /**
- * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Fifteen claims, each with a fault
+ * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Sixteen claims, each with a fault
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
@@ -16,6 +16,7 @@
  *   DROP      a piece let go half way leaves nothing, says nothing, and grows the same again afterwards
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
  *   WANT      coarse before fine, a child only once its parents are in, no more than two a helper; what is no longer wanted is let go
+ *   FALL      from orbit REGION is grown already; in a fall one helper alone grows, one piece at a time, with a rest after each, and nothing it will not see
  *   LIMIT     kept land stays under its limit in number and in bytes, the farthest going first
  *   ASK       a place answers with the finest land that is in, the coarser where it is not, the whole world's always; from one fineness to the next without a jump
  *   OFF       shipped off; off, a drawn world asks for nothing, and the pages' own code holds none of it but the switch
@@ -56,6 +57,7 @@ const PLANTS = [
   { red: 'DROP', what: 'a piece let go is finished all the same', at: [['grown/helper.ts', 'if (doing !== null && doing.id === msg.id) doing = null;', '']] },
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
   { red: 'WANT', what: 'a child asked for before its parents', at: [['grown/live.ts', 'if (parents.some((p) => !k.land.kept.has(p))) continue;', '']] },
+  { red: 'FALL', what: 'both helpers at work in a fall', at: [['grown/live.ts', 'k.falling = kept < 1 - FALLS;', '']] },
   { red: 'LIMIT', what: 'nothing ever let go', at: [['grown/live.ts', 'if (over <= 0) break;', 'break;']] },
   { red: 'ASK', what: 'one fineness for another at a stroke', at: [['grown/ask.ts', 'const t = l < want || l === 0 ? 1 : 1 - (l - want);', 'const t = 1;']] },
   { red: 'OFF', what: 'called whatever the switch says', at: [['globe.ts', 'if (GROWN.rain && ', 'if (']] },
@@ -166,6 +168,7 @@ const CLAIMS = {
     assert.ok(steps >= 25, `SHARE: a piece is ${steps} steps`); assert.ok(slices >= 6 && most <= 9, `SHARE: ${slices} slices, up to ${most} looks at the clock in one: tiles wait behind a whole piece`); assert.equal(order.filter((o) => o === 'done').length, slices, 'SHARE: a tile baked before every slice'); say('SHARE', `a piece is ${steps} steps (the longest ${longest.toFixed(0)} ms here), ${slices} slices, a tile baked before each`);
   },
   async WANT(L) { await handed(L, 'WANT'); },
+  async FALL(L) { await handed(L, 'FALL'); },
   async LIMIT(L) { await handed(L, 'LIMIT'); },
   ASK(L) {
     const w = worldOf(L, 'temperate', 11); const land = worldLand(L, w); const { ask, ball } = L; const [q] = spots(L, land, 1); const { PLACE } = ask; const S = ball.SIZE;
@@ -201,6 +204,11 @@ async function handed(L, claim) {
   const answer = (h) => { const j = h.todo.shift(); if (j === undefined) return; h.raw.onmessage({ data: j.name < 0 ? { type: 'land-world', id: j.id, world, ms: 1 } : { type: 'land-piece', id: j.id, piece: { name: j.name }, ms: 1 } }); };
   const at = (a, high) => { t += 100; hand.see(w, wt, { x: Math.cos(a), y: 0.1, z: Math.sin(a), high }); take(); };
   const rest = () => { for (let k = 0; k < 400 && helpers.some((h) => h.todo.length > 0); k += 1) { for (const h of helpers) answer(h); take(); assert.ok(helpers.every((h) => h.todo.length <= 2), 'WANT: more than two out with a helper'); } };
+  if (claim === 'FALL') {
+    at(0, 3); rest(); for (let k = 0; k < 40; k += 1) { at(0, 3); rest(); } const before = sent.filter((n) => n >= 0); assert.ok(before.length >= 4 && before.every((n) => ball.whereIs(n).l === 1), 'FALL: REGION, and only REGION, grown from orbit'); sent.length = 0;
+    let high = 3, most = 0, done = -Infinity; while (high > 0.014) { high *= 0.95; const had = sent.length; at(0, high); if (sent.length > had) assert.ok(t - done >= live.REST_MS, 'FALL: no rest between two pieces'); const out = helpers.reduce((n, h) => n + h.todo.length, 0); most = Math.max(most, out); assert.ok(out <= 1, `FALL: ${out} pieces out in a fall`); for (const h of helpers) if (h.todo.length > 0) { answer(h); done = t; } take(); assert.ok(helpers.every((h) => h.todo.length === 0), 'FALL: no rest between two pieces'); }
+    const inFall = [...sent]; const l = Math.hypot(1, 0.1); const seen = new Set(live.wantedAt([1 / l, 0.1 / l, 0], 0.001)); assert.ok(inFall.length > 5 && inFall.every((n) => seen.has(n)), 'FALL: a piece that will not be seen'); at(0, high); at(0, high); const after = helpers.filter((h) => h.todo.length > 0).length; assert.equal(after, 2, 'FALL: at rest, both helpers go on'); say('FALL', `${before.length} REGION from orbit; ${inFall.length} pieces in the fall, never more than ${most} out; both helpers again once it is over`); return;
+  }
   at(0, 0.014); assert.deepEqual(sent, [-1], 'WANT: the whole world first, by one helper'); rest(); const kept = hand.landOf(w).kept;
   const names = sent.slice(1); const levels = names.map((n) => ball.whereIs(n).l); const by = [1, 2, 3].map((l) => levels.filter((v) => v === l).length); assert.ok(by.every((v) => v > 0)); const want = live.wantedAt([Math.cos(0) / Math.hypot(1, 0.1), 0.1 / Math.hypot(1, 0.1), 0], 0.014); assert.ok(want.every((n) => kept.has(n)), 'WANT: all that was wanted is in');
   if (claim === 'WANT') {

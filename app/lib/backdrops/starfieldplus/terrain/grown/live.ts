@@ -2,6 +2,10 @@
  * THE PAGE'S SIDE OF THE GROWN LAND: which pieces are wanted as the camera comes down, which helper grows which, what is kept. It draws nothing: `landOf` is what
  * the picture will read (`ask.ts`). Loaded only once `GROWN.rain` is on (`switch.ts`, `boot.ts`).
  *
+ * WHEN it grows: a second thread at work slows the page's own by about a third on Luke's laptop, whatever it does (measured 2026-12-23), so land grown in a fall is paid
+ * for by the picture. As much as can be is done before it: the whole world's land from the first picture of a world, REGION under the camera while one only looks at it from
+ * orbit. In the fall itself one helper grows, a piece at a time with a rest after each, and only what will be seen; all else once the camera has come to rest.
+ *
  * How land and tiles share the two helpers: every tile is asked for as before and nothing waits for land; a helper has at most two pieces, and grows in slices of
  * a few milliseconds with the tiles that have come in baked between them (`helper.ts`). So a tile waits one slice at the most where it comes alone, and where many wait in a row land has one slice after every third.
  */
@@ -20,8 +24,11 @@ const WORLDS_MOST = 2;
 const OUT_MOST = 2;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down. */
 export const ROUND = [0, 0.2, 0.1, 0.03];
-export const HIGH = [0, 1.2, 0.25, 0.05];
+export const HIGH = [0, 8, 0.25, 0.05];
 const WIDER = 1.5;
+/** A camera that loses this share of its height between two looks is falling. The one helper that grows then rests so long after each piece (milliseconds). */
+const FALLS = 0.01;
+export const REST_MS = 40;
 /** The coming place and height are where the camera would be in so long (seconds) if it went on as it does. */
 const AHEAD = 1.4;
 /** A place is wanted again only so often (milliseconds): the helpers' answers ask on by themselves. */
@@ -29,7 +36,7 @@ const LOOK_MS = 60;
 
 type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; failed: boolean; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
+type Kept = { land: Land; w: World; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -137,10 +144,12 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       told.sent += 1;
       told.out = jobs.size;
     };
-    const free = (): Helper | undefined => [...helpers].filter((h) => h.bound === k.w && h.out < OUT_MOST).sort((a, b) => a.out - b.out)[0];
+    const bound = [...helpers].filter((h) => h.bound === k.w);
+    // (In a fall the last of them alone, one piece at a time: the first has more of the tiles.)
+    const free = (): Helper | undefined => (k.falling ? bound.slice(-1).filter((h) => told.out === 0 && now() >= k.rest) : bound.filter((h) => h.out < OUT_MOST).sort((a, b) => a.out - b.out))[0];
     if (k.land.world === null) {
       // (By the last of them: the first has the world's rivers to work out at that very time.)
-      const h = [...helpers].filter((o) => o.bound === k.w).pop();
+      const h = bound.at(-1);
       if (h !== undefined && !out.has(-1)) send(h, -1);
       return;
     }
@@ -183,13 +192,14 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       h.has.add(msg.piece.name);
       limit(k);
     }
+    k.rest = now() + REST_MS;
     give(k);
   };
 
   const landFor = (w: World): Kept => {
     let k = lands.get(w);
     if (k === undefined) {
-      k = { land: makeLand(w), w, failed: false, want: [], at: [1, 0, 0], asked: -Infinity, was: null };
+      k = { land: makeLand(w), w, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null };
       if (lands.size >= WORLDS_MOST) lands.delete(lands.keys().next().value as World);
     } else lands.delete(w);
     // (The one looked at last is the last in the row.)
@@ -212,10 +222,12 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       if (k.failed) return;
       // Where it will be if it goes on so: the height by the share of it that it lost since the last look, the place by its way over the ground.
       let high = at.high;
+      k.falling = false;
       let [x, y, z] = [at.x, at.y, at.z];
       if (was !== null && t > was.t && t - was.t < 500) {
         const steps = (AHEAD * 1000) / (t - was.t);
         const kept = at.high / Math.max(1e-9, was.high);
+        k.falling = kept < 1 - FALLS;
         if (kept < 1) {
           high = at.high * kept ** steps;
           // (Over the ground it goes slower as it comes lower, as it does on the screen: what is left of its way is the last step's, each next one less by the same share.)
@@ -228,7 +240,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       const first = wantedAt(k.at, high);
       const known = new Set(first);
       // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
-      k.want = [...first, ...wantedAt(k.at, high, WIDER).filter((n) => !known.has(n))];
+      k.want = k.falling ? first : [...first, ...wantedAt(k.at, high, WIDER).filter((n) => !known.has(n))];
       const wanted = new Set(k.want);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
       const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n));

@@ -1,13 +1,13 @@
 // FOR THE LAPTOP, alone: a fall to a world's ground in 2 and in 3 seconds with the page drawing every picture and the two helpers at work, land growing beside the tiles,
-// against `main`:   node Temp/land-by-rain/laptop.cjs [origin/main, or a folder] [--rounds 2] [--seconds 2,3]     (about a minute and a half)
-// Every fall is a process of its own, turn about, never two at once: his picture's size (480 x 270 cells), sixty pictures a second, the site's own drawing (terrainDraw), its
+// against `main`:   node Temp/land-by-rain/laptop.cjs [origin/main, or a folder] [--rounds 2] [--seconds 2,3]     (two minutes)
+// Every fall is a process of its own, turn about, never two at once, three kinds: as it really works; the same with the helpers growing nothing (silent); and `main`: his picture's size (480 x 270 cells), sixty pictures a second, the site's own drawing (terrainDraw), its
 // tiles and two helper threads. It tells when REGION, COUNTRY and VALLEY are whole (seconds from touching the ground: under 0 is before it), when the last tile is in, and what a
 // picture took: the middle one, the slow ones (one in twenty is slower) and the slowest. No browser: what the browser adds is the same on both sides.
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { execFileSync, spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..', '..'); const value = (n, or) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : or);
 const W = 480, H = 270, FROM = 4, TO = 1.014, BEFORE = 2.5, AFTER = 2;
 
-async function one(tree, grown, seconds) {
+async function one(tree, grown, seconds, silent) {
   const D = require(path.join(tree, 'Temp', 'terrain-bake2', 'drive.cjs')); const { T, TL, B } = D; const [w] = D.worldsOf(['temperate'], 1); const g = D.SPOTS.range;
   // (The camera's whole way down, worked out before the clock starts: over the place it comes down to, and a little back from it at the last, as the tilt has it.)
   const STEPS = 160; const n = g.heading, nl = Math.hypot(...n); const way = Array.from({ length: STEPS + 1 }, (_, k) => {
@@ -17,7 +17,9 @@ async function one(tree, grown, seconds) {
   });
   const own = []; let hand = null, Live = null, Ball = null; const Shim = grown ? require('./shim.cjs').makeShim() : require(path.join(tree, 'Temp', 'terrain-bake2', 'shim.cjs')).makeShim();
   if (grown) { const of = (f) => D.load(path.join(tree, 'app/lib/backdrops/starfieldplus/terrain/grown', `${f}.ts`)); Live = of('live'); Ball = of('ball'); hand = Live.makeLandHand(); const S = of('switch'); S.GROWN.rain = true; S.landHand.see = (...a) => { const f = performance.now(); hand.see(...a); own.push(performance.now() - f); }; }
-  const pool = B.createBakePool(() => (hand === null ? new Shim() : hand.tap(new Shim())), { idleMs: 60_000 }); TL.bakeHand.start = () => pool;
+  // (SILENT: all of it but the growing: what is asked of a helper never comes to it, once the whole world's land is in.)
+  const quiet = (worker) => { const post = worker.postMessage.bind(worker); worker.postMessage = (m, x) => { if (m.type !== 'land-grow' || m.name < 0) post(m, x); }; return worker; };
+  const pool = B.createBakePool(() => (hand === null ? new Shim() : hand.tap(silent ? quiet(new Shim()) : new Shim())), { idleMs: 60_000 }); TL.bakeHand.start = () => pool;
   const ts = T.makeTerrainState(); const px = new Uint32Array(W * H); const took = { far: [], fall: [], down: [] }; let worldIn = null, tilesIn = null; const whole = [null, null, null, null]; let end = null;
   const t0 = performance.now(); let next = t0;
   for (;;) {
@@ -32,16 +34,17 @@ async function one(tree, grown, seconds) {
   pool.end(); console.log(`GOT ${JSON.stringify({ worldIn, whole: whole.slice(1), tilesIn, far: told(took.far), fall: told(took.fall), down: told(took.down), own: told(own.length > 0 ? own : [0]), land: hand?.told ?? null })}`); process.exit(0);
 }
 
-if (process.argv.includes('--one')) one(value('--one'), process.argv.includes('--grown'), +value('--seconds')).catch((e) => { console.error(e); process.exit(1); });
+if (process.argv.includes('--one')) one(value('--one'), process.argv.includes('--grown'), +value('--seconds'), process.argv.includes('--silent')).catch((e) => { console.error(e); process.exit(1); });
 else {
   const main = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'origin/main'; const rounds = +value('--rounds', 2); let tree = main, tmp = null;
   if (!fs.existsSync(path.join(main, 'app', 'lib'))) { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'land-main-')); execFileSync('git', ['archive', '-o', path.join(tmp, 'a.tar'), main, 'app/lib', 'Temp/terrain-bake2'], { cwd: ROOT }); execFileSync('tar', ['-xf', 'a.tar'], { cwd: tmp }); tree = tmp; }
-  const run = (where, grown, seconds) => { const r = spawnSync(process.execPath, [__filename, '--one', path.resolve(where), '--seconds', String(seconds), ...(grown ? ['--grown'] : [])], { encoding: 'utf8', env: { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') } }); const line = r.stdout.split('\n').find((l) => l.startsWith('GOT ')); if (!line) throw new Error(r.stderr || r.stdout); return JSON.parse(line.slice(4)); };
+  const run = (where, grown, seconds, silent = false) => { const r = spawnSync(process.execPath, [__filename, '--one', path.resolve(where), '--seconds', String(seconds), ...(grown ? ['--grown'] : []), ...(silent ? ['--silent'] : [])], { encoding: 'utf8', env: { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') } }); const line = r.stdout.split('\n').find((l) => l.startsWith('GOT ')); if (!line) throw new Error(r.stderr || r.stdout); return JSON.parse(line.slice(4)); };
   const med = (v) => (v.some((x) => x === null) ? null : [...v].sort((a, b) => a - b)[v.length >> 1]); const s = (v) => (v === null ? 'not in time' : `${v.toFixed(2)} s`); const ms = (v) => v.toFixed(1).padStart(5);
   for (const seconds of value('--seconds', '2,3').split(',').map(Number)) {
-    const land = [], was = []; for (let k = 0; k < rounds; k += 1) for (const grown of k % 2 === 0 ? [false, true] : [true, false]) (grown ? land : was).push(run(grown ? ROOT : tree, grown, seconds));
+    const land = [], was = [], still = []; const kinds = [() => was.push(run(tree, false, seconds)), () => land.push(run(ROOT, true, seconds)), () => still.push(run(ROOT, true, seconds, true))];
+    for (let k = 0; k < rounds; k += 1) for (const go of k % 2 === 0 ? kinds : [...kinds].reverse()) go();
     console.log(`\nDOWN IN ${seconds} s (${rounds} falls each). WORLD in ${s(med(land.map((r) => r.worldIn)))} from the first picture; from touching the ground: ${['REGION', 'COUNTRY', 'VALLEY'].map((n, l) => `${n} whole ${s(med(land.map((r) => r.whole[l])))}`).join(', ')}; the last tile ${s(med(land.map((r) => r.tilesIn)))} (main ${s(med(was.map((r) => r.tilesIn)))}); ${med(land.map((r) => r.land.ms / Math.max(1, r.land.grown))).toFixed(0)} ms a piece, ${med(land.map((r) => r.land.dropped))} let go; its own share of a picture: the middle ${med(land.map((r) => r.own.middle)).toFixed(2)} ms, the slowest ${med(land.map((r) => r.own.slowest)).toFixed(1)}`);
-    for (const [part, name] of [['far', 'before it, from orbit'], ['fall', 'coming down'], ['down', 'on the ground']]) console.log(`  a picture ${name.padEnd(22)} middle ${ms(med(land.map((r) => r[part].middle)))} ms (main ${ms(med(was.map((r) => r[part].middle)))})   slow ${ms(med(land.map((r) => r[part].slow)))} (${ms(med(was.map((r) => r[part].slow)))})   slowest ${ms(med(land.map((r) => r[part].slowest)))} (${ms(med(was.map((r) => r[part].slowest)))})`);
+    for (const [part, name] of [['far', 'before it, from orbit'], ['fall', 'coming down'], ['down', 'on the ground']]) { const of = (v) => ['middle', 'slow', 'slowest'].map((q) => ms(med(v.map((r) => r[part][q])))).join(' '); console.log(`  a picture ${name.padEnd(22)} middle, slow, slowest (ms):  as it works ${of(land)}   helpers silent ${of(still)}   main ${of(was)}`); }
   }
   if (tmp !== null) fs.rmSync(tmp, { recursive: true, force: true });
 }
