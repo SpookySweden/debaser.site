@@ -36,7 +36,7 @@ Rolling out, it brightens again in the same place. No ring round the star. `befo
 
 ## Proof
 - `npm run verify`: passed on the merged code.
-- The laws check on the merged code: 726 cells, one red that was not on its list, `0.3/burning/gulf/still` (paused, what still moves): 0.629 % of the cells, at most 0.5 allowed.
+- The laws check on the merged code: 726 cells, 709 hold, 17 red and known, none unlisted. One of the 17 is new on the list: `0.3/burning/gulf/still` (paused, what still moves): 0.629 % of the cells, at most 0.5 allowed.
   `main` measures 0.500, on the very line. Every cell that moves, before and after, lies in the same two patches: near wisps coming in by the viewer's own clock while time stands
   (`wisps.ts`, not this lane's). The gas behind them is brighter now, so more of them count. **Put on the known list for somebody to take, not mended.** Before the merge: none new.
 - `checks:changed`: 141 checks. Nine were red the first time:
