@@ -17,7 +17,11 @@ import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
+import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
+import { cradleOf, drawEnds, drawShining, drawSwollen } from './draw-ends';
+import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
+import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
 import {
   LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
@@ -28,7 +32,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, holeTime, simTime, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
@@ -227,6 +231,15 @@ export function hearAir(f: AddBodies, n: number): void {
   takeHeard(state);
 }
 
+const PARTNER = { x: 0, y: 0, z: 0 };
+/** Where sun `k`'s near partner is from it on the picture (radians; NaN: it has none). */
+function towardPartner(state: StarState, k: number, camera: Camera): number {
+  const close = companionsOf(state.systems[k])?.find((c) => c.role === 'close');
+  if (close === undefined) return Number.NaN;
+  placeOnOrbit(close.orbit, simTime(state), PARTNER);
+  const { x, y, z } = PARTNER;
+  return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
+}
 /** What it is like inside a storm in the picture being drawn (`inside.ts`): null where none was looked through. */
 const feltNow: { is: Felt | null; of: StarState | null; at: number } = { is: null, of: null, at: NaN };
 /** ...and only of this sky's picture now: seen as WEIGHT (`../seeing/weigh.ts`) nothing is drawn, and what was last felt is no longer so. */
@@ -294,6 +307,7 @@ export function drawBodies(f: AddBodies) {
     }
   };
   // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
+  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, f.clouded === true, still);
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
@@ -335,8 +349,33 @@ export function drawBodies(f: AddBodies) {
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
-        const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
+        const lived = s.which[n] >= 0 ? sunHere(state, s.which[n]) : null;
+        // (It is a while between the two: the sun it was shows through, less and less.)
+        const swells = lived === null || lived.state === 'shining' || lived.size <= 1.08 || r < 2.5 ? 0 : lived.state === 'ember' ? Number(lived.size > 1.5) : Math.min(1, (lived.size - 1.08) / 1.6);
+        const swollen = () => {
+          if (lived === null) return;
+          // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
+          const k = s.which[n];
+          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera), camera, swells);
+          // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
+          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
+        };
+        if (swells >= 1) {
+          swollen();
+          return;
+        }
+        const burning: { heat: number; radius: number; mass: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
+        // SUNS LIVE AND DIE: in its long quiet life it is a hot, fine-grained ball (`quiet.ts`), and so is a partner beside it, by its own weight; newly lit, what it was born in is still round it.
+        const mate = s.which[n] < 0 ? (-s.which[n] - 1) >> 2 : -1;
+        const shining = mate < 0 ? lived : sunHere(state, mate);
+        const cradled = mate < 0 && lived !== null && lived.clears > 0.01;
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'back', s.which[n] === visiting);
+        if (shining !== null && state.features.omega && r >= 2.5) {
+          const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
+          const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
+          drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
+          if (glow > 0) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);
+        } else if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) {
           // (Smaller than a cell it hides nothing: it adds its light to what shines behind it.)
@@ -344,12 +383,14 @@ export function drawBodies(f: AddBodies) {
           dot(pixels, w, h, x, y, 1, x >= 0 && x < w && y >= 0 && y < h ? laidOn(pixels[y * w + x], s.colour[n]) : s.colour[n]);
         }
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'front', s.which[n] === visiting);
+        if (swells > 0) swollen();
       };
       const part = entry === null ? 1 : rippleOf(entry, state.clock);
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
       else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
-      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24 && !((sunHere(state, s.system[n])?.size ?? 1) > 1.5)) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 4) {
@@ -408,7 +449,7 @@ export function drawBodies(f: AddBodies) {
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
     // TWO SUNS: its other sun's light too, in that sun's own colour, close up and from low over its clouds; and the day there is by whichever is higher.
-    const second = twoAt(n, (heat) => sunColour(heat, (heat * 7.3) % 1, s.system[n]));
+    const second = twoAt(n, (heat) => sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]));
     const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
     const low = deck === NO_DECK || frame === undefined ? null : { two: second, colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day, clock: airClock(state), pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
@@ -442,11 +483,11 @@ export function drawBodies(f: AddBodies) {
           frame,
           colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
           ...(terraHere && terrainNow !== null ? nightsOf(terrainNow.face) : {}),
-          sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
+          sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(heatSeen(state, s.system[n], system.heat), (system.heat * 7.3) % 1, s.system[n])),
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),
@@ -475,7 +516,7 @@ export function drawBodies(f: AddBodies) {
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], second);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
-      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
+      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(heatSeen(state, s.system[n], state.systems[s.system[n]].heat), (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
       // (And its other sun's along the edge that one lights; not on ground the terrain draws, which that sun does not light yet.)
       if (blooming && close && world === null && r >= 3 && second !== undefined) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, second.x, second.y, second.z, mix(black, second.ink, second.lit2));
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
