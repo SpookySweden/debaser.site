@@ -23,7 +23,7 @@ Three ways were drawn side by side (`flat-none-maze-spots.png`: none | maze, rea
 - The pattern comes in at tiles 7 deep, where a band is three samples wide.
 
 ## The proof
-`Temp/check-thirst.cjs`: 13 claims in about a minute, 12 planted faults, each seen red.
+`Temp/check-thirst.cjs`: 12 claims in about a minute, 12 planted faults, each seen red.
 
 | Claim | Found |
 |---|---|
@@ -42,7 +42,16 @@ Three ways were drawn side by side (`flat-none-maze-spots.png`: none | maze, rea
 **One line of the brief is not met to the letter.** In a slow drag 1.29% of the ground changes a picture, 1.19% without it (wanted: no more). Away from edges it is no more (0.73%, 0.74%). The rest is on edges: there are more of them, and green against sand shows where grass against wood shared one ink. Nothing blinks. The fall in 4 s: 4.42%, 4.41% without.
 
 - **Switch off:** the base branch, sample for sample (416,160 on eight worlds: kinds, heights, slopes). With it on no height moves.
-@@REST@@
+- **`same-sky.cjs` against `main` (8e606066):** 26 of 27 scenes the same, picture for picture, STARFIELDPLUS among them. The 27th, `edit`, can't be judged: it stops with the same error on `main` against itself.
+- **Who lives where's own check with this on** (`THIRST=1`): all its claims hold. `check-terrain-readable` with both on (`GROWN=1 THIRST=1`): all hold.
+- **A fresh clone of the pushed branch:** both checks and all 12 plants, as above.
+- **A build with both switches on,** in that clone and by hand, as `switch-on.cjs` runs only on GitHub: it builds, all 866 built files read as JavaScript, the page starts and draws its sky, no error. Then off again: the switches were never put on in this branch.
+- **The laws check, in real browsers:** @@LAWS@@
+- `npm run verify` passes (a fresh clone wants `npx next typegen` first).
+- **The 148 checks this change can reach:** 142 green, one not judged (`check-build-trace`, it wanted a build), five red, none of them this change's:
+  - `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand`: red with the same words on `main` here.
+  - `check-starfieldplus`: speed limits this machine misses, 5 times of 5 on `main` as well, by as much.
+  - `check-cyclical`: a speed limit missed while other work ran; green three times when run by itself through the runner, red once run directly.
 
 ## What it costs
 Asked only in the belt. This cloud machine only, a pointer and not the laptop's truth:
