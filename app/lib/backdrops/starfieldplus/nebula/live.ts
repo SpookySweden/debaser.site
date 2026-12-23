@@ -49,8 +49,8 @@ export type Stood = {
   /** How much of it is there yet, 0 to 1 (left out: all): a dead sun's, coming in as the ring its end drew goes out. Its light and what it hides alike. */
   readonly shown?: number;
 };
-/** What a galaxy has standing now, at `f` of the cycle (null: not known yet); asked for every picture (`cyclical/nebula-hookup.ts` hands it in). */
-export type Source = (helper: Helper) => { readonly f: number; readonly clouds: readonly Stood[] } | null;
+/** What a galaxy has standing now, at `f` of the cycle (null: not known yet); asked for every picture, with the camera it is drawn with (`cyclical/nebula-hookup.ts` hands it in). */
+export type Source = (helper: Helper, camera: Camera) => { readonly f: number; readonly clouds: readonly Stood[] } | null;
 const SOURCES = new WeakMap<object, Source>();
 export const standNebulae = (sky: object, source: Source): void => void SOURCES.set(sky, source);
 
@@ -344,7 +344,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const dt = Math.max(0, Math.min(0.1, how.now - held.at));
   held.at = how.now;
   held.dusty = [];
-  const standing = source(thread);
+  const standing = source(thread, camera);
   if (standing === null) return true;
   const tick = standing.f * TICKS;
   if (dt > 0) {

@@ -12,8 +12,6 @@ import { fieldFor, type Field } from './field';
 import { STEPS, livesOf } from './book';
 import type { Fate } from './fate';
 import { standInGas, type Gas } from './gas-there';
-import { galaxyCameraOf } from '../starfieldplus/whereabouts';
-import { newCamera } from '../starfieldplus/universe';
 import { BIRTH, FROM_AFAR, seenOf, standingAt, type Nebula, type Standing } from './nebula-deal';
 import { gasByBook } from './purse';
 import { standInLives, type Lives } from './sun-lives';
@@ -77,8 +75,7 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: F
   let asked = false;
   let stand: { n: Nebula; making: Stood['making']; made: string; name: string; per: number }[] = [];
   let at = Number.NaN;
-  const eye = newCamera();
-  standNebulae(sky, (helper) => {
+  standNebulae(sky, (helper, eye) => {
     if (all === null) {
       if (!asked) {
         asked = true;
@@ -102,7 +99,7 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: F
       });
     }
     const { how } = sky.sb;
-    galaxyCameraOf(sky, eye);
+    // (`eye`: the camera of this very picture. Never asked of the sky here: while it draws, that one is the galaxy's already, and would be brought to the galaxy's numbers twice.)
     const offOf = (n: Nebula): number => Math.hypot(n.x - eye.x, n.y - eye.y, n.z - eye.z) / n.size;
     // (One you are inside of that shows nothing from there is none to work out.)
     return { f: mine.f, clouds: stand.filter(({ n }) => FROM_AFAR[n.kind] === undefined || offOf(n) > 1).map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind !== 'dark' && n.kind !== 'reflection', ...(FROM_AFAR[n.kind] === undefined ? {} : { shown: seenOf(n.kind, (n.age / per + (mine.f - at)) * STEPS, offOf(n)) }), on: n.suns.map((k) => crowdAt(n, k) || emberAt(n, k) || (!gone(sky.sb, k) && how[k] !== DWARF && (told === undefined || told.book.born[k] <= mine.f * STEPS))) })) };
