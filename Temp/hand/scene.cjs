@@ -17,7 +17,7 @@ function open({ kind = 'temperate', nth = 3, plants = [], W = 480, H = 270, whit
   const palette = bench.paletteOf(L, white), focal = Math.max(W, H) * 0.55, fov = Math.atan(H / 2 / focal), px = new Uint32Array(W * H);
   const pick = (l, at) => palette[l[Math.min(l.length - 1, Math.floor(at * l.length))]] ?? 0xffffffff;
   const basis = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 };
-  const S = { L, H: H1, w, net, land, eye, shown, ts, W, H1, px, clock: 1000, sun: [0, 1, 0], cam: null, fov };
+  const S = { dir: path.join(TERRAIN, 'hand'), L, H: H1, w, net, land, eye, shown, ts, W, H1, px, clock: 1000, sun: [0, 1, 0], cam: null, fov };
   S.look = (g, t, away) => { S.cam = L.T.makeCamera(...g, ...t, away, 0.003); S.cam.idle = -1e9; for (let k = 0; k < 90; k += 1) L.T.cameraStep(S.cam, 1 / 60, fov); };
   S.tell = (all = false) => { H1.look.looks(land, eye, list, all); };
   S.run = (n, each) => { for (let k = 0; k < n; k += 1) { each?.(k); H1.step.step(land); if (k % 3 === 2) { S.tell(); if (list.length > 400) S.settleList(); } } };
@@ -27,6 +27,8 @@ function open({ kind = 'temperate', nth = 3, plants = [], W = 480, H = 270, whit
     L.T.cameraBasis(S.cam, basis); px.fill(0);
     return L.T.terrainDraw(ts, w, px, W, H, { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: S.sun[0], ly: S.sun[1], lz: S.sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, L.systems[system].planets[planet].tone % 1), sun: pick(L.dyes.SUN_HEAT, L.systems[system].heat), airHeight: body.air, palette, clock: S.clock, airClock: S.air ?? S.clock, manmade: false, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: 0, weather: null });
   };
+  /** The tool's own ring and drops over the picture just drawn. */
+  S.overlay = (door) => { L.T.cameraBasis(S.cam, basis); const seen = [...ts.seen.values()][0]; if (door.draw !== null && L.T.awayOf(S.cam) < 1.05 && seen) door.draw(px, W, H, { tiles: seen.tiles, basis, fovHalf: fov, frame: ts.frame, clock: S.clock, palette }); };
   /** The place under a cell of the picture: { key, x, y }, or null for the sky. */
   S.under = (cx, cy) => { L.T.cameraBasis(S.cam, basis); const out = new Float64Array(3); if (!H1.pick.pickGround([...ts.seen.values()][0].tiles, basis, fov, (cx - W / 2) / (H / 2), (cy - H / 2) / (H / 2), ts.frame, S.clock, out)) return null; H1.places.placeAt(...out); const [key, x, y] = H1.places.AT; return { key, x, y, at: [...out] }; };
   S.hand = (what, p, width = 12, take = false) => H1.hands.act(land, what, p.key, p.x, p.y, width, take);

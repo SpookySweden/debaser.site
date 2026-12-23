@@ -26,8 +26,10 @@ const AWAKE = AWAKE_;
 /** How often: every so many steps. */
 export const WATER_EVERY = 3;
 /** What a river brings a step to a place before a dam, and the most it ever brings there. */
-const BRINGS = 180;
-const BRINGS_MOST = 240000;
+const BRINGS = 90;
+const BRINGS_MOST = 120000;
+/** ...and how far its flank may be under water for the river still to press on it. */
+const PRESSES = 240;
 /** How a fall pushes (sixty-fourths a step for a whole amount), the share of a pipe's speed that rubs off, of 256, and what rubs off however slow it is: less than a
  * fall of one pushes, so that a lake comes to lie level, and enough that its last ripples end. */
 const PUSH = 16;
@@ -472,14 +474,14 @@ function brought(L: Land, i: number, w: number): number {
   const s = L.ground[i] + L.lava[i] + L.ice[i] + w;
   const was = top0[i];
   let more = 0;
-  if (s < was) more = Math.min(sea0[i] === 1 ? 512 : BRINGS * 4, was - s);
+  if (s < was) more = Math.min(512, was - s);
   else if (sea0[i] === 1) {
     if (s > was && w > 0) more = -Math.min(w, ((s - was) >> 2) + 1);
   } else if (given[i] < BRINGS_MOST && (crest[i] < was || pooled(L, i))) {
     // (A dam beside it: ground over the river's old face, on the side it runs to.)
     for (let d = 0; d < 4; d += 1) {
       const j = d === 0 ? i + 1 : d === 1 ? i - 1 : d === 2 ? i + ROW : i - ROW;
-      if (sea0[j] === 2 && top0[j] !== was && run0[j] < run0[i] && crest[j] > top0[j] && s < crest[j]) more += BRINGS;
+      if (sea0[j] === 2 && top0[j] !== was && run0[j] < run0[i] && crest[j] > top0[j] && s < crest[j] + PRESSES) more = BRINGS;
     }
     given[i] += more;
   }

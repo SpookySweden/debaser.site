@@ -44,8 +44,8 @@ export const TOLD = { awake: 0, ms: 0, t: 0 };
 function begin(): void {
   if (helper !== null) return;
   // (No threads here: it runs between the pictures, on this one.)
-  const alone = (): Helper => ({ tell: makeHand((m) => hear(m)) });
-  if (typeof Worker === 'undefined') {
+  const alone = (): Helper => ({ tell: makeHand((m) => hear(m), ownTime?.now, ownTime?.wait) });
+  if (typeof Worker === 'undefined' || ownTime !== null) {
     helper = alone();
     return;
   }
@@ -209,8 +209,13 @@ function draw(pixels: Uint32Array, w: number, h: number, view: HandView): void {
   drops = still;
 }
 
+/** A clock and a timer of somebody's own (the films': so many steps to a picture, however long one takes to draw). */
+type OwnTime = { now: () => number; wait: (f: () => void, ms: number) => void };
+let ownTime: OwnTime | null = null;
+
 /** The door opened: from here on the ground's tiles come by here. */
-export function openHand(): void {
+export function openHand(time: OwnTime | null = null): void {
+  ownTime = time;
   handDoor.act = act;
   handDoor.point = (pointer) => (tool.pointer = pointer);
   handDoor.draw = draw;
