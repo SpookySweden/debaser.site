@@ -2,13 +2,14 @@ import { ease, STILL_FROM } from './cycle';
 import { WIDTH } from './cosmology';
 import { apart, BY_EDGE, coastWay, drawnIn, shownAt } from './drawing-in';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
-import { patchRailsOf, type Cycle, type HolePlaces } from './rails';
+import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
  * THE DRAWING IN, how its edge looks (docs/lanes/drawing-in-fates/BRIEF.md, 2; the law: `drawing-in.ts`). The dark has no drawn rim: no ring,
  * no glow, no line. What the edge is coming for goes before it: a galaxy dims, cools a little, turns along the coast and is drawn out,
- * and for a moment past its date is a dotted stroke; the dust thins away. A hole the edge has reached goes with its ring, and is not
- * seen again until the end, when every hole of the cycle is back just as it always was (`BACK`): the crunch and the opening are the same.
+ * and for a moment past its date is a dotted stroke; the dust thins away. A hole the edge has reached goes with its ring, the heaviest last
+ * of all, and from POINT B nothing is left to see (`blackAt`; Luke, 2026-12-23: the holes stay gone). The crunch's own lights come up out of
+ * that black (`ENDS.rise`), and from there on every hole of the cycle is there as it always was: the crunch and the opening are the same.
  *
  * Pure: no clock, no random, nothing drawn. Everything here is nothing at all in a cycle that is not drawn in.
  */
@@ -17,8 +18,10 @@ import { patchRailsOf, type Cycle, type HolePlaces } from './rails';
 export const BAND = { lead: 0.06, after: 0.005, kind: { dwarf: 0.75, spiral: 1, giant: 1.25 } };
 /** At its date a galaxy has this much of its light, is this many of the ramp's 32 steps cooler, and this many times as long. */
 export const GOING = { light: 0.25, cooler: 3, long: 3 };
-/** How long a hole's disc and ring take to go once the edge is there, and by when every hole of the cycle is back. */
-export const JOINED = { fade: 0.01, back: 0.854 };
+/** How long a hole's disc and ring take to go once the edge is there. */
+export const JOINED = { fade: 0.01 };
+/** THE BLACK ENDING: where the crunch's lights start to come up out of the black (58:05 of the hour). Earlier: less black, but the holes read as small rings. Not under 0.96 without a film. */
+export const ENDS = { rise: 0.968 };
 
 /** A thing's lead: never from before the turn, so nothing dims while the universe still spreads. */
 const leadOf = (date: number, lead: number): number => Math.min(lead, date - WIDTH.turn);
@@ -96,10 +99,20 @@ export function goesOf(cycle: Cycle & HolePlaces): Float32Array | null {
   return goes;
 }
 
-/** How much of hole `k` is drawn at `f`, 1 to 0: all of it until the edge is there, and again from `JOINED.back` on. */
+/** How much of what is left is still to be seen at `f`, 1 to 0: it goes between the last galaxy's end and POINT B, and is back at `ENDS.rise`, for the crunch's picture. Always 1 in a cycle that is not drawn in. */
+export function leftAt(cycle: Cycle & HolePlaces, f: number): number {
+  if (f < LAST_SWALLOW || f >= ENDS.rise || goesOf(cycle) === null) return 1;
+  return 1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW));
+}
+/** Whether nothing at all is to be seen: from POINT B until the lights rise. */
+export const blackAt = (cycle: Cycle & HolePlaces, f: number): boolean => leftAt(cycle, f) === 0;
+
+/** How much of hole `k` is drawn at `f`, 1 to 0: all of it until the edge is there; the heaviest and its twins go last, with `leftAt`. */
 export function holeThere(cycle: Cycle & HolePlaces, f: number, k: number): number {
-  if (!(f > WIDTH.turn) || f >= JOINED.back) return 1;
+  if (!(f > WIDTH.turn) || f >= ENDS.rise) return 1;
   const goes = goesOf(cycle);
-  if (goes === null || f < goes[k]) return 1;
-  return Math.max(0, 1 - (f - goes[k]) / JOINED.fade, ease((f - STILL_FROM) / (JOINED.back - STILL_FROM)));
+  if (goes === null) return 1;
+  // (One the edge reached at the very last is let go by the same end.)
+  const left = leftAt(cycle, f);
+  return f < goes[k] ? left : Math.min(left, Math.max(0, 1 - (f - goes[k]) / JOINED.fade));
 }

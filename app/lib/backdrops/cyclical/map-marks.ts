@@ -7,6 +7,7 @@ import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type
 import { clickedTo } from './click-go';
 import { drawLightWay } from './light-way';
 import { shownScale as scaleAt } from './darkmatter';
+import { blackAt } from './rim-look';
 import { LETTER, wordCells, wordWidth } from './map-words';
 
 /**
@@ -163,7 +164,7 @@ export function homeEdge(state: CyclicalState, env: EngineEnv): { x: number; y: 
 
 /** The rings and the edge line over the web as drawn: one universe on the screen at full size only, as the corner's HOME is. `cell`: GRID, how many screen pixels a cell is. */
 export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell = 4): void {
-  if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1 || blackAt(state.cycle, state.rails.f)) return;
   loadVisits();
   const { w, h } = env;
   const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;

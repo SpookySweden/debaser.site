@@ -6,8 +6,8 @@
  *   4. a hole's light, pull and words go by what falls into it alone; what the edge takes adds to its weight never before it joined;
  *   5. what the edge takes stands where the web has it to its date, and its hole's dots still fall;
  *   6. nothing dims before the turn; a galaxy goes to a quarter of its light at its date and is gone a moment after; the dust to none at it;
- *   7. a hole the edge has reached goes, is quiet, and is back from 0.854; the heaviest and its twin stay;
- *   8. every picture from 51:15 to the next opening is the old one, cell for cell, by three layers, and at 46:00 it is not;
+ *   7. a hole the edge has reached goes and is quiet; the heaviest and its twin stay till the last galaxy has gone, then go too; every hole is there again from ENDS.rise (check-omega-black-ending);
+ *   8. every picture from 58:41 to the next opening is the old one, cell for cell, by three layers, and at 46:00 it is not;
  *   9. the edge is soft and no circle, at 42:00, 43:00 and 44:00 in three universes, along 72 lines: the light climbs from a tenth to nine tenths
  *      over at least 12 cells; the count of lit cells does over the nine together (three of them are 8 to 11: none is under 8); the rim's distance differs by a quarter of its mean;
  *  10. the words are true: no hole is named for what the edge takes, no crash mark, and you are put out over where your galaxy stood.
@@ -29,10 +29,10 @@ const PLANTS = {
   'what the edge takes falls into its hole': [5, 'rails.ts', 'const falls = cycle.by[i] === BY_HOLE;', 'const falls = true;'],
   'it dims before the turn': [6, 'rim-look.ts', 'Math.min(lead, date - WIDTH.turn)', 'lead'],
   'the dust goes at a stroke': [6, 'rim-look.ts', "cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ?", 'false ?'],
-  'a joined hole stays on the map': [7, 'rim-look.ts', '  if (goes === null || f < goes[k]) return 1;', '  if (goes === null || f < 1) return 1;'],
+  'a joined hole stays on the map': [7, 'rim-look.ts', '  return f < goes[k] ? left', '  return f < 1 ? left'],
   'a joined hole still flares': [7, 'hole-look.ts', '|| f >= cycle.joins[k]) return QUIET_LOOK;', ') return QUIET_LOOK;'],
   'the twin goes': [7, 'rim-look.ts', 'discAcross(mass[h]) + discAcross(mass[heaviest]) ?', '-1 ?'],
-  'the holes back late': [8, 'rim-look.ts', 'back: 0.854 }', 'back: 0.858 }'],
+  'the holes back late': [8, 'rim-look.ts', 'rise: 0.968 }', 'rise: 0.9795 }'],
   'a hole lighter in the crunch': [8, 'rails.ts', "  for (const list of lists) list.sort();", "  for (const list of lists) list.sort();\n  if (!fed && joins.some((v) => v < Infinity)) lists[lists.reduce((m, l, k) => (l.length > lists[m].length ? k : m), 0)].fill(9, 0);"],
   'a sharp rim': [9, 'rim-look.ts', 'BAND = { lead: 0.06, after: 0.005,', 'BAND = { lead: 0.0001, after: 0.00001,'],
   'a clean circle': [9, 'drawing-in.ts', 'REACH_OUT = { share: 1 }', 'REACH_OUT = { share: 0 }'],
@@ -181,9 +181,9 @@ function claims(e, only, say) {
       const mass = R.stateAt(c, 0.85).holeMass;
       const near = D.apart(coast.x[k], coast.y[k], coast.x[heaviest], coast.y[heaviest]) - (S.discOf(mass[k], 1) + S.discOf(mass[heaviest], 1));
       if (Math.abs(near) > 1e-3) claim(7, (near < 0) === (goes[k] === Infinity), `cycle ${n}: hole ${k} is ${near} from being the heaviest one's twin`);
-      const there = [joins[k] - 1e-4, joins[k] + 0.005, Math.min(0.85, joins[k] + 0.0101), 0.8521, 0.854, 0.95].map((f) => L.holeThere(c, f, k));
-      if (goes[k] === Infinity) claim(7, [0.61, 0.7, 0.8, 0.85, 0.852].every((f) => L.holeThere(c, f, k) === 1), `cycle ${n}: hole ${k} goes`);
-      else claim(7, there[0] === 1 && Math.abs(there[1] - 0.5) < 0.02 && there[2] < 0.05 && there[3] > 0.3 && there[4] === 1 && there[5] === 1, `cycle ${n}: hole ${k} is there: ${there}`);
+      const there = [joins[k] - 1e-4, joins[k] + 0.005, Math.min(0.85, joins[k] + 0.0101), 0.8521, 0.95, 0.968].map((f) => L.holeThere(c, f, k));
+      if (goes[k] === Infinity) claim(7, [0.61, 0.7, 0.8, 0.845, 0.968].every((f) => L.holeThere(c, f, k) === 1) && [0.85, 0.9, 0.967].every((f) => L.holeThere(c, f, k) === 0), `cycle ${n}: hole ${k} goes`);
+      else claim(7, there[0] === 1 && Math.abs(there[1] - 0.5) < 0.02 && there[2] < 0.05 && there[3] === 0 && there[4] === 0 && there[5] === 1, `cycle ${n}: hole ${k} is there: ${there}`);
       claim(7, k === heaviest || joins[k] > 0.69 || S.grownOf(c, 0.7, k) === (goes[k] === Infinity ? S.grownOf(c, 0.6, k) : 0), `cycle ${n}: hole ${k}'s disc at 42:00`);
     });
     void st;
@@ -212,7 +212,7 @@ function claims(e, only, say) {
   if (does(8)) {
     const { SEEING } = e.lib('seeing/layers.ts');
     let pictures = 0;
-    for (const layer of ['off', 'heat', 'weight']) for (const m of layer === 'off' ? [46, 51.255, 51.5, 53, 55.5, 58, 59.7, 60.4, 63] : [51.255, 54, 57]) {
+    for (const layer of ['off', 'heat', 'weight']) for (const m of layer === 'off' ? [46, 58.7, 58.9, 59.2, 59.5, 59.7, 59.9, 60.4, 63] : [58.7, 59, 59.5]) {
       SEEING.layer = layer;
       const [n, f] = m >= 60 ? [FROM + 1, (m - 60) / 60] : [FROM, m / 60];
       const [a, b] = [web(false, n, f, 300, 160), web(true, n, f, 300, 160)];

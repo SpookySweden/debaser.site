@@ -2,7 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
 import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
-import { dustShown } from './rim-look';
+import { dustShown, ENDS } from './rim-look';
 import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
@@ -1290,11 +1290,11 @@ function sparks(own: Spark[], pixels: Uint32Array, w: number, h: number, view: D
 export const ENDING = { from: 0.978, point: 0.9972, out: 0.9986 };
 let lastCells = new Int32Array(0);
 let lastInks = new Uint32Array(0);
-/** For a screen's cells: how the oblong is drawn round, when each sets out, its own luck in the turning. */
-let falling: { w: number; h: number; round: Float32Array; start: Float32Array; luck: Float32Array } = { w: 0, h: 0, round: new Float32Array(0), start: new Float32Array(0), luck: new Float32Array(0) };
+/** For a screen's cells: how the oblong is drawn round, when each sets out, its own luck in the turning, and its turn to come up out of the black (`ENDS.rise`). */
+let falling: { w: number; h: number; round: Float32Array; start: Float32Array; luck: Float32Array; rank: Float32Array } = { w: 0, h: 0, round: new Float32Array(0), start: new Float32Array(0), luck: new Float32Array(0), rank: new Float32Array(0) };
 function fallingOn(w: number, h: number): void {
   if (falling.w === w && falling.h === h) return;
-  falling = { w, h, round: new Float32Array(w * h), start: new Float32Array(w * h), luck: new Float32Array(w * h) };
+  falling = { w, h, round: new Float32Array(w * h), start: new Float32Array(w * h), luck: new Float32Array(w * h), rank: new Float32Array(w * h) };
   const [mx, my] = [w / 2, h / 2];
   for (let i = 0; i < w * h; i += 1) {
     const wide = (i % w) + 0.5 - mx;
@@ -1304,6 +1304,7 @@ function fallingOn(w: number, h: number): void {
     falling.round[i] = (Math.max(Math.abs(wide) / mx, Math.abs(tall) / my) * my) / r - 1;
     falling.start[i] = 0.55 * (dealt(i, 5, 5) / 4294967296) + 0.06 * (r / mx);
     falling.luck[i] = dealt(i, 6, 6) / 4294967296 - 0.5;
+    falling.rank[i] = dealt(i, 7, 7) / 4294967296;
   }
 }
 /** The fall, by how far along it a light is, in `STEPS`. */
@@ -1359,14 +1360,15 @@ let rampKept: { palette: Palette | null; tint: Collapse; ramp: Uint32Array } = {
  * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
  * as a mote in its own colours, falls into the middle, turning; the middle is a hot knot banded in the colours that have come
  * in; then one point, which holds through the black, stepping through the holes' colours, until the bounce.
+ * `rises` (a cycle that is drawn in, whose screen is black by now): from `ENDS.rise` the same lights come up one by one, each where it will set out.
  */
-export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean, small: SmallView | null = null): void {
+export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean, small: SmallView | null = null, rises = false): void {
   // The opening's picture is made through the last minutes of the zoom, a little a frame, so the turn costs nothing. Calm (SANDBOX
   // at x1000 crosses the zoom in a score of frames) makes it a frame's budget at a time, so its dispersal comes in colour too.
   if (next !== null) pourOf(next, still ? OPENING.late : OPENING.spare);
   // Reduced motion, or SANDBOX's time so fast that it would flash: no fall and no black, the zoom's picture until the new universe.
   if (still) return;
-  if (f < ENDING.from) return;
+  if (f < (rises ? ENDS.rise : ENDING.from)) return;
   const holes = next === null ? null : placesOf(next);
   // The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its
   // shades), or every old hole's own.
@@ -1424,6 +1426,12 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
     }
   }
   pixels.fill(floor);
+  if (f < ENDING.from) {
+    // The rise: a light's turn is its cell's own, so they only ever come, and all are there as the fall begins.
+    const risen = ease((f - ENDS.rise) / (ENDING.from - ENDS.rise));
+    for (let k = 0; k < n; k += 1) if (falling.rank[lastCells[k]] < risen) pixels[lastCells[k]] = lastInks[k];
+    return;
+  }
   const into = ease(p * 1.5);
   // How much a light turns, by how far out it is.
   const wound = Float32Array.from({ length: Math.ceil(mx + my) + 1 }, (_, r) => (1.5 * Math.log(1 + mx / (r + 24)) * 1024) / (Math.PI * 2));

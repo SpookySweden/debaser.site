@@ -19,14 +19,14 @@ import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots,
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
-import { bandAt, discAcross, dustShown, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
+import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
-import { behindLight, DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
+import { behindLight, DARK, drawEnding, drawUnseen, ENDING, shownScale as scaleAt } from './darkmatter';
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
@@ -2185,23 +2185,35 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
   const calm = env.still === true || speed > 100;
   if (main) driveSeen(state, cam, sigma);
+  // THE BLACK ENDING (`rim-look.ts`): from POINT B nothing is left to see; then the crunch's lights come up where they will stand as it
+  // begins, so the small universe is laid at its size of that moment. (The next opening is still made meanwhile, inside `drawEnding`.)
+  const black = DARK.look !== 'goo' && blackAt(cycle, rails.f);
+  const rises = !calm && rails.f >= ENDS.rise && rails.f < ENDING.from && goesOf(cycle) !== null;
+  const small = rises ? scaleAt(ENDING.from) : sigma;
+  const ending = (): void => drawEnding(pixels, w, h, rails.f, palette, state.ground, state.next?.cycle ?? null, calm, { s: viewOf(w, h).s * small * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) }, rises);
+  if (black) {
+    pixels.fill(0);
+    if (sigma < 1) ending();
+    Object.assign(state, { countKey: '', countW: w, countH: h, gooStale: true });
+    return;
+  }
   if (sigma < 1) {
     // (WEIGHT: what stands shrinks as the universe does; what the last pinch makes of it is on the map's scale too.)
     const weighs = SEEING.layer === 'weight';
     if (weighs && rails.f >= STILL_FROM) {
-      const ss = viewOf(w, h).s * sigma * cam.z;
+      const ss = viewOf(w, h).s * small * cam.z;
       weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
         const traits = traitsOf(cycle);
-        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * sigma, traits[i]) * (cam.z * sigma >= ZOOM.smudgeFrom ? 1 : 0), false);
+        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * small, traits[i]) * (cam.z * small >= ZOOM.smudgeFrom ? 1 : 0), false);
         for (let k = 0; k < cycle.holes.length; k += 1) {
-          const r = rails.holeMass[k] > 0 ? holeDisc(cycle, rails, k, ss, h) : 0;
+          const r = stands(cycle, rails, k) ? holeDisc(cycle, rails, k, ss, h) : 0;
           if (r > 0) put(rails.holeX[k], rails.holeY[k], r, true);
         }
       });
-    } else drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
+    } else drawSmall(state, state.small, cycle, rails, small, pixels, w, h, cam);
     const next = state.next;
     // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
-    if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm, { s: viewOf(w, h).s * sigma * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) });
+    if (DARK.look !== 'goo') ending();
     else if (rails.f >= DISSOLVE_FROM && next !== null) {
       if (state.other.length !== w * h) state.other = new Uint32Array(w * h);
       const other = state.other;
@@ -3167,7 +3179,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   const low = lowView(env.w, env.h, view);
   const lowAt = cellToUniverse(low, x, y);
   const cells = (ux: number, uy: number) => Math.hypot(nearOn(ux - lowAt.x, W), nearOn(uy - lowAt.y, H)) * low.s;
-  for (const poke of state.root.pokes) {
+  if (!blackAt(cycle, rails.f)) for (const poke of state.root.pokes) {
     if (poke.kind !== 'hole') continue;
     const age = real - poke.at;
     const mass = pokeMass(age);
