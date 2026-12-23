@@ -29,7 +29,11 @@ export type Sheet = {
   rough: boolean;
   tries: number;
   at: number;
+  /** The picture it was last found good for (STAMP). */
+  seen: number;
 };
+/** Which picture this is: one more each. A surface good for it is asked nothing more. */
+export const STAMP = { is: 0 };
 
 /** The spline's four weights at each of the places between two samples. */
 const WEIGHTS = Float64Array.from({ length: FINE * 4 }, (_, n) => {
@@ -56,7 +60,11 @@ const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.len
 /** The surface over tile `t`; `family`: each kind of ground's, as it is drawn. */
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
   const was = t.sheet;
-  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) return was;
+  if (was !== null && was.seen === STAMP.is) return was;
+  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) {
+    was.seen = STAMP.is;
+    return was;
+  }
   let rough = false;
   for (let j = 0; j < PAD; j += 1) {
     for (let i = 0; i < PAD; i += 1) {
@@ -152,7 +160,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     const b = kind[k];
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
-  const out: Sheet = { height, kind, flat, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  const out: Sheet = { height, kind, flat, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
   t.sheet = out;
   return out;
 }

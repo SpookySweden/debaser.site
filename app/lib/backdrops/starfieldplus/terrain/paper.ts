@@ -23,7 +23,7 @@ import { TONES } from './palette';
 import { sample, type World } from './planet';
 import { changesAt, hueOf } from './hue';
 import { kindsOn } from './read';
-import { FAMILIES, PLACES, WATER, sheetOf } from './paper-sheet';
+import { FAMILIES, PLACES, STAMP, WATER, sheetOf } from './paper-sheet';
 import { castAt, castSome, CAST_MS, fallOf, shadeBy } from './paper-shadow';
 
 /** STRATA C's own switch: off, every wall is the colour of its sheet. */
@@ -608,6 +608,10 @@ function kindsOf(v: PaperView, s00: number, xs: number, xe: number, ys: number, 
     const all = t1 === t0 && t2 === t0 && t3 === t0;
     // (Else each cell is of its nearest sample's tile: the left ones of the left, the right ones of the right.)
     const half = all ? SN : (SN >> 1) + 1;
+    const whole = all ? sheetOf(wt, t0, FAMILY, frame, v.clock) : null;
+    // (Of one hue all over, and of one height as far as that asks: drawn as the same all through.)
+    const same = all && (turns || HUE.by || (o00 > 0.5 === o10 > 0.5 && o00 > 0.5 === o01 > 0.5 && o00 > 0.5 === o11 > 0.5)) ? asOf(turns, sHigh[s00], o00, o00) : null;
+    const scale0 = SIDE / t0.side;
     const a00 = sA[s00], a10 = sA[s10], a01 = sA[s01], a11 = sA[s11];
     const b00 = sB[s00], b10 = sB[s10], b01 = sB[s01], b11 = sB[s11];
     for (let y = ys; y <= ye; y += 1) {
@@ -618,6 +622,10 @@ function kindsOf(v: PaperView, s00: number, xs: number, xe: number, ys: number, 
       const db = (b10 + (b11 - b10) * fv - b) * per;
       const own = o00 + (o01 - o00) * fv;
       const dw = (o10 + (o11 - o10) * fv - own) * per;
+      if (whole !== null && same !== null) {
+        any |= kindRun(whole.flat, whole.kind, y * width + xs, xe - xs + 1, (a - t0.a0) * scale0, (b - t0.b0) * scale0, da * scale0, db * scale0, same, 0, 0);
+        continue;
+      }
       for (let from = 0; from <= xe - xs; from += half) {
         const end = Math.min(from + half - 1, xe - xs);
         const s = s00 + (from > 0 ? 1 : 0) + (!all && fv > 0.5 ? GW : 0);
@@ -699,6 +707,7 @@ export function paperHeights(v: PaperView): void {
   cTurns.fill(0, 0, GW * GH);
   cAny.fill(0, 0, GW * GH);
   FOR.s00 = -1;
+  STAMP.is += 1;
   samplesOf(v);
   if (v.lift > 0) apartAll(v);
   const risen = Math.min(1, Math.max(0, (RISES_FROM - v.high) / 0.05));
@@ -855,6 +864,7 @@ export function paperAhead(v: PaperView, wt: WorldTiles, frame: number, bakeMs: 
   const { GW, GH, sBiome, sQx, sQy, sQz, sFine } = v;
   // (And the shadows of what is in view, a few tiles' a picture. Each one's parent's too: its own come in over those.)
   familiesOf(v.pal, v.world, v.told);
+  STAMP.is += 1;
   SEEN.clear();
   let last: Tile | null = null;
   for (let s = 0; s < GW * GH; s += 1) {
@@ -1163,6 +1173,17 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
 }
 /** A block's sheets: how high each one's foot lies, whether that is a new edge's (1: so much and the gap), its number; and its cells' colours: the sheet, its lit face, its dark one, each in the sun, at a shadow's soft edge, in the shade. */
 const SHEETS_MOST = 64;
+/** The four columns of a block's PATCH as curves down it, by the powers of how many cells down. */
+const FALLS = new Float64Array(16);
+function fallsOf(P: Float64Array, per: number): void {
+  for (let n = 0; n < 4; n += 1) {
+    const a = P[n], b = P[n + 4], c = P[n + 8], d = P[n + 12];
+    FALLS[n * 4] = b;
+    FALLS[n * 4 + 1] = (c - a) * 0.5 * per;
+    FALLS[n * 4 + 2] = (2 * a - 5 * b + 4 * c - d) * 0.5 * per * per;
+    FALLS[n * 4 + 3] = (3 * (b - c) + d - a) * 0.5 * per * per * per;
+  }
+}
 const FOOT = new Float64Array(SHEETS_MOST);
 const FORKED = new Uint8Array(SHEETS_MOST);
 const NUMBER = new Int32Array(SHEETS_MOST);
@@ -1174,8 +1195,7 @@ const SHEET_INK = new Int32Array(SHEETS_MOST * PARTS);
 function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, mine: number, count: number, thin: number, g0: number, gx1: number, gy1: number, gxy: number, line: number, turns: boolean, shoreToo: boolean, single: boolean): void {
   const { SN, width, pixels } = v;
   const B = cB;
-  const C = CURVE;
-  const R = ROW;
+  const A = FALLS;
   const ink = SHEET_INK;
   const bases = cBase;
   const drops = cDrop;
@@ -1187,7 +1207,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   const slantX = gx1 + gxy * 0.5 * SN;
   const slantY = gy1 + gxy * 0.5 * SN;
   const slant = Math.abs(slantX) + Math.abs(slantY);
-  const unit = Math.round(60 * per);
+  fallsOf(PATCH, per);
   const most = xe - xs;
   const all = count * PARTS;
   const quick = shade !== 1 && !turns;
@@ -1204,15 +1224,25 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   let wide = heavyOne ? WIDE_HEAVY : WIDE;
   for (let y = ys; y <= ye; y += 1) {
     const m = y - ys;
-    rowOf(PATCH, m * unit, per);
-    const r0 = R[0], r1 = R[1], r2 = R[2], r3 = R[3];
+    // (The row's own curve: the four columns' heights along it, and how fast each goes down the screen there.)
+    const r0 = A[0] + m * (A[1] + m * (A[2] + m * A[3]));
+    const r1 = A[4] + m * (A[5] + m * (A[6] + m * A[7]));
+    const r2 = A[8] + m * (A[9] + m * (A[10] + m * A[11]));
+    const r3 = A[12] + m * (A[13] + m * (A[14] + m * A[15]));
+    const q0 = A[1] + m * (2 * A[2] + m * 3 * A[3]);
+    const q1 = A[5] + m * (2 * A[6] + m * 3 * A[7]);
+    const q2 = A[9] + m * (2 * A[10] + m * 3 * A[11]);
+    const q3 = A[13] + m * (2 * A[14] + m * 3 * A[15]);
+    const v1 = (q2 - q0) * 0.5 * per;
+    const v2 = (2 * q0 - 5 * q1 + 4 * q2 - q3) * 0.5 * per * per;
+    const v3 = (3 * (q1 - q2) + q3 - q0) * 0.5 * per * per * per;
     const h1 = (r2 - r0) * 0.5 * per;
     const h2 = (2 * r0 - 5 * r1 + 4 * r2 - r3) * 0.5 * per * per;
     const h3 = (3 * (r1 - r2) + r3 - r0) * 0.5 * per * per * per;
     // (The most the ground climbs in a cell anywhere along the row: a cell farther than that from its sheet's edge needs no slope of its own.)
     const slope1 = h1 + most * (2 * h2 + most * 3 * h3);
     const ax1 = Math.max(Math.abs(h1), Math.abs(slope1)) + Math.abs(h3) * most * most * 0.75;
-    const ay1 = Math.max(Math.abs(R[5]), Math.abs(R[6])) + (Math.abs(R[4] - 2 * R[5] + R[6]) + Math.abs(R[5] - 2 * R[6] + R[7])) * 0.125;
+    const ay1 = Math.max(Math.abs(q1), Math.abs(q2)) + (Math.abs(q0 - 2 * q1 + q2) + Math.abs(q1 - 2 * q2 + q3)) * 0.125;
     const climb1 = 0.6 * Math.max(ax1, ay1) + 0.4 * (ax1 + ay1) + 1e-9;
     let reach = (climb1 + slant * footG) * wide;
     const gap0 = g0 + gy1 * m;
@@ -1224,17 +1254,17 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
     const stands0 = K.w0 + K.wy * m;
     const wd = K.wx + K.wxy * m;
     const row = y * width + xs;
+    // PLAIN between these two heights a cell is its sheet and nothing else, wherever in the row it is (none by a shadow's edge). A row whose two ends lie well between them is it all along, by how far it can bend.
+    let plainFrom = 1;
+    let plainTo = 0;
+    let plainPart = 0;
+    const gn = gap0 + gd * most;
+    const gl = gap0 < gn ? gap0 : gn;
+    const gh = gap0 < gn ? gn : gap0;
+    const sun1 = sun0 + sd * most;
+    const back = sun0 > 0.9 && sun1 > 0.9;
+    const share = back ? 0 : Math.min(1.01, SHADES * Math.max(0, sun0, sun1));
     if (quick) {
-      // (A row whose two ends lie well inside one sheet is that sheet all along: by its ends, and how far it can bend between them.)
-      const hn = r1 + most * (h1 + most * (h2 + most * h3));
-      const slack = (Math.abs(h2) + Math.abs(h3) * most * 1.5) * most * most * 0.25;
-      const lo = (r1 < hn ? r1 : hn) - slack;
-      const hi = (r1 < hn ? hn : r1) + slack;
-      const gn = gap0 + gd * most;
-      const gl = gap0 < gn ? gap0 : gn;
-      const gh = gap0 < gn ? gn : gap0;
-      const sun1 = sun0 + sd * most;
-      const back = sun0 > 0.9 && sun1 > 0.9;
       if (r1 < foot0 + footG * gap0 || r1 >= top0 + topG * gap0) {
         // (It begins on another sheet than the last one ended on.)
         while (j > 0 && r1 < FOOT[j] + FORKED[j] * gap0) j -= 1;
@@ -1247,10 +1277,13 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         wide = heavyOne ? WIDE_HEAVY : WIDE;
         reach = (climb1 + slant * footG) * wide;
       }
-      const share = Math.min(1.01, SHADES * Math.max(0, sun0, sun1));
-      if (lo > foot0 + footG * gh + reach && hi < top0 + topG * gl - (back ? 0 : share * (top0 + topG * gh - foot0 - footG * gl))) {
-        const part = (back ? 2 : shade) * 3;
-        const k = j * PARTS + part;
+      plainFrom = foot0 + footG * gh + reach;
+      plainTo = top0 + topG * gl - share * (top0 + topG * gh - foot0 - footG * gl);
+      plainPart = (back ? 2 : shade) * 3;
+      const hn = r1 + most * (h1 + most * (h2 + most * h3));
+      const slack = (Math.abs(h2) + Math.abs(h3) * most * 1.5) * most * most * 0.25;
+      if ((r1 < hn ? r1 : hn) - slack > plainFrom && (r1 < hn ? hn : r1) + slack < plainTo) {
+        const k = j * PARTS + plainPart;
         for (let x = 0; x <= most; x += 1) {
           const i = row + x;
           const kind = B[i];
@@ -1260,7 +1293,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
             for (let n = 0; n < all; n += 1) ink[n] = 0;
           }
           let c = ink[k];
-          if (c === 0) ink[k] = c = landInk(v, (kind * TINTS + tintOf(foot0)) * PARTS + part, mine);
+          if (c === 0) ink[k] = c = landInk(v, (kind * TINTS + tintOf(foot0)) * PARTS + plainPart, mine);
           pixels[i] = c;
           if (standing) {
             const foot = foot0 + footG * (gap0 + gd * x);
@@ -1282,6 +1315,18 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         last = kind;
         for (let k = 0; k < all; k += 1) ink[k] = 0;
       }
+      if (h > plainFrom && h < plainTo) {
+        let c = ink[j * PARTS + plainPart];
+        if (c === 0) ink[j * PARTS + plainPart] = c = landInk(v, (kind * TINTS + tintOf(foot0)) * PARTS + plainPart, mine);
+        pixels[i] = c;
+        if (standing) {
+          const foot = foot0 + footG * (gap0 + gd * x);
+          bases[i] = foot;
+          drops[i] = (h - foot) * (stands0 + wd * x);
+          edges[i] = 0;
+        }
+        continue;
+      }
       const gap = gap0 + gd * x;
       let foot = foot0 + footG * gap;
       let top = top0 + topG * gap;
@@ -1297,6 +1342,10 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         heavyOne = NUMBER[j] % HEAVY === 0;
         wide = heavyOne ? WIDE_HEAVY : WIDE;
         reach = (climb1 + slant * footG) * wide;
+        if (quick) {
+          plainFrom = foot0 + footG * gh + reach;
+          plainTo = top0 + topG * gl - share * (top0 + topG * gh - foot0 - footG * gl);
+        }
       }
       const d = h - foot;
       if (standing) {
@@ -1308,8 +1357,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       const toSun = sun0 + sd * x;
       if (d < reach) {
         const gx = h1 + x * (2 * h2 + x * 3 * h3);
-        const w = x * unit * 8;
-        const gy = R[4] * C[w] + R[5] * C[w + 1] + R[6] * C[w + 2] + R[7] * C[w + 3];
+        const gy = q1 + x * (v1 + x * (v2 + x * v3));
         const ax = Math.abs(gx - slantX * footG);
         const ay = Math.abs(gy - slantY * footG);
         const climb = 0.6 * Math.max(ax, ay) + 0.4 * (ax + ay);
@@ -1371,6 +1419,10 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   const standing = v.lift > 0;
   const mine = nextBlock();
   const coast = shore || coastBy(xs, xe, ys, ye, s00, GW, width, height);
+  // (Where every corner's step is of one size the level it lies on is one: `poolAt` and `baseOf`, for water under two beds deep on its shore.)
+  const step = Math.floor(K.l0);
+  const flat = standing && step === Math.floor(sStep[s00 + 1]) && step === Math.floor(sStep[s00 + GW]) && step === Math.floor(sStep[s00 + GW + 1]);
+  const thin1 = POWER[step + 20];
   const quick = !coast && !standing && shade !== 1 && (cAny[s00] & 4) !== 0;
   const o00 = sOver[s00], o10 = sOver[s00 + 1], o01 = sOver[s00 + GW], o11 = sOver[s00 + GW + 1];
   for (let y = ys; y <= ye; y += 1) {
@@ -1404,7 +1456,11 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       let line = coast;
       if (standing) {
         const stands = K.w0 + K.wx * x + K.wy * n + K.wxy * x * n;
-        layCell(i, true, h, baseOf(poolAt(h), K.l0 + K.lx * x + K.ly * n + K.lxy * x * n), stands);
+        if (flat && h < LIFT + 2 * BED) {
+          BASE.thin = thin1;
+          cBase[i] = LIFT - 0.5 * thin1;
+          cDrop[i] = ((h < LIFT ? LIFT : h) - LIFT + 0.5 * thin1) * stands;
+        } else layCell(i, true, h, baseOf(poolAt(h), K.l0 + K.lx * x + K.ly * n + K.lxy * x * n), stands);
         cEdge[i] = NEVER;
         line = coast && stands * BASE.thin < STANDS_FROM;
       }
