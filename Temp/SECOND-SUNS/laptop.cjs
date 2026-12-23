@@ -164,7 +164,7 @@ module.exports = { build, open, stand, PLACES, TMP };
 if (require.main === module) (async () => {
   const codes = [['main', opt('main', 'origin/main')], ...(opt('also', '') === '' ? [] : [['also', opt('also', '')]]), ['now', null]].map(([name, rev]) => ({ name, rev, out: path.join(TMP, rev === null ? 'second-suns-out' : `second-suns-${name}`), patches: [] }));
   if (!has('kept')) { const was = Date.now(); await Promise.all(codes.map((c) => build(c.rev, c.out))); console.log(`built in ${((Date.now() - was) / 1000).toFixed(0)} s`); }
-  if (has('parts')) for (const [name, ...patches] of require(path.resolve(__dirname, opt('with', './parts.cjs')))) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
+  if (has('parts')) for (const [name, ...patches] of require('./parts.cjs')[opt('of', 'now')]) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
   if (has('both')) for (const c of codes) if (c.name !== 'main') c.patches = [...c.patches, ['terrain/globe.js'.split('/').join(path.sep), 'if (second !== undefined) {\n            // (Each', 'const theirs = second ?? v.second; if (theirs !== undefined) { const second = { ...theirs, lit2: (0, two_1.eyeOf)(theirs.lit2) };\n            // (Each']];
   const mid = (v, k = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * k))];
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
