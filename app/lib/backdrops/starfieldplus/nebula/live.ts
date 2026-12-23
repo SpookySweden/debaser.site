@@ -150,7 +150,7 @@ type View = {
   gave: number;
   seenAt: number;
 };
-type Held = { /** Whether the helper was told to rest. */ quiet: boolean; /** Till when you count as rolling (seconds). */ rolls: number; /** How far off your star was in the last picture. */ away: number; /** Your star; the few clouds that matter most; and of those the ones you head for. */ goal: { x: number; y: number; z: number } | null; few: readonly Cloud[]; firsts: readonly Cloud[]; sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; /** How many of its four bands still have the big dots of a flight. */ fines: number; dusty: Dusty[]; /** How far off each cloud was a picture ago; those the sky round you has let go, with the farthest off they have been since; and how fast the camera goes (units a second), evened out. */ offs: Map<string, number>; left: Map<string, number>; speed: { x: number; y: number; z: number } };
+type Held = { /** Whether the helper was told to rest. */ quiet: boolean; /** Till when you count as rolling (seconds). */ rolls: number; /** How far off your star was in the last picture. */ away: number; /** Whether you are coming nearer to it. */ nears: boolean; /** Your star; the few clouds that matter most; and of those the ones you head for. */ goal: { x: number; y: number; z: number } | null; few: readonly Cloud[]; firsts: readonly Cloud[]; sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; /** How many of its four bands still have the big dots of a flight. */ fines: number; dusty: Dusty[]; /** How far off each cloud was a picture ago; those the sky round you has let go, with the farthest off they have been since; and how fast the camera goes (units a second), evened out. */ offs: Map<string, number>; left: Map<string, number>; speed: { x: number; y: number; z: number } };
 /** A picture that may hide a sun: from where it is seen, how far off its cloud is and how big (the galaxy's units), and the circle on the screen it is in (`r2` its square; endless: all round). `part`: less than 1 while the sky round you takes the same cloud over, so it dims nothing twice. */
 type Dusty = { v: View; part: number; from: From; off: number; size: number; sx: number; sy: number; r2: number };
 
@@ -372,7 +372,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
   if (held === null || held.sky !== sky) {
-    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0, flies: false, quiet: false, rolls: 0, away: 0, goal: null, few: [], firsts: [], fines: 0, dusty: [], offs: new Map(), left: new Map(), speed: { x: 0, y: 0, z: 0 } };
+    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0, flies: false, quiet: false, rolls: 0, away: 0, nears: false, goal: null, few: [], firsts: [], fines: 0, dusty: [], offs: new Map(), left: new Map(), speed: { x: 0, y: 0, z: 0 } };
     restTill = 0;
     thread.hush(false);
   }
@@ -484,6 +484,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (Far out a roll moves little on the screen: it is told by how quickly you come nearer to your star, or go off from it.)
   const away = how.to === undefined ? 0 : Math.hypot(camera.x - how.to.x, camera.y - how.to.y, camera.z - how.to.z);
   const rolls = held.flies || (dt > 0 && away > 0 && held.away > 0 && Math.abs(Math.log(away / held.away)) > ROLLS * dt);
+  // (By the star, not by the cloud's middle: past that on your way to the star you are coming still.)
+  if (dt > 0 && held.away > 0 && away !== held.away) held.nears = away < held.away;
   held.away = away;
   if (rolls && !rolling(now)) thread.drop();
   if (rolls) held.rolls = how.now + AFTER;
@@ -680,7 +682,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   if (rolling(now)) {
     // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in. You will be there when it comes, however slow the machine: the wheel takes you no farther than the star.)
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
-    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => holdsGoal(c) && outward(c) === 0)) lookAt(round, true, thread, now, 0);
+    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
     return;
   }
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)

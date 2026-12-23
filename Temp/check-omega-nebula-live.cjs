@@ -100,8 +100,16 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   p.camera = { ...p.camera, x: 14 }; p.draw(); const moved = apart(p.px, fresh()), out = apart(p.px, (() => { const q = p.camera; p.camera = { ...q, x: 0 }; const f = fresh(); p.camera = q; return f; })());
   ok(moved < 0.3 && moved < out, `a step aside, before a new one has come: ${(moved * 100).toFixed(1)}% from the truth there (unmoved it would be ${(out * 100).toFixed(1)}%)`);
   // (After a quick move the new one comes five times as fast, in a seventh of a second: an eighth of its cells a picture at the most.)
-  const rest = p.draw(), swap = p.settle(); ok(rest < 0.05 && swap < 0.05 && apart(p.px, fresh()) < 0.12, `come to rest, its big dots are fine ones again (${(rest * 100).toFixed(1)}% of the cells, once), and the new one takes its place, never more than ${(swap * 100).toFixed(1)}% in a picture`);
-  const posted = p.posted; for (let k = 0; k < 300; k += 1) p.draw(); ok(p.posted === posted, 'standing still, nothing more is asked');
+  const rest = p.draw(), swap = p.settle(); ok(rest < 0.05 && swap < 0.05 && apart(p.px, fresh()) < 0.12, `come to rest, its big dots are fine ones again (${(rest * 100).toFixed(1)}% of the cells, once), and no more than ${(swap * 100).toFixed(1)}% in a picture after`);
+  const posted = p.posted; let rests = 0; for (let k = 0; k < 300; k += 1) { p.draw(); rests = Math.max(rests, p.Y.NEBULAE_SEEN.cells); }
+  ok(p.posted === posted, 'standing still, nothing more is asked');
+  // A longer step: now a new picture does come. (The first ten pictures are the big dots made fine again. The new one was seen from elsewhere: it has not moved on the screen. Taken for a move, every row was gone over
+  // at once: a blink while each cell changed whole; since they change in brightness, four times the work of a picture at rest, just as it has two to draw. Till 2026-12-23 this was asked after the short step, where none comes.)
+  const { looks } = p.Y.NEBULAE_SEEN; p.camera = { ...p.camera, x: 44 }; for (let k = 0; k < 10; k += 1) { p.draw(); p.serve(); }
+  let [much_, laid] = [0, 0]; for (let k = 0; k < 600; k += 1) { much_ = Math.max(much_, p.draw()); laid = Math.max(laid, p.Y.NEBULAE_SEEN.cells); p.serve(); }
+  const came = p.Y.NEBULAE_SEEN.looks - looks, off = apart(p.px, fresh());
+  ok(came > 0 && much_ < 0.05 && off < 0.12, `a longer step: ${came} new pictures come, never more than ${(much_ * 100).toFixed(1)}% of the picture new at once, and then it is ${(off * 100).toFixed(1)}% from the truth there`);
+  ok(laid < rests * 3, `and never more than ${(laid / rests).toFixed(1)} times the cells gone over that are at rest (3 allowed: two pictures, a quarter of the rows of each)`);
 }
 { // It changes while you watch, as smoothly at any pace of pictures, and the same for everyone.
   const run = (fps, lag, seconds, goes = 0.3) => { const p = on(); p.settle(); const first = p.px; let most = 0; let waits = []; const steps = Math.round(seconds * fps); for (let k = 1; k <= steps; k += 1) { p.f = 0.4 + (goes * k) / steps; most = Math.max(most, p.draw(1 / fps)); if (p.line.length > 0 && waits.length === 0) waits = [k + lag * fps]; if (waits[0] <= k) { p.serve(1); waits = []; } } const share = most; p.f = 0.4 + goes; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); } let n = 0; for (let k = 0; k < first.length; k += 1) n += Number(first[k] !== p.px[k]); return { p, most: share, changed: n / first.length }; };
@@ -169,7 +177,8 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // Come into a dark cloud: while its own picture gives way to the sky round you, a sun behind it is never dimmed twice.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle();
   const all = () => { let sum = 0; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900); return sum; };
-  p.camera = { ...p.camera, z: -190 }; let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after`);
+  // (And after it about what its own picture alone leaves them from the same place: that picture stays ready beside the sky round you, and one that went on dimming would dim all through the change and after it alike.)
+  p.camera = { ...p.camera, z: -190 }; p.draw(); const first = all(); let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9 && then > first * 0.85, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after, and after it ${((100 * then) / first).toFixed(0)}% of what its own picture alone left them there`);
 }
 { // Come into a bright cloud from its skin: while one picture of it gives way to the other it is never brighter than before or after.
   const p = on(); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
