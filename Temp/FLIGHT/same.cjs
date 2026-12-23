@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { loader, home, FLIGHTS, ROOT } = require('./fly.cjs');
+const { loader, home, FLIGHTS, THROWN, ROOT } = require('./fly.cjs');
 if (process.argv[2] === '--one') {
   const [, , , root, name, plant] = process.argv;
   const was = 'const eye = Math.max(1, Math.min(EYE,', now = 'const eye = 1.02 * Math.max(1, Math.min(EYE,';
@@ -25,7 +25,7 @@ if (process.argv[2] === '--one') {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'same-flight-'));
   const tree = (x, tag) => { if (fs.existsSync(path.join(x, 'app', 'lib'))) return path.resolve(x); const to = path.join(tmp, tag); fs.mkdirSync(to); execFileSync('git', ['archive', '-o', `${to}.tar`, x, 'app/lib'], { cwd: ROOT }); execFileSync('tar', ['-xf', `${tag}.tar`, '-C', tag], { cwd: tmp }); return to; };
   const [A, B] = [tree(process.argv[2], 'a'), tree(process.argv[3], 'b')];
-  const names = arg('--only', '') ? arg('--only').split(',') : Object.keys(FLIGHTS);
+  const names = arg('--only', '') ? arg('--only').split(',') : [...Object.keys(FLIGHTS), ...Object.keys(THROWN)];
   const plant = process.argv.includes('--plant') ? 'plant' : '';
   const play = (root, name, how) => new Promise((done) => { const c = spawn(process.execPath, ['--max-old-space-size=3000', __filename, '--one', root, name, how]); let o = '', e = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (e += d)); c.on('close', (code) => done(code === 0 ? JSON.parse(o) : { error: (e || 'stopped').split('\n').filter((l) => /Error|at /.test(l)).slice(0, 3).join(' | ') })); });
   const got = {}, jobs = [];

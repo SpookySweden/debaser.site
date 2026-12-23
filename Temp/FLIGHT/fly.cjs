@@ -52,10 +52,15 @@ const FLIGHTS = {
   'round long 5': ['round', 'long', 'mid', 5, 'high'],
   'round short auto': ['round', 'short', 'mid', 5, 'auto'],
 };
+/**
+ * For the proof alone (`same.cjs`), not timed: the same flights with the camera thrown to another way at every picture, a jump each time at full speed;
+ * `wide`: through a lens so many times as wide.
+ */
+const THROWN = { 'spiral heart thrown': ['spiral heart', 1], 'round heart thrown': ['round heart', 1], 'spiral heart wide': ['spiral heart', 0.3], 'round long wide': ['round long', 0.3] };
 
 /** OMEGA, into a galaxy of that kind, come to rest at the first star; `p.leave()` sets off for the second. */
 function home(L, name) {
-  const [kind, how, where, cell, detail, minute = 24, which = 0] = FLIGHTS[name];
+  const [kind, how, where, cell, detail, minute = 24, which = 0] = FLIGHTS[THROWN[name]?.[0] ?? name];
   const [w, h] = SIZES[cell];
   const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts');
   const engine = O.omegaEngine;
@@ -105,6 +110,22 @@ function home(L, name) {
   p.far = off(g.systems[to]);
   p.kind = kind;
   p.leave = () => { P.goTo(g, to, gv()); p.frames = Math.round(g.visit.seconds * 60); };
+  const thrown = THROWN[name];
+  if (thrown !== undefined) {
+    const { galaxyCameraOf, setGalaxyCamera } = L.of('starfieldplus/whereabouts.ts'), { newCamera, aimCamera } = L.of('starfieldplus/universe.ts');
+    const step = p.step;
+    let k = 0;
+    p.step = () => {
+      step();
+      const c = galaxyCameraOf(g, newCamera());
+      k += 1;
+      c.yaw += k * 2.399963;
+      c.pitch = 1.45 * Math.sin(k * 1.7);
+      c.focal *= thrown[1];
+      aimCamera(c);
+      setGalaxyCamera(g, c);
+    };
+  }
   return p;
 }
-module.exports = { loader, home, FLIGHTS, ROOT };
+module.exports = { loader, home, FLIGHTS, THROWN, ROOT };
