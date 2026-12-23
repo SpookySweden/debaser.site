@@ -92,7 +92,7 @@ const BACK_IN = 0.08;
 /** The most dots across a tile. */
 const MOST = { outside: 480, within: 150 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
-const OUT = { fine: 1.4, round: 4, rough: 9 };
+const OUT = { fine: 1.4, round: 4, rough: 9, /** (The sky round you, in a roll: some third of a cloud from where it was looked at.) */ torn: 72 };
 /** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
 const ASKED = 2;
 /** What can wait (a finer one, the next tick) waits so many times as long as the last look took: a small machine draws its own pictures more slowly while its helper is at work, so the helper rests more than it works; and as you fly, when a picture costs the most, longer. */
@@ -778,9 +778,9 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (p === null) return [ahead ? (round ? 300 : now.flies ? 39 : 1e5) : now.now - v.seenAt > FORGET ? 0 : 1, 0];
   if (!ahead) return [0, 0];
   const { a } = p;
-  // (In a roll only what you would miss: another cloud you have come deep into and will still be in, and a great one that has grown too coarse or come too near for its picture.)
+  // (In a roll only what you would miss: another cloud you have come deep into and will still be in, the sky round you once it is drawn out so far that it smears and tears, and a great one that has grown too coarse or come too near for its picture.)
   if (rolling(now)) {
-    if (round) return [v.members.some((c) => c.off < 0.8 && !a.names.includes(c.stood.name) && stillIn(c, v.took)) ? 60 : 0, 0];
+    if (round) return [v.members.some((c) => c.off < 0.8 && !a.names.includes(c.stood.name) && stillIn(c, v.took)) || (v.swapped >= 1 && v.out > OUT.torn && v.members.some((c) => c.off < OUTER)) ? 60 : 0, 0];
     const c = v.members[0];
     return [c.cells > 36 && v.swapped >= 1 && !v.ready.includes(a) && (bent(c, a) || !faces(c, a) || a.dots < dotsFor(v, false, now, false) * 0.5) ? AT_ONCE + 2 : 0, 0];
   }
