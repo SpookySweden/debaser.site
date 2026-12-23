@@ -78,7 +78,7 @@ async function main() {
       const nr = Math.round(o.near * 16), ch = Math.round(o.chart * 16); key = nr === 0 ? (o.kind * 17 + ch) * 16 + o.light * 4 + o.line : 131072 + (((((o.kind * 5 + o.form) * 4 + o.hollow) * 2 + o.fall) * 3 + o.patch) * 3 + o.light) * 17 + nr;
       make = () => { const how = { sun: muStep, night: dark / 8, wet: isWet(o.kind) }; const far = () => { let c = lit(INKS[CLASS[o.kind]], o.light, how); if (ch > 0 && !isWet(o.kind) && dark === 0) { const flat = lit(INKS[CLASS[o.kind]], 1, how); const was = c, h2 = mix(c, flat, 0.45); c = mix(was, mix(inkAt(h2, light(h2) * 1.1 + 0.02), [236, 226, 204], 0.1), ch / 16); } return o.line === 0 ? c : mix(c, inkAt(c, o.line === 3 ? Math.min(0.8, (light(c) + 0.05) * 1.7 - 0.05) : (light(c) + 0.05) / (o.line === 2 ? 2.3 : 1.75) - 0.05), Math.max(ch, 1) / 16); }; if (nr === 0) return far();
         // Near: what grows there only tints the ground (half its difference in light, two thirds of its colour); how the ground lies sets the light.
-        const wet = isWet(o.kind); let c = INKS[CLASS[o.kind]]; if (!wet) { const y = light(c); c = inkAt(mix(c, [128, 136, 96], 0.2), 0.2 * (y / 0.2) ** 0.62); } const step = [0.42, 0.66, 1, 1.36, 1.75][o.form] * [1, 0.8, 0.62, 1.16][wet ? 0 : o.hollow] * (o.fall && !wet ? 0.84 : 1) * [1, 1.09, 0.92][wet ? 0 : o.patch];
+        const wet = isWet(o.kind); let c = INKS[CLASS[o.kind]]; if (!wet) { const y = light(c); c = inkAt(mix(c, [128, 136, 96], 0.07), 0.2 * (y / 0.2) ** 0.76); } const step = [0.42, 0.66, 1, 1.36, 1.75][o.form] * [1, 0.8, 0.62, 1.16][wet ? 0 : o.hollow] * (o.fall && !wet ? 0.84 : 1) * [1, 1.09, 0.92][wet ? 0 : o.patch];
         let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 16 ? near : mix(far(), near, nr / 16); };
     }
     else {
@@ -113,7 +113,7 @@ async function main() {
           const y = at(tau, z, sg);
           if (far < 0 ? y < seen : y > seen) {
             const mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const step = Math.min(long * 0.45, wide * 5) ; A1.foot = B1.foot = Math.min(was, z); A1.rise = B1.rise = Math.abs(z - was); const steep = was >= 0 && (z - was) * TALL > 1.3 * Math.max(step, wide * 0.5) && facing < 0.995; const yFoot = steep ? at(tau, was, sg) : 0;
-            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.56, 0.62 * Math.max(0, way - 0.07) ** 0.85));
+            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.5, 0.58 * Math.max(0, way - 0.12) ** 1.05));
             let one = null; const give = (rw) => { if (rw < 0 || rw >= h) return; const wall = steep && (far < 0 ? rw < yFoot : rw > yFoot); const zz = wall ? clamp(was + (z - was) * ((yFoot - rw) / Math.max(1e-6, yFoot - y)), Math.min(was, z), Math.max(was, z)) : z; let c0; if (wall && mm > 0 && mm < 1) c0 = inkOf(B1.roof - B1.base > 0.03 ? B1 : A1, true, zz, mu); /* (The finer map says what a wall is, as soon as it knows.) */ else if (wall) c0 = inkOf(mm <= 0 ? A1 : B1, true, zz, mu); else c0 = inkOf(one ??= vote(mm), false, zz, mu);
               const o = (rw * w + x) * 3; for (let i = 0; i < 3; i += 1) R3[o + i] = c0[i] + (hz[i] - c0[i]) * part;
               DD[rw * w + x] = dist; KK[rw * w + x] = (mm < 0.5 ? A1 : B1).kind;
