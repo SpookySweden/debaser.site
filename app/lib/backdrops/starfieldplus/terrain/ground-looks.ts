@@ -306,16 +306,16 @@ const pen: Look = {
     }
     const wash = mix(tone(c.kind, 3), white, 0.4 + 0.1 * patches(c, 0.5));
     let ink = c.lit < -0.12 ? mix(wash, tone(c.kind, 1.6), 0.42) : c.lit > 0.25 ? mix(wash, white, 0.45) : wash;
-    if (c.dark > 0) ink = mix(ink, tone(c.kind, 1.2), 0.35);
+    if (c.dark > 0 && c.fp < 2e-3) ink = mix(ink, tone(c.kind, 1.2), 0.35);
     const slant = c.steep * RELIEF_K(c);
     const shadeOf = Math.min(1, Math.max(0, slant * 0.55 + Math.max(0, -c.lit) * 0.9 + (c.dark > 0 ? 0.2 : 0) - 0.16));
     {
-      const s = streaks(c, downhill(c.fp * 5), 2.6 + 1.6 * farOff(c), 9);
+      const s = streaks(c, downhill(c.fp * 5), 2.6 + 2.6 * farOff(c), 9);
       ink = mix(ink, tone(c.kind, 1), 0.5 * shadeOf);
       // (Gentle ground has them too, few and pale: the way it lies is never lost.)
       const some = 0.13 + 0.2 * Math.min(1, slant * 3);
-      if (s < 0.1 + 0.3 * shadeOf) ink = line;
-      else if (s < some + 0.3 * shadeOf) ink = mix(line, ink, 0.55);
+      if (s < 0.1 * (1 - farOff(c)) + 0.3 * shadeOf) ink = line;
+      else if (c.fp < 1.5e-3 && s < some + 0.3 * shadeOf) ink = mix(line, ink, 0.55);
     }
     // The crest of every hill against what lies behind it.
     if (edgeAt(c) > 0) ink = ink0;
@@ -339,7 +339,7 @@ function edgeAt(c: Cell): number {
 /** (From far out the cuts follow the big shapes only: fine ones came and went as the world turned.) */
 const cutShape = (q: Float64Array, fp: number): number => {
   faceOf(q[0], q[1], q[2]);
-  const h = heightOn(FA[0], FA[1], FA[2], fp * (1 + 2.4 * smooth(3e-4, 3e-3, fp)));
+  const h = heightOn(FA[0], FA[1], FA[2], fp * (1 + 3.2 * smooth(3e-4, 3e-3, fp)));
   setPre(h);
   return h > 0 ? h : 0;
 };
@@ -362,7 +362,7 @@ const woodcut: Look = {
     const light = c.dark > 0 ? 0.12 : Math.min(1, Math.max(0, 0.66 + c.lit * 0.95));
     // The cuts: level lines of the land's height, as many as the slope leaves room for (doubling as it opens out).
     const slope = Math.max(1e-7, across(c.i, P.pre));
-    const kf = -Math.log2(slope * (5.2 + 2.6 * smooth(3e-4, 3e-3, c.fp)));
+    const kf = -Math.log2(slope * (5.2 + 5 * smooth(3e-4, 3e-3, c.fp)));
     const k = Math.floor(kf);
     const cutAt = (n: number): number => Math.abs(((c.pre * 2 ** n + 0.5) % 1) - 0.5) * 2;
     const fine = smooth(0.35, 0.95, kf - k);
@@ -371,7 +371,9 @@ const woodcut: Look = {
     const flat = slope * 2 ** 9 < 0.02;
     const base = light > 0.72 ? mix(tone(kind, 4), white, 0.34) : mix(tone(kind, 2.6), white, 0.06);
     if (light < 0.2) return cut > 0.72 && !flat ? tone(kind, 1.6) : dark;
-    if (!flat && light < 0.72 && cut < 0.18 + thick * 0.85) return dark;
+    // (From far out level land is left uncut: only what rises has lines.)
+    const level = farOff(c) * (1 - smooth(0.05, 0.16, c.steep * RELIEF_K(c)));
+    if (!flat && light < 0.72 && cut < (0.18 + thick * 0.85) * (1 - level) - 0.05 * level) return dark;
     if (edgeAt(c) > 0) return dark;
     return base;
   },
@@ -421,7 +423,7 @@ const strata: Look = {
     const bed = hue < 0.3 ? mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.6) : hue < 0.52 ? mix(tone(BIOME.ROCK, v), white, 0.42) : hue < 0.74 ? tone(BIOME.ROCK, v - 0.6) : mix(tone(BIOME.SAND, v), tone(BIOME.RUST, v), 0.22);
     let ink = bare ? (wide < 0.6 ? mix(bed, tone(c.kind, v), 0.22) : mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.3)) : tone(c.kind, 2 + (c.lit > 0.2 ? 1 : c.lit < -0.2 ? -0.8 : 0.2) + patches(c, 0.4) * 0.4);
     const r = c.pre - n;
-    if (hard(n) > 0.45 && wide < 0.32) {
+    if (hard(n) > 0.45 && wide < 0.24 && c.fp < 6e-4) {
       if (r > 0.86 && (r - 0.86) / wide < 1.4) ink = warm(ink, 0.45);
       else if (r < 0.62 && (0.62 - r) / wide < 1.2) ink = cool(ink, 0.5);
     }
@@ -756,13 +758,13 @@ const windswept: Look = {
     const v = 2.4 + (c.lit > 0.22 ? 0.8 : c.lit < -0.2 ? -0.9 : 0);
     const drift = mix(tone(c.kind, v + 0.9), white, COLD.has(own(c.kind)) ? 0.3 : 0.1);
     let ink = tone(c.kind, v);
-    if (meets > 0.2) ink = mix(rockOf(c.kind, v), ink, 0.25);
-    else if (meets < -0.13) ink = drift;
+    if (c.fp < 2e-3 && meets > 0.2) ink = mix(rockOf(c.kind, v), ink, 0.25);
+    else if (c.fp < 2e-3 && meets < -0.13) ink = drift;
     // The combing, long and even, wide on open ground; two sizes of it.
     const comb = streaks(c, wind, 4, 16);
-    const big = streaks(c, wind, 15, 10);
+    const big = streaks(c, wind, 15 + 9 * farOff(c), 10);
     if (big > 0.66) ink = mix(ink, drift, 0.7);
-    else if (big < 0.32) ink = mix(ink, tone(c.kind, v - 1.1), 0.55);
+    else if (c.fp < 1.5e-3 && big < 0.32) ink = mix(ink, tone(c.kind, v - 1.1), 0.55);
     if (c.fp < 1.5e-3 && comb < 0.24) ink = mix(ink, tone(c.kind, 0.9), 0.62);
     else if (c.fp < 1.5e-3 && comb > 0.78) ink = mix(ink, drift, 0.8);
     // Waves standing across it on level open ground: a lit crest and its shade.

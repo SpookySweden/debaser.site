@@ -416,9 +416,9 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   const cc = C[0] * C[0] + C[1] * C[1] + C[2] * C[2];
   const roof = 1 + MOST * tall;
 
-  /** From orbit the land toward the world's rim is squeezed into less than a cell: it is read that much coarser there, or it flickers as it turns. */
-  const orbit = D0 > 1.4;
-  const squeezed = (cos: number): number => (orbit ? Math.min(5, Math.max(1, 0.75 / Math.max(0.1, cos))) : 1);
+  /** From up high the land toward the world's rim is squeezed into less than a cell: it is read that much coarser there, or it flickers as it goes by. (Low down it isn't: its hills are seen from the side.) */
+  const high = smooth(0.012, 0.045, D0 - 1);
+  const squeezed = (cos: number): number => 1 + (Math.min(5, Math.max(1, 0.75 / Math.max(0.1, cos))) - 1) * high;
   const march = (stride: number): number => {
     let hits = 0;
     for (let x = 0; x < W; x += stride) {
@@ -549,7 +549,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       c.t = P.t[i];
       const q = c.q;
       c.fp = c.t * pitch;
-      if (orbit) c.fp *= squeezed(((C[0] - q[0]) * q[0] + (C[1] - q[1]) * q[1] + (C[2] - q[2]) * q[2]) / c.t);
+      if (high > 0) c.fp *= squeezed(((C[0] - q[0]) * q[0] + (C[1] - q[1]) * q[1] + (C[2] - q[2]) * q[2]) / c.t);
       // Two ways along the ground.
       const ax = Math.abs(q[1]) < 0.9 ? 0 : 1;
       const ay = 1 - ax;
