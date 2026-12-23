@@ -7,7 +7,7 @@
 |---|---|
 | `water-world.mp4` (40 s) | down into a strong storm on a water world, its eye as the sun comes up, the eye closing, the storm over land, and out into clear air |
 | `gas-giant.mp4` (20 s) | down into a storm on a gas giant, and in it |
-| `1-` to `4-*.png` | the eye; in the storm over land; a flash in the giant's cloud; out of it, looking at the clear side |
+| `1-` to `4-*.png` | the eye; in the storm over land; a flash in the giant's cloud; coming out |
 
 They are made by the sky's own code, without the page round it (no windows, no names of storms): `node Temp/storm-inside/film.cjs water|gas <file.mp4>`.
 
@@ -32,7 +32,9 @@ Rain and flashes aside, the share of the picture that changes from one to the ne
 
 | view | today | inside |
 |---|---|---|
-STEADY
+| a water world | 4.0% (the most 11.3%) | 2.8% (the most 7.9%) |
+| in an eye | 15.2% (the most 19.0%) | 12.4% (the most 15.3%) |
+| a giant | 0.1% (the most 1.5%) | 0.4% (the most 1.6%) |
 
 ## Proof
 - `Temp/check-omega-inside-storm.cjs`: 83 claims, green on this branch, and on a throwaway merge with `claude/ground-and-clouds` with its new ground on. (That merge has a conflict in `draw-gas.ts`; it is that branch's own with `main`, not this one's.)
