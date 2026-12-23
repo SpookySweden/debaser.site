@@ -3,7 +3,7 @@ import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
 import { drawClearing, makeClearing, stretchAt, webAt, type Clearing } from './clearing';
 import { fft2 } from './fft';
-import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, SW, TAU, through, wrap, type SoupView } from './soup-grid';
+import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SIZE, SW, TAU, through, wholes, wrap, type SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light, which
@@ -274,15 +274,24 @@ const held = (v: number): number => v / Math.sqrt(1 + v * v);
 /** A soft round light put on the grid. */
 function bead(on: Float32Array, x: number, y: number, r: number, light: number): void {
   const reach = Math.ceil(r);
-  const [cx, cy] = [Math.floor(x), Math.floor(y)];
-  for (let dy = -reach; dy <= reach; dy += 1)
-    for (let dx = -reach; dx <= reach; dx += 1) {
-      const d2 = ((cx + dx + 0.5 - x) ** 2 + (cy + dy + 0.5 - y) ** 2) / (r * r);
-      if (d2 >= 1) continue;
-      const i = ((cy + dy) & (SH - 1)) * SW + ((cx + dx) & (SW - 1));
-      const v = light * (1 - d2) * Math.sqrt(1 - d2);
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const each = 1 / (r * r);
+  for (let dy = -reach; dy <= reach; dy += 1) {
+    const off = cy + dy + 0.5 - y;
+    const high = 1 - off * off * each;
+    if (high <= 0) continue;
+    const row = ((cy + dy) & (SH - 1)) * SW;
+    // (Along the row only as far as it is round.)
+    const half = Math.sqrt(high) * r;
+    for (let gx = Math.ceil(x - half - 0.5); gx + 0.5 < x + half; gx += 1) {
+      const left = high - (gx + 0.5 - x) * (gx + 0.5 - x) * each;
+      if (left <= 0) continue;
+      const i = row + (gx & (SW - 1));
+      const v = light * left * Math.sqrt(left);
       if (v > on[i]) on[i] = v;
     }
+  }
 }
 
 /* ---------------------------------------------------------------- the inks */
@@ -295,12 +304,12 @@ const TONES = 20;
 const LAGS = 0.5;
 /** How pale: unlike colours lying over one another. */
 const PALES = 7;
-const spectrum = new Uint32Array(HUES * LIGHTS * PALES);
+const spectrum = new Int32Array(HUES * LIGHTS * PALES);
 const GOLDS = 6;
 const OPALS = 24;
-const pearl = new Uint32Array(TONES * GOLDS);
+const pearl = new Int32Array(TONES * GOLDS);
 /** The same, its shades still touched by the spectrum it was mixed from. */
-const opal = new Uint32Array(OPALS * TONES);
+const opal = new Int32Array(OPALS * TONES);
 type Name = Parameters<typeof dye>[1];
 /** The spectrum in the site's dyes, by how far round it each lies (0 to 1). */
 const WHEEL: readonly (readonly [number, Name, Name, number])[] = [
@@ -364,12 +373,11 @@ function wayOf(x: number, y: number): number {
   return y < 0 ? 1 - up : up;
 }
 
-/** The colours come loose, at share `f`: the light diffused off its threads, its hue opened, and how pale it is, on the grid. */
+/** The colours come loose, at share `f`: the light diffused off its threads, its hue opened, and how pale it is, on the grid. (By the end of `fizz` it has all come: nothing here moves after.) */
 function loosen(soup: Soup, f: number): void {
   const { field, turn } = soup;
   const fizz = through(f, SOUP.fizz);
   const opens = openedAt(f);
-  const bubbling = along(f, SOUP.bubbles);
   soup.loose = f;
   const s = 0.4 + 7.5 * along(f, SOUP.fizz) ** 1.25;
   // (The hue spreads ahead of the light, so that no border between two places' colours is lit.)
@@ -386,25 +394,32 @@ function loosen(soup: Soup, f: number): void {
     halfIm[i] = soup.hueIm[i] * keep;
   }
   fft2(halfRe, halfIm, HW, HH, true);
-  doubled(halfRe, 1, soup.arrowX);
-  doubled(halfIm, 1, soup.arrowY);
   const paling = Math.min(1, opens * 1.5);
-  for (let i = 0; i < SIZE; i += 1) {
-    const lit = clamp01((1 + field[i]) * soup.mean);
+  const mean = soup.mean;
+  // Where the hue has got to is as smooth as the waves it is made of: worked out on the half grid, then doubled.
+  for (let y = 0, n = 0; y < HH; y += 1) for (let x = 0; x < HW; x += 1, n += 1) {
+    const i = y * 2 * SW + x * 2;
+    const lit = clamp01((1 + field[i]) * mean);
     // Its own hue, opened by how far it has come from its thread: each colour goes its own distance.
     const by = fizz * (1 - Math.min(1, lit * 1.7)) * (0.95 + turn[i]);
     const at = ((by * 1024) | 0) & 1023;
-    const [sin, cos] = [SINES[at], SINES[at + 256]];
-    const [x, y] = [soup.arrowX[i], soup.arrowY[i]];
-    const long = Math.sqrt(x * x + y * y) + 1e-9;
-    soup.arrowX[i] = (x * cos - y * sin) / long;
-    soup.arrowY[i] = (x * sin + y * cos) / long;
+    const sin = SINES[at];
+    const cos = SINES[at + 256];
+    const ax = halfRe[n];
+    const ay = halfIm[n];
+    const long = Math.sqrt(ax * ax + ay * ay) + 1e-9;
+    halfRe[n] = (ax * cos - ay * sin) / long;
+    halfIm[n] = (ax * sin + ay * cos) / long;
     // Where unlike colours lie over one another they add up to a paler one.
-    const all = Math.max(0, 1 + soup.spread[i]) * soup.mean;
-    soup.spread[i] = clamp01(1.15 - (1.5 * long) / (all + 1e-4)) * paling;
-    field[i] = clamp01(lit * (1 - 0.15 * fizz) + 0.44 * fizz ** 1.3 + 0.1 * bubbling);
+    paled[n] = clamp01(1.15 - (1.5 * long) / (Math.max(0, 1 + soup.spread[i]) * mean + 1e-4)) * paling;
   }
+  doubled(halfRe, 1, soup.arrowX);
+  doubled(halfIm, 1, soup.arrowY);
+  doubled(paled, 1, soup.spread);
+  const [own, over] = [1 - 0.15 * fizz, 0.44 * fizz ** 1.3];
+  for (let i = 0; i < SIZE; i += 1) field[i] = clamp01((1 + field[i]) * mean) * own + over;
 }
+const paled = new Float64Array(HALF);
 
 /** How far it has gone over from the opening's own drawing of the same light to its own (0 to 1). */
 const openedAt = (f: number): number => clamp01((f - SOUP.from) / (0.4 * (SOUP.fizz[1] - SOUP.fizz[0])));
@@ -480,9 +495,9 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   if (soup.at !== g) {
     soup.at = g;
     const swells = through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
-    // (Once all of it is bound the hue it still has in its shades is the last loose moment's, whenever a page opens.)
-    const loose = Math.min(g, SOUP.bubbles[1]);
-    if (loosening || (soup.loose !== loose && g < SOUP.sound[0] + 0.0075)) loosen(soup, loose);
+    // (Once all has come loose the hue is the last loose moment's, whenever a page opens.)
+    const loose = Math.min(g, SOUP.fizz[1]);
+    if (soup.loose !== loose && g < SOUP.sound[0] + 0.0075) loosen(soup, loose);
     if (sounding) {
       const went = along(g, SOUP.sound);
       const loud = swells * (1.7 + 0.5 * went);
@@ -532,47 +547,67 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   }
 
   /* Each cell: its own share of each field, then its ink. */
+  const cells = wholes(pixels);
+  const empty = ground | 0;
   if (rows[0].length !== w) for (let k = 0; k < rows.length; k += 1) rows[k] = new Float32Array(w);
   const joined = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.005;
   const hued = loosening || opaline > 0;
   const [tones, reached, lights, pales, golds, wx, wy, bead1] = rows;
-  // (What sound does stands closer together until it has all been stretched to where the web is, `clearing.ts`; the colours and the beads have no such place to come to.)
-  const closer: SoupView = 'eye' in view || !sounding ? view : { ...view, s: view.s * stretchAt(0) };
   const fading = sounding && bubbling > 0 ? 1 - through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]) : 0;
-  if (closer !== view) {
-    look(1);
-    aim(closer, w, h);
-  }
-  look(0);
-  aim(view, w, h);
   const [bound, coloured] = [!loosening && !joined, opaline > 0];
+  // The fields it asks of, each with its row.
+  const asked: [Float32Array, Float32Array][] = [];
+  if (fading > 0) asked.push([soup.beads, bead1]);
+  if (loosening) asked.push([comes, reached], [field, lights], [soup.spread, pales]);
+  if (joined) asked.push([gold, golds]);
+  const inside = 'eye' in view;
+  // (What sound does stands closer together until it has all been stretched to where the web is, `clearing.ts`; the colours and the beads have no such place to come to.)
+  const closer = inside || !sounding ? null : { ...view, s: view.s * stretchAt(0) };
+  if (inside) {
+    aimRound(0, view, w, h);
+    if (bubbling > 0) readRound(0, 0, web);
+    asked.forEach(([from], n) => readRound(0, n + 3, from));
+    if (hued) {
+      readRound(0, 1, soup.arrowX);
+      readRound(0, 2, soup.arrowY);
+    }
+  } else {
+    if (closer !== null) {
+      look(1);
+      aim(closer, w, h);
+    }
+    look(0);
+    aim(view, w, h);
+  }
+  const lighter = 0.1 * bubbling;
+  const part = (turned * 256 + 0.5) | 0;
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
-      aimRow(view, y);
-      if (bubbling > 0) {
-        if (closer !== view) {
+      if (inside) {
+        if (bubbling > 0) rowRound(0, 0, y, tones);
+        for (let n = 0; n < asked.length; n += 1) rowRound(0, n + 3, y, asked[n][1]);
+        if (hued) {
+          rowRound(0, 1, y, wx);
+          rowRound(0, 2, y, wy);
+        }
+      } else {
+        if (closer !== null && bubbling > 0) {
           look(1);
           aimRow(closer, y);
+          rowOf(web, tones);
+          look(0);
         }
-        rowOf(web, tones);
-        look(0);
+        aimRow(view, y);
+        if (closer === null && bubbling > 0) rowOf(web, tones);
+        for (let n = 0; n < asked.length; n += 1) rowOf(asked[n][0], asked[n][1]);
+        if (hued) {
+          // (Its hue changes so slowly along a row that two cells share one.)
+          rowOf(soup.arrowX, wx, 2);
+          rowOf(soup.arrowY, wy, 2);
+        }
       }
-      if (fading > 0) {
-        rowOf(soup.beads, bead1);
-        for (let x = 0; x < w; x += 1) tones[x] += (bead1[x] * 0.8 - 0.47) * fading;
-      }
-      if (loosening) {
-        rowOf(comes, reached);
-        rowOf(field, lights);
-        rowOf(soup.spread, pales);
-      }
-      if (joined) rowOf(gold, golds);
-      if (hued) {
-        // (Its hue changes so slowly along a row that two cells share one.)
-        rowOf(soup.arrowX, wx, 2);
-        rowOf(soup.arrowY, wy, 2);
-        for (let x = 0; x < w; x += 2) wx[x] = wx[x + 1] = wayOf(wx[x], wy[x]);
-      }
+      if (fading > 0) for (let x = 0; x < w; x += 1) tones[x] += (bead1[x] * 0.8 - 0.47) * fading;
+      if (hued) for (let x = 0; x < w; x += 2) wx[x] = wx[x + 1] = wayOf(wx[x], wy[x]);
     }
     const row = y * w;
     const by = (y & 3) << 2;
@@ -582,8 +617,8 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         const dots = BAYER[by | (x & 3)];
         const tone = tones[x];
         const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
-        if (coloured) pixels[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
-        else pixels[row + x] = pearl[n * GOLDS];
+        if (coloured) cells[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        else cells[row + x] = pearl[n * GOLDS];
       }
       continue;
     }
@@ -594,26 +629,25 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       if (since >= near || since / near + 0.5 > dots) {
         // Bound: the soup's own light. A bubble's rim is its palest, its middle a bead.
         let tone = tones[x];
-        if (loosening) {
-          if (since < 0.16) tone = 0.1 + (tone - 0.1) * clamp01(since / 0.2 + 0.2);
-          if (since < 0.24) {
-            const off = (since - 0.03) / 0.085;
-            const rim = 1 / (1 + off * off);
-            tone += 0.55 * rim * rim;
-          }
+        if (loosening && since < 0.24) {
+          if (since < 0.16) tone = 0.1 + (tone - 0.1) * clamp01(since * 5 + 0.2);
+          const off = (since - 0.03) / 0.085;
+          const rim = 1 / (1 + off * off);
+          tone += 0.55 * rim * rim;
         }
         const n = tone <= 0 ? 0 : Math.min(TONES - 1, (tone * (TONES - 1) + dots) | 0);
-        const g = joined ? Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0) : 0;
-        if (opaline > 0 && g === 0) pixels[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
-        else pixels[row + x] = pearl[n * GOLDS + g];
+        const g = joined ? Math.max(0, Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0)) : 0;
+        if (coloured && g === 0) cells[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        else cells[row + x] = pearl[n * GOLDS + g];
       } else {
         // Loose: the light's own hue where it has spread to.
         const p = ((wx[x] * HUES + dots) | 0) % HUES;
-        const l = Math.min(LIGHTS - 1, (lights[x] * (LIGHTS - 1) + dots) | 0);
-        const q = (pales[x] * (PALES - 1) + dots * 0.999) | 0;
-        // (Each written where it goes: an ink held in a number of its own on the way costs more than all the rest of its cell.)
-        const k = (p * LIGHTS + l) * PALES + q;
-        pixels[row + x] = opens < 1 ? mix(pixels[row + x] || ground, spectrum[k], turned) : spectrum[k];
+        const l = Math.max(0, Math.min(LIGHTS - 1, ((lights[x] + lighter) * (LIGHTS - 1) + dots) | 0));
+        // (Smooth from knot to knot, it can go a hair past what it was made of.)
+        const pale = pales[x];
+        const q = pale <= 0 ? 0 : Math.min(PALES - 1, (pale * (PALES - 1) + dots * 0.999) | 0);
+        const ink = spectrum[(p * LIGHTS + l) * PALES + q];
+        cells[row + x] = opens < 1 ? blend(cells[row + x] || empty, ink, part) : ink;
       }
     }
   }

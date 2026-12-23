@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { engine, png, random } = require('./load.cjs');
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
-const [CW, CH] = [600, 323];
+const [CW, CH] = (opt('size') ?? '600x323').split('x').map(Number);
 const FPS = 30;
 const N = Number(opt('cycle') ?? 40);
 

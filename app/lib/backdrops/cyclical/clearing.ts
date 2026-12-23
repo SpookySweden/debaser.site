@@ -1,7 +1,7 @@
 import { dye, mix, type Palette } from '../engine';
 import { ease } from './cycle';
 import { fft2 } from './fft';
-import { aim, aimRow, along, BAYER, cellOf, cellsOf, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, look, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, slopesOf, SW, TAU, type FlatView, type SoupView } from './soup-grid';
+import { aim, aimRound, aimRow, along, BAYER, blend, cellsOf, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SIZE, slopesOf, SW, TAU, wholes, wrap, type FlatView, type RoundView, type SoupView } from './soup-grid';
 
 /**
  * The end of CYCLICAL OMEGA's hot soup (`soup.ts`): THE CLEARING, 4:39 to 4:58 of the default hour. A glowing fog in which light
@@ -35,8 +35,8 @@ export type Clearing = {
   apart: Float32Array;
   /** What sound left: more matter on its circles. */
   rings: Float32Array;
-  /** The dots of light: where and when each sets out, and which way. */
-  motes: { x: Float32Array; y: Float32Array; at: Float32Array; left: Float32Array; way: Float32Array };
+  /** The dots of light: where and when each sets out, which way (across and down), and by when it is gone at the end. */
+  motes: { x: Float32Array; y: Float32Array; left: Float32Array; dx: Float32Array; dy: Float32Array; till: Float32Array };
   /** How thick the threads are, 0 to 1. */
   thick: Float32Array;
   at: number;
@@ -100,13 +100,15 @@ export function* makeClearing(n: number, thread: Float32Array, rings: Float32Arr
     apart[y * SW + x] = 1 / Math.max(0.022, Math.hypot(when[a] - when[b], when[c] - when[d]) / 2);
   }
   const many = CLEARING.dots;
-  const motes = { x: new Float32Array(many), y: new Float32Array(many), at: new Float32Array(many), left: new Float32Array(many), way: new Float32Array(many) };
+  const motes = { x: new Float32Array(many), y: new Float32Array(many), left: new Float32Array(many), dx: new Float32Array(many), dy: new Float32Array(many), till: new Float32Array(many) };
   for (let k = 0; k < many; k += 1) {
     motes.x[k] = dealt(k, n, 21) * SW;
     motes.y[k] = dealt(k, n, 22) * SH;
-    motes.at[k] = when[Math.floor(motes.y[k]) * SW + Math.floor(motes.x[k])];
-    motes.left[k] = wentAt(motes.at[k]);
-    motes.way[k] = dealt(k, n, 23) * TAU;
+    motes.left[k] = wentAt(when[Math.floor(motes.y[k]) * SW + Math.floor(motes.x[k])]);
+    const way = dealt(k, n, 23) * TAU;
+    motes.dx[k] = Math.cos(way);
+    motes.dy[k] = Math.sin(way);
+    motes.till[k] = (k * 0.6180339887) % 1;
   }
   return { when, apart, rings: ring, motes, thick: near.map((v) => ease(clamp01((v + 0.4) / 2))), at: NaN, edge: new Float32Array(SIZE), faces: new Float32Array(SIZE) };
 }
@@ -164,11 +166,11 @@ function work(c: Clearing, went: number): void {
 const FOGS = 20;
 const LIPS = 10;
 const GLOWS = 24;
-const fogs = new Uint32Array(FOGS * LIPS);
-const glows = new Uint32Array(GLOWS);
-const wall = new Uint32Array(FOGS);
+const fogs = new Int32Array(FOGS * LIPS);
+const glows = new Int32Array(GLOWS);
+const wall = new Int32Array(FOGS);
 const rows = Array.from({ length: 8 }, () => new Float32Array(0));
-let under = new Uint32Array(0);
+let under = new Int32Array(0);
 
 /** Light drawn out by space, `v` from 1 (as it was let go) to 0 (past what an eye can see): pale gold, gold, orange, deep red, nothing. */
 function reddened(v: number, palette: Palette, ground: number): number {
@@ -193,127 +195,189 @@ export function drawClearing(pixels: Uint32Array, w: number, h: number, view: So
   for (let k = 0; k < FOGS; k += 1) for (let l = 0; l < LIPS; l += 1) fogs[k * LIPS + l] = seenAs(mix(mix(mix(cool, hot, k / (FOGS - 1)), pale, (l / (LIPS - 1)) * 0.92), skin, reds), palette, ground);
   // (Wall to wall the later light is the redder: space has stretched for all of it.)
   for (let k = 0; k < GLOWS; k += 1) glows[k] = seenAs(reddened((k / (GLOWS - 1)) * (1 - 0.3 * went), palette, ground), palette, ground);
-  const web = webAt(all);
-  const warm = 0.92 * (1 - clamp01((went - 0.06) / 0.78)) ** 1.15;
-  for (let x = 0; rows[0].length !== w && x < rows.length; x += 1) rows[rows.length - 1 - x] = new Float32Array(w);
-  const [edges, thicks, rings, faces, bulk, slopes, falls, walls] = rows;
-  // What is under it, today's web, stands closer together too, and its gas a little off its threads.
-  const near = inside ? 1 : stretchAt(all);
-  const off = inside ? 0 : SINKS * (1 - ease(all)) * cellsOf(view);
-  const moved = !inside && all < 1;
-  if (moved) under = under.length === pixels.length ? under : new Uint32Array(pixels.length);
-  if (moved) under.set(pixels);
-  const below = moved ? under : pixels;
-  // (All of it closer together: `seenBy`.)
-  const seenBy: SoupView = 'eye' in view ? view : { ...view, s: view.s * near };
-  const [wide, tall] = inside ? [w, h] : [Math.round((view as FlatView).s), Math.round((view as FlatView).s / 2)];
-  // From inside: the wall, its light redder as it runs, its lumps the finer the farther off it is (two sizes of them, one giving way to the other).
+  if (rows[0].length !== w) for (let k = 0; k < rows.length; k += 1) rows[k] = new Float32Array(w);
+  if ('eye' in view) drawInside(wholes(pixels), w, h, view, c, tones, all, palette, ground);
+  else drawOutside(wholes(pixels), w, h, view, c, tones, all, reds, ground);
+}
+
+/** From inside: the near fog, and behind it the wall, its light redder as it runs, its lumps the finer the farther off it is (two sizes of them, one giving way to the other). */
+function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c: Clearing, tones: Float32Array, all: number, palette: Palette, ground: number): void {
+  const [edges, thicks, faces, bulk, walls, finer] = rows;
   const far = 1.5 + 2.4 * ease(clamp01(all / 0.9));
   const size = Math.floor(far * 2) / 2;
   const next = far * 2 - Math.floor(far * 2);
-  const [one, two] = [{ ...view, turns: size }, { ...view, turns: size + 0.5 }];
   const run = 1 - clamp01((all - 0.12) / 0.86) ** 1.3;
-  if (inside) for (let k = 0; k < FOGS; k += 1) wall[k] = seenAs(reddened((0.63 + (0.29 * k) / (FOGS - 1)) * run, palette, ground), palette, ground);
-  look(0);
-  aim(seenBy, w, h);
-  const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
+  for (let k = 0; k < FOGS; k += 1) wall[k] = seenAs(reddened((0.63 + (0.29 * k) / (FOGS - 1)) * run, palette, ground), palette, ground);
+  const walled = run > 0.02;
+  aimRound(0, view, w, h);
+  readRound(0, 0, c.edge);
+  readRound(0, 1, tones);
+  readRound(0, 2, c.faces);
+  readRound(0, 3, c.thick);
+  if (walled) {
+    aimRound(1, { ...view, turns: size }, w, h);
+    readRound(1, 0, tones);
+    aimRound(2, { ...view, turns: size + 0.5 }, w, h);
+    readRound(2, 0, tones);
+  }
+  // (What it has run past comes into sight as its light goes.)
+  const behind = Math.min(256, Math.round(run * 1.6 * 256));
+  const empty = ground | 0;
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
-      if (inside) {
-        aimRow(one, y);
-        rowOf(tones, walls);
-        aimRow(two, y);
-        rowOf(tones, falls);
-        for (let x = 0; x < w; x += 1) walls[x] += (falls[x] - walls[x]) * next;
+      rowRound(0, 0, y, edges);
+      rowRound(0, 1, y, thicks);
+      rowRound(0, 2, y, faces);
+      rowRound(0, 3, y, bulk);
+      if (walled) {
+        rowRound(1, 0, y, walls);
+        rowRound(2, 0, y, finer);
       }
-      aimRow(seenBy, y);
-      rowOf(c.edge, edges);
-      rowOf(tones, thicks);
-      rowOf(c.rings, rings);
-      rowOf(c.faces, faces);
-      rowOf(c.thick, bulk);
-      if (moved && off > 0.4) slopesOf(c.thick, slopes, falls);
     }
     const by = (y & 3) << 2;
     for (let x = 0; x < w; x += 1) {
       const dots = BAYER[by | (x & 3)];
       const e = edges[x];
       const i = y * w + x;
+      const tone = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS;
       if (e < -7.6) {
         // (Whole fog, far from any edge: its own ink.)
-        const tone = thicks[x] * (FOGS - 1) + dots;
-        pixels[i] = fogs[(tone < 0 ? 0 : tone >= FOGS ? FOGS - 1 : tone | 0) * LIPS];
+        pixels[i] = fogs[tone];
         continue;
       }
-      // How thin the fog is here: thin fog goes out softly, over a wide edge. `clear`: how much of it has gone.
       const thin = 1 - bulk[x];
-      const soft = 1.5 + 5 * thin;
-      const clear = e / soft + 0.5;
-      const part = clear <= 0 ? 0 : clear >= 1 ? 1 : clear + (dots - 0.5) * 0.5 * Math.min(1, 4 * Math.min(clear, 1 - clear));
-      let fog = 0; // (Which ink, not the ink: one held in a number of its own on its way costs more than the rest of its cell.)
-      if (part < 1) {
-        const reach = 1.6 + 6 * thin;
-        const near = e > -reach ? (e < 0 ? (1 + e / reach) ** 2 : 1) : 0;
-        const lip = near * (0.1 + 0.9 * thin) * clamp01(0.3 + 2.2 * (faces[x] - 0.1));
-        fog = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS + Math.min(LIPS - 1, (lip * (LIPS - 1) + dots) | 0);
-        if (part <= 0) {
-          pixels[i] = fogs[fog];
-          continue;
-        }
+      const part = partOf(e, thin, dots);
+      const fog = part < 1 ? tone + lipOf(e, thin, faces[x], dots) : 0;
+      if (part <= 0) {
+        pixels[i] = fogs[fog];
+        continue;
       }
-      if (inside) {
-        // Behind the near fog, the wall; and what it has run past comes into sight as its light goes.
-        const at = Math.max(0, Math.min(FOGS - 1, (walls[x] * (FOGS - 1) + dots) | 0));
-        if (run > 0.02) pixels[i] = pixels[i] === 0 ? wall[at] : mix(pixels[i], wall[at], Math.min(1, run * 1.6));
-        if (part < 1) pixels[i] = mix(fogs[fog], pixels[i] || ground, part);
+      let ink = pixels[i];
+      if (walled) {
+        const lump = wall[Math.max(0, Math.min(FOGS - 1, ((walls[x] + (finer[x] - walls[x]) * next) * (FOGS - 1) + dots) | 0))];
+        ink = ink === 0 || behind === 256 ? lump : blend(ink, lump, behind);
+      }
+      pixels[i] = part < 1 ? blend(fogs[fog], ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;
+    }
+  }
+}
+
+/** How much of the fog has gone at a cell `e` past the edge. Where it is `thin` it goes out softly, over a wide edge. */
+function partOf(e: number, thin: number, dots: number): number {
+  const clear = e / (1.5 + 5 * thin) + 0.5;
+  return clear <= 0 ? 0 : clear >= 1 ? 1 : clear + (dots - 0.5) * 0.5 * Math.min(1, 4 * Math.min(clear, 1 - clear));
+}
+/** Which step of its lip's light it has there. */
+function lipOf(e: number, thin: number, faces: number, dots: number): number {
+  const reach = 1.6 + 6 * thin;
+  if (e <= -reach) return 0;
+  const near = e < 0 ? 1 + e / reach : 1;
+  return Math.min(LIPS - 1, (near * near * (0.1 + 0.9 * thin) * clamp01(0.3 + 2.2 * (faces - 0.1)) * (LIPS - 1) + dots) | 0);
+}
+
+/** On the map: the fog, the warm light in what is clear, today's web coming out of the dark, and the dots of light. */
+function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c: Clearing, tones: Float32Array, all: number, reds: number, ground: number): void {
+  const [edges, thicks, rings, faces, bulk, slopes, falls] = rows;
+  const web = webAt(all);
+  const warm = 0.92 * (1 - clamp01((all - 0.06) / 0.78)) ** 1.15;
+  // What is under it, today's web, stands closer together too, and its gas a little off its threads.
+  const near = stretchAt(all);
+  const off = SINKS * (1 - ease(all)) * cellsOf(view);
+  const moved = all < 1 && web > 0;
+  const sinks = moved && off > 0.4;
+  if (moved) {
+    if (under.length !== pixels.length) under = new Int32Array(pixels.length);
+    under.set(pixels);
+  }
+  const below = moved ? under : pixels;
+  // (All of it closer together: `seenBy`.)
+  const seenBy: FlatView = { ...view, s: view.s * near };
+  const [wide, tall] = [Math.round(view.s), Math.round(view.s / 2)];
+  look(0);
+  aim(seenBy, w, h);
+  const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
+  const empty = ground | 0;
+  for (let y = 0; y < h; y += 1) {
+    if (view.rough !== true || (y & 1) === 0) {
+      aimRow(seenBy, y);
+      rowOf(c.edge, edges);
+      rowOf(tones, thicks);
+      rowOf(c.rings, rings);
+      rowOf(c.faces, faces);
+      rowOf(c.thick, bulk);
+      if (sinks) slopesOf(c.thick, slopes, falls);
+    }
+    const by = (y & 3) << 2;
+    const goesY = h / 2 + (y + 0.5 - h / 2) / near;
+    for (let x = 0; x < w; x += 1) {
+      const dots = BAYER[by | (x & 3)];
+      const e = edges[x];
+      const i = y * w + x;
+      const tone = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS;
+      if (e < -7.6) {
+        pixels[i] = fogs[tone];
+        continue;
+      }
+      const thin = 1 - bulk[x];
+      const part = partOf(e, thin, dots);
+      const fog = part < 1 ? tone + lipOf(e, thin, faces[x], dots) : 0;
+      if (part <= 0) {
+        pixels[i] = fogs[fog];
         continue;
       }
       // Clear: the warm light on its way through it, longest in the great holes, the last of the skin, and the web coming out of the dark.
       const skins = (0.45 * thin + 0.12) / (1 + e * e * 0.12);
       const glow = Math.max(skins * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + ringed * Math.max(0, rings[x]);
       const g = Math.min(GLOWS - 1, (glow * goes + dots * 0.999) | 0);
-      let from = i;
-      if (moved && web > 0) {
-        let ix = Math.floor(w / 2 + (x + 0.5 - w / 2) / near + (off > 0.4 ? slopes[x] * off : 0));
-        let iy = Math.floor(h / 2 + (y + 0.5 - h / 2) / near + (off > 0.4 ? falls[x] * off : 0));
-        // (Past the edge of the map it goes round. Past the edge of a nearer view what there is was never drawn: as much of what is just inside it stands in, so that no empty frame closes in on the picture.)
-        if (wide <= w) ix = ((ix % wide) + wide) % wide;
-        else ix = ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
-        if (tall <= h) iy = ((iy % tall) + tall) % tall;
-        else iy = iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
-        from = ix < 0 || iy < 0 || ix >= w || iy >= h ? -1 : iy * w + ix;
+      let ink = 0;
+      if (web > 0) {
+        let from = i;
+        if (moved) {
+          let ix = Math.floor(w / 2 + (x + 0.5 - w / 2) / near + (sinks ? slopes[x] * off : 0));
+          let iy = Math.floor(goesY + (sinks ? falls[x] * off : 0));
+          // (Past the edge of the map it goes round. Past the edge of a nearer view what there is was never drawn: as much of what is just inside it stands in, so that no empty frame closes in on the picture.)
+          if (ix < 0 || ix >= Math.min(w, wide)) ix = wide <= w ? ((ix % wide) + wide) % wide : ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
+          if (iy < 0 || iy >= Math.min(h, tall)) iy = tall <= h ? ((iy % tall) + tall) % tall : iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
+          from = ix < 0 || iy < 0 || ix >= w || iy >= h ? -1 : iy * w + ix;
+        }
+        if (from >= 0) ink = below[from];
       }
-      const seen = web * clamp01(e / 3);
-      if (from >= 0 && web > 0 && below[from] !== 0) pixels[i] = g > 0 ? mix(glows[g], below[from], seen * 0.5) : mix(ground, below[from], seen);
-      else pixels[i] = g > 0 ? glows[g] : 0;
-      if (part < 1) pixels[i] = mix(fogs[fog], pixels[i] || ground, part);
+      if (ink !== 0) {
+        const seen = web * clamp01(e / 3);
+        ink = g > 0 ? blend(glows[g], ink, (seen * 128 + 0.5) | 0) : blend(empty, ink, (seen * 256 + 0.5) | 0);
+      } else if (g > 0) ink = glows[g];
+      pixels[i] = part < 1 ? blend(fogs[fog], ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;
     }
   }
-  if (!inside) flights(pixels, seenBy, c, went);
+  flights(pixels, w, h, seenBy, c, all);
 }
 
 /** Dots of light, each setting out as its place clears and going on straight, seen where it is clear; redder the longer it has flown, its streak a little longer, until it is past seeing. */
-function flights(pixels: Uint32Array, view: SoupView, c: Clearing, went: number): void {
-  const { x, y, left, way } = c.motes;
+function flights(pixels: Int32Array, w: number, h: number, view: FlatView, c: Clearing, went: number): void {
+  const { x, y, left, dx, dy, till } = c.motes;
+  const { edge } = c;
   // (Each a streak of cells one beside the next, however near it is seen.)
   const step = 1.1 / cellsOf(view);
+  const [across, down] = [view.s / SW, view.s / 2 / SH];
   // (The last thin out: each has its own moment by which it is gone.)
   const last = clamp01((went - 0.72) / 0.26);
   for (let k = 0; k < x.length; k += 1) {
     const since = went - left[k];
-    if (since <= 0 || (k * 0.6180339887) % 1 < last) continue;
-    const far = since * CLEARING.flies;
+    if (since <= 0 || till[k] < last) continue;
     const loud = 1 - since * 1.7;
     if (loud <= 0.04) continue;
-    const [dx, dy] = [Math.cos(way[k]), Math.sin(way[k])];
+    const far = since * CLEARING.flies;
+    const light = Math.min(1, 0.12 + loud) * (GLOWS - 1);
     const long = 3 + Math.floor(5 * (1 - loud));
     for (let tail = 0; tail < long; tail += 1) {
-      if (tail * step > far) break;
-      const [gx, gy] = [x[k] + dx * (far - tail * step), y[k] + dy * (far - tail * step)];
-      if (c.edge[(Math.floor(gy) & (SH - 1)) * SW + (Math.floor(gx) & (SW - 1))] < 1) continue;
-      const cell = cellOf(view, gx, gy);
-      if (cell < 0) continue;
-      pixels[cell] = glows[Math.max(1, Math.floor(Math.min(1, 0.12 + loud) * (1 - (0.55 * tail) / long) * (GLOWS - 1)))];
+      const gone = far - tail * step;
+      if (gone < 0) break;
+      const gx = x[k] + dx[k] * gone;
+      const gy = y[k] + dy[k] * gone;
+      if (edge[(Math.floor(gy) & (SH - 1)) * SW + (Math.floor(gx) & (SW - 1))] < 1) continue;
+      const px = Math.floor(wrap(gx - view.cx * SW, SW) * across + w / 2);
+      const py = Math.floor(wrap(gy - view.cy * 2 * SH, SH) * down + h / 2);
+      if (px >= 0 && px < w && py >= 0 && py < h) pixels[py * w + px] = glows[Math.max(1, Math.floor(light * (1 - (0.55 * tail) / long)))];
     }
   }
 }

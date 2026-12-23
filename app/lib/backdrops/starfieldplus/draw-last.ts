@@ -4,7 +4,7 @@ import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
-import { drawGlow, laySky, skyHour } from './nightsky';
+import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
@@ -78,8 +78,7 @@ export function drawLast(f: DrawBodies): void {
   if (farSky.soup !== undefined) {
     const hour = skyHour(farSky.hour);
     if (soupLit.length !== pixels.length) soupLit = new Uint32Array(pixels.length);
-    soupLit.fill(0);
-    drawGlow(soupLit, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare());
+    fillGlow(soupLit, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare());
     if (farSky.soup(soupLit, w, h, gcam)) laySky(pixels, soupLit, w, h, farGround);
     else drawGlow(pixels, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare(), hour.first);
   } else if (farNow.along > 0) {
