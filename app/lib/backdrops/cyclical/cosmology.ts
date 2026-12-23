@@ -14,6 +14,7 @@
  */
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
 import { smallWords, YEAR_S } from '../shared/time-scale';
+import { drawnFrom } from './drawing-in';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
 import { SOUP } from './soup';
@@ -65,6 +66,16 @@ export const ACTS: readonly Act[] = [
   { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE' },
   { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES' },
 ];
+
+/** POINT B of a cycle that is drawn in, where the holes have gone too (THE BLACK ENDING; Luke, 2026-12-23: "actually one horizon"). */
+const BLACK_LINE = 'POINT B: ONE HORIZON HOLDS EVERYTHING';
+/** What is said as `act` begins in cycle `n`. */
+export const lineOf = (act: Act, n: number): string => (act.id === 'point-b' && drawnFrom(n) ? BLACK_LINE : act.line);
+/** The act of that moment, with its own cycle's line (SHOW VIEW's large words). */
+export const actOf = ({ n, f }: Pick<Moment, 'n' | 'f'>): Act => {
+  const act = actAt(f);
+  return { ...act, line: lineOf(act, n) };
+};
 
 /** The act at share `f` of the cycle. */
 export function actAt(f: number): Act {
@@ -243,11 +254,11 @@ export function lineAt(before: Moment | null, after: Moment): string | null {
   const step = after.n - before.n + (after.f - before.f);
   if (!(step > 0) || step >= LINES.jump) return null;
   const now = actAt(after.f);
-  return after.n !== before.n || actAt(before.f).id !== now.id ? now.line : null;
+  return after.n !== before.n || actAt(before.f).id !== now.id ? lineOf(now, after.n) : null;
 }
 
-/** Whether a line begun at real time `at` still stands at `now`, at share `f`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
-export const lineStands = (said: { line: string; at: number }, now: number, f: number): boolean => now - said.at < LINES.shown && actAt(f).line === said.line;
+/** Whether a line begun at real time `at` still stands at `now`, at share `f` of cycle `n`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
+export const lineStands = (said: { line: string; at: number }, now: number, { f, n }: Moment): boolean => now - said.at < LINES.shown && lineOf(actAt(f), n) === said.line;
 
 const FIRST_YEAR: readonly (readonly [number, string])[] = [
   [86_400, 'DAY'],

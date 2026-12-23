@@ -8,7 +8,7 @@ import { hash, type Cycle, type RailState } from './rails';
  * `REACH` discs of it is shown where it would be if it had been pulled in, so the threads lean toward the hole, stretch along the
  * pull and wind a little round it. Light only: the matter, the stars and the hole's own drawing are laid after this, untouched.
  *
- * Read from the rails' own record of what the hole takes (`cycle.takes`, the same list `hole-look.ts` reads), so it is the same for
+ * Read from the rails' own record of what the hole takes (`cycle.feeds`, the same list `hole-look.ts` reads), so it is the same for
  * every visitor at the same moment, none before COSMIC DAWN and none from POINT B on (every hole is quiet and still there). It
  * grows with how much the hole took in the last WINDOW and eases back as the takes leave it. Nothing moves by itself: the bend is a
  * function of the place relative to the hole alone (the hole's centre is rounded to a whole cell), so when the camera moves the
@@ -65,8 +65,8 @@ const lowerBound = (list: Float32Array, t: number): number => {
 
 /** How hard hole `k` pulls at universe time `t` (the cycle at share `f`), 0 to 1: from what it took in the last WINDOW. */
 export function pullOf(cycle: Cycle, k: number, t: number, f: number): number {
-  if (f >= STILL_FROM || f < LIT_FROM) return 0;
-  const list = cycle.takes[k];
+  if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return 0;
+  const list = cycle.feeds[k];
   const taken = lowerBound(list, t) - lowerBound(list, t - WINDOW);
   return taken > 0 ? 1 - Math.exp(-taken / TAKES) : 0;
 }
