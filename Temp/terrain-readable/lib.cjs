@@ -24,7 +24,10 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 function load({ rev, plants = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
-  for (const f of fs.readdirSync(TERRAIN).filter((n) => n.endsWith('.ts'))) {
+  fs.mkdirSync(path.join(dir, 'grown'));
+  // (And the law of what grew: terrain/grown/, where there is any.)
+  const grown = fs.existsSync(path.join(TERRAIN, 'grown')) ? fs.readdirSync(path.join(TERRAIN, 'grown')).map((n) => `grown/${n}`) : [];
+  for (const f of [...fs.readdirSync(TERRAIN), ...grown].filter((n) => n.endsWith('.ts'))) {
     let t;
     try {
       t = rev === undefined ? text(path.join(TERRAIN, f)) : execFileSync('git', ['show', `${rev}:${REL}/terrain/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r\n/g, '\n');

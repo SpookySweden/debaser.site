@@ -21,15 +21,17 @@ function placeBy(L, w, back = 0.1, turn = 0) {
 }
 module.exports = { placeBy };
 if (require.main === module) (async () => {
-  const L = load(), id = arg('id', 's203p0'), { w } = worldOf(L, null, 0, id), S = Number(arg('scale', 2));
+  const L = load({ plants: JSON.parse(arg('plants', '[]')) }), id = arg('id', 's203p0'), { w } = worldOf(L, null, 0, id), S = Number(arg('scale', 2));
   const [W, H] = arg('size', '480x270').split('x').map(Number), parts = [], views = arg('views', '2.2,1.12,1.02,1.006,1.002').split(',').map(Number), across = Number(arg('across', 2));
   // (Off, the pans are the same but the place is found by the world as it is with it on.)
   let place;
   if (process.argv.includes('--off')) { const was = process.env.SWITCH_ON; process.env.SWITCH_ON = `${was},GROWN.dry`; const N = load(); place = placeBy(N, worldOf(N, null, 0, id).w, Number(arg('back', 0.1)), Number(arg('turn', 0))); process.env.SWITCH_ON = was; } else place = placeBy(L, w, Number(arg('back', 0.1)), Number(arg('turn', 0)));
   for (const [k, away] of views.entries()) {
     let px;
-    fly(L, { path: 'still', frames: 1, id, kind: 'salt', W, H, away, sunHigh: Number(arg('sun', 0.62)), clouds: process.argv.includes('--clouds'), over: place }, (f) => { px = f.px.slice(); });
+    fly(L, { path: 'still', frames: Number(arg('frames', 1)), id, kind: 'salt', W, H, away, sunHigh: Number(arg('sun', 0.62)), clouds: process.argv.includes('--clouds'), over: place }, (f) => { px = f.px.slice(); });
     parts.push({ input: rgb(px, W, H, S), raw: { width: W * S, height: H * S, channels: 3 }, left: (k % across) * (W * S + 6), top: Math.floor(k / across) * (H * S + 6) });
   }
-  await sharp({ create: { width: across * (W * S + 6), height: Math.ceil(views.length / across) * (H * S + 6), channels: 3, background: '#fff' } }).composite(parts).png({ palette: true }).toFile(process.argv[2]);
+  const crop = arg('crop', null);
+  if (crop !== null) { const [left, top, width, height] = crop.split(',').map(Number); await sharp(parts[0].input, { raw: parts[0].raw }).extract({ left, top, width, height }).resize(width * 3, height * 3, { kernel: 'nearest' }).png().toFile(process.argv[2]); return; }
+  await sharp({ create: { width: across * (W * S + 6), height: Math.ceil(views.length / across) * (H * S + 6), channels: 3, background: '#fff' } }).composite(parts).png().toFile(process.argv[2]);
 })();
