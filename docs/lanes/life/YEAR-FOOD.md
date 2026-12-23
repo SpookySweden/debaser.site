@@ -101,8 +101,9 @@ Days of food count the seed too, which most won't eat until they are nearly dead
 
 1. **The lean season is longer than the store.** The middle village has 24 days of food in mid-January, and the bushes give next to
    nothing until March or April. Nearly all of the deaths fall from November to March.
-2. **The seed gets eaten.** One bad winter eats next year's field, and the next year is worse. In all twenty together the crops of the
-   second year took 31,600 measures of seed, and those of the third 12,200.
+2. **The seed gets eaten.** One bad winter eats next year's field, and the next year is worse. In all twenty together the
+   second year's sowing took 28,500 measures of seed, and the third's 9,900. (Counted again on 2026-12-22, strip by strip; it said 31,600 and 12,200.
+   Most of it is a handful of hot villages that sow all year round: village 13 alone sowed 6,900. Longroad sowed 294.)
 3. **Plenty draws people in.** A good harvest makes a place look rich, strangers come, and the same store has more mouths by winter. Of
    those who died, 99 had come in within the year before. In the hot villages, where grain ripens all year, it goes furthest: village 15 went
    from 7 people to 23, and then down to 2.

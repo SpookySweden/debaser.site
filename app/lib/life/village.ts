@@ -51,7 +51,7 @@ import { Social, type SocialData } from './core/sim/Social';
 import { hypot, cos, sin } from './core/sim/steady';
 import { firmness } from './core/sim/talkMath';
 import { Upbringing } from './core/sim/Upbringing';
-import { addActKinds, type ActsData } from './core/sim/Values';
+import { addActKinds, approval, type ActsData } from './core/sim/Values';
 import { pick } from './core/sim/maths';
 import { seedWorldRandom, setWorldRandomState, worldRandomState } from './core/sim/worldRandom';
 import { makeGenerator, rollAt } from './core/world/generation';
@@ -81,6 +81,9 @@ const HEART = 26; // pixels the game draws a grown person with, which is the siz
  * a founder for every `foodPerFounder` spots of it, in families of five.
  */
 export const VILLAGE = { tiles: 30, most: 200, least: 120, foodPerFounder: 16, founders: 12, family: 5 } as const;
+
+/** ...and that walk in pixels. */
+const VILLAGE_WALK = VILLAGE.tiles * (generation as unknown as SiteGeneration).tile;
 
 export type VillageOptions = { settlements?: number };
 
@@ -138,7 +141,8 @@ export class Village implements Stage {
     const time = timeData as unknown as TimeData;
     const hard = structuredClone(hardtimes) as unknown as HardTimesData;
     hard.text.stoleStash = "{name} STOLE {item} FROM {other}'S STORE{seen}"; // (the game had one stash, yours; a village has its stores)
-    const crowd = crowdingData as unknown as CrowdingData;
+    const crowd = structuredClone(crowdingData) as unknown as CrowdingData;
+    crowd.text.leftFor = '{name} left for the {stage}: too little bread here'; // (here they go by the bread they know of)
     const skills = skillsData as unknown as SkillsData;
     const gen = generation as unknown as SiteGeneration;
     const plan: SiteGeneration = {
@@ -180,21 +184,32 @@ export class Village implements Stage {
       ask: () => {},
     };
     this.skills = new Skills(skills);
-    this.growth = new FoodGrowth(survival.growth, this.clock, this, () => 1, () => 1);
+    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, () => 1, (s) => this.farming.overBush(s).loses);
     // (Before the minds that forget: who was whose decides who has a store when its keeper dies.)
     this.farming = new Farming(farmingData as unknown as FarmingData, this.clock, this, {
       items: this.items,
       values: (npc) => this.social.valuesOf(npc),
       hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
-      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE.tiles * plan.tile }, (s) => !this.takenFirst(npc, s)),
+      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE_WALK }, (s) => !this.takenFirst(npc, s)),
       pick: (npc, spot) => {
         if (!this.harvest(spot)) return 0;
         this.skills.did(npc, 'FORAGING', spot.texture);
-        const from = survival.food.sources[spot.texture];
-        return from.amount * (this.items.get(from.item)?.heal ?? 0);
+        return this.farming.hooks.worth(spot);
       },
       eatsADay: (npc) => (npc.life.max * survival.hunger.drain * DAY_STEPS * STEP_MS) / survival.hunger.drainEveryMs,
       burn: (npc, hours) => this.needs.get(npc)?.burn((hours * 3_600_000 * survival.hunger.drain) / survival.hunger.drainEveryMs),
+      worth: (spot) => {
+        const from = survival.food.sources[spot.texture];
+        return from.amount * (this.items.get(from.item)?.heal ?? 0);
+      },
+      bond: minds.family?.bond ?? 0,
+      hateAt: social.hateAt,
+      guilt: (npc) => {
+        const act = this.social.acts?.enabled ? this.social.acts.acts[hard.choices.steal.act] : null;
+        return act ? Math.max(0, -approval(act, this.social.valuesOf(npc))) * hard.guilt : 0;
+      },
+      firm: (npc) => this.social.firmness(npc),
+      saw: (npc) => this.social.watchers(hard.choices.steal.act, npc, [npc]),
       soil: (x, y) => this.growth.soil({ texture: 'field', x, y }),
       remember: (npc, about, kind, ev) => this.social.ofStores(npc, about, kind, ev),
       month: () => new Date(this.clock.now).getUTCMonth() + 1,
@@ -204,8 +219,10 @@ export class Village implements Stage {
       },
     });
     this.fields(plan, seed);
+    this.farming.shareOut(this.foodSpots);
     this.population = new Population(people, this.clock, this, this.chat);
     this.population.spareNames = NAMES;
+    this.population.admits = (at) => this.farming.admits(at);
     // (Strangers who come later take the names nobody here was given.)
     const used = new Set(this.npcs.map((n) => n.data.name));
     this.currentStage.npcs.push(...NAMES.filter((n) => !used.has(n)).map(kind));
@@ -231,6 +248,7 @@ export class Village implements Stage {
       stashFor: (npc) => !!this.farming.larder(npc) || !!this.farming.spares(npc),
       mayUseStash: (npc) => !!npc && !!this.farming.storeOf(npc),
       kept: (at) => this.farming.kept(at),
+      bread: { short: (npc) => this.farming.short(npc), wouldRaise: (a, b, extra) => this.farming.wouldRaise(a, b, extra) },
       hope: (npc) => this.hardTimes.hope(npc),
       takenFirst: (npc, spot) => this.takenFirst(npc, spot),
       walkOn: (npc, _side, note, hungry) => this.walkOff(npc, note, hungry),
@@ -288,6 +306,7 @@ export class Village implements Stage {
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
       larder: (npc, child) => this.farming.larder(npc, child),
       takeSome: (npc, child) => this.farming.takeSome(npc, child),
+      cries: (npc) => this.cries(npc),
       toVisit: (npc) => this.mourning.toVisit(npc),
       shares: (npc, dead) => this.mourning.shares(npc, dead),
       visit: (npc, id) => this.mourning.visit(npc, id),
@@ -585,7 +604,8 @@ export class Village implements Stage {
       },
       eatBelow,
       walkTo: (x, y) => npc.walkTo(x, y),
-      findFood: () => near(npcSearchRadius)() ?? this.farming.spares(npc),
+      // (Whoever is starving goes as far for a bite as others do to dry some: all over the village's own ground, day or night.)
+      findFood: () => near(npcSearchRadius)() ?? this.farming.spares(npc) ?? (this.needs.get(npc)?.starving ? near(VILLAGE_WALK)() : null),
       findFar: near(hard.choices.search.radius),
       explore: () => null,
       standSpot: (spot) => ({ x: spot.x + (npc.x < spot.x ? -reach : reach), y: spot.y }),
@@ -597,12 +617,19 @@ export class Village implements Stage {
       ate: () => this.social.witnessEating(npc),
       stash: () => this.farming.larder(npc),
       fromStash: () => this.farming.draw(npc),
+      burns: () => this.farming.burns(npc),
       get asleep() {
         return npc.asleep;
       },
       harvestable: (spot) => this.hasFood(spot),
       starving: () => this.causes.blame(npc, 'starved', this.causes.event('starving', npc.id, 'STARVING', { detail: { heart: npc.life.value, of: npc.life.max } })),
     }, firstDrainMs));
+  }
+
+  // Is a small child it raises too hungry to sleep, by the line it gets up at for itself, and is there food it would give it? Then it's no
+  // night for sleeping, whoever it is.
+  private cries(npc: Npc): boolean {
+    return this.npcs.some((child) => child.carer === npc && isSmall(child) && this.sleep.starving(child) && !child.pouch?.hasFood && (!!npc.pouch?.hasFood || !!this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hardtimes.choices.search.radius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child)));
   }
 
   private dutiesOf(who: Npc | typeof YOU): DutyNow[] {
