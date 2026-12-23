@@ -36,7 +36,7 @@ function draw(v, px, sky) {
   const P = { kind: 0, top: 0, h: 0, bed: -1, rise: 0 };
   function place(q, fp, slant) {
     const wide = fp * 1.3, over = wide * slant ** 0.8; let y = land.h(q, wide); P.h = y; P.bed = -1; P.rise = 0;
-    if (y <= 0) { P.kind = y > -0.03 ? id.SHALLOW : y > -0.24 ? id.SEA : id.DEEP; P.top = 0; return; }
+    if (y <= 0) { P.kind = y > -0.014 ? id.SHALLOW : y > -0.24 ? id.SEA : id.DEEP; P.top = 0; return; }
     const river = fp > 0.002 ? land.main(q, wide) : fp > 0.0004 ? land.great(q, wide) : land.line(q, wide);
     if (MARK !== null && MARK.NAME.dam !== undefined) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k >= 0) { P.kind = k; P.top = k === id.WATER ? MARK.NAME.level : y; return; } }
     if (river > -Math.max(0, (fp > 0.002 ? 0.6 : 0.95) * fp * slant)) { P.kind = id.WATER; P.top = y - (near ? 0.004 : 0); return; }
