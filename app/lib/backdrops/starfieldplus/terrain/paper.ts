@@ -79,12 +79,14 @@ export type PaperView = {
 /** Every cell's height, in steps of the finer sheets, and its kind of ground (255: none). */
 let cH = new Float32Array(0);
 let cB = new Uint8Array(0);
-/** The blocks that are water all through (1). */
+/** The blocks that are water all through (1), or land by day (2). */
 let cWet = new Uint8Array(0);
 /** The lowest and highest of a block's cells where it is one kind of land all through (NONE: it is not). */
 let cLow = new Float32Array(0);
 let cHigh = new Float32Array(0);
 const NONE = -1e9;
+/** Levels are kept this many up, so that none is under nought and its whole part is quick to take (a multiple of ten: even and odd, and every fifth, stay so). */
+const LIFT = 4000;
 /** How far the shadow stands over a sheet at its soft edge, and over water before it shows there (levels). */
 const SOFT = 0.12;
 const EDGE_WET = 0.35;
@@ -92,10 +94,9 @@ const EDGE_WET = 0.35;
 let sOpen = new Float32Array(0);
 let sSunX = new Float32Array(0);
 let sSunY = new Float32Array(0);
-/** ...how high the shadow stands there (levels), and at each cell of a block that a shadow's edge may cross (those blocks: 1; 2, all of it in the shade). */
+/** ...how high the shadow stands there (levels), and over a water's own level; and the blocks a shadow's edge may cross (1; 2, all of it in the shade). */
 let sCast = new Float32Array(0);
 let sOver = new Float32Array(0);
-let cCast = new Float32Array(0);
 let cShade = new Uint8Array(0);
 
 const reliefs = new WeakMap<World, number>();
@@ -162,22 +163,23 @@ function overOf(t: Tile): Float32Array {
 
 /** A tile's height at its sample nearest a place. */
 const heightNear = (t: Tile, a: number, b: number): number => t.height[Math.min(STEPS, Math.max(0, Math.round(((b - t.b0) / t.side) * STEPS))) * TILE + Math.min(STEPS, Math.max(0, Math.round(((a - t.a0) / t.side) * STEPS)))];
-/** The slope of a tile's ground at a place on it (heights a radian), between its samples. */
+/** How steep a tile's ground is at each of its samples (heights a radian; kept with it), and between them. */
+function risesOf(t: Tile): Float32Array {
+  const out = new Float32Array(TILE * TILE);
+  const S = t.slope;
+  for (let k = 0; k < out.length; k += 1) out[k] = Math.sqrt(S[k * 3] * S[k * 3] + S[k * 3 + 1] * S[k * 3 + 1] + S[k * 3 + 2] * S[k * 3 + 2]);
+  t.rise = out;
+  return out;
+}
 function riseIn(t: Tile, a: number, b: number): number {
+  const R = t.rise ?? risesOf(t);
   const u = Math.min(STEPS, Math.max(0, ((a - t.a0) / t.side) * STEPS));
   const v = Math.min(STEPS, Math.max(0, ((b - t.b0) / t.side) * STEPS));
   const i = u >= STEPS ? STEPS - 1 : u | 0;
   const j = v >= STEPS ? STEPS - 1 : v | 0;
   const x = u - i;
-  const y = v - j;
-  const S = t.slope;
-  const k = (j * TILE + i) * 3;
-  const d = k + TILE * 3;
-  const w00 = (1 - x) * (1 - y), w10 = x * (1 - y), w01 = (1 - x) * y, w11 = x * y;
-  const p = S[k] * w00 + S[k + 3] * w10 + S[d] * w01 + S[d + 3] * w11;
-  const q = S[k + 1] * w00 + S[k + 4] * w10 + S[d + 1] * w01 + S[d + 4] * w11;
-  const r = S[k + 2] * w00 + S[k + 5] * w10 + S[d + 2] * w01 + S[d + 5] * w11;
-  return Math.sqrt(p * p + q * q + r * r);
+  const k = j * TILE + i;
+  return (R[k] * (1 - x) + R[k + 1] * x) * (1 - v + j) + (R[k + TILE] * (1 - x) + R[k + TILE + 1] * x) * (v - j);
 }
 /** ...as much its own and as much its parent's as its heights are (`own`), so that nothing jumps from one level of the tiles to the next. */
 function riseAt(t: Tile, a: number, b: number, own: number): number {
@@ -188,19 +190,22 @@ function riseAt(t: Tile, a: number, b: number, own: number): number {
 
 /** The inks of this picture: per kind, by height (TINTS steps), a sheet, its lit edge, its dark edge. Mixed when first asked for. */
 const TINTS = 64;
-const PARTS = 3;
+/** ...and each of those in the sun, at a shadow's soft edge and in the shade (by day: `dark` 1). */
+const PARTS = 9;
 const INK = new Int32Array(BIOMES * 2 * TINTS * PARTS);
 const SHEET = 0;
 const LIT = 1;
 const DARK = 2;
 function inkOf(v: PaperView, at: number): number {
-  const part = at % PARTS;
+  const part = at % 3;
+  const shaded = ((at % PARTS) / 3) | 0;
   const tint = ((at / PARTS) | 0) % TINTS;
   const b = (at / PARTS / TINTS) | 0;
   const base = v.pal[b * TONES + 2];
   // (Higher is paler, as on a map: a tone of its own to a sheet, close to its neighbours'.)
   const sheet = mix(shade(base, 0.74 + 0.045 * 0.25 * tint), v.white, 0.004 * tint);
-  const c = part === SHEET ? sheet : part === LIT ? mix(sheet, v.white, 0.5) : cool(shade(sheet, 0.66), 1);
+  let c = part === SHEET ? sheet : part === LIT ? mix(sheet, v.white, 0.5) : cool(shade(sheet, 0.66), 1);
+  if (shaded > 0) c = cool(c, shaded === 1 ? 0.5 : 1);
   INK[at] = c;
   return c | 0;
 }
@@ -214,34 +219,74 @@ function likesOf(pal: Uint32Array): void {
   }
 }
 
-/** The first of a picture: every cell's height and kind, and what the sheets go by. */
-export function paperHeights(v: PaperView): void {
-  const { GW, GH, SN, x0, y0, x1, y1, width, height, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, KINDS } = v;
-  if (cH.length < width * height) {
-    cH = new Float32Array(width * height);
-    cB = new Uint8Array(width * height);
-    cCast = new Float32Array(width * height);
+/** Where a block's cells lie on its tile, carried from cell to cell; how much of the tile's own detail is in (`e`, up to `most`); and the lowest and highest of them. */
+const G = { u: 0, v: 0, ux: 0, vx: 0, uy: 0, vy: 0, uxy: 0, vxy: 0, e: 0, ex: 0, ey: 0, exy: 0, most: 1, to: 1, least: 0, highest: 0 };
+/** A block's heights (levels) off one tile whose own detail is all in. */
+function heightsIn(H: Float32Array, xs: number, xe: number, ys: number, ye: number, width: number): void {
+  const out = cH;
+  const to = G.to;
+  let least = 1e9;
+  let highest = NONE;
+  for (let y = ys; y <= ye; y += 1) {
+    const n = y - ys;
+    let gu = G.u + G.uy * n;
+    let gv = G.v + G.vy * n;
+    const su = G.ux + G.uxy * n;
+    const sv = G.vx + G.vxy * n;
+    for (let c = y * width + xs, end = y * width + xe; c <= end; c += 1, gu += su, gv += sv) {
+      const i = gu >= STEPS ? STEPS - 1 : gu <= 0 ? 0 : gu | 0;
+      const j = gv >= STEPS ? STEPS - 1 : gv <= 0 ? 0 : gv | 0;
+      const k = j * TILE + i;
+      const u = gu - i;
+      const top = H[k] + (H[k + 1] - H[k]) * u;
+      const h = (top + (H[k + TILE] + (H[k + TILE + 1] - H[k + TILE]) * u - top) * (gv - j)) * to + LIFT;
+      out[c] = h;
+      if (h < least) least = h;
+      if (h > highest) highest = h;
+    }
   }
-  if (sOpen.length < GW * GH) {
-    sOpen = new Float32Array(GW * GH);
-    cWet = new Uint8Array(GW * GH);
-    cLow = new Float32Array(GW * GH);
-    cHigh = new Float32Array(GW * GH);
-    sCast = new Float32Array(GW * GH);
-    sOver = new Float32Array(GW * GH);
-    cShade = new Uint8Array(GW * GH);
-    sSunX = new Float32Array(GW * GH);
-    sSunY = new Float32Array(GW * GH);
+  G.least = least;
+  G.highest = highest;
+}
+/** ...and off one whose own comes in over its parent's (`O`), evenly, by how far apart its samples stand on the screen here (globe.ts `own`). */
+function heightsBetween(H: Float32Array, O: Float32Array, xs: number, xe: number, ys: number, ye: number, width: number): void {
+  const out = cH;
+  const to = G.to;
+  const most = G.most;
+  let least = 1e9;
+  let highest = NONE;
+  for (let y = ys; y <= ye; y += 1) {
+    const n = y - ys;
+    let gu = G.u + G.uy * n;
+    let gv = G.v + G.vy * n;
+    let e = G.e + G.ey * n;
+    const su = G.ux + G.uxy * n;
+    const sv = G.vx + G.vxy * n;
+    const se = G.ex + G.exy * n;
+    for (let c = y * width + xs, end = y * width + xe; c <= end; c += 1, gu += su, gv += sv, e += se) {
+      const i = gu >= STEPS ? STEPS - 1 : gu <= 0 ? 0 : gu | 0;
+      const j = gv >= STEPS ? STEPS - 1 : gv <= 0 ? 0 : gv | 0;
+      const k = j * TILE + i;
+      const u = gu - i;
+      const own = e < 0 ? 0 : e > most ? most : e;
+      const h00 = O[k] + (H[k] - O[k]) * own;
+      const h10 = O[k + 1] + (H[k + 1] - O[k + 1]) * own;
+      const h01 = O[k + TILE] + (H[k + TILE] - O[k + TILE]) * own;
+      const h11 = O[k + TILE + 1] + (H[k + TILE + 1] - O[k + TILE + 1]) * own;
+      const top = h00 + (h10 - h00) * u;
+      const h = (top + (h01 + (h11 - h01) * u - top) * (gv - j)) * to + LIFT;
+      out[c] = h;
+      if (h < least) least = h;
+      if (h > highest) highest = h;
+    }
   }
-  INK.fill(0);
-  cB.fill(255, 0, width * height);
-  cWet.fill(0, 0, GW * GH);
-  cLow.fill(NONE, 0, GW * GH);
-  cShade.fill(0, 0, GW * GH);
-  likesOf(v.pal);
-  const { step, part } = stepAt(v.high, reliefOf(v.world));
-  NOW.step = step;
-  NOW.part = part;
+  G.least = least;
+  G.highest = highest;
+}
+
+/** What the sheets go by at each sample: how far the new edges are open, how high the shadow stands, the way to the sun. */
+function samplesOf(v: PaperView, step: number, part: number): void {
+  const { GW, GH, SN, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu } = v;
   const mid = middling(v.high);
   const per = 1 / SN;
   const open = sOpen;
@@ -257,6 +302,7 @@ export function paperHeights(v: PaperView): void {
       sCast[s] = sMu[s] > 0 ? castAt(t, sA[s], sB[s], own, v.clock) / step : NONE;
       sOver[s] = sCast[s] === NONE || LAND_WATER[sBiome[s]] === 0 ? sCast[s] : sCast[s] - Math.max(0, heightNear(t, sA[s], sB[s])) / step;
       open[s] = openAt(riseAt(t, sA[s], sB[s], own), mid, part);
+      if (((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH) continue;
       // The way to the sun along the ground, laid on the screen: what moves the ground's point by it (least squares over a cell right, a cell down).
       const r = gi + 1 < GW && sBiome[s + 1] !== 255 ? s + 1 : s;
       const l = gi > 0 && sBiome[s - 1] !== 255 ? s - 1 : s;
@@ -279,11 +325,42 @@ export function paperHeights(v: PaperView): void {
       sSunY[s] = (bt * aa - at * ab) * k;
     }
   }
+}
+
+/** The first of a picture: every cell's height and kind, and what the sheets go by. */
+export function paperHeights(v: PaperView): void {
+  const { GW, GH, SN, x0, y0, x1, y1, width, height, sA, sB, sTile, sFine, sBiome, sMu, KINDS } = v;
+  if (cH.length < width * height) {
+    cH = new Float32Array(width * height);
+    cB = new Uint8Array(width * height);
+  }
+  if (sOpen.length < GW * GH) {
+    sOpen = new Float32Array(GW * GH);
+    cWet = new Uint8Array(GW * GH);
+    cLow = new Float32Array(GW * GH);
+    cHigh = new Float32Array(GW * GH);
+    sCast = new Float32Array(GW * GH);
+    sOver = new Float32Array(GW * GH);
+    cShade = new Uint8Array(GW * GH);
+    sSunX = new Float32Array(GW * GH);
+    sSunY = new Float32Array(GW * GH);
+  }
+  INK.fill(0);
+  cB.fill(255, 0, width * height);
+  cWet.fill(0, 0, GW * GH);
+  cLow.fill(NONE, 0, GW * GH);
+  cShade.fill(0, 0, GW * GH);
+  likesOf(v.pal);
+  const { step, part } = stepAt(v.high, reliefOf(v.world));
+  NOW.step = step;
+  NOW.part = part;
+  samplesOf(v, step, part);
+  const per = 1 / SN;
   const toLevels = 1 / step;
   const H1 = cH;
   const B1 = cB;
-  const C1 = cCast;
   const N = STEPS;
+  const W = TILE;
   for (let bj = 0; bj < GH - 1; bj += 1) {
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -322,9 +399,49 @@ export function paperHeights(v: PaperView): void {
       const whole = !many && (first.parent === null || (Math.min(e00, e10, e01, e11) * 2 >= 3 * (1 << first.level) && v.clock - first.born >= DISSOLVE));
       // (A shadow's edge can be in the block only where the shadow stands over its lowest sheet somewhere; how high that lies its cells say.)
       const casts = Math.max(sCast[s00], sCast[s10], sCast[s01], sCast[s11]);
-      const shades = casts > heightNear(first, a00, f00) * toLevels - 2;
       let least = 1e9;
       let highest = NONE;
+      if (!many) {
+        // (The common block, the lean way: one tile.)
+        const scale = N / first.side;
+        const fall = first.parent === null ? 0 : 2 / (1 << first.level);
+        G.u = (a00 - first.a0) * scale;
+        G.v = (f00 - first.b0) * scale;
+        G.ux = (a10 - a00) * per * scale;
+        G.vx = (f10 - f00) * per * scale;
+        G.uy = (a01 - a00) * per * scale;
+        G.vy = (f01 - f00) * per * scale;
+        G.uxy = (a11 - a10 - a01 + a00) * per * per * scale;
+        G.vxy = (f11 - f10 - f01 + f00) * per * per * scale;
+        G.to = toLevels;
+        if (whole) heightsIn(first.height, xs, xe, ys, ye, width);
+        else {
+          G.e = e00 * fall - 2;
+          G.ex = (e10 - e00) * per * fall;
+          G.ey = (e01 - e00) * per * fall;
+          G.exy = (e11 - e10 - e01 + e00) * per * per * fall;
+          G.most = Math.min(1, Math.max(0, (v.clock - first.born) / DISSOLVE));
+          heightsBetween(first.height, first.over ?? overOf(first), xs, xe, ys, ye, width);
+        }
+        let water = 0;
+        least = G.least;
+        highest = G.highest;
+        if (one) for (let y = ys; y <= ye; y += 1) for (let x = y * width + xs; x <= y * width + xe; x += 1) B1[x] = b00;
+        else {
+          for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) {
+            const kind = KINDS[((y - ys) << 3) | (x - xs)];
+            water |= LAND_WATER[kind];
+            B1[y * width + x] = kind;
+          }
+        }
+        if (water === 0 && !low) cWet[s00] = 2;
+        if (casts + LIFT > least) cShade[s00] = Math.min(sCast[s00], sCast[s10], sCast[s01], sCast[s11]) + LIFT > highest + 2.6 ? 2 : 1;
+        if (one && !low) {
+          cLow[s00] = least;
+          cHigh[s00] = highest;
+        }
+        continue;
+      }
       let t: Tile | null = null;
       let H = first.height;
       let O = H;
@@ -401,15 +518,17 @@ export function paperHeights(v: PaperView): void {
               h = under + (h - under) * own;
             }
           }
-          h *= toLevels;
+          h = h * toLevels + LIFT;
           H1[row + x] = h;
-          if (shades) C1[row + x] = castAt(t, pa, pb, t.parent === null ? 1 : Math.min(most, e * from - 2 < 0 ? 0 : e * from - 2), v.clock) * toLevels;
           if (h < least) least = h;
           if (h > highest) highest = h;
           B1[row + x] = one ? b00 : KINDS[inRow | (x - xs)];
         }
       }
-      if (shades && casts > least) cShade[s00] = 1;
+      if (casts + LIFT > least) {
+        // (2: the shadow stands well over all of it.)
+        cShade[s00] = Math.min(sCast[s00], sCast[s10], sCast[s01], sCast[s11]) + LIFT > highest + 2.6 ? 2 : 1;
+      }
       if (one && !low) {
         cLow[s00] = least;
         cHigh[s00] = highest;
@@ -466,35 +585,110 @@ function cool(c: number, by: number): number {
   return 0xff000000 | (((((c >>> 16) & 255) * b) >>> 8) << 16) | (((((c >>> 8) & 255) * g) >>> 8) << 8) | (((c & 255) * r) >>> 8);
 }
 
+/** A sheet's tint, by how high it lies (levels, LIFT up). */
+function tintOf(lift: number, tints: number): number {
+  const tint = ((lift - LIFT) * tints + 8) | 0;
+  return tint < 0 ? 0 : tint >= TINTS ? TINTS - 1 : tint;
+}
+const THIN = WIDE * WIDE;
+const THICK = WIDE_HEAVY * WIDE_HEAVY;
+/** A block's numbers for the lean loop (`landBlock`). */
+const K = { c0: 0, cx: 0, cy: 0, cxy: 0, sunX: 0, sunY: 0, o0: 0, ox: 0, oy: 0, oxy: 0, tints: 0, part: 0, sky: 0, shade: 0, hazed: false };
+
+/** Clear land by day, land all round it: every cell's sheet, edge and shade. */
+function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, width: number, pixels: Uint32Array): void {
+  const H = cH;
+  const B = cB;
+  const ink = INK;
+  const { sunX, sunY, ox, oy, oxy, tints, part, sky, shade, hazed } = K;
+  let at0 = -1;
+  let out0 = 0;
+  let at1 = -1;
+  let out1 = 0;
+  for (let y = ys; y <= ye; y += 1) {
+    let i = y * width + xs;
+    let o = K.o0 + oy * (y - ys);
+    const od = ox + oxy * (y - ys);
+    let stood = K.c0 + K.cy * (y - ys);
+    const cd = K.cx + K.cxy * (y - ys);
+    for (let x = xs; x <= xe; x += 1, i += 1, o += od, stood += cd) {
+      const g = H[i];
+      const gx = (H[i + 1] - H[i - 1]) * 0.5;
+      const gy = (H[i + width] - H[i - width]) * 0.5;
+      const level = g | 0;
+      let up = g - level;
+      let left = 1 - up;
+      let cut = 1;
+      let above = 1;
+      let wide = level;
+      let lift = level;
+      let roof = level + 1;
+      if ((level & 1) === 1) {
+        lift = level - 1 + (o > 0 ? o : 0);
+        if (o > 0) cut = o;
+        else {
+          up += 1;
+          wide = level - 1;
+        }
+      } else if (o > 0) {
+        above = o;
+        roof = level + 2 - o;
+      } else {
+        left += 1;
+        roof = level + 2;
+      }
+      const steep = gx * gx + gy * gy;
+      // (How much of a sheet the next one up shades here, by how it rises toward the sun.)
+      const shadow = gx * sunX + gy * sunY;
+      let part3 = 0;
+      let shaded = 0;
+      if (up * up < (wide % HEAVY === 0 ? THICK : THIN) * cut * cut * steep) part3 = shadow < 0 ? LIT : DARK;
+      else if (left < (shadow > 0.8 ? 0.8 : shadow) * above) shaded = 2;
+      if (shade !== 0 && shaded === 0) {
+        if (shade === 2) shaded = 2;
+        else {
+          const stands = stood - roof;
+          if (stands > 0) shaded = stands < SOFT ? 1 : 2;
+        }
+      }
+      const at = (B[i] * TINTS + tintOf(lift, tints)) * PARTS + shaded * 3 + part3;
+      let c: number;
+      if (at === at0) c = out0;
+      else if (at === at1) c = out1;
+      else {
+        c = ink[at];
+        if (c === 0) c = inkOf(v, at);
+        if (hazed) c = v.veil(c, sky, part) | 0;
+        at1 = at0;
+        out1 = out0;
+        at0 = at;
+        out0 = c;
+      }
+      pixels[i] = c;
+    }
+  }
+}
+
 /** Paint the ground of the cells (xs..xe, ys..ye) of the block whose first sample is `s00`; `over` the cells a cloud is about to cover, a bit each. */
 export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number, over: number): void {
   const { GW, SN, x0, y0, width, sMu, sPart, pixels } = v;
   const H = cH;
   const B = cB;
-  const open = sOpen;
   const s10 = s00 + 1;
   const s01 = s00 + GW;
   const s11 = s01 + 1;
-  const bx = x0 + (s00 % GW) * SN;
-  const by = y0 + ((s00 / GW) | 0) * SN;
-  const per = 1 / SN;
   const m00 = sMu[s00], m10 = sMu[s10], m01 = sMu[s01], m11 = sMu[s11];
-  const o00 = open[s00], o10 = open[s10], o01 = open[s01], o11 = open[s11];
-  const low = Math.min(m00, m10, m01, m11);
-  const lowSun = low < v.lowFrom;
+  const lowSun = m00 < v.lowFrom || m10 < v.lowFrom || m01 < v.lowFrom || m11 < v.lowFrom;
   const middle = (m00 + m10 + m01 + m11) * 0.25;
   const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
   const hazed = part >= 0.04;
   const sky = hazed ? v.hazeAt(s00, middle, part) : 0;
-  const sunX = (sSunX[s00] + sSunX[s10] + sSunX[s01] + sSunX[s11]) * 0.25;
-  const sunY = (sSunY[s00] + sSunY[s10] + sSunY[s01] + sSunY[s11]) * 0.25;
-  const flat = 1 / Math.sqrt(Math.max(0.02, 1 - middle * middle));
-  // How much of a sheet the one above it shades, for a slope of one level a radian: as tall as its step stands, by the sun's height.
-  const cast = NOW.step / fallOf(middle);
   // The shade: a share of the light gone, the warm of it first, so it is cool; less as the sun goes down, and none by night.
   const dark = shadeBy(middle);
   const shade = cShade[s00];
-  if (!lowSun && cWet[s00] === 1 && over === 0 && xe > xs && s00 >= GW && cWet[s00 - 1] === 1 && cWet[s10] === 1 && cWet[s00 - GW] === 1 && cWet[s01] === 1 && shade === 0) {
+  const wet = cWet[s00] === 1;
+  const quick = !lowSun && dark >= 1 && xe > xs;
+  if (quick && wet && shade === 0 && s00 >= GW && cWet[s00 - 1] === 1 && cWet[s10] === 1 && cWet[s00 - GW] === 1 && cWet[s01] === 1) {
     // (Open water, no coast beside it.)
     const at = B[ys * width + xs] * TINTS * PARTS;
     let c = INK[at] !== 0 ? INK[at] : inkOf(v, at);
@@ -502,39 +696,62 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
     for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs; i <= y * width + xe; i += 1) pixels[i] = c;
     return;
   }
+  const open = sOpen;
+  const o00 = open[s00], o10 = open[s10], o01 = open[s01], o11 = open[s11];
+  // How much of a sheet the one above it shades, for a slope of one level a radian: as tall as its step stands, by the sun's height. (The sun's way: at every other sample each way.)
+  const n00 = s00 - ((s00 % GW) & 1) - (((s00 / GW) | 0) & 1) * GW;
+  const cast = NOW.step / fallOf(middle) / Math.sqrt(Math.max(0.02, 1 - middle * middle));
+  const sunX = sSunX[n00] * cast;
+  const sunY = sSunY[n00] * cast;
   const tints = NOW.step * 48;
-  const tintOf = (lift: number): number => {
-    const tint = (lift * tints + 8) | 0;
-    return tint < 0 ? 0 : tint >= TINTS ? TINTS - 1 : tint;
-  };
-  if (cLow[s00] !== NONE && xe > xs && over === 0 && shade === 0) {
-    // (Well inside one sheet, no edge near and no shadow: one colour. How near by the most the ground climbs in the block, which is no less than in a cell.)
+  const per = 1 / SN;
+  if (quick && cLow[s00] !== NONE) {
     const least = cLow[s00];
     const most = cHigh[s00];
-    const climb = most - least;
-    const level = Math.floor(least);
-    const none = o00 <= 0 && o10 <= 0 && o01 <= 0 && o11 <= 0;
-    const all = o00 >= 1 && o10 >= 1 && o01 >= 1 && o11 >= 1;
-    const odd = (level & 1) === 1;
-    const shadow = Math.min(0.8, climb * (Math.abs(sunX) + Math.abs(sunY)) * flat * cast);
-    if (most < level + 1 && (none || all) && least - level + (none && odd ? 1 : 0) > climb * WIDE_HEAVY && level + 1 - most + (none && !odd ? 1 : 0) > shadow) {
-      const at = (B[ys * width + xs] * TINTS + tintOf(odd && none ? level - 1 : level)) * PARTS;
-      let c = INK[at] !== 0 ? INK[at] : inkOf(v, at);
-      if (hazed) c = v.veil(c, sky, part) | 0;
-      for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs; i <= y * width + xe; i += 1) pixels[i] = c;
+    const level = least | 0;
+    if (shade !== 1 && most < level + 1) {
+      // (Well inside one sheet, no edge near and no shadow's: one colour. How near, by the most the ground can climb in a cell: half of what it does in the block.)
+      const climb = (most - least) * 0.55 + 0.004;
+      if (least - level > climb * (level % HEAVY === 0 ? WIDE_HEAVY : WIDE) && (shade === 2 || level + 1 - most > Math.min(0.8, climb * (Math.abs(sunX) + Math.abs(sunY))))) {
+        const o = Math.max(0, (o00 + o10 + o01 + o11) * 0.25);
+        const at = (B[ys * width + xs] * TINTS + tintOf((level & 1) === 1 ? level - 1 + o : level, tints)) * PARTS + shade * 3;
+        let c = INK[at] !== 0 ? INK[at] : inkOf(v, at);
+        if (hazed) c = v.veil(c, sky, part) | 0;
+        for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs; i <= y * width + xe; i += 1) pixels[i] = c;
+        return;
+      }
+    }
+    // (Drawn whole where a cloud covers some of it: that is laid over it after.)
+  }
+  if (quick && cWet[s00] === 2) {
+    if (xs > 0 && ys > 0 && cWet[s00 - 1] === 2 && cWet[s10] === 2 && s00 >= GW && cWet[s00 - GW] === 2 && cWet[s01] === 2 && xe + 1 < width && ye + 1 < v.height) {
+      K.sunX = sunX;
+      K.sunY = sunY;
+      K.o0 = o00;
+      K.ox = (o10 - o00) * per;
+      K.oy = (o01 - o00) * per;
+      K.oxy = (o11 - o10 - o01 + o00) * per * per;
+      K.c0 = sCast[s00] + LIFT;
+      K.cx = (sCast[s10] - sCast[s00]) * per;
+      K.cy = (sCast[s01] - sCast[s00]) * per;
+      K.cxy = (sCast[s11] - sCast[s10] - sCast[s01] + sCast[s00]) * per * per;
+      K.tints = tints;
+      K.part = part;
+      K.sky = sky;
+      K.shade = shade;
+      K.hazed = hazed;
+      landBlock(v, xs, xe, ys, ye, width, pixels);
       return;
     }
   }
-  const thin = WIDE * WIDE;
-  const thick = WIDE_HEAVY * WIDE_HEAVY;
+  const bx = x0 + (s00 % GW) * SN;
+  const by = y0 + ((s00 / GW) | 0) * SN;
   let ink0 = 0;
   let out0 = 0;
   let ink1 = 0;
   let out1 = 0;
   for (let y = ys; y <= ye; y += 1) {
     const fv = (y - by) * per;
-    const oL = o00 + (o01 - o00) * fv;
-    const oD = (o10 + (o11 - o10) * fv - oL) * per;
     let i = y * width + xs;
     for (let x = xs; x <= xe; x += 1, i += 1) {
       if (over !== 0 && ((over >> (((y - by) << 2) | (x - bx))) & 1) === 1) continue;
@@ -545,65 +762,64 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
       const ke = x + 1 < width ? LAND[B[i + 1]] : 0;
       const kn = i >= width ? LAND[B[i - width]] : 0;
       const ks = y + 1 < v.height ? LAND[B[i + width]] : 0;
+      const fu = (x - bx) * per;
       let kind = SHEET;
       let shaded = 0;
-      let tone = 0;
+      let tone = 1;
       let at: number;
       if (LAND_WATER[biome] === 1) {
         at = biome * TINTS * PARTS;
         // THE COAST: the heaviest line of all, drawn on the water's side of it.
         if (kw + ke + kn + ks > 0) kind = DARK;
-        else if (shade === 1) {
-          const f = (x - bx) * per;
-          const stands = cWet[s00] === 1 ? (sOver[s00] * (1 - f) + sOver[s10] * f) * (1 - fv) + (sOver[s01] * (1 - f) + sOver[s11] * f) * fv - EDGE_WET : cCast[i] - (g > 0 ? g : 0) - EDGE_WET;
+        else if (shade !== 0) {
+          const stands = (wet ? (sOver[s00] * (1 - fu) + sOver[s10] * fu) * (1 - fv) + (sOver[s01] * (1 - fu) + sOver[s11] * fu) * fv : LIFT + (sCast[s00] * (1 - fu) + sCast[s10] * fu) * (1 - fv) + (sCast[s01] * (1 - fu) + sCast[s11] * fu) * fv - (g > LIFT ? g : LIFT)) - EDGE_WET;
           if (stands > 0) shaded = stands < SOFT ? 1 : 2;
         }
-        tone = kind === DARK ? 0 : 1;
-        at += kind;
+        if (kind === DARK) tone = 0;
       } else {
+        // (The same as `landBlock`'s, but that a slope is taken over land alone.)
         const gx = ke === 1 ? (kw === 1 ? (H[i + 1] - H[i - 1]) * 0.5 : H[i + 1] - g) : kw === 1 ? g - H[i - 1] : 0;
         const gy = ks === 1 ? (kn === 1 ? (H[i + width] - H[i - width]) * 0.5 : H[i + width] - g) : kn === 1 ? g - H[i - width] : 0;
-        // Levels a cell, the way the ground rises fastest; and a radian, toward the sun.
-        const steep2 = gx * gx + gy * gy;
-        const toSun = gx * sunX + gy * sunY;
-        const o = oL + oD * (x - bx);
-        let level = Math.floor(g);
+        const o = (o00 + (o10 - o00) * fu) * (1 - fv) + (o01 + (o11 - o01) * fu) * fv;
+        const level = g | 0;
         let up = g - level;
         let left = 1 - up;
-        const odd = (level & 1) === 1;
-        const lift = odd ? level - 1 + o : level;
         // (An edge not yet cut: the sheet goes on under it.)
         let cut = 1;
-        if (odd) {
-          if (o <= 0) {
-            level -= 1;
-            up += 1;
-          } else cut = o;
-        }
         let above = 1;
-        if (!odd) {
-          if (o <= 0) left += 1;
-          else above = o;
+        let wide = level;
+        let lift = level;
+        let roof = level + 1;
+        if ((level & 1) === 1) {
+          lift = level - 1 + (o > 0 ? o : 0);
+          if (o > 0) cut = o;
+          else {
+            up += 1;
+            wide = level - 1;
+          }
+        } else if (o > 0) {
+          above = o;
+          roof = level + 2 - o;
+        } else {
+          left += 1;
+          roof = level + 2;
         }
-        const wide2 = (level % HEAVY === 0 ? thick : thin) * cut * cut;
-        const lit = toSun < 0;
-        const shadow = toSun * flat * cast;
-        if (up * up < wide2 * steep2) {
-          kind = lit ? LIT : DARK;
-        } else if (shadow > 0 && left < (shadow > 0.8 ? 0.8 : shadow) * above) shaded = 2;
-        if (shaded === 0 && shade === 1) {
+        const shadow = gx * sunX + gy * sunY;
+        if (up * up < (wide % HEAVY === 0 ? THICK : THIN) * cut * cut * (gx * gx + gy * gy)) kind = shadow < 0 ? LIT : DARK;
+        else if (left < (shadow > 0.8 ? 0.8 : shadow) * above) shaded = 2;
+        if (shaded === 0 && shade !== 0) {
           // THE LONG SHADOWS: a sheet lies in the shade where the shadow stands as high as the next sheet up would.
-          const stands = cCast[i] - (odd ? (o <= 0 ? level + 2 : level + 1) : level + 2 - (o > 0 ? o : 0));
+          const stands = LIFT + (sCast[s00] * (1 - fu) + sCast[s10] * fu) * (1 - fv) + (sCast[s01] * (1 - fu) + sCast[s11] * fu) * fv - roof;
           if (stands > 0) shaded = stands < SOFT ? 1 : 2;
         }
-        at = (biome * TINTS + tintOf(lift)) * PARTS;
-        at += kind;
+        at = (biome * TINTS + tintOf(lift, tints)) * PARTS;
         tone = kind === LIT ? 2 : kind === DARK || shaded > 0 ? 0 : 1;
       }
+      at += kind;
+      if (dark >= 1) at += shaded * 3;
       let c = INK[at] !== 0 ? INK[at] : inkOf(v, at);
-      if (shaded > 0) c = cool(c, shaded === 1 ? dark * 0.5 : dark);
+      if (shaded > 0 && dark < 1) c = cool(c, shaded === 1 ? dark * 0.5 : dark);
       if (lowSun) {
-        const fu = (x - bx) * per;
         const mu = (m00 + (m10 - m00) * fu) * (1 - fv) + (m01 + (m11 - m01) * fu) * fv;
         if (mu < v.lowFrom) c = v.lowSun(c, biome, tone, mu, s00, fu, fv) | 0;
       }
