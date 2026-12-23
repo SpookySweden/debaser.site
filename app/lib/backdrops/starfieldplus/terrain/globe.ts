@@ -1262,7 +1262,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) * deepNight + 0.05 * aurIn : 0.2;
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
-  const duskLit = !covered || muCam >= 0 ? 0 : muCam <= -duskEnd ? 0 : 0.5 * (1 + muCam / duskEnd) * (1 + muCam / duskEnd);
+  const duskLit = !covered || muCam <= -duskEnd ? 0 : muCam >= 0 ? 0.5 : 0.5 * (1 + muCam / duskEnd) * (1 + muCam / duskEnd);
   const dayLit = Math.max(lightAt(air, muCam), duskLit);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
