@@ -56,7 +56,7 @@ button:focus-visible { outline: 3px solid #ff00a0; outline-offset: 2px; }
 /*DRAW*/
 const N = 256, $ = (id) => document.getElementById(id);
 const HANDS = [['rain', 'RAIN'], ['sand', 'SAND'], ['raise', 'RAISE ROCK'], ['lower', 'LOWER'], ['lava', 'LAVA'], ['frost', 'FROST'], ['seeds', 'SEEDS'], ['fire', 'FIRE']];
-const TIMES = [['stop', 'STOP', 0], ['slow', 'SLOW', 14], ['run', 'RUN', 120], ['fast', 'FAST', 600]];
+const TIMES = [['stop', 'STOP', 0], ['slow', 'SLOW', 14], ['run', 'RUN', 90], ['fast', 'FAST', 540]];
 const TOLD = [
   [1, 'SOAKED SOIL TURNS TO MUD, AND SLIDES'], [2, 'RUNNING WATER TAKES THE GROUND WITH IT'], [4, 'THE WATER SLOWED, AND LAID ITS MUD DOWN'], [8, 'WATER MET GREAT HEAT: STEAM, AND IT WILL RAIN AGAIN'],
   [16, 'SAND MET GREAT HEAT: GLASS'], [32, 'THE GREEN CAUGHT FIRE'], [64, 'BURNT GROUND: ASH, AND GREEN COMES BACK FASTER'], [128, 'WATER MET FROST: ICE'],
@@ -68,7 +68,7 @@ let seed = Number(query.get('seed')) || 3;
 
 /* ---- the land lives in a helper thread, so that the picture never waits for it ---- */
 const WORK = `${CODE}
-let L, keep = [], held = false, sun = [1, 0.45, 0.5];
+let L, keep = [], held = false, sun = [1, 0.45, 0.17];
 const SAY = (a) => postMessage(a);
 onmessage = (e) => {
   const m = e.data;
@@ -86,17 +86,17 @@ onmessage = (e) => {
     let done = 0;
     while (done < m.steps && (done < 2 || performance.now() - t0 < 24)) { L.step(); done += 1; }
     const t1 = performance.now();
-    L.show(m.H, m.W, m.K, m.D, m.rim, sun);
-    const out = { kind: 'land', H: m.H, W: m.W, K: m.K, D: m.D, rim: m.rim, met: L.met, steam: L.steam.slice(0, L.steamN), done, asked: m.steps, ms: performance.now() - t0, stepMs: done ? (t1 - t0) / done : 0, undo: keep.length, t: L.t };
+    L.show(m.H, m.W, m.K, m.D, m.F, m.rim, sun);
+    const out = { kind: 'land', H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim, met: L.met, steam: L.steam.slice(0, L.steamN), done, asked: m.steps, ms: performance.now() - t0, stepMs: done ? (t1 - t0) / done : 0, undo: keep.length, t: L.t };
     if (m.book) { out.there = L.totals(); out.put = L.put; out.began = L.began; out.sky = L.sky; }
     if (m.print) out.print = L.fingerprint();
-    postMessage(out, [m.H.buffer, m.W.buffer, m.K.buffer, m.D.buffer, m.rim.buffer]);
+    postMessage(out, [m.H.buffer, m.W.buffer, m.K.buffer, m.D.buffer, m.F.buffer, m.rim.buffer]);
   }
 };`;
 let worker;
 try { worker = new Worker(URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' }))); } catch (e) { $('say').firstElementChild.textContent = 'THIS BROWSER REFUSED THE HELPER THREAD: ' + e.message; throw e; }
 worker.onerror = (e) => { $('say').firstElementChild.textContent = 'THE LAND STOPPED: ' + e.message; };
-const sheetOf = () => ({ H: new Float32Array(N * N), W: new Float32Array(N * N), K: new Uint8Array(N * N), D: new Uint8Array(N * N), rim: new Float32Array(N * 4 * 7) });
+const sheetOf = () => ({ H: new Float32Array(N * N), W: new Float32Array(N * N), K: new Uint8Array(N * N), D: new Uint8Array(N * N), F: new Uint8Array(N * N), rim: new Float32Array(N * 4 * 7) });
 let spare = sheetOf(), shown = sheetOf(), ready = false, waiting = false;
 
 const eye = makeEye(N), canvas = $('c'), pen = canvas.getContext('2d', { alpha: false });
@@ -117,7 +117,7 @@ const press = () => {
 HANDS.forEach(([id, word], i) => { const b = document.createElement('button'); b.dataset.id = id; b.innerHTML = `${word}<small>${i + 1}</small>`; b.onclick = () => { S.hand = id; press(); }; $('hands').append(b); });
 TIMES.forEach(([id, word]) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = word; b.onclick = () => { S.time = id; press(); }; $('times').append(b); });
 const wider = (by) => { S.r = Math.max(2, Math.min(48, S.r + by)); press(); };
-const nearer = (k) => { eye.dist = Math.max(130, Math.min(620, eye.dist * k)); };
+const nearer = (k) => { eye.dist = Math.max(230, Math.min(1150, eye.dist * k)); };
 const turn = (a) => { S.turnTo = (S.turnTo ?? eye.turn) + a; };
 $('less').onclick = () => wider(-3); $('more').onclick = () => wider(3);
 $('give').onclick = () => { S.take = !S.take; press(); };
@@ -173,7 +173,7 @@ function begin() { ready = false; say('THE RAIN IS CUTTING THE LAND...', 0); wor
 worker.onmessage = (e) => {
   const m = e.data;
   if (m.kind === 'ready') { ready = true; waiting = false; S.met = 0; say('HOLD THE MOUSE DOWN ON THE LAND', 9000); return; }
-  spare = shown; shown = { H: m.H, W: m.W, K: m.K, D: m.D, rim: m.rim }; waiting = false; S.fresh = true; S.answer = m;
+  spare = shown; shown = { H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim }; waiting = false; S.fresh = true; S.answer = m;
   S.land += (m.ms - S.land) * 0.1;
   for (let k = 0; k < m.steam.length && S.bits.length < 1400; k += 2) { const i = m.steam[k], x = i % N, y = (i / N) | 0; S.bits.push({ x, y, z: eye.topAt(shown, x, y), v: 0.24 + Math.random() * 0.2, col: PALE, long: 1, fat: 2, life: 50, wander: true }); }
   const now = m.met & ~S.met;
@@ -220,7 +220,7 @@ function picture(now) {
     // The hand gives as much in a second on a slow machine as on a quick one.
     S.book += 1;
     const keep = S.acts.slice(-8); S.acts = [];
-    worker.postMessage({ kind: 'tick', steps, down: S.down, acts: keep, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.rim.buffer]);
+    worker.postMessage({ kind: 'tick', steps, down: S.down, acts: keep, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.F.buffer, spare.rim.buffer]);
   }
   if ((S.tick = (S.tick || 0) + 1) % 20 === 0) {
     const mean = S.fps.reduce((a, b) => a + b, 0) / S.fps.length;

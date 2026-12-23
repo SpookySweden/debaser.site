@@ -7,8 +7,9 @@ const swap = (a, b) => { if (!code.includes(a)) throw new Error('plant: nothing 
 if (plant === 'leak') swap('sand[a] -= m; sand[b] += m;', 'sand[a] -= m; sand[b] += m - 1;');
 if (plant === 'dice') swap('L.t += 1; skyRain();', 'L.t += 1; if (Math.random() < 0.01) L.sky -= 0, fx[5000] += 1, water[5000] += 40, water[5001] = Math.max(0, water[5001] - 40); skyRain();');
 if (plant === 'slack') swap(': 420;', ': 4200;');
-const box = { module: { exports: {} }, Math, console }; vm.runInNewContext(code, box);
-const { makeLand, growLand } = box.module.exports;
+const m = { exports: {} }; vm.runInThisContext(`(function (module) {${code}
+})`)(m);
+const { makeLand, growLand } = m.exports;
 const N = 256; let bad = 0;
 const is = (ok, words) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${words}`); if (!ok) bad += 1; };
 const born = (seed = 3) => { const L = makeLand(N, seed); growLand(L, seed); return L; };
@@ -41,8 +42,8 @@ if (part === 'time') {
   const t0 = process.hrtime.bigint(); const L = born(); const ms = (a) => Number(process.hrtime.bigint() - a) / 1e6;
   console.log(`     growing the land: ${ms(t0).toFixed(0)} ms`);
   const t1 = process.hrtime.bigint(); for (let k = 0; k < 900; k += 1) L.step(); console.log(`     its first 900 steps: ${ms(t1).toFixed(0)} ms, ${(ms(t1) / 900).toFixed(2)} each`);
-  const H = new Float32Array(N * N), W = new Float32Array(N * N), K = new Uint8Array(N * N), D = new Uint8Array(N * N), rim = new Float32Array(N * 28);
-  const t2 = process.hrtime.bigint(); for (let k = 0; k < 200; k += 1) L.show(H, W, K, D, rim, [1, 0.45, 0.5]); console.log(`     making it ready to draw: ${(ms(t2) / 200).toFixed(2)} ms`);
+  const H = new Float32Array(N * N), W = new Float32Array(N * N), K = new Uint8Array(N * N), D = new Uint8Array(N * N), F = new Uint8Array(N * N), rim = new Float32Array(N * 28);
+  const t2 = process.hrtime.bigint(); for (let k = 0; k < 200; k += 1) L.show(H, W, K, D, F, rim, [1, 0.45, 0.17]); console.log(`     making it ready to draw: ${(ms(t2) / 200).toFixed(2)} ms`);
   let wet = 0, g = 0; for (let i = 0; i < N * N; i += 1) { if (W[i] > 0.055) wet += 1; if (L.green[i] > 200) g += 1; }
   console.log(`     water on ${(wet / 655.36).toFixed(0)}% of it, green on ${(g / 655.36).toFixed(0)}%, the sky holds ${Math.round(L.sky / 1024)}`);
 }

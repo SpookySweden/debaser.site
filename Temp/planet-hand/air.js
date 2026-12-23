@@ -23,12 +23,12 @@ function makeAir(world) {
   A.blanket = (T) => {
     const c = bar(A.co2), m = bar(A.ch4), p = A.press() / 1e5;
     const q = c * root(c); // c to the 3/2; its square root is c to the 3/4
-    const seen = A.water > 0 && p > 0.006 ? 0.7 * vapour(T) * Math.min(1, root(p)) * (T < 250 ? 0.6 : 1) : 0;
+    const seen = A.water > 0.1 && p > 0.006 ? 0.7 * vapour(T) * Math.min(1, root(p)) * (T < 250 ? 0.6 : 1) : 0;
     return 5.1 * root(q) + 0.045 * root(p) * ln(1 + c / 1e-5) + 3.2 * root(m) + seen;
   };
   /** How much light a belt throws back. */
   A.white = (T) => {
-    const p = A.press() / 1e5, wet = A.water > 0 && p > 0.006;
+    const p = A.press() / 1e5, wet = A.water > 0.1 && p > 0.006;
     let a = wet ? 0.29 : A.ground;
     if (wet) { const iced = T > 271 ? 0 : T < 259 ? 1 : (271 - T) / 12; a += (0.6 - a) * iced; }
     const s = A.sulphur; if (s > 0) a += (0.78 - a) * (s / (s + 120));
@@ -72,7 +72,7 @@ function makeAir(world) {
 const AIRS = {
   EARTH: { n2: 7800000, o2: 2390000, co2: 6600, ch4: 11, sun: 1361, pull: 9.81, turn: 1, water: 1 },
   VENUS: { n2: 23000000, o2: 0, co2: 1015000000, ch4: 0, sulphur: 3000, sun: 2601, pull: 8.87, turn: 0.2, water: 0, ground: 0.15 },
-  MARS: { n2: 3000, o2: 200, co2: 167000, ch4: 0, sun: 586, pull: 3.73, turn: 1, water: 1, ground: 0.25 },
+  MARS: { n2: 3000, o2: 200, co2: 167000, ch4: 0, sun: 586, pull: 3.73, turn: 1, water: 0.02, ground: 0.25 },
   TITAN: { n2: 105000000, o2: 0, co2: 0, ch4: 3600000, sun: 14.8, pull: 1.35, turn: 0.25, water: 0, ground: 0.27 },
 };
 if (typeof module !== 'undefined') module.exports = { makeAir, AIRS };

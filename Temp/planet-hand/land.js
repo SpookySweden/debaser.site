@@ -13,7 +13,7 @@ function makeLand(N, seed) {
   L.hash = hash;
   const MEET = { MUD: 1, CUT: 2, DELTA: 4, STEAM: 8, GLASS: 16, BURN: 32, ASH: 64, ICE: 128, MELT: 256, QUENCH: 512, GROW: 1024, MOLTEN: 2048, STIFF: 4096, SNOW: 8192 };
   L.MEET = MEET;
-  const heat = (i) => L.base + warm[i] - ((G[i] * 17) >> 10); // sixteenths of a degree: 1.06 degrees colder a unit sheet up
+  const heat = (i) => L.base + warm[i] - ((G[i] * 22) >> 10); // sixteenths of a degree: 1.4 degrees colder a unit sheet up
   L.heat = heat;
 
   L.settle = () => { for (let i = 0; i < n; i += 1) G[i] = rock[i] + glass[i] + soil[i] + sand[i]; };
@@ -120,13 +120,13 @@ function makeLand(N, seed) {
     if (sand[a] > 0) {
       const rest = water[a] > 60 ? 330 : damp[a] > 120 ? 620 : 420;
       if (d <= rest) return;
-      let m = (d - rest) >> 2; if (m === 0) return; if (m > sand[a]) m = sand[a];
+      let m = ((d - rest) * 3) >> 3; if (m === 0) return; if (m > sand[a]) m = sand[a];
       sand[a] -= m; sand[b] += m; G[a] -= m; G[b] += m;
     } else if (soil[a] > 0) {
       const mud = damp[a] > 500 && green[a] < 300;
       const rest = mud ? 230 : 640 + green[a];
       if (d <= rest) return;
-      let m = (d - rest) >> 3; if (m === 0) return; if (m > soil[a]) m = soil[a];
+      let m = (d - rest) >> 2; if (m === 0) return; if (m > soil[a]) m = soil[a];
       if (mud && touched[a] && m > 8) L.met |= MEET.MUD;
       soil[a] -= m; soil[b] += m; G[a] -= m; G[b] += m;
       if (green[a] > 40) green[a] -= 20;
@@ -136,8 +136,11 @@ function makeLand(N, seed) {
     }
   }
   function slide() {
-    if (L.t & 1) { for (let y = 0; y < N; y += 1) { const o = y * N; for (let x = 0; x < N - 1; x += 1) slidePair(o + x, o + x + 1); } for (let i = 0; i < n - N; i += 1) slidePair(i, i + N); }
-    else { for (let i = n - N - 1; i >= 0; i -= 1) slidePair(i, i + N); for (let y = N - 1; y >= 0; y -= 1) { const o = y * N; for (let x = N - 2; x >= 0; x -= 1) slidePair(o + x, o + x + 1); } }
+    const way = L.t & 3;
+    if (way === 0) { for (let y = 0; y < N; y += 1) { const o = y * N; for (let i = o; i < o + N - 1; i += 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
+    else if (way === 1) { for (let i = 0; i < n - N; i += 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N); } }
+    else if (way === 2) { for (let y = N - 1; y >= 0; y -= 1) { const o = y * N; for (let i = o + N - 2; i >= o; i -= 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
+    else for (let i = n - N - 1; i >= 0; i -= 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N); }
   }
 
   /* ---- lava: runs like honey, stiffens to rock, boils water, melts sand to glass, sets fire ---- */
@@ -327,20 +330,23 @@ function makeLand(N, seed) {
   L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 
   /* ---- what the eye is given: heights in unit sheets, water made calm, one kind a place, shade ---- */
-  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n);
+  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n);
   let first = true;
   L.steam = steam;
-  L.show = (H, W, K, D, rim, sun) => {
+  L.show = (H, W, K, D, F, rim, sun) => {
     const e = first ? 1 : 0.22;
-    for (let i = 0; i < n; i += 1) { calm[i] += (water[i] - calm[i]) * e; calmG[i] += (green[i] - calmG[i]) * (first ? 1 : 0.3); H[i] = (G[i] + lava[i] + ice[i]) / U; }
+    for (let i = 0; i < n; i += 1) { calm[i] += (water[i] - calm[i]) * e; calmI[i] += (ice[i] - calmI[i]) * (first ? 1 : 0.1); calmG[i] += (green[i] - calmG[i]) * (first ? 1 : 0.3); H[i] = (G[i] + lava[i] + ice[i]) / U; }
     first = false;
     for (let y = 0; y < N; y += 1) { const o = y * N; for (let x = 0; x < N; x += 1) { const i = o + x; row[i] = (calm[x > 0 ? i - 1 : i] + 2 * calm[i] + calm[x < N - 1 ? i + 1 : i]) / 4; } }
     for (let i = 0; i < n; i += 1) W[i] = ((i >= N ? row[i - N] : row[i]) + 2 * row[i] + (i < n - N ? row[i + N] : row[i])) / 4 / U;
+    // Snow lies in sheets, not in grains: read over the places round it.
+    for (let y = 0; y < N; y += 1) { const o = y * N; let s = 0; for (let x = -2; x < N; x += 1) { if (x + 2 < N) s += calmI[o + x + 2]; if (x >= 3) s -= calmI[o + x - 3]; if (x >= 0) row[o + x] = s; } }
+    for (let x = 0; x < N; x += 1) { let s = 0; for (let y = -2; y < N; y += 1) { if (y + 2 < N) s += row[(y + 2) * N + x]; if (y >= 3) s -= row[(y - 3) * N + x]; if (y >= 0) soft[y * N + x] = s / 25; } }
     for (let i = 0; i < n; i += 1) {
       let k;
       if (lava[i] > 30) k = lava[i] > 260 ? 10 : 11;
       else if (fire[i]) k = 14;
-      else if (ice[i] > 90) k = 9;
+      else if (soft[i] > 70) k = 9;
       else {
         const g = calmG[i];
         if (g > 90) { const T = heat(i); k = water[i] > 60 || damp[i] > 960 ? 8 : g > 560 ? (T < 100 ? 7 : 6) : g > 280 ? 5 : 4; }
@@ -351,8 +357,11 @@ function makeLand(N, seed) {
         else if (warm[i] > 7000) k = 11;
         else k = fresh[i] > 20 ? 12 : 0;
       }
-      K[i] = k;
+      row[i] = k;
     }
+    for (let i = 0; i < n; i += 1) { const k = row[i], x = i % N; K[i] = k; if (x > 0 && x < N - 1 && i >= N && i < n - N) { const a = row[i - 1], b = row[i + 1], c = row[i - N], d = row[i + N]; if ((a === k) + (b === k) + (c === k) + (d === k) < 2 && k !== 14 && k !== 10) K[i] = a === b || a === c || a === d ? a : b === c || b === d ? b : c === d ? c : k; } }
+    // Which walls the light meets, read broad so that one wall has one tone.
+    for (let y = 0; y < N; y += 1) { const o = y * N, u = (y > 2 ? y - 3 : 0) * N, v = (y < N - 3 ? y + 3 : N - 1) * N; for (let x = 0; x < N; x += 1) { const l = x > 2 ? x - 3 : 0, r = x < N - 3 ? x + 3 : N - 1; F[o + x] = (H[o + r] - H[o + l]) + (H[v + x] - H[u + x]) * 0.45 > 0 ? 1 : 0; } }
     // Shade: the height of the shadow over each place, handed on from the place nearer the sun. sun = [step x, sideways share, drop a cell]
     const [sx, share, drop] = sun;
     for (let q = 0; q < N; q += 1) {
@@ -413,7 +422,7 @@ function growLand(L, seed) {
   // Heights in unit sheets. The range stands at the back left; the land falls to the sea at the front right.
   const SEA = 5;
   let M = N / 4;
-  const lay = (x, y) => { const u = x / N, v = y / N; const away = (u * 0.72 + v) / 1.72; const w = 0.09 * fbm(u * 3, v * 3, 3, 3); const top = 1 - (away + w) * 1.28; return SEA + top * 15 + 3.4 * fbm(u * 4.2, v * 4.2, 9, 4); };
+  const lay = (x, y) => { const u = x / N, v = y / N; const away = (u * 0.72 + v) / 1.72; const w = 0.09 * fbm(u * 3, v * 3, 3, 3); const top = 1 - (away + w) * 1.28; return SEA + top * 11 + 3 * fbm(u * 4.2, v * 4.2, 9, 4); };
   let h = new Float64Array(M * M);
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) h[y * M + x] = lay(x * 4, y * 4);
   for (;;) {
@@ -427,8 +436,8 @@ function growLand(L, seed) {
         const step = x !== j % M && y !== ((j / M) | 0) ? Math.SQRT2 : 1;
         const F = (0.11 * Math.sqrt(wet)) / (step * dx);
         const u = 1 - ((x / M) * 0.72 + y / M) / 1.72;
-        let to = (Math.max(h[i], Math.min(filled[i], h[i] + 0.3)) + 0.34 * Math.max(0, u - 0.25) + F * h[j]) / (1 + F);
-        const lean = 0.42 * dx;
+        let to = (Math.max(h[i], Math.min(filled[i], h[i] + 0.3)) + 0.2 * Math.max(0, u - 0.25) + F * h[j]) / (1 + F);
+        const lean = 0.25 * dx;
         for (let d = 0; d < 8; d += 1) { const a = x + DX[d], b = y + DY[d]; if (a < 0 || b < 0 || a >= M || b >= M) continue; const c = b * M + a; if (filled[c] < filled[i] && to > h[c] + lean * DD[d]) to = h[c] + lean * DD[d]; }
         h[i] = to;
       }
@@ -445,9 +454,9 @@ function growLand(L, seed) {
     const x = i % N, y = (i / N) | 0;
     const at = (a, b) => h[Math.min(N - 1, Math.max(0, b)) * N + Math.min(N - 1, Math.max(0, a))];
     const gx = (at(x + 1, y) - at(x - 1, y)) / 2, gy = (at(x, y + 1) - at(x, y - 1)) / 2, slope = Math.sqrt(gx * gx + gy * gy);
-    const flat = Math.max(0, 1 - slope / 0.36);
+    const flat = Math.max(0, Math.min(1, 1.35 - slope / 0.26));
     const top = Math.max(1, h[i]);
-    let earth = top > SEA - 0.3 ? flat * (1.1 + 0.6 * fbm(x / 30, y / 30, 21, 2)) * Math.max(0.12, Math.min(1, (17 - top) / 8)) : 0;
+    let earth = top > SEA - 0.3 ? flat * (1.1 + 0.6 * fbm(x / 30, y / 30, 21, 2)) * Math.max(0, Math.min(1, (14.5 - top) / 5)) : 0;
     let beach = top < SEA + 1.2 ? Math.min(1.6, (SEA + 1.2 - top) * 1.1) : 0;
     if (beach > 0) earth = Math.max(0, earth - beach);
     // One dry quarter of dunes, so that there is sand to play with from the first moment.
@@ -457,7 +466,7 @@ function growLand(L, seed) {
     const sea = Math.round(SEA * U) - L.rock[i] - L.soil[i] - L.sand[i];
     L.water[i] = sea > 0 ? sea : f.area[i] > 500 ? Math.min(700, Math.round(Math.sqrt(f.area[i]) * 9)) : 0;
     const hold = Math.min(L.soil[i] + L.sand[i], 2000) >> 1;
-    L.damp[i] = Math.min(hold, dry > 0 ? 0 : Math.round(hold * Math.max(0.12, 0.95 - (h[i] - SEA) * 0.045)));
+    L.damp[i] = Math.min(hold, dry > 0 ? 0 : Math.round(hold * Math.max(0.12, 0.95 - (h[i] - SEA) * 0.05)));
     L.crag[i] = Math.max(40, Math.min(420, Math.round(256 + 330 * fbm(x / 9, y / 9, 31, 3))));
     L.green[i] = L.water[i] === 0 && L.soil[i] > 100 ? 200 : 0;
   }

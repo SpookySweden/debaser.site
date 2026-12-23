@@ -1,7 +1,7 @@
 /* THE PICTURE: each column of the screen walks the land once from near to far and lays paper sheets, cut walls, water and shade. No graphics card is asked. */
 function makeEye(N) {
-  const SHEET = 2, TALL = 1.5, BASE = -5; // unit sheets to one drawn sheet; cells a unit sheet is tall; how deep the block goes, in unit sheets
-  const E = { W: 0, Hh: 0, turn: 0.6, dist: 430, tip: 0.78, tx: N / 2, ty: N / 2, tz: 6, px: null, sunSide: [-1, -0.45] };
+  const SHEET = 2, TALL = 1.9, BASE = -4; // unit sheets to one drawn sheet; cells a unit sheet is tall; how deep the block goes, in unit sheets
+  const E = { W: 0, Hh: 0, turn: 4.05, dist: 960, tip: 0.7, tx: N / 2, ty: N / 2, tz: 4, px: null };
   // Inks: rock, soil, sand, wet earth, dry grass, grass, wood, needle wood, reed, ice, lava, crusted lava, new stone, ash, fire, wet sand, glass
   const INK = [[176, 140, 124], [150, 106, 78], [222, 186, 128], [104, 72, 58], [170, 176, 84], [122, 170, 62], [54, 122, 48], [44, 98, 78], [64, 146, 104], [222, 236, 248], [255, 150, 20], [196, 52, 20], [74, 62, 76], [70, 62, 62], [255, 206, 40], [186, 146, 96], [150, 214, 196]];
   const KIN = INK.length, QS = 40;
@@ -13,7 +13,7 @@ function makeEye(N) {
   for (let k = 0; k < KIN; k += 1) for (let q = 0; q < QS; q += 1) {
     const hot = k === 10 || k === 14;
     let c = INK[k];
-    if (!hot) { c = mix(c, WHITE, Math.min(0.26, q * 0.022)); if (q & 1) c = c.map((v) => v * 0.9); }
+    if (!hot) { c = mix(c, WHITE, Math.min(0.26, q * 0.022)); if (q & 1) c = c.map((v) => v * 0.955); }
     const shade = hot ? c.map((v) => v * 0.94) : mix(c.map((v) => v * 0.6), VIOLET, 0.34);
     const lit = mix(c, WHITE, hot ? 0.3 : 0.5), dark = hot ? c.map((v) => v * 0.8) : mix(c.map((v) => v * 0.6), VIOLET, 0.26);
     [c, shade, lit, dark, mix(dark, shade, 0.5), mix(c, WHITE, 0.34)].forEach((v, s) => { TONE[(k * QS + q) * 6 + s] = pack(...v); });
@@ -26,7 +26,7 @@ function makeEye(N) {
   CUT.forEach((c, i) => { for (let s = 0; s < 4; s += 1) CUTT[i * 4 + s] = pack(...c.map((v) => v * (s & 2 ? 0.72 : 1) * (s & 1 && i === 0 ? 0.88 : 1))); });
   const RINGC = pack(255, 240, 0), RINGD = pack(26, 21, 37);
 
-  E.size = (W, H) => { E.W = W; E.Hh = H; E.img = new ImageData(W, H); E.px = new Int32Array(E.img.data.buffer); E.f = Math.min(W * 0.92, H * 1.5); };
+  E.size = (W, H) => { E.W = W; E.Hh = H; E.img = new ImageData(W, H); E.px = new Int32Array(E.img.data.buffer); E.f = Math.min(W * 1.9, H * 3.35); };
   const frame = () => {
     const c = Math.cos(E.turn), s = Math.sin(E.turn), away = E.dist * Math.cos(E.tip), up = E.dist * Math.sin(E.tip);
     E.fx = c; E.fy = s; E.cx = E.tx - c * away; E.cy = E.ty - s * away; E.cz = E.tz * TALL + up; E.away = away;
@@ -44,7 +44,7 @@ function makeEye(N) {
   const THIN = 0.055;
 
   /** One column. With `want` >= 0 nothing is drawn: it returns the place seen at that height of the screen. */
-  function column(sx, H, W, K, D, rim, want) {
+  function column(sx, H, W, K, D, F, rim, want) {
     const px = E.px, SW = E.W, SH = E.Hh, f = E.f, yh = E.yh, cz = E.cz;
     const u = (sx + 0.5 - SW / 2) / f, dx = E.fx - E.fy * u, dy = E.fy + E.fx * u;
     const s = span(dx, dy);
@@ -77,10 +77,9 @@ function makeEye(N) {
     }
     let was = -99, wasWet = false, wasTone = 0, drew = false;
     { const h = read(H), w = read(W); was = w > THIN ? h + w : Math.ceil(h / SHEET) * SHEET; }
-    const sunX = E.sunSide[0], sunY = E.sunSide[1];
     while (t < end) {
       // A step is as long as the picture can show.
-      const step = Math.max(0.42, Math.min(1.3, (t * t) / (cz * f)));
+      const step = Math.max(0.4, Math.min(1, (t * t * 0.9) / (cz * f)));
       t += step; if (t > end) t = end;
       X = E.cx + dx * t; Y = E.cy + dy * t;
       const i = X | 0, j = Y | 0, a = X - i, b = Y - j, k = j * N + i;
@@ -100,8 +99,7 @@ function makeEye(N) {
         if (want >= 0) { if (want >= y0) return near; low = y0; }
         else {
           if (lv > was + 0.3) {
-            const gx = h10 + h11 - h00 - h01, gy = h01 + h11 - h00 - h10;
-            const faces = -gx * sunX - gy * sunY > 0;
+            const faces = F[near] === 1;
             wall = wet ? SEAT[2] : TONE[(K[near] * QS + q) * 6 + (faces ? (shade ? 4 : 2) : 3)];
             let y1 = Math.ceil(yh + ((cz - was * TALL) * f) / t); if (y1 > low) y1 = low;
             for (let y = y0; y < y1; y += 1) px[y * SW + sx] = wall;
@@ -118,8 +116,8 @@ function makeEye(N) {
     }
     return -1;
   }
-  E.draw = (L, ground) => { frame(); E.px.fill(ground); for (let x = 0; x < E.W; x += 1) column(x, L.H, L.W, L.K, L.D, L.rim, -1); };
-  E.pick = (L, x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= E.W || y >= E.Hh) return -1; return column(x, L.H, L.W, L.K, L.D, L.rim, y); };
+  E.draw = (L, ground) => { frame(); E.px.fill(ground); for (let x = 0; x < E.W; x += 1) column(x, L.H, L.W, L.K, L.D, L.F, L.rim, -1); };
+  E.pick = (L, x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= E.W || y >= E.Hh) return -1; return column(x, L.H, L.W, L.K, L.D, L.F, L.rim, y); };
   E.topAt = (L, x, y) => { const i = Math.max(0, Math.min(N - 1, y | 0)) * N + Math.max(0, Math.min(N - 1, x | 0)); return L.W[i] > THIN ? L.H[i] + L.W[i] : Math.ceil(L.H[i] / SHEET) * SHEET; };
   E.dot = (x, y, c, s) => { x |= 0; y |= 0; for (let b = 0; b < s; b += 1) for (let a = 0; a < s; a += 1) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < E.W && Y < E.Hh) E.px[Y * E.W + X] = c; } };
   /** The rim of the hand, laid on the land. */
