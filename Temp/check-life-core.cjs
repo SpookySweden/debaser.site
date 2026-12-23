@@ -65,7 +65,7 @@ const PLANTS = {
   'anybody-takes-it': ['core/sim/Raising.js', 'const WILLING = 0.35;', 'const WILLING = -9;'],
   'nobody-bound': ['core/sim/Mourning.js', 'const BOUND_FROM = 0.45;', 'const BOUND_FROM = 2;'],
   'all-bound': ['core/sim/Mourning.js', 'const BOUND_FROM = 0.45;', 'const BOUND_FROM = -1;'],
-  'never-fades': ['core/sim/Mourning.js', 'd.hold -= d.fades * days;', ''],
+  'never-fades': ['core/sim/Mourning.js', 'd.hold -= (d.fades * days) / (1 + this.alone(npc));', ''],
   'all-fade': ['core/sim/Mourning.js', 'Math.max(0, FOR_EVER - strong)', '(1.2 - strong)'],
   'no-visit': ['core/sim/Brain.js', "off('mourn') ? null", 'true ? null'],
   'nothing-kept': ['core/sim/Mourning.js', '1 - d.hold;', '9;'],
@@ -563,13 +563,13 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   const all = events.map((e) => JSON.parse(e));
   const low = (n) => n.charAt(0) + n.slice(1).toLowerCase();
   const name = new Map([first, ...village.everyone].map((n) => [n.id, low(n.data.name)]));
-  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead', sowed: 'sowed', harvest: 'harvest', seed: 'ate-seed', store: 'shared-store', empty: 'store-empty', kept: 'inherited', rations: 'rationed', more: 'took-more', winter: 'winter', parted: 'parted', 'sent-on': 'sent-on' };
-  const ALSO = { 'taken-in': ['left-alone'], dead: ['counted-in', 'let-go'], store: ['turned-away'], kept: ['gleaned', 'laid-by'] };
+  const EVENT = { 'set-out': 'set-out', 'stays-on': 'stays-on', lesson: 'lesson', share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead', sowed: 'sowed', harvest: 'harvest', seed: 'ate-seed', store: 'shared-store', empty: 'store-empty', kept: 'inherited', rations: 'rationed', more: 'took-more', winter: 'winter', parted: 'parted', 'sent-on': 'sent-on' };
+  const ALSO = { 'taken-in': ['left-alone'], dead: ['counted-in', 'let-go'], store: ['turned-away'], kept: ['gleaned', 'laid-by'], arrived: ['taken-in'] };
   const NOTE = { love: /^(.+) and (.+) fell in love$/, hate: /^(.+) NOW HATES (.+)$/, theft: /^(.+) STOLE \w+ FROM (.+?)(?:'S STORE)? \(/ };
   const kinds = new Set();
   for (const m of teller.moments) {
     kinds.add(m.kind);
-    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead', 'sowed', 'harvest', 'seed', 'empty', 'kept', 'rations', 'winter', 'sent-on'].includes(m.kind);
+    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead', 'sowed', 'harvest', 'seed', 'empty', 'kept', 'rations', 'winter', 'sent-on', 'set-out', 'stays-on', 'lesson'].includes(m.kind);
     const found = EVENT[m.kind]
       ? all.some((e) => (e.type === EVENT[m.kind] || ALSO[m.kind]?.includes(e.type)) && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && (!pair || (name.get(e.target) ?? '') === m.to))
       : village.notes.some((n) => {

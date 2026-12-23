@@ -70,7 +70,9 @@ assert.ok(home.indexOf('FOR YOU') !== -1 && home.indexOf('FOR YOU') < home.index
 assert.match(home, /aria-expanded="false"[^>]*aria-controls="for-you-history"/, 'its HISTORY key starts shut');
 assert.ok(home.includes('data-for-you-lane="for-you-media"'), 'the MEDIA lane is there while it reads');
 assert.ok(!home.includes('FROM YOUR YOUTUBE'), 'YOUR YOUTUBE draws nothing on DISCOVER while its switch is off');
-assert.doesNotMatch(home.slice(home.indexOf('FOR YOU'), home.indexOf('WORD, ITEM OR LINK')), /SCORE|\d+%/, 'no score drawn');
+// Its picks are MEDIA's own card since 2026-12-22 (ONE CARD), whose looks have a width in per cent: everything but the class names is read.
+const drawnForYou = home.slice(home.indexOf('FOR YOU'), home.indexOf('WORD, ITEM OR LINK')).replace(/ class="[^"]*"/g, '');
+assert.doesNotMatch(drawnForYou, /SCORE|\d+%/, 'no score drawn');
 {
   const HistoryPanel = require('./tag-station-render-out/components/HistoryPanel.js').default;
   const panel = renderToStaticMarkup(el(HistoryPanel));

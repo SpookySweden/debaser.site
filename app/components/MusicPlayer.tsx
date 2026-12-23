@@ -52,6 +52,7 @@ import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
 import BarsFoot, { barGripKey, toggleBarFloat } from './BarsFoot';
+import { useBarRoving } from '../lib/ui/bar-roving';
 import BarCarry from './BarCarry';
 import PlayerBox from './PlayerBox';
 import { openPersonalScreen } from '../lib/ui/personal-screen';
@@ -428,6 +429,8 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
   // Standing in the foot, the foot publishes the room it covers for both bars.
   useEdgeReserve(strip, '--bottom-bar', docked === undefined);
   useEdgeReserve(strip, '--music-top', docked === undefined);
+  // One Tab stop (in the foot of two, the foot sees to it).
+  useBarRoving(strip, 'room', false, docked === undefined);
   const keys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(keys);
   // The room's part arrives through a portal; the box is empty as far as React here is concerned.
@@ -776,6 +779,8 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
   const strip = useRef<HTMLDivElement>(null);
   useEdgeReserve(strip, '--bottom-bar', docked === undefined);
   useEdgeReserve(strip, '--music-top', docked === undefined);
+  // One Tab stop (in the foot of two, the foot sees to it).
+  useBarRoving(strip, 'personal', false, docked === undefined);
   const nameKeys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(nameKeys);
   const player = useMusicPlayer();
@@ -1111,6 +1116,7 @@ function TransportPad({
             type="button"
             onClick={onCycle}
             disabled={disabled}
+            data-bar-key="play"
             title={WORD[state]}
             {...explain(
               state === 'playing' ? 'Pauses the music where it is.' : state === 'paused' ? 'Plays the music, repeating this track.' : 'Stops repeating this track; it keeps playing.',

@@ -1,6 +1,6 @@
 # SECOND SUNS, third session: two suns from the ground (2026-12-23)
 
-**Last commit with both switches off: @OFF@. The last one on the branch, SECOND SUNS 3 READY, has them on.** Nothing went to `main`. The branch is cut from
+**Last commit with both switches off: `c25db895`. The last one on the branch, SECOND SUNS 3 READY, has them on. One thing is NOT proved: the browser drive is red (below), so keep the switches off until it is green.** Nothing went to `main`. The branch is cut from
 `claude/ground-and-clouds` (at 7a1def9c).
 
 ## To Luke first
@@ -42,7 +42,14 @@ I have not seen it at the film's pace, and have not looked for the cause.
 - `npm run verify` green. `checks:changed`: 152 checks, run four at a time (`CYCLICAL_SPEED=off`). Every `check-terrain-*` green again on the final code. Two are red, and red on `claude/ground-and-clouds` on the same
   machine too: `check-floating-player` and `check-starfieldplus-descent`. Two were red only while others ran beside them, and are green alone: `check-starfieldplus` (a time limit) and
   `check-starfieldplus-grand`. One was this change's: four plants of `check-starfield-terrain` had lost their lines; aimed again, all four seen red, the check green.
-@DRIVE@
+- With the switches ON: `check-omega-second-suns` green.
+
+## The browser drive is red, and it judged nothing about the suns
+`drive-omega-second-suns.cjs`, on GitHub's Windows computer (run 51232470025) and once here: 8 BAD both times, for one reason. **It never gets into its galaxy.** It rolls the wheel in
+and stays out on the web, over empty sky, so there is no mark to click and no sun to look at. No errors on the page either time.
+Red twice for the same reason, so I stopped, as told. What I know: the drive finds its galaxy by a copy of the web of its own, which it rolls along with the page, and the two no
+longer agree. It last worked before HOME OFF changed where the page opens, and that is my guess at the cause, not checked. This session changed nothing in how you go into a galaxy (in `cyclical/` only
+the two switches). Next: give it the way in that the newer drives use (`drive-omega-home-off.cjs`), then run it on this commit.
 
 ## To time (nobody can judge speed here)
 Both in cycle 200, DOT SIZE 4, against a world of one sun from the same height:
@@ -51,4 +58,5 @@ Both in cycle 200, DOT SIZE 4, against a world of one sun from the same height:
 
 ## Not proved
 - Speed.
+- A PASS and a CAUGHT sun in a real browser on this ground (the drive, above).
 - A phone, and the other ways of seeing on a two-sun world. In HEAT the second sun gives light but no colour, since colours there are warmth. Read in the code, not looked at.

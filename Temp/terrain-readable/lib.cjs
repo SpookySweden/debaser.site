@@ -60,6 +60,8 @@ function load({ rev, plants = [] } = {}) {
   // (What air does to a sun, the same.)
   if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
+  // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
+  if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;

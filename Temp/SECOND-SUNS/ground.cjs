@@ -16,6 +16,8 @@ const OUT = opt('out', T.OUT);
 const M = T.open(OUT);
 const at = (f) => require(`${OUT}/backdrops/starfieldplus/${f}.js`);
 const [TE, GR, CAM] = [at('terrain/index'), at('step-ground'), at('terrain/camera')];
+// (The readable ground, switched off for visitors since 2026-12-23: these are its pictures.)
+at('terrain/finish').READ.on = true;
 const [W, H, CELL] = [num('w', 480), num('h', 270), num('cell', 4)];
 const [K, P] = [num('sys', 180), num('world', 1)];
 const share = num('share', 0.3);

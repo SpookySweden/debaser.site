@@ -17,7 +17,9 @@
 // Run: npm run checks -- --names check-terrain-two-suns.cjs   (or: node Temp/check-terrain-two-suns.cjs; --plants runs every plant, four at a time)
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { load, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
+const { load: loaded, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
+// (The light of two suns is the readable ground's, off for visitors since 2026-12-23: this is the check of what it is when on.)
+const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; return one; };
 const { measure } = require('./terrain-readable/flicker.cjs');
 
 const [G, T] = ['globe.ts', 'two.ts'];
