@@ -129,7 +129,7 @@ function makeLand(N, seed) {
     } else if (soil[a] > 0) {
       // Mud: soaked for as much soil as there is. (A fixed amount left thin soil, such as a river's banks, dry for ever: it can't hold that much.)
       const mud = green[a] < 300 && (L.cure.mud ? soil[a] > 40 && damp[a] * 10 > (Math.min(soil[a] + sand[a], 2000) >> 1) * 6 : damp[a] > 500);
-      const rest = ((mud ? 230 : 640 + green[a]) * far) >> 7;
+      const rest = ((mud ? (L.cure.mud ? 270 : 230) : 640 + green[a]) * far) >> 7; // (270: a little steeper than grown hills stand, so soaked hillsides stay where they are)
       if (d <= rest) return;
       let m = (d - rest) >> 2; if (m === 0) return; if (m > soil[a]) m = soil[a];
       if (mud && touched[a] && m > 8) L.met |= MEET.MUD;
