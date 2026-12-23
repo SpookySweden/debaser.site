@@ -127,7 +127,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const flat = Math.sqrt(Math.max(1e-6, 1 - mu * mu)); const toward = ((gx * du + gy * dv) / flat) * T; const g2 = ((gx * gx * vv - 2 * gx * gy * uv + gy * gy * uu) / det) * T * T;
       const m = Math.min(mu, 0.64), fl = Math.sqrt(1 - m * m), l = (m - toward * fl) / Math.sqrt(1 + g2) / m; // (A wall's light goes by the land's own face, read broader still: one tone from end to end.)
       const [hx, hy] = cell < 3e-4 ? lieAt(n, f, a, b) : [gx, gy], hg = Math.sqrt(Math.max(1e-12, (hx * hx * vv - 2 * hx * hy * uv + hy * hy * uu) / det)); const turned = -((hx * du + hy * dv) / flat) / hg; face[c] = turned > 0.62 ? 3 : turned > 0.18 ? 2 : turned > -0.3 ? 1 : 0;
-      if (r.made[c] !== 4 && r.made[c] !== 2 && r.roof[c] - r.base[c] > 0.05 && !isWet(r.kind[c])) { const T0 = r.top, sx = Math.max(Math.abs(T0[c + 1] - T0[c]), Math.abs(T0[c] - T0[c - 1])), sy = Math.max(Math.abs(T0[c + G] - T0[c]), Math.abs(T0[c] - T0[c - G])); if (Math.hypot(sx, sy) * TALL > 0.75 * cell && T0[c] < r.roof[c] - 0.02 && T0[c] > r.base[c] + 0.02) inWall[c] = 1; }
+      if (r.made[c] !== 4 && r.made[c] !== 2 && r.roof[c] - r.base[c] > 0.05 && !isWet(r.kind[c])) { const T0 = r.top, sx = Math.max(Math.abs(T0[c + 1] - T0[c]), Math.abs(T0[c] - T0[c - 1])), sy = Math.max(Math.abs(T0[c + G] - T0[c]), Math.abs(T0[c] - T0[c - G])); if (Math.hypot(sx, sy) * TALL > 0.75 * cell) inWall[c] = 1; }
       let on = isWet(r.kind[c]) ? 1 : l < 0.68 ? 0 : l > 1.17 ? 2 : 1;
       if (on > 0 && cell < 5e-4) {
         const climb = mu / flat / TALL, high = r.top[c]; const len = Math.hypot(du * 1, dv * 1) || 1; const ka = (du / len) * s, kb = (dv / len) * s, step = Math.sqrt(uu) ; let d = 2.2;
@@ -137,18 +137,22 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     }
     // (Spikes: a sample with two or fewer of its eight like it takes the light most of them have.)
     for (let k = 0; k < 2; k += 1) { const was = light.slice(); for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; let own1 = -1; const n3 = [0, 0, 0]; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) { const v = was[c + b * G + a]; n3[v] += 1; if (v === was[c]) own1 += 1; } if (own1 <= 3) light[c] = n3[0] >= n3[1] && n3[0] >= n3[2] ? 0 : n3[1] >= n3[2] ? 1 : 2; } }
-    clean(r.kind, light, 60, () => false); { const none = new Uint8Array(G * G); clean(none, face, 90, () => false); clean(none, inWall, 14, () => false); }
+    clean(r.kind, light, 60, () => false); { const none = new Uint8Array(G * G); clean(none, face, 90, () => false);
+      // (A wall is whole: a gap with walls on most sides is wall too; and its foot and its lip are the lowest and the highest ground within three samples of it.)
+      for (let k = 0; k < 2; k += 1) { const was = inWall.slice(); for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; if (was[c] || isWet(r.kind[c])) continue; let m = 0; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) m += was[c + b * G + a]; if (m >= 5) inWall[c] = 1; } }
+      clean(none, inWall, 14, () => false); }
+    const base = r.base.slice(), roof = r.roof.slice(); for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) { const c = y * G + x; if (inWall[c] === 0 && r.made[c] === 4) continue; let lo = Infinity, hi = -Infinity; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const z = r.top[c + b * G + a]; if (z < lo) lo = z; if (z > hi) hi = z; } base[c] = lo; roof[c] = hi; }
     const form = new Uint8Array(G * G).fill(2), hollow = new Uint8Array(G * G), fall = new Uint8Array(G * G), patch = new Uint8Array(G * G), line = new Uint8Array(G * G);
     if (formOn && nearAt(cell) > 0) shapeOf(r, { form, hollow, fall, patch }, light, n, f, i, j, s, cell);
     if (chartOn && chartAt(cell)) linesOf(r, line, cell);
-    t = { ...r, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0 }; count.done += 1; DONE.set(id, t); return t;
+    t = { ...r, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
   /**
    * NEAR THE GROUND, FORM BEFORE KIND. Five tones by how the ground itself lies to the light, read as fine as three samples; a hollow or a wall's foot is darker, a crest paler; and on a slope strokes that run the way water would.
    */
   function shapeOf(r, o, light, n, f, i, j, s, cell) {
     const T = r.top; const box = (src, w) => { const S = new Float64Array((G + 1) * (G + 1)); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) S[(y + 1) * (G + 1) + x + 1] = src[y * G + x] + S[y * (G + 1) + x + 1] + S[(y + 1) * (G + 1) + x] - S[y * (G + 1) + x]; const out = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { const x0 = Math.max(0, x - w), x1 = Math.min(G - 1, x + w), y0 = Math.max(0, y - w), y1 = Math.min(G - 1, y + w); out[y * G + x] = (S[(y1 + 1) * (G + 1) + x1 + 1] - S[y0 * (G + 1) + x1 + 1] - S[(y1 + 1) * (G + 1) + x0] + S[y0 * (G + 1) + x0]) / ((x1 - x0 + 1) * (y1 - y0 + 1)); } return out; };
-    const soft = box(box(T, 2), 1), about = box(T, 6); const A = new Float64Array(3), B = new Float64Array(3); own.facePoint(f, (i * CORE + 32) * s - 1, (j * CORE + 32) * s - 1, V); const q = [V[0], V[1], V[2]]; own.facePoint(f, (i * CORE + 33) * s - 1, (j * CORE + 32) * s - 1, A); own.facePoint(f, (i * CORE + 32) * s - 1, (j * CORE + 33) * s - 1, B);
+    const rough = cell > 5e-5, soft = box(box(T, rough ? 3 : 2), rough ? 2 : 1), about = box(T, 6); const A = new Float64Array(3), B = new Float64Array(3); own.facePoint(f, (i * CORE + 32) * s - 1, (j * CORE + 32) * s - 1, V); const q = [V[0], V[1], V[2]]; own.facePoint(f, (i * CORE + 33) * s - 1, (j * CORE + 32) * s - 1, A); own.facePoint(f, (i * CORE + 32) * s - 1, (j * CORE + 33) * s - 1, B);
     const u = [A[0] - q[0], A[1] - q[1], A[2] - q[2]], v = [B[0] - q[0], B[1] - q[1], B[2] - q[2]], ul = Math.hypot(...u), vl = Math.hypot(...v), mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const su = (u[0] * sun[0] + u[1] * sun[1] + u[2] * sun[2]) / ul, sv = (v[0] * sun[0] + v[1] * sun[1] + v[2] * sun[2]) / vl; const m = clamp(mu, 0.12, 0.6), fl = Math.sqrt(1 - m * m), sl = Math.hypot(su, sv) || 1, EX = 2.3;
     const gu = new Float32Array(G * G), gv = new Float32Array(G * G);
     for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; gu[c] = ((soft[c + 1] - soft[c - 1]) / 2 / ul) * TALL * EX; gv[c] = ((soft[c + G] - soft[c - G]) / 2 / vl) * TALL * EX; }
@@ -163,14 +167,14 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       // (Two quiet patches of a set size on the land, so that the ground grows smaller with distance.)
       const X = i * CORE + x - M, Y = j * CORE + y - M; let p = 0; for (const size of [2 ** -10.5, 2 ** -13]) { if (size / s < 9 || size / s > 90) continue; const a = (X * s) / size, b = (Y * s) / size, x0 = Math.floor(a), y0 = Math.floor(b), fx = a - x0, fy = b - y0, w = (t) => t * t * (3 - 2 * t); const z = (noise(x0, y0 * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, y0 * 7 + 1) * w(fx)) * (1 - w(fy)) + (noise(x0, (y0 + 1) * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, (y0 + 1) * 7 + 1) * w(fx)) * w(fy); if (z > 0.68) p = 1; else if (z < 0.3) p = 2; } o.patch[c] = p;
     }
-    clean(r.kind, o.form, 30, () => false, 8); const none = new Uint8Array(G * G); clean(none, o.fall, 26, () => false, 8); clean(none, o.hollow, 10, () => false, 8);
+    clean(r.kind, o.form, rough ? 70 : 30, () => false, 8); const none = new Uint8Array(G * G); clean(none, o.fall, 26, () => false, 8); clean(none, o.hollow, 10, () => false, 8);
   }
   /** THE OPEN MAP: lines of height on the land, one step for all worlds; every fifth heavy; where lines would stand closer than four samples only the fifths, and none where those would. Round the coast a line in the water. */
   function linesOf(r, line, cell) {
     const H = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { let v = 0, n = 0; for (let b = -2; b < 3; b += 1) for (let a = -2; a < 3; a += 1) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; v += r.h[Y * G + X]; n += 1; } H[y * G + x] = v / n; } // (Read a little broad: a line of height is drawn with a calm hand.)
     for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) {
       const c = y * G + x; if (isWet(r.kind[c])) { if (r.kind[c] === K.WATER) continue; let d = 9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) if (H[c + b * G + a] > 0) d = Math.min(d, Math.max(Math.abs(a), Math.abs(b))); if (d === 3) line[c] = 3; continue; }
-      const slope = Math.hypot(H[c + 2] - H[c - 2], H[c + 2 * G] - H[c - 2 * G]) / 4, apart = LINE / Math.max(1e-6, slope); const at = Math.floor(H[c] / LINE); let up = false; for (const e of [c + 1, c - 1, c + G, c - G]) if (Math.floor(H[e] / LINE) > at) up = true; if (!up) continue; const heavy = (at + 1) % 5 === 0; if (heavy ? apart > 1.2 : apart > 2.3) line[c] = heavy ? 2 : 1;
+      const slope = Math.hypot(H[c + 2] - H[c - 2], H[c + 2 * G] - H[c - 2 * G]) / 4, apart = LINE / Math.max(1e-6, slope); const at = Math.floor(H[c] / LINE); let up = false; for (const e of [c + 1, c - 1, c + G, c - G, c + G + 1, c + G - 1, c - G + 1, c - G - 1]) if (Math.floor(H[e] / LINE) > at) up = true; if (!up) continue; const heavy = (at + 1) % 5 === 0; if (heavy ? apart > 1.2 : apart > 2.3) line[c] = heavy ? 2 : 1;
     }
     const was = line.slice(); for (let c = G + 1; c < G * G - G - 1; c += 1) if (was[c] === 0 && !isWet(r.kind[c]) && (was[c + 1] === 2 || was[c + G] === 2)) line[c] = 2;
     // (No scraps: a line shorter than nine samples goes.)
