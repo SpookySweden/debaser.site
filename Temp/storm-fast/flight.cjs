@@ -45,6 +45,8 @@ const press = (key) => {
   else for (let n = 0; n < Number(times ?? 1); n += 1) k.act(what);
 };
 for (const [steps, key] of F.before) { press(key); for (let n = 0; n < steps; n += 1) { k.run(1); if (n % 6 === 0) k.draw(); } }
+let sunNow = 0;
+if (argv.includes('--sun')) { const was = I.drawInside; I.drawInside = (...a) => { const v = a[5]; const e = v.camera ? [v.camera.px, v.camera.py, v.camera.pz] : v.rays ? Array.from(v.rays.eye) : [0, 0, 1]; const l = Math.hypot(...e); const f = v.frame; sunNow = [0, 1, 2].reduce((n, i) => n + (f[i * 3] * v.lx + f[i * 3 + 1] * v.ly + f[i * 3 + 2] * v.lz) * e[i] / l, 0); return was(...a); }; }
 const todo = [...F.at];
 const again = flag('again')?.split(',').map((v) => Math.round(Number(v) * 30)) ?? [];
 let asked = null;
@@ -63,11 +65,12 @@ for (let n = 0; n < F.seconds * 30; n += 1) {
   if (again.includes(n)) {
     const [args, under] = asked;
     const inner = [];
-    for (let r = 0; r < Number(flag('times', 150)); r += 1) { args[2].set(under); const from = real(); I.drawInside(...args); inner.push(real() - from); }
-    console.log(`${which} at ${n / 30} s: ${mid(inner).toFixed(2)} ms`, I.WORK ?? '');
     if (I.WORK) for (const key of Object.keys(I.WORK)) I.WORK[key] = 0;
+    for (let r = 0; r < Number(flag('times', 150)); r += 1) { args[2].set(under); const from = real(); I.drawInside(...args); inner.push(real() - from); }
+    console.log(`${which} at ${n / 30} s: ${mid(inner).toFixed(2)} ms (the quickest ${Math.min(...inner).toFixed(2)})`, I.WORK ? Object.entries(I.WORK).map(([a, v]) => `${a} ${Math.round(v / inner.length)}`).join(', ') : '');
     if (n === again.at(-1)) process.exit();
   }
+  if (argv.includes('--sun') && n % 15 === 0) console.log(n / 30, 'sun', sunNow.toFixed(3), 'shut', k.s.galaxy.storms.inside.far?.shut);
   if (still) {
     if (want.includes(n)) fs.writeFileSync(path.join(still, `${which}-${(n / 30).toFixed(1).padStart(4, '0')}.cells`), Buffer.from(k.pixels.buffer.slice(0)));
     if (n % 15 === 0) fs.appendFileSync(path.join(still, `${which}.strip`), Buffer.from(k.pixels.buffer.slice(0)));
