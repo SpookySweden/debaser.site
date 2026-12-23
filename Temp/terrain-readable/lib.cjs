@@ -88,6 +88,8 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     PAPERS: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')) : null,
     SHADOW: fs.existsSync(path.join(dir, 'paper-shadow.ts')) ? get(path.join(TERRAIN, 'paper-shadow.ts')) : null,
     PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
+    GROUND: over[path.join(TERRAIN, 'ground-on.ts')] !== undefined ? get(path.join(TERRAIN, 'ground-on.ts')).GROUND : { on: false },
+    NET: over[path.join(TERRAIN, 'ground-net.ts')] !== undefined ? get(path.join(TERRAIN, 'ground-net.ts')) : null,
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),

@@ -40,7 +40,8 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
-import { PAPER, PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
+import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
+import { GROUND, papered } from './ground-on';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1733,7 +1734,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
-    rayLift = (read && PAPER.on ? paperRise(h0) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
+    rayLift = (read && papered() ? paperRise(h0) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;
@@ -1929,7 +1930,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // and the end of every move; the kinds' edges are read off the ground for every cell, so they are no coarser for it.)
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : read && PAPER.on && viaCam ? PAPER_STRIDE : (disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)) || (read && PAPER.on) ? STRIDE_FAST : STRIDE; // (PAPER LAND's ground runs in a smooth curve between its samples: the wide stride does on a small screen too.)
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : read && papered() && viaCam ? PAPER_STRIDE : (disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)) || (read && papered()) ? STRIDE_FAST : STRIDE; // (PAPER LAND's ground runs in a smooth curve between its samples: the wide stride does on a small screen too.)
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.
@@ -2071,7 +2072,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
-  const sampleNumbers = { cut: read && PAPER.on, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
+  const sampleNumbers = { cut: read && papered(), read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
     const { cut, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK } = sampleNumbers;
@@ -2965,9 +2966,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const DITH = read ? FLAT : BAYER4;
   const under = read ? null : weather;
   /** The day going out of the ground along that line, evenly, in place of night's dots coming in: `c` by day, `tv` its shade. */
+  // (THE NEW GROUND, piece 0: under paper the starlight comes into it by how much of it there is. Taken the moment there was any, it lit the night side in one picture.)
+  const evenly = GROUND.on && GROUND.night && papered() && starIn > 0 && starIn < 1;
   const nightOn = (c: number, biome: number, tv: number, mu: number): number => {
     const star = tv - 0.05;
-    const dark = starIn > 0 ? starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)] : nightPal[biome];
+    const starlit = starIn > 0 ? starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)] : nightPal[biome];
+    const dark = evenly ? blend(nightPal[biome], starlit, starIn) : starlit;
     return blend(dark, c, (mu - NIGHT_TO) / NIGHT_SPAN);
   };
   /** ...and life's lights coming on there, from the sun's setting on (as the night's own cells have them). */
@@ -4178,7 +4182,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const sure = Math.min(1, out / (D * 0.1));
     return cam === undefined ? 0 : 1 - sure + (down <= 0 ? 0 : (down / out) * sure);
   };
-  const paper: PaperView | null = !read || !PAPER.on ? null : {
+  const paper: PaperView | null = !read || !papered() ? null : {
     world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, upright: uprightOf(), camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, told: v.inks !== undefined, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
     // (By night, with no starlight and no lights of life, a kind of ground is one dark colour whatever lies on it.)
     darkInks: starIn <= 0 && !now.manmade ? nightPal : null,
