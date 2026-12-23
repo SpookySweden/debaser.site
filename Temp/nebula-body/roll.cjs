@@ -36,6 +36,7 @@ if (!isMainThread && workerData.load !== undefined) {
   for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
     const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     if (opt.path === 'stars' && r === 0) console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => l.startsWith('star ')).join(', ')})`);
+    for (const l of String(p.stderr).split('\n')) if (l.startsWith('BARE')) console.log(`${which}: ${l}`);
     if (opt.why) for (const l of String(p.stderr).split('\n')) if (/^(WHY|PART|LOOKED)/.test(l)) console.log(l.slice(0, 330));
     if (r === 0 && which === 'new') { let part = 'before'; const by = {}; for (const l of String(p.stderr).split('\n')) { if (l.startsWith('PART ')) part = l.slice(5); const q = /^LOOKED (\d+) ms light (\d+) (\w+) dots (\d+) clouds (\d+) sides (\S+)(?: from (\S+))?/.exec(l); if (q) { const k = `${part.padEnd(14)} ${q[3]} of ${q[5]}, sides ${q[6].split('+').sort().join('+')}`; const b = (by[k] ??= { n: 0, ms: 0, light: 0, dots: 0, from: [] }); b.n += 1; b.ms += +q[1]; b.light += +q[2]; b.dots += +q[4]; b.from.push(q[7]); } } for (const [k, b] of Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 26)) console.log(`JOBS ${k}: ${b.n}, ${b.ms} ms, of it light ${b.light}, ${Math.round(b.dots / b.n)} dots each, from ${b.from.slice(0, 6).join(' ')}`); }
     try { got[which].push(JSON.parse(p.stdout.trim().split('\n').pop())); } catch { console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => /rror/.test(l)).slice(0, 2).join(' ') || 'nothing said'})`); }
@@ -96,9 +97,12 @@ if (!isMainThread && workerData.load !== undefined) {
     p.draw();
     const took = thread.now() - t;
     if (sets !== null) { sets.all.push(took); sets.ours.push(ours); }
+    if (on && sets !== null && Y.NEBULAE_SEEN.within > 0 && !Y.NEBULAE_SEEN.sky) bare += 1 / 60;
     await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done)));
   };
   const said = {};
+  // (Whether what you should see is there: how long you stood in the cloud with no picture from within, seconds.)
+  let bare = 0;
   const part = async (name, enough) => { require('node:fs').writeSync(2, `PART ${name}\n`); sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; sets = null; };
   p.P.goTo(g, c.k, p.gv());
   while (!(g.visit?.arrive >= 1)) await frame();
@@ -112,6 +116,7 @@ if (!isMainThread && workerData.load !== undefined) {
   await part('resting in it', (k) => k >= Number(opt.rest ?? 2) * 60);
   await part('rolling out', (k) => { if (k % every === 0) p.act('wheel-out'); return g.visit.shown >= far() * 0.9; });
   if (globalThis.__looks) { const by = {}; for (const q of globalThis.__looks) { const k = `${q.flies ? 'rolling' : 'standing'} need ${q.need} ${q.all ? 'sky' : 'cloud'} ${q.rough ? 'rough' : 'fine'} side ${q.side}`; (by[k] ??= { n: 0, dots: 0, off: 0, cells: 0, out: 0 }).n += 1; for (const f of ['dots', 'off', 'cells', 'out']) by[k][f] += q[f]; } console.error('TALLY ' + Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, q]) => `${k}: ${q.n} (dots ${Math.round(q.dots / q.n)}, off ${(q.off / q.n).toFixed(1)}, cells ${Math.round(q.cells / q.n)}, out ${Math.round(q.out / q.n)})`).join(' | ')); }
+  require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s in a cloud with no picture from within\n`);
   console.log(JSON.stringify(said));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
