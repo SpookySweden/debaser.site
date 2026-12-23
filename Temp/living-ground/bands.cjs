@@ -1,0 +1,32 @@
+// THIRST's bands, their width and spacing by dryness, tried in that lane's own code: as it is beside other numbers, on the same places.
+//   node Temp/living-ground/bands.cjs <a checkout of claude/thirst> [--out folder]
+const path = require('node:path'), fs = require('node:fs'); const ROOT = path.resolve(process.argv[2]); const at = process.argv.indexOf('--out'); const OUT = path.resolve(at < 0 ? 'Temp/living-ground/out/pan' : process.argv[at + 1]); fs.mkdirSync(OUT, { recursive: true });
+const { load, worldOf } = require(path.join(ROOT, 'Temp/terrain-readable/lib.cjs')), { belts, inkOf } = require(path.join(ROOT, 'Temp/thirst/map.cjs')); const sharp = require('sharp');
+const F = 'grown/thirst.ts', LF = 'grown/life.ts'; const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, 'bands.txt'), lines.join('\n')); };
+/** One wave length, the slope read broad, no ragged edge inside the belt, and the share of a wave that is green set by the rain: 0.67 where it is wettest to 0.33 where it is driest, then out within a little. */
+const change = (long, belt, broad) => [[F, 'export const LONG = 0.0065;', `export const LONG = ${long};`], [F, 'const BROAD = 0.004;', `const BROAD = ${broad};`], [F, 'const SAMPLE = LONG / 6;', 'const SAMPLE = LONG / 5;'], [LF, 'const BELT = 0.35;', `const BELT = ${belt};`],
+  [LF, 'const g = grass * (1 + ragged(w, 2, x, y, z, at.fp));', 'const g = grass;'], [LF, 'const b = Math.max(BARE, crust * (1 + ragged(w, 0, x, y, z, at.fp)));', 'const b = bare;'],
+  [LF, 'who = better + BELT * dry * bands(w, x, y, z, at.fp) > 0 ? 2 : 0;', '{ const v = bands(w, x, y, z, at.fp); const q = better / BELT; const line = 0.5 * q + 0.5 * q * q * q * q * q; if (v !== 0) who = line + dry * v * 0.98 > 0 ? 2 : 0; }']];
+const VARIANTS = [['AS IT IS', []], ['LONG 0.0028, BELT 0.7, slope read at 0.012', change(0.0028, 0.7, 0.012)], ['the same, LONG 0.0040', change(0.004, 0.7, 0.012)]];
+const LONGS = [0.0065, 0.0028, 0.004]; const N = 460, HALF = 0.036; const cols = []; let places = null;
+for (const [vi, [name, plants]] of VARIANTS.entries()) {
+  const L = load({ plants }); const T = L.T, B = T.BIOME; L.LIFE.GROWN.on = true; const row = []; const tall = { wet: { on: [], off: [] }, mid: { on: [], off: [] }, dry: { on: [], off: [] } }; let runs = [], small = 0, belt = 0;
+  if (places === null) { places = []; L.LIFE.GROWN.thirst.on = false; for (const nth of [0, 2, 4]) { const { w } = worldOf(L, 'temperate', nth); for (const p of belts(L, w, { many: 2, least: 0.003, most: 0.014 })) if (places.length < 4) places.push([nth, p]); } }
+  L.LIFE.GROWN.thirst.on = true;
+  for (const [nth, p] of places) {
+    const { w } = worldOf(L, 'temperate', nth); const l = Math.hypot(p[0], p[2]), e = [p[2] / l, 0, -p[0] / l], n = [p[1] * e[2], p[2] * e[0] - p[0] * e[2], -p[1] * e[0]]; const fp = (2 * HALF) / N; const kinds = new Uint8Array(N * N), lit = new Float32Array(N * N); const q = (x, y) => { const a = (x / N * 2 - 1) * HALF, b = (1 - y / N * 2) * HALF; const v = p.map((o, m) => o + e[m] * a + n[m] * b), k = Math.hypot(...v); return v.map((o) => o / k); };
+    const DRY = { stream: 0, lake: 0, sea: 0, up: 1, fp };
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const u = q(x, y); T.sample(w, ...u, T.BIOME_FOOTPRINT, true); const s = T.slopeOfOut() * 3; const h = T.sample(w, ...u, T.BIOME_FOOTPRINT, true); lit[y * N + x] = 1 + Math.max(-0.35, Math.min(0.25, (T.OUT[1] * (e[0] - n[0]) + T.OUT[2] * (e[1] - n[1]) + T.OUT[3] * (e[2] - n[2])) * 0.02)); kinds[y * N + x] = T.biomeAt(w, ...u, h, s, 0.5, DRY); }
+    const green = (i) => kinds[i] === B.GRASS || kinds[i] === B.SAVANNA, bare = (i) => kinds[i] === B.HOT_DESERT || kinds[i] === B.COLD_DESERT;
+    // Along the slope's own fall: how wide green and bare lie, one after another, and how many in a row.
+    for (let k = 0; k < 900; k += 1) { let x = ((k * 7919) % 97) / 97 * N, y = ((k * 6151) % 89) / 89 * N; const o = []; let was = null, len = 0; for (let m = 0; m < 900; m += 1) { if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) break; const i = Math.floor(y) * N + Math.floor(x); if (!green(i) && !bare(i)) break; const g = green(i); if (g !== was && was !== null) { o.push([was, len * fp * 0.5]); len = 0; } was = g; len += 1; if (m % 8 === 0) { T.sample(w, ...q(x, y), 0.012, true); const ux = T.OUT[1] * e[0] + T.OUT[2] * e[1] + T.OUT[3] * e[2], uy = T.OUT[1] * n[0] + T.OUT[2] * n[1] + T.OUT[3] * n[2], ul = Math.hypot(ux, uy) || 1; q.dx = ux / ul * 0.5; q.dy = -uy / ul * 0.5; } x += q.dx; y += q.dy; }
+      if (o.length < 4) continue; o.shift(); runs.push(o.length / 2); for (let m = 0; m + 1 < o.length; m += 1) { const a = o[m][0] ? o[m][1] : o[m + 1][1], b = o[m][0] ? o[m + 1][1] : o[m][1]; const share = a / (a + b); const c = share > 0.56 ? tall.wet : share > 0.44 ? tall.mid : tall.dry; c.on.push(a); c.off.push(b); } }
+    row.push({ kinds, lit, L });
+  }
+  const mid = (a, f = 0.5) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * f)] ?? 0; }; const long = LONGS[vi];
+  const both = [...tall.wet.on.map((v, i) => v + tall.wet.off[i]), ...tall.mid.on.map((v, i) => v + tall.mid.off[i]), ...tall.dry.on.map((v, i) => v + tall.dry.off[i])];
+  say(`${name}\n  from one band to the next, along the slope: middle ${mid(both).toFixed(4)} radians (${(mid(both) / long).toFixed(2)} waves), half of them between ${mid(both, 0.25).toFixed(4)} and ${mid(both, 0.75).toFixed(4)}: spread ${((mid(both, 0.75) - mid(both, 0.25)) / mid(both)).toFixed(2)}`);
+  say(`  repeats in a row along the slope: middle ${mid(runs).toFixed(1)}, one in four over ${mid(runs, 0.75).toFixed(1)}; green against bare, band widths: wetter side ${mid(tall.wet.on).toFixed(4)} | ${mid(tall.wet.off).toFixed(4)}, middle ${mid(tall.mid.on).toFixed(4)} | ${mid(tall.mid.off).toFixed(4)}, drier side ${mid(tall.dry.on).toFixed(4)} | ${mid(tall.dry.off).toFixed(4)}; walks with three changes or more: ${runs.length}`);
+  cols.push(row);
+}
+(async () => { const G = 8, wide = cols.length * (N + G) - G, tall = places.length * (N + G) - G; const px = Buffer.alloc(wide * tall * 3, 12); cols.forEach((row, ci) => row.forEach((s, ri) => { for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) px.set(inkOf(s.L, s.kinds[y * N + x], s.lit[y * N + x]), ((ri * (N + G) + y) * wide + ci * (N + G) + x) * 3); })); await sharp(px, { raw: { width: wide, height: tall, channels: 3 } }).png().toFile(path.join(OUT, 'bands.png')); })();
