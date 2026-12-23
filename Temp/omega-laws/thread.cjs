@@ -544,7 +544,13 @@ function install({ epoch, length }) {
     const g = st().galaxy;
     L.step(1);
     let first = null;
-    const list = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    const whole = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    // (SUNS LIVE AND DIE: a world whose sun is not born yet, or is out, lies in the dark: no ground is drawn there. So one is asked for whose sun shines, where there is
+    // any. The galaxy's book is read a little a step, and says nothing till it is.)
+    const sun = (k) => globalThis.__lookSun?.(g, k) ?? null;
+    for (let n = 0; n < 900 && globalThis.__lookSun !== undefined && whole.length > 0 && sun(whole[0].k) === null; n += 1) L.step(1);
+    const lit = whole.filter(({ k }) => (sun(k)?.state ?? 'shining') === 'shining');
+    const list = lit.length > 0 ? lit : whole;
     for (const kind of kinds)
       for (const { k, s } of list)
         for (let p = 0; p < s.planets.length; p += 1) {
@@ -688,7 +694,9 @@ function install({ epoch, length }) {
   };
   const far = (p, q) => p !== q && Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255)) >= 24;
   /** STILL MEANS STILL: SANDBOX's own clock at `pace` world seconds a second, PAUSED, the camera held: the cells that differ four seconds later (the clouds go in steps: one second can fall between two). */
-  L.still = (pace, frames = 240) => {
+  /* (`again`: over so much of it, it is watched on: six seconds more, and then as long again. Not one cell another in that time, and it had only been coming to rest: that is
+   * said, and nought is the number. One cell, and the first number stands: what goes on, or comes back, is no rest.) */
+  L.still = (pace, frames = 240, again = Infinity) => {
     const { root } = st().cosmos;
     const was = root.sandbox;
     const t = now();
@@ -710,11 +718,24 @@ function install({ epoch, length }) {
     L.pair = [a, b.slice()];
     let n = 0;
     for (let i = 0; i < b.length; i += 1) if (far(a[i], b[i])) n += 1;
+    let came = '';
+    if ((100 * n) / b.length > again) {
+      let moved = 0;
+      for (let k = 0; k < 360; k += 1) { one(); if (k > 340) L.draw(v); }
+      let was0 = K.pixels.slice();
+      for (let part = 0; part < 6; part += 1) {
+        for (let k = 0; k < 60; k += 1) { one(); if (k > 40) L.draw(v); }
+        for (let i = 0; i < was0.length; i += 1) if (far(was0[i], K.pixels[i])) moved += 1;
+        was0 = K.pixels.slice();
+      }
+      came = `${n} cells in its first 4 seconds, ${moved} from 10 to 16 seconds`;
+      if (moved === 0) n = 0;
+    }
     globalThis.__held = t;
     L.act(`sandbox ${JSON.stringify({ on: false, clock: { ...clock, own: false, paused: false, pace: 0 }, tool: 'look' })}`);
     root.sandbox = was;
     L.step(30);
-    return { cells: n, percent: +((100 * n) / b.length).toFixed(3) };
+    return { cells: n, percent: +((100 * n) / b.length).toFixed(3), came };
   };
 
   /* ---------------- STEADY: TERRAIN READABLE's meter (flicker.cjs), on the page's own ground */

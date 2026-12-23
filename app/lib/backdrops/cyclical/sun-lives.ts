@@ -24,6 +24,9 @@ export type Lives = {
   readonly to: number;
   /** The lives lived at sun `k`'s place, the oldest first: one, or several where a new sun is born after the last has died. */
   readonly of: (k: number) => readonly SunLife[];
+  /** From THE BOOK alone (`book.ts` livesOf): how great a crowd sun `k` was born with (0 to 1), and how it ends (`sun-fate.ts` END). */
+  readonly crowd?: (k: number) => number;
+  readonly end?: (k: number) => number;
 };
 
 export type LivedSun = { readonly x: number; readonly y: number; readonly z: number; readonly heat: number };
