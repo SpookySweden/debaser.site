@@ -1,6 +1,6 @@
 /*
  * NEBULA BODY: what a whole picture costs while you roll into a cloud, rest in it and roll out, at a real pace, the helper in a thread of its own. On the LAPTOP, alone.
- *   node Temp/nebula-body/roll.cjs [size=480x270] [rounds=3] [which=today,new,mute,spin,small,big]      today's clouds and the new ones by turns, each in a process of its own
+ *   node Temp/nebula-body/roll.cjs [size=480x270] [rounds=3] [which=today,live,new,mute,spin,small,big] [path=stars [stars=69,62,175,11]] (SHIPPER's roll: standing at a star in a cloud, a notch every 12 pictures out, then in)      today's clouds and the new ones by turns, each in a process of its own
  */
 const os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -32,23 +32,46 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
   const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
   for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
-    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
+    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
+    if (opt.path === 'stars' && r === 0) console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => l.startsWith('star ')).join(', ')})`);
     try { got[which].push(JSON.parse(p.stdout.trim().split('\n').pop())); } catch { console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => /rror/.test(l)).slice(0, 2).join(' ') || 'nothing said'})`); }
   }
-  for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of names) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}   the rest: ${mid(v.map((q) => q.rest)).toFixed(1)}   the helper works ${v[0].works.map((_, k) => `${['looks', 'of it light', 'making', 'garbage'][k]} ${(100 * mid(v.map((q) => q.works[k]))).toFixed(0)}%`).join(', ')}; the page's garbage ${(100 * mid(v.map((q) => q.garbage))).toFixed(0)}%`); }
+  for (const part of opt.path === 'stars' ? ['standing', 'rolling'] : ['rolling in', 'resting in it', 'rolling out']) for (const which of names) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}   the rest: ${mid(v.map((q) => q.rest)).toFixed(1)}   the helper works ${v[0].works.map((_, k) => `${['looks', 'of it light', 'making', 'garbage'][k]} ${(100 * mid(v.map((q) => q.works[k]))).toFixed(0)}%`).join(', ')}; the page's garbage ${(100 * mid(v.map((q) => q.garbage))).toFixed(0)}%`); }
 } else (async () => {
+  /** SHIPPER's roll (omega-fast-cloud-roll.cjs), at a real pace, so that the helper's answers can come. */
+  async function stars(p, g, Y, N, thread, ours, fresh, setSets, told, garbage) {
+    const got = { standing: { all: [], ours: [], long: 0, works: [0, 0, 0, 0], garbage: 0 }, rolling: { all: [], ours: [], long: 0, works: [0, 0, 0, 0], garbage: 0 } };
+    let looks = 0;
+    const frame = async (to) => { const t = now(); fresh(); p.step(16); p.draw(); const took = now() - t; if (to) { to.all.push(took); to.ours.push(ours()); } await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done))); };
+    const part = async (name, n, act) => { setSets({ all: [], ours: [], rolls: name === 'rolling' }); const q = got[name], t = now(), had = [...told], dirt = garbage(); for (let k = 0; k < n; k += 1) { act?.(k); await frame(q); } q.long += now() - t; had.forEach((v, k) => { q.works[k] += told[k] - v; }); q.garbage += garbage() - dirt; };
+    for (const k of (opt.stars ?? '69,62,175,11').split(',').map(Number)) {
+      p.P.goTo(g, k, p.gv());
+      for (let n = 0; n < 700; n += 1) p.step(16);
+      setSets(null);
+      for (let n = 0; n < 240; n += 1) await frame(null);
+      looks = Y.NEBULAE_SEEN.within;
+      if (opt.one !== 'today' && opt.one !== 'live') console.error(`star ${k}: in ${looks} clouds, ${Y.NEBULAE_SEEN.drawn} drawn`);
+      await part('standing', 150);
+      await part('rolling', 300, (n) => { if (n % 12 === 0) p.act(n < 150 ? 'wheel-out' : 'wheel-in'); });
+    }
+    const said = {};
+    for (const [name, { all, ours, long, works, garbage }] of Object.entries(got)) said[name] = { n: all.length, mid: mid(all), slow: mid(all, 0.95), worst: Math.max(...all), over: all.filter((q) => q > 16.7).length, ours: mid(ours), oursSlow: mid(ours, 0.95), rest: mid(all.map((q, k) => q - ours[k])), works: works.map((q) => q / long), garbage: garbage / long };
+    console.log(JSON.stringify(said));
+    process.exit(0);
+  }
   const { home, loader, lookAt, ROOT } = require('./world.cjs');
   const told = new Float64Array(new SharedArrayBuffer(32)), silent = opt.one === 'mute' || opt.one in LOADS;
   let garbage = 0;
   new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) garbage += e.duration; }).observe({ entryTypes: ['gc'] });
   const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root, told } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (silent && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
-  const on = opt.one !== 'today', tree = on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
+  const on = opt.one !== 'today' && opt.one !== 'live', tree = opt.one === 'live' ? require('./fixtree.cjs')() : on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
   let ours = 0;
   for (const [m, name] of [[Y, 'drawNebulae'], [N, 'drawClouds']]) { const was = m[name]; m[name] = (...a) => { const t = thread.now(), r = was(...a); ours += thread.now() - t; return r; }; }
-  const p = home(L, { w, h, changes: { cell: Number(opt.cell ?? 4) } }), g = p.sky();
+  const p = home(L, { w, h, changes: { cell: Number(opt.cell ?? 4) }, ...(opt.path === 'stars' ? { minute: 18, first: true } : {}) }), g = p.sky();
+  if (opt.path === 'stars') return void (await stars(p, g, Y, N, thread, () => ours, () => { ours = 0; }, (v) => { sets = v; }, told, () => garbage));
   // The cloud of the slow film, and the star in it.
   const lifeOf = L.of('cyclical/fate.ts').fateOf(p.state.phase.life.fate), field = L.of('cyclical/field.ts').fieldFor(g.portrait.field.kind, g.portrait.field.seed, g.portrait.field.radius, 'young'), lives = L.of('cyclical/sun-lives.ts').standInLives(g.systems, field, lifeOf.ignite, lifeOf.tau);
   const all = L.of('cyclical/nebula-deal.ts').nebulaeAt(g.systems, L.of('cyclical/gas-there.ts').standInGas(field, lives, g.systems.length), g.portrait.field.seed, lives, 24 / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size }));
