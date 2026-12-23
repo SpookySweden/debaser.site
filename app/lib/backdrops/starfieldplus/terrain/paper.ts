@@ -1810,10 +1810,13 @@ let wEnd = new Int32Array(4096);
 let wFull = new Float32Array(4096);
 let wNext = new Int32Array(4096);
 let wLed = new Uint8Array(4096);
+/** The columns that stand beyond both of their neighbours somewhere. */
+let wAlone = new Int32Array(4096);
 /** ...and what the land is at its edge: how it rises toward the sun, how far the shadow stands over it, how steep it lies about there. */
 let wLean = new Float32Array(4096);
 let wOver = new Float32Array(4096);
 let wSteep = new Float32Array(4096);
+let wBase = new Float32Array(4096);
 /** ...and what it is made of: its place in INK, in the sun and without a tone. */
 let wOf = new Int32Array(4096);
 let cWall = new Int32Array(0);
@@ -1835,9 +1838,11 @@ function moreWalls(): void {
   wLean = more(wLean, new Float32Array(n));
   wOver = more(wOver, new Float32Array(n));
   wSteep = more(wSteep, new Float32Array(n));
+  wBase = more(wBase, new Float32Array(n));
   wOf = new Int32Array(n);
   wNext = new Int32Array(n);
   wLed = new Uint8Array(n);
+  wAlone = new Int32Array(n);
 }
 const RUN: number[] = [];
 /** A cell a wall is drawn on. */
@@ -1849,14 +1854,16 @@ const stepOf = (s00: number, GW: number): number => {
 };
 /** A field at a cell of the block whose first sample is s, (fu, fv) across it. */
 const inBlock = (F: Float32Array, s: number, GW: number, fu: number, fv: number): number => (F[s] * (1 - fu) + F[s + 1] * fu) * (1 - fv) + (F[s + GW] * (1 - fu) + F[s + GW + 1] * fu) * fv;
-/** What the land is where wall n stands: once, from the samples round it. */
-function wallAt(v: PaperView, n: number, base: number): void {
+/** What the land is where wall n stands, `drop` over the sheet below it: once, from the samples round it. */
+function wallAt(v: PaperView, n: number, base: number, drop: number): void {
   const { GW, SN, x0, y0, width } = v;
   const x = (wCell[n] % width) - x0;
   const y = ((wCell[n] / width) | 0) - y0;
   const s = ((y / SN) | 0) * GW + ((x / SN) | 0);
   const fu = (x % SN) / SN;
   const fv = (y % SN) / SN;
+  wBase[n] = base;
+  wFull[n] = drop * inBlock(sWall, s, GW, fu, fv);
   wLean[n] = inBlock(sLean, s, GW, fu, fv);
   wOver[n] = inBlock(sCast, s, GW, fu, fv) + LIFT - base - POWER[stepOf(s, GW) + 20];
   wSteep[n] = inBlock(sBroad, s, GW, fu, fv);
@@ -1886,23 +1893,31 @@ function wallInk(v: PaperView, n: number, lean: number, over: number): number {
   if (mu < -0.05) return darker(v.pixels[wTop[n] * width + x + x0]);
   const tone = lean < 0 ? LIT : DARK;
   const at = wOf[n] + tone;
+  // (The next column along is nearly always of the same block and the same stuff: its ink is the last one's.)
+  if (KEPT.s === s && KEPT.at === at && KEPT.over === over > 0) return KEPT.ink;
   let c = INK[at];
   if (c === 0) c = inkOf(v, at);
   const middle = (sMu[s] + sMu[s + 1] + sMu[s + GW] + sMu[s + GW + 1]) * 0.25;
   if (over > 0) c = cool(c, shadeBy(middle));
   if (mu < v.lowFrom) c = lowWall(v, c, cB[i], tone, mu, s, fu, fv, cB[i]);
   const part = (sPart[s] + sPart[s + 1] + sPart[s + GW] + sPart[s + GW + 1]) * 0.25;
-  return part >= 0.04 ? v.veil(c, v.hazeAt(s, middle, part), part) | 0 : c;
+  if (part >= 0.04) c = v.veil(c, v.hazeAt(s, middle, part), part) | 0;
+  KEPT.s = mu < v.lowFrom ? -1 : s;
+  KEPT.at = at;
+  KEPT.over = over > 0;
+  KEPT.ink = c;
+  return c;
 }
+const KEPT = { s: -1, at: 0, over: false, ink: 0 };
 const SORTED = new Int32Array(ALONG * 2 + 1);
 /** The wall of the run from place `from` up to `to` whose edge lies in the middle of them by height: where two edges meet the columns have now one, now the other, and the wall was striped. */
 function middleOf(from: number, to: number): number {
   let n = 0;
   for (let q = from; q < to; q += 1) {
     const w = RUN[q];
-    const high = cBase[wCell[w]];
+    const high = wBase[w];
     let k = n;
-    for (; k > 0 && cBase[wCell[SORTED[k - 1]]] > high; k -= 1) SORTED[k] = SORTED[k - 1];
+    for (; k > 0 && wBase[SORTED[k - 1]] > high; k -= 1) SORTED[k] = SORTED[k - 1];
     SORTED[k] = w;
     n += 1;
   }
@@ -1915,6 +1930,8 @@ function drawWalls(v: PaperView): void {
   heads.fill(0, 0, WALLS);
   const led = wLed;
   led.fill(0, 0, WALLS);
+  KEPT.s = -1;
+  let ends = 0;
   for (let n = 0; n < WALLS; n += 1) {
     const i = wCell[n];
     if ((i + 1) % width === 0) continue;
@@ -1934,10 +1951,15 @@ function drawWalls(v: PaperView): void {
     let steep = 0;
     let from = 0;
     let to = 0;
+    // (Where the columns' sheet last changed: a window all of one needs no sorting.)
+    let turned = 0;
     for (let a = 0; a < RUN.length; a += 1) {
-      for (; to < RUN.length && to <= a + ALONG; to += 1) steep += wSteep[RUN[to]];
+      for (; to < RUN.length && to <= a + ALONG; to += 1) {
+        steep += wSteep[RUN[to]];
+        if (to > 0 && wBase[RUN[to]] !== wBase[RUN[to - 1]]) turned = to;
+      }
       for (; from < a - ALONG; from += 1) steep -= wSteep[RUN[from]];
-      wOf[RUN[a]] = wallOf(v, middleOf(from, to), steep / (to - from));
+      wOf[RUN[a]] = wallOf(v, turned <= from ? RUN[a] : middleOf(from, to), steep / (to - from));
     }
     let lean = 0;
     let over = 0;
@@ -1946,7 +1968,10 @@ function drawWalls(v: PaperView): void {
     for (let a = 0; a < RUN.length; a += 1) {
       for (; to < RUN.length && to <= a + ALONG; to += 1) { lean += wLean[RUN[to]]; over += wOver[RUN[to]]; }
       for (; from < a - ALONG; from += 1) { lean -= wLean[RUN[from]]; over -= wOver[RUN[from]]; }
-      drawWall(v, RUN[a], wallInk(v, RUN[a], lean, over));
+      const n1 = RUN[a];
+      drawWall(v, n1, wallInk(v, n1, lean, over));
+      // (Whether some of its rows stand beyond both of its neighbours'.)
+      if (!(a > 0 && wTop[RUN[a - 1]] <= wTop[n1] && wEnd[RUN[a - 1]] >= wEnd[n1]) && !(a + 1 < RUN.length && wTop[RUN[a + 1]] <= wTop[n1] && wEnd[RUN[a + 1]] >= wEnd[n1])) wAlone[ends++] = n1;
     }
   }
   // (A sheet's top one row deep between two walls is no sheet to see: it is of the wall over it.)
@@ -1955,7 +1980,8 @@ function drawWalls(v: PaperView): void {
     if (wEnd[n] + 1 < height && cWall[k] !== STOOD && cWall[k + width] === STOOD) pixels[k] = pixels[k - width];
   }
   // (Nor is one cell of wall across a wall: at the end of one, where it stands taller than what is beside it, it takes what is there.)
-  for (let n = 0; n < WALLS; n += 1) {
+  for (let q = 0; q < ends; q += 1) {
+    const n = wAlone[q];
     const x = wCell[n] % width;
     if (x === 0 || x === width - 1) continue;
     for (let k = wTop[n] * width + x, e = wEnd[n] * width + x; k < e; k += width) if (cWall[k] === STOOD && cWall[k - 1] !== STOOD && cWall[k + 1] !== STOOD) pixels[k] = pixels[k + (led[n] === 1 ? 1 : -1)];
@@ -2048,8 +2074,7 @@ export function paperStand(v: PaperView): void {
           wCell[WALLS] = i;
           wTop[WALLS] = to;
           wEnd[WALLS] = end;
-          wFull[WALLS] = (base - was) * inBlock(sWall, (((y - y0) / SN) | 0) * GW + (((x - x0) / SN) | 0), GW, ((x - x0) % SN) / SN, ((y - y0) % SN) / SN);
-          wallAt(v, WALLS, base);
+          wallAt(v, WALLS, base, base - was);
           WALLS += 1;
           cWall[i] = WALLS;
         } else for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) pixels[k] = c;
