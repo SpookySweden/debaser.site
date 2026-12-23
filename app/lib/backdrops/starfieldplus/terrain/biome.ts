@@ -388,6 +388,14 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   return BIOME.JUNGLE;
 }
 
+const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
+/** Whether water on this kind of ground at a place of height `h` is ice. (WHO LIVES WHERE: moss lives where it thaws too, so on its ground the warmth is asked.) */
+export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h: number): boolean => {
+  if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA) return FROZEN.has(b);
+  climateAt(w, x, y, z, h);
+  return CLIMATE[0] < 0;
+};
+
 /** Where life's lights may be (MAN-MADE): coasts, rivers and plains; never ice, high rock, open desert or sea. */
 export function lightsCanBe(b: number): boolean {
   return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL;

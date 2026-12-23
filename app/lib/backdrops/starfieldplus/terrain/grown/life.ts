@@ -109,3 +109,50 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
   if (who === 5) return 'WETLAND';
   return hot ? 'HOT_DESERT' : 'COLD_DESERT';
 }
+
+/** A patch of fewer samples than this is a crumb: too small to be a place where anything lives. */
+export const CRUMB = 6;
+const seen = new Uint8Array(17 * 17);
+const patch = new Int32Array(17 * 17);
+/**
+ * No crumbs: in a tile's `side` x `side` kinds of ground a patch of life too small to be one goes to whichever life round it there is most of. Only
+ * `living` kinds give way or take over (never water, snow, rock or sand), and none that reaches the tile's edge: those samples are the neighbour's too.
+ */
+export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number>): void {
+  seen.fill(0);
+  for (let s = 0; s < side * side; s += 1) {
+    const own = kinds[s];
+    if (seen[s] === 1 || !living.has(own)) continue;
+    seen[s] = 1;
+    patch[0] = s;
+    let size = 1;
+    let edge = false;
+    let best = -1;
+    let most = 0;
+    const round = new Map<number, number>();
+    for (let n = 0; n < size; n += 1) {
+      const x = patch[n] % side;
+      const y = (patch[n] - x) / side;
+      if (x === 0 || y === 0 || x === side - 1 || y === side - 1) edge = true;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        if (x + dx < 0 || y + dy < 0 || x + dx >= side || y + dy >= side) continue;
+        const c = patch[n] + dy * side + dx;
+        const kind = kinds[c];
+        if (kind === own) {
+          if (seen[c] === 1) continue;
+          seen[c] = 1;
+          patch[size] = c;
+          size += 1;
+        } else if (size < CRUMB && living.has(kind)) {
+          const many = (round.get(kind) ?? 0) + 1;
+          round.set(kind, many);
+          if (many > most) {
+            most = many;
+            best = kind;
+          }
+        }
+      }
+    }
+    if (!edge && size < CRUMB && best >= 0) for (let n = 0; n < size; n += 1) kinds[patch[n]] = best;
+  }
+}
