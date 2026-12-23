@@ -3102,7 +3102,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       SKY_ROW.is[bi] = 3;
       SKY_ROW.one[bi] = c0;
       SKY_ROW.two[bi] = c1;
-      SKY_ROW.from[bi] = up1;
+      // (The first of the dither's sixteen levels at which a cell turns: that is all the picture has of it, so a block whose sun has moved by a hair is still the same block.)
+      SKY_ROW.from[bi] = (Math.ceil(up1 * 16 - 0.5) + 0.5) / 16;
       return;
     }
     for (let y = ys; y <= ye; y += 1) {

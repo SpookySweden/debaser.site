@@ -7,6 +7,7 @@
  *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
  *   ... --parts           where the time goes: this tree with one thing after another left out
  *   ... --shots           one picture of each place, each code's, into Temp/second-suns-shots
+ * One run swings by some four parts in a hundred, one process against another: run it three times and take the middle.
  * The three places (cycle 200, galaxy 131268107): EN DANKOR's second world from 1.006 of its size, both suns low; the same under many clouds; EN RHEEN's second world, its one sun 5 degrees up in deep air.
  */
 'use strict';
