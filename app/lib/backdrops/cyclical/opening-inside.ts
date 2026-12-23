@@ -23,9 +23,9 @@ export const OPENING_INSIDE = {
   /** How near where the hole stood a galaxy must be (of the map's width); doubled until there is one. */
   reach: 0.02,
   /** At most so many streaks in the rush. */
-  streaks: 320,
-  /** What stands in the galaxy itself begins to show through the colours, and is all there as the soup begins. */
-  shows: [0.04, SOUP.from] as const,
+  streaks: 400,
+  /** What stands in the galaxy itself (its gas) begins to show as the soup begins, dot by dot, and is all there. */
+  shows: [SOUP.from, 0.056] as const,
 };
 
 /** What has been worked out since it was last set to nought: cells aimed (only when the head turns), cells inked, streaks drawn. */
@@ -174,7 +174,7 @@ function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
   const { places } = placesOf(cycle);
   const size = Float32Array.from(places, (p) => {
     const off = Math.hypot(wrap(p.x - x, W), wrap(p.y - y, H)) / W;
-    return Math.max(0.8, Math.min(3.4, 0.17 / (off + 0.03)));
+    return Math.max(2.2, Math.min(9, 0.6 / (off + 0.035)));
   });
   const all = places.flatMap((p, k) => waysTo(p.x - x, p.y - y).map(() => k));
   const each = Math.max(1, Math.floor(OPENING_INSIDE.streaks / Math.max(1, all.length)));
@@ -183,10 +183,10 @@ function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
     for (let n = 0; n < each; n += 1) {
       const luck = (m: number): number => dealt(k * 64 + n, cycle.n, m);
       // (Over the breadth the area will have.)
-      const wide = (9 * size[k] * Math.sqrt(luck(1)) * W) / PW;
+      const wide = (3 * size[k] * Math.sqrt(luck(1)) * W) / PW;
       const way = luck(2) * TAU;
       waysTo(p.x - x + wide * Math.cos(way), p.y - y + wide * Math.sin(way)).forEach((to, m) => {
-        const at = 0.62 * luck(3 + m * 4);
+        const at = 0.72 * luck(3 + m * 4);
         const out = pointAt(from, at);
         const dot = Math.max(-1, Math.min(1, out.x * to.x + out.y * to.y + out.z * to.z));
         if (Math.abs(dot) > 0.9998 || streaks.length >= OPENING_INSIDE.streaks) return;
@@ -280,12 +280,11 @@ export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cyc
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0) sky[i] = cells[i];
   return true;
 }
-/** Over the finished picture: nothing of the galaxy itself shows through the opening until `OPENING_INSIDE.shows`, and then dot by dot. */
-export function openingOver(pixels: Uint32Array, f: number): void {
-  const { cells } = made;
+/** The sky's own light (`cells`) over the finished picture: nothing of the galaxy itself shows before `OPENING_INSIDE.shows`, and then dot by dot. */
+export function openingOver(pixels: Uint32Array, cells: Uint32Array, f: number): void {
   const show = ease(clamp01((f - OPENING_INSIDE.shows[0]) / (OPENING_INSIDE.shows[1] - OPENING_INSIDE.shows[0])));
-  if (show >= 1 || cells.length !== pixels.length) return;
   const { luck } = lucks;
+  if (show >= 1 || cells.length !== pixels.length || luck.length !== pixels.length) return;
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0 && luck[i] >= show) pixels[i] = cells[i];
 }
 
@@ -313,10 +312,14 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     const { lit: hard, lift, rims } = openingLight(infant, t, thin, flow, reach);
     // (Drawn so much larger than on the map, a heart's sharp rim would be a disc: a soft one.)
     const lit = hard.map((_, d) => { let sum = 0; for (let k = -5; k <= 5; k += 1) sum += hard[Math.min(reach - 1, Math.abs(d + k))]; return sum / 11; });
+    // (And its light so much nearer is no brighter: over that breadth the palest ink would be a flat white disc.)
+    const near1 = 1 - ease(t);
+    for (let d = 0; d < reach; d += 1) lit[d] += (1 - Math.exp(-0.85 * lit[d]) - lit[d]) * near1;
     const front = openingFront(t);
     const { luck, dither } = lucks;
     const { owner, other, blend, far: fars, level: levels } = pour;
-    const less = near.size.map((s) => 1 / s);
+    // (As the colours pour, each area comes to the size the map has it: what the soup begins from.)
+    const less = near.size.map((s) => 1 / (1 + (s - 1) * near1));
     const goes = ease(thin);
     for (let c = 0; c < cells.length; c += 1) {
       const own = luck[c];

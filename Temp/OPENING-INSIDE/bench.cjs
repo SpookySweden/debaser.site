@@ -60,7 +60,16 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
     go(state, n, 0.84);
     step(state, 400);
     go(state, n, 0.9995);
+    // (On the page the crunch's own pictures make it, a little each.)
+    D.pourOf(state.cosmos.next.cycle, Infinity);
     return state;
+  };
+  /** The soup made (on the page it is made a part a picture, from 1:12 of the hour on): so many pictures at 2:56. */
+  const makeSoup = (state) => {
+    const was = clock.now;
+    clock.now = moment(state.cosmos.n, 0.049);
+    for (let k = 0; k < 170; k += 1) draw(state);
+    clock.now = was;
   };
   /** Rolled in from the map onto that dot at share `f`. */
   const rolled = (dot, n, f) => {
@@ -74,7 +83,7 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
     clock.now = moment(n, f);
     return state;
   };
-  return { ...e, I, Soup, Grid, Rails, Places, values, env, moment, E, step, draw, inside, go, stay, rolled, w, h, N, ground };
+  return { ...e, I, Soup, Grid, Rails, Places, values, env, moment, E, step, draw, inside, go, stay, rolled, makeSoup, w, h, N, ground };
 }
 module.exports = { bench, png };
 
@@ -87,8 +96,10 @@ if (require.main === module) {
   const last = b.draw(state);
   png(path.join(out, 'last.png'), last, w, h, 2, b.ground);
   const t0 = performance.now();
+  let soupy = process.argv.includes('--soup');
   for (const f of opt('at', '0.00005,0.0005,0.001,0.002,0.003,0.0039,0.0045,0.01,0.02,0.03,0.045,0.0499,0.0505').split(',').map(Number)) {
     b.go(state, b.N + 1, f, 100);
+    if (soupy && f > 0.049) { b.makeSoup(state); soupy = false; }
     const t = performance.now();
     const px = b.draw(state);
     png(path.join(out, `${String(f)}.png`), px, w, h, 2, b.ground);

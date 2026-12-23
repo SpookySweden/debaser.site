@@ -17,7 +17,7 @@ import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { cycleAt, scaleAt, STILL_FROM } from './cycle';
-import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, IGNITE_AT, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { NEBULAE } from '../starfieldplus/nebula/live';
@@ -232,6 +232,8 @@ export type OmegaState = {
   parked?: { n: number; cam: CyclicalState['root']['cam']; at: CyclicalState['root']['cam'] } | null;
   /** OPENING FROM INSIDE (`opening-inside.ts`): put on the map by the way out, for any reason, and not touched since: in this cycle, that hole (by `Hole.id`), or this place; the galaxy to be taken into at the turn; when it was last seen to (real ms). */
   stay?: { n: number; hole: number; x: number; y: number; dot: number; at: number } | null;
+  /** Taken in so: the galaxy waited in, how much of the waiting is left (1 all of it, until its own first light or a roll: the view stands still, and no other galaxy shows), and whether it is over. */
+  wait?: { galaxy: StarState; left: number; over: boolean } | null;
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -470,6 +472,8 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   dive(state, dot, values, env);
   const { galaxy } = state;
   if (galaxy === null) return;
+  state.wait = { galaxy, left: 1, over: false };
+  Object.assign(galaxy, { waits: true, turns: 0 });
   // There at once, its middle in the middle of the screen, where the crunch's last point is.
   if (env.still !== true) for (let n = 0; n < 2; n += 1) {
     const laid = galaxyValues(state, values);
@@ -481,16 +485,21 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   Object.assign(state, { sky: skyNow(state, env), rung: 'galaxy', fade: 0, under: null, stand: null });
 }
 
-/** The way from a galaxy's far end to its middle, as it was when first asked: where the opening comes from, for whoever is in it, however they turn. */
+/** The way from a galaxy's far end to its middle as it is made (`standOf`): where the opening comes from, for whoever is in it, however they turn. */
 const TO_MIDDLE = new WeakMap<StarState, Vec>();
-function wayToMiddle(galaxy: StarState): Vec {
-  let way = TO_MIDDLE.get(galaxy);
-  if (way === undefined) {
-    const { x, y, z } = galaxyCameraOf(galaxy);
-    const l = Math.max(1e-9, Math.hypot(x, y, z));
-    TO_MIDDLE.set(galaxy, (way = { x: -x / l, y: -y / l, z: -z / l }));
-  }
-  return way;
+/** How long (steps) the waiting takes to pass, once over. */
+const WAIT_PASSES = 90;
+/** While you wait for its first light nothing but your hand moves the view, and no other galaxy shows; then, or as you roll, both come back by degrees. */
+function waitStep(state: OmegaState, values: Values): void {
+  const wait = state.wait ?? null;
+  if (wait === null) return;
+  const life = state.phase?.life ?? null;
+  if (state.galaxy === wait.galaxy && life !== null && shareNow(state.cosmos, values) >= life.fate[IGNITE_AT]) wait.over = true;
+  if (wait.over) wait.left = Math.max(0, wait.left - 1 / WAIT_PASSES);
+  if (wait.left <= 0 || state.galaxy !== wait.galaxy) {
+    wait.galaxy.waits = false;
+    state.wait = null;
+  } else wait.galaxy.waits = !wait.over;
 }
 
 /** A step of the way out: darker while your galaxy is gone and you are in it, lighter once you are not. Why you are out: all dark, or no motion to darken with. */
@@ -1015,6 +1024,10 @@ function standOf({ cosmos, line }: OmegaState, dot: number, seed: number, values
   galaxy.visited.length = 0;
   if (galaxy.visit !== null) galaxy.visit.arrive = 1;
   fromWeb(galaxy);
+  if (galaxy.visit !== null) {
+    const { yaw, pitch } = galaxy.visit;
+    TO_MIDDLE.set(galaxy, { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
+  }
   return { galaxy, dot, seed, place, age, own: values, laid, steps: 0, ready: 0 };
 }
 
@@ -1374,6 +1387,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   }
   drawOut(state);
   stayStep(state, values, env);
+  waitStep(state, values);
   const out = wayOut(state, values, env);
   if (state.rung === 'galaxy' && (out !== null || pastFarEnd(state, values))) climb(state, values, env);
   else if (state.rung === 'in') {
@@ -1450,13 +1464,15 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   farSky.soup = SOUP.on && f < SOUP.to && speed <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', env.still === true, cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
   // OPENING FROM INSIDE: the opening from this place (where its dot will be as the soup begins), under the soup.
   const opens = OPENING_INSIDE.on && f < opensTill() && speed <= 100 && state.dot >= 0;
-  let opened = false;
+  let opened: Uint32Array | null = null;
+  if (state.wait && state.wait.left >= 1) [farSky.list, farSky.near] = [[], []];
   if (opens) {
     const { soup } = farSky;
     const place = placeInSoup(cycle, dot);
     farSky.soup = (sky, w, h, camera) => {
-      opened = openingSky(sky, w, h, camera, cycle, f, place.x, place.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, wayToMiddle(galaxy));
-      return (soup?.(sky, w, h, camera) ?? false) || opened;
+      opened = sky;
+      const any = openingSky(sky, w, h, camera, cycle, f, place.x, place.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, TO_MIDDLE.get(galaxy) ?? AHEAD);
+      return (soup?.(sky, w, h, camera) ?? false) || any;
     };
   }
   try {
@@ -1469,7 +1485,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.soup = undefined;
   }
   drawAround(state, values, pixels, palette, env);
-  if (opened) openingOver(pixels, f);
+  if (opened !== null) openingOver(pixels, opened, f);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
@@ -1484,6 +1500,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   roomWatch(state, galaxy);
 }
 
+/** (One put back from a saved scene was never on the web.) */
+const AHEAD: Vec = { x: 0, y: 0, z: 1 };
 /** Where on the map dot `dot` of a cycle is as its soup begins. */
 const SOUP_PLACES = new WeakMap<object, { dot: number; at: { x: number; y: number } }>();
 function placeInSoup(cycle: CyclicalState['cycle'], dot: number): { x: number; y: number } {
@@ -1526,7 +1544,7 @@ function aroundLight(state: OmegaState): number {
   const { galaxy } = state;
   if (galaxy === null || galaxy.visit === null || galaxy.portrait === null || galaxy.outer.p <= AROUND.from || !(dotHeld(state) || state.dark)) return 0;
   const u = Math.min(1, (galaxy.outer.p - AROUND.from) / (AROUND.full - AROUND.from));
-  return u * u * (3 - 2 * u);
+  return u * u * (3 - 2 * u) * (1 - (state.wait?.left ?? 0));
 }
 
 /** The sky as drawn now: it gives way to the web's own picture round the galaxy (the same galaxies: never both at once). */
@@ -1827,6 +1845,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     galaxy.wheelOut = galaxy.clock - (now - stillRoll) / 1000;
     if (OUTWARD.has(action)) stillRoll = now;
   }
+  if (state.wait && (OUTWARD.has(action) || INWARD.has(action))) state.wait.over = true;
   if (OUTWARD.has(action)) {
     const visit = galaxy.visit;
     if (visit === null) {
@@ -2025,6 +2044,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const life = phase?.life;
   if (phase !== null && phase !== undefined) {
     out.push({ id: 'galaxy-stage', label: 'STAGE', value: STAGES.indexOf(phase.place.stage), most: STAGES.length - 1, quiet: true });
+    // OPENING FROM INSIDE: when, in seconds of the cycle, an unlit one lights (`readout.ts`).
+    if (OPENING_INSIDE.on && phase.place.stage === 'unlit' && life && life.n === n && life.fate[IGNITE_AT] <= life.fate[SWALLOW_AT] && life.fate[IGNITE_AT] < 1) out.push({ id: 'galaxy-lights', label: 'LIGHTS', value: life.fate[IGNITE_AT] * minutesOf(values) * 60, most: minutesOf(values) * 60, quiet: true });
     out.push({ id: 'galaxy-age', label: 'AGE', value: phase.place.age, most: 1, quiet: true });
     // (No years pass in the stillness: past its start they are held, as the universe's age is.)
     const years = phase.place.stage === 'swallowed' ? phase.place.years : Math.max(0, phase.place.years - Math.max(0, f - STILL_FROM) * YEARS_PER_CYCLE);
