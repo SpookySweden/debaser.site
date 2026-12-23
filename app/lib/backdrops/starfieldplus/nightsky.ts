@@ -80,6 +80,21 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   }
 }
 
+/** A whole sky's light (`sky`, a cell each) laid behind all that is drawn, and through what is faint, as `drawGlow` does with one ink. */
+export function laySky(pixels: Uint32Array, sky: Uint32Array, w: number, h: number, ground: number): void {
+  // (A hole's own black stays: judged before any of it is laid.)
+  const dark = (i: number): number => (pixels[i] !== 0 && brighter(pixels[i], ground) === ground ? 1 : 0);
+  if (blacks.length !== pixels.length) blacks = new Uint8Array(pixels.length);
+  for (let i = 0; i < pixels.length; i += 1) blacks[i] = dark(i);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const i = y * w + x;
+    if (sky[i] === 0) continue;
+    if (blacks[i] === 1 && (x > 0 ? blacks[i - 1] : 0) + (x < w - 1 ? blacks[i + 1] : 0) + (y > 0 ? blacks[i - w] : 0) + (y < h - 1 ? blacks[i + w] : 0) >= 2) continue;
+    pixels[i] = pixels[i] === 0 ? sky[i] : brighter(pixels[i], sky[i]);
+  }
+}
+let blacks = new Uint8Array(0);
+
 /**
  * AUTO's step (`cyclical/auto-near.ts`), the faint field's: the first `keep` of a list dealt in no order, so what goes is
  * thinned evenly all over and the loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking

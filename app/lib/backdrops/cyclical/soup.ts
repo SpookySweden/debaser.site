@@ -1,8 +1,9 @@
 import { dye, mix, type Palette } from '../engine';
+import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
-import { drawClearing, makeClearing, type Clearing } from './clearing';
+import { drawClearing, makeClearing, webAt, type Clearing } from './clearing';
 import { fft2 } from './fft';
-import { along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, patches, quarter, quarterK2, SH, SIZE, SW, TAU, through, wrap } from './soup-grid';
+import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, SW, TAU, through, wrap, type SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light
@@ -228,14 +229,15 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   return { ...waves, n, hueRe: longOf(hueRe), hueIm: longOf(hueIm), turn, comes, sites, thread: ridge.map((v) => held(v * 1.6)), clearing, at: NaN, loose: NaN, field: make(), web: make(), gold: make(), beads: make(), arrowX: make(), arrowY: make(), spread: make() };
 }
 
-/** A cycle's soup, its making moved on by one part (`all`: made now). */
-export function soupOf(cycle: { n: number }, from: SoupFrom, all: boolean): Soup | null {
+/** A cycle's soup, its making moved on by one part, and by more while under `ms` have gone. */
+export function soupOf(cycle: { n: number }, from: SoupFrom, ms: number): Soup | null {
   let kept = SOUPS.get(cycle);
   if (kept === undefined) SOUPS.set(cycle, (kept = { made: null, making: making(cycle.n, from) }));
+  const until = performance.now() + ms;
   while (kept.made === null) {
     const next = kept.making.next();
     if (next.done === true) kept.made = next.value;
-    if (!all) break;
+    if (performance.now() >= until) break;
   }
   return kept.made;
 }
@@ -283,9 +285,13 @@ function bead(on: Float32Array, x: number, y: number, r: number, light: number):
 }
 
 /* ---------------------------------------------------------------- the inks */
+/** How many times a cycle its fields and inks are worked out again. */
+const MOMENTS = 24000;
 const HUES = 48;
 const LIGHTS = 12;
 const TONES = 20;
+/** How far it has cooled as HEAT sees it, against the eye. */
+const LAGS = 0.5;
 /** How pale: unlike colours lying over one another. */
 const PALES = 7;
 const spectrum = new Uint32Array(HUES * LIGHTS * PALES);
@@ -344,12 +350,7 @@ function heat(palette: Palette, c: number): [number, number, number] {
   return [0, 1, 2].map((n) => mix(stops[k][n], stops[k + 1][n], c - k)) as [number, number, number];
 }
 
-let wayA = new Int32Array(0);
-let wayB = new Int32Array(0);
-let wayT = new Float32Array(0);
-const NONE = new Float32Array(SW);
-const rowY = new Float32Array(SW);
-const rows = Array.from({ length: 6 }, () => new Float32Array(SW));
+const rows = Array.from({ length: 7 }, () => new Float32Array(0));
 
 const SINES = Float32Array.from({ length: 1280 }, (_, k) => Math.sin((TAU * k) / 1024));
 /** An arrow's way as a turn, 0 to 1 (to a five-hundredth: a fraction of one step of the spectrum). */
@@ -404,91 +405,32 @@ function loosen(soup: Soup, f: number): void {
   }
 }
 
-export type SoupView = { readonly s: number; readonly cx: number; readonly cy: number };
-
 /** How far it has gone over from the opening's own drawing of the same light to its own (0 to 1). */
 const openedAt = (f: number): number => clamp01((f - SOUP.from) / (0.4 * (SOUP.fizz[1] - SOUP.fizz[0])));
+/** How much of what lies behind the web shows at share `f` (none through the fog). */
+export const webShows = (f: number): number => (!SOUP.on || f <= SOUP.from || f >= SOUP.to ? 1 : webAt(along(f, SOUP.clear)));
 /** Whether the opening's own colours are still to be drawn under it, held at their fullest (nothing of them fades: they turn). */
 export const soupNeedsOpening = (f: number): boolean => f < SOUP.from + 0.4 * (SOUP.fizz[1] - SOUP.fizz[0]);
 
-/**
- * Drawn over the frame, last of the dark matter's: `pixels` holds the opening's colours while they are still there, and the web as it
- * is drawn on any day once they are not. `ground`: what the empty sky is.
- */
-export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupView, soup: Soup, f: number, palette: Palette, ground: number): void {
-  if (f <= SOUP.from || f >= SOUP.to) return;
+/** What the inks were last made for, and what the drawing asks of them. */
+const inked: { key: string; palette: Palette | null; hot: number; cool: number; opaline: number } = { key: '', palette: null, hot: 0, cool: 0, opaline: 0 };
+/** The inks of the moment `f`. */
+function makeInks(f: number, palette: Palette, ground: number): void {
+  const key = `${f} ${ground} ${SEEING.layer}`;
+  if (inked.key === key && inked.palette === palette) return;
   const fizz = through(f, SOUP.fizz);
-  const opens = openedAt(f);
   const bubbling = along(f, SOUP.bubbles);
-  const turned = ease(opens);
-  const { field, web, gold, comes } = soup;
-  const near = 0.07;
-  const bubbled = bubbling * (1 + 2 * near) - near;
-
-  /* The field of the moment. */
-  const loosening = bubbling < 1;
-  const sounding = f >= SOUP.sound[0];
-  if (soup.at !== f) {
-    soup.at = f;
-    const swells = through(f, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
-    // (Once all of it is bound the hue it still has in its shades is the last loose moment's, whenever a page opens.)
-    const loose = Math.min(f, SOUP.bubbles[1]);
-    if (loosening || (soup.loose !== loose && f < SOUP.sound[0] + 0.0075)) loosen(soup, loose);
-    if (sounding) {
-      const went = along(f, SOUP.sound);
-      const loud = swells * (1.7 + 0.5 * went);
-      sounded(went);
-      twoFields(soup, soup.knotRe, soup.knotIm, web, soup.spread);
-      const gathers = 0.5 * ease(went);
-      for (let i = 0; i < SIZE; i += 1) web[i] = 0.57 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
-      // As the push of the light gives out, matter falls to where the weight is: the ridges are the web's own threads, sound's circles faint on them.
-      const falls = through(f, SOUP.threads);
-      if (falls > 0) for (let i = 0; i < SIZE; i += 1) web[i] += falls * (0.42 + 0.5 * soup.thread[i] + 0.3 * (web[i] - 0.5) - web[i]);
-    }
-    /* The beads: bound in each bubble, drawn in, a quarter of them joined by fours. */
-    const formed = along(f, SOUP.elements);
-    if (bubbling > 0 && swells < 1) {
-      const beads = soup.beads;
-      beads.fill(0);
-      gold.fill(0);
-      const gathers = ease(clamp01(formed / 0.62));
-      const fades = 1 - swells;
-      const golden = ease(clamp01((formed - 0.22) / 0.4)) * clamp01(1 - 1.8 * swells);
-      let k = 0;
-      for (const s of soup.sites) {
-        // (Hot: each of them trembles about its place.)
-        k += 2.4;
-        const [jx, jy] = [1.1 * Math.sin(f * 1700 + k), 1.1 * Math.cos(f * 1450 + k * 1.7)];
-        const age = clamp01((bubbled - s.born / 1.2) / 0.35);
-        if (age <= 0) continue;
-        const own = (0.5 + 0.5 * age) * (0.72 + 0.6 * s.size);
-        if (s.four === null) bead(beads, s.x + jx, s.y + jy, 7.8 * own * (1 + 0.5 * swells), age * fades);
-        else {
-          const [x, y] = [s.x + wrap(s.four.x - s.x, SW) * gathers + jx * (1 - gathers), s.y + wrap(s.four.y - s.y, SH) * gathers + jy * (1 - gathers)];
-          const r = (7.8 + 3.4 * ease(clamp01((formed - 0.5) / 0.3))) * own;
-          if (!s.first && gathers >= 1) continue;
-          bead(beads, x, y, r, age * fades);
-          if (golden > 0) bead(gold, x, y, r * 1.05, golden);
-        }
-      }
-      if (!sounding) for (let i = 0; i < SIZE; i += 1) web[i] = 0.1 + 0.8 * beads[i];
-      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.47) * fades;
-    }
-  }
-
-  /* The inks of the moment. */
   const cooled = through(f, [0.0708, 0.0733]) + through(f, [0.0726, 0.0749]) + through(f, [0.0743, 0.077]) + through(f, [0.0764, 0.0787]) + along(f, [0.0787, 0.082]);
-  const [hot, cool, honey] = heat(palette, Math.min(5, cooled));
+  const [hot, cool, honey] = heat(palette, Math.min(5, cooled * (SEEING.layer === 'heat' ? LAGS : 1)));
   for (let k = 0; k < TONES; k += 1) {
     const tone = mix(cool, hot, k / (TONES - 1));
-    for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(tone, honey, g * 0.12);
+    for (let n = 0; n < GOLDS; n += 1) pearl[k * GOLDS + n] = mix(tone, honey, n * 0.12);
   }
-  if (f > SOUP.clear[0]) {
-    drawClearing(pixels, w, h, view, soup.clearing, web, f, SOUP.clear, hot, cool, palette, ground);
-    return;
-  }
+  Object.assign(inked, { key, palette, hot, cool, opaline: 0 });
+  if (f > SOUP.clear[0]) return;
   // White is the spectrum mixed: a little of it is still in the shades, less and less.
   const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0075])) * (1 - 0.35 * through(f, SOUP.elements));
+  inked.opaline = opaline;
   if (opaline > 0)
     for (let c = 0; c < OPALS; c += 1) {
       const low = mix(cool, wheel(palette, c / OPALS), opaline);
@@ -514,54 +456,125 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     }
   }
 
-  /* Each cell, between the grid's squares: each row of the screen has its own row of each field first, then only goes along it. */
-  if (wayA.length !== w) [wayA, wayB, wayT] = [new Int32Array(w), new Int32Array(w), new Float32Array(w)];
-  for (let x = 0; x < w; x += 1) {
-    const u = view.cx + (x + 0.5 - w / 2) / view.s;
-    const gx = (u - Math.floor(u)) * SW - 0.5;
-    const x0 = Math.floor(gx);
-    wayA[x] = (x0 + SW) & (SW - 1);
-    wayB[x] = (x0 + 1) & (SW - 1);
-    wayT[x] = gx - x0;
+  if (SEEING.layer === 'gases') for (const inks of [pearl, opal, spectrum]) for (let k = 0; k < inks.length; k += 1) inks[k] = seenAs(inks[k], palette, ground);
+}
+
+/**
+ * Drawn over the frame, last of the dark matter's: `pixels` holds the opening's colours while they are still there, and the web as it
+ * is drawn on any day once they are not. `ground`: what the empty sky is.
+ */
+export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupView, soup: Soup, f: number, palette: Palette, ground: number): void {
+  if (f <= SOUP.from || f >= SOUP.to) return;
+  const opens = openedAt(f);
+  const bubbling = along(f, SOUP.bubbles);
+  const turned = ease(opens);
+  const { field, web, gold, comes } = soup;
+  const near = 0.07;
+  const bubbled = bubbling * (1 + 2 * near) - near;
+
+  /* The field of the moment: worked out so many times a cycle (what moves goes a quarter of a cell between two), not every picture. */
+  const g = Math.floor(f * MOMENTS + 1e-6) / MOMENTS;
+  const loosening = bubbling < 1;
+  const sounding = f >= SOUP.sound[0];
+  if (soup.at !== g) {
+    soup.at = g;
+    const swells = through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
+    // (Once all of it is bound the hue it still has in its shades is the last loose moment's, whenever a page opens.)
+    const loose = Math.min(g, SOUP.bubbles[1]);
+    if (loosening || (soup.loose !== loose && g < SOUP.sound[0] + 0.0075)) loosen(soup, loose);
+    if (sounding) {
+      const went = along(g, SOUP.sound);
+      const loud = swells * (1.7 + 0.5 * went);
+      sounded(went);
+      twoFields(soup, soup.knotRe, soup.knotIm, web, soup.spread);
+      const gathers = 0.5 * ease(went);
+      for (let i = 0; i < SIZE; i += 1) web[i] = 0.57 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
+      // As the push of the light gives out, matter falls to where the weight is: the ridges are the web's own threads, sound's circles faint on them.
+      const falls = through(g, SOUP.threads);
+      if (falls > 0) for (let i = 0; i < SIZE; i += 1) web[i] += falls * (0.42 + 0.5 * soup.thread[i] + 0.3 * (web[i] - 0.5) - web[i]);
+    }
+    /* The beads: bound in each bubble, drawn in, a quarter of them joined by fours. */
+    const formed = along(g, SOUP.elements);
+    if (bubbling > 0 && swells < 1) {
+      const beads = soup.beads;
+      beads.fill(0);
+      gold.fill(0);
+      const gathers = ease(clamp01(formed / 0.62));
+      const fades = 1 - swells;
+      const golden = ease(clamp01((formed - 0.22) / 0.4)) * clamp01(1 - 1.8 * swells);
+      let k = 0;
+      for (const s of soup.sites) {
+        // (Hot: each of them trembles about its place.)
+        k += 2.4;
+        const [jx, jy] = [1.1 * Math.sin(g * 1700 + k), 1.1 * Math.cos(g * 1450 + k * 1.7)];
+        const age = clamp01((bubbled - s.born / 1.2) / 0.35);
+        if (age <= 0) continue;
+        const own = (0.5 + 0.5 * age) * (0.72 + 0.6 * s.size);
+        if (s.four === null) bead(beads, s.x + jx, s.y + jy, 7.8 * own * (1 + 0.5 * swells), age * fades);
+        else {
+          const [x, y] = [s.x + wrap(s.four.x - s.x, SW) * gathers + jx * (1 - gathers), s.y + wrap(s.four.y - s.y, SH) * gathers + jy * (1 - gathers)];
+          const r = (7.8 + 3.4 * ease(clamp01((formed - 0.5) / 0.3))) * own;
+          if (!s.first && gathers >= 1) continue;
+          bead(beads, x, y, r, age * fades);
+          if (golden > 0) bead(gold, x, y, r * 1.05, golden);
+        }
+      }
+      if (!sounding) for (let i = 0; i < SIZE; i += 1) web[i] = 0.1 + 0.8 * beads[i];
+      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.47) * fades;
+    }
   }
+
+  makeInks(g, palette, ground);
+  const { hot, cool, opaline } = inked;
+  if (f > SOUP.clear[0]) {
+    drawClearing(pixels, w, h, view, soup.clearing, web, f, SOUP.clear, hot, cool, palette, ground);
+    return;
+  }
+
+  /* Each cell: its own share of each field, then its ink. */
+  if (rows[0].length !== w) for (let k = 0; k < rows.length; k += 1) rows[k] = new Float32Array(w);
   const joined = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.005;
   const hued = loosening || opaline > 0;
-  const fields = [web, loosening ? comes : NONE, loosening ? field : NONE, loosening ? soup.spread : NONE, joined ? gold : NONE];
-  const [tones, reached, lights, pales, golds, ways] = rows;
-  const arrows = [soup.arrowX, soup.arrowY];
-  const wx = ways;
-  const wy = rowY;
+  const [tones, reached, lights, pales, golds, wx, wy] = rows;
+  aim(view, w, h);
+  const [bound, coloured] = [!loosening && !joined, opaline > 0];
   for (let y = 0; y < h; y += 1) {
-    const v = (view.cy + (y + 0.5 - h / 2) / view.s) * 2;
-    const gy = (v - Math.floor(v)) * SH - 0.5;
-    const y0 = Math.floor(gy);
-    const ty = gy - y0;
-    const ra = ((y0 + SH) & (SH - 1)) * SW;
-    const rb = ((y0 + 1) & (SH - 1)) * SW;
-    for (let k = 0; k < fields.length; k += 1) {
-      const from2 = fields[k];
-      if (from2 === NONE) continue;
-      const to = rows[k];
-      for (let x = 0; x < SW; x += 1) to[x] = from2[ra + x] + (from2[rb + x] - from2[ra + x]) * ty;
-    }
-    if (hued)
-      for (let x = 0; x < SW; x += 1) {
-        wx[x] = arrows[0][ra + x] + (arrows[0][rb + x] - arrows[0][ra + x]) * ty;
-        wy[x] = arrows[1][ra + x] + (arrows[1][rb + x] - arrows[1][ra + x]) * ty;
+    if (view.rough !== true || (y & 1) === 0) {
+      aimRow(view, y);
+      if (bubbling > 0) rowOf(web, tones);
+      if (loosening) {
+        rowOf(comes, reached);
+        rowOf(field, lights);
+        rowOf(soup.spread, pales);
       }
+      if (joined) rowOf(gold, golds);
+      if (hued) {
+        // (Its hue changes so slowly along a row that two cells share one.)
+        rowOf(soup.arrowX, wx, 2);
+        rowOf(soup.arrowY, wy, 2);
+        for (let x = 0; x < w; x += 2) wx[x] = wx[x + 1] = wayOf(wx[x], wy[x]);
+      }
+    }
     const row = y * w;
     const by = (y & 3) << 2;
+    if (bound) {
+      // (All of it bound, as most of the time: nothing to ask of each cell but how thick it is.)
+      for (let x = 0; x < w; x += 1) {
+        const dots = BAYER[by | (x & 3)];
+        const tone = tones[x];
+        const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
+        if (coloured) pixels[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        else pixels[row + x] = pearl[n * GOLDS];
+      }
+      continue;
+    }
     for (let x = 0; x < w; x += 1) {
-      const a = wayA[x];
-      const b = wayB[x];
-      const t = wayT[x];
       const dots = BAYER[by | (x & 3)];
       let since = 1;
-      let ink = 0;
-      if (loosening) since = bubbled - (reached[a] + (reached[b] - reached[a]) * t);
+      if (loosening) since = bubbled - reached[x];
       if (since >= near || since / near + 0.5 > dots) {
         // Bound: the soup's own light. A bubble's rim is its palest, its middle a bead.
-        let tone = tones[a] + (tones[b] - tones[a]) * t;
+        let tone = tones[x];
         if (loosening) {
           if (since < 0.16) tone = 0.1 + (tone - 0.1) * clamp01(since / 0.2 + 0.2);
           if (since < 0.24) {
@@ -571,18 +584,18 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
           }
         }
         const n = tone <= 0 ? 0 : Math.min(TONES - 1, (tone * (TONES - 1) + dots) | 0);
-        const g = joined ? Math.min(GOLDS - 1, ((golds[a] + (golds[b] - golds[a]) * t) * (GOLDS - 1) + dots) | 0) : 0;
-        if (opaline > 0 && g === 0) ink = opal[(((wayOf(wx[a] + (wx[b] - wx[a]) * t, wy[a] + (wy[b] - wy[a]) * t) * OPALS + dots) | 0) % OPALS) * TONES + n];
-        else ink = pearl[n * GOLDS + g];
+        const g = joined ? Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0) : 0;
+        if (opaline > 0 && g === 0) pixels[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        else pixels[row + x] = pearl[n * GOLDS + g];
       } else {
         // Loose: the light's own hue where it has spread to.
-        const p = ((wayOf(wx[a] + (wx[b] - wx[a]) * t, wy[a] + (wy[b] - wy[a]) * t) * HUES + dots) | 0) % HUES;
-        const l = Math.min(LIGHTS - 1, ((lights[a] + (lights[b] - lights[a]) * t) * (LIGHTS - 1) + dots) | 0);
-        const q = ((pales[a] + (pales[b] - pales[a]) * t) * (PALES - 1) + dots * 0.999) | 0;
-        ink = spectrum[(p * LIGHTS + l) * PALES + q];
-        if (opens < 1) ink = mix(pixels[row + x], ink, turned);
+        const p = ((wx[x] * HUES + dots) | 0) % HUES;
+        const l = Math.min(LIGHTS - 1, (lights[x] * (LIGHTS - 1) + dots) | 0);
+        const q = (pales[x] * (PALES - 1) + dots * 0.999) | 0;
+        // (Each written where it goes: an ink held in a number of its own on the way costs more than all the rest of its cell.)
+        const k = (p * LIGHTS + l) * PALES + q;
+        pixels[row + x] = opens < 1 ? mix(pixels[row + x], spectrum[k], turned) : spectrum[k];
       }
-      pixels[row + x] = ink;
     }
   }
 }

@@ -8,19 +8,34 @@ const [CW, CH] = [600, 323];
 const FPS = 30;
 const N = Number(opt('cycle') ?? 40);
 
-function start(on) {
-  const e = engine();
+/** `--plant name`: a fault put into the code as it is loaded, to see a check catch it. */
+const PLANTS = {
+  still: ['return soup === null && sameAsLast', 'return false && sameAsLast'],
+  rise: ['now: 0 });\n  else laySoup', 'now: 1 });\n  else laySoup'],
+  fast: ['view.fast !== true', 'true'],
+  weight: ["&& SEEING.layer !== 'weight'", ''],
+  thread: ['0.5 * soup.thread[i]', '0 * soup.thread[i]'],
+  even: ['late[i] = 1.25 * near[i] + 0.3 * far[i] + thin *', 'late[i] = 0.02 *'],
+};
+function planted(name) {
+  if (name === null) return null;
+  const [from, to] = PLANTS[name];
+  let put = false;
+  process.once('exit', () => { if (!put && !process.exitCode) { console.log(`the plant ${name} found no place`); process.exitCode = 3; } });
+  return (_, source) => { if (!source.includes(from)) return source; put = true; return source.replace(from, to); };
+}
+function start(on, over = {}) {
+  const e = engine(planted(opt('plant')));
   const { SOUP } = e.lib('cyclical/soup.ts');
   SOUP.on = on;
-  if (opt('way') !== null) e.lib('cyclical/clearing.ts').CLEARING.way = Number(opt('way'));
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
   const ground = e.lib('theme.ts').themeGround('signal', true);
-  const values = e.values();
+  const values = { ...e.values(), ...over };
   e.clock.now = e.moment(N, 0.03);
   const env = { w: CW, h: CH, pointer: null, solids: [], random: random(7), ground };
   const state = e.O.omegaEngine.init(env, values);
   e.D.pourOf(state.cosmos.cycle, 60_000);
-  return { e, SOUP, frame: (f) => {
+  return { e, state, values, SOUP, frame: (f) => {
     const pixels = new Uint32Array(CW * CH);
     const was = e.clock.now;
     e.clock.now = e.moment(N, f);

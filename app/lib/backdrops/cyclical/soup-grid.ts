@@ -1,3 +1,5 @@
+import { dye, mix, type Palette } from '../engine';
+import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
 
 /** CYCLICAL OMEGA's hot soup, the grid it is worked out on (`soup.ts`, and its end, `clearing.ts`): 256 by 128 squares over the universe, going round both ways. */
@@ -76,3 +78,147 @@ export function doubled(from: Float64Array, by: number, to: Float32Array): void 
   }
 }
 export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
+
+/* ---------------------------------------------------------------- where each cell of a picture looks */
+
+/** The map, `s` cells the universe's width, `cx`, `cy` at the middle. */
+/** `rough`: DETAIL under HIGH: where a row looks is worked out for every other row, and the one after it has the same. */
+type Roughly = { readonly rough?: boolean };
+export type FlatView = Roughly & { readonly s: number; readonly cx: number; readonly cy: number };
+/** From inside, at the place `cx`, `cy` of the map: the whole of it lies round you twice over (once, its bubbles would each be a hand across), by the way you look. */
+export type RoundView = Roughly & { readonly cx: number; readonly cy: number; readonly eye: { readonly focal: number; readonly fx: number; readonly fy: number; readonly fz: number; readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number } };
+export type SoupView = FlatView | RoundView;
+
+/** Which squares the cells of a row lie between, and how far along. */
+type Spots = { a: Int32Array; b: Int32Array; t: Float32Array; ra: Int32Array; rb: Int32Array; ty: Float32Array };
+const newSpots = (w: number): Spots => ({ a: new Int32Array(w), b: new Int32Array(w), t: new Float32Array(w), ra: new Int32Array(w), rb: new Int32Array(w), ty: new Float32Array(w) });
+/** `band`, `cap`: from inside, by turn and height, and straight over the pole, where turns run together; `much`: how much of the second each cell takes. */
+let aims = { flat: true, capped: false, w: 0, h: 0, band: newSpots(0), cap: newSpots(0), much: new Float32Array(0) };
+/** From inside: squares a radian, both ways; from how high (the sine) the poles' own lie takes over, and by where it has. */
+const ROUND = (2 * SW) / TAU;
+const CAPS = [0.62, 0.86] as const;
+const along256 = new Float32Array(SW);
+/** From inside, where a row looks is worked out every this many cells, and run straight between. */
+const EVERY = 8;
+
+/** Says which picture the rows after it are of. */
+export function aim(view: SoupView, w: number, h: number): void {
+  if (aims.w !== w) aims = { ...aims, band: newSpots(w), cap: newSpots(w), much: new Float32Array(w) };
+  Object.assign(aims, { w, h, flat: !('eye' in view) });
+  if ('eye' in view) return;
+  const { a, b, t } = aims.band;
+  for (let x = 0; x < w; x += 1) {
+    const u = view.cx + (x + 0.5 - w / 2) / view.s;
+    const gx = (u - Math.floor(u)) * SW - 0.5;
+    const x0 = Math.floor(gx);
+    a[x] = x0 & (SW - 1);
+    b[x] = (x0 + 1) & (SW - 1);
+    t[x] = gx - x0;
+  }
+}
+/** The row after `aim`. */
+export function aimRow(view: SoupView, y: number): void {
+  const { w, h, band, cap, much } = aims;
+  if (!('eye' in view)) {
+    const v = (view.cy + (y + 0.5 - h / 2) / view.s) * 2;
+    const gy = (v - Math.floor(v)) * SH - 0.5;
+    const y0 = Math.floor(gy);
+    band.ra[0] = (y0 & (SH - 1)) * SW;
+    band.rb[0] = ((y0 + 1) & (SH - 1)) * SW;
+    band.ty[0] = gy - y0;
+    return;
+  }
+  const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = view.eye;
+  const [fromX, fromY] = [view.cx * SW - 0.5, view.cy * 2 * SH - 0.5];
+  const up = (h / 2 - y - 0.5) / focal;
+  aims.capped = false;
+  let [wasX, wasY, wasPX, wasPY, wasM] = [0, 0, 0, 0, 0];
+  for (let from = -EVERY; from < w; from += EVERY) {
+    const right = (from + EVERY + 0.5 - w / 2) / focal;
+    const [dx, dy, dz] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
+    const flat = Math.hypot(dx, dz);
+    const tall = Math.atan2(dy, flat);
+    const x = fromX + Math.atan2(dx, dz) * ROUND;
+    const gx = from < 0 ? x : wasX + wrap(x - wasX, SW * 2);
+    const gy = fromY - tall * ROUND;
+    // (Over a pole: as far from its middle as it is from straight up. The two poles look at two places.)
+    const out = ((Math.PI / 2 - Math.abs(tall)) * ROUND) / (flat + 1e-9);
+    const px = fromX + dx * out + (dy < 0 ? SW / 2 : 0);
+    const py = fromY + dz * out;
+    const m = ease(clamp01((Math.abs(Math.sin(tall)) - CAPS[0]) / (CAPS[1] - CAPS[0])));
+    if (from >= 0) {
+      const many = Math.min(EVERY, w - from);
+      spots(band, from, many, wasX, gx, wasY, gy);
+      spots(cap, from, many, wasPX, px, wasPY, py);
+      for (let k = 0; k < many; k += 1) much[from + k] = wasM + ((m - wasM) * k) / EVERY;
+      if (m > 0 || wasM > 0) aims.capped = true;
+    }
+    [wasX, wasY, wasPX, wasPY, wasM] = [gx, gy, px, py, m];
+  }
+}
+function spots(to: Spots, from: number, many: number, x0: number, x1: number, y0: number, y1: number): void {
+  for (let k = 0; k < many; k += 1) {
+    const [px, py] = [x0 + ((x1 - x0) * k) / EVERY, y0 + ((y1 - y0) * k) / EVERY];
+    const [ix, iy] = [Math.floor(px), Math.floor(py)];
+    const x = from + k;
+    to.a[x] = ix & (SW - 1);
+    to.b[x] = (ix + 1) & (SW - 1);
+    to.t[x] = px - ix;
+    to.ra[x] = (iy & (SH - 1)) * SW;
+    to.rb[x] = ((iy + 1) & (SH - 1)) * SW;
+    to.ty[x] = py - iy;
+  }
+}
+const between = (field: Float32Array, { a, b, t, ra, rb, ty }: Spots, x: number): number => {
+  const [A, C, s] = [field[ra[x] + a[x]], field[rb[x] + a[x]], t[x]];
+  const top = A + (field[ra[x] + b[x]] - A) * s;
+  return top + (C + (field[rb[x] + b[x]] - C) * s - top) * ty[x];
+};
+/** A field along that row, between its squares, a cell each (or every `every`th alone). */
+export function rowOf(field: Float32Array, out: Float32Array, every = 1): void {
+  const { w, flat, band, cap, capped, much } = aims;
+  if (flat) {
+    const { a, b, t, ra, rb, ty } = band;
+    // (The screen's row has its own row of the squares first, then only goes along it.)
+    const [ra0, rb0, ty0] = [ra[0], rb[0], ty[0]];
+    for (let x = 0; x < SW; x += 1) along256[x] = field[ra0 + x] + (field[rb0 + x] - field[ra0 + x]) * ty0;
+    for (let x = 0; x < w; x += every) out[x] = along256[a[x]] + (along256[b[x]] - along256[a[x]]) * t[x];
+    return;
+  }
+  for (let x = 0; x < w; x += every) out[x] = between(field, band, x);
+  if (capped) for (let x = 0; x < w; x += every) if (much[x] > 0) out[x] += (between(field, cap, x) - out[x]) * much[x];
+}
+/** How many cells wide a square is seen. */
+export const cellsOf = (view: SoupView): number => ('eye' in view ? view.eye.focal / ROUND : view.s / SW);
+/** Which cell a place of the grid is seen in (-1: none; from inside, the one of its four that is nearest the way you look, and none over the poles). */
+export function cellOf(view: SoupView, gx: number, gy: number): number {
+  const { w, h } = aims;
+  let [x, y] = [0, 0];
+  if ('eye' in view) {
+    const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = view.eye;
+    const [ahead, high] = [Math.atan2(fx, fz), Math.asin(clamp01(Math.abs(fy))) * Math.sign(fy)];
+    const yaw = ahead + wrap((gx - view.cx * SW) / ROUND - ahead, SW / ROUND);
+    const pitch = high + wrap((view.cy * 2 * SH - gy) / ROUND - high, SH / ROUND);
+    if (Math.abs(Math.sin(pitch)) > CAPS[0]) return -1;
+    const [dx, dy, dz] = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+    const deep = dx * fx + dy * fy + dz * fz;
+    if (deep < 0.1) return -1;
+    x = Math.floor(w / 2 + ((dx * rx + dy * ry + dz * rz) / deep) * focal);
+    y = Math.floor(h / 2 - ((dx * ux + dy * uy + dz * uz) / deep) * focal);
+  } else {
+    x = Math.floor(wrap(gx / SW - view.cx, 1) * view.s + w / 2);
+    y = Math.floor(wrap((gy / SH) * 0.5 - view.cy, 0.5) * view.s + h / 2);
+  }
+  return x < 0 || x >= w || y < 0 || y >= h ? -1 : y * w + x;
+}
+
+/**
+ * FOUR WAYS OF SEEING: what a layer makes of the soup's light (an ink, seen through it). NATURAL: as it is. GASES: its filters let through one narrow
+ * line of hydrogen and little else, so all of it is a dim gold. HEAT: as it is, but cooling later (`soup.ts`, `LAGS`): infrared goes on seeing
+ * what has gone orange to the eye. (WEIGHT asks nothing here: `seeing/weigh-web.ts` puts light on its own scale.)
+ */
+export function seenAs(ink: number, palette: Palette, ground: number): number {
+  if (SEEING.layer !== 'gases') return ink;
+  const light = (0.2126 * (ink & 255) + 0.7152 * ((ink >>> 8) & 255) + 0.0722 * ((ink >>> 16) & 255)) / 255;
+  return mix(ground, mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.5), 0.62 * light * light);
+}

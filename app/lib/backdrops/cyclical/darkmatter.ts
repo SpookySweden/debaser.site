@@ -4,6 +4,7 @@ import { drawClay } from './darkweb-draw';
 import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
+import type { RoundView, SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -361,7 +362,7 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 /* ---------------------------------------------------------------- the picture */
 
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -466,22 +467,25 @@ function* threadsThen(cycle: Cycle & HolePlaces, f: number): Generator<void, Flo
   return field.ridge;
 }
 
+/** (WEIGHT sees no light: there the map of the hidden web comes out of the opening as it does without a soup.) */
+const soupOn = (): boolean => SOUP.on && DARK.look !== 'goo' && SEEING.layer !== 'weight';
 /** What a cycle's soup is made from; kept, so that time run back into it finds it. */
 const SOUP_FROM = new WeakMap<object, SoupFrom>();
 /**
  * The soup as made so far, while it is on (`SOUP.on`): null until it is all there. Its making goes on a part a picture from the pour's
- * start (1:12 of the hour), so it is there long before it is wanted. `now`: all of it at once (a sky's very first picture, half a second).
+ * start (1:12 of the hour), so it is there long before it is wanted; after a jump into it, 10 ms a picture: about a second. `now`: all of it at once (a sky's very first picture, half a second). `spare`: how long a picture the pour may take of it (ms), where no opening is drawn.
  */
-function soupFor(cycle: Cycle & HolePlaces, f: number, palette: Palette, now = false): ReturnType<typeof soupOf> {
-  if (!SOUP.on || f < OPENING.pour || f >= SOUP.to) return null;
+function soupFor(cycle: Cycle & HolePlaces, f: number, palette: Palette, now = false, spare = 0): ReturnType<typeof soupOf> {
+  if (!soupOn() || f < OPENING.pour || f >= SOUP.to) return null;
   let from = SOUP_FROM.get(cycle);
-  if (from === undefined || soupNeedsOpening(f)) {
-    // (Before `OPENING.gone` the opening makes its pour itself, in `drawOpening`.)
-    const pour = POURS.get(cycle)?.pour ?? (now || f >= OPENING.gone ? pourOf(cycle, now ? Infinity : OPENING.late) : null);
-    if (pour === null || pour.places.length === 0) return null;
-    if (from === undefined) SOUP_FROM.set(cycle, (from = { w: PW, h: PH, owner: pour.owner, level: pour.level, hue: pour.inks.map((k) => turnOf(dye(palette, INTENTS[k][0]))), thread: () => threadsThen(cycle, SOUP.to) }));
+  if (from === undefined || POURS.get(cycle)?.pour == null) {
+    // (Before the soup the opening makes its pour itself, in `drawOpening`.)
+    const pour = POURS.get(cycle)?.pour ?? (now || spare > 0 || f > SOUP.from ? pourOf(cycle, now ? Infinity : spare || OPENING.late) : null);
+    // (Time run back into a soup already made: it goes on without; its pour is made again on the way, for the opening before it.)
+    if (pour === null ? from === undefined || soupNeedsOpening(f) : pour.places.length === 0) return null;
+    if (pour !== null && from === undefined) SOUP_FROM.set(cycle, (from = { w: PW, h: PH, owner: pour.owner, level: pour.level, hue: pour.inks.map((k) => turnOf(dye(palette, INTENTS[k][0]))), thread: () => threadsThen(cycle, SOUP.to) }));
   }
-  return soupOf(cycle, from, now);
+  return from === undefined ? null : soupOf(cycle, from, now ? Infinity : f > SOUP.from ? OPENING.late : 0);
 }
 /** A jump into the soup before it is made: how much of it has come up since it was (0 to 1), and the step it last did. */
 const RISING = new WeakMap<object, { tick: number; now: number }>();
@@ -492,25 +496,49 @@ let under = new Uint32Array(0);
 
 /** The dark matter as it shows on the frame; and while the soup lasts, the soup, last of all of it. */
 export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
-  const within = SOUP.on && DARK.look !== 'goo' && rails.f > SOUP.from && rails.f < SOUP.to;
-  if (within && (view.tick ?? 0) <= 1) soupFor(cycle, rails.f, palette, true);
+  const within = soupOn() && view.fast !== true && rails.f > SOUP.from && rails.f < SOUP.to;
+  if (within && (view.tick ?? 0) <= 1 && !sameAsLast(cycle)) soupFor(cycle, rails.f, palette, true);
   drawWeb(pixels, w, h, view, cycle, rails, palette, groundGiven, clock, still, sparkInk);
   if (!within) {
-    RISING.delete(cycle);
+    // (After a stretch too fast for it, it comes up a dot at a time too.)
+    if (view.fast === true) RISING.set(cycle, { tick: NaN, now: 0 });
+    else RISING.delete(cycle);
     return;
   }
-  const soup = soupFor(cycle, rails.f, palette);
+  const soup = soupStill(cycle, soupFor(cycle, rails.f, palette));
+  if (soup === null) RISING.set(cycle, { tick: NaN, now: 0 });
+  else laySoup(pixels, w, h, view, cycle, soup, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven, view.tick ?? NaN);
+}
+/** The same universe made again in the middle of its soup (another DETAIL, AUTO's step): the soup it had is shown until its own is made. */
+let last: { cycle: Cycle; soup: ReturnType<typeof soupOf> } | null = null;
+const sameAsLast = (cycle: Cycle): boolean => last !== null && last.cycle.n === cycle.n && last.cycle.spread === cycle.spread && last.cycle.holes[0]?.qx === cycle.holes[0]?.qx;
+function soupStill(cycle: Cycle, soup: ReturnType<typeof soupOf>): ReturnType<typeof soupOf> {
+  if (soup !== null) last = last?.soup === soup ? last : { cycle, soup };
+  return soup === null && sameAsLast(cycle) && last !== null ? last.soup : soup;
+}
+/** The soup over the picture so far: all of it, or, after a jump into it before it was made, a dot at a time (no picture has it come in all at once). */
+function laySoup(pixels: Uint32Array, w: number, h: number, view: SoupView, cycle: object, soup: NonNullable<ReturnType<typeof soupOf>>, f: number, palette: Palette, ground: number, tick: number): void {
   let rising = RISING.get(cycle);
+  if (rising === undefined) RISING.set(cycle, (rising = { tick: NaN, now: 1 }));
+  if (rising.tick !== tick) Object.assign(rising, { tick, now: Math.min(1, rising.now + RISES) });
+  if (rising.now < 1) under = Uint32Array.from(pixels);
+  drawSoup(pixels, w, h, view, soup, f, palette, ground);
+  if (rising.now < 1) for (let i = 0; i < under.length; i += 1) if ((dealt(i % w, Math.floor(i / w), 23) & 1023) / 1024 >= rising.now) pixels[i] = under[i];
+}
+/**
+ * The same soup from inside a galaxy's place (`x`, `y` of the map) at share `f`, the way `eye` looks: laid on `sky`, which holds what the empty sky
+ * has of its own then. Says whether there is any; before it, while the opening pours, its making goes on.
+ */
+export function soupSky(sky: Uint32Array, w: number, h: number, eye: RoundView['eye'], rough: boolean, cycle: Cycle & HolePlaces, f: number, x: number, y: number, palette: Palette, groundGiven: number): boolean {
+  if (!soupOn() || f < OPENING.pour || f >= SOUP.to) return false;
+  const soup = soupStill(cycle, soupFor(cycle, f, palette, false, f < SOUP.from ? OPENING.spare : OPENING.late));
+  if (f <= SOUP.from) return false;
   if (soup === null) {
     RISING.set(cycle, { tick: NaN, now: 0 });
-    return;
+    return false;
   }
-  if (rising === undefined) RISING.set(cycle, (rising = { tick: NaN, now: 1 }));
-  if (rising.tick !== view.tick) Object.assign(rising, { tick: view.tick ?? NaN, now: Math.min(1, rising.now + RISES) });
-  if (rising.now < 1) under = Uint32Array.from(pixels);
-  drawSoup(pixels, w, h, view, soup, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven);
-  // (A dot at a time: no picture has it come in all at once.)
-  if (rising.now < 1) for (let i = 0; i < under.length; i += 1) if ((dealt(i % w, Math.floor(i / w), 23) & 1023) / 1024 >= rising.now) pixels[i] = under[i];
+  laySoup(sky, w, h, { cx: x, cy: y, eye, rough }, cycle, soup, f, palette, groundGiven === 0 ? BLACK : groundGiven, NaN);
+  return true;
 }
 
 /** How near a galaxy the far light may come: two cells, or at the widest view never right beside one, where the galaxies are a cell each and everywhere. */

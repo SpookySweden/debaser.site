@@ -4,7 +4,6 @@
  *   node Temp/SOUP-2/film.cjs --sheet out.png --at ... --say "a|b" one large picture under another, with its words
  *   node Temp/SOUP-2/film.cjs --mp4 out.mp4                       needs ffmpeg
  *        [--span 4:36,5:05 --pace 60,10]                          only that stretch, at an hour's cycle and then again at ten minutes'
- *        [--way 1|2|3]                                            which way of clearing (`clearing.ts`)
  *   node Temp/SOUP-2/film.cjs --prove                             the frames before and after against the engine with the soup off
  */
 'use strict';
@@ -199,6 +198,8 @@ if (process.argv.includes('--prove')) {
   let odd = 0;
   const [ran, plain] = [start(true), start(false)];
   const moments = [0.0525, 0.056, 0.0625, 0.0655, 0.069, 0.073, 0.0765, 0.0805];
+  // (A page that runs there has the soup made on its way, a part a picture from 1:12 on.)
+  for (let k = 0; k < 150; k += 1) ran.frame(0.045);
   for (let f = 0.045, n = 0; n < moments.length; f += 1 / 3600) {
     if (f < moments[n]) { ran.frame(f); plain.frame(f); continue; }
     const [a, b] = [ran.frame(moments[n]), start(true).frame(moments[n])];

@@ -38,8 +38,16 @@ const UNITS: readonly { s: number; one: string; many: string }[] = [
   { s: 1, one: 'S', many: 'S' },
 ];
 
+/** A number under 1 in figures, its first one that counts, to a millionth: `0.5`, `0.00002`; under that, `0`. */
+export function smallWords(n: number): string {
+  if (n < 1e-6 * (1 - 1e-9)) return '0';
+  const places = Math.min(6, Math.ceil(-Math.log10(n) - 1e-9));
+  return (Math.floor(n * 10 ** places + 1e-6) / 10 ** places).toFixed(places);
+}
+
 /** A count in a unit: one decimal under 10 (`2.8`, `1`), whole above (`28`, `640`). */
 function amount(n: number): string {
+  if (n > 0 && n < 0.05) return smallWords(n);
   if (n < 9.95) {
     const one = n.toFixed(1);
     return one.endsWith('.0') ? one.slice(0, -2) : one;

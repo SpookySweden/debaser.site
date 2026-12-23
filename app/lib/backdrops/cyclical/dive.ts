@@ -67,7 +67,8 @@ import { webMarksOf } from './web-crash-marks';
 import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
-import { matterInVault } from './darkmatter';
+import { matterInVault, soupSky } from './darkmatter';
+import { SOUP } from './soup';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
 
@@ -1269,6 +1270,10 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   farSky.hour = shareNow(state.cosmos, values);
   farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); }, palette, env.ground ?? 0);
   farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
+  // (The hot soup, from where this galaxy will be on the map.)
+  const { cycle, rails } = state.cosmos;
+  const [f, dot] = [farSky.hour, Math.max(0, state.dot)];
+  farSky.soup = SOUP.on && f < SOUP.to && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
@@ -1276,6 +1281,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.hour = undefined;
     farSky.near = undefined;
     farSky.share = undefined;
+    farSky.soup = undefined;
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
