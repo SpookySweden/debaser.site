@@ -209,8 +209,7 @@ export async function openBookEpub(
     const resolved = await resolveWorkCopy(parts.work, epubFetch).catch(() => null);
     if (resolved && 'ref' in resolved) return { redirect: resolved.ref };
     if (resolved && 'shadow' in resolved) {
-      const opened = await openShadowBook(resolved.shadow.md5, shadowFetch).catch(() => null);
-      if (opened) return { body: opened.body, length: opened.length, shadow: { extension: opened.extension } };
+      return { redirect: `shadow:${resolved.shadow.md5}` };
     }
     const borrow = resolved && 'borrowOnArchive' in resolved ? `https://archive.org/details/${resolved.borrowOnArchive}` : null;
     return {
