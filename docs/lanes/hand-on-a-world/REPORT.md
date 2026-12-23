@@ -51,3 +51,10 @@ On this cloud machine, the bench's own land, 256 tiles awake: **about 1.0 ms a s
 
 ## For the second session
 The land is `land.ts` `makeLand`; a stroke is `hands.ts` `act`, once a step; `fingerprint` is one number for a land. Chance hangs on `L.t`, so a replay must set the step before it begins.
+
+**From FEEDBACK.md of 13:06Z, read at the end and not built yet:**
+- *One land at every height.* Half there: the claim `seen` holds a lake at 1.05 radii in its place, with a fault. **Not there:** a claim at every height, and growing in. A coarser level shows water only where at least half of a sample is water, so a thing goes from there to gone in one level. `shown.ts` `mean` keeps the share: that is what it could grow in by.
+- *Heights through one door.* The ground under the hand comes from `ground.ts` `groundsOf` alone, which asks `bakeTile`; the picture's side adds a difference and never asks what ground it is. So it can stand on `land-by-rain-3`, once the helper is given the grown pieces. Not tried.
+- The order of strokes, TAKE BACK as "this never was", and land that never jumps under him: steps 5 to 7. Today the picture takes each new look at once, for it is what he does himself.
+
+Proved against `main` as it was at 1204ecb1 (all scenes) and again at the end, against the newest, five scenes (338 pictures). The branch has not been merged with `main` since.
