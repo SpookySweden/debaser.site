@@ -20,6 +20,7 @@ const plan = {}; let spot = null;
 const TWO = args.includes('--alone') ? ['SECOND'] : ['FIRST', 'SECOND'];
 for (const name of TWO) {
   const t0 = Date.now(); const R = CH[name](T, w); spot ??= spotQ(R); const p = R.pieceOf(2, spot); const { N, PAD, CORE } = R;
+  if (p.h.some((v) => !(v > -9 && v < 9))) throw new Error(name + ': the land has holes in it');
   const print = (o) => { const h = crypto.createHash('sha1'); for (const k of ['h', 'cover']) h.update(Buffer.from(o[k].buffer, o[k].byteOffset, o[k].byteLength)); return h.digest('hex').slice(0, 10); };
   const B = CH[name](T, w); B.pieceOf(2, R.point(p.f, p.a0 + p.side * 1.5, p.b0 + p.side / 2)); B.pieceOf(2, R.point(p.f, p.a0 - p.side * 0.5, p.b0 + p.side * 1.5));
   say(`${name}: ${process.platform} world ${crypto.createHash('sha1').update(Buffer.from(R.world.h.buffer)).digest('hex').slice(0, 10)} country ${print(p)}, in another order ${print(B.pieceOf(2, spot))}`);
