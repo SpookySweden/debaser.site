@@ -289,6 +289,7 @@ export function drawGas(f: OpenSystems) {
     if (portrait.field !== undefined) {
       const field = portrait.field;
       const gasNow = shareOf(values, 'gasShare');
+      const gasMost = field.gasMost ?? Infinity;
       const clock = state.t + state.heldT;
       const wisps = wispsFor(portrait, field.seed, state);
       const heart = state.visit?.heart;
@@ -302,7 +303,11 @@ export function drawGas(f: OpenSystems) {
         motion: !still,
         places: wispPlaces(state.dial),
         share: shed.wisps,
-        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD, 'gas').gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        // (Where the most gas the galaxy has anywhere, with the cloud's light there, is too little for a wisp, the place is not asked.)
+        gasAt: nearGas((x, y, z) => {
+          const light = 0.5 * cloudLightAt(shown, x, y, z);
+          return gasMost * gasNow + light <= WISPS.floor ? light : field.at(x, y, z, WISP_FIELD, 'gas').gas * gasNow + light;
+        }),
         inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
         ...(nearHeart ? { most: 24 } : {}),
         // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.

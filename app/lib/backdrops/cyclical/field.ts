@@ -37,6 +37,8 @@ export type Field = {
   at: (x: number, y: number, z: number, out?: FieldAt, only?: FieldAsked) => FieldAt;
   /** Arm `arm`'s lump 0.15 to 1 at radius `r` (a spiral's: where along the arm the gas is rich or poor; 1 for a dwarf or a giant, which have none). */
   lump: (arm: number, r: number) => number;
+  /** No place in it has more gas than this. */
+  gasMost: number;
 };
 
 /** The numbers the map is built from. Widths are shares of the radius, lengths in units. */
@@ -374,7 +376,9 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
     return l === undefined || l.spur >= 0 ? 1 : lumpAt(l.lumps, Math.max(0, r - l.from) / l.sin / (FIELD.lumpLength * R));
   };
 
-  return { kind, seed, radius, stage, at, lump };
+  // (A giant's gas has no arms: `at`'s 0.3 of the way from the gaps' to an arm's.)
+  const gasMost = clamp01(gasKind * stageGas * (kind === 'giant' ? FIELD.flat + (1 - FIELD.flat) * 0.3 : 1) * 1.0001);
+  return { kind, seed, radius, stage, at, lump, gasMost };
 }
 
 /** A field per galaxy, kept (building one is the lumps' tables and a few arrays: cheap, but not for every sun of a loop). */
