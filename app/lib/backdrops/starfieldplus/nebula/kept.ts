@@ -611,7 +611,8 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
     // (Its dots wider than the cells: each cell reads a little aside of its place, so they run into each other; and two cells side by side share one look.)
     const step = Math.max(Math.abs(px), Math.abs(py), 0.05);
     const blur = Math.round((Math.min(1, Math.max(0, 1 / step - 1.02) * 1.6) * FINE) / 256);
-    const many = blur > 100 ? 2 : 1;
+    // (In big dots two cells side by side are one dot, and are looked up once.)
+    const many = blur > 100 || big > 0 ? 2 : 1;
     // (And so do the two rows of a pair: each row scattered by itself drew an edge as a comb of level hairs.)
     const pairs = many === 2 ? ((j >> 1) & (SPREAD - 1)) * SPREAD : noise;
     for (let i = i0; i < i1; i += many, x = (x + dx * many) | 0, y = (y + dy * many) | 0) {
@@ -723,17 +724,31 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
 
 /** So much brighter than the page (its three colours together, of 765) and it is seen; on the whole, each cell having its own (or all that are as bright would come in one picture). */
 const FAINT = 14;
+/** A part of the screen: from and to across, from and to down. */
+export type Box = readonly [number, number, number, number];
+/** The part of the screen a cloud seen from outside can be on (all of it from close by). */
+export function boxOf(w: number, h: number, c: From): Box {
+  const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
+  if (ahead < 1.05) return [0, w, 0, h];
+  const right = -(c.x * c.rx + c.y * c.ry + c.z * c.rz) / ahead;
+  const up = -(c.x * c.ux + c.y * c.uy + c.z * c.uz) / ahead;
+  const reach = (c.focal * Math.sqrt(1 + right * right + up * up)) / (ahead - 1) + 2 + RUN;
+  const [sx, sy] = [w / 2 + right * c.focal, h / 2 - up * c.focal];
+  const within = (v: number, most: number): number => Math.max(0, Math.min(most, Math.round(v)));
+  return [within(sx - reach, w), within(sx + reach, w), within(sy - reach, h), within(sy + reach, h)];
+}
 /**
  * ONE PICTURE GIVES WAY TO ANOTHER in its brightness: `other` (the same sky with the new one laid) is let into `sheet` (with the old one), `much` of it (0 to 1), on every `every`th row from `first` on. Both keep the
  * dots they have; only how bright each cell is goes over from one to the other. (Cell by cell, some already the new one's and some still the old's, it was a storm of loose dots.)
  */
-export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: number, much: number, first: number, every: number, ground: number): void {
+export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: number, much: number, first: number, every: number, ground: number, box: Box = [0, w, 0, h]): void {
   const t = Math.round(Math.max(0, Math.min(1, much)) * 256);
   if (t === 0) return;
   const page = ground & 0xffffff;
-  for (let j = first; j < h; j += every) {
+  const [i0, i1, j0, j1] = box;
+  for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
     const veils = (j & 3) << 2;
-    for (let at = j * w, end = at + w; at < end; at += 1) {
+    for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
       const a = sheet[at];
       const b = other[at];
       if (a === b) continue;
