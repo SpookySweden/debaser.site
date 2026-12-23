@@ -15,8 +15,8 @@ function tileAt(tiles: readonly Tile[], x: number, y: number, z: number): number
 }
 function nearAt(t: Tile, u: number, v: number): number {
   const w = t.kw;
-  let x = u / KNOT;
-  let y = v / KNOT;
+  let x = (u / t.w) * (w - 1);
+  let y = (v / t.h) * (t.kh - 1);
   x = x < 0 ? 0 : x > w - 1.001 ? w - 1.001 : x;
   y = y < 0 ? 0 : y > t.kh - 1.001 ? t.kh - 1.001 : y;
   const i = x | 0;

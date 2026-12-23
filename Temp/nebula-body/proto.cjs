@@ -24,7 +24,11 @@ edit('nebula/kept.ts', [
   readonly near: Float32Array;
   readonly kw: number;
   readonly kh: number;
+  /** (Only till the tiles round you are joined: how much was seen at each knot.) */
+  readonly much?: Float32Array;
 };
+/** Knots along the side of a tile round you. */
+const ROUND_KNOTS = 13;
 /** Dots from one knot to the next. */
 export const KNOT = 4;`],
   ['export type Sight = { r: number; g: number; b: number; most: number; hides: number };', 'export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };'],
@@ -34,15 +38,15 @@ export const KNOT = 4;`],
   ['      pr *= seen.passR;', '      const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);\n      nears = nears * seen.passG + there / Math.max(0.02, told.at[q] * (c.size ?? 1));\n      much_ = much_ * seen.passG + there;\n      pr *= seen.passR;'],
   ['  out.hides = 1 - pass;\n  return out;', '  out.hides = 1 - pass;\n  out.near = much_ > 0 ? nears / much_ : 0;\n  out.seen = much_;\n  return out;'],
   ['readonly x: number; readonly y: number; readonly z: number };\n/** How unlike', 'readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };\n/** How unlike'],
-  ['  const dots = new Float32Array(w * h * 4);\n', '  const dots = new Float32Array(w * h * 4);\n  const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
+  ['  const dots = new Float32Array(w * h * 4);\n', '  const dots = new Float32Array(w * h * 4);\n  const flat = f.plane === 0;\n  const [kw, kh] = flat ? [ROUND_KNOTS, ROUND_KNOTS] : [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
   ['aside, inks, long, sighted);\n    const by = most', `aside, inks, long, sighted);
     if (sighted.seen > 0.01) {
-      const k = Math.round((j + 0.5) / KNOT) * kw + Math.round((i + 0.5) / KNOT), weigh = Math.min(1, sighted.seen);
-      sums[k] += (weigh * sighted.near) / unit;
+      const k = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1)), weigh = Math.min(1, sighted.seen);
+      sums[k] += flat ? weigh * sighted.near : (weigh * sighted.near) / unit;
       weighs[k] += weigh;
     }
     const by = most`],
-  ['  return { ...f, under, over };\n}', '  return { ...f, under, over, near: knotted(sums, weighs, kw, kh, f.plane), kw, kh };\n}\n' + `/** The knots made smooth, and those with nothing at them given what their neighbours have (none has any: the cloud's middle). */
+  ['  return { ...f, under, over };\n}', '  return { ...f, under, over, near: flat ? sums : knotted(sums, weighs, kw, kh, f.plane), much: flat ? weighs : undefined, kw, kh };\n}\n' + `/** The knots made smooth, and those with nothing at them given what their neighbours have (none has any: the cloud's middle). */
 function knotted(sums: Float32Array, weighs: Float32Array, kw: number, kh: number, plane: number): Float32Array {
   let [all, much] = [0, 0];
   for (let n = 0; n < sums.length; n += 1) { all += sums[n]; much += weighs[n]; }
@@ -58,12 +62,51 @@ function knotted(sums: Float32Array, weighs: Float32Array, kw: number, kh: numbe
     [s, m] = [s2, m2];
   }
   return s.map((v, n) => v / m[n]);
+}
+/**
+ * The 54 tiles round you share one map of how far off things are: each knot is made smooth with those next to it in the SKY, whichever tile they are in. Were each tile's
+ * its own, two that meet would not agree where the gas on their edge is, and the picture would come apart along straight lines as you move.
+ */
+export function joined(tiles: Tile[]): Tile[] {
+  if (tiles.length < 54 || tiles[0].plane !== 0 || tiles[0].much === undefined) return tiles;
+  const n = ROUND_KNOTS;
+  let [all, weight] = [0, 0];
+  for (const t of tiles) for (let k = 0; k < n * n; k += 1) { all += t.near[k]; weight += (t.much as Float32Array)[k]; }
+  const middling = weight > 0 ? all / weight : 0;
+  let s = tiles.map((t) => Float32Array.from(t.near, (v) => v + middling * 1e-3));
+  let m = tiles.map((t) => Float32Array.from(t.much as Float32Array, (v) => v + 1e-3));
+  const step = 2 / 3 / (n - 1);
+  for (let turn = 0; turn < 3; turn += 1) {
+    const s2 = s.map(() => new Float32Array(n * n));
+    const m2 = s.map(() => new Float32Array(n * n));
+    tiles.forEach((t, at) => {
+      for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
+        for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) {
+          const [a, b] = [t.left + (i + x) * step, t.low + (j + y) * step];
+          const [dx, dy, dz] = [t.nx + t.rx * a + t.ux * b, t.ny + t.ry * a + t.uy * b, t.nz + t.rz * a + t.uz * b];
+          const to = tileAt(tiles, dx, dy, dz);
+          const o = tiles[to];
+          const ahead = dx * o.nx + dy * o.ny + dz * o.nz;
+          const p = Math.max(0, Math.min(n - 1, Math.round(((dx * o.rx + dy * o.ry + dz * o.rz) / ahead - o.left) / step)));
+          const q = Math.max(0, Math.min(n - 1, Math.round(((dx * o.ux + dy * o.uy + dz * o.uz) / ahead - o.low) / step)));
+          const by = (x === 0 ? 2 : 1) * (y === 0 ? 2 : 1);
+          s2[at][j * n + i] += by * s[to][q * n + p];
+          m2[at][j * n + i] += by * m[to][q * n + p];
+        }
+      }
+    });
+    [s, m] = [s2, m2];
+  }
+  // (Kept as the others are: one over how far off ALONG THE WAY THE TILE FACES.)
+  return tiles.map(({ much: _, ...t }, at) => ({ ...t, near: Float32Array.from({ length: n * n }, (_v, k) => { const [a, b] = [t.left + (k % n) * step, t.low + Math.floor(k / n) * step]; return (s[at][k] / m[at][k]) * Math.sqrt(1 + a * a + b * b); }) }));
 }`],
   ['/** The sheet over the picture: dust', fs.readFileSync(path.join(__dirname, 'laydeep.ts.txt'), 'utf8') + '\n/** The sheet over the picture: dust'],
 ]);
 
 edit('nebula/helper.ts', [
   ['const parts = msg.parts.map(({ block, age, on, x, y, z }) => {', 'const parts = msg.parts.map(({ block, age, on, x, y, z, size }) => {'],
+  ['const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks, msg.long)));', 'const tiles = joined(msg.frames.map((f) => finish(paint(parts, f, msg.inks, msg.long))));'],
+  ["import { paint, type Frame", "import { joined, paint, type Frame"],
   ['return { v: mine.block, on, x, y, z };', 'return { v: mine.block, on, x, y, z, size };'],
   ['tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer])', 'tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer])'],
 ]);
@@ -107,12 +150,12 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   ['off: like?.off ?? nearest.off };', 'off: like?.off ?? (all ? nearest.off : Math.max(LEAD, nearest.off)) };'],
   ['  if (round || c.off < 1.06) return', '  if (round) return'],
   ['/ Math.sqrt(c.off * c.off - BALL * BALL);\n  return Math.max(6', '/ Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);\n  return Math.max(6'],
-  ['  const inIt = (c: Cloud): boolean => c.view.here && (', `  // The way in: the first sky round you never waits in line, in flight or not, nor does one far out of place; and it is looked at from where you will be when it comes.
+  // The way in: the first sky round you never waits in line, in flight or not, nor does one far out of place; and it is looked at from where you will be when it comes.
   ['[ahead ? (now.flies ? 39 : round ? 300 : 1e5)', '[ahead ? (round ? 300 : now.flies ? 39 : 1e5)'],
   ['return [v.drift > OUT.rough || now.flies ? 35 : 60, 0];', 'return [(v.drift > OUT.rough || now.flies) && !(round && v.out > OUT.rough * 3) ? 35 : 60, 0];'],
   ['  const { was } = held;\n', '  const { was } = held;\n  if (dt > 0) for (const k of [\'x\', \'y\', \'z\'] as const) SPEED[k] += (Math.max(-1e5, Math.min(1e5, (camera[k] - was[k]) / dt)) - SPEED[k]) * Math.min(1, dt * 8);\n'],
   ['  const lead = c.off < LEAD', '  const least = v.members.reduce((m, q) => Math.min(m, q.stood.size), Infinity);\n  const go = Math.min(v.took, (0.5 * least) / Math.max(1e-6, Math.hypot(SPEED.x, SPEED.y, SPEED.z)));\n  const soon = { x: camera.x + SPEED.x * go, y: camera.y + SPEED.y * go, z: camera.z + SPEED.z * go };\n  const lead = c.off < LEAD'],
-  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from \`OUTER\` of its size: what was behind you comes before you there, and only that one has it. Turned back by \`BACK_IN\`, it is taken in again.)
+  ['  const inIt = (c: Cloud): boolean => c.view.here && (', `  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from \`OUTER\` of its size: what was behind you comes before you there, and only that one has it. Turned back by \`BACK_IN\`, it is taken in again.)
   for (const [name, c] of clouds) {
     const most = LEFT.get(name);
     if (most !== undefined) {
