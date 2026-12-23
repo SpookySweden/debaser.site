@@ -146,7 +146,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     };
     const bound = [...helpers].filter((h) => h.bound === k.w);
     // (In a fall the last of them alone, one piece at a time: the first has more of the tiles.)
-    const free = (): Helper | undefined => (k.falling ? bound.slice(-1).filter((h) => told.out === 0 && now() >= k.rest) : bound.filter((h) => h.out < OUT_MOST).sort((a, b) => a.out - b.out))[0];
+    const free = (): Helper | undefined => (k.falling ? bound.slice(told.out === 0 && now() >= k.rest ? -1 : bound.length) : bound.filter((h) => h.out < OUT_MOST).sort((a, b) => a.out - b.out))[0];
     if (k.land.world === null) {
       // (By the last of them: the first has the world's rivers to work out at that very time.)
       const h = bound.at(-1);
