@@ -70,6 +70,7 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
       }
       kind[i] = who; best[i] = top;
     }
+    if (r === rounds - 1) break; // (What they do to each other after the last asking changes nothing.)
     const of = (f) => blur(Float32Array.from(kind, (k) => (k === 0 ? 0 : KINDS[k - 1][f])), N, 5 / dx, 2);
     does = { holds: of('holds'), drinks: of('drinks'), makes: of('makes') };
   }

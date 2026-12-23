@@ -41,7 +41,7 @@ for (const l of [1, 2, 3]) { const p = R.pieceOf(l, spot); const k = Math.round(
 // COUNT.
 const C = makeRound(T, w); const e = [spot[2], 0, -spot[0]], m = [spot[1] * e[2], spot[2] * e[0] - spot[0] * e[2], -spot[1] * e[0]];
 const about = (l, r) => { for (let y = -4; y <= 4; y += 1) for (let x = -4; x <= 4; x += 1) if (x * x + y * y <= 17) C.sayAt(l, spot.map((v, i) => v + (r * (x * e[i] + y * m[i])) / 4)); };
-about(1, 0.35); about(2, 0.12); about(3, 0.035);
+about(1, 0.2); about(2, 0.1); about(3, 0.03);
 const by = [0, 0, 0, 0], ms = [0, 0, 0, 0]; for (const p of C.kept.values()) { by[p.l] += 1; ms[p.l] += p.ms; }
 console.log(`COUNT to land at the spot: ${[1, 2, 3].map((l) => `${by[l]} ${R.NAMES[l]} (${(ms[l] / by[l]).toFixed(0)} ms each here)`).join(', ')}`);
 // Plans, one a fineness, the spot in the middle.

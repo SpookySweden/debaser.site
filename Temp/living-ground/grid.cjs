@@ -2,12 +2,15 @@
 // one step of a coarser grid is), a height in the world's own heights (1 is about its tallest peak). Same seed, same land: no Math.random anywhere.
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const hash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+/** Sixty-four ways to lean, rounded to a millionth: no browser's own last digit of a sine or cosine is in the land. */
+const LEAN = Float64Array.from({ length: 128 }, (_, i) => Math.round((i & 1 ? Math.sin : Math.cos)(((i >> 1) / 64) * 6.283185307) * 1e6) / 1e6);
+const lean = (a, b, s) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(s | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 26) << 1; };
 /** Smooth noise, -1 to 1. */
 function noise(x, y, s) {
   const i = Math.floor(x), j = Math.floor(y);
   let u = x - i, v = y - j;
-  const g = (a, b) => { const t = hash(i + a, j + b, s) * 6.283185307; return Math.cos(t) * (u - a) + Math.sin(t) * (v - b); };
-  const a = g(0, 0), b = g(1, 0), c = g(0, 1), d = g(1, 1);
+  const k0 = lean(i, j, s), k1 = lean(i + 1, j, s), k2 = lean(i, j + 1, s), k3 = lean(i + 1, j + 1, s);
+  const a = LEAN[k0] * u + LEAN[k0 + 1] * v, b = LEAN[k1] * (u - 1) + LEAN[k1 + 1] * v, c = LEAN[k2] * u + LEAN[k2 + 1] * (v - 1), d = LEAN[k3] * (u - 1) + LEAN[k3 + 1] * (v - 1);
   u = u * u * u * (u * (u * 6 - 15) + 10); v = v * v * v * (v * (v * 6 - 15) + 10);
   return ((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v) * 1.5;
 }

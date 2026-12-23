@@ -5,7 +5,8 @@ const T = terrain(); const w = T.worldOf();
 const warm = makeRound(T, w); const spot = follow(warm)[3].q; // (The engine warm, as it is after a first world.)
 let t0 = process.hrtime.bigint(); const R = makeRound(T, w); const worldMs = Number(process.hrtime.bigint() - t0) / 1e6;
 const e = (() => { const l = Math.sqrt(spot[0] ** 2 + spot[2] ** 2); return [spot[2] / l, 0, -spot[0] / l]; })(), m = [spot[1] * e[2], spot[2] * e[0] - spot[0] * e[2], -spot[1] * e[0]];
-const need = [[1, 0.35], [2, 0.12], [3, 0.035]]; const jobs = []; const seen = new Set();
+// (From 1.014 radii: the horizon is 0.17 off. PAPER LAND reads the ground some nine cells apart: so COUNTRY is wanted to 0.1, VALLEY to 0.03, REGION beyond.)
+const need = [[1, 0.2], [2, 0.1], [3, 0.03]]; const jobs = []; const seen = new Set();
 for (const [l, r] of need) for (let ring = 0; ring <= 4; ring += 1) for (let k = 0; k < Math.max(1, ring * 6); k += 1) { const a = (k / Math.max(1, ring * 6)) * 6.2831853, d = (r * ring) / 4; const q = spot.map((v, i) => v + d * (Math.cos(a) * e[i] + Math.sin(a) * m[i])); for (const [p] of R.sayAt(l, q)) if (!seen.has(p)) { seen.add(p); jobs.push({ l, far: d, ms: p.ms, p }); } }
 for (const p of R.kept.values()) if (!seen.has(p)) jobs.push({ l: p.l, far: 9, ms: p.ms, p });
 const count = [0, 0, 0, 0], sum = [0, 0, 0, 0]; for (const j of jobs) { count[j.l] += 1; sum[j.l] += j.ms; }

@@ -146,7 +146,13 @@ function makeRound(T, w) {
     let g = blur(h, N, 2, 1);
     // What the coarser land could not show: near the sea the world's own bays, elsewhere a little roughness, both fixed to the place.
     const rough = [0, 0.0016, 0.003, 0.006][l] * Math.sqrt(dx);
-    for (let c = 0; c < N * N; c += 1) { const x = Q[c * 3], y = Q[c * 3 + 1], z = Q[c * 3 + 2]; if (Math.abs(g[c]) < 0.03 + 0.02 * l) g[c] += T.sample(w, x, y, z, s, false) - T.sample(w, x, y, z, SPACING[l - 1], false); else g[c] += rough * T.snoise(w.hillNoise, x / (s * 7), y / (s * 7), z / (s * 7)); }
+    // (Asked for at every second sample and read smoothly between: its waves are seven samples long.)
+    const H = N / 2 + 1, half = new Float32Array(H * H);
+    for (let v = 0; v < H; v += 1) for (let u = 0; u < H; u += 1) {
+      const c = Math.min(N - 1, v * 2) * N + Math.min(N - 1, u * 2); const x = Q[c * 3], y = Q[c * 3 + 1], z = Q[c * 3 + 2];
+      half[v * H + u] = Math.abs(g[c]) < 0.03 + 0.02 * l ? T.sample(w, x, y, z, s, false) - T.sample(w, x, y, z, SPACING[l - 1], false) : rough * T.snoise(w.hillNoise, x / (s * 7), y / (s * 7), z / (s * 7));
+    }
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) g[y * N + x] += G.read(half, H, x / 2, y / 2);
     lap('roughness');
     // Every sample's own number, the same in every piece of this face that holds it.
     const id = new Int32Array(N * N); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) id[y * N + x] = Math.imul(i * CORE + x + 4096, 73856093) ^ Math.imul(j * CORE + y + 4096, 19349663) ^ (f * 7 + l);
@@ -171,7 +177,7 @@ function makeRound(T, w) {
     const list = [...doors.values()].sort((a, b) => b.amount - a.amount || a.c - b.c), open = [];
     for (const d of list) { const x = d.c % N, y = (d.c / N) | 0; if (open.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 7)) continue; open.push({ x, y, c: d.c, amount: d.amount }); inflow[d.c] = d.amount / cellRad; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const e = clamp(y + b, 0, N - 1) * N + clamp(x + a, 0, N - 1); outlet[e] = 0; } }
     lap('doors');
-    g = C.rain(g, N, { ...RAIN, rounds: ROUNDS[l], lift, dx, outlet, inflow, rain: wet, id });
+    g = C.rain(g, N, { ...RAIN, rounds: ROUNDS[l], lift, dx, outlet, inflow, rain: wet, id, every: 2 });
     lap('rain');
     // Life.
     const fl = flow(g, N, { sea: 0, outlet, inflow, rain: wet, salt: 3, id });
