@@ -27,3 +27,14 @@ Word for word: "the hand on the world film shows a lot of problems with the terr
 2. **Your own part of the law ONE LAND AT EVERY HEIGHT:** what a hand made is seen from every height at which it is large enough, in the same place, and grows in; a lake of his that is there at 0.02 radii and not at 0.05 breaks it. Your claim, with a plant.
 3. **TAKE BACK, and the key that puts a world back, are the one exception to cause before effect:** they mean "this never was", and the land heals as if the stroke had never fallen; scars from before stay. Settled.
 4. This session ends with step 4, as the brief says: then HAND ON A WORLD 1 and the exact word for ready.
+
+# The land never jumps under him (the coordinator, 2026-12-23)
+"What he must never see is the land jumping under him while he stands on it." For step 6, whenever worked-out land takes the place of what is shown: on arriving, when a place comes to rest, when strokes are taken back.
+1. Let in only the END of the working out, never the steps between.
+2. Begin while he is still coming down.
+3. Tiles outside the picture, behind a hill, or where the change is under one cell: at once.
+4. Tiles he sees grow in: at most a quarter of a unit sheet a second, water and green with them. Under a tenth of a sheet: wait until he looks away.
+5. The ground 16 places round where he stands doesn't move while he stands still. The camera's height goes with what is shown.
+6. Nothing is let in within 32 places of a hand that pours.
+The numbers are starting points, to be judged in the film.
+**One claim more:** he stands still over land whose end state differs by two sheets: from one picture to the next no height moves by more than the speed in 4, and none within 16 places of him. (Plant: let in all at once.)
