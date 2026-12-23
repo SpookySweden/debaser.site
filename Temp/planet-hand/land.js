@@ -26,13 +26,13 @@ function makeLand(N, seed) {
 
   /* ---- the sky gives back what it took, more of it on high ground ---- */
   function skyRain() {
-    const all = Math.floor(L.sky / 2000);
+    const all = Math.floor(L.sky / 1200);
     const drops = 48, each = Math.floor(all / drops);
     if (each < 1) return;
     for (let k = 0; k < drops; k += 1) {
       let i = hash(L.t, k, 11) % n;
       for (let m = 0; m < 2; m += 1) { const j = hash(L.t, k, 12 + m) % n; if (G[j] > G[i]) i = j; }
-      if (heat(i) < 0) ice[i] += each; else { water[i] += each; if (fire[i]) { fire[i] = 0; } }
+      if (heat(i) < 0) { if (ice[i] > 1400) continue; ice[i] += each; } else { water[i] += each; if (fire[i]) { fire[i] = 0; } }
       L.sky -= each;
     }
   }
@@ -130,13 +130,17 @@ function makeLand(N, seed) {
       if (mud && touched[a] && m > 8) L.met |= MEET.MUD;
       soil[a] -= m; soil[b] += m; G[a] -= m; G[b] += m;
       if (green[a] > 40) green[a] -= 20;
-    } else if (d > 2700) {
-      const m = (d - 2700) >> 4; if (m === 0 || m > rock[a]) return;
+    } else if (d > 1500) {
+      const m = (d - 1500) >> 4; if (m === 0 || m > rock[a]) return;
       rock[a] -= m; soil[b] += m; G[a] -= m; G[b] += m;
     }
   }
   function slide() {
-    const way = L.t & 3;
+    // Deep snow creeps downhill as ice, and melts where it comes out of the cold.
+    if ((L.t & 3) === 0) { const down = L.t & 4 ? 1 : N; for (let i = 0; i < n - N; i += 1) { if ((ice[i] | ice[i + down]) === 0 || (down === 1 && i % N === N - 1)) continue; const d = G[i] + ice[i] - G[i + down] - ice[i + down], a = d > 0 ? i : i + down, b = d > 0 ? i + down : i, far = d > 0 ? d : -d; if (far < 60 || ice[a] < 240) continue; const m = Math.min((far - 40) >> 3, (ice[a] - 200) >> 2); if (m > 0) { ice[a] -= m; ice[b] += m; } } }
+    slideWay(L.t & 3); slideWay((L.t + 1) & 3);
+  }
+  function slideWay(way) {
     if (way === 0) { for (let y = 0; y < N; y += 1) { const o = y * N; for (let i = o; i < o + N - 1; i += 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
     else if (way === 1) { for (let i = 0; i < n - N; i += 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N); } }
     else if (way === 2) { for (let y = N - 1; y >= 0; y -= 1) { const o = y * N; for (let i = o + N - 2; i >= o; i -= 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
@@ -197,7 +201,7 @@ function makeLand(N, seed) {
       fire[i] = f - 1;
       const x = i % N, r = hash(i, L.t, 21);
       const d = r & 3, j = d === 0 ? (x < N - 1 ? i + 1 : -1) : d === 1 ? (x > 0 ? i - 1 : -1) : d === 2 ? (i < n - N ? i + N : -1) : i - N;
-      if (j >= 0 && fire[j] === 0 && green[j] > 140 && water[j] < 60 && ((r >>> 4) & 1023) < green[j] - (damp[j] >> 1)) fire[j] = 60;
+      if (j >= 0 && fire[j] === 0 && green[j] > 140 && water[j] < 60 && ((r >>> 4) & 1023) < green[j] - damp[j] + 60) fire[j] = 60;
     }
     L.fireOn = on;
   }
@@ -296,10 +300,10 @@ function makeLand(N, seed) {
         if (!take) { const m = dose(46); water[i] += m; put.water += m; if (fire[i] && full > 20) { fire[i] = 0; L.met |= MEET.QUENCH; } }
         else { let m = Math.min(water[i], dose(220)); water[i] -= m; put.water -= m; m = Math.min(ice[i], dose(120)); ice[i] -= m; put.water -= m; }
       } else if (what === 'sand') {
-        if (!take) { const m = dose(64); sand[i] += m; G[i] += m; put.sand += m; if (green[i] && sand[i] > 300) green[i] = 0; }
+        if (!take) { const m = dose(40); sand[i] += m; G[i] += m; put.sand += m; if (green[i] && sand[i] > 300) green[i] = 0; }
         else { const m = Math.min(sand[i], dose(110)); sand[i] -= m; G[i] -= m; put.sand -= m; }
       } else if (what === 'raise') {
-        const m = (dose(74) * crag[i]) >> 8; if (rock[i] < 60000) { rock[i] += m; G[i] += m; put.earth += m; }
+        const m = (((dose(62) * crag[i]) >> 8) * (full + 60)) >> 8; if (rock[i] < 60000) { rock[i] += m; G[i] += m; put.earth += m; }
       } else if (what === 'lower') {
         let m = dose(90);
         let a = Math.min(m, sand[i]); sand[i] -= a; G[i] -= a; put.sand -= a; m -= a;
@@ -347,6 +351,7 @@ function makeLand(N, seed) {
       if (lava[i] > 30) k = lava[i] > 260 ? 10 : 11;
       else if (fire[i]) k = 14;
       else if (soft[i] > 70) k = 9;
+      else if (warm[i] < -140 && heat(i) < 0) k = 17;
       else {
         const g = calmG[i];
         if (g > 90) { const T = heat(i); k = water[i] > 60 || damp[i] > 960 ? 8 : g > 560 ? (T < 100 ? 7 : 6) : g > 280 ? 5 : 4; }

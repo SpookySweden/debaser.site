@@ -3,7 +3,7 @@ function makeEye(N) {
   const SHEET = 2, TALL = 1.9, BASE = -4; // unit sheets to one drawn sheet; cells a unit sheet is tall; how deep the block goes, in unit sheets
   const E = { W: 0, Hh: 0, turn: 4.05, dist: 1130, tip: 0.7, tx: N / 2, ty: N / 2, tz: 4, px: null };
   // Inks: rock, soil, sand, wet earth, dry grass, grass, wood, needle wood, reed, ice, lava, crusted lava, new stone, ash, fire, wet sand, glass
-  const INK = [[176, 140, 124], [150, 106, 78], [222, 186, 128], [104, 72, 58], [170, 176, 84], [122, 170, 62], [54, 122, 48], [44, 98, 78], [64, 146, 104], [222, 236, 248], [255, 150, 20], [196, 52, 20], [74, 62, 76], [70, 62, 62], [255, 206, 40], [186, 146, 96], [150, 214, 196]];
+  const INK = [[176, 140, 124], [150, 106, 78], [222, 186, 128], [104, 72, 58], [170, 176, 84], [122, 170, 62], [54, 122, 48], [44, 98, 78], [64, 146, 104], [222, 236, 248], [255, 150, 20], [196, 52, 20], [74, 62, 76], [70, 62, 62], [255, 206, 40], [186, 146, 96], [150, 214, 196], [184, 196, 206]];
   const KIN = INK.length, QS = 40;
   const pack = (r, g, b) => (255 << 24) | (Math.max(0, Math.min(255, b)) << 16) | (Math.max(0, Math.min(255, g)) << 8) | Math.max(0, Math.min(255, r));
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -41,7 +41,7 @@ function makeEye(N) {
     if (Math.abs(dy) > 1e-9) { const p = (lo - E.cy) / dy, q = (hi - E.cy) / dy; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); } else if (E.cy < lo || E.cy > hi) return null;
     return b > a ? [a, b] : null;
   };
-  const THIN = 0.055;
+  const THIN = 0.045;
 
   /** One column. With `want` >= 0 nothing is drawn: it returns the place seen at that height of the screen. */
   function column(sx, H, W, K, D, F, rim, want) {

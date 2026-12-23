@@ -38,6 +38,11 @@ if (part.startsWith('laws')) {
   { const L = flat(); for (let k = 0; k < 30; k += 1) L.act('lava', 64, 64, 8); for (let k = 0; k < 4000; k += 1) L.step(); let hot = 0; for (const v of L.lava) hot += v; is(hot === 0, `lava ends as rock: ${hot} still runs`); }
   { const L = flat(); for (let k = 0; k < 20; k += 1) L.act('rain', 64, 64, 12); for (let k = 0; k < 100; k += 1) L.step(); for (let k = 0; k < 30; k += 1) { L.act('frost', 64, 64, 40); L.step(); } let ice = 0; for (const v of L.ice) ice += v; for (let k = 0; k < 6000; k += 1) L.step(); let late = 0; for (const v of L.ice) late += v; is(ice > 1000 && late < ice / 4, `frost locks water (${Math.round(ice / 1024)}) and lets it go (${Math.round(late / 1024)})`); }
 }
+if (part === 'old') {
+  const L = born(), wet = () => { let w = 0, i2 = 0; for (let i = 0; i < N * N; i += 1) { if (L.water[i] > 300) w += 1; i2 += L.ice[i]; } return [w, Math.round(i2 / 1024)]; };
+  for (let k = 0; k < 900; k += 1) L.step(); const [w0, i0] = wet(); for (let k = 0; k < 14000; k += 1) L.step(); const [w1, i1] = wet();
+  is(w1 > w0 * 0.6 && w1 < w0 * 1.8, `after 14,000 steps there is still a sea: ${w1} places under water, ${w0} at first; ice ${i0} to ${i1}, the sky ${Math.round(L.sky / 1024)}`);
+}
 if (part === 'time') {
   const t0 = process.hrtime.bigint(); const L = born(); const ms = (a) => Number(process.hrtime.bigint() - a) / 1e6;
   console.log(`     growing the land: ${ms(t0).toFixed(0)} ms`);
