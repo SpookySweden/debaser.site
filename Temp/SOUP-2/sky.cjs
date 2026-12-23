@@ -29,6 +29,8 @@ function start(on, over = {}) {
   const e = engine(planted(opt('plant')));
   const { SOUP } = e.lib('cyclical/soup.ts');
   SOUP.on = on;
+  // (`--stretch 1`: space standing still, to see what its stretching adds.)
+  if (opt('stretch') !== null) e.lib('cyclical/clearing.ts').CLEARING.stretch = Number(opt('stretch'));
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
   const ground = e.lib('theme.ts').themeGround('signal', true);
   const values = { ...e.values(), ...over };

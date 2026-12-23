@@ -1,9 +1,9 @@
 import { dye, mix, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
-import { drawClearing, makeClearing, webAt, type Clearing } from './clearing';
+import { drawClearing, makeClearing, stretchAt, webAt, type Clearing } from './clearing';
 import { fft2 } from './fft';
-import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, SW, TAU, through, wrap, type SoupView } from './soup-grid';
+import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, SW, TAU, through, wrap, type SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light, which
@@ -351,7 +351,7 @@ function heat(palette: Palette, c: number): [number, number, number] {
   return [0, 1, 2].map((n) => mix(stops[k][n], stops[k + 1][n], c - k)) as [number, number, number];
 }
 
-const rows = Array.from({ length: 7 }, () => new Float32Array(0));
+const rows = Array.from({ length: 8 }, () => new Float32Array(0));
 
 const SINES = Float32Array.from({ length: 1280 }, (_, k) => Math.sin((TAU * k) / 1024));
 /** An arrow's way as a turn, 0 to 1 (to a five-hundredth: a fraction of one step of the spectrum). */
@@ -521,7 +521,6 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         }
       }
       if (!sounding) for (let i = 0; i < SIZE; i += 1) web[i] = 0.1 + 0.8 * beads[i];
-      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.47) * fades;
     }
   }
 
@@ -536,13 +535,28 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   if (rows[0].length !== w) for (let k = 0; k < rows.length; k += 1) rows[k] = new Float32Array(w);
   const joined = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.005;
   const hued = loosening || opaline > 0;
-  const [tones, reached, lights, pales, golds, wx, wy] = rows;
+  const [tones, reached, lights, pales, golds, wx, wy, bead1] = rows;
+  // (What sound does stands closer together until it has all been stretched to where the web is, `clearing.ts`; the colours and the beads have no such place to come to.)
+  const closer: SoupView = 'eye' in view || !sounding ? view : { ...view, s: view.s * stretchAt(0) };
+  const fading = sounding && bubbling > 0 ? 1 - through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]) : 0;
+  look(1);
+  aim(closer, w, h);
+  look(0);
   aim(view, w, h);
   const [bound, coloured] = [!loosening && !joined, opaline > 0];
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
       aimRow(view, y);
-      if (bubbling > 0) rowOf(web, tones);
+      if (bubbling > 0) {
+        look(1);
+        aimRow(closer, y);
+        rowOf(web, tones);
+        look(0);
+      }
+      if (fading > 0) {
+        rowOf(soup.beads, bead1);
+        for (let x = 0; x < w; x += 1) tones[x] += (bead1[x] * 0.8 - 0.47) * fading;
+      }
       if (loosening) {
         rowOf(comes, reached);
         rowOf(field, lights);

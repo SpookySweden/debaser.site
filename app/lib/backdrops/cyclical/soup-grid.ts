@@ -86,14 +86,22 @@ export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(
 type Roughly = { readonly rough?: boolean };
 export type FlatView = Roughly & { readonly s: number; readonly cx: number; readonly cy: number };
 /** From inside, at the place `cx`, `cy` of the map: the whole of it lies round you twice over (once, its bubbles would each be a hand across), by the way you look. */
-export type RoundView = Roughly & { readonly cx: number; readonly cy: number; readonly eye: { readonly focal: number; readonly fx: number; readonly fy: number; readonly fz: number; readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number } };
+export type RoundView = Roughly & { /** How many times over it lies round you, twice a turn (halves alone join up). */ readonly turns?: number; readonly cx: number; readonly cy: number; readonly eye: { readonly focal: number; readonly fx: number; readonly fy: number; readonly fz: number; readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number } };
 export type SoupView = FlatView | RoundView;
 
 /** Which squares the cells of a row lie between, and how far along. */
 type Spots = { a: Int32Array; b: Int32Array; t: Float32Array; ra: Int32Array; rb: Int32Array; ty: Float32Array };
 const newSpots = (w: number): Spots => ({ a: new Int32Array(w), b: new Int32Array(w), t: new Float32Array(w), ra: new Int32Array(w), rb: new Int32Array(w), ty: new Float32Array(w) });
 /** `band`, `cap`: from inside, by turn and height, and straight over the pole, where turns run together; `much`: how much of the second each cell takes. */
-let aims = { flat: true, capped: false, w: 0, h: 0, band: newSpots(0), cap: newSpots(0), much: new Float32Array(0) };
+const newAims = (w: number) => ({ flat: true, capped: false, w, h: 0, band: newSpots(w), cap: newSpots(w), much: new Float32Array(w) });
+/** Two looks at once can be aimed: the one after `look(n)`. */
+const looks = [newAims(0), newAims(0)];
+let looking = 0;
+let aims = looks[0];
+export function look(n: 0 | 1): void {
+  looking = n;
+  aims = looks[n];
+}
 /** From inside: squares a radian, both ways; from how high (the sine) the poles' own lie takes over, and by where it has. */
 const ROUND = (2 * SW) / TAU;
 const CAPS = [0.62, 0.86] as const;
@@ -103,7 +111,7 @@ const EVERY = 8;
 
 /** Says which picture the rows after it are of. */
 export function aim(view: SoupView, w: number, h: number): void {
-  if (aims.w !== w) aims = { ...aims, band: newSpots(w), cap: newSpots(w), much: new Float32Array(w) };
+  if (aims.w !== w) aims = looks[looking] = newAims(w);
   Object.assign(aims, { w, h, flat: !('eye' in view) });
   if ('eye' in view) return;
   const { a, b, t } = aims.band;
@@ -129,6 +137,7 @@ export function aimRow(view: SoupView, y: number): void {
     return;
   }
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = view.eye;
+  const round = ROUND * (view.turns ?? 1);
   const [fromX, fromY] = [view.cx * SW - 0.5, view.cy * 2 * SH - 0.5];
   const up = (h / 2 - y - 0.5) / focal;
   aims.capped = false;
@@ -138,11 +147,11 @@ export function aimRow(view: SoupView, y: number): void {
     const [dx, dy, dz] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
     const flat = Math.hypot(dx, dz);
     const tall = Math.atan2(dy, flat);
-    const x = fromX + Math.atan2(dx, dz) * ROUND;
-    const gx = from < 0 ? x : wasX + wrap(x - wasX, SW * 2);
-    const gy = fromY - tall * ROUND;
+    const x = fromX + Math.atan2(dx, dz) * round;
+    const gx = from < 0 ? x : wasX + wrap(x - wasX, SW * 2 * (view.turns ?? 1));
+    const gy = fromY - tall * round;
     // (Over a pole: as far from its middle as it is from straight up. The two poles look at two places.)
-    const out = ((Math.PI / 2 - Math.abs(tall)) * ROUND) / (flat + 1e-9);
+    const out = ((Math.PI / 2 - Math.abs(tall)) * round) / (flat + 1e-9);
     const px = fromX + dx * out + (dy < 0 ? SW / 2 : 0);
     const py = fromY + dz * out;
     const m = ease(clamp01((Math.abs(Math.sin(tall)) - CAPS[0]) / (CAPS[1] - CAPS[0])));
@@ -187,6 +196,16 @@ export function rowOf(field: Float32Array, out: Float32Array, every = 1): void {
   }
   for (let x = 0; x < w; x += every) out[x] = between(field, band, x);
   if (capped) for (let x = 0; x < w; x += every) if (much[x] > 0) out[x] += (between(field, cap, x) - out[x]) * much[x];
+}
+/** Which way a field rises along that row, a cell each (over two squares; the map alone). */
+export function slopesOf(field: Float32Array, across: Float32Array, down: Float32Array): void {
+  const { a, ra, rb } = aims.band;
+  const [up, low] = [(ra[0] - SW + SIZE) % SIZE, (rb[0] + SW) % SIZE];
+  for (let x = 0; x < aims.w; x += 1) {
+    const g = a[x];
+    across[x] = (field[ra[0] + ((g + 2) & (SW - 1))] - field[ra[0] + ((g - 2) & (SW - 1))]) / 4;
+    down[x] = (field[low + g] - field[up + g]) / 3;
+  }
 }
 /** How many cells wide a square is seen. */
 export const cellsOf = (view: SoupView): number => ('eye' in view ? view.eye.focal / ROUND : view.s / SW);
