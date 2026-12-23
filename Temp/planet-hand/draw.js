@@ -42,15 +42,6 @@ function makeEye(N) {
     return b > a ? [a, b] : null;
   };
   const THIN = 0.045;
-  /** Which tone a cut wall wears: what most of the ground round it is, and which way most of it faces. One column by itself never decides, so no thin stripes. */
-  const vote = new Int32Array(9);
-  const wallOf = (K, F, i) => {
-    const x = i % N, y = (i / N) | 0; let lit = 0, m = 0;
-    for (let b = -4; b <= 4; b += 4) for (let a = -4; a <= 4; a += 4) { const X = x + a < 0 ? 0 : x + a >= N ? N - 1 : x + a, Y = y + b < 0 ? 0 : y + b >= N ? N - 1 : y + b, k = Y * N + X; vote[m] = K[k]; lit += F[k]; m += 1; }
-    let best = K[i], most = 0;
-    for (let p = 0; p < 9; p += 1) { let c = 0; for (let q = 0; q < 9; q += 1) if (vote[q] === vote[p]) c += 1; if (c > most || (c === most && vote[p] < best)) { most = c; best = vote[p]; } }
-    return best * 2 + (lit > 4 ? 1 : 0);
-  };
 
   /** One column. With `want` >= 0 nothing is drawn: it returns the place seen at that height of the screen. */
   function column(sx, H, W, K, D, F, rim, want) {
@@ -86,10 +77,17 @@ function makeEye(N) {
     }
     let was = -99, wasWet = false, wasTone = 0, drew = false;
     { const h = read(H), w = read(W); was = w > THIN ? h + w : Math.ceil(h / SHEET) * SHEET; }
+    let from = t;
+    /** What stands at `at` along this column: the sheet's number, or -9 for water. */
+    const levelAt = (at) => { X = E.cx + dx * at; Y = E.cy + dy * at; return read(W) > THIN ? -9 : Math.ceil(read(H) / SHEET); };
+    let level = levelAt(t);
     while (t < end) {
       // A step is as long as the picture can show.
       const step = Math.max(0.4, Math.min(1, (t * t * 0.9) / (cz * f)));
-      t += step; if (t > end) t = end;
+      from = t; t += step; if (t > end) t = end;
+      // An edge is found where it is, not where the step happened to fall: else it jumps to and fro as the view turns.
+      const now = levelAt(t);
+      if (now !== level) { let lo = from, hi = t; for (let k = 0; k < 4; k += 1) { const mid = (lo + hi) / 2; if (levelAt(mid) === level) lo = mid; else hi = mid; } t = hi; level = levelAt(t); }
       X = E.cx + dx * t; Y = E.cy + dy * t;
       const i = X | 0, j = Y | 0, a = X - i, b = Y - j, k = j * N + i;
       const h00 = H[k], h10 = H[k + 1], h01 = H[k + N], h11 = H[k + N + 1];
@@ -108,7 +106,7 @@ function makeEye(N) {
         if (want >= 0) { if (want >= y0) return near; low = y0; }
         else {
           if (lv > was + 0.3) {
-            const v = wet ? 0 : wallOf(K, F, near);
+            const v = F[near]; // (its kind and whether it is lit, read broad: see `walls` in land.js)
             wall = wet ? SEAT[2] : TONE[((v >> 1) * QS + q) * 6 + (v & 1 ? (shade ? 4 : 2) : 3)];
             let y1 = Math.ceil(yh + ((cz - was * TALL) * f) / t); if (y1 > low) y1 = low;
             for (let y = y0; y < y1; y += 1) px[y * SW + sx] = wall;

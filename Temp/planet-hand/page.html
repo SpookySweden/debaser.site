@@ -164,13 +164,13 @@ side('land');
 HANDS.forEach(([id, word], i) => { const b = document.createElement('button'); b.dataset.id = id; b.innerHTML = `${word}<small>${i + 1}</small>`; b.onclick = () => { S.hand = id; press(); }; $('hands').append(b); });
 TIMES.forEach(([id, word]) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = word; b.onclick = () => { S.time = id; press(); }; $('times').append(b); });
 const wider = (by) => { S.r = Math.max(2, Math.min(48, S.r + by)); press(); };
-const nearer = (k) => { eye.dist = Math.max(230, Math.min(1300, eye.dist * k)); };
+const nearer = (k) => { eye.dist = Math.max(230, Math.min(1500, eye.dist * k)); };
 const turn = (a) => { S.turnTo = (S.turnTo ?? eye.turn) + a; };
 $('less').onclick = () => wider(-3); $('more').onclick = () => wider(3);
 $('give').onclick = () => { S.take = !S.take; press(); };
 $('back').onclick = () => { worker.postMessage({ kind: 'back' }); say('ONE STROKE TAKEN BACK', 1800); };
 $('new').onclick = () => { seed += 1; begin(); };
-$('tl').onclick = () => turn(Math.PI / 4); $('zi').onclick = () => nearer(0.82); $('zo').onclick = () => nearer(1.22);
+$('tl').onclick = () => turn(Math.PI / 4); $('zi').onclick = () => nearer(0.82); $('zo').onclick = () => nearer(1 / 0.82);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = '12345678'.indexOf(k);

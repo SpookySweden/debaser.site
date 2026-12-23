@@ -340,7 +340,9 @@ function makeLand(N, seed) {
   L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 
   /* ---- what the eye is given: heights in unit sheets, water made calm, one kind a place, shade ---- */
-  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n);
+  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n), broad = new Float32Array(n), wallMap = new Uint8Array(n), wetOn = new Uint8Array(n);
+  const box = (src, r, to) => { const k = 1 / ((2 * r + 1) * (2 * r + 1)); for (let y = 0; y < N; y += 1) { const o = y * N; let s = src[o] * r; for (let x = 0; x < r; x += 1) s += src[o + x]; for (let x = 0; x < N; x += 1) { s += src[o + (x + r < N ? x + r : N - 1)]; row[o + x] = s; s -= src[o + (x - r > 0 ? x - r : 0)]; } } for (let x = 0; x < N; x += 1) { let s = row[x] * r; for (let y = 0; y < r; y += 1) s += row[y * N + x]; for (let y = 0; y < N; y += 1) { s += row[(y + r < N ? y + r : N - 1) * N + x]; to[y * N + x] = s * k; s -= row[(y - r > 0 ? y - r : 0) * N + x]; } } };
+  let shows = 0; const wallH = new Float32Array(n), wallS = new Float32Array(n), wallE = new Float32Array(n), wallI = new Float32Array(n);
   let first = true;
   L.steam = steam;
   L.show = (H, W, K, D, F, rim, sun) => {
@@ -349,6 +351,8 @@ function makeLand(N, seed) {
     first = false;
     for (let y = 0; y < N; y += 1) { const o = y * N; for (let x = 0; x < N; x += 1) { const i = o + x; row[i] = (calm[x > 0 ? i - 1 : i] + 2 * calm[i] + calm[x < N - 1 ? i + 1 : i]) / 4; } }
     for (let i = 0; i < n; i += 1) W[i] = ((i >= N ? row[i - N] : row[i]) + 2 * row[i] + (i < n - N ? row[i + N] : row[i])) / 4 / U;
+    // A trickle that is just there or just not does not blink: it comes at one depth and goes at a lesser one.
+    for (let i = 0; i < n; i += 1) { const w = W[i]; if (w > 0.055) wetOn[i] = 1; else if (w < 0.03) wetOn[i] = 0; if (wetOn[i]) { if (w < 0.05) W[i] = 0.05; } else if (w > 0.038) W[i] = 0.038; }
     // Snow lies in sheets, not in grains: read over the places round it.
     for (let y = 0; y < N; y += 1) { const o = y * N; let s = 0; for (let x = -2; x < N; x += 1) { if (x + 2 < N) s += calmI[o + x + 2]; if (x >= 3) s -= calmI[o + x - 3]; if (x >= 0) row[o + x] = s; } }
     for (let x = 0; x < N; x += 1) { let s = 0; for (let y = -2; y < N; y += 1) { if (y + 2 < N) s += row[(y + 2) * N + x]; if (y >= 3) s -= row[(y - 3) * N + x]; if (y >= 0) soft[y * N + x] = s / 25; } }
@@ -371,8 +375,14 @@ function makeLand(N, seed) {
       row[i] = k;
     }
     for (let i = 0; i < n; i += 1) { const k = row[i], x = i % N; K[i] = k; if (x > 0 && x < N - 1 && i >= N && i < n - N) { const a = row[i - 1], b = row[i + 1], c = row[i - N], d = row[i + N]; if ((a === k) + (b === k) + (c === k) + (d === k) < 2 && k !== 14 && k !== 10) K[i] = a === b || a === c || a === d ? a : b === c || b === d ? b : c === d ? c : k; } }
-    // Which walls the light meets, read broad so that one wall has one tone.
-    for (let y = 0; y < N; y += 1) { const o = y * N, u = (y > 2 ? y - 3 : 0) * N, v = (y < N - 3 ? y + 3 : N - 1) * N; for (let x = 0; x < N; x += 1) { const l = x > 2 ? x - 3 : 0, r = x < N - 3 ? x + 3 : N - 1; F[o + x] = (H[o + r] - H[o + l]) + (H[v + x] - H[u + x]) * 0.45 > 0 ? 1 : 0; } }
+    // THE WALLS: which tone a cut face wears, read over nine places and seen to every eighth picture, so that one wall has one tone and no thin stripes.
+    if (shows % 8 === 0) {
+      box(H, 4, wallH); box(calmG, 4, broad); box(sand, 4, wallS); box(soil, 4, wallE); box(calmI, 4, wallI);
+      for (let y = 0; y < N; y += 1) { const o = y * N, u = (y > 3 ? y - 4 : 0) * N, v = (y < N - 4 ? y + 4 : N - 1) * N; for (let x = 0; x < N; x += 1) { const i = o + x, l = x > 3 ? x - 4 : 0, r = x < N - 4 ? x + 4 : N - 1; const g = broad[i]; const k = wallI[i] > 90 ? 9 : g > 520 ? (heat(i) < 100 ? 7 : 6) : g > 240 ? 5 : g > 110 ? 4 : wallS[i] > 260 ? 2 : wallE[i] > 90 ? 1 : 0; wallMap[i] = k * 2 + ((wallH[o + r] - wallH[o + l]) + (wallH[v + x] - wallH[u + x]) * 0.45 > 0 ? 1 : 0); } }
+    }
+    shows += 1;
+    F.set(wallMap);
+    for (let i = 0; i < n; i += 1) { const k = K[i]; if (k === 10 || k === 11 || k === 12 || k === 13 || k === 14 || k === 16 || k === 17) F[i] = k * 2 + (F[i] & 1); }
     // Shade: the height of the shadow over each place, handed on from the place nearer the sun. sun = [step x, sideways share, drop a cell]
     const [sx, share, drop] = sun;
     for (let q = 0; q < N; q += 1) {
