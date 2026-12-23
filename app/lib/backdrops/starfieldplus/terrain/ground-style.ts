@@ -49,6 +49,15 @@ export type Look = {
   /** Once a picture, before any cell. */
   begin?: () => void;
   ink: (c: Cell) => number;
+  /**
+   * The sun as it truly stands: its shadows as long as its height makes them over the drawn heights, none once it is down, and the look lights the ground
+   * by the hour itself (no line into night of the bench's).
+   */
+  trueSun?: boolean;
+  /** Moves a point a little along the ground before anything is read there, the same everywhere (so a shore wanders). In place. */
+  bend?: (q: Float64Array) => void;
+  /** Crumbs smaller than this many cells take the ink round them. */
+  tidy?: number;
   /** How much the far ground goes off into the air (1 as the bench has it). */
   haze?: number;
 };
@@ -380,7 +389,8 @@ const cell: Cell = { x: 0, y: 0, i: 0, q: new Float64Array(3), face: 0, a: 0, b:
 const MOST = 1.5;
 
 /** Draws the ground again in a look, over a picture globe.ts has made. Returns what the meter needs: where each cell lies. */
-export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number, H: number): typeof P {
+export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number, H: number, again = 0): typeof P {
+  const before = look.trueSun === true ? pixels.slice() : null;
   S.wt = v.wt;
   S.w = v.w;
   S.pal = v.pal;
@@ -596,6 +606,14 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       c.face = FA[0];
       c.a = FA[1];
       c.b = FA[2];
+      if (look.bend !== undefined) {
+        Q2.set(q);
+        look.bend(Q2);
+        faceOf(Q2[0], Q2[1], Q2[2]);
+        c.face = FA[0];
+        c.a = FA[1];
+        c.b = FA[2];
+      }
       readOn(c.face, c.a, c.b, c.fp * 1.15);
       c.h = R.h;
       c.s[0] = R.sx;
@@ -626,25 +644,26 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       c.lit = gs / Math.sqrt(1 + gl * gl * 0.9);
       // Shadows: a walk toward the light over the drawn heights.
       c.dark = 0;
-      const climb = (Math.max(0.12, (c.mu / flat) * rake) / tall) / long;
-      if (c.mu > 0.02) {
+      const real = look.trueSun === true;
+      const climb = real ? c.mu / flat / tall : (Math.max(0.12, (c.mu / flat) * rake) / tall) / long;
+      if (c.mu > (real ? 0.004 : 0.02)) {
         let far = c.fp * 1.6;
-        for (let n = 0; n < 15; n += 1) {
+        for (let n = 0; n < (real ? 28 : 15); n += 1) {
           Q2[0] = q[0] + s1 * far;
           Q2[1] = q[1] + s2 * far;
           Q2[2] = q[2] + s3 * far;
           const want = c.top + far * climb + c.fp * 0.35 / tall;
           if (want > MOST) break;
-          if (shape(Q2, Math.max(c.fp, far * 0.07)) > want) {
+          if (shape(Q2, Math.max(c.fp, far * (real ? 0.035 : 0.07))) > want) {
             c.dark = 1;
             break;
           }
-          far *= 1.42;
+          far *= real ? 1.32 : 1.42;
         }
       }
       let ink = look.ink(c);
       // The line into night, in flat steps.
-      if (c.mu < 0.3) {
+      if (c.mu < 0.3 && !real) {
         const day = steps(smooth(-0.12, 0.3, c.mu), 7);
         ink = mix(shade(ink, 0.1), ink, day);
       }
@@ -657,6 +676,43 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       pixels[i] = ink;
     }
   }
+  // (A shadow is looked for over land the picture itself doesn't show: baked now, and drawn again with it.)
+  if (before !== null && v.wt.wanted.length > 0 && again < 2) {
+    bakeSome(v.wt, v.clock, 1e9, () => 0, v.frame);
+    pixels.set(before);
+    return restyle(look, v, pixels, W, H, again + 1);
+  }
+  if (look.tidy !== undefined) tidy(pixels, W, H, look.tidy);
   return P;
+}
+/** Every piece of one ink smaller than `least` cells takes the ink most of its neighbours have: nothing on the ground is too small to point at. */
+function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
+  const seen = new Uint8Array(W * H);
+  const piece: number[] = [];
+  for (let from = 0; from < W * H; from += 1) {
+    if (seen[from] === 1 || Number.isNaN(P.t[from])) continue;
+    const ink = pixels[from];
+    piece.length = 0;
+    piece.push(from);
+    seen[from] = 1;
+    const round = new Map<number, number>();
+    for (let n = 0; n < piece.length; n += 1) {
+      const i = piece[n];
+      const x = i % W;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+        if (j < 0 || j >= W * H || Number.isNaN(P.t[j])) continue;
+        if (pixels[j] !== ink) round.set(pixels[j], (round.get(pixels[j]) ?? 0) + 1);
+        else if (seen[j] === 0) {
+          seen[j] = 1;
+          piece.push(j);
+        }
+      }
+    }
+    if (piece.length >= least) continue;
+    let best = ink;
+    let most = 0;
+    for (const [other, count] of round) if (count > most) [best, most] = [other, count];
+    for (const i of piece) pixels[i] = best;
+  }
 }
 export { BIOME };

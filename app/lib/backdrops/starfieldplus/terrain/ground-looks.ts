@@ -851,4 +851,147 @@ const cross: Look = {
   },
 };
 
-export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross];
+/* ------------------------------------------------------------------ 14 to 17. PAPER, after Luke chose it */
+
+/**
+ * PAPER LAND + LONG SHADOWS (Luke, 2026-12-23: "for the terrain, paper is in a great direction, since its readable and from afar it even feels map like, its
+ * just missing something"; "i like long shadows, keep working on strata im not sure about it yet"). A sheet for every SHEET of height; sheets join two by
+ * two where they would stand closer than can be read; a wall is a wall and not a line; water lies half a sheet down in the land; the light is the hour's.
+ */
+const TALL = 1.5;
+/** A shore made to wander: the land read a little to one side, up to a few hundred metres, the same for its heights and its water. */
+const wander = (q: Float64Array): void => {
+  const x = (noiseAt(q, 260, 3.1) - 0.5) * 0.0026;
+  const y = (noiseAt(q, 260, 13.9) - 0.5) * 0.0026;
+  const z = (noiseAt(q, 260, 29.3) - 0.5) * 0.0026;
+  q[0] += x;
+  q[1] += y;
+  q[2] += z;
+  const l = Math.hypot(q[0], q[1], q[2]);
+  q[0] /= l;
+  q[1] /= l;
+  q[2] /= l;
+};
+const BENT = new Float64Array(3);
+/** What the last sheeted height was made of: how many times the sheets have joined, how far into the next joining, how wet, the broad slope. */
+const PAPER = { level: 0, next: 0, wet: 0, slope: 0, h: 0 };
+/** `h` laid in sheets `by` thick, each lying half way between its edges. */
+const laid = (h: number, by: number): number => (tier(h / by + 0.5, 0.03) - 0.5) * by;
+const sheetShape = (q: Float64Array, fp: number): number => {
+  BENT.set(q);
+  wander(BENT);
+  faceOf(BENT[0], BENT[1], BENT[2]);
+  const [face, a, b] = FA;
+  // (Read smoother than the picture: no edge turns back on itself inside a few cells.)
+  const h = heightOn(face, a, b, Math.max(fp * 3.2, 2.2e-4));
+  readOn(face, a, b, Math.max(fp * 9, 1.4e-3));
+  const slope = Math.hypot(R.sx, R.sy, R.sz);
+  readOn(face, a, b, Math.max(fp * 2.6, 3e-4));
+  const wet = R.wet;
+  // Where sheets would stand under three cells apart, or (low down, seen from the side) their walls under three cells tall, two join into one.
+  const low = 1 - smooth(0.03, 0.2, S.out);
+  const need = Math.max((3 * slope * fp) / SHEET, ((3 * fp) / (SHEET * S.tall)) * low);
+  const level = Math.max(0, Math.log2(Math.max(1e-6, need)));
+  PAPER.level = Math.floor(level);
+  PAPER.next = smooth(0.5, 1, level - PAPER.level);
+  PAPER.wet = wet;
+  PAPER.slope = slope;
+  PAPER.h = h;
+  setPre(h / SHEET);
+  if (h <= 0) return 0;
+  const by = SHEET * 2 ** PAPER.level;
+  const one = laid(h, by);
+  const top = PAPER.next > 0 ? one + (laid(h, by * 2) - one) * PAPER.next : one;
+  // Water lies in the land, not on it: its bed cut half a sheet down.
+  return Math.max(0, top - SHEET * 0.5 * smooth(0.4, 0.6, wet));
+};
+/** The hour's light on a level sheet, a wall to the sun, a wall from it, and in shadow. */
+const GOLD = pixel(255, 186, 104);
+const VIOLET = pixel(58, 48, 118);
+function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Look {
+  // The beds: each laid down in its own time, from the world's own rock, sand and iron; none louder than the sheet it lies in.
+  const BED_INKS = 7;
+  const bedInk = (n: number, v: number): number => {
+    const roll = hash(((n % BED_INKS) + BED_INKS) % BED_INKS, 3, S.w.seed & 255);
+    return roll < 0.28 ? mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.5) : roll < 0.52 ? mix(tone(BIOME.SAND, v), white, 0.2) : roll < 0.76 ? tone(BIOME.ROCK, v - 0.4) : mix(tone(BIOME.SAND, v), tone(BIOME.RUST, v), 0.3);
+  };
+  return {
+    name,
+    law:
+      strata === 'none'
+        ? 'HEIGHT cuts the sheets, the SUN that is really there throws each one on the next'
+        : strata === 'edges'
+          ? 'as plain paper, but every sheet has its own bed\'s colour on its cut edge; the flats stay calm'
+          : strata === 'quiet'
+            ? 'every three sheets are one age, in one of three quiet tones'
+            : 'beds show only where the land is really cut: deep valleys and old ranges',
+    tall: TALL,
+    trueSun: true,
+    tidy: 10,
+    shape: sheetShape,
+    bend: wander,
+    ink: (c) => {
+      sheetShape(c.q, c.fp);
+      const { level, next, slope } = PAPER;
+      const mu = c.mu;
+      const day = smooth(0.05, 0.6, mu);
+      const up01 = smooth(-0.1, 0.06, mu);
+      /** `base` as the light finds it: `face` 0 level, 1 a wall to the sun, -1 a wall away from it. */
+      const under = (base: number, face: number, wet = false): number => {
+        let ink = base;
+        // (Water keeps its own blue at every hour: it gives back the sky, not the sun.)
+        if (wet) ink = shade(base, 0.86 + 0.14 * day);
+        else if (face > 0) ink = mix(mix(base, white, 0.56), GOLD, 0.5 * (1 - day));
+        else if (face < 0) ink = mix(shade(base, 0.62), VIOLET, 0.16 + 0.2 * (1 - day));
+        else ink = mix(shade(base, 0.8 + 0.2 * day), GOLD, 0.2 * (1 - day));
+        if (c.dark > 0 && face <= 0) {
+          // (As strong as the light it keeps off: faint as the sun goes into the haze, gone with it.)
+          const strong = smooth(0.004, 0.07, mu);
+          ink = mix(ink, mix(shade(ink, 0.6), VIOLET, 0.3 + 0.12 * (1 - day)), Math.round(strong * 8) / 8);
+        } else if (c.dark > 0) ink = mix(shade(base, 0.7), VIOLET, 0.3);
+        // Dusk: soft light from the whole sky, then none.
+        return up01 >= 1 ? ink : mix(mix(shade(ink, 0.12), VIOLET, 0.12), ink, Math.round(up01 * 16) / 16);
+      };
+      const wall = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall > 0.3;
+      if (PAPER.wet > 0.5 || c.pre <= 0) {
+        // The sea and the lakes are sheets too, going down: bands by depth, and by how far the shore is.
+        const near = shoreOf(c, 8);
+        const down = c.pre <= 0 && c.deep > 0.02 ? Math.min(4, 1 + Math.floor(c.deep / 0.11)) : near > 0.97 ? 1.6 : near > 0.8 ? 1 : 0;
+        const ink = mix(mix(tone(BIOME.SHELF, 3), white, 0.1), tone(BIOME.SEA, 1), (0.6 + down) / 4.6);
+        return under(ink, 0, true);
+      }
+      // Tones by height: low sheets full of colour, high ones pale. Every second one a little darker, while there is room to tell.
+      const by = SHEET * 2 ** level;
+      const n = Math.floor(PAPER.h / by);
+      const lie = (n + 0.5) * by;
+      const lie2 = (Math.floor(PAPER.h / (by * 2)) + 0.5) * by * 2;
+      const up = Math.min(1, Math.round(((lie + (lie2 - lie) * next) / (SHEET * 11)) * 22) / 22);
+      let base = mix(tone(c.kind, 1.7 + 1.9 * up), white, 0.03 + 0.38 * up * up);
+      const odd = (Math.floor(PAPER.h / by) & 1) * (1 - next) + (Math.floor(PAPER.h / (by * 2)) & 1) * next;
+      base = shade(base, 1 - 0.07 * Math.round(odd * 4) / 4);
+      let side = base;
+      const cut = smooth(4.5, 8, slope) > 0.5;
+      const sheet = Math.floor(c.met / SHEET + 0.5);
+      if (strata === 'edges') side = mix(base, bedInk(sheet, 2.3), 0.62);
+      else if (strata === 'quiet') {
+        // Three ages, three sheets each: a warm one, a cool one, and the ground's own.
+        const age = ((Math.floor((n * 2 ** level) / 3) % 3) + 3) % 3;
+        base = age === 1 ? mix(base, tone(BIOME.SAND, 3), 0.2) : age === 2 ? mix(base, tone(BIOME.ROCK, 2), 0.2) : base;
+        side = age === 1 ? mix(base, tone(BIOME.SAND, 2.6), 0.3) : age === 2 ? mix(base, tone(BIOME.ROCK, 1.8), 0.3) : base;
+      } else if (strata === 'cuts' && cut) {
+        // (Two beds to a wall where it is tall enough to hold them; the treads of a cut are bare rock.)
+        const thick = (SHEET * S.tall) / c.fp;
+        side = bedInk(thick > 12 ? Math.floor((c.met / SHEET + 0.5) * 2) : sheet * 2, 2.4);
+        base = mix(base, tone(BIOME.ROCK, 2.6), 0.22);
+      }
+      if (wall) return under(side, c.lit > 0 ? 1 : -1);
+      // From high up a sheet's edge is no wall to see: two cells of it, light toward the sun, dark away from it.
+      const wide = Math.max(1e-6, across(c.i, P.pre)) / 2 ** level;
+      const f = c.pre / 2 ** level - Math.floor(c.pre / 2 ** level);
+      if (c.fp > 7e-4 && next < 0.5 && wide < 0.2 && f / wide < 2.1) return under(mix(base, side, 0.7), c.lit > -0.04 ? 1 : -1);
+      return under(base, 0);
+    },
+  };
+}
+
+export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross, paperOf('PAPER + SHADOWS', 'none'), paperOf('STRATA A: CUT EDGES ONLY', 'edges'), paperOf('STRATA B: THREE QUIET TONES', 'quiet'), paperOf('STRATA C: ONLY WHERE THE LAND IS CUT', 'cuts')];
