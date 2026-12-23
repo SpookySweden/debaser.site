@@ -2838,6 +2838,183 @@ phases.pixel4 = async (page, shot) => {
   check('KEEP THIS SIZE at 2048, TILED on: fewer than 1 pen move in 3 takes longer than a frame', tiledRun.overFrame * 3 < tiledRun.moves, say(tiledRun));
 };
 
+// PIXEL TOOLS (docs/lanes/pixel-tools): OUTLINE, REPLACE COLOUR and HUE, LIGHTNESS by key and by mouse, and an Aseprite file opened, drawn
+// on, undone, saved and opened again.
+phases.pixeltools = async (page, shot) => {
+  console.log('Phase pixeltools: outline, replace colour, hue and lightness, Aseprite files');
+  await freshProject(page);
+  await page.evaluate(() => {
+    window.showSaveFilePicker = undefined;
+  });
+  await page.evaluate(() => window.__animate.newPixelProject('TOOLS', 32, 32));
+  await page.waitForFunction(() => window.__animate.isPixel && window.__animate.project.name === 'TOOLS', null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const at = (bytes, x, y) => (bytes[(y * 32 + x) * 4 + 3] === 0 ? null : `#${[0, 1, 2].map((i) => bytes[(y * 32 + x) * 4 + i].toString(16).padStart(2, '0')).join('')}`);
+  const solid = async () => alphaCount(await planeBytes(page)).solid;
+  const undo = async () => {
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(200);
+  };
+  const said = () => page.locator('[data-animate-notice]').textContent();
+
+  await page.keyboard.press('Shift+P');
+  await page.waitForTimeout(100);
+  check('OUTLINE on an empty drawing says so', /EMPTY/.test(await said()), await said());
+
+  await page.keyboard.press('u');
+  await penStroke(page, [[10.5, 10.5, 0.5], [20.5, 20.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const box = await solid();
+  check('a box to work on', box === 40, `${box}`);
+  await page.keyboard.press('Shift+P');
+  await page.waitForTimeout(200);
+  let bytes = await planeBytes(page);
+  check('SHIFT + P outlines it outside and in the hole', at(bytes, 9, 15) === '#000000' && at(bytes, 11, 15) === '#000000' && at(bytes, 9, 9) === null && (await solid()) === box + 44 + 32, `${await solid()}`);
+  await undo();
+  check('one UNDO takes the outline back', (await solid()) === box);
+  await menuItem(page, 'px.outline.corners');
+  await page.keyboard.press('Escape');
+  await menuItem(page, 'px.outline');
+  await page.waitForTimeout(200);
+  bytes = await planeBytes(page);
+  check('by mouse, with corners joined', at(bytes, 9, 9) === '#000000');
+  await undo();
+
+  // REPLACE COLOUR, by key, on every frame of the layer.
+  await page.evaluate(() => window.__animate.goToFrame(1));
+  await penStroke(page, [[2.5, 2.5, 0.5], [6.5, 6.5, 0.5]]);
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.__animate.goToFrame(0));
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Shift+C');
+  const replace = page.getByRole('dialog', { name: 'REPLACE COLOUR' });
+  await replace.waitFor();
+  await replace.locator('input[aria-label="FROM colour"]').fill('#000000');
+  await replace.locator('input[aria-label="TO colour"]').fill('#00ff00');
+  await replace.getByRole('button', { name: '[ EVERY FRAME OF THIS LAYER ]' }).click();
+  await shot('pixeltools-replace');
+  await replace.getByRole('button', { name: '[ REPLACE ]' }).click();
+  await page.waitForTimeout(300);
+  check('it says how many pixels changed', (await said()) === '56 PIXELS CHANGED ON 2 DRAWINGS', await said());
+  check('this frame is replaced', at(await planeBytes(page), 10, 10) === '#00ff00');
+  await page.evaluate(() => window.__animate.goToFrame(1));
+  await page.waitForTimeout(150);
+  check('and the other one', at(await planeBytes(page), 2, 2) === '#00ff00');
+  await undo();
+  await page.evaluate(() => window.__animate.goToFrame(1));
+  await page.waitForTimeout(150);
+  const second = at(await planeBytes(page), 2, 2);
+  await page.evaluate(() => window.__animate.goToFrame(0));
+  await page.waitForTimeout(150);
+  check('one UNDO takes both frames back', second === '#000000' && at(await planeBytes(page), 10, 10) === '#000000');
+  await menuItem(page, 'px.replace');
+  await replace.waitFor();
+  await page.keyboard.press('Escape');
+  check('ESC closes REPLACE COLOUR and changes nothing', (await replace.count()) === 0 && at(await planeBytes(page), 10, 10) === '#000000');
+
+  // HUE, LIGHTNESS: a red drawing, seen live, cancelled, then applied.
+  await page.keyboard.press('Shift+C');
+  await replace.locator('input[aria-label="FROM colour"]').fill('#000000');
+  await replace.locator('input[aria-label="TO colour"]').fill('#ff0000');
+  await replace.getByRole('button', { name: '[ THIS DRAWING ]' }).click();
+  await replace.getByRole('button', { name: '[ REPLACE ]' }).click();
+  await page.waitForTimeout(300);
+  // What is on the screen at the middle of a drawing pixel, from the sheet's own canvases.
+  const onScreen = (x, y) =>
+    page.evaluate(
+      ([px, py]) => {
+        const engine = window.__animate;
+        const canvas = engine.stage.below;
+        const p = engine.viewMatrix(true).transformPoint(new DOMPoint(px + 0.5, py + 0.5));
+        const d = canvas.getContext('2d').getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
+        return `#${[d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      },
+      [x, y],
+    );
+  await page.keyboard.press('Control+u');
+  const hue = page.getByRole('dialog', { name: 'HUE, LIGHTNESS' });
+  await hue.waitFor();
+  await hue.locator('input[aria-label="HUE number"]').fill('120');
+  await page.waitForTimeout(250);
+  check('the sheet shows the turned colour while the panel is open', (await onScreen(10, 10)) === '#00ff00', await onScreen(10, 10));
+  check('and the drawing is not touched yet', at(await planeBytes(page), 10, 10) === '#ff0000');
+  await shot('pixeltools-hue');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  check('ESC in the typed number leaves every pixel', (await hue.count()) === 0 && (await onScreen(10, 10)) === '#ff0000' && at(await planeBytes(page), 10, 10) === '#ff0000', await onScreen(10, 10));
+  await menuItem(page, 'px.hue');
+  await hue.waitFor();
+  await hue.locator('input[aria-label="LIGHTNESS"]').focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  check('a slider works from the keyboard', (await hue.locator('input[aria-label="LIGHTNESS number"]').inputValue()) === '3');
+  await hue.getByRole('button', { name: '[ CANCEL ]' }).click();
+  await page.waitForTimeout(200);
+  check('CANCEL leaves every pixel', (await onScreen(10, 10)) === '#ff0000');
+  await menuItem(page, 'px.hue');
+  await hue.locator('input[aria-label="HUE"]').fill('-120');
+  await hue.getByRole('button', { name: '[ APPLY ]' }).click();
+  await page.waitForTimeout(250);
+  check('APPLY lays it', at(await planeBytes(page), 10, 10) === '#0000ff');
+  await undo();
+  check('one UNDO takes it back', at(await planeBytes(page), 10, 10) === '#ff0000');
+
+  // An Aseprite file: the one saved by Aseprite itself.
+  const real = path.join(__dirname, '..', 'Temp', 'fixtures', 'ase-parser-indexed.aseprite');
+  let before = await page.evaluate(() => window.__animate.project.id);
+  await page.setInputFiles('#animate-open-file', real);
+  await page.waitForFunction((id) => window.__animate.project.id !== id, before, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  const opened = await page.evaluate(() => ({ w: window.__animate.project.width, pixel: window.__animate.isPixel, layers: window.__animate.project.nodes.map((n) => n.name) }));
+  check('a real Aseprite file opens as a new pixel project with its layers', opened.w === 256 && opened.pixel && opened.layers.join() === 'Layer 1,Background', JSON.stringify(opened));
+  const filled = await solid();
+  check('its picture is there', filled === 61440, `${filled}`);
+  await shot('pixeltools-aseprite');
+  await page.keyboard.press('e');
+  await penStroke(page, [[200.5, 200.5, 0.5], [210.5, 200.5, 0.5]]);
+  await page.waitForTimeout(200);
+  const rubbed = await solid();
+  check('it can be drawn on', rubbed < filled, `${filled} then ${rubbed}`);
+  await undo();
+  check('and undone', (await solid()) === filled);
+  const download = page.waitForEvent('download', { timeout: 15000 });
+  await menuItem(page, 'file.save');
+  const saved = path.join(os.tmpdir(), `animate-ase-${Date.now()}.zip`);
+  await (await download).saveAs(saved);
+  before = await page.evaluate(() => window.__animate.project.id);
+  await page.setInputFiles('#animate-open-file', saved);
+  await page.waitForFunction((id) => window.__animate.project.id !== id, before, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  check('saved to a file and opened again, the same picture', (await solid()) === filled);
+  fs.unlinkSync(saved);
+
+  // A file with something ANIMATE can't hold says so; a broken one loses nothing.
+  const word = (v) => [v & 255, (v >> 8) & 255];
+  const long = (v) => [...word(v & 0xffff), ...word(v >>> 16)];
+  const chunk = (type, data) => [...long(data.length + 6), ...word(type), ...data];
+  const layer = chunk(0x2004, [...word(3), ...word(0), ...word(0), ...word(0), ...word(0), ...word(10), 255, 0, 0, 0, ...word(1), 76]);
+  const frame = [...long(layer.length + 16), ...word(0xf1fa), ...word(1), ...word(100), 0, 0, ...long(1), ...layer];
+  const head = [...long(128 + frame.length), ...word(0xa5e0), ...word(1), ...word(8), ...word(8), ...word(32), ...long(1), ...word(100), ...Array(108).fill(0)];
+  const odd = path.join(os.tmpdir(), `odd-${Date.now()}.aseprite`);
+  fs.writeFileSync(odd, Buffer.from([...head, ...frame]));
+  await page.setInputFiles('#animate-open-file', odd);
+  const notes = page.getByRole('dialog', { name: 'OPENED' });
+  await notes.waitFor({ timeout: 15000 });
+  check('what ANIMATE can’t hold is listed', /OPENED, BUT:.*BLEND MODE DIFFERENCE/.test(await notes.textContent()), await notes.textContent());
+  await shot('pixeltools-opened');
+  await notes.getByRole('button', { name: '[ CLOSE ]' }).click();
+  before = await page.evaluate(() => window.__animate.project.id);
+  fs.writeFileSync(odd, Buffer.from([...head, ...frame].slice(0, 140)));
+  await page.setInputFiles('#animate-open-file', odd);
+  await page.waitForFunction(() => document.querySelector('[data-animate-notice]')?.textContent?.includes('NOTHING WAS OPENED'), null, { timeout: 8000 });
+  check('a cut file is refused and the open project stays', (await page.evaluate(() => window.__animate.project.id)) === before);
+  fs.unlinkSync(odd);
+  await menuItem(page, 'help.keys');
+  await page.locator('[data-animate-menu-item="px.outline"]').evaluate((el) => el.closest('section').scrollIntoView({ block: 'center' }));
+  await shot('pixeltools-menu');
+  await page.keyboard.press('Escape');
+};
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'animate-drive-'));
@@ -2846,6 +3023,8 @@ phases.pixel4 = async (page, shot) => {
     headless: !HEADED,
     viewport: { width: WIDTH, height: 900 },
     acceptDownloads: true,
+    // --scale 2 for pictures a person will look at.
+    deviceScaleFactor: Number(arg('scale', '1')),
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const page = context.pages()[0] ?? (await context.newPage());
