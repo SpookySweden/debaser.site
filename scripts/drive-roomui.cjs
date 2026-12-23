@@ -348,6 +348,8 @@ async function queueLink(page, url) {
       await page.waitForSelector('[data-watch-bar-awake="awake"]', { timeout: 5000 });
       await page.locator('[data-room-exit-full]').click();
       await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 8000 });
+      // The key goes with the next draw, not in the same instant as the browser's own fullscreenchange: asked for in a moment, never at once.
+      await page.waitForFunction(() => document.querySelector('[data-room-exit-full]') === null, null, { timeout: 3000 }).catch(() => undefined);
       assert.equal(await page.locator('[data-room-exit-full]').count(), 0, 'out of fullscreen, the extra key is gone');
       pass('fullscreen on the BOOKS / VIDEO / MUSIC screen keeps [ EXIT ] on its bar, and it leaves fullscreen');
     }
