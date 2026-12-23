@@ -24,7 +24,7 @@ if (isMainThread) {
   const { keep, compare, drawn, walked, painted } = require('./meter.cjs');
   const { clip, plant, out, dump, rev } = workerData;
   const paint = plant.startsWith('paint ') ? plant.slice(6) : null;
-  const cured = ['cured', 'maps', 'net2', 'net3'].includes(plant) ? require(`./${plant}.cjs`) : null;
+  const cured = ['cured', 'maps', 'net2', 'net3', 'net4'].includes(plant) ? require(`./${plant}.cjs`) : null;
   const L = load({ plants: cured ? cured.plants : require('./plants.cjs')[paint ? 'today' : plant], ...(rev ? { rev } : {}) });
   if (cured) { cured.draw.PAPERS = L.PAPERS; globalThis.STEADY = cured.draw; }
   let ms = 0;
