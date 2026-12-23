@@ -154,7 +154,7 @@ async function one(name) {
   const say = (what) => console.log(`${name}: ${what} at ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const { L, worldOf, picture } = bench();
   const { w } = worldOf(L, scene.world.kind, scene.world.nth);
-  const place = placeOf(L, w, scene.place);
+  const place = scene.at ? scene.at(w) : placeOf(L, w, scene.place);
   say(`placed (mean ${place.mean.toFixed(2)}, land ${place.land.toFixed(2)}, rough ${place.rough.toFixed(2)})`);
   const file = path.join(require('node:os').tmpdir(), `living-ground-${name}-${N}-${sourceKey()}.bin`);
   let made;

@@ -332,4 +332,24 @@ scenes.fire = {
   },
 };
 require('./provinces.cjs')(scenes, { B, map, kinds, slopeOf, fromCoarse });
+/* 6 again, as a law of the place (pan.cjs): what the site can ask for one point at a time. */
+let pan = null;
+scenes.pan = {
+  title: 'THE DRIED SEA, ASKED PLACE BY PLACE', cause: 'One number, how deep the sea was, gives the pool, the salt, the mud and the size of its plates.',
+  world: { kind: 'desert', nth: 1 }, sun: [-0.8, 0.25, 0.45],
+  views: { near: { at: [0.05, -0.36], up: 0.0115, turn: 0.05, down: 0.42 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
+  at(w) { const { makePan, square, lookAt } = require('./pan.cjs'); const T = require('./round-world.cjs').terrain(); const P = makePan(T, w); const S = square(lookAt(T, P), Math.tan(0.12), 1024); pan = { P, S }; return { c: S.c, e: S.e, n: S.n, mean: 0, land: 1, rough: 0 }; },
+  grow(base, N) {
+    const { P } = pan; const half = Math.tan(0.12), s = (2 * half) / N; const S = require('./pan.cjs').square(pan.S.c, half, N);
+    const lines = lineFields(N, 4), ridges = lineFields(N, 1); const cover = new Uint8Array(N * N), wet = new Float32Array(N * N), deep = new Float32Array(N * N), h = new Float32Array(N * N);
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const i = y * N + x; const q = S.q(x, y); const o = P.placeAt(q);
+      const t = o.out / 0.03, k = Math.floor(t); h[i] = 0.065 + (o.out > 0 ? 0.05 * (k + smooth(0.75, 1, t - k)) + 0.03 * t * 0.3 : 0.012 * smooth(0.05, 0, -o.out) - 0.01 * smooth(0.02, 0, o.toSalt));
+      cover[i] = { MUD: 0, SHORE: 1, RED: 2, POOL: 2, PINK: 3, SALT: 4 }[o.zone]; if (o.zone === 'POOL') { wet[i] = 1; deep[i] = 0.004 + 0.5 * o.water; }
+      const c = P.crackAt(q, o); if (c.v > -0.004) for (let g = 0; g < 4; g += 1) if (c.gen <= 7 - 2 * g) lines[g][i] = Math.max(-G.REACH, c.v / s); const rv = P.ridgeAt(q, o); if (rv > -0.004) ridges[0][i] = Math.max(-G.REACH, rv / s); }
+    return { h: map(N, (x, y, i) => h[i] - deep[i]), wet, deep, cover, level: true,
+      inks: [{ kind: B.SALT, v: 3, up: 0, white: 0.34, own: true }, { kind: B.HOT_DESERT, v: 2.6, up: 0 }, { kind: B.RUST, v: 3.6, up: 0, white: 0.16, own: true }, { kind: B.RUST, v: 4, up: 0, white: 0.46, own: true }, { kind: B.SALT, v: 4, up: 0, white: 0.7, own: true }],
+      lines: [{ fields: lines, from: [0, 1.1, 2.0, 3.0], ink: { kind: B.ROCK, v: 1.6, with: [B.SALT, 2, 0.35] }, dip: 1, least: 0.62 }, { fields: ridges, from: [0], until: 1.6, ink: { kind: B.SALT, v: 4, white: 0.95, own: true }, dip: 0, least: 0.5 }],
+      water: { shallow: { kind: B.SHELF, v: 3, with: [B.RUST, 3.4, 0.4], own: true }, deep: { kind: B.SHELF, v: 1.2 }, step: 0.018 }, sheet: 0.05, high: 0.9, rake: 0.4, apart: 7 };
+  },
+};
 module.exports = { scenes, B, map, kinds, slopeOf, fromCoarse, WATER };
