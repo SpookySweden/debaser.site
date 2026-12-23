@@ -11,6 +11,7 @@
  * numbers: nothing is made anew while drawing.
  */
 import { mix, pixel } from '../engine';
+import { PAGE } from './on-page';
 import { seeded } from './universe';
 
 /** A sun bigger than this (radius in cells) gets a surface; a planet bigger than this gets bands or patches, and rings three. */
@@ -21,8 +22,14 @@ export const BURN = { on: true, cover: true };
  * TWO SUNS (OMEGA, SCALE STRETCH V2, `cyclical/two-suns.ts`): a second sun's light on a world, in the same frame as `lx, ly, lz`,
  * and how much each sun's lit side is cut back for being dimmer than the brightest there (`DIM_COST` times one less its share
  * of the brightest's light): the lit number is the most of the two. Absent for a world of one sun: lit exactly as before.
+ * A world drawn as a disc (these, `litDisc`, `giants.ts`) goes by `lit1` and `lit2` instead: each sun lights its whole half, as bright as its light there is to
+ * the brightest's (`litShare`), and the other sun's half takes TWO_TINT of that sun's own colour, `ink`. (The cut makes a dim sun's side a small cap
+ * facing it straight on: with that sun in the picture beside the world, the side toward it stayed black. Only a world of one cell goes by it now.)
  */
-export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number };
+export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number; lit1: number; lit2: number; ink: number };
+/** How bright a side is that a sun of `rel` times the brightest one's light there shines on: an eye tells light by its ratio, so a 30th of it is still 0.43. */
+export const litShare = (rel: number): number => Math.min(1, Math.max(0, rel)) ** 0.25;
+export const TWO_TINT = 0.3;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -289,6 +296,8 @@ const CAP_BINS = 512;
 const capSin = new Float32Array(CAP_BINS + 1);
 const capCos = new Float32Array(CAP_BINS + 1);
 let capMade = -1;
+/** The most the two tables change from one step to the next, at any step up to this one (they are steepest at the edge): how far a cell's place can jump for it (`RUN`). */
+const capStep = new Float32Array(CAP_BINS + 1);
 function makeCap(cap: number): void {
   if (cap === capMade) return;
   capMade = cap;
@@ -299,8 +308,20 @@ function makeCap(cap: number): void {
     capSin[b] = Math.sin(a) / d;
     capCos[b] = Math.cos(a);
   }
+  for (let b = 1; b <= CAP_BINS; b += 1) capStep[b] = Math.max(capStep[b - 1], Math.abs(capSin[b] - capSin[b - 1]) + Math.abs(capCos[b] - capCos[b - 1]));
 }
 
+/**
+ * RUNS: on a planet far bigger than the screen a square of the patch map is a hundred cells wide, and a belt more, so the cells of a run are nearly always one
+ * colour. Both ends of a run are asked; where nothing can change between them (the day, the haze, the belt and its edge, the map's square: each with room to
+ * spare) the run is filled, else each of its cells is worked out as ever. The picture is the same, cell for cell. `from`: the least radius it is worth it at.
+ */
+export const RUN = { cells: 8, from: 200 };
+/** One end of a run: its square off the middle, how it faces its sun, and its second one (-1: it has none), how far north it lies and round. */
+type End = { d2: number; light: number; second: number; north: number; lon: number };
+const ends: [End, End] = [{ d2: 0, light: 0, second: -1, north: 0, lon: 0 }, { d2: 0, light: 0, second: -1, north: 0, lon: 0 }];
+/** Each belt's own pace, worked out once a picture (it was a sine for every cell of a giant filling the screen). */
+const belts = new Float64Array(64);
 /**
  * A big planet, lit on the side facing its sun (`lx, ly, lz`, as `litDisc`): `bands` stripes across it, tipped by `tilt`
  * (0 for none: then dark patches turning with `spin`, like seas and land). Same lit and night sides and dithered edge as `litDisc`.
@@ -316,6 +337,11 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const darker = mix(black, colour, 0.55);
   const paleBand = mix(colour, white, 0.2);
   const tones = [colour, darker, paleBand, dark];
+  // (TWO SUNS: each tone on the other sun's side, and on the first's where that is the dimmer of the two.)
+  const theirs = two === undefined ? tones : tones.map((tone) => mix(night, mix(tone, two.ink, TWO_TINT), two.lit2));
+  const ours = two === undefined || two.lit1 >= 1 ? tones : tones.map((tone) => mix(night, tone, two.lit1));
+  const theirHaze = two === undefined ? 0 : mix(night, mix(mix(colour, white, 0.5), two.ink, TWO_TINT), two.lit2);
+  const theirRim = two === undefined ? 0 : mix(mix(colour, white, 0.5), two.ink, TWO_TINT);
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   const shift = hash(which) * MAP_W;
   const turn = (spin / (Math.PI * 2)) * MAP_W;
@@ -330,74 +356,183 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   if (capped) makeCap(cap);
   const edgeSin = capped ? Math.sin(cap) : 1;
   const edgeCos = capped ? Math.cos(cap) : 0;
+  // Nearer the middle than this (its square; a hair to spare) no cell is in the haze along the edge, so its root is not asked for.
+  const inside = thick > 0 ? Math.max(0, 1 - thick * 0.6) ** 2 - 1e-6 : 2;
+  // (And farther out than this there is no air either.)
+  const beyond = (1 + thick) ** 2 + 1e-6;
+  const topRow = PAGE.on ? 0 : -MAP_W;
+  const paceOf = (belt: number): number => spin * BELT_PACE * (hash(which * 31 + belt) * 2 - 1);
+  if (frame !== undefined) for (let n = 0; n < belts.length && n <= bands + 1; n += 1) belts[n] = paceOf(n);
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
   const y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  const runs = frame !== undefined && bands > 0 && r >= RUN.from;
+  let [near, far] = ends;
+  // Nearer the middle than this, a cell is on the disc and out of the haze.
+  const whole = Math.min(1 - 1e-6, inside);
+  const nightFrom = -0.12 - thick * 1.2;
+  // (`runOf`'s bend: three times what the ball can turn, and of a cap of it as much less as less of it is seen.)
+  const turns = (3 * Math.min(1, (1.2 * cap) / (Math.PI / 2)) * (RUN.cells / r) ** 2) / 8;
+  let runEven = 0;
+  let runOdd = 0;
+  const endOf = (end: End, nx: number, ny: number): void => {
+    const d2 = nx * nx + ny * ny;
+    end.d2 = d2;
+    if (!(d2 < whole) || frame === undefined) return;
+    const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+    const out = capped ? capSin[bin] : 1;
+    const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
+    end.light = out * (nx * lx + ny * ly) + gz * lz;
+    end.second = two === undefined ? -1 : out * (nx * two.x + ny * two.y) + gz * two.z;
+    const gx = nx * out;
+    const gy = ny * out;
+    end.north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
+    end.lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
+  };
+  /** What a whole run between two ends is: 1 night, 2 a belt's tone (`runEven`, `runOdd` by the dither), 0 it may change on the way. */
+  const runOf = (a: End, b: End): number => {
+    // How far what lies between two ends can stray from the line between them: the ball bends away under the run (`bend`: the run's length squared over
+    // eight, times the most a place on it can turn there, which grows without end toward the rim), and the light table goes in steps (twice over).
+    const out = Math.max(a.d2, b.d2);
+    const bend = turns / Math.max(1e-9, 1 - out) ** 1.5;
+    const jump = bend + (capped ? 2 * capStep[Math.min(CAP_BINS, ((out * CAP_BINS) | 0) + 1)] : 0) + 1e-4;
+    // Whose side all of it is: the first sun's (`one`), the second's (`other`), or nobody's. Where either may be on its line into night, no run.
+    const room = jump + 0.3 * Math.abs(a.light - b.light);
+    const room2 = jump + 0.3 * Math.abs(a.second - b.second);
+    const one = Math.min(a.light, b.light) > 0.12 + room;
+    const other = Math.min(a.second, b.second) > 0.12 + room2;
+    if (!other && Math.max(a.second, b.second) > -0.12 - room2) return 0;
+    if (!one && Math.max(a.light, b.light) > -0.12 - room) return 0;
+    // (By night the first sun's twilight lies along the line: farther in than that it is all dark.)
+    if (!one && !other) return Math.max(a.light, b.light) < nightFrom - room ? 1 : 0;
+    const side = other && (!one || (two !== undefined && two.lit2 > two.lit1)) ? theirs : ours;
+    const stray = jump + 0.3 * Math.abs(a.north - b.north);
+    const low = Math.min(a.north, b.north) - stray;
+    const high = Math.max(a.north, b.north) + stray;
+    const along = ALONG[asinAt(-low)];
+    if (along !== ALONG[asinAt(-high)]) return 0;
+    const belt = Math.floor((1 - high) * 0.5 * bands);
+    if (belt !== Math.floor((1 - low) * 0.5 * bands) || belt < 0 || belt >= belts.length || belt > bands + 1) return 0;
+    const ua = (a.lon + belts[belt]) * PER_TURN + shift;
+    const ub = (b.lon + belts[belt]) * PER_TURN + shift;
+    // (Round a pole a small step is a long way round; and `atanOf` is a hair out where its halves meet.)
+    const girth = Math.sqrt(Math.max(0, 1 - Math.max(high * high, low * low)));
+    if (girth < 0.1) return 0;
+    const aside = 0.02 + (jump / girth + (2 * bend) / girth ** 2) * PER_TURN + 0.3 * Math.abs(ua - ub);
+    const column = Math.floor(Math.min(ua, ub) - aside);
+    if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;
+    const wobble = (patches[along + (column & (MAP_W - 1))] - 0.5) * 0.7;
+    const top = (1 - high) * 0.5 * bands + wobble;
+    const v = Math.floor(top);
+    const f = top - v;
+    const g = (1 - low) * 0.5 * bands + wobble - v;
+    if (f > 0.14 && g < 0.86) runEven = runOdd = side[((v % 4) + 4) % 4];
+    else if (g < 0.14 || (f > 0.86 && g < 1)) {
+      runEven = side[(((v + (g < 0.14 ? -1 : 1)) % 4) + 4) % 4];
+      runOdd = side[((v % 4) + 4) % 4];
+    } else return 0;
+    return 2;
+  };
   for (let y = y0; y <= y1; y += 1) {
+    let tryAt = x0;
     const ny = (y + 0.5 - cy) / r;
     const lat = Math.asin(Math.max(-1, Math.min(1, ny)));
     const row = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
     const across = Math.sqrt(Math.max(0.0001, 1 - ny * ny));
-    for (let x = x0; x <= x1; x += 1) {
+    let known = -1; // (The cell `far` was asked at: the next run's near end.)
+    // (Only as far as the disc and its air go in this row, and a cell over.)
+    const half = r * Math.sqrt(Math.max(0, beyond - ny * ny)) + 1.5;
+    const xEnd = Math.min(x1, Math.ceil(cx + half));
+    for (let x = Math.max(x0, Math.floor(cx - half)); x <= xEnd; x += 1) {
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
+      if (runs && d2 < whole && x >= tryAt && x + RUN.cells <= x1) {
+        if (known !== x) endOf(near, nx, ny);
+        else [near, far] = [far, near];
+        endOf(far, (x + RUN.cells + 0.5 - cx) / r, ny);
+        known = x + RUN.cells;
+        const fill = far.d2 < whole ? runOf(near, far) : 0;
+        if (fill !== 0) {
+          const at = y * w + x;
+          for (let n = 0; n < RUN.cells; n += 1) pixels[at + n] = fill === 1 ? night : BAYER[((x + n) & 3) + ((y & 3) << 2)] < 0.5 ? runEven : runOdd;
+          x += RUN.cells - 1;
+          continue;
+        }
+        tryAt = x + RUN.cells;
+      }
       if (d2 > 1) {
         if (thick === 0) continue;
+        if (d2 > beyond) continue;
         // The rim against space: on the side toward the sun (a little round the edge, as air scatters), fading outward.
         const d = Math.sqrt(d2);
         const out = (d - 1) / thick;
         if (out >= 1) continue;
         const i = y * w + x;
         if (pixels[i] !== 0) continue;
-        const sun = Math.min(1, Math.max(0, ((edgeSin * (nx * lx + ny * ly)) / d - edgeCos * lz + 0.18) / 0.5));
-        const k = (1 - out) * sun;
+        const sun = Math.min(1, Math.max(0, ((edgeSin * (nx * lx + ny * ly)) / d - edgeCos * lz + 0.18) / 0.5)) * (two === undefined ? 1 : two.lit1);
+        const far = two === undefined ? 0 : Math.min(1, Math.max(0, ((edgeSin * (nx * two.x + ny * two.y)) / d - edgeCos * two.z + 0.18) / 0.5)) * two.lit2;
+        const k = (1 - out) * Math.max(sun, far);
         if (k <= 0) continue;
         const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
-        if (k > 0.62) pixels[i] = airShades[0];
+        if (far > sun) {
+          if (k > bayer * 0.34) pixels[i] = mix(black, theirRim, k > 0.62 ? 1 : k > 0.34 ? 0.62 : 0.34);
+        } else if (k > 0.62) pixels[i] = airShades[0];
         else if (k > 0.34) pixels[i] = airShades[1];
         else if (k > bayer * 0.34) pixels[i] = airShades[2];
         continue;
       }
       const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
       const one = capped ? capSin[bin] * (nx * lx + ny * ly) - capCos[bin] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
-      const brightness = two === undefined ? one : Math.max(one - two.cut1, (capped ? capSin[bin] * (nx * two.x + ny * two.y) - capCos[bin] * two.z : nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z) - two.cut2);
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
+      const second = two === undefined ? -1 : capped ? capSin[bin] * (nx * two.x + ny * two.y) - capCos[bin] * two.z : nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z;
+      // Whose side it is: the brighter one's of those that light it.
+      const other = two !== undefined && onDay(second, bayer) && (two.lit2 > two.lit1 || !onDay(one, bayer));
+      const brightness = other ? second : one;
       if (thick > 0) {
         // Inside the edge on the sunny side, the air seen edge-on: a lit haze band, its inner edge dithered.
-        const inward = (1 - Math.sqrt(d2)) / (thick * 0.6);
+        const inward = d2 > inside ? (1 - Math.sqrt(d2)) / (thick * 0.6) : 1;
         if (inward < 1 && brightness > 0.12 && (inward < 0.7 || bayer < 0.5)) {
-          pixels[y * w + x] = haze;
+          pixels[y * w + x] = other ? theirHaze : haze;
           continue;
         }
         // Where day turns to night: a dim, thin band in the air's colour, dithered on both sides.
-        const band = (-0.12 - brightness) / (thick * 1.2);
+        const band = brightness < -0.12 ? (-0.12 - brightness) / (thick * 1.2) : 0;
         if (band > 0 && band < 1 && (band > 0.2 && band < 0.8 ? true : bayer < 0.5)) {
           pixels[y * w + x] = dusk;
           continue;
         }
       }
-      let body = colour;
+      // (By night what lies there is not seen, so it is not looked up.)
+      if (!(brightness > 0.12 || (brightness > -0.12 && bayer < 0.5))) {
+        pixels[y * w + x] = night;
+        continue;
+      }
+      // (Which of the four tones it is, on that side.)
+      const side = other ? theirs : ours;
+      let body = 0;
       if (frame !== undefined) {
         // TURNS (T1): the ground under this cell in the world's own frame (turns.ts): its latitude round its true axis and its
         // longitude as far as it has turned. (Under a cap, the true ground there, as it is lit.)
         const out = capped ? capSin[bin] : 1;
-        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
+        const gx = nx * out;
+        const gy = ny * out;
+        const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
         const north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
         const lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
-        const along = Math.min(MAP_H - 1, Math.floor(((asinOf(-north) + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
-        const at = (round: number) => (((Math.floor(round * PER_TURN + shift) % MAP_W) + MAP_W) % MAP_W) | 0;
+        const along = Math.max(topRow, ALONG[asinAt(-north)]);
         if (bands > 0) {
           // Stripes round its axis, each belt going round at a pace of its own (`spin`: how far the world has turned).
           const v0 = (1 - north) * 0.5 * bands;
-          const pace = spin * BELT_PACE * (hash(which * 31 + Math.floor(v0)) * 2 - 1);
-          const v = v0 + (patches[along + at(lon + pace)] - 0.5) * 0.7;
+          const belt = Math.floor(v0);
+          const pace = belt >= 0 && belt < belts.length && belt <= bands + 1 ? belts[belt] : paceOf(belt);
+          const v = v0 + (patches[along + (Math.floor((lon + pace) * PER_TURN + shift) & (MAP_W - 1))] - 0.5) * 0.7;
           const f = v - Math.floor(v);
           const edge = bayer < 0.5 ? (f < 0.14 ? -1 : f > 0.86 ? 1 : 0) : 0;
-          body = tones[(((Math.floor(v) + edge) % 4) + 4) % 4];
+          body = (((Math.floor(v) + edge) % 4) + 4) % 4;
         } else {
-          const p = patches[along + at(lon + Math.PI / 2)] + (bayer - 0.5) * 0.12;
-          body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
+          const p = patches[along + (Math.floor((lon + Math.PI / 2) * PER_TURN + shift) & (MAP_W - 1))] + (bayer - 0.5) * 0.12;
+          body = p < 0.36 ? 1 : p < 0.46 ? 3 : 0;
         }
       } else if (bands > 0) {
         // Stripes across the planet's tipped axis, their edges wobbling a little and dithered.
@@ -406,27 +541,40 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         const index = Math.floor(v);
         // Edges dithered into the next stripe's tone.
         const edge = bayer < 0.5 ? (f < 0.14 ? -1 : f > 0.86 ? 1 : 0) : 0;
-        body = tones[(((index + edge) % 4) + 4) % 4];
+        body = (((index + edge) % 4) + 4) % 4;
       } else {
         const lon = Math.asin(Math.max(-1, Math.min(1, nx / across)));
         const u = (((Math.floor(((lon + Math.PI / 2) / Math.PI) * (MAP_W / 2) + shift + turn) % MAP_W) + MAP_W) % MAP_W) | 0;
         const p = patches[row + u] + (bayer - 0.5) * 0.12;
-        body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
+        body = p < 0.36 ? 1 : p < 0.46 ? 3 : 0;
       }
-      pixels[y * w + x] = brightness > 0.12 ? body : brightness > -0.12 && bayer < 0.5 ? body : night;
+      pixels[y * w + x] = side[body];
     }
   }
 }
 
+/** Whether a cell facing a sun by `facing` is lit, dithered over the line into night. */
+export const onDay = (facing: number, bayer: number): boolean => facing > 0.12 || (facing > -0.12 && bayer < 0.5);
+
 /** asin from -1 to 1 by table (the clouds ask it for every cell of a planet filling the screen). */
 const ASIN_STEPS = 2048;
 const ASIN = Float32Array.from({ length: ASIN_STEPS + 1 }, (_, n) => Math.asin(-1 + (2 * n) / ASIN_STEPS));
-const asinOf = (v: number): number => ASIN[Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2))];
+const asinAt = (v: number): number => Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2));
+const asinOf = (v: number): number => ASIN[asinAt(v)];
+/**
+ * The patch map's row (where it starts) at each of the table's latitudes. (A hair of rounding makes the very first one row -1, where there is no map: a banded world
+ * had a hole of a few empty cells at its north pole. OMEGA's reads row 0 there; STARFIELDPLUS, frozen, keeps it.)
+ */
+const ROW_AT = Int32Array.from(ASIN, (lat) => Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)));
+const ALONG = ROW_AT.map((row) => row * MAP_W);
 /** A cloud's edge: clear under EDGE_LOW cover, solid from EDGE_LOW + 1 / EDGE_SPAN, dithered between. */
 const EDGE_LOW = 0.12;
 const EDGE_SPAN = 1 / 0.28;
 /** The clouds read their grid once for each BLOCK x BLOCK dots (each dot keeps its own dither). */
 const BLOCK = 2;
+/** The least of the dither's steps among the dots of a block, by where the block lies: with less cloud than that none of its dots has any. */
+const LEAST = (x: number, y: number): number => Math.min(BAYER[(x & 3) + ((y & 3) << 2)], BAYER[((x + 1) & 3) + ((y & 3) << 2)], BAYER[(x & 3) + (((y + 1) & 3) << 2)], BAYER[((x + 1) & 3) + (((y + 1) & 3) << 2)]);
+const LEASTS = Float64Array.from({ length: 16 }, (_, n) => LEAST(n & 3, n >> 2));
 
 /**
  * CLIMATE AND WEATHER (DESCENT push 5, `climate.ts`): a planet's clouds and storms over its disc, as `bandedDisc` drew it (same
@@ -436,7 +584,7 @@ const BLOCK = 2;
  * covered or not by a dither on how cloudy it is there (ragged at the edges by the patch map), in the planet's colour paled
  * toward white by day, faint on the night side; a storm darker, its core solid. Only over the disc (the air's rim stays).
  */
-export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>): void {
+export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>, two?: TwoLight): void {
   const black = pixel(0, 0, 0);
   const lit = mix(colour, white, 0.72);
   const shade = mix(colour, white, 0.42);
@@ -445,6 +593,9 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
   const stormLit = mix(black, lit, 0.6);
   const stormCore = mix(black, colour, 0.42);
   const stormDark = mix(black, night, 0.75);
+  // (TWO SUNS: the same on the other sun's side, in its colour and as bright as that side is.)
+  const theirs = (tone: number, unlit: number): number => (two === undefined ? 0 : mix(unlit, mix(tone, two.ink, TWO_TINT), two.lit2));
+  const [litTheirs, shadeTheirs, stormTheirs] = [theirs(lit, dark), theirs(shade, dark), theirs(stormLit, stormDark)];
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   // Where the sun is over this disc, round the tipped axis: the grid's `sunAt` goes there.
   // (TURNS: with the world's own frame, round its true axis: the sun's longitude in it.)
@@ -474,12 +625,12 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const nx = ((bx + xEnd + 1) / 2 - cx) / r;
       // Latitude and longitude on the grid at the block's middle, round the tipped axis, turned so the grid's sun is over
       // the lit side. (A block on the rim may have its middle just off the disc: asinOf and `across` hold it.)
-      let lat: number;
+      let latAt: number;
       let lon: number;
       if (frame === undefined) {
         const ty = ny * ct - nx * st;
         const tx = nx * ct + ny * st;
-        lat = asinOf(ty);
+        latAt = asinAt(ty);
         const across = Math.sqrt(Math.max(0.0001, 1 - ty * ty));
         lon = asinOf(tx / across) + turn;
       } else {
@@ -487,11 +638,13 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
         const d2 = Math.min(1, nx * nx + ny * ny);
         const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
         const out = capped ? capSin[bin] : 1;
-        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
-        lat = asinOf(-(frame[3] * gx + frame[4] * gy + frame[5] * gz));
+        const gx = nx * out;
+        const gy = ny * out;
+        const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
+        latAt = asinAt(-(frame[3] * gx + frame[4] * gy + frame[5] * gz));
         lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz) + turn;
       }
-      let row = (lat + Math.PI / 2) * perLat - 0.5;
+      let row = (ASIN[latAt] + Math.PI / 2) * perLat - 0.5;
       row = row < 0 ? 0 : row > rows - 1 ? rows - 1 : row;
       let col = lon * perLon - 0.5;
       col -= Math.floor(col / cols) * cols;
@@ -508,11 +661,11 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const cover = a * (1 - fr) + b * fr;
       if (cover <= 0.02) continue;
       // Ragged: the patch map (turning with the grid) takes a bite out of thin cloud and fills in thick.
-      const u = ((Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) % MAP_W) + MAP_W) % MAP_W;
-      const vrow = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H));
+      const u = Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) & (MAP_W - 1);
+      const vrow = Math.max(PAGE.on ? 0 : -1, ROW_AT[latAt]);
       const ragged = cover + (patches[vrow * MAP_W + u] - 0.5) * 0.6 * Math.min(1, cover * 2);
       const solid = (ragged - EDGE_LOW) * EDGE_SPAN;
-      if (solid <= 0) continue;
+      if (solid <= LEASTS[(bx & 3) + ((by & 3) << 2)]) continue;
       const sa = storm[r0 * cols + c0] * (1 - fc) + storm[r0 * cols + c1] * fc;
       const sb = storm[r1 * cols + c0] * (1 - fc) + storm[r1 * cols + c1] * fc;
       const fury = sa * (1 - fr) + sb * fr;
@@ -521,14 +674,23 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       for (let y = by; y <= yEnd; y += 1) {
         const py = (y + 0.5 - cy) / r;
         for (let x = bx; x <= xEnd; x += 1) {
-          const px = (x + 0.5 - cx) / r;
-          const d2 = px * px + py * py;
-          if (d2 > 1) continue;
           const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
           // Banks, not a haze of dots: solid where it is cloudy, dithered only across the edge from clear to covered.
           if (bayer >= solid) continue;
-          const brightness = capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (px * lx + py * ly) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
+          const px = (x + 0.5 - cx) / r;
+          const d2 = px * px + py * py;
+          if (d2 > 1) continue;
+          const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+          const brightness = capped ? capSin[bin] * (px * lx + py * ly) - capCos[bin] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
           const day = brightness > 0.12 ? 2 : brightness > -0.12 ? (bayer < 0.5 ? 1 : 0) : 0;
+          // (TWO SUNS: lit where the disc under it is, on the other sun's side as bright as that is, in its colour.)
+          if (two !== undefined && (day === 0 || two.lit2 > two.lit1)) {
+            const second = capped ? capSin[bin] * (px * two.x + py * two.y) - capCos[bin] * two.z : px * two.x + py * two.y - Math.sqrt(1 - d2) * two.z;
+            if (onDay(second, bayer)) {
+              pixels[y * w + x] = fury > 0.05 && bayer < fury * 1.2 ? stormTheirs : fine + (bayer - 0.5) * 0.2 < 0.42 ? shadeTheirs : litTheirs;
+              continue;
+            }
+          }
           if (fury > 0.05 && bayer < fury * 1.2) pixels[y * w + x] = day === 0 ? stormDark : fury > 0.55 && bayer < fury * 0.6 ? stormCore : stormLit;
           else if (day === 2) pixels[y * w + x] = fine + (bayer - 0.5) * 0.2 < 0.42 ? shade : lit;
           else pixels[y * w + x] = day === 1 ? dusk : dark;

@@ -255,8 +255,10 @@ if (wants(7)) {
   assert.equal(drew.lit, 0, 'none with its switch off');
   for (const layer of ['gases', 'heat', 'weight']) {
     V.SEEING.layer = layer;
+    drew.asked = 0;
     sky(0.15, wide(0.15)).draw();
-    if (layer === 'weight') assert.ok(drew.lit > 3000, 'it weighs: it is there in WEIGHT');
+    // (WEIGHT has its shape and not this picture, whose lit side is light: `seeing/weigh-web.ts` puts it in its own map, and `check-omega-seeing` holds it there.)
+    if (layer === 'weight') assert.equal(drew.asked, 0, 'WEIGHT never draws it as a lit body: its shape is part of the map there');
     else assert.equal(drew.lit, 0, `it gives off nothing: none in ${layer.toUpperCase()}`);
     V.SEEING.layer = 'off';
   }

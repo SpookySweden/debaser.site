@@ -12,7 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
+import { SEEING, coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { gone } from './loose';
@@ -325,6 +325,8 @@ export function drawBehind(f: OpenFrame) {
       grand.on = on;
     }
   };
+  // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole };
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));

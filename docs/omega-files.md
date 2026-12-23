@@ -63,6 +63,8 @@ on its first line, and hands on what later stages need in its last line (`return
 | `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture; HEAT's ground by how warm each kind stands (`groundInks`) |
 | `passage.ts` | one layer passing into the next, dot by dot, in 0.7 s |
 | `switch.ts` | what each layer is called, its line, its tip, which comes next: the corner's words, the V key and SEEN IN in the settings read it |
+| `weigh.ts` | WEIGHT inside a galaxy: its halo and disc, a sun and its worlds, as a chart of steps with dotted edges |
+| `weigh-web.ts` | WEIGHT on the web: the map of its hidden sheet, laid 2 ms a picture and kept (`../cyclical/darksheet.ts` works out how strongly each place shows: `LEADS`), with the solid dark matter's shape in it in the dark ages (`BODY`; `../cyclical/darkweb.ts`) |
 | `seen-in.ts` | which one is on: the reader's own choice, in this browser only, never one of OMEGA's settings (`store.ts` lays it over them) |
 
 A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.

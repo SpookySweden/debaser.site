@@ -37,7 +37,7 @@ const PLANTS = [
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
-  ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
+  ['a black disc lit through', 'nightsky.ts', '(dark(was) &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.5,', '  light: 1.6,'],
   ['a single one as bright as a star', 'nightsky.ts', '  dot: 0.34,', '  dot: 1.2,'],
