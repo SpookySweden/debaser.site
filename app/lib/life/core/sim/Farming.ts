@@ -67,6 +67,9 @@ export interface FarmingData {
     winter: [number, number]; // the days a year the bushes don't feed people, as it was wherever they come from
     reckonsOnDay: number; // of the year: the height of summer, when what the last winter was is known
     wholeYear: number; // days one must have been here to know a year
+    planMost: number; // days: nobody lays by for longer than this
+    carries: number; // measures one grown-up takes along on the road
+    forgets: number; // how much of what a hard winter taught a good one undoes, and how careless it makes those who dread nothing
   };
   body: {
     spares: number; // the share a body burns less as its heart empties
@@ -84,8 +87,10 @@ export interface FarmingData {
   work: { label: string; weight: number; spellMs: number; burns: number; child: number; weedFrom: number; far: [number, number][] };
   join: {
     label: string; weight: number; radius: number; near: number; giveUpMs: number; againAfterMs: number;
-    yesFrom: number; liking: number; sharing: number; life: number; hands: number; short: number; dread: number;
+    yesFrom: number; liking: number; sharing: number; life: number; hands: number; short: number; dread: number; alone: number;
   };
+  // A stranger off the road.
+  caller: { heart: [number, number]; child: number; childYears: [number, number] };
 }
 
 /** What somebody knows, believes and fears about the land (Npc.land). */
@@ -101,13 +106,42 @@ export interface LandMind {
   saw: Map<number, Seen>; // each store, as it last saw it or heard of it
   fruit: number; // the most dried fruit it knew of in the village at once since last summer...
   fruits: number; // ...and in the year before: what it thinks can be laid by
+  // The cold months, when the bushes sleep: how many days they were, and the measures a day the bushes gave all the same (null = it hasn't
+  // seen any here); and as far as it has counted this winter.
+  cold: { days: number; gave: number } | null;
+  colder: { days: number; gave: number };
+  // What the last hard times taught (see taught): how much more, or less, it lays by than its dread alone would have it; the emptiest its
+  // heart has been since they began, how far it feared the store would fall short, and the day it last learned.
+  lesson: number;
+  low: number;
+  fear: number;
+  taught: number;
+  goes: number; // mornings running that more has pulled it down the road than held it here
+  stays: boolean; // (told already why it stays)
+  outside: number; // it said it would live by no store here, up to then (world time)
 }
+
+/** What somebody carries on the road, in measures. */
+export type Sack = { grain: number; seed: number; dried: number };
+
+/** Somebody at the door, as far as whoever is asked can see or is told. */
+export interface Caller {
+  land: LandMind;
+  heart: number; // 0-1
+  sack: Sack;
+  hands: number; // how many can work
+  kids: number; // ...and how many can't yet
+  child: number | null; // (somebody new) the age of the child on their arm
+}
+
+/** What somebody at the door offers when a plain no was the answer: their seed, their work, to live by no store here. */
+export type Offer = 'seed' | 'work' | 'outside';
 
 /** What somebody knows of a store, and since when (world time). */
 export type Seen = { food: number; dried: number; seed: number; at: number };
 
 /** What somebody makes of one more mouth: how much of the lean months the village's bread would last (1 = all of them), as far as they know. */
-export type Verdict = { by: Npc; yes: boolean; why: string; lasts: number };
+export type Verdict = { by: Npc; yes: boolean; why: string; lasts: number; offers: Offer[]; alone: number };
 
 export type Hurt = 'dry' | 'wet' | 'weeds' | 'frost' | 'standing';
 export type StripState = 'rough' | 'dug' | 'sown' | 'ripe';
@@ -130,6 +164,7 @@ export interface Strip {
   got: number; // measures, into the store whose it is
   gone: number; // 0-1: the share brought in by a store that had it before (its account, not this one's)
   lost: Record<Hurt, number>; // the share of the crop each took
+  hands: Map<Npc, number>; // the hours each has put into this crop, or the last one
 }
 
 export interface Harvest {
@@ -173,7 +208,7 @@ export interface FarmingHooks {
   items: Map<string, ItemDef>;
   values(npc: Npc): Values;
   hungry(npc: Npc): boolean;
-  wild(npc: Npc): Spot | null; // the nearest wild food within a walk of its home that it could get to first
+  wild(npc: Npc, far?: number): Spot | null; // the nearest wild food within a walk of its home (`far` times a walk) that it could get to first
   pick(npc: Npc, spot: Spot): number; // it picks it: heart pixels (0 = somebody was there first)
   eatsADay(npc: Npc): number; // heart pixels
   burn(npc: Npc, hours: number): void; // work makes hungry
@@ -187,6 +222,10 @@ export interface FarmingHooks {
   remember(npc: Npc, about: Npc, kind: string, ev: number | null): void;
   month(): number; // 1-12
   dayOfYear(): number; // 0-364
+  alone(npc: Npc): number; // how much it needs people, after a long time without, 0-1 (Brain)
+  spoke(npc: Npc): void; // it had somebody to speak to
+  // They shut the door and set off (the first of them speaks for the rest): to other people, or, with none in this world, out of it.
+  setOut(goers: Npc[], ev: number | null): void;
 }
 
 /** What the weather does to wild bushes: how much of their usual pace they grow at, and the share of what hangs on them that a day takes. */
@@ -207,6 +246,9 @@ export interface Land {
   picked: number; // heart pixels taken off them since yesterday morning
   lean: boolean; // what hung on them and what was picked would not have fed those who live here
   thin: number; // 0-1: how many of the last days were lean, the last week counting most
+  hard: boolean; // the lean months are on, and nobody has yet had time to think back on them
+  asleep: boolean; // the cold months: the bushes sleep
+  grows: number; // days a year there's warmth to grow in, usually
 }
 
 const HOUR_MS = 3_600_000;
@@ -216,15 +258,18 @@ const REACH = 14; // px: near enough to work it, or to put a hand in the store
 const NONE = (): Record<Hurt, number> => ({ dry: 0, wet: 0, weeds: 0, frost: 0, standing: 0 });
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
+const LOOK_BACK = 0.2; // `thin` under this: the lean months are over
+
 export class Farming implements LandBrain {
   readonly kinds = ['field', 'join'] as const;
   causes: Causes | null = null;
   readonly stores: Store[] = [];
   readonly lands: Land[] = [];
   /** Every measure of grain there ever was: where it came from, and where it went. */
-  readonly book = { brought: 0, reaped: 0, gleaned: 0, dried: 0, eaten: 0, sown: 0, spoilt: 0, robbed: 0 };
-  readonly stats = { strips: 0, crops: 0, lostCrops: 0, joined: 0, turnedAway: 0, seedEaten: 0, inherited: 0, rationed: 0, tookMore: 0, putOut: 0, walkedOut: 0, tookAnyway: 0 };
+  readonly book = { brought: 0, reaped: 0, gleaned: 0, dried: 0, eaten: 0, sown: 0, spoilt: 0, robbed: 0, came: 0, went: 0 };
+  readonly stats = { strips: 0, crops: 0, lostCrops: 0, joined: 0, turnedAway: 0, seedEaten: 0, inherited: 0, rationed: 0, tookMore: 0, putOut: 0, walkedOut: 0, tookAnyway: 0, setOut: 0, groundGiven: 0, groundKept: 0 };
   private nextId = 1;
+  private callers = 0; // strangers there have been at the door
   private day: number;
   private mornings: number;
   private nextLook = 0;
@@ -253,9 +298,10 @@ export class Farming implements LandBrain {
 
   addLand(place: string, at: { x: number; y: number }, strips: { x: number; y: number }[], tufts: { x: number; y: number }[], sky: Sky): void {
     const warm = sky.warmth(this.day, this.hooks.dayOfYear());
+    const grows = this.growingDays((d) => sky.usual(d));
     this.lands.push({
-      place, ...at, sky, water: 1, warm, bush: { grows: 1, loses: 0 }, spots: [], picked: 0, lean: false, thin: 0,
-      strips: strips.map((s) => ({ id: this.nextId++, ...s, soil: this.hooks.soil(s.x, s.y), rested: 1, state: 'rough', broken: false, by: null, done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, gone: 0, lost: NONE() })),
+      place, ...at, sky, water: 1, warm, bush: { grows: 1, loses: 0 }, spots: [], picked: 0, lean: false, thin: 0, hard: false, asleep: this.growsAt(sky.usual(this.hooks.dayOfYear())) <= 0, grows,
+      strips: strips.map((s) => ({ id: this.nextId++, ...s, soil: this.hooks.soil(s.x, s.y), rested: 1, state: 'rough', broken: false, by: null, done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, gone: 0, lost: NONE(), hands: new Map() })),
       tufts: tufts.map((t) => ({ ...t, left: this.data.wild.perTuft })),
     });
   }
@@ -284,12 +330,14 @@ export class Farming implements LandBrain {
   // name: no roll, and two of the same name in two villages are two people); a child starts with none.
   mind(npc: Npc): LandMind {
     if (npc.land) return npc.land;
+    return (npc.land = this.drawn(new Rng(hashText(`land|${this.main.worldData.seed}|${npc.data.name}|${npc.id}`)), can(npc, 'fend')));
+  }
+
+  private drawn(rng: Rng, grown: boolean): LandMind {
     const m = this.data.mind;
-    const rng = new Rng(hashText(`land|${this.main.worldData.seed}|${npc.data.name}|${npc.id}`));
     const between = ([a, b]: [number, number]) => a + (b - a) * rng.next();
-    const grown = can(npc, 'fend');
     const farmed = grown && rng.next() < m.farmed;
-    return (npc.land = { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, winter: grown ? between(m.winter) : 0, lean: 0, days: 0, saw: new Map(), fruit: 0, fruits: 0, bush: null, asked: new Map() });
+    return { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, winter: grown ? between(m.winter) : 0, lean: 0, days: 0, saw: new Map(), fruit: 0, fruits: 0, bush: null, asked: new Map(), cold: null, colder: { days: 0, gave: 0 }, lesson: 1, low: 1, fear: 0, taught: -Infinity, goes: 0, stays: false, outside: -Infinity };
   }
 
   knows(npc: Npc): boolean {
@@ -305,12 +353,22 @@ export class Farming implements LandBrain {
   wants(npc: Npc, s: Store): number {
     const gives = this.data.strip.seed * (this.mind(npc).hope - 1);
     if (gives <= 0) return 0;
-    return Math.ceil((this.atTable(s).length * this.dreads(npc) * this.mealsADay(npc)) / gives);
+    return Math.ceil((this.atTable(s).length * this.plans(npc, s) * this.mealsADay(npc)) / gives);
   }
 
-  /** The days without wild food it reckons with. */
+  /** The days without wild food it lays by for: by its dread, and by what the last hard times taught it. */
   private dreads(npc: Npc): number {
-    return this.data.mind.leanDays * this.mind(npc).dread;
+    return Math.min(this.data.mind.planMost, this.data.mind.leanDays * this.mind(npc).dread * this.mind(npc).lesson);
+  }
+
+  // ...as it works towards them for a store it shares. Nobody can lay by for themselves alone: those who keep it come to the middle of
+  // what they'd each do, the careless with the frightened, and each works to that as far as they hold to what is said (as in reckon).
+  private plans(npc: Npc, s: Store): number {
+    const own = this.dreads(npc);
+    const says = s.keepers.filter((k) => can(k, 'fend') && !k.journey);
+    if (says.length < 2 || !says.includes(npc)) return own;
+    const said = says.reduce((a, k) => a + this.dreads(k), 0) / says.length;
+    return own + (said - own) * this.keepsTo(npc, this.atTable(s));
   }
 
   private mealsADay(npc: Npc): number {
@@ -571,6 +629,7 @@ export class Farming implements LandBrain {
       s.took.delete(gone);
       s.out.delete(gone);
     }
+    for (const l of this.lands) for (const p of l.strips) p.hands.delete(gone);
     if (!left && cause === 'starved') for (const n of this.main.everyone) if (n !== gone && can(n, 'witness') && n.settlement === gone.settlement) this.fear(n, this.data.mind.dreadPerDeath);
     for (const s of this.stores) {
       if (!s.keepers.includes(gone)) continue;
@@ -664,15 +723,30 @@ export class Farming implements LandBrain {
       const here = this.main.everyone.filter((n) => !n.journey && this.livesOn(n, l));
       const hangs = l.spots.reduce((a, s) => a + (this.main.hasFood(s) ? this.hooks.worth(s) : 0), 0);
       l.lean = hangs + l.picked < here.reduce((a, n) => a + this.hooks.eatsADay(n), 0);
+      const given = l.picked / this.meal;
       l.picked = 0;
       l.thin += ((l.lean ? 1 : 0) - l.thin) / A_WEEK;
+      const slept = l.asleep;
+      l.asleep = this.growsAt(l.sky.usual(this.hooks.dayOfYear())) <= 0;
+      if (l.thin >= 0.5) l.hard = true;
+      const over = l.hard && l.thin < LOOK_BACK;
+      if (over) l.hard = false;
+      // (A winter that asked nothing of anybody teaches too: when the bushes wake, or, where they never sleep, on the first of March.)
+      const spring = !l.hard && (slept ? !l.asleep : l.grows >= 365 && this.hooks.dayOfYear() === 59);
       for (const n of here) {
         if (!can(n, 'witness')) continue;
         const mine = this.mind(n);
         mine.days++;
         if (l.lean) mine.lean++;
         if (height) this.winterWas(n, mine);
+        if (l.asleep) {
+          mine.colder.days++;
+          mine.colder.gave += given;
+        } else if (slept) this.coldWas(l, mine, hangs / this.meal);
+        if (l.thin >= 0.5) this.felt(n, mine);
+        if (over || (spring && this.day - mine.taught > 180)) this.taught(n, mine, over);
       }
+      this.roads(l, here);
       for (const s of [...this.stores]) {
         if (this.landOf(s) !== l) continue;
         this.fallOut(s);
@@ -680,6 +754,200 @@ export class Farming implements LandBrain {
       }
     }
   }
+
+  // The bushes are awake again. What they gave while they slept: all that was picked off them, and what was still hanging there at the end.
+  private coldWas(l: Land, mine: LandMind, hangs: number): void {
+    const { days, gave } = mine.colder;
+    mine.colder = { days: 0, gave: 0 };
+    if (days * 2 < 365 - l.grows) return; // (seen by half or less, it says nothing)
+    const was = { days, gave: (gave + hangs) / days };
+    const by = mine.cold ? this.data.mind.seen : 1;
+    mine.cold = { days: (mine.cold?.days ?? 0) * (1 - by) + was.days * by, gave: (mine.cold?.gave ?? 0) * (1 - by) + was.gave * by };
+  }
+
+  // ---------- what hard times teach the next year's work ----------
+
+  // A morning in the lean months: how empty its heart is, and how far short it reckons what it lives by will fall.
+  private felt(npc: Npc, mine: LandMind): void {
+    const s = this.storeOf(npc);
+    mine.low = Math.min(mine.low, heartOf(npc));
+    if (can(npc, 'choose')) mine.fear = Math.max(mine.fear, 1 - clamp01((s ? this.daysLeft(s) : 0) / Math.max(1, this.ahead(npc))));
+  }
+
+  // They are over. Whoever starved in them, or feared to (which teaches half as much), lays by that much more for the next. After an easy
+  // winter half of what was learned is forgotten, and whoever dreads little lays by less than before.
+  private taught(npc: Npc, mine: LandMind, hard: boolean): void {
+    const was = mine.lesson;
+    const [starved, feared] = [clamp01(1 - 2 * mine.low), mine.fear / 2];
+    const bad = hard ? Math.max(starved, feared) : 0;
+    const { forgets } = this.data.mind;
+    mine.lesson = bad > 0 ? was * (1 + bad) : (1 + (was - 1) * (1 - forgets)) * (1 - forgets * (1 - mine.dread));
+    [mine.low, mine.fear, mine.taught] = [1, 0, this.day];
+    if (!can(npc, 'fend') || Math.abs(mine.lesson - was) < 0.1) return;
+    this.causes?.event('lesson', npc.id, bad <= 0 ? 'AN EASY WINTER' : starved >= feared ? 'WENT HUNGRY' : 'FEARED TO GO HUNGRY', { detail: { was: Math.round(was * 100), now: Math.round(mine.lesson * 100), plans: Math.round(this.dreads(npc)) } });
+  }
+
+  // ---------- the road ----------
+
+  /**
+   * Would it shut the door and walk to where people are? What pulls (having nobody, bread that won't last) against what holds it here: a
+   * grave, a field sown, more bread than it can carry off, and the road itself, which it dreads as it dreads the lean months, and more in them.
+   */
+  wouldGo(npc: Npc): { pull: [string, number][]; hold: [string, number][]; much: number } {
+    const m = this.mind(npc);
+    const l = this.landOf(npc.data);
+    const s = this.storeOf(npc);
+    const lasts = clamp01(this.lasts(npc, 0));
+    const sown = !!s && !!l?.strips.some((p) => p.by === s && (p.state === 'sown' || p.state === 'ripe'));
+    const grave = npc.dead.reduce((a, d) => (d.hold > (a?.hold ?? 0) ? d : a), null as { name: string; hold: number } | null);
+    const pull: [string, number][] = [['HAD NOBODY LEFT', this.hooks.alone(npc)], ['THE BREAD WOULD NOT LAST', (1 - lasts) * Math.max(m.dread, 1 - heartOf(npc))]];
+    const hold: [string, number][] = [[`THE GRAVE OF ${grave?.name ?? ''}`, grave?.hold ?? 0], ['A FIELD SOWN', sown ? this.trust(npc) : 0], ['BREAD TO STAY FOR', lasts * m.dread], ['DREADS THE ROAD', m.dread * ((l?.thin ?? 0) >= 0.5 ? 1 : 0.5)]];
+    const all = (parts: [string, number][]) => parts.reduce((a, [, n]) => a + n, 0);
+    return { pull, hold, much: all(pull) - all(hold) };
+  }
+
+  // Whoever is left alone here, and two with nothing in store: only they could shut the door behind them.
+  private last(npc: Npc, l: Land): boolean {
+    const grown = this.main.everyone.filter((n) => !n.journey && can(n, 'leave') && this.livesOn(n, l));
+    return grown.includes(npc) && (grown.length === 1 || (grown.length === 2 && this.stores.every((s) => !this.mayEat(npc, s) || this.landOf(s) !== l || this.holds(s) < 1)));
+  }
+
+  // Every morning they ask themselves. After a week of mornings that all say go, they go. Two who are each other's go together or stay
+  // together; whoever of the two is still being raised goes along.
+  private roads(l: Land, here: Npc[]): void {
+    const could = here.filter((n) => this.last(n, l));
+    for (const n of here) if (!could.includes(n)) this.mind(n).goes = 0;
+    for (const n of could) {
+      const { pull, hold, much } = this.wouldGo(n);
+      const m = this.mind(n);
+      m.goes = much > 0 ? m.goes + 1 : 0;
+      if (much > 0 || m.stays || pull[0][1] < 0.5) continue;
+      m.stays = true;
+      const [why, by] = hold.reduce((a, b) => (b[1] > a[1] ? b : a));
+      this.causes?.event('stays-on', n.id, why, { detail: { alone: Math.round(pull[0][1] * 100), much: Math.round(by * 100) } });
+    }
+    const minor = (n: Npc) => !can(n, 'love') && could.some((o) => o !== n && (n.carer === o || n.parents.includes(o.data.name)));
+    const ready = could.filter((n) => this.mind(n).goes >= A_WEEK && !minor(n));
+    if (!ready.length) return;
+    const stays = could.filter((n) => !ready.includes(n) && !minor(n));
+    if (stays.some((o) => ready.some((n) => this.own(n, o)))) return;
+    const goers = [...ready, ...could.filter(minor)];
+    this.setOut([...goers, ...here.filter((n) => !could.includes(n) && !can(n, 'leave') && (!stays.length || (n.carer && goers.includes(n.carer))))], l);
+  }
+
+  // They take what they can carry: seed first, up to half of it, if they know the ground, then what keeps worst.
+  private setOut(goers: Npc[], l: Land): void {
+    const [first] = goers;
+    const { pull, hold } = this.wouldGo(first);
+    const sack: Sack = { grain: 0, seed: 0, dried: 0 };
+    let room = goers.filter((n) => can(n, 'fend')).length * this.data.mind.carries || this.data.mind.carries / 2;
+    const mine = this.stores.filter((s) => this.landOf(s) === l && goers.some((n) => this.mayEat(n, s)));
+    const take = (what: keyof Sack, most: number) => {
+      for (const s of mine) {
+        const n = Math.min(s[what], most, room);
+        s[what] -= n;
+        sack[what] += n;
+        most -= n;
+        room -= n;
+      }
+    };
+    if (goers.some((n) => this.knows(n) && this.trust(n) > 0)) take('seed', room / 2);
+    take('dried', room);
+    take('grain', room);
+    take('seed', room);
+    this.book.went += sack.grain + sack.seed + sack.dried;
+    first.sack = sack;
+    this.stats.setOut += goers.length;
+    const top = (parts: [string, number][]) => parts.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const ev = this.causes?.event('set-out', first.id, top(pull)[0], {
+      detail: {
+        with: goers.slice(1).map((n) => n.data.name).join(', '), took: Math.round(sack.grain + sack.dried), seed: Math.round(sack.seed), left: Math.round(mine.reduce((a, s) => a + this.holds(s), 0)),
+        alone: Math.round(pull[0][1] * 100), short: Math.round(pull[1][1] * 100), held: top(hold)[1] >= 0.05 ? top(hold)[0] : '', heart: Math.round(heartOf(first) * 100),
+      },
+    }) ?? null;
+    this.hooks.setOut(goers, ev);
+  }
+
+  /** One out of the sack on the road (what keeps worst first, the seed last). */
+  fromSack(npc: Npc): ItemDef | null {
+    const sack = npc.sack;
+    const what = (['dried', 'grain', 'seed'] as const).find((k) => (sack?.[k] ?? 0) >= 1);
+    if (!sack || !what) return null;
+    sack[what]--;
+    return this.hooks.items.get(what === 'dried' ? this.data.store.driedItem : this.data.store.item) ?? null;
+  }
+
+  /** The next stranger down the road: what they know, how thin they are, what they still have of the sack they set off with, who is with them. By the seed. */
+  stranger(): Caller {
+    const { caller: c, mind: m } = this.data;
+    const rng = new Rng(hashText(`caller|${this.main.worldData.seed}|${++this.callers}`));
+    const between = ([a, b]: [number, number]) => a + (b - a) * rng.next();
+    const land = this.drawn(rng, true);
+    const heart = between(c.heart);
+    const has = rng.next() * m.carries;
+    const seed = land.craft >= m.knowsFrom ? has / 2 : 0;
+    const child = rng.next() < c.child ? Math.floor(between([c.childYears[0], c.childYears[1] + 1])) : null;
+    return { land, heart, sack: { grain: has - seed, seed, dried: 0 }, hands: 1, kids: child === null ? 0 : 1, child };
+  }
+
+  /** Those of this world who come to another door: what can be seen of them. */
+  callerOf(npc: Npc, others: Npc[]): Caller {
+    const kids = others.filter((n) => !can(n, 'fend')).length;
+    return { land: this.mind(npc), heart: heartOf(npc), sack: npc.sack ?? { grain: 0, seed: 0, dried: 0 }, hands: 1 + others.length - kids, kids, child: null };
+  }
+
+  /** They were let in (or there was nobody to ask): what they carry goes where they said it would. */
+  settles(npcs: Npc[], c: Caller, v: Verdict | null): void {
+    const [npc] = npcs;
+    npc.land = c.land;
+    npc.sack = null;
+    const host = v ? this.storeOf(v.by) : null;
+    const { sack } = c;
+    const all = sack.grain + sack.seed + sack.dried;
+    this.book.came += all;
+    const into = (s: Store, what: Partial<Sack>) => {
+      for (const k of ['grain', 'seed', 'dried'] as const) s[k] += what[k] ?? 0;
+    };
+    if (v?.offers.includes('outside')) for (const n of npcs) this.mind(n).outside = this.clock.elapsed + 365 * 24 * HOUR_MS;
+    if (host && v?.offers.includes('work')) {
+      into(host, sack);
+      this.stats.joined++;
+      for (const n of npcs) {
+        if (!host.keepers.includes(n)) host.keepers.push(n);
+        host.out.delete(n);
+      }
+      return;
+    }
+    const given = host && v?.offers.includes('seed') ? sack.seed : 0;
+    if (host) host.seed += given;
+    if (all - given > 0) into(this.start(npc, npcs), { ...sack, seed: sack.seed - given });
+  }
+
+  // The days of the year there's warmth to grow in.
+  private growingDays(usual: (d: number) => number): number {
+    let n = 0;
+    for (let d = 0; d < 365; d++) if (this.growsAt(usual(d)) > 0) n++;
+    return n;
+  }
+
+  /**
+   * A LAND'S OWN CALENDAR. The seasons food grows by are written down for a mild land (survival.json). Its plants wake when it's warm enough
+   * to grow, bear, and sleep when it's too cold; so do another land's, on its own days. The growing days there are laid over the growing
+   * days of the mild land, from the middle of summer either way, and the cold ones over the cold: `share` = the date there (0-1 of the
+   * year), and what comes back is the date it's like. A short cold summer hurries through all of it; a land that is never cold never sleeps.
+   */
+  dateOver(spot: Spot, share: number): number {
+    const l = this.groundOf.get(spot);
+    if (!l) return share;
+    this.mildGrows ??= this.growingDays((d) => l.sky.usual(d, this.data.sky.mild));
+    const summer = this.data.sky.coldestDay / 365 + 0.5;
+    const [here, mild] = [l.grows / 730, this.mildGrows / 730];
+    const off = ((share - summer + 1.5) % 1) - 0.5; // -0.5 to 0.5: from the middle of summer
+    const by = Math.abs(off);
+    const like = by <= here ? (by / here) * mild : mild + ((by - here) / (0.5 - here)) * (0.5 - mild);
+    return (summer + Math.sign(off) * like + 1) % 1;
+  }
+  private mildGrows: number | null = null;
 
   private livesOn(npc: Npc, l: Land): boolean {
     return this.landOf(npc.data) === l;
@@ -723,13 +991,16 @@ export class Farming implements LandBrain {
    * as it last saw them or heard of them, against the days it reckons with. In the lean months that is what's there, for the days that
    * are left. The rest of the year, and for a child, who won't be here until the next ones (`child`), it's the whole of the next ones,
    * and what it believes the ground will give over the seed, and the fruit they laid by last year, count too.
+   * Whoever has seen the cold months through counts what the bushes gave in them too, against every mouth there is.
+   * (`more`: what somebody at the door carries, and whether they'd live by no store here: then they only eat what the bushes give.)
    */
-  lasts(npc: Npc, extra: number, child = false): number {
+  lasts(npc: Npc, extra: number, child = false, more: { food?: number; seed?: number; outside?: boolean } = {}): number {
     const l = this.landOf(npc.data);
     if (!l) return 0;
     const m = this.mind(npc);
-    const meals = this.main.everyone.reduce((a, n) => a + (!n.journey && this.livesOn(n, l) ? this.mealsADay(n) : 0), 0) + extra * this.mealsADay(npc);
-    const known = { food: 0, seed: 0 };
+    const meals = this.main.everyone.reduce((a, n) => a + (!n.journey && this.livesOn(n, l) ? this.mealsADay(n) : 0), 0);
+    const mouths = extra * this.mealsADay(npc);
+    const known = { food: more.food ?? 0, seed: more.seed ?? 0 };
     for (const s of this.stores) {
       const seen = this.landOf(s) === l ? m.saw.get(s.id) : undefined;
       if (!seen) continue;
@@ -737,17 +1008,20 @@ export class Farming implements LandBrain {
       known.seed += seen.seed;
     }
     const lean = l.thin >= 0.5;
-    const now = lean && !child;
-    const days = now ? this.ahead(npc) : m.winter;
-    if (days < 1 || meals <= 0) return 1;
+    const now = (lean || (!!m.cold && l.asleep)) && !child;
+    const left = m.cold ? Math.abs(m.cold.days - m.colder.days) : this.ahead(npc);
+    const days = now ? left : m.cold ? m.cold.days : m.winter;
+    const bushes = m.cold?.gave ?? 0;
+    const eaten = more.outside ? Math.max(0, meals - Math.max(0, bushes - mouths)) : Math.max(0, meals + mouths - bushes);
+    if (days < 1 || eaten <= 0) return 1;
     let has = known.food;
     if (!now) {
       // (Anybody can see what stands in the fields.)
       const inGround = l.strips.reduce((a, p) => a + (p.state === 'sown' || p.state === 'ripe' ? p.seed * (1 - p.reaped) : 0), 0);
-      if (lean) has = Math.max(0, has - this.ahead(npc) * meals);
+      if (lean || (m.cold && l.asleep)) has = Math.max(0, has - left * eaten);
       has = Math.max(has, m.fruits) + (known.seed + inGround) * Math.max(0, m.hope - 1);
     }
-    return has / (days * meals);
+    return has / (days * eaten);
   }
 
   /** The lean months are on, and it doesn't think the bread will last them. */
@@ -756,15 +1030,55 @@ export class Farming implements LandBrain {
   }
 
   /** A stranger at `at`: whoever is nearest and awake is asked, and decides as they would for a store of their own. Null = nobody to ask. */
-  admits(at: { x: number; y: number }): Verdict | null {
+  // (`c` = what can be seen of them: a mouth, two hands and what they carry. A plain no isn't the end of it: they offer what they have, one
+  // thing after another. Whoever is asked has had somebody to speak to, whatever the answer.)
+  admits(at: { x: number; y: number }, c: Caller | null = null): Verdict | null {
     const l = this.landOf(at);
     const here = this.main.everyone.filter((n) => !n.journey && can(n, 'care') && l && this.livesOn(n, l));
     const awake = here.filter((n) => !n.asleep);
     const by = (awake.length ? awake : here).reduce<Npc | null>((a, n) => (!a || this.far(n, at) < this.far(a, at) ? n : a), null);
     if (!by) return null;
-    const lasts = this.lasts(by, 1);
-    const { yes, why } = this.weigh(by, [], lasts);
-    return { by, yes, why, lasts };
+    const alone = this.hooks.alone(by);
+    let said: Verdict | null = null;
+    for (const offers of c ? this.offers(by, c) : [[]]) {
+      const food = c ? { food: c.sack.grain + c.sack.dried, seed: c.sack.seed, outside: offers.includes('outside') } : {};
+      const lasts = this.lasts(by, c ? c.hands + c.kids : 1, false, food);
+      said = { by, lasts, offers, alone, ...this.weigh(by, c ? this.sees(by, c, offers) : [], lasts, 1 + (c?.kids ?? 0), this.staysFor(by)) };
+      if (said.yes) break;
+    }
+    this.hooks.spoke(by);
+    return said;
+  }
+
+  // What somebody at the door offers, in turn: nothing yet; the seed they carry; their work besides, if they have the strength; and last to
+  // live by no store here, if they dare: whoever dreads the lean months most, and isn't starving, sooner tries the next door.
+  private offers(by: Npc, c: Caller): Offer[][] {
+    const host = this.storeOf(by);
+    const seed: Offer[] = host && c.sack.seed >= this.data.strip.seedLeast ? ['seed'] : [];
+    const out: Offer[][] = [[]];
+    if (seed.length) out.push(seed);
+    if (host && c.heart >= 0.5) out.push([...seed, 'work']);
+    if (c.land.dread < 0.5 || c.heart < 0.5) out.push([...seed, 'outside']);
+    return out;
+  }
+
+  // What it makes of them besides one more mouth: two hands, as strong as they look and half taken up by a child; what they know of the
+  // land, which somebody who knows nothing of it can only half believe; and what they offer.
+  private sees(by: Npc, c: Caller, offers: Offer[]): [string, number][] {
+    const { hands } = this.data.join;
+    const strong = (c.heart * Math.max(0.5, c.hands - c.kids / 2));
+    return [
+      ['TWO HANDS MORE', hands * strong],
+      ['THEY KNOW THE LAND', c.land.craft >= this.data.mind.knowsFrom ? hands * (this.knows(by) ? 1 : 0.5) : 0],
+      ['THEIR SEED', offers.includes('seed') ? hands * this.trust(by) * Math.min(1, c.sack.seed / this.data.strip.seed) : 0],
+      ['THEY WOULD WORK FOR IT', offers.includes('work') ? hands * strong : 0],
+    ];
+  }
+
+  // How far it is bound to this place, 0.5-1: whoever could shut the door themselves if the bread fails fears that less.
+  private staysFor(npc: Npc): number {
+    const l = this.landOf(npc.data);
+    return l && this.last(npc, l) ? (1 + clamp01(this.wouldGo(npc).hold.reduce((a, [, n]) => a + n, 0))) / 2 : 1;
   }
 
   /** Would these two have a child now, by the bread they know of? The more somebody dreads the lean months, the more of them it must last. `extra` = the children on the way. */
@@ -776,8 +1090,11 @@ export class Farming implements LandBrain {
 
   /** What it feels for another it lives with: what it thinks of them, and that they are its own. */
   private feels(a: Npc, b: Npc): number {
-    const own = a.partner === b || b.partner === a || a.parents.includes(b.data.name) || b.parents.includes(a.data.name);
-    return Math.min(10, a.impressionOf(b) + (own ? this.hooks.bond : 0));
+    return Math.min(10, a.impressionOf(b) + (this.own(a, b) ? this.hooks.bond : 0));
+  }
+
+  private own(a: Npc, b: Npc): boolean {
+    return a.partner === b || b.partner === a || a.parents.includes(b.data.name) || b.parents.includes(a.data.name);
   }
 
   // Two who keep a store together, and for a week one has not been able to stand the other: it can't go on. The rest of the table decides
@@ -814,7 +1131,8 @@ export class Farming implements LandBrain {
     // (Whoever has kept it longest of those who stay speaks for it.)
     const head = s.keepers.find((k) => !goers.includes(k) && can(k, 'leave') && !k.journey) ?? from;
     const v = this.hooks.values(head);
-    const gives = (j.liking * this.feels(head, npc)) / 10 + (j.sharing * v.SHARING) / 100 + (j.life * v.LIFE) / 100 - j.dread * this.mind(head).dread >= 0;
+    const said = (sharing: number) => (j.liking * this.feels(head, npc)) / 10 + (j.sharing * sharing) / 100 + (j.life * v.LIFE) / 100 - j.dread * this.mind(head).dread;
+    const gives = said(v.SHARING) >= 0;
     const need = Math.max(this.mind(npc).dread, 1 - heartOf(npc));
     const takes = gives || need > this.hooks.guilt(npc);
     s.keepers = s.keepers.filter((k) => k !== npc && !(takes && kids.includes(k)));
@@ -831,11 +1149,38 @@ export class Farming implements LandBrain {
         food += part;
       }
     }
+    // THE GROUND THEY WORKED: a strip that was mostly their hands' work. Whoever holds that all is shared lets them have it, and whoever holds
+    // that everybody keeps their own lets them too, unless there's a grudge that outweighs it, or fear for the bread.
+    const worked = this.strips((p) => p.by === s && p.broken && this.handsOf(p, goers) > 0.5);
+    const standing = worked.filter((p) => p.state === 'sown' || p.state === 'ripe');
+    const ground = worked.length > 0 && said(Math.abs(v.SHARING)) + j.hands >= 0;
+    if (ground) {
+      const own = this.stores.find((o) => o !== s && o.keepers.includes(npc)) ?? this.start(npc, goers);
+      for (const p of worked) {
+        // (What was brought in is with the store that had it, and on its account.)
+        if (p.reaped > p.gone) this.count(s, { day: this.day, strips: 1, sown: p.seed * (p.reaped - p.gone), got: p.got, lost: NONE() });
+        [p.by, p.gone, p.got] = [own, p.reaped, 0];
+      }
+      const l = this.landOf(s);
+      if (l && !l.strips.some((o) => o.by === s && (o.state === 'sown' || o.state === 'ripe'))) this.home(s, l, null);
+    }
+    if (worked.length) this.stats[ground ? 'groundGiven' : 'groundKept'] += worked.length;
     this.stats[putOut ? 'putOut' : 'walkedOut']++;
     if (takes && !gives && food >= 1) this.stats.tookAnyway++;
-    const ev = this.causes?.event('parted', npc.id, putOut ? 'PUT OUT' : 'LEFT', { target: from.id, detail: { store: s.id, held, took: Math.round(food), how: gives ? 'GIVEN' : takes ? 'TAKEN' : 'NOTHING', head: head.data.name, kids: takes ? kids.map((k) => k.data.name).join(', ') : '' } }) ?? null;
+    const ev = this.causes?.event('parted', npc.id, putOut ? 'PUT OUT' : 'LEFT', { target: from.id, detail: { store: s.id, held, took: Math.round(food), how: gives ? 'GIVEN' : takes ? 'TAKEN' : 'NOTHING', head: head.data.name, kids: takes ? kids.map((k) => k.data.name).join(', ') : '', ground: worked.length, standing: standing.length, theirs: ground ? 1 : 0 } }) ?? null;
     if (putOut) this.hooks.remember(npc, from, 'putMeOut', ev);
+    if (worked.length && !ground) this.hooks.remember(npc, head, 'keptMyGround', ev);
     if (takes && !gives && food >= 1) for (const k of s.keepers) if (can(k, 'resent')) this.hooks.remember(k, npc, 'tookAnyway', ev);
+  }
+
+  private strips(which: (p: Strip) => boolean): Strip[] {
+    return this.lands.flatMap((l) => l.strips.filter(which));
+  }
+
+  // The share of the work in it that these did.
+  private handsOf(p: Strip, who: Npc[]): number {
+    const all = [...p.hands.values()].reduce((a, n) => a + n, 0);
+    return all > 0 ? who.reduce((a, n) => a + (p.hands.get(n) ?? 0), 0) / all : 0;
   }
 
   /** The lean days it thinks are still to come this winter. (Once a winter has gone on longer than any it knew, it expects as much again as that.) */
@@ -1104,9 +1449,9 @@ export class Farming implements LandBrain {
       if (t) offer('gleaning', null, t, [trust, 0.4 + 0.6 * m.dread], 'WILD GRASS IS IN SEED, AND I HAVE TOO LITTLE');
     }
     // Laying by: more hangs on the bushes than it can eat, and it dreads the months when nothing will. Anybody can dry fruit.
-    if (m.dread > 0 && can(npc, 'forage') && !this.hooks.hungry(npc) && (!s || this.daysLeft(s) < this.dreads(npc))) {
-      const spot = this.hooks.wild(npc);
-      const short = s ? 1 - this.daysLeft(s) / this.dreads(npc) : 1;
+    if (m.dread > 0 && can(npc, 'forage') && !this.hooks.hungry(npc) && (!s || this.daysLeft(s) < this.plans(npc, s))) {
+      const spot = this.hooks.wild(npc, Math.max(1, m.lesson)); // (whoever learned what winter is goes farther for it)
+      const short = s ? 1 - this.daysLeft(s) / this.plans(npc, s) : 1;
       if (spot) {
         offer('drying', null, spot, [m.dread, 0.4 + 0.6 * short], `THE BUSHES BEAR NOW, DREADS THE LEAN MONTHS ${pct(m.dread)}`);
         const o = best as Option | null; // (set by `offer`, which the compiler can't see)
@@ -1134,7 +1479,7 @@ export class Farming implements LandBrain {
   private joinFor(npc: Npc, now: number): Option | null {
     const j = this.data.join;
     const mine = this.storeOf(npc);
-    if (npc.journey || (mine && this.holds(mine) >= this.data.strip.seed)) return null;
+    if (npc.journey || now < this.mind(npc).outside || (mine && this.holds(mine) >= this.data.strip.seed)) return null;
     const m = this.mind(npc);
     const need = Math.max(m.dread, 1 - npc.life.value / Math.max(1, npc.life.max));
     let best: Option | null = null;
@@ -1160,14 +1505,16 @@ export class Farming implements LandBrain {
   }
 
   // One more mouth: what `k` holds dear, how long the bread would last (`lasts`: 1 = long enough), its dread, and what it knows of them.
-  private weigh(k: Npc, them: [string, number][], lasts: number): { much: number; yes: boolean; why: string } {
+  // (`lives` = how many would be let go with a no; `bound` = how far it stands or falls with this place.)
+  private weigh(k: Npc, them: [string, number][], lasts: number, lives = 1, bound = 1): { much: number; yes: boolean; why: string } {
     const j = this.data.join;
     const v = this.hooks.values(k);
     const parts: [string, number][] = [
       ...them,
       [v.SHARING > 0 ? 'THERE IS ENOUGH TO SHARE' : 'KEEPS WHAT IS THEIRS', (j.sharing * v.SHARING) / 100],
-      [v.LIFE > 0 ? 'A LIFE IS A LIFE' : 'ONE LIFE LESS IS NOTHING', (j.life * v.LIFE) / 100],
-      ['IT WOULD NOT LAST', -j.short * clamp01(1 - lasts)],
+      [v.LIFE > 0 ? 'A LIFE IS A LIFE' : 'ONE LIFE LESS IS NOTHING', (j.life * v.LIFE * lives) / 100],
+      ['HAD NOBODY LEFT', j.alone * this.hooks.alone(k)],
+      ['IT WOULD NOT LAST', -j.short * clamp01(1 - lasts) * bound],
       ['DREADS THE LEAN MONTHS', -j.dread * this.mind(k).dread],
     ];
     const much = parts.reduce((a, [, n]) => a + n, 0);
@@ -1239,6 +1586,8 @@ export class Farming implements LandBrain {
     const s = this.storeOf(npc)!;
     const { hours: takes, weedingPerHour } = this.data.strip;
     p.by ??= s;
+    if (p.state === 'rough' && !p.done) p.hands.clear(); // (a new crop: last year's hands have had theirs)
+    p.hands.set(npc, (p.hands.get(npc) ?? 0) + done);
     if (f.task === 'weeding') {
       p.weeds = Math.max(0, p.weeds - weedingPerHour * done);
       return;

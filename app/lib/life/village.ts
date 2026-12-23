@@ -184,13 +184,13 @@ export class Village implements Stage {
       ask: () => {},
     };
     this.skills = new Skills(skills);
-    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, () => 1, (s) => this.farming.overBush(s).loses);
+    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, () => 1, (s) => this.farming.overBush(s).loses, (s, share) => this.farming.dateOver(s, share));
     // (Before the minds that forget: who was whose decides who has a store when its keeper dies.)
     this.farming = new Farming(farmingData as unknown as FarmingData, this.clock, this, {
       items: this.items,
       values: (npc) => this.social.valuesOf(npc),
       hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
-      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE_WALK }, (s) => !this.takenFirst(npc, s)),
+      wild: (npc, far = 1) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE_WALK * far }, (s) => !this.takenFirst(npc, s)),
       pick: (npc, spot) => {
         if (!this.harvest(spot)) return 0;
         this.skills.did(npc, 'FORAGING', spot.texture);
@@ -217,22 +217,32 @@ export class Village implements Stage {
         const d = new Date(this.clock.now);
         return Math.min(364, Math.floor((this.clock.now - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000));
       },
+      alone: (npc) => this.brain.alone(npc),
+      spoke: (npc) => this.brain.spoke(npc),
+      setOut: (goers, ev) => {
+        if (!this.settlements.goToPeople(goers, ev)) this.outOfHere(goers, ev);
+      },
     });
     this.fields(plan, seed);
     this.farming.shareOut(this.foodSpots);
     this.population = new Population(people, this.clock, this, this.chat);
     this.population.spareNames = NAMES;
-    this.population.admits = (at) => this.farming.admits(at);
+    this.population.admits = (at, c) => this.farming.admits(at, c);
+    this.population.stranger = () => this.farming.stranger();
+    this.population.settles = (npcs, c, v) => this.farming.settles(npcs, c, v);
     // (Strangers who come later take the names nobody here was given.)
     const used = new Set(this.npcs.map((n) => n.data.name));
     this.currentStage.npcs.push(...NAMES.filter((n) => !used.has(n)).map(kind));
     // (Before the minds that forget: whoever is asked to take a child in still knows the one who died.)
     this.raising = new Raising(this.clock, this, (npc) => this.social.valuesOf(npc));
-    this.mourning = new Mourning(this.clock, this, (npc) => this.social.valuesOf(npc));
+    this.mourning = new Mourning(this.clock, this, (npc) => this.social.valuesOf(npc), (npc) => this.brain.alone(npc));
     this.social = new Social(social, minds, this.clock, this, this.chat, (npc) => !!this.needs.get(npc)?.busy || npc.asleep);
     this.settlements = new Settlements(plan.settlements, survival, this.items, this.clock, this, false, {
       fighting: () => false,
       yourHome: () => this.playerPos,
+      asks: (npc, others, at) => this.asksAtDoor(npc, others, at),
+      fromSack: (npc) => this.farming.fromSack(this.npcs.find((n) => n.id === npc.journey?.with) ?? npc),
+      nowhere: (npcs) => this.outOfHere(npcs, npcs[0].journey?.ev ?? null),
       note: (text, who) => this.chat.note(text, who),
     }, crowd.text as unknown as { reached: string; reachedHungry: string }, this.foodNearby(plan));
     const crowdingAt = (place: Place) => new Crowding(crowd, survival, this.clock, this, this.growth, {
@@ -363,6 +373,7 @@ export class Village implements Stage {
       const tag = value && this.upbringing.tagged(npc, value) ? minds.growing.effects.firm : 0;
       return Math.min(1, Math.max(minds.firmness.min, base - this.upbringing.shock(npc) + tag));
     };
+    this.social.talkative = (a, b) => 1 + Math.max(this.brain.alone(a), this.brain.alone(b));
     this.social.petty = (npc) => pettiness(this.social.valuesOf(npc), this.social.firmness(npc), this.brain.mood(npc));
     this.population.arrived = (npc) => this.social.newcomer(npc);
     this.upbringing = new Upbringing(minds.growing, this.clock, this, this.chat, {
@@ -640,6 +651,33 @@ export class Village implements Stage {
   private walkOff(npc: Npc, note: string, hungry: boolean): void {
     this.chat.note(note.replace('{name}', npc.data.name), [npc.data.name]);
     this.removeNpc(npc, true, hungry ? 'hungry' : 'left');
+  }
+
+  // Those who shut their door, with no other in this world to knock at: what becomes of them isn't known here. (The small ones first: nobody
+  // is asked to take in a child that goes along.)
+  private outOfHere(goers: readonly Npc[], ev: number | null): void {
+    for (const n of [...goers].sort((a, b) => (a.years ?? 99) - (b.years ?? 99))) {
+      if (!this.npcs.includes(n)) continue;
+      if (ev !== null) this.causes.blame(n, 'left', ev);
+      this.removeNpc(n, true, 'left');
+    }
+  }
+
+  // They came to another door, as strangers, and ask as strangers do.
+  private asksAtDoor(npc: Npc, others: Npc[], at: { x: number; y: number }): boolean {
+    const c = this.farming.callerOf(npc, others);
+    const v = this.farming.admits(at, c);
+    const detail = { ...this.population.atDoor(v, c), name: npc.data.name };
+    if (v && !v.yes) {
+      this.population.stats.sentOn++;
+      this.causes.event('sent-on', v.by.id, v.why, { target: npc.id, causedBy: npc.journey?.ev ?? null, detail });
+      return false;
+    }
+    // (Its home is here from this moment: so is the store its sack becomes.)
+    [npc.data.x, npc.data.y] = [Math.round(at.x), Math.round(at.y)];
+    this.causes.event('taken-in', npc.id, v?.why ?? 'NOBODY TO ASK', { target: v?.by.id, causedBy: npc.journey?.ev ?? null, detail });
+    this.farming.settles([npc, ...others], c, v);
+    return true;
   }
 
   private homingOf(npc: Npc): Homing {
