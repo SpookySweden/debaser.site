@@ -76,9 +76,9 @@ export type CloudLook = {
   /** The galaxy's radius, and how big the oval it ends as is, in cells: they fade out on the way there. */
   radius: number;
   endCells: number;
-  /** The sun followed, and how far its planets go: the gas round it, as you see it, takes its colour, and thins before its planets. */
-  sun?: { x: number; y: number; z: number; reach: number; colour: number } | null;
-  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): the four nearest a cloud light it, each round its own place in its own colour (LIVING SKY part 6); the brightest in it blows its hollow. */
+  /** The sun followed: the gas round it, as you see it, takes its colour. */
+  sun?: { x: number; y: number; z: number; colour: number } | null;
+  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): the four nearest a cloud light it, each round its own place in its own colour (LIVING SKY part 6). */
   suns?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number; readonly radius: number; readonly heat: number }>;
   sunColour?: (k: number) => number;
   /**
@@ -117,8 +117,6 @@ const FAR_PART = 0.45;
 /** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, its brightest there,
  * and how much deeper its ink is (its colour away from white, by so much again: so it is not grey). */
 const STAIN = { light: 0.6, most: 0.26, ink: 1.2 };
-/** How bright it is at the most before the planets you are at. */
-const THIN = 0.2;
 /** How dark its dark threads are, and how bright its bright ones. */
 const THREADS = 0.45;
 const WISPS = 0.7;
@@ -629,12 +627,17 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
 /**
  * NIGHT SKY (`./faraway.ts`): the clouds by night. A cloud is ONE BODY: it is never moved and never made smaller (Luke, 2026-12-23: "they are really
  * buggy and zip around as you zoom"; till then they drew away with everything far, near any star, one only passed too, and sprang back). Night dims it where
- * it stands, and only once you are really at a star: from `NIGHT_FROM` of the way. The same list while nothing has moved.
+ * it stands, and only once you are really at a star: from `NIGHT_FROM` of the way. All of it alike, never a ring round the star, so its worlds and
+ * their orbits read against it: the one you are in thins out, lit or dark; one seen from outside keeps its shape, every lane of it, and `NIGHT_KEEPS` of
+ * its light (`nightLight`, laid on by `toneUp`). The same list while nothing has moved.
  */
 const NIGHT_FROM = 0.5;
+const NIGHT_KEEPS = 0.4;
+let nightLight = 1;
 const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
 export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
   const along = smooth(NIGHT_FROM, 1, farNow.along);
+  nightLight = 1 - (1 - NIGHT_KEEPS) * along;
   if (along <= 0) return clouds;
   // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
   if (offNow.from === clouds && offNow.along === along && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
@@ -642,7 +645,7 @@ export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Clo
   const dimmed = (c: Cloud): Cloud => {
     const off = Math.hypot(c.x - x, c.y - y, c.z - z);
     // (The one you are in, or by the edge of: by how far in, so none comes or goes at a line.)
-    const left = c.kind === 'dark' ? 1 - along : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
+    const left = 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
     return { ...c, strength: (c.strength ?? 1) * left };
   };
   Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(dimmed).filter((c) => (c.strength as number) > 0) });
@@ -768,7 +771,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   }
   blit(pixels, w, h, look.ground, moved === 'moved');
   gasNow = true;
-  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show);
+  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show * nightLight);
 }
 
 /** One cloud's gas laid over what is there so far, from its row `start` on (-1: its first); -1: all of it; else the row to go on from, there being no more room in this picture. */
@@ -1047,7 +1050,6 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         GAS.lump = lump;
         GAS.wisp = wisp;
         GAS.facing = facing;
-        GAS.edge = 0;
         GAS.near = 1 / (1 + off2 * perHot);
         GAS.hot = within < 0 || look.suns === undefined ? 0.95 : look.suns[within].heat;
         GAS.inside = inside;
@@ -1183,7 +1185,7 @@ function layBroad(): void {
   }
 }
 
-/** The gas round the sun followed, as you see it, takes its colour; before its planets it is thin enough that their orbits show through it. */
+/** The gas round the sun followed, as you see it, takes its colour. (Its planets read against it by night's dimming of the whole cloud, `drawnOff`: no hole is cut round it.) */
 function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLook['sun']>): void {
   const { gw, gh, red, green, blue } = fineGas;
   const dx = sun.x - camera.x;
@@ -1194,30 +1196,20 @@ function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLo
   const sx = (w / 2 + ((dx * camera.rx + dy * camera.ry + dz * camera.rz) / depth) * camera.focal) / GRID;
   const sy = (h / 2 - ((dx * camera.ux + dy * camera.uy + dz * camera.uz) / depth) * camera.focal) / GRID;
   const reach = gw * 0.3;
-  const system = Math.min(gw * 0.5, ((sun.reach * camera.focal) / Math.max(depth, sun.reach)) / GRID);
-  const wide = Math.max(reach, system * 1.6);
   const cr = (sun.colour & 255) / 255;
   const cg = ((sun.colour >>> 8) & 255) / 255;
   const cb = ((sun.colour >>> 16) & 255) / 255;
-  const j1 = Math.min(gh - 1, Math.ceil(sy + wide));
-  const i1 = Math.min(gw - 1, Math.ceil(sx + wide));
-  for (let j = Math.max(0, Math.floor(sy - wide)); j <= j1; j += 1) {
-    for (let i = Math.max(0, Math.floor(sx - wide)); i <= i1; i += 1) {
+  const j1 = Math.min(gh - 1, Math.ceil(sy + reach));
+  const i1 = Math.min(gw - 1, Math.ceil(sx + reach));
+  for (let j = Math.max(0, Math.floor(sy - reach)); j <= j1; j += 1) {
+    for (let i = Math.max(0, Math.floor(sx - reach)); i <= i1; i += 1) {
       const at = j * gw + i;
       const there = Math.max(red[at], green[at], blue[at]);
       if (there <= 0) continue;
       const off2 = (i - sx) * (i - sx) + (j - sy) * (j - sy);
       const d2 = Math.min(1, off2 / (reach * reach));
       const k = (1 - d2) * (1 - d2) * 0.5;
-      let lift = there * (1 + 0.5 * k);
-      if (system > 4 && lift > THIN) {
-        const clear = 1 - smooth(system * 0.8, system * 1.6, Math.sqrt(off2));
-        const thinned = lift + (THIN - lift) * clear;
-        red[at] *= thinned / lift;
-        green[at] *= thinned / lift;
-        blue[at] *= thinned / lift;
-        lift = thinned;
-      }
+      const lift = there * (1 + 0.5 * k);
       red[at] += (cr * lift - red[at]) * k;
       green[at] += (cg * lift - green[at]) * k;
       blue[at] += (cb * lift - blue[at]) * k;
@@ -1253,7 +1245,7 @@ function toneUp(ground: number): void {
   }
   const middling = all > 0 ? sum / all : 0;
   for (let n = 0; n < room; n += 1) if (nearness[n] < 0) nearness[n] = middling;
-  const dim = 1 - (1 - STAIN.light) * stain;
+  const dim = (1 - (1 - STAIN.light) * stain) * nightLight;
   const brightest = BRIGHTEST - (BRIGHTEST - STAIN.most) * stain;
   const range = TONES + 2.2 * stain;
   const gr = ground & 255;
