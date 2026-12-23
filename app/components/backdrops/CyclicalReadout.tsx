@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
@@ -18,7 +19,11 @@ import CyclicalLabel from './CyclicalLabel';
 import CyclicalMarks from './CyclicalMarks';
 import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
+import { HAND } from '../../lib/backdrops/starfieldplus/terrain/hand/switch';
 import HomeArrival from './HomeArrival';
+
+// (Fetched only once the hand's switch is on.)
+const HandStrip = dynamic(() => import('./HandStrip'), { ssr: false });
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
@@ -117,6 +122,7 @@ export default function CyclicalReadout() {
     <>
       <Contained name="OMEGA's SANDBOX strip"><SandboxStrip minutes={minutes} /></Contained>
       {HOME.on && <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>}
+      {HAND.on && <Contained name="the hand on a world"><HandStrip minutes={minutes} /></Contained>}
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>

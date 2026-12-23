@@ -63,6 +63,8 @@ import { gasValues } from './field';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
 import { awayOf, terrainWorld } from '../starfieldplus/terrain';
+import { HAND_ACTION, HAND_FROM, handAct } from '../starfieldplus/terrain/hand/door';
+import { HAND } from '../starfieldplus/terrain/hand/switch';
 import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
@@ -1619,9 +1621,17 @@ function letHeldGo(state: OmegaState): void {
 /** When the last roll out was with motion off. */
 let stillRoll = 0;
 
+/** A HAND ON A WORLD: whether one may be put out here (low enough over ground), for the page's key. */
+function handReading(galaxy: StarState): Reading {
+  const away = terrainAway(galaxy);
+  return { id: 'hand', label: 'HAND', value: away !== null && away - 1 < HAND_FROM ? 1 : 0, most: 1, quiet: true };
+}
+
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
+  // A HAND ON A WORLD: its words are its own.
+  if (action.startsWith(HAND_ACTION)) return handAct(action);
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.parked = null;
@@ -2604,7 +2614,7 @@ export const omegaEngine: Engine<OmegaState> = {
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     // With the cycle they are of: once the turn has come they are the last one's, and the readout gives none (`readoutAt`).
     const bars = cosmos.filter((each) => each.id === 'cycle' || STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
-    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings(), ...(HAND.on ? [handReading(state.galaxy)] : [])];
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, off its rung, or the picture going dark: said once, none.)

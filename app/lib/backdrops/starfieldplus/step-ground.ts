@@ -4,8 +4,9 @@ import type { Values } from '../knobs';
 import { isBanded } from './edits';
 import { planetFrame, turnBody } from './turns';
 import {
-  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
+  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraGrab, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
 } from './terrain';
+import { handDoor } from './terrain/hand/door';
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
 import { bareSpot, radiusOf, visitDistance } from './framing';
@@ -221,10 +222,13 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   const dt = 1 / 60;
   const pointer = env.pointer;
   const half = Math.max(1, state.h / 2);
-  if (pointer !== null && pointer.down && state.sb.grab === null) {
+  // (A HAND ON A WORLD: with one out, its middle button holds the view, `view`.)
+  handDoor.point?.(pointer);
+  if (pointer !== null && (pointer.down || handDoor.view) && state.sb.grab === null) {
     const [u, v] = terrainUV(state, pointer.x, pointer.y);
     if (terrain.turning) cameraTurn(c, -((pointer.x - terrain.lastX) / half) * TERRAIN_TURN, ((pointer.y - terrain.lastY) / half) * TERRAIN_TURN);
     else if (c.held !== null) cameraDrag(c, u, v, dt);
+    else if (handDoor.view) cameraGrab(c, u, v);
     terrain.lastX = pointer.x;
     terrain.lastY = pointer.y;
   } else {

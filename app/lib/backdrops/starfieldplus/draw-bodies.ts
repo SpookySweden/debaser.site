@@ -14,6 +14,7 @@ import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
 import { INSIDE, type Felt, drawInside, groundSeen } from './inside';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
+import { handDoor } from './terrain/hand/door';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
@@ -448,6 +449,10 @@ export function drawBodies(f: AddBodies) {
           manmade: values.manmade === true,
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
+        if (terraHere && terrainNow !== null && handDoor.draw !== null) {
+          const seen = state.terrain.seen.get(world.key);
+          if (seen !== undefined) handDoor.draw(pixels, w, h, { tiles: seen.tiles, basis: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal), frame: state.terrain.frame, clock: state.clock, palette });
+        }
         if (groundDrawn.near) groundNear = true;
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
       } else if (close && low !== null && groundPart === 1) drawDeck(1);

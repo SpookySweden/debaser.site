@@ -135,6 +135,8 @@ export function groundOf(w: World, t: Tile): Ground {
 
 /** How many of the ground's own tiles are kept on the way down to the hand's, before the lot is begun again. */
 const KEPT_MOST = 6000;
+/** ...and how many of the hand's own, as columns. */
+const COLUMNS_MOST = 700;
 
 /** The world's own ground, baked here as it is asked for (about a millisecond a tile): the very same whoever asks, and when. */
 export function groundsOf(w: World, net: RiverNet): Grounds {
@@ -150,7 +152,11 @@ export function groundsOf(w: World, net: RiverNet): Grounds {
     wt.count = 6;
   };
   begin();
+  const columns = new Map<number, Ground>();
   return (key) => {
+    const kept = columns.get(key);
+    if (kept !== undefined) return kept;
+    if (columns.size >= COLUMNS_MOST) for (const first of columns.keys()) { columns.delete(first); break; }
     if (wt.count > KEPT_MOST) begin();
     const i = iIn(key);
     const j = jIn(key);
@@ -167,9 +173,10 @@ export function groundsOf(w: World, net: RiverNet): Grounds {
       }
       t = child;
     }
-    // (The last one is not kept: the hand keeps what it makes of it.)
     const own = makeTile(t.face, LEVEL, i, j, t, w.eight);
     bakeTile(w, own, -Infinity, net);
-    return groundOf(w, own);
+    const made = groundOf(w, own);
+    columns.set(key, made);
+    return made;
   };
 }
