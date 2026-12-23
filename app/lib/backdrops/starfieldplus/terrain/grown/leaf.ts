@@ -60,7 +60,7 @@ export function leafBy(heat: number | undefined): number {
   return from + ((to - from) * (h - a)) / (b - a);
 }
 
-const light = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+export const light = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 
 /** A leaf's colour under a sun of `sunHeat`, from its `natural` one; `share` of the change (LEAVES). */
 export function leafOf(natural: number, sunHeat: number | undefined, palette: Palette, share = 1): number {
@@ -108,6 +108,10 @@ export function leafSteps(out: Uint32Array, k: number, white: number): void {
   const least = LEAF_FLOOR * light(white) + 1;
   const level = light(out[k + 2]);
   if (level < least) for (let n = 1; n < 5; n += 1) out[k + n] = shade(out[k + n], least / Math.max(1, level));
+  // (And no lighter than lets a lit face be that far over it: white is as light as there is.)
+  const top = light(white) / (LEAF_STEP + 0.03);
+  const had = light(out[k + 2]);
+  if (had > top) for (let n = 1; n < 5; n += 1) out[k + n] = shade(out[k + n], top / had);
   const now = light(out[k + 2]);
   for (let n = 0; n < 2; n += 1) {
     const most = now / (n === 0 ? LEAF_STEP * LEAF_STEP : LEAF_STEP + 0.02);

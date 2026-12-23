@@ -14,7 +14,7 @@ import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
 import { sample, type World } from './planet';
-import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafFromSea, leafSteps, waterFromLeaf } from './grown/leaf';
+import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafFromSea, leafSteps, leafOf, light, waterFromLeaf } from './grown/leaf';
 
 /** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
@@ -67,7 +67,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   const plain = UNLEAFED.get(pal);
   if (plain === undefined) return inked(w, pal, hue, count, palette, white, false);
   // LEAF COLOUR: every ink as under our own sun, then what grows from the changed palette, so nothing else moves.
-  const out = inked(w, plain, hue, count, palette, white, false);
+  const today = inked(w, plain, hue, count, palette, white, false);
+  const out = Uint32Array.from(today);
   const grown = inked(w, pal, hue, count, palette, white, true);
   const dry = commonest(DRY, count);
   for (const b of LEAVES.keys()) {
@@ -78,6 +79,18 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   // (Then fresh water's ink, after the leaf's: the green there is most of.)
   const green = commonest(GREEN, count);
   const living = green >= 0 ? green : count[BIOME.SAVANNA] > 0 ? BIOME.SAVANNA : -1;
+  // (A graded world's coloured half draws all its low ground in one ink, often the sand's: what grows there keeps that hue and takes
+  // the leaf's darkening, or a red sun's woods would look as they did.)
+  if (w.kind !== 'eye' && hue.look === 'graded' && living >= 0) {
+    for (const b of LEAVES.keys()) {
+      if (b === BIOME.TUNDRA && dry !== BIOME.TUNDRA) continue;
+      const k = (b + BIOMES) * TONES;
+      const by = light(leafOf(today[k + 2], w.sunHeat, palette, LEAVES.get(b))) / Math.max(1, light(today[k + 2]));
+      for (let n = 0; n < TONES; n += 1) out[k + n] = shade(today[k + n], by);
+      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);
+      leafSteps(out, k, white);
+    }
+  }
   if (living >= 0 && (w.sunHeat ?? LEAF_WATER_UNDER) < LEAF_WATER_UNDER) for (const half of [0, BIOMES]) waterFromLeaf(out, (BIOME.SHELF + half) * TONES, living * TONES, BIOME.SEA * TONES, white);
   return out;
 }
