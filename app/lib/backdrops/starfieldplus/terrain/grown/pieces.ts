@@ -10,11 +10,13 @@ import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { DX, DY, calm, clamp, read } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
-import { doorsOf } from './doors';
+import { bedsIn } from './beds';
+import { coarseOf } from './coarse';
+import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, rainOn } from './rain';
 import { DRY, SKY, ownHeight, roughAt, skyAt } from './rough';
-import { likesOf, likesRound, makeWay, wayOver, wayRound, type Way } from './way';
+import { downhill, likesOf, likesRound, makeWay, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
 const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
@@ -137,6 +139,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     yield;
   }
   wayRound(way, h, next, far, rain);
+  downhill(way, h);
   // How far a place stands over its water: what the finer pieces take at their rims.
   const up = new Float32Array(cells);
   const to = new Float32Array(cells);
@@ -185,7 +188,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const world = land.world;
   const here = whereIs(name);
   const { l, f, i, j, a0, b0, side } = here;
-  for (const p of parentsOf(name)) if (!kept.has(p)) yield* pieceSteps(land, p);
+  const parents = parentsOf(name);
+  for (const p of parents) if (!kept.has(p)) yield* pieceSteps(land, p);
   const work = land.spare.pop() ?? makeWork();
   const { at, h, g, old, by, lift, rain, rimUp, half, inflow, out, to, way, lines } = work;
   const s = SIZE[l];
@@ -259,10 +263,14 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       cOwn[c] = onNet(world.own);
     }
   }
+  // (A sample toward a face's corner is less ground than one at its middle, and catches less rain: so a river's water is one amount in every piece.)
   for (let y = 0; y < N; y += 1) {
+    const b = b0 + ((y - PAD) / CORE) * side;
     for (let x = 0; x < N; x += 1) {
       const c = y * N + x;
-      rain[c] = DEW + read(cWet, WIDE, x / EVERY, y / EVERY);
+      const a = a0 + ((x - PAD) / CORE) * side;
+      const m = 1 + a * a + b * b;
+      rain[c] = (DEW + read(cWet, WIDE, x / EVERY, y / EVERY)) / (m * Math.sqrt(m));
       lift[c] = read(cLift, WIDE, x / EVERY, y / EVERY);
     }
   }
@@ -279,22 +287,23 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   }
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) g[y * N + x] += read(half, HALF, x / 2, y / 2);
 
-  /* 4. its doors, and rain */
+  /* 4. the old rivers' beds, its doors, and rain */
   // (Every sample's own number, the same in every piece of this face that holds it.)
   const { id, rec, order, area } = way;
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) id[y * N + x] = Math.imul(i * CORE + x + 4096, 73856093) ^ Math.imul(j * CORE + y + 4096, 19349663) ^ (f * 7 + l);
   likesOf(way);
-  const am = a0 + side / 2;
-  const bm = b0 + side / 2;
-  const mid = 1 + am * am + bm * bm;
-  const rs = s / Math.sqrt(mid * Math.sqrt(mid));
-  const cell = rs * rs;
-  const doors = doorsOf(here, world, kept, at, g, cell, inflow, out);
+  const cell = s * s;
+  const before = coarseOf(here, world, kept, parents);
+  facePoint(f, a0 + side / 2, b0 + side / 2, P);
+  const rim = makeRim();
+  bedsIn(g, here, w, before, dx, P, rim);
+  const doors = openDoors(rim, before, cell, inflow, out);
   yield;
   yield* rainOn(g, way, ROUNDS[l], dx, lift, out, rain, inflow, old);
 
   /* 5. its water, and how high each place stands over it */
   wayOver(way, g, out, rain, inflow);
+  downhill(way, g);
   yield;
   const stream = Math.max(6, (390 / dx / dx) * (l === 1 ? 3 : 1));
   const tall = old;

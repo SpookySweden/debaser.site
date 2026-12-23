@@ -25,7 +25,7 @@ function load({ plants = [], math = Math } = {}) {
     return mod.exports;
   };
   const L = { of, T: { ...of(path.join(TERRAIN, 'planet.ts')), ...of(path.join(TERRAIN, 'tiles.ts')), ...of(path.join(TERRAIN, 'biome.ts')) } };
-  for (const n of ['switch', 'ball', 'grid', 'way', 'rain', 'rough', 'doors', 'lines', 'pieces', 'ask', 'helper', 'live']) { const f = path.join(GROWN, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
+  for (const n of ['switch', 'ball', 'grid', 'way', 'rain', 'rough', 'coarse', 'beds', 'doors', 'lines', 'pieces', 'ask', 'helper', 'live']) { const f = path.join(GROWN, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
   for (const p of left) if (!p.done) throw new Error(`plant: ${p.file} was never loaded`);
   return L;
 }

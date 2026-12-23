@@ -212,3 +212,15 @@ export function wayRound(w: Way, h: Float32Array, next: Int32Array, far: Float32
 export function likesRound(w: Way, next: Int32Array): void {
   for (let i = 0; i < w.id.length; i += 1) for (let d = 0; d < 8; d += 1) w.like[i * 8 + d] = next[i * 8 + d] < 0 ? 0 : 1 + WANDER * (between(w.id[i], w.id[next[i * 8 + d]]) - 0.5);
 }
+
+/** Every bed falls by this much a sample at the least. */
+const FALL = 2e-6;
+/** No bed runs uphill: where a hollow's way out stands over its floor, the way out is cut down to it, highest first. (Soil that crept into a bed between two rounds is swept out of it.) */
+export function downhill(w: Way, h: Float32Array): void {
+  const { rec, order, count } = w;
+  for (let k = count - 1; k >= 0; k -= 1) {
+    const i = order[k];
+    const j = rec[i];
+    if (j >= 0 && h[i] > FALL && h[j] > h[i] - FALL) h[j] = h[i] - FALL;
+  }
+}
