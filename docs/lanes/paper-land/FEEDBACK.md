@@ -42,3 +42,6 @@ The bench's newest PAPER LAND has walls, real peaks and shadows. (The picture it
 - **The sea is sheets too**, one for each 0.09 of depth, four of them, each darker.
 - The mountain at the lake is a peak of two clean sides, one lit, one dark, with its sheets as fine steps in them.
 The bench has faults you must not copy: dashes near its horizon, ticks along its walls, thin rings crowding together in orbit. Your orbit is the calmer one: keep yours.
+
+# 03:55Z, LUKE on mounds: "the planets and their terrain needs to be pretty intricate, so trees like that dont suit, i want a way of terrain gen that accounts for natural structures and biology and ecosytems"
+No round heaps, no clumps that look like bushes. A separate piece works out what lies on the land and why. Yours is the paper: clean sheets, walls, shadows. Leave one clear place in the code where another map (what covers the ground here, and how much) can give a sheet its tone and an edge, and say in REPORT.md where it is.
