@@ -79,7 +79,7 @@ import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Runni
 import { airClock, worldClock } from '../starfieldplus/state';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
 import { SOUP } from './soup';
-import { dotToWatch, OPENING_INSIDE, openingOver, openingSky, opensTill } from './opening-inside';
+import { dotToWatch, OPENING_INSIDE, bareSky, galaxyThere, openingSky, opensTill } from './opening-inside';
 import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
 
@@ -526,7 +526,7 @@ function waitStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const life = state.phase?.life ?? null;
   if (state.galaxy === wait.galaxy && life !== null && shareNow(state.cosmos, values) >= life.fate[IGNITE_AT]) wait.over = true;
   // (At its far end while the opening hides it, so that one roll is the way out; nearer the moment it begins to show, unseen.)
-  if (!wait.near && shareNow(state.cosmos, values) >= OPENING_INSIDE.shows[0]) {
+  if (!wait.near && shareNow(state.cosmos, values) >= opensTill()) {
     wait.near = true;
     if (!wait.over && atFarEnd(state, values)) standNear(wait.galaxy, env);
   }
@@ -1507,18 +1507,20 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   farSky.soup = SOUP.on && f < SOUP.to && speed <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', env.still === true, cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
   // OPENING FROM INSIDE: the opening from this place (where its dot will be as the soup begins), under the soup.
   const place = OPENING_INSIDE.on && f < opensTill() && speed <= 100 ? placeOf(state, galaxy) : null;
-  let opened: Uint32Array | null = null;
+  // (Nothing of the galaxy before the fog has cleared: the sky as it is without one is kept, to be laid over the picture.)
+  const there = galaxyThere(f, minutesOf(values));
+  let bare: Uint32Array | null = null;
   if (state.wait && state.wait.left >= 1) {
     farSky.list = [];
     farSky.near = [];
   }
   const opening = (at: { x: number; y: number }, sky: Uint32Array, w: number, h: number, camera: Camera): boolean => openingSky(sky, w, h, camera, cycle, f, at.x, at.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, TO_MIDDLE.get(galaxy) ?? AHEAD);
-  if (place !== null) {
+  if (place !== null || there < 1) {
     const { soup } = farSky;
     farSky.soup = (sky, w, h, camera) => {
-      opened = sky;
-      const any = opening(place, sky, w, h, camera);
-      return (soup?.(sky, w, h, camera) ?? false) || any;
+      bare = sky;
+      const any = place !== null && opening(place, sky, w, h, camera);
+      return (soup?.(sky, w, h, camera) ?? false) || any || there < 1;
     };
   }
   try {
@@ -1531,7 +1533,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.soup = undefined;
   }
   drawAround(state, values, pixels, palette, env);
-  if (opened !== null) openingOver(pixels, opened, f);
+  if (bare !== null) bareSky(pixels, bare, env.w, env.h, there);
   // (WEIGHT draws no sky to lay it on: over its chart, which comes as it thins.)
   else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
@@ -1544,7 +1546,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   groundLook(galaxy, env.still === true);
-  drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
+  if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
   roomWatch(state, galaxy);
 }
 
@@ -2591,7 +2593,8 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
   const log = galaxy === null ? undefined : CRASHES_OF.get(galaxy);
   const mode = state.crashes ?? 'smart';
   if (state.rung === 'cosmos' && !state.dark) return marksWeb(state, mode, values, env);
-  if (state.dark || galaxy === null || log === undefined || state.rung !== 'galaxy') {
+  // (Nor in a galaxy with no suns yet: there is nothing in it to crash. They begin when it lights.)
+  if (state.dark || galaxy === null || log === undefined || state.rung !== 'galaxy' || state.phase?.place.stage === 'unlit') {
     if (state.marksSent === undefined || state.marksSent === mode + ':0') return undefined;
     state.marksSent = mode + ':0';
     return { mode, now: 0, rate: 1, marks: [] };

@@ -25,8 +25,8 @@ export const OPENING_INSIDE = {
   reach: 0.02,
   /** At most so many streaks in the rush. */
   streaks: 400,
-  /** What stands in the galaxy itself (its gas) begins to show as the soup begins, dot by dot, and is all there. */
-  shows: [SOUP.from, 0.056] as const,
+  /** Once the fog has cleared, the gas of the galaxy you are in comes up out of the dark over so many seconds, dot by dot, few at first. */
+  rises: 7,
 };
 
 /** What has been worked out since it was last set to nought: cells aimed (only when the head turns), cells inked, streaks drawn. */
@@ -368,12 +368,18 @@ export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cyc
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0) sky[i] = cells[i];
   return true;
 }
-/** The sky's own light (`cells`) over the finished picture: nothing of the galaxy itself shows before `OPENING_INSIDE.shows`, and then dot by dot. */
-export function openingOver(pixels: Uint32Array, cells: Uint32Array, f: number): void {
-  const show = ease(clamp01((f - OPENING_INSIDE.shows[0]) / (OPENING_INSIDE.shows[1] - OPENING_INSIDE.shows[0])));
+/**
+ * BEFORE THE FOG HAS CLEARED THERE IS NO GALAXY (the coordinator, 2026-12-23), so nothing of one is seen, by anybody inside one, however they came in: not its gas, no
+ * mark, no name. How much of it is there at share `f` of a cycle of `minutes`: 0 till the opening and the soup are over (`opensTill`), and all of it `OPENING_INSIDE.rises` seconds on.
+ */
+export const galaxyThere = (f: number, minutes: number): number => clamp01(((f - opensTill()) * minutes * 60) / OPENING_INSIDE.rises);
+/** The bare sky (`sky`: the opening and the soup on it, a cell of 0 the page) over the finished picture, where there is nothing of the galaxy yet (`there`). */
+export function bareSky(pixels: Uint32Array, sky: Uint32Array, w: number, h: number, there: number): void {
+  if (there >= 1 || sky.length !== pixels.length) return;
+  luckFor(w, h);
   const { luck } = lucks;
-  if (show >= 1 || cells.length !== pixels.length || luck.length !== pixels.length) return;
-  for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0 && luck[i] >= show) pixels[i] = cells[i];
+  const shows = there * there;
+  for (let i = 0; i < pixels.length; i += 1) if (luck[i] >= shows) pixels[i] = sky[i];
 }
 
 /** The areas' own light comes up from this share of the flight on. */

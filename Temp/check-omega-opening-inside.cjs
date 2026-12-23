@@ -27,10 +27,17 @@ const PLANTS = {
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
   'seen from the far end': [6, DIVE, 'standNear(wait.galaxy, env);', 'void 0;'],
-  'the galaxy shows through the opening': [6, DIVE, 'openingOver(pixels, opened, f);', 'void 0;'],
+  'the galaxy shows through the opening': [6, DIVE, 'bareSky(pixels, bare, env.w, env.h, there);', 'void 0;'],
   'WEIGHT without it': [6, DIVE, '  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
-  'rolls that show nothing': [8, DIVE, 'shareNow(state.cosmos, values) >= OPENING_INSIDE.shows[0]', 'true'],
+  'rolls that show nothing': [8, DIVE, 'shareNow(state.cosmos, values) >= opensTill()', 'true'],
+  'its gas in the fog': [12, IN, 'clamp01(((f - opensTill()) *', 'clamp01(((f - SOUP.from) *'],
+  'the gas there at a stroke': [12, IN, 'rises: 7,', 'rises: 0.05,'],
+  'only for who was carried in': [12, DIVE, 'if (bare !== null) bareSky(', 'if (bare !== null && state.wait) bareSky('],
+  'crashes marked before there are suns': [13, DIVE, " || state.phase?.place.stage === 'unlit') {", ') {'],
+  'no mark ever': [13, DIVE, " || state.phase?.place.stage === 'unlit') {", ' || true) {'],
+  'the box': [14, 'starfieldplus/draw-gas.ts', 'UNLIT_NEAR = 150', 'UNLIT_NEAR = 1'],
+  'as thick at its edge as in its middle': [14, 'starfieldplus/draw-gas.ts', 'Math.min(1, (0.9 * half) / SAMPLES) * (1 - out) ** 0.8', '3'],
   'the camera left at the hole': [8, DIVE, '      root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);\n      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);\n', ''],
   'its cells dealt afresh every picture': [9, IN, '  let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);', '  let since = OPENING.handover * (0.5 + 0.4 * Math.random());'],
   'a rush with motion off': [9, IN, 'const flight = calm ? 1 :', 'const flight = calm ? clamp01(f / OPENING.flight) :'],
@@ -374,6 +381,75 @@ if (asked(6)) {
   // (Blue gas, then warm suns.)
   const warm = (px) => { let [red, all] = [0, 0]; for (const c of px) if (luma(c) > luma(b.ground) + 12) { all += 1; if ((c & 255) > ((c >>> 16) & 255)) red += 1; } return red / Math.max(1, all); };
   ok(state.phase.place.stage === 'young' && warm(seen[2].px) < 0.1 && warm(lit.px) > 0.25 && !state.wait, `then it lights round you (${state.phase.place.stage}: ${(100 * warm(seen[2].px)).toFixed(0)} in a hundred of its cells warm before, ${(100 * warm(lit.px)).toFixed(0)} after)`);
+}
+if (asked(12)) {
+  // BEFORE THE FOG HAS CLEARED THERE IS NO GALAXY: the picture is the bare sky, for who stayed and for who rolled in.
+  const state = b.stay();
+  go(state, N + 1, 0.0001);
+  b.makeSoup(state);
+  const { cycle } = state.cosmos;
+  const rolled = b.rolled(state.dot, N + 1, 0.0533);
+  for (const [who, one] of [['who stayed', state], ['who rolled in', rolled]]) for (const at of [0.0533, 0.0733]) {
+    clock.now = moment(N + 1, at) - 1000 / 60;
+    step(one);
+    draw(one);
+    const px = draw(one);
+    const sky = new Uint32Array(w * h);
+    // (The opening lies under the soup until its own light is all there.)
+    const place = O.placeInSoup(cycle, one.dot);
+    I.openingSky(sky, w, h, { ...one.galaxy.camera }, cycle, at, place.x, place.y, b.palette, b.ground, clock.now, false, O.TO_MIDDLE.get(one.galaxy));
+    b.D.soupSky(sky, w, h, { ...one.galaxy.camera }, false, false, cycle, at, one.cosmos.rails.matterX[one.dot], one.cosmos.rails.matterY[one.dot], b.palette, b.ground);
+    const off = differ(px, sky);
+    ok(litOf(sky).some((c) => c === 1) && off < w * h * 0.002, `${who} at ${at}: nothing on the sky but the soup (${off} cells of anything else)`);
+    let names = 0;
+    for (let y = 1; y < h; y += 4) for (let x = 1; x < w; x += 4) if (E.probe(one, x, y, values, env) !== null) names += 1;
+    ok(names === 0, `${who} at ${at}: no name wherever you point (${names})`);
+  }
+  // Then its gas comes up out of the dark, in some seconds, few of it first and none of it going again.
+  const till = I.opensTill();
+  const count = (after) => { clock.now = moment(N + 1, till) + after * 1000; step(state, 1, 0); const px = draw(state); return px.reduce((n, c) => n + (c !== 0 && luma(c) > luma(b.ground) + 12 ? 1 : 0), 0); };
+  const up = [0.02, 1, 2, 3, 4, 5, 6, 7.1, 9].map(count);
+  const all = up[7];
+  ok(all > 100 && up[0] <= all * 0.01 && up[2] < all * 0.2 && up[4] > all * 0.15 && up[4] < all * 0.7 && up.every((n, k) => k === 0 || n >= up[k - 1] * 0.98), `as the fog has cleared its gas comes up over some seconds, thin first: ${up.join(', ')} cells`);
+}
+if (asked(13)) {
+  // No mark of any body in a galaxy with no suns; they begin when it lights.
+  const other = bench({ plant, w, h, N: 2672 });
+  const state = other.stay(2672);
+  const most = (at, frames) => { other.go(state, 2673, at, 400); let n = 0; for (let k = 0; k < frames; k += 1) { other.step(state); const said = other.E.marks(state, other.values, other.env); if (said?.marks) n = Math.max(n, said.marks.length); } return n; };
+  const dark = [0.03, 0.0733, 0.1, 0.2].map((at) => most(at, 90));
+  ok(state.phase.place.stage === 'unlit' && dark.every((n) => n === 0), `until it lights no crash is marked in it (${dark.join(', ')})`);
+  const lights = other.Rails.patchRailsOf(state.cosmos.cycle).ignite[other.Places.patchIndexOf(state.cosmos.cycle.matter.qx[state.dot], state.cosmos.cycle.matter.qy[state.dot])];
+  let after = 0;
+  for (const on of [0.01, 0.03, 0.06, 0.1, 0.15, 0.2]) after = Math.max(after, most(lights + on, 90));
+  ok(state.rung === 'galaxy' && state.phase.place.stage !== 'unlit' && after > 0, `and after that they are (${after} at once, ${state.phase.place.stage})`);
+}
+if (asked(14)) {
+  // THE BOX: the gas thins out on every side. From where you wait, turned 24 ways: out from its middle its bright cells stand apart, none of it a solid block to the edge.
+  const other = bench({ plant, w, h, N: 2672 });
+  const state = other.stay(2672);
+  other.go(state, 2673, 0.12, 400);
+  other.step(state, 60);
+  const { yaw, pitch } = state.galaxy.visit;
+  let [worst, where, least] = [0, 0, Infinity];
+  for (let k = 0; k < 24; k += 1) {
+    Object.assign(state.galaxy.visit, { yaw: yaw + (k % 8) * 0.79, pitch: Math.max(-1.35, Math.min(1.35, pitch + Math.floor(k / 8) * 0.7)) });
+    other.step(state, 2);
+    const px = other.draw(state);
+    // (Its bright gas, not the faint halo of grains it lies in.)
+    const lit = Uint8Array.from(px, (c) => (luma(c) > luma(b.ground) + 60 ? 1 : 0));
+    const at = [];
+    lit.forEach((c, i) => { if (c === 1) at.push([i % w, Math.floor(i / w), i]); });
+    const [mx, my] = [0, 1].map((n) => at.reduce((sum, p) => sum + p[n], 0) / at.length);
+    const off = at.map((p) => Math.hypot(p[0] - mx, p[1] - my));
+    const inner = [...off].sort((p, q) => p - q)[Math.floor(at.length * 0.6)];
+    // (Of the outer four in ten: how many have six or more of the eight about them lit too.)
+    const outer = at.filter((_, n) => off[n] >= inner);
+    const hemmed = outer.filter(([, , i]) => [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].reduce((sum, d) => sum + (lit[i + d] ?? 0), 0) >= 6).length / outer.length;
+    least = Math.min(least, at.length);
+    if (hemmed > worst) [worst, where] = [hemmed, k];
+  }
+  ok(least > 200 && worst < 0.2, `its gas is no solid block from any of 24 sides (at most ${(100 * worst).toFixed(0)} in a hundred of its outer cells hemmed in, view ${where}; at least ${least} cells of it)`);
 }
 if (asked(7)) {
   const state = carried(0.0295);
