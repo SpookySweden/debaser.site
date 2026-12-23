@@ -26,8 +26,10 @@ export const DUSK_FROM = 0.3;
 /** How strong a shadow is by the light it blocks: a sun `mu` high through all that air. */
 export const shadowBy = (mu: number): number => smooth(mu / 0.24);
 
-/** How much of a moon's light there is: `wide` its half width in the sky (radians), `full` how much of its lit side is seen (0 new, 1 full). A thin moon gives far less than its share. */
-export const moonlight = (wide: number, full: number): number => Math.min(1, Math.sqrt(Math.max(0, wide) / 0.05)) * Math.max(0, full) ** 1.8;
+/** As wide as our own Moon stands in our sky, and a little more (radians, by half): full, it lights the land well. */
+const GREAT = 0.0055;
+/** How much of a moon's light there is: `wide` its half width in the sky, `full` how much of its lit side is seen (0 new, 1 full). A thin moon gives far less than its share. */
+export const moonlight = (wide: number, full: number): number => Math.min(1, Math.max(0, wide) / GREAT) * Math.max(0, full) ** 1.8;
 /** How much of a light there is by its height: gone as it sets. */
 export const upBy = (mu: number): number => smooth((mu + 0.01) / 0.14);
 
@@ -48,6 +50,24 @@ export function toneBy(level: number, tv: number): number {
 export const EVEN_FROM = 0.62;
 export const EVEN_FULL = 0.45;
 export const evenBy = (mu: number): number => smooth((EVEN_FROM - mu) / (EVEN_FROM - EVEN_FULL));
+
+/** How far the strongest light of the night leads the next one: while two are nearly as bright neither gives the slopes a side or throws a shadow, so none flips as they change places. */
+export const leads = (first: number, next: number): number => smooth((first - next) / 0.2);
+/** What level ground has of a light with no side to it. */
+export const SIDELESS = 0.6;
+
+/**
+ * For any ground: every light over the last picture's land, its suns and what lights its night, the strongest first: the way to it (the facing frame), its colour there, and how strong it is (a sun
+ * high in clear air 1; a great full moon MOON_IS of that). None: no air, or from outside it.
+ */
+export const LIGHTS_THERE: NightLight[] = [];
+const MOON_IS = 0.12;
+export function lightsThere(suns: readonly NightLight[], nights: readonly NightLight[]): void {
+  LIGHTS_THERE.length = 0;
+  LIGHTS_THERE.push(...suns, ...nights.map((l) => ({ ...l, strength: l.strength * MOON_IS })));
+  for (let n = LIGHTS_THERE.length - 1; n >= 0; n -= 1) if (!(LIGHTS_THERE[n].strength > 0)) LIGHTS_THERE.splice(n, 1);
+  LIGHTS_THERE.sort((a, b) => b.strength - a.strength);
+}
 
 /** How far a night light throws a shadow, by its height: short under a high moon, long under a low one (against `globe.ts`'s own throw). */
 export const thrownBy = (mu: number): number => Math.min(2.4, 0.32 / Math.max(0.1, mu));

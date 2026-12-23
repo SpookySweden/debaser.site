@@ -32,7 +32,7 @@ import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
 import { type NightLight, moonlight } from './terrain/nightlight';
-import { moonsOut, slowed } from './whereabouts';
+import { NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
 
 /** Where the world whose ground is drawn is, from its first sun. */
 const HERE: Vec = { x: 0, y: 0, z: 0 };
@@ -149,13 +149,15 @@ export function nightLightsOf(state: StarState, k: number, p: number, size: numb
   const planet = system.planets[p];
   const time = simTime(state);
   const lights: NightLight[] = [];
-  placeOnOrbit(planet, time, NIGHT_AT);
-  const { x: ax, y: ay, z: az } = NIGHT_AT;
-  /** A body (x, y, z) from this world, `r` wide by half: as bright as it is wide there and as its first sun's light on it is turned this way. */
-  const put = (x: number, y: number, z: number, r: number, ink: number): void => {
+  const own = { ...placeOnOrbit(planet, time, NIGHT_AT) };
+  // (Where the drawing has it and them: worlds and moons stand farther out there than their plain rails, `stretched`.)
+  const home = { ...stretched(state, system, planet, 0, 0, 0, own, NO_MOON, NIGHT_AT) };
+  /** A body at `at` from its sun, drawn at `drawn`, `r` wide by half: as bright as it is wide in that sky, and as its first sun's light on it is turned this way. */
+  const put = (at: Vec, drawn: Vec, r: number, ink: number): void => {
+    const [x, y, z] = [drawn.x - home.x, drawn.y - home.y, drawn.z - home.z];
     const far = Math.hypot(x, y, z) || 1;
-    const [sx, sy, sz] = [-(ax + x), -(ay + y), -(az + z)];
-    const full = (1 - (sx * x + sy * y + sz * z) / (far * (Math.hypot(sx, sy, sz) || 1))) / 2;
+    const [tx, ty, tz] = [at.x - own.x, at.y - own.y, at.z - own.z];
+    const full = (1 + (at.x * tx + at.y * ty + at.z * tz) / ((Math.hypot(at.x, at.y, at.z) || 1) * (Math.hypot(tx, ty, tz) || 1))) / 2;
     const strength = moonlight(r / far, full);
     if (strength > 0.03) lights.push({ x: (x * face.rx + y * face.ry + z * face.rz) / far, y: -(x * face.ux + y * face.uy + z * face.uz) / far, z: (x * face.fx + y * face.fy + z * face.fz) / far, ink, strength });
   };
@@ -163,16 +165,14 @@ export function nightLightsOf(state: StarState, k: number, p: number, size: numb
   const out = state.features.omega ? moonsOut(planet, size) : 0;
   for (const moon of planet.moons) {
     if (moon.lost === true) continue;
-    placeOnOrbit(moon, out > 0 ? time * slowed(moon, out) : time, NIGHT_AT);
-    const wide = out > 0 ? 1 + out / moon.a : 1;
-    put(NIGHT_AT.x * wide, NIGHT_AT.y * wide, NIGHT_AT.z * wide, moon.radius * size, mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
+    const hung = { ...placeOnOrbit(moon, out > 0 ? time * slowed(moon, out) : time, NIGHT_AT) };
+    if (out > 0) for (const way of ['x', 'y', 'z'] as const) hung[way] *= 1 + out / moon.a;
+    put({ x: own.x + hung.x, y: own.y + hung.y, z: own.z + hung.z }, stretched(state, system, planet, 0, 0, 0, own, hung, NIGHT_AT), moon.radius * size, mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
   }
   system.planets.forEach((other, n) => {
-    if (n === p) return;
-    placeOnOrbit(other, time, NIGHT_AT);
-    const [x, y, z] = [NIGHT_AT.x - ax, NIGHT_AT.y - ay, NIGHT_AT.z - az];
-    // (As wide as it is: only one that is truly a disc in that sky counts.)
-    if (other.radius * size > 0.012 * Math.hypot(x, y, z)) put(x, y, z, other.radius * size, mix(cool, tones(other.tone, k, other.a), 0.5));
+    if (n === p || other.lost === true || other.gone === true) return;
+    const at = { ...placeOnOrbit(other, time, NIGHT_AT) };
+    put(at, stretched(state, system, other, 0, 0, 0, at, NO_MOON, NIGHT_AT), other.radius * size, mix(cool, tones(other.tone, k, other.a), 0.5));
   });
   if (heart.nightLight !== undefined && heart.nightFrom !== undefined) {
     const l = Math.hypot(heart.nightFrom.x, heart.nightFrom.y, heart.nightFrom.z) || 1;

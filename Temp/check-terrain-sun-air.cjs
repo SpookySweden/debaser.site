@@ -43,7 +43,7 @@ const PLANTS = [
   { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1)', '1'], [A, 'up <= -0.01 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
   { n: 18, red: 'LAND', what: 'the second sun gives the land nothing', at: [[G, 'for (let m = 0; m < lowOnes; m += 1) {\n          const k', 'for (let m = 0; m < 1; m += 1) {\n          const k']] },
   { n: 19, red: 'THREE', what: 'the glow where the ground’s one second light comes from', at: [[G, 'second.suns?.map((o) => ({ ...o, lit: eyeOf(o.lit) }))', 'undefined']] },
-  { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'Math.max(0, 1 - sCloud[s] * 4.5)', '1']] },
+  { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'if (!cloudHere(s00, (1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv, x, y)) pixels', 'pixels']] },
   { n: 21, red: 'KEPT', what: 'the turn read again from where it was', at: [['rest.ts', '...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ', '']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
 ];

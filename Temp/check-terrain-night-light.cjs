@@ -9,6 +9,9 @@
 //   MOON    a full moon lights the slopes that face it, cool; a new one next to nothing; one under the horizon nothing at all, to the bit
 //   THROWS  a moon throws the clouds' shadows, longer the lower it stands; with no moon nothing does
 //   STRONG  of two moons the brighter one's light counts
+//   CROSS   two moons changing places as the brighter, on two sides of the sky: the light goes over evenly, and no shadow flips
+//   ENTER   coming down into the air at dusk nothing flashes
+//   HANDED  every light in that sky is handed on to other grounds, the strongest first
 //   STARS   with no moon the land is dark, nearly flat, and its great shapes can just be read
 //   NIGHT   one whole night, the sun going down, a moon coming up and over: from picture to picture no step, on the ground or in the sky
 //   WHERE   in the galaxy itself: the light comes from where the moon is drawn, and by its phase
@@ -30,12 +33,15 @@ const PLANTS = [
   { n: 8, red: 'MOON', what: 'its light falls on every slope alike', at: [[G, 'moonOn = moonOn + ((nx * moonX', 'moonOn = moonOn + 0 * ((nx * moonX']] },
   { n: 9, red: 'THROWS', what: 'no shadows by a moon', at: [[G, '1 - 2.2 * Math.max(0, sunward(cast', '1 - 0 * Math.max(0, sunward(cast']] },
   { n: 16, red: 'THROWS', what: 'as long under a high moon as under a low one', at: [[N, 'Math.min(2.4, 0.32 / Math.max(0.1, mu))', '1 + 0 * mu']] },
-  { n: 10, red: 'STRONG', what: 'the first of them counts', at: [[G, 'strength > moon.strength)', 'false)']] },
+  { n: 10, red: 'STRONG', what: 'the first of them counts', at: [[G, 'o.strength > moon.strength)', 'false)']] },
+  { n: 17, red: 'CROSS', what: 'the brighter one takes all at once', at: [[N, 'smooth((first - next) / 0.2)', '1 + 0 * (first - next)']] },
+  { n: 18, red: 'ENTER', what: "the sea's day tone on at the top of the air", at: [[G, '(mu > 0.12 ? 1 : skyS); //', '1; //']] },
+  { n: 19, red: 'HANDED', what: 'as they come', at: [[N, 'LIGHTS_THERE.sort((a, b) => b.strength - a.strength);', '']] },
   { n: 11, red: 'STARS', what: 'no starlight', at: [[N, 'const STARLIGHT = [0.15, 0.18, 0.25];', 'const STARLIGHT = [0, 0, 0];']] },
   { n: 12, red: 'NIGHT', what: 'a moon switched on as it rises', at: [[N, 'smooth((mu + 0.01) / 0.14)', '(mu > 0 ? 1 : 0)']] },
   { n: 13, red: 'NIGHT', what: 'the dusk comes at once', at: [[N, 'smooth((0.2 - mu) / 0.26)', '(mu < 0.02 ? 1 : 0)'], [N, 'smooth((0.3 - mu) / 0.32)', '(mu < 0.02 ? 1 : 0)']] },
   { n: 14, red: 'WHERE', what: 'the light from the other side of the sky', at: [[B, 'lights.push({ x: (x * face.rx + y * face.ry + z * face.rz) / far,', 'lights.push({ x: -(x * face.rx + y * face.ry + z * face.rz) / far,']] },
-  { n: 15, red: 'WHERE', what: 'full when it is new', at: [[B, 'const full = (1 - (sx', 'const full = (1 + (sx']] },
+  { n: 15, red: 'WHERE', what: 'full when it is new', at: [[B, 'const full = (1 + (at.x', 'const full = (1 - (at.x']] },
 ];
 const PLANT = Number(process.env.NIGHT_PLANT ?? 0);
 
@@ -167,7 +173,7 @@ if (process.argv.includes('--plants')) {
       const [face, back] = [[], []];
       land(full, (c, i) => { const d = lum(c) - lum(left.px[i]); if (d > 6) face.push(lum(c)); else if (d < -6) back.push(lum(c)); });
       const off = under.px.reduce((n, c, i) => n + (c === none.px[i] ? 0 : 1), 0);
-      const by = [0, 0.1, 0.5, 1].map((x) => L.Night.moonlight(0.06, x));
+      const by = [0, 0.1, 0.5, 1].map((x) => L.Night.moonlight(0.006, x));
       claim('MOON', m > 1.8 * l && mean(land(full, warm)) < mean(land(none, warm)) + 0.05 && face.length > 200 && mean(face) > 1.25 * mean(back) && off === 0 && by[0] === 0 && by[1] < 0.03 && by[2] < 0.35 && by[3] === 1, `the land is ${m.toFixed(0)} light by a full one, ${l.toFixed(0)} by none; a slope to it ${mean(face).toFixed(0)}, one from it ${mean(back).toFixed(0)}; under the horizon it changes ${off} cells; new, a tenth, half and full it gives ${by.map((x) => x.toFixed(2)).join(', ')}`);
     }
     if (wants('STARS')) {
@@ -195,6 +201,25 @@ if (process.argv.includes('--plants')) {
     const off = both.px.reduce((k, c, i) => k + (c === one.px[i] ? 0 : 1), 0);
     claim('STRONG', off === 0, `a dim moon and a bright one: ${off} cells other than by the bright one alone`);
   }
+  if (wants('CROSS')) {
+    let [was, most] = [null, 0];
+    fly(L, { kind: 'temperate', path: 'still', away: 1.012, frames: 160, W, H, clouds: false, sunInk: WHITE, suns: (n, q) => { const k = Math.max(0, n) / 160; return { first: way(q, FAR), nights: [[[0.45, 70], 0.9 - 0.5 * k], [[0.45, -110], 0.4 + 0.5 * k]].map(([b, strength]) => { const [x, y, z] = way(q, b); return { x, y, z, ink: COOL, strength }; }) }; } }, (f) => { if (f.n % 4 !== 0) return; if (was !== null) { let k = 0; for (let i = 80 * W; i < f.px.length; i += 1) k += Math.abs(lum(f.px[i]) - lum(was[i])); most = Math.max(most, k / (100 * W)); } was = f.px.slice(); });
+    claim('CROSS', most < 5, `two moons change places as the brighter: at most ${most.toFixed(1)} of 255 a cell in four pictures (5)`);
+  }
+  if (wants('ENTER')) {
+    const [a, b] = [1.0995, 1.094].map((away) => shot({ kind: 'ocean', away }, [0.05, 40]));
+    const at = (s) => { const v = []; for (let i = 0; i < s.px.length; i += 1) if (s.ground[i] === 1 && isSea(s.kind[i])) v.push(lum(s.px[i])); return v; };
+    const [x, y] = [mean(at(shot({ kind: 'ocean', away: 1.1005 }, [0.05, 40]))), mean(at(a))];
+    claim('ENTER', at(b).length > 1000 && Math.abs(x - y) < 2, `the dusk sea's light just over the air ${x.toFixed(1)}, just in it ${y.toFixed(1)}, a little lower ${mean(at(b)).toFixed(1)}`);
+  }
+  if (wants('HANDED')) {
+    shot({}, [-0.3, 150], [[[0.4, 20], 0.3], [[0.6, -60], 0.9], [[-0.4, 0], 1]]);
+    const night = L.Night.LIGHTS_THERE.map((l) => ({ ...l }));
+    shot({}, [0.4, 150], [[[0.4, 20], 0.3], [[0.6, -60], 0.9]]);
+    const day = L.Night.LIGHTS_THERE.map((l) => ({ ...l }));
+    const falls = (v) => v.every((l, i) => i === 0 || l.strength <= v[i - 1].strength);
+    claim('HANDED', night.length === 2 && falls(night) && day.length === 3 && falls(day) && day[0].strength > 0.5 && night[0].strength < 0.2, `by night ${night.map((l) => l.strength.toFixed(3)).join(', ')} (a third moon is down), by day ${day.map((l) => l.strength.toFixed(3)).join(', ')}`);
+  }
   if (wants('NIGHT')) {
     const frames = 320;
     const run = []; let was = null; let most = [0, 0];
@@ -210,7 +235,9 @@ if (process.argv.includes('--plants')) {
     const ground = run.map((v) => v[1]);
     if (process.env.NIGHT_SAY) console.log(run.map((v, i) => `${(0.3 - (4 * i) / frames).toFixed(2)}:${v[1].toFixed(0)}/${v[0].toFixed(0)}`).join(' '));
     const least = Math.min(...ground);
-    claim('NIGHT', most[0] < 12 && most[1] < 12 && ground.at(-1) > least + 4, `a night of ${frames} pictures: the ground from ${ground[0].toFixed(0)} by day to ${least.toFixed(0)} at its darkest and ${ground.at(-1).toFixed(0)} under a high moon; the most in four pictures ${most[1].toFixed(1)} (12), the sky's ${most[0].toFixed(1)} (12)`);
+    // (The dusk is the steep part; once it is over, only the moon changes anything.)
+    const after = ground.slice(1).reduce((m, x, i) => (0.3 - (4 * (i + 1)) / frames < -0.06 ? Math.max(m, Math.abs(x - ground[i])) : m), 0);
+    claim('NIGHT', most[0] < 12 && most[1] < 12 && after < 5.5 && ground.at(-1) > least + 4, `a night of ${frames} pictures: the ground from ${ground[0].toFixed(0)} by day to ${least.toFixed(0)} at its darkest and ${ground.at(-1).toFixed(0)} under a high moon; the most in four pictures ${most[1].toFixed(1)} (12), ${after.toFixed(1)} as the moon comes up (5.5), the sky's ${most[0].toFixed(1)} (12)`);
   }
   if (wants('WHERE')) {
     const T = require('./SECOND-SUNS/stage.cjs');
@@ -249,16 +276,17 @@ if (process.argv.includes('--plants')) {
       const l = Math.hypot(...d);
       // (How much of its lit side is turned to the world: by the light the moon is drawn with.)
       const full = (1 + (S.lx[m] * -d[0] + S.ly[m] * -d[1] + S.lz[m] * -d[2]) / l) / 2;
+      const wide = S.rad[m] / cam.focal * S.depth[m] / l;
       const best = Math.max(...lights.map((o) => (o.x * d[0] + o.y * d[1] + o.z * d[2]) / l));
       const its = lights.find((o) => (o.x * d[0] + o.y * d[1] + o.z * d[2]) / l === best);
       seen += 1;
       if (best > 0.995) near += 1;
-      if (best > 0.995) phase.push([full, its.strength]);
+      if (best > 0.995) phase.push([full, its.strength / Math.min(1, wide / 0.0055), wide]);
     }
     if (process.env.NIGHT_SAY) console.log(phase.map(([f, s]) => `${f.toFixed(2)}:${s.toFixed(2)}`).join(' '));
     const bright = phase.filter(([f]) => f > 0.8).map(([, s]) => s);
     const thin = phase.filter(([f]) => f < 0.3).map(([, s]) => s);
-    claim('WHERE', seen >= 20 && near >= 0.95 * seen && bright.length + thin.length > 0 && bright.every((s) => s > 0.55) && thin.every((s) => s < 0.3), `${seen} looks at a world and its moon: the light comes from where the moon is drawn in ${near}; full or nearly it gives ${bright.length > 0 ? mean(bright).toFixed(2) : '-'}, thin ${thin.length > 0 ? mean(thin).toFixed(2) : '-'} (${tried} pictures had both)`);
+    claim('WHERE', seen >= 20 && near >= 0.95 * seen && bright.length > 0 && thin.length > 0 && phase.every(([f, s]) => Math.abs(s - f ** 1.8) < 0.06), `${seen} looks at a world and its moon: the light comes from where the moon is drawn in ${near}; of what a disc so wide could give, full or nearly it gives ${bright.length > 0 ? mean(bright).toFixed(2) : '-'}, thin ${thin.length > 0 ? mean(thin).toFixed(2) : '-'} (${tried} pictures had both)`);
   }
   console.log(failed === 0 ? 'check-terrain-night-light: ok' : `check-terrain-night-light: ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
