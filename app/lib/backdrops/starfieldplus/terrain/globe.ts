@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
-import { PAPER, paperBlock, paperHeights, type PaperView } from './paper';
+import { PAPER, paperAhead, paperBlock, paperHeights, type PaperView } from './paper';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -4007,7 +4007,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       return thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF ? duskOn(c, mu) : c;
     },
   };
-  if (paper !== null) paperHeights(paper);
+  if (paper !== null) {
+    paperHeights(paper);
+    if (!warming) paperAhead(paper, wt, frame);
+  }
   for (let bj = 0; bj < GH - 1; bj += 1) {
     blockRow(bj);
     glintRow(bj);

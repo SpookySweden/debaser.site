@@ -15,7 +15,7 @@
  */
 import { mix, shade } from '../../engine';
 import { BIOMES, isSea } from './biome';
-import { DISSOLVE, TILE, type Tile } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, faceOf, finest, type Tile, type WorldTiles } from './tiles';
 import { TONES } from './palette';
 import { RELIEF } from './planet';
 
@@ -131,12 +131,29 @@ function overOf(t: Tile): Float32Array {
   return out;
 }
 
-/** The slope of a tile's ground at a place on it (heights a radian), from its nearest sample. */
-function riseAt(t: Tile, a: number, b: number): number {
-  const i = Math.min(STEPS, Math.max(0, Math.round(((a - t.a0) / t.side) * STEPS)));
-  const j = Math.min(STEPS, Math.max(0, Math.round(((b - t.b0) / t.side) * STEPS)));
+/** The slope of a tile's ground at a place on it (heights a radian), between its samples. */
+function riseIn(t: Tile, a: number, b: number): number {
+  const u = Math.min(STEPS, Math.max(0, ((a - t.a0) / t.side) * STEPS));
+  const v = Math.min(STEPS, Math.max(0, ((b - t.b0) / t.side) * STEPS));
+  const i = u >= STEPS ? STEPS - 1 : u | 0;
+  const j = v >= STEPS ? STEPS - 1 : v | 0;
+  const x = u - i;
+  const y = v - j;
+  const S = t.slope;
   const k = (j * TILE + i) * 3;
-  return Math.sqrt(t.slope[k] * t.slope[k] + t.slope[k + 1] * t.slope[k + 1] + t.slope[k + 2] * t.slope[k + 2]);
+  const d = k + TILE * 3;
+  const w00 = (1 - x) * (1 - y), w10 = x * (1 - y), w01 = (1 - x) * y, w11 = x * y;
+  const p = S[k] * w00 + S[k + 3] * w10 + S[d] * w01 + S[d + 3] * w11;
+  const q = S[k + 1] * w00 + S[k + 4] * w10 + S[d + 1] * w01 + S[d + 4] * w11;
+  const r = S[k + 2] * w00 + S[k + 5] * w10 + S[d + 2] * w01 + S[d + 5] * w11;
+  return Math.sqrt(p * p + q * q + r * r);
+}
+/** ...as much its own and as much its parent's as its heights are (`fine`: globe.ts `lx`), so that nothing jumps from one level of the tiles to the next. */
+function riseAt(t: Tile, a: number, b: number, fine: number, clock: number): number {
+  if (t.parent === null) return riseIn(t, a, b);
+  const own = Math.min(1, Math.max(0, Math.min((fine / (1 << t.level) - 1) * 2, (clock - t.born) / DISSOLVE)));
+  const mine = own <= 0 ? 0 : riseIn(t, a, b);
+  return own >= 1 ? mine : riseIn(t.parent, a, b) * (1 - own) + mine * own;
 }
 
 /** The inks of this picture: per kind, by height (TINTS steps), a sheet, its lit edge, its dark edge. Mixed when first asked for. */
@@ -201,7 +218,7 @@ export function paperHeights(v: PaperView): void {
         open[s] = 0;
         continue;
       }
-      open[s] = openAt(riseAt(t.parent ?? t, sA[s], sB[s]), mid, part);
+      open[s] = openAt(riseAt(t, sA[s], sB[s], sFine[s], v.clock), mid, part);
       // The way to the sun along the ground, laid on the screen: what moves the ground's point by it (least squares over a cell right, a cell down).
       const r = gi + 1 < GW && sBiome[s + 1] !== 255 ? s + 1 : s;
       const l = gi > 0 && sBiome[s - 1] !== 255 ? s - 1 : s;
@@ -351,6 +368,34 @@ export function paperHeights(v: PaperView): void {
         cLow[s00] = least;
         cHigh[s00] = highest;
       }
+    }
+  }
+}
+
+/** How far past the picture's sides and foot its ground is asked for ahead of time (samples). */
+const AHEAD = [5, 12];
+/**
+ * The ground about to come into view, asked for before it does: a tile asked for only once it was seen came in, over half a second, beside others
+ * that were whole, and the edges broke along the line between them.
+ */
+export function paperAhead(v: PaperView, wt: WorldTiles, frame: number): void {
+  const { GW, GH, sBiome, sQx, sQy, sQz, sFine } = v;
+  const ask = (s: number, inner: number, far: number): void => {
+    if (sBiome[s] === 255 || sBiome[inner] === 255) return;
+    const k = far / 2;
+    const x = sQx[s] + (sQx[s] - sQx[inner]) * k;
+    const y = sQy[s] + (sQy[s] - sQy[inner]) * k;
+    const z = sQz[s] + (sQz[s] - sQz[inner]) * k;
+    faceOf(x, y, z);
+    const fine = sFine[s];
+    finest(wt, FA[0], FA[1], FA[2], fine <= 1 ? 0 : Math.min(MOST_LEVEL, 31 - Math.clz32(fine)), frame);
+  };
+  if (GH < 6 || GW < 6) return;
+  for (const far of AHEAD) {
+    for (let gi = 0; gi < GW; gi += 2) ask((GH - 1) * GW + gi, (GH - 3) * GW + gi, far);
+    for (let gj = 0; gj < GH; gj += 2) {
+      ask(gj * GW, gj * GW + 2, far);
+      ask(gj * GW + GW - 1, gj * GW + GW - 3, far);
     }
   }
 }
