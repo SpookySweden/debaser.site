@@ -10,7 +10,7 @@
  * T3, THE CAMERA: `timeEase` (`time.ts`), how much slower time runs close in (CYCLICAL owns the rate and its readout).
  */
 export { RELIEF, OUT, fibonacci, footprintOf, kindOf, lightOf, makeWorld, radiiOf, sample, type World, type WorldKind } from './planet';
-export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
+export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, frozenAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
 export { EYE, eyeHeat, eyeMu, eyeSky, eyeWet, isEyeBody, isEyed } from './eye';
 export { GLOWS, LAND_COLOURS, TONES, huedPaletteOf, paletteOf, type Inks } from './palette';
 export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';

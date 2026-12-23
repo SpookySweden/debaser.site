@@ -1,9 +1,10 @@
 import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
-import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
+import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
 import { OUT } from '../starfieldplus/terrain/planet';
 import { RIVER_LEAST, UNDER, landUnder } from '../starfieldplus/terrain/tiles';
+import { waterAt } from '../starfieldplus/terrain/grown/water';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
 
 /**
@@ -55,6 +56,8 @@ function grownRiver(w: World, [x, y, z]: Point, fp: number): boolean | undefined
 }
 
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA]);
+/** Whether water on the ground last read (HERE), of this kind, is ice. */
+const iced = (w: World, x: number, y: number, z: number, biome: number): boolean => FROZEN.has(biome) && frozenAt(w, biome, x, y, z, HERE.h);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
 const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT]);
@@ -82,19 +85,19 @@ function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, bio
 
 /** Whether a river worth a word runs here, drawn at a footprint (`bakeTile`: none on bare rock or snow, nor on an EYE's burnt middle; a frozen one is ice). Asked straight after the place's `biomeAt`. */
 function riverHere(w: World, net: RiverNet | null, [x, y, z]: Point, fp: number, biome: number): boolean {
-  const grown = FROZEN.has(biome) ? undefined : grownRiver(w, [x, y, z], fp);
+  const grown = iced(w, x, y, z, biome) ? undefined : grownRiver(w, [x, y, z], fp);
   if (grown !== undefined) return grown;
-  if (!wet(net) || w.kind === 'ice' || biome === BIOME.ROCK || FROZEN.has(biome) || (w.eight && BRUSH_ROCK[0] > 0.02) || (w.kind === 'eye' && (biome === BIOME.BASALT || biome === BIOME.SALT))) return false;
+  if (!wet(net) || w.kind === 'ice' || biome === BIOME.ROCK || iced(w, x, y, z, biome) || (w.eight && BRUSH_ROCK[0] > 0.02) || (w.kind === 'eye' && (biome === BIOME.BASALT || biome === BIOME.SALT))) return false;
   riverAt(net, x, y, z, fp, river);
   return river.river > 0.5 && river.flow >= RIVER_FLOW;
 }
 
 /** The last place read by `groundAtPoint`: its height, its slope, what lies there (a BIOME). */
 const HERE = { h: 0, slope: 0, biome: 0 };
-function read(w: World, [x, y, z]: Point): void {
+function read(w: World, net: RiverNet | null, [x, y, z]: Point): void {
   HERE.h = ground(w, x, y, z, FP, true);
   HERE.slope = slopeOfOut();
-  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1));
+  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1), 0.5, landUnder.read !== null && landUnder.read(w, x, y, z, FP) ? null : waterAt(w, net, x, y, z, HERE.h, FP));
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */
@@ -182,11 +185,11 @@ function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
 
 /** What a place is (an index of GROUND), the first of these that is true of it. The one rule for the word under you and the thing it points to. */
 export function kindAt(w: World, net: RiverNet | null, p: Point): number {
-  read(w, p);
+  read(w, net, p);
   const { h, biome } = HERE;
   if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : SEA;
   if (biome === BIOME.LAVA) return LAVA;
-  if (lakeAt(w, net, p, h, biome)) return FROZEN.has(biome) || w.kind === 'ice' ? ICE : LAKE;
+  if (lakeAt(w, net, p, h, biome)) return iced(w, p[0], p[1], p[2], biome) || w.kind === 'ice' ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
   if (bowl !== null && stands(w, bowl) && rimFrom(w, p, h, bowl) !== null) return BOWL;
   let [least, most] = [h, h];
@@ -209,12 +212,12 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
 /** What is under you: `kindAt`, or the water you are beside; and whether it lies over the sea (ice may). */
 export function wordAt(w: World, net: RiverNet | null, p: Point): { word: number; afloat: boolean } {
   const kind = kindAt(w, net, p);
-  read(w, p);
+  read(w, net, p);
   const { biome } = HERE;
   const afloat = isSea(biome);
   if (afloat || kind === LAKE || kind === LAVA || kind === BOWL || !wet(net)) return { word: kind, afloat };
   if (riverHere(w, net, p, FP, biome)) return { word: RIVER, afloat };
-  if (w.kind !== 'ice' && !FROZEN.has(biome)) {
+  if (w.kind !== 'ice' && !iced(w, p[0], p[1], p[2], biome)) {
     for (let k = 0; k < 6; k += 1) {
       const q = goFrom(p, (k * Math.PI) / 3, BESIDE);
       if (lakeAt(w, net, q, ground(w, q[0], q[1], q[2], FP, false), biome)) return { word: SHORE, afloat };
@@ -247,7 +250,7 @@ function craterThere(w: World, q: Point, p: Point): boolean {
 /** What of `wanted` a place is, or -1. `p`: where you are (a crater you stand in is not one to go to). */
 function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly number[], p: Point): number {
   if (wanted[0] === LAND) return ground(w, q[0], q[1], q[2], FP, false) >= 0 ? LAND : -1;
-  read(w, q);
+  read(w, net, q);
   const { h, slope, biome } = HERE;
   let kind: number;
   if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
@@ -308,7 +311,7 @@ function* riversFrom(w: World, net: RiverNet, p: Point): Generator<undefined, { 
       yield;
       const { far, bearing } = wayFrom(p, at);
       if (far <= RIVER_NEAR || (best !== null && far >= best.far) || astray(bearing) > (12 * Math.PI) / 180) continue;
-      read(w, at);
+      read(w, net, at);
       if (HERE.h >= 0 && riverHere(w, net, at, LINE_FP, HERE.biome) && riverHere(w, net, at, FP, HERE.biome)) best = { far, at };
     }
   }
@@ -318,7 +321,7 @@ function* riversFrom(w: World, net: RiverNet, p: Point): Generator<undefined, { 
 /** The nearest thing worth going to from `p`, where `word` is what is under it: a step a place looked at. Null: none within RINGS.last. */
 export function* search(w: World, net: RiverNet | null, p: Point, word: number, afloat: boolean): Generator<undefined, Found | null> {
   if (word === BOWL) {
-    read(w, p);
+    read(w, net, p);
     const bowl = craterAt(w, p, CRATER.floor);
     const rim = bowl === null ? null : rimFrom(w, p, HERE.h, bowl);
     return rim === null ? null : { thing: RIM, x: rim[0], y: rim[1], z: rim[2] };

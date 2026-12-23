@@ -102,6 +102,7 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 | `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 | `inside.ts` | INSIDE A STORM (`INSIDE.on`: its one switch): what you see through a storm's cloud, its decks, rain and lightning, over the planet just drawn; from orbit its flashes by night. Reads `storms.ts` and TERRAIN's last rays, changes neither (`docs/lanes/storm-inside/REPORT.md`) | how a storm looks |
+| `veil.ts` | which squares of a giant's disc lie under a storm's thick cloud: a row in eight of them is drawn and copied down. `inside.ts` writes it, `closeup.ts` and `ground.ts` read it | |
 
 ## What it is seen through
 

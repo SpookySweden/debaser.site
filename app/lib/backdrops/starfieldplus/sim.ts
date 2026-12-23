@@ -9,6 +9,7 @@ import { scratch } from './draw-lists';
 import { drawWell } from './draw-added';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
+import { farSkyDrawn } from './inside';
 import { listHoles } from './draw-holes';
 import { drawBracket, drawLast } from './draw-last';
 import { drawSparkle } from './draw-sparkle';
@@ -78,6 +79,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const holed = { ...behind, ...listHoles(behind) };
   const ready = { ...holed, ...openSystems(holed) };
   const gassed = { ...ready, ...drawGas(ready) };
+  farSkyDrawn(state, pixels);
   // (Light, and marked as such: none of it in WEIGHT.)
   if (SEEING.layer !== 'weight') drawSparkle(gassed);
   const listed = { ...gassed, ...drawSystems(gassed) };
