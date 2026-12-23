@@ -26,7 +26,7 @@ say('grown to the spot', R.count(), 'pieces');
 /** PAPER FITS' own picture. `v` the camera and the light as the site hands them; `px` the picture with the sky in it. */
 function draw(v, px, sky) {
   const c = v.camera, C = [c.px, c.py, c.pz], f = [c.fx, c.fy, c.fz], r = [c.rx, c.ry, c.rz], d = [c.dx, c.dy, c.dz], k = Math.tan(v.fovHalf), sun = [v.lx, v.ly, v.lz]; const pitch = k / v.r;
-  const w = W * SS, h = H * SS; const kind = new Uint8Array(w * h).fill(NONE), shadeOf = new Uint8Array(w * h), far = new Float32Array(w * h).fill(1e9);
+  const w = W * SS, h = H * SS; const kind = new Uint8Array(w * h).fill(NONE), shadeOf = new Uint8Array(w * h), far = new Float32Array(w * h).fill(1e9), dark = new Uint8Array(w * h);
   const eye = Math.hypot(...C) - 1; const near = eye < 0.12;
   const mu0 = dot(sun, norm(C)); const night = smooth(0.0, -0.12, mu0);
   // By day the light is the sun's own; shape is told by its way over the land, never from higher than 40 degrees, so that noon has shape too. By night, the sky's: no way, no shade.
@@ -41,7 +41,7 @@ function draw(v, px, sky) {
     if (MARK !== null && MARK.NAME.dam !== undefined) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k === id.WATER) { P.kind = k; P.top = MARK.NAME.level; return; } }
     if (river > -Math.max(0, (fp > 0.002 ? 0.6 : 0.95) * fp * slant)) { P.kind = id.WATER; P.top = y - (near ? 0.004 : 0); return; }
     let m = land.kind(q, over); const st = land.slope(q, Math.max(wide * 2, 8e-4));
-    if (m !== id.ROCK && m !== id.SNOW && st > (near ? 23 : 30)) m = id.ROCK;
+    if (m !== id.ROCK && m !== id.SNOW && st > 30) m = id.ROCK;
     if (MARK !== null) { const k = MARK.kind(q, y, st, fp, slant, m, false); if (k >= 0) { P.kind = k; P.top = y + (THICK[k] ?? 0) * smooth(0.6, 1.6, ((THICK[k] ?? 0) * TALL) / fp); return; } }
     P.kind = m; const thick = THICK[m] ?? 0; P.top = y + thick * smooth(0.6, 1.6, (thick * TALL) / fp);
     if (has('steps') && near && m !== id.ROCK && m !== id.SNOW) {
@@ -50,16 +50,16 @@ function draw(v, px, sky) {
     }
     if (m === id.ROCK && near) {
       // Rock that lies bare is cut in its beds, as thick as the picture can hold: a flat shelf, then a sheer face.
-      let s = 0.06; while (s < 0.8 && (s * TALL) / fp < 5) s *= 2; const calm = land.h(q, Math.max(wide * 3, 5e-4)); const y0 = y; y = calm;
+      let s = 0.06; while (s < 0.8 && (s * TALL) / fp < 9) s *= 2; const calm = land.h(q, Math.max(wide * 3, 5e-4)); const y0 = y; y = calm;
       const fold = 0.03 * Math.sin(q[0] * 9 + q[2] * 13); const x = (y + fold) / s, n = Math.floor(x), part = x - n; const up = smooth(0.62, 0.9, part);
-      const cut = smooth(12, 22, st); P.top = y0 + ((n + up) * s - fold - y0) * cut; P.rise = up > 0.02 && up < 0.98 ? cut : 0; P.bed = ((n % BEDS.length) + BEDS.length) % BEDS.length;
+      const cut = (s * TALL) / fp < 9 || s > 0.13 ? 0 : smooth(12, 22, st); P.top = y0 + ((n + up) * s - fold - y0) * cut; P.rise = up > 0.02 && up < 0.98 ? cut : 0; P.bed = ((n % BEDS.length) + BEDS.length) % BEDS.length;
     }
   }
   const way = [0, 0, 0], Ea = [0, 0, 0], Na = [0, 0, 0];
   function frameAt(q) { const l = Math.hypot(q[0], q[2]) || 1; Ea[0] = q[2] / l; Ea[1] = 0; Ea[2] = -q[0] / l; Na[0] = q[1] * Ea[2]; Na[1] = q[2] * Ea[0] - q[0] * Ea[2]; Na[2] = -q[1] * Ea[0]; }
   const by = (q, a, b, o) => { for (let i = 0; i < 3; i += 1) o[i] = q[i] + Ea[i] * a + Na[i] * b; const l = Math.hypot(...o); o[0] /= l; o[1] /= l; o[2] /= l; return o; };
   function lightAt(q, fp, topHere, water) {
-    const mu = dot(q, sun); if (night > 0.5) return 1; if (mu < 0.0) return 0;
+    const mu = dot(q, sun); if (mu < 0.0) return 1;
     frameAt(q); const flat = Math.sqrt(Math.max(1e-6, 1 - mu * mu)); const sx = dot(sun, Ea) / flat, sy = dot(sun, Na) / flat;
     if (!water) {
       const e = Math.max(fp * (near ? 5 : 7), 3.6e-4); const T = tall(fp);
@@ -75,7 +75,7 @@ function draw(v, px, sky) {
     if (mu < 0.03) return false; const climb = mu / flat / TALL; let s = fp * 2.5;
     for (let n = 0; n < 30; n += 1) { const want = topHere + 0.5 * fp / TALL + s * climb; if (want > 1.5) return false; for (let i = 0; i < 3; i += 1) o[i] = q[i] + (Ea[i] * sx + Na[i] * sy) * s; const l = Math.hypot(...o); o[0] /= l; o[1] /= l; o[2] /= l; const kept = { ...P }; place(o, Math.max(fp, s * 0.06), 1); const over = P.top; Object.assign(P, kept); if (over > want) return true; s *= 1.22; } return false;
   }
-  const put = (i, kindIs, light, dist) => { kind[i] = kindIs; shadeOf[i] = light; far[i] = dist; };
+  const put = (i, kindIs, light, dist) => { kind[i] = kindIs; shadeOf[i] = light; far[i] = dist; dark[i] = Math.round(6 * smooth(0.05, -0.12, dot(q, sun))); };
   if (!near) {
     for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
       const u = (((x + 0.5) / SS - v.cx) / v.r) * k, vv = (((y + 0.5) / SS - v.cy) / v.r) * k; const D = [f[0] + u * r[0] + vv * d[0], f[1] + u * r[1] + vv * d[1], f[2] + u * r[2] + vv * d[2]]; const l = Math.hypot(...D);
@@ -117,7 +117,7 @@ function draw(v, px, sky) {
   }
   // (Lamps: a warm square of two cells each, by night; from far one speck for the village.)
   const lamps = []; if (MARK !== null && night > 0.5) for (const p of MARK.lamps) { const y = land.h(p, 1e-4); const X = p.map((c, i) => c * (1 + y * TALL) - C[i]); const z = dot(X, f); lamps.push([Math.round((dot(X, r) / z / k) * v.r + v.cx), Math.round((dot(X, d) / z / k) * v.r + v.cy)]); }
-  return { kind, shadeOf, far, w, h, mu0, night, near, lamps };
+  return { kind, shadeOf, far, w, h, mu0, night, near, lamps, dark };
 }
 const P0 = { h: 0 };
 /** Two by two to a cell, the most of them; then pieces too small to be anything take what lies round them. */
@@ -141,7 +141,7 @@ function crumbs(K, least, deep) {
   }
 }
 function paint(o, px, sky) {
-  const { K, F } = cells(o); const out = Uint32Array.from(px); const how = { sun: o.mu0, night: o.night }; const memo = new Map();
+  const { K, F } = cells(o); const dim = (i) => o.dark[((i / W) | 0) * SS * o.w + (i % W) * SS]; const out = Uint32Array.from(px); const how = { sun: o.mu0, night: o.night }; const memo = new Map();
   // (The sky where today's hills stood and these don't: the same row's own dots, or the lowest row that is all sky.)
   let open = 0; for (let y = 0; y < H; y += 1) { let all = true; for (let x = 0; x < W; x += 1) if (!sky[y * W + x]) { all = false; break; } if (!all) break; open = y; }
   const skyAt = (x, y) => { for (let s = 0; s < W; s += 4) for (const X of [x - s, x + s]) if (X >= 0 && X < W && sky[y * W + X]) return px[y * W + X]; const y2 = open - ((open - y) & 3); return px[Math.max(0, y2) * W + x]; };
@@ -151,7 +151,7 @@ function paint(o, px, sky) {
   const horizon = Math.sqrt(AWAY * AWAY - 1);
   for (let i = 0; i < W * H; i += 1) {
     if (K[i] < 0) { if (!sky[i]) out[i] = skyAt(i % W, (i / W) | 0); continue; }
-    let step = o.near ? Math.max(0, Math.min(4, Math.floor(((F[i] / horizon) - 0.3) * 7))) : 0; const key = K[i] * 8 + step; let c = memo.get(key);
+    let step = o.near ? Math.max(0, Math.min(4, Math.floor(((F[i] / horizon) - 0.3) * 7))) : 0; const dk = dim(i), key = (K[i] * 8 + step) * 8 + dk; how.night = dk / 6; let c = memo.get(key);
     if (c === undefined) {
       const kin = K[i] >> 2, l = K[i] & 3; let base;
       if (kin >= BED) base = lit(BEDS[kin - BED], l, how); else if (kin >= WALL) base = lit(INKS[CLASS[kin - WALL]].map((z) => z * 0.74), l === 2 ? 2 : l, how); else base = lit(INKS[CLASS[kin]], l, { ...how, wet: isWet(kin) });
