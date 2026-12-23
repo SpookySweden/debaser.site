@@ -53,7 +53,7 @@ const PLANTS = {
   'only-a-mouth': [3, FARM, "['TWO HANDS MORE', hands * strong]", "['TWO HANDS MORE', 0]"],
   'weak-as-strong': [3, FARM, 'const strong = c.heart *', 'const strong = 1 *'],
   'craft-unseen': [3, FARM, '(this.knows(by) ? 1 : 0.5)', '1'],
-  'sack-unseen': [3, FARM, 'food: c.sack.grain + c.sack.dried, seed', 'food: 0, seed'],
+  'sack-unseen': [3, FARM, 'food: outside ? 0 : c.sack.grain + c.sack.dried', 'food: 0'],
   'takes-no-offer': [3, FARM, 'c ? this.offers(by, c) : [[]]', '[[]]'],
   'one-life': [3, FARM, 'v.LIFE * lives', 'v.LIFE'],
   'bushes-forgotten': [3, FARM, 'const bushes = m.cold?.gave ?? 0;', 'const bushes = 0;'],
