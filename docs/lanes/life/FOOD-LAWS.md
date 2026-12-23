@@ -125,3 +125,9 @@ In LIFE FOUR, too, some first drafts were wrong as laws, and were mended before 
 - **A marriage ended over one bad day.** It takes a week now, and family counts.
 - **People moved back in** with somebody they couldn't stand, three days later, again and again.
 - **One good morning** ended the lean months. Now the last week counts.
+
+And two more, found when the finished laws were counted again, by looking at everybody who starved with food in reach:
+- **A carer slept while a small child starved beside food.** Going to bed outweighed feeding, so babies died before dawn next to 239 measures of
+  seed. Now a small child who is starving gets whoever raises it up, at the same line at which hunger wakes a grown-up, if there is food they would give it.
+- **The starving stopped at a line.** People looked for a bite within 20 tiles of home, but walked 30 to dry fruit. A child of five starved with
+  five bushes bearing just past that line. Whoever is starving now goes all over the village's own ground, day or night.
