@@ -22,7 +22,7 @@ function load({ plants = [] } = {}) {
     return mod.exports;
   };
   const L = { of };
-  for (const n of ['switch', 'places', 'ground', 'land', 'water', 'slides', 'lava', 'fire', 'weather', 'hands', 'step', 'look', 'shown', 'live']) { const f = path.join(HAND, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
+  for (const n of ['switch', 'places', 'ground', 'land', 'water', 'slides', 'lava', 'fire', 'weather', 'hands', 'step', 'look', 'shown', 'helper']) { const f = path.join(HAND, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
   for (const p of left) if (!p.done) throw new Error(`plant: ${p.file} was never loaded`);
   return L;
 }

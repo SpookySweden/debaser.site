@@ -310,14 +310,14 @@ function drift(L: Land, slot: number): boolean {
         const ss = siltS[i];
         const se = siltE[i];
         if ((ss | se) === 0) continue;
-        const per = 1 / water[i];
+        const w = water[i];
         for (let d = 0; d < 4; d += 1) {
           const go = (d === 0 ? fx[i] : d === 1 ? -fx[i - 1] : d === 2 ? fy[i] : -fy[i - ROW]) >> 6;
           if (go <= 0) continue;
           const to = d === 0 ? k + 1 : d === 1 ? k - 1 : d === 2 ? k + ROW : k - ROW;
-          // (Never more than it has: what the four take is at most three quarters of its water.)
-          const s = Math.floor(ss * go * per);
-          const e = Math.floor(se * go * per);
+          // (Never more than it has: what the four take is at most three quarters of its water. The very sum `silts` does for the tile beside it: another way of dividing gives another grain.)
+          const s = Math.floor((ss * go) / w);
+          const e = Math.floor((se * go) / w);
           SAND[k] -= s;
           SAND[to] += s;
           SOIL[k] -= e;

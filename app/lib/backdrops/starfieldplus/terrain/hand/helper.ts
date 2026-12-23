@@ -39,26 +39,32 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
   let owed = 0;
   let last = 0;
   let told = true;
-  let toldAt = -Infinity;
+  let seenAt = -Infinity;
   let spent = 0;
   let steps = 0;
-  const out: Look[] = [];
+  /** Looks the picture has not been told of yet, the newest of each tile. */
+  const waiting = new Map<number, Look>();
 
+  /** Looked at in time, whether the picture has room for it or not: a tile that sleeps meanwhile is gone from the pool, and how it was left would never be told. */
+  const see = (last = false): void => {
+    if (at === null || (!last && now() - seenAt < TELL_MS)) return;
+    seenAt = now();
+    for (const l of looks(at.land, at.eye, [])) waiting.set(l.key, l);
+  };
   const tell = (): void => {
-    if (at === null || !told || now() - toldAt < TELL_MS) return;
-    toldAt = now();
-    looks(at.land, at.eye, out);
-    if (out.length === 0) return;
+    if (at === null || !told || waiting.size === 0) return;
     told = false;
-    const keys = new Int32Array(out.length);
-    const rise = new Int16Array(out.length * 256);
-    const kind = new Uint8Array(out.length * 256);
-    out.forEach((l, n) => {
+    const keys = new Int32Array(waiting.size);
+    const rise = new Int16Array(waiting.size * 256);
+    const kind = new Uint8Array(waiting.size * 256);
+    let n = 0;
+    for (const l of waiting.values()) {
       keys[n] = l.key;
       rise.set(l.rise, n * 256);
       kind.set(l.kind, n * 256);
-    });
-    out.length = 0;
+      n += 1;
+    }
+    waiting.clear();
     say({ type: 'looks', world: at.key, keys, rise, kind, awake: at.land.awake.length, t: at.land.t, ms: steps === 0 ? 0 : spent / steps }, [keys.buffer, rise.buffer, kind.buffer]);
     spent = 0;
     steps = 0;
@@ -66,7 +72,7 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
   /** Anything there still easing for the eye. */
   const easing = (): boolean => {
     if (at === null) return false;
-    for (const c of at.eye.calm.values()) if (!c.still) return true;
+    for (const [key, c] of at.eye.calm) if (!c.still && at.land.slotOf.has(key)) return true;
     return false;
   };
 
@@ -88,8 +94,11 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
       }
       spent += now() - from;
     } else owed = 0;
+    see();
     tell();
-    if (hand !== null || land.awake.length > 0 || (told && easing())) return wait(go, 9);
+    if (hand !== null || land.awake.length > 0 || easing()) return wait(go, 9);
+    see(true);
+    tell();
     forget(land, at.eye);
     going = false;
   };
@@ -109,6 +118,12 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
         held = { key: m.world.key, land: makeLand(groundsOf(m.world, net), m.world.seed | 0), eye: makeEye() };
         worlds.set(m.world.key, held);
       }
+      // (What was still to be told of the world before it goes now, and that world rests as it is till it is back.)
+      if (at !== null && at !== held) {
+        see(true);
+        told = true;
+        tell();
+      }
       at = held;
       hand = null;
       start();
@@ -118,7 +133,7 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
     } else if (m.type === 'near') at?.land.grounds(m.key);
     else {
       told = true;
-      start();
+      tell();
     }
   };
 }

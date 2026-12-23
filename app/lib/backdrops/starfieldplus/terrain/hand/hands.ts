@@ -1,6 +1,6 @@
 /** THE HAND itself: what it gives a step, and takes back. Every grain is written in the book (`put`). */
 import { light } from './fire';
-import { ROW as ROW_, SLOT as SLOT_, reach, slotFor, wake, type Land } from './land';
+import { ROW as ROW_, SLOT as SLOT_, hasRoom, reach, slotFor, wake, type Land } from './land';
 import { around, chance, faceIn, iIn, jIn, type Laid } from './places';
 
 // (An import is looked up anew at every use, and these are used in the innermost loops: once each, here.)
@@ -54,6 +54,11 @@ export function act(L: Land, what: Hand, key: number, cx: number, cy: number, wi
     const mx = tile.ox + 7.5 * (tile.ax + tile.bx) - cx;
     const my = tile.oy + 7.5 * (tile.ay + tile.by) - cy;
     if (Math.max(Math.abs(mx), Math.abs(my)) > width + 8) continue;
+    // (Too many are awake: no new one is brought in, or a wide hand drawn along would fill the pool with tiles that only watch.)
+    if (!L.slotOf.has(tile.key) && !hasRoom(L)) {
+      L.refused += 1;
+      continue;
+    }
     const slot = slotFor(L, tile.key);
     if (!wake(L, slot)) continue;
     const { ground, bed0, soil, sand, glass, ice, lava, water, warm, green, fire } = L;

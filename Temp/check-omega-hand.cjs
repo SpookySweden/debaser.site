@@ -7,6 +7,9 @@
  *   edge     over a cube's edge, and round its corner, a poured lake lies level
  *   laws     sand rests at its slope, lava ends as rock, frost locks water and lets it go, a fire ends
  *   order    the same land whatever slot its tiles lie in
+ *   border   silt goes over a tile's border grain for grain, whatever it is divided by
+ *   crowd    a wide hand drawn a long way never fills the pool: past 256 tiles no new one wakes, and it goes on working
+ *   away     the helper, its picture gone in the middle of a pour: what it tells when that is back is how the land was left; and with all still it has no timer
  *   none     no stroke: no cell differs with the hand's look laid on, on six kinds of world at three heights
  *   seen     a lake 60 places wide is seen from 1.05 radii where it was poured
  *   still    poured, then left: no more cells go to and fro in the still view than on the untouched ground; the work of a picture falls to nothing
@@ -27,6 +30,9 @@ const PLANTS = {
   'dry-side': ['river', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = state[mate[slot * 4 + (k >> 4)]] === AWAKE ? w : 0;\n    FACE[to] = rimFace[from] - (state[mate[slot * 4 + (k >> 4)]] === AWAKE ? 0 : w);'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest, state, mate } = L;']],
   'no-current': ['dam', ['hand/water.ts', 's < crest[j]) more += BRINGS;', 's < crest[j]) more += 0;']],
   'edge-wall': ['edge', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = colour[slot * 4 + (k >> 4)] > 1 ? 0 : w;\n    FACE[to] = colour[slot * 4 + (k >> 4)] > 1 ? 1e6 : rimFace[from];'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest, colour } = L;']],
+  'other-sum': ['border', ['hand/water.ts', 'const s = Math.floor((ss * go) / w);', 'const s = Math.floor(ss * go * (1 / w));']],
+  'no-limit': ['crowd', ['hand/hands.ts', '!L.slotOf.has(tile.key) && !hasRoom(L)', 'false']],
+  'only-when-seen': ['away', ['hand/helper.ts', 'if (at === null || (!last && now() - seenAt < TELL_MS)) return;', 'if (at === null || !told || (!last && now() - seenAt < TELL_MS)) return;']],
   'one-unit': ['none'],
   'no-tree': ['seen'],
   'restless': ['still', ['hand/look.ts', '      rises[n] = r;', '      rises[n] = r + ((L.t >> 3) & 1 ? 90 : 0);']],
@@ -135,6 +141,35 @@ const CLAIMS = {
     for (const t of [...H.places.around(middle(H), 3)].reverse()) { b.near.add(t.key); H.land.wake(b, H.land.slotFor(b, t.key)); }
     mess(a, 700); mess(b, 700);
     is(H.land.fingerprint(a) === H.land.fingerprint(b), `the same land whichever tiles woke first and wherever they lie: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} on ${process.platform}`);
+  },
+  border() {
+    const key = middle(H), beside = H.places.keyOf(0, 1025, 1024); let worst = 0, over = 0;
+    for (let w = 22; w < 130; w += 1) for (const silt of [5, 7]) {
+      const L = make(flat(4096, { soil: 0 })); for (const k of [key, beside]) { L.near.add(k); H.land.wake(L, H.land.slotFor(L, k)); }
+      const s = L.slotOf.get(key); for (let y = 0; y < 16; y += 1) { const i = H.land.at(s, 15, y); L.water[i] = w; L.siltS[i] = silt; L.siltE[i] = silt + 1; L.fx[i] = (y + 1) << 6; } L.wet[s] = 1; L.silty[s] = 1; L.moved[s] = 0;
+      const a = H.land.balance(L); L.t = 2; H.step.step(L); const b = H.land.balance(L); for (const n of ['water', 'sand', 'earth']) worst = Math.max(worst, Math.abs(b[n] - a[n]));
+      const t = L.slotOf.get(beside); for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) over += L.sand[H.land.at(t, x, y)] + L.siltS[H.land.at(t, x, y)];
+    }
+    is(worst === 0 && over > 0, `silt over a border, 216 cases: ${over} grains went over, ${worst} lost or made in the worst`);
+  },
+  crowd() {
+    const L = make(flat()); const X = 1024 * 16, Y = 1024 * 16; let least = 640, most = 0, said = '';
+    try { for (let k = 0; k < 900; k += 1) { const x = X + k * 3; H.hands.act(L, 'raise', H.places.keyOf(0, x >> 4, Y >> 4), x & 15, Y & 15, 40, false); H.step.step(L); least = Math.min(least, L.free); most = Math.max(most, L.awake.length); } } catch (e) { said = e.message; }
+    const b = H.land.balance(L);
+    is(said === '' && most === 256 && L.refused > 0 && b.earth === 0, `a wide hand drawn 2,700 places: ${most} tiles awake at the most, ${least} of 640 places in the pool left at the least, ${L.refused} turned away, ${b.earth} rock missing${said === '' ? '' : ` (${said})`}`);
+  },
+  away() {
+    const M = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/hand/helper.ts')); const P = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/rivers.ts'));
+    const w = worldOf(H, 'desert', 0), net = { ...P.makeRivers(w) }; P.bakeRiversSome(net, Infinity); delete net.world; delete net.noise;
+    const play = (there) => {
+      let clock = 0, due = []; const got = new Map(); let answers = 0; const tell = M.makeHand((m) => { m.keys.forEach((k, n) => got.set(k, [...m.rise.slice(n * 256, n * 256 + 256), ...m.kind.slice(n * 256, n * 256 + 256)])); answers += 1; if (there(clock)) due.push({ at: clock + 5, f: () => tell({ type: 'seen' }) }); }, () => clock, (f, ms) => due.push({ at: clock + ms, f }));
+      const until = (t) => { while (due.length > 0) { due.sort((a, b) => a.at - b.at); if (due[0].at > t) break; const d = due.shift(); clock = Math.max(clock, d.at); d.f(); } clock = t; };
+      tell({ type: 'world', world: w, net }); until(50); const key = H.places.keyOf(2, 900, 900);
+      tell({ type: 'hold', hand: { what: 'rain', key, x: 8, y: 8, width: 12, take: false } }); until(2500); tell({ type: 'hold', hand: null }); until(120000); tell({ type: 'seen' }); until(121000); return { got, timers: due.length, answers };
+    };
+    const a = play(() => true), b = play((t) => t < 1200); let wrong = 0; for (const [k, v] of a.got) if (JSON.stringify(b.got.get(k)) !== JSON.stringify(v)) wrong += 1;
+    is(wrong === 0 && a.got.size > 5 && b.answers < a.answers, `the picture gone from 1.2 s on, and back when all had settled: ${wrong} of ${a.got.size} tiles are told another way than to a picture that never went`);
+    is(a.timers === 0 && b.timers === 0, `and with all still the helper has no timer (${a.timers} and ${b.timers})`);
   },
   none() {
     // The ground as `main` draws it (no hand's files loaded at all) beside the same with a helper awake over it and nothing poured: every tile looked at and laid.

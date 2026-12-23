@@ -291,6 +291,9 @@ function look(L: Land, slot: number): void {
 /** The slot of a tile, brought in if it is not there. */
 export const slotFor = (L: Land, key: number): number => L.slotOf.get(key) ?? load(L, key);
 
+/** Whether a tile not in the pool may be brought in and woken now. */
+export const hasRoom = (L: Land): boolean => L.awake.length < AWAKE_MOST && L.free > 5;
+
 /** Whether a slot is awake, or may be woken now. */
 export const canMove = (L: Land, slot: number): boolean => L.state[slot] === AWAKE || (L.awake.length < AWAKE_MOST && L.free > 4 && L.near.has(L.key[slot]));
 
