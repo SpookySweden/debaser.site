@@ -503,7 +503,9 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
     if (turn < 3) {
       const along = dx * t.nx + dy * t.ny + dz * t.nz;
       if (near > 0 && along > 0) {
-        const left = 1 / near - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
+        let left = 1 / near - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
+        // (Come into the cloud with its picture from outside still up: what is right before you stays there till the sky round you has come, and is no hole.)
+        if (!flat && flight.full) left = Math.max(BY, left);
         if (flat ? left * near < PASSED : left < BY) {
           // (You have gone by this gas. In the sky round you, what was behind it is not known: the way itself, as it was seen; of a picture from outside, nothing.)
           if (!flat) return;
@@ -517,7 +519,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
       }
     }
     // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
-    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
+    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE) && !flight.full) return;
     putK = k;
     putX = u;
     putY = v;
