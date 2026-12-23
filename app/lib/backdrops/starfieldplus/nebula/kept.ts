@@ -66,17 +66,20 @@ export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light
 export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
-/** A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). */
-export const DUSTY = { natural: 7, heat: 3.5, shadow: 840 };
-const sets = new WeakMap<Eye, Eye>();
-function setFor(eye: Eye): Eye {
+/**
+ * A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). From outside (`far`) it is set by the whole of the bright gas, and dust before that is dark; among the walls of a cloud
+ * (`natural`) they fill the view, and the light on them is seen.
+ */
+export const DUSTY = { natural: 7, far: 3.6, heat: 3.5, shadow: 840 };
+const sets = new WeakMap<Eye, Eye & { dusty: { natural: number } }>();
+function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
   let mine = sets.get(eye);
   if (mine === undefined) {
     // (Oxygen gives one single line of light: purer than any dye. The part of its ink that is only white is taken down.)
     const [r, g, b] = eye.oxygen;
     const white = 0.6 * Math.min(r, g, b);
     const up = Math.max(r, g, b) / Math.max(1e-6, Math.max(r, g, b) - white);
-    mine = { ...eye, dusty: DUSTY, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
+    mine = { ...eye, dusty: { ...DUSTY }, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
     sets.set(eye, mine);
   }
   return mine;
@@ -93,6 +96,8 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
     if (told.n === 0) continue;
     let [r, g, b, pr, pg, pb] = [0, 0, 0, 1, 1, 1];
+    const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+    eye.dusty.natural = DUSTY.natural + (DUSTY.far - DUSTY.natural) * drawnOff(off);
     // (Its slabs from the farthest to the nearest, each as the layer sees it.)
     for (let q = told.n - 1; q >= 0; q -= 1) {
       see(told.slab[q], eye, seen);
@@ -103,7 +108,6 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
       pg *= seen.passG;
       pb *= seen.passB;
     }
-    const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
     const most = hidesAt(off);
     const through = 1 - most * (1 - pg);
     red = red * (1 - most * (1 - pr)) + r;
