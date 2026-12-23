@@ -10,7 +10,7 @@
  *      from outside it blots the galaxy's own grains.
  *   5. the camera moved 300 units, a cloud 600 away moves 3 times the cells of one 2,400 away.
  *   6. inside one its far walls are seen, dark gaps between, and all but a few of the stars and the body's haze as if it were not there; the suns in it glow on it
- *      as they do on the empty sky; round its sun is a clear hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
+ *      as they do on the empty sky; round the sun followed it takes that sun's colour and no hole is cut in it (Luke, 2026-12-23: a cloud is one body); night dims all of it alike. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
  *   7. the samples worked out never pass the budget.
  *   8. the old NEBULAE at 0 and at 100 the same, dot for dot (the place says, LIVING SKY part 2); a galaxy with none: without them; a portrait with no clouds has the old nine; motion off: still.
  *   9. a lit cloud's heart takes the colour of a sun in it (by place, from its 4 nearest: check-omega-gaslight-real, LIVING SKY part 6).
@@ -223,9 +223,15 @@ function blocks(pixels, w = W, h = H) {
   // (The sky as it is just before the gas is laid on it, and just after: the suns and their glow come later.)
   const drawClouds = N.drawClouds;
   let [before, after] = [null, null];
+  // (NIGHT SKY's law sleeps in this world of ratio 1: `night` has it whole, as it is close to a star in OMEGA.)
+  const FAR = kit.of('starfieldplus', 'faraway.ts').farNow;
+  let night = false;
   N.drawClouds = (pixels, ...rest) => {
     before = pixels.slice();
+    const { along } = FAR;
+    if (night) FAR.along = 1;
     drawClouds(pixels, ...rest);
+    FAR.along = along;
     after = pixels.slice();
   };
   let [glows, glowing] = [0, 0];
@@ -243,6 +249,9 @@ function blocks(pixels, w = W, h = H) {
       };
       const { pixels: without, before: sky } = seen([]);
       const { pixels: within, state, after: gas } = seen([cloud]);
+      night = true;
+      const { pixels: atNight } = seen([cloud]);
+      night = false;
       let [empty, lit, bright, near, nearBright, stars, shown] = [0, 0, 0, 0, 0, 0, 0];
       const s = state.systems[k];
       const c = ST.galaxyCameraOf(state);
@@ -258,7 +267,7 @@ function blocks(pixels, w = W, h = H) {
         if (without[n] !== 0) continue;
         empty += 1;
         const top = Math.max(...rgb(within[n]));
-        if (Math.hypot((n % W) - W / 2, Math.floor(n / W) - H / 2) < reach * 0.6) [near, nearBright] = [near + 1, nearBright + top];
+        if (Math.hypot((n % W) - W / 2, Math.floor(n / W) - H / 2) < reach * 0.6) [near, nearBright] = [near + 1, nearBright + Math.max(...rgb(atNight[n]))];
         if (within[n] === 0) continue;
         lit += 1;
         bright += top;
@@ -270,7 +279,7 @@ function blocks(pixels, w = W, h = H) {
       assert.ok(share(shown, stars) > 0.97, `and the stars show through: ${(share(shown, stars) * 100).toFixed(0)}%`);
       mostLit = Math.max(mostLit, share(lit, empty));
       assert.ok(share(bright, lit) < 190, `and thinly: ${share(bright, lit).toFixed(0)} of 255`);
-      if (near > 200) assert.ok(share(nearBright, near) < 85, `thinner still before its planets: ${share(nearBright, near).toFixed(0)} of 255`);
+      if (near > 200) assert.ok(share(nearBright, near) < 85, `thinner still before its planets, by night: ${share(nearBright, near).toFixed(0)} of 255`);
     }
   }
   N.drawClouds = drawClouds;
@@ -297,7 +306,8 @@ function blocks(pixels, w = W, h = H) {
   const heart = mean(alone({ ...ball(60), lobes: Float32Array.from([0, 0, 0, 220]) }));
   if (process.env.DEBUG) console.log({ heart });
   assert.ok(heart > 3, `a small lobe all round you is not lost: ${heart.toFixed(1)}`);
-  // ROUND ITS SUN: a clear hollow, the gas about it lit in its colour; round one that is only before it, clear of its planets.
+  // ROUND THE SUN FOLLOWED: the gas about it lit in its colour, and no hole cut in it, for a sun in it or one only before it. (Till 2026-12-23 a clear hollow
+  // was: it made a ring of the cloud, that jumped from star to star.)
   const green = E.pixel(60, 255, 80);
   const ring = (pixels, from, to) => {
     let [light, hue, n, lit] = [0, 0, 0, 0];
@@ -310,24 +320,25 @@ function blocks(pixels, w = W, h = H) {
     }
     return { light: light / n, hue: hue / Math.max(1, lit) };
   };
-  const sun = (z, reach) => ({ x: 0, y: 0, z, reach, colour: green });
-  // Its middle is clear in every cloud; its edge is ragged by the cloud's own noise (a lump reaches in or out by half the
-  // hollow), so the round ring below is read in the first whose edge lies past it (LIVING SKY part 2 dealt new clouds).
+  const sun = (z) => ({ x: 0, y: 0, z, colour: green });
   const balls = LIT.slice(0, 8).map((c) => bare({ ...moved(c, 0, 0, 1500), r: 600, reach: 600, lobes: Float32Array.from([0, 0, 0, 600]), hot: { x: 0, y: 0, z: 0 } }));
-  const middles = balls.map((b) => ring(alone(b, { sun: sun(1500, 1) }), 0, 8).light);
-  assert.ok(middles.every((l) => l < 3), `clear round its sun, in every cloud: ${middles.map((l) => l.toFixed(0))}`);
-  const held = balls.find((b) => ring(alone(b, { sun: sun(1500, 1) }), 0, 20).light < 3) ?? balls[0];
-  const [whole, hollowed] = [alone(held), alone(held, { sun: sun(1500, 1) })];
-  if (process.env.DEBUG) console.log(ring(whole, 0, 20), ring(hollowed, 0, 20), ring(whole, 35, 60), ring(hollowed, 35, 60));
-  assert.ok(ring(whole, 0, 20).light > 30 && ring(hollowed, 0, 20).light < 3, `clear round its sun: ${ring(whole, 0, 20).light.toFixed(0)} to ${ring(hollowed, 0, 20).light.toFixed(0)}`);
-  assert.ok(ring(hollowed, 35, 60).hue > ring(whole, 35, 60).hue + 0.2, `the hollow's edge is lit by it: ${ring(whole, 35, 60).hue.toFixed(2)} to ${ring(hollowed, 35, 60).hue.toFixed(2)}`);
-  assert.ok(ring(hollowed, 35, 60).light > ring(whole, 35, 60).light * 0.8, 'and bright');
-  const [small, great] = [alone(held, { sun: sun(90, 0.4) }), alone(held, { sun: sun(90, 8) })];
-  assert.ok(ring(great, 0, 30).light < ring(small, 0, 30).light * 0.3, `one well before it: clear of its planets: ${ring(small, 0, 30).light.toFixed(0)} to ${ring(great, 0, 30).light.toFixed(0)}`);
-  // Close to, its planets reach past the hollow: thin before them there too.
-  const [bigger, close] = [alone(held, { thick: 1 }), alone(held, { thick: 1, sun: sun(90, 40) })];
-  if (process.env.DEBUG) console.log('before its planets', ring(bigger, 50, 80), ring(close, 50, 80));
-  assert.ok(ring(close, 50, 80).light < ring(bigger, 50, 80).light * 0.6, `thin before the planets you are at: ${ring(bigger, 50, 80).light.toFixed(0)} to ${ring(close, 50, 80).light.toFixed(0)}`);
+  for (const [n, b] of balls.entries()) for (const z of [1500, 90]) {
+    const [whole, lit] = [alone(b), alone(b, { sun: sun(z) })];
+    for (const [from, to] of [[0, 20], [35, 60], [50, 80]]) {
+      const [was, now] = [ring(whole, from, to), ring(lit, from, to)];
+      // (Its brightest ink turning from red half to green loses up to 0.4 of this measure; the old hollow left under 3 of 255.)
+      if (was.light > 20) assert.ok(now.light > was.light * 0.6, `no hole round the sun followed (cloud ${n}, sun ${z} off, ${from} to ${to} cells from it): ${was.light.toFixed(0)} to ${now.light.toFixed(0)}`);
+    }
+    if (ring(whole, 0, 20).light > 20) assert.ok(ring(lit, 0, 20).hue > ring(whole, 0, 20).hue + 0.2, `the gas round it is lit by it: ${ring(whole, 0, 20).hue.toFixed(2)} to ${ring(lit, 0, 20).hue.toFixed(2)}`);
+  }
+  assert.ok(balls.filter((b) => ring(alone(b), 0, 20).light > 20).length >= 4, 'most of them have gas where the sun is');
+  // AT A STAR, seen from outside: thin enough that worlds and orbits read against it, by night's dimming of all of it alike.
+  const by = (along) => { FAR.along = along; const out = balls.map((b) => alone(b)); FAR.along = 0; return out; };
+  const [byDay, byNight] = [by(0), by(1)];
+  for (const [n, d] of byDay.entries()) for (const [from, to] of [[0, 30], [50, 80], [90, 120]]) {
+    const [was, now] = [ring(d, from, to).light, ring(byNight[n], from, to).light];
+    if (was > 20) assert.ok(now > was * 0.2 && now < was * 0.6, `thin all over before the planets you are at (cloud ${n}, ${from} to ${to} cells): ${was.toFixed(0)} to ${now.toFixed(0)}`);
+  }
 }
 
 /* ---- 6b. from far outside: a stain in the arms */

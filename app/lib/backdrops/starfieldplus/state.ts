@@ -193,6 +193,8 @@ export type StarState = {
   heldAir: number;
   /** OMEGA: the share of its pace the air goes at while a clock of your own holds the sky (0 paused; `cyclical/dive.ts` paceGalaxy), the ground's slowing left out; unset: `simRate`'s. */
   airRate?: number;
+  /** OMEGA: how much of its own slow turn the view round a sun or a world has: 1, and softly down to 0 while time is paused (`timeStands`). */
+  turns?: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */
@@ -309,6 +311,12 @@ export function warpOf(hyper: number): number {
 export const GLOW_SWELL = 0.5;
 export const DRIFT_SWELL = 0.6;
 export const RUSH_SWELL = 0.25;
+
+/**
+ * PAUSE HOLDS THE VIEW TOO (OMEGA, 2026-12-23): whether SANDBOX's clock is paused. Then nothing moves by itself: neither the slow turn round a sun or a
+ * world (`step-visit.ts`) nor the slide over the ground (`step-ground.ts`). A hand still turns, rolls and flies as ever.
+ */
+export const timeStands = (state: StarState): boolean => state.features.omega === true && state.airRate === 0;
 
 /** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
