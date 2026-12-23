@@ -132,7 +132,7 @@ function cells(o) {
 }
 /** `deep` 1: ink and light together; 2: the light alone (a speck of shade goes, a small lake stays). */
 function crumbs(K, least, deep) {
-  const same = (a, b) => a === b; const seen = new Uint8Array(W * H), st = [];
+  const same = (a, b) => a === b || (deep === 3 && a >> 2 === b >> 2 && (a & 3) > 0 && (b & 3) > 0); const seen = new Uint8Array(W * H), st = [];
   for (let s = 0; s < W * H; s += 1) {
     if (seen[s] || K[s] < 0) continue; const v = K[s], mine = [], round = new Map(); st.length = 0; st.push(s); seen[s] = 1;
     while (st.length) { const i = st.pop(); mine.push(i); const x = i % W, y = (i / W) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (same(K[j], v)) { if (!seen[j]) { seen[j] = 1; st.push(j); } } else if (K[j] >= 0) round.set(K[j], (round.get(K[j]) ?? 0) + 1); } }

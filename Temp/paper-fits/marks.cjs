@@ -42,7 +42,7 @@ function marks(land, spot, ahead, id, which) {
       if (best !== null && !river && was !== id.ROCK && was !== id.SNOW && h > 0) {
         const x = (a - best[0]) * ct + (b - best[1]) * st, y = -(a - best[0]) * st + (b - best[1]) * ct;
         const reach = [[-0.009, 0.0032], [-0.0048, 0.0009], [0, 0], [0.0042, 0.0004], [0.0085, 0.0027], [0.014, 0.0019]]; let way = Infinity; for (let i = 0; i + 1 < reach.length; i += 1) { const [x0, y0] = reach[i], [x1, y1] = reach[i + 1]; const lx = x1 - x0, ly = y1 - y0; const t = Math.max(0, Math.min(1, ((x - x0) * lx + (y - y0) * ly) / (lx * lx + ly * ly))); way = Math.min(way, Math.hypot(x - x0 - lx * t, y - y0 - ly * t)); }
-        if (way < Math.max(1.05 * fp * slant ** 0.8, 2e-5)) return id.PATH;
+        if (Math.hypot(x / RX, y / RY) < 1.12 && way < Math.max(1.05 * fp * slant ** 0.8, 2e-5)) return id.PATH;
         const i = Math.floor(x / U), j = Math.floor(y / V), cx = (i + 0.5) * U, cy = (j + 0.5) * V, r = hash(i + 50, j + 50);
         if (slope < 60 && Math.hypot(cx / RX, cy / RY) < 0.75 + 0.35 * r) { const edge = Math.min(x - i * U, (i + 1) * U - x, y - j * V, (j + 1) * V - y); if (edge < Math.max(0.6 * fp * slant ** 0.5, 1.5e-5)) return id.GRASS; if (i === 0 && j === -1) return id.CRUST; return r < 0.45 ? id.FIELD : r < 0.78 ? id.FIELD2 : id.SOIL; }
       }
