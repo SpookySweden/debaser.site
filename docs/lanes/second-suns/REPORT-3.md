@@ -1,6 +1,6 @@
 # SECOND SUNS, third session: two suns from the ground (2026-12-23)
 
-**Last commit with both switches off: @OFF@. The last one on the branch, SECOND SUNS 3 READY, has them on.** Nothing went to `main`. The branch is cut from
+**Last commit with both switches off: `c25db895`. The last one on the branch, SECOND SUNS 3 READY, has them on.** Nothing went to `main`. The branch is cut from
 `claude/ground-and-clouds` (at 7a1def9c).
 
 ## To Luke first
