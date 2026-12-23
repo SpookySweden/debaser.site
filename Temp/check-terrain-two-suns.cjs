@@ -39,7 +39,7 @@ const PLANTS = [
   { n: 13, red: 'SHADOW', what: 'the shadows stay when their sun has set', at: [[G, 'return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;', 'return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], Math.max(mu, 0), sunLon, drift);']] },
   { n: 20, red: 'REST', what: 'samples taken by one sun drawn by two', at: [['rest.ts', ' || twoLit(s) !== twoLit(t)', '']] },
   { n: 18, red: 'SHADOW', what: "the first sun's shadows whichever is the brighter", at: [[T, 'lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]', '[ax, ay, az]']] },
-  { n: 19, red: 'EVEN', what: 'each sun sets with a flash', at: [[G, 'mu >= 0 ? lowGlow : duskAt(mu)', 'duskAt(mu)']] },
+  { n: 19, red: 'EVEN', what: 'each sun sets with a flash', at: [[G, 'mu >= 0 ? 0.5 :', 'mu >= 0 ? 0 :']] },
   { n: 14, red: 'EVEN', what: "a sun's colour is there at once", at: [[T, 'const t = (mu - NIGHT_TO) / 0.2;', 'const t = mu > 0 ? 1 : 0;']] },
   { n: 15, red: 'EVEN', what: 'the shadows jump as the two change places', at: [[T, 'Math.min(1, Math.abs(lit1 - lit2) / 0.005)', '1']] },
   { n: 16, red: 'STEADY', what: 'the colours picked by a dither tied to the screen', at: [[G, '((light * LIGHTS + 0.5) | 0)', 'Math.max(0, ((light * LIGHTS) | 0) - ((BAYER4[(i % width) + 5 * ((i / width) | 0) & 15] * 12) | 0))']] },
