@@ -11,11 +11,12 @@ const argv = process.argv.slice(2);
 const flag = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1] ?? ''; };
 const FILMS = {
   // `wait`: steps before the film; `before`: pressed then, at those steps; `at`: seconds and keys in the film.
-  water: JSON.parse(process.env.FILM ?? 'null') ?? { place: [3, 2, 0], wait: 2400, name: '-', seconds: 40, before: [], at: [[0.5, 'ride'], [30, 'storm:'], [30.2, 'up*6']] },
-  gas: JSON.parse(process.env.FILM ?? 'null') ?? { place: [1, 0, 1], wait: 600, name: 'ORRA', seconds: 20, before: [], at: [[0.3, 'ride']] },
+  // Down into it, through it to its eye (the light coming up), the eye closing, the storm over land, and out by the arrows.
+  water: { place: [23, 1, 4], wait: 880, name: 'NEREL', seconds: 40, before: [[360, 'ride']], at: [[24, 'storm:'], [24.1, 'up*3'], [25.5, 'up*3'], [27, 'up*3'], [29, 'up*3'], [31, 'up*3'], [33, 'up*3'], [35, 'up*3'], [37, 'up*3']] },
+  gas: { place: [3, 0, 1], wait: 600, name: '-', seconds: 20, before: [[290, 'ride']], at: [] },
 };
 const which = argv[0];
-const F = FILMS[which];
+const F = process.env.FILM ? JSON.parse(process.env.FILM) : FILMS[which];
 const OUT = path.join(B.ROOT, 'Temp/storm-inside/out', flag('copy') ?? 'tree', 'backdrops');
 const I = fs.existsSync(path.join(OUT, 'starfieldplus/inside.js')) ? require(path.join(OUT, 'starfieldplus/inside.js')) : null;
 if (I) I.INSIDE.on = !argv.includes('--off');

@@ -1,0 +1,48 @@
+# INSIDE A STORM: report (branch `claude/storm-inside`, 2026-12-23)
+
+**It is switched off.** Nothing changes on the site until `INSIDE.on` in `app/lib/backdrops/starfieldplus/inside.ts` is made `true`. Luke looks first.
+
+## To look at
+| | |
+|---|---|
+| `water-world.mp4` (40 s) | down into a strong storm on a water world, its eye as the sun comes up, the eye closing, the storm over land, and out into clear air |
+| `gas-giant.mp4` (20 s) | down into a storm on a gas giant, and in it |
+| `1-` to `4-*.png` | the eye; in the storm over land; a flash in the giant's cloud; out of it, looking at the clear side |
+
+They are made by the sky's own code, without the page round it (no windows, no names of storms): `node Temp/storm-inside/film.cjs water|gas <file.mp4>`.
+
+## What a person sees
+- **The light goes.** Greenish grey on a water world, brown under dust and ash, a giant's own colour on a giant. By day never black.
+- **It closes in.** The far land goes first, then the middle; right under you, you can still tell sea from land. Torn cloud goes past at three heights, each at its own speed, the way the weather's wind blows.
+- **Rain; hail on ice worlds; dust on dry, metal and volcanic ones; ammonia on giants.** A few clear strokes, slanting with the wind.
+- **Lightning lights the cloud from inside.** Near, it lights the ground too, with hard shadows, and now and then there is a bolt. One flash at a time, at least 2.6 seconds apart (about four in ten seconds at the most) at any speed of TIME. The thunder is the flash you see.
+- **The eye.** In the strongest storms you come out into still, clear air, open sky above and a wall of cloud all round.
+- **From orbit** nothing changes, but by night you see the storms flash.
+- **It comes and goes by itself,** by how much of the storm's cloud you look through. Riding switches nothing. From outside, a storm is a dark bank of cloud on the horizon.
+- **Paused,** all of it stands still. With motion reduced there is a slow glow instead of flashes.
+
+## Worth knowing
+- Most storms on worlds with ground are middling ones. They go grey and close, but only the strongest have an eye, and those often last less than half a minute.
+- A ride follows the storm's middle, so in a strong giant's storm you end up in the eye. That is the ride as it was; I left it.
+- At REAL TIME and 1 MINUTE/S the rain and cloud all but stand, as the rest of the weather does. A flash is as short as ever.
+- With it on, the giants' old lightning (many small sparks a second near the horizon) gives way to this.
+
+## How steady it is
+Rain and flashes aside, the share of the picture that changes from one to the next, riding. The amount I allow is **5 points more than today** on average, and 20 more in any one picture.
+
+| view | today | inside |
+|---|---|---|
+STEADY
+
+## Proof
+- `Temp/check-omega-inside-storm.cjs`: 83 claims, green on this branch, and on a throwaway merge with `claude/ground-and-clouds` with its new ground on. (That merge has a conflict in `draw-gas.ts`; it is that branch's own with `main`, not this one's.)
+- `node Temp/storm-inside/prove.cjs`: 21 faults put in on purpose, each seen red.
+- A fresh review found four faults that had to be mended. All four are, and three of them have a claim in the check; the smaller ones it named are mended too but for those below.
+RUNS
+
+## Not proved, and small things left
+- **Speed is not judged here.** To time on the laptop, 600 x 323, switch on against off: (1) galaxy 23, sun 1, planet 4 (ocean), its strongest storm ridden from 15 seconds in, once down low; the pictures of a near flash over land are the dearest; (2) galaxy 3, sun 0, planet 1 (giant), the same.
+- **Not seen in a real browser,** nor on the page with its windows.
+- `claude/second-suns-3` was not tried together with this. It changes `globe.ts`, which this doesn't touch.
+- A moon nearer than the planet's middle is drawn after the storm, so it could shine through the cloud.
+- The odd worlds (one a galaxy) keep their old lightning and have no storm to be inside of.
