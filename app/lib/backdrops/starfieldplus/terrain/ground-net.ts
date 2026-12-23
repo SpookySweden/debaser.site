@@ -695,17 +695,26 @@ let gapFoot = new Float32Array(0);
 /** Under a wall of more than one step: how high its top lies (only land between its foot and that belongs there), and which of the noted walls it is, from 1 on. */
 let gapHigh = new Float32Array(0);
 let gapWall = new Int32Array(0);
+/** What stands over it: how high it lies, how many rows a height is there, the ink of its wall and its own: what of the gap is left in the end may be that wall. */
+let gapOver = new Float32Array(0);
+let gapTall = new Float32Array(0);
+let gapInk = new Int32Array(0);
+let gapSheet = new Int32Array(0);
 /** One step of the land is this many sheets at the most. */
 const ONE_STEP = 2.2;
 /** The lowest row of each column that is still to be had. */
 let reach = new Int32Array(0);
-function openGap(x: number, top: number, end: number, under: number, high: number, wall: number): void {
+function openGap(x: number, top: number, end: number, under: number, high: number, wall: number, z: number, ink: number, sheet: number): void {
   if (gapEnd[x] - gapTop[x] >= end - top) return;
   gapEnd[x] = end;
   gapTop[x] = top;
   gapFoot[x] = under;
   gapHigh[x] = high;
   gapWall[x] = wall;
+  gapOver[x] = z;
+  gapTall[x] = PATCH.tall;
+  gapInk[x] = ink;
+  gapSheet[x] = sheet;
 }
 /** The piece in hand, laid into the column's open gap as far as it lies in it; true: it did. */
 function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: number, y: number, wall: number) => number): boolean {
@@ -720,6 +729,7 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
     const o = (gapWall[x] - 1) * 4;
     for (let y = wallAt[o + 1], i = y * W + x; y <= wallAt[o + 2]; y += 1, i += W) wallMap[i] = 0;
     wallAt[o + 2] = wallAt[o + 1] - 1;
+    gapWall[x] = 0;
   }
   const gap = end - r, under = gapFoot[x];
   if (gap > 0) {
@@ -727,6 +737,10 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
     if (tall === 0 && gap > MISSED && gap >= e - top) {
       // (Something nearer is still to come under it: of the two gaps left, the longer stays open.)
       gapTop[x] = r + 1;
+      gapOver[x] = z;
+      gapTall[x] = PATCH.tall;
+      gapInk[x] = what === 2 ? 0 : inkAt(x, r, 1);
+      gapSheet[x] = inkAt(x, r, 0);
     } else {
       const ink = inkAt(x, r, 0), c = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, r, 1), Math.min(1, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM)));
       if (tall > WALL_FROM) noteWall(x, r + 1, end, ink);
@@ -774,10 +788,22 @@ function noteWall(x: number, top: number, end: number, ink: number): void {
 }
 /** A wall under this many columns long is a crumb, not a wall: it takes its sheet's ink. */
 const WALL_LONG = 4;
+/** Rows from which a wall one column wide is a post. */
+const POST = 5;
 function tidyWalls(): void {
   for (let n = 0; n < walls; n += 1) {
     const o = n * 4;
     const x = wallAt[o], ink = wallAt[o + 3];
+    // (A POST: a wall neither side of it goes on with, for more than half its height. It takes what stands beside it.)
+    const rowsHere = wallAt[o + 2] - wallAt[o + 1] + 1;
+    if (rowsHere >= POST && x > 0 && x < W - 1) {
+      let alone = 0;
+      for (let r = wallAt[o + 1], i = r * W + x; r <= wallAt[o + 2]; r += 1, i += W) if (wallMap[i - 1] === 0 && wallMap[i + 1] === 0) alone += 1;
+      if (alone * 2 > rowsHere) {
+        for (let r = wallAt[o + 1], i = r * W + x; r <= wallAt[o + 2]; r += 1, i += W) px[i] = px[i - 1];
+        continue;
+      }
+    }
     let long = 1;
     for (let side = -1; side <= 1; side += 2) {
       let top = wallAt[o + 1] - 1, end = wallAt[o + 2] + 1;
@@ -910,8 +936,8 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       const c = tall >= WALL_WHOLE ? wall : tall <= WALL_FROM ? ink : C.blend(ink, wall, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
       const miss = tall === 0 && gap > MISSED;
-      if (miss) openGap(x, e, r, under, 99, 0);
-      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls);
+      if (miss) openGap(x, e, r, under, 99, 0, z, what === 2 ? 0 : wall === 0 ? (wall = inkFor(1, k, bed, shaded, sun)) : wall, ink);
+      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls, z, wall, ink);
       for (; r >= e; r -= 1, i -= W) {
         out[i] = miss && what !== 2 ? beside(x, r, i, ink) : c;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
@@ -986,8 +1012,8 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
       const miss = tall === 0 && gap > MISSED;
-      if (miss) openGap(x, e, r, under, 99, 0);
-      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls);
+      if (miss) openGap(x, e, r, under, 99, 0, z, what === 2 ? 0 : inkAt(x, e, 1), ink);
+      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls, z, inkAt(x, e, 1), ink);
       for (; r >= e; r -= 1, i -= W) {
         px[i] = miss && what !== 2 ? beside(x, r, i, ink) : c1;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
@@ -1467,7 +1493,7 @@ function tile(b: Net, quarter: number): void {
         }
         continue;
       }
-      if (b.bOne[J * 4 + I] >= (above ? 1 : 2) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
+      if (b.bOne[J * 4 + I] >= (above ? 1 : 2) && !rim(at, mid * 3, r * 4) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
       // (Sixteen patches by their own slope.)
       let cu1 = cu, cv1 = cv;
       if (!above) {
@@ -1483,18 +1509,28 @@ function tile(b: Net, quarter: number): void {
   }
 }
 /** Four patches of a net, `r` half a patch's width. */
+/** Whether a square lies over the world's rim: laid as one flat piece there, its far half folded back over the near one, a black notch in the day side. */
+function rim(A: Float32Array, mid: number, rr: number): boolean {
+  const x = A[mid] - CAM[0], y = A[mid + 1] - CAM[1], z = A[mid + 2] - CAM[2], reach = horizon - rr;
+  return reach < 0 || x * x + y * y + z * z > reach * reach;
+}
+/** Whether a patch's middle lies past the rim. */
+function overRim(A: Float32Array, mid: number): boolean {
+  const x = A[mid] - CAM[0], y = A[mid + 1] - CAM[1], z = A[mid + 2] - CAM[2];
+  return x * x + y * y + z * z > horizon * horizon;
+}
 function four(b: Net, jj: number, ii: number, r: number, cu: number, cv: number): void {
   const { at } = b;
   const g = (jj * S) / 2 + ii;
   if (hidden(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2, b.gTop[g])) return;
-  if (b.gOne[g] >= (above ? 1 : 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) return;
+  if (b.gOne[g] >= (above ? 1 : 2) && !rim(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) return;
   for (let pj = 0; pj < 2; pj += 1) {
     const j = jj * 2 + nth(pj, 2, cv - jj * 2);
     for (let pi = 0; pi < 2; pi += 1) {
       const i = ii * 2 + nth(pi, 2, cu - ii * 2);
       const p = j * S + i;
       // (From above nothing hides a patch, and one just past the picture's side is soon found to be.)
-      if (!above && hidden(at, ((j * 2 + 1) * N + i * 2 + 1) * 3, r, b.top[p])) continue;
+      if (above ? overRim(at, ((j * 2 + 1) * N + i * 2 + 1) * 3) : hidden(at, ((j * 2 + 1) * N + i * 2 + 1) * 3, r, b.top[p])) continue;
       patch(b, p, j * 2 * N + i * 2, 2, b.low[p], b.top[p], (cu - i) * 2, (cv - j) * 2);
     }
   }
@@ -1698,6 +1734,10 @@ export function netDraw(v: PaperView, c: NetView): void {
     gapFoot = new Float32Array(W);
     gapHigh = new Float32Array(W);
     gapWall = new Int32Array(W);
+    gapOver = new Float32Array(W);
+    gapTall = new Float32Array(W);
+    gapInk = new Int32Array(W);
+    gapSheet = new Int32Array(W);
     reach = new Int32Array(W);
     TOP = new Float64Array(W);
     LOW = new Float64Array(W);
@@ -1766,6 +1806,20 @@ export function netDraw(v: PaperView, c: NetView): void {
   // (The cube's faces too in order from where the columns run from: by the one under us, a face beyond an edge near by was laid before the one in front of it.)
   const order = FACES.map((f, n) => ({ n, seen: mx * f[0] + my * f[1] + mz * f[2], near: FACE_NEAR[n] })).sort((p, q) => q.near - p.near);
   for (const { n, seen } of order) if (seen > -0.75) visit(v.wt.roots[n]);
+  // (What is left open under a piece that stands higher than the land below it: its wall.)
+  if (!above) for (let x = 0; x < W; x += 1) {
+    const top = gapTop[x], end = gapEnd[x];
+    if (end < top || gapWall[x] > 0 || gapInk[x] === 0) continue;
+    const tall = (gapOver[x] - gapFoot[x]) * gapTall[x];
+    if (tall <= WALL_FROM || tall <= 0.3 * (end + 1 - top)) continue;
+    const c = tall >= WALL_WHOLE ? gapInk[x] : C.blend(gapSheet[x], gapInk[x], (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
+    noteWall(x, top, end, gapSheet[x]);
+    gapWall[x] = walls;
+    for (let y = end, i = y * W + x; y >= top; y -= 1, i -= W) {
+      px[i] = c;
+      if (laid) laidWhat[i] = 200;
+    }
+  }
   tidyWalls();
   // (A gap nothing came to fill, one column of it alone: it takes what stands beside it.)
   if (!above) for (let x = 0; x < W; x += 1) {

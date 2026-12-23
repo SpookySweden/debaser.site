@@ -11,8 +11,8 @@ const ALLOWED = require('./new-ground/allowed.json');
 const NOW = require('./new-ground/now.json');
 const DRAWN = { green: [11, 9], sand: [5.5, 7] }; // (Near the ground, moving and sliding: an empty picture must not pass.)
 const MOST_PIECES = 12000;
-const LINE = 14; // (Rows: a line one cell wide on the ground longer than this is a seam.)
-const FLIGHTS = { 'gap closed at once': 'green', 'order from under us': 'green', 'light by the screen': 'sand', 'split back': 'green', 'maps swapped at once': 'green', 'night by a switch': 'evening' };
+const LINE = 18; // (Rows: a line one cell wide on the ground longer than this is a seam. A cliff seen from its edge gives 15; the planted seam 70.)
+const FLIGHTS = { 'gap closed at once': 'green', 'light by the screen': 'sand', 'split back': 'green', 'maps swapped at once': 'green', 'night by a switch': 'evening' };
 if (!isMainThread) {
   const { load, fly } = require('./terrain-readable/lib.cjs');
   const L = load();

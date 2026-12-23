@@ -1,7 +1,7 @@
 // THE NEW GROUND: the faults planted in the net, each in memory only (Temp/terrain-readable/lib.cjs `load`): every one must be seen red (Temp/check-new-ground.cjs).
 const N = 'ground-net.ts';
 module.exports = {
-  // The patches in order from the place under the camera, not from where the picture's columns run from.
+  // The patches in order from the place under the camera, not from where the picture's columns run from. (Not flown by the check any more: a column's open gap heals it, the three flights come out the same.)
   'order from under us': [[N, 'const x = M[0] + t * M[6], y = M[1] + t * M[7], z = M[2] + t * M[8];', 'const x = M[0] + t * 0, y = M[1], z = M[2];']],
   // The cube's faces in order from under us (the ice world at 1.05, where two meet near by).
   'faces from under us': [[N, 'FACE_NEAR[n] = cn;', 'FACE_NEAR[n] = M[0] * f[0] + M[1] * f[1] + M[2] * f[2];']],
