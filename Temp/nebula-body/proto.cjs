@@ -118,7 +118,7 @@ edit('nebula/live.ts', [
   ['function layPair(sheet: Int32Array,', '/** The most a picture may be out (cells) and still be laid the cheap way, all of it as if in one plane. */\nconst PLAIN = 0.8;\n/** ...and one seen from outside only from so far off (its own sizes): nearer, its near side is much nearer than its middle. */\nconst WELL_AWAY = 3;\nfunction layPair(lay: typeof layDeep, sheet: Int32Array,'],
   ['cells += layPair(sheet, w, h, from, v.shown,', 'cells += layPair(plain(v.shown.a, v) ? layFlat : layDeep, sheet, w, h, from, v.shown,'],
   ['cells += layPair(sheet, w, h, from, v.old,', 'cells += layPair(plain(v.old.a, v) ? layFlat : layDeep, sheet, w, h, from, v.old,'],
-  ['    const how = (p: Pair): Laid =>', '    const plain = (shot: Shot, of: View): boolean => (of === round ? outOf(shot, of, camera) / 0.35 < PLAIN * 0.4 : of.members[0].off > WELL_AWAY && Math.hypot(shot.x, shot.y, shot.z) > WELL_AWAY && outOf(shot, of, camera) / 0.35 < PLAIN);\n    const how = (p: Pair): Laid =>'],
+  ['    const how = (p: Pair): Laid =>', '    const plain = (shot: Shot, of: View): boolean => (of === round ? of.members.length > 0 && outOf(shot, of, camera) / 0.35 < PLAIN * 0.4 : of.members[0].off > WELL_AWAY && Math.hypot(shot.x, shot.y, shot.z) > WELL_AWAY && outOf(shot, of, camera) / 0.35 < PLAIN);\n    const how = (p: Pair): Laid =>'],
   // (The sky round you is told in the galaxy's measure, from where the camera was in the galaxy; a cloud's own picture, from without or within, in the cloud's.)
   ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };"],
   ['const { x, y, z } = like ?? (round ? camera : c.e);', 'const { x, y, z } = like ?? (all ? camera : c.e);'],
@@ -202,10 +202,15 @@ if (parts.includes('in')) edit('nebula/live.ts', [
   ['const LEFT = new Map<string, number>();', `const LEFT = new Map<string, number>();
 /** In a cloud from here (its own sizes); the place just inside that the first sky round you is looked at from; and how fast each cloud's middle comes nearer or goes off (its sizes a second). */
 const IN = 1;
+/** How big each was on the screen in the last picture (cells), and by how much it has grown or shrunk since: a cloud you go straight toward is never out of place, and yet every row of it moves. */
+const SIZES = new Map<string, number>();
+const grown = (c: Cloud): number => (c.ahead && c.off > IN ? Math.abs(c.cells - (SIZES.get(c.stood.name) ?? c.cells)) : 0);
 const WAY_IN = 0.82;
 const RATE = new Map<string, number>();
 /** Whether you will be in it by the time a look could come. */
 const coming = (c: Cloud, took: number): boolean => c.off < 2.6 && (RATE.get(c.stood.name) ?? 0) < -0.05 && c.off + (RATE.get(c.stood.name) as number) * Math.max(0.7, took * 2.5) < IN;
+/** Whether you will be out of it again before a look could come. */
+const passing = (c: Cloud): boolean => (RATE.get(c.stood.name) ?? 0) > 0.05 && c.off + (RATE.get(c.stood.name) as number) * 0.6 > IN;
 /** How far on, the way you go, you are \`WAY_IN\` of its size from its middle, or as near as you will come (the galaxy's units). */
 function toWayIn({ e, off, stood }: Cloud): number {
   const speed = Math.hypot(SPEED.x, SPEED.y, SPEED.z);
@@ -220,8 +225,9 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
     const was = RATE.get(name) ?? 0;
     RATE.set(name, was + ((c.off - (WAS.get(name) ?? c.off)) / dt - was) * Math.min(1, dt * 10));
   }
-  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (c.off < IN || coming(c, round.took) ||`],
+  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && ((c.off < IN && !(passing(c) && !round.members.includes(c))) || coming(c, round.took) ||`],
   ['  goOn(round, now, dt, round.here, into === undefined ? 12 : into.view.shown', '  const shows = round.here && (round.members.some((c) => c.off < IN) || (round.risen > 0 && into !== undefined && !coming(into, round.took)));\n  goOn(round, now, dt, shows, into === undefined ? 12 : round.risen < 1 && into.off < IN ? 8 : into.view.shown'],
+  ['v.shown === null ? 0 : v.moved), 0);', 'v.shown === null ? 0 : Math.max(v.moved / 0.35, v === round ? 0 : grown(v.members[0]))), 0);\n  for (const [name, c] of clouds) SIZES.set(name, c.cells);'],
   ['    weigh(round, now.camera.focal * 1.2);', '    // (Made ready and not yet shown: it waits for you, and is no further out of place for that.)\n    if (!(round.risen <= 0 && round.shown !== null && round.shown.a.word === wordOf(round, now))) weigh(round, now.camera.focal * 1.2);'],
   ['  const soon = { x: camera.x + SPEED.x * go, y: camera.y + SPEED.y * go, z: camera.z + SPEED.z * go };', `  const close = v.members[v.members.length - 1];
   const speed = Math.max(1e-6, Math.hypot(SPEED.x, SPEED.y, SPEED.z));
@@ -234,7 +240,7 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   // (...nor for one as rough as a flight's: only when it has become too coarse for its size now.)
   ['Math.round(rough ? Math.min(90, all * 0.5)', 'Math.round(rough ? Math.min(180, all * 0.6)'],
   ['* (rough ? 0.4 : 1));', '* (rough ? 0.6 : 1));'],
-  ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && into !== undefined && into.off < IN,'],
+  ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && (into === undefined || into.off < IN + 0.1),'],
   ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  // (A great one grown too coarse for its size, as the one you are flying into does, waits for no rest: some five looks on the whole way in.)\n  if (!round && v.members[0].cells > 36 && a.dots < dotsFor(v, false, now, false) * 0.4) return [45, 0];\n  if (v.out > OUT.rough) return'],
 ]);
 // (To name a cause: one of the parts taken out again.)
