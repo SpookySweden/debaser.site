@@ -5,7 +5,8 @@
 //   LOADS   whichever of the terrain's files a page asks for first, none reads another's name before it is made (a browser stops dead there: the whole page went)
 //   OFF     the switch is off as it ships, and a world made so holds nothing of this
 //   SAME    the same place is the same kind from orbit (tiles 3 deep) to the ground (8 deep), but for a border's width (the one kind is there within a sample of orbit's, or the other is): 95% of the land at least, 85% in the very sample
-//   RIVER   along a river from wet hills through dry warm land 75% of the banks at least are green; ten widths away (and past any stream's reach) 6% at most
+//   RIVER   along a river from wet hills through dry warm land 75% of the banks at least are green; ten widths away (with no other stream near enough) 6% at most
+//   WIDTH   the green along a great river is at least 2.2 times as wide as along a brook, and a fifth of it at least, at its edge, is grass
 //   HIGH    ground beside such a river but high over it lives by its rain alone: 15% green at most (such places are few: this land has no deep valleys yet)
 //   FED     a river that only ever drained dry land waters nothing
 //   RANGE   a range with a wet and a dry side has woods on the one and few on the other
@@ -28,7 +29,7 @@ const [LIFE, WATER] = ['grown/life.ts', 'grown/water.ts'];
 const PLANTS = [
   { n: 1, red: 'SAME', what: 'the ragged edges go by how near one looks', at: [[LIFE, 'x * f + 17.3 * k', 'x * f + 400 * fp + 17.3 * k'], [LIFE, 'let much = RAG.much;', 'let much = 0.9;']] },
   { n: 2, red: 'RIVER', what: 'streams water nothing', at: [[WATER, 'if (near > HERE.stream) HERE.stream = near;', '']] },
-  { n: 3, red: 'RIVER', what: 'streams water the plain they cross', at: [[WATER, 'Math.min(REACH_MOST, REACH +', 'Math.min(0.06, 0.06 +']] },
+  { n: 3, red: 'RIVER', what: 'streams water the plain they cross', at: [[WATER, 'const REACH_MOST = 0.0115;', 'const REACH_MOST = 0.06;'], [WATER, 'const REACH = 0.0008;', 'const REACH = 0.06;']] },
   { n: 4, red: 'HIGH', what: 'the height over water set flat', at: [[WATER, 'HERE.up = Math.max(0, h - level);', 'HERE.up = 0;']] },
   { n: 5, red: 'FED', what: 'every river as well fed', at: [[WATER, 'smooth(FED_NONE, FED_FULL, flow[c] / land[c])', '1']] },
   { n: 6, red: 'RANGE', what: 'the same rain everywhere', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0], 0.4, slope, water']] },
@@ -42,6 +43,8 @@ const PLANTS = [
   { n: 14, red: 'OFF', what: 'a world grown whatever the switch says', at: [['planet.ts', 'grown: GROWN.on,', 'grown: true,']] },
   { n: 16, red: 'WET', what: 'a wet shore drowns the woods on its slopes', at: [[LIFE, 'const kept = shore <= 1 ?', 'const kept = shore <= 9 ?']] },
   { n: 17, red: 'LOADS', what: 'a number of rivers.ts read as the files load', at: [[WATER, 'const FED_NONE = 0.02;', 'const FED_NONE = 0.02 + 0 * RIVER_SHOW;']] },
+  { n: 18, red: 'WIDTH', what: 'a brook as wide as a river', at: [[WATER, 'const REACH = 0.0008;', 'const REACH = 0.0105;']] },
+  { n: 19, red: 'WIDTH', what: 'no step of grass between the wood and the bare ground', at: [[WATER, 'const GRASS = 0.28;', 'const GRASS = 0;']] },
   { n: 15, red: 'WET', what: 'slopes taken three times as steep', at: [[LIFE, '/ (w.eight ? 3 : 1);', ';']] },
 ];
 const PLANT = Number(process.env.WHERE_PLANT ?? 0);
@@ -172,9 +175,10 @@ if (process.argv.includes('--plants')) {
     }
     claim('SAME', ok, `the ground's kind there from orbit within a border: ${said.join(', ')}`);
   }
-  if (wants('RIVER') || wants('HIGH') || wants('FED')) {
+  if (wants('RIVER') || wants('HIGH') || wants('FED') || wants('WIDTH')) {
+    const wide = { brook: [], river: [], wood: 0, grass: 0 };
     const bank = [0, 0]; const far = [0, 0]; const high = [0, 0]; const poor = [0, 0];
-    for (const [kind, nth] of (wants('RIVER') || wants('HIGH') ? [2, 4, 9, 10, 12, 13, 14, 17, 36, 43, 48, 51] : [2, 4, 7, 9, 12, 13, 17, 24, 25, 36, 42, 45, 51, 53]).map((nth) => ['temperate', nth])) {
+    for (const [kind, nth] of (wants('RIVER') || wants('HIGH') || wants('WIDTH') ? [2, 4, 9, 10, 12, 13, 14, 17, 36, 43, 48, 51, 0, 5, 7, 24, 26, 28, 42, 45, 53] : [2, 4, 7, 9, 12, 13, 17, 24, 25, 36, 42, 45, 51, 53]).map((nth) => ['temperate', nth])) {
       const { w, net } = grown(kind, nth);
       const P = net.P;
       // (How much rain fed each cell's water, counted here and not taken from the net's own answer.)
@@ -203,9 +207,15 @@ if (process.argv.includes('--plants')) {
           if (poorly(c)) { poor[0] += 1; if (GREEN.has(b.kind)) poor[1] += 1; continue; }
           if (net.fed[c] < 0.7) continue;
           if (b.up < 0.03 && b.slope < 0.03) { bank[0] += 1; if (GREEN.has(b.kind)) bank[1] += 1; }
-          // Ten widths away, and out of the farthest reach a stream has, by land as dry: with no other stream or shore there.
+          // Ten widths away, by land as dry, with no other stream near enough to water it and no shore.
+          if (wants('WIDTH') && (net.flow[c] < 12 || net.flow[c] > 70)) {
+            // How far the green goes from the river's middle, a step at a time.
+            let g = 0; let grass = 0; let wood = 0;
+            for (; g < 60; g += 1) { const v = kindOf(w, net, q(0.0002 * (g + 1))); if (!GREEN.has(v.kind) || v.h < 0.004) break; if (v.kind === B.GRASS || v.kind === B.SAVANNA) grass += 1; else wood += 1; }
+            if (g < 59) { wide[net.flow[c] < 12 ? 'brook' : 'river'].push(0.0002 * g); wide.wood += wood; wide.grass += grass; }
+          }
           if (!wants('RIVER')) continue;
-          const o = Math.max(10 * width, 0.013);
+          const o = 10 * width;
           const z = q(o);
           L.R.meander(net, ...z, 0.004);
           const x = z.map((v, i) => v + L.R.DISP[i]);
@@ -217,10 +227,10 @@ if (process.argv.includes('--plants')) {
             const g = net.down[k];
             const u = [0, 1, 2].map((i) => P[g * 3 + i] - P[k * 3 + i]);
             const tt = Math.min(1, Math.max(0, ((x[0] - P[k * 3]) * u[0] + (x[1] - P[k * 3 + 1]) * u[1] + (x[2] - P[k * 3 + 2]) * u[2]) / (u[0] ** 2 + u[1] ** 2 + u[2] ** 2)));
-            other = Math.min(other, Math.hypot(...x.map((v, i) => v - P[k * 3 + i] - tt * u[i])));
+            other = Math.min(other, Math.hypot(...x.map((v, i) => v - P[k * 3 + i] - tt * u[i])) - Math.min(0.0115, 0.0012 + 4 * L.T.RIVER_WIDTH * Math.sqrt(net.flow[g])));
           }
           const y = kindOf(w, net, z);
-          if (y.h > 0.004 && y.still === 0 && other >= Math.max(0.0118, 6 * width) && climate(w, z)[1] < 0.12) { far[0] += 1; if (GREEN.has(y.kind)) far[1] += 1; }
+          if (y.h > 0.004 && y.still === 0 && other > 0 && climate(w, z)[1] < 0.12) { far[0] += 1; if (GREEN.has(y.kind)) far[1] += 1; }
         }
       }
       // High ground close by a stream: forty-eight places round each cell of a well fed one, in three rings.
@@ -231,21 +241,27 @@ if (process.argv.includes('--plants')) {
         const [t, rain] = climate(w, o);
         if (rain > 0.1 || t < 10 || t > 38) continue;
         const l = Math.hypot(o[0], o[2]);
-        const [ca, sa] = [Math.cos, Math.sin].map((of) => (0.003 + 0.003 * (((m % 48) / 16) | 0)) * of((m & 15) * 0.3927));
+        const [ca, sa] = [Math.cos, Math.sin].map((of) => (0.0015 + 0.0015 * (((m % 48) / 16) | 0)) * of((m & 15) * 0.3927));
         const e = [o[2] / l, 0, -o[0] / l];
         const p0 = o.map((v, i) => v + e[i] * ca + [-o[1] * o[0] / l, l, -o[1] * o[2] / l][i] * sa);
         const q = Math.hypot(...p0);
         for (let i = 0; i < 3; i += 1) p0[i] /= q;
         const level = net.height[c] - net.over[c];
         const y = kindOf(w, net, p0);
-        if (y.h - level < 0.058 || y.slope > 0.14 || climate(w, p0, y.h)[0] < 5) continue;
+        if (y.h - level < 0.05 || y.slope > 0.14 || climate(w, p0, y.h)[0] < 5) continue;
         // (Beside a stream: were it as low as its water, it would be watered.)
-        if (L.WATER.waterAt(w, net, ...p0, Math.max(0, level), 0.002).stream < 0.5) continue;
+        if (L.WATER.waterAt(w, net, ...p0, Math.max(0, level), 0.002).stream < 0.25) continue;
         high[0] += 1;
         if (GREEN.has(y.kind)) high[1] += 1;
       }
     }
-    if (wants('RIVER')) claim('RIVER', bank[0] > 60 && far[0] > 40 && bank[1] / bank[0] >= 0.75 && far[1] / far[0] <= 0.06, `through dry warm land on 12 worlds: of ${bank[0]} places on the banks ${pct(bank[1], bank[0])} green, of ${far[0]} ten widths away ${pct(far[1], far[0])}`);
+    if (wants('RIVER')) claim('RIVER', bank[0] > 60 && far[0] > 40 && bank[1] / bank[0] >= 0.75 && far[1] / far[0] <= 0.06, `through dry warm land on 21 worlds: of ${bank[0]} places on the banks ${pct(bank[1], bank[0])} green, of ${far[0]} ten widths away ${pct(far[1], far[0])}`);
+    if (wants('WIDTH')) {
+      const mid = (v) => v.sort((a, b) => a - b)[v.length >> 1] ?? 0;
+      const [brook, river] = [mid(wide.brook), mid(wide.river)];
+      const step = wide.grass / Math.max(1, wide.wood + wide.grass);
+      claim('WIDTH', wide.brook.length > 60 && wide.river.length > 20 && river >= 2.2 * brook && step >= 0.2, `to one side of ${wide.brook.length} brooks ${brook.toFixed(4)} radians of green, of ${wide.river.length} great rivers ${river.toFixed(4)}; ${pct(wide.grass, wide.wood + wide.grass)} of it grass`);
+    }
     if (wants('HIGH')) claim('HIGH', high[0] > 15 && high[1] / high[0] <= 0.15, `of ${high[0]} places by a stream in dry land but high over it ${pct(high[1], high[0])} green`);
     if (wants('FED')) claim('FED', poor[0] > 25 && poor[1] / poor[0] <= 0.05, `of ${poor[0]} places on the banks of rivers that drained only dry land ${pct(poor[1], poor[0])} green`);
   }

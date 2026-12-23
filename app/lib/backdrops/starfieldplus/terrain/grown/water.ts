@@ -13,14 +13,22 @@ import { smooth, type Water } from './life';
 /** How much rain a piece of its land must have had (cells of full rain, the mean of all it drains) for its water to feed anything, and to feed all it can: a river from wet hills is a river still in the desert. */
 const FED_NONE = 0.02;
 const FED_FULL = 0.2;
-/** How far a stream waters (radians from its middle): so much and so many of its widths, and never farther than the nine cells asked can tell. */
-const REACH = 0.0045;
+/**
+ * How far a stream waters (radians from its middle): so much and so many of its widths, less the worse it is fed, and never farther than the nine cells
+ * asked can tell: a ribbon along a brook, a broad wood along a great river (the coordinator, 2026-12-23). Ground that rises from it is as good as farther off.
+ */
+const REACH = 0.0008;
 const REACH_WIDTHS = 4;
 const REACH_MOST = 0.0115;
+const RISE = 0.1;
+/** Of that way, trees' roots find water on the near part, and only grass on the rest: a real step of it between the wood and the bare ground. */
+const WOOD_TO = 0.65;
+const GRASS = 0.28;
+const across = (far: number): number => (1 - GRASS) * (1 - smooth(WOOD_TO - 0.2, WOOD_TO, far)) + GRASS * (1 - smooth(0.85, 1, far));
 /** A place this high over its water has nothing of it. */
 const UP_MOST = 0.1;
-/** The bends are read at one fineness however near one looks (as the biome's slope is: `BIOME_FOOTPRINT`), so the ribbon stays where it is. */
-const BENDS = 0.004;
+/** The bends are read at one fineness however near one looks (as the biome's slope is), so the ribbon stays where it is. */
+const BENDS = 0.002;
 /** The bends move a stream less than this many cells, and it waters one more. */
 const LOOK = 3;
 
@@ -118,11 +126,11 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     const rx = qx - ax - t * ex;
     const ry = qy - ay - t * ey;
     const rz = qz - az - t * ez;
-    const reach = Math.min(REACH_MOST, REACH + REACH_WIDTHS * RIVER_WIDTH * Math.sqrt(f));
-    const dist = Math.sqrt(rx * rx + ry * ry + rz * rz);
+    const reach = Math.min(REACH_MOST, REACH + REACH_WIDTHS * RIVER_WIDTH * Math.sqrt(f)) * (0.4 + 0.6 * net.fed[s]);
+    const dist = Math.sqrt(rx * rx + ry * ry + rz * rz) + RISE * HERE.up;
     if (dist >= reach) continue;
     // (A ribbon narrower than two samples would be a line of dots: it is left out from so far.)
-    const near = net.fed[s] * smooth(RIVER_SHOW / 2, RIVER_SHOW, f) * (1 - smooth(reach * 0.3, reach, dist)) * (1 - smooth(reach * 0.65, reach * 1.3, fp));
+    const near = net.fed[s] * smooth(RIVER_SHOW / 2, RIVER_SHOW, f) * across(dist / reach) * (1 - smooth(reach * 0.65, reach * 1.3, fp));
     if (near > HERE.stream) HERE.stream = near;
   }
   return HERE;
