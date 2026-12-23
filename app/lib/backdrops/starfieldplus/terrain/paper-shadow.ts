@@ -28,6 +28,8 @@ const RISE = 0.9;
 const SUN_WENT = 0.004;
 /** The most of a picture spent on them (milliseconds). */
 export const CAST_MS = 0.35;
+/** ...and where all there is in view has its shadows and only the sun has gone on. */
+const AGAIN_MS = 0.15;
 /** No shadow: one that stands under any ground there is. (Not a number far off: it is blended with real heights, from one tile's to the next's and from one sample to the next, and a shadow's edge must lie where the land has it.) */
 const NONE = -1;
 
@@ -145,6 +147,8 @@ export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: 
   for (const t of seen) if (stale(t, sx, sy, sz, clock) > 0) QUEUE.push(t);
   if (QUEUE.length === 0 && work === null) return;
   QUEUE.sort((p, q) => (p.cast === null ? 0 : 1) - (q.cast === null ? 0 : 1) || p.level - q.level || p.castAt - q.castAt);
+  // (Nothing without any: no hurry.)
+  const most = work !== null && work.t.cast === null || (QUEUE.length > 0 && QUEUE[0].cast === null) ? ms : Math.min(ms, AGAIN_MS);
   const from = now();
   let next = 0;
   for (;;) {
@@ -170,7 +174,7 @@ export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: 
       t.castTries = rough ? t.castTries + 1 : 0;
       work = null;
     }
-    if (now() - from >= ms) break;
+    if (now() - from >= most) break;
   }
   QUEUE.length = 0;
 }

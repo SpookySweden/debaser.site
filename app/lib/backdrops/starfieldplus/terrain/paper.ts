@@ -1157,7 +1157,7 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
   // (And the foot of the one over them all.)
   FOOT[count] = ((NUMBER[count - 1] >> 1) + 1) * thick;
   FORKED[count] = 0;
-  sheetsBlock(v, xs, xe, ys, ye, nextBlock(), count, thin, t00, (t10 - t00) * per, (t01 - t00) * per, (t11 - t10 - t01 + t00) * per * per, climb1, line, share, turns, shoreToo, single);
+  sheetsBlock(v, xs, xe, ys, ye, nextBlock(), count, thin, t00, (t10 - t00) * per, (t01 - t00) * per, (t11 - t10 - t01 + t00) * per * per, line, turns, shoreToo, single);
   return true;
 }
 /** A block's sheets: how high each one's foot lies, whether that is a new edge's (1: so much and the gap), its number; and its cells' colours: the sheet, its lit face, its dark one, each in the sun, at a shadow's soft edge, in the shade. */
@@ -1170,7 +1170,7 @@ const SHEET_INK = new Int32Array(SHEETS_MOST * PARTS);
  * A block of land by its sheets (FOOT, FORKED, NUMBER: `count` of them, the foot of one more over them). A new edge is `g0` over its sheet's foot at the block's first cell, and so much more a
  * cell right, down and both. The same as the cells of `landBlock` one by one, but that nothing is asked twice.
  */
-function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, mine: number, count: number, thin: number, g0: number, gx1: number, gy1: number, gxy: number, climb1: number, line: number, share: number, turns: boolean, shoreToo: boolean, single: boolean): void {
+function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, mine: number, count: number, thin: number, g0: number, gx1: number, gy1: number, gxy: number, line: number, turns: boolean, shoreToo: boolean, single: boolean): void {
   const { SN, width, pixels } = v;
   const B = cB;
   const C = CURVE;
@@ -1185,6 +1185,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   const soft = SOFT * thin;
   const slantX = gx1 + gxy * 0.5 * SN;
   const slantY = gy1 + gxy * 0.5 * SN;
+  const slant = Math.abs(slantX) + Math.abs(slantY);
   const unit = Math.round(60 * per);
   const most = xe - xs;
   const all = count * PARTS;
@@ -1199,7 +1200,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   let top0 = FOOT[1];
   let topG = FORKED[1];
   let heavyOne = NUMBER[0] % HEAVY === 0;
-  let reach = climb1 * (heavyOne ? WIDE_HEAVY : WIDE);
+  let wide = heavyOne ? WIDE_HEAVY : WIDE;
   for (let y = ys; y <= ye; y += 1) {
     const m = y - ys;
     rowOf(PATCH, m * unit, per);
@@ -1207,6 +1208,12 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
     const h1 = (r2 - r0) * 0.5 * per;
     const h2 = (2 * r0 - 5 * r1 + 4 * r2 - r3) * 0.5 * per * per;
     const h3 = (3 * (r1 - r2) + r3 - r0) * 0.5 * per * per * per;
+    // (The most the ground climbs in a cell anywhere along the row: a cell farther than that from its sheet's edge needs no slope of its own.)
+    const slope1 = h1 + most * (2 * h2 + most * 3 * h3);
+    const ax1 = Math.max(Math.abs(h1), Math.abs(slope1)) + Math.abs(h3) * most * most * 0.75;
+    const ay1 = Math.max(Math.abs(R[5]), Math.abs(R[6])) + (Math.abs(R[4] - 2 * R[5] + R[6]) + Math.abs(R[5] - 2 * R[6] + R[7])) * 0.125;
+    const climb1 = 0.6 * Math.max(ax1, ay1) + 0.4 * (ax1 + ay1) + 1e-9;
+    let reach = (climb1 + slant * footG) * wide;
     const gap0 = g0 + gy1 * m;
     const gd = gx1 + gxy * m;
     const sun0 = K.s0 + K.sy * m;
@@ -1225,7 +1232,21 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       const gn = gap0 + gd * most;
       const gl = gap0 < gn ? gap0 : gn;
       const gh = gap0 < gn ? gn : gap0;
-      const back = sun0 > 0.9 && sun0 + sd * most > 0.9;
+      const sun1 = sun0 + sd * most;
+      const back = sun0 > 0.9 && sun1 > 0.9;
+      if (r1 < foot0 + footG * gap0 || r1 >= top0 + topG * gap0) {
+        // (It begins on another sheet than the last one ended on.)
+        while (j > 0 && r1 < FOOT[j] + FORKED[j] * gap0) j -= 1;
+        while (j < count - 1 && r1 >= FOOT[j + 1] + FORKED[j + 1] * gap0) j += 1;
+        foot0 = FOOT[j];
+        footG = FORKED[j];
+        top0 = FOOT[j + 1];
+        topG = FORKED[j + 1];
+        heavyOne = NUMBER[j] % HEAVY === 0;
+        wide = heavyOne ? WIDE_HEAVY : WIDE;
+        reach = (climb1 + slant * footG) * wide;
+      }
+      const share = Math.min(1.01, SHADES * Math.max(0, sun0, sun1));
       if (lo > foot0 + footG * gh + reach && hi < top0 + topG * gl - (back ? 0 : share * (top0 + topG * gh - foot0 - footG * gl))) {
         const part = (back ? 2 : shade) * 3;
         const k = j * PARTS + part;
@@ -1273,7 +1294,8 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         foot = foot0 + footG * gap;
         top = top0 + topG * gap;
         heavyOne = NUMBER[j] % HEAVY === 0;
-        reach = climb1 * (heavyOne ? WIDE_HEAVY : WIDE);
+        wide = heavyOne ? WIDE_HEAVY : WIDE;
+        reach = (climb1 + slant * footG) * wide;
       }
       const d = h - foot;
       if (standing) {
@@ -1287,20 +1309,22 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         const gx = h1 + x * (2 * h2 + x * 3 * h3);
         const w = x * unit * 8;
         const gy = R[4] * C[w] + R[5] * C[w + 1] + R[6] * C[w + 2] + R[7] * C[w + 3];
-        const stands = stands0 + wd * x;
-        if (standing && inProfile(Math.abs(gx), gy, stands)) edges[i] = NEVER;
+        const ax = Math.abs(gx - slantX * footG);
+        const ay = Math.abs(gy - slantY * footG);
+        const climb = 0.6 * Math.max(ax, ay) + 0.4 * (ax + ay);
+        const heavy = !heavyOne ? WIDE : footG === 1 ? heavier(gap / thin) : WIDE_HEAVY;
+        if (!standing) {
+          if (d < heavy * climb) k = toSun < 0 ? LIT : DARK;
+        } else if (inProfile(Math.abs(gx), gy, stands0 + wd * x)) edges[i] = NEVER;
         else {
-          const ax = Math.abs(gx - slantX * footG);
-          const ay = Math.abs(gy - slantY * footG);
-          const heavy = !heavyOne ? WIDE : footG === 1 ? heavier(gap / thin) : WIDE_HEAVY;
-          if (d < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * (ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax)) {
+          if (d < (gy < 0 ? (stands0 + wd * x > 0 ? WIDE : heavy) : heavy * line) * climb) {
             k = toSun < 0 ? LIT : DARK;
-            if (standing) edges[i] = 1;
+            edges[i] = 1;
           }
         }
       }
       let shaded = 0;
-      if (k === SHEET && toSun > 0 && top - h < (toSun > 0.9 ? 1.01 : toSun * SHADES) * (top - foot)) shaded = 2;
+      if (k === SHEET && top - h < Math.min(1.01, toSun * SHADES) * (top - foot)) shaded = 2;
       else if (shade !== 0) {
         const above = stood0 + cd * x - top;
         if (above > 0) shaded = above < soft ? 1 : 2;
