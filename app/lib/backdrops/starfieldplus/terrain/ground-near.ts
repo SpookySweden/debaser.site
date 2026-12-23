@@ -145,7 +145,7 @@ function landed(q: Float64Array, fp: number): number {
   AT.falls = falls;
   AT.crag = crag;
   const whole = h;
-  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, broken(face, a, b, 0.75 - 0.4 * crag)) - h) * hard * near * (1 - smooth(0, 0.2, wet));
+  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, broken(face, a, b, 0.75 - 0.4 * crag)) - h) * hard * near * smooth(0.1, 0.5, Math.max(falls, crag)) * (1 - smooth(0, 0.12, Math.max(lake, wet)));
   // Water is level: its own height, whatever the land about it does.
   if (wet > 0.42) {
     AT.falls = 0;
@@ -250,8 +250,8 @@ export const NEAR_GROUND: Look = {
       }
       if (!night) return out;
       const light = 0.3 * (out & 255) + 0.59 * ((out >>> 8) & 255) + 0.11 * ((out >>> 16) & 255);
-      const pressed = 14 + light * 0.34;
-      return mix(mix(pixel(0, 0, 0), out, pressed / Math.max(1, light)), pixel(Math.round(pressed * 0.62), Math.round(pressed * 0.8), Math.min(255, Math.round(pressed * 1.5))), 0.66);
+      const pressed = 24 + light * 0.46;
+      return mix(mix(pixel(0, 0, 0), out, pressed / Math.max(1, light)), pixel(Math.round(pressed * 0.66), Math.round(pressed * 0.84), Math.min(255, Math.round(pressed * 1.45))), 0.58);
     };
     const steepHere = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
     const face = side(at.sx, at.sy, at.sz, c.mu);
@@ -281,7 +281,8 @@ export const NEAR_GROUND: Look = {
         if (lip) ink = mix(cold ? INK.snow : mix(stone, INK.sand, 0.5), white, 0.12);
       } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : lip ? mix(INK.grass, INK.straw, 0.3) : INK.soil;
       if (u < 0.2 && tall > 10) ink = shade(ink, 0.8);
-      return done(lit(ink, wallFace));
+      // (Soil and sand slump: their walls are lit by how the land lies, not by any flat face.)
+      return done(lit(ink, at.hard > 0.45 ? wallFace : face === 0 ? 0.35 : face));
     }
     if (at.crag > 0.3 && steepHere > 0.035) {
       const snowy = cold || at.h > 0.9;
@@ -301,18 +302,18 @@ export const NEAR_GROUND: Look = {
     let base = GREEN.has(b) && b !== BIOME.TUNDRA && b !== BIOME.SAVANNA ? mix(INK.grass, b === BIOME.BOREAL ? INK.moss : INK.grass, 0.4) : lies(b);
     const ragged = 0.62 + 0.76 * noise2(c.q, 330, 6.6);
     // (Grass holds on slopes a stranger could still climb; over that the rock is bare.)
-    if (!cold && !LOOSE.has(b)) base = mix(base, stone, 0.75 * smooth(7, 9, at.slope));
+    if (!cold && !LOOSE.has(b)) base = at.slope > 12.5 ? mix(base, stone, 0.7) : at.slope > 9.5 ? mix(base, stone, 0.3) : base;
     if (at.falls > 0.5) {
       const rim = 7.5e-4 * ragged * (0.6 + 0.8 * Math.min(1, S.w.age));
       const foot = 1.1e-3 * ragged;
-      if (foot > 3.2 * c.fp && at.foot < foot) base = cold ? mix(base, INK.ice, 0.4) : LOOSE.has(b) ? mix(base, INK.soil, 0.26) : mix(base, INK.marsh, 0.42);
+      if (foot > 3.2 * c.fp && at.foot < foot) base = cold ? mix(base, INK.ice, 0.4) : LOOSE.has(b) ? mix(base, INK.soil, 0.26) : mix(base, INK.wood, 0.2);
       if (rim > 3.2 * c.fp && at.rim < rim) base = cold ? mix(base, white, 0.3) : mix(base, LOOSE.has(b) ? INK.salt : INK.straw, 0.5);
       if (at.foot < 2.6 * c.fp) return done(lit(shade(base, 0.8), -0.6));
     }
     // A brook's banks: damp ground, then nothing.
     if (!cold && at.slope < 7 && c.fp < 3e-4) {
       const bank = wetAbout(c.face, c.a, c.b, 6.5e-4, 9, Math.max(c.fp, 1.2e-4));
-      if (bank > 0.05) base = LOOSE.has(b) ? mix(INK.soil, INK.sand, 0.45) : mix(INK.marsh, INK.grass, 0.25);
+      if (bank > 0.05 && bank < 0.4) base = LOOSE.has(b) ? mix(INK.soil, INK.sand, 0.45) : mix(INK.marsh, INK.grass, 0.25);
     }
     return done(lit(base, face));
   },
