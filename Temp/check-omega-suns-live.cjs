@@ -15,6 +15,8 @@
  *      a sun somebody's hand puts out, throws into a hole or takes apart AFTER the book has marked it is that hand's from then on; and all are the book's again once cleared;
  *   9. what is round it answers: a blast lights the worlds of the suns near it, the nearer the more, and it passes; a world is scorched as the skin comes nearer; what the skin has
  *      reached is swallowed for good; a sun that ended by itself is nobody's push (SECOND SUNS), and a scene kept is kept without it.
+ *  10. a sun is born of something: its clump falls together before it lights (never in a galaxy still dark), and its dust is cleared soon after; and in its quiet life its face is fine,
+ *      restless and dark at its rim, with no bands; the heavy ones' is smooth.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-suns-live.cjs [--plants]
  */
@@ -25,13 +27,14 @@ const { load } = require('./SPARKLE/kit.cjs');
 const NOW = 'starfieldplus/sun-now.ts';
 const BOOK = 'cyclical/book.ts';
 const ENDS = 'starfieldplus/draw-ends.ts';
+const QUIET = 'starfieldplus/quiet.ts';
 const PLANTS = {
   'every-sun-a-little-different': ['1', NOW, 'if (left >= swells) return out;', 'if (left >= swells) return Object.assign(out, { size: 1 + 0.01 * out.age });'],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
   'grey-suns': ['1', NOW, 'smooth((weight - 0.5) / 0.4))', '0)'],
   'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - born / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
   'dies-by-the-old-draw': ['2', NOW, 'const dies = book.dies[k];', 'const dies = born + 40 + ((k * 7919) % 400);'],
-  'there-from-the-start': ['2', NOW, 'if (born < 0 || !(at >= born)) return', 'if (born < 0) return'],
+  'there-from-the-start': ['2', NOW, 'if (!(at >= born)) {', 'if (at < -9) {'],
   'its-own-memory': ['3', NOW, 'out.red = out.bare = out.old', 'out.red = out.old'],
   'swells-after-its-end': ['4', NOW, 'const left = dies - at;', 'const left = dies + 9 - at;'],
   'small-ones-die-too': ['4', NOW, 'if (end === END.outlives) return out;', '', 'const dies = book.dies[k];', 'const dies = Math.min(book.dies[k], born + 500);'],
@@ -54,6 +57,12 @@ const PLANTS = {
   'lit-by-its-first-death': ['9', ENDS, 'book.end[j] === END.bare ? book.dies[j] : book.late[j];', 'book.end[j] === END.bare || book.dies[j] < 1200 ? book.dies[j] : book.late[j];'],
   'a-cool-skin': ['9', ENDS, 'smooth(0.28, 0.95, reach / Math.max(1e-6, away))', '0'],
   'gives-back-what-it-swallowed': ['9', NOW, 'out.reached = giant ** most;', 'out.reached = giant ** g;'],
+  'lights-out-of-nothing': ['10', NOW, 'gathers: 14,', 'gathers: 0.001,'],
+  'born-in-the-dark-ages': ['10', NOW, ' * smooth((at - book.from) / 2)', ''],
+  'never-clears': ['10', NOW, 'Math.min(SUN_NOW.clears, 0.25 * life)', '900'],
+  'a-striped-planet': ['10', QUIET, 'let v = 0.5;', 'let v = 0.5 + 0.5 * Math.sin(y * 14);', 'v = 0.5 + (clamp(v) - 0.5) * look.grain;', 'v = 0.5 + 0.5 * Math.sin(y * 14);'],
+  'a-painted-face': ['10', QUIET, 'const beat = clock / lasts;', 'const beat = 3;'],
+  'a-flat-plate': ['10', QUIET, '0.13 + 0.87 *', '1 + 0 *'],
   'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', '(sky.sb.how[k] === DWARF || SUNS_LIVE.on)', '(sky.sb.how[k] === DWARF)'],
 };
 if (process.argv.includes('--plants')) {
@@ -118,10 +127,10 @@ if (on('1')) {
   const by = book.born.reduce((l, b, k) => (book.mass[k] < 500 ? [...l, [b, k]] : l), []).sort((a, b) => a[0] - b[0]);
   const [first, late] = [by[0], by[by.length - 1]];
   ok(late[0] - first[0] > 200 && [30, 90, 200].every((on) => Math.abs(at(book, first[1], first[0] + on).old - at(book, late[1], late[0] + on).old) < 1e-9), '1: a sun reddens with its own years');
-  const fresh = N.heatNow(at(book, first[1], first[0] + 1), 0.9, 0.75);
+  const fresh = N.heatNow({ ...at(book, first[1], first[0] + 1), clears: 0 }, 0.9, 0.75);
   ok(fresh > 0.25 && Math.abs(N.heatNow(at(book, first[1], first[0] + 260), 0.9, 0.75) - 0.25 * fresh) < 0.01, '1: from its own heat to a quarter of it, as old suns are drawn today');
   const prime = at(book, first[1], first[0] + 3);
-  const by_ = (weight, dealt) => N.heatNow({ ...prime, weight, old: 0 }, dealt, 0);
+  const by_ = (weight, dealt) => N.heatNow({ ...prime, weight, old: 0, clears: 0 }, dealt, 0);
   ok([0, 0.4, 0.7, 1].every((h) => by_(1, h) > 0.28 && by_(1, h) < 0.38 && by_(1.2, h) < 0.4), '1: a sun of our own Sun\'s weight is a warm white, whatever heat it was dealt');
   ok([0, 0.5, 1].every((h) => by_(0.75, h) < by_(1, h) && by_(2, h) > 0.5 && by_(5, h) > 0.8 && by_(20, h) === 1), '1: the lighter are gold to orange, two Suns white, five and up blue');
   ok([0.1, 0.3, 0.5].every((m) => by_(m, 1) < 0.35 && by_(m, 1) > by_(m, 0) + 0.2), '1: the small ones differ, and none is whiter than ours');
@@ -352,5 +361,46 @@ if (on('9')) {
   const F = K.at('cyclical/fated-live'), { DWARF, GONE } = K.at('starfieldplus/powers');
   ok(F.untouched !== undefined && [[0, false, true], [DWARF, true, true], [GONE, true, true], [DWARF, false, false], [GONE, false, false]].every(([how, aged, want]) => F.untouched({ systems, sb: { how: Uint8Array.of(how) }, time: () => 0, aged: () => aged }, 0) === want), '9: a sun that ended by itself is nobody\'s push; one a hand put out or blew up is');
   N.SUNS_LIVE.on = false;
+}
+if (on('10')) {
+  let [seen, early] = [0, 0];
+  for (const { book } of all) book.born.forEach((born, k) => {
+    if (born < 0 || book.dies[k] - born < 50) return;
+    if (born - 16 > book.from) {
+      const g = [15, 10, 6, 3, 0.01].map((t) => at(book, k, born - t));
+      ok(g[0].gathers === 0 && g.every((s, i) => s.state === 'unborn' && s.light === 0 && (i === 0 || s.gathers > g[i - 1].gathers)) && g[4].gathers > 0.99, `10: sun ${k}'s clump falls together before it lights (${g.map((s) => s.gathers.toFixed(2)).join(' ')})`);
+      seen += 1;
+    } else if (born > book.from) { ok(at(book, k, book.from - 0.5).gathers === 0, `10: sun ${k}: nothing gathers in a galaxy still dark`); early += 1; }
+    const c = [0.01, 4, 8, 13].map((t) => at(book, k, born + t).clears);
+    ok(c[0] > 0.99 && c[1] < c[0] && c[2] < c[1] && c[3] === 0, `10: sun ${k} clears its dust away (${c.map((v) => v.toFixed(2)).join(' ')})`);
+  });
+  ok(seen > 200 && early > 5, `10: enough births looked at (${seen}, ${early})`);
+  // Its face, drawn: a ball of 60 cells on a dark ground, in greys.
+  const Q = K.at('starfieldplus/quiet'), [W, R] = [128, 60];
+  const inks = Uint32Array.from({ length: Q.TONES }, (_, n) => (0xff000000 | (n * 20 + 10) * 0x010101) >>> 0);
+  const face = (weight, clock, seed = 5) => { const px = new Uint32Array(W * W); Q.drawQuiet(px, W, W, W / 2, W / 2, R, 8, { ...Q.quietLook(seed, weight), often: 0 }, inks, clock, 1, true); return Float64Array.from(px, (c) => c & 255); };
+  const fresh = (weight, clock) => face(weight, clock, 1000 + Math.round(clock * 10) * 7); // (a skin of its own for each)
+  const mean = (px, want) => { let [sum, n] = [0, 0]; for (let y = 0; y < W; y += 1) for (let x = 0; x < W; x += 1) if (want((x + 0.5 - W / 2) / R, (y + 0.5 - W / 2) / R)) { sum += px[y * W + x]; n += 1; } return sum / n; };
+  for (const clock of [40, 333]) {
+    const px = fresh(1, clock), middle = mean(px, (u, v) => u * u + v * v < 0.1), rim = mean(px, (u, v) => u * u + v * v > 0.9 && u * u + v * v < 0.98);
+    ok(rim < 0.6 * middle && rim > 0.1 * middle, `10: its rim is darker than its middle, and still shines (${rim.toFixed(0)} against ${middle.toFixed(0)})`);
+    // (Bands are strips alike along their length: what is left of each strip, once its fine grain is averaged out.)
+    const strips = Array.from({ length: 12 }, (_, n) => mean(px, (u, v) => Math.abs(u) < 0.4 && v >= -0.42 + n * 0.07 && v < -0.35 + n * 0.07));
+    const bow = strips.map((s, n) => (n === 0 || n === 11 ? 0 : Math.abs(s - (strips[n - 1] + strips[n + 1]) / 2)));
+    ok(Math.max(...bow) < 0.07 * middle, `10: no bands (${(Math.max(...bow) / middle).toFixed(3)})`);
+    let edges = 0, cells = 0;
+    for (let y = 44; y < 84; y += 1) for (let x = 44; x < 84; x += 1) { cells += 1; if (Math.abs(px[y * W + x] - px[y * W + x + 4]) >= 20) edges += 1; }
+    ok(edges > 0.25 * cells, `10: its face is finely grained (${(edges / cells).toFixed(2)} of it differs four cells on)`);
+  }
+  // Restless: the same sun a dozen seconds on; the same moment, the same face. (Two suns of one number: the kept skins are cleared by five others between.)
+  const clear = () => { for (let k = 0; k < 7; k += 1) face(1, 1, 9000 + k); };
+  const [one] = [face(1, 100)]; clear();
+  const two = face(1, 100); clear();
+  const later = face(1, 101.2 + 9); // (its turning in that time is a tenth of a radian: less than a cell of its grain)
+  ok(one.every((c, i) => c === two[i]), '10: the same moment, the same face');
+  const moved = mean(Float64Array.from(one, (c, i) => (Math.abs(c - later[i]) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.4);
+  ok(moved > 0.3, `10: and ten seconds on its grain is another (${moved.toFixed(2)})`);
+  const great = mean(Float64Array.from(face(8, 100, 77), (c, i, all8) => (Math.abs(c - (all8[i + 4] ?? 0)) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.2);
+  ok(great < 0.2 && Q.quietLook(1, 8).often === 0 && Q.quietLook(1, 0.3).often > Q.quietLook(1, 1).often, `10: a heavy one is smooth and has no spots (${great.toFixed(2)}); the light ones have the most`);
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);

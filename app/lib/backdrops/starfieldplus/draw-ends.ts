@@ -10,7 +10,9 @@ import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
+import { drawCradle } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
+import { drawQuiet, quietInks, quietLook } from './quiet';
 import { drawShell, shellsMayBeMade, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
@@ -62,7 +64,7 @@ const seen: Seen[] = [];
 export const noEnds = (): void => void (seen.length = 0);
 /** A sun with something round it, or in its flash: where it is on the picture, and how many cells one of the galaxy's units is there. */
 export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean): void {
-  if (sun.puffs > 0 || sun.flash > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
+  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
 }
 const own = newSunNow();
 /** How many shells the last picture drew (read by the check). */
@@ -79,6 +81,10 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
   for (const s of seen) {
     const system = state.systems[s.k];
     const sun = sunNow(lived.book, s.k, lived.f, own);
+    if (sun.state === 'unborn') {
+      cradleOf(state, pixels, w, h, s.k, sun, s.x, s.y, s.cells * system.radius, ways, ground, 'all');
+      continue;
+    }
     const { shell: own1, burst, breath, late } = formsOf(system, lived.book, s.k);
     const again = sun.state === 'gone' && !sun.great;
     const shell = again ? late : own1;
@@ -140,6 +146,19 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
   // (Laid bare it goes white-blue all over: the red is only the skin's.)
   if (sun.bare > 0) for (let n = 0; n < TONES; n += 1) inks[n] = mix(inks[n], mix(colour(1), 0xffffffff, n / TONES), sun.bare);
   drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still, shows);
+}
+
+/** Its clump falling together, or what is left of that round a newborn (`half`: behind it, or before it). */
+export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, ways: Ways, ground: number, half: 'back' | 'front' | 'all'): void {
+  const lived = livedBy(state);
+  if (lived === null) return;
+  const { shell, look } = formsOf(state.systems[k], lived.book, k);
+  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half);
+}
+/** Draws a sun in its quiet life (or an ember, which has no grain). `weight`: what it was born weighing. `from`: the radius its grain begins to show at. */
+export function drawShining(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean): void {
+  const seed = (Math.imul(which + 77, 0x9e3779b1) ^ Math.round(state.systems[0].x * 64)) >>> 0;
+  drawQuiet(pixels, w, h, x, y, r, from, quietLook(seed, sun.state === 'ember' ? 9 : weight), quietInks(colour, heat, ground), gasTime(state), (0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), still);
 }
 
 /* ------------------------------------------------------------------ what answers it */

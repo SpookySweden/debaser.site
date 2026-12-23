@@ -276,14 +276,6 @@ function natureOf(which: number, heat: number, size: number, dead: boolean): Sun
   return nature;
 }
 
-const calms = new WeakMap<SunNature, SunNature>();
-/** The same sun in its long quiet life (`sun-now.ts`): its own marble, paler; a spot or two; no ring; and its light one soft fall, with no steps and no rays. */
-function calmOf(nature: SunNature): SunNature {
-  let calm = calms.get(nature);
-  if (calm === undefined) calms.set(nature, (calm = { ...nature, contrast: nature.contrast * 0.45, spots: nature.spots.slice(0, 10), rings: [], ball: 1, haloSteps: 0, haloOut: Math.max(1.1, nature.haloOut), rays: 0 }));
-  return calm;
-}
-
 /* ------------------------------------------------------------------ drawing one */
 /** The cells of each row that what is drawn over it next covers whole (from, to; none where to is before from). */
 export type Cover = { from: Int32Array; to: Int32Array };
@@ -417,8 +409,8 @@ function lookOf(nature: SunNature, clock: number, grown: number, r: number): Loo
  * A big sun. `core` is its brightest tone; `glow` (the GLOW knob) is how bright its halo is: none at 0. `heat`, `size` and
  * `dead` are what it is (`sunKind`), `which` its number.
  */
-export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, glow: number, colour: number, core: number, clock: number, which: number, heat: number, size: number, dead: boolean, cover?: Cover, calm = false): void {
-  const nature = calm ? calmOf(natureOf(which, heat, size, dead)) : natureOf(which, heat, size, dead);
+export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, glow: number, colour: number, core: number, clock: number, which: number, heat: number, size: number, dead: boolean, cover?: Cover): void {
+  const nature = natureOf(which, heat, size, dead);
   drawMarble(pixels, w, h, cx, cy, r, glow, colour, core, clock, which, nature, cover);
 }
 

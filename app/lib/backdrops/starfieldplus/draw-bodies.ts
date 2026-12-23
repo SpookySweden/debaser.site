@@ -18,7 +18,7 @@ import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
-import { drawEnds, drawSwollen } from './draw-ends';
+import { cradleOf, drawEnds, drawShining, drawSwollen } from './draw-ends';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
@@ -298,9 +298,18 @@ export function drawBodies(f: AddBodies) {
           swollen();
           return;
         }
-        const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
-        // (What a sun is like is what it was dealt, all its life: its colour alone says how old it is. SUNS LIVE AND DIE: and in its long quiet life it is calm.)
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], lived === null ? burning.heat * cool : burning.heat, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined, lived !== null);
+        const burning: { heat: number; radius: number; mass: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
+        // SUNS LIVE AND DIE: in its long quiet life it is a hot, fine-grained ball (`quiet.ts`), and so is a partner beside it, by its own weight; newly lit, what it was born in is still round it.
+        const mate = s.which[n] < 0 ? (-s.which[n] - 1) >> 2 : -1;
+        const shining = mate < 0 ? lived : sunHere(state, mate);
+        const cradled = mate < 0 && lived !== null && lived.clears > 0.01;
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'back');
+        if (shining !== null && state.features.omega && r >= 2.5) {
+          const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
+          const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
+          drawShining(state, pixels, w, h, s.which[n], shining, shining.weight * (mate < 0 ? 1 : share), s.sx[n], s.sy[n], r, CLOSE.sun, heat, (at) => sunColour(at / cool, 0, mate < 0 ? s.which[n] : mate), f.farGround, still);
+          if (glow > 0) bloomHalo(s.which[n], s.sx[n], s.sy[n], r, r * 2.5, 0.56 * Math.min(1, glow * 1.8) * shining.light, 0, 1.7, sunColour(heat / cool, 0, mate < 0 ? s.which[n] : mate), 0, 0, 0, 1, 0);
+        } else if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) {
           // (Smaller than a cell it hides nothing: it adds its light to what shines behind it.)
@@ -308,6 +317,7 @@ export function drawBodies(f: AddBodies) {
           dot(pixels, w, h, x, y, 1, x >= 0 && x < w && y >= 0 && y < h ? laidOn(pixels[y * w + x], s.colour[n]) : s.colour[n]);
         }
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'front');
         if (swells > 0) swollen();
       };
       const part = entry === null ? 1 : rippleOf(entry, state.clock);

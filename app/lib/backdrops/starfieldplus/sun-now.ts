@@ -48,6 +48,9 @@ export type SunNow = {
   /** How much of its light it shows: up as it is born; an ember's, less as it cools; and how much more or less than its own a pulse gives it (1: as it is). */
   light: number;
   beat: number;
+  /** Before it lights: how far its clump has fallen together, 0 to 1. After: how much of the dust it was born in is still round it, 1 to 0 (`cradle.ts`). */
+  gathers: number;
+  clears: number;
   /** How much of it its own dust hides, 0 to 1. */
   dust: number;
   /** How far out its shell or its blast has run, 0 to 1 (-1: there is none); how fresh a blast's gas still is, 1 as it bursts. */
@@ -64,6 +67,9 @@ export type SunNow = {
 export const SUN_NOW = {
   /** How long a sun takes to come up. */
   rises: 2,
+  /** How long its clump is seen falling together before that, and how long after it till its light has cleared the dust away: truly some millions of years, a moment; told slower. */
+  gathers: 14,
+  clears: 12,
   /** It swells over this last part of its life; over at least so many steps, or as much of its life as this, if that is less: a life of true length, its last act told a little slower. */
   last: 0.12,
   swells: 36,
@@ -136,7 +142,7 @@ export const giantOf = (life: number, great = false): number => Math.min(great ?
 
 const PUFFS = 5;
 export const newSunNow = (): SunNow => ({
-  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, weight: 1, great: false, old: 0, light: 0, beat: 1, dust: 0, shell: -1, fresh: 0,
+  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, weight: 1, great: false, old: 0, light: 0, beat: 1, gathers: 0, clears: 0, dust: 0, shell: -1, fresh: 0,
   puffs: 0, puff: Array.from({ length: PUFFS }, () => ({ run: 0, much: 0, lit: 0 })), flash: 0,
 });
 /** A shell let go of `since` steps ago, that is seen for `stands` of them. */
@@ -160,16 +166,22 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   out.end = end;
   out.weight = (book.mass[k] ?? 1000) / 1000;
   out.great = great;
-  out.age = out.last = out.red = out.bare = out.old = out.light = out.dust = out.fresh = out.flash = out.puffs = 0;
+  out.age = out.last = out.red = out.bare = out.old = out.light = out.dust = out.fresh = out.flash = out.puffs = out.gathers = out.clears = 0;
   out.size = out.reached = out.beat = 1;
   out.shell = -1;
-  if (born < 0 || !(at >= born)) return out;
+  if (born < 0) return out;
+  if (!(at >= born)) {
+    // (In a galaxy already alight: before that there is only gas.)
+    out.gathers = smooth(1 - (born - at) / SUN_NOW.gathers) * smooth((at - book.from) / 2);
+    return out;
+  }
   out.old = smooth((f - born / STEPS) / SUN_NOW.ages);
   out.light = smooth((at - born) / SUN_NOW.rises);
   out.state = 'shining';
   const dies = book.dies[k];
   const life = dies - born;
   out.age = clamp((at - born) / life);
+  out.clears = 1 - smooth((at - born) / Math.min(SUN_NOW.clears, 0.25 * life));
   if (end === END.outlives) return out;
   const left = dies - at;
   const swells = swellsFor(life, great);
@@ -262,7 +274,7 @@ const bornAs = (weight: number, dealt: number): number => {
 };
 /** The heat a sun is drawn at: its own, less by its years, gone to the reddest as it swells, and to the hottest where it is laid bare. `cools`: how much of it the oldest lose (AGE_COOL). */
 export const heatNow = (sun: SunNow, dealt: number, cools: number): number => {
-  const own = bornAs(sun.weight, dealt) * (1 - sun.red) * (1 - cools * sun.old);
+  const own = bornAs(sun.weight, dealt) * (1 - sun.red) * (1 - cools * sun.old) * (1 - 0.72 * sun.clears);
   const bare = sun.state === 'ember' ? Math.min(1, sun.bare * (0.3 + 0.8 * sun.light)) : sun.bare;
   return own + (Math.max(own, bare) - own) * sun.bare;
 };

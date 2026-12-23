@@ -138,8 +138,14 @@ export function drawSystems(f: DrawGas) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       if (depth > NEAR_PLANE && gd <= farSys) {
+        const gathers = starless || sun === null ? 0 : sun.gathers;
+        // (Near enough to be more than a speck, a clump falling in on itself is drawn as one: `cradle.ts`.)
+        if (gathers > 0 && sun !== null && (gd <= far || k === visiting) && (system.radius * size * focal) / depth > 0.35) {
+          endSeen(k, sun, depth, where.sx, where.sy, (size * focal) / depth, 1 - wave, k === visiting);
+          continue;
+        }
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], starless ? clumpInk : clumpOf(farGround));
+        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], starless ? clumpInk : mix(clumpOf(farGround), 0xff2a3cb8, 0.6 * gathers));
       }
       continue;
     }

@@ -37,7 +37,7 @@ function cast() {
     return { ...VIEWS[want], from: lit + VIEWS[want].from, to: lit + VIEWS[want].to, dot, name: want, sun: -1, born: 0, dies: 0 };
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || want === 'life' ? 'ring' : want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet'].includes(want) ? 'ring' : want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
@@ -83,7 +83,9 @@ function planOf(c) {
   const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 11], [18, d + 30]];
   const wide = want === 'dark' ? 1.45 : 0.9;
   // A whole life from close by: the quiet sun fills a third of the picture, and the camera draws back as it grows.
-  if (want === 'life') return { secs: 39, steps: [[0, c.born - 1.6], [3.2, c.born + 2.6], [6.5, c.born + 0.7 * (d - swells - c.born)], [9, d - swells], [25, d - 0.3], [27, d + 2], [31, d + 11], [39, d + 36]], near: [[0, 0.02], [4, 0.0062], [6, 0.0052], [8.5, 0.0062], [10.5, 0.03], [13.3, 0.2], [17.5, 0.2], [21, 0.5], [25, 0.62], [27, 0.8], [39, 1.3]] };
+  if (want === 'life') return { secs: 41, steps: [[0, c.born - 11], [4, c.born + 0.2], [7.5, c.born + 10], [10, c.born + 0.7 * (d - swells - c.born)], [12, d - swells], [27.5, d - 0.3], [29.5, d + 2], [33.5, d + 11], [41, d + 36]], near: [[0, 0.02], [4, 0.0125], [7.5, 0.0075], [9.5, 0.0052], [11.6, 0.0062], [13.6, 0.03], [16.3, 0.2], [20.5, 0.2], [24, 0.5], [27.5, 0.62], [29.5, 0.8], [41, 1.3]] };
+  if (want === 'birth') return { secs: 8, steps: [[0, c.born - 11], [4, c.born + 0.2], [8, c.born + 11]], near: [[0, 0.02], [4, 0.0125], [8, 0.0075]] };
+  if (want === 'quiet') return { secs: 12, steps: [[0, c.born + 0.5 * (d - swells - c.born)], [12, d - swells - 2]], near: [[0, 0.0052], [6, 0.0036], [12, 0.0026]] };
   if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 1.5], [7, 0.75]] };
   const near = [[0, 0.62], [6, great ? wide : 0.62], [11.4, great ? wide : 0.62], [13, great ? wide + 0.3 : 0.8], [18, great ? 2.8 : 1.3]]; // (as the zoom of a visit)
   // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
@@ -120,8 +122,8 @@ function shot(c, t0) {
 function sayOf(g, k) {
   const s = NOW.sunHere(g, k), e = NOW.OUTBURST;
   if (s === null) return '';
-  if (s.state === 'unborn') return 'GAS, NOT A SUN YET';
-  if (s.state === 'shining') return s.light < 0.98 ? 'IT LIGHTS' : 'SHINING, THE LONGEST PART';
+  if (s.state === 'unborn') return s.gathers > 0 ? 'A CLUMP OF GAS, FALLING IN' : 'GAS, NOT A SUN YET';
+  if (s.state === 'shining') return s.clears > 0.06 ? 'IT LIGHTS, AND CLEARS ITS DUST' : 'SHINING, THE LONGEST PART';
   if (s.state === 'gone') return s.end === END.dark ? 'GONE DARK' : s.flash > 0 ? 'IT BLOWS UP' : 'ITS TORN SHELL';
   if (s.state === 'ember') return s.puff[s.puffs - 1]?.lit > 0.3 ? 'ITS SHELLS, LIT BY ITS HEART' : 'LAID BARE';
   if (s.end === END.ring) return s.last < 0.3 ? 'SWELLING' : s.last < 0.52 ? 'DRAWING BACK' : s.last < 0.74 ? 'SWELLING AGAIN' : 'PULSING, SHEDDING';
@@ -136,8 +138,8 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'stills') {
     const sharp = require('sharp');
     const whole = planOf(c).secs;
-    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [0.6, 2.4, 4.5, 7.5, 10.4, 11.2, 12.2, 13.3, 16, 19.5, 24.8, 26.2, 29.5, 33, 38.8] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
-    const cols = c.view !== undefined ? 2 : 5;
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 1.8, 3, 3.9, 4.5, 5.3, 6.2, 7.4] : want === 'quiet' ? [1, 4, 7, 11] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const cols = c.view !== undefined || want === 'quiet' ? 2 : want === 'birth' ? 4 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
     for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
     await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
