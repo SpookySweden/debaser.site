@@ -49,7 +49,7 @@ function heightIn(wt: WorldTiles, near: Tile, face: number, a: number, b: number
     t = child;
   }
   LAST.tile = t;
-  const H = (t.sheet ?? sheetOf(wt, t, family, frame, clock)).height;
+  const H = sheetOf(wt, t, family, frame, clock).height;
   const u = ((a - t.a0) / t.side) * SIDE;
   const v = ((b - t.b0) / t.side) * SIDE;
   const i = u >= SIDE ? SIDE - 1 : u | 0;
@@ -66,6 +66,7 @@ const P = new Float64Array(3);
 export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: number, family: Uint8Array, frame: number, clock: number): void {
   const out = t.cast ?? new Float32Array(CASTS * CASTS);
   let rough = false;
+  let any = false;
   LAST.tile = t;
   for (let j = 0; j < CASTS; j += 1) {
     for (let i = 0; i < CASTS; i += 1) {
@@ -88,6 +89,9 @@ export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: nu
       const fall = fallOf(mu);
       const fp = footprintAt(t.level, a, b);
       const far = RISE / fall;
+      // (The ground's own height here: a shadow lower than that is none.)
+      const own = heightIn(wt, t, t.face, a, b, t.level, family, frame, clock);
+      const here = own < 0 ? 0 : own;
       let most = NONE;
       for (let d = fp * 0.7; ; d *= LONGER) {
         if (d > far) break;
@@ -104,9 +108,11 @@ export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: nu
         if (s > most) most = s;
       }
       out[k] = most;
+      if (most > here) any = true;
     }
   }
   t.cast = out;
+  t.castAny = any;
   t.castSun = [sx, sy, sz];
   t.castRough = rough;
 }
@@ -152,6 +158,8 @@ function castIn(t: Tile, a: number, b: number): number {
 /** How high the shadow stands at a place (heights), a tile's own coming in over its parent's as its ground does (`own`). */
 export function castAt(t: Tile, a: number, b: number, own: number, clock: number): number {
   const p = t.parent;
+  // (No shadow anywhere on it, nor on the one it comes in over.)
+  if (!t.castAny && (p === null || !p.castAny)) return NONE;
   if (p === null) return castIn(t, a, b);
   const k = t.cast === null ? 0 : Math.min(own, (clock - t.castBorn) / DISSOLVE);
   if (k >= 1 || p.cast === null) return castIn(t, a, b);

@@ -18,6 +18,8 @@ export type Sheet = {
   kind: Uint8Array;
   /** The one kind it is all over, or -1. */
   single: number;
+  /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
+  of: number;
   /** Some of the ground past its edges was not there in full: to be laid again, this many times so far, last at this clock. */
   rough: boolean;
   tries: number;
@@ -36,10 +38,13 @@ const kinds = new Uint8Array(PAD * PAD);
 const between = new Float64Array(PLACES * PAD);
 const votes = new Float64Array(256);
 
+/** The sum of the kinds as they are drawn now (paper.ts `familiesOf`). */
+export const FAMILIES = { id: 0 };
+
 /** The surface over tile `t`; `family`: each kind of ground's, as it is drawn. */
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
   const was = t.sheet;
-  if (was !== null && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) return was;
+  if (was !== null && was.of === FAMILIES.id && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) return was;
   let rough = false;
   for (let j = 0; j < PAD; j += 1) {
     for (let i = 0; i < PAD; i += 1) {
@@ -121,7 +126,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   }
   let single = kind[0];
   for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
-  const out: Sheet = { height, kind, single, rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  const out: Sheet = { height, kind, single, of: FAMILIES.id, rough, tries: (was?.tries ?? 0) + 1, at: clock };
   t.sheet = out;
   return out;
 }

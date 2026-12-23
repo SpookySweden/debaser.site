@@ -23,7 +23,7 @@ import { TONES } from './palette';
 import { sample, type World } from './planet';
 import { changesAt, hueOf } from './hue';
 import { kindsOn } from './read';
-import { PLACES, WATER, sheetOf } from './paper-sheet';
+import { FAMILIES, PLACES, WATER, sheetOf } from './paper-sheet';
 import { castAt, castSome, CAST_MS, fallOf, shadeBy } from './paper-shadow';
 
 /** The one switch. Off, the ground is the readable one, to the bit. (A drawing switch only: no world and no tile differs by it.) */
@@ -107,8 +107,9 @@ let cB = new Uint8Array(0);
 let cWet = new Uint8Array(0);
 let cShade = new Uint8Array(0);
 let cTurns = new Uint8Array(0);
-/** At each sample: the ground's height (LIFT up), the step between sheets there (its logarithm: 2 to this many heights), how many cells tall a wall of one height stands, how the ground rises toward the sun (as a share of how a sunray does: over 1, it stands in its own shade; under 0, it faces the sun), how high the shadow stands, and over a water's level. */
+/** At each sample: the ground's height (LIFT up), the one kind of ground about it (-1: there are more), the step between sheets there (its logarithm: 2 to this many heights), how many cells tall a wall of one height stands, how the ground rises toward the sun (as a share of how a sunray does: over 1, it stands in its own shade; under 0, it faces the sun), how high the shadow stands, and over a water's level. */
 let sHigh = new Float32Array(0);
+let sKind = new Int8Array(0);
 let sStep = new Float32Array(0);
 let sWall = new Float32Array(0);
 let sLean = new Float32Array(0);
@@ -211,7 +212,12 @@ function inkOf(v: PaperView, at: number): number {
 /** Per kind as the tiles have it, the kind it is drawn as: the first with its ink; and per one of those in its world's own hue. */
 const LIKE = new Uint8Array(256);
 const FAMILY = new Uint8Array(256);
+/** Whose they are: worked out again only for another world or other colours (the snow's own softening as you come down leaves them be). */
+const OF: { pal: Uint32Array | null; world: World | null } = { pal: null, world: null };
 function familiesOf(pal: Uint32Array, w: World): void {
+  if (OF.pal === pal && OF.world === w) return;
+  OF.pal = pal;
+  OF.world = w;
   for (let b = 0; b < BIOMES * 2; b += 1) {
     LIKE[b] = b;
     for (let a = 0; a < b && LIKE[b] === b; a += 1) if (LIKE[a] === a && LAND[a] === LAND[b] && pal[a * TONES + 2] === pal[b * TONES + 2]) LIKE[b] = a;
@@ -232,6 +238,12 @@ function familiesOf(pal: Uint32Array, w: World): void {
   if (all > count[BIOME.SAND]) FAMILY[BIOME.SAND] = green;
   // (Few colours, and strong: dry ground that is only a patch here and there is not a province of its own.)
   if (dry * 5 < all) for (const b of dries) FAMILY[b] = green;
+  // (And kinds drawn alike, in both of their world's hues, are one.)
+  for (let b = 0; b < BIOMES; b += 1) for (let a = 0; a < FAMILY[b]; a += 1) if (LIKE[a] === LIKE[FAMILY[b]] && LIKE[a + BIOMES] === LIKE[FAMILY[b] + BIOMES]) { FAMILY[b] = a; break; }
+  // (The smooth ground keeps the kinds it was laid with: laid again where these are others.)
+  let sum = 7;
+  for (let b = 0; b < BIOMES; b += 1) sum = (Math.imul(sum, 31) + FAMILY[b]) | 0;
+  FAMILIES.id = sum;
 }
 
 /** Steps along a tile's smooth ground. */
@@ -328,6 +340,7 @@ function samplesOf(v: PaperView): void {
         sLean[s] = (readSheet(H, q, a, b) - readSheet(H, q, sA[s], sB[s])) / (on * fallOf(mu));
       } else sLean[s] = gi > 0 ? sLean[s - 1] : 0;
       sHigh[s] = high + LIFT;
+      sKind[s] = oneAt(v, sheet, s);
       sCast[s] = cast;
       sOver[s] = cast < -9 ? NONE : cast - Math.max(0, high);
       // (The rest at every other sample each way: it changes slowly over the ground.)
@@ -414,6 +427,32 @@ function kindsOf(v: PaperView, s00: number, xs: number, xe: number, ys: number, 
   const s11 = s01 + 1;
   const per = 1 / SN;
   let any = 0;
+  const t0 = sheetTile(sTile[s00] as Tile);
+  if (!folded && sheetTile(sTile[s10] as Tile) === t0 && sheetTile(sTile[s01] as Tile) === t0 && sheetTile(sTile[s11] as Tile) === t0) {
+    // (All on one tile, as most are: carried along.)
+    const K0 = sheetOf(wt, t0, FAMILY, frame, v.clock).kind;
+    const scale = SIDE / t0.side;
+    const u00 = (sA[s00] - t0.a0) * scale, u10 = (sA[s10] - t0.a0) * scale, u01 = (sA[s01] - t0.a0) * scale, u11 = (sA[s11] - t0.a0) * scale;
+    const v00 = (sB[s00] - t0.b0) * scale, v10 = (sB[s10] - t0.b0) * scale, v01 = (sB[s01] - t0.b0) * scale, v11 = (sB[s11] - t0.b0) * scale;
+    const o00 = sHued[s00], o10 = sHued[s10], o01 = sHued[s01], o11 = sHued[s11];
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) * per;
+      let gu = u00 + (u01 - u00) * fv;
+      const du = (u10 + (u11 - u10) * fv - gu) * per;
+      let gv = v00 + (v01 - v00) * fv;
+      const dv = (v10 + (v11 - v10) * fv - gv) * per;
+      let own = o00 + (o01 - o00) * fv;
+      const dw = (o10 + (o11 - o10) * fv - own) * per;
+      for (let i = y * width + xs, k = i + xe - xs; i <= k; i += 1, gu += du, gv += dv, own += dw) {
+        const p = gu >= SIDE ? SIDE - 1 : gu <= 0 ? 0 : gu | 0;
+        const q = gv >= SIDE ? SIDE - 1 : gv <= 0 ? 0 : gv | 0;
+        const kind = kindIn(K0, q * PLACES + p, gu - p, gv - q);
+        any |= WATER[kind] === 1 ? 1 : 2;
+        cB[i] = turns ? kind : hued(kind, sHigh[s00], own);
+      }
+    }
+    return any;
+  }
   let last: Tile | null = null;
   let K1: Uint8Array = NO_KINDS;
   let single = -1;
@@ -470,6 +509,7 @@ export function paperHeights(v: PaperView): void {
     cShade = new Uint8Array(n);
     cTurns = new Uint8Array(n);
     sHigh = new Float32Array(n);
+    sKind = new Int8Array(n);
     sStep = new Float32Array(n);
     sWall = new Float32Array(n);
     sLean = new Float32Array(n);
@@ -505,18 +545,14 @@ export function paperHeights(v: PaperView): void {
       if (t0 === null || t1 === null || t2 === null || t3 === null) continue;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
-      const first = sheetTile(t0);
-      const q = sheetTile(t1);
-      const p = sheetTile(t2);
-      const o = sheetTile(t3);
       const h00 = sHigh[s00], h10 = sHigh[s10], h01 = sHigh[s01], h11 = sHigh[s11];
       const least = Math.min(h00, h10, h01, h11);
       const most = Math.max(h00, h10, h01, h11);
       const hue = sHued[s00] > 0.5;
       const turns = HUE.by && least - (most - least) < HUE.at && most + (most - least) >= HUE.at;
       // Its kinds: all of one where every place of the smooth ground round it is.
-      let kind = oneAt(v, first, s00);
-      if (kind >= 0 && (oneAt(v, q, s10) !== kind || oneAt(v, p, s01) !== kind || oneAt(v, o, s11) !== kind)) kind = -1;
+      let kind: number = sKind[s00];
+      if (sKind[s10] !== kind || sKind[s01] !== kind || sKind[s11] !== kind) kind = -1;
       let any: number;
       if (kind >= 0 && (WATER[kind] === 1 || HUE.by || (hue === sHued[s10] > 0.5 && hue === sHued[s01] > 0.5 && hue === sHued[s11] > 0.5))) {
         const b = turns ? kind : hued(kind, least, hue ? 1 : 0);
@@ -524,7 +560,7 @@ export function paperHeights(v: PaperView): void {
         for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs, k = i + xe - xs; i <= k; i += 1) B1[i] = b;
       } else {
         kind = -1;
-        any = kindsOf(v, s00, xs, xe, ys, ye, first.face !== q.face || first.face !== p.face || first.face !== o.face, turns);
+        any = kindsOf(v, s00, xs, xe, ys, ye, t0.face !== t1.face || t0.face !== t2.face || t0.face !== t3.face, turns);
       }
       if (turns) cTurns[s00] = 1;
       if (any === 1) {
@@ -769,20 +805,21 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
   const per = 1 / v.SN;
   const least = Math.min(P[5], P[6], P[9], P[10]);
   const highest = Math.max(P[5], P[6], P[9], P[10]);
+  // (The most the ground can climb in a cell of this block, the tallest wall that can stand here, the most of a sheet the next one up can shade: a cell farther from its edges than those is plain sheet.)
+  const tMost = Math.max(t00, t10, t01, t11);
+  const tLeast = Math.min(t00, t10, t01, t11);
+  const climb1 = (highest - least) * 0.36 + (tMost - tLeast) * 0.36 + thin * 0.01 + bent(P) * 0.3;
+  const reach = climb1 * 1.1 * Math.max(WIDE_HEAVY, Math.min(WALL_MOST, thick * wall));
+  const share = Math.min(1.01, 2 * Math.max(0, K.s0, K.s0 + K.sx * v.SN, K.s0 + K.sy * v.SN, K.s0 + (K.sx + K.sy + K.sxy * v.SN) * v.SN));
   if (shade !== 1 && !turns) {
     // (Well inside one sheet, no wall near and no shadow's edge: one colour.)
     const n = (least * per1) | 0;
     const low = n * thick;
-    const tMost = Math.max(t00, t10, t01, t11);
-    const tLeast = Math.min(t00, t10, t01, t11);
-    const climb = (highest - least) * 0.36 + (tMost - tLeast) * 0.36 + thin * 0.01 + bent(P) * 0.3;
     const upper = forks && least > low + tMost;
     if (upper || !forks || highest < low + tLeast) {
       const base = upper ? low + tMost : low;
       const roof = upper || !forks ? low + thick : low + tLeast;
-      const tall = Math.min(WALL_MOST, thick * wall);
-      const share = Math.min(1.01, 2 * Math.max(0, K.s0, K.s0 + K.sx * v.SN, K.s0 + K.sy * v.SN, K.s0 + (K.sx + K.sy + K.sxy * v.SN) * v.SN));
-      if (one(B, xs, xe, ys, ye, width) && least - base > climb * 1.1 * Math.max(WIDE_HEAVY, tall) && (shade === 2 || roof - highest > share * thick) && highest < roof) {
+      if (one(B, xs, xe, ys, ye, width) && least - base > reach && (shade === 2 || roof - highest > share * thick) && highest < roof) {
         const at = (B[ys * width + xs] * TINTS + tintOf(low)) * PARTS;
         let c = ink[dark < 1 ? at : at + shade * 3];
         if (c === 0) c = inkOf(v, dark < 1 ? at : at + shade * 3);
@@ -819,42 +856,49 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
       const w = (x - xs) * unit * 8;
       const w0 = C[w], w1 = C[w + 1], w2 = C[w + 2], w3 = C[w + 3];
       const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3;
-      const gx = (r0 * C[w + 4] + r1 * C[w + 5] + r2 * C[w + 6] + r3 * C[w + 7]) * per;
-      const gy = q0 * w0 + q1 * w1 + q2 * w2 + q3 * w3;
       const m0 = (h * per1) | 0;
       const low = m0 * thick;
       const up = h - low;
-      let from = up;
-      let ax = gx < 0 ? -gx : gx;
-      let ay = gy < 0 ? -gy : gy;
-      const facing = gy < 0 ? ay : 0;
-      let roof = low + thick;
-      let base = low;
-      let drop = thick - gap;
-      let heavy = WIDE;
-      if (gap > 0 && up >= gap) {
-        from = up - gap;
-        base = low + gap;
-        drop = gap;
-        const ex = gx - slantX;
-        const ey = gy - slantY;
-        ax = ex < 0 ? -ex : ex;
-        ay = ey < 0 ? -ey : ey;
-        if ((m0 * 2 + 1) % HEAVY === 0) heavy = heavier(gap / thin);
-      } else {
-        if (gap > 0) roof = low + gap;
-        if ((m0 * 2) % HEAVY === 0) heavy = WIDE_HEAVY;
-      }
-      const climb = ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax;
-      let tall = drop * wall;
-      if (tall > WALL_MOST) tall = WALL_MOST;
+      const over = gap > 0 && up >= gap;
+      const under = over || gap <= 0 ? thick - up : gap - up;
       let at = ((turns ? hued(B[i], h, 0) : B[i]) * TINTS + tintOf(low)) * PARTS;
       let shaded = 0;
-      if (from < heavy * climb + (tall > heavy ? (tall - heavy) * facing : 0)) at += toSun < 0 ? LIT : DARK;
-      else if (roof - h < (toSun > 0.5 ? 1.01 : toSun * 2) * (roof - base)) shaded = 2;
-      if (shade !== 0 && shaded === 0) {
-        const stands = stood - roof;
-        if (stands > 0) shaded = stands < soft ? 1 : 2;
+      if ((over ? up - gap : up) > reach && shade !== 1 && under > share * (over ? thick - gap : gap > 0 ? gap : thick)) {
+        // (Plain sheet.)
+        shaded = shade;
+      } else {
+        const gx = (r0 * C[w + 4] + r1 * C[w + 5] + r2 * C[w + 6] + r3 * C[w + 7]) * per;
+        const gy = q0 * w0 + q1 * w1 + q2 * w2 + q3 * w3;
+        let from = up;
+        let ax = gx < 0 ? -gx : gx;
+        let ay = gy < 0 ? -gy : gy;
+        const facing = gy < 0 ? ay : 0;
+        let roof = low + thick;
+        let base = low;
+        let drop = thick - gap;
+        let heavy = WIDE;
+        if (over) {
+          from = up - gap;
+          base = low + gap;
+          drop = gap;
+          const ex = gx - slantX;
+          const ey = gy - slantY;
+          ax = ex < 0 ? -ex : ex;
+          ay = ey < 0 ? -ey : ey;
+          if ((m0 * 2 + 1) % HEAVY === 0) heavy = heavier(gap / thin);
+        } else {
+          if (gap > 0) roof = low + gap;
+          if ((m0 * 2) % HEAVY === 0) heavy = WIDE_HEAVY;
+        }
+        const climb = ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax;
+        let tall = drop * wall;
+        if (tall > WALL_MOST) tall = WALL_MOST;
+        if (from < heavy * climb + (tall > heavy ? (tall - heavy) * facing : 0)) at += toSun < 0 ? LIT : DARK;
+        else if (roof - h < (toSun > 0.5 ? 1.01 : toSun * 2) * (roof - base)) shaded = 2;
+        if (shade !== 0 && shaded === 0) {
+          const stands = stood - roof;
+          if (stands > 0) shaded = stands < soft ? 1 : 2;
+        }
       }
       at += shaded * 3;
       const m = at & 15;
