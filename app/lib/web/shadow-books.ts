@@ -17,6 +17,7 @@ import { Agent, fetch as undiciFetch } from 'undici';
 import { safeFetchJson, safeFetchStream, safeFetchText, SafeFetchError, type FetchLike } from './safe-fetch';
 import { ANNAS_HOSTS } from './annas-hosts';
 import { buildUrl } from './urls';
+import { findLocalCopy } from './libgen-local';
 
 /**
  * Shadow mirrors (LibGen, library.lol) rotate TLS certs and let them expire often — a strict TLS check (Node's default)
@@ -197,8 +198,15 @@ export async function findShadowCopy(
     lastTrace = [{ host: '', status: 'no-hits', note: `title too short: "${title}"` }];
     return null;
   }
+  // Local SQLite database (I:\DEBASER\libgen\libgen.db) — instant, no network, always available on SERVER.
+  const local = findLocalCopy(want.title, want.author);
+  if (local) {
+    lastTrace = [{ host: 'local-db', status: 'picked', note: `md5=${local.md5} ${local.extension}` }];
+    return local;
+  }
+  // Fall through to network mirrors when the local DB is empty or has no match.
   const impl = fetchImpl ?? shadowFetch;
-  const trace: ShadowTrace = [];
+  const trace: ShadowTrace = [{ host: 'local-db', status: 'no-match', note: 'no local hit' }];
   for (const host of LIBGEN_JSON_HOSTS) {
     try {
       const body = await safeFetchJson(libgenSearchUrl(host, want.title), {

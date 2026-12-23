@@ -1,0 +1,16 @@
+# SHOW AND TRUE: large words for a room, the sky's true warmth, and what is real
+Branch: `claude/show-and-true`, cut from the newest `main`. OMEGA only. Three small pieces, each its own commit. Luke has said yes to building them (2026-12-23); pictures to him before they go live.
+
+**1. SHOW VIEW.** One key by OMEGA's corner, `[ SHOW ]`, and one keyboard key (a free one: see the KEYS sheet, and add it there). It puts the site's windows, bars and dock away, sets the act's name and its line in very large words along the top, makes the corner's lines about three times as large, and hides the toys (SURPRISE ME, dropped holes) and life's marks. Again, or ESC: everything back exactly as it was, windows in their places. It must be readable from four metres on a 1920 x 1080 screen, and on a light and a dark theme. Many people here have poor eyesight: contrast 7 to 1 for the large words.
+**2. TRUE WHERE IT CAN BE.** (a) `SKY 2.7 K` in the corner: the temperature of the sky, true at every age, from the age the corner already shows: about 10 billion at one second, 2.4 million at one year, 74,000 at 1,000 years, 2,900 at 380,000 years, 84 at the first suns, 2.7 today, rising again as everything draws in. One formula with its source in the code's comment; a check on six ages. (b) `NOT TO SCALE` beside WIDTH from the opening until the first suns.
+**3. WHAT IS REAL.** One key in the corner opens a card with three short columns: COMPUTED (the web and how it grows, the galaxies' lives, the one shared clock), CHOSEN (the length of a cycle, when it turns, how wide it gets, the ages it is anchored to), DRAWN (the zoom, the rings of bent light, the colours, how fast the opening runs). At the foot: `THE OPENING'S SIZES ARE A RACE TO BE READ, NOT A MEASUREMENT.` Every number on it is read from where the engine reads it, so it can't drift; a check fails if one is typed in.
+
+**Words:** the site's voice, capitals and short, plain English, nothing claimed that the code doesn't do. This repository is public: say what the engine does; write nothing about anybody's ideas of why the universe is as it is, and if a sentence seems to need one, leave it out and say so in the report.
+
+## Prove
+Each piece: a check with a planted fault, seen red. SHOW: a browser drive on your machine: on, off, ESC, a window open before and after, focus comes back to the key, reduced motion, 1280 x 720 and 1920 x 1080. With none of the keys pressed the picture under the corner is `main`'s. `npm run verify`, the changed checks, `capture` then `audit`.
+Pictures for Luke in `docs/lanes/show-and-true/`: SHOW at four moments (the opening, the map, a galaxy, a world), the corner before and after, the card; large plain titles.
+
+## Rules
+Read `AGENTS.md`, `.claude/rules/core.md`, `frontend.md`, `art.md`, `docs/omega-files.md`, `docs/design.md`, `docs/theming.md` first. Your own machine for every test; never push `main`; no pull request; no database; no icons or artwork by code. Push early and after every step. Red twice on the same thing: stop and report. Don't end your turn while a test still runs. Read `docs/lanes/show-and-true/FEEDBACK.md` on `main` whenever you push, if it exists.
+Report: `docs/lanes/show-and-true/REPORT.md`, short. Last commit's subject starts with exactly **SHOW AND TRUE READY**.

@@ -76,6 +76,7 @@ const E = require(path.join(OUT, 'engine.js'));
 const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
 const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
 require(path.join(OUT, 'cyclical/structure.js')).HOME_ISLANDS.on = false;
+require(path.join(OUT, 'starfieldplus/sun-now.js')).SUNS_LIVE.on = false; // (Its sun is not born yet at this hour: what is asked here is a moon's weight, not a sun's life.)
 
 let passed = 0;
 const ok = (condition, message) => {
