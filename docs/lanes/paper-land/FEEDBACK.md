@@ -5,3 +5,6 @@
    Steady: a shadow's edge moves with the sun, never with the camera, and doesn't crawl or flicker as sheets split.
 2. **Strata (every sheet its own colour) is NOT decided. Don't build it in.** Only leave room: a sheet knows its number and its age, so that a colour by either can be tried later.
 3. The first film: include one world at evening.
+
+# 03:20Z: when the sun is down (Luke, of another film: "i think i still see some strong shadows after the sun is set tho, if those exist they should come from moonlight")
+A sheet's shadow is as strong as the light it blocks: faint and long as the sun sinks into the haze, gone with its disc. Then dusk, soft light from the whole sky, nothing cast. Then a moon if one is up, by its phase and height, cool and dim, with shadows of its own; else starlight, nearly flat. `claude/second-suns-4` works out these lights; take them as a short list (direction, colour, strength), and until it is there, use the sun alone and no shadow at all once it has set.
