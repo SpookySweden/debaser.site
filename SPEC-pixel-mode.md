@@ -263,8 +263,8 @@ Plus 10 versions per project, every KEPT version, and the 30-day bin.
   (lighten/darken, dither, .gpl), JS Paint (palette readers). New dependencies: none.
 
 ## Left for later
-Indexed colour mode (change a palette colour, the drawing follows), frame tags (named loops) in the sheet JSON, opening .aseprite files
-(ase-parser, MIT), outline / colour replace / hue shift, custom brushes from a selection, 9-slice preview (slots carry 9-slice margins),
+Indexed colour mode (change a palette colour, the drawing follows), frame tags (named loops) in the sheet JSON, writing .aseprite files
+(reading them, with OUTLINE, REPLACE COLOUR and HUE, LIGHTNESS, was built 2026-12-23: `docs/lanes/pixel-tools/`), custom brushes from a selection, 9-slice preview (slots carry 9-slice margins),
 tilemap layers, pixel tools on the phone, a public gallery (Q-N2 chose links only), diffs inside a drawing's stroke file (if saves grow).
 
 ## Questions: answered (Luke, 2026-12-06 ~12:25Z, relayed by coordinator-1206)

@@ -57,6 +57,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `new-stars.ts` | makes a sky; its age; which systems have been found | |
 | `step.ts` | one step: the clocks and who moves | STORMS' one line |
 | `step-fly.ts` | RUSH and the fly-bys | |
+| `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
@@ -64,6 +65,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
 | `hands-picks.ts` | what is under the pointer; clicks and the wheel | CLICK A STAR, MARK AND GO |
+| `../cyclical/mark-live.ts` (its sums: `mark-go.ts`) | MARK AND GO: a star clicked is marked, the wheel goes to it and back; who has the camera when is written at its top. Its one switch: `MARK_LIVE.on` | |
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
 | `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |

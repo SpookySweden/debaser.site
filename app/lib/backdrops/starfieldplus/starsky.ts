@@ -54,7 +54,7 @@ export const FARSKY = {
 } as const;
 
 /** What the sky asks of the galaxy's field (`field.ts`'s `Field`, which has these and more). */
-export type SkyField = { at(x: number, y: number, z: number, out?: { stars: number; young: number; gas?: number }): { stars: number; young: number; gas?: number } };
+export type SkyField = { at(x: number, y: number, z: number, out?: { stars: number; young: number; gas?: number }, only?: 'sky'): { stars: number; young: number; gas?: number } };
 
 const FACES = 6;
 const SIDE = FARSKY.cells;
@@ -217,7 +217,7 @@ function makeCells(sky: Sky, x: number, y: number, z: number, radius: number, fi
     let gas = 0;
     for (let s = 0; s < FARSKY.steps; s += 1) {
       const mid = at + len / 2;
-      const f = field.at(x + DIR[0] * mid, y + DIR[1] * mid, z + DIR[2] * mid, SCRATCH);
+      const f = field.at(x + DIR[0] * mid, y + DIR[1] * mid, z + DIR[2] * mid, SCRATCH, 'sky');
       sum += f.stars * len;
       young += f.stars * f.young * len;
       gas += (f.gas ?? 0) * len;
@@ -249,6 +249,50 @@ export type SkyStep = {
   /** True for the first picture, a jump or a still frame: everything is made and shown at once. */
   snap?: boolean;
 };
+
+const STARS_A_TIME = 512;
+/** Moves the light and the tint of the stars `from` to `to` on; twice how many are lit, and one more if any is still on its way. */
+function stepStars(sky: Sky, from: number, to: number, more: number, share: number, ceil: number, fade: number, snap: boolean): number {
+  let lit = 0;
+  let moving = false;
+  const { weight, cell, shownDepth, shownYoung, shownGas, through, rank, light: lights, tint: tints } = sky;
+  for (let n = from, i = from * 4; n < to; n += 1, i += 4) {
+    const w0 = weight[i], w1 = weight[i + 1], w2 = weight[i + 2], w3 = weight[i + 3];
+    const c0 = cell[i], c1 = cell[i + 1], c2 = cell[i + 2], c3 = cell[i + 3];
+    const depth = w0 * shownDepth[c0] + w1 * shownDepth[c1] + w2 * shownDepth[c2] + w3 * shownDepth[c3];
+    const young = w0 * shownYoung[c0] + w1 * shownYoung[c1] + w2 * shownYoung[c2] + w3 * shownYoung[c3];
+    through[n] = w0 * shownGas[c0] + w1 * shownGas[c1] + w2 * shownGas[c2] + w3 * shownGas[c3];
+    const own = rank[n];
+    const over = ((depth * FARSKY.gain + more) * share - own) / FARSKY.soft;
+    const aim = own > ceil || over <= 0 ? 0 : fade * (over >= 1 ? 1 : over * over * (3 - 2 * over));
+    const tint = FARSKY.tint * (0.5 - clamp01(young / FARSKY.young));
+    if (snap) {
+      lights[n] = aim;
+      tints[n] = tint;
+    } else {
+      const was = lights[n];
+      const d = aim - was;
+      if (d !== 0) {
+        // (Stored as a float32: within a hair of its aim it is there.)
+        if (d < 1e-4 && d > -1e-4) lights[n] = aim;
+        else {
+          lights[n] = was + (d > FARSKY.ease ? FARSKY.ease : d < -FARSKY.ease ? -FARSKY.ease : d);
+          moving = true;
+        }
+      }
+      const had = tints[n];
+      if (had !== tint) {
+        const to = Math.fround(had + (tint - had) * FARSKY.ease);
+        if (Math.abs(tint - to) > 1e-3) {
+          tints[n] = to;
+          moving = true;
+        } else tints[n] = tint;
+      }
+    }
+    if (lights[n] > 0) lit += 1;
+  }
+  return lit * 2 + (moving ? 1 : 0);
+}
 
 /**
  * One picture. Makes the table again when the camera has moved `remake` radii (`perPicture` directions a picture), and moves every
@@ -307,38 +351,11 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
   sky.fade = fade;
   let lit = 0;
   let moving = easing;
-  for (let n = 0; n < sky.count; n += 1) {
-    let depth = 0;
-    let young = 0;
-    let gas = 0;
-    for (let k = 0; k < 4; k += 1) {
-      const w = sky.weight[n * 4 + k];
-      const c = sky.cell[n * 4 + k];
-      depth += w * sky.shownDepth[c];
-      young += w * sky.shownYoung[c];
-      gas += w * sky.shownGas[c];
-    }
-    sky.through[n] = gas;
-    const aim = sky.rank[n] > ceil ? 0 : fade * smooth(0, 1, ((depth * FARSKY.gain + more) * share - sky.rank[n]) / FARSKY.soft);
-    const tint = FARSKY.tint * (0.5 - clamp01(young / FARSKY.young));
-    if (snap) {
-      sky.light[n] = aim;
-      sky.tint[n] = tint;
-    } else {
-      const d = aim - sky.light[n];
-      if (d !== 0) {
-        // (Stored as a float32: within a hair of its aim it is there.)
-        if (Math.abs(d) < 1e-4) sky.light[n] = aim;
-        else {
-          sky.light[n] += d > FARSKY.ease ? FARSKY.ease : d < -FARSKY.ease ? -FARSKY.ease : d;
-          moving = true;
-        }
-      }
-      sky.tint[n] += (tint - sky.tint[n]) * FARSKY.ease;
-      if (Math.abs(tint - sky.tint[n]) > 1e-3) moving = true;
-      else sky.tint[n] = tint;
-    }
-    if (sky.light[n] > 0) lit += 1;
+  // (Seven thousand of them a picture: so many at a time, by a function that is made fast once and stays so.)
+  for (let n = 0; n < sky.count; n += STARS_A_TIME) {
+    const did = stepStars(sky, n, Math.min(sky.count, n + STARS_A_TIME), more, share, ceil, fade, snap);
+    lit += did >> 1;
+    if ((did & 1) === 1) moving = true;
   }
   sky.lit = lit;
   sky.moving = moving;

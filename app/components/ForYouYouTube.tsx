@@ -7,8 +7,8 @@ import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
 import type { WebItem } from '../lib/web/types';
 import { notForMe, subscribeHistory } from '../lib/recommender/history';
 import { readMineOnce, reweighMine, YOUTUBE_LINK_ON, type YouTubeMine } from '../lib/web/youtube-link';
-import { Lane, MOST, PickFoot } from './ForYouParts';
-import { STATION_KEY, Thumb } from './TagStationParts';
+import { Lane, MOST, PickCard } from './ForYouParts';
+import { STATION_KEY } from './TagStationParts';
 import { explain, NOTE } from '../lib/ui/explain';
 
 /**
@@ -66,28 +66,24 @@ export function YouTubeLane({ hidden, onHide, extraHosts }: { hidden: ReadonlySe
       title="FROM YOUR YOUTUBE"
       loading={mine === null}
       picks={picks}
+      cards
       render={(pick) => {
         const item = pick.item;
-        const { thumb, link } = rowAddresses(item, extraHosts);
+        const { link } = rowAddresses(item, extraHosts);
         return (
-          <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2">
-            <Thumb src={thumb} kind="video" />
-            <div className="min-w-0 flex-1">
-              {link ? (
-                <a href={link} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open "${item.title}" on YouTube (new tab)`} {...explain('Opens this video on YouTube.', 'A new video from a channel you follow there, or one you liked.', NOTE.leaves)} className={`${STATION_KEY} block w-full break-words text-left`}>
-                  {`${item.title} ↗`}
-                </a>
-              ) : (
-                <p className="break-words px-1 text-label text-ink">{item.title}</p>
-              )}
-              {item.creator ? <p className="break-words px-1 text-label text-ink">{item.creator}</p> : null}
-              <PickFoot why={pick.why} item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] }} onHide={() => {
-                  onHide(pick.key);
-                  void notForMe({ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] });
-                }}
-              />
-            </div>
-          </li>
+          <PickCard
+            key={pick.key}
+            lane="for-you-youtube"
+            item={{ ...item, alsoOn: [] }}
+            extraHosts={extraHosts}
+            main={link === null ? null : { words: 'OPEN ↗', label: `Open "${item.title}" on YouTube (new tab)`, explain: { what: 'Opens this video on YouTube.', why: 'A new video from a channel you follow there, or one you liked.', note: NOTE.leaves }, href: link, out: true }}
+            why={pick.why}
+            about={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] }}
+            onHide={() => {
+              onHide(pick.key);
+              void notForMe({ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] });
+            }}
+          />
         );
       }}
     />

@@ -10,6 +10,7 @@ import { farCells } from './draw-lists';
 import type { DrawGas } from './draw-gas';
 import { farNow } from './faraway';
 import { bendPoint, grand, spot as bent } from './grand';
+import { throughNebulae } from './nebula/live';
 import { settled } from './portrait';
 import { farCell } from './stages';
 import type { StarState } from './state';
@@ -41,7 +42,7 @@ const where: Projected = { sx: 0, sy: 0, depth: 0 };
 export const sparkleSeen = { points: 0, pricks: 0 };
 
 export function drawSparkle(f: DrawGas): void {
-  const { state, pixels, palette, w, h, camera, white, rush, wave, still, farGround, starless } = f;
+  const { state, pixels, palette, w, h, camera, white, rush, wave, still, farGround, starless, clouded } = f;
   sparkleSeen.points = 0;
   sparkleSeen.pricks = 0;
   const source = SOURCES.get(state);
@@ -82,8 +83,11 @@ export function drawSparkle(f: DrawGas): void {
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     const light = points.light[i] * all * Math.min(1, (away - near) / (whole - near)) * (points.white[i] > 0 || room >= 1 ? 1 : Math.min(1, Math.max(0, (room * 1.15 - own(x, z)) / 0.15)));
     if (light <= 0) continue;
+    // (NEBULAE: a cloud before it hides it as it hides a sun.)
+    const seen = clouded ? light * throughNebulae(state, w, h, where.sx, where.sy, away) : light;
+    if (seen <= 0) continue;
     const kind = points.white[i] > 0 ? 1 : 0;
-    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) put(sx + dx, sy + dy, kind === 1 ? white : dx === 0 && dy === 0 ? middle : hot, light * (dx === 0 && dy === 0 ? 1 : dx === 0 || dy === 0 ? BESIDE[kind] : CORNER[kind]) * (dx === 0 && dy === 0 ? 1 : rims));
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) put(sx + dx, sy + dy, kind === 1 ? white : dx === 0 && dy === 0 ? middle : hot, seen * (dx === 0 && dy === 0 ? 1 : dx === 0 || dy === 0 ? BESIDE[kind] : CORNER[kind]) * (dx === 0 && dy === 0 ? 1 : rims));
     sparkleSeen.points += 1;
     if (kind === 1) sparkleSeen.pricks += 1;
   }

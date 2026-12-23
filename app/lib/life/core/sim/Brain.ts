@@ -1,6 +1,6 @@
-import { hypot } from './steady';
+import { hypot, pow } from './steady';
 import type { Npc } from '../world/Npc';
-import type { DayClock } from './DayClock';
+import { DAY_MS, type DayClock } from './DayClock';
 import type { Activity } from '../shapes';
 import { MindLog, tickOf, type SavedMindLog } from './MindLog';
 import { YOU } from './Memories';
@@ -42,7 +42,7 @@ export interface BrainData {
     wander: ActionData;
     dream: ActionData;
   };
-  needs: { hunger: { curve: [number, number][] }; company: { lonelyAfterMs: number; curve: [number, number][] }; distance: { curve: [number, number][] } };
+  needs: { hunger: { curve: [number, number][] }; company: { lonelyAfterMs: number; curve: [number, number][] }; solitude: { halfAfterDays: number; easesInDays: number }; distance: { curve: [number, number][] } };
   mood: { start: number; everyMs: number; upPerHour: number; downPerHour: number; treatedFull: number; factors: Record<MoodFactor, number>; words: [number, string][] };
 }
 
@@ -78,6 +78,7 @@ export interface SavedMind {
   mood: number;
   lastMoment: number; // world time (the clock's elapsed) of its last moment together with anyone
   started: number; // world time its chosen action started
+  alone?: number; // how much it needs people, after a long time without (see alone)
   repaid: [string, number][]; // whose kindness it has repaid (character id, when the kindness was)
 }
 
@@ -135,6 +136,7 @@ interface Mind {
   mood: number;
   moodAt: number;
   lastMoment: number;
+  alone: number; // 0-1
   started: number;
   nextThink: number;
   reached: number | null; // when it got where it was going (SEEK A FRIEND, LOOK AFTER MY CHILD), or began (MAKE ARMOUR)
@@ -318,6 +320,26 @@ export class Brain {
     return curve(c.curve, (this.clock.elapsed - m.lastMoment) / c.lonelyAfterMs);
   }
 
+  // BEING ALONE IS A HUNGER OF ITS OWN, 0-1 (brain.json needs.solitude). `lonely` is the need of a day: full after half a day without a
+  // word, and gone with one. This one is slow, as a famine is beside a missed meal: it grows with every day there's nobody to speak to,
+  // sooner in the loyal, who live by their people, and later in those who don't, and it takes days of company to ease.
+  alone(who: Who): number {
+    return this.minds.get(who)?.alone ?? 0;
+  }
+
+  // It spoke with somebody who isn't one of those who live here (a stranger at the door).
+  spoke(who: Who): void {
+    const m = this.minds.get(who);
+    if (m) m.lastMoment = this.clock.elapsed;
+  }
+
+  private solitude(who: Who, m: Mind, now: number, dt: number): void {
+    const s = this.data.needs.solitude;
+    const days = dt / DAY_MS;
+    if (now - m.lastMoment < this.data.needs.company.lonelyAfterMs) m.alone *= pow(0.5, days / s.easesInDays);
+    else m.alone += (1 - m.alone) * (1 - pow(0.5, days / (s.halfAfterDays * pow(2, -this.hooks.values(who as Npc).LOYALTY / 100))));
+  }
+
   // How a goal reads: its label, and who it's about (`nameOf` gives a name for an id).
   label(g: Goal, nameOf: (id: string) => string): string {
     const l = g.duty ? this.data.duties[g.kind as DutyKind]?.label : this.actionLabel(g.kind);
@@ -343,7 +365,7 @@ export class Brain {
   save(who: Who): SavedMind | undefined {
     const m = this.minds.get(who);
     if (!m) return undefined;
-    return { goals: m.goals.map((g) => ({ ...g })), mood: Math.round(m.mood * 1000) / 1000, lastMoment: m.lastMoment, started: m.started, repaid: [...m.repaid] };
+    return { goals: m.goals.map((g) => ({ ...g })), mood: Math.round(m.mood * 1000) / 1000, lastMoment: m.lastMoment, alone: m.alone, started: m.started, repaid: [...m.repaid] };
   }
 
   restore(who: Who, s: SavedMind | undefined): void {
@@ -352,6 +374,7 @@ export class Brain {
     m.goals = (s.goals ?? []).filter((g) => g.duty || this.actionLabel(g.kind));
     m.mood = s.mood ?? m.mood;
     m.lastMoment = s.lastMoment ?? m.lastMoment;
+    m.alone = s.alone ?? m.alone;
     m.started = s.started ?? m.started;
     m.repaid = new Map(s.repaid ?? []);
   }
@@ -377,7 +400,7 @@ export class Brain {
       const id = this.hooks.idOf(who);
       let h = 0;
       for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-      m = { goals: [], mood: this.data.mood.start, moodAt: now, lastMoment: now, started: now, nextThink: now + (h % this.data.thinkEveryMs), reached: null, repaid: new Map(), cooldown: {}, why: [], pending: null };
+      m = { goals: [], mood: this.data.mood.start, moodAt: now, lastMoment: now, alone: 0, started: now, nextThink: now + (h % this.data.thinkEveryMs), reached: null, repaid: new Map(), cooldown: {}, why: [], pending: null };
       this.minds.set(who, m);
     }
     return m;
@@ -519,14 +542,15 @@ export class Brain {
         const keen = h.armourKeen(npc);
         out.push({ kind: 'armour', score: score(a.armour.weight, [work, 0.5 + keen / 2]), why: `ARMOUR WORK ${pct(work)}, KEEN ${pct(keen)}` });
       }
-      // SEEK A FRIEND: the one it likes most that it could get to.
+      // SEEK A FRIEND: the one it likes most that it could get to. (One long alone walks further, and to somebody who is no friend yet.)
+      const alone = this.alone(who);
       if (!off('friend') && lonely > 0) {
         let best: Option | null = null;
         for (const o of others) {
           const like = npc.impressionOf(o);
           const d = dist(o);
-          if (like < a.friend.likedFrom || isBaby(o) || o.asleep || d > a.friend.radius) continue;
-          const s = score(a.friend.weight, [lonely, Math.min(1, like / 10), far(d)]);
+          if (like < a.friend.likedFrom * (1 - alone) || isBaby(o) || o.asleep || d > a.friend.radius * (1 + alone)) continue;
+          const s = score(a.friend.weight, [lonely, Math.min(1, Math.max(like / 10, alone / 2)), far(d / (1 + alone))]);
           if (!best || s > best.score) best = { kind: 'friend', score: s, target: o, why: `LONELY ${pct(lonely)}, LIKES ${o.data.name} ${like > 0 ? '+' : ''}${like}` };
         }
         if (best) out.push(best);
@@ -647,7 +671,8 @@ export class Brain {
         const x = g.kind === 'friend' ? a.friend : a.child;
         if (!target) return { reason: 'GONE', failed: true };
         if (g.kind === 'friend' && target.asleep) return { reason: 'ASLEEP' };
-        if (m.reached !== null && now - m.reached >= x.stayMs) return { reason: 'SPENT TIME TOGETHER' };
+        // (One long alone doesn't let them go so soon.)
+        if (m.reached !== null && now - m.reached >= x.stayMs * (g.kind === 'friend' ? 1 + this.alone(who) : 1)) return { reason: 'SPENT TIME TOGETHER' };
         return m.reached === null && since > x.giveUpMs ? { reason: "COULDN'T REACH THEM", failed: true } : null;
       }
       case 'repay':
@@ -784,6 +809,7 @@ export class Brain {
     const dt = now - m.moodAt;
     if (dt < this.data.mood.everyMs) return;
     m.moodAt = now;
+    if (who !== YOU) this.solitude(who, m, now, dt);
     const md = this.data.mood;
     const h = this.hooks;
     const life = h.life(who);

@@ -4,6 +4,8 @@
  *      none for who stays on past the turn;
  *   2. every one long enough to have a shape stands where one of the map's neighbours is, alight now; and those neighbours that the galaxy's own stars do not hide are there;
  *   3. in all the sky at most four have a shape, the nearest on the map; every other is a single cell;
+ *   4. out in the gulf and at the galaxy's far end, where the sky is the web's own ovals: every one drawn is alight on the map now, every one alight is
+ *      there, as strong as it is alight, and none stands there before the first is lit (LOOSE ENDS, 2026-12-23: all 160 did);
  * `--plants [0,1]`: each bug below put into a copy of the code, which must turn this check red.      Run: node Temp/check-omega-sky-map.cjs
  */
 const assert = require('node:assert/strict');
@@ -18,6 +20,7 @@ const PLANTS = [
   ['neighbours shown whether they are alight or not', 'cyclical/nightmap.ts', 'const lit = alight(cycle, g.dot, f);', 'const lit = 1;'],
   ['neighbours in other places than the map\'s', 'cyclical/nightmap.ts', 'list.push({ x: g.x, y: g.y, z: g.z,', 'list.push({ x: g.z, y: g.y, z: -g.x,'],
   ['every neighbour with a shape', 'cyclical/nightmap.ts', '  shapes: 4,', '  shapes: 160,'],
+  ['the gulf\'s sky as it was when you went in', 'cyclical/dive.ts', 'farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);', 'farSky.list = skyShown(state);'],
   ['a neighbour drawn large', 'starfieldplus/nightsky.ts', '  cells: 3,', '  cells: 12,'],
 ];
 if (process.argv.includes('--plants')) {
@@ -135,5 +138,36 @@ claim('each one with a shape is one of the map\'s nearest four, where the map ha
 claim('none once all are taken, nor for who stays past the turn', () => {
   P.stand(p, k, { zoom: 0.05 });
   for (const m of [57, 62, 76]) { on(p, m, 6); assert.equal(last.drawn, 0, `minute ${m}: ${last.drawn} are drawn`); }
+});
+claim('out in the gulf and at the far end too: those alight on the map now, and no other', () => {
+  const GX = L.of('starfieldplus/galaxy.ts');
+  const whole = GX.drawGalaxy;
+  let told = null;
+  GX.drawGalaxy = (...a) => { told = GX.farSky.list; return whole(...a); };
+  let [some, coming] = [0, 0];
+  for (const zoom of [40, 400]) {
+    clock(18);
+    P.stand(p, k, { zoom: 1 });
+    Object.assign(p.st.galaxy.visit, { zoom, shown: zoom });
+    for (const m of [1, 3, 9, 14, 17, 22, 30, 46, 50, 57]) {
+      clock(m);
+      told = null;
+      p.draw();
+      const f = m / 60;
+      assert.ok(Array.isArray(told), `minute ${m}, ${zoom} times out: the sky is handed a list`);
+      const due = new Set(p.st.sky.filter((g) => cycle.ignite[g.dot] < f && f < cycle.swallow[g.dot]).map((g) => g.dot));
+      const dark = told.filter((g) => !due.has(g.dot));
+      assert.equal(dark.length, 0, `minute ${m}, ${zoom} times out: ${dark.length} galaxies stand in the sky that are not alight on the map`);
+      // (At the far end the web's own picture takes over from them: none is handed there.)
+      if (told.length === 0 && due.size > 0) { assert.ok(p.st.galaxy.outer.p >= 0.9, `minute ${m}, ${zoom} times out: ${due.size} are alight on the map and none is in the sky`); continue; }
+      assert.equal(told.length, due.size, `minute ${m}, ${zoom} times out: every one alight on the map is there`);
+      some += told.length;
+      const light = (ink) => (ink & 255) + ((ink >> 8) & 255) + ((ink >> 16) & 255);
+      for (const g of told) if (f - cycle.ignite[g.dot] < 0.003) { coming += 1; assert.ok(light(g.ink) < 90, `minute ${m}: one that has only just been lit is still faint (${light(g.ink)})`); }
+    }
+  }
+  GX.drawGalaxy = whole;
+  assert.ok(coming > 0, 'and one that has only just been lit');
+  assert.ok(some > 50, `there are some to judge (${some}, ${coming} of them just lit)`);
 });
 console.log(`check-omega-sky-map: ${held} claims hold`);

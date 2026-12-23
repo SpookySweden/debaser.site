@@ -128,7 +128,16 @@ const anchors = [...stream.matchAll(/<a\b[\s\S]*?>/g)].map((m) => m[0]);
 ok(anchors.length >= 2, 'the page has its outbound links');
 for (const anchor of anchors) {
   ok(/rel="noopener noreferrer nofollow"/.test(anchor), `an outbound link lacks rel="noopener noreferrer nofollow": ${anchor.slice(0, 60)}`);
-  ok(/href=\{(link|licence)\}/.test(anchor), 'an outbound link uses a checked address');
+  // HostPress (ONE CARD, 2026-12-22) draws the address a place gives its card: the places are held just below.
+  ok(/href=\{(link|licence|to\.href)\}/.test(anchor), 'an outbound link uses a checked address');
+}
+ok(anchors.filter((anchor) => anchor.includes('to.href')).length === 1, "only HostPress draws a place's own address");
+// Every place that gives a card an address on another site (`out: true`) gives the one rowAddresses let through.
+const places = walk(join(APP, 'components')).filter((file) => /\bout: true\b/.test(readFileSync(file, 'utf8')) && /CardHost|PickCard|WebRow/.test(readFileSync(file, 'utf8')));
+ok(places.length >= 1, 'a place gives its card an outbound address');
+for (const file of places) {
+  const text = readFileSync(file, 'utf8');
+  ok((text.match(/\bout: true\b/g) ?? []).length === (text.match(/href: link, out: true/g) ?? []).length && /const \{[^}]*\blink\b[^}]*\} = rowAddresses\(/.test(text), `${relative(ROOT, file)} gives its card an address nobody checked`);
 }
 // What rowAddresses lets through is tested on hostile items in check-web-internet-archive.cjs; here, that the
 // row draws only what it returned.

@@ -21,6 +21,7 @@ import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from 
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
+import { useDockRoving } from '../../lib/ui/bar-roving';
 import { VISITOR_PLACES, type VisitorPlaceId } from '../../lib/ui/visitor-mode';
 import { chooseMode, currentMode, serverMode, startedNewcomer, subscribeToMode } from '../../lib/ui/visitor-mode-store';
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
@@ -131,6 +132,8 @@ export default function Dock() {
     return () => cancelAnimationFrame(frame);
   }, []);
   useEdgeReserve(dock, '--music-top', player.folded);
+  // One Tab stop for the whole row, the arrows walk it (Luke, 2026-12-23: "Dock as one stop too").
+  useDockRoving(dock);
 
   // VISITOR has no PLAYER and no ROOM until there is something folded away to come back to: the bar folded after something
   // played, or a room folded. Without them a newcomer who folds either has no way back (their own keys say so).

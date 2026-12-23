@@ -1,3 +1,4 @@
+import type { Caller, Verdict } from './Farming';
 import { cos, sin, hypot } from './steady';
 import type { Chat } from '../shapes';
 import { dev } from '../shapes';
@@ -94,7 +95,10 @@ export class Population {
   // pregnancy (or the couple's, or the split's, decision when it's born at once).
   causes: Causes | null = null;
   // Who lets a stranger in, and why (Farming.admits; null = nobody to ask). Not set: the crowding alone decides.
-  admits: ((at: { x: number; y: number }) => { by: Npc; yes: boolean; why: string; lasts: number } | null) | null = null;
+  admits: ((at: { x: number; y: number }, c: Caller | null) => Verdict | null) | null = null;
+  // The next stranger down the road (Farming.stranger), and what becomes of what they carry once they live here (Farming.settles).
+  stranger: (() => Caller) | null = null;
+  settles: ((npcs: Npc[], c: Caller, v: Verdict | null) => void) | null = null;
   spareNames: readonly string[] = []; // plain names for a child when every cut of its parents' names is taken
 
   constructor(
@@ -242,8 +246,9 @@ export class Population {
     if (!force && (oldWay || place?.site?.field) && this.outThere?.comeBack()) return;
     if (!force && !oldWay && worldRandom() >= this.settlements!.data.strangerChance) return;
     const at = this.settleSpot(undefined, place);
-    const asked = force ? null : (this.admits?.(at) ?? null);
-    const said = asked && { by: asked.by.data.name, why: asked.why, lasts: Math.round(Math.min(9.99, asked.lasts) * 100) };
+    const caller = force ? null : (this.stranger?.() ?? null);
+    const asked = force ? null : (this.admits?.(at, caller) ?? null);
+    const said = this.atDoor(asked, caller);
     if (asked && said && !asked.yes) {
       this.stats.sentOn++;
       this.causes?.event('sent-on', asked.by.id, asked.why, { detail: said });
@@ -254,12 +259,48 @@ export class Population {
     const kind = pick(unused.length ? unused : kinds);
     const npc = this.main.addNpc({ ...kind, name: unused.length ? this.newName(kind.name) : this.childName(kind.name, pick(kinds).name), ...at });
     npc.born = { day: this.clock.day, arrived: true, at: this.clock.now };
-    npc.birth = this.adultBirth(); // a grown-up of any adult age
+    const small = caller?.child ?? null;
+    // (A grown-up of any adult age; one with a small child on the arm, of an age to have one.)
+    npc.birth = this.adultBirth(small === null ? undefined : [this.data.love.minYears + small + 1, OLDEST_CARRIER + small]);
     npc.years = this.clock.yearsSince(npc.birth);
     this.stats.arrived++;
     this.causes?.came(npc, 'arrived', 'NEWCOMER', said ? { detail: said } : {});
     this.arrived?.(npc);
+    const both = small === null ? [npc] : [npc, this.onTheArm(npc, small, kinds)];
+    if (caller) {
+      npc.life.change(Math.round(npc.life.max * caller.heart) - npc.life.value);
+      this.settles?.(both, caller, asked);
+    }
     this.note(this.data.text.spawned, { name: npc.data.name });
+  }
+
+  /** What was said at the door, for the record: who was asked and why it went as it did, and what they saw. */
+  atDoor(v: Verdict | null, c: Caller | null) {
+    if (!v && !c) return null;
+    const round = (n: number) => Math.round(n);
+    return {
+      ...(v && { by: v.by.data.name, why: v.why, lasts: round(Math.min(9.99, v.lasts) * 100), alone: round(v.alone * 100), offers: v.offers.join(', ') }),
+      ...(c && { food: round(c.sack.grain + c.sack.dried), seed: round(c.sack.seed), heart: round(c.heart * 100), kids: c.kids, hands: c.hands }),
+    };
+  }
+
+  // The small child a stranger carries: theirs, and raised by them.
+  private onTheArm(npc: Npc, years: number, kinds: readonly NpcData[]): Npc {
+    const unused = kinds.filter((k) => !this.counts.has(k.name));
+    const kind = pick(unused.length ? unused : kinds);
+    const child = this.main.addNpc({ ...kind, name: unused.length ? this.newName(kind.name) : this.childName(kind.name, npc.data.name), x: npc.data.x, y: npc.data.y });
+    child.born = { day: this.clock.day, arrived: true, at: this.clock.now };
+    child.birth = this.adultBirth([years, years]);
+    child.years = this.clock.yearsSince(child.birth);
+    child.parents = [npc.data.name];
+    child.carer = npc;
+    child.place(npc.x, npc.y);
+    npc.children++;
+    npc.lastBirth = child.birth;
+    this.stats.arrived++;
+    this.causes?.came(child, 'arrived', 'ON THE ARM', { detail: { with: npc.data.name } });
+    this.note(this.data.text.spawned, { name: child.data.name });
+    return child;
   }
 
   // Where a newcomer settles (its home): where there's food to spare, and better still with neighbours. It weighs up

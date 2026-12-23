@@ -1,10 +1,13 @@
 import type { Cycle } from './rails';
-import type { SkyGalaxy } from './websky';
+import { mix, pixel } from '../engine';
+import { WEBSKY, type SkyGalaxy } from './websky';
 
 /**
  * CYCLICAL OMEGA, THE SKY FOLLOWS THE MAP: what the night sky close to a star (`starfieldplus/nightsky.ts`) is told of the web's galaxies at this moment, read
  * off the rails: which of the neighbours it was entered among are alight, and how many of all there are. So a galaxy seen in that sky is one that is on the map,
  * in its own direction and ink; none is seen before the first is lit, and none once its hole has taken it, or once the cycle has turned.
+ *
+ * All the way out: close to a star by `nightOf`, from there to the galaxy's far end by `skyLit`.
  *
  * PURE: the cycle's own lists and a share of it; nothing is kept but the last answer.
  */
@@ -42,6 +45,24 @@ export function shareAlight(cycle: Pick<Cycle, 'ignite' | 'swallow'>, f: number)
 export type NightGalaxy = { x: number; y: number; z: number; shape: number; flat: number; lean: number; ink: number; lit: number };
 let kept: { of: readonly SkyGalaxy[] | null; cycle: object | null; step: number; palette: unknown; ground: number; list: NightGalaxy[] } = { of: null, cycle: null, step: -1, palette: null, ground: 0, list: [] };
 const NONE: NightGalaxy[] = [];
+let litKept: { of: readonly SkyGalaxy[] | null; cycle: object | null; step: number; palette: unknown; ground: number; list: SkyGalaxy[] } = { of: null, cycle: null, step: -1, palette: null, ground: 0, list: [] };
+/**
+ * The same out in the gulf and on to the galaxy's far end, where the sky is the web's own ovals (`websky.ts`, listed as you went in): those of them alight at `f`,
+ * as strong as they are alight, in the ink the web gives them now. (All 160 stood there before the first was lit, till LOOSE ENDS, 2026-12-23.)
+ */
+export function skyLit(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly SkyGalaxy[], f: number, inks: () => (dot: number) => number, palette: unknown = null, ground = 0): SkyGalaxy[] {
+  const step = f >= 0 && f < 1 ? Math.floor(f * NIGHTMAP.steps) : -1;
+  if (litKept.of === sky && litKept.cycle === cycle && litKept.step === step && litKept.palette === palette && litKept.ground === ground) return litKept.list;
+  const list: SkyGalaxy[] = [];
+  const black = pixel(0, 0, 0);
+  const lit = step < 0 ? [] : sky.filter((g) => alight(cycle, g.dot, f) > 0);
+  if (lit.length > 0) {
+    const inkOf = inks();
+    for (const g of lit) list.push({ ...g, ink: mix(black, inkOf(g.dot), WEBSKY.light * alight(cycle, g.dot, f)) });
+  }
+  litKept = { of: sky, cycle, step, palette, ground, list };
+  return list;
+}
 /** The neighbours in `sky` (`websky.ts`, made as you went in) that are alight at `f`; `inks`: the web's inks as they are now, in the way of seeing looked through, asked for only when they are worked out again (`palette`, `ground`: another theme's are). */
 export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly SkyGalaxy[] | null, f: number, inks: () => (dot: number) => number, palette: unknown = null, ground = 0): NightGalaxy[] {
   if (sky === null || !(f >= 0 && f < 1)) return NONE;

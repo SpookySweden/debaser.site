@@ -36,6 +36,19 @@ function load({ rev, plants = [] } = {}) {
       if (!t.includes(from)) throw new Error(`plant not found in ${f}: ${from.slice(0, 70)}`);
       t = t.split(from).join(to);
     }
+    // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
+    if (f === 'paper.ts' && t.includes('const MEMO_AT')) {
+      t = t.replace(/      pixels\[i\] = c;\n(      if \(standing\) cEdge[^\n]*\n)?    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n$1    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
+      // (...and set down with their sheets, where walls stand: `paperStand` moves the picture's cells, so these go with them.)
+      if (t.includes('export function paperStand')) {
+        const was = t;
+        t = t.replace('      pixels[to * width + x] = c;\n      bottom[x] = to;', '      EDGE[to * width + x] = EDGE[i];\n      SHADED[to * width + x] = SHADED[i];\n      pixels[to * width + x] = c;\n      bottom[x] = to;')
+          .replace('r < end; r += 1, k += width) pixels[k] = c;', 'r < end; r += 1, k += width) { pixels[k] = c; EDGE[k] = EDGE[i]; SHADED[k] = SHADED[i]; }')
+          .replace('      cWall[k] = STOOD;', '      cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
+        if (t.split('EDGE[').length < was.split('EDGE[').length + 5) throw new Error('paper.ts: the walls\' probe');
+      }
+      t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
+    }
     if (f === 'globe.ts') {
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
@@ -50,6 +63,8 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
+    PAPERS: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')) : null,
+    PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
@@ -57,6 +72,8 @@ function load({ rev, plants = [] } = {}) {
     style: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-style.ts')) ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
     looks: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-looks.ts')) ? get(path.join(TERRAIN, 'ground-looks.ts')).LOOKS : null,
   };
+  // (The light of two suns; not in the ground as it was before them.)
+  if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
@@ -123,7 +140,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -133,7 +150,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const focal = Math.max(W, H) * 0.55;
   const fov = Math.atan(H / 2 / focal);
   const top = 2.35;
-  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
+  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' || way === 'trip' ? top : away, 0.003);
   cam.idle = -1e9;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
@@ -159,7 +176,11 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     // (`sky`: the weather as the check wants it at this picture.)
     if (sky !== null && grid !== null) grid = sky(grid, shown);
     L.T.cameraBasis(cam, basis);
+    // (`suns`: where its first sun stands at this picture and its second (terrain/two.ts), by the place, the way ahead and the way right; the picture so far, for a disc in it.)
+    const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H });
+    if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
+      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }),
       cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
       weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
@@ -179,6 +200,13 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
       cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * f;
+    } else if (way === 'trip') {
+      // (Down from orbit, a slow slide low over the land, and up again: PAPER LAND's film.)
+      const f = n / (frames + skip - 1);
+      const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+      const down = ease(f / 0.42) - ease((f - 0.6) / 0.4);
+      cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * down;
+      if (f > 0.36 && f < 0.66) L.T.cameraPan(cam, 0, 0.0022 * pace);
     } else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;

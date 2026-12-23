@@ -75,7 +75,7 @@ function page() {
   p.lit = () => p.px.reduce((n, c) => n + Number(c !== 0), 0) / (W * H);
   return p;
 }
-{ const p = page(); p.Y.NEBULAE.on = false; p.draw(); ok(p.said === false && p.starts === 0 && p.lit() === 0, 'switched off: it draws nothing, starts no helper, and says so'); ok(/export const NEBULAE = \{ on: (true|false) \};/.test(fs.readFileSync(path.join(ROOT, LIVE), 'utf8')), 'one switch'); }
+{ const p = page(); p.Y.NEBULAE.on = false; p.draw(); ok(p.said === false && p.starts === 0 && p.lit() === 0, 'switched off: it draws nothing, starts no helper, and says so'); ok(/export const NEBULAE = \{ on: (true|false)( as boolean)? \};/.test(fs.readFileSync(path.join(ROOT, LIVE), 'utf8')), 'one switch'); }
 const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { const p = on(); p.HP.nebulaThread.start = null; p.draw(); ok(p.said === false, 'no helper on this machine: it says so, and the old clouds are drawn'); }
 { const p = on(); p.broken = true; p.draw(); p.draw(); const first = p.said; p.broken = false; p.draw(); ok(first === false && p.said === false, 'a helper that fails: the old clouds, for good'); }

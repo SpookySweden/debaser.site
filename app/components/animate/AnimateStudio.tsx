@@ -12,6 +12,7 @@ import { installSelection } from '../../lib/animate/selection';
 import { installPictures } from '../../lib/animate/picture';
 import { installPixelTools } from '../../lib/animate/pixel-tools';
 import { installPixelSelect } from '../../lib/animate/pixel-select';
+import { installPixelEffects } from '../../lib/animate/pixel-effects';
 import { stopPlaying } from '../../lib/animate/playback';
 import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
@@ -53,6 +54,7 @@ export default function AnimateStudio() {
     installPictures();
     installPixelTools();
     installPixelSelect();
+    installPixelEffects();
     void engine.start();
     const detachKeys = attachKeys();
 

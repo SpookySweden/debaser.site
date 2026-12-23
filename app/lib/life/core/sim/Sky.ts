@@ -7,6 +7,7 @@ import { cos } from './steady';
 export interface SkyData {
   swing: { atZero: number; perDegree: number; least: number; most: number }; // degrees the middle of summer and of winter lie either side of the place's own warmth: far in a cold land, hardly at all in a hot one
   coldestDay: number; // of the year
+  mild: number; // the warmth of the land the seasons' dates are written for (survival.json)
   warmSpell: number; // degrees a spell may run off what's usual
   rain: { base: number; byHumidity: number; spell: number; shower: number }; // 1 = what a crop drinks in a mild month
   soak: number; // how fast the ground takes up and gives off water (a share a day)
@@ -29,11 +30,11 @@ export class Sky {
     readonly climate: Climate,
   ) {}
 
-  // The warmth a day of the year usually has here: what somebody who knows the place goes by.
-  usual(dayOfYear: number): number {
+  // (`temperature` = in a land of that warmth, not this one.) The warmth a day of the year usually has here: what somebody who knows the place goes by.
+  usual(dayOfYear: number, temperature = this.climate.temperature): number {
     const s = this.data.swing;
-    const swing = Math.min(s.most, Math.max(s.least, s.atZero + s.perDegree * this.climate.temperature));
-    return this.climate.temperature - swing * cos((2 * Math.PI * (dayOfYear - this.data.coldestDay)) / 365);
+    const swing = Math.min(s.most, Math.max(s.least, s.atZero + s.perDegree * temperature));
+    return temperature - swing * cos((2 * Math.PI * (dayOfYear - this.data.coldestDay)) / 365);
   }
 
   // `day` = counted from the village's first; `dayOfYear` = 0-364.

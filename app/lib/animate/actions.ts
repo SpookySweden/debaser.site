@@ -248,8 +248,9 @@ export function attachKeys(): () => void {
     const name = keyName(event);
     if (name === 'space') {
       keys.space = true;
-      // On a focused key, space still presses it.
-      if (!(event.target instanceof HTMLButtonElement)) event.preventDefault();
+      // On a focused key or tick box, space still presses it.
+      const pressable = event.target instanceof HTMLButtonElement || (event.target instanceof HTMLInputElement && event.target.type === 'checkbox');
+      if (!pressable) event.preventDefault();
       return;
     }
     if (event.repeat && !['=', '-', '[', ']', ',', '.', 'arrowleft', 'arrowright'].includes(name)) {

@@ -7,7 +7,7 @@ import { AnimatePanelFrame } from './AnimatePanels';
 import { explain } from '../../lib/ui/explain';
 
 /** Pressed again and again while watching the result, so the menu stays. */
-const STAYS = new Set(['ui.bigger', 'ui.smaller', 'view.in', 'view.out', 'view.left', 'view.right', 'view.flip', 'brush.bigger', 'brush.smaller']);
+const STAYS = new Set(['ui.bigger', 'ui.smaller', 'view.in', 'view.out', 'view.left', 'view.right', 'view.flip', 'brush.bigger', 'brush.smaller', 'px.outline.side', 'px.outline.corners']);
 
 /** What the hover box says for each thing in the menu (shown only while [ EXPLAIN ] is on). */
 const MENU_WORDS: Record<string, [string, string]> = {
@@ -48,7 +48,7 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'file.projects': ['Opens your projects: start, open or delete one.', 'Projects are kept in this browser.'],
   'file.server': ["Shows this project's versions on the server, keeps one for good, and opens your other server projects.", 'Signed in, ANIMATE keeps your work on the server as you go; the browser copy stays too.'],
   'file.save': ['Saves this project to a file where you choose.', 'A star by its name means the file is behind your latest work.'],
-  'file.open': ['Opens a project file from your computer.', 'For work saved to a file before.'],
+  'file.open': ['Opens a project file, or an Aseprite file (.aseprite, .ase), from your computer.', 'For work saved to a file before. It opens as a project of its own.'],
   'picture.import': ['Brings a picture from your computer onto the sheet.', 'For tracing over, or using as part of a drawing.'],
   'export.panel': ['Opens or closes export: a GIF, picture frames or a video.', 'For taking the animation out of the studio.'],
   'time.menu': ['Opens the timeline menu: drawings, holds, range, onion and sound.', 'Everything to do with frames is in it.'],
@@ -97,6 +97,11 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'layer.delete': ['Deletes this row and what is in it, at once.', 'UNDO brings it back.'],
   'layer.panel': ['Shows or hides the layer list.', 'For more room to draw, or for working with layers.'],
   'tag.panel': ['Opens the layer tags.', 'A tag gives a layer a colour mark and smart ways of behaving.'],
+  'px.outline': ['Puts a one-pixel line in the MAIN colour round the drawing, or round what is selected.', 'One press; UNDO takes it back.'],
+  'px.outline.side': ['Changes where OUTLINE puts its line: OUTSIDE the drawing, or INSIDE on its own edge.', 'The menu stays open.'],
+  'px.outline.corners': ['Changes OUTLINE’s corners: OPEN leaves the corner pixels out, JOINED fills them.', 'The menu stays open.'],
+  'px.replace': ['Opens REPLACE COLOUR: every pixel of one colour becomes another.', 'On this drawing, or on every frame of this layer, undone in one press.'],
+  'px.hue': ['Opens HUE, LIGHTNESS: turns and lifts the colours of the selection, or of the drawing.', 'Seen as you drag; nothing changes until APPLY.'],
   'help.keys': ['Opens or closes this menu.', 'It lists everything with its key.'],
   'help.close': ['Closes the panel that is open.', 'For getting back to the sheet.'],
 };
@@ -115,6 +120,8 @@ export default function AnimateMenu() {
   const fileDirty = useStudio((state) => state.fileDirty);
   const zoomPercent = useStudio((state) => state.zoomPercent);
   const uiScale = useStudio((state) => state.settings.uiScale);
+  // OUTLINE's two rows say how they are set, so the menu draws again when that changes.
+  useStudio((state) => state.settings.pixelTools);
   const engine = getEngine();
   const groups = new Map<string, Action[]>();
   for (const action of allActions()) groups.set(action.group, [...(groups.get(action.group) ?? []), action]);

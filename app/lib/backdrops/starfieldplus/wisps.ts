@@ -277,13 +277,15 @@ export type StepInput = {
   camera: Camera;
   /** Seconds since the last step (the first call snaps everything). */
   dt: number;
+  /** The seconds the drift goes by, if not `dt`: under 0 they drift back (what your flight stirs, and their light, still go by `dt`). */
+  drift?: number;
   /** The screen, in cells (the cost is counted against it). */
   width: number;
   height: number;
   /** Motion off: they stand still and are not pushed. */
   motion: boolean;
-  /** The gas at a point: the field's `gas`, plus 0.5 inside a great cloud (the caller's own; nothing else is read). */
-  gasAt: (x: number, y: number, z: number) => number;
+  /** The gas at a point: the field's `gas`, plus 0.5 inside a great cloud (the caller's own; nothing else is read). `enough`: any answer from there up is as good as another. */
+  gasAt: (x: number, y: number, z: number, enough?: number) => number;
   /** What colour a wisp at a point is (the nearest great cloud's edge ink, or a sun's, or the galaxy's cast): the caller's number. Optional. */
   inkAt?: (x: number, y: number, z: number) => number;
   /** The most wisps lit (a heart's neighbourhood: 24; the governor's shedding); omit for all. */
@@ -322,9 +324,17 @@ const OUTWARD = new Float64Array(3);
  * about a hundred units wide and the box 1,400, so a wisp is a hint that gas is near, not a copy of the map point it floats at:
  * without this an arm would hold two or three wisps. A gap has none near, so it still holds none.
  */
-export function nearGas(gasAt: (x: number, y: number, z: number) => number): (x: number, y: number, z: number) => number {
+export function nearGas(gasAt: (x: number, y: number, z: number) => number): (x: number, y: number, z: number, enough?: number) => number {
   const b = WISPS.blur;
-  return (x, y, z) => Math.max(gasAt(x, y, z), gasAt(x + b, y, z), gasAt(x - b, y, z), gasAt(x, y, z + b), gasAt(x, y, z - b));
+  return (x, y, z, enough = Infinity) => {
+    // (Once there is enough at one of the five the others are not asked.)
+    let most = gasAt(x, y, z);
+    if (most < enough) most = Math.max(most, gasAt(x + b, y, z));
+    if (most < enough) most = Math.max(most, gasAt(x - b, y, z));
+    if (most < enough) most = Math.max(most, gasAt(x, y, z + b));
+    if (most < enough) most = Math.max(most, gasAt(x, y, z - b));
+    return most;
+  };
 }
 
 const AWAY = new Float64Array(3);
@@ -340,6 +350,7 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
   const first = w.last === null;
   const step = first || !(dt > 0) ? 0 : Math.min(dt, 0.5);
   const moving = motion && step > 0;
+  const drift = input.drift === undefined ? step : Math.max(-0.5, Math.min(0.5, input.drift));
   // The camera's path this step: the segment from where it was to where it is, and how fast it went.
   const px = w.last === null ? camera.x : w.last.x;
   const py = w.last === null ? camera.y : w.last.y;
@@ -371,9 +382,9 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
         vy *= WISPS.drift / v;
         vz *= WISPS.drift / v;
       }
-      w.drift[i * 3] += vx * step;
-      w.drift[i * 3 + 1] += vy * step;
-      w.drift[i * 3 + 2] += vz * step;
+      w.drift[i * 3] += vx * drift;
+      w.drift[i * 3 + 1] += vy * drift;
+      w.drift[i * 3 + 2] += vz * drift;
       // The stir: away from the nearest point of the camera's path, falling with distance.
       const qx = camera.x + wrap(w.home[i * 3] + w.drift[i * 3] + w.stir[i * 3] - camera.x, WISPS.box);
       const qy = camera.y + wrap(w.home[i * 3 + 1] + w.drift[i * 3 + 1] + w.stir[i * 3 + 1] - camera.y, WISPS.boxUp);
@@ -432,7 +443,9 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
       WANT[i] = 0;
       continue;
     }
-    WANT[i] = smooth(0, WISPS.margin, clamp01((gasAt(wisp.x, wisp.y, wisp.z) - WISPS.floor) * WISPS.gain) - w.rank[i]);
+    // (From this much gas up it is wanted as much as it ever is.)
+    const enough = WISPS.floor + Math.min(1, w.rank[i] + WISPS.margin) / WISPS.gain + 1e-9;
+    WANT[i] = smooth(0, WISPS.margin, clamp01((gasAt(wisp.x, wisp.y, wisp.z, enough) - WISPS.floor) * WISPS.gain) - w.rank[i]);
   }
   w.held = 0;
   for (let i = 0; i < n; i += 1) if (WANT[i] > 0.5) w.held += 1;
