@@ -8,14 +8,14 @@
  */
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
-import { DX, DY, calm, clamp, read } from './grid';
+import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
-import { SKY, STRONG, ownHeight, roughAt, skyAt } from './rough';
+import { SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
@@ -33,6 +33,9 @@ const LIFT = 0.0125;
 const STANDS = 0.66;
 const TALLEST = 2.4;
 const LIFT_ON = 0.18;
+/** In a range: from so much water (cells of full rain) a river of the whole world's land begins to lie in a valley of its own, and with so much it lies as deep as the rain has cut it. */
+const GORGE_FROM = 2;
+const GORGE_FULL = 18;
 /** A shore is hard by where the parent's land has both sea and land within so many of our samples: about one of its own. (A steep coast, where no height is near the sea's.) */
 const HARD_BY = 5;
 /** The least rain anywhere: a desert has its rivers too. */
@@ -154,7 +157,15 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     is += h[c] * size[c];
   }
   const tall = clamp((STANDS * was) / Math.max(1e-9, is), 1, TALLEST);
-  for (let c = 0; c < cells; c += 1) if (h[c] > 0) h[c] *= tall;
+  for (let c = 0; c < cells; c += 1) {
+    if (h[c] <= 0) continue;
+    h[c] *= tall;
+    // (A range keeps the world's own height; what the rain has cut stays cut where water comes together.)
+    const range = rangeOf(own[c]);
+    if (range <= 0) continue;
+    const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);
+    h[c] += range * (own[c] + bed * (Math.min(own[c], h[c]) - own[c]) - h[c]);
+  }
   wayRound(way, h, next, far, rain);
   downhill(way, h);
   // How far a place stands over its water: what the finer pieces take at their rims.
@@ -171,12 +182,14 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
 
 /* ------------------------------------------------------------------ a piece */
 
-type Work = { at: Float64Array; h: Float32Array; g: Float32Array; /** The ground before the rain. */ first: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
+type Work = { at: Float64Array; h: Float32Array; g: Float32Array; /** The ground before the rain. */ first: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; /** How much of a mountain each place is (`rangeOf`), and the world's own land as the coarser one saw it. */ range: Float32Array; seen: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
 const makeWork = (): Work => {
   const f = (): Float32Array => new Float32Array(N * N);
-  return { at: new Float64Array(N * N * 3), h: f(), g: f(), first: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
+  return { at: new Float64Array(N * N * 3), h: f(), g: f(), first: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), range: f(), seen: new Float32Array(WAS * WAS), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
 };
 const HALF = N / 2 + 1;
+/** The world's own land as the coarser one saw it changes slowly: asked for at every fourth sample. */
+const WAS = N / 4 + 1;
 const WIDE = N / EVERY + 1;
 
 const PARENTS = new Map<number, readonly number[]>();
@@ -215,7 +228,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const parents = parentsOf(name);
   for (const p of parents) if (!kept.has(p)) yield* pieceSteps(land, p);
   const work = land.spare.pop() ?? makeWork();
-  const { at, h, g, first, old, by, lift, rain, rimUp, half, inflow, out, to, way, lines } = work;
+  const { at, h, g, first, old, by, lift, rain, rimUp, half, range, seen, inflow, out, to, way, lines } = work;
   const s = SIZE[l];
   const dx = s / FINE;
   const P = new Float64Array(3);
@@ -295,13 +308,24 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       const a = a0 + ((x - PAD) / CORE) * side;
       const m = 1 + a * a + b * b;
       rain[c] = (DEW + read(cWet, WIDE, x / EVERY, y / EVERY)) / (m * Math.sqrt(m));
-      lift[c] = read(cLift, WIDE, x / EVERY, y / EVERY);
+      range[c] = rangeOf(read(cOwn, WIDE, x / EVERY, y / EVERY));
+      // (A range has its height already: no rock rises under it.)
+      lift[c] = read(cLift, WIDE, x / EVERY, y / EVERY) * (1 - range[c]);
     }
   }
   calm(h, g, by, N);
   yield;
 
   /* 3. what the coarser land could not show: asked for at every second sample, and read smoothly between */
+  seen.fill(NaN);
+  const seenAt = (i: number, j: number): number => {
+    const k = j * WAS + i;
+    if (Number.isNaN(seen[k])) {
+      facePoint(f, a0 + ((i * 4 - PAD) / CORE) * side, b0 + ((j * 4 - PAD) / CORE) * side, P);
+      seen[k] = ownHeight(w, P[0], P[1], P[2], SIZE[l - 1]);
+    }
+    return seen[k];
+  };
   for (let v = 0; v < HALF; v += 1) {
     const y = Math.min(N - 1, v * 2);
     const [y0, y1] = [Math.max(0, y - HARD_BY) * N, Math.min(N - 1, y + HARD_BY) * N];
@@ -311,7 +335,13 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       const [x0, x1] = [Math.max(0, x - HARD_BY), Math.min(N - 1, x + HARD_BY)];
       const wetter = g[c] <= 0;
       const shore = g[y0 + x0] <= 0 !== wetter || g[y0 + x1] <= 0 !== wetter || g[y1 + x0] <= 0 !== wetter || g[y1 + x1] <= 0 !== wetter;
-      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore, rimUp[c]);
+      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore, rimUp[c], range[c], () => {
+        // (Read smoothly between its samples.)
+        const [i, j] = [u >> 1, v >> 1];
+        const [p, q] = [(u & 1) / 2, (v & 1) / 2];
+        const low = seenAt(i, j) * (1 - p) + (p === 0 ? 0 : seenAt(i + 1, j) * p);
+        return q === 0 ? low : low * (1 - q) + (seenAt(i, j + 1) * (1 - p) + (p === 0 ? 0 : seenAt(i + 1, j + 1) * p)) * q;
+      });
     }
     if ((v & 15) === 15) yield;
   }
@@ -335,11 +365,11 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) sea[y * N + x] = g[y * N + x] <= 0 && read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 ? 1 : 0;
   const doors = openDoors(rim, before, cell, inflow, out, sea);
   yield;
-  yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, out, rain, inflow, old, () => heldIn(g, beds));
+  yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, range, out, rain, inflow, old, () => heldIn(g, beds));
 
   // (Its shape: what the rain cut is eased, held to so much, and its beds opened into valleys. The old beds have the last word each time.)
   easeOver(g, N, 2, old);
-  heldTo(g, first, l);
+  heldTo(g, first, l, range);
   heldIn(g, beds);
   yield;
   wayOver(way, g, out, rain, inflow);
@@ -348,8 +378,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   yield;
   share(way, rain, inflow);
   yield;
-  openValleys(g, way, l, old);
-  heldTo(g, first, l);
+  openValleys(g, way, l, old, range);
+  heldTo(g, first, l, range);
   easeOver(g, N, 1, old);
   heldIn(g, beds, true);
   yield;

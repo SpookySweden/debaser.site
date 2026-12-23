@@ -31,6 +31,12 @@ export const STRONG = 0.32;
 /** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
 const HILLS = [0, 0.22, 0.17];
 const SOON = [0, 0.16, 0.12];
+/** RANGES (Luke's land has mountains; rain cuts valleys INTO them): how much of a mountain a place is, 0 to 1, by the height of the world's own land there as WORLD sees it. Hill country goes over into it evenly. A range stands at the world's own height, with the world's own peaks and ridge lines; the hill country's two thirds (`pieces.ts` STANDS) are not for it. */
+const RANGE_FROM = 0.14;
+const RANGE_FULL = 0.38;
+export const rangeOf = (own: number): number => smooth(RANGE_FROM, RANGE_FULL, own);
+/** The hills between its rivers are so strong (`STRONG` elsewhere). */
+const STRONG_RANGE = 0.8;
 /** Land higher than this has its hills whole. */
 const LOW = 0.12;
 /** How long their waves are (samples), the longest first, and how high each is. */
@@ -43,10 +49,11 @@ export const DRY = 1e-4;
  * What is to be added at a place whose parent's land stands at `g` there (and whose world, seen coarsely, at `coarse`; `shore`: the parent has both sea and land hard by): `l` the fineness, `s` and `was` its
  * samples' size and its parent's (radians), `up` how high over its water it stands.
  */
-export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number): number {
+export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number, range: number, before: () => number): number {
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  const hills = hillsAt(w, x, y, z, l, s, g, up);
-  if (near >= COAST[l] && !shore) return hills;
+  const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range);
+  // (A range's own ridges and peaks, as fine as we can show them: what the coarser land had of them is in `g`.)
+  if (near >= COAST[l] && !shore) return range <= 0 ? hills : Math.max(DRY, g + hills + range * (ownHeight(w, x, y, z, s) - before())) - g;
   const own = ownHeight(w, x, y, z, s);
   const to = g + own - ownHeight(w, x, y, z, was);
   // (The last word on what is sea and what is land is the world's own. Hills only add: they turn no sea to land here, nor land to sea.)
@@ -54,8 +61,8 @@ export function roughAt(w: World, x: number, y: number, z: number, l: number, s:
 }
 
 /** The hills at a place: creased, so that the ground between two of them is a valley that runs on and joins others. Low land has low ones, a shore none. */
-function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number): number {
-  const most = STRONG * Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
+function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number, strong: number): number {
+  const most = strong * Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
   if (most <= 1e-5) return 0;
   let v = 0;
   for (let k = 0; k < 3; k += 1) {
