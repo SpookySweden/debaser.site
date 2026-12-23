@@ -2,7 +2,7 @@
  * Whatever page you are on, its key in the top bar is lit (Luke, 2026-12-23: "when on docs, it doesnt appear as selected on
  * the top bar"). Every desktop page is opened and the bar is read back: exactly the page's own key says `aria-current="page"`
  * and wears the highlighter, or no key does where the page has none on the bar. VISITOR's four places are read the same way,
- * signed out and signed in. A page file that is not named below fails the drive, so a new page cannot slip past it.
+ * signed out and signed in. The full desktop is read twice: a visitor who is not signed in, and a signed-in member. A page file that is not named below fails the drive, so a new page cannot slip past it.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-topbar-lit.cjs --built
  *   node scripts/drive-topbar-lit.cjs --base http://localhost:3001      a mock dev server already running
@@ -162,11 +162,15 @@ const lit = (page) =>
   };
 
   try {
-    const full = await open(browser);
-    for (const [path, want] of PAGES) await look(full.page, { label: path, path, want, visitor: false });
-    // Luke's way there: a press on the bar from another page, with no reload.
-    await look(full.page, { label: 'pressing DOCS on /forum', path: '/forum', click: '/docs', want: 'docs', visitor: false });
-    await full.context.close();
+    for (const account of [null, ME]) {
+      const who = account === null ? 'signed out' : 'member';
+      const full = await open(browser, { account });
+      const pages = account === null ? PAGES : [...PAGES, [`/profile/${ME.id}`, 'forum']];
+      for (const [path, want] of pages) await look(full.page, { label: `${who} ${path}`, path, want, visitor: false });
+      // Luke's way there: a press on the bar from another page, with no reload.
+      await look(full.page, { label: `${who} pressing DOCS on /forum`, path: '/forum', click: '/docs', want: 'docs', visitor: false });
+      await full.context.close();
+    }
 
     for (const signedIn of [false, true]) {
       const { context, page } = await open(browser, { visitor: true, account: signedIn ? ME : null });
