@@ -1,0 +1,130 @@
+// PAPER FITS, STEADY and GROUND joined: ONE SETTLED MAP OF THE LAND AT EACH SCALE. A map is a raster fixed to the ground, a sample about one cell wide at its scale: what lies there,
+// how high its top stands, its light, what its wall is made of. Each is worked out once (grown land, THINK GROUND's great steps, what lies there, three lights, small pieces cleaned on the
+// ground). Nothing in a map asks where the camera is.
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+const { makeLoader, TERRAIN } = require('../terrain-bake2/loader.cjs'); const { smooth, clamp } = require('../living-ground/grid.cjs');
+const CORE = 64, M = 14, G = CORE + 2 * M;
+const K = { SOIL: 0, CRUST: 1, MOSS: 2, GRASS: 3, NEEDLE: 4, BROADLEAF: 5, MARSH: 6, SNOW: 7, ROCK: 8, WATER: 9, SEA: 10, DEEP: 11, SHALLOW: 12 };
+const isWet = (k) => k >= 9;
+const THICK = [0, 0.003, 0.004, 0.008, 0.038, 0.044, 0.01, 0.016, 0, 0, 0, 0, 0];
+const TALL = 0.0012 * 5 * 1.6;
+/** A map's samples stand 2^-n apart on a cube's face (its side is 2); `cellOf` how wide that is on the ground, near enough. */
+const cellOf = (n) => 0.8 * 2 ** -n;
+
+/** THINK GROUND's own shaping, as it stands at 4d3e31c3 (ground-paper2.ts), its reads of the land answered by ours. */
+function shaper(own, land, kindAt, way) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fits-'));
+  let t = fs.readFileSync(path.join(__dirname, 'ground-paper2.ts.txt'), 'utf8').replace(/\r\n/g, '\n');
+  // (Its shores wander by a noise; the grown land's own shores are where its water is, so here nothing wanders.)
+  const put = (a, b) => { if (!t.includes(a)) throw new Error('ground-paper2: ' + a); t = t.replace(a, () => b); };
+  put('  wander(BENT);\n  faceOf(BENT', '  faceOf(BENT');
+  t += '\nexport { shaped, AT };\n';
+  const style = `
+export const BRIDGE: any = { heightOn: null, readOn: null };
+export const S: any = { frame: 1, tall: ${TALL}, out: 0.01, w: { age: 0.5 }, sun: new Float64Array(3), pal: new Uint32Array(4096) };
+export const R: any = { h: 0, sx: 0, sy: 0, sz: 0, biome: 0, wet: 0 };
+export const P: any = {};
+export type Cell = any; export type Look = any;
+export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const heightOn = (f: number, a: number, b: number, e: number): number => BRIDGE.heightOn(f, a, b, e);
+export const readOn = (f: number, a: number, b: number, e: number): void => BRIDGE.readOn(f, a, b, e);
+export const setPre = (_v: number): void => {};
+export const tone = (_k: number, _v: number): number => 0;
+export const hash = (a: number, b: number, c: number): number => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+export function noise(x: number, y: number, z: number): number { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); const at = (a: number, b: number, c: number) => hash(i + a, (j + b) * 57 + (k + c) * 131, 7); const l = (p: number, q: number, r: number) => p + (q - p) * r; return l(l(l(at(0, 0, 0), at(1, 0, 0), u), l(at(0, 1, 0), at(1, 1, 0), u), v), l(l(at(0, 0, 1), at(1, 0, 1), u), l(at(0, 1, 1), at(1, 1, 1), u), v), w); }
+export const noiseAt = (q: any, f: number, o = 0): number => noise(q[0] * f + o, q[1] * f - o, q[2] * f + o * 0.7);
+export const noise2 = (q: any, f: number, o = 0): number => noiseAt(q, f, o) * 0.68 + noiseAt(q, f * 2.1, o + 9.1) * 0.32;
+`;
+  const a = path.join(dir, 'p.ts'), b = path.join(dir, 's.ts'); fs.writeFileSync(a, t); fs.writeFileSync(b, style);
+  const get = makeLoader({ [path.join(TERRAIN, 'ground-paper2.ts')]: a, [path.join(TERRAIN, 'ground-style.ts')]: b });
+  const paper = get(path.join(TERRAIN, 'ground-paper2.ts')), st = get(path.join(TERRAIN, 'ground-style.ts')), B = get(path.join(TERRAIN, 'biome.ts')).BIOME;
+  const as = [B.COLD_DESERT, B.SAVANNA, B.TUNDRA, B.GRASS, B.BOREAL, B.FOREST, B.WETLAND, B.SNOW, B.ROCK, B.SHELF, B.SEA, B.DEEP, B.SHELF];
+  const V = new Float64Array(3); const pt = (f, x, y) => { own.facePoint(f, x, y, V); return [V[0], V[1], V[2]]; };
+  st.BRIDGE.heightOn = (f, x, y, e) => land.h(pt(f, x, y), e);
+  st.BRIDGE.readOn = (f, x, y, e) => {
+    const q = pt(f, x, y), k = kindAt(q, e); st.R.biome = as[k]; st.R.wet = isWet(k) ? 1 : 0;
+    if (e < 1.3e-3) return; // (Only the broad read asks for the slope.)
+    const l = Math.hypot(q[0], q[2]) || 1, X = [q[2] / l, 0, -q[0] / l], Y = [q[1] * X[2], q[2] * X[0] - q[0] * X[2], -q[1] * X[0]]; const at = (u, v) => { const p = [q[0] + X[0] * u + Y[0] * v, q[1] + X[1] * u + Y[1] * v, q[2] + X[2] * u + Y[2] * v]; const n = Math.hypot(...p); return land.h([p[0] / n, p[1] / n, p[2] / n], e); };
+    const gx = (at(e, 0) - at(-e, 0)) / 2 / e, gy = (at(0, e) - at(0, -e)) / 2 / e; st.R.sx = X[0] * gx + Y[0] * gy; st.R.sy = X[1] * gx + Y[1] * gy; st.R.sz = X[2] * gx + Y[2] * gy;
+  };
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { at: (q, fp) => { st.S.out = Math.min(0.1, fp * 200); return paper.shaped(Float64Array.from(q), fp, way); }, AT: paper.AT };
+}
+
+const CARVED = { great: 0.42, wall: 0.74, carve: 1, stacks: 0.2, air: false };
+/** How much of THINK GROUND's steps stands in the map of a scale: whole near the ground, sunk into the slope's own shade from about 1.05 radii up. */
+const standsAt = (cell, dial) => (dial === 0 ? 0 : 1 - smooth(Math.log2(6e-5), Math.log2(2.4e-4), Math.log2(cell)));
+
+function makeMaps(own, land, sun, { walls = 1 } = {}) {
+  const V = new Float64Array(3);
+  const kindAt = (q, fp) => {
+    const wide = fp * 1.2, y = land.h(q, wide);
+    if (y <= 0) return y > -0.014 ? K.SHALLOW : y > -0.24 ? K.SEA : K.DEEP;
+    const river = fp > 0.002 ? land.main(q, wide) : fp > 0.0004 ? land.great(q, wide) : land.line(q, wide);
+    if (river > -(fp > 0.002 ? 0.7 : 1.05) * fp) return K.WATER;
+    const m = land.kind(q, wide * 1.2); return m !== K.ROCK && m !== K.SNOW && land.slope(q, Math.max(wide * 2, 8e-4)) > 30 ? K.ROCK : m;
+  };
+  const shape = walls > 0 ? shaper(own, land, kindAt, CARVED) : null;
+  const RAW = new Map(), DONE = new Map(); const count = { raw: 0, done: 0, ms: 0 };
+  const key = (n, f, i, j) => ((n * 6 + f) * 1048576 + i) * 1048576 + j;
+  /** First pass: what lies at each sample and how high; its margin is worked out with it. */
+  function raw(n, f, i, j) {
+    const id = key(n, f, i, j); let t = RAW.get(id); if (t !== undefined) return t;
+    const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G);
+    for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
+      const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
+      const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
+      let z = Math.max(0, v); made[c] = 4;
+      if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) { const w = shape.at(q, cell); z += (w - z) * stand; made[c] = shape.AT.made; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand; }
+      const th = THICK[k]; top[c] = z + th * smooth(0.5, 1.5, (th * TALL) / cell);
+    }
+    t = { n, f, i, j, top, h, kind, made, base, roof }; count.raw += 1;
+    // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
+    clean(kind, null, 16, (k) => k === K.WATER);
+    RAW.set(id, t); return t;
+  }
+  /** The top of the land at a place of a face, as map n has it. */
+  function topAt(n, f, a, b) { const s = 2 ** n, x = (a + 1) * s - 0.5, y = (b + 1) * s - 0.5, N = 2 * s; const X = clamp(Math.round(x), 0, N - 1), Y = clamp(Math.round(y), 0, N - 1); const i = (X / CORE) | 0, j = (Y / CORE) | 0; const t = raw(n, f, i, j); return t.top[(Y - j * CORE + M) * G + X - i * CORE + M]; }
+  function clean(A, B, least, keep) {
+    const seen = new Uint8Array(G * G), st = []; const code = B === null ? (c) => A[c] : (c) => A[c] * 4 + B[c];
+    for (let s = 0; s < G * G; s += 1) {
+      if (seen[s]) continue; const v = code(s), mine = [], round = new Map(); let rim = false; st.length = 0; st.push(s); seen[s] = 1;
+      while (st.length) { const c = st.pop(); mine.push(c); const x = c % G, y = (c / G) | 0; if (x === 0 || y === 0 || x === G - 1 || y === G - 1) rim = true; if (x > 0) go(c - 1); if (x < G - 1) go(c + 1); if (y > 0) go(c - G); if (y < G - 1) go(c + G); }
+      if (rim || mine.length >= least || keep(A[s])) continue;
+      // (With its light: it takes the light of its own kind beside it, or stays.)
+      let to = -1, m = 0; for (const [c, k] of round) { if (B !== null && c >> 2 !== v >> 2) continue; if (B === null && keep(c)) continue; if (k > m) { m = k; to = c; } } if (to < 0) continue;
+      for (const c of mine) if (B === null) A[c] = to; else B[c] = to & 3;
+      function go(o) { const w = code(o); if (w === v) { if (!seen[o]) { seen[o] = 1; st.push(o); } } else round.set(w, (round.get(w) ?? 0) + 1); }
+    }
+  }
+  /** Second pass: the light. By the lie of the land read broad, and the shade that is thrown; then the patches too small to be anything. */
+  function done(n, f, i, j) {
+    const id = key(n, f, i, j); let t = DONE.get(id); if (t !== undefined) return t;
+    const r = raw(n, f, i, j), s = 2 ** -n, cell = cellOf(n); const light = new Uint8Array(G * G).fill(1), face = new Uint8Array(G * G);
+    const w = clamp(Math.round(3.6e-4 / cell), 4, M - 2), T = TALL * (1 + 5 * smooth(4e-4, 4e-3, cell));
+    // (Read broad: the mean over a square as wide as the reach, by running sums.)
+    const sum = new Float64Array((G + 1) * (G + 1)); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) sum[(y + 1) * (G + 1) + x + 1] = r.h[y * G + x] + sum[y * (G + 1) + x + 1] + sum[(y + 1) * (G + 1) + x] - sum[y * (G + 1) + x];
+    const mean = (x0, y0, x1, y1) => { x0 = clamp(x0, 0, G - 1); x1 = clamp(x1, 0, G - 1); y0 = clamp(y0, 0, G - 1); y1 = clamp(y1, 0, G - 1); return (sum[(y1 + 1) * (G + 1) + x1 + 1] - sum[y0 * (G + 1) + x1 + 1] - sum[(y1 + 1) * (G + 1) + x0] + sum[y0 * (G + 1) + x0]) / ((x1 - x0 + 1) * (y1 - y0 + 1)); };
+    const A = new Float64Array(3), B = new Float64Array(3);
+    for (let y = 2; y < G - 2; y += 1) for (let x = 2; x < G - 2; x += 1) {
+      const c = y * G + x; const a = (i * CORE + x - M + 0.5) * s - 1, b = (j * CORE + y - M + 0.5) * s - 1; own.facePoint(f, a, b, V); const q = [V[0], V[1], V[2]]; const mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; if (mu < 0.01) { face[c] = 1; continue; }
+      own.facePoint(f, a + s, b, A); own.facePoint(f, a, b + s, B); const ux = A[0] - q[0], uy = A[1] - q[1], uz = A[2] - q[2], vx = B[0] - q[0], vy = B[1] - q[1], vz = B[2] - q[2];
+      const su = ux * sun[0] + uy * sun[1] + uz * sun[2], sv = vx * sun[0] + vy * sun[1] + vz * sun[2], uu = ux * ux + uy * uy + uz * uz, vv = vx * vx + vy * vy + vz * vz, uv = ux * vx + uy * vy + uz * vz, det = uu * vv - uv * uv; const du = (su * vv - sv * uv) / det, dv = (sv * uu - su * uv) / det; // (the sun's way over the face, in samples)
+      const gx = (mean(x, y - w, x + w, y + w) - mean(x - w, y - w, x, y + w)) / w, gy = (mean(x - w, y, x + w, y + w) - mean(x - w, y - w, x + w, y)) / w; // heights a sample
+      const flat = Math.sqrt(Math.max(1e-6, 1 - mu * mu)); const toward = ((gx * du + gy * dv) / flat) * T; const g2 = ((gx * gx * vv - 2 * gx * gy * uv + gy * gy * uu) / det) * T * T;
+      const m = Math.min(mu, 0.64), fl = Math.sqrt(1 - m * m), l = (m - toward * fl) / Math.sqrt(1 + g2) / m; const turned = -toward / Math.max(1e-6, Math.sqrt(g2)); face[c] = turned > 0.62 ? 3 : turned > 0.18 ? 2 : turned > -0.3 ? 1 : 0;
+      let on = isWet(r.kind[c]) ? 1 : l < 0.68 ? 0 : l > 1.17 ? 2 : 1;
+      if (on > 0 && cell < 5e-4) {
+        const climb = mu / flat / TALL, high = r.top[c]; const len = Math.hypot(du * 1, dv * 1) || 1; const ka = (du / len) * s, kb = (dv / len) * s, step = Math.sqrt(uu) ; let d = 2.2;
+        for (let g = 0; g < 26; g += 1) { const want = high + 0.4 * cell / TALL + d * step * climb; if (want > 1.6) break; const X = a + ka * d, Y = b + kb * d; let z; const gx1 = Math.round(x + (du / len) * d), gy1 = Math.round(y + (dv / len) * d); if (gx1 >= 0 && gy1 >= 0 && gx1 < G && gy1 < G) z = r.top[gy1 * G + gx1]; else { if (Math.abs(X) >= 1 || Math.abs(Y) >= 1) break; z = topAt(Math.max(6, n - (d > 160 ? 3 : d > 60 ? 2 : 1)), f, X, Y); } if (z > want) { on = 0; break; } d *= 1.2; }
+      }
+      light[c] = on;
+    }
+    // (Spikes: a sample with two or fewer of its eight like it takes the light most of them have.)
+    for (let k = 0; k < 2; k += 1) { const was = light.slice(); for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; let own1 = -1; const n3 = [0, 0, 0]; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) { const v = was[c + b * G + a]; n3[v] += 1; if (v === was[c]) own1 += 1; } if (own1 <= 3) light[c] = n3[0] >= n3[1] && n3[0] >= n3[2] ? 0 : n3[1] >= n3[2] ? 1 : 2; } }
+    clean(r.kind, light, 60, () => false);
+    t = { ...r, light, face }; count.done += 1; DONE.set(id, t); return t;
+  }
+  return { raw, done, topAt, count, CORE, M, G, K, isWet, TALL, THICK, cellOf };
+}
+module.exports = { makeMaps, K, isWet, TALL, THICK, cellOf, CORE, M, G };
