@@ -340,8 +340,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   speed it was moving, to one home in one remnant (kept disc, swarm, two shells, a stream that falls back by POINT B); a pure function of the
   moment. `check-cyclical-fold` (7 proofs), its plants in Temp/cyclical/mutate-fold.cjs, `scripts/omega-fold-sheet.cjs` (HOME's collision in
   eight stills). GL8 and GL5 draw it, after Luke's look.
-  GALAXIES MEET (2026-12-22): `cyclical/pair-make.ts` and `cyclical/pair-draw.ts` draw a whole collision in the map's own grains; built, drawn
-  nowhere yet (films, sheet and how to hook it up: `docs/lanes/galaxies-meet/`).
+  GALAXIES MEET (2026-12-22): `cyclical/pair-make.ts` and `cyclical/pair-draw.ts` draw a whole collision in the map's own grains; on the
+  map since 2026-12-23 with a mark and a ride (`cyclical/pair-map.ts`), behind `MEET.on`, OFF till Luke has seen the films: `docs/lanes/galaxies-meet-map/`.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.

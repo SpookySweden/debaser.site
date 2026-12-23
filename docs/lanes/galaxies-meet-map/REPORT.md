@@ -21,9 +21,31 @@ its share of a picture. The cross and the plain letters by it stand in for the p
 
 ## Not beautiful yet, or not right
 - Tails are still thin on the map, even one step stronger.
-- On the page the list of meetings takes some seconds to make after opening; if a meeting is on just then, its two hop to their places once.
-- MEDIUM shows 16 and LOW 5 of the 47 meetings HIGH has over three hours: the rest have a galaxy with no dot there. Those it shows are at HIGH's minute and place.
+- On the page the list of meetings takes a while to make after opening (11 s here); if a meeting is on just then, its two hop to their places once.
+- MEDIUM shows 16 and LOW 5 of the 47 meetings HIGH has over three hours: the rest have a galaxy with no dot there. Those they show are at HIGH's minute and place.
 - Inside a galaxy nothing of a meeting shows, and going into the lighter after they are one is not possible: the pointer finds the other.
 - A galaxy that is left still has its old inside when you go in.
 
-SPEED_AND_CHECKS
+- **COMPARE:** the brief wants it to find a galaxy in a pair. OMEGA on `main` has nothing by that name, so nothing was hooked; whoever builds it asks `pairPlace`.
+- Reduced motion: its one still picture may take up to a second longer while a pair is on it.
+
+## Speed (this cloud machine, `Temp/galaxies-meet-map/laptop.cjs`, the middle picture; the laptop has not said yet)
+| DOT SIZE 4 | switch on | `main` |
+|---|---|---|
+| one pair near | 4.1 ms | 8.2 ms (it draws the galaxy's own sky there) |
+| one pair far | 3.9 | 3.6 |
+| three near | 6.0 | 4.6 |
+| three far | 3.4 | 3.2 |
+| while grains are made | 7.5, the slow ones 24.7 | 7.6, the slow ones 12.4 |
+
+DOT SIZE 5 is alike (three near 4.5 against 3.9); its `making` was not reached here. The grains add about 2.5 ms a picture for some four seconds; the picture in which they are done took 18 ms once.
+
+## Checks
+- `Temp/check-omega-pair-map.cjs`: 10 claims, 16 planted faults, each seen red. `check-omega-pair-draw`: 12 claims, 13 plants red.
+- Switch off against `main`: 1,604 pictures in 27 scenes, STARFIELDPLUS too, not a cell apart (the web and the fall again on the last code). With it on they differ, as they must.
+- The laws check on the real page, 726 cells: switch off, and on in a copy: both 710 hold, 16 red and known, none new.
+- `npm run verify` passes. `checks:changed`: 149 of 153. `check-floating-player`, `check-starfieldplus-descent` and `check-starfieldplus` (its 8 ms limit: 8.3 here, 8.1 on `main`) are red on `main` too; `check-starfieldplus-grand` was red beside others, green alone.
+- `check-cyclical-fold` held the shells to 45 degrees; it now holds them to `FOLD.shell.half`, as the brackets had to go.
+- A fresh-eyes review found one must-fix (a meeting come upon after it was over was never made to its end): mended, with a plant.
+
+**Not proved:** speed on Luke's machines; the mark and the ride by hand in a browser (the check and the film press the engine's own click).
