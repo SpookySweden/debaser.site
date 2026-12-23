@@ -1,0 +1,55 @@
+// node Temp/paper-steady/run.cjs outdir [--clips a,b] [--plants 'today,no beds'] [--dump]   Film 4's own flights, drawn and measured. Four at once.
+const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
+const fs = require('node:fs');
+const path = require('node:path');
+const CLIPS = {
+  green: { kind: 'temperate', nth: 0, seconds: 10, sun: 0.62, at: 0 },
+  sand: { kind: 'desert', nth: 4, seconds: 8, sun: 0.62, at: 10 },
+  evening: { kind: 'temperate', nth: 0, seconds: 7, sun: 0.2, at: 18 },
+};
+if (isMainThread) {
+  const args = process.argv.slice(2);
+  const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
+  const out = args[0];
+  fs.mkdirSync(out, { recursive: true });
+  const jobs = opt('clips', 'green,sand,evening').split(',').flatMap((clip) => opt('plants', 'today').split(',').map((plant) => ({ clip, plant, out, dump: args.includes('--dump'), rev: opt('rev', undefined) })));
+  const rows = [];
+  let next = 0;
+  let left = jobs.length;
+  const done = () => { console.table(rows.map((r) => r.row)); fs.writeFileSync(path.join(out, `rows-${opt('name', 'all')}.json`), JSON.stringify(rows)); };
+  const go = () => { if (next >= jobs.length) return; const k = next++; new Worker(__filename, { workerData: jobs[k], resourceLimits: { maxOldGenerationSizeMb: 3500 } }).on('message', (m) => { rows[k] = m; }).on('error', (e) => { console.error(jobs[k], e); process.exitCode = 1; }).on('exit', () => { if (--left === 0) done(); go(); }); };
+  for (let n = 0; n < 4; n += 1) go();
+} else {
+  const { load, fly } = require('../terrain-readable/lib.cjs');
+  const { keep, compare } = require('./meter.cjs');
+  const { clip, plant, out, dump, rev } = workerData;
+  const L = load({ plants: require('./plants.cjs')[plant], ...(rev ? { rev } : {}) });
+  L.FIN.READ.on = true;
+  L.PAPER.on = true;
+  const c = CLIPS[clip];
+  const [W, H] = [480, 270];
+  const all = [];
+  const last = []; // (The last sixteen pictures.)
+  let fd = null, md = null;
+  if (dump) { fd = fs.openSync(path.join(out, `${clip}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}.mask`), 'w'); }
+  const judge = (next) => {
+    const now = last[last.length - 1];
+    const was = last[last.length - 2];
+    const mask = new Uint8Array(W * H);
+    const r = was ? compare(was, now, next, mask) : { ground: 0, pop: 0, blink: 0 };
+    const old = last.length >= 16 ? compare(last[last.length - 16], now, null, null) : { ground: 0, pop: 0 };
+    all.push({ n: now.n / 2, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground });
+    if (md !== null) fs.writeSync(md, mask);
+  };
+  fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {
+    const k = keep(f);
+    if (last.length > 0) judge(k);
+    last.push(k);
+    if (last.length > 16) last.shift();
+    if (fd !== null) fs.writeSync(fd, Buffer.from(k.px.buffer));
+  });
+  judge(null);
+  const part = (test) => { const r = all.filter((x) => test(x) && x.ground > 0); const s = (k) => r.reduce((a, x) => a + x[k], 0); const g = Math.max(1, s('ground')); return `${(100 * s('pop') / g).toFixed(2)} / ${(100 * s('blink') / g).toFixed(2)} / ${(100 * s('drift') / Math.max(1, s('driftOf'))).toFixed(1)}`; };
+  const slide = (x) => x.n > c.seconds * 30 * 0.44 && x.n < c.seconds * 30 * 0.6;
+  parentPort.postMessage({ clip, plant, all, row: { clip, plant, 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide) } });
+}
