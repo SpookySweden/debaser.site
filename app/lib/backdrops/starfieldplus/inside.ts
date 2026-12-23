@@ -334,16 +334,17 @@ let skyline = new Float64Array(0);
 let deeps = [new Float64Array(0), new Float64Array(0)];
 let froms = [new Float64Array(0), new Float64Array(0)];
 let fars = new Float64Array(0);
+let fines = [new Float32Array(0), new Float32Array(0)];
 let todo = [new Uint8Array(0), new Uint8Array(0)];
-/** A place on the grid: not looked at; no storm's cloud near its line; beside one that has (its tone is read with it); cloud. */
-const TODO = { none: 0, clear: 1, beside: 2, cloud: 3 } as const;
+/** A place on the grid: not needed; to be looked at; no storm's cloud near its line; beside one that has (its tone is read with it); cloud, found; cloud, done. */
+const TODO = { none: 0, wanted: 1, clear: 2, beside: 3, cloud: 4, done: 5 } as const;
 function room(n: number, cols: number): void {
   if (skyline.length < cols) skyline = new Float64Array(cols);
   if (cap >= n) return;
   cap = n;
   const two = (): Float32Array<ArrayBuffer>[] => [new Float32Array(n), new Float32Array(n)];
   [hides, tones, glows, dims, struck] = [two(), two(), two(), two(), new Float32Array(n)];
-  [deeps, froms, fars, todo] = [[new Float64Array(n), new Float64Array(n)], [new Float64Array(n), new Float64Array(n)], new Float64Array(n), [new Uint8Array(n), new Uint8Array(n)]];
+  [fines, deeps, froms, fars, todo] = [two(), [new Float64Array(n), new Float64Array(n)], [new Float64Array(n), new Float64Array(n)], new Float64Array(n), [new Uint8Array(n), new Uint8Array(n)]];
 }
 
 /** For the check: the grid spoiled, so a cell read off a place no look has filled since shows (as black). */
@@ -445,6 +446,32 @@ function chord(r: number, aside: number, along: number, near: number, far: numbe
   return (Math.max(0, Math.min(far, along + s) - Math.max(near, along - s)) / flat) * smooth(0, 0.9, q / (r * r));
 }
 
+/** How fine the cloud may be between two places of the wide grid, and how far those about a place may differ (in tones; in shares hidden, dimmed, lit), for it to be read off them. */
+export const SOFT = { fine: 0.7, tone: 0.9, share: 0.1, far: 0.12 };
+/** Reads place `g` off the four about it (two and two the same, on a side) if the cloud is soft there and they agree. */
+function between(k: 0 | 1, g: number, a: number, b: number, c: number, d: number): boolean {
+  const what = todo[k];
+  if (what[a] !== TODO.done || what[b] !== TODO.done || what[c] !== TODO.done || what[d] !== TODO.done) return false;
+  const F = fines[k];
+  if (Math.max(F[a], F[b], F[c], F[d]) > SOFT.fine) return false;
+  const T = tones[k];
+  if (Math.max(T[a], T[b], T[c], T[d]) - Math.min(T[a], T[b], T[c], T[d]) > SOFT.tone) return false;
+  const H = hides[k];
+  const M = dims[k];
+  const G = glows[k];
+  if (Math.max(H[a], H[b], H[c], H[d]) - Math.min(H[a], H[b], H[c], H[d]) > SOFT.share) return false;
+  if (Math.max(M[a], M[b], M[c], M[d]) - Math.min(M[a], M[b], M[c], M[d]) > SOFT.share) return false;
+  if (Math.max(G[a], G[b], G[c], G[d]) - Math.min(G[a], G[b], G[c], G[d]) > SOFT.share) return false;
+  // (A hill between them, or a valley: looked at itself.)
+  if (k === 1 && !(Math.abs(fars[g] - (fars[a] + fars[b] + fars[c] + fars[d]) / 4) <= SOFT.far * fars[g])) return false;
+  H[g] = (H[a] + H[b] + H[c] + H[d]) / 4;
+  M[g] = (M[a] + M[b] + M[c] + M[d]) / 4;
+  T[g] = (T[a] + T[b] + T[c] + T[d]) / 4;
+  G[g] = (G[a] + G[b] + G[c] + G[d]) / 4;
+  what[g] = TODO.done;
+  return true;
+}
+
 /** What a lit cloud's ink is as a flash lights the ground (this picture's). */
 const FLASH = { is: 0 };
 /** Whether a square of the grid, its corner `g`, has anything to show: less than this and the picture is left as it is. */
@@ -454,9 +481,15 @@ const covered = (k: 0 | 1, g: number, cols: number): boolean => {
   const M = dims[k];
   return H[g] >= LEAST || H[g + 1] >= LEAST || H[g + cols] >= LEAST || H[g + cols + 1] >= LEAST || M[g] >= LEAST || M[g + 1] >= LEAST || M[g + cols] >= LEAST || M[g + cols + 1] >= LEAST;
 };
-/** The dither's share of each reading: of how much is hidden or dimmed, of the tone. */
-const BAYER_STEP = Float64Array.from(BAYER, (b) => b * 0.9 + 0.5);
-const BAYER_TONE = Float64Array.from(BAYER, (b) => b * 0.3 + 0.5);
+/** The dither's share of each reading, in whole numbers (`ONE` to a step): of how much is hidden or dimmed, of the tone, of a flash's light. */
+const ONE = 1 << 16;
+const BAYER_STEP = Int32Array.from(BAYER, (b) => Math.round((b * 0.9 + 0.5) * ONE));
+const BAYER_TONE = Int32Array.from(BAYER, (b) => Math.round((b * 0.3 + 0.5) * ONE));
+const BAYER_LIT = Int32Array.from(BAYER, (b) => Math.round(b * ONE));
+const LEAST_STEP = Math.round(LEAST * STEEPS * ONE);
+/** The inks for `square`, of every tone, as red and blue together and green alone, by how many sixteenths of them are laid on. */
+const INK_RB = new Int32Array((TONES + LIT) * (STEEPS + 1));
+const INK_G = new Int32Array((TONES + LIT) * (STEEPS + 1));
 /** One square of the grid's cells, from the sky's field (0) or the ground's (1). `lineA`, `lineB`: the skyline at its two sides, where it goes through it (NaN: it doesn't). */
 function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, cols: number, x0: number, x1: number, y0: number, y1: number, lineA: number, lineB: number, glowOn: boolean, strikes: boolean): void {
   if (!covered(k, g, cols)) return;
@@ -465,61 +498,73 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, cols: numbe
   const T = tones[k];
   const G = glows[k];
   const split = !Number.isNaN(lineA);
-  const [gb, gc, gd] = [g + 1, g + cols, g + cols + 1];
+  const gb = g + 1;
+  const gc = g + cols;
+  const gd = gc + 1;
+  const many = STEEPS * ONE;
+  const lit = (TONES + LIT) * ONE;
+  const flash = FLASH.is;
+  const steep = strikes ? struck : null;
+  let cells = 0;
   for (let y = y0; y < y1; y += 1) {
     const ty = (y - y0 + 0.5) / STEP;
     const by = (y & 3) << 2;
-    // (Down each side first, then across.)
-    const ha = H[g] + (H[gc] - H[g]) * ty;
-    const hb = (H[gb] + (H[gd] - H[gb]) * ty - ha) / STEP;
-    const ma = M[g] + (M[gc] - M[g]) * ty;
-    const mb = (M[gb] + (M[gd] - M[gb]) * ty - ma) / STEP;
-    const ta = T[g] + (T[gc] - T[g]) * ty;
-    const tb = (T[gb] + (T[gd] - T[gb]) * ty - ta) / STEP;
-    const la = glowOn ? G[g] + (G[gc] - G[g]) * ty : 0;
-    const lb = glowOn ? (G[gb] + (G[gd] - G[gb]) * ty - la) / STEP : 0;
-    for (let x = x0; x < x1; x += 1) {
-      const tx = x - x0 + 0.5;
-      if (split && (y + 0.5 >= lineA + ((lineB - lineA) * tx) / STEP) !== (k === 1)) continue;
-      const hid = ha + hb * tx;
-      const dim = ma + mb * tx;
-      if (hid < 0.02 && dim < 0.02) continue;
-      WORK.cells += 1;
+    // (Down each side first, then across, half a cell in.)
+    const h0 = H[g] + (H[gc] - H[g]) * ty;
+    const h1 = (H[gb] + (H[gd] - H[gb]) * ty - h0) / STEP;
+    const m0 = M[g] + (M[gc] - M[g]) * ty;
+    const m1 = (M[gb] + (M[gd] - M[gb]) * ty - m0) / STEP;
+    const t0 = T[g] + (T[gc] - T[g]) * ty;
+    const t1 = (T[gb] + (T[gd] - T[gb]) * ty - t0) / STEP;
+    const l0 = glowOn ? G[g] + (G[gc] - G[g]) * ty : 0;
+    const l1 = glowOn ? (G[gb] + (G[gd] - G[gb]) * ty - l0) / STEP : 0;
+    let hid = ((h0 + h1 * 0.5) * many) | 0;
+    let dim = ((m0 + m1 * 0.5) * many) | 0;
+    let tone = ((t0 + t1 * 0.5) * ONE) | 0;
+    let glow = ((l0 + l1 * 0.5) * lit) | 0;
+    const hidBy = (h1 * many) | 0;
+    const dimBy = (m1 * many) | 0;
+    const toneBy = (t1 * ONE) | 0;
+    const glowBy = (l1 * lit) | 0;
+    let o = y * w + x0;
+    for (let x = x0; x < x1; x += 1, o += 1, hid += hidBy, dim += dimBy, tone += toneBy, glow += glowBy) {
+      if (split && (y + 0.5 >= lineA + ((lineB - lineA) * (x - x0 + 0.5)) / STEP) !== (k === 1)) continue;
+      if (hid < LEAST_STEP && dim < LEAST_STEP) continue;
+      cells += 1;
       const b = (x & 3) + by;
-      const o = y * w + x;
       const c = pixels[o];
-      const ds = ((dim * STEEPS + BAYER_STEP[b]) | 0) * 768;
+      const ds = ((dim + BAYER_STEP[b]) >> 16) * 768;
       let r = DIM[ds + (c & 255)];
       let gr = DIM[ds + 256 + ((c >>> 8) & 255)];
       let bl = DIM[ds + 512 + ((c >>> 16) & 255)];
-      const glow = la + lb * tx;
-      if (strikes) {
+      if (steep !== null) {
         // The ground by lightning: lit or in shadow, with nothing between.
-        const sa = struck[g] + (struck[gc] - struck[g]) * ty;
-        const hit = sa + ((struck[gb] + (struck[gd] - struck[gb]) * ty - sa) / STEP) * tx;
+        const tx = (x - x0 + 0.5) / STEP;
+        const sa = steep[g] + (steep[gc] - steep[g]) * ty;
+        const hit = sa + (steep[gb] + (steep[gd] - steep[gb]) * ty - sa) * tx;
         if (hit > 0.06) {
-          const part = Math.min(0.26, (((hit * 8 + BAYER_STEP[b]) | 0) / 8) * 0.36);
-          r = (r + ((FLASH.is & 255) - r) * part) | 0;
-          gr = (gr + (((FLASH.is >>> 8) & 255) - gr) * part) | 0;
-          bl = (bl + (((FLASH.is >>> 16) & 255) - bl) * part) | 0;
+          const part = Math.min(0.26, (((hit * 8 + BAYER_STEP[b] / ONE) | 0) / 8) * 0.36);
+          r = (r + ((flash & 255) - r) * part) | 0;
+          gr = (gr + (((flash >>> 8) & 255) - gr) * part) | 0;
+          bl = (bl + (((flash >>> 16) & 255) - bl) * part) | 0;
         }
       }
-      const tone = ta + tb * tx + BAYER_TONE[b];
-      let n = tone < 0 ? 0 : tone >= TONES ? TONES - 1 : tone | 0;
-      if (glow > 0.03) {
-        const lit = glow * (TONES + LIT) + BAYER[b];
-        if (lit > 0) n = Math.min(TONES + LIT - 1, n + (lit | 0));
+      let n = (tone + BAYER_TONE[b]) >> 16;
+      n = n < 0 ? 0 : n >= TONES ? TONES - 1 : n;
+      if (glow > GLOW_LEAST) {
+        const more = (glow + BAYER_LIT[b]) >> 16;
+        if (more > 0) n = n + more < TONES + LIT ? n + more : TONES + LIT - 1;
       }
-      const ink = INK[n];
-      let steps = (hid * STEEPS + BAYER_STEP[b]) | 0;
-      if (steps < 0) steps = 0;
       // (Red and blue at once, then green: sixteenths, `STEEPS`.)
-      const rb = (((r | (bl << 16)) * (STEEPS - steps) + (ink & 0xff00ff) * steps) >>> 4) & 0xff00ff;
-      const green = (gr * (STEEPS - steps) + ((ink >>> 8) & 255) * steps) >>> 4;
-      pixels[o] = (0xff000000 | rb | (green << 8)) >>> 0;
+      const steps = (hid + BAYER_STEP[b]) >> 16;
+      const less = STEEPS - steps;
+      const ink = n * (STEEPS + 1) + steps;
+      pixels[o] = 0xff000000 | ((((r | (bl << 16)) * less + INK_RB[ink]) >>> 4) & 0xff00ff) | (((gr * less + INK_G[ink]) << 4) & 0xff00);
     }
   }
+  WORK.cells += cells;
 }
+const GLOW_LEAST = Math.round(0.03 * (TONES + LIT) * ONE);
 
 type Look = { tall: number; D: number; ux: number; uy: number; uz: number; high: number; under: number; light: number; sun: number };
 
@@ -546,6 +591,10 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   const flash = mix(inkOf(1.8 / day), pixel(198, 210, 218), 0.46);
   FLASH.is = flash;
   for (let n = 0; n < LIT; n += 1) INK[TONES + n] = mix(INK[TONES - 1], flash, (n + 1) / LIT);
+  for (let n = 0; n < TONES + LIT; n += 1) for (let s = 0; s <= STEEPS; s += 1) {
+    INK_RB[n * (STEEPS + 1) + s] = (INK[n] & 0xff00ff) * s;
+    INK_G[n * (STEEPS + 1) + s] = ((INK[n] >>> 8) & 255) * s;
+  }
   for (let s = 0; s <= STEEPS; s += 1) for (let c = 0; c < 3; c += 1) {
     const left = 1 - (s / STEEPS) * (1 - Math.min(1, filter[c] * 1.25)) * (1 - 0.6 * nightly);
     for (let v = 0; v < 256; v += 1) DIM[(s * 3 + c) * 256 + v] = Math.round(v * left);
@@ -695,6 +744,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     dims[k][g] = dim * under;
   };
   const big = 1 / (tall * 0.42);
+  const glowFrom = glowOn ? light * Math.exp(-near * thickness * 0.1) : 0;
   const drift = 0.0011 * gust;
   /** THE SECOND, where there is cloud: its tone, the torn cloud of the decks, the lightning in it. */
   const second = (k: 0 | 1, g: number, nx: number, ny: number, nz: number): void => {
@@ -704,6 +754,8 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     const bb = rise * D;
     const start = goesIn(bb);
     const beside = todo[k][g] === TODO.beside;
+    todo[k][g] = TODO.done;
+    fines[k][g] = 0;
     if (start < 0) {
       glows[k][g] = 0;
       tones[k][g] = 3;
@@ -718,6 +770,8 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     const qy = (oy + ny * lost - inside.blown[1] * drift) * big;
     const qz = (oz + nz * lost - inside.blown[2] * drift) * big;
     const billow = noise(qx, qy, qz) - 0.5 + 0.6 * (noise(qx * 2.6 + 7, qy * 2.6, qz * 2.6) - 0.5) + 0.35 * (noise(qx * 6.1, qy * 6.1 + 3, qz * 6.1) - 0.5);
+    // (How much of its smallest billow, or of a deck's cloud below, there is between one place on the grid and the next.)
+    let fine = lost * wide * big * 2;
     let tone = 3.5 + billow * 4.2 - 2.6 * clamp01(rise * 2) + (from > 0 ? 2.4 * Math.min(1, from / (tall * 1.5)) : 0);
     // THE DECKS, the farthest first: each where the ray meets its height, before the ground.
     for (let n = 0; n < DECKS.length && !beside; n += 1) {
@@ -742,6 +796,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
         if (cos > c.edge) here = Math.max(here, c.worst * standing(c, Math.acos(Math.min(1, cos)), deck.at));
       }
       if (here <= 0.02) continue;
+      fine = Math.max(fine, (t * wide * 3) / size);
       const go = (deck.speed * gust) / size;
       let ax = (px - cx) / size - inside.blown[0] * go;
       let ay = (py - cy) / size - inside.blown[1] * go;
@@ -768,19 +823,40 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     }
     hides[k][g] = Math.min(HIDES, 1 - left) * under;
     tones[k][g] = tone;
+    fines[k][g] = fine;
     let glow = 0;
     if (glowOn) {
       // LIGHTNING FROM INSIDE: the nearer the look passes it the brighter, the cloud between taking its share, its billows showing.
       const toward = Math.max(0, Math.min(last, sx * nx + sy * ny + sz * nz));
-      const miss = Math.hypot(sx - nx * toward, sy - ny * toward, sz - nz * toward) / tall;
-      glow = light * Math.exp(-near * thickness * 0.1) * (0.8 / (1 + miss * miss * 3.2) + 0.12) * (0.75 + 1.5 * billow);
+      const miss = ((sx - nx * toward) ** 2 + (sy - ny * toward) ** 2 + (sz - nz * toward) ** 2) / (tall * tall);
+      glow = glowFrom * (0.8 / (1 + miss * 3.2) + 0.12) * (0.75 + 1.5 * billow);
     }
     glows[k][g] = Math.max(0, glow) * under;
   };
 
+  // THE GRID, twice as wide first; then the places between, read off those about them where the cloud there is soft and they agree, else looked at themselves.
   let seenAny = false;
   todo[0].fill(TODO.none, 0, size);
   todo[1].fill(TODO.none, 0, size);
+  const looked = (i: number, j: number, k: 0 | 1, g: number, far: number, both: boolean): void => {
+    const x = i * STEP;
+    const y = j * STEP;
+    let nx = at[0] + across[0] * x + down[0] * y;
+    let ny = at[1] + across[1] * x + down[1] * y;
+    let nz = at[2] + across[2] * x + down[2] * y;
+    const l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+    nx *= l;
+    ny *= l;
+    nz *= l;
+    if (k === 1 && Number.isNaN(far)) {
+      const bb = eye[0] * nx + eye[1] * ny + eye[2] * nz;
+      far = bb < 0 && bb * bb > cc ? -bb - Math.sqrt(bb * bb - cc) : Math.sqrt(cc);
+      fars[g] = far;
+    }
+    first(k, g, nx, ny, nz, far);
+    if (both && todo[k][g] === TODO.cloud) second(k, g, nx, ny, nz);
+  };
+  // What each place is of: the sky, the land, or both, near the skyline; and how far the land is there.
   for (let i = 0; i < cols; i += 1) {
     const x = i * STEP;
     // (A cell between two columns is read off both: each has what either side of it needs, however steep the skyline.)
@@ -790,23 +866,27 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     for (let j = rows - 1; j >= 0; j -= 1) {
       const y = j * STEP;
       const g = j * cols + i;
-      let nx = at[0] + across[0] * x + down[0] * y;
-      let ny = at[1] + across[1] * x + down[1] * y;
-      let nz = at[2] + across[2] * x + down[2] * y;
-      const l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-      nx *= l;
-      ny *= l;
-      nz *= l;
-      if (y < foot + STEP) first(0, g, nx, ny, nz, Infinity);
+      if (y < foot + STEP) todo[0][g] = TODO.wanted;
       if (y <= line - STEP) continue;
+      todo[1][g] = TODO.wanted;
       // (Up to a step over the skyline too, as far as the land there: its cells are read off it.)
-      let far = groundFar(x, y);
-      if (Number.isNaN(far)) {
-        const bb = eye[0] * nx + eye[1] * ny + eye[2] * nz;
-        far = Number.isNaN(lastFar) || ground === null ? (bb < 0 && bb * bb > cc ? -bb - Math.sqrt(bb * bb - cc) : Math.sqrt(cc)) : lastFar;
-      }
-      lastFar = far;
-      first(1, g, nx, ny, nz, far);
+      const far = groundFar(x, y);
+      if (!Number.isNaN(far)) lastFar = far;
+      fars[g] = ground === null ? NaN : lastFar;
+    }
+  }
+  for (let j = 0; j < rows; j += 2) for (let i = 0; i < cols; i += 2) {
+    const g = j * cols + i;
+    if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, true);
+    if (todo[1][g] === TODO.wanted) looked(i, j, 1, g, fars[g], true);
+  }
+  for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
+    if ((i & 1) === 0 && (j & 1) === 0) continue;
+    const [li, ri] = [i & 1, j & 1];
+    for (let k = 0 as 0 | 1; k < 2; k += 1) {
+      if (todo[k][g] !== TODO.wanted) continue;
+      if (i + li < cols && j + ri < rows && between(k, g, g - li - ri * cols, g + li - ri * cols, g - li + ri * cols, g + li + ri * cols)) continue;
+      looked(i, j, k, g, k === 1 ? fars[g] : Infinity, false);
     }
   }
   // Nothing of any storm in sight: done.
@@ -814,13 +894,15 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   for (let k = 0 as 0 | 1; k < 2; k += 1) {
     const what = todo[k];
     for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
-      if (what[g] !== TODO.cloud) continue;
+      if (what[g] < TODO.cloud) continue;
       for (let dj = j > 0 ? -1 : 0; dj <= (j < rows - 1 ? 1 : 0); dj += 1) for (let di = i > 0 ? -1 : 0; di <= (i < cols - 1 ? 1 : 0); di += 1) if (what[g + dj * cols + di] === TODO.clear) what[g + dj * cols + di] = TODO.beside;
     }
   }
   for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
-    const [sky, land] = [todo[0][g] >= TODO.beside, todo[1][g] >= TODO.beside];
-    if (!sky && !land) continue;
+    const sky = todo[0][g] === TODO.beside || todo[0][g] === TODO.cloud;
+    const land = todo[1][g] === TODO.beside || todo[1][g] === TODO.cloud;
+    const lit = strikes && todo[1][g] >= TODO.beside;
+    if (!sky && !land && !lit) continue;
     const x = i * STEP;
     const y = j * STEP;
     let nx = at[0] + across[0] * x + down[0] * y;
@@ -832,7 +914,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     nz *= l;
     if (sky) second(0, g, nx, ny, nz);
     if (land) second(1, g, nx, ny, nz);
-    if (land && strikes) struck[g] = lightOnGround(view, eye[0] + nx * fars[g], eye[1] + ny * fars[g], eye[2] + nz * fars[g], spark, tall) * light;
+    if (lit) struck[g] = lightOnGround(view, eye[0] + nx * fars[g], eye[1] + ny * fars[g], eye[2] + nz * fars[g], spark, tall) * light;
   }
 
   // THE CELLS, read off the grid: what is behind, dimmed; the storm's ink over it, in steps, so a cell changes only as a step is crossed.

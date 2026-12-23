@@ -2,6 +2,7 @@
  * STORM FAST's flights: the two of `docs/lanes/storm-inside/` (water 40 s, gas 20 s), at the laptop's grid (480 x 270), by the sky's own code, no browser.
  *   node Temp/storm-fast/flight.cjs <water|gas> [--copy tree] [--off]            how long a picture takes, second by second (median; the storm's own part of it)
  *   ... --still <folder>    the picture at eight moments, as raw cells, with a clock that ticks the same every time (so two trees can be laid side by side: stills.cjs), and one every half second in one long file
+ *   ... --again 4,15,22    at those seconds the storm alone, the same picture looked through 150 times over: its own middle time
  *   ... --json <file>       the numbers
  * Compile first: `node -e "require('./Temp/storm-inside/bench.cjs').compile('tree')"`.
  */
@@ -44,6 +45,9 @@ const press = (key) => {
 };
 for (const [steps, key] of F.before) { press(key); for (let n = 0; n < steps; n += 1) { k.run(1); if (n % 6 === 0) k.draw(); } }
 const todo = [...F.at];
+const again = flag('again')?.split(',').map((v) => Math.round(Number(v) * 30)) ?? [];
+let asked = null;
+if (again.length > 0) { const was = I.drawInside; I.drawInside = (...a) => { asked = [a, a[2].slice()]; return was(...a); }; }
 const mid = (l, q = 0.5) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
 const rows = [];
 let row = [];
@@ -55,6 +59,14 @@ for (let n = 0; n < F.seconds * 30; n += 1) {
   const t = real();
   k.draw();
   row.push({ ms: real() - t, ...spent });
+  if (again.includes(n)) {
+    const [args, under] = asked;
+    const inner = [];
+    for (let r = 0; r < Number(flag('times', 150)); r += 1) { args[2].set(under); const from = real(); I.drawInside(...args); inner.push(real() - from); }
+    console.log(`${which} at ${n / 30} s: ${mid(inner).toFixed(2)} ms`, I.WORK ?? '');
+    if (I.WORK) for (const key of Object.keys(I.WORK)) I.WORK[key] = 0;
+    if (n === again.at(-1)) process.exit();
+  }
   if (still) {
     if (want.includes(n)) fs.writeFileSync(path.join(still, `${which}-${(n / 30).toFixed(1).padStart(4, '0')}.cells`), Buffer.from(k.pixels.buffer.slice(0)));
     if (n % 15 === 0) fs.appendFileSync(path.join(still, `${which}.strip`), Buffer.from(k.pixels.buffer.slice(0)));
