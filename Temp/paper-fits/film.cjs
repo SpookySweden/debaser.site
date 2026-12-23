@@ -131,7 +131,15 @@ async function main() {
   const judge = only === null && !has('no-meter');
   const todo = judge && mine.length > 0 ? [...(mine[0] > 0 ? [mine[0] - 2, mine[0] - 1].filter((n) => n >= 0) : []), ...mine] : mine;
   for (const n of todo) {
-    clock = 1030 + n / FPS; const p = poses[n]; const sky = skyOf(p); const { img, PP, DC, KC } = draw(p, sky); if (only !== null) { const { judge: see } = require('./judge.cjs'); const said = see({ img, P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL }); console.log('JUDGE', n, opt('name', ''), JSON.stringify(said)); fs.writeFileSync(path.join(OUT, `judge-${opt('name', 'x')}-${n}.json`), JSON.stringify(said)); } const own1 = mine.includes(n);
+    clock = 1030 + n / FPS; const p = poses[n]; const sky = skyOf(p); const { img, PP, DC, KC } = draw(p, sky); if (only !== null) { const { judge: see } = require('./judge.cjs'); const said = see({ img, P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL }); console.log('JUDGE', n, opt('name', ''), JSON.stringify(said));
+      if (has('prove')) {
+        // The judge's own proof: pictures of this same ground whose marks are known beforehand.
+        const paintBy = (fn) => { const o = Uint32Array.from(img); for (let i = 0; i < o.length; i += 1) if (DC[i] < 1e8 && !Number.isNaN(PP[i * 3])) { const v = Math.max(3, Math.min(250, Math.round(fn(i)))); o[i] = (255 << 24 | v << 16 | v << 8 | v) >>> 0; } return o; };
+        const lean = (i) => { const a = i + 2, b = i - 2, c = i + 2 * W, d = i - 2 * W; if (!(DC[a] < 1e8 && DC[b] < 1e8 && DC[c] < 1e8 && DC[d] < 1e8)) return 0.5; const u = [0, 1, 2].map((k) => PP[a * 3 + k] - PP[b * 3 + k]), v = [0, 1, 2].map((k) => PP[c * 3 + k] - PP[d * 3 + k]); let m = cross(u, v); const l = Math.hypot(...m) || 1; m = m.map((z) => z / l); const s = Math.sign(m[0] * PP[i * 3] + m[1] * PP[i * 3 + 1] + m[2] * PP[i * 3 + 2]) || 1; return Math.max(0, dot(m, sun) * s); };
+        let far = 0; for (let i = 0; i < DC.length; i += 1) if (DC[i] < 1e8 && DC[i] > far) far = DC[i];
+        const tests = { 'one ink all over': () => 120, 'plants only': (i) => 40 + KC[i] * 22, 'single dots at random': (i) => ((Math.imul(i, 2654435761) >>> 9) & 1 ? 60 : 180), 'the true light, paler far off': (i) => (Number.isNaN(PP[i * 3]) ? 100 : 40 + 150 * lean(i) * (1 - 0.35 * DC[i] / far) + 90 * (DC[i] / far)), 'the true light turned about': (i) => 190 - 150 * lean(i) };
+        for (const [name, fn] of Object.entries(tests)) console.log('PROOF', n, name, JSON.stringify(see({ img: paintBy(fn), P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL })));
+      } fs.writeFileSync(path.join(OUT, `judge-${opt('name', 'x')}-${n}.json`), JSON.stringify(said)); } const own1 = mine.includes(n);
     if (own1) jobs.push(sharp(rgb(img, W, H, has('big') ? 4 : 2), { raw: { width: W * (has('big') ? 4 : 2), height: H * (has('big') ? 4 : 2), channels: 3 } }).png({ compressionLevel: 9 }).toFile(path.join(OUT, `${only !== null ? opt('name', 'x') + '-' : 'f'}${String(n).padStart(4, '0')}.png`)));
     if (judge) {
       const f = { n, px: img, P: PP, C: Float64Array.from([p.px, p.py, p.pz, p.rx, p.ry, p.rz, p.dx, p.dy, p.dz, p.fx, p.fy, p.fz]), at: { k: Math.tan(fov), r: H / 2, cx: W / 2, cy: H / 2 }, W, H }; kept.push(f); if (kept.length > 16) kept.shift();

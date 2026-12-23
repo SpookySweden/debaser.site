@@ -32,11 +32,11 @@ const get = (file) => {
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req); return mod.exports;
 };
 const at = (f) => get(path.join(APP, f)); const ST = at('sim.ts'), D = at('def.ts'), KN = at('../knobs.ts'), E = at('../engine.ts'), U = at('universe.ts');
-const W = 480, H = 200; const V = KN.parseValues(D.STARFIELD_PLUS_DEF, {}); const tokens = fs.readFileSync(path.join(APP, '..', '..', '..', 'theme', 'tokens.css'), 'utf8'); const palette = {}; for (const name of E.DYES) { const m = new RegExp(`--dye-${name}:\\s*(#[0-9a-fA-F]{6})`).exec(tokens); const px = m ? E.pixelFromHex(m[1]) : null; if (px !== null) palette[name] = px; }
+const W = 480, H = 200; at('../seeing/layers.ts').SEEING.layer = 'natural'; /* (OMEGA opens in TRUE.) */ const V = KN.parseValues(D.STARFIELD_PLUS_DEF, { colours: 'sky' }); const tokens = fs.readFileSync(path.join(APP, '..', '..', '..', 'theme', 'tokens.css'), 'utf8'); const palette = {}; for (const name of E.DYES) { const m = new RegExp(`--dye-${name}:\\s*(#[0-9a-fA-F]{6})`).exec(tokens); const px = m ? E.pixelFromHex(m[1]) : null; if (px !== null) palette[name] = px; }
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
 function sky(turned) {
   globalThis.TURNED = turned; const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: true, skySound: false } }); const px = new Uint32Array(W * H); ST.goTo(state, S0, V, -1);
-  for (let i = 0; i < 6000 && (i < 1 || state.visit.arrive < 1); i += 1) ST.starfieldplusEngine.step(state, V, env, 1 / 60); Object.assign(state.visit, { zoom: 1, shown: 1, swing: 0 });
+  for (let i = 0; i < 6000 && (i < 1 || state.visit.arrive < 1); i += 1) ST.starfieldplusEngine.step(state, V, env, 1 / 60); Object.assign(state.visit, { zoom: 0.6, shown: 0.6, swing: 0 });
   for (let i = 0; i < 120; i += 1) { ST.starfieldplusEngine.step(state, V, env, 1 / 60); ST.starfieldplusEngine.render(state, V, px, palette, env); }
   const cells = state.systems[S0].planets.map((_, p) => { const q = ST.planetPlace(state, S0, p, { x: 0, y: 0, z: 0 }); const c = U.project(state.camera, q.x, q.y, q.z, W, H, { sx: 0, sy: 0, depth: 0 }); return [Math.round(c.sx), Math.round(c.sy)]; }); return { px, cells };
 }
@@ -48,10 +48,12 @@ function sky(turned) {
   const parts = []; const put = async (px, w, h, scale, crop, x, y) => { let s = sharp(rgb(px, w, h, scale), { raw: { width: w * scale, height: h * scale, channels: 3 } }); if (crop) s = s.extract(crop); parts.push({ input: await s.png().toBuffer(), left: x, top: y }); };
   const label = (text, x, y, size = 34, w = 940) => parts.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="60"><text x="0" y="40" font-family="DejaVu Sans, Arial" font-weight="bold" font-size="${size}" fill="#fff">${text}</text></svg>`), left: x, top: y });
   const skies = [sky(new Map()), sky(turned)];
+  // (And the sky's own dots, as numbers: what one cell of it says.)
+  for (const w of here) for (let side = 0; side < 2; side += 1) { const [x, y] = skies[side].cells[w.p]; const c = skies[side].px[y * W + x]; console.log('dot', side === 0 ? 'before' : 'new', w.kind, c & 255, (c >>> 8) & 255, (c >>> 16) & 255); }
   for (let side = 0; side < 2; side += 1) {
     const X = side * 970 + 5; label(side === 0 ? 'BEFORE' : 'NEW', X, 0); const { px, cells } = skies[side]; await put(px, W, H, 2, null, X, 62);
     // (The worlds of that sky one by one, six times as large: a dot is what he sees from afar.)
-    for (const [n, w] of here.slice(0, 6).entries()) { const [cx, cy] = cells[w.p]; const r = 8, c = new Uint32Array((r * 2) ** 2).fill(0xff000000); for (let b = 0; b < r * 2; b += 1) for (let a = 0; a < r * 2; a += 1) { const x = cx - r + a, y = cy - r + b; if (x >= 0 && y >= 0 && x < W && y < H) c[b * r * 2 + a] = px[y * W + x]; } await put(c, r * 2, r * 2, 9, null, X + n * 160, 480); label(w.kind.toUpperCase(), X + n * 160, 624, 19, 156); }
+    for (const [n, w] of here.slice(0, 6).entries()) { const [cx, cy] = cells[w.p]; const r = 3, c = new Uint32Array((r * 2) ** 2).fill(0xff000000); for (let b = 0; b < r * 2; b += 1) for (let a = 0; a < r * 2; a += 1) { const x = cx - r + a, y = cy - r + b; if (x >= 0 && y >= 0 && x < W && y < H) c[b * r * 2 + a] = px[y * W + x]; } await put(c, r * 2, r * 2, 24, null, X + n * 160, 480); label(w.kind.toUpperCase(), X + n * 160, 624, 19, 156); }
     for (const [n, w] of picks.entries()) { const col = X + (n % 2) * 482, top = 700 + ((n / 2) | 0) * 500; await put(ball(w, side === 0 ? w.dye : w.to), 480, 270, 2, { left: 240, top: 0, width: 480, height: 440 }, col, top + 52); label(`${w.kind === 'temperate' || w.kind === 'ocean' ? 'A LIVING WORLD' : w.kind.toUpperCase()}${w.k === S0 ? '' : ' (another star)'}`, col, top, 26, 470); }
   }
   await sharp({ create: { width: 1940, height: 1710, channels: 3, background: '#000' } }).composite(parts).png().toFile(path.join(OUT, 'green-means-alive.png'));
