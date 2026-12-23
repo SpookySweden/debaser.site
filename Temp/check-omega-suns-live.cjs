@@ -19,6 +19,7 @@
  *      restless and dark at its rim, with no bands; the heavy ones' is smooth.
  *  11. a dying sun's shells, made a little a picture: with time standing, however you turned round one, once you stop it is as it is seen from there; after a jump in time what is shown
  *      is that time's at once; and no picture makes the whole of one.
+ *  12. paused is paused: from the first picture its clock stands in, a quiet sun and a swollen one are the same picture to the last cell; and one come to while paused still gets its skin.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-suns-live.cjs [--plants]
  */
@@ -31,6 +32,7 @@ const BOOK = 'cyclical/book.ts';
 const ENDS = 'starfieldplus/draw-ends.ts';
 const QUIET = 'starfieldplus/quiet.ts';
 const SHELL = 'starfieldplus/shellnear.ts';
+const GIANT = 'starfieldplus/giant.ts';
 const PLANTS = {
   'every-sun-a-little-different': ['1', NOW, 'if (left >= swells) return out;', 'if (left >= swells) return Object.assign(out, { size: 1 + 0.01 * out.age });'],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
@@ -69,6 +71,8 @@ const PLANTS = {
   'an-old-side-of-it': ['11', SHELL, ' || of.made !== view.made', ''],
   'as-it-was-then': ['11', SHELL, 'if (much > 0.6 || (lit > 0.35 &&', 'if (much > 9 || (lit > 9 &&'],
   'all-at-once': ['11', SHELL, 'skins: 15, view: 24, sum: 14', 'skins: 900, view: 900, sum: 900'],
+  'boils-on-while-paused': ['12', GIANT, ' || (skin.made > 1 && skin.beat === clock)', ''],
+  'grain-goes-on-while-paused': ['12', QUIET, ' || (skin.made > 1 && skin.beat === clock)', ''],
   'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', '(sky.sb.how[k] === DWARF || SUNS_LIVE.on)', '(sky.sb.how[k] === DWARF)'],
 };
 if (process.argv.includes('--plants')) {
@@ -434,5 +438,28 @@ if (on('11')) {
   let took = 0;
   while (took < 400 && !Sh.shellMade(5)) { Sh.shellsMayBeMade(); Sh.shellSoon(5, form, ways(0)); took += 1; }
   ok(took > 24 && took < 120, `11: one is made over many pictures, ahead of its time (${took})`);
+}
+if (on('12')) {
+  const [Q, G] = [K.at('starfieldplus/quiet'), K.at('starfieldplus/giant')], W = 160, inks = Uint32Array.from({ length: 12 }, (_, n) => (0xff000000 | (n * 20 + 10) * 0x010101) >>> 0);
+  const draws = {
+    'a quiet sun': (seed, clock) => { const px = new Uint32Array(W * W); Q.drawQuiet(px, W, W, W / 2, W / 2, 60, 8, { ...Q.quietLook(seed, 1), often: 1 }, inks, clock, 1); return px; },
+    'a swollen one': (seed, clock) => { const px = new Uint32Array(W * W); G.drawGiant(px, W, W, W / 2, W / 2, 60, { seed, cells: 20, uneven: 0.2, dust: 0, toward: 0, drawn: 0 }, inks, clock, clock * 0.02, 1); return px; },
+  };
+  const apart = (p, q) => p.reduce((n, c, i) => n + (c === q[i] ? 0 : 1), 0);
+  for (const [say, draw] of Object.entries(draws)) for (const ran of [97, 110, 123]) {
+    let clock = 50;
+    for (let k = 0; k < ran; k += 1) draw(300 + ran, (clock += 1 / 60));
+    const paused = draw(300 + ran, clock);
+    let most = 0;
+    for (let k = 0; k < 100; k += 1) most = Math.max(most, apart(paused, draw(300 + ran, clock)));
+    ok(most === 0, `12: ${say}, paused, stands from the first picture (${most} cells change)`);
+    let next = 0;
+    for (let k = 0; k < 60; k += 1) next = apart(paused, draw(300 + ran, (clock += 1 / 60)));
+    ok(next > 100, `12: ${say} goes on when time does (${next})`);
+    const come = draw(900 + ran, 80);
+    let after = come;
+    for (let k = 0; k < 120; k += 1) after = draw(900 + ran, 80);
+    ok(apart(come, after) > 100, `12: ${say} come to while paused still gets its skin (${apart(come, after)})`);
+  }
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);

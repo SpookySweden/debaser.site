@@ -3,7 +3,7 @@ import { getSupabaseBrowserClient } from '../supabase/client';
 import { HISTORY_DATA_SOURCE } from '../history/repository';
 import { keepMockLater, readMockLater, readMockRules } from '../history/visits/repository';
 import type { SiteRule } from '../history/visits/types';
-import { fit, isForgotten, namedIn, newestFirst, savedInto, takenFrom, thingsOf, type LaterKind, type LaterThing, type SavedAs, type Words } from './later';
+import { doneIn, fit, isForgotten, namedIn, newestFirst, notDoneIn, savedInto, takenFrom, thingsOf, type LaterKind, type LaterThing, type SavedAs, type Words } from './later';
 
 /**
  * Where WATCH LATER is kept (SPEC-bring-your-history.md, step 2): the account's `watch_later` table (migration 20261217161318; the
@@ -18,6 +18,10 @@ export type LaterRepository = {
   take(person: string, address: string): Promise<void>;
   /** What YouTube calls a brought-in video, or that it is gone. */
   name(person: string, address: string, words: Words): Promise<void>;
+  /** Watched to nine tenths or its end (or marked by hand): the line moves to the DONE part and is kept 30 days. A line already DONE keeps its first date. */
+  done(person: string, address: string, at: number): Promise<void>;
+  /** Back on the list, to watch again. */
+  notDone(person: string, address: string): Promise<void>;
 };
 
 const mock: LaterRepository = {
@@ -35,11 +39,17 @@ const mock: LaterRepository = {
   async name(_person, address, words) {
     keepMockLater(namedIn(readMockLater(), address, words));
   },
+  async done(_person, address, at) {
+    keepMockLater(doneIn(readMockLater(), address, at));
+  },
+  async notDone(_person, address) {
+    keepMockLater(notDoneIn(readMockLater(), address));
+  },
 };
 
 /** Rows asked for in one request (the server's own cap is a thousand). */
 const PAGE = 1000;
-const COLUMNS = 'address, source, kind, title, maker, picture, length_seconds, added_at, gone_at';
+const COLUMNS = 'address, source, kind, title, maker, picture, length_seconds, added_at, done_at, gone_at';
 
 function toThing(row: Record<string, unknown>): LaterThing {
   return {
@@ -52,6 +62,7 @@ function toThing(row: Record<string, unknown>): LaterThing {
     seconds: typeof row.length_seconds === 'number' ? row.length_seconds : null,
     addedAt: Date.parse(String(row.added_at)),
     gone: row.gone_at !== null && row.gone_at !== undefined,
+    doneAt: typeof row.done_at === 'string' ? Date.parse(row.done_at) : null,
   };
 }
 
@@ -97,6 +108,15 @@ function account(client: SupabaseClient): LaterRepository {
     async name(person, address, words) {
       const change = words === 'gone' ? { gone_at: new Date().toISOString() } : { title: words.title.slice(0, 300), maker: words.maker.slice(0, 100) };
       const { error } = await client.from('watch_later').update(change).eq('person', person).eq('address', address).is('removed_at', null);
+      if (error !== null) throw new Error('could not keep');
+    },
+    async done(person, address, at) {
+      // Only a line still to watch: the first time it was watched stays its date. A line that is not on the list matches nothing.
+      const { error } = await client.from('watch_later').update({ done_at: new Date(at).toISOString() }).eq('person', person).eq('address', address).is('removed_at', null).is('done_at', null);
+      if (error !== null) throw new Error('could not keep');
+    },
+    async notDone(person, address) {
+      const { error } = await client.from('watch_later').update({ done_at: null }).eq('person', person).eq('address', address).is('removed_at', null);
       if (error !== null) throw new Error('could not keep');
     },
   };
