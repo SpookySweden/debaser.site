@@ -81,7 +81,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
       }
     }
     // (GROWN.dunes: the bare ground between dunes is the dry ground's own ink, darker, and the tints between lie between.)
-    for (const [b, dark] of [[BIOME.BARE, 0.68], [BIOME.THIN_SAND, 0.79], [BIOME.HALF_SAND, 0.9], [BIOME.SALT_SAND, 1]] as const)
+    for (const [b, dark] of [[BIOME.BARE, 0.82], [BIOME.THIN_SAND, 0.88], [BIOME.HALF_SAND, 0.94], [BIOME.SALT_SAND, 1], [BIOME.LOOSE_SAND, 1]] as const)
       for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) out[(b + half) * TONES + n] = shade(out[(BIOME.DUNES + half) * TONES + n], dark);
     if (hue.look === 'graded') take(BIOME.ROCK + BIOMES, BIOME.ROCK);
     // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.

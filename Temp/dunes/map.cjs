@@ -1,7 +1,7 @@
 // The law from straight above, without the globe: today beside the law, wide and near, for one place a row. node Temp/dunes/map.cjs out.png [half,half]
 const B = require('./lib.cjs'); const L = B.load(); const { N, D, T } = L; const sharp = require('sharp'); const M = 420;
 const halves = (process.argv[3] ?? '0.05,0.012').split(',').map(Number);
-const INK = { [T.BIOME.HOT_DESERT]: [232, 194, 130], [T.BIOME.DUNES]: [232, 194, 130], [T.BIOME.HALF_SAND]: [210, 170, 118], [T.BIOME.THIN_SAND]: [186, 146, 106], [T.BIOME.BARE]: [160, 122, 92] };
+const INK = { [T.BIOME.HOT_DESERT]: [232, 194, 130], [T.BIOME.DUNES]: [232, 194, 130], [T.BIOME.LOOSE_SAND]: [232, 194, 130], [T.BIOME.HALF_SAND]: [220, 182, 124], [T.BIOME.THIN_SAND]: [206, 168, 118], [T.BIOME.BARE]: [192, 154, 110] };
 function pick() { const out = {}; for (const w of [...B.worldsOf(L, 'desert', 5), ...B.worldsOf(L, 'eye', 2)]) for (const q of B.spread(L, 2500)) { const s = B.sandAt(L, w, q); if (s < 0.95 || Math.abs(q[1]) > 0.8) continue; const W = B.windWay(L, w, q); const name = w.kind === 'eye' ? 'eye' : W.dir < -0.99 && Math.abs(q[1]) < 0.35 ? 'west' : W.dir > 0.99 ? 'east' : Math.abs(W.dir) < 0.2 ? 'edge' : null; if (name === null) continue; const near = [0, 1, 2, 3, 4, 5].map((k) => { const a = k; return B.sandAt(L, w, B.fine(q.map((v, i) => v + 0.04 * (W.along[i] * Math.cos(a) + W.across[i] * Math.sin(a))))); }); const mark = Math.min(...near); if (mark > (out[name]?.mark ?? 0)) out[name] = { w, q, mark }; } return out; }
 module.exports = { pick };
 if (require.main === module) (async () => {

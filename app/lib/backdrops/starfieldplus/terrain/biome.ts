@@ -59,8 +59,10 @@ export const BIOME = {
   THIN_SAND: 28,
   HALF_SAND: 29,
   SALT_SAND: 30,
+  // (...and the sand of the dunes itself: DUNES' ink, but loose, so no rock wall is drawn on its steep sides.)
+  LOOSE_SAND: 31,
 } as const;
-export const BIOMES = 31;
+export const BIOMES = 32;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 

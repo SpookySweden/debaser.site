@@ -18,7 +18,7 @@
  * Nothing here draws from a world's own dice, and nothing is there or not there by a last digit: every "whether" is a height going to nothing.
  */
 import { BIOME, BIOME_FOOTPRINT, CLIMATE, beltWind, beltsOf, climateAt, slopeOfOut, type Biome } from '../biome';
-import { DRAA_F, DRAA_TALL, DUNE, DUNE_BEND, DUNE_CLEAR, DUNE_F, DUNE_TALL, sandOf } from '../dunes';
+import { DRAA_F, DRAA_TALL, DUNE, DUNE_BEND, DUNE_CLEAR, DUNE_TALL, sandOf } from '../dunes';
 import { isEyed } from '../eye';
 import { BRUSH_ROCK, RAW } from '../finish';
 import { GRAD, hash32, snoise } from '../noise';
@@ -35,6 +35,8 @@ const smoothSlope = (a: number, b: number, x: number): number => {
 };
 /** Whole up to 1, gone from 2 (as `planet.ts` has it for its waves). */
 const fade = (k: number): number => (k <= 1 ? 1 : k >= 2 ? 0 : 2 - k);
+/** The same over two doublings: what one sees coming up out of its own tint. */
+const grow = (k: number): number => (k <= 1 ? 1 : k >= 4 ? 0 : (4 - k) / 3);
 
 /* ------------------------------------------------------------------ the wind */
 
@@ -87,6 +89,14 @@ export function windAt(w: World, x: number, y: number, z: number): void {
   WIND[10] = 1 / out;
   WIND[11] = 0;
 }
+/** Which way it blows at a latitude, by itself. */
+function windOf(w: World, lat: number): number {
+  const belts = beltsOf(w.spin);
+  const t = (Math.abs(lat) * 2 * belts) / Math.PI;
+  const edge = Math.floor(t + 0.5);
+  if (edge <= 0 || edge >= belts) return beltWind(Math.min(belts - 1, Math.floor(t)));
+  return beltWind(edge - 1) + (beltWind(edge) - beltWind(edge - 1)) * smooth(-PASSING, PASSING, t - edge);
+}
 /** The sand seas end toward a pole, where the waves crowd (`../dunes.ts` has the same). An EYE world has no poles, but its rings end before its noon. */
 const polar = (x: number, y: number, z: number, eyed: boolean): number => smooth(0.25, 0.5, Math.sqrt(eyed ? y * y + z * z : x * x + z * z));
 
@@ -95,35 +105,120 @@ const polar = (x: number, y: number, z: number, eyed: boolean): number => smooth
 /** The sand's own unevenness, three waves: how many to a radian, how much of each. */
 const SEAS = DRAA_F / 90;
 const WAVES = [[1, 1, 0], [2.9, 0.3, 17], [7.3, 0.14, 41]] as const;
+/** Seas and the gaps in them are drawn out along the wind: so much slower along it, so much quicker across. */
+const ALONG = 0.6;
+const ACROSS = 1.6;
 /** A wave of it is drawn whole while it is this many samples long, and is gone at half that. */
 const SEA_SAMPLES = 4;
 /** Its slope (after `heaped` asked for one). */
 const HEAP = new Float64Array(3);
-/** How much of a place's sand (`sandOf`) has stayed there, 0 to 1, seen `fp` fine. */
-function heaped(w: World, x: number, y: number, z: number, fp: number, slope: boolean): number {
-  let sum = 0;
-  let gx = 0;
-  let gy = 0;
-  let gz = 0;
+/** How much of a place's sand (`sandOf`) has stayed there, 0 to 1, seen `fp` fine: by chance, and by the lie of the land (`gathered`). The place's `windAt` is still in WIND. */
+function heaped(w: World, x: number, y: number, z: number, fp: number, slope: boolean, eyed: boolean): number {
+  gathered(w, eyed);
+  let sum = GATHER[0];
+  let along = GATHER[1];
+  let across = GATHER[2];
+  const out = WIND[5];
+  // (Round a noon a radian of the way round is taken as long everywhere: the gaps run out from it like spokes.)
+  const px = x;
+  const py = eyed ? (0.7 * y) / out : y;
+  const pz = eyed ? (0.7 * z) / out : z;
+  const fx = ALONG;
+  const fy = ACROSS;
+  const fz = eyed ? ACROSS : ALONG;
   for (let n = 0; n < 3; n += 1) {
     const f = SEAS * WAVES[n][0];
     const k = WAVES[n][1] * fade(f * fp * SEA_SAMPLES);
     if (k <= 0) break;
     const o = WAVES[n][2];
-    sum += k * snoise(w.ridgeNoise, x * f - 412.5 + o, y * f + 126.9, z * f + 317.3 - o, slope);
+    sum += k * snoise(w.ridgeNoise, px * f * fx - 412.5 + o, py * f * fy + 126.9, pz * f * fz + 317.3 - o, slope);
     if (slope) {
-      gx += k * f * GRAD[0];
-      gy += k * f * GRAD[1];
-      gz += k * f * GRAD[2];
+      const gx = k * f * fx * GRAD[0];
+      const gy = k * f * fy * GRAD[1];
+      const gz = k * f * fz * GRAD[2];
+      if (eyed) {
+        along += gx * out;
+        across += gz * py - gy * pz;
+      } else {
+        along += gz * x - gx * z;
+        across += gy * WIND[4] - ((gx * x + gz * z) * y) / WIND[4];
+      }
     }
   }
   if (slope) {
     const d = smoothSlope(-0.5, 0.5, sum);
-    HEAP[0] = d * gx;
-    HEAP[1] = d * gy;
-    HEAP[2] = d * gz;
+    for (let n = 0; n < 3; n += 1) HEAP[n] = d * (along * WIND[6 + n] + across * WIND[9 + n]);
   }
   return smooth(-0.5, 0.5, sum);
+}
+
+/**
+ * THE LIE OF THE LAND: sand gathers in hollows and in the lee of heights, and is swept off rises. Asked at the corners of a wide net laid along the wind (a corner
+ * is some five great ridges from the next), from the world's own broad heights, and passed over smoothly between them; so a tile asks for a corner or two.
+ */
+const CORNERS = 300;
+const EYE_CORNERS = 240;
+const APART = TAU / CORNERS;
+/** The fineness the heights are read at, what a height of 1 lower than its surroundings and what 1 in the lee of a height count, and the most both can do. */
+const BROAD = 0.012;
+const HOLLOW = 22;
+const LEE = 8;
+const GATHERS = 0.55;
+/** What `gathered` found: how much more sand, and how that changes along the wind's line and across it (a radian of WIND's). */
+const GATHER = new Float64Array(3);
+const HELD = 4096;
+const highKeys = new Int32Array(HELD);
+const highs = new Float64Array(HELD);
+const landKeys = new Int32Array(HELD);
+const lands = new Float64Array(HELD);
+/** The broad height at a corner. */
+function highAt(w: World, i: number, j: number, eyed: boolean): number {
+  const c = ((i % CORNERS) + CORNERS) % CORNERS;
+  const d = eyed ? ((j % EYE_CORNERS) + EYE_CORNERS) % EYE_CORNERS : j + 100;
+  const slot = ((d & 63) << 6) | (c & 63);
+  const key = d * CORNERS + c + 1;
+  if (highKeys[slot] === key) return highs[slot];
+  highKeys[slot] = key;
+  placeOf(c * APART, eyed ? (d * TAU) / EYE_CORNERS : j * APART, eyed);
+  const h = readThere(w, PLACE[0], PLACE[1], PLACE[2], false);
+  return (highs[slot] = h > 0 ? h : 0);
+}
+/** How the land at a corner lies for sand, -GATHERS to GATHERS. */
+function landAt(w: World, i: number, j: number, eyed: boolean): number {
+  const c = ((i % CORNERS) + CORNERS) % CORNERS;
+  const d = eyed ? ((j % EYE_CORNERS) + EYE_CORNERS) % EYE_CORNERS : j + 100;
+  const slot = ((d & 63) << 6) | (c & 63);
+  const key = d * CORNERS + c + 1;
+  if (landKeys[slot] === key) return lands[slot];
+  landKeys[slot] = key;
+  const own = highAt(w, i, j, eyed);
+  const before = highAt(w, i - 2, j, eyed);
+  const after = highAt(w, i + 2, j, eyed);
+  const hollow = (before + after + highAt(w, i, j - 2, eyed) + highAt(w, i, j + 2, eyed)) / 4 - own;
+  const dir = eyed ? -1 : windOf(w, j * APART);
+  const lee = Math.max(0, ((1 + dir) / 2) * before + ((1 - dir) / 2) * after - own);
+  const much = HOLLOW * hollow + LEE * lee;
+  return (lands[slot] = (GATHERS * much) / (1 + Math.abs(much)));
+}
+function gathered(w: World, eyed: boolean): void {
+  const wide = eyed ? TAU / EYE_CORNERS : APART;
+  const a = WIND[0] / APART;
+  const b = WIND[1] / wide;
+  const i = Math.floor(a);
+  const j = Math.floor(b);
+  const p = a - i;
+  const q = b - j;
+  const s = p * p * (3 - 2 * p);
+  const t = q * q * (3 - 2 * q);
+  const g00 = landAt(w, i, j, eyed);
+  const g10 = landAt(w, i + 1, j, eyed);
+  const g01 = landAt(w, i, j + 1, eyed);
+  const g11 = landAt(w, i + 1, j + 1, eyed);
+  const low = g00 + (g10 - g00) * s;
+  const high = g01 + (g11 - g01) * s;
+  GATHER[0] = low + (high - low) * t;
+  GATHER[1] = ((6 * p * (1 - p)) / APART) * ((g10 - g00) * (1 - t) + (g11 - g01) * t);
+  GATHER[2] = ((6 * q * (1 - q)) / wide) * (high - low);
 }
 
 /** From how much sand there are ridges, and from how much they are whole; the horned dunes end a little over where the ridges are whole. */
@@ -137,9 +232,13 @@ const HORNS_GONE = 0.8;
 /** How far the slow bend moves a great crest, in waves. (Today's whole wave folds one crest in nine back over itself, and a folded ridge has its steep side up the wind.) */
 const BEND = 0.4;
 /** The small ridges go with the great ones, and a little their own way: half of what they had. */
-const OWN_BEND = 0.25;
-/** The small ones show once their steep side is about six samples wide: at three, as the great ones have it, the farthest drew as rows of dots. */
-const SMALL_CLEAR = DUNE_CLEAR * 2.2;
+const OWN_BEND = 0.2;
+/** They are few, three to a great one, low enough that their steep sides are a half tone and never a black line, and lie on its long side only: its crest and its shade stay one clean curve. */
+const SMALL_F = DRAA_F * 3;
+const SMALL_TALL = DUNE_TALL * 0.55;
+/** The small ones are whole once their steep side is about five samples wide, the great ones at four and over: at three, as today's have it, the farthest drew as rows of dots. */
+const SMALL_CLEAR = DUNE_CLEAR * 1.6;
+const GREAT_CLEAR = DUNE_CLEAR * 1.4;
 /** One wave's side view, `s` 0 to 1 along it, up to its crest at `a` and down after it: into SIDE its height, its slope in `s` and in `a`. */
 const SIDE = new Float64Array(3);
 function side(s: number, a: number): void {
@@ -188,31 +287,46 @@ const sine = (a: number): number => {
 };
 const turn = (a: number): number => a - TAU * Math.floor((a + Math.PI) / TAU);
 
+/** The place `u` along the wind's line and `v` across it, on the unit sphere: into PLACE. */
+const PLACE = new Float64Array(3);
+function placeOf(u: number, v: number, eyed: boolean): void {
+  const cu = sine(turn(u + Math.PI / 2));
+  const su = sine(turn(u));
+  const cv = sine(turn(v + Math.PI / 2));
+  const sv = sine(turn(v));
+  PLACE[0] = eyed ? -cu : cv * cu;
+  PLACE[1] = eyed ? su * cv : sv;
+  PLACE[2] = eyed ? su * sv : cv * su;
+}
+
 const KEEP = new Float64Array(OUT.length + 6);
-/** `sandOf` a place that is not the one being baked (what that one's reading left behind is put back). */
-function sandThere(w: World, x: number, y: number, z: number): number {
+/** `sandOf` a place that is not the one being baked, or its broad height (what that one's reading left behind is put back). */
+function readThere(w: World, x: number, y: number, z: number, asSand: boolean): number {
   const n = OUT.length;
   KEEP.set(OUT);
   KEEP.set(RAW, n);
   KEEP[n + 3] = BRUSH_ROCK[0];
   KEEP[n + 4] = CLIMATE[0];
   KEEP[n + 5] = CLIMATE[1];
-  const h = sample(w, x, y, z, BIOME_FOOTPRINT, true);
-  const slope = slopeOfOut() * (w.eight ? 3 : 1);
-  climateAt(w, x, y, z, h);
-  const sand = sandOf(w, h, slope);
+  let found = sample(w, x, y, z, asSand ? BIOME_FOOTPRINT : BROAD, asSand);
+  if (asSand) {
+    const slope = slopeOfOut() * (w.eight ? 3 : 1);
+    climateAt(w, x, y, z, found);
+    found = sandOf(w, found, slope);
+  }
   for (let k = 0; k < n; k += 1) OUT[k] = KEEP[k];
   for (let k = 0; k < 3; k += 1) RAW[k] = KEEP[n + k];
   BRUSH_ROCK[0] = KEEP[n + 3];
   CLIMATE[0] = KEEP[n + 4];
   CLIMATE[1] = KEEP[n + 5];
-  return sand;
+  return found;
 }
 
 /** How likely a cell with this much sand has a dune, and how large that is (of a cell), before chance has added its own. */
 const likely = (s: number): number => 1.1 * smooth(0.04, 0.4, s) * (1 - smooth(HORNS_END, HORNS_GONE, s));
 const sizeBy = (s: number): number => LEAST + BY_SAND * smooth(0.05, 0.6, s);
 
+const MINE = new Float64Array(12);
 /** The dune of a cell by itself: `along` counted on past a whole turn, `row` as it is. Where in `cells` it is. */
 function cellAt(w: World, along: number, row: number, eyed: boolean): number {
   const i = ((along % CELLS) + CELLS) % CELLS;
@@ -227,40 +341,33 @@ function cellAt(w: World, along: number, row: number, eyed: boolean): number {
   const wide = eyed ? TAU / EYE_ROWS : CELL;
   const u = (i - 0.5 * (j & 1) + 0.12 + 0.76 * roll(1)) * CELL;
   const v = ((eyed ? j : row) + 0.12 + 0.76 * roll(2)) * wide;
-  let x: number;
-  let y: number;
-  let z: number;
-  const cu = sine(turn(u + Math.PI / 2));
-  const su = sine(turn(u));
-  const cv = sine(turn(v + Math.PI / 2));
-  const sv = sine(turn(v));
-  if (eyed) {
-    x = -cu;
-    y = su * cv;
-    z = su * sv;
-  } else {
-    x = cv * cu;
-    y = sv;
-    z = cv * su;
-  }
+  placeOf(u, v, eyed);
+  const x = PLACE[0];
+  const y = PLACE[1];
+  const z = PLACE[2];
   cells[at] = u;
   cells[at + 1] = v;
   cells[at + 3] = 0;
   cells[at + 9] = -1;
   const far = Math.abs(eyed ? u - Math.PI / 2 : v);
   if (far > 1.3) return at;
-  const s0 = heaped(w, x, y, z, 0, false);
-  if (likely(s0) <= 0 && s0 < 0.1) return at;
-  const s = s0 * polar(x, y, z, eyed) * sandThere(w, x, y, z);
+  // (The place that asked still needs its own wind.)
+  MINE.set(WIND);
   windAt(w, x, y, z);
-  const one = Math.abs(WIND[2]);
-  const there = Math.min(1, Math.max(0, (likely(s) - roll(3)) / 0.12)) * smooth(0.6, 0.85, one);
-  cells[at + 2] = Math.min(CELL * WIND[4], wide * WIND[5]) * (sizeBy(s) + BY_CHANCE * roll(4)) * (0.8 + 0.2 * there);
+  const s0 = heaped(w, x, y, z, 0, false, eyed);
+  const across = WIND[5];
+  const alongs = WIND[4];
+  const blows = WIND[2];
+  WIND.set(MINE);
+  if (likely(s0) <= 0 && s0 < 0.1) return at;
+  const s = s0 * polar(x, y, z, eyed) * readThere(w, x, y, z, true);
+  const there = Math.min(1, Math.max(0, (likely(s) - roll(3)) / 0.12)) * smooth(0.6, 0.85, Math.abs(blows));
+  cells[at + 2] = Math.min(CELL * alongs, wide * across) * (sizeBy(s) + BY_CHANCE * roll(4)) * (0.8 + 0.2 * there);
   cells[at + 3] = there;
   cells[at + 4] = 0.25 * (roll(5) - 0.5);
-  cells[at + 5] = WIND[2] > 0 ? 1 : -1;
-  cells[at + 6] = WIND[4];
-  cells[at + 7] = WIND[5];
+  cells[at + 5] = blows > 0 ? 1 : -1;
+  cells[at + 6] = alongs;
+  cells[at + 7] = across;
   cells[at + 8] = roll(6);
   return at;
 }
@@ -298,6 +405,18 @@ const hornCover = (s: number): number => {
   return Math.max(0, Math.min(1, likely(s)) - 0.06) * size * size * HORN_AREA;
 };
 const HORN_AREA = 1.5;
+/** Between a sea and bare ground lies a thin sheet that lets the ground through, from this much sand and whole from this, and at the most this much of the ground's tone. */
+const SHEET_FROM = 0.2;
+const SHEET_FULL = 0.5;
+const SHEET = 0.62;
+/** It reaches so far down the wind from where the sand is (radians), and draws back as far up it. */
+const TRAIL = 0.014;
+const TRAIL_MOST = 0.16;
+/** Bare ground is scoured in broad pale streaks along the wind: how many to a radian across it, how slow along it, how much paler. */
+const STREAKS = 260;
+const STREAK_LONG = 0.12;
+const STREAK = 0.16;
+const STREAK_SAMPLES = 6;
 /** Evenly spread, what `heaped` is over a world: the mean of a sea too small to be seen is taken over these. */
 const HEAPS = [0.02, 0.12, 0.27, 0.43, 0.58, 0.74, 0.89, 0.985] as const;
 
@@ -314,6 +433,8 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
     ofSpin = w.spin;
     ofLocked = w.locked;
     keys.fill(0);
+    highKeys.fill(0);
+    landKeys.fill(0);
   }
   const eyed = isEyed(w);
   // From so high that the seas themselves are too small: the mean of them all.
@@ -323,27 +444,39 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
   if (seen < 1) {
     for (const heap of HEAPS) {
       const s = sand * ends * heap;
-      mean += Math.max(seaCover(smooth(RIDGES_FROM, RIDGES_FULL, s), 0.5), hornCover(s)) / HEAPS.length;
+      const sheet = SHEET * smooth(SHEET_FROM, SHEET_FULL, s);
+      mean += Math.max(seaCover(smooth(RIDGES_FROM, RIDGES_FULL, s), 0.5), sheet + (1 - sheet) * hornCover(s)) / HEAPS.length;
     }
     if (seen <= 0) {
       COVER[0] = mean;
       return;
     }
   }
-  const s = sand * ends * heaped(w, x, y, z, fp, true);
+  windAt(w, x, y, z);
+  const s = sand * ends * heaped(w, x, y, z, fp, true, eyed);
   const sx = sand * ends * HEAP[0];
   const sy = sand * ends * HEAP[1];
   const sz = sand * ends * HEAP[2];
-  windAt(w, x, y, z);
   const u = WIND[0];
   const v = WIND[1];
   const along = WIND[4];
   const across = WIND[5];
   const much = smooth(RIDGES_FROM, RIDGES_FULL, s);
-  let cover = 0;
+  // (Down the wind from much sand there is a little more of the thin sheet, up the wind a little less: by the sand's own slope along the wind.)
+  const downwind = ((sx * WIND[6] + sy * WIND[7] + sz * WIND[8]) * along * WIND[2] * TRAIL);
+  const sheet = SHEET * smooth(SHEET_FROM, SHEET_FULL, s - Math.min(TRAIL_MOST, Math.max(-TRAIL_MOST, downwind)) * smooth(0, 0.1, s));
+  let cover = sheet;
+  if (sheet < 0.4) {
+    const k = fade(STREAKS * fp * STREAK_SAMPLES);
+    if (k > 0) {
+      const low = STREAKS * STREAK_LONG;
+      const n = eyed ? snoise(w.hillNoise, x * low + 9.1, (0.7 * y * STREAKS) / across, (0.7 * z * STREAKS) / across) : snoise(w.hillNoise, x * low + 9.1, y * STREAKS, z * low - 3.3);
+      cover += STREAK * k * smooth(0.1, 0.7, n);
+    }
+  }
   if (much > 0) {
-    const great = fade(((DRAA_F * 3) / (TAU * along)) * DUNE_CLEAR * fp);
-    const small = fade(((DUNE_F * 3) / (TAU * along)) * SMALL_CLEAR * fp);
+    const great = grow(((DRAA_F * 3) / (TAU * along)) * GREAT_CLEAR * fp);
+    const small = fade(((SMALL_F * 3) / (TAU * along)) * SMALL_CLEAR * fp);
     let p = 0.5;
     if (great > 0) {
       const a = 0.5 + 0.25 * WIND[2];
@@ -364,17 +497,30 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
       let hy = k * (f * WIND[7] + gy);
       let hz = k * (f * WIND[8] + gz);
       if (small > 0) {
-        const fo = DUNE_F / DUNE_BEND;
-        const f5 = DUNE_F / DRAA_F;
+        // How much of them the place has: most halfway up the long side, none on the steep one, both sides alike where the winds meet.
+        const s0 = at - Math.floor(at);
+        const up = s0 < a;
+        const t = up ? s0 / a : (1 - s0) / (1 - a);
+        const wide = up ? a : 1 - a;
+        const share = 2 * wide - 0.5;
+        const hump = 4 * t * (1 - t);
+        const lean = 4 * (1 - 2 * t);
+        const on = share * hump;
+        const onS = ((up ? 1 : -1) * share * lean) / wide;
+        const onA = (up ? 1 : -1) * (2 * hump - (share * lean * t) / wide);
+        const fo = SMALL_F / DUNE_BEND;
+        const times = SMALL_F / DRAA_F;
         const own = OWN_BEND * snoise(w.warpNoise, x * fo - 911.7, y * fo + 911.7, z * fo - 638.2, true);
-        const at5 = f5 * at + own;
-        side(at5 - Math.floor(at5), a);
-        h += DUNE_TALL * small * SIDE[0];
-        k = DUNE_TALL * small * SIDE[1];
-        ka += DUNE_TALL * small * SIDE[2];
-        hx += k * (f5 * (f * WIND[6] + gx) + OWN_BEND * fo * GRAD[0]);
-        hy += k * (f5 * (f * WIND[7] + gy) + OWN_BEND * fo * GRAD[1]);
-        hz += k * (f5 * (f * WIND[8] + gz) + OWN_BEND * fo * GRAD[2]);
+        const atS = times * at + own;
+        side(atS - Math.floor(atS), a);
+        const tall = SMALL_TALL * small;
+        h += tall * on * SIDE[0];
+        k = tall * (on * SIDE[1] * times + onS * SIDE[0]);
+        ka += tall * (on * SIDE[2] + onA * SIDE[0]);
+        const kOwn = tall * on * SIDE[1] * OWN_BEND * fo;
+        hx += k * (f * WIND[6] + gx) + kOwn * GRAD[0];
+        hy += k * (f * WIND[7] + gy) + kOwn * GRAD[1];
+        hz += k * (f * WIND[8] + gz) + kOwn * GRAD[2];
       }
       const dm = smoothSlope(RIDGES_FROM, RIDGES_FULL, s);
       DUNE[0] = much * h;
@@ -383,14 +529,14 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
       DUNE[3] = much * (hz + ka * aAcross * WIND[11]) + dm * h * sz;
       p = 0.5 + great * (p - 0.5);
     }
-    cover = seaCover(much, p);
+    cover = Math.max(cover, seaCover(much, p));
   }
   // The horned dunes: each from its own cell's middle, the same from every tile and every fineness.
   if (s < 0.95 && Math.abs(WIND[2]) > 0.5) {
     const unit = Math.min(CELL * along, (eyed ? TAU / EYE_ROWS : CELL) * across);
     const typical = (sizeBy(s) + BY_CHANCE / 2) * unit;
     const tint = 1 - Math.min(1, Math.max(0, (TINT_AT - fp / typical) / (TINT_AT - WHOLE_AT)));
-    if (tint > 0) cover = Math.max(cover, hornCover(s) * tint);
+    if (tint > 0) cover += (1 - cover) * hornCover(s) * tint;
     const most = (LEAST + BY_SAND + BY_CHANCE) * unit;
     if (fp < TINT_AT * most) {
       const wide = eyed ? TAU / EYE_ROWS : CELL;
@@ -418,7 +564,7 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
           const sides = 1 - q * q;
           const near = Math.min(1, Math.max(0, (TINT_AT - fp / size) / (TINT_AT - WHOLE_AT)));
           if (near <= 0) continue;
-          cover = Math.max(cover, near * smooth(0, 0.5, whole) * smooth(0.04, 0.16, up * sides));
+          cover = Math.max(cover, near * smooth(0, 0.5, whole) * smooth(0, r < 0 ? 0.1 + 0.4 * Math.min(1, r * -2) : 0.1, up * sides));
           const tall = (HORNED_TALL * whole * near * size) / unit;
           const h = tall * up * sides;
           if (h <= DUNE[0]) continue;
@@ -451,11 +597,11 @@ export function groundUnder(w: World, given: Biome, h: number, sand: number): Bi
   const inside = smooth(0, COUNTRY, sand);
   if (was === BIOME.SALT) {
     const lies = COVER[0] * inside;
-    return lies < 1 / 3 ? was : lies < 2 / 3 ? BIOME.SALT_SAND : BIOME.DUNES;
+    return lies < 1 / 3 ? was : lies < 2 / 3 ? BIOME.SALT_SAND : BIOME.LOOSE_SAND;
   }
   if (inside <= 0) return was;
   // (Cold desert is as brown as bare ground: there the sand thins out into it, elsewhere the bare ground does.)
   const cold = was === BIOME.COLD_DESERT;
   const lies = cold ? COVER[0] * inside : 1 - (1 - COVER[0]) * inside;
-  return lies < 1 / 6 ? (cold ? was : BIOME.BARE) : lies < 1 / 2 ? BIOME.THIN_SAND : lies < 5 / 6 ? BIOME.HALF_SAND : cold ? BIOME.DUNES : was === BIOME.HOT_DESERT && COVER[0] < 0.5 ? was : BIOME.DUNES;
+  return lies < 1 / 6 ? (cold ? was : BIOME.BARE) : lies < 1 / 2 ? BIOME.THIN_SAND : lies < 5 / 6 ? BIOME.HALF_SAND : COVER[0] < 0.5 ? was : BIOME.LOOSE_SAND;
 }

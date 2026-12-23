@@ -83,14 +83,15 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
   // (GROWN.dunes: brown bare ground; the three after it are mixed from it, the sand and the pans: BETWEEN.)
-  [BIOME.BARE]: ['sepia-ink', 'sepia-paper', 0.5, 'deep-red', 0.16],
+  [BIOME.BARE]: ['sepia-paper', 'sepia-ink', 0.3, 'deep-red', 0.14],
   [BIOME.THIN_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
   [BIOME.HALF_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
   [BIOME.SALT_SAND]: ['sepia-paper', 'moon-ink', 0.3],
+  [BIOME.LOOSE_SAND]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
 };
 
 /** Tints made of two grounds: this one, of these two, so much of the second. */
-const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2]] as const;
+const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2], [BIOME.LOOSE_SAND, BIOME.BARE, BIOME.DUNES, 1]] as const;
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
