@@ -231,7 +231,7 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
         const y = Math.floor(cy + v * r * at + py * q);
         if (x < 0 || x >= w || y < 0 || y >= h) continue;
         const by = light * Math.max(0, 1 - Math.abs(q) / (half + 0.6));
-        if (by * 1.15 <= BAYER[((y & 3) << 2) + (x & 3)] * 0.6) continue;
+        if (by <= 0.04 + BAYER[((y & 3) << 2) + (x & 3)] * 0.22) continue;
         const was = pixels[y * w + x] === 0 ? ground : pixels[y * w + x];
         // White-gold as it is thrown, then blue-white at its head and red along its streak.
         const cold = [226 - 90 * t, 70 + 150 * t, 86 + 168 * t];

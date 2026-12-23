@@ -80,9 +80,6 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   }
 }
 
-/** A sun that is neither blue nor gold is white only by itself; beside the blue ones, and spread thin over the dark, it is a warm white: so much nearer to gold. */
-const warmly = (heat: number, by: number): number => heat - by * Math.max(0, 1 - Math.abs(heat - 0.5) / 0.28);
-
 /** NIGHT SKY: how wide the glow of the sun you are at is, against how far off it is. */
 const SUN_ABOUT = 0.05;
 
@@ -112,12 +109,10 @@ export function drawSystems(f: DrawGas) {
     const how = sb.how[k];
     // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
     const sun = sunHere(state, k);
-    const heatNow = sun === null ? system.heat : warmly(Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool), 0.12);
+    const heatNow = sun === null ? system.heat : Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool);
     const shineNow = sun === null ? 1 : sun.light;
     const wideNow = sun === null ? 1 : sun.state === 'ember' ? 0.7 : Math.min(5, sun.size);
     const radiusNow = sun === null ? sunRadiusOf(sb, system, k) : (sun.state === 'ember' ? system.radius : sunRadiusOf(sb, system, k)) * sun.size;
-    // (A white sun's glow is a little warmer than itself: spread thin over the dark, white is only grey.)
-    const glowHeat = sun === null ? heatNow : warmly(heatNow, 0.1);
     // (Burnt out by itself it is a sun still, small and hot: only one a hand put out is the plain white one.)
     const dead = how === DWARF && sun === null;
     const left = sun !== null && (sun.puffs > 0 || sun.flash > 0);
@@ -185,7 +180,7 @@ export function drawSystems(f: DrawGas) {
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
     const discBy = off + (1 - off) * own;
     const dimBy = 1 - (0.92 - 0.72 * own) * farNow.along;
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(glowHeat, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.

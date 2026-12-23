@@ -29,7 +29,7 @@ const along = (points, t) => { let i = 1; while (i < points.length - 1 && points
 /** How long each sun's shot is in the film, and what is left off its beginning (of eighteen seconds). */
 const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark: { secs: 7, cut: 4.6 }, blast: { secs: 14, cut: 1 } };
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
-const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ring', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.55], [14, 0.55]], pitch: -0.95 }, heart: { view: 'within', of: 'ring', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
+const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ring', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.6], [14, 0.6]], pitch: -0.95 }, heart: { view: 'within', of: 'ring', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
   if (VIEWS[want]?.of !== undefined) { // (The galaxy of one of the suns filmed, its minutes counted from its first light.)
@@ -83,7 +83,7 @@ function planOf(c) {
   const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 11], [18, d + 30]];
   const wide = want === 'dark' ? 1.45 : 0.9;
   // A whole life from close by: the quiet sun fills a third of the picture, and the camera draws back as it grows.
-  if (want === 'life') return { secs: 36, steps: [[0, d - swells - 7], [6, d - swells], [22, d - 0.3], [24, d + 2], [28, d + 11], [36, d + 36]], near: [[0, 0.0052], [5.5, 0.0062], [7.5, 0.03], [10.3, 0.2], [14.5, 0.2], [18, 0.5], [22, 0.62], [24, 0.8], [36, 1.3]] };
+  if (want === 'life') return { secs: 39, steps: [[0, c.born - 1.6], [3.2, c.born + 2.6], [6.5, c.born + 0.7 * (d - swells - c.born)], [9, d - swells], [25, d - 0.3], [27, d + 2], [31, d + 11], [39, d + 36]], near: [[0, 0.02], [4, 0.0062], [6, 0.0052], [8.5, 0.0062], [10.5, 0.03], [13.3, 0.2], [17.5, 0.2], [21, 0.5], [25, 0.62], [27, 0.8], [39, 1.3]] };
   if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 1.5], [7, 0.75]] };
   const near = [[0, 0.62], [6, great ? wide : 0.62], [11.4, great ? wide : 0.62], [13, great ? wide + 0.3 : 0.8], [18, great ? 2.8 : 1.3]]; // (as the zoom of a visit)
   // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
@@ -120,7 +120,8 @@ function shot(c, t0) {
 function sayOf(g, k) {
   const s = NOW.sunHere(g, k), e = NOW.OUTBURST;
   if (s === null) return '';
-  if (s.state === 'shining') return 'SHINING';
+  if (s.state === 'unborn') return 'GAS, NOT A SUN YET';
+  if (s.state === 'shining') return s.light < 0.98 ? 'IT LIGHTS' : 'SHINING, THE LONGEST PART';
   if (s.state === 'gone') return s.end === END.dark ? 'GONE DARK' : s.flash > 0 ? 'IT BLOWS UP' : 'ITS TORN SHELL';
   if (s.state === 'ember') return s.puff[s.puffs - 1]?.lit > 0.3 ? 'ITS SHELLS, LIT BY ITS HEART' : 'LAID BARE';
   if (s.end === END.ring) return s.last < 0.3 ? 'SWELLING' : s.last < 0.52 ? 'DRAWING BACK' : s.last < 0.74 ? 'SWELLING AGAIN' : 'PULSING, SHEDDING';
@@ -135,7 +136,7 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'stills') {
     const sharp = require('sharp');
     const whole = planOf(c).secs;
-    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1, 7, 8, 9, 10.3, 13, 16, 18, 21.8, 23.2, 25, 27.5, 30, 32.5, 35.8] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [0.6, 2.4, 4.5, 7.5, 10.4, 11.2, 12.2, 13.3, 16, 19.5, 24.8, 26.2, 29.5, 33, 38.8] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
     const cols = c.view !== undefined ? 2 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
     for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }

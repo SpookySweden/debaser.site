@@ -247,9 +247,14 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   return out;
 }
 
+/**
+ * A sun neither blue nor gold is white only by itself: beside the blue ones, and its glow spread thin over the dark, it is a warm white, as ours is. So that much nearer to gold; the blue ones and the cool ones are
+ * left as they are.
+ */
+const warmly = (heat: number): number => heat - 0.2 * smooth(1 - Math.abs(heat - 0.5) / 0.24);
 /** The heat a sun is drawn at: the dealt one, less by its own years, gone to the reddest as it swells, and to the hottest where it is laid bare. `cools`: how much of it the oldest lose (AGE_COOL). */
 export const heatNow = (sun: SunNow, dealt: number, cools: number): number => {
-  const own = dealt * (1 - sun.red) * (1 - cools * sun.old);
+  const own = warmly(dealt * (1 - sun.red) * (1 - cools * sun.old));
   const bare = sun.state === 'ember' ? Math.min(1, sun.bare * (0.3 + 0.8 * sun.light)) : sun.bare;
   return own + (Math.max(own, bare) - own) * sun.bare;
 };
