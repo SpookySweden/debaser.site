@@ -6,7 +6,7 @@
  * that load late, behave differently in development.
  */
 const { spawn, spawnSync } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { closeSync, mkdirSync, openSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const net = require('node:net');
@@ -36,7 +36,8 @@ async function freePort() {
 }
 
 function mockEnv() {
-  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+  // (Google's answers for the faces, kept: now and then it gives one Next can't read, and the page is a 500 for good: `google-fonts-ask.cjs`.)
+  const env = { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: join(__dirname, 'google-fonts.cjs'), ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
   const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS';
   for (const name of switches.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
   // A drive that goes to OMEGA's HOME says so in its own first lines (HOME is switched off on the site: home-switch.ts).
@@ -54,19 +55,28 @@ function stop(server) {
   const PORT = await freePort();
   const BASE = `http://localhost:${PORT}`;
   console.log(`mock ${BUILT ? 'built site' : 'dev server'} on ${BASE}`);
-  const server = spawn(process.execPath, [NEXT, BUILT ? 'start' : 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
+  // (Its words go to a file, not a pipe: nobody empties a pipe while the drive runs, and a full one would stop the server.)
+  mkdirSync(join(ROOT, 'Temp/shots'), { recursive: true });
+  const words = join(ROOT, 'Temp/shots', `mock-server-${PORT}.log`);
+  const out = openSync(words, 'w');
+  const server = spawn(process.execPath, [NEXT, BUILT ? 'start' : 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: ['ignore', out, out], windowsHide: true });
+  closeSync(out);
   let up = false;
+  let last = 'nothing answered on the port';
   for (let attempt = 0; attempt < 120 && !up; attempt += 1) {
     try {
-      up = (await fetch(`${BASE}/forum`)).ok;
-    } catch {
-      /* not up yet */
+      const answer = await fetch(`${BASE}/forum`);
+      up = answer.ok;
+      last = `it answered ${answer.status}`;
+    } catch (error) {
+      last = String(error.cause?.code ?? error.message);
     }
     if (!up) await sleep(2000);
   }
   if (!up) {
     stop(server);
-    console.error(`the mock dev server never answered on ${BASE}`);
+    console.error(`the mock dev server never answered on ${BASE} (at the last try: ${last}; the server ${server.exitCode === null && server.signalCode === null ? 'was still running' : `had ended with ${server.exitCode ?? server.signalCode}`}). Its last words:`);
+    console.error(readFileSync(words, 'utf8').trimEnd().split('\n').slice(-40).join('\n') || '(none)');
     process.exit(1);
   }
   const run = spawnSync(process.execPath, [join(ROOT, drive), '--base', BASE, ...rest], { cwd: ROOT, stdio: 'inherit' });

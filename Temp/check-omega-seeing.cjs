@@ -452,6 +452,8 @@ function pictured(L, scene) {
     }
     if (at === null) return [[12, 'an EYE world to look at', false]];
     const g = p.sky();
+    // (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+    { const from = p.state.line.orbit; g.t -= from; g.simT -= from; g.heldT += from; g.heldClock += from; }
     L.of('starfieldplus/sim.ts').goTo(g, at[0], p.gv(), at[1]);
     p.skip(700);
     const O = L.of('cyclical/dive.ts');
@@ -595,6 +597,8 @@ function pictured(L, scene) {
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
     if (!g.visit?.heart) L.of('starfieldplus/sim.ts').goToHeart(g, 0, p.gv());
+    // (ONE WORLD CLOCK: at hour nought, as this was chosen; at the shared hour one cell of 36,864 comes back 1 of 255 lighter, a rounding.)
+    { const h = p.state.line.orbit; g.t -= h; g.simT -= h; g.heldT += h; g.heldClock += h; g.heldAir += h; }
     p.skip(400);
     // (The old picture itself eases on there for some twenty drawings: till it stands still.)
     for (let k = 0; k < 10; k += 1) draw();

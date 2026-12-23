@@ -180,13 +180,16 @@ for (const [word, features] of [['OMEGA', { terrain: true, skySound: true, omega
       offAgain = Math.max(offAgain, apart(was, v.grid()));
     });
     ok(again > 500 && offAgain === 0, `${word}, ${pace}: let go on again, the same weather a third time (${again} frames, ${offAgain} apart)`);
-    const most = v.s.weather.past?.get(v.k * 16 + v.p)?.keys.size ?? 0;
-    ok(most > 0 && most <= 60, `${word}: at most a minute or two of it is kept (${most} states)`);
+    const most = (v.s.weather.runs?.get(v.k * 16 + v.p) ?? []).reduce((sum, run) => sum + run.marks.size, 0); // (ONE WORLD CLOCK: OMEGA's weather is kept as marks of its shared runs.)
+    ok(most > 0 && most <= 3 * 76, `${word}: no more of it is kept than three runs' marks (${most} states)`);
   }
   // ---------------------------------------------------------------- BACKWARDS, from before you came
   {
-    // A minute after arriving, five minutes back at TIME 3: past the arrival, and past the universe's first moment.
+    // Half a minute after arriving 400 s into the cycle, five minutes back at TIME 3: past the arrival. (ONE WORLD CLOCK: never past the cycle's start.)
     const v = follow(features, one);
+    v.s.t += 400;
+    v.s.heldT -= 400;
+    v.s.heldClock -= 400;
     run(v.s, one, 1800);
     const c = CL.conditionsOf(v.s.systems, v.k, v.p);
     const offset = CL.offsetOf(v.p);
@@ -199,12 +202,13 @@ for (const [word, features] of [['OMEGA', { terrain: true, skySound: true, omega
       else held = 0;
       longest = Math.max(longest, held);
       if (!marks.has(n)) return;
-      const arrived = CL.startClimate(c, g.tick, offset);
-      while (arrived.tick < g.tick) CL.stepClimate(arrived, c, offset);
+      const come = CL.makeWeather();
+      CL.stepSharedWeather(come, v.s.systems, v.k, v.p, (g.tick + 0.5) * CL.CLIMATE_DT - offset, Infinity, false);
+      const arrived = come.grids.get(v.k * 16 + v.p);
       tries += 1;
       off = Math.max(off, apart(arrived, g));
     });
-    ok(clock() < -200 && tries === 4 && off < 0.002, `${word}: gone back past your arrival, the weather a visitor arriving then would see (${tries} moments down to ${clock().toFixed(0)} s, at most ${off.toExponential(1)} apart)`);
+    ok(clock() < 140 && tries === 4 && off === 0, `${word}: gone back past your arrival, the weather a visitor arriving then would see (${tries} moments down to ${clock().toFixed(0)} s, at most ${off.toExponential(1)} apart)`);
     ok(longest <= 12, `${word}: never held still for longer than a blink while it works that out (${longest} frames)`);
     const gaps = [...v.s.weather.grids].map(([key, grid]) => Math.abs(grid.tick - CL.tickAt(clock(), CL.offsetOf(key % 16))));
     ok(gaps.length > 1 && gaps.every((gap) => gap <= 6), `${word}: every planet of the system went back with it (${gaps} steps behind the clock)`);
