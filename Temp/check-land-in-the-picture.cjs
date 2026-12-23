@@ -1,5 +1,5 @@
 /**
- * LAND GROWN BY RAIN, part 2 (docs/lanes/land-by-rain-2/BRIEF.md): the picture reads the grown land. Nine claims, each with a fault planted for it (--plants: every one must be seen red).
+ * LAND GROWN BY RAIN, part 2 (docs/lanes/land-by-rain-2/BRIEF.md): the picture reads the grown land. Ten claims, each with a fault planted for it (--plants: every one must be seen red).
  *   OFF       with GROWN.rain off every tile is `main`'s, number for number (sizes, slopes, kinds), and nothing of the land is asked
  *   ROADS     the tiles of a place are the same whichever road led to them: land first and tiles after, tiles first and baked again as pieces came in this order or that, with helper threads or without
  *   PAGES     two pages at once have the same tiles
@@ -8,6 +8,7 @@
  *   RIVERS    a river in the tiles is water from its spring to its end: every piece of one joins the sea, another tile's water, or ends at a spring or under snow; it is as wide as its water, a sample at the least
  *   STANDS    the camera's floor, the lights and every height asked of the tiles are the grown land's
  *   ALONE     with no helper threads the page grows the same land itself, a few milliseconds a picture
+ *   FIRST     (part 3) with motion off a world's one picture has the grown land: the land's files are waited for before it is drawn (off: nothing to wait for), and its land is grown in it (in a real browser: land-by-rain/first-picture.cjs)
  *   BOTH      the readable ground and round eight's both draw it
  *
  *   node Temp/check-land-in-the-picture.cjs [--only OFF,EASE] [--plants]        side by side, about a minute
@@ -27,6 +28,8 @@ const PLANTS = [
   { red: 'RIVERS', what: 'a river as thin as it is, wherever it is seen from', at: [['tiles.ts', 'export const RIVER_LEAST = 0.62;', 'export const RIVER_LEAST = 0;']] },
   { red: 'STANDS', what: "heights asked of today's land", at: [['tiles.ts', '        h = UNDER[0];\n', '        h = sample(w, P[0], P[1], P[2], fp, false);\n']] },
   { red: 'ALONE', what: 'without helpers nothing is grown', at: [['grown/live.ts', 'growHere(k, OWN_MS);', '']] },
+  { red: 'FIRST', what: 'nobody waits for the files', at: [['grown/switch.ts', '  return files.on;', '  return null;']] },
+  { red: 'FIRST', what: 'the land of a lone picture left for the next', at: [['grown/live.ts', '        growHere(k, Infinity);\n        return;', '        return;']] },
   { red: 'BOTH', what: 'round eight lit by today\'s slopes', at: [['tiles.ts', 'for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];', 'for (let n = 0; n < 3; n += 1) OUT[n + 1] = UNDER[n + 1];']] },
 ];
 
@@ -115,6 +118,16 @@ const CLAIMS = {
   async ALONE(L) {
     const w = worldOf(L, 'temperate', 11); const { land, q } = at(L, w); const places = wish(L, q, 0.05); L.TL.bakeHand.start = null; const hand = L.live.makeLandHand(); const wt = L.TL.makeWorldTiles(w, true); wt.hand = null; const took = []; const { see } = hand; hand.see = (...x) => { const f = performance.now(); see(...x); took.push(performance.now() - f); };
     await look(L, wt, w, hand, places, { q, pictures: 3000, wait: 0, ms: 6 }).catch(() => {}); const mine = hand.landOf(w); assert.ok(mine?.world != null && mine.kept.size >= 14, `ALONE: ${mine?.kept.size ?? 0} pieces grown by the page itself`); let n = 0; for (const p of mine.kept.values()) { assert.equal(Lib.printPiece(p), Lib.printPiece(grow(L, land, p.name)), 'ALONE: another land'); n += 1; } took.sort((a, b) => a - b); say('ALONE', `${n} pieces grown on the page's own thread, the same land; a picture's share ${took[took.length >> 1].toFixed(1)} ms in the middle, ${took[Math.floor(took.length * 0.95)].toFixed(1)} at 95%, over ${took.length} pictures`);
+  },
+  async FIRST(L) {
+    const S = L.switch; assert.equal(S.landFiles(), null, 'FIRST: off, and yet something is waited for'); const Eng = (f) => L.of(path.join(ROOT, 'app/lib/backdrops', f)); void Eng;
+    for (const f of ['starfieldplus/sim.ts', 'cyclical/dive.ts']) assert.match(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops', f), 'utf8'), /\n  files: [\w.]+,\n/, `FIRST: ${f} names no files to wait for`);
+    S.GROWN.rain = true; const wait = S.landFiles(); assert.ok(wait !== null && typeof wait.then === 'function', 'FIRST: on, and nobody waits for the files'); assert.equal(S.landFiles(), wait, 'FIRST: fetched twice'); await wait; assert.equal(S.landFiles(), null, 'FIRST: waited for again when they are here (or failed)');
+    // The one picture: drawn whole, the land in it is the grown one in every tile.
+    const w = worldOf(L, 'temperate', 11); const { land, q } = at(L, w); L.TL.bakeHand.start = null; const hand = L.live.makeLandHand(); S.landHand.see = hand.see; S.landHand.landOf = hand.landOf; const G = L.of(path.join(TERRAIN, 'globe.ts')); const DYES = L.of(path.join(TERRAIN, '..', '..', 'engine.ts')).DYES; const palette = Object.fromEntries(DYES.map((n, k) => [n, 0xff000000 | ((k * 2654435) & 0xffffff)])); const CAM = L.of(path.join(TERRAIN, 'camera.ts')); const e = Math.hypot(q[0], q[2]); const cam = CAM.makeCamera(...q, q[2] / e, 0, -q[0] / e, 1.02, 0.003); const zero = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 };
+    const ts = Object.assign(G.makeTerrainState(), { whole: true }); G.terrainDraw(ts, w, new Uint32Array(96 * 54), 96, 54, { cx: 48, cy: 27, r: 27, away: Infinity, lx: q[0], ly: q[1], lz: q[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: 0xff88aa66 | 0, sun: 0xffffffff | 0, airHeight: 0.02, palette, clock: 1, manmade: false, fovHalf: Math.atan(27 / 52.8), camera: { ...CAM.cameraBasis(cam, zero) }, weather: null }); S.GROWN.rain = false; S.landHand.see = null;
+    const mine = hand.landOf(w); assert.ok(mine?.world != null && mine.kept.size > 3, `FIRST: the one picture is drawn with ${mine?.world == null ? 'no land' : `${mine.kept.size} pieces`}`); L.TL.landUnder.read = (_, x, y, z, wide) => L.ground.groundAt(mine, x, y, z, wide); let n = 0; for (const [k, t] of allTiles([...ts.seen.values()][0].tiles)) { const again = L.TL.makeTile(t.face, t.level, t.i, t.j, t.parent, w.eight); L.TL.bakeTile(w, again, t.born, null); let far = 0; for (let v = 0; v < t.height.length; v += 1) far = Math.max(far, Math.abs(again.height[v] - t.height[v])); assert.ok(far < 1e-6, `FIRST: tile ${k} of the one picture is not the grown land's (${far.toFixed(3)} off)`); n += 1; } void land;
+    say('FIRST', `off, nothing to wait for; on, the files are fetched once and waited for; a picture that stands alone has the grown land in all its ${n} tiles, ${mine.kept.size} pieces`);
   },
   BOTH(L) {
     const w0 = worldOf(L, 'temperate', 11); const { land, q } = at(L, w0); for (const m of L.live.wantedAt(q, HIGH, 1.2)) grow(L, land, m); const D = {}; L.TL.landUnder.read = (_, x, y, z, wide) => L.ground.groundAt(land, x, y, z, wide);

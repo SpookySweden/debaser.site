@@ -40,9 +40,9 @@ const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GR
 
 /** World by world: WORLD, then a REGION and a COUNTRY piece at its best spot. */
 const PRINTS = {
-  'temperate 11': ['264d999492c9', '075eaa8e4041', '4a874d9e8640'],
-  'desert 1': ['872170f8f244', 'cff503bdf160', 'cf5fa7bf5e94'],
-  'ocean 1': ['d60bb8bc45d8', 'c9f19c61b40f', '41ea724b3969'],
+  'temperate 11': ['264d999492c9', 'eaa2b2d72ed0', 'a7f68c3869cb'],
+  'desert 1': ['872170f8f244', '8cb38973643d', 'cba1703f48bb'],
+  'ocean 1': ['d60bb8bc45d8', '04457ca65775', 'eaea6a5cd21c'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
 /** The sweep's worlds are gone through in this many parts, side by side. */

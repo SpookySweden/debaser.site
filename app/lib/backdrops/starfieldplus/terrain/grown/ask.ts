@@ -29,9 +29,9 @@ export const PLACE: Place = { h: 0, river: -1, water: 0, up: 0, rain: 0, heat: 0
 /** Seen with cells this much wider than its samples, a piece shows its great rivers only. */
 const GREAT = 1.3;
 
-/** The width of a cell (radians) at which each fineness begins to be seen, and from which on it is seen whole. COUNTRY early: a far range has its rock faces, ribs and snow gullies by it, and is a smooth cone without. */
-const BEGINS = [0, 0.0139, 0.0055];
-const WHOLE = [0, 0.0062, 0.0028];
+/** The width of a cell (radians) at which each fineness begins to be seen, and from which on it is seen whole. COUNTRY early: a far range has its rock faces, ribs and snow gullies by it, and is a smooth cone without; earlier still and an ocean world's islands shimmer in a fall (flicker.cjs). */
+const BEGINS = [0, 0.0139, 0.0036];
+const WHOLE = [0, 0.0062, 0.0017];
 /** The fineness a cell `wide` radians across wants: a whole number and how far it is on its way to it from the one before. */
 export function levelFor(wide: number): number {
   for (let l = FINEST; l > 0; l -= 1) if (wide < BEGINS[l]) return wide <= WHOLE[l] ? l : l - 1 + smooth(BEGINS[l], WHOLE[l], wide);

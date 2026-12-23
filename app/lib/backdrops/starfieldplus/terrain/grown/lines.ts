@@ -19,6 +19,7 @@ const BEND_LONG = 21;
 const EASE = 4;
 const THIN = 3;
 const SHORTEST = 10;
+const BANK = 1.5;
 
 function lay(field: Float32Array, broad: Float32Array | null, n: number, x0: number, y0: number, w0: number, x1: number, y1: number, w1: number): void {
   const lx = x1 - x0;
@@ -84,7 +85,10 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       if (rec[i] < 0) break;
     }
     // (A river that keeps to where this piece has no say is the neighbour's to draw, or nobody's: drawn here it would stand in the neighbour's land with no beginning and no end.)
-    if (run.length < SHORTEST || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
+    // (Nor a brook that rises hard by the bank of a greater river and runs in it: all there would be to see of it is a speck beside the water.)
+    let seen = 0;
+    for (const i of run) if (all[i] < -BANK) seen += 1;
+    if (seen < SHORTEST || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
       for (let m = 0; m < run.length - over; m += 1) used[run[m]] = 0;
       continue;
     }
