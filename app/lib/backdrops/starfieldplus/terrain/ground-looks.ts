@@ -874,7 +874,7 @@ const wander = (q: Float64Array): void => {
 };
 const BENT = new Float64Array(3);
 /** What the last sheeted height was made of: how many times the sheets have joined, how far into the next joining, how wet, the broad slope. */
-const PAPER = { level: 0, next: 0, wet: 0, slope: 0, h: 0 };
+const PAPER = { level: 0, next: 0, wet: 0, slope: 0, h: 0, mount: 0 };
 /** `h` laid in sheets `by` thick, each lying half way between its edges. */
 const laid = (h: number, by: number, sheer: number): number => (tier(h / by + 0.5, sheer) - 0.5) * by;
 const sheetShape = (q: Float64Array, fp: number): number => {
@@ -906,9 +906,11 @@ const sheetShape = (q: Float64Array, fp: number): number => {
   setPre(h / SHEET);
   if (h <= 0) return 0;
   const by = SHEET * 2 ** PAPER.level;
-  // A wall takes about two cells of ground, however gently the land lies there (or an edge would fade out in the middle of nowhere); on a steep mountain
-  // the steps lie down into slanting faces, so it keeps its ridges and its peak.
-  const lean = 0.3 * smooth(6, 11, slope);
+  // (A wall takes about two cells of ground, however gently the land lies there (or an edge would fade out in the middle of nowhere); high up on a steep
+  // mountain the steps lie down a little into slanting faces, so it keeps its ridges and its peak and is still paper.)
+  const mount = smooth(0.5, 0.85, h) * smooth(4, 9, slope);
+  PAPER.mount = mount;
+  const lean = 0.17 * mount;
   const sheer = Math.min(0.03, Math.max(0.003, (1.1 * fp * slope) / by)) + lean;
   const one = laid(h, by, sheer);
   const top = PAPER.next > 0 ? one + (laid(h, by * 2, sheer) - one) * PAPER.next : one;
@@ -937,7 +939,7 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
             : 'beds show only where the land is really cut: deep valleys and old ranges',
     tall: TALL,
     trueSun: true,
-    tidy: 10,
+    tidy: 16,
     shape: sheetShape,
     bend: wander,
     ink: (c) => {
@@ -978,7 +980,7 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
       const up = Math.min(1, Math.round(((lie + (lie2 - lie) * next) / (SHEET * 11)) * 22) / 22);
       let base = mix(tone(c.kind, 1.7 + 1.9 * up), white, 0.03 + 0.24 * up * up);
       const odd = (Math.floor(PAPER.h / by) & 1) * (1 - next) + (Math.floor(PAPER.h / (by * 2)) & 1) * next;
-      base = shade(base, 1 - 0.07 * Math.round(odd * 4) / 4);
+      base = shade(base, 1 - 0.1 * Math.round(odd * 4) / 4);
       let side = base;
       const cut = smooth(4.5, 8, slope) > 0.5;
       const sheet = Math.floor(c.met / SHEET + 0.5);
@@ -994,8 +996,7 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
         side = bedInk(thick > 12 ? Math.floor((c.met / SHEET + 0.5) * 2) : sheet * 2, 2.4);
         base = mix(base, tone(BIOME.ROCK, 2.6), 0.22);
       }
-      // (A steep mountain is broad faces: one to the light, one from it.)
-      if (wall || slope > 8.5) return under(side, c.lit > 0 ? 1 : -1);
+      if (wall || (PAPER.mount > 0.5 && Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall > 0.12)) return under(side, c.lit > 0 ? 1 : -1);
       // From high up a sheet's edge is no wall to see: two cells of it, light toward the sun, dark away from it.
       const wide = Math.max(1e-6, across(c.i, P.pre)) / 2 ** level;
       const f = c.pre / 2 ** level - Math.floor(c.pre / 2 ** level);
