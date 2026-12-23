@@ -442,7 +442,7 @@ const kept = (item) => {
     // DONE (2026-12-22): who says a video was watched, and where the keys are.
     assert.match(read('app/layout.tsx'), /<WatchLaterDoneKeeper \/>/, 'the keeper that hears a finish is mounted for every page');
     const keeper = read('app/components/WatchLaterDoneKeeper.tsx');
-    for (const heard of ['subscribeToFloatingClock', 'onFloatingEnded', 'subscribeToFinished', 'isWatched(clock.seconds, clock.duration)']) assert.ok(keeper.includes(heard), `the keeper hears ${heard}`);
+    for (const heard of ['subscribeToFloatingClock', 'onFloatingEnded', 'subscribeToFinished', 'watchTracker']) assert.ok(keeper.includes(heard), `the keeper hears ${heard}`);
     assert.match(read('app/components/WatchRoom.tsx'), /if \(entry\?\.link\) noteLinkFinished\(entry\.link\.url\);\n\s*moveOn\(false\);/, "a room's screen reaching its end says so");
     assert.match(read('app/components/WatchLaterShelf.tsx'), /<DonePart things=\{finished\}/, 'the list draws its DONE part');
     assert.match(read('app/components/WatchLaterKey.tsx'), /data-watch-later-done/, 'and the ✓ key');
