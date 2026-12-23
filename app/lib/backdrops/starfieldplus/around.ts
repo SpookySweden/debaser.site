@@ -245,11 +245,25 @@ function stroke(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
 }
 const toneOf = (table: Uint32Array, light: number): number => table[light <= 0 ? 0 : light >= 1 ? TONES : Math.round(light * TONES)];
 
+/** This picture's hole is so far off the screen that neither what is bent round it nor a second picture close in to it is on it: past this cosine from straight ahead (-2: not so). */
+let aside = -2;
+/** So many cells past the screen's edge a thing may stand and still put a cell on it (`body`, `stroke`'s start). */
+const EDGE = 12;
+/** `place`, for a thing nobody asks after where it is off the screen: what lies behind such a hole, and out of sight, is not bent. */
+function placeSeen(camera: Camera, w: number, h: number, p: number, q: number, n: number): boolean {
+  if (aside > -2) {
+    const [x, y, z] = [p * PX + q * QX + n * NX, q * QY + n * NY, p * PZ + q * QZ + n * NZ];
+    if (x * grand.ex + y * grand.ey + z * grand.ez > 0) {
+      const [vx, vy, vz] = [grand.ex * grand.far + x, grand.ey * grand.far + y, grand.ez * grand.far + z];
+      if (vx * camera.fx + vy * camera.fy + vz * camera.fz < aside * Math.sqrt(vx * vx + vy * vy + vz * vz)) return false;
+    }
+  }
+  return place(camera, w, h, p, q, n);
+}
+
 const at3 = { p: 0, q: 0, n: 0, r: 0 };
 /** Where a grain of a stream is when `x` of its time is gone (0 to 1): faster the nearer in, as things fall. */
-function along(source: Source, x: number, aside: number, over: number): void {
-  let way = ways.get(source);
-  if (way === undefined) ways.set(source, (way = wayOf(source)));
+function along(way: Float64Array, x: number, aside: number, over: number): void {
   const at = Math.min(WAY - 1e-6, Math.max(0, x * WAY));
   const i = (at | 0) * 5;
   const f = at - (at | 0);
@@ -264,8 +278,11 @@ function along(source: Source, x: number, aside: number, over: number): void {
 const WAY = 400;
 const ways = new WeakMap<Source, Float64Array>();
 function wayOf(source: Source): Float64Array {
+  const kept = ways.get(source);
+  if (kept !== undefined) return kept;
   const way = new Float64Array((WAY + 1) * 5);
   for (let n = 0; n <= WAY; n += 1) way.set(wayAt(source, n / WAY), n * 5);
+  ways.set(source, way);
   return way;
 }
 function wayAt(source: Source, x: number): number[] {
@@ -280,7 +297,7 @@ function wayAt(source: Source, x: number): number[] {
 
 /** Where the middle of stream `k` is when `x` of a grain's time is gone, in the hole's radii along its disc's plane and out of it. */
 export function streamAt(k: number, x: number): { p: number; q: number; n: number; r: number } {
-  along(sources[k], x, 0, 0);
+  along(wayOf(sources[k]), x, 0, 0);
   return { ...at3 };
 }
 
@@ -315,6 +332,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   }
   if (ink !== undefined) for (const table of [hot, gold, pale, ...streamInk, ...skyInk]) for (const c of table) ink.add(c).add(onPage(c));
   const far = grand.far;
+  const wide = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(w / 2 + EDGE, h / 2 + EDGE) / camera.focal) + grand.ring + 0.01));
+  aside = grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz < wide ? wide : -2;
   // Seen from far off it is all a few cells: fewer of them do.
   const detail = look.share ?? 1;
   const share = part * Math.min(1, 26 / far) * detail;
@@ -327,13 +346,14 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   const most = Math.max(1, Math.min(12, Math.round(150 / far)));
   for (let k = 0; k < 3; k += 1) {
     const source = sources[k];
+    const way = wayOf(source);
     const many = Math.round(GRAINS * Math.min(1, share * (0.6 + source.off / 40)) * (1 + near));
     for (let j = 0; j < many; j += 1) {
       const g = grain[j * 3 + k];
       const x = (g.at + clock / IN_TIME) % 1;
-      along(source, x, g.aside, g.over);
+      along(way, x, g.aside, g.over);
       const r = at3.r;
-      if (!place(camera, w, h, at3.p, at3.q, at3.n)) continue;
+      if (!placeSeen(camera, w, h, at3.p, at3.q, at3.n)) continue;
       inFront = put.past <= 0;
       // (None of it still out of the disc's plane across the dark itself.)
       if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
@@ -346,7 +366,7 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       if (passing <= 0) continue;
       const light = passing * g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
       const ahead = x + 0.011 * g.long;
-      along(source, Math.min(1, ahead), g.aside, g.over);
+      along(way, Math.min(1, ahead), g.aside, g.over);
       const table = r < 7.5 ? hot : streamInk[k];
       if (!place(camera, w, h, at3.p, at3.q, at3.n)) cell(pixels, w, h, x0, y0, toneOf(table, light));
       else stroke(pixels, w, h, x0, y0, put.x, put.y, most, toneOf(table, light));
@@ -359,7 +379,7 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
     const s = star[j];
     const turn = s.at + clock * s.pace;
     const [c, n] = [Math.cos(turn) * s.off, Math.sin(turn) * s.off];
-    if (!place(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n)) continue;
+    if (!placeSeen(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n)) continue;
     inFront = put.past <= 0;
     // (Few of them across the dark itself.)
     if (inFront && (j & 3) !== 0 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;

@@ -104,6 +104,8 @@ const skyLook = new Float32Array(LOOKS + 2);
 const IMAGES = 1024;
 const imageC = new Float32Array(IMAGES + 2);
 const imageS = new Float32Array(IMAGES + 2);
+/** The angle `imageC` and `imageS` are of. */
+const imageA = new Float64Array(IMAGES + 2);
 const twinC = new Float32Array(IMAGES + 2);
 const twinS = new Float32Array(IMAGES + 2);
 
@@ -133,6 +135,12 @@ export type Grand = {
 const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false, view: -1 });
 const GRAND_BESIDE = 0.03;
 export const grand: Grand = none();
+/** The angles the tables above are by, the same for every hole: each look's, its sine and its cosine; and each image's. */
+const LOOK_AT = Float64Array.from({ length: (LOOKS + 2) * 3 }, (_, i) => {
+  const angle = 2 * Math.asin(Math.min(1, Math.floor(i / 3) / LOOKS));
+  return i % 3 === 0 ? angle : i % 3 === 1 ? Math.sin(angle) : Math.cos(angle);
+});
+const IMAGE_AT = Float64Array.from({ length: IMAGES + 2 }, (_, n) => 2 * Math.asin(Math.min(1, n / IMAGES)));
 let pathsFor = 0;
 /** How far off the hole was that was passed over since (`passGrand`), its paths not laid as nothing of it is seen; 0: none. */
 let owed = 0;
@@ -206,7 +214,7 @@ function layPaths(far: number): void {
   // By where you look.
   let i = 0;
   for (let n = 0; n <= LOOKS + 1; n += 1) {
-    const angle = 2 * Math.asin(Math.min(1, n / LOOKS));
+    const angle = LOOK_AT[n * 3];
     while (i < PATHS - 2 && seen[i + 1] < angle) i += 1;
     const at = i + clamp01((angle - seen[i]) / (seen[i + 1] - seen[i]));
     pathAt[n] = at;
@@ -214,9 +222,9 @@ function layPaths(far: number): void {
     else {
       const k = Math.min(PATHS - 2, Math.floor(at));
       const a = from[k] + (from[k + 1] - from[k]) * (at - k);
-      const s = Math.sin(angle);
+      const s = LOOK_AT[n * 3 + 1];
       skyLook[n] = s < 1e-4 ? 1 : Math.sin(a) / s;
-      skyHole[n] = Math.cos(a) - skyLook[n] * Math.cos(angle);
+      skyHole[n] = Math.cos(a) - skyLook[n] * LOOK_AT[n * 3 + 2];
     }
   }
   // By where a thing is: its picture, and its twin's (the paths go from the far side of the sky, through nought, to behind you).
@@ -224,9 +232,10 @@ function layPaths(far: number): void {
   let two = PATHS - 1;
   while (two > INSIDE && from[two] > 0) two -= 1;
   for (let n = 0; n <= IMAGES + 1; n += 1) {
-    const a = 2 * Math.asin(Math.min(1, n / IMAGES));
+    const a = IMAGE_AT[n];
     while (one < PATHS - 2 && from[one + 1] < a) one += 1;
     const p = seen[one] + (seen[one + 1] - seen[one]) * clamp01((a - from[one]) / (from[one + 1] - from[one]));
+    imageA[n] = p;
     imageC[n] = Math.cos(p);
     imageS[n] = Math.sin(p);
     while (two > INSIDE && from[two] > -a) two -= 1;
@@ -306,7 +315,9 @@ export function imageOf(x: number, y: number, z: number, behind = 1): void {
   if (behind < 1) {
     // As a lens goes: rings as wide as the root of how far behind a thing is, and one well aside moved by as much as that.
     const true_ = 2 * Math.asin(Math.min(1, t));
-    const lens = Math.min(Math.atan2(sin, cos), (true_ + Math.sqrt(true_ * true_ + 4 * grand.ring * grand.ring * behind)) / 2);
+    const bent = (true_ + Math.sqrt(true_ * true_ + 4 * grand.ring * grand.ring * behind)) / 2;
+    // (The angle of what lies between two of the table's is between theirs: worked out only where it may be the lesser.)
+    const lens = bent < Math.min(imageA[k], imageA[k + 1]) - 1e-5 ? bent : Math.min(Math.atan2(sin, cos), bent);
     if (lens > true_) {
       cos = Math.cos(lens);
       sin = Math.sin(lens);

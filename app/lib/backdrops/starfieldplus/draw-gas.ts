@@ -287,7 +287,7 @@ export function drawGas(f: OpenSystems) {
         motion: !still,
         places: wispPlaces(state.dial),
         share: shed.wisps,
-        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD, 'gas').gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
         inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
         ...(nearHeart ? { most: 24 } : {}),
         // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.
