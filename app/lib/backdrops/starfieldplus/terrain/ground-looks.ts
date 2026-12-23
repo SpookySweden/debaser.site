@@ -875,6 +875,17 @@ const wander = (q: Float64Array): void => {
 const BENT = new Float64Array(3);
 /** What the last sheeted height was made of: how many times the sheets have joined, how far into the next joining, how wet, the broad slope. */
 const PAPER = { level: 0, next: 0, wet: 0, slope: 0, h: 0, mount: 0 };
+/** The share of water at `points` places within `far` of one (the middle counted twice). */
+function wetAbout(face: number, a: number, b: number, far: number, points: number, fp: number): number {
+  let sum = 0;
+  for (let n = 0; n < points; n += 1) {
+    const r = n === 0 ? 0 : far;
+    const w = (n * 2 * Math.PI) / (points - 1);
+    readOn(face, Math.min(0.99999, Math.max(-0.99999, a + Math.cos(w) * r)), Math.min(0.99999, Math.max(-0.99999, b + Math.sin(w) * r)), fp);
+    sum += R.wet * (n === 0 ? 2 : 1);
+  }
+  return sum / (points + 1);
+}
 /** `h` laid in sheets `by` thick, each lying half way between its edges. */
 const laid = (h: number, by: number, sheer: number): number => (tier(h / by + 0.5, sheer) - 0.5) * by;
 const sheetShape = (q: Float64Array, fp: number): number => {
@@ -886,17 +897,17 @@ const sheetShape = (q: Float64Array, fp: number): number => {
   const h = heightOn(face, a, b, Math.max(fp * 3.2, 2.2e-4));
   readOn(face, a, b, Math.max(fp * 9, 1.4e-3));
   const slope = Math.hypot(R.sx, R.sy, R.sz);
-  // (Water by five points about, the middle twice: a shore without teeth, no wider than it is.)
-  const by5 = Math.max(fp * 1.5, 1.3e-4);
-  let wet = 0;
-  for (let n = 0; n < 5; n += 1) {
-    readOn(face, Math.min(0.99999, Math.max(-0.99999, a + (n === 1 ? by5 : n === 2 ? -by5 : 0))), Math.min(0.99999, Math.max(-0.99999, b + (n === 3 ? by5 : n === 4 ? -by5 : 0))), Math.max(fp, 6e-5));
-    wet += R.wet * (n === 0 ? 2 : 1);
-  }
-  wet /= 6;
+  // Water: a stream by what lies right there; a lake by nine points round a wider patch, so its shore has no teeth.
+  const stream = wetAbout(face, a, b, Math.max(fp * 1.5, 1.3e-4), 5, Math.max(fp, 6e-5));
+  const lake = stream > 0 || slope < 3 ? wetAbout(face, a, b, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4)) : 0;
+  const wet = stream + (lake - stream) * smooth(0.3, 0.42, lake);
   // Where sheets would stand under three cells apart, or (low down, seen from the side) their walls under two cells tall, two join into one.
   const low = 1 - smooth(0.03, 0.2, S.out);
-  const need = Math.max((3 * slope * fp) / SHEET, ((2 * fp) / (SHEET * S.tall)) * low);
+  // (From orbit one step serves the whole world, as on a map: a sheet's line goes all the way round and never ends where the land grows steeper.)
+  const orbit = smooth(1e-3, 2e-3, fp);
+  const mount = smooth(0.5, 0.85, h) * smooth(4, 9, slope);
+  PAPER.mount = mount;
+  const need = Math.max((3 * (slope + (2.6 - slope) * orbit) * fp) / SHEET, ((2 * fp) / (SHEET * S.tall)) * low) * (1 - 0.5 * mount);
   const level = Math.max(0, Math.log2(Math.max(1e-6, need)));
   PAPER.level = Math.floor(level);
   PAPER.next = smooth(0.5, 1, level - PAPER.level);
@@ -908,12 +919,11 @@ const sheetShape = (q: Float64Array, fp: number): number => {
   const by = SHEET * 2 ** PAPER.level;
   // (A wall takes about two cells of ground, however gently the land lies there (or an edge would fade out in the middle of nowhere); high up on a steep
   // mountain the steps lie down a little into slanting faces, so it keeps its ridges and its peak and is still paper.)
-  const mount = smooth(0.5, 0.85, h) * smooth(4, 9, slope);
-  PAPER.mount = mount;
   const lean = 0.17 * mount;
   const sheer = Math.min(0.03, Math.max(0.003, (1.1 * fp * slope) / by)) + lean;
   const one = laid(h, by, sheer);
-  const top = PAPER.next > 0 ? one + (laid(h, by * 2, sheer) - one) * PAPER.next : one;
+  const flat = PAPER.next > 0 ? one + (laid(h, by * 2, sheer) - one) * PAPER.next : one;
+  const top = flat + (h - flat) * 0.45 * mount;
   // Water lies in the land, not on it: its bed cut half a sheet down.
   return Math.max(0, top - SHEET * 0.5 * smooth(0.4, 0.6, wet));
 };
@@ -925,7 +935,7 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
   const BED_INKS = 7;
   const bedInk = (n: number, v: number): number => {
     const roll = hash(((n % BED_INKS) + BED_INKS) % BED_INKS, 3, S.w.seed & 255);
-    return roll < 0.28 ? mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.5) : roll < 0.52 ? mix(tone(BIOME.SAND, v), white, 0.2) : roll < 0.76 ? tone(BIOME.ROCK, v - 0.4) : mix(tone(BIOME.SAND, v), tone(BIOME.RUST, v), 0.3);
+    return roll < 0.28 ? mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.72) : roll < 0.52 ? mix(tone(BIOME.SAND, v), white, 0.34) : roll < 0.76 ? mix(tone(BIOME.ROCK, v - 1), tone(BIOME.SEA, 1), 0.25) : mix(tone(BIOME.SAND, v), tone(BIOME.RUST, v), 0.36);
   };
   return {
     name,
@@ -953,7 +963,7 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
         let ink = base;
         // (Water keeps its own blue at every hour: it gives back the sky, not the sun.)
         if (wet) ink = shade(base, 0.86 + 0.14 * day);
-        else if (face > 0) ink = mix(mix(base, white, 0.56), GOLD, 0.5 * (1 - day));
+        else if (face > 0) ink = mix(mix(base, white, strata === 'none' ? 0.56 : 0.3), GOLD, (strata === 'none' ? 0.5 : 0.28) * (1 - day));
         else if (face < 0) ink = mix(shade(base, 0.62), VIOLET, 0.16 + 0.2 * (1 - day));
         else ink = mix(shade(base, 0.8 + 0.2 * day), GOLD, 0.2 * (1 - day));
         if (c.dark > 0 && face <= 0) {
@@ -982,25 +992,25 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
       const odd = (Math.floor(PAPER.h / by) & 1) * (1 - next) + (Math.floor(PAPER.h / (by * 2)) & 1) * next;
       base = shade(base, 1 - 0.1 * Math.round(odd * 4) / 4);
       let side = base;
-      const cut = smooth(4.5, 8, slope) > 0.5;
+      const cut = slope > 9;
       const sheet = Math.floor(c.met / SHEET + 0.5);
-      if (strata === 'edges') side = mix(base, bedInk(sheet, 2.3), 0.62);
+      if (strata === 'edges') side = mix(base, bedInk(sheet, 2.3), 0.88);
       else if (strata === 'quiet') {
         // Three ages, three sheets each: a warm one, a cool one, and the ground's own.
         const age = ((Math.floor((n * 2 ** level) / 3) % 3) + 3) % 3;
-        base = age === 1 ? mix(base, tone(BIOME.SAND, 3), 0.2) : age === 2 ? mix(base, tone(BIOME.ROCK, 2), 0.2) : base;
-        side = age === 1 ? mix(base, tone(BIOME.SAND, 2.6), 0.3) : age === 2 ? mix(base, tone(BIOME.ROCK, 1.8), 0.3) : base;
+        base = age === 1 ? mix(base, tone(BIOME.SAND, 3), 0.34) : age === 2 ? mix(base, mix(tone(BIOME.ROCK, 2), tone(BIOME.SEA, 1), 0.3), 0.36) : base;
+        side = age === 1 ? mix(base, tone(BIOME.SAND, 2.8), 0.5) : age === 2 ? mix(base, tone(BIOME.ROCK, 1.4), 0.5) : base;
       } else if (strata === 'cuts' && cut) {
-        // (Two beds to a wall where it is tall enough to hold them; the treads of a cut are bare rock.)
+        // (Two beds to a wall where it is tall enough to hold them.)
         const thick = (SHEET * S.tall) / c.fp;
         side = bedInk(thick > 12 ? Math.floor((c.met / SHEET + 0.5) * 2) : sheet * 2, 2.4);
-        base = mix(base, tone(BIOME.ROCK, 2.6), 0.22);
       }
       if (wall || (PAPER.mount > 0.5 && Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall > 0.12)) return under(side, c.lit > 0 ? 1 : -1);
       // From high up a sheet's edge is no wall to see: two cells of it, light toward the sun, dark away from it.
       const wide = Math.max(1e-6, across(c.i, P.pre)) / 2 ** level;
       const f = c.pre / 2 ** level - Math.floor(c.pre / 2 ** level);
-      if (c.fp > 7e-4 && next < 0.5 && wide < 0.2 && f / wide < 2.1) return under(mix(base, side, 0.7), c.lit > -0.04 ? 1 : -1);
+      // (Nearer too, on the sides that turn away from us: an outline goes all the way round.)
+      if (c.fp > 1.2e-4 && next < 0.5 && wide < 0.2 && f / wide < 2.1) return under(mix(base, side, 0.7), c.gp[0] * S.sun[0] + c.gp[1] * S.sun[1] + c.gp[2] * S.sun[2] < 0 ? 1 : -1);
       return under(base, 0);
     },
   };
