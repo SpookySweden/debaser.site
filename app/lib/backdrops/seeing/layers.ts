@@ -26,7 +26,7 @@ export const newSeen = (): Seen => ({ r: 0, g: 0, b: 0, passR: 1, passG: 1, pass
 
 type Ink = readonly [number, number, number];
 /** A layer's inks, taken from a palette once. `suns`: from the coolest to the hottest (3,200 to 14,080 kelvin, by equal steps of the logarithm). */
-export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number]; /** Set for a cloud, whose glowing gas is a hundred times brighter than all else: how much more it takes of what dust sends, thrown back (`natural`) or its own warmth (`heat`), and the starlight under which a place is in shadow, and black to it. */ readonly dusty?: { readonly natural: number; readonly heat: number; readonly shadow: number } };
+export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number]; /** Set for a cloud, whose glowing gas is a hundred times brighter than all else, and whose whole line of light is measured once, at the end (`nebula/kept.ts`): so what its dust throws back is told plain, as light, times `natural`; `heat`: how much more of the dust's own warmth is taken. */ readonly dusty?: { readonly natural: number; readonly heat: number } };
 
 /** A dye, or two mixed half and half (`daffodil+tangerine`: gold). */
 const inkOf = (palette: Palette, name: string): Ink => {
@@ -187,8 +187,8 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (and a little steeper than that, or a wall in shadow would be half as bright as one in full light).
     if (layer === 'natural') {
       const { dusty } = eye;
-      const falls = Math.min(1, Math.log(1 + (dusty === undefined ? lit : (0.12 * lit * lit) / (lit + dusty.shadow))) * PER_FALL);
-      const much = 0.5 * (dusty === undefined ? 1 : dusty.natural) * falls * Math.sqrt(falls) * (1 - passB) * through(dust, 0.3);
+      const falls = Math.min(1, Math.log(1 + lit) * PER_FALL);
+      const much = 0.5 * (dusty === undefined ? falls * Math.sqrt(falls) : lit * dusty.natural) * (1 - passB) * through(dust, 0.3);
       const ink = litInk(eye, stuff.by);
       r += ink[0] * much;
       g += ink[1] * much;

@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped|edited|zips]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -22,6 +22,8 @@ const PLANTS = {
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
   passed: [LIVE, 'const QUICKER = 5;', 'const QUICKER = 0;'],
+  // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
+  gaps: [LIVE, '    shot.tiles = tiles;', '    shot.tiles = rough && round ? tiles.map((t, n) => (n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t)) : tiles;'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
   edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', '!gone(sky.sb, k)', 'how[k] !== 1'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
@@ -119,9 +121,17 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // From outside to within.
   const p = on(); p.settle(); let [most, least] = [0, 1]; for (let k = 0; k < 480; k += 1) { p.camera = { ...p.camera, z: -260 + k * 0.5 }; most = Math.max(most, p.draw()); least = Math.min(least, p.lit()); if (k % 6 === 0) p.serve(1); } p.settle(); ok(least > 0.1 && p.lit() > 0.3, `flown into in 8 s: there all the way (never under ${(least * 100).toFixed(0)}% of the cells)`); }
 { // Flown right into before the sky round you has come: the flat picture from outside lies behind you, and what is still left to it is bare; so that is soon over.
-  const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); p.camera = { ...p.camera, z: 40 }; for (let k = 0; k < 10; k += 1) p.draw(); const bare = p.lit(), shares = [];
-  for (let k = 0; k < 200; k += 1) { p.draw(); if (k % 10 === 0) p.serve(1); shares.push(p.lit()); } p.settle(); const whole = p.lit(), from = shares.findIndex((l) => l > bare + 0.02), to = shares.findIndex((l) => l > whole * 0.85); // (Not all of it: the finer look that follows finds threads the first, rough one was too coarse for.)
-  ok(p.Y.NEBULAE_SEEN.within === 1 && bare < whole * 0.5 && from >= 0 && to - from <= 24, `past the picture from outside, the sky round you is whole ${to - from} pictures after it begins to come (from ${(bare * 100).toFixed(0)}% of the cells to ${(whole * 100).toFixed(0)}%)`);
+  // (Asked by patches of five cells, not by counting lit cells: the first picture is a rough one, and a fine one shows faint cells it has not. What it must have is the finished one's shape, with no hole.)
+  const into = () => { const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); p.camera = { ...p.camera, z: 40 }; for (let k = 0; k < 10; k += 1) p.draw(); return { p, bare: p.lit() }; };
+  const patches = (px) => { const out = []; for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) { let n = 0; for (let j = 0; j < 5; j += 1) for (let i = 0; i < 5; i += 1) n += Number(px[(y + j) * W + x + i] !== 0); out.push(n / 25); } return out; };
+  // The first picture alone: nothing more is answered once it begins to come.
+  const one = into(); let [from, answers] = [-1, 0]; for (let k = 0; k < 200; k += 1) { one.p.draw(); if (from < 0 && one.p.lit() > one.bare + 0.02) from = k; if (from < 0 && k % 10 === 0) { one.p.serve(1); answers += 1; } }
+  const first = patches(one.p.px), clear = first.filter((n) => n >= 0.3).length, two = into(); let to = -1;
+  for (let k = 0; k < 200; k += 1) { two.p.draw(); if (k % 10 === 0 && answers > 0) { two.p.serve(1); answers -= 1; } const now = patches(two.p.px); if (to < 0 && first.every((n, at) => n < 0.3 || now[at] >= n * 0.6)) to = k; }
+// (Asked of each patch with the eight round it: an edge may lie a little elsewhere in a rough picture, and a hole is bare all over.)
+  one.p.settle(); const wide = W / 5, round = (of) => of.map((_, at) => { let [n, m] = [0, 0]; for (const p of [-1, 0, 1]) for (const q of [-1, 0, 1]) { const [x, y] = [(at % wide) + p, Math.floor(at / wide) + q]; if (x >= 0 && x < wide && y >= 0 && y < H / 5) { n += of[y * wide + x]; m += 1; } } return n / m; }), done = round(patches(one.p.px)), rough = round(first), full = done.filter((n) => n >= 0.25).length, holes = done.filter((n, at) => n >= 0.25 && rough[at] < n * 0.3).length;
+  ok(one.p.Y.NEBULAE_SEEN.within === 1 && one.bare < 0.5 * one.p.lit() && clear > 40 && from >= 0 && to >= from && to - from <= 24, `past the picture from outside, the first of the sky round you is all there ${to - from} pictures after it begins to come (${clear} patches of it)`);
+  ok(full > 60 && holes === 0, `and it has the finished one's shape: ${holes} of the ${full} places that are lit when it is done are bare in it`);
 }
 { // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
   const V = loader(ROOT), VO = V.of('starfieldplus/nebula/volume.ts'), MA = V.of('starfieldplus/nebula/makers.ts'), PL = V.of('../../../Temp/NEBULAE/place.ts');
