@@ -91,7 +91,7 @@ async function main() {
           const dx = q[0] - C[0], dy = q[1] - C[1], dz = q[2] - C[2], dist = Math.sqrt(dx * dx + dy * dy + dz * dz), facing = -(dx * q[0] + dy * q[1] + dz * q[2]) / dist, wide = (dist * k) / r, long = wide / Math.max(0.05, facing);
           const bx = Math.abs(q[0]), by = Math.abs(q[1]), bz = Math.abs(q[2]); const f = bx >= by && bx >= bz ? (q[0] >= 0 ? 0 : 1) : by >= bz ? (q[1] >= 0 ? 2 : 3) : q[2] >= 0 ? 4 : 5; const fc = FACES[f], qn = q[0] * fc[0] + q[1] * fc[1] + q[2] * fc[2]; const a = (q[0] * fc[3] + q[1] * fc[4] + q[2] * fc[5]) / qn, b = (q[0] * fc[6] + q[1] * fc[7] + q[2] * fc[8]) / qn;
           // WHICH MAP: by how much ground a cell covers there, and nothing else.
-          const l = clamp(Math.log2(0.8 / wide) + 0.35 - clamp(0.45 * (Math.log2(long / wide) - 1), 0, 1.5), 6, 17); const n = Math.floor(l), mm = smooth((l - n - 0.15) / 0.7);
+          const l = clamp(Math.log2(0.8 / wide) + 0.35 - clamp(0.45 * (Math.log2(long / wide) - 1), 0, 1.5), 6, 17); const n = Math.floor(l), mm = smooth(0.15, 0.85, l - n);
           if (mm < 1) read(A1, n, f, a, b); if (mm > 0) read(B1, n + 1, f, a, b); const z = mm <= 0 ? A1.z : mm >= 1 ? B1.z : A1.z * (1 - mm) + B1.z * mm;
           const y = at(tau, z, sg);
           if (far < 0 ? y < seen : y > seen) {

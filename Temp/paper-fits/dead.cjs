@@ -26,7 +26,7 @@ const S0 = Number(opt('system', best[0][0]));
 const APP = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus'); const cache = new Map();
 const get = (file) => {
   if (cache.has(file)) return cache.get(file).exports; let src = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  if (file.endsWith('draw-open.ts')) { const a = '    const own = planetColour(planet.tone, k);'; if (!src.includes(a)) throw new Error('draw-open'); src = src.replace(a, "    const turned = (globalThis as any).TURNED?.get(k * 64 + p);\n    const own = turned === undefined ? planetColour(planet.tone, k) : dye(palette, turned);"); }
+  if (file.endsWith('draw-open.ts')) { const a = '    const own = planetColour(planet.tone, k);'; if (!src.includes(a)) throw new Error('draw-open'); src = src.replace(a, "    const turned = (globalThis as any).TURNED?.get(k * 64 + p);\n    if (turned !== undefined) return turned;\n    const own = planetColour(planet.tone, k);"); }
   const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText; const mod = { exports: {} }; cache.set(file, mod); const near = Module.createRequire(file);
   const req = (spec) => { if (!spec.startsWith('.')) return near(spec); const target = path.resolve(path.dirname(file), spec); for (const f of [`${target}.ts`, `${target}.tsx`, path.join(target, 'index.ts'), target]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return f.endsWith('.json') ? near(f) : get(f); throw new Error(`cannot resolve ${spec} from ${file}`); };
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req); return mod.exports;
@@ -47,7 +47,10 @@ function sky(turned) {
   const ball = (w, dye) => { const pal = paletteOf(L); let px = null; const T = { ...L.T, terrainDraw: (s, wo, p, a, b, v) => L.T.terrainDraw(s, wo, p, a, b, { ...v, colour: pal[dye] ?? v.colour }) }; fly({ ...L, T }, { kind: w.kind, nth: w.nth, away: 2.4, path: 'still', frames: 1, clouds: false, sunHigh: 0.62 }, (f) => { px = f.px.slice(); }); for (let i = 0; i < px.length; i += 1) if (px[i] === 0) px[i] = 0xff000000; return px; };
   const parts = []; const put = async (px, w, h, scale, crop, x, y) => { let s = sharp(rgb(px, w, h, scale), { raw: { width: w * scale, height: h * scale, channels: 3 } }); if (crop) s = s.extract(crop); parts.push({ input: await s.png().toBuffer(), left: x, top: y }); };
   const label = (text, x, y, size = 34, w = 940) => parts.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="60"><text x="0" y="40" font-family="DejaVu Sans, Arial" font-weight="bold" font-size="${size}" fill="#fff">${text}</text></svg>`), left: x, top: y });
-  const skies = [sky(new Map()), sky(turned)];
+  // (A world without life is, from afar, the mean of its own lit face, at one lightness: the dot and the ball say the same.)
+  const dotOf = (w) => { const px = ball(w, w.to); const m = [0, 0, 0]; let c = 0; for (const p of px) { const r = p & 255, g = (p >>> 8) & 255, b = (p >>> 16) & 255; if (r + g + b < 260) continue; m[0] += r; m[1] += g; m[2] += b; c += 1; } const top = Math.max(...m) / Math.max(1, c); return (255 << 24 | m.map((z) => Math.min(255, Math.round((z / Math.max(1, c)) * (232 / Math.max(1, top))))).reduce((a, z, i) => a | (z << (8 * i)), 0)) >>> 0; };
+  const inks = new Map(here.filter((w) => DEAD.has(w.kind)).map((w) => [w.k * 64 + w.p, dotOf(w)])); void turned;
+  const skies = [sky(new Map()), sky(inks)];
   // (And the sky's own dots, as numbers: what one cell of it says.)
   for (const w of here) for (let side = 0; side < 2; side += 1) { const [x, y] = skies[side].cells[w.p]; const c = skies[side].px[y * W + x]; console.log('dot', side === 0 ? 'before' : 'new', w.kind, c & 255, (c >>> 8) & 255, (c >>> 16) & 255); }
   for (let side = 0; side < 2; side += 1) {
