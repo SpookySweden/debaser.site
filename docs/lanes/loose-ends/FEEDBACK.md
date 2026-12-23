@@ -12,3 +12,6 @@ Cell `0.3/burning/out/cut`: 90 % of the picture at once, at picture 4 of 733, PL
 
 # 6. What still moves on a world when paused
 `0.3|0.45|0.72/.../world|ground/still`: 0.7 to 12 % of the cells, limit 0.5. Only find out WHAT moves, picture against picture, on `main` and on `claude/ground-and-clouds`, and write it down with the lines it comes from. `claude/one-world-clock` (nearly done) gives everything one clock and may mend it: try that branch too. Mend it only if none of them does and the reason is small.
+
+# 01:56Z: leave number 6 (what moves on a paused world)
+`claude/one-world-clock` takes every one of those cells off the list by itself; it lands before you. If you have found the cause already, write it down in your report and go on. Number 5, the ground's cut, stays yours (with the clock merged it is red on the way in as well). The clock also moves the `out/jump` cells to `0.3/young` and `0.45/burning|fading`: the same fault, look at both lists.
