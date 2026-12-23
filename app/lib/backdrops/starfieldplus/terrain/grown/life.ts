@@ -11,10 +11,10 @@ import type { World } from '../planet';
 /** The one switch. A world keeps what it was made with (`World.grown`), so a helper thread's copy settles as the page's does. OFF: Luke sees a film first. */
 export const GROWN: { on: boolean; thirst: { on: boolean } } = { on: false, thirst: { on: false } }; // (`thirst`: thirst.ts, whose switch it is.)
 
-/** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `run`: how far off the nearest drawn river is (radians; only a world with THIRST asks); `fp`: how fine it is looked at. */
-export type Water = { stream: number; lake: number; sea: number; up: number; run: number; fp: number };
+/** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `run`: asked, how far off the nearest river is (radians; not a thin brook); `fp`: how fine it is looked at. */
+export type Water = { stream: number; lake: number; sea: number; up: number; run: () => number; fp: number };
 /** A place whose water is not known (its rivers not made yet, or a count of a whole world): its rain alone. */
-const UNKNOWN: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: 1, fp: 1 };
+const UNKNOWN: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: () => 1, fp: 1 };
 
 export const smooth = (a: number, b: number, x: number): number => {
   const v = (x - a) / (b - a);
@@ -92,7 +92,7 @@ export const WHOLE = new Float64Array(1);
 const BELT = 0.7;
 /** The faintest bands, lone dashes far out in the green, are left out. */
 const MOST_OF_IT = 0.92;
-/** No band this near a drawn river (radians from its edge: a wave), and from half as far again they are whole. */
+/** No band this near a river (radians from its edge: a wave), and from half as far again they are whole. */
 const BY_WATER = 0.0028;
 
 /**
@@ -127,7 +127,7 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
     const bare = crust > BARE ? crust : BARE;
     const better = (grass - bare) / (grass + bare);
     if (Math.abs(better) < BELT) {
-      const dry = (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run);
+      const dry = (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run());
       const wave = dry > 0 ? dry * bands(w, x, y, z, at.fp) : 0;
       const whole = dry > 0 ? dry * WHOLE[0] : 0;
       if (whole > 0) {

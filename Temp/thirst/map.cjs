@@ -5,7 +5,7 @@ const INK = { GRASS: [96, 140, 70], SAVANNA: [150, 158, 74], HOT_DESERT: [214, 1
 const inkOf = (L, b, lit) => { if (L.T.isSea(b)) return [60, 100, 170]; const c = INK[L.T.BIOME_NAMES[b]] ?? [200, 0, 200]; return c.map((v) => Math.max(0, Math.min(255, v * lit))); };
 /** Places in the belt, by the two kinds within a wave of each other from afar and slope; apart from one another. */
 function belts(L, w, { least = 0.003, most = 0.02, many = 4, apart = 0.25, slope = null } = {}) {
-  const pts = L.T.fibonacci(40000); const out = []; const B = L.T.BIOME; const wide = { stream: 0, lake: 0, sea: 0, up: 1, fp: 0.004 };
+  const pts = L.T.fibonacci(40000); const out = []; const B = L.T.BIOME; const wide = { stream: 0, lake: 0, sea: 0, up: 1, run: () => 1, fp: 0.004 };
   const green = new Set([B.GRASS, B.SAVANNA]), bare = new Set([B.HOT_DESERT, B.COLD_DESERT]);
   for (let n = 0; n < 40000 && out.length < many; n += 1) {
     const k = (n * 7919) % 40000; const p = [pts[k * 3], pts[k * 3 + 1], pts[k * 3 + 2]]; if (L.T.sample(w, ...p, 0.004, true) < 0.01) continue; const s = L.T.slopeOfOut(); if (s < least || s > most) continue;

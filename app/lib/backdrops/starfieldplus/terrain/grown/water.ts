@@ -61,7 +61,7 @@ export function waterNet(net: RiverNet): void {
   }
 }
 
-const HERE: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: 1, fp: 1 };
+const HERE: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: () => runHere(), fp: 1 };
 const corner = [0, 0, 0, 0];
 const share = [0, 0, 0, 0];
 
@@ -72,8 +72,11 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
   HERE.lake = 0;
   HERE.sea = 0;
   HERE.up = 1;
-  HERE.run = 1;
   HERE.fp = fp;
+  AT.net = net;
+  AT.x = x;
+  AT.y = y;
+  AT.z = z;
   const c0 = cellAt(net, x, y, z);
   if (net.away[c0] > LOOK) return HERE;
   // The level of its water and the still water about it, smoothly between the four cells nearest.
@@ -100,12 +103,9 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     else if (net.lake[c] === 1) HERE.lake += share[k] * net.fed[c];
   }
   HERE.up = Math.max(0, h - level);
-  const high = HERE.up >= UP_MOST;
-  if (high && !w.thirst) return HERE;
-  if (!high) {
-    HERE.sea = smooth(0.05, 0.5, HERE.sea);
-    HERE.lake = smooth(0.05, 0.5, HERE.lake);
-  }
+  if (HERE.up >= UP_MOST) return HERE;
+  HERE.sea = smooth(0.05, 0.5, HERE.sea);
+  HERE.lake = smooth(0.05, 0.5, HERE.lake);
   // The streams: how far the nearest runs, by its own bends.
   meander(net, x, y, z, BENDS);
   const qx = x + DISP[0];
@@ -116,7 +116,7 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     const s = k === 0 ? c : net.nbr[c * 8 + k - 1];
     if (s < 0) continue;
     const d = net.down[s];
-    if (d < 0 || net.height[s] < 0 || (!w.thirst && net.fed[s] <= HERE.stream) || net.flow[d] < RIVER_SHOW / 2) continue;
+    if (d < 0 || net.height[s] < 0 || net.fed[s] <= HERE.stream || net.flow[d] < RIVER_SHOW / 2) continue;
     const ax = net.P[s * 3];
     const ay = net.P[s * 3 + 1];
     const az = net.P[s * 3 + 2];
@@ -130,16 +130,50 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     const rx = qx - ax - t * ex;
     const ry = qy - ay - t * ey;
     const rz = qz - az - t * ez;
-    const off = Math.sqrt(rx * rx + ry * ry + rz * rz);
-    // (THIRST: any river that is drawn, well fed or not.)
-    if (w.thirst) HERE.run = Math.min(HERE.run, Math.max(0, off - RIVER_WIDTH * Math.sqrt(f)));
-    if (high || net.fed[s] <= HERE.stream) continue;
     const reach = Math.min(REACH_MOST, REACH + REACH_WIDTHS * RIVER_WIDTH * Math.sqrt(f)) * (0.4 + 0.6 * net.fed[s]);
-    const dist = off + RISE * HERE.up;
+    const dist = Math.sqrt(rx * rx + ry * ry + rz * rz) + RISE * HERE.up;
     if (dist >= reach) continue;
     // (A ribbon narrower than two samples would be a line of dots: it is left out from so far.)
     const near = net.fed[s] * smooth(RIVER_SHOW / 2, RIVER_SHOW, f) * across(dist / reach) * (1 - smooth(reach * 0.65, reach * 1.3, fp));
     if (near > HERE.stream) HERE.stream = near;
   }
   return HERE;
+}
+
+/** The place `waterAt` was last asked about. */
+const AT = { net: null as RiverNet | null, x: 0, y: 0, z: 0 };
+/**
+ * THIRST: how far that place is from the edge of the nearest river, well fed or not (radians; 1: none by it). Not of the thin brooks drawn from low down only: they lie so close that
+ * with their banks kept clear too nothing but scraps of the bands was left. From every height the same. (Asked only where a band might stand, so no other ground pays for it.)
+ */
+function runHere(): number {
+  const { net, x, y, z } = AT;
+  if (net === null) return 1;
+  meander(net, x, y, z, BENDS);
+  const qx = x + DISP[0];
+  const qy = y + DISP[1];
+  const qz = z + DISP[2];
+  const c = cellAt(net, qx, qy, qz);
+  let run = 1;
+  for (let k = 0; k < 9; k += 1) {
+    const s = k === 0 ? c : net.nbr[c * 8 + k - 1];
+    if (s < 0) continue;
+    const d = net.down[s];
+    if (d < 0 || net.height[s] < 0 || net.flow[d] < RIVER_SHOW / 2) continue;
+    const ax = net.P[s * 3];
+    const ay = net.P[s * 3 + 1];
+    const az = net.P[s * 3 + 2];
+    const ex = net.P[d * 3] - ax;
+    const ey = net.P[d * 3 + 1] - ay;
+    const ez = net.P[d * 3 + 2] - az;
+    let t = ((qx - ax) * ex + (qy - ay) * ey + (qz - az) * ez) / (ex * ex + ey * ey + ez * ez);
+    t = t < 0 ? 0 : t > net.tEnd[s] ? net.tEnd[s] : t;
+    const f = net.flow[s] + (net.flow[d] - net.flow[s]) * t * t;
+    if (f < RIVER_SHOW / 2) continue;
+    const rx = qx - ax - t * ex;
+    const ry = qy - ay - t * ey;
+    const rz = qz - az - t * ez;
+    run = Math.min(run, Math.sqrt(rx * rx + ry * ry + rz * rz) - (RIVER_WIDTH / 2) * Math.sqrt(f));
+  }
+  return run;
 }

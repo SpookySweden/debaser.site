@@ -4,7 +4,7 @@ const L = load(); L.LIFE.GROWN.on = true;
 const { KINDS, groundOf, smooth } = L.LIFE;
 const need = (x, n) => (x <= n[0] || x >= n[3] ? 0 : smooth(n[0], n[1], x) * (1 - smooth(n[2], n[3], x)));
 const worth = (k, heat, wet, soil, s) => { const K = KINDS[k]; return need(heat, K.heat) * need(wet, K.wet) * need(soil, K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, s)) * (0.55 + 0.45 * K.height); };
-const pts = L.T.fibonacci(16000); const DRY = { stream: 0, lake: 0, sea: 0, up: 1, fp: 0.001 };
+const pts = L.T.fibonacci(16000); const DRY = { stream: 0, lake: 0, sea: 0, up: 1, run: () => 1, fp: 0.001 };
 const q = (a, f) => a.length ? [...a].sort((x, y) => x - y)[Math.floor(f * (a.length - 1))] : NaN;
 for (const [kind, nth] of [['temperate', 0], ['temperate', 1], ['temperate', 2], ['temperate', 4], ['temperate', 9], ['temperate', 14], ['ocean', 0], ['desert', 0], ['eye', 0], ['ice', 0]]) {
   let w; try { w = worldOf(L, kind, nth).w; } catch { continue; }
