@@ -223,7 +223,8 @@ async function dockRound(page) {
 /** The dock's own checks, with the site as drawn at 1280. */
 async function theDock(page) {
   console.log('8. the dock');
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Tall enough that the dock stands whole: at 800 it tucks behind the bars, and a press at its middle is the bar's.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await blur(page);
   await page.mouse.click(2, 300);
   await sleep(1200);
