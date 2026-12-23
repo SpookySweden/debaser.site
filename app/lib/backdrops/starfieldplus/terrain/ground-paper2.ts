@@ -329,7 +329,7 @@ function lookOf(name: string, law: string, way: Way): Look {
       if ((at.wet > 0.5 && steepHere < 0.3) || at.h <= 0) {
         // Shore, shelf, deep: each a band as wide as the water lets it be.
         // Frozen water is a sheet of ice: pale and level, bluer the deeper the water under it, a white rim where it has pushed against the shore.
-        if (own(c.biome) === BIOME.SEA_ICE) {
+        if (own(c.biome) === BIOME.SEA_ICE || S.w.kind === 'ice') {
           const thin = mix(tone(BIOME.ICE, 3), tone(BIOME.SHELF, 3), 0.3);
           const thick = mix(tone(BIOME.ICE, 2.4), tone(BIOME.SEA, 2), 0.3);
           const at1 = shoreOf(c, globe > 0.5 ? 5 : 14, globe > 0.5 ? 0 : 7e-4);
