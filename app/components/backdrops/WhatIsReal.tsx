@@ -25,7 +25,7 @@ export default function WhatIsReal({ minutes, close, opener }: { minutes: number
     };
   }, [close, opener]);
   return (
-    <div className="what-real z-sky-label frame bg-hardware text-title" role="dialog" aria-label="WHAT IS REAL" data-sandbox-keep="" data-what-real="">
+    <div className="what-real z-sky-label frame bg-hardware text-title" role="dialog" aria-label="WHAT IS REAL" data-escape-first="" data-sandbox-keep="" data-what-real="">
       <div className="what-real-head">
         <h2 className="font-strong">WHAT IS REAL</h2>
         <button type="button" className={`${PLATE} [--key-ink:var(--color-sun)]`} onClick={close} data-what-real-close="" {...explain('Shuts this card and gives the keyboard back to the key that opened it.', 'ESC does it too')}>

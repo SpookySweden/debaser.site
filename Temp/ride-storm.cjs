@@ -51,6 +51,9 @@ const places = which === 'gas' ? [[3, 0, 1], [3, 0, 2], [3, 0, 3], [1, 0, 1], [1
   // SHOW VIEW while you ride: S sets it out, its ESC leaves SHOW alone, and the next ESC leaves the storm.
   const said = async (what, want) => { const is = await page.evaluate(() => ({ show: document.documentElement.hasAttribute('data-omega-show'), riding: document.querySelector('[data-storm-riding]') !== null })); const yes = is.show === want.show && is.riding === want.riding; console.log(`${yes ? 'ok' : 'RED'} ${what}: SHOW ${is.show}, riding ${is.riding}`); if (!yes) errors.push(what); };
   if ((await page.$('[data-storm-riding]')) !== null) {
+    // (WHAT IS REAL's card over a ride: its ESC shuts the card alone.)
+    await page.evaluate(() => document.querySelector('[data-omega-real-key]').click()); await page.waitForTimeout(500); const card = async () => (await page.$('[data-what-real]')) !== null; if (!(await card())) errors.push('no card'); await page.keyboard.press('Escape'); await page.waitForTimeout(500); if (await card()) errors.push('the card stays'); await said('ESC under the card', { show: false, riding: true });
+    await page.evaluate(() => document.activeElement?.blur?.());
     await page.keyboard.press('s'); await page.waitForTimeout(1200); await page.screenshot({ path: `Temp/shots/ride-${which}-show.png` }); await said('S on a ride', { show: true, riding: true });
     await page.keyboard.press('Escape'); await page.waitForTimeout(700); await said('ESC under SHOW', { show: false, riding: true });
     await page.keyboard.press('Escape'); await page.waitForTimeout(700); await said('ESC again', { show: false, riding: false });
