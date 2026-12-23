@@ -73,7 +73,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     // (From high up a river is a line of the picture and not of its own width: the coarse pieces lay it down far too broad.)
     const river = fp > 0.0012 ? land.main(q, wide) - 0.0013 : fp > 0.0004 ? land.great(q, wide) - 2.6e-4 : land.line(q, wide);
     if (river > -(fp > 0.0012 ? 0.75 : 1.05) * fp) return K.WATER;
-    let m = land.kind(q, wide * 1.2); if (m === K.MARSH && fp > 6e-4) m = K.BROADLEAF; /* (Marsh is a cell or two wide from up here: it goes with the wood round it, and grows in lower down.) */ return m !== K.ROCK && m !== K.SNOW && land.slope(q, Math.max(wide * 2, 8e-4)) > 30 ? K.ROCK : m;
+    const m = land.kind(q, wide * 1.2); return m !== K.ROCK && m !== K.SNOW && land.slope(q, Math.max(wide * 2, 8e-4)) > 30 ? K.ROCK : m;
   };
   const shape = walls > 0 ? shaper(own, land, kindAt, CARVED) : null;
   const RAW = new Map(), DONE = new Map(); const count = { raw: 0, done: 0, ms: 0 };
