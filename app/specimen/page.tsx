@@ -66,6 +66,10 @@ const TYPE = [
   ['text-xl', 'page headings'],
   ['text-4xl', "a game board's marks"],
   ['text-5xl', "a game board's marks, wider screens"],
+  ['text-show-name', "SHOW VIEW: the act's name"],
+  ['text-show-line', "SHOW VIEW: the act's line"],
+  ['text-show-corner', "SHOW VIEW: OMEGA's corner"],
+  ['text-show-card', 'SHOW VIEW: the WHAT IS REAL card'],
 ] as const;
 
 const FACES = [

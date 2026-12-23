@@ -142,7 +142,7 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
-  const show = <ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} />;
+  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} /></Contained>;
   if (!shown || now === null)
     return (
       <>
@@ -219,7 +219,7 @@ export default function CyclicalReadout() {
           </button>
         </div>
       </div>
-      {card ? <WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /> : null}
+      {card ? <Contained name="OMEGA's WHAT IS REAL card"><WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /></Contained> : null}
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
           {RULER_TICKS.map((at, k) => (
