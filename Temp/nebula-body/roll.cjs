@@ -73,7 +73,7 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`why=1`: for each picture made ready, what was wrong with the one there was.)
   globalThis.__say = (t) => require('node:fs').writeSync(2, t + '\n');
   const WHY = [['starfieldplus/nebula/live.ts', '  const kept = why >= NEAR ? why - NEAR : -1;\n', "  const kept = why >= NEAR ? why - NEAR : -1;\n  if (kept >= 0) { const o = v.ready[kept]; (globalThis as any).__say(`WHY ${c.stood.name} ${kept} at ${c.off.toFixed(2)} ${rolling(now) ? 'rolling' : 'standing'} star in it ${holdsGoal(c)}: ${o === null ? 'none there' : `word ${o.word === wordOf(v, now)} fine ${o.fine} face ${faces(c, o)} ticks ${Math.abs(o.tick - now.tick).toFixed(1)} ${o.word === wordOf(v, now) ? '' : o.word + ' / ' + wordOf(v, now)}`}`); }\n"]];
-  const L = loader(tree, opt.why ? WHY : []);
+  const L = loader(tree, (opt.why ? WHY : []).concat(opt.one === 'none' ? [['starfieldplus/nebula/live.ts', 'const FIRST_SKY = true;', 'const FIRST_SKY = false;']] : []));
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
