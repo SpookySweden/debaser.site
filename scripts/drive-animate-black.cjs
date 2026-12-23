@@ -49,10 +49,10 @@ function screenPicture(file) {
   return null;
 }
 
-/** The share of near-black pixels in one part of a picture, read by the page itself. */
-const blackShare = (page, file, rect) =>
+/** The share of pixels darker than `under` in one part of a picture, read by the page itself: 24 is near black, 110 a thin line's grey too. */
+const darkShare = (page, file, rect, under) =>
   page.evaluate(
-    async ({ data, r }) => {
+    async ({ data, r, limit }) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
       const x = Math.max(0, Math.round(r.x));
       const y = Math.max(0, Math.round(r.y));
@@ -64,10 +64,10 @@ const blackShare = (page, file, rect) =>
       ctx.drawImage(bitmap, -x, -y);
       const px = ctx.getImageData(0, 0, w, h).data;
       let dark = 0;
-      for (let i = 0; i < px.length; i += 4) if (px[i] < 24 && px[i + 1] < 24 && px[i + 2] < 24) dark += 1;
+      for (let i = 0; i < px.length; i += 4) if (px[i] < limit && px[i + 1] < limit && px[i + 2] < limit) dark += 1;
       return Math.round((dark / (px.length / 4)) * 10000) / 10000;
     },
-    { data: fs.readFileSync(file).toString('base64'), r: rect },
+    { data: fs.readFileSync(file).toString('base64'), r: rect, limit: under },
   );
 
 (async () => {
@@ -140,17 +140,21 @@ const blackShare = (page, file, rect) =>
     const look = async (name) => {
       const own = path.join(OUT, `${kind}-${name}-browser.png`);
       await page.screenshot({ path: own });
-      const mine = await blackShare(page, own, { x: at.x * at.dpr, y: at.y * at.dpr, w: at.w * at.dpr, h: at.h * at.dpr });
+      const inOwn = { x: at.x * at.dpr, y: at.y * at.dpr, w: at.w * at.dpr, h: at.h * at.dpr };
+      const mine = await darkShare(page, own, inOwn, 24);
       check(`${kind}, ${name}: the sheet isn't black in the browser's picture`, mine !== null && mine < BLACK_SHARE, `${mine} near black`);
       const shot = screenPicture(path.join(OUT, `${kind}-${name}-screen.png`));
       if (shot === null) {
         check(`${kind}, ${name}: Windows gave a picture of the screen`, false, 'none');
         return;
       }
-      const seen = await blackShare(page, shot, { x: (at.left + at.x) * at.dpr, y: (at.top + at.y) * at.dpr, w: at.w * at.dpr, h: at.h * at.dpr });
+      const inShot = { ...inOwn, x: (at.left + at.x) * at.dpr, y: (at.top + at.y) * at.dpr };
+      const seen = await darkShare(page, shot, inShot, 24);
       check(`${kind}, ${name}: the sheet isn't black on the screen`, seen !== null && seen < BLACK_SHARE, `${seen} near black`);
       // A blank window isn't black either: what was drawn has to be on the screen too.
-      if (name !== '0-before') check(`${kind}, ${name}: the marks show on the screen`, seen > mine * 0.4 && mine > 0, `${seen} on the screen, ${mine} in the browser's picture`);
+      if (name === '0-before') return;
+      const marks = [await darkShare(page, shot, inShot, 110), await darkShare(page, own, inOwn, 110)];
+      check(`${kind}, ${name}: the marks show on the screen`, marks[1] > 0 && marks[0] > marks[1] * 0.4, `${marks[0]} on the screen, ${marks[1]} in the browser's picture`);
     };
     /** One stroke with the real mouse; `held` is looked at with the button still down. */
     const stroke = async (row, held) => {
