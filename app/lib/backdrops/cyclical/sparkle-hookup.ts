@@ -74,7 +74,8 @@ export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: F
   mine.minutes = minutes;
   if (passed >= LEAST_MS || passed < 0) {
     const now = Math.abs((moment - mine.moment) / passed);
-    mine.pace = Math.max(now, mine.pace > CALM_TO ? mine.pace * SETTLES : 0);
+    // (Paused, time stands, and so does what was felt of its pace: else, stopped after it was run fast, the pricks went on growing shorter for some seconds.)
+    if (now > 0) mine.pace = Math.max(now, mine.pace > CALM_TO ? mine.pace * SETTLES : 0);
     mine.moment = moment;
     mine.real = real;
   }

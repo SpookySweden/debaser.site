@@ -82,7 +82,7 @@ export function atWay(field: Float32Array, n: number, x: number, y: number, z: n
 }
 
 /* ------------------------------------------------------------------ its skin */
-type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; row: number; beat: number; x: Float32Array };
+type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; row: number; beat: number; made: number; x: Float32Array };
 const skins = new Map<number, Skin>();
 /** How long a cell lives (the clock's own seconds), the longer the fewer there are. */
 const lifeOfCell = (cells: number): number => 26 + 900 / (cells + 6);
@@ -164,7 +164,7 @@ function skinOf(look: GiantLook, clock: number, still: boolean): Skin {
   let skin = skins.get(which);
   if (skin === undefined || Math.abs(skin.beat - clock) > 60) {
     if (skins.size > 5) skins.delete(skins.keys().next().value as number);
-    skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), now: new Float32Array(side * side), row: 0, beat: clock, x: new Float32Array(90 * 4) };
+    skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), now: new Float32Array(side * side), row: 0, beat: clock, made: 0, x: new Float32Array(90 * 4) };
     const n = middles(look, clock, skin.x);
     if (still) for (let row = 0; row < side; row += 1) rowOf(look, skin.x, n, row, skin.is);
     else skinCoarse(look, skin.x, n, skin.is); // (Never whole in one picture: every fourth place now, and the full one dissolves in over the next half second.)
@@ -172,12 +172,14 @@ function skinOf(look: GiantLook, clock: number, still: boolean): Skin {
     skins.set(which, skin);
     middles(look, clock, skin.x);
   }
-  if (still) return skin;
+  // (Paused is paused: its clock stands, and so does a skin that has come in, in the middle of whatever it was doing.)
+  if (still || (skin.made > 1 && skin.beat === clock)) return skin;
   const n = Math.min(90, Math.max(5, Math.round(look.cells)));
   if (skin.row === 0) middles(look, clock, skin.x);
   for (let k = 0; k < rows && skin.row < side; k += 1, skin.row += 1) rowOf(look, skin.x, n, skin.row, skin.next);
   if (skin.row >= side) {
     [skin.was, skin.is, skin.next] = [skin.is, skin.next, skin.was];
+    skin.made += 1;
     skin.row = 0;
   }
   skin.beat = clock;
