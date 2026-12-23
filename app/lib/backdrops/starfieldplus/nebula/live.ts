@@ -678,9 +678,9 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   const all = left.length > 0 && left.length === round.members.length;
   for (const c of clouds) offs.set(c.stood.name, c.off);
   if (rolling(now)) {
-    // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in one you have come into.)
+    // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in.)
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
-    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
+    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => holdsGoal(c) && stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
     return;
   }
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
@@ -869,16 +869,18 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     return { block: blockOf(m, side), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], x: m.e.x + dx, y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };
   });
   v.asked = true;
+  const patient = round && !rough && !rolling(now);
   const mine = held;
   const from = now.now;
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round ? 1.4 : 1, patient: round && !rough && !rolling(now) }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round ? 1.4 : 1, patient }, (tiles) => {
     v.asked = false;
     if (tiles === null) return;
     NEBULAE_SEEN.looks += 1;
     if (held !== null && held === mine) {
       const long = Math.max(0, Math.min(6, held.at - from));
       restTill = held.at + long * (held.flies ? REST_FLYING : REST);
-      v.took += (long - v.took) * 0.5;
+      // (How long one takes that is made with patience says nothing of how soon one comes that is wanted now.)
+      if (!patient) v.took += (long - v.took) * 0.5;
     }
     shot.tiles = tiles;
     if (kept >= 0) return void (v.ready[kept] = shot);
