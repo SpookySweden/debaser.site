@@ -30,3 +30,15 @@ A measure for it, seen red on this film's code: in one picture, the share of lit
 **Then the substance** (he says it lacks some): height you can feel, walls, the long shadows, and what lies on a sheet. In that order.
 FILM 2 only when 1 to 6 are gone: no need to hurry it out with them in. Look at it yourself at full size, still by still.
 (The blocks in the sky are the film's own packing, not yours: use a better quality, `-crf 16`, even if the film is shorter.)
+
+# 03:45Z, what the bench has that the film lacks, in its own numbers (the substance; after the artifacts)
+The bench's newest PAPER LAND has walls, real peaks and shadows. (The picture itself can't be pushed; here is how it is made.)
+- **Relief 1.5 times** the site's own. One sheet for every **0.075** of height, the sheet's top flat, and the step up taken within **3% of a sheet**: so it is a wall and not a slope.
+- **A wall is known by how steep the stepped ground is, not by a line drawn on it.** Lit wall: its sheet's tone 62% of the way to white. Dark wall: the same tone times 0.62. So near the ground the wall is as tall as it really is, and no line has to be drawn.
+- **The rim** (half way to white) only where there is no wall to see: a sheet's edge under two cells wide.
+- **Tones by height:** low sheets dark and full of colour, high ones pale (up to 46% white at the eleventh), every second sheet 6% darker.
+- **The height is read smoother the farther it is**: over 2.2 cells of ground near, over 4.2 far. That keeps its shores and walls from crumbling. Yours can go farther than that: see the law of 03:41Z.
+- **Shadow:** the same tone, cooler, times 0.6. It lies on the sheet below, from the light alone.
+- **The sea is sheets too**, one for each 0.09 of depth, four of them, each darker.
+- The mountain at the lake is a peak of two clean sides, one lit, one dark, with its sheets as fine steps in them.
+The bench has faults you must not copy: dashes near its horizon, ticks along its walls, thin rings crowding together in orbit. Your orbit is the calmer one: keep yours.
