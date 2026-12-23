@@ -1,12 +1,13 @@
 /**
- * OMEGA's picture, 4b, THE SPARKLE (`cyclical/sparkle.ts` says which points, where and how bright): soft blue-white points along the arms and now
- * and then a white prick, over the galaxy's gas and under its suns, so none ever lies on a sun you can go to. Far cells: AFTERGLOW and the eye
+ * OMEGA's picture, 4b, THE SPARKLE (`cyclical/sparkle.ts` says which suns, where, how hot and how bright): the great suns too many and too short-lived to go to, and
+ * now and then the white prick of one's end, over the galaxy's gas and under its suns, so none ever lies on a sun you can go to. Far cells: AFTERGLOW and the eye
  * leave them as they are. A sky nobody has given a sparkle (STARFIELDPLUS's own) is drawn dot for dot as it was.
  */
 import { dye, mix } from '../engine';
 import { looking, sunInk } from '../seeing/looking';
 import { BODY_NEAR, BODY_SHARE, BODY_WHOLE } from './body';
 import { farCells } from './draw-lists';
+import { SUN_HEAT } from './draw-marks';
 import type { DrawGas } from './draw-gas';
 import { farNow } from './faraway';
 import { bendPoint, grand, spot as bent } from './grand';
@@ -15,17 +16,21 @@ import { farCell } from './stages';
 import type { StarState } from './state';
 import { NEAR_PLANE, type Projected, project } from './universe';
 
-/** The points of one moment: where (the galaxy's units), how bright (0 to 1), and whether blue (0) or a white prick (1). */
-export type Points = { n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly light: Float32Array; readonly white: Float32Array };
+/** The points of one moment: where (the galaxy's units), how bright (0 to 1), how much light it has against the others (0 the least), how hot (0 to 1), and whether it is a sun (0) or the white prick of one's end (1). */
+export type Points = { n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly light: Float32Array; readonly size: Float32Array; readonly heat: Float32Array; readonly white: Float32Array };
 /** Asked once a picture for the points there are now (`still`: motion off). */
 export type SparkleSource = (still: boolean) => Points | null;
 const SOURCES = new WeakMap<StarState, SparkleSource>();
 /** Gives a sky its sparkle. */
 export const sparkleIn = (state: StarState, source: SparkleSource): void => void SOURCES.set(state, source);
 
-/** How soft a point is: how much of its light the four cells beside it have, and the four at its corners (a prick's: a little more, for a moment). */
-const BESIDE = [0.62, 0.66] as const;
-const CORNER = [0.26, 0.3] as const;
+/** How much of a sun's light the four cells beside it have, by how much light it has, and the four at its corners; a prick's; and how long the arms of the brightest are (cells). */
+const BESIDE = [0.14, 0.62] as const;
+const CORNER = [0, 0.26] as const;
+const PRICK = [0.8, 0.4] as const;
+const ARMS = { from: 0.5, long: 3 } as const;
+/** Gas about one is lit by it: so far round (cells), and so much toward its own colour. */
+const LIGHTS = { reach: 5, more: 0.5 } as const;
 /** By a star, where the galaxy is a faint river, it goes quiet as the river does. */
 const BY_NIGHT = 0.4;
 /** From this far out (`StarState.outer.p`) to the far end it goes; and a galaxy with less than so many cells from its middle to its edge has that much fewer points, so they never cover it. */
@@ -33,8 +38,8 @@ const GONE_BY = 0.9;
 const ROOMY = 80;
 /** A place's own number, 0 to 1: the first to go in a small one. */
 const own = (x: number, z: number): number => (Math.imul(Math.round(x * 8) ^ Math.imul(Math.round(z * 8), 0x9e3779b1), 0x85ebca6b) >>> 0) / 4294967296;
-/** How far a blue point's middle is on the way from the hottest sun's own colour (its rim's) to white. */
-const WHITER = 0.6;
+/** A hot one's middle is this far on the way from its own colour to white (the eye sees it so), a cool one's much less. */
+const WHITER = 0.42;
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
 /** What the last picture drew (read by the check and the film). */
@@ -52,9 +57,7 @@ export function drawSparkle(f: DrawGas): void {
   const all = Math.min(1, Math.max(0, (1 - p) / (1 - GONE_BY))) * (1 - BY_NIGHT * farNow.along);
   if (points === null || points.n === 0 || all <= 0) return;
   const layer = looking();
-  // (So hot that the eye sees them nearly white.)
-  const hot = layer === null ? dye(palette, 'light-blue') : sunInk(layer, palette, 1);
-  const middle = mix(hot, white, WHITER);
+  const inkOf = (heat: number): number => (layer === null ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * SUN_HEAT.length))]) : sunInk(layer, palette, heat));
   const put = (x: number, y: number, ink: number, light: number): void => {
     if (x < 0 || x >= w || y < 0 || y >= h) return;
     const under = pixels[y * w + x];
@@ -83,7 +86,35 @@ export function drawSparkle(f: DrawGas): void {
     const light = points.light[i] * all * Math.min(1, (away - near) / (whole - near)) * (points.white[i] > 0 || room >= 1 ? 1 : Math.min(1, Math.max(0, (room * 1.15 - own(x, z)) / 0.15)));
     if (light <= 0) continue;
     const kind = points.white[i] > 0 ? 1 : 0;
-    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) put(sx + dx, sy + dy, kind === 1 ? white : dx === 0 && dy === 0 ? middle : hot, light * (dx === 0 && dy === 0 ? 1 : dx === 0 || dy === 0 ? BESIDE[kind] : CORNER[kind]) * (dx === 0 && dy === 0 ? 1 : rims));
+    const big = points.size[i];
+    const ink = kind === 1 ? white : inkOf(points.heat[i]);
+    const middle = kind === 1 ? white : mix(ink, white, WHITER * points.heat[i]);
+    // The gas it stands in is lit by it: what is dark stays dark, what is there comes up.
+    const reach = Math.round(LIGHTS.reach * (0.4 + 0.6 * big) * rims);
+    if (reach > 1) for (let dy = -reach; dy <= reach; dy += 1) for (let dx = -reach; dx <= reach; dx += 1) {
+      const d = Math.sqrt(dx * dx + dy * dy) / (reach + 0.5);
+      const [px, py] = [sx + dx, sy + dy];
+      if (d >= 1 || px < 0 || px >= w || py < 0 || py >= h) continue;
+      const under = pixels[py * w + px];
+      if (under === 0) continue;
+      // (In its own colour, and only as much as there is gas there to take it.)
+      const there = Math.min(1, Math.max(under & 255, (under >>> 8) & 255, (under >>> 16) & 255) / 150);
+      pixels[py * w + px] = mix(under, ink, LIGHTS.more * there * light * (1 - d) ** 2);
+    }
+    const beside = kind === 1 ? PRICK[0] : BESIDE[0] + (BESIDE[1] - BESIDE[0]) * big;
+    const corner = kind === 1 ? PRICK[1] : CORNER[0] + (CORNER[1] - CORNER[0]) * big;
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const share = dx === 0 && dy === 0 ? 1 : (dx === 0 || dy === 0 ? beside : corner) * rims;
+      if (light * share > 0.03) put(sx + dx, sy + dy, dx === 0 && dy === 0 ? middle : ink, light * share);
+    }
+    // (Only the brightest have arms, as only the brightest have in a photograph.)
+    if (big > ARMS.from && rims > 0.4) for (let n = 2; n <= 1 + Math.round(ARMS.long * ((big - ARMS.from) / (1 - ARMS.from))); n += 1) {
+      const l = light * rims * 0.5 * (1 - (n - 1) / (ARMS.long + 1));
+      put(sx + n, sy, ink, l);
+      put(sx - n, sy, ink, l);
+      put(sx, sy + n, ink, l);
+      put(sx, sy - n, ink, l);
+    }
     sparkleSeen.points += 1;
     if (kind === 1) sparkleSeen.pricks += 1;
   }

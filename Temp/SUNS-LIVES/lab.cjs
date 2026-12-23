@@ -16,7 +16,7 @@ const none = { toward: NaN, drawn: 0 };
 const ring = { seed: 7, kind: 'ring', axis: [0.3, 0.9, 0.3], waist: 0.35, uneven: 0.2 };
 const lobes = { seed: 5, kind: 'lobes', axis: [0.75, 0.6, 0.1], waist: 1, uneven: 0.4 };
 const torn = { seed: 11, kind: 'torn', axis: [0, 1, 0], waist: 0, uneven: 0.7 };
-const shell = (p, r, which, form, m, much, hot) => S.drawShell(p, W, H, W / 2, H / 2, r, which, form, m, much, ways, ground, hot);
+const shell = (p, r, which, form, m, much, hot) => S.drawShell(p, W, H, W / 2, H / 2, r, which, 0, form, m, much, ways, ground, hot);
 const ember = (p, a = 1) => { const c = (W >> 1) + W * (H >> 1); for (let d = 0; d < 8; d += 1) { const l = a * (1 - d / 8) ** 1.6; for (const o of [d, -d, d * W, -d * W]) p[c + o] = E.mix(p[c + o], d === 0 ? white : sun(1), l); } for (const o of [W + 1, W - 1, -W + 1, -W - 1]) p[c + o] = E.mix(p[c + o], sun(1), 0.6 * a); };
 
 const panels = [

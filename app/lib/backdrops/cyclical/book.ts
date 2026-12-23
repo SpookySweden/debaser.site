@@ -122,7 +122,7 @@ export type BookInput = {
 
 /** `sun-lives.ts`'s shape (branch claude/nebulae-1222-51aa97), so this can be handed in where its stand-in is: shares of the cycle, Infinity: it outlives the cycle. */
 export type SunLife = { readonly born: number; readonly dies: number };
-export type Lives = { readonly from: number; readonly to: number; readonly of: (k: number) => readonly SunLife[] };
+export type Lives = { readonly from: number; readonly to: number; readonly of: (k: number) => readonly SunLife[]; readonly crowd: (k: number) => number; readonly end: (k: number) => number };
 
 /** The measured mix of birth masses, 0.1 to 100: falling as m^-1.3 to half a Sun and as m^-2.3 above it (Kroupa 2001). `low` is the small ones' part of `all`. */
 const MIX = (() => {
@@ -341,7 +341,7 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
 export function livesOf(book: Book): Lives {
   const all = Array.from(book.born, (b, k): readonly SunLife[] => (b < 0 ? [] : [{ born: b / STEPS, dies: book.dies[k] < STEPS ? book.dies[k] / STEPS : Infinity }]));
   const last = book.born.reduce((most, b) => Math.max(most, b), book.from);
-  return { from: book.from / STEPS, to: last / STEPS, of: (k) => all[k] ?? [] };
+  return { from: book.from / STEPS, to: last / STEPS, of: (k) => all[k] ?? [], crowd: (k) => (book.gas[k] ?? 0) / 1000, end: (k) => book.end[k] ?? 0 };
 }
 
 /** A sun's close partner as the book reads it, from the galaxy's deal (`variety.ts`: a close pair goes 1.3 to 2.2 times the two suns' radii apart). */

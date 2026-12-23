@@ -21,8 +21,8 @@ import type { StarSystem } from './universe';
 const RUNS: Readonly<Record<End, number>> = { [END.outlives]: 0, [END.fades]: 18, [END.ring]: 30, [END.bared]: 30, [END.blast]: 72, [END.bare]: 78, [END.dark]: 24 };
 /** An outburst's lobes run so far. */
 const LOBES = 26;
-/** NEBULAE's own cloud takes over from here to here (the galaxy's units a shell is wide). */
-const HANDED = [8, 14] as const;
+/** NEBULAE's own cloud takes over from here to here (the galaxy's units a shell is wide), once the dead suns' clouds are among those it stands (`nebula-hookup.ts` ON). */
+export const HANDED = { on: false as boolean, from: 8, to: 14 };
 
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b - a)) ** 2 * (3 - 2 * clamp((x - a) / (b - a)));
@@ -87,13 +87,13 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
       const wide = begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
       const cells = wide * s.cells;
       if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
-      const mine = clouded ? 1 - smooth(HANDED[0], HANDED[1], wide) : 1;
+      const mine = clouded && HANDED.on ? 1 - smooth(HANDED.from, HANDED.to, wide) : 1;
       // (Once you are deep inside it there is only its far side, faint, all round.)
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
       const much = p.much * mine * inside * s.share;
       if (much < 0.02) continue;
       const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
-      drawShell(pixels, w, h, s.x, s.y, cells, s.k * 3 + (lobes ? 1 : before ? 2 : 0), lobes ? burst : before ? breath : shell, { lit: p.lit, age: p.run }, much, ways, ground, sun.fresh);
+      drawShell(pixels, w, h, s.x, s.y, cells, s.k * 3 + (lobes ? 1 : before ? 2 : 0), n, lobes ? burst : before ? breath : shell, { lit: p.lit, age: p.run }, much, ways, ground, sun.fresh);
       endsDrawn.shells += 1;
     }
     if (s.flash > 0) {

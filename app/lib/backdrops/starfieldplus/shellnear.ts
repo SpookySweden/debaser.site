@@ -189,12 +189,25 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   return kept;
 }
 
-const lights = new Float32Array(PLATE.side * PLATE.side * 3);
+/** A shell's colours over its plate, kept till it has changed by enough to see (for each shell drawn: a sun can have several on their way out). */
+type Lit = { lights: Float32Array; is: Float32Array | null; name: string };
+const LIT = new Map<number, Lit>();
+const FILLS = new Map<number, Float32Array>();
+/** How uneven the hot thin gas inside is, over the plate. */
+function fillOf(seed: number): Float32Array {
+  let made = FILLS.get(seed % 17);
+  if (made === undefined) {
+    const { side, out } = PLATE;
+    made = Float32Array.from({ length: side * side }, (_, at) => 0.75 + 0.5 * noise((((at % side) + 0.5) / side) * 6 * out - 3 * out + 5, ((Math.floor(at / side) + 0.5) / side) * 6 * out - 3 * out + 9, seed % 17));
+    FILLS.set(seed % 17, made);
+  }
+  return made;
+}
 /**
  * Lays a shell round (cx, cy), `r` cells to its rim, over what is drawn there already. `much`: how bright all of it is (0 to 1). `hot`: how fresh a blast's gas still
  * is (1: as it burst, gold all through; 0: cooled to blue and red).
  */
-export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
+export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, one: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
   if (much <= 0 || r < 1.5) return;
   const { side, out: wide } = PLATE;
   const { shell, plate } = plateOf(which, form, ways);
@@ -203,8 +216,17 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
   const thin = 1 - 0.65 * moment.age;
   const ring = form.kind === 'ring';
   // Its colours for this moment, over the whole plate.
-  lights.fill(0);
-  for (let k = 0; k < n; k += 1) {
+  let mine = LIT.get(which * 8 + one);
+  if (mine === undefined) {
+    if (LIT.size > 9) LIT.clear();
+    LIT.set(which * 8 + one, (mine = { lights: new Float32Array(side * side * 3), is: null, name: '' }));
+  }
+  const { lights } = mine;
+  const name = `${Math.round(moment.lit * 80)}/${Math.round(moment.age * 50)}/${Math.round(much * 60)}/${Math.round(hot * 40)}`;
+  const same = mine.is === plate.is && mine.name === name;
+  if (!same) [mine.is, mine.name] = [plate.is, name];
+  if (!same) lights.fill(0);
+  if (!same) for (let k = 0; k < n; k += 1) {
     const l = leaves[k];
     // Its light has come this far or not: before that it is only dust in the red of the old sun.
     const on = ring ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
@@ -220,17 +242,18 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
       lights[at + 2] += blue * light;
     }
   }
-  if (fill !== null) {
+  if (fill !== null && !same) {
     // (The hot thin gas inside: it is lit first, from the middle out.)
     const come = ring ? smooth(0, 0.42, moment.lit) : 1;
     const full = fill.much * much * thin * come;
     const reach = fill.out * (0.3 + 0.7 * come);
+    const uneven = fillOf(form.seed);
     if (full > 0) for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
       const u = ((i + 0.5) / side) * 2 * wide - wide;
       const v = ((j + 0.5) / side) * 2 * wide - wide;
       const q = (u * u + v * v) / (reach * reach);
       if (q >= 1) continue;
-      const l = full * (1 - q) ** (1.4 - 0.9 * come) * (0.75 + 0.5 * noise(u * 3 + 5, v * 3 + 9, form.seed % 17));
+      const l = full * (1 - q) ** (1.4 - 0.9 * come) * uneven[j * side + i];
       const at = (j * side + i) * 3;
       lights[at] += fill.ink[0] * l;
       lights[at + 1] += fill.ink[1] * l;

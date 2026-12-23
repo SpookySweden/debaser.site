@@ -82,7 +82,7 @@ export function atWay(field: Float32Array, n: number, x: number, y: number, z: n
 }
 
 /* ------------------------------------------------------------------ its skin */
-type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; row: number; beat: number; x: Float32Array };
+type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; row: number; beat: number; x: Float32Array };
 const skins = new Map<number, Skin>();
 /** How long a cell lives (the clock's own seconds), the longer the fewer there are. */
 const lifeOfCell = (cells: number): number => 26 + 900 / (cells + 6);
@@ -151,7 +151,7 @@ function skinOf(which: number, look: GiantLook, clock: number, still: boolean): 
   let skin = skins.get(which);
   if (skin === undefined || skin.beat > clock + 60) {
     if (skins.size > 5) skins.clear();
-    skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), row: 0, beat: clock, x: new Float32Array(90 * 4) };
+    skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), now: new Float32Array(side * side), row: 0, beat: clock, x: new Float32Array(90 * 4) };
     const n = middles(look, clock, skin.x);
     for (let row = 0; row < side; row += 1) rowOf(look, skin.x, n, row, skin.is);
     skin.was.set(skin.is);
@@ -172,6 +172,8 @@ function skinOf(which: number, look: GiantLook, clock: number, still: boolean): 
 
 /* ------------------------------------------------------------------ drawing it */
 const WAYS = 128;
+/** How bright its light is at each slant, from its edge to its middle. */
+const LIMB = Float32Array.from({ length: 64 }, (_, n) => 0.05 + 0.95 * ((n + 0.5) / 64) ** 0.72);
 const rim = new Float32Array(WAYS + 1);
 /** Its tones, from the darkest of its limb to the hottest of its middle. */
 export const TONES = 10;
@@ -185,6 +187,8 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
   const { side } = SKIN;
   const skin = skinOf(which, look, clock, still);
   const part = skin.row / side;
+  const { was, is, now } = skin;
+  for (let n = 0; n < now.length; n += 1) now[n] = was[n] + (is[n] - was[n]) * part;
   // How far its rim is, each way round: low slow swells, and a point toward a partner that draws it out.
   const u = look.uneven;
   let most = 1;
@@ -233,7 +237,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const by = cl * ay - sl * ax;
       const px = ct * bx + st * mu;
       const pz = ct * mu - st * bx;
-      const heat = atWay(skin.was, side, px, by, pz) * (1 - part) + atWay(skin.is, side, px, by, pz) * part;
+      const heat = atWay(now, side, px, by, pz);
       const dither = BAYER[line + (x & 3)];
       let least = 0;
       if (q > 1 - soft * 1.2) {
@@ -243,7 +247,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
         // (That thin gas glows: were it darker than the light round it, it would be an outline.)
         least = Math.round(2 * Math.min(1, bright));
       }
-      let light = (0.05 + 0.95 * mu ** 0.72) * (0.34 + 0.98 * heat);
+      let light = LIMB[(mu * 63.99) | 0] * (0.34 + 0.98 * heat);
       if (look.dust > 0) {
         const e = Math.hypot(vx - dx0, vy - dy0) + 0.5 * (noise(vx * 2.6 + 5 + clock * 0.01, vy * 2.6, look.seed % 31) - 0.5);
         light *= 1 - 0.74 * look.dust * (1 - smooth(0.24, 0.78, e));

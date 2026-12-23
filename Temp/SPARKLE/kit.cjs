@@ -60,7 +60,9 @@ function load(root = ROOT, name = 'now', plant = null, lay = [], only = null) {
   if (!planted) throw new Error(`nothing loads ${plant[0]}`);
   const at = (f) => require(path.join(OUT, `${f}.js`));
   // (Its switch is off till Luke has said yes: here it is on, but in a tree loaded as `off`, `today` or `before`.)
-  if (fs.existsSync(path.join(OUT, 'cyclical', 'sparkle.js'))) at('cyclical/sparkle').SPARKLE.on = !['off', 'today', 'before'].includes(name);
+  // (ONE switch for all of it since 2026-12-23, SUNS_LIVE; a tree of before that has the sparkle's own.)
+  if (fs.existsSync(path.join(OUT, 'starfieldplus', 'sun-now.js'))) at('starfieldplus/sun-now').SUNS_LIVE.on = !['off', 'today', 'before'].includes(name);
+  if (fs.existsSync(path.join(OUT, 'cyclical', 'sparkle.js')) && 'on' in at('cyclical/sparkle').SPARKLE) at('cyclical/sparkle').SPARKLE.on = !['off', 'today', 'before'].includes(name);
   const S = only === null ? at('cyclical/sim') : null;
   const E = at('engine');
   if (S !== null) S.AUTO.on = false;

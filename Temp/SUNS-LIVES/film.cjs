@@ -12,7 +12,6 @@ const [folder, want, mode, a4, a5, a6] = process.argv.slice(2);
 const today = process.argv.includes('today');
 const [PW, PH, FPS, CYCLE] = [Number(process.env.PW || 320), Number(process.env.PH || 240), 30, 10];
 const K = load(undefined, today ? 'today' : 'new');
-K.at('cyclical/sparkle').SPARKLE.on = false;
 const NOW = K.at('starfieldplus/sun-now');
 NOW.SUNS_LIVE.on = !today;
 const { END } = K.at('cyclical/sun-fate');
