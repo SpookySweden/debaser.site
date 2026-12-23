@@ -28,7 +28,7 @@ const PLANTS = {
   'a hand-over that jumps': [4, [/go\.arrived = true;/, 'go.arrived = true; own.yaw += 0.05;']],
   "a lift past the star's true cross": [9, [/Math\.min\(most, own \+ ([^)]*\))\)/, '(most + 3)']],
   'a mark left behind after leaving the galaxy': [7, [/if \(live !== undefined && \(state\.rung !== 'galaxy' \|\| live\.galaxy !== galaxy\)\)/, 'if (false)'], [/live\.star < 0 \|\| live\.galaxy !== state\.galaxy/, 'live.star < 0']],
-  'a way back that is not the way in': [2, [/if \(t <= 0\)\s*return out;/, 'if (t <= 0) { out.x += 1e-6; return out; }'], [/const viewOf = \(galaxy, go\) => \{/, 'const viewOf = (galaxy, go) => { go.home && !go.far && (go.home.yaw += 1e-9);']],
+  'a way back that is not the way in': [2, [/if \(t <= 0\)\s*return out;/, 'if (t <= 0) { out.x += 1e-6; return out; }'], [/const viewOf = \(galaxy, go, view = go\.view\) => \{/, 'const viewOf = (galaxy, go, view = go.view) => { go.home && !go.far && (go.home.yaw += 1e-9);']],
   'no cap on what comes near': [3, [/if \(may\(want\)\)/, 'if (true)'], [/\(0, mark_go_1\.stepT\)\(go\.leg, go\.t, ([^;]*)\);/, 'go.goal > go.t ? Math.min(go.goal, go.t + 0.4) : Math.max(go.goal, go.t - 0.4);']],
   'the way goes through a sun': [3, [/go\.round = roundsOf\([^;]*;/, 'go.round = [];']],
   'let go, it goes back by itself': [5, [/if \(live\.back\)/, 'if (true)']],
