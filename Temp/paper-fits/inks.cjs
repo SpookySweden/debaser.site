@@ -16,7 +16,7 @@ const NAVY = [30, 36, 84], WHITE = [255, 255, 255], GOLD = [255, 196, 120];
 /** Three lights and no more: 0 shade (turned away, or in another's shadow), 1 plain, 2 sunlit. `sun` the sine of the sun's height; `night` 0 to 1. */
 function lit(c, by, { sun = 0.6, night = 0, moon = 0, wet = false } = {}) {
   const dusk = Math.max(0, Math.min(1, (0.35 - sun) / 0.35));
-  let o = by === 2 ? mix(c.map((v) => Math.min(255, unlin(lin(v) * 1.55 + 0.01))), mix(WHITE, GOLD, dusk * 0.8), 0.03 + 0.12 * dusk).map((v, i) => Math.min([236, 239, 246][i], v)) : by === 0 ? mix(c.map((v) => v * 0.76), NAVY, 0.16) : c;
+  let o = by === 2 ? mix(c.map((v) => unlin(Math.min(1.35, lin(v) * 1.55 + 0.01) / Math.max(1, ...c.map((z) => lin(z) * 1.55 + 0.01)))), mix(WHITE, GOLD, dusk * 0.8), 0.03 + 0.12 * dusk).map((v, i, all) => (Math.max(...all) > 242 ? (v * 242) / Math.max(...all) : v)) : by === 0 ? mix(c.map((v) => v * 0.76), NAVY, 0.16) : c;
   if (dusk > 0 && by === 1) o = mix(o.map((v) => v * (1 - 0.14 * dusk)), [150, 100, 120], 0.12 * dusk);
   if (night > 0) {
     // By night an ink keeps its place on the ladder: its light is pressed into a third of the range and never under a floor; its colour goes most of the way to blue.

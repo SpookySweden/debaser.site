@@ -8,9 +8,9 @@ function marks(land, spot, ahead, id, which) {
   let best = null, dam = null, level = 0, lake = null; const D = 0.0024, TOP = 0.17, STEP = 1.3e-4, S = 190;
   if (which.includes('people')) {
     let top = -Infinity;
-    for (let a = 0; a < 0.014; a += 0.0007) for (let b = -0.014; b < 0.014; b += 0.0007) {
+    for (let a = -0.004; a < 0.008; a += 0.0007) for (let b = -0.014; b < 0.002; b += 0.0007) {
       let score = 0, wet = 0; for (let k = 0; k < 19; k += 1) { const r = k === 0 ? 0 : k < 7 ? 0.0014 : 0.0028, an = k * 1.0472; const q = at(a + r * Math.cos(an), b + r * Math.sin(an)); const h = ground(q, F); if (h <= 0) { score -= 3; continue; } if (land.line(q, F) > -2e-4) wet += 1; const m = land.kind(q, F); score += (m === 3 || m === 5 ? 1 : m === 1 ? 0.3 : -0.4) - Math.min(2, land.slope(q, 8e-4) / 12); }
-      score += (wet > 0 && wet < 5 ? 3 : wet === 0 ? 0 : -4) - Math.hypot(a - 0.006, b) * 260; if (score > top) { top = score; best = [a, b]; }
+      score += (wet > 0 && wet < 5 ? 3 : wet === 0 ? 0 : -4) - Math.hypot(a - 0.001, b + 0.0095) * 420; if (score > top) { top = score; best = [a, b]; }
     }
     NAME.village = best;
   }
@@ -27,7 +27,7 @@ function marks(land, spot, ahead, id, which) {
   }
   const old = which.includes('later'); const turn = 0.5, ct = Math.cos(turn), st = Math.sin(turn);
   const inLake = (a, b) => { const i = Math.round((a - dam[0]) / STEP) + 40, j = Math.round((b - dam[1]) / STEP) + S / 2; if (i < 2 || j < 2 || i > S - 3 || j > S - 3) return 0; let n = 0; for (let y = -2; y < 3; y += 1) for (let x = -2; x < 3; x += 1) n += lake[(j + y) * S + i + x]; return n; };
-  const U = 9e-4, V = 6e-4, RX = 0.0036, RY = 0.0026;
+  const U = 1.35e-3, V = 1e-3, RX = 0.0042, RY = 0.0034;
   return {
     NAME, level: () => level,
     h: (q, h) => { if (dam === null || dot(q, spot) < 0.9) return h; return raised(dot(q, A), dot(q, B), h); },
@@ -36,7 +36,7 @@ function marks(land, spot, ahead, id, which) {
       if (dam !== null) {
         const near = lake === null ? 0 : inLake(a, b); if (near > 0 && h < level) return id.WATER;
         const d = Math.hypot((a - dam[0]) * 1.25, b - dam[1]); if (d < D) return old ? (d < D * 0.45 ? id.ROCK : id.GRASS) : id.ROCK;
-        if (near > 0 && !old && h < level + Math.max(0.002, slope * two)) return id.NEW; if (near > 0 && old && h < level + 0.012) return id.MARSH;
+        if (!old && lake !== null) for (let k = 0; k < 8; k += 1) { const u = a + two * Math.cos(k * 0.7854), v = b + two * Math.sin(k * 0.7854); if (inLake(u, v) > 12) { const p = at(u, v); if (raised(u, v, ground(p, F)) < level) return id.NEW; } } if (near > 0 && old && h < level + 0.012) return id.MARSH;
         if (!old && d < D + two) return id.NEW;
       }
       if (best !== null && !river && was !== id.ROCK && was !== id.SNOW && h > 0) {
@@ -44,7 +44,7 @@ function marks(land, spot, ahead, id, which) {
         const reach = [[-0.009, 0.0032], [-0.0048, 0.0009], [0, 0], [0.0042, 0.0004], [0.0085, 0.0027], [0.014, 0.0019]]; let way = Infinity; for (let i = 0; i + 1 < reach.length; i += 1) { const [x0, y0] = reach[i], [x1, y1] = reach[i + 1]; const lx = x1 - x0, ly = y1 - y0; const t = Math.max(0, Math.min(1, ((x - x0) * lx + (y - y0) * ly) / (lx * lx + ly * ly))); way = Math.min(way, Math.hypot(x - x0 - lx * t, y - y0 - ly * t)); }
         if (way < Math.max(1.05 * fp * slant ** 0.8, 2e-5)) return id.PATH;
         const i = Math.floor(x / U), j = Math.floor(y / V), cx = (i + 0.5) * U, cy = (j + 0.5) * V, r = hash(i + 50, j + 50);
-        if (slope < 60 && Math.hypot(cx / RX, cy / RY) < 0.75 + 0.35 * r) { const edge = Math.min(x - i * U, (i + 1) * U - x, y - j * V, (j + 1) * V - y); if (edge < Math.max(0.9 * fp * slant ** 0.8, 1.5e-5)) return id.GRASS; if (i === 0 && j === -1) return id.CRUST; return r < 0.45 ? id.FIELD : r < 0.78 ? id.FIELD2 : id.SOIL; }
+        if (slope < 60 && Math.hypot(cx / RX, cy / RY) < 0.75 + 0.35 * r) { const edge = Math.min(x - i * U, (i + 1) * U - x, y - j * V, (j + 1) * V - y); if (edge < Math.max(0.6 * fp * slant ** 0.5, 1.5e-5)) return id.GRASS; if (i === 0 && j === -1) return id.CRUST; return r < 0.45 ? id.FIELD : r < 0.78 ? id.FIELD2 : id.SOIL; }
       }
       return -1;
     },
