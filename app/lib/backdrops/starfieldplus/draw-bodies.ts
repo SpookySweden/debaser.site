@@ -175,18 +175,20 @@ export function hearAir(f: AddBodies, n: number): void {
   if (!down && d <= 0) return;
   const planet = (s.which[n] - 1) % 16;
   const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
-  const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate) };
+  const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate, feltOf(state) !== null) };
   skyHear(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], d, s.air[n], dayOf(s.lz[n]), airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard, down);
   hearInside(state);
   takeHeard(state);
 }
 
 /** What it is like inside a storm in the picture being drawn (`inside.ts`): null where none was looked through. */
-const feltNow: { is: Felt | null } = { is: null };
+const feltNow: { is: Felt | null; of: StarState | null; at: number } = { is: null, of: null, at: NaN };
+/** ...and only of this sky's picture now: seen as WEIGHT (`../seeing/weigh.ts`) nothing is drawn, and what was last felt is no longer so. */
+const feltOf = (state: StarState): Felt | null => (INSIDE.on && feltNow.of === state && feltNow.at === state.clock ? feltNow.is : null);
 /** INSIDE A STORM: thunder is the lightning seen, and no other: each flash once, as strong and as near as it is. */
 function hearInside(state: StarState): void {
-  const felt = feltNow.is;
-  if (!INSIDE.on || !state.features.omega || felt === null) return;
+  const felt = feltOf(state);
+  if (!state.features.omega || felt === null) return;
   const { heard } = state;
   heard.storm = Math.max(felt.storm, heard.storm);
   heard.slot = state.storms.inside.count;
@@ -194,9 +196,9 @@ function hearInside(state: StarState): void {
   heard.loud = felt.storm;
   heard.far = felt.far;
 }
-/** The planet's weather as its air's lights read it: the storm ridden all round (`stormAir`); with INSIDE on, whose storms have their own lightning, with none. */
+/** The planet's weather as its air's lights read it: the storm ridden all round (`stormAir`); where INSIDE's storms have their own lightning (`own`), with none. */
 const CALM = new Float32Array(LAT * LON);
-const airWeather = (state: StarState, climate: Climate): Climate => (!state.features.omega ? climate : INSIDE.on ? { ...climate, storm: CALM } : stormAir(state.storms, climate));
+const airWeather = (state: StarState, climate: Climate, own: boolean): Climate => (!state.features.omega ? climate : own ? { ...climate, storm: CALM } : stormAir(state.storms, climate));
 
 /** The list of bodies, drawn the farthest first. */
 export function drawBodies(f: AddBodies) {
@@ -438,19 +440,22 @@ export function drawBodies(f: AddBodies) {
         ...(camera !== null && world !== null ? groundSeen(state.terrain, world.key, state.clock, camera, frame) : { ground: null, height: null }),
         away: followedAway, clock: airClock(state), real: state.clock, still,
       });
-      feltNow.is = felt;
+      Object.assign(feltNow, { is: felt, of: state, at: state.clock });
     };
     feltNow.is = null;
     const overAir = !terraHere && s.kind[n] === 1 && descentOf(followedAway) > 0;
     if (!overAir) inside();
-    // STORMS (OMEGA's): their rings, over the planet and under whatever is nearer.
-    if (state.features.omega && mine && frame !== undefined && (level >= 1 || terraHere)) {
-      const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
-      stormRings(state.storms, state.weather, pixels, w, h, white, {
-        cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-        camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
-      });
-    }
+    // STORMS (OMEGA's): their rings, over the planet (and the cloud you are in) and under whatever is nearer.
+    const rings = (): void => {
+      if (state.features.omega && mine && frame !== undefined && (level >= 1 || terraHere)) {
+        const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
+        stormRings(state.storms, state.weather, pixels, w, h, white, {
+          cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
+          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
+        });
+      }
+    };
+    if (!INSIDE.on || !overAir) rings();
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
@@ -469,15 +474,16 @@ export function drawBodies(f: AddBodies) {
         if (SKY.on) {
           const planet = (s.which[n] - 1) % 16;
           const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
-          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate) };
+          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: airWeather(state, climate, INSIDE.on && deck === GAS_DECK) };
           skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], day, airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           if (state.features.skySound && !(INSIDE.on && overAir)) takeHeard(state);
         }
       }
     }
-    if (overAir) {
+    if (INSIDE.on && overAir) {
       inside();
-      if (INSIDE.on && state.features.skySound && state.features.omega && AIR.on && SKY.on && s.air[n] > 0 && mine) {
+      rings();
+      if (state.features.skySound && state.features.omega && AIR.on && SKY.on && s.air[n] > 0 && mine) {
         hearInside(state);
         takeHeard(state);
       }

@@ -117,8 +117,14 @@ const leftOf = (args, change = null, spread = null) => {
   return (x0, x1, y0, y1) => { let [sum, n] = [0, 0]; for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { sum += lum(white[y * W + x]) - lum(black[y * W + x]); n += 1; } return sum / n / 255; };
 };
 
+/** How many cells are read off places on the grid this look did not fill: found by spoiling the grid first (`IN.spoil`). */
+const stale = (args, change) => {
+  const clean = through(args, 0xff8090a0, change);
+  IN.spoil();
+  return Math.round(changed(clean, through(args, 0xff8090a0, change)) * W * H);
+};
 const ROUGH = { place: [3, 2, 0], wait: 600, ride: 660 };
-const EYE = { place: [23, 1, 4], wait: 880, ride: 960 };
+const EYE = { place: [23, 1, 4], wait: 880, ride: 700 };
 const GIANT = { place: [10, 0, 2], wait: 600, ride: 660 };
 
 /* ------------------------------------------------------------------ 1, 2, 3 */
@@ -167,6 +173,9 @@ for (const [word, where] of doing === 'law' ? [[['a water world', ROUGH], ['a gi
   let least = 255;
   for (let i = W * (H - 20); i < W * H; i += 1) least = Math.min(least, lum(white[i]));
   ok(least > 24, `${word}: in the very worst of storms the ground is never black by day (${least.toFixed(0)} of 255 at the least)`);
+  // Every cell reads only what this picture worked out: the same whatever was looked at before it.
+  const old = stale(args, one(tops[2]));
+  ok(old === 0, `${word}: no cell is read off an earlier picture (${old} are)`);
   // Far off the storm, untouched.
   const off = leftOf(args, (o) => (o.name === ride.storm.name ? { x: -o.x, y: -o.y, z: -o.z, light: 1 } : { light: 0 }))(0, W, 0, H);
   ok(off === 1, `${word}: on the other side of the world from it, not a cell changes (${off})`);
@@ -224,6 +233,15 @@ for (const [word, where, time] of doing === 'flash' ? [[['TIME 1', GIANT, 1], ['
 if (doing === 'glow') {
   Object.assign(INSIDE, { on: true, falls: false, flashes: true });
   const s = riding(GIANT);
+  ok(s.galaxy.storms.tags.some((tag) => tag.riding), 'the name of the storm you ride is still written');
+  {
+    // The rings lie over the cloud, not under it: what is left of their dots at the end of the picture.
+    draw(s);
+    const { marked, picture } = s.galaxy.storms;
+    let [there, all] = [0, 0];
+    for (const list of marked.values()) for (let n = 0; n < list.length; n += 2) { all += 1; if (picture[list[n]] === list[n + 1]) there += 1; }
+    ok(all > 0 && there > all * 0.8, `the storms' rings are drawn over their cloud (${there} of ${all} dots)`);
+  }
   const still = { ...env, still: true };
   const { inside } = s.galaxy.storms;
   const count = inside.count;
@@ -271,6 +289,7 @@ if (doing === 'orbit') {
       // (On the face toward the camera, a little aside.)
       const [ax, az] = [Math.cos(turn), Math.sin(turn)];
       const at = [0, 1, 2].map((n) => -f[n * 3 + 2] * 0.94 + f[n * 3] * ax * 0.24 + f[n * 3 + 1] * az * 0.24);
+      Object.assign(mine.inside, { age: 0, real: view.real });
       Object.assign(mine.inside.flash, { slot, x: at[0], y: at[1], z: at[2], bolt: false, power: 1 });
       drawInside(mine, grid, p, w, h, { ...view, lx: 0, ly: 0, lz: sign, clock: start + 0.01 });
       most = Math.max(most, p.reduce((n, c) => n + (c !== 0xff202020 ? 1 : 0), 0));
@@ -287,6 +306,8 @@ for (const [word, where] of doing === 'steady' ? [[['a water world', ROUGH], ['i
   for (const on of [false, true]) {
     Object.assign(INSIDE, { on, falls: false, flashes: false });
     const s = riding(where);
+    // (Drawn on for a while: its ground, not looked at on the way down, is still being made.)
+    for (let n = 0; n < 80; n += 1) { run(s, 1); draw(s); }
     let [was, sum, most] = [draw(s), 0, 0];
     for (let n = 0; n < 120; n += 1) {
       run(s, 1);
@@ -301,14 +322,29 @@ for (const [word, where] of doing === 'steady' ? [[['a water world', ROUGH], ['i
   // The weather goes in steps, and a storm hops at each: its cloud glides there.
   const [storms, grid, , w, h, view] = last;
   const one = { ...storms, list: storms.list.map((o) => ({ ...o })), inside: { ...structuredClone(storms.inside), shown: new Map() } };
-  const look = (clock) => { const p = new Uint32Array(w * h).fill(0xff406080); drawInside(one, grid, p, w, h, { ...view, clock }); return p; };
+  const look = (clock) => { const p = new Uint32Array(w * h).fill(0xffffffff); drawInside(one, grid, p, w, h, { ...view, clock }); return p; };
   const before = look(view.clock);
-  for (const o of one.list) [o.x, o.z] = [o.x * Math.cos(0.04) - o.z * Math.sin(0.04), o.z * Math.cos(0.04) + o.x * Math.sin(0.04)];
+  // (Shoved a good way along the ground, whatever its latitude.)
+  for (const o of one.list) {
+    const l = Math.hypot(o.x + 0.012, o.y - 0.012 * Math.sign(o.y || 1), o.z + 0.012);
+    [o.x, o.y, o.z] = [(o.x + 0.012) / l, (o.y - 0.012 * Math.sign(o.y || 1)) / l, (o.z + 0.012) / l];
+  }
   const hop = changed(before, look(view.clock + 1 / 60), 12);
-  ok(hop < 0.05, `${word}: a storm that hops with the weather's step glides on the picture (${(hop * 100).toFixed(1)}% at once)`);
+  ok(hop < 0.12, `${word}: a storm that hops with the weather's step glides on the picture (${(hop * 100).toFixed(1)}% at once)`);
   ok(share[1][0] <= share[0][0] + SPARE && share[1][1] <= share[0][1] + AT_ONCE, `${word}: steady, ${(share[1][0] * 100).toFixed(1)}% of it changes a picture (today ${(share[0][0] * 100).toFixed(1)}%; the most ${(share[1][1] * 100).toFixed(1)}% and ${(share[0][1] * 100).toFixed(1)}%)`);
 }
 if (doing === 'paused') {
+  // At REAL TIME (the air 3,600 times slower) a flash is as short as ever.
+  Object.assign(INSIDE, { on: true, falls: false, flashes: true });
+  const f = riding(GIANT);
+  let at = Date.now();
+  const count = f.galaxy.storms.inside.count;
+  for (let n = 0; n < 1200 && f.galaxy.storms.inside.count === count; n += 1) { run(f, 1); draw(f); }
+  f.cosmos.root.sandbox.clock = B.setPace(B.openSlow(B.SHARED, at, 60), at, 1, 60);
+  let lit = 0;
+  for (let n = 0; n < 120; n += 1) { run(f, 1, values, () => (at += 1000 / 60)); draw(f); if (IN.FELT.lit > 0) lit += 1; }
+  ok(f.galaxy.storms.inside.count > count && lit > 5 && lit < 60, `at REAL TIME a flash is over in less than a second (${(lit / 60).toFixed(2)} s)`);
+  f.cosmos.root.sandbox.clock = B.SHARED;
   Object.assign(INSIDE, { on: true, falls: true, flashes: true });
   const s = riding(ROUGH);
   let real = Date.now();

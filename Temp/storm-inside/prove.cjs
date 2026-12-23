@@ -25,18 +25,21 @@ const PLANTS = [
   ['its height nothing to it', 'orbit', 'inside', 'const under = low ? 1 - smooth(0.72, 1.12, high / tall) : 0;', 'const under = 1;'],
   ['flashes on the day side', 'orbit', 'inside', 'const dark = 1 - smooth(-0.12, 0.02, sun);', 'const dark = 1;'],
   ['no flash from orbit', 'orbit', 'inside', 'if (light > 0.02 && under < 1)', 'if (false)'],
-  ['storms that hop with the weather', 'steady:1', 'inside', 'Math.abs(gone) < 1 ? 1 - Math.exp(-GLIDES * Math.abs(gone)) : 1', '1'],
+  ['storms that hop with the weather', 'steady:2', 'inside', 'Math.abs(gone) < 1 ? 1 - Math.exp(-GLIDES * Math.abs(gone)) : 1', '1'],
+  ['cells off an earlier picture', 'law:1', 'inside', 'if (y < foot + STEP)', 'if (y < skyline[i] - STEP)'],
+  ['the rings under the cloud', 'glow', 'draw-bodies', /if \(!inside_1\.INSIDE\.on \|\| !overAir\)\s*rings\(\);/, 'rings();const rings2 = rings;', /inside\(\);\s*rings\(\);/, 'inside();'],
+  ['a flash by the slow clock', 'paused', 'inside', 'Math.max(0, view.real - inside.real)', 'Math.abs(gone)'],
   ['the cloud by a clock that never stops', 'paused', 'draw-bodies', /clock: \(0, state_1\.airClock\)\(state\), real/, 'clock: state.clock, real'],
 ];
 const only = process.argv[2] ?? '';
 let bad = 0;
-const one = async ([what, part, file, text, to], n) => {
+const one = async ([what, part, file, text, to, text2, to2], n) => {
   const out = path.join(ROOT, 'Temp/storm-inside/out', `plant-${n}`);
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(FROM, out, { recursive: true });
   const at = path.join(out, G, `${file}.js`);
   const was = fs.readFileSync(at, 'utf8');
-  const now = was.replace(text, () => (what === 'black at its worst' ? 'const darkest = 0; filter.fill(0);' : to));
+  const now = was.replace(text, () => (what === 'black at its worst' ? 'const darkest = 0; filter.fill(0);' : to)).replace(text2 ?? /$^/, () => to2);
   fs.writeFileSync(at, now);
   let said = '';
   await new Promise((done) => {

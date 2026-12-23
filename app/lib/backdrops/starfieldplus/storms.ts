@@ -122,9 +122,9 @@ export type Storms = {
   /** The storm you are in, all round you (`stormAir`). */
   air: Float32Array;
   /** INSIDE A STORM (`inside.ts`): the air's clock as last drawn, the way the wind goes and how far it has blown the cloud (the planet's frame); the flash now, the sky's clock as it struck, and how many there have been. */
-  inside: { clock: number; way: [number, number, number]; blown: [number, number, number]; flash: { slot: number; x: number; y: number; z: number; bolt: boolean; power: number }; struck: number; count: number; /** Its storms as shown, by name: gliding from one step of the weather to the next, their middles counted from under the sun. */ shown: Map<string, { x: number; y: number; z: number; size: number; top: number }> };
+  inside: { clock: number; way: [number, number, number]; blown: [number, number, number]; /** The storm the cloud goes with, where it stood, and how far it has carried its cloud over the ground. */ whose: string; stood: [number, number, number]; carried: [number, number, number]; flash: { slot: number; x: number; y: number; z: number; bolt: boolean; power: number }; struck: number; /** How long the flash has lasted, and the sky's clock as it was last asked. */ age: number; real: number; count: number; /** Its storms as shown, by name: gliding from one step of the weather to the next, their middles counted from under the sun. */ shown: Map<string, { x: number; y: number; z: number; size: number; top: number }> };
 };
-const makeInside = (): Storms['inside'] => ({ clock: NaN, way: [NaN, NaN, NaN], blown: [0, 0, 0], flash: { slot: NaN, x: 0, y: 0, z: 0, bolt: false, power: 0 }, struck: -Infinity, count: 0, shown: new Map() });
+const makeInside = (): Storms['inside'] => ({ clock: NaN, way: [NaN, NaN, NaN], blown: [0, 0, 0], whose: '', stood: [0, 0, 0], carried: [0, 0, 0], flash: { slot: NaN, x: 0, y: 0, z: 0, bolt: false, power: 0 }, struck: -Infinity, age: Infinity, real: 0, count: 0, shown: new Map() });
 
 export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], told: true, air: new Float32Array(0), inside: makeInside() });
 
