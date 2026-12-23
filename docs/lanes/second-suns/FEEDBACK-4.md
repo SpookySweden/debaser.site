@@ -16,3 +16,9 @@ Three things stand between it and an evening that holds to the end; the third is
 3. **From 9 to 15 s large brown patches come over the near land** with hard edges, and go again at 17 s, by day with both suns up. If they are cloud shadows there should be a cloud that throws them; if they are the red sun's going, they should be long shadows from something that stands there. Say which, and mend it if it is neither.
 Your ground-jump mend 814e4650 is with the one who ships: thank you, that was a good find. The branch needs the newest main: the new ground and clouds are on it, switched off.
 A film again when 1 to 3 stand; then READY.
+
+# 08:47Z, a trap: `.gitignore` leaves out everything NEW under Temp/
+Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch only with `git add -f`. Another lane's check couldn't run anywhere but on its own machine for that. Before READY: a fresh clone of your pushed branch, and your checks run THERE.
+
+# 08:55Z, a second trap: a build with your switch OFF proves nothing about your code
+The packer throws switched-off code away. Another lane's build broke only with its switch ON: `[a.x, a.y] = [x, y]` on a memory written nowhere else came out as `[null,-1]=[c,b]`. Before READY: one `npm run build` and a start with your switch ON (then off again for the last commit), and say so in the report.
