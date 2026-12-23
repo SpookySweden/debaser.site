@@ -45,7 +45,7 @@ const PLANTS = {
   'marks-nobody-as-aged': ['8', 'cyclical/suns-hookup.ts', '    sky.agedDwarf[k] = now === WHOLE ? 0 : 1;\n  }', '  }'],
   'undoes-a-hand': ['8', 'cyclical/suns-hookup.ts', 'if (wrote[k] === HAND) continue;', ''],
   'forgets-a-later-hand': ['8', 'cyclical/suns-hookup.ts', '      wrote[k] = HAND;\n      sky.agedDwarf[k] = 0;', ''],
-  'keeps-the-last-cycle': ['8', 'cyclical/suns-hookup.ts', '    livesNoMore(sky);\n    mine =', '    mine ='],
+  'keeps-the-last-cycle': ['8', 'cyclical/suns-hookup.ts', '    livesNoMore(sky);\n    // (And those', '    // (And those'],
   'sparkle-writes-its-own': ['7', 'cyclical/sparkle-hookup.ts', 'yield* readingBook(sky, seed, fate)', 'yield* writing(bookInput(sky.systems, sky.portrait!.field as never, seed, fate))', "import { readingBook } from './book-held';", "import { bookInput } from './book-held';\nimport { writing } from './book';"],
   'two-books': ['7', 'cyclical/book-held.ts', '    HELD.set(sky.systems, held);\n', ''],
   'a-blast-seen-everywhere': ['9', ENDS, 'Math.min(1, near ** 2) *', '1 *'],
@@ -53,7 +53,7 @@ const PLANTS = {
   'lit-by-its-first-death': ['9', ENDS, 'book.end[j] === END.bare ? book.dies[j] : book.late[j];', 'book.end[j] === END.bare || book.dies[j] < 1200 ? book.dies[j] : book.late[j];'],
   'a-cool-skin': ['9', ENDS, 'smooth(0.28, 0.95, reach / Math.max(1e-6, away))', '0'],
   'gives-back-what-it-swallowed': ['9', NOW, 'out.reached = giant ** most;', 'out.reached = giant ** g;'],
-  'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', 'sky.sb.how[k] === WHOLE || sky.aged?.(k) === true', 'sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true)'],
+  'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', '(sky.sb.how[k] === DWARF || SUNS_LIVE.on)', '(sky.sb.how[k] === DWARF)'],
 };
 if (process.argv.includes('--plants')) {
   const left = Object.keys(PLANTS);
