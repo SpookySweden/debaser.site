@@ -242,8 +242,8 @@ async function desktop(browser) {
 }
 
 /**
- * Every frame from the first paint until the dock has been in view for 3 s: where each tile stands while it can be seen, and the
- * site window's foot. The slot is measured, not the tile, so nothing here depends on a rise. It waits for the dock rather than
+ * Every frame from the first paint until 3 s after the dock is both in view and woken: where each tile stands while it can be seen,
+ * and the site window's foot. The slot is measured, not the tile, so nothing here depends on a rise. It waits for the dock rather than
  * for a set time (a development server on a slow machine draws it after 4 s and more, which read as "no dock"); a dock not in
  * view after a minute is one that does not come.
  */
@@ -252,6 +252,8 @@ function recordFrames() {
   window.__dockWatched = false;
   const start = performance.now();
   let first = null;
+  // When React has taken the dock over, so the reader's own set is drawn: a dock shown early is watched past that moment too.
+  let woken = null;
   const tick = () => {
     const dock = document.querySelector('[data-dock]');
     const site = document.querySelector('[data-site-window="frame"]');
@@ -268,8 +270,10 @@ function recordFrames() {
         : null;
       window.__dockFrames.push({ at: Math.round(performance.now() - start), tiles, site: site === null ? null : Math.round(site.getBoundingClientRect().bottom) });
       if (tiles !== null && first === null) first = performance.now();
+      if (woken === null && Object.keys(dock).some((key) => key.startsWith('__react'))) woken = performance.now();
     }
-    if ((first === null || performance.now() - first < 3000) && performance.now() - start < 60000) requestAnimationFrame(tick);
+    const stood = first !== null && woken !== null && performance.now() - Math.max(first, woken) >= 3000;
+    if (!stood && performance.now() - start < 60000) requestAnimationFrame(tick);
     else window.__dockWatched = true;
   };
   requestAnimationFrame(tick);
