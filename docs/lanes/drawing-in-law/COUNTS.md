@@ -1,5 +1,7 @@
 # THE DRAWING IN: what the law gives, counted
 
+**Since 2026-12-23 `REACH_OUT.share` is 1 and the site's rails go by the law: the figures now are in `docs/lanes/drawing-in-fates/COUNTS.md`. Below is as it was at 0.5.**
+
 The law (`app/lib/backdrops/cyclical/drawing-in.ts`) after FEEDBACK.md's three changes, 2026-12-22. Nothing on the site calls it. Counted on the galaxies'
 patches (18,050 a universe) by `node Temp/check-omega-drawing-in.cjs --table` (`--table 0` for the second twenty). Times are of an hour's cycle. Taken, inside:
 at or past its date. `FALL.power` is 1.5, the edge's far end `FAR` is 0.612, `REACH_OUT.share` is 0.5.
