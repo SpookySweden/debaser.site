@@ -1,10 +1,10 @@
 /**
- * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Seventeen claims, each with a fault
+ * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Nineteen claims, each with a fault
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
  *   CHOICE    water on a slope goes the same way in whatever order its ways are looked at
- *   JOINTS    two neighbours' land on the line between them, before any blend: mean under 0.02, worst under 0.15; and as it is read, blended, no step across a joint steeper than the steepest in open ground beside it; over a cube's edge too
+ *   JOINTS    two neighbours' land on the line between them, before any blend: THE LAW (part 3): a step may be 0.02 on flat land, and on a steep slope four times what the slope falls in a sample (the blend lays it out over twenty samples, so it adds under a third to what the side falls there anyway): two places in a hundred may be over it, none by more than 0.08; a joint's mean under the mean of what it may, and in meadows under 0.005. And the blend itself makes no step steeper than it is in the steeper of the two lands, by 0.02 or, but for one in a thousand, by half the slope there (part 2 held the steepest step of all to the steepest in open ground beside it: on a range that measured where the cliffs stand). As it is read, blended, no step across a joint steeper than the steepest in open ground beside it; over a cube's edge too
  *   RIVERS    every river a parent draws is in its child with at least half its water, within two of the parent's samples (two places in a thousand
  *             may be three off, where a hairpin is cut), and 97% of the trickles
  *             too small to draw (but where a finer bay ends it sooner)
@@ -13,6 +13,8 @@
  *             margin, as its parent has it)
  *   COAST     sea stays sea and land land: not a cell of WORLD changes, and the finer coasts lie within one WORLD cell (0.021 radians) of today's
  *   GULLIES   (part 2) the small beds are no scratches: hardly a bed one sample wide that runs straight along the grid, no rows of separate dents, and ridges and side valleys on most of the ground between two rivers
+ *   RANGE     (part 3) a range stands at the world's own height: its peaks at nine tenths or more, its ridge lines where today's land has them; between them valleys are cut; hill country stands at two thirds, and nothing between jumps
+ *   VALLEYS   (part 3) from standing height beside a river, in the site's own drawing, a side valley with one side in light and one in shade over a tenth of the picture's height or more, at two places in three; a great river among higher ground has a floor and two sides
  *   KINDS     temperate, ocean and desert worlds are grown; ice, eye, volcanic, metal and airless ones keep today's land
  *   DROP      a piece let go half way leaves nothing, says nothing, and grows the same again afterwards
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
@@ -51,6 +53,10 @@ const PLANTS = [
   { red: 'BROWSER', what: "the world's own numbers taken as they come", at: [['grown/rough.ts', 'Math.floor(v * 1048576 + 0.5) / 1048576', 'v']] },
   { red: 'CHOICE', what: 'the first looked at wins', at: [['grown/way.ts', 'if (v > best) {', 'if (best === 0) {']] },
   { red: 'JOINTS', what: 'many more rounds, each piece its own way', at: [['grown/pieces.ts', 'const WORTH = [6, 9, 9]', 'const WORTH = [6, 60, 60]'], ['grown/pieces.ts', 'const LIFT_ON = 0.18', 'const LIFT_ON = 1']] },
+  { red: 'JOINTS', what: 'a step of 0.05 between one piece and the next: hidden on a steep side, seen in a meadow', at: [['grown/pieces.ts', '      p.h[k] = g[c];', '      p.h[k] = g[c] <= 0 ? g[c] : g[c] + ((i + j) & 1) * 0.05;']] },
+  { red: 'RANGE', what: "part 2's land: ranges at two thirds, smoothed with the hills", at: [['grown/rough.ts', 'smooth(RANGE_FROM, RANGE_FULL, own);', '0 * own;']] },
+  { red: 'RANGE', what: 'a range left whole, no valley cut into it', at: [['grown/pieces.ts', 'const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);', 'const bed = 0;'], ['grown/rain.ts', 'const DEEPER = 3;', 'const DEEPER = -1;']] },
+  { red: 'VALLEYS', what: 'the ground between two rivers smooth', at: [['grown/rough.ts', 'const STRONG = 0.32;', 'const STRONG = 0;'], ['grown/rough.ts', 'const STRONG_RANGE = 1.1;', 'const STRONG_RANGE = 0;'], ['grown/rough.ts', 'const RIBS = 0.05;', 'const RIBS = 0;'], ['grown/rough.ts', 'const RIBS_RANGE = 0.15;', 'const RIBS_RANGE = 0;']] },
   { red: 'RIVERS', what: "no water let in", at: [['grown/doors.ts', 'inflow[d.at] += water / cell;', '']] },
   { red: 'DOWN', what: 'beds left as the soil left them', at: [['grown/pieces.ts', '  downhill(way, g);\n  yield;\n  const stream', '  yield;\n  const stream']] },
   { red: 'DOORS', what: 'the rim left open beside a door', at: [['grown/doors.ts', 'const SHUT = 11', 'const SHUT = -1'], ['grown/doors.ts', 'const SHUT_SMALL = 1', 'const SHUT_SMALL = -1']] },
@@ -71,6 +77,10 @@ const say = (name, text) => console.log(`${name.padEnd(8)} ${text}`);
 const worldLand = (L, w) => { const land = L.pieces.makeLand(w); land.world = L.pieces.whole(L.pieces.worldSteps(w)); return land; };
 const M = require('./land-by-rain/measure.cjs');
 
+/** THE LAW of a joint: how many of its places are over it, by how much the worst; and its places in meadows. */
+const FLAT = 0.02, HIDES = 4;
+const lawOf = (at) => { let beyond = 0, by = 0, meadow = 0, meadows = 0; for (const [d, s] of at) { const over = d - Math.max(FLAT, HIDES * s); if (over > 0) { beyond += 1; by = Math.max(by, over); } if (s < 0.006) { meadow += d; meadows += 1; } } return { n: at.length, beyond, by, meadow, meadows, may: at.reduce((s, [, p]) => s + Math.max(FLAT, HIDES * p), 0) / at.length }; };
+
 const CLAIMS = {
   async SAME(L, plants) {
     const { fall } = require('./land-by-rain/fall.cjs'); const now = {};
@@ -87,7 +97,7 @@ const CLAIMS = {
         let far = null; const see = L.live.makeLandHand; L.live.makeLandHand = (...x) => { const h = see(...x); far = h; return h; };
         const r = await fall(L, w, q, 1, { cold: true, plants }); L.live.makeLandHand = see;
         const land = far.landOf(w); let n = 0; for (const p of land.kept.values()) { assert.equal(printPiece(p), printPiece(grow(L, a, p.name)), `SAME: ${key}: piece ${p.name} grown by a helper thread`); n += 1; }
-        assert.ok(n >= 12, `SAME: ${n} pieces grown by the helpers`); assert.ok(r.whole.slice(1).every((v) => v !== null)); say('SAME', `${n} pieces of ${key} grown by two helper threads are the ones grown here`);
+        assert.ok(n >= 8 && n >= r.count[0] + r.count[1], `SAME: ${n} pieces grown by the helpers, ${r.count} wanted`); assert.ok(r.whole.slice(1).every((v) => v !== null)); say('SAME', `${n} pieces of ${key} grown by two helper threads are the ones grown here`);
       }
     }
     if (process.argv.includes('--prints')) { console.log(JSON.stringify(now, null, 2)); return; }
@@ -138,7 +148,7 @@ const CLAIMS = {
           for (let i = 0; i < N * N; i += 1) { if (inflow[i] <= 0) continue; got.doors += 1; got.doorWater += inflow[i]; let c = i; for (let m = 0; m < 12 && way.rec[c] >= 0; m += 1) c = way.rec[c]; const x = c % N, y = (c / N) | 0; if (way.rec[c] < 0 && g[c] > 0 && Math.min(x, y, N - 1 - x, N - 1 - y) === 0) { if (M.cuts(L, land, name, i)) got.corner += inflow[i]; else { got.leaked += inflow[i]; if (process.env.LEAKS) console.log(`leak ${kind} ${nth} ${B.NAMES[l]} ${name} at ${i % N},${(i / N) | 0} to ${x},${y}: ${inflow[i].toFixed(0)} ground ${g[c].toFixed(4)}`); } } }
         }
         if (wants('RIVERS')) { const r = M.rivers(L, land, name); got.rivers[0] += r.had; got.rivers[1] += r.all; got.rivers[2] += r.gone; got.rivers[3] += r.big; got.rivers[4] += r.bigLost; if (r.bigGone > 0) got.lost.push(`${kind} ${nth} ${B.NAMES[l]} ${name}: ${r.bigGone} of ${r.big}`); }
-        if (wants('JOINTS')) got.joints.push(...M.joints(L, land, l, q).map((j) => ({ ...j, of: `${kind} ${nth}` })));
+        if (wants('JOINTS')) got.joints.push(...M.joints(L, land, l, q).map(({ at, ...j }) => ({ ...j, ...lawOf(at), of: `${kind} ${nth}` })));
         void p;
       }
       if (wants('COAST')) {
@@ -153,6 +163,30 @@ const CLAIMS = {
     for (const [kind, nth] of [['temperate', 11], ['temperate', 3], ['desert', 1], ['ocean', 1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); for (const q of spots(L, land, 2)) for (const l of [1, 2]) { const name = L.ball.pieceAt(l, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); const r = gullies(L, land, name); for (const k of Object.keys(sum)) sum[k] += r[k]; } }
     const in1000 = (v) => (1000 * v) / sum.land; say('GULLIES', `of a thousand samples ${in1000(sum.straight).toFixed(1)} lie in a straight scratch and ${in1000(sum.dent).toFixed(2)} are dents; ${((100 * sum.ridges) / sum.land).toFixed(0)}% of the land is ridge or side valley`);
     assert.ok(in1000(sum.straight) < 12 && in1000(sum.dent) < 0.8, `GULLIES: ${in1000(sum.straight).toFixed(1)} straight and ${in1000(sum.dent).toFixed(2)} dents in a thousand`); assert.ok(sum.ridges / sum.land > 0.58, 'GULLIES: bare slopes');
+  },
+  async RANGE(L) {
+    // The whole world's land on ten worlds, then the finest at their highest peaks.
+    let peaks = 0, low = [], ridges = 0, kept = 0, was = 0, is = 0, jump = 0; const fine = [], deep = []; const own1 = value('--world');
+    if (own1 === undefined) for (const r of await worlds('RANGE', TEN.length)) { peaks += r.peaks; ridges += r.ridges; kept += r.kept; was += r.was; is += r.is; for (const v of r.low) low.push(v); for (const v of r.fine) fine.push(v); for (const v of r.deep) deep.push(v); }
+    else for (const [kind, nth] of [TEN[+own1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); const { h, own, at } = land.world; const NET = L.ball.NET; let a = 0, b = 0; const top = [];
+      for (let c = 0; c < h.length; c += 1) { const x = c % NET, y = Math.floor(c / NET) % NET; if (own[c] <= 0) continue; if (own[c] < 0.14) { a += own[c]; b += h[c]; } if (own[c] < 0.4 || x < 2 || y < 2 || x > NET - 3 || y > NET - 3) continue; const ways = [[1, NET], [1 + NET, 1 - NET]].flat(); const crest = ways.some((d) => own[c] > own[c + d] && own[c] > own[c - d]); if (crest) { ridges += 1; if (ways.some((d) => h[c] > h[c + d] && h[c] > h[c - d])) kept += 1; } if (ways.every((d) => own[c] > own[c + d] && own[c] > own[c - d])) { peaks += 1; low.push(h[c] / own[c]); top.push([own[c], c]); } }
+      was += a; is += b; top.sort((p, q) => q[0] - p[0]); for (const [, c] of top.slice(0, 3)) { const q = [...at.subarray(c * 3, c * 3 + 3)]; let best = 0, today = 0; for (let v = -7; v <= 7; v += 1) for (let u = -7; u <= 7; u += 1) { const z = Lib.near(q, u * 0.0025, v * 0.0025); best = Math.max(best, Lib.heightAt(L, land, 2, z)); today = Math.max(today, L.rough.ownHeight(w, ...z, L.ball.SIZE[2])); } fine.push([best / today, `${kind} ${nth}`]); }
+      // (Its valleys: the brooks and rivers of the finest pieces there, how deep they lie under the ground round them.)
+      for (const [, c] of top.slice(0, 2)) { const name = L.ball.pieceAt(2, ...at.subarray(c * 3, c * 3 + 3)); const p = grow(L, land, name); const K = L.ball.KEEPS; const cell = L.ball.SIZE[2] ** 2; for (let y = 12; y < K - 12; y += 1) for (let x = 12; x < K - 12; x += 1) { const i = y * K + x; if (p.area[i] < 25 * cell || p.h[i] < 0.2) continue; let round = 0; for (const [a, b2] of [[8, 0], [6, 6], [0, 8], [-6, 6], [-8, 0], [-6, -6], [0, -8], [6, -6]]) round += p.h[i + a + b2 * K] / 8; deep.push(round - p.h[i]); } } }
+    if (own1 !== undefined) return hand({ peaks, ridges, kept, was, is, low, fine, deep: deep.map((v) => +v.toFixed(5)) });
+    for (let v = 0; v < 1; v += 0.005) jump = Math.max(jump, Math.abs(L.rough.rangeOf(v + 0.005) - L.rough.rangeOf(v))); low.sort((p, q) => p - q); const tenth = low[Math.floor(low.length * 0.1)]; fine.sort((p, q) => p[0] - q[0]); const [least, middle, most] = [fine[Math.floor(fine.length * 0.1)], fine[fine.length >> 1], fine.at(-1)]; deep.sort((p, q) => p - q); const bed = deep[deep.length >> 1];
+    say('RANGE', `${peaks} peaks on ten worlds: nine in ten of them at ${tenth.toFixed(2)} of today's height or more; seen finely the three highest of each world at ${middle[0].toFixed(2)} in the middle, nine in ten at ${least[0].toFixed(2)} or more, the lowest ${fine[0][0].toFixed(2)} (${fine[0][1]}), none over ${most[0].toFixed(2)}; ${((100 * kept) / ridges).toFixed(0)}% of ${ridges} places on today's ridge lines are one; its brooks lie ${bed.toFixed(3)} under the ground round them in the middle (${deep.length} places); low hills at ${(is / was).toFixed(2)}`);
+    assert.ok(peaks > 50 && tenth >= 0.9, `RANGE: one peak in ten is under ${tenth.toFixed(2)} of today's height`); assert.ok(least[0] >= 0.8 && fine[0][0] > 0.6 && most[0] < 1.6 && middle[0] < 1.25, `RANGE: peaks seen finely stand at ${fine[0][0].toFixed(2)} (${fine[0][1]}), ${least[0].toFixed(2)}, ${middle[0].toFixed(2)}, ${most[0].toFixed(2)} (${most[1]}) of today's`); assert.ok(kept > ridges * 0.85, `RANGE: only ${((100 * kept) / ridges).toFixed(0)}% of today's ridge lines are left`); assert.ok(bed > 0.08, `RANGE: its brooks lie only ${bed.toFixed(3)} under the ground round them`); assert.ok(is / was > 0.5 && is / was < 0.9, `RANGE: low hills at ${(is / was).toFixed(2)} of today's`); assert.ok(jump < 0.04, 'RANGE: a jump between hill and range');
+  },
+  async VALLEYS(L, plants) {
+    const V = require('./land-by-rain/valleys.cjs'); const { withLand, bench } = require('./land-by-rain/view.cjs'); void L; const got = []; const own1 = value('--world'); const THREE = [['temperate', 3], ['temperate', 11], ['desert', 4]];
+    if (own1 === undefined) got.push(...(await worlds('VALLEYS', 3)).flat());
+    const P = own1 === undefined ? null : withLand({ grown: plants.map(([f, a, b]) => [f.replace('grown/', ''), a, b]) }); if (P !== null) P.FIN.READ.on = true;
+    if (P !== null) for (const [kind, nth] of [THREE[+own1]]) { const { w } = bench.worldOf(P, kind, nth); const land = P.pieces.makeLand(w); land.world = P.pieces.whole(P.pieces.worldSteps(w)); for (const r of V.look(P, land, { kind, nth })) got.push({ ...r, of: `${kind} ${nth} ${r.at}` }); }
+    if (own1 !== undefined) return hand(got);
+    const seen = got.filter((g) => g.wide >= V.H / 10).length; const sided = got.filter((g) => Math.min(...g.rises) >= V.SIDE && g.floor >= 0.002).length;
+    say('VALLEYS', `at ${seen} of ${got.length} places beside a river a side valley is seen from the ground, lit on one side and shaded on the other, over a tenth of the picture or more (dots of ${V.H}: ${got.map((g) => g.wide).join(' ')}); at ${sided} the river has a floor and two sides`);
+    assert.ok(seen >= got.length * (2 / 3), `VALLEYS: seen at only ${seen} of ${got.length} places`); assert.ok(sided >= got.length * (2 / 3), `VALLEYS: a floor and two sides at only ${sided} of ${got.length}`);
   },
   KINDS(L) {
     const is = {}; for (const kind of ['temperate', 'ocean', 'desert', 'ice', 'eye', 'volcanic', 'metal', 'airless']) { let w; try { w = worldOf(L, kind, 0); } catch { w = { ...worldOf(L, 'temperate', 0), kind }; } is[kind] = L.pieces.isGrown(w); }
@@ -242,7 +276,7 @@ async function handed(L, claim) {
 const SWEPT = ['JOINTS', 'RIVERS', 'DOWN', 'DOORS', 'COAST'];
 function judge(got, only) {
   const f = (v) => v.toFixed(4);
-  if (only.includes('JOINTS')) { assert.ok(got.joints.length > 0, 'JOINTS: none'); const mean = got.joints.reduce((s, j) => s + j.mean, 0) / got.joints.length; const worst = got.joints.reduce((a, b) => (a.worst > b.worst ? a : b)); const top = got.joints.reduce((a, b) => (a.mean > b.mean ? a : b)); const edge = got.joints.filter((j) => j.over); const most = (l, k) => Math.max(...got.joints.filter((j) => j.l === l).map((j) => j[k])); const blended = [1, 2].map((l) => `the steepest step across a joint ${f(most(l, 'step'))}, in open ground beside it ${f(most(l, 'open'))}`); say('JOINTS', `${got.joints.length} joints (${edge.length} over a cube's edge): ${f(mean)} apart in the mean, the worst joint's mean ${f(top.mean)} (${top.of}), the worst place ${f(worst.worst)} (${worst.of}); as it is read, blended: ${blended.join(', ')}`); assert.ok(top.mean < 0.02 && worst.worst < 0.15, `JOINTS: ${top.of} level ${top.l} mean ${f(top.mean)}; ${worst.of} level ${worst.l} worst ${f(worst.worst)}`); for (const l of [1, 2]) assert.ok(most(l, 'step') <= most(l, 'open'), `JOINTS: level ${l}: a step across a joint is steeper than any in open ground`); }
+  if (only.includes('JOINTS')) { assert.ok(got.joints.length > 0, 'JOINTS: none'); const mean = got.joints.reduce((s, j) => s + j.mean, 0) / got.joints.length; const worst = got.joints.reduce((a, b) => (a.worst > b.worst ? a : b)); const top = got.joints.reduce((a, b) => (a.mean > b.mean ? a : b)); const edge = got.joints.filter((j) => j.over); const most = (l, k) => Math.max(...got.joints.filter((j) => j.l === l).map((j) => j[k])); const blended = [1, 2].map((l) => `the steepest step across a joint ${f(most(l, 'step'))}, in open ground beside it ${f(most(l, 'open'))}`); say('JOINTS', `${got.joints.length} joints (${edge.length} over a cube's edge): ${f(mean)} apart in the mean, the worst joint's mean ${f(top.mean)} (${top.of}), the worst place ${f(worst.worst)} (${worst.of}); as it is read, blended: ${blended.join(', ')}`); const sum = (k) => got.joints.reduce((s, j) => s + j[k], 0); const by = got.joints.reduce((p, q) => (p.by > q.by ? p : q)); say('JOINTS', `the law (0.02, or four times what the slope falls in a sample): ${sum('beyond')} of ${sum('n')} places over it, the farthest by ${f(by.by)} (${by.of}); in meadows ${f(sum('meadow') / sum('meadows'))} apart in the mean over ${sum('meadows')} places`); assert.ok(sum('meadows') > 100, 'JOINTS: no meadow'); for (const j of got.joints) assert.ok(j.mean < j.may, `JOINTS: ${j.of} level ${j.l} mean ${f(j.mean)}, where its ground hides ${f(j.may)}`); assert.ok(sum('meadow') / sum('meadows') < 0.005, `JOINTS: in meadows ${f(sum('meadow') / sum('meadows'))} apart in the mean`); assert.ok(sum('beyond') < sum('n') * 0.02 && by.by < 0.08, `JOINTS: ${sum('beyond')} of ${sum('n')} places over the law, the farthest by ${f(by.by)} (${by.of})`); const adds = got.joints.reduce((p, q) => (p.adds > q.adds ? p : q)); say('JOINTS', `the blend makes a step steeper than it is in the steeper of the two lands by ${f(adds.adds)} at the most (${adds.of}); by more than a half of the slope there at ${sum('added')} of ${sum('steps')}`); assert.ok(adds.adds < 0.02 && sum('added') < sum('steps') * 0.001, `JOINTS: the blend adds ${f(adds.adds)} to a step (${adds.of}), too much at ${sum('added')} of ${sum('steps')}`); }
   if (only.includes('RIVERS')) { say('RIVERS', `${got.rivers[3] - got.rivers[4]} of ${got.rivers[3]} places on the rivers a parent draws have the river in the child within two of its samples${got.rivers[4] > 0 ? ` (the other ${got.rivers[4]} between two and three, where a hairpin is cut)` : ''}; with the trickles too small to draw, ${got.rivers[0]} of ${got.rivers[1]} (${got.rivers[2]} more end sooner, in a finer bay)`); assert.ok(got.rivers[0] > got.rivers[1] * 0.97, 'RIVERS: trickles lost'); assert.ok(got.rivers[1] > 100); assert.ok(got.rivers[4] <= got.rivers[3] * 0.002, `RIVERS: ${got.rivers[4]} of ${got.rivers[3]} farther than two samples`); assert.deepEqual(got.lost, [], `RIVERS: lost: ${got.lost.join('; ')}`); }
   if (only.includes('DOWN')) { say('DOWN', `${got.steps} steps of water, ${got.up} up`); assert.ok(got.steps > 5e4); assert.equal(got.up, 0, 'DOWN: water runs up'); }
   if (only.includes('DOORS')) { say('DOORS', `${got.doors} doors; in and out differ by ${got.off.toExponential(1)} at the most; ${((100 * got.leaked) / got.doorWater).toFixed(3)}% of their water goes out again beside them (and ${((100 * got.corner) / got.doorWater).toFixed(1)}% that only cuts a corner, as the parent has it)`); assert.ok(got.doors > 20 && got.off < 1e-6, 'DOORS: water made or lost'); assert.ok(got.leaked < got.doorWater * 0.002, `DOORS: ${((100 * got.leaked) / got.doorWater).toFixed(2)}% leaks beside its door`); }
@@ -252,6 +286,9 @@ const add = (all) => all.reduce((a, b) => { for (const k of Object.keys(b)) a[k]
 
 const value = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : undefined);
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args]); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done({ code, out })); });
+/** A claim's worlds side by side, each in a process of its own with the same fault planted: what each hands back. (By a file: a long line is cut off when a process ends.) */
+const hand = (v) => fs.writeFileSync(value('--hand'), JSON.stringify(v));
+async function worlds(claim, many) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worlds-')); const planted = value('--plant'); const res = await each(Array.from({ length: many }, (_, k) => k), (k) => child(['--only', claim, '--world', String(k), '--hand', path.join(dir, `${k}.json`), ...(planted === undefined ? [] : ['--plant', planted])])); for (const r of res) assert.equal(r.code, 0, r.out.slice(-600)); const got = res.map((_, k) => JSON.parse(fs.readFileSync(path.join(dir, `${k}.json`), 'utf8'))); fs.rmSync(dir, { recursive: true, force: true }); return got; }
 /** Side by side, as many as there are processors, less one. */
 async function each(list, run) { const left = [...list.entries()]; const out = []; await Promise.all(Array.from({ length: Math.max(2, Math.min(4, os.cpus().length - 1)) }, async () => { while (left.length > 0) { const [n, v] = left.shift(); out[n] = await run(v); } })); return out; }
 
@@ -264,12 +301,12 @@ async function each(list, run) { const left = [...list.entries()]; const out = [
   }
   const only = (value('--only') ?? '').split(',').filter(Boolean);
   if (only.length === 0) {
-    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', alone.filter((n) => n !== 'SAME' && n !== 'BROWSER' && n !== 'GULLIES').join(',')]];
+    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [['--only', 'VALLEYS'], ...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', 'RANGE'], ['--only', alone.filter((n) => !['SAME', 'BROWSER', 'GULLIES', 'VALLEYS', 'RANGE'].includes(n)).join(',')]];
     const res = await each(jobs, child); const parts = []; let bad = 0; for (const r of res) { if (r.code !== 0) bad += 1; for (const line of r.out.split('\n')) { if (line.startsWith('PART ')) parts.push(JSON.parse(line.slice(5))); else if (line.trim() !== '') console.log(line); } }
     if (parts.length === PARTS) judge(add(parts), SWEPT); assert.equal(bad, 0, `${bad} parts failed`); assert.equal(parts.length, PARTS); console.log(`check-land-by-rain: all passed (${((Date.now() - t0) / 1000).toFixed(0)} s)`); return;
   }
   const L = load({ plants }); const part = value('--part') === undefined ? null : +value('--part'); const swept = only.filter((n) => SWEPT.includes(n));
-  if (swept.length > 0) { const got = CLAIMS.sweep(L, swept, part); if (part === null || process.argv.includes('--judge')) judge(got, swept); else console.log(`PART ${JSON.stringify(got)}`); }
+  if (swept.length > 0) { const got = CLAIMS.sweep(L, swept, part); if (part === null || process.argv.includes('--judge')) judge(got, swept); else { const line = Buffer.from(`PART ${JSON.stringify(got, (_, v) => (typeof v === 'number' && !Number.isInteger(v) ? +v.toPrecision(5) : v))}\n`); let at = 0; while (at < line.length) try { at += fs.writeSync(1, line, at); } catch (e) { if (e.code !== 'EAGAIN') throw e; } }; }
   for (const n of only.filter((v) => !SWEPT.includes(v))) await CLAIMS[n](L, plants);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

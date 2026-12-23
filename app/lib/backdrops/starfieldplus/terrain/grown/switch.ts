@@ -15,10 +15,21 @@ type See = (w: World, wt: WorldTiles, at: Over, all?: boolean) => void;
 /** What is called for every picture of a world, once it is loaded (`live.ts`; a check or a bench puts its own here); and where a world's land is to be read, as far as it is grown (`ask.ts` reads it). */
 export const landHand: { see: See | null; landOf: ((w: World) => Land | undefined) | null; asked: boolean } = { see: null, landOf: null, asked: false };
 
+/** The land's own files, fetched once: what a picture that stands alone waits for (motion off: no later one would show the land). Null: nothing to wait for (off, or they are here, or they failed to load: today's land). */
+const files: { on: Promise<void> | null; done: boolean } = { on: null, done: false };
+export function landFiles(): Promise<void> | null {
+  if (!GROWN.rain || files.done || landHand.see !== null) return null;
+  const done = (): void => {
+    files.done = true;
+  };
+  files.on ??= import('./boot').then(done, done);
+  return files.on;
+}
+
 /** `camera` where it is, in radii and the planet's frame (camera.ts); with none, `frame` (globe.ts: facing to the planet's) and `away`. `all`: a picture that stands alone, its land grown before it is shown. */
 export function growFor(w: World, wt: WorldTiles, camera: { px: number; py: number; pz: number } | undefined, frame: ArrayLike<number>, away: number, all = false): void {
   if (landHand.see === null) {
-    if (!landHand.asked) void import('./boot').catch(() => {}); // (a file that fails to load: today's land)
+    if (!landHand.asked) void landFiles();
     landHand.asked = true;
     return;
   }

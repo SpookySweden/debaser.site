@@ -44,8 +44,10 @@ const WAVES = [31, 14.5, 6.7];
 const TALL = [1, 0.7, 0.4];
 /** A steep side has ribs, and between them the gullies that its water makes its valleys of: so high for each sample of their length and each height that the side falls in a sample; more on a range. From so high over the water. */
 const RIBS = 0.05;
-const RIBS_RANGE = 0.13;
+const RIBS_RANGE = 0.15;
 const RIBS_FROM = 0.05;
+/** On a range they are cut into it as well: its height is the world's own already. (Half of what the noise gives in the middle: with all of it the peaks came out a tenth too low.) */
+const SUNK = 0.14;
 /** Land is never lower than this where the world has land: no hair of it is lost to a last digit. */
 export const DRY = 1e-4;
 
@@ -55,7 +57,7 @@ export const DRY = 1e-4;
  */
 export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number, range: number, fall: number, before: () => number): number {
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range));
+  const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range), SUNK * range);
   // (A range's own ridges and peaks, as fine as we can show them: what the coarser land had of them is in `g`.)
   if (near >= COAST[l] && !shore) return range <= 0 ? hills : Math.max(DRY, g + hills + range * (ownHeight(w, x, y, z, s) - before())) - g;
   const own = ownHeight(w, x, y, z, s);
@@ -65,7 +67,7 @@ export function roughAt(w: World, x: number, y: number, z: number, l: number, s:
 }
 
 /** The hills at a place: creased, so that the ground between two of them is a valley that runs on and joins others. Low land has low ones, a shore none. */
-function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number, strong: number, ribs: number): number {
+function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number, strong: number, ribs: number, sunk: number): number {
   const most = strong * Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
   const side = ribs * smooth(0.002, RIBS_FROM, up) * smooth(0.004, LOW, g);
   if (most <= 1e-5 && side <= 1e-5) return 0;
@@ -73,7 +75,7 @@ function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number
   for (let k = 0; k < 3; k += 1) {
     const f = 1 / (s * WAVES[k]);
     const n = snoise(w.hillNoise, x * f + k * 17.3, y * f, z * f);
-    v += (most * TALL[k] + side * WAVES[k]) * (n < 0 ? -n : n);
+    v += (most * TALL[k] + side * WAVES[k]) * ((n < 0 ? -n : n) - sunk);
   }
   return v;
 }

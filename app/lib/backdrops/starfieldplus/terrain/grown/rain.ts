@@ -110,7 +110,7 @@ export function openValleys(h: Float32Array, w: Way, l: number, old: Float32Arra
 /** The most that rain may change the ground a piece began with, at each fineness (heights): what it began with is the same in its neighbour, what each cuts for itself is not quite. */
 const MOST = [0, 0.1, 0.05];
 /** In a range so many times more: a step there is hidden by how steep the land is. */
-const DEEPER = 4;
+const DEEPER = 3;
 /** Cuts and fills over half of that count for less and less, and never come to all of it. */
 export function heldTo(h: Float32Array, first: Float32Array, l: number, range: Float32Array): void {
   for (let i = 0; i < h.length; i += 1) {
@@ -131,10 +131,8 @@ export function fillUp(w: Way, h: Float32Array, l: number): void {
   for (let i = 0; i < h.length; i += 1) if (h[i] > 0 && filled[i] > h[i]) h[i] = filled[i] - h[i] < most ? filled[i] : filled[i] - most;
 }
 
-/** So much less of it on a range: its ridges stay ridges. */
-const CRISP = 0.75;
 /** The land's last ease, `times` over: each sample half its own and half its eight neighbours' mean, so that no side shows the grid it was cut on. The sea is left. */
-export function easeOver(h: Float32Array, n: number, times: number, old: Float32Array, range: Float32Array): void {
+export function easeOver(h: Float32Array, n: number, times: number, old: Float32Array): void {
   for (let r = 0; r < times; r += 1) {
     old.set(h);
     for (let y = 1; y < n - 1; y += 1) {
@@ -146,7 +144,7 @@ export function easeOver(h: Float32Array, n: number, times: number, old: Float32
           const v = old[i + DX[d] + DY[d] * n];
           if (v > 0) sum += (d & 1) === 0 ? v * 2 : v;
         }
-        const to = old[i] + (sum * 0.0625 - old[i] * 0.75) * (1 - CRISP * range[i]);
+        const to = old[i] * 0.25 + sum * 0.0625;
         h[i] = to > 1e-4 ? to : 1e-4;
       }
     }

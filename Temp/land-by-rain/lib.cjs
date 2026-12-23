@@ -58,6 +58,8 @@ function heightAt(L, land, l, q) {
   let s = 0; for (const [name, x, y, k] of list) s += k * L.grid.read(grow(L, land, name).h, L.ball.KEEPS, x, y);
   return s;
 }
+/** A place so far off another (radians, along its own right and up). */
+const near = (q, u, v) => { const l = Math.hypot(q[2], q[0]); const e = [q[2] / l, 0, -q[0] / l], n = [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]; const p = q.map((c, i) => c + u * e[i] + v * n[i]); const m = Math.hypot(...p); return p.map((c) => c / m); };
 const print = (...arrays) => { const h = crypto.createHash('sha1'); for (const a of arrays) h.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); return h.digest('hex').slice(0, 12); };
 const printPiece = (p) => print(p.h, p.area, p.up, p.rec, p.line, p.great, p.heat, p.wet);
 const printWorld = (w) => print(w.h, w.area, w.rec, w.up, w.wet, w.heat);
@@ -75,4 +77,4 @@ function spots(L, land, many = 1) {
   for (const [, q] of list) { if (out.every((o) => o[0] * q[0] + o[1] * q[1] + o[2] * q[2] < 0.8)) out.push(q); if (out.length === many) break; }
   return out;
 }
-module.exports = { ROOT, TERRAIN, GROWN, load, worldOf, grow, growAt, point, within, placeOf, heightAt, print, printPiece, printWorld, spots };
+module.exports = { ROOT, TERRAIN, GROWN, load, worldOf, grow, growAt, point, within, placeOf, heightAt, near, print, printPiece, printWorld, spots };

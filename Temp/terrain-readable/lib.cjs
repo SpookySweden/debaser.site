@@ -21,7 +21,7 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
  * in memory (each must be found).
  */
-function load({ rev, plants = [] } = {}) {
+function load({ rev, plants = [], grown = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
   for (const f of fs.readdirSync(TERRAIN).filter((n) => n.endsWith('.ts'))) {
@@ -47,7 +47,15 @@ function load({ rev, plants = [] } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
+  // (`grown`: plants in terrain/grown/, each found once.)
+  for (const f of new Set(grown.map((p) => p[0]))) {
+    let t = text(path.join(TERRAIN, 'grown', f));
+    for (const [file, from, to] of grown) if (file === f) { if (t.split(from).length !== 2) throw new Error(`plant not found once in grown/${f}: ${from.slice(0, 70)}`); t = t.replace(from, () => to); }
+    fs.writeFileSync(path.join(dir, `grown-${f}`), t);
+    over[path.join(TERRAIN, 'grown', f)] = path.join(dir, `grown-${f}`);
+  }
   const get = makeLoader(over);
+  for (const [f] of grown) get(path.join(TERRAIN, 'grown', f));
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
     get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),

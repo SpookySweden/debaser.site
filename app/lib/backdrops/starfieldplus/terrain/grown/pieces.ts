@@ -376,7 +376,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, range, fall, out, rain, inflow, old, () => heldIn(g, beds));
 
   // (Its shape: what the rain cut is eased, held to so much, and its beds opened into valleys. The old beds have the last word each time.)
-  easeOver(g, N, 2, old, range);
+  easeOver(g, N, 2, old);
   heldTo(g, first, l, range);
   heldIn(g, beds);
   yield;
@@ -388,7 +388,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   yield;
   openValleys(g, way, l, old, range, fall);
   heldTo(g, first, l, range);
-  easeOver(g, N, 1, old, range);
+  easeOver(g, N, 2, old);
   heldIn(g, beds, true);
   yield;
 

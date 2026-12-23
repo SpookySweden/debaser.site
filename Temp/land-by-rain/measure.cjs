@@ -21,7 +21,9 @@ function joints(L, land, l, q) {
     // (And as it is read, blended: the steepest step from sample to sample across the joint, and in the open ground to either side of it. Heights a sample.)
     const far = (k, x) => heightAt(L, land, l, on(k, x)); let step = 0, open = 0;
     for (let k = 4; k < CORE - 4 && n > 20; k += 3) for (let x = -30; x < 30; x += 1) { if (Math.abs(x + 0.5) > 11 && Math.abs(x + 0.5) < 13) continue; const a = far(k, x), b = far(k, x + 1); if (a <= 0 || b <= 0) continue; const d = Math.abs(a - b); if (Math.abs(x + 0.5) < 11) step = Math.max(step, d); else open = Math.max(open, d); }
-    if (n > 20) out.push({ l, step, open, over: [...seen].some((f) => f !== L.ball.whereIs(p.name).f), mean: sum / n, worst, at });
+    // (And what the blend itself adds: how much steeper a step is, as read, than the same step in the steeper of the two pieces' own land.)
+    let adds = 0, steps = 0, added = 0; for (let k = 4; k < CORE - 4 && n > 20; k += 3) { const o = growAt(L, land, l, on(k, 1.5)); const own = (g, z) => { const [u, v] = within(L, g.name, z); return u < 0 || v < 0 || u > KEEPS - 1 || v > KEEPS - 1 ? null : L.grid.read(g.h, KEEPS, u, v); }; const s = steepBy(L, p, side === 0 ? EDGE + CORE : EDGE + k, side === 0 ? EDGE + k : EDGE + CORE); for (let x = -11; x < 11; x += 1) { const z0 = on(k, x), z1 = on(k, x + 1); const [a, b] = [far(k, x), far(k, x + 1)]; const [p0, p1, o0, o1] = [own(p, z0), own(p, z1), own(o, z0), own(o, z1)]; if ([a, b, p0, p1, o0, o1].some((v) => v === null || v <= 0)) continue; const more = Math.abs(b - a) - Math.max(Math.abs(p1 - p0), Math.abs(o1 - o0)); steps += 1; if (more > Math.max(0.003, s / 2)) added += 1; adds = Math.max(adds, more); } }
+    if (n > 20) out.push({ l, adds, steps, added, step, open, over: [...seen].some((f) => f !== L.ball.whereIs(p.name).f), mean: sum / n, worst, at });
   }
   return out;
 }
