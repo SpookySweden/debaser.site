@@ -61,7 +61,7 @@ if (opt.galaxy !== '0') {
   still('5-galaxy');
 }
 close();
-lookAt(p, it);
+lookAt(p, it, Number(opt.turn ?? 0), Number(opt.rise ?? 0));
 settle(6, false);
 settle(2.2);
 still('1-outside');

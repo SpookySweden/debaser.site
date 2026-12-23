@@ -18,7 +18,7 @@ export const BORN_IN = { hot: 0.08, bright: 0.2 };
 export const EATEN = { lasts: 0.11, most: 1.8 };
 
 /** How much dust stops, by kind (see `Volume.dust`). */
-const DUST: Record<NebulaKind, number> = { birth: 7, dark: 16, reflection: 3.5, planetary: 0.4, remnant: 0 };
+const DUST: Record<NebulaKind, number> = { birth: 15, dark: 20, reflection: 3.5, planetary: 0.4, remnant: 0 };
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -44,6 +44,9 @@ function leastSlope(a: number, b: number, c: number, d: number, e: number, f: nu
   const turn = (p * (q * r - yz * yz) - xy * (xy * r - yz * xz) + xz * (xy * yz - q * xz)) / (2 * wide ** 3);
   return Math.sqrt(Math.max(0, mid + 2 * wide * Math.cos((Math.acos(Math.max(-1, Math.min(1, turn))) + 2 * Math.PI) / 3)));
 }
+
+/** EDDIES COME IN EVERY SIZE: hung on the great ones that push a cloud's gas about, others this much smaller, with this share of their push: about as much less as they are smaller, for an eddy carries gas about as far as it is wide. (With the great ones alone a cloud's walls were bent in broad smooth curves, round as a ball's.) */
+export const EDDY = { finer: 3.1, push: 0.3 };
 
 /** A cold cloud: `along`: the way of its arm (radians, in the disc). */
 function coldCloud(seed: number, along: number, how: { long: number; thick: number; threads: number; sharp: number }): GasMaker {
@@ -100,9 +103,10 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     const l = ca * x + sa * z;
     const s = ca * z - sa * x;
     // Pushed about by the great eddies: its heaps and lumps bend and its threads curl.
-    const wx = noise(x * 1.6 + ox, y * 1.6 + oy, z * 1.6 + oz) - 0.5;
-    const wy = noise(x * 1.6 + oy, y * 1.6 + oz, z * 1.6 + ox) - 0.5;
-    const wz = noise(x * 1.6 + oz, y * 1.6 + ox, z * 1.6 + oy) - 0.5;
+    const by = 1.6 * EDDY.finer;
+    const wx = noise(x * 1.6 + ox, y * 1.6 + oy, z * 1.6 + oz) - 0.5 + EDDY.push * (noise(x * by + oy + 7, y * by + oz, z * by + ox) - 0.5);
+    const wy = noise(x * 1.6 + oy, y * 1.6 + oz, z * 1.6 + ox) - 0.5 + EDDY.push * (noise(x * by + oz + 7, y * by + ox, z * by + oy) - 0.5);
+    const wz = noise(x * 1.6 + oz, y * 1.6 + ox, z * 1.6 + oy) - 0.5 + EDDY.push * (noise(x * by + ox + 7, y * by + oy, z * by + oz) - 0.5);
     const ql = l + wx * 0.55;
     const qu = y + wy * 0.5;
     const qs = s + wz * 0.55;

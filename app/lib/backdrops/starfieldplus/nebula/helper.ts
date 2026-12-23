@@ -17,14 +17,14 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
-import { grainTable } from './march';
+import { AIR, grainTable } from './march';
 import { finish, lightVolume, type NebulaKind, type Volume } from './volume';
-import { paint, type Frame, type Inks, type Tile } from './kept';
+import { joined, paint, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number };
 export type ToHelper =
@@ -32,10 +32,12 @@ export type ToHelper =
   | { type: 'make'; id: number; block: Block }
   | { type: 'hush'; on: boolean }
   | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number };
-export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
+export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed' };
 
 /** The most bytes of blocks kept. */
 const KEEP = 40e6;
+/** How long it may be at a look without a word (ms). */
+const BUSY_MS = 2000;
 /** How long a piece of making goes on before the messages are looked at again (ms). */
 const PIECE = 12;
 
@@ -57,7 +59,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
   const put = (name: string, block: Volume): Kept => {
-    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.torn.byteLength + 2 * block.bare.byteLength, lit: '' };
+    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.torn.byteLength + 2 * block.bare.byteLength + block.hard.byteLength + block.falls.byteLength + block.ways.byteLength + AIR * 4 * block.m ** 3, lit: '' };
     kept.set(name, made);
     let all = 0;
     for (const k of kept.values()) all += k.bytes;
@@ -107,7 +109,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return;
       }
       grainTable();
-      const parts = msg.parts.map(({ block, age, on, x, y, z }) => {
+      const parts = msg.parts.map(({ block, age, on, x, y, z, size }) => {
         const name = nameOf(block);
         const mine = kept.get(name) ?? put(name, finish(making(block)));
         // (Asked for: to the end of the line of those that may go.)
@@ -118,11 +120,20 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
           finish(lightVolume(mine.block, age, (k) => on[k]));
           mine.lit = lit;
         }
-        return { v: mine.block, on, x, y, z };
+        return { v: mine.block, on, x, y, z, size };
       });
       const began = now();
-      const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks, msg.long)));
-      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
+      let word = now();
+      const tiles = joined(msg.frames.map((f) => {
+        const tile = finish(paint(parts, f, msg.inks, msg.long));
+        // (A word now and then, or the page would take so long a silence for a helper that has failed, for good.)
+        if (now() - word > BUSY_MS) {
+          word = now();
+          say({ type: 'busy' }, []);
+        }
+        return tile;
+      }));
+      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
       goOn(Math.min(400, (now() - began) * 0.5));
     },
@@ -205,6 +216,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
           heard = now();
           const said = e.data;
           if (said.type === 'failed') fail();
+          else if (said.type === 'busy') return;
           else if (said.type === 'dealt') {
             const then = deals.get(said.id);
             deals.delete(said.id);

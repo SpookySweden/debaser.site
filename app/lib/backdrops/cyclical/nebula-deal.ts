@@ -65,7 +65,7 @@ export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
 const GATHERED = 0.12;
 
-/** How far a star-birth cloud's torn gas reaches, against the cold gas it came from: hot, it has spread out past it (so it fills the sky of the stars beside it, as a great nebula does). */
+/** How many times wider than the gathering of gas it stands in a star-birth cloud is, cold walls and all: what its sun has torn is hot, and pushes the rest out before it (and so it fills the sky of the stars beside it, as a great nebula does). */
 export const BIRTH = { wide: 1.3 };
 
 const hold = (v: number, least: number, most: number): number => Math.max(least, Math.min(most, v));

@@ -10,7 +10,8 @@
  *    2010, arXiv:0912.1499: shadowing alone makes the pillars.)
  *    `front` keeps, for each place, WHEN it is reached, as the share of the cloud's gas gone by then. One block is a whole life.
  * 3. LIGHT is then carried from each sun through what is left at one age (`lightVolume`), dimmed by the dust on its way: `lit`.
- *    A sun that is off sends none, and there is no other light in the block.
+ *    A sun that is off sends none, and there is no other light in the block. What the front has torn apart by then has spread into the
+ *    hollows, and glows there (`torn`; Luke, 2026-12-23: "it isnt quiete close enough to the referance pictures": till then nine tenths of it was gone at once).
  *
  * `march.ts` looks at it. PURE: seeded, no clock, no browser, no Math.random; both makers are generators, so the work can be spread
  * over frames or done by a helper thread.
@@ -56,10 +57,15 @@ export type Volume = {
   readonly torn: Float32Array;
   /** THE HARD LIGHT at `age` (`m` samples a side, three numbers each): how much of the gas there it keeps stripped (0 and less: none, 1 and more: all of it), the same for the harder light that strips oxygen, and how much of it falls there (what a wall standing there would spend). */
   readonly hard: Float32Array;
-  /** The way it falls there, and the way the starlight does (three numbers each, as long as it is strong). */
+  /** The suns whose hard light eats at walls, the strongest first (their places in `lamps`; `EATERS` at the most), and how much of each one's falls at each place: a block of `m` samples a side for each. */
+  readonly strong: readonly number[];
+  readonly falls: Float32Array;
+  /** The way the starlight goes there (three numbers, as long as it is strong). */
   readonly ways: Float32Array;
 };
 
+/** How much later than its neighbours, on the whole, a place is eaten at the most (a share of the cloud's gas). */
+const SPECK = 0.02;
 /** How fast the front eats sideways, out of the light, against straight on. */
 export const SIDE = 0.05;
 
@@ -267,10 +273,22 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
       for (let i = 0; i < side; i += 1, at += 1) {
         const dx = placeOf(i, side) - from.x;
         const ax = Math.abs(dx);
-        let [face, a, b, most] = [0, 0, 0, ax];
-        if (ax >= ay && ax >= az) [face, a, b] = [dx >= 0 ? 0 : 1, dy, dz];
-        else if (ay >= az) [face, a, b, most] = [dy >= 0 ? 2 : 3, dx, dz, ay];
-        else [face, a, b, most] = [dz >= 0 ? 4 : 5, dx, dy, az];
+        // (Plain numbers, no little lists: this is asked of every sample.)
+        let face = dx >= 0 ? 0 : 1;
+        let a = dy;
+        let b = dz;
+        let most = ax;
+        if (ax < ay || ax < az) {
+          a = dx;
+          if (ay >= az) {
+            face = dy >= 0 ? 2 : 3;
+            most = ay;
+          } else {
+            face = dz >= 0 ? 4 : 5;
+            b = dy;
+            most = az;
+          }
+        }
         const r2 = dx * dx + dy * dy + dz * dz;
         if (most < 1e-9) {
           each(at, 0, r2);
@@ -279,8 +297,12 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
         const gp = Math.min(wide - 1.001, (a / most + 1) * half);
         const gq = Math.min(wide - 1.001, (b / most + 1) * half);
         const gr = Math.min(deep - 1.001, Math.sqrt(r2) / step);
-        const [ip, iq, ir] = [gp | 0, gq | 0, gr | 0];
-        const [fp, fq, fr] = [gp - ip, gq - iq, gr - ir];
+        const ip = gp | 0;
+        const iq = gq | 0;
+        const ir = gr | 0;
+        const fp = gp - ip;
+        const fq = gq - iq;
+        const fr = gr - ir;
         const o = ((face * wide + iq) * wide + ip) * deep + ir;
         const down = wide * deep;
         const near = (rays[o] * (1 - fp) + rays[o + deep] * fp) * (1 - fq) + (rays[o + down] * (1 - fp) + rays[o + down + deep] * fp) * fq;
@@ -363,16 +385,25 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     for (let b = 0; b < upTo.length; b += 1) upTo[b] = gone += upTo[b];
     // (A number's own bits, taken as a whole number, stand in the same order as the numbers: so no sorting. `>>> 14`: told apart to a five-hundredth.)
     for (let at = 0; at < all; at += 1) front[at] = upTo[by[at] >>> 14] / total;
+    // (A lump no wider than a sample or two is told by too few to have a shape: it stood as a little hard diamond, like a hole cut in the glow. Eaten from every side at once, it goes soon after what is round it.)
+    const was = front.slice();
+    for (let k = 1; k < n - 1; k += 1) for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) {
+      const at = (k * n + j) * n + i;
+      const round = (was[at - 1] + was[at + 1] + was[at - n] + was[at + n] + was[at - far] + was[at + far]) / 6;
+      if (was[at] > round + SPECK) front[at] = round + SPECK;
+    }
   } else front.fill(2);
-  const m = Math.max(16, Math.round(n * LIGHT_SIDE));
+  // (A rough cloud's light no rougher than this, or its first picture lacks what a finer one's shadows leave lit.)
+  const m = Math.max(24, Math.round(n * LIGHT_SIDE));
   const cubes = Math.ceil(n / CUBE);
+  const strong = lamps.map((_, k) => k).filter((k) => strips(kelvinOf(lamps[k].heat) + 700) > 0).sort((a, b) => lamps[b].power - lamps[a].power).slice(0, EATERS);
   const cells = new Uint16Array(all * 2);
   for (let at = 0; at < all; at += 1) {
     cells[at * 2] = Math.min(65535, Math.round(gas[at] / GAS_BY));
     cells[at * 2 + 1] = Math.min(65535, Math.round(front[at] / FRONT_BY));
   }
   const cold = bareOf(gas, n, cubes);
-  return { kind, n, cells, straight: Uint8Array.from(straight, (v) => Math.round(v * 255)), lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: cold.slice(), cubes, cold, torn: new Float32Array(m ** 3), hard: new Float32Array(m ** 3 * 3), ways: new Float32Array(m ** 3 * 6) };
+  return { kind, n, cells, straight: Uint8Array.from(straight, (v) => Math.round(v * 255)), lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: cold.slice(), cubes, cold, torn: new Float32Array(m ** 3), hard: new Float32Array(m ** 3 * 3), strong, falls: new Float32Array(m ** 3 * strong.length), ways: new Float32Array(m ** 3 * 3) };
 }
 
 /* ------------------------------------------------------------------ 3. the light */
@@ -423,18 +454,22 @@ function tearing(v: Volume, age: number): void {
     }
   }
   for (let at = 0; at < bare.length; at += 1) bare[at] = cold[at] === 0 ? 0 : 255;
-  // (A cube holds what its places do, and touches the next ones'.)
-  for (let c = 0, at = 0; c < cubes; c += 1) for (let b = 0; b < cubes; b += 1) for (let a = 0; a < cubes; a += 1, at += 1) {
-    if (bare[at] === 0) continue;
-    const mid = (q: number): number => Math.min(m - 1, Math.floor(((q + 0.5) * m) / cubes));
-    if (torn[(mid(c) * m + mid(b)) * m + mid(a)] > LEAST_TORN * 0.6) bare[at] = 0;
+  // (A sample speaks for every cube it touches: between two of them it is somewhere between. Asked at each cube's middle alone, faint gas ended along the cubes' own flat sides, and you saw upright lines in it.)
+  const [first, last] = [new Uint16Array(m), new Uint16Array(m)];
+  for (let i = 0; i < m; i += 1) {
+    first[i] = Math.max(0, Math.floor(((i - 0.5) * cubes) / m));
+    last[i] = Math.min(cubes - 1, Math.floor(((i + 1.5) * cubes) / m));
+  }
+  for (let k = 0, at = 0; k < m; k += 1) for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1, at += 1) {
+    if (torn[at] < LEAST_TORN) continue;
+    for (let c = first[k]; c <= last[k]; c += 1) for (let b = first[j]; b <= last[j]; b += 1) for (let a = first[i]; a <= last[i]; a += 1) bare[(c * cubes + b) * cubes + a] = 0;
   }
   strides(bare, cubes);
 }
 
 /** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns. */
 export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true): Generator<void, void, void> {
-  const { n, m, cells, lit, lamps, dust, hard, ways } = v;
+  const { n, m, cells, lit, lamps, dust, hard, ways, strong, falls } = v;
   // (The dust left, made once: read along every line.)
   if (left.length !== n ** 3) left = new Float32Array(n ** 3);
   for (let at = 0; at < left.length; at += 1) {
@@ -444,6 +479,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   lit.fill(0);
   for (let at = 0; at < hard.length; at += 1) hard[at] = at % 3 === 2 ? 0 : -1;
   ways.fill(0);
+  falls.fill(0);
   yield;
   tearing(v, age);
   yield;
@@ -451,22 +487,21 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
     if (!on(l)) continue;
     const kelvin = kelvinOf(lamps[l].heat);
     const { power } = lamps[l];
+    const own = strong.indexOf(l) * m ** 3;
     const give = HARD.gives * power * strips(kelvin + 700);
     yield* shineFrom(lamps[l], v, left, give, give * harder(kelvin), (at, sum, red, pale, r2, x, y, z) => {
       const arrives = (power / (r2 + 0.06)) * Math.exp(-sum * dust);
       const by = 1 / Math.sqrt(r2 + 1e-6);
-      ways[at * 6 + 3] += arrives * x * by;
-      ways[at * 6 + 4] += arrives * y * by;
-      ways[at * 6 + 5] += arrives * z * by;
+      ways[at * 3] += arrives * x * by;
+      ways[at * 3 + 1] += arrives * y * by;
+      ways[at * 3 + 2] += arrives * z * by;
       // (Kept past nothing and past enough, and only cut off where it is read: so where the light gives out is a clean line between the samples.)
       hard[at * 3] = Math.max(hard[at * 3], Math.min(2, red / HARD.last));
       hard[at * 3 + 1] = Math.max(hard[at * 3 + 1], Math.min(2, pale / HARD.last));
       if (red > 0) {
-        const falls = red / (r2 + 0.01);
-        hard[at * 3 + 2] += falls;
-        ways[at * 6] += falls * x * by;
-        ways[at * 6 + 1] += falls * y * by;
-        ways[at * 6 + 2] += falls * z * by;
+        const much = red / (r2 + 0.01);
+        hard[at * 3 + 2] += much;
+        if (own >= 0) falls[own + at] = much;
       }
       lit[at * 2] += arrives;
       // (Dust takes the blue out of what comes through it: the deeper in, the redder the light.)
@@ -481,6 +516,8 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
  * no longer keeps all the gas stripped.
  */
 export const HARD = { gives: 1, spends: 15, pale: 0.45, stops: 60, last: 0.12 };
+/** The most suns whose light on walls is kept each by itself (a great cloud has two or three so hot). */
+const EATERS = 5;
 /** How much of a sun's hard light is of the harder kind: next to none in a warm young one, a third in the hottest there are. (Real ones: from about 35,000 kelvin; OMEGA's range is squeezed, `matter.ts`.) */
 export const harder = (kelvin: number): number => {
   const t = Math.max(0, Math.min(1, (kelvin - 10800) / 2700));
@@ -573,6 +610,7 @@ function* shineFrom(from: Lamp, v: Volume, cold: Float32Array, gives: number, gi
     if ((k & 7) === 7) yield;
   }
 }
+/** How much of its heat (as it looks) starlight loses to so much dust. */
 const REDDENS = 0.8;
 let left = new Float32Array(0);
 

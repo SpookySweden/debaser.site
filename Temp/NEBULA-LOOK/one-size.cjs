@@ -1,0 +1,2 @@
+const fs=require('fs'),p='app/lib/backdrops/starfieldplus/nebula/live.ts';let s=fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');const n=process.argv[2];
+s=s.replace("{ side: 16, to: 9 }, { side: 32, to: 24 }, { side: 56, to: 64 }, { side: 96, to: Infinity }",`{ side: 16, to: 6 }, { side: 32, to: 14 }, { side: ${n}, to: Infinity }`).replace("const FIRST = 32;",`const FIRST = ${n};`).replace("const INSIDE = 56;",`const INSIDE = ${n};`);fs.writeFileSync(p,s);
