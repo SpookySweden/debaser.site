@@ -42,7 +42,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
-import { PAPER, PAPER_TALL, PAPER_WIDE_UNDER, paperAhead, paperBlock, paperHeights, type PaperView } from './paper';
+import { PAPER, PAPER_TALL, PAPER_WIDE_UNDER, paperAhead, paperBlock, paperHeights, paperStand, type PaperView } from './paper';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -4192,8 +4192,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
+  const uprightOf = (): number => {
+    const across = CE[0] * CE[3] + CE[1] * CE[4] + CE[2] * CE[5];
+    const down = -(CE[0] * CE[6] + CE[1] * CE[7] + CE[2] * CE[8]);
+    return cam === undefined || down <= 0 ? 0 : down / Math.hypot(across, down);
+  };
   const paper: PaperView | null = !read || !PAPER.on ? null : {
-    world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, told: v.inks !== undefined, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
+    world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, upright: uprightOf(), camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, told: v.inks !== undefined, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
     // (By night, with no starlight and no lights of life, a kind of ground is one dark colour whatever lies on it.)
     darkInks: starIn <= 0 && !now.manmade ? nightPal : null,
     lowFrom: DAY_LEAST,
@@ -4207,8 +4212,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     paperAhead(paper, wt, frame, warming ? 0 : (now.bakeMs ?? 1), now.now ?? now0);
     paperHeights(paper);
   }
+  // (Its walls stand once all of it is painted, and before the clouds go over it.)
+  const stands = paper !== null && paper.lift > 0;
+  if (stands) {
+    for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+    paperStand(paper);
+  }
   for (let bj = 0; bj < GH - 1; bj += 1) {
-    blockRow(bj);
+    if (!stands) blockRow(bj);
     glintRow(bj);
     if (cast !== null) cloudRow(bj);
     if (two) twoRow(bj);
