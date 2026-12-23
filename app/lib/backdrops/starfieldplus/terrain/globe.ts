@@ -4166,7 +4166,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
   const paper: PaperView | null = !read || !PAPER.on ? null : {
-    world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
+    world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, told: v.inks !== undefined, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
     // (By night, with no starlight and no lights of life, a kind of ground is one dark colour whatever lies on it.)
     darkInks: starIn <= 0 && !now.manmade ? nightPal : null,
     lowFrom: DAY_LEAST,

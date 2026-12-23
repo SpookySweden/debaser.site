@@ -2,6 +2,7 @@
 const { load, fly } = require('../terrain-readable/lib.cjs');
 const { keep, whereIn, far } = require('../terrain-readable/flicker.cjs');
 const L = load();
+L.FIN.READ.on = true;
 L.PAPER.on = !process.argv.includes('--off');
 const [kind, nth] = process.argv[2].split(':');
 let was = null;

@@ -18,6 +18,7 @@ if (isMainThread) {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const [W, H] = [480, 270];
   const L = load();
+  L.FIN.READ.on = true;
   L.PAPER.on = true;
   const [kind, nth, seconds = '12.5', sun = '0.62'] = workerData.w.split(':');
   const frames = Math.round(Number(seconds) * 60);

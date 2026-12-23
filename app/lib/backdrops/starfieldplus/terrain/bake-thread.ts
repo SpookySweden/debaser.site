@@ -287,6 +287,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         p.t.sheet = null;
         p.t.rise = null;
         p.t.castSun = null;
+        p.t.castTries = 0;
         p.t.born = p.clock;
         p.t.asked = false;
         landed.add(p.t);

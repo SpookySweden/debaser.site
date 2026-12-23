@@ -45,7 +45,7 @@ if (isMainThread) {
   const { load, fly, BEFORE } = require('./lib.cjs');
   const BAKE = 'const baked = warming ? 0 : bakeSome(';
   const L = load({ rev: side === 'was' ? '14559f84' : side === 'main' ? BEFORE : undefined, plants: [...(SIDES[side] ?? []), ...(side === 'paper' ? [[G, '(now.bakeMs ?? 1), now.now ?? now0)', '(now.bakeMs ?? 1), now0)']] : []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'let warming = false;', 'export const BAKED = { ms: 0 };\nlet warming = false;']] });
-  if (side === 'off') L.FIN.READ.on = false;
+  L.FIN.READ.on = side !== 'off';
   if (side === 'paper') L.PAPER.on = true; // (PAPER LAND, paper.ts; its shadows' share a picture is measured by a real clock, as on the site.)
   const draw = L.T.terrainDraw;
   let all = [];

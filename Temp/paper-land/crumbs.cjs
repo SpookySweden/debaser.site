@@ -59,6 +59,7 @@ if (isMainThread && require.main === module) {
 } else if (!isMainThread && Array.isArray(workerData)) {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const L = load();
+  L.FIN.READ.on = true;
   L.PAPER.on = true;
   const [kind, nth, away] = workerData;
   const [f] = edges({ L, fly }, { kind, nth, away, path: 'still', frames: 1 });

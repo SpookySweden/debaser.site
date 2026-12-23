@@ -28,7 +28,8 @@ const RISE = 0.9;
 const SUN_WENT = 0.004;
 /** The most of a picture spent on them (milliseconds). */
 export const CAST_MS = 0.6;
-const NONE = -1e6;
+/** No shadow: one that stands under any ground there is. (Not a number far off: it is blended with real heights, from one tile's to the next's and from one sample to the next, and a shadow's edge must lie where the land has it.) */
+const NONE = -1;
 
 /** How strong the shadows are with the sun this high (0 to 1): going out as it sets. */
 export const shadeBy = (mu: number): number => (mu <= 0.005 ? 0 : mu >= 0.07 ? 1 : (mu - 0.005) / 0.065);

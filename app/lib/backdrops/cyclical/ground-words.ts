@@ -2,6 +2,7 @@ import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
 import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
+import { PAPER, PAPER_TALL } from '../starfieldplus/terrain/paper';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
 
 /**
@@ -348,7 +349,7 @@ export function middleOf(w: World, c: TerrainCamera): Point | null {
   const b = cameraBasis(c, basis);
   const away = Math.hypot(b.px, b.py, b.pz);
   const t = Math.min(1, Math.max(0, (RAYCAST_FROM - (away - 1)) / (RAYCAST_FROM - RAYCAST_FULL)));
-  const tall = t * t * (3 - 2 * t) * RELIEF * STANDS;
+  const tall = t * t * (3 - 2 * t) * RELIEF * STANDS * (w.read && PAPER.on ? PAPER_TALL : 1);
   const ride = 1 + (tall * Math.max(0, sample(w, b.px / away, b.py / away, b.pz / away, Math.max(FP, away - 1), false))) / away;
   const [px, py, pz] = [b.px * ride, b.py * ride, b.pz * ride];
   const along = px * b.fx + py * b.fy + pz * b.fz;

@@ -21,6 +21,8 @@ export type Sheet = {
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
   of: number;
+  /** ...and which baking of the world's ground it lies over (`bakingOf`). */
+  baking: number;
   /** Some of the ground past its edges was not there in full: to be laid again, this many times so far, last at this clock. */
   rough: boolean;
   tries: number;
@@ -45,10 +47,13 @@ export const FAMILIES = { id: 0 };
 /** The one place for a map of what covers the ground (paper.ts says how). */
 export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void) | null } = { at: null };
 
+/** Which baking of its ground a world is at: another while its tiles are baked again (its rivers in, its turning edited) and once they all are, so that a surface laid beside a tile still to come is laid again. */
+const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
+
 /** The surface over tile `t`; `family`: each kind of ground's, as it is drawn. */
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
   const was = t.sheet;
-  if (was !== null && was.of === FAMILIES.id && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) return was;
+  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) return was;
   let rough = false;
   for (let j = 0; j < PAD; j += 1) {
     for (let i = 0; i < PAD; i += 1) {
@@ -131,7 +136,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   if (COVER.at !== null) COVER.at(wt.world, t, kind);
   let single = kind[0];
   for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
-  const out: Sheet = { height, kind, single, of: FAMILIES.id, rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  const out: Sheet = { height, kind, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock };
   t.sheet = out;
   return out;
 }

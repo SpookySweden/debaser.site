@@ -43,9 +43,10 @@ const HEAVY = 5;
 const WIDE = 2;
 const WIDE_HEAVY = 3;
 const WALL_MOST = 7;
-/** A shadow's soft edge (a share of a sheet's step), and how far it stands over water before it shows there. */
+/** A shadow's soft edge (a share of a sheet's step). */
 const SOFT = 0.1;
-const NONE = -1e6;
+/** No shadow (paper-shadow.ts). */
+const NONE = -1;
 /** Heights are counted from this far down, so that none is under nought (a whole number of the thickest step). */
 const LIFT = 8;
 
@@ -75,6 +76,8 @@ export type PaperView = {
   Pz: number;
   pixels: Uint32Array;
   pal: Uint32Array;
+  /** Its inks are a layer's own (HEAT: each kind by how warm it is, `seeing/looking.ts`): none is taken for another, nor lightened toward white. */
+  told: boolean;
   white: number;
   sA: Float32Array;
   sB: Float32Array;
@@ -217,6 +220,12 @@ function inkOf(v: PaperView, at: number): number {
   // (Higher is paler, as on a map: a tone of its own to a sheet, close to its neighbours'.)
   // (On pale ground, snow and ice, the steps are smaller: it is kept under white for his eyes, palette.ts SOFT.)
   const pale = 0.3 * (base & 255) + 0.59 * ((base >>> 8) & 255) + 0.11 * ((base >>> 16) & 255) > PALE;
+  if (v.told) {
+    let c = part === SHEET ? base : shade(base, part === LIT ? 1.25 : 0.62);
+    if (shaded > 0) c = shade(c, shaded === 1 ? 0.8 : 0.62);
+    INK[at] = c;
+    return c | 0;
+  }
   const sheet = pale ? shade(base, Math.min(1.04, 0.88 + 0.035 * tint)) : mix(shade(base, Math.min(1.05, 0.78 + 0.075 * tint)), v.white, Math.min(0.4, 0.05 * Math.max(0, tint - 2)));
   const light = 0.3 * (sheet & 255) + 0.59 * ((sheet >>> 8) & 255) + 0.11 * ((sheet >>> 16) & 255);
   let c = part === SHEET ? sheet : part === LIT ? (light > PALE ? cool(sheet, 0.42) : mix(sheet, v.white, 0.5)) : cool(shade(sheet, light > PALE ? 0.6 : 0.66), 1);
@@ -230,7 +239,7 @@ const LIKE = new Uint8Array(256);
 const FAMILY = new Uint8Array(256);
 /** Whose they are: worked out again only for another world or other colours (the snow's own softening as you come down leaves them be). */
 const OF: { pal: Uint32Array | null; world: World | null } = { pal: null, world: null };
-function familiesOf(pal: Uint32Array, w: World): void {
+function familiesOf(pal: Uint32Array, w: World, told: boolean): void {
   if (OF.pal === pal && OF.world === w) return;
   OF.pal = pal;
   OF.world = w;
@@ -251,9 +260,9 @@ function familiesOf(pal: Uint32Array, w: World): void {
     all += count[b];
     if (count[b] > count[green]) green = b;
   }
-  if (all > count[BIOME.SAND]) FAMILY[BIOME.SAND] = green;
+  if (!told && all > count[BIOME.SAND]) FAMILY[BIOME.SAND] = green;
   // (Few colours, and strong: dry ground that is only a patch here and there is not a province of its own.)
-  if (dry * 5 < all) for (const b of dries) FAMILY[b] = green;
+  if (!told && dry * 5 < all) for (const b of dries) FAMILY[b] = green;
   // (And kinds drawn alike, in both of their world's hues, are one.)
   for (let b = 0; b < BIOMES; b += 1) for (let a = 0; a < FAMILY[b]; a += 1) if (LIKE[a] === LIKE[FAMILY[b]] && LIKE[a + BIOMES] === LIKE[FAMILY[b] + BIOMES]) { FAMILY[b] = a; break; }
   // (The smooth ground keeps the kinds it was laid with: laid again where these are others.)
@@ -358,7 +367,7 @@ function samplesOf(v: PaperView): void {
       sHigh[s] = high + LIFT;
       sKind[s] = oneAt(v, sheet, s);
       sCast[s] = cast;
-      sOver[s] = cast < -9 ? NONE : cast - Math.max(0, high);
+      sOver[s] = cast - Math.max(0, high);
       // (The rest at every other sample each way: it changes slowly over the ground.)
       if (((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH) continue;
       // THE STEP: what makes a sheet SHEET_CELLS wide where the land lies as steep as it does about here; at least the plain's.
@@ -678,7 +687,7 @@ const AHEAD = [5, 12];
 export function paperAhead(v: PaperView, wt: WorldTiles, frame: number, bakeMs: number, now: () => number): void {
   const { GW, GH, sBiome, sQx, sQy, sQz, sFine } = v;
   // (And the shadows of what is in view, a few tiles' a picture. Each one's parent's too: its own come in over those.)
-  familiesOf(v.pal, v.world);
+  familiesOf(v.pal, v.world, v.told);
   SEEN.clear();
   let last: Tile | null = null;
   for (let s = 0; s < GW * GH; s += 1) {

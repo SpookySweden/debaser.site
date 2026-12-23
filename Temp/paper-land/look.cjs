@@ -13,6 +13,7 @@ if (isMainThread) {
   const { rgb } = require('../terrain-readable/film.cjs');
   const { dir, flags, views } = workerData;
   const L = load();
+  L.FIN.READ.on = true;
   L.PAPER.on = !flags.includes('--off');
   (async () => {
     for (const view of views) {

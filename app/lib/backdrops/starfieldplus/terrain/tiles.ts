@@ -94,6 +94,8 @@ export type WorldTiles = {
    */
   rivers: RiverNet;
   stale: Tile[];
+  /** How many times all of it has been put down to be baked again (`bakeAgain`). */
+  again?: number;
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
   hand?: BakeHand | null;
 };
@@ -391,6 +393,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   t.sheet = null;
   t.rise = null;
   t.castSun = null;
+  t.castTries = 0;
   t.born = clock;
   t.asked = false;
 }
@@ -526,6 +529,7 @@ export function bakeAgain(wt: WorldTiles): void {
   for (const r of wt.roots) walk(r);
   all.sort((p, q) => p.level - q.level);
   wt.stale = all;
+  wt.again = (wt.again ?? 0) + 1;
 }
 
 /** The helpers for this world, asked for the first time a tile is wanted once its rivers are baked (null: none, or one has failed). */

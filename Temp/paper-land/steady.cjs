@@ -14,6 +14,7 @@ if (isMainThread) {
   const { load } = require('../terrain-readable/lib.cjs');
   const { measure } = require('../terrain-readable/flicker.cjs');
   const L = load();
+  L.FIN.READ.on = true;
   L.PAPER.on = workerData.on;
   const [kind, nth] = workerData.w.split(':');
   const out = {};
