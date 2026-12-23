@@ -57,7 +57,9 @@ import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
-import { SCALES, STRIPS } from './readout';
+import { GROUND, SCALES, STRIPS, WAYS } from './readout';
+import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
+import { awayOf, terrainWorld } from '../starfieldplus/terrain';
 import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
@@ -1292,6 +1294,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // HOME's LIFE and ENTROPY keys (`home-show-sky.ts`).
   if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
+  groundLook(galaxy, env.still === true);
   roomWatch(state, galaxy);
 }
 
@@ -1762,6 +1765,35 @@ function rulerReading(state: OmegaState, values: Values): Reading {
   return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
 }
 
+/** WHERE AM I, LOW OVER A WORLD (`ground-words.ts`): each galaxy's ground as the corner last had it, while the view is low over one. */
+const GROUND_OF = new WeakMap<StarState, GroundWords>();
+/** One picture's share of it: the world TERRAIN's camera is over, near enough that its ground stands up; let go from higher, or anywhere else (a gas world and an anomaly have no ground, and a moon none to come down to). */
+function groundLook(galaxy: StarState, still: boolean): void {
+  const visit = galaxy.visit;
+  const terrain = visit?.terrain ?? null;
+  const known = GROUND_OF.get(galaxy);
+  const high = terrain === null ? Infinity : awayOf(terrain.c) - 1;
+  const world = visit === null || terrain === null || visit.planet < 0 || high > (known === undefined ? LOW.from : LOW.till) ? null : terrainWorld(galaxy.terrain, galaxy.systems, terrain.system, terrain.planet);
+  const from = CYCLICAL_CLOCK.perf();
+  const ground = known ?? newGroundWords();
+  const middle = world === null || terrain === null ? null : viewOf(ground, world, terrain.c, still);
+  if (world === null || middle === null) {
+    if (known !== undefined) GROUND_OF.delete(galaxy);
+    return;
+  }
+  if (known === undefined) GROUND_OF.set(galaxy, ground);
+  groundStep(ground, world, galaxy.terrain.seen.get(world.key)?.tiles.rivers ?? null, middle, CYCLICAL_CLOCK.now(), still ? never : () => CYCLICAL_CLOCK.perf() - from >= SHARE_MS);
+}
+/** ...as quiet readings, for the corner's line (`readout.ts` `groundLine`). */
+function groundReadings(galaxy: StarState): Reading[] {
+  const said = GROUND_OF.get(galaxy)?.said ?? null;
+  if (said === null) return [];
+  const quiet = true as const;
+  const here: Reading = { id: 'ground', label: 'UNDER YOU', value: said.word, most: GROUND.length - 1, quiet };
+  if (said.thing < 0) return [here];
+  return [here, { id: 'ground-to', label: 'NEAREST', value: said.thing, most: GROUND.length - 1, quiet }, { id: 'ground-km', label: 'HOW FAR', value: said.km, most: Math.max(1, said.km), quiet }, { id: 'ground-way', label: 'WHICH WAY', value: said.way, most: WAYS.length - 1, quiet }];
+}
+
 /** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */
 function scaleReading(state: OmegaState): Reading {
   return { id: 'scale', label: 'SCALE', value: scaleOf(state), most: SCALES.length - 1, quiet: true };
@@ -1808,6 +1840,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // GALAXY MEANING M8a: the chart in the corner (none while `CHART.on` is off).
     out.push(...chartReadings(state.seed, galaxy, structure, shown));
+    if (scaleOf(state) === 3) out.push(...groundReadings(galaxy));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
     if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') out.push(...showReadings(state, showAsk(state, galaxy, galaxyValues(state, values), values)));
