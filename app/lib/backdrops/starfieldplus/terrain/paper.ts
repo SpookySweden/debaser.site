@@ -17,6 +17,7 @@ import { mix, shade } from '../../engine';
 import { BIOMES, isSea } from './biome';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, faceOf, finest, type Tile, type WorldTiles } from './tiles';
 import { TONES } from './palette';
+import { sample, type World } from './planet';
 import { castAt, castSome, CAST_MS, fallOf, shadeBy } from './paper-shadow';
 
 /** The one switch. Off, the ground is the readable one, to the bit. (A drawing switch only: no world and no tile differs by it.) */
@@ -45,6 +46,7 @@ export type PaperView = {
   height: number;
   /** The camera's height over the ground (radii), and how tall the relief is drawn (heights to radii). */
   high: number;
+  world: World;
   kRelief: number;
   clock: number;
   Px: number;
@@ -96,11 +98,30 @@ let sOver = new Float32Array(0);
 let cCast = new Float32Array(0);
 let cShade = new Uint8Array(0);
 
+const reliefs = new WeakMap<World, number>();
+/** How much a world's land rises and falls beside a middling one's (its lowest twentieth to its highest, by places of its own; once a world, a millisecond or so): a world of tall ranges has thicker sheets, not more. */
+export function reliefOf(w: World): number {
+  let r = reliefs.get(w);
+  if (r === undefined) {
+    const h: number[] = [];
+    for (let n = 0; n < 400; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / 400;
+      const out = Math.sqrt(1 - y * y);
+      const at = sample(w, Math.cos(n * 2.399963) * out, y, Math.sin(n * 2.399963) * out, 0.02, false);
+      if (!w.hasSea || at > 0) h.push(at);
+    }
+    h.sort((p, q) => p - q);
+    r = h.length < 20 ? 1 : Math.min(2.2, Math.max(0.6, (h[Math.floor(h.length * 0.95)] - h[Math.floor(h.length * 0.05)]) / 0.55));
+    reliefs.set(w, r);
+  }
+  return r;
+}
+
 /** This picture's step: the finer of the two, and how far on its way in it is. */
 const NOW = { step: 0.03, part: 0 };
 /** The sheets' two steps for a camera this high: the finer one, and how much of it is in (0: only the coarser, twice as thick, is there). */
-export function stepAt(high: number): { step: number; part: number } {
-  const lv = -Math.log2(STEP_AT_ONE) - STEP_FALLS * Math.log2(Math.max(1e-6, high));
+export function stepAt(high: number, relief = 1): { step: number; part: number } {
+  const lv = -Math.log2(STEP_AT_ONE * relief) - STEP_FALLS * Math.log2(Math.max(1e-6, high));
   const whole = Math.floor(lv);
   return { step: 2 ** -(whole + 1), part: lv - whole };
 }
@@ -218,7 +239,7 @@ export function paperHeights(v: PaperView): void {
   cLow.fill(NONE, 0, GW * GH);
   cShade.fill(0, 0, GW * GH);
   likesOf(v.pal);
-  const { step, part } = stepAt(v.high);
+  const { step, part } = stepAt(v.high, reliefOf(v.world));
   NOW.step = step;
   NOW.part = part;
   const mid = middling(v.high);

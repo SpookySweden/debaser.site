@@ -3998,7 +3998,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
   const paper: PaperView | null = !read || !PAPER.on ? null : {
-    GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, KINDS, hazeAt, veil,
+    world: w, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, KINDS, hazeAt, veil,
     kindsOf: (s00) => kindsOf(s00, GW, SN, -1),
     lowFrom: DAY_LEAST,
     lowSun: (from, biome, tone, mu, s00, fu, fv) => {
