@@ -862,7 +862,9 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   return [0, 0];
 }
 /** A rough sky round you, that has to come soon, has so much of the dots each way of a fine one; and behind you next to none. */
-const ROUGH = 0.42;
+const ROUGH = 0.34;
+/** ...as fine as that all over the screen and so far beside it (radians): where a finer part of it met a coarser one on the screen there was a straight seam. */
+const EVEN = 0.3;
 /** Whether any of a tile round you is on the screen. */
 function facing(t: Frame, now: Now): boolean {
   const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];
@@ -913,7 +915,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   // (A rough one, that has to come soon, is whole only where you look, half as fine round about: on a small machine it is a second's work, and four with all of it whole.)
   // (Looked at from a place before you, what is at the edge of your screen now lies farther round from there: more of the sky is wanted fine, or it ends at a straight edge.)
   const inTime = all ? Math.min(0.7, (1.5 * Math.hypot(x - camera.x, y - camera.y, z - camera.z)) / least) : 0;
-  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now, rough ? 0 : inTime) ? dots : Math.max(6, Math.round(dots * (!rough ? 0.25 : seenWay(dx, dy, dz, now, inTime) ? 0.5 : 0.15))))) : [outside(x, y, z, dots)]);
+  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now, rough ? EVEN : inTime) ? dots : Math.max(6, Math.round(dots * (!rough ? 0.25 : seenWay(dx, dy, dz, now, inTime) ? 0.5 : 0.15))))) : [outside(x, y, z, dots)]);
   const sideOf = (m: Cloud): number => (kept >= 0 ? Math.max(FIRST, m.side) : sideNow(m, all));
   const nearest = v.members[v.members.length - 1];
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: v.members.reduce((sum, m) => sum + sideOf(m), 0), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? (end !== null ? Math.hypot(x - nearest.stood.x, y - nearest.stood.y, z - nearest.stood.z) / nearest.stood.size : all ? nearest.off : Math.hypot(x, y, z)) };
