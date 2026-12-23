@@ -978,6 +978,8 @@ async function foryouSteps(browser) {
     }
     const fits = await narrowBoth(page);
     short.open = await shortKeys(page, FY);
+    // The pick is MEDIA's own card since 2026-12-22 (ONE CARD): its [ ⋯ ] waits behind the card's three dots.
+    await page.locator(`${fyLane('for-you-media')} li [data-card-dots]`).first().click();
     await page.locator(`${fyLane('for-you-media')} li [data-feedback-key] > button`).first().click();
     await page.locator('[data-feedback-menu]').first().waitFor({ timeout: 10000 });
     await sleep(300);
@@ -1001,6 +1003,7 @@ async function foryouSteps(browser) {
     const media = 'button[aria-label^="Go to "]';
     const before = await fyTitles(page, 'for-you-media', media);
     const gone = before[0];
+    await page.locator(`${fyLane('for-you-media')} li`).first().locator('[data-card-dots]').click();
     await page.locator(`${fyLane('for-you-media')} li`).first().locator('[data-feedback-key] > button').click();
     await page.locator('[data-feedback-menu] button', { hasText: 'NOT FOR ME' }).first().click();
     const outNow = await page

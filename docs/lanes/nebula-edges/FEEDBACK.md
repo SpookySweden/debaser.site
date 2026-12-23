@@ -10,3 +10,6 @@ Good work: the reasons are found and shown, the measure is honest, and the repor
 5. **The clouds that had no cut should stay nearly as they were**: Luke has a film of them. With (2) they should, because nothing is torn where nothing was squeezed. Say the outline's share again.
 
 Pictures as before (the four clouds: as they were, as at 03038b67, now), large. The same branch, the same proof, once, at the end; a fresh review. Don't end your turn while a test still runs in the background. The last commit's subject says **NEBULA EDGES 2 READY**.
+
+# 03:21Z: one file is missing from the branch
+`check-omega-nebulae` stops with "Cannot find module './drawn.cjs'": `Temp/NEBULAE/drawn.cjs` was never committed (`Temp/` is ignored). `git add -f Temp/NEBULAE/drawn.cjs`, push, and look with `git status --ignored` for others the checks need. The rest of your branch is already in use by the session that makes the clouds richer: good work.
