@@ -172,7 +172,7 @@ function piece(PT1, from0, count, z, ink, wall) {
   }
   if (above) {
     for (let x = from; x <= to; x += 1) {
-      let y = Math.ceil(TOP[x]), e = Math.ceil(LOW[x]) - 1;
+      let y = Math.ceil(TOP[x] - 0.5), e = Math.ceil(LOW[x] + 0.5) - 1; // (Half a cell over either way: two sheets a step apart leave a gap between them, seen from above.)
       if (y < 0) y = 0;
       if (e >= HH) e = HH - 1;
       for (let i = y * W + x; y <= e; y += 1, i += W) { px[i] = ink; if (zb !== null) zb[i] = z; }

@@ -66,7 +66,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }
     if (f === 'globe.ts') {
-      if (styles) t = require('../ground-styles/hook.cjs').hooked(t);
+      if (styles) throw new Error('GROUND STYLES is not on this branch');
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
       // (The site draws small pictures out of sight on a world's first frames, to warm its code up; they would be in the samples when the probe reads them.)
@@ -77,10 +77,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
-  if (styles) for (const [f, t] of require('../ground-styles/hook.cjs').files()) {
-    fs.writeFileSync(path.join(dir, f), t);
-    over[path.join(TERRAIN, f)] = path.join(dir, f);
-  }
+  
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
