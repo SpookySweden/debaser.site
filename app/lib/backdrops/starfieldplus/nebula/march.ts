@@ -46,13 +46,13 @@ export const LOOK = {
   close: 0.24,
   far: 0.8,
   /** Dust that is left in torn gas, against cold. */
-  haze: 0.022,
+  haze: 0.014,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
   threads: 4.2,
   sheet: 0.012,
-  shell: 3.4,
+  shell: 3,
   /** How a dying sun's puffs are folded, and a blast's sheet: how far its threads stand off it, and how much brighter they are. */
-  puffs: 3.2,
+  puffs: 8,
   torn: 0.3,
   strands: 2.4,
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
@@ -306,10 +306,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
     }
     before = f;
-    // (Long since eaten, it changes only as slowly as its folds do: it goes the faster.)
+    const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
+    // How far the next step goes. (Long since eaten, the gas changes only as slowly as its folds do: the farther. Close by, where a dot is small: less far.)
+    const stepped = ds;
     ds = cold === 0 && age - f > 0.25 ? short * 1.6 : short;
     if (s < 0.4) ds *= 0.4 + 1.5 * s;
-    const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     if (stops > 0) {
       let all = here[0];
       if (sun !== null && cold > 0.3 && all > 0.02) {
@@ -321,12 +322,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       sDust += stops;
       sLit += stops * all * LOOK.light;
-      // (What gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most: so the side in the sun is warm and the shade is blue, as on the ground.)
+      // (Not `all` times how hot: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       sBy += stops * here[1] * LOOK.light;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;
-      ds = Math.max(short * 0.3, Math.min(ds, (0.35 * ds) / stops));
+      ds = Math.max(short * 0.3, Math.min(ds, (0.35 * stepped) / stops));
     }
   }
   close();

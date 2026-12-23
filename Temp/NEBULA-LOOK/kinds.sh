@@ -6,6 +6,6 @@ two 1-great-cloud seed=21 age=0.45 from=0.8,0.2,-1.2 "lamps=0.1,0.2,0,0.95,1;-0.
 two 2-cliff seed=5 age=0.35 "lamps=0.2,0.6,0.2,0.95,1.2;-0.3,0.5,0.4,0.9,0.8" from=0.1,0.5,-0.9 at=0,0,0.2
 two 3-dark-edge seed=17 age=0.12 "lamps=0.1,0.85,0.35,0.95,2" from=0,0.3,-1.15 at=0,0.35,0
 two 4-bubble seed=8 age=0.8 "lamps=0.05,0.05,0,0.95,1;-0.1,-0.05,0.05,0.9,0.8" from=0,0.1,-1.45
-two 5-ring kind=planetary seed=5 lamps=0,0,0,1,0.7 waist=1 age=0.55 from=0.3,1.4,-0.3
-two 6-two-lobes kind=planetary seed=7 lamps=0,0,0,1,0.7 waist=9 age=0.5 from=1.1,0.2,-1.0
+two 5-ring kind=planetary seed=5 lamps=0,0,0,1,0.7 waist=1 age=0.55 from=0.25,1.2,-0.25
+two 6-two-lobes kind=planetary seed=7 lamps=0,0,0,1,0.7 waist=9 age=0.4 from=1.15,0.2,-1.05
 two 7-torn-shell kind=remnant lamps=none age=0.2 from=0,0.1,-1.5 at=0.45,0.3,0

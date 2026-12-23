@@ -470,6 +470,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   }
   v.age = age;
 }
+/** How much of its heat (as it looks) starlight loses to so much dust. */
 const REDDENS = 0.8;
 let left = new Float32Array(0);
 

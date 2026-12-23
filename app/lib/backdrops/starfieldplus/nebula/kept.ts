@@ -67,7 +67,7 @@ export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides
 
 const [told, seen] = [newTold(), newSeen()];
 /** A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). */
-export const DUSTY = { natural: 6.5, heat: 3.5, shadow: 840 };
+export const DUSTY = { natural: 7, heat: 3.5, shadow: 840 };
 const sets = new WeakMap<Eye, Eye>();
 function setFor(eye: Eye): Eye {
   let mine = sets.get(eye);
