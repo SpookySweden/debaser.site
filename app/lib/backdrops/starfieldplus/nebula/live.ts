@@ -626,6 +626,8 @@ function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, l
 
 /** (Whether the first sky round you may be made in a roll.) */
 const FIRST_SKY = true;
+/** ...from so many of its sizes off on: some three or four seconds of rolling before you are in it. */
+const SOON_IN = 24;
 /** So long after you stop all is asked for again (seconds). */
 const AFTER = 0.2;
 /** Nearer to your star, or farther, by this share of the way in a second: a roll. */
@@ -719,7 +721,9 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   if (rolling(now)) {
     // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in. You will be there when it comes, however slow the machine: the wheel takes you no farther than the star.)
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
-    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
+    // (Of the one round your star, if it was not ready as you set off: as you set off, and not once you are there. The same one piece of work, and in time.)
+    if (FIRST_SKY && held !== null && held.nears && !round.here && !held.home.asked && thread.looks() < ASKED && homeReady(now) === null && held.home.members.some((c) => holdsGoal(c) && c.off < SOON_IN)) lookAt(held.home, true, thread, now, 0);
+    if (FIRST_SKY && !all && held?.home.asked === false && homeReady(now) === null && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
     return;
   }
   // (The sky round you, where there is none, or only another place's, before all else, and not behind what was asked for already.)

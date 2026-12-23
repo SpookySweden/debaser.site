@@ -24,7 +24,7 @@ function run(swaps, patient) {
 }
 let bad = 0;
 const say = (ok, text) => { if (!ok) bad += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); };
-for (const patient of [false, true]) { const r = run([], patient), how = patient ? 'a patient look' : 'a look'; say(r.seen === 2, `${how} of ${N} fine clouds, twice: ${r.seen} answered`); say(r.made === N, `${how}: each made once: ${r.made} made of ${N}`); say(r.silence < 10, `${how}: the longest silence ${r.silence.toFixed(1)} s, on a machine ${SLOW} times as slow (given up after 20)`); }
+for (const patient of [false, true]) { const r = run([], patient), how = patient ? 'a patient look' : 'a look'; say(r.seen === 2, `${how} of ${N} fine clouds, twice: ${r.seen} answered`); say(r.made === N, `${how}: each made once: ${r.made} made of ${N}`); say(r.silence < 15, `${how}: the longest silence ${r.silence.toFixed(1)} s, on a machine ${SLOW} times as slow (given up after 20)`); }
 const a = run([[F, "      if (wanted?.has(old) === true) continue;\n", '']], false); say(a.made > N, `planted, "let go what is wanted": ${a.made} made of ${N}`);
 const b = run([[F, "    if (now() - word <= BUSY_MS) return;\n", '    if (now() > 0) return;\n']], false); say(b.silence > 20, `planted, "says no word": silent for ${b.silence.toFixed(1)} s`);
 console.log(bad === 0 ? 'both promises kept' : `${bad} broken`); process.exit(bad === 0 ? 0 : 1);

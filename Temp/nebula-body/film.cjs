@@ -11,12 +11,18 @@ const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('
 const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : []));
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
-const line = [], lag = Number(opt.lag ?? 0.25);
+// (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
+const line = [], lagOf = (m) => (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
   const answers = [], helper = H.makeHelper((m) => answers.push(m), () => Number(process.hrtime.bigint()) / 1e6);
   const tell = () => { while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); };
-  hand = () => { for (let k = 0; k < 2 && helper.more(); k += 1) helper.goOn(); tell(); };
-  const it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => { const free = Math.max(clock, line.at(-1)?.at ?? 0); line.push({ at: free + (m.type === 'look' ? lag : 0.1), go: () => { helper.take(m); tell(); } }); } };
+  hand = () => { for (let k = 0; k < (opt.lag === 'laptop' ? 40 : 2) && helper.more(); k += 1) helper.goOn(); tell(); };
+  const it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => {
+    // (As the true one: a patient look is worked at only while nothing else waits, and a drop ends it at once.)
+    if (m.type === 'drop') { for (let k = line.length - 1; k >= 0; k -= 1) if (line[k].patient) line.splice(k, 1); helper.take(m); return; }
+    if (m.type === 'hush') { helper.take(m); return; }
+    line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
+  } };
   return it;
 };
 Y.NEBULAE.on = false;
@@ -33,7 +39,14 @@ const frame = (keep = true) => {
   if (held !== null) g.visit.yaw = held;
   p.step(1000 / 60);
   clock += 1 / 60;
-  while (line.length > 0 && line[0].at <= clock) line.shift().go();
+  for (let time = 1 / 60; line.length > 0; ) {
+    const job = line.find((q) => !q.patient) ?? line[0], spent = Math.min(time, job.left);
+    job.left -= spent;
+    time -= spent;
+    if (job.left > 1e-9) break;
+    line.splice(line.indexOf(job), 1);
+    job.go();
+  }
   hand?.();
   p.draw();
   n += 1;
