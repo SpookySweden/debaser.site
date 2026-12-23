@@ -117,6 +117,13 @@ export function shareAt(H: Hue, h: number, mu: number): number {
   return ease(0.55 - m * 0.4, 0.85 - m * 0.4, mu);
 }
 
+/** Where a graded world's colour changes by height (`shareAt`'s half): the height, and whether its own colour lies below it. Null: it goes by its sun, not by height. */
+export function changesAt(H: Hue): { at: number; below: boolean } | null {
+  if (H.look !== 'graded' || (H.field !== 'height' && H.field !== 'water')) return null;
+  const m = (H.hue - GRADED) / (FULLY - GRADED);
+  return H.field === 'height' ? { at: 0.3 + m * 1.2, below: true } : { at: 0.6 - m * 0.5, below: false };
+}
+
 /** A colour's hue (degrees) and saturation (0..1). */
 const hsv = (c: number): [number, number] => {
   const r = (c & 255) / 255;
