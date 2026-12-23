@@ -15,7 +15,7 @@ const found = (L, kind) => {
     let got;
     try { got = worldOf(L, kind, n); } catch { break; }
     if (!got || !got.w) break;
-    out.push({ n, heat: L.systems[got.system].heat, green: share(L, got.w), sea: got.w.water });
+    out.push({ n, key: got.w.key, heat: L.systems[got.system].heat, green: share(L, got.w), sea: got.w.water });
     if (n > 150) break;
   }
   return out;
@@ -27,7 +27,8 @@ const found = (L, kind) => {
   const best = (lo, hi) => list.filter((o) => o.heat >= lo && o.heat < hi && o.sea > 0.3 && o.sea < 0.65).sort((a, b) => b.green - a.green)[0];
   let rows;
   if (process.argv[3] === 'eye') rows = [['eye', 0, 'EYE'], ['eye', 1, 'EYE'], ['eye', 2, 'EYE'], ['eye', 3, 'EYE'], ['eye', 4, 'EYE'], ['eye', 5, 'EYE']].map(([kind, nth]) => ({ kind, nth, heat: before.systems[worldOf(before, kind, nth).system].heat })).sort((a, b) => a.heat - b.heat).slice(0, 3).map((o) => ({ ...o, words: `EYE, SUN ${o.heat.toFixed(2)}` }));
-  else rows = [['WHITE SUN', best(0.3, 0.5)], ['ORANGE SUN', best(0.1, 0.2)], ['RED SUN', best(0, 0.08)], ['BLUE SUN', best(0.75, 1.01)]].map(([words, o]) => ({ kind: 'temperate', nth: o.n, heat: o.heat, words: `${words} (${o.heat.toFixed(2)})` }));
+  // (Orange: a world in its natural colours, where the olive shows. Red: none is; one with growth where the low view looks.)
+  else rows = [['WHITE SUN', best(0.3, 0.5)], ['ORANGE SUN', list.find((o) => o.key === '1998:s71p0')], ['RED SUN', list[60]], ['BLUE SUN', best(0.75, 1.01)]].map(([words, o]) => ({ kind: 'temperate', nth: o.n, heat: o.heat, words: `${words} (${o.heat.toFixed(2)})` }));
   const S = 2;
   const [W, H] = [480 * S, 270 * S];
   const parts = [];

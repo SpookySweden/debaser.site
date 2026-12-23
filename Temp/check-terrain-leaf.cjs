@@ -29,13 +29,13 @@ const PLANTS = [
   { n: 1, red: 'OFF', file: 'leaf.ts', from: 'if (!GROWN.leaf.on || heat === undefined) return 0;', to: 'if (heat === undefined) return 0;' },
   { n: 2, red: 'SAME', file: 'leaf.ts', from: '[0.5, paleYellow, 0],', to: '[0.5, paleYellow, 0.1],' },
   { n: 3, red: 'ONLY', file: 'leaf.ts', from: '[BIOME.WETLAND, 1], [BIOME.TUNDRA, 0.5],', to: '[BIOME.WETLAND, 1], [BIOME.TUNDRA, 0.5], [BIOME.SAND, 1],' },
-  { n: 4, red: 'ONLY', file: 'read.ts', from: 'for (const b of LEAVES.keys()) {\n    // (Cold', to: 'for (let b = 0; b < BIOMES; b += 1) {\n    // (Cold' },
+  { n: 4, red: 'ONLY', file: 'read.ts', from: 'for (const b of LEAVES.keys()) {\n    // (Savanna', to: 'for (let b = 0; b < BIOMES; b += 1) {\n    // (Savanna' },
   { n: 5, red: 'FALLS', file: 'leaf.ts', from: '[0.1, darkOlive, 0.5],', to: '[0.1, darkOlive, 0.95],' },
   { n: 6, red: 'STEPS', file: 'read.ts', from: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n      leafSteps(out, k, white);\n', to: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n' },
   { n: 7, red: 'TWO', file: 'leaf.ts', from: '[0, nearBlack, 0.72],', to: '[0, nearBlack, 1.45],' },
   { n: 10, red: 'SEA', file: 'read.ts', from: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n      leafSteps(out, k, white);\n', to: 'leaves && LEAVES.has(kind)) {\n      leafSteps(out, k, white);\n' },
   { n: 8, red: 'WATER', file: 'read.ts', from: 'waterFromLeaf(out, (BIOME.SHELF + half) * TONES, living * TONES, BIOME.SEA * TONES, white);', to: '{}' },
-  { n: 11, red: 'SHOWS', file: 'read.ts', from: "w.kind !== 'eye' && hue.look === 'graded' && living >= 0", to: 'living < -1' },
+  { n: 11, red: 'SHOWS', file: 'read.ts', from: "w.kind !== 'eye' && hue.look === 'graded'", to: 'living < -1' },
   { n: 9, red: 'EYE', file: 'read.ts', from: 'out.set(grown.subarray(k, k + TONES), k);', to: "out.set(w.kind === 'eye' ? pal.subarray((BIOME.DUNES + BIOMES) * TONES, (BIOME.DUNES + BIOMES + 1) * TONES) : grown.subarray(k, k + TONES), k);" },
 ];
 const PLANT = PLANTS.find((p) => p.n === Number(process.env.LEAF_PLANT ?? 0));
@@ -129,6 +129,9 @@ for (const e of list) for (const body of e.bodies) {
   const own = now.E.wheel(((w.seed >>> 0) % 997) / 997);
   worlds.push({ w, heat: e.suns[0].heat, own, count: now.R.kindsOn(w) });
 }
+const DRY = ['SAND', 'SAVANNA', 'HOT_DESERT', 'COLD_DESERT', 'TUNDRA', 'DUNES', 'SALT'];
+/** Savanna or cold scrub drawn in the sand's ink (read.ts): not a leaf's colour on the readable ground. */
+const asSand = (o, b) => o.w.kind !== 'eye' && (b === B.SAVANNA || b === B.TUNDRA) && DRY.map((n) => B[n]).filter((k) => o.count[k] > 0).sort((x, y) => o.count[y] - o.count[x])[0] !== b;
 const LEAF = [B.GRASS, B.SAVANNA, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.TUNDRA];
 const green = worlds.filter((o) => [...now.R.GREENS].some((b) => o.count[b] > 0));
 const at = (o, heat) => ({ ...o.w, sunHeat: heat });
@@ -218,8 +221,7 @@ now.G.GROWN.leaf.on = true;
     const p = pals(now, o, heat);
     const hue = now.H.hueOf(p.w);
     for (const b of LEAF) {
-      // (Cold scrub drawn in the sand's ink is the sand's, not a leaf's.)
-      if (o.count[b] === 0 || (b === B.TUNDRA && o.w.kind !== 'eye')) continue;
+      if (o.count[b] === 0 || asSand(o, b)) continue;
       for (const half of [0, BIOMES]) {
         const t = [1, 2, 3].map((n) => lum(p.read[(b + half) * N + n]));
         low.shade = Math.min(low.shade, t[1] / Math.max(1, t[0]));
@@ -239,7 +241,8 @@ now.G.GROWN.leaf.on = true;
   for (const o of green) for (const heat of [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.29, o.heat]) {
     if (heat >= 0.3) continue;
     const p = pals(now, o, heat);
-    const living = [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND].filter((b) => o.count[b] > 0).sort((a, b) => o.count[b] - o.count[a])[0] ?? B.SAVANNA;
+    const living = [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND].filter((b) => o.count[b] > 0).sort((a, b) => o.count[b] - o.count[a])[0] ?? (asSand(o, B.SAVANNA) ? undefined : B.SAVANNA);
+    if (living === undefined) continue;
     const halves = now.H.hueOf(p.w).look === 'graded' ? [0] : [0, BIOMES];
     for (const half of halves) low = Math.min(low, ratio(p.read[(B.SHELF + half) * N + 2], p.read[(living + half) * N + 2]));
     plain = Math.min(plain, ratio(p.plain[B.SHELF * N + 2], p.plain[B.GRASS * N + 2]));
@@ -254,7 +257,7 @@ now.G.GROWN.leaf.on = true;
   for (const o of green) {
     const [a, b] = [pals(was, o, 0.05), pals(now, o, 0.05)];
     for (const kind of [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.SAVANNA]) {
-      if (o.count[kind] === 0) continue;
+      if (o.count[kind] === 0 || asSand(o, kind)) continue;
       for (const half of [0, BIOMES]) {
         const k = (kind + half) * N + 2;
         const by = lum(b.read[k]) / lum(a.read[k]);

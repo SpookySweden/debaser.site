@@ -71,19 +71,20 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   const out = Uint32Array.from(today);
   const grown = inked(w, pal, hue, count, palette, white, true);
   const dry = commonest(DRY, count);
+  const asSand = (b: number): boolean => w.kind !== 'eye' && (b === BIOME.SAVANNA || b === BIOME.TUNDRA) && dry !== b;
   for (const b of LEAVES.keys()) {
-    // (Cold scrub drawn in the sand's or the savanna's ink stays in it.)
-    if (b === BIOME.TUNDRA && w.kind !== 'eye' && dry !== BIOME.TUNDRA) continue;
+    // (Savanna and cold scrub drawn in the sand's ink stay in it, as they look: they darken where the colour is their own.)
+    if (asSand(b)) continue;
     for (const k of [b * TONES, (b + BIOMES) * TONES]) out.set(grown.subarray(k, k + TONES), k);
   }
   // (Then fresh water's ink, after the leaf's: the green there is most of.)
   const green = commonest(GREEN, count);
-  const living = green >= 0 ? green : count[BIOME.SAVANNA] > 0 ? BIOME.SAVANNA : -1;
+  const living = green >= 0 ? green : dry === BIOME.SAVANNA ? dry : -1;
   // (A graded world's coloured half draws all its low ground in one ink, often the sand's: what grows there keeps that hue and takes
   // the leaf's darkening, or a red sun's woods would look as they did.)
-  if (w.kind !== 'eye' && hue.look === 'graded' && living >= 0) {
+  if (w.kind !== 'eye' && hue.look === 'graded') {
     for (const b of LEAVES.keys()) {
-      if (b === BIOME.TUNDRA && dry !== BIOME.TUNDRA) continue;
+      if (asSand(b)) continue;
       const k = (b + BIOMES) * TONES;
       const by = light(leafOf(today[k + 2], w.sunHeat, palette, LEAVES.get(b))) / Math.max(1, light(today[k + 2]));
       for (let n = 0; n < TONES; n += 1) out[k + n] = shade(today[k + n], by);
@@ -95,7 +96,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   return out;
 }
 
-/** `fourInks` of one palette; `leaves`: savanna grows with the woods and grass (or is the green where there are none), and leaves keep their steps. */
+/** `fourInks` of one palette; `leaves`: the leaves keep their steps. */
 function inked(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number, leaves: boolean): Uint32Array {
   const out = Uint32Array.from(pal);
   if (w.kind !== 'eye') {
@@ -107,8 +108,7 @@ function inked(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, p
     const take = (to: number, from: number): void => {
       for (let n = 0; n < TONES; n += 1) out[to * TONES + n] = pal[from * TONES + n];
     };
-    const grown = !leaves ? green : green >= 0 ? green : count[BIOME.SAVANNA] > 0 ? BIOME.SAVANNA : -1;
-    for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold], [leaves ? [BIOME.SAVANNA] : [], grown]] as const) {
+    for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold]] as const) {
       if (own < 0) continue;
       for (const b of family) {
         take(b, own);
