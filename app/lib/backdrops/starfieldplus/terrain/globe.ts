@@ -2317,6 +2317,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             gl = gl2;
           }
         }
+      } else if (cut && !two) {
+        // (PAPER LAND lights its own sheets, paper.ts: none of the shading below is looked at.)
+        tv = 2.2;
       } else {
         // LAND: the normal from the slope (the relief drawn taller from far out), its light and shade made stronger than the
         // sphere's curve (ranges read as ridges), day fading into night across the line.

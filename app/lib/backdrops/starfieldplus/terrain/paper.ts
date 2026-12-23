@@ -217,6 +217,20 @@ function riseIn(t: Tile, a: number, b: number): number {
   const k = j * TILE + i;
   return (R[k] * (1 - x) + R[k + 1] * x) * (1 - v + j) + (R[k + TILE] * (1 - x) + R[k + TILE + 1] * x) * (v - j);
 }
+/** How a tile's ground climbs along (x, y, z), at a place of it (heights a radian). */
+function slopeIn(t: Tile, a: number, b: number, x: number, y: number, z: number): number {
+  const S = t.slope;
+  const u = Math.min(STEPS, Math.max(0, ((a - t.a0) / t.side) * STEPS));
+  const v = Math.min(STEPS, Math.max(0, ((b - t.b0) / t.side) * STEPS));
+  const i = u >= STEPS ? STEPS - 1 : u | 0;
+  const j = v >= STEPS ? STEPS - 1 : v | 0;
+  const p = u - i;
+  const q = v - j;
+  const k = (j * TILE + i) * 3;
+  const l = k + TILE * 3;
+  const w00 = (1 - p) * (1 - q), w10 = p * (1 - q), w01 = (1 - p) * q, w11 = p * q;
+  return (S[k] * w00 + S[k + 3] * w10 + S[l] * w01 + S[l + 3] * w11) * x + (S[k + 1] * w00 + S[k + 4] * w10 + S[l + 1] * w01 + S[l + 4] * w11) * y + (S[k + 2] * w00 + S[k + 5] * w10 + S[l + 2] * w01 + S[l + 5] * w11) * z;
+}
 /** How steep the land lies about a place (heights a radian), without its small shapes: off the tiles some levels up, going evenly from one to the next (`own`: globe.ts). */
 const ABOUT = 3;
 function riseAbout(t: Tile, a: number, b: number, own: number): number {
@@ -411,34 +425,24 @@ function samplesOf(v: PaperView): void {
         // (And the shadow over it, by the same measure.)
         if (lit) cast = (n === 0 ? cast : castAt(q, sA[s], sB[s], own, v.clock)) * (1 - f) + castAt(q.parent ?? q, sA[s], sB[s], own, v.clock) * f;
       }
-      // HOW IT RISES TOWARD THE SUN, on the land itself: the same ground a little way on that way.
-      const mu = sMu[s];
-      const flat = Math.sqrt(Math.max(0.0004, 1 - mu * mu));
-      let q = sheet;
-      for (let c = 0; c < coarse && q.parent !== null; c += 1) q = q.parent;
-      let on = (q.side / SIDE) * 3;
-      const tx = (v.Px - mu * sQx[s]) / flat, ty = (v.Py - mu * sQy[s]) / flat, tz = (v.Pz - mu * sQz[s]) / flat;
-      faceOf(sQx[s] + tx * on, sQy[s] + ty * on, sQz[s] + tz * on);
-      if (FA[0] !== q.face) {
-        // (Past the edge of the cube's face: a little way back from the sun, then.)
-        on = -on;
-        faceOf(sQx[s] + tx * on, sQy[s] + ty * on, sQz[s] + tz * on);
-      }
-      sLean[s] = 0;
-      if (FA[0] === q.face) {
-        const a = FA[1];
-        const b = FA[2];
-        // (Both off one tile: past its edge, off the one above it.)
-        while (q.parent !== null && !holds(q, a, b)) q = q.parent;
-        const H = sheetOf(v.wt, q, FAMILY, v.frame, v.clock).height;
-        sLean[s] = (readSheet(H, q, a, b) - readSheet(H, q, sA[s], sB[s])) / (on * fallOf(mu));
-      }
       sHigh[s] = high + LIFT;
       sKind[s] = oneAt(v, sheet, s);
       sCast[s] = cast;
       sOver[s] = cast - Math.max(0, high);
       // (The rest at every other sample each way: it changes slowly over the ground.)
       if (((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH) continue;
+      // HOW IT RISES TOWARD THE SUN: by the land's own slope there, off the same ground as its height, going evenly from a tile's to its parent's. So a wall's light is the land's: the view moving changes none.
+      const mu = sMu[s];
+      const flat = 1 / Math.sqrt(Math.max(0.0004, 1 - mu * mu));
+      const tx = (v.Px - mu * sQx[s]) * flat, ty = (v.Py - mu * sQy[s]) * flat, tz = (v.Pz - mu * sQz[s]) * flat;
+      let q = sheet;
+      let share = coarse + 1 - own;
+      while (share >= 1 && q.parent !== null) {
+        q = q.parent;
+        share -= 1;
+      }
+      const mine = slopeIn(q, sA[s], sB[s], tx, ty, tz);
+      sLean[s] = (q.parent === null || share <= 0 ? mine : mine * (1 - share) + slopeIn(q.parent, sA[s], sB[s], tx, ty, tz) * share) / fallOf(mu);
       // THE STEP: what makes a sheet SHEET_CELLS wide where the land lies as steep as it does about here; at least the plain's.
       const broad = riseAbout(t, sA[s], sB[s], own);
       // (How many rows a height is seen as there: none from straight over it.)
@@ -464,6 +468,7 @@ function samplesOf(v: PaperView): void {
       const across = gi & 1;
       let step = 0;
       let wall1 = 0;
+      let lean = 0;
       let broad = 0;
       let n = 0;
       for (let c = 0; c < 4; c += 1) {
@@ -471,11 +476,13 @@ function samplesOf(v: PaperView): void {
         if (sBiome[o] === 255) continue;
         step += sStep[o];
         wall1 += sWall[o];
+        lean += sLean[o];
         broad += sBroad[o];
         n += 1;
       }
       sStep[s] = n === 0 ? -3 : step / n;
       sWall[s] = n === 0 ? 0 : wall1 / n;
+      sLean[s] = n === 0 ? 0 : lean / n;
       sBroad[s] = n === 0 ? 0 : broad / n;
     }
   }
@@ -1405,9 +1412,9 @@ function crestBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
 /** Whether a block or one of the eight round it has land in it (`cAny`). */
 function landBy(s00: number, GW: number): boolean {
   const A = cAny;
-  const gi = s00 % GW;
-  const near = gi === 0 ? (s: number): number => A[s] | A[s + 1] : (s: number): number => A[s - 1] | A[s] | A[s + 1];
-  return ((near(s00) | (s00 >= GW ? near(s00 - GW) : 0) | (s00 + GW < A.length ? near(s00 + GW) : 0)) & 2) !== 0;
+  const from = s00 % GW === 0 ? 0 : -1;
+  for (let at = s00 >= GW ? s00 - GW : s00, end = s00 + GW < A.length ? s00 + GW : s00; at <= end; at += GW) for (let d = from; d <= 1; d += 1) if ((A[at + d] & 2) !== 0) return true;
+  return false;
 }
 /** Whether there is land within two cells of a block. */
 const coastBy = (xs: number, xe: number, ys: number, ye: number, s00: number, GW: number, width: number, height: number): boolean => landBy(s00, GW) && landRound(xs, xe, ys, ye, width, height) + landRound(xs - 1, xe + 1, ys - 1, ye + 1, width, height) > 0;
