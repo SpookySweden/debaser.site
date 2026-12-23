@@ -11,11 +11,11 @@ const el = Math.hypot(spot[0], spot[2]), X = [spot[2] / el, 0, -spot[0] / el], Y
 const at = (n, q) => { own.faceOf(q[0], q[1], q[2]); const f = own.FA[0], k = 2 ** n, N = 2 * k; const x = Math.min(N - 1, Math.max(0, Math.round((own.FA[1] + 1) * k - 0.5))), y = Math.min(N - 1, Math.max(0, Math.round((own.FA[2] + 1) * k - 0.5))); const i = (x / CORE) | 0, j = (y / CORE) | 0, t = maps.raw(n, f, i, j); return [t, (y - j * CORE + M) * G + x - i * CORE + M]; };
 const rows = []; const t0 = Date.now();
 for (let n = 7; n <= 13 && Date.now() - t0 < 240000; n += 1) {
-  const reach = Math.min(0.7, 70 * cellOf(n)); let all = 0, same = 0, fam = 0, big = 0, stays = 0, river = 0, kept = 0, off = 0, dry = 0;
+  const reach = Math.min(0.7, 70 * cellOf(n)); let all = 0, same = 0, fam = 0, big = 0, stays = 0, river = 0, kept = 0, off = 0, dry = 0; const into = {}; const NAME = Object.fromEntries(Object.entries(K).map(([a, b]) => [b, a]));
   for (let p = 0; p < 1600; p += 1) {
     const a = roll() * 6.283185, r = reach * Math.sqrt(roll()); const q0 = spot.map((v, i) => v + (X[i] * Math.cos(a) + Y[i] * Math.sin(a)) * r), l = Math.hypot(...q0), q = q0.map((v) => v / l);
     const [t, c] = at(n, q), [u, d] = at(n + 1, q); const k = t.kind[c], m = u.kind[d]; all += 1; if (k === m) same += 1; if (FAM[k] === FAM[m]) fam += 1;
-    let whole = true; for (let b = -2; b <= 2 && whole; b += 1) for (let e = -2; e <= 2; e += 1) if (t.kind[c + b * G + e] !== k) { whole = false; break; } if (whole) { big += 1; if (FAM[k] === FAM[m]) stays += 1; }
+    let whole = true; for (let b = -2; b <= 2 && whole; b += 1) for (let e = -2; e <= 2; e += 1) if (t.kind[c + b * G + e] !== k) { whole = false; break; } if (whole) { big += 1; if (FAM[k] === FAM[m]) stays += 1; else { const e = NAME[k] + ' > ' + NAME[m]; into[e] = (into[e] || 0) + 1; } }
     if (k === K.WATER) { river += 1; let near = false; for (let b = -4; b <= 4 && !near; b += 1) for (let e = -4; e <= 4; e += 1) { const o = d + b * G + e; if (o >= 0 && o < G * G && isWet(u.kind[o])) { near = true; break; } } if (near) kept += 1; }
     if (!isWet(k) && !isWet(m)) { dry += 1; off += Math.abs(t.plain[c] - u.plain[d]); }
   }
@@ -28,6 +28,6 @@ for (let n = 7; n <= 13 && Date.now() - t0 < 240000; n += 1) {
       let still = 0, asked = 0; for (const c of mine) { const x = c % G, y = (c / G) | 0; own.facePoint(F0, (i * CORE + x - M + 0.5) / k2 - 1, (j * CORE + y - M + 0.5) / k2 - 1, V); const [u, d] = at(n + 1, [V[0], V[1], V[2]]); asked += 1; if (FAM[u.kind[d]] === fa) still += 1; }
       const name = fa === 4 ? 'lake' : inWater ? 'island' : ['wood', 'open', 'bare', 'snow'][fa]; lost[name][1] += 1; if (still < asked * 0.25) { lost[name][0] += 1; if (gone.length < 6) gone.push(name + ' of ' + mine.length); } }
   }
-  const pc = (x, y) => (y === 0 ? '-' : (100 * x / y).toFixed(0) + '%'); rows.push({ 'cell (radians)': cellOf(n).toExponential(1), 'and half that': '', SAME: pc(same, all), FAMILY: pc(fam, all), 'STAYS (wide pieces)': pc(stays, big), RIVER: pc(kept, river), 'river samples': river, 'HILL (steps off)': (off / Math.max(1, dry) / 0.42).toFixed(3), LOST: Object.entries(lost).filter(([, v]) => v[1] > 0).map(([k, v]) => k + ' ' + v[0] + ' of ' + v[1]).join(', '), gone: gone.join(', ') }); console.log(JSON.stringify(rows[rows.length - 1]));
+  const pc = (x, y) => (y === 0 ? '-' : (100 * x / y).toFixed(0) + '%'); rows.push({ 'cell (radians)': cellOf(n).toExponential(1), 'and half that': '', SAME: pc(same, all), FAMILY: pc(fam, all), 'STAYS (wide pieces)': pc(stays, big), RIVER: pc(kept, river), 'river samples': river, 'HILL (steps off)': (off / Math.max(1, dry) / 0.42).toFixed(3), LOST: Object.entries(lost).filter(([, v]) => v[1] > 0).map(([k, v]) => k + ' ' + v[0] + ' of ' + v[1]).join(', '), gone: gone.join(', '), 'what became what': Object.entries(into).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([a, b]) => a + ' ' + b).join(', ') }); console.log(JSON.stringify(rows[rows.length - 1]));
 }
 fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'one-land.json'), JSON.stringify(rows, null, 1)); console.table(rows);
