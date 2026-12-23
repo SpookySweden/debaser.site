@@ -418,6 +418,28 @@ export function alight(c: number, id: number, tone: number, k: Float64Array, at:
   const place = key << 1;
   return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
 }
+/**
+ * A row of a block's clouds before its sky (`many` cells from cell `x` at `i` on), `alight`: how thick it is at the first, in tones, and how much more by the cell (`thick`, `by`); `far` how much of the
+ * horizon's haze is in it; its `inks`, four hazes a tone; the glows at the block's two edges in `k` from `at` on, `per` of the way a cell; `row` the row's place in the dither.
+ */
+export function fireRow(pixels: Uint32Array, i: number, many: number, x: number, row: number, thick: number, by: number, far: number, inks: Uint32Array, k: Float64Array, at: number, per: number): void {
+  const one = GLOWS.length === 1;
+  const from = k[at];
+  const step = one ? (k[at + 1] - from) * per : 0;
+  for (let j = 0; j < many; j += 1) {
+    const d = ((x + j) & 3) + row;
+    const n = thick + by * j + BAYER4[d];
+    if (n < 1) continue;
+    const tone = n >= TONES ? TONES - 1 : (n | 0) - 1;
+    const id = tone * 4 + ((far + BAYER4[d]) | 0);
+    if (one) {
+      const p = ((from + step * j) * COMES[tone] + OFFS[d]) | 0;
+      const key = id * 9 + (p > 8 ? 8 : p);
+      const c = inks[id];
+      pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+    } else pixels[i + j] = alight(inks[id], id, tone, k, at, j * per, d);
+  }
+}
 /** ...worked out: an ink with each sun's fire over it, in turn. */
 function fire(c: number, key: number): number {
   let ink = c >>> 0;

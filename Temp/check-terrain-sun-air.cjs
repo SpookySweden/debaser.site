@@ -52,6 +52,7 @@ const PLANTS = [
   { n: 24, red: 'STANDS', what: 'colours kept from another hour', at: [[A, '    LAID.fill(0);\n', '']] },
   { n: 25, red: 'STANDS', what: 'the clouds’ fire kept from another hour', at: [[A, '    FIRED.fill(0);\n', '']] },
   { n: 26, red: 'STANDS', what: 'worked out anew every picture', at: [[G, 'if (!airStands || net.some(', 'if (true || net.some(']] },
+  { n: 27, red: 'STANDS', what: 'a kept sky never made anew', at: [[G, '      NET_NO += 1;\n', '']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
 ];
 const PLANT = Number(process.env.AIR_PLANT ?? 0);
@@ -290,12 +291,12 @@ if (process.argv.includes('--plants')) {
     const count = [A, 'number, z: number, out: Float32Array, at: number): void {', 'number, z: number, out: Float32Array, at: number): void {\n  (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;'];
     const plant = PLANTS.find((p) => p.n === PLANT)?.at ?? [];
     const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {']] })];
-    // (The suns stand for sixteen pictures, go down for sixteen, stand again.)
-    const run = (from) => { const [out, asked] = [[], []]; globalThis.NET_ASKED = 0; fly(from, { kind: 'ocean', path: 'still', away: 1.006, frames: 48, W, H, clouds: true, sunInk: WHITE, suns: (n, at) => { const k = Math.min(16, Math.max(0, n - 16)); const [x, y, z] = way(at, [0.05 - k * 0.008, 25]); return { first: way(at, [0.2 - k * 0.012, -15]), second: { x, y, z, lit1: 1, lit2: 1, ink: RED } }; } }, (f) => { out.push(f.px.slice()); asked.push(globalThis.NET_ASKED); globalThis.NET_ASKED = 0; }); return { out, asked }; };
-    const [x, y] = [run(own), run(anew)];
-    const off = x.out.map((px, k) => { let n = 0; px.forEach((c, i) => { if (c !== y.out[k][i]) n += 1; }); return n; });
+    // (The suns stand for sixteen pictures, go down for sixteen, stand again. And `round`: one high sun goes round sideways meanwhile: the sky under its glow stays as it was.)
+    const run = (from, round = false) => { const [out, asked] = [[], []]; globalThis.NET_ASKED = 0; fly(from, { kind: 'ocean', path: 'still', away: 1.006, frames: 48, W, H, clouds: true, sunInk: WHITE, user: round ? 0.5 : 0, suns: (n, at) => { const k = Math.min(16, Math.max(0, n - 16)); const [x, y, z] = way(at, [0.05 - k * 0.008, 25]); return round ? { first: way(at, [0.5, k * 0.5]) } : { first: way(at, [0.2 - k * 0.012, -15]), second: { x, y, z, lit1: 1, lit2: 1, ink: RED } }; } }, (f) => { out.push(f.px.slice()); asked.push(globalThis.NET_ASKED); globalThis.NET_ASKED = 0; }); return { out, asked }; };
+    const [x, y, u, v] = [run(own), run(anew), run(own, true), run(anew, true)];
+    const off = [...x.out, ...u.out].map((px, k) => { let n = 0; const other = k < 48 ? y.out[k] : v.out[k - 48]; px.forEach((c, i) => { if (c !== other[i]) n += 1; }); return n; });
     const [still, moving] = [x.asked.slice(8, 16), x.asked.slice(17, 32)].map((v) => Math.max(...v));
-    claim('STANDS', Math.max(...off) === 0 && still === 0 && moving > 100, `places worked out in a picture: ${still} while the suns stand, up to ${moving} as they go down; cells other than with all of it made anew each time: ${Math.max(...off)} at most in 48 pictures`);
+    claim('STANDS', Math.max(...off) === 0 && still === 0 && moving > 100, `places worked out in a picture: ${still} while the suns stand, up to ${moving} as they go down; cells other than with all of it made anew each time: ${Math.max(...off)} at most in 96 pictures`);
   }
   if (wants('NUMBERS')) {
     const [a, b] = [[0.4, -30], [-0.05, 20]];
