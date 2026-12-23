@@ -11,7 +11,7 @@ import { newGovernor } from './skydial';
 import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
-import { SUNS_LIVE } from './sun-now';
+import { livedBy } from './sun-now';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
@@ -23,6 +23,7 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
   const own = world.systems !== undefined;
   if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
+  const now = world.now ?? 0;
   const random = seeded(77);
   const stars = new Float32Array(MOST_STARS * 3);
   const starTone = new Float32Array(MOST_STARS);
@@ -43,8 +44,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     systems: own ? world.systems! : theUniverse(),
     holes,
     camera: newCamera(),
-    t: 0,
-    simT: 0,
+    t: now,
+    simT: now,
     hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0, air: 0, space: { wash: 0, hiss: 0, shimmer: 0 }, spaceAt: null },
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     span,
@@ -96,9 +97,10 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     sb: newSandbox(span),
     clock: 0,
     ease: 1,
-    heldT: 0,
-    heldClock: 0,
-    heldAir: 0,
+    // (What keeps its own pace, the twinkle and the like, still begins at nought.)
+    heldT: 0 - now,
+    heldClock: 0 - now,
+    heldAir: 0 - now,
     weather: makeWeather(),
     storms: makeStorms(),
     wheelOut: -1,
@@ -188,7 +190,7 @@ export function ageStars(state: StarState, age: number | undefined): void {
   state.age = a;
   const share = (a ?? 0) * AGE_DWARFS;
   const how = state.sb.how;
-  const count = SUNS_LIVE.on && state.features.omega === true ? 0 : Math.min(state.systems.length, MOST_SYSTEMS);
+  const count = livedBy(state) !== null ? 0 : Math.min(state.systems.length, MOST_SYSTEMS);
   for (let k = 0; k < count; k += 1) {
     const dwarf = ageDraw(k) < share;
     if (dwarf && how[k] === WHOLE) {

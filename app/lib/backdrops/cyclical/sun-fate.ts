@@ -105,7 +105,8 @@ export function lifeFrom(b: Born, metals: number): Life {
   mass *= 1 + DRINKS.most * clamp(b.gas) * clamp((mass - DRINKS.from) / 10);
   const spin = merged ? 1 : mass < LINES.braked ? 0 : clamp(b.spin);
   // (Stirred by its spin it burns more of itself; the heavier, the more.)
-  const years = yearsOf(mass, metals) * (1 + 0.25 * spin * spin * clamp((mass - LINES.braked) / 8));
+  // (In whole thousands from here on: two browsers' powers may differ in the last digit, and the line below must fall the same way for both.)
+  const years = 1000 * Math.round((yearsOf(mass, metals) * (1 + 0.25 * spin * spin * clamp((mass - LINES.braked) / 8))) / 1000 + 0.00123457);
   const partner = !merged && b.second !== undefined && b.second >= LINES.least * 0.5;
   const torn = !partner && years * SWOLLEN * clamp(b.passes) > PASSES_EVERY;
   const taken = partner ? 'partner' : torn ? 'passing' : '';

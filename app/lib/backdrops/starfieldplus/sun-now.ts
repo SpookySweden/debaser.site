@@ -251,6 +251,8 @@ export const heatNow = (sun: SunNow, dealt: number, cools: number): number => {
 /** SUNS LIVE AND DIE: off, and every sun is as it always was (`cyclical/suns-hookup.ts` gives a sky its book). */
 export const SUNS_LIVE = { on: false as boolean };
 const LIVED = new WeakMap<StarState, { readonly book: Book; readonly f: number }>();
+/** The last one asked for: a picture asks for the same sun several times on end. */
+const asked = { lived: null as object | null, k: -1 };
 /** Gives a sky its book and the moment it is read at. */
 export const livesIn = (state: StarState, book: Book, f: number): void => void LIVED.set(state, { book, f });
 /** And takes it away again (another cycle, or a galaxy that never lights). */
@@ -260,7 +262,10 @@ const here = newSunNow();
 export function sunHere(state: StarState, k: number): SunNow | null {
   if (!SUNS_LIVE.on) return null;
   const lived = LIVED.get(state);
-  return lived === undefined || (state.sb.how[k] !== WHOLE && state.agedDwarf[k] !== 1) ? null : sunNow(lived.book, k, lived.f, here);
+  if (lived === undefined || (state.sb.how[k] !== WHOLE && state.agedDwarf[k] !== 1)) return null;
+  if (asked.lived === lived && asked.k === k) return here;
+  [asked.lived, asked.k] = [lived, k];
+  return sunNow(lived.book, k, lived.f, here);
 }
 /** The book a sky's suns are read from, and its moment (what stands round the dead ones reads it too). */
 export const livedBy = (state: StarState): { readonly book: Book; readonly f: number } | null => (SUNS_LIVE.on ? (LIVED.get(state) ?? null) : null);

@@ -14,6 +14,7 @@ import { askKinoSources, type KinoWatch } from '../lib/web/kino-sources-client';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { startingEmbed } from '../lib/web/row-addresses';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
+import { VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
 
 /**
  * A title's `[ WATCH ]` list (SPEC-kino-sources.md, Luke 2026-11-06): one key that opens every way to watch it. Friends' servers
@@ -146,7 +147,7 @@ const offeredServices = (watch: WatchOffer | null | undefined): { name: string; 
   ...(watch?.ads ?? []).map((name) => ({ name, kind: 'FREE WITH ADS' })),
 ];
 
-/** How many ways these sources offer, beyond the title's servers. */
+/** How many ways these sources offer, beyond the title's servers (VidSrc counted separately by the caller). */
 export function watchCount(sources: KinoSources | null): number {
   return (sources?.free.length ?? 0) + offeredServices(sources?.watch).length;
 }
@@ -161,7 +162,7 @@ export function watchCount(sources: KinoSources | null): number {
  * `beside` (Luke's list, 2026-11-14, M7 and M11): the row's other keys, on the WATCH key's own line after it, so the way to
  * pick a source comes first and the card is a line shorter. With no ways to watch they still draw, on a line of their own.
  */
-export function WatchList({ sources, title, audio, servers, serverCount = 0, startOpen = false, notice, beside }: { sources: KinoSources | null; title: string; audio: string | null; servers?: ReactNode; serverCount?: number; startOpen?: boolean; notice?: ReactNode; beside?: ReactNode }) {
+export function WatchList({ sources, title, audio, servers, serverCount = 0, startOpen = false, notice, beside, vidsrc }: { sources: KinoSources | null; title: string; audio: string | null; servers?: ReactNode; serverCount?: number; startOpen?: boolean; notice?: ReactNode; beside?: ReactNode; vidsrc?: { kinoTitle: KinoTitle; season?: number; episode?: number } }) {
   const [open, setOpen] = useState(startOpen);
   const copies = sources?.free ?? [];
   // Sources arrive after the row is drawn, so a free copy still playing from before is only known now. Looked at once, the moment
@@ -172,18 +173,23 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
     if (copies.some((copy) => floatingState().entry?.id === freeCopyPlayId(copy))) setOpen(true);
   }
   const services = offeredServices(sources?.watch);
-  const total = serverCount + copies.length + services.length;
+  const vidsrcAvailable = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
+  const vidsrcCount = vidsrcAvailable ? 1 : 0;
+  const total = serverCount + copies.length + services.length + vidsrcCount;
   if (total === 0) return beside ? <div className="mt-2 flex flex-wrap items-center gap-2">{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
       <div className="order-first flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Watch "${title}": ${total} ${total === 1 ? 'way' : 'ways'}`} {...explain(open ? 'Folds the ways to watch away.' : 'Folds open every way to watch this: friends\' servers that have it, free copies, and free services.', 'The number is how many ways there are.')} className={`${PLATE_LARGE} min-h-tap`}>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Watch "${title}": ${total} ${total === 1 ? 'way' : 'ways'}`} {...explain(open ? 'Folds the ways to watch away.' : 'Folds open every way to watch this: friends\' servers that have it, free copies, free services, and streaming sources.', 'The number is how many ways there are.')} className={`${PLATE_LARGE} min-h-tap`}>
           {`[ WATCH · ${total} ${open ? '▴' : '▾'} ]`}
         </button>
         {beside}
       </div>
       {notice ? <div className="-order-3">{notice}</div> : null}
       {open ? servers : null}
+      {vidsrcAvailable && vidsrc ? (
+        <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+      ) : null}
       {copies.map((copy) => (
         <FreeCopyKeys key={`${copy.platform}:${copy.id}`} copy={copy} title={title} audio={audio} open={open} only={total === 1} />
       ))}

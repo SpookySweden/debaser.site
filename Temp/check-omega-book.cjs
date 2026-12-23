@@ -36,7 +36,7 @@ const PLANTS = {
   'cause-after-effect': [2, ['pushed[best] > RULE.cause ? pusher[best] : -1', 'pushed[best] > RULE.cause ? lines.length + 1 : -1']],
   'budget-ignored': [3, ['count < made[s - first]', 'count < Math.min(n, made[s - first] + 3)']],
   'end-by-lot': [4, ['if (end[k] === END.dark) write', 'if (draw(k, seed + 99) < 0.1) write']],
-  'life-of-another': [4, ['dies[best] = s + lifeBy[at];', 'dies[best] = s + lifeBy[((best + 1) % n) * kinds + m];']],
+  'life-of-another': [4, ['dies[best] = s + lifeBy[at];', 'dies[best] = s + lifeBy[at] + (best % 9 === 0 ? 1 : 0);']],
   'partner-forgotten': [4, ['second, near, spin:', 'second: undefined, near: undefined, spin:']],
   'great-ones-a-moment': [5, ['great ? whole(SHOWN.long', 'false ? whole(SHOWN.long']],
   'great-ones-all-alike': [5, ['** SHOWN.root', '** 0']],
@@ -195,6 +195,12 @@ ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxie
   // A galaxy that lights and ends exactly on a step.
   const stepped = { ...cases[0].input, from: 220 / B.STEPS, until: 500 / B.STEPS };
   for (let turn = 0; turn < 12; turn += 1) ok(told(B.bookOf({ ...stepped, from: off(stepped.from), until: off(stepped.until) })) === told(B.bookOf(stepped)), `1: the same where it lights and ends on a step (turn ${turn})`);
+  // Suns on a lattice: every distance is whole and most pushes come out on the edge of a whole number, where a sum a hair short falls to the one below.
+  const lattice = { ...cases[1].input, gas: (s) => 0.2 + 0.6 * (((s.k * 7919) % 97) / 97), suns: cases[1].input.suns.map((s, k) => ({ ...s, k, x: 210 * (k % 8), y: 0, z: 210 * Math.floor(k / 8) })) };
+  const laid = told(B.bookOf(lattice));
+  for (let turn = 0; turn < 12; turn += 1) ok(told(loader(maths)(BOOK_TS).bookOf({ ...lattice, suns: lattice.suns.map((s) => ({ ...s, x: off(s.x), z: off(s.z) })) })) === laid, `1: the same where every distance is whole (turn ${turn})`);
+  // A sun that has only come by is no partner (`wander-play.ts` asCompanion): the book is the same whoever is passing.
+  ok(B.pairOf({ mass: 1, radius: 1, companions: [{ role: 'close', mass: 0.8, radius: 0.9, apart: 3, shows: 0.4 }] }) === undefined && B.pairOf({ mass: 1, radius: 1, companions: [{ role: 'close', mass: 0.8, radius: 0.9, apart: 3 }] }) !== undefined, '1: one that has only come by is not in the book');
   ok(asked > 12 * 20 * 1000, `1: the sums were nudged (${asked})`);
 }
 

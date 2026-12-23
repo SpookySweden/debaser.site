@@ -25,6 +25,8 @@ export type ShellMoment = { readonly lit: number; readonly age: number };
 const SIDE = 88;
 type Leaf = { readonly far: Float32Array; readonly gas: Float32Array; readonly out: number; readonly thick: number; readonly hot: readonly [number, number, number]; readonly cold: readonly [number, number, number]; readonly at: number; readonly much: number };
 type Shell = { readonly name: string; readonly leaves: readonly Leaf[]; readonly fill: { readonly out: number; readonly ink: readonly [number, number, number]; readonly much: number; readonly at: number } | null };
+/** So many shells are kept made, the oldest let go of first. */
+const KEEP = 10;
 const KEPT = new Map<number, Shell>();
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => {
@@ -65,11 +67,12 @@ function leaf(form: ShellForm, salt: number, out: number, thick: number, much: n
   return { far, gas, out, thick, hot, cold, at, much };
 }
 
+const nameOf = (form: ShellForm): string => `${form.seed}/${form.kind}/${form.waist}/${form.uneven}/${form.axis}`;
 function shellOf(which: number, form: ShellForm): Shell {
-  const name = `${form.seed}/${form.kind}/${form.waist}/${form.uneven}/${form.axis}`;
+  const name = nameOf(form);
   let shell = KEPT.get(which);
   if (shell !== undefined && shell.name === name) return shell;
-  if (KEPT.size > 5) KEPT.clear();
+  if (KEPT.size >= KEEP) KEPT.delete(KEPT.keys().next().value as number);
   const ember = [150, 62, 34] as const;
   const u = form.uneven;
   if (form.kind === 'ring') {
@@ -174,10 +177,11 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   let kept = PLATES.get(which);
   const ring = form.kind === 'ring';
   if (kept === undefined || kept.shell !== shell) {
+    made.left -= 1;
     const size = side * side * shell.leaves.length;
     const plate: Plate = { is: new Float32Array(size), next: new Float32Array(size), of: held(ways), to: held(ways), row: -1 };
     for (let row = 0; row < side; row += 1) rowOf(shell, ring, form.kind === 'lobes', plate.of, row, plate.is);
-    if (PLATES.size > 5) PLATES.clear();
+    if (PLATES.size >= KEEP) PLATES.delete(PLATES.keys().next().value as number);
     PLATES.set(which, (kept = { shell, plate }));
     return kept;
   }
@@ -192,6 +196,27 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   return kept;
 }
 
+/** How many shells may be made in one picture (each a few thousandths of a second's work, a tenth on a slow machine), and how wide (cells) one must be to be. */
+const made = { left: 1 };
+export const shellsMayBeMade = (): void => void (made.left = 1);
+const SMALL = 9;
+/** A small one: what is hot in its middle, what is cooler round that, by the same colours. */
+function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ground: number, hot: number): void {
+  const [core, rim] = form.kind === 'ring' ? [[70, 130, 214], [246, 160, 74]] : form.kind === 'lobes' ? [[226, 200, 220], [190, 80, 70]] : form.kind === 'late' ? [[236, 214, 150], [120, 180, 240]] : [[226, 60, 80], [120, 190, 250]];
+  const lit = form.kind === 'ring' ? 0.25 + 0.75 * moment.lit : 1;
+  for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y += 1) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x += 1) {
+    const q = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
+    if (q >= 1) continue;
+    const out = smooth(0.45, 0.8, q);
+    const light = much * lit * (1 - 0.6 * moment.age) * (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q));
+    const steps = light * 6;
+    const by = (Math.floor(steps) + (steps % 1 > BAYER[((y & 3) << 2) + (x & 3)] ? 1 : 0)) / 6;
+    if (by <= 0) continue;
+    const was = pixels[y * w + x] === 0 ? ground : pixels[y * w + x];
+    const part = (n: number): number => { const own = core[n] + (rim[n] - core[n]) * out; const as = own + ([255, 200, 130][n] - own) * hot; return Math.min(255, ((was >>> (8 * n)) & 255) * (1 - 0.6 * by) + as * by); };
+    pixels[y * w + x] = (0xff000000 | (part(2) << 16) | (part(1) << 8) | part(0)) >>> 0;
+  }
+}
 /** A shell's colours over its plate, kept till it has changed by enough to see (for each shell drawn: a sun can have several on their way out). */
 type Lit = { lights: Float32Array; is: Float32Array | null; name: string };
 const LIT = new Map<number, Lit>();
@@ -212,6 +237,12 @@ function fillOf(seed: number): Float32Array {
  */
 export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, one: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
   if (much <= 0 || r < 1.5) return;
+  if (cx + 1.4 * r < 0 || cx - 1.4 * r > w || cy + 1.4 * r < 0 || cy - 1.4 * r > h) return;
+  // (Small, or one more than can be made for this picture: its colours round its middle, and no more.)
+  if (r < SMALL || (PLATES.get(which)?.shell.name !== nameOf(form) && made.left <= 0)) {
+    drawSmall(pixels, w, h, cx, cy, r, form, moment, much, ground, hot);
+    return;
+  }
   const { side, out: wide } = PLATE;
   const { shell, plate } = plateOf(which, form, ways);
   const { leaves, fill } = shell;
@@ -221,7 +252,7 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
   // Its colours for this moment, over the whole plate.
   let mine = LIT.get(which * 8 + one);
   if (mine === undefined) {
-    if (LIT.size > 9) LIT.clear();
+    if (LIT.size >= 2 * KEEP) LIT.delete(LIT.keys().next().value as number);
     LIT.set(which * 8 + one, (mine = { lights: new Float32Array(side * side * 3), is: null, name: '' }));
   }
   const { lights } = mine;

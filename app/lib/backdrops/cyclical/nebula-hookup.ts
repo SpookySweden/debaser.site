@@ -9,7 +9,7 @@ import { gone } from '../starfieldplus/loose';
 import { DWARF } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/state';
 import { fieldFor, type Field } from './field';
-import { livesOf } from './book';
+import { STEPS, livesOf } from './book';
 import type { Fate } from './fate';
 import { standInGas, type Gas } from './gas-there';
 import { standingAt, type Nebula, type Standing } from './nebula-deal';
@@ -94,6 +94,6 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: F
       });
     }
     const { how } = sky.sb;
-    return { f: mine.f, clouds: stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind === 'birth', on: n.suns.map((k) => crowdAt(n, k) || (!gone(sky.sb, k) && how[k] !== DWARF)) })) };
+    return { f: mine.f, clouds: stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind === 'birth', on: n.suns.map((k) => crowdAt(n, k) || (!gone(sky.sb, k) && how[k] !== DWARF && (told === undefined || told.book.born[k] <= mine.f * STEPS))) })) };
   });
 }

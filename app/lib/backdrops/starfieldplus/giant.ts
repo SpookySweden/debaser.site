@@ -146,11 +146,12 @@ function rowOf(look: GiantLook, at: Float32Array, n: number, row: number, into: 
 }
 
 /** The skin of sun `which` now; made whole the first time. */
-function skinOf(which: number, look: GiantLook, clock: number, still: boolean): Skin {
+function skinOf(look: GiantLook, clock: number, still: boolean): Skin {
+  const which = look.seed; // (its own, not its place in a list: the next galaxy's seventh sun is another)
   const { side, rows } = SKIN;
   let skin = skins.get(which);
-  if (skin === undefined || skin.beat > clock + 60) {
-    if (skins.size > 5) skins.clear();
+  if (skin === undefined || Math.abs(skin.beat - clock) > 60) {
+    if (skins.size > 5) skins.delete(skins.keys().next().value as number);
     skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), now: new Float32Array(side * side), row: 0, beat: clock, x: new Float32Array(90 * 4) };
     const n = middles(look, clock, skin.x);
     for (let row = 0; row < side; row += 1) rowOf(look, skin.x, n, row, skin.is);
@@ -183,9 +184,9 @@ export type Inks = Uint32Array;
  * Draws one: `r` its radius on the picture (cells), `inks` its TONES, `bright` how much of them it shows (a pulse, or its last dimming), `turn` how far it has turned.
  * Its last gas is thinner than a dot: there the picture shows through.
  */
-export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false): void {
+export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false): void {
   const { side } = SKIN;
-  const skin = skinOf(which, look, clock, still);
+  const skin = skinOf(look, clock, still);
   const part = skin.row / side;
   const { was, is, now } = skin;
   for (let n = 0; n < now.length; n += 1) now[n] = was[n] + (is[n] - was[n]) * part;

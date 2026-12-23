@@ -17,7 +17,7 @@ import { LIMB_FROM } from './framing';
 import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, simTime, worldClock } from './state';
 import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched, sunIn } from './whereabouts';
-import { blastOn, scorched, skinOut } from './draw-ends';
+import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
 import { deepOf } from './bloom';
 import { sunHere } from './sun-now';
 import { overPage } from './on-page';
@@ -75,7 +75,7 @@ export function drawWorlds({
   const planets = Math.min(most, system.planets.length);
   // SUNS LIVE AND DIE: its sun as it is now: how far out its skin is, how far that has been; and what light a blast near by throws on its worlds.
   const itsSun = sunHere(state, k);
-  const swallows = itsSun === null || itsSun.reached <= 1 ? 0 : (system.radius * itsSun.reached * 1.06) / sunIn(state);
+  const swallows = itsSun === null ? 0 : swallowsTo(system, itsSun, sunIn(state));
   const skin = itsSun === null || itsSun.size <= 1.5 ? 0 : skinOut(system, itsSun, sunIn(state));
   const glowing = deepOf(sunCol);
   const flashed = itsSun === null ? 0 : blastOn(state, k);
@@ -131,7 +131,7 @@ export function drawWorlds({
     const length = Math.hypot(tx, ty, tz) || 1;
     // THE BLOOM: what its sun shines on takes a little of the sun's own colour (never its night).
     const hue = planetInk(k, p);
-    const plain = blooming ? mix(hue, sunCol, SUN_TINT) : hue;
+    const plain = blooming ? mix(hue, sunCol, SUN_TINT + (itsSun === null ? 0 : 0.35 * itsSun.red)) : hue; // (a red sun lights nothing blue)
     const hot = skin > 0 ? scorched(skin, planet.a) : 0;
     const col = hot > 0 ? mix(plain, glowing, 0.8 * hot) : plain;
     s.kind[drawn] = 1;

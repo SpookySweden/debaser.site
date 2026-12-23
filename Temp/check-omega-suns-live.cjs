@@ -12,6 +12,7 @@
  *   7. one book for both: the sparkle and the suns are handed the very same one, written once however they take turns;
  *   8. joined to a sky: a sun the book has put out is marked as the galaxy's age marks one, and given back as time goes back; what a hand did is let be;
  *      another cycle's book, or none, and the last one's dead are forgotten.
+ *      a sun somebody's hand puts out, throws into a hole or takes apart AFTER the book has marked it is that hand's from then on; and all are the book's again once cleared;
  *   9. what is round it answers: a blast lights the worlds of the suns near it, the nearer the more, and it passes; a world is scorched as the skin comes nearer; what the skin has
  *      reached is swallowed for good; a sun that ended by itself is nobody's push (SECOND SUNS), and a scene kept is kept without it.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
@@ -32,7 +33,7 @@ const PLANTS = {
   'there-from-the-start': ['2', NOW, 'if (born < 0 || !(at >= born)) return', 'if (born < 0) return'],
   'its-own-memory': ['3', NOW, "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0,", "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0,"],
   'swells-after-its-end': ['4', NOW, 'const left = dies - at;', 'const left = dies + 9 - at;'],
-  'small-ones-die-too': ['4', NOW, 'if (end === END.outlives) return out;', ''],
+  'small-ones-die-too': ['4', NOW, 'if (end === END.outlives) return out;', '', 'const dies = book.dies[k];', 'const dies = Math.min(book.dies[k], born + 500);'],
   'a-blank-ember': ['5', NOW, 'cold: 0.4,', 'cold: 0,'],
   'no-late-end': ['5', NOW, 'late < NEVER && at >= late ? late : -1', '-1'],
   'one-story-for-all': ['5', NOW, 'const end = (book.end[k] ?? END.outlives) as End;', 'const end = (book.end[k] === END.outlives ? END.outlives : book.mass[k] >= 8000 ? END.blast : END.fades) as End;'],
@@ -41,13 +42,15 @@ const PLANTS = {
   'dark-ones-flash': ['5', NOW, 'end === END.blast || end === END.bare ? dies', 'great ? dies'],
   'gone-at-a-stroke': ['6', NOW, 'sheds: 5,', 'sheds: 0.001,'],
   'lit-at-a-stroke': ['6', NOW, 'rises: 2,', 'rises: 0.001,'],
-  'marks-nobody-as-aged': ['8', 'cyclical/suns-hookup.ts', 'sky.agedDwarf[k] = now === WHOLE ? 0 : 1;', ''],
-  'undoes-a-hand': ['8', 'cyclical/suns-hookup.ts', 'if (how[k] !== WHOLE && sky.agedDwarf[k] !== 1) continue;', ''],
+  'marks-nobody-as-aged': ['8', 'cyclical/suns-hookup.ts', '    sky.agedDwarf[k] = now === WHOLE ? 0 : 1;\n  }', '  }'],
+  'undoes-a-hand': ['8', 'cyclical/suns-hookup.ts', 'if (wrote[k] === HAND) continue;', ''],
+  'forgets-a-later-hand': ['8', 'cyclical/suns-hookup.ts', '      wrote[k] = HAND;\n      sky.agedDwarf[k] = 0;', ''],
   'keeps-the-last-cycle': ['8', 'cyclical/suns-hookup.ts', '    livesNoMore(sky);\n    mine =', '    mine ='],
   'sparkle-writes-its-own': ['7', 'cyclical/sparkle-hookup.ts', 'yield* readingBook(sky, seed, fate)', 'yield* writing(bookInput(sky.systems, sky.portrait!.field as never, seed, fate))', "import { readingBook } from './book-held';", "import { bookInput } from './book-held';\nimport { writing } from './book';"],
   'two-books': ['7', 'cyclical/book-held.ts', '    HELD.set(sky.systems, held);\n', ''],
   'a-blast-seen-everywhere': ['9', ENDS, 'Math.min(1, near ** 2) *', '1 *'],
   'a-blast-for-ever': ['9', ENDS, 'Math.exp(-since / 9)', '1'],
+  'lit-by-its-first-death': ['9', ENDS, 'book.end[j] === END.bare ? book.dies[j] : book.late[j];', 'book.end[j] === END.bare || book.dies[j] < 1200 ? book.dies[j] : book.late[j];'],
   'a-cool-skin': ['9', ENDS, 'smooth(0.28, 0.95, reach / Math.max(1e-6, away))', '0'],
   'gives-back-what-it-swallowed': ['9', NOW, 'out.reached = giant ** most;', 'out.reached = giant ** g;'],
   'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', 'sky.sb.how[k] === WHOLE || sky.aged?.(k) === true', 'sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true)'],
@@ -277,6 +280,22 @@ if (on('8')) {
   joined(book.from - 5);
   ok(dead.every((k) => k === byHand || (sky.sb.how[k] === WHOLE && sky.agedDwarf[k] === 0)), '8: going back in time gives them back');
   joined(700);
+  // A hand later on: an ember thrown into a hole stays gone; one taken in the hand and given back is the book's again; CLEAR gives them all back, and the book marks them at once.
+  const [thrown, held] = [dead.find((k) => k !== byHand && at(book, k, 700).state === 'ember'), dead.filter((k) => k !== byHand && at(book, k, 700).state === 'ember')[1]];
+  sky.sb.how[thrown] = GONE;
+  sky.sb.how[held] = GONE;
+  joined(701);
+  joined(702);
+  ok(sky.sb.how[thrown] === GONE && sky.agedDwarf[thrown] === 0 && N.sunHere(sky, thrown) === null, '8: an ember a hand threw into a hole does not come back');
+  Object.assign(sky.sb.how, { [held]: DWARF });
+  sky.agedDwarf[held] = 1;
+  joined(702);
+  ok(N.sunHere(sky, held) !== null && sky.sb.how[held] === DWARF, '8: one taken up and given back is as the book has it');
+  sky.sb.how.fill(WHOLE);
+  sky.agedDwarf.fill(0);
+  joined(702);
+  ok(sky.sb.how[thrown] === DWARF && sky.agedDwarf[thrown] === 1, '8: cleared, all are the book\'s again, at the same step');
+  sky.sb.how[byHand] = GONE;
   joinSuns(sky, seed, { ...fate, tau: fate.tau * 1.5 }, 700 / B.STEPS);
   ok(N.sunHere(sky, dead[1]) === null, '8: another life for the galaxy, and the last one is not read while its book is written');
   joined(700);
@@ -286,6 +305,7 @@ if (on('8')) {
 }
 if (on('9')) {
   const { sky: was, book } = all[0];
+  const GONE1 = 1;
   const D = K.at('starfieldplus/draw-ends'), { livesIn } = N;
   N.SUNS_LIVE.on = true;
   const j = was.systems.findIndex((_, k) => (book.end[k] === END.blast || book.end[k] === END.bare) && book.dies[k] < 1100);
@@ -299,6 +319,23 @@ if (on('9')) {
   const on1 = others.map((k) => lit(k, 0.5));
   ok(on1[0] > 0.8 && on1[1] < 0.6 * on1[0] && on1[2] < 0.3 * on1[0] && on1[3] === 0, `9: a blast lights the worlds of the suns round it, the nearer the more (${on1.map((v) => v.toFixed(2))})`);
   ok(lit(others[0], -1) === 0 && lit(others[0], 9) < 0.5 && lit(others[0], 30) === 0 && lit(others[0], 9) > 0, '9: none before it, and it passes');
+  { // (A fed ember's blast, long after its first death: it lights from its own moment. And what a hand did is no blast of the book's.)
+    const q = was.systems.findIndex((_, i) => book.end[i] === END.ring), fedBook = { ...only, dies: Int32Array.from(only.dies, () => B.NEVER), late: Int32Array.from(only.late) };
+    [fedBook.dies[q], fedBook.late[q]] = [500, 900];
+    const near = systems.map((o, i) => (i === others[0] && i !== q ? { ...o, x: was.systems[q].x + 150, y: was.systems[q].y, z: was.systems[q].z } : o)), seer = others[0] === q ? others[1] : others[0];
+    const sky2 = { ...sky, systems: near }, look = (step) => { livesIn(sky2, fedBook, step / B.STEPS); return D.blastOn(sky2, seer); };
+    ok(look(501) === 0 && look(899) === 0 && look(900.5) > 0.5, '9: a fed ember lights them from its own blast, not from its first death');
+    sky2.sb.how[q] = GONE1;
+    ok(look(900.5) === 0, '9: one a hand has done away with lights nothing');
+    sky2.sb.how[q] = 0;
+    // A world its sun's skin has reached is no more, nor any once it has blown up.
+    livesIn(sky2, only, (book.dies[j] - 0.2) / B.STEPS);
+    const full = 52, reach = D.swallowsTo(systems[j], N.sunNow(only, j, (book.dies[j] - 0.2) / B.STEPS), full), two = { ...sky2, systems: near.map((o, i) => (i === j ? { ...o, planets: [{ a: reach * 0.9 }, { a: reach * 1.2 }] } : o)) };
+    livesIn(two, only, (book.dies[j] - 0.2) / B.STEPS);
+    ok(D.worldEnded(two, j, 0, full) && !D.worldEnded(two, j, 1, full), '9: a world its skin has reached is no more, the next one is');
+    livesIn(two, only, (book.dies[j] + 1) / B.STEPS);
+    ok(D.worldEnded(two, j, 1, full), '9: and none is once it has blown up');
+  }
   ok(D.scorched(1, 5) === 0 && D.scorched(3, 5) > 0.2 && D.scorched(4.9, 5) > 0.95, '9: a world is scorched as the skin comes near');
   // (What a ring's first swelling reached stays swallowed while it draws back.)
   const k = book.end.findIndex((e, i) => e === END.ring && book.dies[i] < 1100 && book.dies[i] - book.born[i] > 60), swells = N.swellsFor(book.dies[k] - book.born[k]);

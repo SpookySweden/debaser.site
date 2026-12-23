@@ -1,7 +1,7 @@
 /* OMEGA, WHERE THINGS ARE: the ruler, the gears and the galaxy camera; where a planet, a moon or a loose body stands in the picture. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import type { Values } from '../knobs';
 import { BEACONS } from './beacons';
-import { type Camera, NEAR_PLANE, type Planet, type Projected, type StarSystem, type Vec, aimCamera, placeOnOrbit, project } from './universe';
+import { type Camera, type Moon, NEAR_PLANE, type Planet, type Projected, type StarSystem, type Vec, aimCamera, placeOnOrbit, project } from './universe';
 import { type Hang, RATIOS, type Ratios, seen, sunRamp } from './stretch';
 import { type Anchor, SPHERE_SPAN, moonsOf, seenNear } from './spheres';
 import { isBanded } from './edits';
@@ -659,3 +659,9 @@ export function inFrameOf(state: StarState, x: number, y: number, z: number, k: 
  */
 export const MOONS = { on: true };
 export const moonsOut = (planet: Planet, size: number): number => (MOONS.on ? 1 : 0) * Math.max(0, planet.radius * size * (isBanded(planet) ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);
+
+/**
+ * Farther out than its rail (`out`) a moon goes round slower, as far things do: by how much. By the rail it was made with where fate shrinks
+ * it: a sinking moon's shrinks a little each frame, and an hour of world time turned that into a whirl.
+ */
+export const slowed = (moon: Moon, out: number): number => (1 + out / (moon.railMade ?? moon.a)) ** -1.5;

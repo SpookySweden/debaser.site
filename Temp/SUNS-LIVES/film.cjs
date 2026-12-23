@@ -78,7 +78,7 @@ function planOf(c) {
   const life = c.dies - c.born, great = c.mass >= 8, swells = want === 'late' ? 16 : NOW.swellsFor(life, great), d = c.dies;
   const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 11], [18, d + 30]];
   const wide = want === 'dark' ? 1.45 : 0.9;
-  if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 3], [7, 2]] };
+  if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 1.5], [7, 0.75]] };
   const near = [[0, 0.62], [6, great ? wide : 0.62], [11.4, great ? wide : 0.62], [13, great ? wide + 0.3 : 0.8], [18, great ? 2.8 : 1.3]]; // (as the zoom of a visit)
   // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
   const cut = SHOTS[want]?.cut ?? 0, secs = SHOTS[want]?.secs ?? 18, by = secs / (18 - cut);

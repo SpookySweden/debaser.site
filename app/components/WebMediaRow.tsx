@@ -7,7 +7,7 @@ import { PLATE_LARGE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { mediaServer, playerSandbox, type MediaServerId } from '../lib/web/media-servers';
-import { seasonsLine } from '../lib/web/kino';
+import { seasonsLine, type KinoTitle } from '../lib/web/kino';
 import { heldEpisodes, mediaPlayUrl, type MediaInfo, type PlayChoice } from '../lib/web/media-titles';
 import { allAddNote, choiceFor, episodeName, filmParts, firstPick, pickedLine, pickedPart, pickHolders, pickTarget, roomAddFor, type ServerPick } from '../lib/web/server-picks';
 import ServerPickers from './ServerPickers';
@@ -104,6 +104,10 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
   );
   // The same title's free copies and services. A film series row follows the film picked.
   const sources = useKinoSources((target.type === 'movie' || target.type === 'tv') && target.tmdbId !== undefined ? { type: target.type, tmdbId: target.tmdbId } : null);
+  const vidsrcMediaProps = (target.type === 'movie' || target.type === 'tv') && target.tmdbId !== undefined ? {
+    kinoTitle: { type: target.type, tmdbId: target.tmdbId } as KinoTitle,
+    ...(target.type === 'tv' && pick.season !== undefined ? { season: pick.season, episode: pick.episode ?? 1 } : {}),
+  } : undefined;
 
   const label = (id: MediaServerId) => PLATFORM_LABELS[id];
   const open = phase !== 'closed' || playing;
@@ -232,6 +236,7 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
         sources={sources}
         title={item.title}
         audio={contentLanguage(item)}
+        vidsrc={vidsrcMediaProps}
         serverCount={media.copies.length}
         startOpen={kept !== undefined}
         // Into a stream room: the pick on the chosen server, as a sandboxed embed (SPEC-media-servers.md; Luke 2026-11-07); ALL as
@@ -362,6 +367,17 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
     ...(details?.genres ?? []).map((genre) => genre.toUpperCase()),
   ].filter(Boolean);
   const seasons = (details?.seasons ?? []).filter((season) => season.season >= 1 && season.episodes > 0);
+  // Episode picker state for TV shows: restore from a playing VidSrc video's details when the reader comes back.
+  const [pickedSeason, setPickedSeason] = useState(() => {
+    const entry = floatingState().entry;
+    if (entry && entry.id.startsWith(`vidsrc:${item.media.tmdbId}:`) && entry.details && typeof entry.details === 'object' && 'season' in entry.details) return (entry.details as { season: number }).season;
+    return seasons[0]?.season;
+  });
+  const [pickedEpisode, setPickedEpisode] = useState(() => {
+    const entry = floatingState().entry;
+    if (entry && entry.id.startsWith(`vidsrc:${item.media.tmdbId}:`) && entry.details && typeof entry.details === 'object' && 'episode' in entry.details) return (entry.details as { episode: number }).episode;
+    return 1;
+  });
   // A stream room's lookup (`action`) stays as it was: only the /media row offers ways to watch.
   const { type: mediaType, tmdbId } = item.media;
   const title = action === undefined && (mediaType === 'movie' || mediaType === 'tv') && tmdbId !== undefined ? { type: mediaType, tmdbId } : null;
@@ -370,6 +386,11 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
   if (sources?.held) {
     return <WebMediaRow item={{ ...sources.held, media: sources.held.media as MediaInfo, alsoOn: [] }} titleId={titleId} />;
   }
+
+  const vidsrcProps = title !== null ? {
+    kinoTitle: title,
+    ...(mediaType === 'tv' && pickedSeason !== undefined ? { season: pickedSeason, episode: pickedEpisode } : {}),
+  } : undefined;
 
   return (
     <li className="rule-pixel col-span-full py-2">
@@ -387,12 +408,16 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
           <p className="text-label text-ink-quiet wrap-anywhere">{facts.join(' · ')}</p>
           <UnknownMark item={item} />
           {item.description ? <p className="mt-0.5 line-clamp-3 text-prose text-ink wrap-anywhere">{item.description}</p> : null}
+          {/* TV shows: season and episode pickers when TMDB has season data, so streaming sources can play a specific episode. */}
           {seasons.length > 0 ? (
-            <ul aria-label={`Seasons of "${item.title}"`} className="mt-0.5 flex flex-wrap gap-x-2 text-label text-ink">
-              {seasons.map((season) => (
-                <li key={season.season}>{`S${season.season}: ${season.episodes} EP`}</li>
-              ))}
-            </ul>
+            <KinoEpisodePicker
+              seasons={seasons}
+              title={item.title}
+              pickedSeason={pickedSeason}
+              pickedEpisode={pickedEpisode}
+              onPickSeason={(s) => { setPickedSeason(s); setPickedEpisode(1); }}
+              onPickEpisode={setPickedEpisode}
+            />
           ) : null}
           <TmdbCredit />
         </div>
@@ -402,6 +427,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
         sources={sources}
         title={item.title}
         audio={contentLanguage(item)}
+        vidsrc={vidsrcProps}
         beside={
           <>
             {action ?? (watchCount(sources) > 0 ? null : <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p>)}
@@ -419,6 +445,63 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
         }
       />
     </li>
+  );
+}
+
+/** Season and episode pickers for a KINO TV show row: lets users select which episode to watch on streaming sources. */
+function KinoEpisodePicker({
+  seasons,
+  title,
+  pickedSeason,
+  pickedEpisode,
+  onPickSeason,
+  onPickEpisode,
+}: {
+  seasons: { season: number; episodes: number }[];
+  title: string;
+  pickedSeason: number | undefined;
+  pickedEpisode: number;
+  onPickSeason: (season: number) => void;
+  onPickEpisode: (episode: number) => void;
+}) {
+  const current = seasons.find((s) => s.season === pickedSeason);
+  return (
+    <div className="mt-1 flex flex-wrap items-end gap-2">
+      <label className="flex flex-col text-label font-bold text-ink">
+        SEASON
+        <select
+          value={pickedSeason}
+          onChange={(event) => onPickSeason(Number(event.target.value))}
+          aria-label={`Season of "${title}"`}
+          className="min-h-tap border border-ink-plate bg-paper px-1 text-title"
+          data-kino-pick-season
+        >
+          {seasons.map((s) => (
+            <option key={s.season} value={s.season}>
+              {`SEASON ${s.season}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      {current ? (
+        <label className="flex flex-col text-label font-bold text-ink">
+          EPISODE
+          <select
+            value={pickedEpisode}
+            onChange={(event) => onPickEpisode(Number(event.target.value))}
+            aria-label={`Episode of "${title}"`}
+            className="min-h-tap border border-ink-plate bg-paper px-1 text-title"
+            data-kino-pick-episode
+          >
+            {Array.from({ length: current.episodes }, (_, i) => i + 1).map((ep) => (
+              <option key={ep} value={ep}>
+                {`EPISODE ${ep}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+    </div>
   );
 }
 

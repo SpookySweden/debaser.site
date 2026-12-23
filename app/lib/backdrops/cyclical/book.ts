@@ -345,7 +345,7 @@ export function livesOf(book: Book): Lives {
 }
 
 /** A sun's close partner as the book reads it, from the galaxy's deal (`variety.ts`: a close pair goes 1.3 to 2.2 times the two suns' radii apart). */
-export function pairOf(sun: { readonly mass: number; readonly radius: number; readonly companions?: ReadonlyArray<{ readonly role: string; readonly mass: number; readonly radius: number; readonly apart: number }> }): BookPair | undefined {
-  const close = sun.companions?.find((c) => c.role === 'close');
+export function pairOf(sun: { readonly mass: number; readonly radius: number; readonly companions?: ReadonlyArray<{ readonly role: string; readonly mass: number; readonly radius: number; readonly apart: number; readonly shows?: number }> }): BookPair | undefined {
+  const close = sun.companions?.find((c) => c.role === 'close' && c.shows === undefined);
   return close === undefined ? undefined : { share: close.mass / sun.mass, near: Math.max(0, Math.min(1, (close.apart / (sun.radius + close.radius) - 1.3) / 0.9)) };
 }

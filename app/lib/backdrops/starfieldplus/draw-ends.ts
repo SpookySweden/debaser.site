@@ -11,10 +11,11 @@ import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
-import { drawShell, type ShellForm, type Ways } from './shellnear';
+import { drawShell, shellsMayBeMade, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
-import type { StarState } from './state';
-import { SUN_NOW, livedBy, newSunNow, sunNow, type SunNow } from './sun-now';
+import { type StarState, gasTime } from './state';
+import { WHOLE } from './powers';
+import { livedBy, newSunNow, sunHere, sunNow, type SunNow } from './sun-now';
 import type { StarSystem } from './universe';
 
 /** How wide what it let go of runs, in the galaxy's units, by how it ended (`nebula-deal.ts` allOf has the same for its clouds). */
@@ -73,6 +74,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
   endsDrawn.flashes = 0;
   const lived = livedBy(state);
   if (lived === null || seen.length === 0) return;
+  shellsMayBeMade();
   seen.sort((a, b) => b.depth - a.depth);
   for (const s of seen) {
     const system = state.systems[s.k];
@@ -137,11 +139,10 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
   const inks = inksOf(colour, heat, sun.great ? 0.45 * sun.red : 0, ground);
   // (Laid bare it goes white-blue all over: the red is only the skin's.)
   if (sun.bare > 0) for (let n = 0; n < TONES; n += 1) inks[n] = mix(inks[n], mix(colour(1), 0xffffffff, n / TONES), sun.bare);
-  drawGiant(pixels, w, h, x, y, r, k, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, state.clock * 0.5, state.clock * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still);
+  drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still);
 }
 
 /* ------------------------------------------------------------------ what answers it */
-const other = newSunNow();
 /** How much a blast near by lights the worlds of sun `k` now, 0 to 1: by how far off it is, and how long ago (its light fades over about a minute). */
 export function blastOn(state: StarState, k: number): number {
   const lived = livedBy(state);
@@ -151,18 +152,25 @@ export function blastOn(state: StarState, k: number): number {
   let most = 0;
   for (let j = 0; j < book.born.length; j += 1) {
     if (j === k) continue;
-    const since = f * STEPS - Math.min(book.dies[j], book.late[j]);
-    if (!(since >= 0) || since > 24) continue;
+    // (A blast's own moment: a great one's end, or a fed ember's long after its first. One a hand has done something to is that hand's.)
+    const blows = book.end[j] === END.blast || book.end[j] === END.bare ? book.dies[j] : book.late[j];
+    const since = f * STEPS - blows;
+    if (!(since >= 0) || since > 24 || (state.sb.how[j] !== WHOLE && state.agedDwarf[j] !== 1)) continue;
     const s = state.systems[j];
     const near = 220 / Math.max(150, Math.hypot(s.x - here.x, s.y - here.y, s.z - here.z));
     if (near < 0.2) continue;
-    if (sunNow(book, j, f, other).state !== 'gone' || other.end === END.dark) continue;
     most = Math.max(most, Math.min(1, near ** 2) * Math.exp(-since / 9));
   }
   return most;
 }
+/** Whether world `p` of sun `k` is no more: its sun's skin has reached it, or its sun has blown up or fallen in. */
+export function worldEnded(state: StarState, k: number, p: number, full: number): boolean {
+  const sun = sunHere(state, k), system = state.systems[k], world = system?.planets[p];
+  return sun !== null && world !== undefined && (sun.state === 'gone' || (sun.reached > 1 && world.a < swallowsTo(system, sun, full)));
+}
+/** How far out what stood is swallowed: a little past where its skin has reached. */
+export const swallowsTo = (system: StarSystem, sun: SunNow, full: number): number => (sun.reached <= 1 ? 0 : (system.radius * sun.reached * 1.06) / full);
 /** How hot the swollen sun makes a world that far out glow, 0 to 1 (1: its skin reaches it). `reach`: how far out that skin is. */
 export const scorched = (reach: number, away: number): number => smooth(0.28, 0.95, reach / Math.max(1e-6, away));
 /** How far out sun `k`'s skin is now, as its worlds' orbits are measured. */
 export const skinOut = (system: StarSystem, sun: SunNow, full: number): number => (system.radius * sun.size) / full;
-export { SUN_NOW };
