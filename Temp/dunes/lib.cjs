@@ -36,7 +36,7 @@ function sandAt(L, w, q) {
 /** Places evenly over a world, in an order that jumps about. */
 function* spread(L, n) { const p = L.T.fibonacci(n); for (let j = 0; j < n; j += 1) { const k = (j * 1597) % n; yield [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]; } }
 /** The way the wind blows at a place, along the ground; and across it. */
-function windWay(L, w, q) { L.N.windAt(w, ...q); const W = L.N.WIND; const e = fine([W[6], W[7], W[8]].map((v) => v * (W[2] < 0 ? -1 : 1))); return { dir: W[2], along: e, across: fine([W[9], W[10], W[11]]) }; }
+function windWay(L, w, q) { L.N.windAt(w, ...q); const W = L.N.WIND; const flat = (g) => { const out = g[0] * q[0] + g[1] * q[1] + g[2] * q[2]; return fine(g.map((v, i) => v - out * q[i])); }; return { dir: W[2], along: flat([W[6], W[7], W[8]].map((v) => v * (W[2] < 0 ? -1 : 1))), across: flat([W[9], W[10], W[11]]) }; }
 const step = (q, e, d) => fine(q.map((v, i) => v + e[i] * d));
 const png = (px, W, H, S, out) => { const { rgb } = require('../terrain-readable/film.cjs'); return sharp(rgb(px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(out); };
 module.exports = { ...R, load, worldsOf, sandAt, spread, windWay, step, fine, cross, png, TAU, makeLoader };

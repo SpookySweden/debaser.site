@@ -108,8 +108,8 @@ const WAVES = [[1, 1, 0], [2.9, 0.3, 17], [7.3, 0.14, 41]] as const;
 /** Seas and the gaps in them are drawn out along the wind: so much slower along it, so much quicker across. */
 const ALONG = 0.6;
 const ACROSS = 1.6;
-/** A wave of it is drawn whole while it is this many samples long, and is gone at half that. */
-const SEA_SAMPLES = 4;
+/** A wave of it is drawn whole while it is this many samples long, and is gone at a quarter of that. */
+const SEA_SAMPLES = 6;
 /** Its slope (after `heaped` asked for one). */
 const HEAP = new Float64Array(3);
 /** How much of a place's sand (`sandOf`) has stayed there, 0 to 1, seen `fp` fine: by chance, and by the lie of the land (`gathered`). The place's `windAt` is still in WIND. */
@@ -128,7 +128,8 @@ function heaped(w: World, x: number, y: number, z: number, fp: number, slope: bo
   const fz = eyed ? ACROSS : ALONG;
   for (let n = 0; n < 3; n += 1) {
     const f = SEAS * WAVES[n][0];
-    const k = WAVES[n][1] * fade(f * fp * SEA_SAMPLES);
+    // (The longest goes whole or not at all: from where it is too short to be seen `combedAt` passes over to the mean of all seas.)
+    const k = WAVES[n][1] * (n === 0 ? 1 : grow(f * fp * SEA_SAMPLES));
     if (k <= 0) break;
     const o = WAVES[n][2];
     sum += k * snoise(w.ridgeNoise, px * f * fx - 412.5 + o, py * f * fy + 126.9, pz * f * fz + 317.3 - o, slope);
@@ -267,7 +268,7 @@ const GENTLE = 1.35;
 const STEEP = 0.28;
 const HORNS = 1.05;
 /** Seen with this many samples across half its width a dune is whole, and with this few it is only a tint. */
-const WHOLE_AT = 1 / 7;
+const WHOLE_AT = 1 / 10;
 const TINT_AT = 0.55;
 
 /** The cells last worked out: one row each of where its dune's middle is (along, across), its size, how whole it is, its lean, which way it looks, its cell's shape (along, across), its rank; and how whole it is once its neighbours have had their say. */
@@ -398,7 +399,7 @@ function standing(w: World, along: number, row: number, eyed: boolean): number {
 /** How much of the ground is under sand at the place `combedAt` was last asked about: 1 or 0 on a dune or beside it seen from near, the share of it all from afar. */
 export const COVER = new Float64Array(1);
 /** The ridges' share: at a sea's ragged edge the sand draws back out of the troughs first. `p`: how high up the great ridge the place is, 0 to 1. */
-const seaCover = (much: number, p: number): number => smooth(0.14, 0.32, much - 0.45 * (1 - much) * (1 - p));
+const seaCover = (much: number, p: number): number => smooth(0.05, 0.45, much - 0.45 * (1 - much) * (1 - p));
 /** ...and the horned dunes' mean share where there is this much sand (measured: `Temp/dunes/try.cjs`). */
 const hornCover = (s: number): number => {
   const size = sizeBy(s) + BY_CHANCE / 2;
@@ -415,7 +416,7 @@ const TRAIL_MOST = 0.16;
 /** Bare ground is scoured in broad pale streaks along the wind: how many to a radian across it, how slow along it, how much paler. */
 const STREAKS = 260;
 const STREAK_LONG = 0.12;
-const STREAK = 0.16;
+const STREAK = 0.3;
 const STREAK_SAMPLES = 6;
 /** Evenly spread, what `heaped` is over a world: the mean of a sea too small to be seen is taken over these. */
 const HEAPS = [0.02, 0.12, 0.27, 0.43, 0.58, 0.74, 0.89, 0.985] as const;
@@ -438,7 +439,7 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
   }
   const eyed = isEyed(w);
   // From so high that the seas themselves are too small: the mean of them all.
-  const seen = fade(SEAS * fp * SEA_SAMPLES);
+  const seen = grow(SEAS * fp * SEA_SAMPLES);
   const ends = polar(x, y, z, eyed);
   let mean = 0;
   if (seen < 1) {
@@ -564,7 +565,8 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
           const sides = 1 - q * q;
           const near = Math.min(1, Math.max(0, (TINT_AT - fp / size) / (TINT_AT - WHOLE_AT)));
           if (near <= 0) continue;
-          cover = Math.max(cover, near * smooth(0, 0.5, whole) * smooth(0, r < 0 ? 0.1 + 0.4 * Math.min(1, r * -2) : 0.1, up * sides));
+          // (The least of the three, not all of them at once: a dune half there would be a speck, its very top.)
+          cover = Math.max(cover, Math.min(near, smooth(0, 0.5, whole), smooth(0, r < 0 ? 0.1 + 0.4 * Math.min(1, r * -2) : 0.1, up * sides)));
           const tall = (HORNED_TALL * whole * near * size) / unit;
           const h = tall * up * sides;
           if (h <= DUNE[0]) continue;
