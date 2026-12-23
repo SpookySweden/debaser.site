@@ -18,3 +18,9 @@ A great gain. Not there yet at Luke's size, 600x323: measure and judge there fro
 1. **Dearest of all: the third second, a flash in the eye: 38.2 in the middle, one picture 110.** Start here. A flash may change what is lit, it must not make the cloud be worked out anew: light it from what is already kept, over several pictures if need be.
 2. **What the storm may add at 600x323:** gas: middle under 16.7 in all, one in 20 under 20. Water: at most 2 ms on top of the storm off, since that world is over 16.7 without you (not yours to mend; it is on the list). No single picture over 33.
 3. The look stays as it is in the film: tell in the report whatever had to change to be seen.
+
+# 10:55Z, a correction of the target: I asked for the wrong size
+Luke's word is that his laptop is the slowest machine that counts, with dots up to 6 px: that is **384x216 (DOT SIZE 5) on the laptop**, with 480x270 (DOT 4) beside it. 600x323 is how he sees it on his other, desktop machine; on the laptop it is harder than anything he meets. So:
+1. The bar: 384x216, middle under 16.7 with one in 20 at most a little over, no single picture over 33. 480x270: middle under 16.7 for the gas giant, at most 3 ms on top of the storm off for the water world. 600x323: only write it down.
+2. The flash in the eye stays the first thing to cut (38 ms, one picture of 110).
+3. If you are there by that, stop cutting and go to READY.
