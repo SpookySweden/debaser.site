@@ -63,6 +63,8 @@ const SWAP = 0.85;
 const QUICKER = 4;
 /** ...and how much quicker it goes as you come out, its own picture standing ready. */
 const GOES = 6;
+/** ...at so many of a cloud's sizes a second out of it; the quicker, the quicker. */
+const LEISURE = 0.7;
 /** How fine a cloud is worked out, by how many cells it is from its middle to its edge (a galaxy may have a hundred: the far ones must cost next to nothing). A big one's first is `FIRST`. */
 const FIRST = 32;
 /** ...but for the sky round you, no coarser than this: from within, a block of `FIRST` shows its own straight sides. */
@@ -446,7 +448,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   // (The picture from outside is one flat sheet, and soon you are past it: the deeper in you are, the quicker the sky round you takes over from it, or what is still left to it is bare.)
   const into = round.members[round.members.length - 1];
-  goOn(round, now, dt, round.here, into === undefined ? GOES : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)));
+  // (Out of a cloud quickly, and what was seen from within goes as quickly: up still when you were two sizes off, it made the cloud twice as wide.)
+  const leaves = Math.max(1, ...[...clouds.values()].filter((c) => round.shown?.a.names.includes(c.stood.name) && c.off > 0.9).map((c) => outward(c) / LEISURE));
+  goOn(round, now, dt, round.here, into === undefined ? GOES * leaves : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)));
   if (!round.here && round.risen <= 0) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
@@ -503,7 +507,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
-    const how: Laid = { light: thinned(p.a, clouds) * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near), ground: now.ground, big: flies ? 1 : 0, full: v === round ? standsIn(round) || p.a.off < 1 : v.members[0].off < 1 };
+    const how: Laid = { light: thinned(p.a, clouds) * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near), ground: now.ground, big: flies ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
