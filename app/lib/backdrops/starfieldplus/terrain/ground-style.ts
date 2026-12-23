@@ -614,7 +614,8 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
         c.a = FA[1];
         c.b = FA[2];
       }
-      readOn(c.face, c.a, c.b, c.fp * 1.15);
+      // (A look that asks for tidy ground reads its kinds as broadly from orbit as its heights.)
+      readOn(c.face, c.a, c.b, c.fp * (1.15 + (look.tidy === undefined ? 0 : 1.7 * smooth(6e-4, 3e-3, c.fp))));
       c.h = R.h;
       c.s[0] = R.sx;
       c.s[1] = R.sy;
