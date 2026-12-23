@@ -6,7 +6,7 @@
  *            never works out more than STEPS_A_FRAME_OMEGA steps of weather a frame.
  *   back     20 seconds on and 20 back: places, turning and clouds as they were, never waiting for the clouds; then on again, back in step.
  *   held     paused, nothing of the world moves; at REAL TIME a second is a second; the strip dragged puts the worlds at that moment.
- *   turn     over the turn of a cycle no world jumps.
+ *   turn     no world jumps on the way to the end, where you are put out; the count goes on over the turn, and starts again on the web.
  *   slow     20 frames a second, and a frame of one second: in step again, and no frame moves a world more than three frames' worth of its length.
  *   fated    a comet strikes once, at its moment, for one who came before it and one who came during it; one who comes after sees it done.
  *   replay   time run back stops at the start of the cycle, on the shared clock and on your own; the strip's first cell is never the cycle before.
@@ -373,17 +373,47 @@ function check(PART) {
   }
 
   if (PART === 'turn') {
-    // (By the end the holes have every galaxy: come in before, and stay.)
+    // (OUT BEFORE THE END: nobody is inside a galaxy that is gone, so you are put out before the turn, its worlds going evenly until then.)
     real = at(2000);
     const p = page();
     go(p, dots(p, 1)[0]);
     pass([p], 1);
-    real = at(3585);
-    pass([p], 5);
-    let [last, least, most] = [hours(p), Infinity, 0];
-    pass([p], 30, () => { const h = hours(p); for (const key of ['orbit', 'day']) { const by = (h[key] - last[key]) * 60; least = Math.min(least, by); most = Math.max(most, by); } last = h; });
-    ok(real > at(3610) && least > 0.9 && most < 1.1, `over the turn of the cycle every frame is a frame (${least.toFixed(3)} to ${most.toFixed(3)}), now ${last.day.toFixed(0)} s`);
-    console.log('  turn: the cycle turns and the worlds go on');
+    // (Ten seconds before its own end: its hole's, or everybody's.)
+    const { SWALLOW_AT } = need('cyclical/fate.js');
+    real = at(Math.min(p.state.phase.life.fate[SWALLOW_AT], need('cyclical/cycle.js').STILL_FROM) * 3600 - 10);
+    pass([p], 2);
+    let [last, least, most, frames] = [hours(p), Infinity, 0, 0];
+    pass([p], 20, () => {
+      if (p.state.rung !== 'galaxy') return;
+      const h = hours(p);
+      for (const key of ['orbit', 'day']) { const by = (h[key] - last[key]) * 60; least = Math.min(least, by); most = Math.max(most, by); }
+      [last, frames] = [h, frames + 1];
+    });
+    ok(p.state.rung === 'cosmos', `put out on the web by the end (${p.state.rung})`);
+    ok(frames > 400 && least > 0.9 && most < 1.1, `till then every frame is a frame (${frames} of them, ${least.toFixed(3)} to ${most.toFixed(3)})`);
+    // The page stays open over the turn: in the cycle after, its worlds are at the same hour as a page opened there.
+    real = at(3590);
+    pass([p], 20);
+    real = at(3600 + 1500);
+    pass([p], 1);
+    const fresh = page();
+    const dot = dots(fresh, 1)[0];
+    const [k, w] = go(fresh, dot);
+    go(p, dot, k, w);
+    pass([p, fresh], 3);
+    ok(Math.abs(hours(p).day - (real - at(3600)) / 1000) < 0.02 && Math.abs(hours(p).orbit - hours(fresh).orbit) < 1e-6 && Math.abs(hours(p).day - hours(fresh).day) < 1e-6, `after it a page left open is where a new one is (${hours(p).day.toFixed(2)} and ${hours(fresh).day.toFixed(2)} s)`);
+    // The count itself, with a galaxy still in view (the seconds of dark on the way out): it runs on over the turn, and starts again on the web.
+    const { moveLine, newLine } = need('cyclical/world-clock.js');
+    const { clock } = p.state.cosmos.root.sandbox;
+    const line = newLine();
+    const inside = () => ({ orbit: 1, day: 1, air: 1, plain: true, at: { orbit: line.orbit, day: line.day, air: line.air } });
+    moveLine(line, clock, at(3599), MINUTES, null);
+    let worst = 0;
+    for (let t = 1; t <= 120; t += 1) { const was = line.day; moveLine(line, clock, at(3599 + t / 60), MINUTES, inside()); worst = Math.max(worst, Math.abs((line.day - was) * 60 - 1)); }
+    ok(worst < 0.01 && line.day > 3600, `over the turn the count of a galaxy in view goes on (${line.day.toFixed(2)} s, ${worst.toFixed(3)} off a frame at most)`);
+    moveLine(line, clock, at(3602), MINUTES, null);
+    ok(Math.abs(line.day - 2) < 0.01, `and starts again on the web (${line.day.toFixed(2)} s)`);
+    console.log(`  turn: ${frames} frames to the way out, each a frame; in the next cycle a page left open is in step`);
   }
 
   if (PART === 'slow') {
