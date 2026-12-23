@@ -364,7 +364,7 @@ function kindIn(B: Uint8Array, k: number, x: number, y: number): number {
   return wc >= w11 ? c : d;
 }
 
-/** How many levels over the sheets' own ground (from high up; one fewer where walls stand, for there the small bends are what one sees) the way it lies to the sun is read: a wall's light is its hillside's, one tone along it, not each small bend's. */
+/** How many levels over the sheets' own ground (from high up; two fewer where walls stand, for there the small bends are what one sees) the way it lies to the sun is read: a wall's light is its hillside's, one tone along it, not each small bend's. */
 const LEAN_UP = 3;
 /** The thickest step there is (heights). */
 const STEP_MOST = 2 ** -2.01;
@@ -459,20 +459,23 @@ function samplesOf(v: PaperView): void {
       sPool[s] = near <= 0 || high < 0.01 || (sKind[s] >= 0 && WATER[sKind[s]] === 0) ? 0 : poolIn(v, sheet, sA[s], sB[s], own);
       sCast[s] = cast;
       sOver[s] = cast - Math.max(0, high);
-      // (The rest at every other sample each way: it changes slowly over the ground.)
-      if (((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH) continue;
-      // HOW IT RISES TOWARD THE SUN: off the same ground as its height, going evenly from a tile's to its parent's. So a wall's light is the land's: the view moving changes none.
-      const mu = sMu[s];
-      const flat = 1 / Math.sqrt(Math.max(0.0004, 1 - mu * mu));
-      const tx = (v.Px - mu * sQx[s]) * flat, ty = (v.Py - mu * sQy[s]) * flat, tz = (v.Pz - mu * sQz[s]) * flat;
-      let q = sheet;
-      let share = coarse + LEAN_UP - near - own;
-      while (share >= 1 && q.parent !== null) {
-        q = q.parent;
-        share -= 1;
+      const between = ((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH;
+      if (near > 0 || !between) {
+        // HOW IT RISES TOWARD THE SUN: off the same ground as its height, going evenly from a tile's to its parent's. So a wall's light is the land's: the view moving changes none. (Low down at every sample: a dune's shaded side is narrower than two.)
+        const mu = sMu[s];
+        const flat = 1 / Math.sqrt(Math.max(0.0004, 1 - mu * mu));
+        const tx = (v.Px - mu * sQx[s]) * flat, ty = (v.Py - mu * sQy[s]) * flat, tz = (v.Pz - mu * sQz[s]) * flat;
+        let q = sheet;
+        let share = coarse + LEAN_UP - 2 * near - own;
+        while (share >= 1 && q.parent !== null) {
+          q = q.parent;
+          share -= 1;
+        }
+        const mine = climbIn(v, q, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz);
+        sLean[s] = (q.parent === null || share <= 0 ? mine : mine * (1 - share) + climbIn(v, q.parent, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz) * share) / fallOf(mu);
       }
-      const mine = climbIn(v, q, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz);
-      sLean[s] = (q.parent === null || share <= 0 ? mine : mine * (1 - share) + climbIn(v, q.parent, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz) * share) / fallOf(mu);
+      // (The rest at every other sample each way: it changes slowly over the ground.)
+      if (between) continue;
       // THE STEP: what makes a sheet SHEET_CELLS wide where the land lies as steep as it does about here; at least the plain's.
       const broad = riseAbout(t, sA[s], sB[s], own);
       // (How many rows a height is seen as there: none from straight over it.)
@@ -512,7 +515,7 @@ function samplesOf(v: PaperView): void {
       }
       sStep[s] = n === 0 ? -3 : step / n;
       sWall[s] = n === 0 ? 0 : wall1 / n;
-      sLean[s] = n === 0 ? 0 : lean / n;
+      if (near <= 0) sLean[s] = n === 0 ? 0 : lean / n;
       sBroad[s] = n === 0 ? 0 : broad / n;
     }
   }
