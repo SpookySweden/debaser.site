@@ -1,0 +1,111 @@
+/**
+ * WHO LIVES WHERE (Luke, 2026-12-23: "i want a way of terrain gen that accounts for natural structures and biology and ecosytems"): nothing is set
+ * down on the land. A few kinds of life, each by what it needs, and every place goes to the one that lives best there; provinces and their borders are
+ * what is left. The laws and their first numbers: `Temp/living-ground/life.cjs` (branch claude/laughing-tesla-a81b0e). This is the law and nothing
+ * else: warmth, rain, the lie of the ground and its water in, a kind out. The water is found in `water.ts`; `biome.ts` `biomeAt` asks in place of its
+ * table, on a world made with the switch on. Only + - * / and a noise in what decides land, and no draw from a world's own dice.
+ */
+import { snoise } from '../noise';
+import type { World } from '../planet';
+
+/** The one switch. A world keeps what it was made with (`World.grown`), so a helper thread's copy settles as the page's does. OFF: Luke sees a film first. */
+export const GROWN = { on: false as boolean };
+
+/** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `fp`: how fine it is looked at. */
+export type Water = { stream: number; lake: number; sea: number; up: number; fp: number };
+/** A place whose water is not known (its rivers not made yet, or a count of a whole world): its rain alone. */
+const UNKNOWN: Water = { stream: 0, lake: 0, sea: 0, up: 1, fp: 1 };
+
+export const smooth = (a: number, b: number, x: number): number => {
+  const v = (x - a) / (b - a);
+  const t = v <= 0 ? 0 : v >= 1 ? 1 : v;
+  return t * t * (3 - 2 * t);
+};
+/** How well a need is met: 1 between `b` and `c`, none under `a` or over `d`. */
+type Need = readonly [a: number, b: number, c: number, d: number];
+const need = (x: number, n: Need): number => (x <= n[0] || x >= n[3] ? 0 : smooth(n[0], n[1], x) * (1 - smooth(n[2], n[3], x)));
+
+/**
+ * (Moved from the first numbers: grass, wood and reed bear ten degrees more, as these worlds' means run to 50 where the first ground's stayed under 34 and rainforest
+ * came out bare; and reed asks for flatter ground, as this land is gentler than that was.)
+ * The kinds: `heat` in degrees, `wet` 0 to 1 and over (rain and what the ground holds), `soil` how deep it must root, `steep` the slope it can stand on, `height` how much light it takes from the lower ones. */
+export const KINDS: readonly { readonly name: string; readonly heat: Need; readonly wet: Need; readonly soil: Need; readonly steep: number; readonly height: number }[] = [
+  { name: 'CRUST', heat: [-12, -4, 40, 55], wet: [0.1, 0.15, 0.24, 0.4], soil: [-1, 0, 2, 3], steep: 0.03, height: 0.1 },
+  { name: 'MOSS', heat: [-16, -8, 5, 9], wet: [0.12, 0.3, 2, 3], soil: [-1, 0, 2, 3], steep: 0.02, height: 0.2 },
+  { name: 'GRASS', heat: [-2, 5, 40, 52], wet: [0.12, 0.26, 0.6, 1], soil: [0.05, 0.2, 2, 3], steep: 0.016, height: 0.45 },
+  { name: 'NEEDLE WOOD', heat: [-6, -1, 11, 17], wet: [0.24, 0.38, 1, 1.4], soil: [0.02, 0.16, 2, 3], steep: 0.021, height: 0.9 },
+  { name: 'BROADLEAF WOOD', heat: [6, 11, 44, 54], wet: [0.4, 0.58, 1.1, 1.5], soil: [0.2, 0.42, 2, 3], steep: 0.0175, height: 1 },
+  { name: 'REED AND PEAT', heat: [-3, 4, 42, 52], wet: [0.72, 0.98, 3, 4], soil: [0.1, 0.3, 2, 3], steep: 0.003, height: 0.7 },
+];
+/** A place where none lives better than this is bare. */
+const BARE = 0.16;
+/** `biomeAt`'s slope (radii a radian) in the measure the kinds' numbers were found in (heights a step of 2.35e-4 radians; a height is 0.0012 radii). */
+const SLOPE = 2.35e-4 / 0.0012;
+/** `climateAt`'s wetness as the kinds count rain. */
+const RAIN = 1.25;
+/** From here it is hot (degrees): grass is savanna, wood is jungle where it is wet too, bare ground a hot desert. */
+const HOT = 20;
+const JUNGLE_WET = 0.56;
+
+/** The ragged edge between two kinds, a noise of each kind's own: its longest wave (radians), how much finer and how much weaker each next one is, how many, how much the first moves a kind's worth. */
+const RAG = { wave: 0.11, finer: 2.6, weaker: 0.5, waves: 6, much: 0.1 };
+/** The most the waves add up to (what a kind that is behind by more than this can never win back). */
+const RAG_MOST = RAG.much / (1 - RAG.weaker);
+/** (A wave is there while it is four samples long, whole from eight: a finer one would be crumbs. Coming closer adds bends to an edge and moves none.) */
+function ragged(w: World, k: number, x: number, y: number, z: number, fp: number): number {
+  let wave = RAG.wave;
+  let much = RAG.much;
+  let sum = 0;
+  for (let n = 0; n < RAG.waves && wave > 4 * fp; n += 1) {
+    const f = 1 / wave;
+    const there = wave >= 8 * fp ? 1 : wave / (4 * fp) - 1;
+    sum += much * there * snoise(w.hillNoise, x * f + 17.3 * k + 5.1, y * f - 9.7 * k + 2.3, z * f + 4.9 * n);
+    wave /= RAG.finer;
+    much *= RAG.weaker;
+  }
+  return sum;
+}
+
+/** Running water drains its banks as well as wetting them: it makes them this wet and no wetter, enough for a wood and too little for reed. Still water has no such end. */
+const BANK_WET = 0.7;
+
+/** How wet the ground is, and how deep: rain, and water from below where it lies low by a stream or a shore. (The sea waters only where rain falls too: a desert by the sea is a desert.) */
+export function groundOf(rain: number, slope: number, water: Water): { wet: number; soil: number } {
+  const still = Math.max(water.lake, water.sea * smooth(0.1, 0.32, rain));
+  const low = (1 - smooth(0, 0.07, water.up)) * (0.2 + 0.7 * (1 - smooth(0.002, 0.012, slope)));
+  const deep = 0.85 - slope * 46 + 0.25 * Math.max(water.stream, still) * (1 - smooth(0, 0.1, water.up));
+  const soil = deep < 0 ? 0 : deep > 1 ? 1 : deep;
+  const own = Math.min(1, rain) * (0.62 + 0.4 * soil);
+  const banks = Math.max(own, Math.min(BANK_WET, own + low * water.stream));
+  return { wet: Math.min(1.6, Math.max(banks, own + low * still)), soil };
+}
+
+/**
+ * Who lives at a place of a world: `heat` degrees and `rain` 0 to 1 as `climateAt` has them, `slope` as `biomeAt` is handed it. Judged alone, but for
+ * its water: what neighbours do to each other is a later card's. The answer is a kind of ground `biome.ts` has today, by name.
+ */
+export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' {
+  const at = water ?? UNKNOWN;
+  const s = slope * SLOPE;
+  const { wet, soil } = groundOf(rain * RAIN, s, at);
+  let top = BARE;
+  let who = 0;
+  for (let k = 0; k < KINDS.length; k += 1) {
+    const K = KINDS[k];
+    const plain = need(heat, K.heat) * need(wet, K.wet) * need(soil, K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, s)) * (0.55 + 0.45 * K.height);
+    // (The ragged edge is asked for only where it can still decide.)
+    if (plain * (1 + RAG_MOST) <= top) continue;
+    const v = plain * (1 + ragged(w, k, x, y, z, at.fp));
+    if (v > top) {
+      top = v;
+      who = k;
+    }
+  }
+  const hot = heat >= HOT;
+  if (who === 1) return 'TUNDRA';
+  if (who === 2) return hot ? 'SAVANNA' : 'GRASS';
+  if (who === 3) return 'BOREAL';
+  if (who === 4) return hot && wet > JUNGLE_WET ? 'JUNGLE' : 'FOREST';
+  if (who === 5) return 'WETLAND';
+  return hot ? 'HOT_DESERT' : 'COLD_DESERT';
+}

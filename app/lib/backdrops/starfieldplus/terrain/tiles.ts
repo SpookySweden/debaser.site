@@ -14,6 +14,7 @@
  */
 import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
@@ -116,6 +117,9 @@ const FROZEN_STEEP = 80;
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
+
+/** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
+const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -308,8 +312,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
-      if (w.eight && !w.read) {
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, waterAt(w, net, P[0], P[1], P[2], h, fp));
+      if (w.eight && !w.read && !w.grown) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
@@ -356,7 +360,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
           t.slope[k * 3] = 0;
           t.slope[k * 3 + 1] = 0;
           t.slope[k * 3 + 2] = 0;
-        } else if (RO.carve > 0 && BANKS.has(t.biome[k])) {
+        } else if (RO.carve > 0 && banked(w, t.biome[k])) {
           // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
           const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
           if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
@@ -426,7 +430,7 @@ function streams(t: Tile, net: RiverNet): void {
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
       t.slope[k * 3 + 2] = 0;
-    } else if (SO.bank > jitter && BANKS.has(biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+    } else if (SO.bank > jitter && banked(net.world, biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
   }
 }
 

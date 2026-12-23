@@ -20,6 +20,7 @@
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
+import { lives, type Water } from './grown/life';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
@@ -311,9 +312,9 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
  * size of `sample`'s slope times RELIEF), with `jitter` 0 to 1 (the ground-tied dither there; 0.5 for none). Reads the plate
- * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point.
+ * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there.
  */
-export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5): Biome {
+export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null): Biome {
   climateAt(w, x, y, z, h);
   const j = jitter - 0.5;
   const t = CLIMATE[0] + JITTER_HEAT * 2 * j;
@@ -366,6 +367,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (wet < 0.35) return t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT;
   }
 
+  // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
+  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {
