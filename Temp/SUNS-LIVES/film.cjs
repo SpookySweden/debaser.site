@@ -32,8 +32,8 @@ const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
 const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ring', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.58], [14, 0.58]], pitch: -0.95 }, heart: { view: 'within', of: 'ring', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
 /** (A cloud comes up over two seconds of the page's own: in stills of clouds those go by with the pictures, a sixtieth each, and enough of them are drawn.) */
-const SLOW = /^hand|^blasttime/.test(want) && mode === 'stills';
-if (SLOW) { let ticks = 0; const from = performance.now(); performance.now = () => from + (ticks += 1) * 0.004; globalThis.__tick = () => { ticks += 16.7 / 0.004; }; globalThis.__debaserDriveSeen = {}; }
+const SLOW = /^hand|^blasttime|^playring|^playblast/.test(want);
+if (SLOW) { let ticks = 0; const from = performance.now(); performance.now = () => from + (ticks += 1) * 0.004; globalThis.__tick = () => { ticks += (mode === 'stills' ? 16.7 : 1000 / FPS) / 0.004; }; globalThis.__debaserDriveSeen = {}; }
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
   if (VIEWS[want]?.of !== undefined) { // (The galaxy of one of the suns filmed, its minutes counted from its first light.)
@@ -41,7 +41,7 @@ function cast() {
     return { ...VIEWS[want], from: lit + VIEWS[want].from, to: lit + VIEWS[want].to, dot, name: want, sun: -1, born: 0, dies: 0 };
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand', 'handfar', 'handtime'].includes(want) ? 'ring' : want === 'blasttime' || want === 'handblast' ? 'blast' : want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand', 'handfar', 'handtime', 'playring'].includes(want) ? 'ring' : want === 'blasttime' || want === 'playblast' || want === 'handblast' ? 'blast' : want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
@@ -94,6 +94,9 @@ function planOf(c) {
   // The same moment from farther and farther off (HAND=mine, HAND=its, or both as the page has them).
   if (want === 'handfar') return { secs: 8, steps: [[0, d + 44], [8, d + 46]], near: [[0, 1.25], [1, 1.25], [2, 60], [3, 150], [4, 200], [5, 260], [6, 360], [7, 700], [8, 1500]] };
   if (want === 'handtime') return { secs: 8, steps: [[0, d - 2], [1, d - 1], [2, d + 2], [3, d + 5], [4, d + 9], [5, d + 14], [6, d + 25], [7, d + 42], [8, d + 57]], near: [[0, 420], [8, 420]] };
+  // (At his own speed, a step in half a second: the first ten seconds of each, from outside.)
+  if (want === 'playring') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 420], [10, 420]] };
+  if (want === 'playblast') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 1100], [10, 1100]] };
   if (want === 'blasttime') return { secs: 8, steps: [[0, d - 2], [1, d - 1], [2, d + 1.5], [3, d + 3], [4, d + 6], [5, d + 12], [6, d + 20], [7, d + 30], [8, d + 39]], near: [[0, 1100], [8, 1100]] };
   if (want === 'birth') return { secs: 8, steps: [[0, c.born - 11], [4, c.born + 0.2], [8, c.born + 11]], near: [[0, 0.02], [4, 0.0125], [8, 0.0075]] };
   if (want === 'quiet') return { secs: 12, steps: [[0, c.born + 0.5 * (d - swells - c.born)], [12, d - swells - 2]], near: [[0, 0.0052], [6, 0.0036], [12, 0.0026]] };
