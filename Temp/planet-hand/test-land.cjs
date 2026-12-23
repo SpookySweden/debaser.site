@@ -31,6 +31,17 @@ if (part === 'same') {
   is(a.fingerprint() === b.fingerprint(), `the same acts give the same land: ${a.fingerprint()} and ${b.fingerprint()} on ${process.platform}, node ${process.version}`);
   const kept = a.save(); mess(a, 80); a.load(kept); is(a.fingerprint() === b.fingerprint(), 'UNDO gives back the very land that was');
 }
+if (part === 'air') {
+  // The land under other airs: what must happen, happens.
+  const a = { exports: {} }; vm.runInThisContext('(function (module) {' + fs.readFileSync(path.join(__dirname, 'air.js'), 'utf8') + '\n})')(a); const { makeAir, AIRS } = a.exports;
+  const go = (change, steps, L = born()) => { const A = makeAir(AIRS.EARTH); A.settle(1500); A.over(L); change(A, L); A.over(L); const before = L.totals(); L.put = { water: 0, sand: 0, earth: 0 }; for (let k = 0; k < steps; k += 1) { L.step(); if (L.t % 3 === 0) { A.live(L); if (L.t % 15 === 0) A.over(L); } } const t = L.totals(); is(t.water === before.water, 'no drop lost under this air'); let w = 0, g = 0, c = 0; for (let i = 0; i < N * N; i += 1) { w += L.water[i]; g += L.green[i]; c += L.ice[i]; } return { L, A, water: w / 1024, green: g / 65536, ice: c / 1024 }; };
+  const lend = (n) => (A) => { for (const k of ['n2', 'o2', 'co2', 'ch4']) A[k] = Math.round((AIRS[n][k] * AIRS[n].pull) / A.pull); A.sulphur = AIRS[n].sulphur || 0; };
+  const our = go(() => {}, 2500); console.log('     our air: water ' + our.water.toFixed(0) + ', green ' + our.green.toFixed(0) + ', ice ' + our.ice.toFixed(0) + ', here ' + (our.L.base / 16).toFixed(0) + ' C, carbon dioxide ' + our.A.co2);
+  is(Math.abs(our.L.base / 16 - 18) < 4, 'our own air keeps this land mild: ' + (our.L.base / 16).toFixed(1) + ' C'); is(our.A.co2 > 4000 && our.A.co2 < 11000, 'and green and breath keep the carbon dioxide near where it was: ' + our.A.co2);
+  const hot = go(lend('VENUS'), 2500); is(hot.water < our.water / 20 && hot.green < 5, "Venus's air boils the sea away and nothing grows: water " + hot.water.toFixed(0) + ', ' + (hot.L.base / 16).toFixed(0) + ' C');
+  const thin = go(lend('MARS'), 2500); is(thin.water < our.water / 5 && thin.green < 5, "Mars's air leaves no water standing: water " + thin.water.toFixed(0) + ', ice ' + thin.ice.toFixed(0) + ', ' + (thin.L.base / 16).toFixed(0) + ' C');
+  const none = go((A, L) => { A.n2 += A.o2; A.o2 = 0; }, 30); let lit = 0; for (let k = 0; k < 20; k += 1) none.L.act('fire', 100, 100, 10); for (const f of none.L.fire) lit += f; is(lit === 0, 'without oxygen no fire takes: ' + lit);
+}
 if (part.startsWith('laws')) {
   const M = 128, flat = () => { const L = makeLand(M, 1); L.rock.fill(4096); L.crag.fill(256); L.settle(); return L; };
   if (part !== 'laws-water') { const L = flat(); for (let k = 0; k < 60; k += 1) L.act('sand', 64, 64, 10); for (let k = 0; k < 1500; k += 1) L.step(); let most = 0; for (let y = 8; y < 120; y += 1) for (let x = 8; x < 120; x += 1) most = Math.max(most, Math.abs(L.G[y * M + x] - L.G[y * M + x + 1])); is(most <= 350 && most > 200, `a sand heap rests at its own slope: steepest step ${most} (330 allowed, 31 degrees)`); }

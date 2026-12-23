@@ -7,7 +7,7 @@ function makeLand(N, seed) {
   const fx = I(), fy = I(), dW = I(), dS = I(), dE = I(), G = I(), S = I(), warm = I(), green = I();
   const fire = new Uint8Array(n), ash = new Uint8Array(n), fresh = new Uint8Array(n), touched = new Uint8Array(n), crag = new Int32Array(n);
   const steam = new Int32Array(64);
-  const L = { N, n, U, t: 0, sky: 0, base: 18 * 16, wind: 1, steamN: 0, lavaOn: 0, fireOn: 0, met: 0, put: { water: 0, sand: 0, earth: 0 },
+  const L = { N, n, U, t: 0, sky: 0, base: 18 * 16, boil: 1510, burns: 256, feeds: 256, greens: 0, gas: 0, steamN: 0, lavaOn: 0, fireOn: 0, met: 0, put: { water: 0, sand: 0, earth: 0 },
     rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, warm, green, fire, ash, fresh, touched, crag };
   const hash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return h >>> 0; };
   L.hash = hash;
@@ -27,12 +27,13 @@ function makeLand(N, seed) {
   /* ---- the sky gives back what it took, more of it on high ground ---- */
   function skyRain() {
     const all = Math.floor(L.sky / 1200);
+    if (L.base > L.boil + 200) return; // so hot that it stays up there
     const drops = 48, each = Math.floor(all / drops);
     if (each < 1) return;
     for (let k = 0; k < drops; k += 1) {
       let i = hash(L.t, k, 11) % n;
       for (let m = 0; m < 2; m += 1) { const j = hash(L.t, k, 12 + m) % n; if (G[j] > G[i]) i = j; }
-      if (heat(i) < 0) { if (ice[i] > 1400) continue; ice[i] += each; } else { water[i] += each; if (fire[i]) { fire[i] = 0; } }
+      if (heat(i) > L.boil) continue; if (heat(i) < 0) { if (ice[i] > 1400) continue; ice[i] += each; } else { water[i] += each; if (fire[i]) { fire[i] = 0; } }
       L.sky -= each;
     }
   }
@@ -151,7 +152,7 @@ function makeLand(N, seed) {
   const puff = (i) => { if (L.steamN < 64) { steam[L.steamN] = i; L.steamN += 1; } };
   function stiffen(i, k) {
     if (k > lava[i]) k = lava[i];
-    lava[i] -= k; rock[i] += k; G[i] += k; fresh[i] = 255;
+    lava[i] -= k; rock[i] += k; G[i] += k; fresh[i] = 255; L.gas += k;
     const a = Math.min(soil[i], k * 6); soil[i] -= a; rock[i] += a;
     const b = Math.min(sand[i], k * 6); if (b) { sand[i] -= b; glass[i] += b; if (touched[i]) L.met |= MEET.GLASS; }
     if (green[i]) green[i] = 0;
@@ -192,6 +193,7 @@ function makeLand(N, seed) {
     for (let i = 0; i < n; i += 1) {
       const f = fire[i];
       if (f === 0) continue;
+      if (L.burns === 0) { fire[i] = 0; continue; }
       if (water[i] > 100) { fire[i] = 0; if (touched[i]) L.met |= MEET.QUENCH; continue; }
       on = 1;
       green[i] = green[i] > 16 ? green[i] - 16 : 0;
@@ -201,7 +203,7 @@ function makeLand(N, seed) {
       fire[i] = f - 1;
       const x = i % N, r = hash(i, L.t, 21);
       const d = r & 3, j = d === 0 ? (x < N - 1 ? i + 1 : -1) : d === 1 ? (x > 0 ? i - 1 : -1) : d === 2 ? (i < n - N ? i + N : -1) : i - N;
-      if (j >= 0 && fire[j] === 0 && green[j] > 140 && water[j] < 60 && ((r >>> 4) & 1023) < green[j] - damp[j] + 60) fire[j] = 60;
+      if (j >= 0 && fire[j] === 0 && green[j] > 140 && water[j] < 60 && ((r >>> 4) & 1023) * 256 < (green[j] - damp[j] + 60) * L.burns) fire[j] = 60;
     }
     L.fireOn = on;
   }
@@ -222,9 +224,9 @@ function makeLand(N, seed) {
         } else {
           if (ice[i]) { const m = Math.min(ice[i], 1 + (T >> 5)); ice[i] -= m; water[i] += m; if (touched[i] && w > 60 && m > 8) L.met |= MEET.MELT; }
           if (water[i]) {
-            let m = T > 1600 ? 90 : 1 + (hash(i, L.t, 31) % 900 < T ? 1 : 0);
+            let m = T > L.boil ? 90 : 1 + (hash(i, L.t, 31) % 900 < T ? 1 : 0);
             if (m > water[i]) m = water[i];
-            water[i] -= m; L.sky += m; if (T > 1600 && m > 20) { puff(i); if (touched[i]) L.met |= MEET.STEAM; }
+            water[i] -= m; L.sky += m; if (T > L.boil && m > 20) { puff(i); if (touched[i]) L.met |= MEET.STEAM; }
           }
           // Great heat, held: sand to glass, and at last stone to lava.
           if (w > 9200 && sand[i]) { const m = Math.min(sand[i], 60); sand[i] -= m; glass[i] += m; if (touched[i]) L.met |= MEET.GLASS; }
@@ -255,11 +257,13 @@ function makeLand(N, seed) {
     const wet = water[i] > 40 ? 620 : Math.min(1000, (damp[i] * 5) >> 1);
     const mild = T < 160 ? 300 + ((T * 700) / 160 | 0) : T > 480 ? 1000 - (T - 480) * 4 : 1000;
     const room = soil[i] > 200 ? 1000 : soil[i] + sand[i] > 200 ? 480 : ((soil[i] + sand[i]) * 2 + (rock[i] ? 40 : 0));
-    return Math.floor((((wet * mild) / 1000) * room) / 1000) | 0;
+    return Math.min(1000, Math.floor((((((wet * mild) / 1000) * room) / 1000) * L.feeds) / 256)) | 0;
   };
   function grow() {
     for (let y = L.t & 15; y < N; y += 16) {
-      const o = y * N;
+      const o = y * N; let sum = 0;
+      for (let x = 0; x < N; x += 1) sum += green[o + x];
+      L.greens += sum;
       for (let x = 0; x < N; x += 1) {
         const i = o + x;
         if (fresh[i] && (hash(i, L.t, 41) & 15) === 0) fresh[i] -= 1;
@@ -319,7 +323,7 @@ function makeLand(N, seed) {
         if (!take) { if ((hash(i, L.t, 52) & 255) < (full >> 3) && green[i] < 60 && !lava[i] && water[i] < 300) green[i] = 60; } else green[i] = Math.max(0, green[i] - dose(60));
       } else if (what === 'fire') {
         if (!take) {
-          if (green[i] > 60 && !fire[i] && water[i] < 100 && full > 40) { fire[i] = 60; L.fireOn = 1; L.met |= MEET.BURN; }
+          if (L.burns && green[i] > 60 && !fire[i] && water[i] < 100 && full > 40) { fire[i] = 60; L.fireOn = 1; L.met |= MEET.BURN; }
           if (warm[i] < 15000) warm[i] += dose(130);
           if (ice[i]) { const m = Math.min(ice[i], dose(90)); ice[i] -= m; water[i] += m; if (m > 8) L.met |= MEET.MELT; }
           if (water[i] && full > 40) { const m = Math.min(water[i], dose(60)); water[i] -= m; L.sky += m; if ((hash(i, L.t, 53) & 31) === 0) puff(i); L.met |= MEET.STEAM; }
@@ -330,8 +334,8 @@ function makeLand(N, seed) {
 
   /* ---- a memory of the land, for BACK ---- */
   const KEPT = [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, warm, green, fire, ash, fresh, touched];
-  L.save = () => ({ a: KEPT.map((k) => k.slice()), t: L.t, sky: L.sky, lavaOn: L.lavaOn, fireOn: L.fireOn, put: { ...L.put } });
-  L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
+  L.save = () => ({ a: KEPT.map((k) => k.slice()), t: L.t, sky: L.sky, greens: L.greens, gas: L.gas, lavaOn: L.lavaOn, fireOn: L.fireOn, put: { ...L.put } });
+  L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 
   /* ---- what the eye is given: heights in unit sheets, water made calm, one kind a place, shade ---- */
   const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n);

@@ -67,6 +67,36 @@ function makeAir(world) {
   A.breathe = () => { const o = A.part('o2'), c = A.part('co2'), p = A.press() / 1000; return p < 6.3 ? 'NO: BLOOD WOULD BOIL' : c > 7 ? 'NO: TOO MUCH CARBON DIOXIDE' : o < 12 ? 'NO: TOO LITTLE OXYGEN' : o > 50 ? 'NO: SO MUCH OXYGEN IT BURNS THE LUNGS' : c > 0.6 ? 'NOT FOR LONG: STALE AIR' : 'YES'; };
   /** How well green can live on this air, 0 to 1: it eats carbon dioxide, and needs some weight of air. */
   A.feeds = () => { const c = A.share('co2') * 1e6 * Math.min(1, A.press() / 1e5); return A.press() < 700 ? 0 : c < 60 ? 0 : Math.min(1.3, (c - 60) / 300); };
+  /** What the land asks of its air, as whole numbers: the warmth at the sea's height here (between the third and fifth belts), when water boils, how fire and green fare. */
+  A.over = (L) => {
+    const here = (A.warmth[3] + A.warmth[4]) / 2, b = A.boils();
+    L.base = Math.max(-3600, Math.min(16000, Math.round((here - 273.15) * 16)));
+    L.boil = b ? Math.round((b - 273.15) * 16) : 0;
+    L.burns = Math.round(Math.min(2.6, A.fire()) * 256); L.feeds = Math.round(A.feeds() * 256);
+  };
+  /** One small stretch of time: warmth finds its level, green eats carbon dioxide and gives oxygen, volcanoes and soil give it back, ash falls out. */
+  A.live = (L) => {
+    A.round(0.012);
+    // (The whole world is taken to do what this land does. 33 million: what a half green land sums to over a whole turn of its rows.)
+    A.tick = (A.tick || 0) + 1;
+    if (A.tick % 16 === 0) {
+      const eaten = Math.floor(L.greens / 1400000); L.greens = 0;
+      const breath = 8, gas = Math.floor(L.gas / 6000); L.gas -= gas * 6000;
+      const eat = A.co2 > 200 ? Math.min(Math.floor(A.co2 / 40), eaten) : 0;
+      A.co2 += breath + gas * 3 - eat; A.o2 += Math.floor((eat * 8) / 11) - 6; if (A.o2 < 0) A.o2 = 0;
+      A.sulphur += gas; A.sulphur -= Math.ceil(A.sulphur / 260);
+    }
+  };
+  const GAS = ['n2', 'o2', 'co2', 'ch4', 'sulphur', 'capCo2', 'sun'];
+  A.keep = () => ({ g: GAS.map((k) => A[k]), w: Array.from(A.warmth), t: A.tick || 0 });
+  A.bring = (m) => { GAS.forEach((k, i) => { A[k] = m.g[i]; }); A.warmth = Float64Array.from(m.w); A.tick = m.t; };
+  /** The colour of the sky at noon: thin air is near black, ours is blue, thick air pales to orange, ash browns it, methane under a weak sun turns it to haze. */
+  A.colour = () => {
+    const p = A.press() / 1e5, blue = p / (p + 0.9), thick = p / (p + 14), ash = A.sulphur / (A.sulphur + 400), haze = Math.min(0.8, bar(A.ch4) * 6), red = p < 0.12 && p > 0.001 ? 0.4 : 0;
+    let c = [10 + 34 * blue, 9 + 62 * blue, 18 + 118 * blue]; const to = (d, t) => { c = c.map((v, i) => v + (d[i] - v) * t); };
+    to([176, 112, 52], thick * 1.1 > 1 ? 1 : thick * 1.1); to([150, 86, 30], haze); to([84, 66, 58], ash * 0.8); to([92, 58, 40], red);
+    return c.map(Math.round);
+  };
   return A;
 }
 const AIRS = {

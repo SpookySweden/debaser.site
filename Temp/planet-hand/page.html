@@ -14,8 +14,16 @@ button:hover { background: #fff000; color: #000; border-color: #fff000; }
 button[aria-pressed=true] { background: #fff000; color: #000; border-color: #fff000; }
 button:focus-visible { outline: 3px solid #ff00a0; outline-offset: 2px; }
 .pane { position: fixed; background: #1a1525ee; padding: 12px; }
-#hands { left: 16px; top: 16px; width: 250px; display: grid; gap: 6px; }
+#left { left: 16px; top: 16px; width: 270px; }
+#hands, #airs { display: grid; gap: 6px; }
 #hands button { font-size: 26px; min-height: 54px; }
+#which { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+#which button { text-align: center; }
+.gas { display: grid; grid-template-columns: 1fr 50px 50px; gap: 6px; align-items: center; }
+.gas b { font-size: 21px; } .gas i { font-style: normal; color: #e1ff00; font-size: 17px; display: block; }
+#hands .gas button { padding: 0; text-align: center; min-height: 48px; }
+#lent { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #lent button { font-size: 20px !important; min-height: 44px !important; padding: 0 8px; }
+[hidden] { display: none !important; }
 #hands small { float: right; font-size: 18px; line-height: 32px; opacity: .75; }
 #foot { left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; }
 #foot div { display: flex; gap: 6px; align-items: center; }
@@ -28,21 +36,22 @@ button:focus-visible { outline: 3px solid #ff00a0; outline-offset: 2px; }
 #book table { border-collapse: collapse; width: 100%; margin: 10px 0 0; }
 #book td, #book th { padding: 3px 0; text-align: right; font-weight: 600; }
 #book td:first-child, #book th:first-child { text-align: left; }
-#say { position: fixed; left: 290px; right: 420px; top: 16px; text-align: center; font-size: 30px; line-height: 1.25; pointer-events: none; }
+#say { position: fixed; left: 310px; right: 420px; top: 16px; text-align: center; font-size: 30px; line-height: 1.25; pointer-events: none; }
 #say span { background: #1a1525ee; padding: 6px 14px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 @media (max-height: 780px) { #hands button { min-height: 44px; font-size: 23px; } #hands small { line-height: 28px; } #book b { font-size: 56px; } button { min-height: 44px; } }
-@media (max-width: 1250px) { #book { width: 290px; font-size: 17px; } #hands { width: 215px; } #say { left: 240px; right: 320px; font-size: 24px; } #foot { gap: 8px 14px; font-size: 19px; } button { padding: 0 11px; } }
+@media (max-width: 1250px) { #book { width: 290px; font-size: 17px; } #left { width: 235px; } .gas { grid-template-columns: 1fr 40px 40px; } .gas b { font-size: 18px; } #say { left: 240px; right: 320px; font-size: 24px; } #foot { gap: 8px 14px; font-size: 19px; } button { padding: 0 11px; } }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hands" class="pane" role="group" aria-label="What the hand gives"></div>
+<div id="left" class="pane"><div id="which"><button data-side="land">LAND</button><button data-side="air">AIR</button></div><div id="hands" role="group" aria-label="What the hand gives"></div><div id="airs" hidden role="group" aria-label="The air of the whole world"></div></div>
 <div id="say" aria-live="polite"><span>THE RAIN IS CUTTING THE LAND...</span></div>
 <div id="book" class="pane">
   <b id="ms">-</b><span class="flav">MS A PICTURE</span> <span id="rest"></span>
-  <table><thead><tr class="flav"><th>THE BOOK</th><th>POURED</th><th>THERE</th></tr></thead><tbody id="rows"></tbody></table>
+  <table id="skybook" hidden><tbody id="signs"></tbody></table>
+  <div id="landbook"><table><thead><tr class="flav"><th>THE BOOK</th><th>POURED</th><th>THERE</th></tr></thead><tbody id="rows"></tbody></table>
   <div id="ok" style="margin-top:6px"></div>
-  <div id="met" class="flav" style="margin-top:10px"></div>
+  <div id="met" class="flav" style="margin-top:10px"></div></div>
 </div>
 <div id="foot" class="pane">
   <div id="times"><span>TIME</span></div>
@@ -68,27 +77,34 @@ let seed = Number(query.get('seed')) || 3;
 
 /* ---- the land lives in a helper thread, so that the picture never waits for it ---- */
 const WORK = `${CODE}
-let L, keep = [], held = false, sun = [1, 0.45, 0.2];
+let L, A, keep = [], held = false, sun = [1, 0.45, 0.2];
 const SAY = (a) => postMessage(a);
 onmessage = (e) => {
   const m = e.data;
   if (m.kind === 'new') {
-    L = makeLand(${N}, m.seed); growLand(L, m.seed); keep = [];
+    L = makeLand(${N}, m.seed); growLand(L, m.seed); keep = []; A = makeAir(AIRS.EARTH); A.settle(1500, 0.06); A.over(L);
     for (let k = 0; k < m.first; k += 1) L.step();
-    L.met = 0; L.touched.fill(0); L.put = { water: 0, sand: 0, earth: 0 }; L.began = L.totals(); SAY({ kind: 'ready' }); return;
+    L.met = 0; L.touched.fill(0); L.put = { water: 0, sand: 0, earth: 0 }; L.began = L.totals(); L.greens = 0; L.gas = 0; SAY({ kind: 'ready' }); return;
   }
-  if (m.kind === 'back') { const s = keep.pop(); if (s) L.load(s); return; }
+  if (m.kind === 'back') { const s = keep.pop(); if (s) { L.load(s.l); A.bring(s.a); A.over(L); } return; }
   if (m.kind === 'tick') {
     const t0 = performance.now();
-    if (m.down && !held) { keep.push(L.save()); if (keep.length > 12) keep.shift(); }
+    if (m.down && !held) { keep.push({ l: L.save(), a: A.keep() }); if (keep.length > 12) keep.shift(); }
     held = m.down; L.steamN = 0;
     for (const a of m.acts) L.act(a.what, a.x, a.y, a.r, a.take);
+    for (const g of m.gas) {
+      if (g.lend) { const from = AIRS[g.lend]; for (const k of ['n2', 'o2', 'co2', 'ch4']) A[k] = Math.round(from[k] * from.pull / A.pull); A.sulphur = from.sulphur || 0; A.capCo2 = 0; A.sun = 1361; }
+      else if (g.what === 'sun') A.sun = Math.max(100, Math.min(4000, A.sun * (1 + 0.006 * g.by)));
+      else { const least = { n2: 40000, o2: 12000, co2: 60, ch4: 20, sulphur: 12 }[g.what]; A[g.what] = Math.max(0, Math.min(2000000000, Math.round(A[g.what] + g.by * Math.max(least, A[g.what] * 0.025)))); }
+    }
+    if (m.gas.length) A.over(L);
     let done = 0;
-    while (done < m.steps && (done < 2 || performance.now() - t0 < 24)) { L.step(); done += 1; }
+    while (done < m.steps && (done < 2 || performance.now() - t0 < 24)) { L.step(); if (L.t % 3 === 0) { A.live(L); if (L.t % 15 === 0) A.over(L); } done += 1; }
     const t1 = performance.now();
     L.show(m.H, m.W, m.K, m.D, m.F, m.rim, sun);
     const out = { kind: 'land', H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim, met: L.met, steam: L.steam.slice(0, L.steamN), done, asked: m.steps, ms: performance.now() - t0, stepMs: done ? (t1 - t0) / done : 0, undo: keep.length, t: L.t };
     if (m.book) { out.there = L.totals(); out.put = L.put; out.began = L.began; out.sky = L.sky; }
+    if (m.book) out.air = { g: A.keep().g, press: A.press(), here: L.base / 16, belts: Array.from(A.warmth), boil: A.boils(), breathe: A.breathe(), burns: L.burns, feeds: L.feeds, colour: A.colour(), sun: A.sun };
     if (m.print) out.print = L.fingerprint();
     postMessage(out, [m.H.buffer, m.W.buffer, m.K.buffer, m.D.buffer, m.F.buffer, m.rim.buffer]);
   }
@@ -100,9 +116,9 @@ const sheetOf = () => ({ H: new Float32Array(N * N), W: new Float32Array(N * N),
 let spare = sheetOf(), shown = sheetOf(), ready = false, waiting = false;
 
 const eye = makeEye(N), canvas = $('c'), pen = canvas.getContext('2d', { alpha: false });
-const S = { hand: 'rain', time: 'run', r: 12, take: false, down: false, mouse: null, acts: [], owe: 0, last: 0, met: 0, spots: [], bits: [], fps: [], land: 0, draw: 0, dot: Number(query.get('dot')) || 4, book: 0, side: null };
+const S = { hand: 'rain', time: 'run', r: 12, take: false, down: false, mouse: null, acts: [], owe: 0, last: 0, met: 0, spots: [], bits: [], fps: [], land: 0, draw: 0, dot: Number(query.get('dot')) || 4, book: 0, right: false };
 window.HAND = { S, eye, shown: () => shown, TOLD };
-const GROUND = eye.pack(12, 9, 18);
+let GROUND = eye.pack(12, 9, 18); const back = [12, 9, 18]; let sky = back.slice();
 function size() { const w = Math.ceil(innerWidth / S.dot), h = Math.ceil(innerHeight / S.dot); canvas.width = w; canvas.height = h; eye.size(w, h); }
 addEventListener('resize', size); size();
 
@@ -114,6 +130,35 @@ const press = () => {
   for (const b of $('times').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === S.time));
   $('give').setAttribute('aria-pressed', String(S.take)); $('wide').textContent = S.r;
 };
+/* ---- the air's own side: gases for the whole world ---- */
+const GASES = [['co2', 'CARBON DIOXIDE'], ['o2', 'OXYGEN'], ['n2', 'NITROGEN'], ['ch4', 'METHANE'], ['sulphur', 'VOLCANO ASH'], ['sun', 'SUNLIGHT']];
+S.side = 'land'; S.gas = []; S.push = null;
+const side = (w) => { S.side = w; for (const b of $('which').children) b.setAttribute('aria-pressed', String(b.dataset.side === w)); $('hands').hidden = w !== 'land'; $('airs').hidden = w !== 'air'; $('landbook').hidden = w !== 'land'; $('skybook').hidden = w !== 'air'; };
+for (const b of $('which').children) b.onclick = () => side(b.dataset.side);
+const amounts = {};
+for (const [id, word] of GASES) {
+  const r = document.createElement('div'); r.className = 'gas'; const l = document.createElement('div'); l.innerHTML = '<b>' + word + '</b><i></i>'; amounts[id] = l.lastChild; r.append(l);
+  for (const by of [-1, 1]) { const b = document.createElement('button'); b.textContent = by < 0 ? '-' : '+'; b.setAttribute('aria-label', (by < 0 ? 'Less ' : 'More ') + word.toLowerCase()); b.onpointerdown = () => { S.push = { what: id, by }; }; b.onclick = (e) => { if (e.detail === 0) for (let k = 0; k < 8; k += 1) S.gas.push({ what: id, by }); }; r.append(b); }
+  $('airs').append(r);
+}
+addEventListener('pointerup', () => { S.push = null; }); addEventListener('blur', () => { S.push = null; });
+{ const l = document.createElement('div'); l.id = 'lent'; for (const [id, word] of [['EARTH', 'OUR AIR'], ['MARS', "MARS'S"], ['VENUS', "VENUS'S"], ['TITAN', "TITAN'S"]]) { const b = document.createElement('button'); b.textContent = word; b.onclick = () => { S.gas.push({ lend: id }); say(id === 'EARTH' ? 'OUR OWN AIR IS BACK' : 'THE AIR OF ' + id + ', OVER THIS LAND', 4200); }; l.append(b); } $('airs').append(l); }
+const SIGNS = ['PRESSURE', 'WARMTH HERE', 'EQUATOR', 'POLE', 'WATER BOILS', 'FIRE', 'GREEN', 'BREATHE IT'].map((w) => { const r = $('signs').insertRow(); r.insertCell().textContent = w; return r.insertCell(); });
+const cent = (k) => Math.round(k - 273.15) + ' C';
+let was = '';
+function air(a) {
+  const [n2, o2, co2, ch4, sulphur, cap, sun] = a.g, kilo = (g) => { const v = g / 1000; return (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 1 ? v.toFixed(1) : v.toFixed(2)) + ' KG'; };
+  amounts.n2.textContent = kilo(n2); amounts.o2.textContent = kilo(o2); amounts.co2.textContent = kilo(co2); amounts.ch4.textContent = kilo(ch4); amounts.sulphur.textContent = kilo(sulphur); amounts.sun.textContent = Math.round(sun / 13.61) + ' OF 100';
+  const p = a.press / 101325, fire = a.burns === 0 ? 'NEVER' : a.burns < 150 ? 'HARDLY' : a.burns < 400 ? 'AS HERE' : 'FIERCE', green = a.feeds === 0 ? 'STARVES' : a.feeds < 180 ? 'HUNGRY' : 'FED';
+  const boil = a.boil ? cent(a.boil) : 'AT ONCE';
+  [(p >= 10 ? Math.round(p) : p >= 0.1 ? p.toFixed(1) : p.toFixed(3)) + ' OF OURS', Math.round(a.here) + ' C', cent(a.belts[0]), cent(a.belts[5]), boil, fire, green, a.breathe].forEach((v, i) => { SIGNS[i].textContent = v; });
+  sky = a.colour;
+  const now = !a.boil ? 'thin' : a.here > a.boil - 273 ? 'boils' : a.belts[0] < 262 ? 'ice' : a.burns === 0 ? 'nofire' : a.burns > 420 ? 'fierce' : a.feeds === 0 ? 'starve' : 'fair';
+  const words = { thin: 'THE AIR IS SO THIN THAT WATER CANNOT STAY WATER', boils: 'SO HOT THAT THE SEA BOILS AWAY INTO THE SKY', ice: 'ICE FROM POLE TO POLE: IT THROWS THE LIGHT BACK, AND STAYS', nofire: 'TOO LITTLE OXYGEN: NOTHING CAN BURN', fierce: 'SO MUCH OXYGEN THAT EVEN WET GREEN BURNS', starve: 'NO CARBON DIOXIDE: THE GREEN STARVES', fair: 'A MILD WORLD AGAIN' };
+  if (was && now !== was) say(words[now], 6500);
+  was = now; S.air = now;
+}
+side('land');
 HANDS.forEach(([id, word], i) => { const b = document.createElement('button'); b.dataset.id = id; b.innerHTML = `${word}<small>${i + 1}</small>`; b.onclick = () => { S.hand = id; press(); }; $('hands').append(b); });
 TIMES.forEach(([id, word]) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = word; b.onclick = () => { S.time = id; press(); }; $('times').append(b); });
 const wider = (by) => { S.r = Math.max(2, Math.min(48, S.r + by)); press(); };
@@ -127,7 +172,8 @@ $('tl').onclick = () => turn(Math.PI / 4); $('zi').onclick = () => nearer(0.82);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = '12345678'.indexOf(k);
-  if (i >= 0) S.hand = HANDS[i][0];
+  if (i >= 0) { S.hand = HANDS[i][0]; side('land'); }
+  else if (k === 'a') side(S.side === 'land' ? 'air' : 'land');
   else if (k === ' ') { if (S.time === 'stop') S.time = S.wasTime || 'run'; else { S.wasTime = S.time; S.time = 'stop'; } }
   else if (k === 'z') $('back').click(); else if (k === 't') S.take = !S.take;
   else if (k === 'arrowleft') turn(-0.26); else if (k === 'arrowright') turn(0.26); else if (k === 'arrowup') nearer(0.9); else if (k === 'arrowdown') nearer(1.1);
@@ -136,7 +182,7 @@ addEventListener('keydown', (e) => {
 });
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); wider(e.deltaY < 0 ? 2 : -2); }, { passive: false });
 const move = (e) => { S.mouse = [e.clientX / S.dot, e.clientY / S.dot]; };
-canvas.addEventListener('pointerdown', (e) => { move(e); canvas.setPointerCapture(e.pointerId); if (e.button === 1) { S.drag = [e.clientX, eye.turn]; e.preventDefault(); return; } S.down = true; S.side = e.button === 2; S.spot = null; });
+canvas.addEventListener('pointerdown', (e) => { move(e); canvas.setPointerCapture(e.pointerId); if (e.button === 1) { S.drag = [e.clientX, eye.turn]; e.preventDefault(); return; } S.down = true; S.right = e.button === 2; S.spot = null; });
 canvas.addEventListener('pointermove', (e) => { move(e); if (S.drag) { eye.turn = S.drag[1] + (e.clientX - S.drag[0]) / 260; S.turnTo = undefined; } });
 const up = () => { S.down = false; S.drag = null; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -178,7 +224,7 @@ worker.onmessage = (e) => {
   for (let k = 0; k < m.steam.length && S.bits.length < 1400; k += 2) { const i = m.steam[k], x = i % N, y = (i / N) | 0; S.bits.push({ x, y, z: eye.topAt(shown, x, y), v: 0.24 + Math.random() * 0.2, col: PALE, long: 1, fat: 2, life: 50, wander: true }); }
   const now = m.met & ~S.met;
   if (now) { S.met |= now; const t = TOLD.find((q) => now & q[0]); if (t) say(t[1], 6500); }
-  if (m.there) book(m);
+  if (m.there) { book(m); air(m.air); }
 };
 const rows = ['water', 'sand', 'earth'].map((id) => { const r = $('rows').insertRow(); r.insertCell().textContent = { water: 'WATER', sand: 'SAND', earth: 'ROCK' }[id]; return { id, a: r.insertCell(), b: r.insertCell() }; });
 const count = (v) => Math.round(v / 1024).toLocaleString('en-GB');
@@ -197,15 +243,17 @@ function picture(now) {
   if (S.turnTo !== undefined) { eye.turn += (S.turnTo - eye.turn) * Math.min(1, gap / 130); if (Math.abs(S.turnTo - eye.turn) < 0.002) { eye.turn = S.turnTo; S.turnTo = undefined; } }
   const t0 = performance.now();
   if (ready || S.fresh) {
-    // The light stays put while one walks round the land.
+    // The sky takes its colour slowly.
+    for (let c = 0; c < 3; c += 1) back[c] += (sky[c] * 0.55 - back[c]) * Math.min(1, gap / 700);
+    GROUND = eye.pack(...back);
     eye.draw(shown, GROUND);
     const at = S.mouse ? eye.pick(shown, S.mouse[0], S.mouse[1]) : -1;
     if (at >= 0) {
       const x = at % N, y = (at / N) | 0;
       if (S.down && ready) {
         const from = S.spot || [x, y], far = Math.hypot(x - from[0], y - from[1]), parts = Math.min(6, 1 + Math.floor(far / Math.max(2, S.r * 0.7)));
-        for (let p = 1; p <= parts; p += 1) S.acts.push({ what: S.hand, x: Math.round(from[0] + ((x - from[0]) * p) / parts), y: Math.round(from[1] + ((y - from[1]) * p) / parts), r: S.r, take: S.take !== !!S.side });
-        S.spot = [x, y]; if (S.take === !!S.side) shed(x, y);
+        for (let p = 1; p <= parts; p += 1) S.acts.push({ what: S.hand, x: Math.round(from[0] + ((x - from[0]) * p) / parts), y: Math.round(from[1] + ((y - from[1]) * p) / parts), r: S.r, take: S.take !== !!S.right });
+        S.spot = [x, y]; if (S.take === !!S.right) shed(x, y);
       }
       eye.ring(shown, x, y, S.r);
     }
@@ -219,8 +267,8 @@ function picture(now) {
     const steps = Math.floor(S.owe); S.owe -= steps; waiting = true;
     // The hand gives as much in a second on a slow machine as on a quick one.
     S.book += 1;
-    const keep = S.acts.slice(-8); S.acts = [];
-    worker.postMessage({ kind: 'tick', steps, down: S.down, acts: keep, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.F.buffer, spare.rim.buffer]);
+    const keep = S.acts.slice(-8); S.acts = []; if (S.push) S.gas.push({ ...S.push }); const gas = S.gas; S.gas = [];
+    worker.postMessage({ kind: 'tick', steps, down: S.down || gas.length > 0, acts: keep, gas, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.F.buffer, spare.rim.buffer]);
   }
   if ((S.tick = (S.tick || 0) + 1) % 20 === 0) {
     const mean = S.fps.reduce((a, b) => a + b, 0) / S.fps.length;

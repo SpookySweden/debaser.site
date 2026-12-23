@@ -11,7 +11,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"; git push -q 2>&1 | gre
 T="node Temp/planet-hand/test-land.cjs"; J=()
 for j in "$@"; do case $j in
   laws) J+=("$T totals" "$T same" "$T laws" "$T time" "! $T totals --plant leak" "! $T same --plant dice" "! $T laws --plant slack");;
-  time) J+=("$T time");; ages) J+=("$T old");;
+  time) J+=("$T time");; ages) J+=("$T old" "$T air");;
   air) J+=("node Temp/planet-hand/test-air.cjs" "! node Temp/planet-hand/test-air.cjs --plant noblanket");;
   *) J+=("node Temp/planet-hand/stills.cjs $j");; esac; done
 O=$(node scripts/fleet.cjs "ph-$tag" --minutes 6 --keep Temp/shots-planet-hand -- "${J[@]}" 2>&1 | grep -v warning)
