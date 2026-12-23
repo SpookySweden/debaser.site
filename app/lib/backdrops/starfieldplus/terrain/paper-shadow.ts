@@ -1,0 +1,155 @@
+/**
+ * PAPER LAND's long shadows (Luke, 2026-12-23: "i like long shadows"; docs/lanes/paper-land/FEEDBACK.md): each sheet throws its own outline on the sheets
+ * below, from the sun that is really there: short at noon, long at evening, over several sheets, none once it has set.
+ *
+ * What is kept is not a shadow but HOW HIGH THE SHADOW STANDS over each place (`Tile.cast`, a height at every sample of a tile): the most, over all the
+ * ground toward the sun, of that ground's height less what the sun's ray has come down by on its way here. A sheet lying lower than that is in the
+ * shade. The field runs on without a break, whatever the ground does, so it is read between its samples as the heights are; and it knows nothing of the
+ * camera or of the step between sheets, so a shadow stays on the ground as the view moves and as sheets split.
+ *
+ * It is worked out a few tiles a picture, the coarsest first, and again when the sun has gone a little way. A tile without one yet has its parent's.
+ */
+import { DISSOLVE, FA, TILE, faceOf, facePoint, footprintAt, type Tile, type WorldTiles } from './tiles';
+import { RELIEF } from './planet';
+
+const STEPS = TILE - 1;
+/** How tall the land stands for its shadows, times its true height: the same from every height, so a shadow never grows or shrinks as the camera moves. */
+const TALL = 24;
+/** The lowest sun a shadow is thrown by (the sine of its height): lower, the shadows go no longer, and fade (`shadeBy`). */
+const LOWEST = 0.06;
+/** The steps toward the sun, each longer than the last by this much, and the tallest rise looked for (heights). */
+const LONGER = 1.42;
+const RISE = 0.9;
+/** The sun gone this far (radians) since a tile's shadows were worked out, they are worked out again. */
+const SUN_WENT = 0.004;
+/** The most of a picture spent on them (milliseconds). */
+export const CAST_MS = 0.6;
+const NONE = -1e6;
+
+/** How strong the shadows are with the sun this high (0 to 1): going out as it sets. */
+export const shadeBy = (mu: number): number => (mu <= 0.005 ? 0 : mu >= 0.07 ? 1 : (mu - 0.005) / 0.065);
+/** How far a sunray comes down over a radian of ground (heights), the sun this high. */
+export const fallOf = (mu: number): number => {
+  const m = mu < LOWEST ? LOWEST : mu;
+  return m / (Math.sqrt(Math.max(1e-4, 1 - m * m)) * RELIEF * TALL);
+};
+
+/** The height at a place of a face, off the finest tile there down to `level` that is baked. */
+function heightIn(wt: WorldTiles, near: Tile, face: number, a: number, b: number, level: number): number {
+  let t = near;
+  if (t.face !== face || t.level > level || a < t.a0 || a > t.a0 + t.side || b < t.b0 || b > t.b0 + t.side) t = wt.roots[face];
+  while (t.level < level) {
+    const half = t.side / 2;
+    const child = t.children[(a >= t.a0 + half ? 1 : 0) + (b >= t.b0 + half ? 2 : 0)];
+    if (child === null || child.asked) break;
+    t = child;
+  }
+  LAST.tile = t;
+  const u = ((a - t.a0) / t.side) * STEPS;
+  const v = ((b - t.b0) / t.side) * STEPS;
+  const i = u >= STEPS ? STEPS - 1 : u | 0;
+  const j = v >= STEPS ? STEPS - 1 : v | 0;
+  const x = u - i;
+  const y = v - j;
+  const k = j * TILE + i;
+  const H = t.height;
+  return (H[k] * (1 - x) + H[k + 1] * x) * (1 - y) + (H[k + TILE] * (1 - x) + H[k + TILE + 1] * x) * y;
+}
+const LAST: { tile: Tile | null } = { tile: null };
+const P = new Float64Array(3);
+
+/** One tile's shadows from the sun at (sx, sy, sz) of the planet's frame. */
+export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: number): void {
+  const out = t.cast ?? new Float32Array(TILE * TILE);
+  let rough = false;
+  LAST.tile = t;
+  for (let j = 0; j < TILE; j += 1) {
+    for (let i = 0; i < TILE; i += 1) {
+      const a = t.a0 + (i / STEPS) * t.side;
+      const b = t.b0 + (j / STEPS) * t.side;
+      facePoint(t.face, a, b, P);
+      const x = P[0];
+      const y = P[1];
+      const z = P[2];
+      const mu = x * sx + y * sy + z * sz;
+      const k = j * TILE + i;
+      if (mu < -0.02) {
+        out[k] = NONE;
+        continue;
+      }
+      const flat = 1 / Math.sqrt(Math.max(1e-6, 1 - mu * mu));
+      const tx = (sx - mu * x) * flat;
+      const ty = (sy - mu * y) * flat;
+      const tz = (sz - mu * z) * flat;
+      const fall = fallOf(mu);
+      const fp = footprintAt(t.level, a, b);
+      const far = RISE / fall;
+      let most = NONE;
+      for (let d = fp * 0.7; ; d *= LONGER) {
+        if (d > far) break;
+        const px = x + tx * d;
+        const py = y + ty * d;
+        const pz = z + tz * d;
+        faceOf(px, py, pz);
+        // (Farther off, coarser ground: a step passes over nothing of it.)
+        const level = t.level - Math.max(0, 30 - Math.clz32((d * 0.6) / fp));
+        const want = level < 0 ? 0 : level;
+        const h = heightIn(wt, LAST.tile as Tile, FA[0], FA[1], FA[2], want);
+        if ((LAST.tile as Tile).level < want) rough = true;
+        const s = (h < 0 ? 0 : h) - d * fall;
+        if (s > most) most = s;
+      }
+      out[k] = most;
+    }
+  }
+  t.cast = out;
+  t.castSun = [sx, sy, sz];
+  t.castRough = rough;
+}
+
+const stale = (t: Tile, sx: number, sy: number, sz: number, clock: number): number => {
+  const s = t.castSun;
+  if (t.cast === null || s === null) return 2;
+  const went = Math.abs(s[0] - sx) + Math.abs(s[1] - sy) + Math.abs(s[2] - sz);
+  return went > SUN_WENT ? 1 : t.castRough && clock - t.castAt > 0.7 ? 1 : 0;
+};
+
+const QUEUE: Tile[] = [];
+/** The tiles in view (and their parents) that want their shadows worked out, as many as `ms` allows: those with none first, the coarsest of them first. */
+export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number): void {
+  QUEUE.length = 0;
+  for (const t of seen) if (stale(t, sx, sy, sz, clock) > 0) QUEUE.push(t);
+  if (QUEUE.length === 0) return;
+  QUEUE.sort((p, q) => (p.cast === null ? 0 : 1) - (q.cast === null ? 0 : 1) || p.level - q.level || p.castAt - q.castAt);
+  const from = now();
+  for (const t of QUEUE) {
+    const first = t.cast === null;
+    castTile(wt, t, sx, sy, sz);
+    if (first) t.castBorn = clock;
+    t.castAt = clock;
+    if (now() - from >= ms) break;
+  }
+  QUEUE.length = 0;
+}
+
+const read = (F: Float32Array, k: number, x: number, y: number): number => (F[k] * (1 - x) + F[k + 1] * x) * (1 - y) + (F[k + TILE] * (1 - x) + F[k + TILE + 1] * x) * y;
+function castIn(t: Tile, a: number, b: number): number {
+  const F = t.cast;
+  if (F === null) return NONE;
+  let u = ((a - t.a0) / t.side) * STEPS;
+  let v = ((b - t.b0) / t.side) * STEPS;
+  u = u < 0 ? 0 : u > STEPS ? STEPS : u;
+  v = v < 0 ? 0 : v > STEPS ? STEPS : v;
+  const i = u >= STEPS ? STEPS - 1 : u | 0;
+  const j = v >= STEPS ? STEPS - 1 : v | 0;
+  return read(F, j * TILE + i, u - i, v - j);
+}
+/** How high the shadow stands at a place (heights), a tile's own coming in over its parent's as its ground does (`own`). */
+export function castAt(t: Tile, a: number, b: number, own: number, clock: number): number {
+  const p = t.parent;
+  if (p === null) return castIn(t, a, b);
+  const k = t.cast === null ? 0 : Math.min(own, (clock - t.castBorn) / DISSOLVE);
+  if (k >= 1 || p.cast === null) return castIn(t, a, b);
+  const under = castIn(p, a, b);
+  return k <= 0 ? under : under + (castIn(t, a, b) - under) * k;
+}

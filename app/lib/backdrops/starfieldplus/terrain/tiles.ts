@@ -60,6 +60,12 @@ export type Tile = {
   kinds: Uint8Array | null;
   /** PAPER LAND: its parent's heights at its own samples (paper.ts `overOf`; null until they are asked for). */
   over: Float32Array | null;
+  /** ...and how high the shadow of the land toward the sun stands at each sample (paper-shadow.ts), the sun it was worked out for, whether some of that land was not there in full yet, when it was first worked out and last. */
+  cast: Float32Array | null;
+  castSun: number[] | null;
+  castRough: boolean;
+  castBorn: number;
+  castAt: number;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -179,6 +185,11 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biomeSlope: new Float32Array(n),
     kinds: null,
     over: null,
+    cast: null,
+    castSun: null,
+    castRough: false,
+    castBorn: 0,
+    castAt: 0,
     parent,
     children: [null, null, null, null],
     born: -Infinity,
@@ -370,6 +381,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   if (fine) streams(t, net);
   t.kinds = null;
   t.over = null;
+  t.castSun = null;
   t.born = clock;
   t.asked = false;
 }

@@ -2361,7 +2361,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
       // T4b: valley fog, in the haze share.
       // (Only close in, over land, on a tile with FOG_UP levels above it to read the surroundings from.)
-      if (fogOn && fp < 2 * FOG_FP && SEA_OF[biome] === 0 && t.level >= FOG_UP) {
+      if (fogOn && !cut && fp < 2 * FOG_FP && SEA_OF[biome] === 0 && t.level >= FOG_UP) {
         let c = t;
         for (let n = 0; n < FOG_UP && c.parent !== null; n += 1) c = c.parent;
         const deep = readTile(c, c.height, a, b) - (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11);
@@ -4008,8 +4008,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     },
   };
   if (paper !== null) {
+    if (!warming) paperAhead(paper, wt, frame, warming ? 0 : (now.bakeMs ?? 1), now.now ?? now0);
     paperHeights(paper);
-    if (!warming) paperAhead(paper, wt, frame);
   }
   for (let bj = 0; bj < GH - 1; bj += 1) {
     blockRow(bj);
