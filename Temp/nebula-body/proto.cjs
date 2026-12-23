@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -265,6 +265,8 @@ if (parts.includes('one')) edit('nebula/live.ts', [
   ['      const side = sideFor(c.cells);\n      const { made }', '      const side = wantsSide(c);\n      const { made }'],
   ['    thread.hush(held.flies);\n', ''],
 ]);
+// The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
+if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
 if (parts.includes('noleft')) edit('nebula/live.ts', [['const OUTER = 0.98;', 'const OUTER = Infinity;']]);
