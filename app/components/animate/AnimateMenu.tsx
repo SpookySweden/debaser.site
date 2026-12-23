@@ -48,7 +48,7 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'file.projects': ['Opens your projects: start, open or delete one.', 'Projects are kept in this browser.'],
   'file.server': ["Shows this project's versions on the server, keeps one for good, and opens your other server projects.", 'Signed in, ANIMATE keeps your work on the server as you go; the browser copy stays too.'],
   'file.save': ['Saves this project to a file where you choose.', 'A star by its name means the file is behind your latest work.'],
-  'file.open': ['Opens a project file from your computer.', 'For work saved to a file before.'],
+  'file.open': ['Opens a project file, or an Aseprite file (.aseprite, .ase), from your computer.', 'For work saved to a file before. It opens as a project of its own.'],
   'picture.import': ['Brings a picture from your computer onto the sheet.', 'For tracing over, or using as part of a drawing.'],
   'export.panel': ['Opens or closes export: a GIF, picture frames or a video.', 'For taking the animation out of the studio.'],
   'time.menu': ['Opens the timeline menu: drawings, holds, range, onion and sound.', 'Everything to do with frames is in it.'],

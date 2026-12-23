@@ -57,6 +57,22 @@ function SizeField({ label, value, min, max, onChange }: { label: string; value:
   );
 }
 
+/** What the Aseprite file just opened held that ANIMATE can't. */
+function OpenedNotes() {
+  const notes = useStudio((state) => state.openedNotes);
+  if (notes.length === 0) return null;
+  return (
+    <div className="mb-2 flex flex-col gap-1 text-title" data-animate-opened>
+      <p>OPENED, BUT:</p>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * PIXEL MODE on a big drawing (SPEC-pixel-mode.md, "The pixel switch on a big drawing"): from 513 to 2048 on the long side it asks once,
  * MAKE A PIXEL COPY (half, quarter, eighth, hard-edged) or KEEP THIS SIZE; over 2048 only the copy.
@@ -68,6 +84,7 @@ function PixelModePanel() {
   const close = () => useStudio.setState({ panel: 'none' });
   return (
     <AnimatePanelFrame title="PIXEL MODE">
+      <OpenedNotes />
       <div className="flex flex-col gap-2" data-animate-pixel-mode>
         <p>
           THIS DRAWING IS BIG FOR PIXEL ART ({width} x {height}).
@@ -230,5 +247,11 @@ export default function AnimatePanels() {
   if (panel === 'server') return <AnimateServerPanel />;
   if (panel === 'replace') return <AnimateReplacePanel />;
   if (panel === 'hue') return <AnimateHuePanel />;
+  if (panel === 'opened')
+    return (
+      <AnimatePanelFrame title="OPENED" wide>
+        <OpenedNotes />
+      </AnimatePanelFrame>
+    );
   return null;
 }

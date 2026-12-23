@@ -262,6 +262,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the suite). Deckstrings vendored (`app/lib/cardbot/vendor/deckstrings/`). Checks `Temp/check-cardbot-{deck,setup}.cjs`.
   The phone shows its desktop-only card until `/m/cardbot`. Next: push 4, storing finished matches (card_matches) and
   HISTORY, after Luke's typed OK.
+- PIXEL TOOLS (2026-12-23, branch `claude/pixel-tools`, live only once merged to `main`): in a pixel project OUTLINE Shift+P,
+  REPLACE COLOUR Shift+C, HUE, LIGHTNESS Ctrl+U, and OPEN A FILE also opens `.aseprite` / `.ase` as a new project. Checks
+  `Temp/check-animate-pixel.cjs`, `Temp/check-animate-aseprite.cjs`, drive `--only pixeltools`.
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
   [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
   ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
