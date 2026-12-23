@@ -1113,7 +1113,7 @@ export default function WebStream() {
           >
             {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
           </button>
-          <button type="button" hidden={!optionKeyShown('media-view')} onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle{...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
+          <button type="button" hidden={!optionKeyShown('media-view')} onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
             {`[ VIEW: ${viewLabel(view)} ]`}
           </button>
           {folds.has('media-options') && (view === 'grid' || view === 'shelves') && oneKind ? (
@@ -1121,7 +1121,7 @@ export default function WebStream() {
               {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
             </button>
           ) : null}
-          <button type="button" hidden={!optionKeyShown('media-order')} onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggledata-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
+          <button type="button" hidden={!optionKeyShown('media-order')} onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
             {`[ ORDER: ${orderLabel(boxSort)} ]`}
           </button>
         </div>
