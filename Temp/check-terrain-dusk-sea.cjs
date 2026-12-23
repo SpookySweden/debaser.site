@@ -19,7 +19,7 @@ const [S, N, G] = ['seaglass.ts', 'nightlight.ts', 'globe.ts'];
 /** The sea as it was: what "old" means. */
 const OLD = '163c7a95';
 const PLANTS = [
-  { n: 1, red: 'MIRROR', what: 'waves darker than any sky', at: [[G, ': 0.5 + 0.5 * leanAt(', ': 0.5 + 1.6 * leanAt(']] },
+  { n: 1, red: 'MIRROR', what: 'waves darker than any sky', at: [[G, '? 0.5 + 0.5 * leanAt(', '? 0.5 + 1.6 * leanAt(']] },
   { n: 2, red: 'STEP', what: 'a wave leans five times as far', at: [[S, 'export const LEAN = 0.05;', 'export const LEAN = 0.25;'], [S, 'const STEP = 1.075;', 'const STEP = 1.2;']] },
   { n: 3, red: 'SOFT', what: 'its light in a few flat bands', at: [[S, 'const STEP = 1.075;', 'const STEP = 1.6;'], [S, '+ (d + 0.5) / 16)', '+ 0.5)']] },
   { n: 4, red: 'MOVES', what: 'waves that stand', at: [[S, 'const WAVE_PACE = 1.3;', 'const WAVE_PACE = 0;']] },
@@ -219,7 +219,7 @@ if (process.argv.includes('--plants')) {
     }
     const near = (deg) => { const x = Math.round(W / 2 + Math.tan((deg * Math.PI) / 180) * Math.max(W, H) * 0.55); let n = 0; for (let d = -45; d <= 45; d += 1) n += cols[x + d] ?? 0; return n; };
     const [a, b, all] = [near(-24), near(24), cols.reduce((m, c) => m + c, 0)];
-    claim('PATH', a > 40 && b > 25 && a + b > 0.95 * all, `${a} glints under the one sun and ${b} under the other, ${all - a - b} anywhere else`);
+    claim('PATH', a > 200 && b > 120 && a + b > 0.95 * all, `${a} glints under the one sun and ${b} under the other, ${all - a - b} anywhere else`);
   }
   if (wants('DAY')) {
     const said = []; let bad = 0;
