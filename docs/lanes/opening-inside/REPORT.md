@@ -22,7 +22,7 @@ The corner says `NO GALAXY HERE YET · ONE LIGHTS AT 15:20` until it lights (02:
 4. The nearest area is the largest and brightest, but the view looks at the galaxy, so the nearest is often to one side.
 
 ## The claims, and the fault each was seen red with
-`Temp/check-omega-opening-inside.cjs`, CLAIMS_LINE
+`Temp/check-omega-opening-inside.cjs`, 56 of 56 hold; 21 of 21 planted faults seen red, both from a fresh clone of the pushed branch.
 | | Claim | Faults seen red |
 |---|---|---|
 | 1 | Untouched (put out by the hole, by the hour or by the turn): inside, in the galaxy the rule names. A roll, key or press since, or a tab asleep over the turn: the map | mark not cleared by a key; by a press; the last to light instead of the first; a sleeping tab taken in; only those a hole put out; DETAIL changed after the pick; the place lost with the DETAIL |
@@ -39,16 +39,20 @@ The corner says `NO GALAXY HERE YET · ONE LIGHTS AT 15:20` until it lights (02:
 Claim 3 first failed four times because of how I measured it (whole pictures of crossing streaks). Worked out exactly, every streak went outward, so it is now followed streak by streak. Claim 4 first passed in one universe and failed in three of six; the picture was mended, not the limit.
 
 ## The other proofs
-PROOFS
+- **`npm run verify`** passes (switch off).
+- **The map, cell for cell as `main`:** 8 scenes, 215 pictures, through the crunch, the turn and the opening (`Temp/OPENING-INSIDE/same-map.cjs`). With the switch ON the 7 for people on the map by their own hand are the same too.
+- **STARFIELDPLUS:** `same-sky.cjs`, 1604 pictures in 27 scenes, all the same.
+- **Changed checks:** 143 of 146. The three that fail (`check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand`) fail with the same message on `main` (347ba053).
+- **The laws:** `check-omega-laws.cjs` (switch off): 726 cells, 710 hold, 16 red and known already, none not as its list says.
 
 **A build with the switch ON** (`npm run build`, `next start`): builds, starts, and from a real stay the rush and the colours are there, no page errors (`Temp/OPENING-INSIDE/built.cjs`).
 
 **The fresh review** found two must-fix faults, both mended: DETAIL changed between 56:24 and the turn left you in the wrong galaxy, and two planted faults no longer matched the code.
 
 ## The work of a picture (this machine, 480 x 270 cells, step and picture)
-Before the last changes to brightness (one lookup more a cell): the rush 4 ms, the colours 4 to 5, turning by hand 8 to 9; the soup alone at 3:34, 8 to 9.
+Looking still: the rush 3 to 4 ms, the colours 4 to 5; the soup alone at 3:34, 8.3. Turning by hand: 5 to 8.6; the soup alone 8.3, so 0:12 is a hair over.
 **The two heaviest moments, for the coordinator to time on the laptop:**
-1. **3:00 to 3:12, turning by hand** (`f` 0.0500 to 0.0534), where the opening lies under the soup: 15 ms, against 9 for the soup without it. At rest 10 against 8. **This is over the soup's own cost, so the brief's limit is not met for these 12 seconds** (2 seconds on CYCLE 10).
+1. **3:00 to 3:12, turning by hand** (`f` 0.0500 to 0.0534), where the opening lies under the soup: 15 ms, against 8.7 for the soup without it. At rest 9.8 against 8.6. **This is over the soup's own cost, so the brief's limit is not met for these 12 seconds** (2 seconds on CYCLE 10).
 2. **0:07, the rush at its fullest, turning by hand:** 8 ms.
 
 ## Defaults I took, and why
