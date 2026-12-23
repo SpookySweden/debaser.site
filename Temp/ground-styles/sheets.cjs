@@ -3,7 +3,7 @@ const sharp = require('sharp');
 const path = require('node:path');
 const { load } = require('../terrain-readable/lib.cjs');
 const [dir, out, list] = process.argv.slice(2);
-const LOOKS = load().looks;
+const LOOKS = load({ styles: true }).looks;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const label = (text, size, w, h, fill = '#fff', bg = '#000', weight = 700) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${bg}"/><text x="${Math.round(size * 0.4)}" y="${Math.round(h / 2 + size * 0.35)}" font-family="Arial" font-weight="${weight}" font-size="${size}" fill="${fill}">${esc(text)}</text></svg>`);
 const pic = (f, w, h) => sharp(path.join(dir, f)).resize(w, h, { kernel: 'nearest' }).toBuffer();

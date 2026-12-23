@@ -19,12 +19,15 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
- * in memory (each must be found). `bare`: without paper.ts's own notes for its checks, which cost it a few tenths of a millisecond (for timing).
+ * in memory (each must be found). `bare`: without paper.ts's own notes for its checks, which cost it a few tenths of a millisecond (for timing). `styles`: with GROUND STYLES' looks (Temp/ground-styles/hook.cjs).
  */
-function load({ rev, plants = [], bare = false } = {}) {
+function load({ rev, plants = [], bare = false, styles = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
-  for (const f of fs.readdirSync(TERRAIN).filter((n) => n.endsWith('.ts'))) {
+  // (A commit's own files, which may not be here any more.)
+  const names = new Set(fs.readdirSync(TERRAIN));
+  if (rev !== undefined) for (const n of execFileSync('git', ['ls-tree', '--name-only', `${rev}:${REL}/terrain`], { cwd: ROOT, encoding: 'utf8' }).split('\n')) names.add(n);
+  for (const f of [...names].filter((n) => n.endsWith('.ts'))) {
     let t;
     try {
       t = rev === undefined ? text(path.join(TERRAIN, f)) : execFileSync('git', ['show', `${rev}:${REL}/terrain/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r\n/g, '\n');
@@ -63,6 +66,7 @@ function load({ rev, plants = [], bare = false } = {}) {
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }
     if (f === 'globe.ts') {
+      if (styles) t = require('../ground-styles/hook.cjs').hooked(t);
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
       // (The site draws small pictures out of sight on a world's first frames, to warm its code up; they would be in the samples when the probe reads them.)
@@ -73,6 +77,10 @@ function load({ rev, plants = [], bare = false } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
+  if (styles) for (const [f, t] of require('../ground-styles/hook.cjs').files()) {
+    fs.writeFileSync(path.join(dir, f), t);
+    over[path.join(TERRAIN, f)] = path.join(dir, f);
+  }
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
@@ -82,8 +90,8 @@ function load({ rev, plants = [], bare = false } = {}) {
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
-    style: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-style.ts')) ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
-    looks: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-looks.ts')) ? get(path.join(TERRAIN, 'ground-looks.ts')).LOOKS : null,
+    style: styles ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
+    looks: styles ? get(path.join(TERRAIN, 'ground-looks.ts')).LOOKS : null,
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));

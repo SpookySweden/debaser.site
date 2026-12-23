@@ -54,7 +54,7 @@ async function one(name) {
   const sharp = require('sharp');
   const { rgb } = require('../terrain-readable/film.cjs');
   const started = Date.now();
-  const L = load({ plants: [['tiles.ts', 'const MOST_TILES = 900;', 'const MOST_TILES = 9000;']] });
+  const L = load({ styles: true, plants: [['tiles.ts', 'const MOST_TILES = 900;', 'const MOST_TILES = 9000;']] });
   const { STYLE, P } = L.style;
   const S = Number(opt('scale', 2));
   const draw = L.T.terrainDraw;
