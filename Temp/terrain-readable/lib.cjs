@@ -59,6 +59,7 @@ function load({ rev, plants = [] } = {}) {
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, READ: get(path.join(TERRAIN, 'read.ts')), PAL: get(path.join(TERRAIN, 'palette.ts')), HUE: get(path.join(TERRAIN, 'hue.ts')), SALT: fs.existsSync(path.join(TERRAIN, 'salt.ts')) ? get(path.join(TERRAIN, 'salt.ts')) : null, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   // (The light of two suns; not in the ground as it was before them.)
+  if (grown.length > 0 && over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
   L.PLANET = get(path.join(TERRAIN, 'planet.ts'));
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   fs.rmSync(dir, { recursive: true, force: true });

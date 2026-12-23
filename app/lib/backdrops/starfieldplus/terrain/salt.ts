@@ -86,8 +86,11 @@ export function pansOf(w: World): Float64Array {
 }
 
 /** Each pan's say in where a place lies (they sum to 1), and how that says it changes: what the dried sea (grown/dry.ts) asks. */
-const SAID: Pans = { count: PANS, at: new Float64Array(3), out: new Float64Array(4), share: new Float64Array(PANS), way: new Float64Array(PANS * 3) };
+const SAID: Pans = { count: PANS, at: new Float64Array(3), out: new Float64Array(7), share: new Float64Array(PANS), way: new Float64Array(PANS * 3) };
 const BYS = new Float64Array(PANS * 4);
+/** How far out a place lies changes so with a shore's finest waves (all but the first few) left out. */
+const WIDELY = new Float64Array(3);
+const BROAD = 4;
 /** The place `askPans` was last asked, and how finely: asked again straight after, it is not worked out again. */
 let lastWorld: World | null = null;
 let lastFp = -1;
@@ -102,6 +105,7 @@ export function askPans(w: World, x: number, y: number, z: number, fp: number): 
   at[1] = y;
   at[2] = z;
   for (let m = 0; m < 4; m += 1) out[m] = OUTWARD[m];
+  for (let m = 0; m < 3; m += 1) out[4 + m] = WIDELY[m];
   let sum = 0;
   let mx = 0;
   let my = 0;
@@ -168,6 +172,11 @@ function outward(w: World, x: number, y: number, z: number, fp: number, slope: b
     }
     amp *= WANDER_FALL;
     f *= 2.1;
+    if (o < BROAD) {
+      WIDELY[0] = gx;
+      WIDELY[1] = gy;
+      WIDELY[2] = gz;
+    }
   }
   OUTWARD[0] = out;
   OUTWARD[1] = gx;

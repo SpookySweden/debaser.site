@@ -3583,7 +3583,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const dith = eight ? 0 : (1 - crisp) * 0.9;
     // (TERRAIN READABLE: none over an edge between two of the cube's faces, where its map does not join: it drew the edge as a pale stripe.)
     const joined = !read || joins(s00, GW);
-    const grit = joined ? crisp * (eight ? 1.1 : 0.42) : 0;
+    const grit = joined ? crisp * (eight ? (read || soil > 0 ? 1.1 : 0.2) : 0.42) : 0;
     // The map's scale here: the whole halvings that keep a point of it between one cell across and two.
     const du = Math.abs(sGu[s10] - sGu[s00]) + Math.abs(sGu[s01] - sGu[s00]);
     const dv = Math.abs(sGv[s10] - sGv[s00]) + Math.abs(sGv[s01] - sGv[s00]);

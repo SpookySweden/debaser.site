@@ -83,6 +83,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
+  [BIOME.CRUST]: ['sepia-paper', 'moon-ink', 0.55],
   [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
   [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
   [BIOME.BLOOM]: ['deep-red', 'light-red', 0.5, 'sepia-paper', 0.3],
@@ -90,7 +91,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
 const BRINE: typeof NATURAL = {
-  [BIOME.SHELF]: ['deep-green', 'light-blue', 0.42, 'nigrosine', 0.16],
+  [BIOME.SHELF]: ['deep-green', 'light-blue', 0.34, 'nigrosine', 0.2],
   [BIOME.SEA]: ['deep-green', 'light-blue', 0.26, 'nigrosine', 0.3],
   [BIOME.DEEP]: ['deep-green', 'royal-blue', 0.3, 'nigrosine', 0.55],
 };
@@ -169,6 +170,8 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
 /** SALT WORLDS (salt.ts): their pans fill a view from every height, so they are held to snow's near limit from orbit too, and turned less to blue (salt, not ice). */
 const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
 const SALT_COOL = 0.14;
+/** The ridges on the salt of a dried sea (grown/dry.ts): its palest, whichever way they face, and no paler than any snow. */
+const SOFT_CRUST: readonly number[] = [0.79, 0.8, 0.8];
 /** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
 const SOFT_COOL = 0.6;
 const SOFT_COOL_OWN = 0.45;
@@ -240,8 +243,9 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
-    const salt = w.kind === 'salt' && b === BIOME.SALT;
-    const soft = salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
+    const crust = b === BIOME.CRUST;
+    const salt = w.kind === 'salt' && (b === BIOME.SALT || crust);
+    const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, salt ? SALT_COOL : near ? coolBy : coolBy * SOFT_COOL_FAR);

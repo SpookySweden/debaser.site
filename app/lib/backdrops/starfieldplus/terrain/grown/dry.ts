@@ -20,7 +20,7 @@ import type { World } from '../planet';
 /** The dried sea: its one switch. Off, a pan is the bare salt it was. A world keeps it as it was when it was made (`World.dry`). */
 export const GROWN: { dry: boolean } = { dry: false };
 
-/** What `salt.ts` knows of a place: how far out from the pans' edge it lies (under 0: in one) and how that changes; each pan's share in that, and the way from its middle. */
+/** What `salt.ts` knows of a place: how far out from the pans' edge it lies (under 0: in one), how that changes (1 to 3), and how it does without its finest waves (4 to 6); each pan's share in that, and the way from its middle. */
 export type Pans = { count: number; at: Float64Array; out: Float64Array; share: Float64Array; way: Float64Array };
 export type AskPans = (w: World, x: number, y: number, z: number, fp: number) => Pans;
 
@@ -36,15 +36,15 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
 /* ------------------------------------------------------------------ how deep the old sea was */
 
 /** How soon its floor falls away from the shore (radians). */
-const BOWL = 0.19;
+const BOWL = 0.1;
 /** The floor's hollows and swells: waves round the world, how tall, how much less at each 2.1 times finer. */
 const FLOOR = 0.78;
-const SWELL = 0.24;
+const SWELL = 0.2;
 const SWELL_F = 3.4;
-const SWELL_FALL = 0.36;
-const SWELLS = 3;
+const SWELL_FALL = 0.3;
+const SWELLS = 2;
 /** The hollow the last water ran to: how much deeper, and how wide (of its pan's radius). */
-const HOLLOW = 0.42;
+const HOLLOW = 0.38;
 const HOLLOW_WIDE = 0.7;
 /** What the water left is ragged by this (each its own wave wide), but nowhere so that an edge folds over: an island of one ground in another is a speck. */
 const RAGGED = 0.2;
@@ -55,8 +55,8 @@ const SAY = 0.12;
 
 /** Per pan, once (`World.dry`): the hollow's middle (x, y, z) and its reach; the depths under which salt lies and the pool stands; the greatest. */
 const EACH = 7;
-/** How deep (0), and how that changes along the ground (1 to 3). */
-const DEPTH = new Float64Array(4);
+/** How deep (0), how that changes along the ground (1 to 3), and how steeply without a shore's finest waves (4). */
+const DEPTH = new Float64Array(5);
 function depthAt(p: Pans, dry: Float64Array, w: World, x: number, y: number, z: number, fp: number): void {
   const inn = -p.out[0];
   let sum = FLOOR;
@@ -93,9 +93,17 @@ function depthAt(p: Pans, dry: Float64Array, w: World, x: number, y: number, z: 
   }
   const bowl = inn / (inn + BOWL);
   const by = (-sum * BOWL) / ((inn + BOWL) * (inn + BOWL));
-  gx = bowl * gx + by * p.out[1];
-  gy = bowl * gy + by * p.out[2];
-  gz = bowl * gz + by * p.out[3];
+  gx *= bowl;
+  gy *= bowl;
+  gz *= bowl;
+  const bx = gx + by * p.out[4];
+  const bz = gz + by * p.out[6];
+  const bu = gy + by * p.out[5];
+  const over = bx * x + bu * y + bz * z;
+  DEPTH[4] = Math.sqrt(Math.max(0, bx * bx + bu * bu + bz * bz - over * over));
+  gx += by * p.out[1];
+  gy += by * p.out[2];
+  gz += by * p.out[3];
   const up = gx * x + gy * y + gz * z;
   DEPTH[0] = bowl * sum;
   DEPTH[1] = gx - up * x;
@@ -210,7 +218,7 @@ export function* drySteps(w: World, pans: Float64Array, ask: AskPans, points: Fl
 
 /** The first plates lie so far apart (radians), and the salt's ridges. */
 const PLATE = 0.034;
-const RIDGE = 0.0062;
+const RIDGE = 0.0085;
 /** A plate is this large on no mud, and on the deepest. */
 const LEAST = 0.0032;
 const MOST = 0.021;
@@ -455,13 +463,13 @@ const WIDE_LEAST = 0.00016;
 const RIDGE_WIDE = 0.00013;
 /** A rim is never drawn narrower than this many samples (thinner it breaks into dots); a line, which runs across the view far off where a row of the picture is deep, than this many. */
 export const SEEN = 1.7;
-const LINE_SEEN = 2.4;
+const LINE_SEEN = 2.2;
 /** A plate shows once it is this many samples wide, a ridge's own later (coming in, its lines were a tenth of it); under twice that a crack is only darker mud, so none begins or ends dark in the open where the ground is read finer. */
-const PLATE_SEEN = 16;
-const RIDGE_SEEN = 30;
+const PLATE_SEEN = 18;
+const RIDGE_SEEN = 22;
 /** How deep a crack is and how tall a ridge (heights). */
-const CRACK_DEEP = 0.011;
-const RIDGE_TALL = 0.0016;
+const CRACK_DEEP = 0.01;
+const RIDGE_TALL = 0.0007;
 
 /** A place read a little aside: where (0 to 2), and how that changes with the place (3 to 11, a row for each of x, y, z). */
 const BENT = new Float64Array(12);
@@ -488,10 +496,13 @@ const LINE = new Float64Array(4);
 let lineA = 0;
 let lineB = 0;
 let lineBy = 0;
+/** How much more of its depth there is there if it opens, by its width alone (0 where it is as narrow as it may be drawn). */
+let lineOwn = 0;
 /** Whether the place lies in a line of a plate wide enough to be dark. */
 let lineDark = false;
-/** One line of a plate, the place `off` it, `wide` half its width. */
-const line = (off: number, wide: number, a: number, b: number, dark: boolean): void => {
+/** One line of a plate, the place `off` it, `own` half its width, but never under `least`. */
+const line = (off: number, own: number, least: number, a: number, b: number, dark: boolean): void => {
+  const wide = own > least ? own : least;
   const s = off / wide;
   const k = 1 - s * s;
   if (k <= 0) return;
@@ -501,6 +512,7 @@ const line = (off: number, wide: number, a: number, b: number, dark: boolean): v
   lineA = a;
   lineB = b;
   lineBy = (-4 * k * s) / wide;
+  lineOwn = own > least ? 4 * k * s * s : 0;
 };
 /** ...and its slope, brought back from the plate's plane to the ground. */
 function lineSlope(s: Plate): void {
@@ -531,13 +543,13 @@ function crackAt(w: World, x: number, y: number, z: number, fp: number, open: nu
   const dark = 2 * PLATE_SEEN * fp;
   lineDark = false;
   const l = s.sides;
-  for (let i = 0; i < l.length; i += 3) line(u * l[i] + v * l[i + 1] + l[i + 2], Math.max(least, WIDE * open), l[i], l[i + 1], PLATE >= dark);
+  for (let i = 0; i < l.length; i += 3) line(u * l[i] + v * l[i + 1] + l[i + 2], WIDE * open, least, l[i], l[i + 1], PLATE >= dark);
   let wide = WIDE_NEXT;
   for (let t: Piece | null = s.tree; t !== null && t.size >= PLATE_SEEN * fp; wide *= WIDE_FALL) {
     const cut = cutOf(w, s, t, mudAt);
     if (cut === null || cut === undefined) break;
     const off: number = u * cut[0] + v * cut[1] + cut[2];
-    line(off, Math.max(least, Math.max(WIDE_LEAST, wide) * open), cut[0], cut[1], t.size >= dark);
+    line(off, Math.max(WIDE_LEAST, wide) * open, least, cut[0], cut[1], t.size >= dark);
     t = off >= 0 ? t.one : t.two;
   }
   lineSlope(s);
@@ -547,9 +559,8 @@ function ridgeAt(w: World, x: number, y: number, z: number, fp: number): void {
   bend(w, x, y, z, 0.0006, 190, 40);
   const s = plateAt(w, netsOf(w).salt, BENT[0], BENT[1], BENT[2]);
   const [u, v] = ON;
-  const wide = Math.max((LINE_SEEN / 2) * fp, RIDGE_WIDE);
   const l = s.sides;
-  for (let i = 0; i < l.length; i += 3) line(u * l[i] + v * l[i + 1] + l[i + 2], wide, l[i], l[i + 1], true);
+  for (let i = 0; i < l.length; i += 3) line(u * l[i] + v * l[i + 1] + l[i + 2], RIDGE_WIDE, (LINE_SEEN / 2) * fp, l[i], l[i + 1], true);
   lineSlope(s);
 }
 
@@ -570,9 +581,9 @@ const BANK_FROM = 0.93;
 
 /** The height of a pan at a place, and its slope (1 to 3); `KIND` what lies there. */
 export const PAN = new Float64Array(4);
-export type PanKind = 'MUD' | 'RUST' | 'DUNES' | 'SALT' | 'SAND' | 'BLUSH' | 'BLOOM' | 'SHELF' | 'SEA' | 'DEEP';
+export type PanKind = 'MUD' | 'RUST' | 'DUNES' | 'SALT' | 'CRUST' | 'BLUSH' | 'BLOOM' | 'SHELF' | 'SEA' | 'DEEP';
 let kind: PanKind = 'MUD';
-/** What lies where `panAt` last was. (RUST: a crack, dark; DUNES: one only just wide enough to be seen; SAND: a ridge of the salt, pale: as SALT's own steps have them.) */
+/** What lies where `panAt` last was. (RUST: a crack, dark; DUNES: one only just wide enough to be seen; CRUST: a ridge of the salt, its palest.) */
 export const panKind = (): PanKind => kind;
 
 /** How thick the mud is, 0 to 1, at a depth of the old sea over the level under which salt lies. */
@@ -595,7 +606,7 @@ export function panAt(w: World, dry: Float64Array, p: Pans, x: number, y: number
   let ex = DEPTH[1];
   let ey = DEPTH[2];
   let ez = DEPTH[3];
-  const steep = Math.sqrt(ex * ex + ey * ey + ez * ez);
+  const [dx, dy, dz, steep] = [DEPTH[1], DEPTH[2], DEPTH[3], DEPTH[4]];
   const span = pool - salt;
   // (Ragged where an edge can be; the wide mud has none.)
   const ragged = smooth(-0.9, -0.5, (depth - salt) / span) * steep;
@@ -607,7 +618,7 @@ export function panAt(w: World, dry: Float64Array, p: Pans, x: number, y: number
     let gz = 0;
     for (let o = 0; o < RAGGED_MOST; o += 1) {
       const k = f * fp;
-      const fade = k <= 0.25 ? 1 : k >= 0.5 ? 0 : 2 - 4 * k;
+      const fade = k <= 0.1 ? 1 : k >= 0.2 ? 0 : 2 - 10 * k;
       if (fade <= 0) break;
       sum += ((RAGGED * fade) / f) * snoise(w.hillNoise, x * f + 3.7 * o, y * f - 8.1, z * f + 2.4, true);
       gx += RAGGED * fade * GRAD[0];
@@ -659,21 +670,28 @@ export function panAt(w: World, dry: Float64Array, p: Pans, x: number, y: number
       });
       if (LINE[0] > 0) {
         kind = lineDark ? 'RUST' : 'DUNES';
-        const k = -CRACK_DEEP * Math.min(1, open);
+        const k = -CRACK_DEEP * open;
         h += k * LINE[0];
-        sx += k * LINE[1];
-        sy += k * LINE[2];
-        sz += k * LINE[3];
+        // (It closes along its way too: shallower, and where its width is its own, narrower.)
+        const close = -CRACK_DEEP * (LINE[0] + lineOwn);
+        const byMud = mud > 0 && mud < 1 ? (0.75 * 1.5 * Math.sqrt(depth / salt)) / salt : 0;
+        const [near, rim] = [smooth(0, 0.3, from - t), smooth(0, 0.02, -out)];
+        const cm = close * near * rim * byMud;
+        const ct = (-close * smoothSlope(0, 0.3, from - t) * rim * (0.45 + 0.75 * mud)) / span;
+        const co = -close * near * smoothSlope(0, 0.02, -out) * (0.45 + 0.75 * mud);
+        sx += k * LINE[1] + cm * dx + ct * ex + co * ox;
+        sy += k * LINE[2] + cm * dy + ct * ey + co * oy;
+        sz += k * LINE[3] + cm * dz + ct * ez + co * oz;
       }
     }
   } else {
     kind = t < pink ? 'SALT' : t < red ? 'BLUSH' : 'BLOOM';
-    if (t < red && RIDGE >= RIDGE_SEEN * fp) {
+    if (t < pink && RIDGE >= RIDGE_SEEN * fp) {
       // (They sink into the wet rim and the mud.)
-      const tall = smooth(from, from + 0.04, t) * smooth(red, red - 0.08, t);
+      const tall = smooth(from, from + 0.04, t) * smooth(pink, pink - 0.06, t);
       ridgeAt(w, x, y, z, fp);
       if (LINE[0] > 0 && tall > 0) {
-        kind = 'SAND';
+        kind = 'CRUST';
         const k = RIDGE_TALL * tall;
         h += k * LINE[0];
         sx += k * LINE[1];

@@ -56,12 +56,13 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
-  // What a dried sea left (grown/dry.ts): its mud, its pink rim, its red one.
+  // What a dried sea left (grown/dry.ts): its mud, its pink rim, its red one, the ridges of its salt.
   MUD: 27,
   BLUSH: 28,
   BLOOM: 29,
+  CRUST: 30,
 } as const;
-export const BIOMES = 30;
+export const BIOMES = 31;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 

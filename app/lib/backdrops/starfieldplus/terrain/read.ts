@@ -105,7 +105,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their level and lit tones stay where that puts them.)
     if (COLD_ALL.has(kind)) continue;
     // (The salt of a dried sea is a ring in its pan, not all of it: whiter lying level than a bare pan's, but under its lit tones still.)
-    out[k + 2] = shade(base, kind === BIOME.SALT && isDried(w) ? 0.95 : 0.86);
+    out[k + 2] = shade(base, kind === BIOME.CRUST ? 1 : kind === BIOME.SALT && isDried(w) ? 0.94 : 0.86);
     // (Nor is any ground of a SALT world, whose pans fill a view: palette.ts SOFT_SALT.)
     if (w.kind === 'salt') continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);

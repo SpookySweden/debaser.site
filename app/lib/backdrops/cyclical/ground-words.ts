@@ -43,7 +43,7 @@ type Point = readonly [x: number, y: number, z: number];
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA]);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM]);
+const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM, BIOME.CRUST]);
 
 const river = makeRiverOut();
 /** The river net once it is made; none on a world that has none. */
@@ -183,7 +183,7 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   if (rise >= RISE.mountains) return MOUNTAINS;
   if (rise >= RISE.hills) return HILLS;
   if (COLD.has(biome)) return ICE;
-  if (biome === BIOME.SAND && least < 0) return w.dry === undefined ? BEACH : DESERT;
+  if (biome === BIOME.SAND && least < 0) return BEACH;
   if (SANDS.has(biome) || (biome === BIOME.COLD_DESERT && w.kind === 'desert') || (biome === BIOME.BASALT && isEyed(w))) return DESERT;
   return TREES.has(biome) ? FOREST : PLAIN;
 }
