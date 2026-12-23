@@ -34,21 +34,10 @@ function grower(L, w, net) {
   return { tile, at };
 }
 
-/**
- * Crumbs in a square of `side` x `side` tiles from (i0, j0), laid together as one picture, so a patch over the edge between two tiles is one patch.
- * `land`: its samples that aren't water; `bad`: those in a patch of life (one kind, corners touching) of fewer than `small` samples. A patch that
- * reaches the square's own edge may go on beyond it and isn't counted as one.
- */
-function crumbs(L, g, face, level, i0, j0, side, small) {
+/** The crumbs in one picture of `n` x `n` kinds of ground: a patch (one kind of life, corners touching) of fewer than `small` samples. One that reaches the picture's edge may go on beyond it and isn't counted. */
+function count(L, kinds, n, small) {
   const B = L.T.BIOME;
   const living = new Set([B.GRASS, B.SAVANNA, B.HOT_DESERT, B.COLD_DESERT, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.TUNDRA]);
-  const steps = L.TL.TILE - 1;
-  const n = side * steps + 1;
-  const kinds = new Uint8Array(n * n);
-  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
-    const { biome } = g.tile(face, level, i0 + i, j0 + j);
-    for (let y = 0; y <= steps; y += 1) for (let x = 0; x <= steps; x += 1) kinds[(j * steps + y) * n + i * steps + x] = biome[y * (steps + 1) + x];
-  }
   const seen = new Uint8Array(n * n);
   let [land, bad] = [0, 0];
   for (let s = 0; s < n * n; s += 1) {
@@ -74,4 +63,50 @@ function crumbs(L, g, face, level, i0, j0, side, small) {
   return { land, bad };
 }
 
-module.exports = { grower, crumbs };
+/**
+ * Crumbs in a square of `side` x `side` tiles from (i0, j0), TILE BY TILE, as life.ts `tidy` sweeps them: `land` samples that aren't water, `bad` those
+ * in crumbs, with or without other life beside them (the sweep can only mend those with). BLIND TO THE SEAMS: `tidy` leaves whatever reaches a tile's
+ * edge, as those samples are the neighbour's too, and so does this. `laid` sees them, and finds more than the check's limits allow:
+ * docs/lanes/who-lives-where/REPORT-2.md. (`node Temp/who-lives-where/measure.cjs` prints both.)
+ */
+function crumbs(L, g, face, level, i0, j0, side, small) {
+  let [land, bad] = [0, 0];
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const r = count(L, g.tile(face, level, i0 + i, j0 + j).biome, L.TL.TILE, small);
+    land += r.land;
+    bad += r.bad;
+  }
+  return { land, bad };
+}
+
+/** The same square laid together as one picture, so a patch over the edge between two tiles is one patch, and counted. */
+function laid(L, g, face, level, i0, j0, side, small) {
+  const steps = L.TL.TILE - 1;
+  const n = side * steps + 1;
+  const kinds = new Uint8Array(n * n);
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const { biome } = g.tile(face, level, i0 + i, j0 + j);
+    for (let y = 0; y <= steps; y += 1) for (let x = 0; x <= steps; x += 1) kinds[(j * steps + y) * n + i * steps + x] = biome[y * (steps + 1) + x];
+  }
+  return count(L, kinds, n, small);
+}
+
+module.exports = { grower, crumbs, laid };
+
+if (require.main === module) {
+  const { load, worldOf } = require('../terrain-readable/lib.cjs');
+  const { places } = require('./places.cjs');
+  const L = load();
+  L.LIFE.GROWN.on = true;
+  // (The check's own worlds and squares.)
+  const worlds = [['temperate', 0], ['temperate', 1], ['ocean', 0]].map(([kind, nth]) => { const { w } = worldOf(L, kind, nth); return grower(L, w, places(L, w).net); });
+  for (const level of [3, 5, 7]) {
+    const said = [crumbs, laid].map((of) => {
+      let [land, bad] = [0, 0];
+      const n = 1 << level;
+      for (const g of worlds) for (let f = 0; f < 6; f += 1) { const r = level === 3 ? of(L, g, f, 3, 0, 0, 8, L.LIFE.CRUMB) : of(L, g, f, level, (n >> 1) - 2, n >> 2, 4, L.LIFE.CRUMB); land += r.land; bad += r.bad; }
+      return `${((100 * bad) / land).toFixed(2)}% of ${land}`;
+    });
+    console.log(`tiles ${level} deep: crumbs tile by tile ${said[0]}, laid together ${said[1]}`);
+  }
+}
