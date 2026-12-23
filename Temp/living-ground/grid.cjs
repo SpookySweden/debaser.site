@@ -21,8 +21,8 @@ function blur(src, N, r, passes = 2) {
   r = Math.max(1, Math.round(r));
   const k = 1 / (2 * r + 1);
   for (let p = 0; p < passes; p += 1) {
-    for (let y = 0; y < N; y += 1) { const o = y * N; let s = a[o] * (r + 1); for (let x = 0; x < r; x += 1) s += a[o + Math.min(N - 1, x)]; for (let x = 0; x < N; x += 1) { s += a[o + Math.min(N - 1, x + r)]; b[o + x] = s * k; s -= a[o + Math.max(0, x - r)]; } }
-    for (let x = 0; x < N; x += 1) { let s = b[x] * (r + 1); for (let y = 0; y < r; y += 1) s += b[Math.min(N - 1, y) * N + x]; for (let y = 0; y < N; y += 1) { s += b[Math.min(N - 1, y + r) * N + x]; a[y * N + x] = s * k; s -= b[Math.max(0, y - r) * N + x]; } }
+    for (let y = 0; y < N; y += 1) { const o = y * N; let s = a[o] * r; for (let x = 0; x < r; x += 1) s += a[o + Math.min(N - 1, x)]; for (let x = 0; x < N; x += 1) { s += a[o + Math.min(N - 1, x + r)]; b[o + x] = s * k; s -= a[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < N; x += 1) { let s = b[x] * r; for (let y = 0; y < r; y += 1) s += b[Math.min(N - 1, y) * N + x]; for (let y = 0; y < N; y += 1) { s += b[Math.min(N - 1, y + r) * N + x]; a[y * N + x] = s * k; s -= b[Math.max(0, y - r) * N + x]; } }
   }
   return a;
 }
@@ -157,7 +157,9 @@ function rivers(f, N, { least, width, classes = [1, 4, 16, 64], most = 6, until 
   for (const run of paths) {
     const pts = run.map((i) => [i % N, (i / N) | 0, Math.min(most, width * (area[i] / least) ** power)]);
     // (No jump in width where another joins.)
-    const calm = pts.map((_, n) => { let x = 0, y = 0, w = 0, c = 0; const r = Math.min(smoothBy, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { const p = pts[n + m]; x += p[0]; y += p[1]; w += p[2]; c += 1; } return [x / c, y / c, w / c]; });
+    const calm = pts.map((_, n) => { let x = 0, y = 0, w = 0, c = 0; const r = Math.min(smoothBy, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { const p = pts[n + m]; x += p[0]; y += p[1]; w += p[2]; c += 1; } const e = smooth(0, 14, Math.min(n, pts.length - 1 - n)) * 3; return [x / c + e * fbm(x / c / 21, y / c / 21, 201, 2), y / c + e * fbm(x / c / 21, y / c / 21, 202, 2), w / c]; });
+    // (A spring is a point: the line grows out of nothing, it does not begin with a square end.)
+    for (let n = 0; n < Math.min(12, calm.length); n += 1) calm[n][2] = -3 + (calm[n][2] + 3) * ((n + 1) / 12);
     const thin = calm.filter((_, n) => n % 3 === 0 || n === calm.length - 1);
     // Laid in pieces, each by its own size.
     let from = 0;
@@ -166,4 +168,6 @@ function rivers(f, N, { least, width, classes = [1, 4, 16, 64], most = 6, until 
   }
   return { fields, paths };
 }
-module.exports = { rng, hash, noise, fbm, smooth, clamp, blur, read, resize, flow, stepOf, tidy, lineFields, layLine, rivers, REACH, DX, DY, DD };
+/** The value under which `share` of the land lies (over the cells where `of` says so): cover is dealt by how much the place can feed, not by a height. */
+function under(g, share, of = null) { const v = []; for (let i = 0; i < g.length; i += 7) if (of === null || of(i)) v.push(g[i]); v.sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.max(0, Math.floor(share * v.length)))]; }
+module.exports = { under, rng, hash, noise, fbm, smooth, clamp, blur, read, resize, flow, stepOf, tidy, lineFields, layLine, rivers, REACH, DX, DY, DD };

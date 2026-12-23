@@ -114,7 +114,7 @@ function wind(sand, rock, N, { rounds, hop = 5, seed = 9, each = null, turn = nu
     for (let go = 0; go < 60; go += 1) {
       const x = i % N, y = (i / N) | 0;
       let best = -1, most = 2.01;
-      for (let d = 0; d < 8; d += 2) { const j = ((y + DY[d] + N) % N) * N + ((x + DX[d] + N) % N); const s = by * (top[i] - top[j]); if (s > most && (by > 0 || sand[j] > 0)) { most = s; best = j; } }
+      for (let d = 0; d < 8; d += 1) { const j = ((y + DY[d] + N) % N) * N + ((x + DX[d] + N) % N); const s = (by * (top[i] - top[j])) / DD[d]; if (s > most && (by > 0 || sand[j] > 0)) { most = s; best = j; } }
       if (best < 0) return i;
       i = best;
     }
@@ -132,7 +132,7 @@ function wind(sand, rock, N, { rounds, hop = 5, seed = 9, each = null, turn = nu
       sand[from] -= 1; top[from] -= 1;
       for (let go = 0; go < 40; go += 1) {
         x = (x + hop) % N;
-        if (side !== 0 && r() < Math.abs(side)) y = (y + Math.sign(side) + N) % N;
+        { const v = r() + side; if (v < 0.22) y = (y + N - 1) % N; else if (v > 0.78) y = (y + 1) % N; }
         const j = y * N + x;
         if (rock[j] > top[i] + 9) { x = (x - hop + N) % N; y = (y + (hash(x, y, n) > 0.5 ? 1 : N - 1)) % N; if (go < 39) continue; }
         if (shaded(x, y, top[y * N + x]) || r() < (sand[y * N + x] > 0 ? 0.6 : 0.35) || go === 39) { const to = slide(y * N + x, 1); sand[to] += 1; top[to] += 1; break; }
@@ -158,7 +158,7 @@ function thirst(N, { wet, sx, sy, near = 3, far = 9, rounds = 70, seed = 4, star
       const s = Math.hypot(sx[i], sy[i]);
       const push = far * 0.95;
       const w = s < 0.02 ? wide[i] : read(wide, N, x + sx[i] * push, y + sy[i] * push);
-      const v = 3.1 * close[i] - 3.1 * w + (wet[i] - 0.5) * 1.7;
+      const v = 3.4 * close[i] - 3.4 * w + (wet[i] - 0.5) * 0.9;
       next[i] = b[i] + 0.4 * (smooth(-0.55, 0.55, v) - b[i]);
     }
     b = next;
@@ -224,7 +224,9 @@ function cracks(fields, N, { size, seed = 2, wide = 2.2, box = null, keep = null
     for (let i = 0; i < poly.length; i += 1) { const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length]; const c = x0 * y1 - x1 * y0; A += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c; }
     A /= 2; cx /= 6 * A; cy /= 6 * A; A = Math.abs(A);
     if (A < 40 || A < size(cx, cy) ** 2 * (0.75 + 0.8 * r())) { plates.push({ poly, x: cx, y: cy, A }); continue; }
-    // Across the longest way, a little off the middle.
+    // Across the longest way, a little off the middle. (Where the plate is so bent that a crack would cross it twice, another way is tried.)
+    let done = false;
+    for (let go = 0; go < 8 && !done; go += 1) {
     let xx = 0, yy = 0, xy = 0;
     for (const [x, y] of poly) { xx += (x - cx) ** 2; yy += (y - cy) ** 2; xy += (x - cx) * (y - cy); }
     const long = 0.5 * Math.atan2(2 * xy, xx - yy) + (r() - 0.5) * 0.7;
@@ -237,15 +239,20 @@ function cracks(fields, N, { size, seed = 2, wide = 2.2, box = null, keep = null
       (a >= 0 ? one : two).push(p);
       if (a >= 0 !== b >= 0) { const t = a / (a - b); const c = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; one.push(c); two.push(c); cut.push(c); }
     }
-    if (cut.length !== 2) { plates.push({ poly, x: cx, y: cy, A }); continue; }
+    if (cut.length !== 2) continue;
+    done = true;
     const L = Math.hypot(cut[1][0] - cut[0][0], cut[1][1] - cut[0][1]);
     const pts = [];
     const w = Math.max(0.55, wide * 0.8 ** gen);
     const m = Math.max(2, Math.round(L / 4));
     // (Bent as real ones are: by the ground's own grain, nothing at either end, so it always meets the crack it stops at.)
-    for (let n = 0; n <= m; n += 1) { const t = n / m; const x = cut[0][0] + (cut[1][0] - cut[0][0]) * t, y = cut[0][1] + (cut[1][1] - cut[0][1]) * t; const bend = Math.sin(Math.PI * t) * Math.min(9, L * 0.12) * fbm(x / 40, y / 40, seed + 31, 2) * 1.6; pts.push([x + nx * bend, y + ny * bend, w]); }
+    for (let n = 0; n <= m; n += 1) { const t = n / m; const x = cut[0][0] + (cut[1][0] - cut[0][0]) * t, y = cut[0][1] + (cut[1][1] - cut[0][1]) * t; const bend = Math.sin(Math.PI * t) * Math.min(6, L * 0.08) * fbm(x / 40, y / 40, seed + 31, 2) * 1.6; pts.push([x + nx * bend, y + ny * bend, w]); }
     if (keep === null || keep(cx, cy)) layLine(fields, N, pts, clamp(fields.length - 1 - Math.floor(gen / 3), 0, fields.length - 1));
-    todo.push({ poly: one, gen: gen + 1 }, { poly: two, gen: gen + 1 });
+    // (Both plates take the crack as it bent, so that the next one stops right on it.)
+    const bentIn = (side) => { const k = side.findIndex((p, i) => (p === cut[0] && side[(i + 1) % side.length] === cut[1]) || (p === cut[1] && side[(i + 1) % side.length] === cut[0])); if (k < 0) return side; const way = pts.slice(1, -1).map(([x, y]) => [x, y]); if (side[k] === cut[1]) way.reverse(); return [...side.slice(0, k + 1), ...way, ...side.slice(k + 1)]; };
+    todo.push({ poly: bentIn(one), gen: gen + 1 }, { poly: bentIn(two), gen: gen + 1 });
+    }
+    if (!done) plates.push({ poly, x: cx, y: cy, A });
   }
   return plates;
 }
@@ -257,14 +264,14 @@ function cracks(fields, N, { size, seed = 2, wide = 2.2, box = null, keep = null
 function coral(h, reef, N, { sink, grow, lit = 0.09, top = -0.003, fresh = null, floor = -0.05 }) {
   const deep = new Float32Array(N * N);
   for (let i = 0; i < N * N; i += 1) deep[i] = h[i] < -0.1 ? 1 : 0;
-  const open = blur(deep, N, 11, 2);
+  const open = blur(deep, N, 15, 2);
   for (let i = 0; i < N * N; i += 1) {
     h[i] -= sink;
     if (h[i] >= 0) { reef[i] = 0; continue; }
     if (h[i] < -lit) { if (h[i] < -lit * 1.4) reef[i] = 0; continue; }
     if (fresh !== null && fresh[i] > 0.5) { reef[i] = 0; continue; }
     const light = 1 - smooth(lit * 0.55, lit, -h[i]);
-    const g = grow * light * (0.12 + 1.5 * smooth(0.06, 0.34, open[i]));
+    const g = grow * light * (0.1 + 1.5 * smooth(0.02, 0.2, open[i]));
     if (g > sink) reef[i] = 1;
     h[i] = Math.min(top, h[i] + g);
     // (What the waves break off the rim is washed in and lies on the lagoon's floor.)

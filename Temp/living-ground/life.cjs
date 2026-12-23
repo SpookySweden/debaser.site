@@ -1,0 +1,73 @@
+// LIVING GROUND: LIFE. A few kinds, each by what it needs and what it does to the place. No kind is told where to live: every place goes to the one that
+// lives best there, what they do changes the places, and they are asked again. Provinces and their borders are what is left.
+const { fbm, smooth, clamp, blur, flow } = require('./grid.cjs');
+const C = require('./causes.cjs');
+
+/** How well a need is met: 1 between `b` and `c`, none under `a` or over `d`. */
+const need = (x, [a, b, c, d]) => smooth(a, b, x) * (1 - smooth(c, d, x));
+/**
+ * The kinds. `heat` degrees, `wet` 0 to 1 (rain and what the ground holds), `soil` how deep it must root (0 to 1), `flood` how much standing water it bears.
+ * What it does: `holds` soil against rain, `shade` takes the light of the lower ones, `burns`, `drinks` the ground dry, `makes` soil.
+ */
+const KINDS = [
+  { name: 'CRUST', heat: [-12, -4, 40, 55], wet: [0, 0.02, 0.3, 0.6], soil: [-1, 0, 2, 3], steep: 0.03, height: 0.1, holds: 0.15, shade: 0, burns: 0, drinks: 0, makes: 0.1 },
+  { name: 'MOSS', heat: [-16, -8, 5, 11], wet: [0.12, 0.3, 2, 3], soil: [-1, 0, 2, 3], steep: 0.02, height: 0.2, holds: 0.3, shade: 0.1, burns: 0.1, drinks: -0.1, makes: 0.2 },
+  { name: 'GRASS', heat: [-2, 5, 30, 40], wet: [0.12, 0.26, 0.6, 1], soil: [0.05, 0.2, 2, 3], steep: 0.016, height: 0.45, holds: 0.6, shade: 0.3, burns: 0.9, drinks: 0.1, makes: 0.4 },
+  { name: 'NEEDLE WOOD', heat: [-6, -1, 11, 17], wet: [0.24, 0.38, 1, 1.4], soil: [0.05, 0.2, 2, 3], steep: 0.019, height: 0.9, holds: 0.85, shade: 0.8, burns: 0.8, drinks: 0.2, makes: 0.4 },
+  { name: 'BROADLEAF WOOD', heat: [6, 11, 34, 42], wet: [0.4, 0.58, 1.1, 1.5], soil: [0.2, 0.42, 2, 3], steep: 0.015, height: 1, holds: 0.95, shade: 1, burns: 0.4, drinks: 0.25, makes: 0.7 },
+  { name: 'REED AND PEAT', heat: [-3, 4, 34, 42], wet: [0.8, 1.02, 3, 4], soil: [0.1, 0.3, 2, 3], steep: 0.0035, height: 0.7, holds: 1, shade: 0.6, burns: 0.1, drinks: -0.2, makes: 1 },
+];
+
+/**
+ * Who lives where. `heat(i)`, `rain(i)` as the place has them; `up` how high it stands over the water it drains to; `slope` heights a sample. `rounds` times
+ * the kinds are asked, and what they did is felt. Returns the kind (0 bare, else 1 + its number), and the soil and the wetness they left.
+ */
+function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3 }) {
+  const n = N * N;
+  const kind = new Uint8Array(n);
+  const best = new Float32Array(n);
+  const wet = new Float32Array(n), soil = new Float32Array(n);
+  let does = { holds: new Float32Array(n), drinks: new Float32Array(n), makes: new Float32Array(n) };
+  for (let r = 0; r < rounds; r += 1) {
+    for (let i = 0; i < n; i += 1) {
+      // Ground low over its water is wet from below; steep ground sheds rain and soil; roots keep both.
+      const low = smooth(0.07, 0.0, up[i]) * (0.2 + 0.7 * smooth(0.012, 0.002, slope[i]));
+      soil[i] = clamp(0.95 - slope[i] * 62 + 0.25 * smooth(0.1, 0, up[i]) + 0.35 * does.holds[i] * 0.7 + 0.15 * does.makes[i] - 0.1, 0, 1);
+      wet[i] = clamp(rain[i] * (0.62 + 0.4 * soil[i]) + low - 0.35 * does.drinks[i], 0, 1.6);
+    }
+    for (let i = 0; i < n; i += 1) {
+      const x = i % N, y = (i / N) | 0;
+      let top = 0.16, who = 0;
+      for (let k = 0; k < KINDS.length; k += 1) {
+        const K = KINDS[k];
+        const v = need(heat[i], K.heat) * need(wet[i], K.wet) * need(soil[i], K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height) * (1 + 0.12 * fbm(x / 26 + k * 7.3, y / 26, 300 + salt + k, 3));
+        if (v > top) { top = v; who = k + 1; }
+      }
+      kind[i] = who; best[i] = top;
+    }
+    const of = (f) => blur(Float32Array.from(kind, (k) => (k === 0 ? 0 : KINDS[k - 1][f])), N, 5, 2);
+    does = { holds: of('holds'), drinks: of('drinks'), makes: of('makes') };
+  }
+  return { kind, soil, wet, best };
+}
+
+/**
+ * RAIN FROM THE SEA: the wind (toward +x) takes water up over the sea, drops it where the land lifts it, and comes down dry behind the range.
+ * On a coarse net, a row at a time. Returns 0 to about 1 a place.
+ */
+function rains(h, N, { sea = 0, carry = 0.012, lift = 2.2, seep = 0.0042, side = 0.6 }) {
+  const M = 256, f = N / M;
+  const g = blur(h, N, 6, 2);
+  const out = new Float32Array(M * M);
+  for (let y = 0; y < M; y += 1) {
+    let air = 0.9, was = 0;
+    for (let x = 0; x < M; x += 1) {
+      const v = Math.max(0, g[Math.min(N - 1, Math.round(y * f)) * N + Math.min(N - 1, Math.round(x * f))]);
+      if (v <= sea) { air += (1 - air) * carry * 3; out[y * M + x] = 0.7; } else { const fall = air * (seep + lift * Math.max(0, v - was) * 0.55 + 0.012 * smooth(0.2, 0.7, v)); air = Math.max(0.03, air - fall); out[y * M + x] = fall * 30; }
+      was = v;
+    }
+  }
+  const { resize } = require('./grid.cjs');
+  return resize(blur(out, M, 5, 3), M, N).map((v) => clamp(v, 0, 1.05));
+}
+module.exports = { KINDS, settle, rains };

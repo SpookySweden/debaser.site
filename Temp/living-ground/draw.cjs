@@ -64,7 +64,7 @@ function liveOf(made, N, place, tools) {
     N, half: Math.tan(HALF), c: place.c, e: place.e, n: place.n, h: mips(blur(h, N, 1, 1), N), slope: mips(blur(slope, N, 3, 2), N),
     wet: mips(blur(made.wet, N, 1, 2), N), deep: mips(blur(deep, N, 2, 1), N),
     inks: made.inks.map((ink, k) => ({ ...ink, m: k === 0 ? null : mips(blur(Float32Array.from(made.cover, (v) => (v === k ? 1 : 0)), N, 1, 2), N) })),
-    lines: made.lines, water: made.water ?? tools.WATER, sheet: made.sheet, high: made.high, rake: made.rake, apart: made.apart, beds: made.beds,
+    lines: made.lines, water: made.water ?? tools.WATER, sheet: made.sheet, high: made.high, rake: made.rake, apart: made.apart, beds: made.beds, rim: made.rim ?? 1, sand: made.sand, crag: made.crag,
   };
 }
 
@@ -145,7 +145,7 @@ async function one(name) {
   fs.mkdirSync(OUT, { recursive: true });
   const S = Number(opt('scale', 2));
   for (const v of opt('views', 'near,high').split(',')) {
-    const px = picture(data, scene, scene.views[v], place, v !== 'high');
+    const px = picture({ ...data, ...(scene.views[v].live ?? {}) }, scene, scene.views[v], place, v !== 'high');
     await sharp(rgb(px, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${v}.png`));
     say(`drawn ${v}`);
   }

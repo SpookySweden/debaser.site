@@ -2,7 +2,7 @@
 // A scene's `grow(base, N, tools)` gives { h, wet, cover (a number a place), inks, lines, water, ... }; draw.cjs does the rest.
 const G = require('./grid.cjs');
 const C = require('./causes.cjs');
-const { fbm, smooth, clamp, blur, resize, flow, tidy, rivers, lineFields, rng, hash } = G;
+const { fbm, smooth, clamp, blur, resize, flow, tidy, rivers, lineFields, rng, hash, under } = G;
 
 const B = { DEEP: 0, SEA: 1, SHELF: 2, SEA_ICE: 3, SAND: 4, GRASS: 5, SAVANNA: 6, HOT_DESERT: 7, COLD_DESERT: 8, FOREST: 9, BOREAL: 10, JUNGLE: 11, WETLAND: 12, TUNDRA: 13, ICE: 14, SNOW: 15, ROCK: 16, BASALT: 17, LAVA: 18, ASH: 19, RUST: 22, DUNES: 25, SALT: 26 };
 const map = (N, f) => { const out = new Float32Array(N * N); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) out[y * N + x] = f(x, y, y * N + x); return out; };
@@ -18,10 +18,10 @@ const scenes = {};
 scenes.rain = {
   title: 'RAIN CUTS A TREE',
   cause: 'Rain runs together. Every stream cuts its own valley. Green follows the water.',
-  world: { kind: 'temperate', nth: 0 },
+  world: { kind: 'temperate', nth: 11 },
   place: { land: 0.93, mean: [0.1, 0.45], rough: 0.4 },
   sun: [-0.8, 0.35, 0.5],
-  views: { near: { at: [0.02, -0.5], up: 0.014, turn: 0.1, down: 0.46 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [0.02, -0.5], up: 0.014, turn: 0.1, down: 0.46 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N, { each }) {
     let h = map(N, (x, y, i) => Math.max(0.015, base[i] * 0.55 + 0.03 * fbm(x / (N * 0.16), y / (N * 0.16), 3, 3)));
     h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 14 : n === N / 2 ? 30 : 60, lift: 0.0135, cut: 0.42, least: 260, lean: 0.0105, creep: 0.35, dx, each: each && ((q, f, r) => each(q, n, r)) }));
@@ -29,11 +29,13 @@ scenes.rain = {
     const f = flow(h, N);
     const up = blur(C.overWater(f, h, N, 1500), N, 3, 1);
     const wet = new Float32Array(N * N);
-    const cover = tidy(kinds(N, (x, y, i) => { const v = up[i] + 0.012 * fbm(x / 18, y / 18, 8, 3); return h[i] > 0.62 ? 4 : v < 0.034 ? 1 : v < 0.105 ? 2 : v < 0.21 ? 0 : 3; }), N, 90);
+    // Dealt by share: the lowest third over its water can feed woods, the next grass, and the driest tops go to straw and stone.
+    const [a, b, c] = [under(up, 0.3), under(up, 0.66), under(up, 0.93)];
+    const cover = tidy(kinds(N, (x, y, i) => { const v = up[i] + a * 0.25 * fbm(x / 18, y / 18, 8, 3); return v < a ? 1 : v < b ? 0 : v < c ? 3 : 4; }), N, 90);
     const r = rivers(f, N, { least: 1500, width: 0.9, most: 5 });
     return { h, wet, cover, up,
-      inks: [{ kind: B.GRASS, v: 2.4, up: 0 }, { kind: B.FOREST, v: 1.2, up: 0.02 }, { kind: B.FOREST, v: 2.2, up: 0.01 }, { kind: B.SAVANNA, v: 2.8, up: 0 }, { kind: B.ROCK, v: 3, up: 0, white: 0.2 }],
-      lines: [{ fields: r.fields, from: [0, 1.0, 2.6, 5], ink: { kind: B.SHELF, v: 2.8, white: 0.12 }, dip: 1, least: 0.8 }], sheet: 0.06, high: 0.8, rake: 0.55, apart: 8 };
+      inks: [{ kind: B.GRASS, v: 3, up: 0 }, { kind: B.FOREST, v: 1.3, up: 0.03 }, { kind: B.FOREST, v: 2.2, up: 0.01 }, { kind: B.SAVANNA, v: 2.8, up: 0 }, { kind: B.ROCK, v: 3, up: 0, white: 0.2 }],
+      lines: [{ fields: r.fields, from: [0, 0.7, 1.7, 3.6], ink: { kind: B.SHELF, v: 2.8, white: 0.12 }, dip: 1, least: 1.15 }], sheet: 0.1, high: 0.9, rake: 0.55, apart: 11, rim: 0.8 };
   },
 };
 
@@ -41,10 +43,10 @@ scenes.rain = {
 scenes.delta = {
   title: 'A RIVER BUILDS A DELTA',
   cause: 'The river slows at the sea and drops its mud. The mud splits it, again and again. Marsh roots hold the new land.',
-  world: { kind: 'temperate', nth: 0 },
+  world: { kind: 'temperate', nth: 13 },
   place: { land: 0.42, mean: [-0.2, 0.15], split: true },
   sun: [-0.8, 0.2, 0.55],
-  views: { near: { at: [0.0, -0.36], up: 0.016, turn: 0, down: 0.5 }, high: { at: [0, -0.28], up: 0.1, turn: 0, down: 1.15 } },
+  views: { near: { at: [0.0, -0.36], up: 0.016, turn: 0, down: 0.5 }, high: { at: [0, -0.24], up: 0.088, turn: 0, down: 1.2 } },
   grow(base, N) {
     // (The piece is turned so that its land lies near and its sea far.) The sea's floor is a shelf the mud can fill.
     let h = map(N, (x, y, i) => { const b = base[i]; return b > 0 ? 0.004 + b * 0.8 : Math.max(-0.5, b * 0.8); });
@@ -64,12 +66,16 @@ scenes.delta = {
     const shelf = () => { for (let i = 0; i < N * N; i += 1) if (h[i] < 0) { const x = i % N, y = (i / N) | 0; const d = Math.hypot(x - ax, y - ay) / N; h[i] = Math.max(h[i], -0.02 - d * 0.7 - 0.02 * fbm(x / 40, y / 40, 15, 2)); } };
     shelf();
     // Two older mouths, left when the river found a shorter way; then the one that lives now.
-    const a = C.delta(h, N, { x: ax, y: ay - 24, dir: Math.PI / 2 + 0.95, wide: 6, least: 1.5, seed: 21, land: 0.01, old: true });
-    const b = C.delta(h, N, { x: ax, y: ay - 14, dir: Math.PI / 2 - 0.9, wide: 6, least: 1.5, seed: 33, land: 0.011, old: true });
+    const a = C.delta(h, N, { x: ax, y: ay, dir: Math.PI / 2 + 0.8, wide: 6.5, least: 1.5, seed: 21, land: 0.01, old: true });
+    const b = C.delta(h, N, { x: ax, y: ay, dir: Math.PI / 2 - 0.75, wide: 6.5, least: 1.5, seed: 33, land: 0.011, old: true });
     const c = C.delta(h, N, { x: ax, y: ay, dir: Math.PI / 2, wide: 7.5, least: 1.3, seed: 48, land: 0.015 });
     old.push(...a.lines, ...b.lines);
+    // Between the arms the still water silts up: marsh where it is shut in, ponds where it is not yet.
+    for (const [d, up] of [[a, 0.004], [b, 0.0045], [c, 0.006]]) { const shut = blur(map(N, (x, y, i) => (d.built[i] >= 0 ? 1 : 0)), N, 13, 2); for (let i = 0; i < N * N; i += 1) if (h[i] < 0 && shut[i] > 0.4 + 0.24 * fbm((i % N) / 17, ((i / N) | 0) / 17, 19, 3)) { h[i] = up; d.built[i] = 0; } }
     const live = lineFields(N, 3), dead = lineFields(N, 2);
-    const calm = (pts) => pts.map((_, n) => { let x = 0, y = 0, w = 0, k = 0; const r = Math.min(4, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { x += pts[n + m][0]; y += pts[n + m][1]; w += pts[n + m][2]; k += 1; } return [x / k, y / k, w / k]; });
+    // (Every arm runs on until it finds the sea.)
+    for (const l of [...c.lines, ...old]) { if (l.pts.length < 3) continue; let [x, y, w] = l.pts[l.pts.length - 1]; for (let k = 0; k < 50; k += 1) { x += Math.cos(l.dir) * 2; y += Math.sin(l.dir) * 2; const i = (y | 0) * N + (x | 0); if (x < 2 || y < 2 || x > N - 3 || y > N - 3) break; if (c.built[i] >= 0 && old.includes(l)) break; l.pts.push([x, y, w]); if (h[i] < 0 && k > 3) break; } }
+    const calm = (pts) => pts.map((_, n) => { let x = 0, y = 0, w = 0, k = 0; const r = Math.min(4, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { x += pts[n + m][0]; y += pts[n + m][1]; w += pts[n + m][2]; k += 1; } const e = smooth(0, 8, Math.min(n, pts.length - 1 - n)) * 6; return [x / k + e * fbm(x / k / 26, y / k / 26, 203, 2), y / k + e * fbm(x / k / 26, y / k / 26, 204, 2), w / k]; });
     G.layLine(live, N, main, 2);
     for (const l of c.lines) G.layLine(live, N, calm(l.pts), l.pts[0][2] > 4 ? 2 : l.pts[0][2] > 2.2 ? 1 : 0);
     for (const l of old) G.layLine(dead, N, calm(l.pts).map(([x, y, w]) => [x, y, w * 0.55]), l.pts[0][2] > 3 ? 1 : 0);
@@ -93,7 +99,7 @@ scenes.delta = {
     return { h: map(N, (x, y, i) => (sea[i] ? Math.min(h[i], -0.004) : Math.max(h[i], 0.003))), wet, cover,
       inks: [{ kind: B.GRASS, v: 2.6, up: 0 }, { kind: B.SAND, v: 3, up: 0 }, { kind: B.WETLAND, v: 2.6, up: 0.008, with: [B.GRASS, 3, 0.45] }, { kind: B.FOREST, v: 1.5, up: 0.02 }, { kind: B.WETLAND, v: 2.2, up: 0.008 }, { kind: B.GRASS, v: 2.6, up: 0 }],
       lines: [{ fields: live, from: [0, 1.4, 3], ink: water, dip: 1, least: 0.8 }, { fields: dead, from: [0, 1.4], ink: { kind: B.SHELF, v: 1.7 }, dip: 1, least: 0.7, until: 3 }, { fields: side.fields, from: [0, 1.2, 2.6, 5], ink: water, dip: 1, least: 0.7 }],
-      water: { shallow: { kind: B.SHELF, v: 3, with: [B.SAND, 3, 0.25] }, deep: { kind: B.SEA, v: 1 }, step: 0.045 }, sheet: 0.05, high: 0.7, rake: 0.5, apart: 8 };
+      water: { shallow: { kind: B.SHELF, v: 3, with: [B.SAND, 3, 0.25] }, deep: { kind: B.SEA, v: 1 }, step: 0.045 }, sheet: 0.09, high: 0.7, rake: 0.5, apart: 11 };
   },
 };
 
@@ -106,7 +112,7 @@ scenes.canyon = {
   world: { kind: 'desert', nth: 4 },
   place: { land: 1, mean: [0.3, 0.8], rough: 0.3 },
   sun: [-0.75, 0.25, 0.5],
-  views: { near: { at: [0.1, -0.52], up: 0.0135, turn: -0.15, down: 0.44 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [0.1, -0.52], up: 0.0135, turn: -0.15, down: 0.44 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     const run = (n) => {
       const outlet = new Uint8Array(n * n), inflow = new Float32Array(n * n);
@@ -117,13 +123,13 @@ scenes.canyon = {
     const top = (x, y) => 0.93 + 0.05 * fbm(x / (N * 0.3), y / (N * 0.3), 5, 2) + 0.012 * fbm(x / 30, y / 30, 6, 2);
     let h = map(N, (x, y) => top(x, y));
     // (The old river's bends, from when the land was low: it has kept them.)
-    for (let x = 0; x < N; x += 1) { const cy = N * (0.34 + 0.28 * (x / N)) + N * 0.1 * Math.sin((x / N) * 9.5) * smooth(0, 0.12, x / N) * smooth(1, 0.88, x / N) + N * 0.02 * fbm(x / 60, 2, 7, 2); for (let y = 0; y < N; y += 1) { const d = Math.abs(y - cy); h[y * N + x] -= 0.1 * Math.exp(-((d / 16) ** 2)) + 0.02 * Math.exp(-((d / 90) ** 2)); } }
+    for (let x = 0; x < N; x += 1) { const cy = N * (0.34 + 0.28 * (x / N)) + N * 0.1 * Math.sin((x / N) * 9.5) * smooth(0, 0.12, x / N) * smooth(1, 0.88, x / N) + N * 0.02 * fbm(x / 60, 2, 7, 2); for (let y = 0; y < N; y += 1) { const d = Math.abs(y - cy); h[y * N + x] -= 0.34 * Math.exp(-((d / 14) ** 2)) + 0.02 * Math.exp(-((d / 90) ** 2)) + 0.08 * (x / N) * Math.exp(-((d / 14) ** 2)); } }
     const hardOf = (z) => (bedOf(z) % 2 === 0 ? 0.35 : 1);
     h = fromCoarse(h, N, (g, n, dx) => {
       const { outlet, inflow } = run(n);
       const rounds = n === N ? 14 : n === N / 2 ? 34 : 60;
       let r = 0;
-      const drop = () => { const t = n === N ? 1 : n === N / 2 ? 1 : Math.min(1, r / (rounds * 0.7)); const z = 0.82 + (0.06 - 0.82) * t; for (let i = 0; i < n * n; i += 1) if (outlet[i]) g[i] = z; };
+      const drop = () => { const t = n === N ? 1 : n === N / 2 ? 1 : Math.min(1, r / (rounds * 0.7)); const z = 0.46 + (0.06 - 0.46) * t; for (let i = 0; i < n * n; i += 1) if (outlet[i]) g[i] = z; };
       for (; r < rounds; r += 1) { drop(); C.rain(g, n, { rounds: 1, cut: 0.2, least: 700, creep: 0.06, dx, outlet, inflow, salt: 3 + r, hard: hardOf, lean: 0.02, lean2: (z) => (bedOf(z) % 2 === 0 ? 0.05 : 0.0085) }); }
     });
     h = map(N, (x, y, i) => h[i]);
@@ -136,7 +142,7 @@ scenes.canyon = {
     const paint = [[B.RUST, 1.8, B.SAND, 0.2], [B.SAND, 2.4, B.RUST, 0.28], [B.RUST, 2.4, B.SAND, 0.3], [B.SAND, 2.9, B.RUST, 0.12], [B.RUST, 2.7, B.SAND, 0.45], [B.SAND, 2.7, B.RUST, 0.3], [B.ROCK, 2.6, B.RUST, 0.35], [B.SAND, 3, B.RUST, 0.15], [B.RUST, 2.8, B.SAND, 0.5], [B.HOT_DESERT, 2.9, B.SAND, 0.3], [B.HOT_DESERT, 2.9, B.SAND, 0.4]].map(([kind, v, w, k]) => ({ kind, v, with: [w, v, k] }));
     return { h, wet: new Float32Array(N * N), cover, slope: s,
       inks: [{ kind: B.HOT_DESERT, v: 2.6, up: 0 }, { kind: B.GRASS, v: 1.9, up: 0.015 }, ...paint.map((p) => ({ ...p, up: 0 }))], beds: BEDS.map((t, n) => ({ top: t, ink: paint[n] })),
-      lines: [{ fields: r.fields.slice(1), from: [0, 1.4, 3], ink: { kind: B.SHELF, v: 2.4, with: [B.SAND, 2, 0.2] }, dip: 1, least: 0.9 }], sheet: 0.06, high: 1.4, rake: 0.75, apart: 5 };
+      lines: [{ fields: r.fields.slice(1), from: [0, 1.4, 3], ink: { kind: B.SHELF, v: 2.4, with: [B.SAND, 2, 0.2] }, dip: 1, least: 0.9 }], sheet: 0.075, high: 1.4, rake: 0.75, apart: 7, rim: 0.6 };
   },
 };
 
@@ -147,14 +153,14 @@ scenes.dunes = {
   world: { kind: 'desert', nth: 4 },
   place: { land: 1, mean: [0.05, 0.4], rough: 0.12 },
   sun: [0.85, 0.25, 0.42],
-  views: { near: { at: [-0.1, -0.5], up: 0.0125, turn: 0.5, down: 0.42 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [-0.1, -0.5], up: 0.0125, turn: 0.5, down: 0.42 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     const n = N / 2;
     const rock = map(n, (x, y) => { const v = fbm(x / (n * 0.14), y / (n * 0.14), 51, 3); const e = Math.min(x, y, n - x, n - y) / n; return v > 0.38 && e > 0.06 ? Math.round(16 * smooth(0.38, 0.46, v) + 12 * smooth(0.47, 0.52, v)) : 0; });
     const sand = map(n, (x, y) => { const v = 0.5 + 0.9 * fbm(x / (n * 0.4), y / (n * 0.4), 52, 2) + 0.5 * (0.5 - y / n); const a = clamp(v, 0.05, 1) * 9; return Math.floor(a + hash(x, y, 53)); });
-    C.wind(sand, rock, n, { rounds: 190, hop: 5, seed: 54 });
+    C.wind(sand, rock, n, { rounds: 230, hop: 5, seed: 54 });
     const slab = 0.0094;
-    const s = blur(resize(sand, n, N), N, 2, 2), k = blur(resize(rock, n, N), N, 1, 1);
+    const s = blur(resize(sand, n, N), N, 2, 3), k = blur(resize(rock, n, N), N, 1, 1);
     const ground = map(N, (x, y, i) => 0.1 + 0.02 * fbm(x / 260, y / 260, 55, 2));
     const h = map(N, (x, y, i) => ground[i] + (s[i] + k[i] * 1.25) * slab);
     const cover = tidy(kinds(N, (x, y, i) => (k[i] > 3 && s[i] < 2.2 ? 1 : s[i] < 1.15 ? 2 : 0)), N, 110);
@@ -166,15 +172,16 @@ scenes.dunes = {
 scenes.ice = {
   title: 'ICE CARVED IT AND LEFT LAKES',
   cause: 'Ice filled the river valleys and ground them wide and deep. It melted: lakes lie in the hollows. Trees stop at one height.',
-  world: { kind: 'temperate', nth: 0 },
+  world: { kind: 'temperate', nth: 12 },
   place: { land: 0.95, mean: [0.25, 0.8], rough: 0.5 },
   sun: [-0.8, 0.2, 0.5],
-  views: { near: { at: [0, -0.5], up: 0.0175, turn: 0, down: 0.46 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [0, -0.5], up: 0.0175, turn: 0, down: 0.46 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     let h = map(N, (x, y, i) => Math.max(0.02, base[i] * 0.4 + 0.28 * smooth(0.55, 0.1, Math.abs(x / N - 0.5 + 0.12 * fbm(y / (N * 0.3), 3, 61, 2))) + 0.05 * fbm(x / (N * 0.1), y / (N * 0.1), 62, 3)));
-    h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 10 : n === N / 2 ? 24 : 50, lift: 0.021, cut: 0.36, least: 700, lean: 0.0125, creep: 0.3, dx }));
+    h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 10 : n === N / 2 ? 24 : 50, lift: 0.027, cut: 0.36, least: 700, lean: 0.0125, creep: 0.3, dx }));
     const line = 0.5;
-    const q = C.ice(h, N, { line, feed: 0.35, melt: 1.1, wide: 1.25, deep: 0.0085 });
+    const q = C.ice(h, N, { line, feed: 0.35, melt: 1.1, wide: 1.35, deep: 0.013 });
+    h = blur(h, N, 2, 1);
     const { f, deep } = C.lakes(h, N, { least: 0.004 });
     const wet = tidy(kinds(N, (x, y, i) => (deep[i] > 0.004 ? 1 : 0)), N, 160);
     const s = blur(slopeOf(h, N), N, 2, 1);
@@ -185,11 +192,11 @@ scenes.ice = {
       if (hs[i] + v > 0.52 || s[i] > 0.0145) return 3;
       if (hs[i] + v * 0.5 > 0.37) return 0;
       return s[i] < 0.0035 && hs[i] < 0.14 ? 2 : 1;
-    }), N, 110);
+    }), N, 420);
     const r = rivers(f, N, { least: 2600, width: 0.8, most: 3.5, until: wet });
     return { h, wet: Float32Array.from(wet), deep, cover, ice: q,
       inks: [{ kind: B.TUNDRA, v: 2.7, up: 0, with: [B.GRASS, 2.6, 0.45] }, { kind: B.BOREAL, v: 2, up: 0.018 }, { kind: B.GRASS, v: 2.5, up: 0 }, { kind: B.ROCK, v: 2.6, up: 0, white: 0.1 }, { kind: B.SNOW, v: 3, up: 0.01 }],
-      lines: [{ fields: r.fields, from: [0, 1.0, 2.4, 5], ink: { kind: B.SHELF, v: 2.8, white: 0.1 }, dip: 1, least: 0.7 }], water: { shallow: { kind: B.SHELF, v: 2.7 }, deep: { kind: B.SEA, v: 1.2 }, step: 0.02 }, sheet: 0.06, high: 1.1, rake: 0.6, apart: 6 };
+      lines: [{ fields: r.fields, from: [0, 0.7, 1.7, 3.6], ink: { kind: B.SHELF, v: 2.8, white: 0.1 }, dip: 1, least: 1.15 }], water: { shallow: { kind: B.SHELF, v: 2.7 }, deep: { kind: B.SEA, v: 1.2 }, step: 0.02 }, sheet: 0.13, crag: 0.6, high: 1.3, rake: 0.6, apart: 8, rim: 0.6 };
   },
 };
 
@@ -197,23 +204,23 @@ scenes.ice = {
 scenes.salt = {
   title: 'A SEA DRIED AND CRACKED',
   cause: 'Each step on the shore is an old waterline. The mud shrank and split. Pink is life: it blooms where the brine is strongest.',
-  world: { kind: 'desert', nth: 4 },
+  world: { kind: 'desert', nth: 8 },
   place: { land: 1, mean: [0, 0.3], rough: 0.2, low: true },
   sun: [-0.8, 0.25, 0.45],
-  views: { near: { at: [0.05, -0.4], up: 0.0115, turn: 0.05, down: 0.42 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [0.05, -0.36], up: 0.0115, turn: 0.05, down: 0.42 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     const mid = [N * 0.5, N * 0.52];
-    const bowl = map(N, (x, y, i) => { const d = Math.hypot((x - mid[0]) * 0.92, y - mid[1]) / N; return Math.max(0, 1.5 * (d - 0.24) ** 1.0) * (d > 0.24 ? 1 : 0) + 0.11 * fbm(x / (N * 0.17), y / (N * 0.17), 71, 4) * smooth(0.12, 0.4, d) + 0.03 * fbm(x / 34, y / 34, 72, 2) * smooth(0.2, 0.36, d) + base[i] * 0.15; });
+    const bowl = map(N, (x, y, i) => { const d = Math.hypot((x - mid[0]) * 0.86, y - mid[1]) / N; return Math.max(0, 1.5 * (d - 0.24) ** 1.0) * (d > 0.24 ? 1 : 0) + 0.13 * fbm(x / (N * 0.2), y / (N * 0.2), 71, 2) * smooth(0.12, 0.4, d) + base[i] * 0.15 * smooth(0.24, 0.4, d); });
     // The lake stood at these heights, longest at some: each time its waves cut a step.
     const stand = [0.03, 0.065, 0.12, 0.155, 0.22, 0.3];
-    const floor = 0.05;
+    const floor = 0.065;
     const h = map(N, (x, y, i) => { const z = bowl[i]; if (z <= stand[0]) return floor; let n = 0; while (n + 1 < stand.length && z > stand[n + 1]) n += 1; if (n + 1 >= stand.length) return floor + z; const a = stand[n], b = stand[n + 1], t = (z - a) / (b - a); return floor + a + (b - a) * smooth(0.72, 1, t) * 0.92 + (b - a) * 0.08 * t; });
     const flat = kinds(N, (x, y, i) => (bowl[i] <= stand[0] ? 1 : 0));
     tidy(flat, N, 4000);
     const inside = blur(Float32Array.from(flat), N, 24, 2);
     // The mud is thickest in the middle: it dries slowest there and its plates are the largest.
     const lines = lineFields(N, 4);
-    C.cracks(lines, N, { size: (x, y) => 17 + 46 * G.read(inside, N, x, y) ** 2, wide: 3, seed: 73, keep: (x, y) => { const v = G.read(inside, N, x, y); return v > 0.1; } });
+    C.cracks(lines, N, { size: (x, y) => 17 + 46 * G.read(inside, N, x, y) ** 2, wide: 3, seed: 73 });
     for (const g of lines) for (let i = 0; i < N * N; i += 1) if (!flat[i]) g[i] = -G.REACH;
     // Brine, in the lowest corner of the floor.
     const pool = map(N, (x, y) => { const d = Math.hypot((x - mid[0] - N * 0.1) * 0.8, y - mid[1] - N * 0.03) / N + 0.045 * fbm(x / 90, y / 90, 74, 4); return 0.125 - d; });
@@ -221,10 +228,10 @@ scenes.salt = {
     const cover = tidy(kinds(N, (x, y, i) => { if (!flat[i]) return bowl[i] > 0.3 ? 5 : 1; const p = pool[i]; return p > 0.012 ? 2 : p > -0.006 ? 3 : p > -0.028 ? 4 : 0; }), N, 120);
     for (const g of lines) for (let i = 0; i < N * N; i += 1) if (pool[i] > 0.008) g[i] = -G.REACH;
     const deep = map(N, (x, y, i) => (wet[i] ? 0.004 + (pool[i] - 0.028) * 0.9 : 0));
-    return { h: map(N, (x, y, i) => (flat[i] ? floor + 0.004 * clamp(-pool[i] * 10, 0, 1) : h[i])), wet: Float32Array.from(wet), deep, cover, level: true,
-      inks: [{ kind: B.SALT, v: 3, up: 0, white: 0.18 }, { kind: B.HOT_DESERT, v: 2.6, up: 0 }, { kind: B.LAVA, v: 2.2, up: 0, with: [B.SALT, 3, 0.45] }, { kind: B.LAVA, v: 3, up: 0, with: [B.SALT, 3.4, 0.72] }, { kind: B.SALT, v: 4, up: 0, white: 0.55 }, { kind: B.ROCK, v: 2.4, up: 0, with: [B.HOT_DESERT, 2.6, 0.5] }],
-      lines: [{ fields: lines, from: [0, 1.1, 2.0, 3.0], ink: { kind: B.ROCK, v: 1.6, with: [B.SALT, 2, 0.3] }, dip: 1, least: 0.62 }],
-      water: { shallow: { kind: B.SHELF, v: 3, with: [B.LAVA, 3, 0.3] }, deep: { kind: B.SHELF, v: 1.2 }, step: 0.018 }, sheet: 0.03, high: 0.8, rake: 0.4, apart: 5 };
+    return { h: map(N, (x, y, i) => (flat[i] ? floor - deep[i] : h[i])), wet: Float32Array.from(wet), deep, cover, level: true,
+      inks: [{ kind: B.SALT, v: 3, up: 0, white: 0.34, own: true }, { kind: B.HOT_DESERT, v: 2.6, up: 0 }, { kind: B.RUST, v: 3.6, up: 0, white: 0.16, own: true }, { kind: B.RUST, v: 4, up: 0, white: 0.46, own: true }, { kind: B.SALT, v: 4, up: 0, white: 0.7, own: true }, { kind: B.ROCK, v: 2.4, up: 0, with: [B.HOT_DESERT, 2.6, 0.5] }],
+      lines: [{ fields: lines, from: [0, 1.1, 2.0, 3.0], ink: { kind: B.ROCK, v: 1.6, with: [B.SALT, 2, 0.35] }, dip: 1, least: 0.62 }],
+      water: { shallow: { kind: B.SHELF, v: 3, with: [B.RUST, 3.4, 0.4], own: true }, deep: { kind: B.SHELF, v: 1.2 }, step: 0.018 }, sheet: 0.05, high: 0.9, rake: 0.4, apart: 7 };
   },
 };
 
@@ -232,10 +239,10 @@ scenes.salt = {
 scenes.reef = {
   title: 'ISLANDS SINK, REEFS STAY',
   cause: 'One hot spot makes island after island. Each old one sinks. Coral keeps growing up to the light, and a ring is left.',
-  world: { kind: 'ocean', nth: 0 },
+  world: { kind: 'ocean', nth: 9 },
   place: { land: 0.03, mean: [-1, 0] },
   sun: [-0.8, 0.2, 0.55],
-  views: { near: { at: [-0.05, -0.46], up: 0.0155, turn: 0.12, down: 0.48 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [-0.05, -0.46], up: 0.0155, turn: 0.12, down: 0.48 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     const h = map(N, (x, y, i) => Math.min(-0.34, base[i] * 0.5) - 0.12 + 0.03 * fbm(x / 120, y / 120, 81, 3));
     const reef = new Uint8Array(N * N);
@@ -248,27 +255,27 @@ scenes.reef = {
     const cone = (b) => { for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const dx = x - b.x, dy = y - b.y; const R = 92 * b.size; const a = Math.atan2(dy, dx); const d = Math.hypot(dx, dy) / (R * (1 + 0.24 * fbm(Math.cos(a) * 1.3 + b.s, Math.sin(a) * 1.3, 83, 2))); if (d > 2.4) continue; const i = y * N + x; const z = -0.5 + 1.12 * b.size ** 0.6 * (d < 1 ? 1 - 0.58 * d : 0.42 * Math.max(0, 1 - (d - 1) / 1.4)) - 0.09 * Math.exp(-((d / 0.13) ** 2)); if (z > h[i]) { h[i] = z; } } };
     for (let t = 0; t < rounds; t += 1) {
       for (const b of born) if (b.t === t) cone(b);
-      if (t % 5 === 0) C.rain(h, N, { rounds: 1, cut: 0.32, least: 60, lean: 0.016, creep: 0.12, sea: 0, salt: 84 + t, hold: map(N, (x, y, i) => (h[i] > 0 && !reef[i] ? 1 : 0)) });
+      if (t % 5 === 0) C.rain(h, N, { rounds: 1, cut: 0.018, least: 60, lean: 0.016, creep: 0.12, sea: 0, salt: 84 + t, hold: map(N, (x, y, i) => (h[i] > 0 && !reef[i] ? 1 : 0)) });
       let fresh = null;
       if (t % 10 === 0 || fresh === null) { /* mouths, below */ }
-      C.coral(h, reef, N, { sink: 0.0044, grow: 0.0105, fresh: scenes.reef.mouths });
+      C.coral(h, reef, N, { sink: 0.0036, grow: 0.013, fresh: scenes.reef.mouths });
       if (t % 10 === 0) { const f = flow(h, N, { sea: 0, salt: 85 }); const m = new Float32Array(N * N); for (const i of f.order) { if (h[i] <= 0) continue; const j = f.rec[i]; if (j >= 0 && h[j] <= 0 && f.area[i] > 420) { const x = j % N, y = (j / N) | 0; for (let b = -9; b <= 9; b += 1) for (let a = -9; a <= 9; a += 1) if (a * a + b * b < 80 && x + a >= 0 && y + b >= 0 && x + a < N && y + b < N) m[(y + b) * N + x + a] = 1; } } scenes.reef.mouths = m; }
     }
     scenes.reef.mouths = null;
     // Sand thrown up on the side the waves come from: the only land an old ring has; palms' green holds the widest of it.
     const rim = blur(map(N, (x, y, i) => (reef[i] && h[i] > -0.012 ? 1 : 0)), N, 2, 1);
     const deepOf = blur(map(N, (x, y, i) => (h[i] < -0.12 ? 1 : 0)), N, 14, 2);
-    const motu = tidy(kinds(N, (x, y, i) => { const wx = G.read(deepOf, N, x - 12, y + 9) - G.read(deepOf, N, x + 12, y - 9); return rim[i] > 0.75 && h[i] < 0 && wx > 0.02 && fbm(x / 26, y / 26, 86, 2) > -0.05 ? 1 : 0; }), N, 60);
+    const motu = tidy(kinds(N, (x, y, i) => { const wx = G.read(deepOf, N, x - 12, y + 9) - G.read(deepOf, N, x + 12, y - 9); return rim[i] > 0.75 && h[i] < 0 && wx > 0.02 && fbm(x / 30, y / 30, 86, 3) > -0.02 ? 1 : 0; }), N, 60);
     const inland = blur(Float32Array.from(motu), N, 2, 1);
     for (let i = 0; i < N * N; i += 1) if (motu[i]) h[i] = 0.006;
     const wet = tidy(kinds(N, (x, y, i) => (h[i] <= 0 ? 1 : 0)), N, 40);
     const shoal = kinds(N, (x, y, i) => (wet[i] && reef[i] && h[i] > -0.02 ? 1 : 0));
     tidy(shoal, N, 60);
     const hs = blur(h, N, 2, 1);
-    const cover = tidy(kinds(N, (x, y, i) => { if (motu[i]) return inland[i] > 0.86 ? 2 : 1; if (wet[i]) return 0; const v = 0.04 * fbm(x / 16, y / 16, 87, 3); return hs[i] < 0.018 ? 1 : hs[i] + v > 0.4 ? 3 : hs[i] + v < 0.2 ? 2 : 4; }), N, 40);
+    const cover = tidy(kinds(N, (x, y, i) => { if (motu[i]) return inland[i] > 0.97 ? 2 : 1; if (wet[i]) return 0; const v = 0.04 * fbm(x / 16, y / 16, 87, 3); return hs[i] < 0.018 ? 1 : hs[i] + v > 0.4 ? 3 : hs[i] + v < 0.2 ? 2 : 4; }), N, 40);
     return { h: map(N, (x, y, i) => (wet[i] ? Math.min(h[i], -0.002) : Math.max(0.004, h[i]))), wet: map(N, (x, y, i) => (wet[i] && !shoal[i] ? 1 : 0)), shoal, cover: kinds(N, (x, y, i) => (shoal[i] ? 5 : cover[i])),
-      inks: [{ kind: B.JUNGLE, v: 2, up: 0 }, { kind: B.SAND, v: 3.6, up: 0, white: 0.15 }, { kind: B.JUNGLE, v: 1.6, up: 0.018 }, { kind: B.BASALT, v: 3, up: 0, with: [B.JUNGLE, 2, 0.3] }, { kind: B.JUNGLE, v: 2.6, up: 0.01 }, { kind: B.SHELF, v: 3.6, up: 0, with: [B.SAND, 3.6, 0.5] }],
-      lines: [], water: { shallow: { kind: B.SHELF, v: 3.4, white: 0.1 }, deep: { kind: B.SEA, v: 1.1 }, step: 0.045 }, sheet: 0.05, high: 0.9, rake: 0.55, apart: 6 };
+      inks: [{ kind: B.JUNGLE, v: 2, up: 0 }, { kind: B.SAND, v: 3.6, up: 0, white: 0.15 }, { kind: B.JUNGLE, v: 2.7, up: 0.018 }, { kind: B.BASALT, v: 3, up: 0, with: [B.JUNGLE, 2, 0.3] }, { kind: B.JUNGLE, v: 3.5, up: 0.01 }, { kind: B.SHELF, v: 4, up: 0, with: [B.SAND, 4, 0.3], white: 0.3, own: true }],
+      lines: [], water: { shallow: { kind: B.SHELF, v: 3.4, white: 0.1 }, deep: { kind: B.SEA, v: 1.1 }, step: 0.045 }, sheet: 0.08, high: 0.9, rake: 0.55, apart: 8 };
   },
 };
 
@@ -276,10 +283,10 @@ scenes.reef = {
 scenes.thirst = {
   title: 'THIRST DRAWS STRIPES',
   cause: 'Too little rain to cover the ground. Plants share shade close by and steal water from farther off: stripes on slopes, spots where it is driest.',
-  world: { kind: 'desert', nth: 2 },
+  world: { kind: 'desert', nth: 4 },
   place: { land: 1, mean: [0.05, 0.5], rough: 0.15 },
   sun: [-0.8, 0.25, 0.5],
-  views: { near: { at: [0, -0.5], up: 0.0125, turn: 0.1, down: 0.44 }, high: { at: [0, -0.42], up: 0.1, turn: 0, down: 1.12 } },
+  views: { near: { at: [0, -0.5], up: 0.0125, turn: 0.1, down: 0.44 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     let h = map(N, (x, y, i) => 0.24 + 0.17 * fbm(x / (N * 0.3), y / (N * 0.3), 91, 3, 0.4) + base[i] * 0.15);
     h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 4 : 14, lift: 0.0005, cut: 0.16, least: 2200, lean: 0.006, creep: 0.5, dx }));
@@ -288,14 +295,41 @@ scenes.thirst = {
     const f = flow(h, N);
     const up = C.overWater(f, h, N, 9000);
     const sx = new Float32Array(N * N), sy = new Float32Array(N * N);
-    for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const i = y * N + x; const a = (w[i + 1] - w[i - 1]) / 2, b = (w[i + N] - w[i - N]) / 2; const s = Math.hypot(a, b); const k = smooth(0.0002, 0.0011, s) / (s || 1); sx[i] = a * k; sy[i] = b * k; }
+    for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const i = y * N + x; const a = (w[i + 1] - w[i - 1]) / 2, b = (w[i + N] - w[i - N]) / 2; const s = Math.hypot(a, b); const k = smooth(0.00005, 0.0005, s) / (s || 1); sx[i] = a * k; sy[i] = b * k; }
     // More rain to the left, and wherever water gathers.
-    const wetness = map(N, (x, y, i) => clamp(0.72 - 0.5 * (x / N) + 0.16 * fbm(x / (N * 0.3), y / (N * 0.3), 92, 2) + 0.34 * smooth(0.05, 0.0, up[i]), 0.08, 1));
+    const wetness = map(N, (x, y, i) => clamp(0.66 - 0.44 * (x / N) + 0.16 * fbm(x / (N * 0.3), y / (N * 0.3), 92, 2) + 0.4 * smooth(0.016, 0.0, up[i]), 0.08, 1));
     const b = C.thirst(N, { wet: wetness, sx, sy, near: 4, far: 11, rounds: 80, seed: 93 });
     const cover = tidy(kinds(N, (x, y, i) => (b[i] > 0.5 ? (wetness[i] > 0.78 ? 2 : 1) : 0)), N, 45);
     const r = rivers(f, N, { least: 9000, width: 1.1, classes: [1, 3, 9], most: 3.4 });
     return { h, wet: new Float32Array(N * N), cover, inks: [{ kind: B.HOT_DESERT, v: 2.9, up: 0, with: [B.SAND, 3, 0.35] }, { kind: B.SAVANNA, v: 1.2, up: 0.017, with: [B.FOREST, 1.8, 0.62] }, { kind: B.FOREST, v: 1.7, up: 0.02 }],
-      lines: [{ fields: r.fields, from: [0, 1.6, 3.4], ink: { kind: B.SHELF, v: 2.4, with: [B.SAND, 2.4, 0.25] }, dip: 1, least: 0.8 }], sheet: 0.045, high: 0.9, rake: 0.5, apart: 9 };
+      lines: [{ fields: r.fields, from: [0, 1.6, 3.4], ink: { kind: B.SHELF, v: 2.4, with: [B.SAND, 2.4, 0.25] }, dip: 1, least: 1.15 }], sheet: 0.09, high: 0.9, rake: 0.5, apart: 12 };
   },
 };
+/* 9. FIRE: woods that burn when they are old enough; every scar a patch of one age. Under a red sun leaves are dark, to drink all of a poor light. */
+scenes.fire = {
+  title: 'FIRE KEEPS THE WOODS IN PATCHES',
+  cause: 'Lightning burns old woods. Rivers stop it. Every scar grows back at its own age. Under a red sun leaves are nearly black, to catch all its light.',
+  world: { kind: 'temperate', nth: 8 },
+  place: { land: 1, mean: [0.05, 0.45], rough: 0.2 },
+  sun: [-0.8, 0.25, 0.45],
+  views: { near: { at: [0, -0.5], up: 0.0135, turn: -0.35, down: 0.45 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
+  grow(base, N) {
+    let h = map(N, (x, y, i) => Math.max(0.03, 0.16 + base[i] * 0.3 + 0.1 * fbm(x / (N * 0.25), y / (N * 0.25), 101, 3)));
+    h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 8 : 24, lift: 0.004, cut: 0.3, least: 1100, lean: 0.0075, creep: 0.4, dx }));
+    h = blur(h, N, 2, 1);
+    const f = flow(h, N);
+    const r = rivers(f, N, { least: 3000, width: 1, most: 4.5 });
+    const M = N / 2;
+    const block = resize(map(N, (x, y, i) => (r.fields[1][i] > -1.5 ? 1 : 0)), N, M).map((v) => (v > 0.3 ? 1 : 0));
+    const age = C.fires(M, { rounds: 120, burns: 4, block, wx: 0.75, wy: 0.35, up: resize(h, N, M), seed: 103, start: 40 });
+    const a = blur(resize(age, M, N), N, 1, 1);
+    const up = blur(C.overWater(f, h, N, 3000), N, 3, 1);
+    const damp = under(up, 0.14);
+    const cover = tidy(kinds(N, (x, y, i) => (a[i] < 7 ? 1 : a[i] < 20 ? 2 : a[i] < 42 ? 3 : up[i] < damp ? 4 : 0)), N, 260);
+    return { h, wet: new Float32Array(N * N), cover,
+      inks: [{ kind: B.BOREAL, v: 1.1, up: 0.03, own: true, with: [B.RUST, 0.6, 0.45] }, { kind: B.ASH, v: 0.6, up: 0, own: true }, { kind: B.RUST, v: 2.9, up: 0, own: true, with: [B.SAND, 2.8, 0.35] }, { kind: B.RUST, v: 1.9, up: 0.012, own: true, with: [B.BOREAL, 2, 0.25] }, { kind: B.BOREAL, v: 0.6, up: 0.034, own: true, with: [B.RUST, 0.4, 0.3] }],
+      lines: [{ fields: r.fields, from: [0, 0.7, 1.7, 3.6], ink: { kind: B.SHELF, v: 2.8, white: 0.1 }, dip: 1, least: 1.15 }], sheet: 0.13, high: 1.2, rake: 0.45, apart: 12, rim: 0.35 };
+  },
+};
+require('./provinces.cjs')(scenes, { B, map, kinds, slopeOf, fromCoarse });
 module.exports = { scenes, B, map, kinds, slopeOf, fromCoarse, WATER };
