@@ -1952,7 +1952,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // and the end of every move; the kinds' edges are read off the ground for every cell, so they are no coarser for it.)
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0) ? STRIDE_FAST : STRIDE;
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : (disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)) || (read && PAPER.on) ? STRIDE_FAST : STRIDE; // (PAPER LAND's ground runs in a smooth curve between its samples: the wide stride does on a small screen too.)
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.

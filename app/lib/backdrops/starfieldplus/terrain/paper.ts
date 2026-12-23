@@ -334,7 +334,7 @@ function samplesOf(v: PaperView): void {
       sApart[s] = (long * SN) ** 2;
       // THE GROUND'S HEIGHT. Seen flat, toward the horizon, a cell covers far more of it one way than the other: it is read off coarser tiles by as much, going evenly from one to the next, so that only broad shapes are left to stand there.
       const sheet = sheetTile(t);
-      let coarse = FLAT_COARSER * (Math.log2(long / wide) - 1.2);
+      let coarse = long < 2.2 * wide ? 0 : FLAT_COARSER * (Math.log2(long / wide) - 1.2);
       coarse = coarse < 0 ? 0 : coarse > 3 ? 3 : coarse;
       const lit = sMu[s] > 0;
       let high = coarse >= 1 ? 0 : smoothAt(v, sheet, sA[s], sB[s], own);
