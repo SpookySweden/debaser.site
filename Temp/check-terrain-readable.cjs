@@ -33,7 +33,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { load: loaded, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
 // (Off for visitors since 2026-12-23: this is the check of what it is when on, in every copy it loads, those it is compared with too.)
-const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; return one; };
+const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; one.LIFE.GROWN.on = process.env.GROWN === '1'; return one; };
+// (GROWN=1: the same claims with WHO LIVES WHERE's switch on, terrain/grown/life.ts.)
 const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 
 const G = 'globe.ts';
