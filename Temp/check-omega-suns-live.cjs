@@ -420,7 +420,7 @@ if (on('11')) {
   let a = 0;
   for (let turn = 10; turn < 76; turn += 1) { // (Every stop there can be: the two makings go by beats of their own, and only some stops fall between them.)
     for (let k = 0; k < turn; k += 1) pic(1, (a += 0.031 + 0.004 * (turn % 5)));
-    for (let k = 0; k < 52; k += 1) pic(1, a);
+    for (let k = 0; k < 72; k += 1) pic(1, a); // (Little over a second: a view, and the plate made from it, dissolved in.)
     worst = Math.max(worst, apart(pic(1, a), pic(2, a, outs, true)));
   }
   ok(worst < 0.04, `11: with time standing it is seen from where you stand, however you turned (at most ${(100 * worst).toFixed(1)}% of its cells another)`);
