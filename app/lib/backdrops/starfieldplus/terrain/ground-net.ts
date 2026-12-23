@@ -1,0 +1,1324 @@
+/**
+ * THE NEW GROUND, piece A (docs/lanes/new-ground/BRIEF.md and STEADY.md; from PAPER STEADY's bench): THE NET LIES ON THE LAND, NOT ON THE SCREEN.
+ *
+ * Paper asked the land on a net of samples pinned to the picture, and drew curves through them: when the view moved, the net met other places and every edge moved with it. Here the land's own
+ * tiles (tiles.ts) are cut in sixteen patches a side. A patch with nothing in it is one flat piece of paper; one with a border in it is snipped straight through where the border crosses its sides
+ * (`cutPatch`). The snips are kept with the tile (`Net`); a picture only sets them down (`piece`), the nearest first, each column of the picture filled upward once: what is nearer hides what is
+ * behind it, and the gap a step leaves is a wall.
+ *
+ * - AN EDGE IS A PLACE. Height, shore, shadow and each kind's share are numbers that lie smoothly over the land, each with the value it is cut at. Nothing here asks how the picture's cells fall.
+ * - NOTHING WALKS. Where the step between sheets halves, the new sheet rises where it belongs, out of the one under it (`rise`).
+ * - ONE MAP GLIDES INTO THE NEXT, by how far off the land is and nothing else (`glide`): a tile keeps its parent's numbers at its own places, and goes evenly from those to its own.
+ * - WHAT CAN'T BE DRAWN STEADILY TAKES THE INK ROUND IT, by degrees: a wall of a row is its sheet's ink, one of two rows half its own.
+ *
+ * Two traps, an hour each (STEADY.md): the patches go in order from the place the picture's COLUMNS run from (`standAll`), not from the place under us; and which side of a snip is the nearer is asked
+ * of its line, carried on to that same place (`EF`), not of the slope.
+ */
+import { BIOMES, BIOME } from './biome';
+import { FA, MOST_LEVEL, TILE, faceOf, finest, type Tile, type WorldTiles } from './tiles';
+import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, reliefOf, risesOf, type PaperView } from './paper';
+import { FINE, PLACES, STAMP, WATER, sheetOf, type Sheet } from './paper-sheet';
+import { CAST_MS, castSome, shadeBy } from './paper-shadow';
+import { hueOf, shareAt } from './hue';
+
+/** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
+const S = 16;
+const N = S * 2 + 1;
+const NN = N * N;
+const N2 = S * S;
+/** Every how many of the smooth ground's places (paper-sheet.ts) one of ours lies. */
+const EVERY = (PLACES - 1) / (N - 1);
+/** The shadows' places a side (paper-shadow.ts): the same as ours. */
+const CASTS = (TILE - 1) * 2 + 1;
+
+/** `rows`: how tall a sheet's step is on the screen, about. `floor`: the least step (heights). `flat`, `cap`: how much coarser the land is read where it is seen flat, in levels. `fine`: how fine the patches are, in levels. */
+export const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1.2 };
+/** The most of a picture spent on cutting new tiles' nets (milliseconds): what is late is drawn from its parent, whose land it lies on. */
+const NET_MS = 1.5;
+/** So many tiles keep their nets; past it those longest unseen let theirs go. */
+const MOST_NETS = 320;
+/** The tallest any ground stands (heights). */
+const TALLEST = 1.35;
+/** A lake's face lies so much under its shore (heights). */
+const UNDER = 0.02;
+/** A shadow has to stand so far over a place to shade it (heights), or a sheet's own slope crumbles into it. */
+const OVER = 0.03;
+/** The sun's heights between which the light goes: from here up it is day (shadows are whole too), down there it is night; and in how many steps, none of them to be seen. */
+const DAY = 0.07;
+const NIGHT = -0.07;
+const SUNS = 40;
+/** The sun this low, a wall begins to lose what is lit and what is dark of it, and here it has (paper.ts `lowWall`). */
+const SUN_GOES = 0.02;
+const SUN_GONE = 0.06;
+/** A wall's bed shows from this steep a land, and is whole at the second (heights a radian). */
+const BARE_FROM = 7;
+const BARE_FULL = 13;
+const BEDS = 7;
+const SEA_AT = [-0.62, -0.36, -0.18, -0.07];
+const LAKE_AT = [0.72 * 255, 0.95 * 255];
+const LAKE_TINT = 5;
+
+/** What the engine's picture hands over beside `PaperView`: its camera (in the facing frame, and how that lies on the world), its night and its haze. */
+export type NetView = {
+  CE: Float64Array;
+  M: Float64Array;
+  /** Cells to a radian at the middle, and the middle. */
+  focal: number;
+  cx: number;
+  cy: number;
+  D: number;
+  /** Heights to radii: as tall from everywhere. */
+  lift: number;
+  starIn: number;
+  nightPal: Uint32Array;
+  starPal: Uint32Array;
+  stars: number;
+  light: Float32Array | readonly number[];
+  airLow: number;
+  hazeK: number;
+  hazeFrom: number;
+  farHaze: number;
+  skyline: number;
+  thick: number;
+  duskK: number;
+  dusk: number;
+  duskHalf: number;
+  nightTo: number;
+  nightSpan: number;
+  blend: (from: number, to: number, t: number) => number;
+  /** How many cells apart a tile's samples would stand for the readable ground. */
+  apart: number;
+  now: () => number;
+  /** The most this picture may spend on nets (milliseconds; Infinity: all that is asked for). */
+  ms: number;
+};
+
+/** What a tile keeps to be drawn from. */
+export type Net = {
+  t: Tile;
+  sheet: Sheet;
+  /** Per place: where it lies (the unit ball), its height and its parent's there, how wet it is round it (0 to 255) and its parent's, how far the shadow stands over it. */
+  at: Float32Array;
+  h: Float32Array;
+  up: Float32Array;
+  wet: Float32Array;
+  upWet: Float32Array;
+  over: Float32Array;
+  upOver: Float32Array;
+  /** ...how far out in a lake (0 to 255; null: no lake on it), and its parent's. */
+  pond: Float32Array | null;
+  upPond: Float32Array | null;
+  /** The kinds there are on it (at most eight), and each one's share of the ground at every place, and its parent's (null: one kind all over). */
+  kinds: number[];
+  share: Float32Array[] | null;
+  upShare: Float32Array[] | null;
+  /** Per patch: least and most height of both maps; 1 water, 2 land, 0 both; the kinds in it (a bit each); 1 all in shadow, 2 its edge in it; its lake's height; how steep it lies about there; how a wall stands to the sun (-8 dark to 8 lit); how much of its bed a wall shows; how far its land bends off straight. */
+  low: Float32Array;
+  top: Float32Array;
+  how: Uint8Array;
+  mask: Uint8Array;
+  edges: Uint8Array;
+  lake: Float32Array;
+  broad: Float32Array;
+  tone: Int8Array;
+  bare: Float32Array;
+  bend: Float32Array;
+  /** Four patches together that are one: least, most, whether; and sixteen together: most. */
+  gLow: Float32Array;
+  gTop: Float32Array;
+  gOne: Uint8Array;
+  bTop: Float32Array;
+  /** The snips: per patch what they were cut for, where they lie in `pool` and how much. */
+  key: Int32Array;
+  off: Int32Array;
+  len: Int32Array;
+  pool: Float32Array<ArrayBufferLike>;
+  fill: number;
+  /** From which side it is looked at, where that is one for all of it (-1: not one). */
+  turn: number;
+  /** Which shadows and which sun its own are of; the picture it was last drawn in. */
+  cast: number;
+  used: number;
+};
+
+/** What the last picture did (for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
+export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0 };
+/** For the checks and for what is laid over the ground: what lies in each cell (a kind; 100 water, 200 a wall, 255 no ground) and how high (heights). Filled only where asked for. */
+export const LAID: { on: boolean; what: Uint8Array; high: Float32Array } = { on: false, what: new Uint8Array(0), high: new Float32Array(0) };
+
+const FACES = [
+  [1, 0, 0, 0, 0, -1, 0, 1, 0],
+  [-1, 0, 0, 0, 0, 1, 0, 1, 0],
+  [0, 1, 0, 1, 0, 0, 0, 0, -1],
+  [0, -1, 0, 1, 0, 0, 0, 0, 1],
+  [0, 0, 1, 1, 0, 0, 0, 1, 0],
+  [0, 0, -1, -1, 0, 0, 0, 1, 0],
+] as const;
+const smooth = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+/** The order of n parts of a stretch for one who stands at `c` parts from its start: the nearest first, along every way of looking. */
+const nth = (k: number, n: number, c: number): number => {
+  const at = c < 0 ? 0 : c >= n ? n - 1 : c | 0;
+  return k <= at ? at - k : k;
+};
+
+let V: PaperView;
+let C: NetView;
+
+/* ------------------------------------------------------------------ a tile's net */
+
+/** The spline's four weights (paper-sheet.ts) at each of the FINE places between two samples. */
+const WEIGHTS = Float64Array.from({ length: FINE * 4 }, (_, n) => {
+  const x = ((n / 4) | 0) / FINE;
+  const y = 1 - x;
+  return [(y * y * y) / 6, (3 * x * x * x - 6 * x * x + 4) / 6, (3 * y * y * y - 6 * y * y + 4) / 6, (x * x * x) / 6][n % 4];
+});
+const PAD = TILE + 2;
+const along = new Float32Array(N * PAD);
+/** One kind's share of the ground (0 to 1) at each of our places, by the smooth ground's own weights: our first lies `i0`, `j0` of its places in, each `step` on. */
+function shareOf(about: Uint8Array, kind: number, i0: number, j0: number, step: number): Float32Array {
+  const out = new Float32Array(NN);
+  const steps = TILE - 1;
+  const from = (j0 / FINE) | 0;
+  const to = Math.min(PAD, (((j0 + (N - 1) * step) / FINE) | 0) + 4);
+  for (let j = from; j < to; j += 1) for (let x = 0; x < N; x += 1) {
+    const at = i0 + x * step;
+    const i = Math.min(steps - 1, (at / FINE) | 0);
+    const f = (at - i * FINE) * 4;
+    const k = j * PAD + i;
+    // (The last place of a tile lies on its last sample: the weights there are the next stretch's first.)
+    along[j * N + x] = f === FINE * 4
+      ? ((about[k + 1] === kind ? 1 : 0) + (about[k + 2] === kind ? 4 : 0) + (about[Math.min(k + 3, j * PAD + PAD - 1)] === kind ? 1 : 0)) / 6
+      : (about[k] === kind ? WEIGHTS[f] : 0) + (about[k + 1] === kind ? WEIGHTS[f + 1] : 0) + (about[k + 2] === kind ? WEIGHTS[f + 2] : 0) + (about[k + 3] === kind ? WEIGHTS[f + 3] : 0);
+  }
+  for (let y = 0; y < N; y += 1) {
+    const at = j0 + y * step;
+    const j = Math.min(steps - 1, (at / FINE) | 0);
+    const f = (at - j * FINE) * 4;
+    const k = j * N;
+    for (let x = 0; x < N; x += 1) out[y * N + x] = f === FINE * 4
+      ? (along[k + N + x] + 4 * along[k + 2 * N + x] + along[k + 3 * N + x]) / 6
+      : along[k + x] * WEIGHTS[f] + along[k + N + x] * WEIGHTS[f + 1] + along[k + 2 * N + x] * WEIGHTS[f + 2] + along[k + 3 * N + x] * WEIGHTS[f + 3];
+  }
+  return out;
+}
+
+const LIVE: Net[] = [];
+const has = (t: Tile): boolean => t.sheet !== null && t.sheet.net !== undefined;
+/** A tile's net: kept with its smooth ground, laid again when that is. */
+function netOf(t: Tile): Net {
+  const s = sheetOf(V.wt, t, FAMILY, V.frame, V.clock);
+  let b = s.net;
+  if (b !== undefined) {
+    const o = t.parent;
+    if (b.cast !== castOf(t, o)) shadeNet(b);
+    return b;
+  }
+  const from = C.now();
+  const o = t.parent;
+  const os = o === null ? s : sheetOf(V.wt, o, FAMILY, V.frame, V.clock);
+  const H = s.height;
+  const F = s.pool;
+  const P = os.height;
+  const G = os.pool;
+  // (Where ours lie among the parent's own places: exactly on them.)
+  const oi = o === null ? 0 : (t.i & 1) * (N - 1);
+  const oj = o === null ? 0 : (t.j & 1) * (N - 1);
+  const on = o === null ? EVERY : 1;
+  b = {
+    t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN),
+    pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2),
+    broad: new Float32Array(N2), tone: new Int8Array(N2), bare: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), bTop: new Float32Array(16),
+    key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cast: NaN, used: V.frame,
+  };
+  const { at, h, up, wet, upWet, kinds } = b;
+  const f = FACES[t.face];
+  for (let j = 0, k = 0; j < N; j += 1) {
+    const c = t.b0 + (j / (N - 1)) * t.side;
+    for (let i = 0; i < N; i += 1, k += 1) {
+      const a = t.a0 + (i / (N - 1)) * t.side;
+      const l = 1 / Math.sqrt(1 + a * a + c * c);
+      at[k * 3] = (f[0] + a * f[3] + c * f[6]) * l;
+      at[k * 3 + 1] = (f[1] + a * f[4] + c * f[7]) * l;
+      at[k * 3 + 2] = (f[2] + a * f[5] + c * f[8]) * l;
+      const m = j * EVERY * PLACES + i * EVERY;
+      const q = (oj + j * on) * PLACES + oi + i * on;
+      h[k] = H[m];
+      wet[k] = F[m];
+      up[k] = P[q];
+      upWet[k] = G[q];
+    }
+  }
+  // THE KINDS: which there are, on this map and on its parent's where it lies; and each one's share, where there is more than one.
+  const K = s.kind;
+  const Q = os.kind;
+  const bits = BITS;
+  bits.fill(0);
+  if (s.single >= 0 && os.single === s.single) kinds.push(s.single);
+  else {
+    for (let j = 0; j < PLACES; j += 1) for (let k = j * PLACES, e = k + PLACES; k < e; k += 1) bits[K[k]] = 1;
+    for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) bits[Q[(oj + j * on) * PLACES + oi + i * on]] = 1;
+    for (let k = 0; k < 256; k += 1) if (bits[k] === 1 && kinds.length < 8) kinds.push(k);
+    for (let n = 0; n < kinds.length; n += 1) bits[kinds[n]] = 1 << n;
+    if (kinds.length > 1) {
+      b.share = kinds.map((kind) => shareOf(s.about, kind, 0, 0, EVERY));
+      b.upShare = o === null ? b.share : kinds.map((kind) => shareOf(os.about, kind, oi, oj, 1));
+    }
+  }
+  const { low, top, how, mask, lake, bend, broad, bare } = b;
+  let q = t;
+  for (let n = 0; n < 3 && q.parent !== null; n += 1) q = q.parent;
+  const R = q.rise ?? risesOf(q);
+  let pond = false;
+  for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    let lo = 99, hi = -99, wl = 999, wh = -1, wettest = -1, lk = 0, off = 0;
+    const c0 = j * 2 * N + i * 2;
+    for (let n = 0; n < 9; n += 1) {
+      const k = c0 + ((n / 3) | 0) * N + (n % 3);
+      const a = h[k], u = up[k];
+      if (a < lo) lo = a;
+      if (u < lo) lo = u;
+      if (a > hi) hi = a;
+      if (u > hi) hi = u;
+      if (wet[k] < wl) wl = wet[k];
+      if (upWet[k] < wl) wl = upWet[k];
+      if (wet[k] > wh) wh = wet[k];
+      if (upWet[k] > wh) wh = upWet[k];
+      if (wet[k] > wettest) { wettest = wet[k]; lk = a; }
+    }
+    for (const A of [h, up]) {
+      const a = A[c0], c = A[c0 + 2], d = A[c0 + 2 * N], e = A[c0 + 2 * N + 2];
+      off = Math.max(off, Math.abs(A[c0 + 1] - (a + c) / 2), Math.abs(A[c0 + N] - (a + d) / 2), Math.abs(A[c0 + N + 2] - (c + e) / 2), Math.abs(A[c0 + 2 * N + 1] - (d + e) / 2), Math.abs(A[c0 + N + 1] - (a + c + d + e) / 4));
+    }
+    low[p] = lo;
+    top[p] = hi;
+    how[p] = wl >= WET ? 1 : wh < WET ? 2 : 0;
+    if (wh >= WET && (wl < WET || lk > 0.005)) {
+      // (A lake's height is that of its middle: at its shore the smooth ground climbs already.)
+      for (let y = Math.max(0, j * 2 - 6), e = Math.min(N - 1, j * 2 + 8); y <= e; y += 2) for (let x = Math.max(0, i * 2 - 6), g = Math.min(N - 1, i * 2 + 8); x <= g; x += 2) if (wet[y * N + x] > wettest) { wettest = wet[y * N + x]; lk = h[y * N + x]; }
+    }
+    lake[p] = lk > 0.005 ? Math.round(lk * 64) / 64 : 0;
+    if (lake[p] > 0 && how[p] !== 2) pond = true;
+    bend[p] = off;
+    if (kinds.length === 1) mask[p] = 1;
+    else {
+      let m = 0;
+      const e = 2 * EVERY;
+      for (let y = 0; y <= e; y += 1) for (let x = 0, k = (j * e + y) * PLACES + i * e; x <= e; x += 1, k += 1) m |= bits[K[k]];
+      const pu = 2 * on;
+      for (let y = 0; y <= pu; y += 1) for (let x = 0, k = (oj + j * pu + y) * PLACES + oi + i * pu; x <= pu; x += 1, k += 1) m |= bits[Q[k]];
+      mask[p] = m;
+    }
+    broad[p] = Math.max(1e-6, inTile(R, 1, 0, q, t.a0 + ((i + 0.5) / S) * t.side, t.b0 + ((j + 0.5) / S) * t.side));
+    bare[p] = STRATA.on && !V.told ? smooth((broad[p] - BARE_FROM) / (BARE_FULL - BARE_FROM)) : 0;
+  }
+  if (pond) {
+    // (How far out from its shore a lake's place lies: how much of the ground is water round it, read off a tile two up.)
+    b.pond = new Float32Array(NN);
+    b.upPond = new Float32Array(NN);
+    for (const [A, own] of [[b.pond, t], [b.upPond, o ?? t]] as const) {
+      let w = own;
+      for (let n = 0; n < 2 && w.parent !== null; n += 1) w = w.parent;
+      const W1 = sheetOf(V.wt, w, FAMILY, V.frame, V.clock).pool;
+      for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
+        const x = Math.min(PLACES - 1.001, ((t.a0 + (i / (N - 1)) * t.side - w.a0) / w.side) * (PLACES - 1));
+        const y = Math.min(PLACES - 1.001, ((t.b0 + (j / (N - 1)) * t.side - w.b0) / w.side) * (PLACES - 1));
+        const z = (y | 0) * PLACES + (x | 0), fx = x - (x | 0), fy = y - (y | 0);
+        A[k] = (W1[z] * (1 - fx) + W1[z + 1] * fx) * (1 - fy) + (W1[z + PLACES] * (1 - fx) + W1[z + PLACES + 1] * fx) * fy;
+      }
+    }
+  }
+  shadeNet(b);
+  s.net = b;
+  LIVE.push(b);
+  if (LIVE.length > MOST_NETS) letNetsGo();
+  COUNT.baked += 1;
+  COUNT.bakeMs += C.now() - from;
+  return b;
+}
+const NONE = new Float32Array(0);
+/** What the engine leaves where there is ground, before the net is laid over it. */
+export const HOLE = 0x00010203;
+const BITS = new Uint8Array(256);
+/** The share of water round a place from which it is water. */
+const WET = 127.5;
+
+function letNetsGo(): void {
+  LIVE.sort((p, q) => q.used - p.used);
+  while (LIVE.length > MOST_NETS * 0.75 && LIVE[LIVE.length - 1].used < V.frame - 30) {
+    const b = LIVE.pop() as Net;
+    if (b.sheet.net === b) b.sheet.net = undefined;
+  }
+}
+
+/** A number kept at a tile's samples (`many` to each, this the `one`th), read between them. */
+function inTile(A: Float32Array, many: number, one: number, q: Tile, a: number, c: number): number {
+  const u = Math.min(TILE - 1.001, Math.max(0, ((a - q.a0) / q.side) * (TILE - 1)));
+  const w = Math.min(TILE - 1.001, Math.max(0, ((c - q.b0) / q.side) * (TILE - 1)));
+  const x = u - (u | 0);
+  const y = w - (w | 0);
+  const k = (w | 0) * TILE + (u | 0);
+  return (A[k * many + one] * (1 - x) + A[(k + 1) * many + one] * x) * (1 - y) + (A[(k + TILE) * many + one] * (1 - x) + A[(k + TILE + 1) * many + one] * x) * y;
+}
+
+/** Which shadows a tile has, and its parent's: one number. */
+const castOf = (t: Tile, o: Tile | null): number => (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
+/** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
+function shadeNet(b: Net): void {
+  const { t, h, up, over, upOver, edges, tone, at, key, how, mask, low, top, broad, gLow, gTop, gOne, bTop } = b;
+  const o = t.parent;
+  b.cast = castOf(t, o);
+  const mine = t.cast !== null && t.castAny ? t.cast : null;
+  const its = o !== null && o.cast !== null && o.castAny ? o.cast : null;
+  const ci = o === null ? 0 : (t.i & 1) * (N - 1);
+  const cj = o === null ? 0 : (t.j & 1) * (N - 1);
+  for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
+    let u = -1;
+    if (its !== null) {
+      const x = (ci + i) >> 1, y = (cj + j) >> 1, q = y * CASTS + x;
+      const r = q + ((ci + i) & 1), d = ((cj + j) & 1) * CASTS;
+      u = (its[q] + its[r] + its[q + d] + its[r + d]) * 0.25;
+    }
+    const c = t.cast === null ? u : mine === null ? -1 : mine[k];
+    if (o === null) u = c;
+    const a = c - (h[k] > 0 ? h[k] : 0) - OVER;
+    const e = u - (up[k] > 0 ? up[k] : 0) - OVER;
+    over[k] = a < -0.2 ? -0.2 : a > 0.2 ? 0.2 : a;
+    upOver[k] = e < -0.2 ? -0.2 : e > 0.2 ? 0.2 : e;
+  }
+  let q = t;
+  for (let n = 0; n < 3 && q.parent !== null; n += 1) q = q.parent;
+  for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    let ol = 9, oh = -9;
+    const c0 = j * 2 * N + i * 2;
+    for (let n = 0; n < 9; n += 1) {
+      const k = c0 + ((n / 3) | 0) * N + (n % 3);
+      const x = over[k], y = upOver[k];
+      if (x < ol) ol = x;
+      if (y < ol) ol = y;
+      if (x > oh) oh = x;
+      if (y > oh) oh = y;
+    }
+    const is = ol >= 0 ? 1 : oh >= 0 ? 2 : 0;
+    if (is === 2 || edges[p] === 2 || edges[p] !== is) key[p] = -1;
+    edges[p] = is;
+    const e = (c0 + N + 1) * 3;
+    const X = at[e], Y = at[e + 1], Z = at[e + 2];
+    const mu = X * V.Px + Y * V.Py + Z * V.Pz;
+    const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side;
+    const lx = inTile(q.slope, 3, 0, q, a, c), ly = inTile(q.slope, 3, 1, q, a, c), lz = inTile(q.slope, 3, 2, q, a, c);
+    const to = (-(lx * (V.Px - mu * X) + ly * (V.Py - mu * Y) + lz * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lx * lx + ly * ly + lz * lz + 1e-12)) * 1.7;
+    tone[p] = Math.round((to < -1 ? -1 : to > 1 ? 1 : to) * 8);
+  }
+  bTop.fill(-9);
+  for (let j = 0; j < S / 2; j += 1) for (let i = 0; i < S / 2; i += 1) {
+    const g = (j * S) / 2 + i;
+    const p = j * 2 * S + i * 2;
+    const x = p + 1, y = p + S, z = y + 1;
+    gLow[g] = Math.min(low[p], low[x], low[y], low[z]);
+    gTop[g] = Math.max(top[p], top[x], top[y], top[z]);
+    gOne[g] = how[p] !== 0 && how[x] === how[p] && how[y] === how[p] && how[z] === how[p] && (mask[p] & (mask[p] - 1)) === 0 && mask[x] === mask[p] && mask[y] === mask[p] && mask[z] === mask[p] && edges[p] !== 2 && edges[x] === edges[p] && edges[y] === edges[p] && edges[z] === edges[p] && Math.max(broad[p], broad[x], broad[y], broad[z]) < 3 ? 1 : 0;
+    const e = (j >> 1) * 4 + (i >> 1);
+    if (gTop[g] > bTop[e]) bTop[e] = gTop[g];
+  }
+}
+
+/* ------------------------------------------------------------------ the picture's numbers */
+
+let W = 0;
+let HH = 0;
+let px: Uint32Array = new Uint32Array(0);
+let lift = 0;
+let near = 0;
+let tk = 0;
+let dMost = 0;
+let horizon = 0;
+let floor2 = 0;
+/** Whether the place under us is in the picture: then no hill hides another, and the pieces are laid side by side. */
+let above = false;
+/** The camera in the world's frame: place, right, down, ahead, cells to a radian, the middle. */
+const CAM = new Float64Array(15);
+let rowOf = new Int32Array(0);
+let foot = new Float32Array(0);
+let TOP = new Float64Array(0);
+let LOW = new Float64Array(0);
+/** By how far off (evenly by the root of it): the level wanted there, how much ground a cell covers along the way we look, how many cells a height stands tall, how much haze there is. */
+const TAB = 2048;
+const tL = new Float32Array(TAB + 2);
+const tLong = new Float32Array(TAB + 2);
+const tTall = new Float32Array(TAB + 2);
+const tPart = new Float32Array(TAB + 2);
+const far = (d: number): number => {
+  const n = (Math.sqrt(d > near ? d - near : 0) * tk) | 0;
+  return n < TAB ? n : TAB;
+};
+const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
+/** How far a patch at that distance has gone from its parent's map (0) to its own (1), in sixteenths. */
+const glide = (n: number, level: number): number => (16 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;
+
+/* ------------------------------------------------------------------ inks */
+
+/** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths) and which part of the sky it goes off into. */
+const PATCH = { tone: 0, bare: 0, haze: 0, gi: 0, tall: 0 };
+/** The sun's height each step of the light stands for. */
+const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY - NIGHT) * n) / SUNS);
+const MEMO = new Int32Array(8192);
+const MEMO1 = new Int32Array(8192);
+const MEMO2 = new Int32Array(8192);
+const raw = (at: number): number => (INK[at] !== 0 ? INK[at] : inkOf(V, at));
+/** What goes by the sun (hue.ts): from this height of it up, and whether the world's own colour is on that side. NaN: nothing does. */
+let hueSun = NaN;
+let hueUp = true;
+/** Where the sun of `mu` stands on a world whose colour goes by it: 1 in its own colour. */
+const ownBySun = (mu: number): number => (mu >= hueSun === hueUp ? 1 : 0);
+
+function intoNight(c: number, kind: number, tone: number, mu: number): number {
+  const { nightTo, nightSpan, blend, stars, starIn, nightPal, starPal } = C;
+  if (mu < nightTo + nightSpan) {
+    const dark = starIn > 0 ? blend(nightPal[kind], starPal[kind * stars + (tone < stars ? tone : stars - 1)], starIn) : nightPal[kind];
+    c = blend(dark, c, (mu - nightTo) / nightSpan);
+  }
+  return C.thick > 0 && mu > -C.duskHalf && mu < C.duskHalf ? blend(c, C.dusk, 0.32 * (1 - Math.abs(mu) / C.duskHalf) * C.duskK) : c;
+}
+/**
+ * An ink of the patch in hand: `what` 0 a sheet, 1 its wall, 2 water; `at` a sheet's tint, or a wall's bed; `sun` the step of the light (SUNS: day). Each worked out once a picture.
+ */
+function inkFor(what: number, kind: number, at: number, shaded: number, sun: number): number {
+  const { tone, bare, haze, gi } = PATCH;
+  const wall = what === 1;
+  const k1 = what | (at << 2) | (shaded << 6) | (kind << 7) | (wall ? ((tone + 8) << 13) | (((bare * 4) | 0) << 18) : 0) | (haze << 21);
+  const k2 = sun | ((haze > 3 ? gi >> 3 : 0) << 7) | (1 << 20);
+  const slot = Math.imul(k1 ^ Math.imul(k2, 0x9e3779b1), 0x85ebca6b) >>> 19;
+  if (MEMO1[slot] === k1 && MEMO2[slot] === k2) return MEMO[slot];
+  const mu = SUN_AT[sun];
+  let c: number;
+  if (!wall) c = raw((kind * TINTS + at) * PARTS);
+  else {
+    const b1 = (kind * TINTS + 3) * PARTS;
+    c = bare >= 1 ? 0 : toned(b1, tone);
+    if (bare > 0) {
+      const own = toned(BEDS_FROM + at * TINTS * PARTS, tone);
+      c = bare >= 1 ? own : C.blend(c, own, ((bare * 4) | 0) / 4 + 0.125);
+    }
+  }
+  if (shaded === 1) c = cool(c, sun === SUNS ? 1 : shadeBy(mu));
+  if (sun < SUNS) {
+    c = intoNight(c, kind, wall ? (tone > 0 ? 2 : 0) : 1, mu);
+    if (wall && mu < SUN_GOES) c = C.blend(c, darker(intoNight(raw((kind * TINTS + 3) * PARTS), kind, 1, mu)), Math.min(1, (SUN_GOES - mu) / (SUN_GOES + SUN_GONE)));
+  }
+  const part = haze / 80;
+  if (haze > 0) c = V.veil(c, V.hazeAt(gi, sun === SUNS ? 0.5 : mu, Math.max(0.04, part)), part);
+  c |= 0;
+  MEMO1[slot] = k1;
+  MEMO2[slot] = k2;
+  MEMO[slot] = c;
+  return c;
+}
+const toned = (at: number, tone: number): number => (tone >= 0 ? C.blend(raw(at), raw(at + 1), tone / 8) : C.blend(raw(at), raw(at + 2), -tone / 8));
+const darker = (c: number): number => 0xff000000 | (((((c >>> 16) & 255) * 184) >>> 8) << 16) | (((((c >>> 8) & 255) * 184) >>> 8) << 8) | (((c & 255) * 184) >>> 8);
+/** A bed's number by how high it lies. */
+const bedOf = (z: number): number => ((Math.round(z * 16) % BEDS) + BEDS) % BEDS;
+/** A sheet's tint by how high it lies (paper.ts `tintOf`). */
+const tintAt = (z: number): number => {
+  const t = (z / 0.25 + 1) | 0;
+  return t < 0 ? 0 : t >= TINTS ? TINTS - 1 : t;
+};
+/** The kind a sheet so high is drawn as: in the ground's common colour, or in its world's own. */
+const drawnAs = (kind: number, z: number, own: number): number => LIKE[kind < BIOMES && WATER[kind] === 0 && (HUE.by ? z + LIFT < HUE.at === HUE.below : own === 1) ? kind + BIOMES : kind];
+
+/* ------------------------------------------------------------------ a piece of paper */
+
+/** A corner of a piece: x y z on the ball, its height, and how much of that is still to rise (`rise`). */
+const CORNER = 5;
+/** What a kept piece says before its corners: how many, what it is (0 a sheet, 2 water), its tint, whether it is in the shade, its kind, its bed. */
+const HEAD = 6;
+/** A wall comes in by how tall it stands (cells): under the first its rows are its sheet's own ink, from the second they are a wall's. */
+const WALL_FROM = 1.2;
+const WALL_WHOLE = 2.6;
+const XY = new Float64Array(2 * 16);
+const PT = new Float32Array(CORNER * 4);
+/** The colours of a piece over which the light goes: a sheet's and its wall's at each step of the sun, in the common colour and in the world's own (0: not yet asked for). */
+const RAMP = new Int32Array((SUNS + 1) * 4);
+/** The sun over a piece: its height at the picture's first cell, and what it gains a cell right and a cell down. */
+const SUN = { at: 0, x: 0, y: 0 };
+
+/**
+ * One piece set down: `count` corners from `at` in A. Its columns' rows are found along its sides; then each column is filled from where it has got to, upward: first the gap under the piece, which
+ * is a wall if the land's own rise there accounts for half of it (else a column some nearer patch missed, in the piece's own ink: grass had dark posts on it), then the piece itself.
+ */
+function piece(A: Float32Array, at: number, count: number, rise: number, what: number, kind: number, tint: number, shaded: number, bed: number): void {
+  COUNT.pieces += 1;
+  const M = CAM;
+  const xy = XY;
+  let z = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, sunLow = 9, sunHigh = -9;
+  const m0 = M[0], m1 = M[1], m2 = M[2], focal = M[12];
+  const sx = V.Px, sy = V.Py, sz = V.Pz;
+  for (let n = 0, o = at; n < count; n += 1, o += CORNER) {
+    const X = A[o], Y = A[o + 1], Z = A[o + 2];
+    const hz = A[o + 3] + A[o + 4] * rise;
+    const up = 1 + hz * lift;
+    const x = X * up - m0, y = Y * up - m1, w = Z * up - m2;
+    z += hz;
+    let f = x * M[9] + y * M[10] + w * M[11];
+    if (f < 1e-7) f = 1e-7;
+    f = focal / f;
+    const u = (x * M[3] + y * M[4] + w * M[5]) * f + M[13], v = (x * M[6] + y * M[7] + w * M[8]) * f + M[14];
+    xy[n * 2] = u;
+    xy[n * 2 + 1] = v;
+    if (u < x0) x0 = u;
+    if (u > x1) x1 = u;
+    if (v < y0) y0 = v;
+    const mu = X * sx + Y * sy + Z * sz;
+    if (mu < sunLow) sunLow = mu;
+    if (mu > sunHigh) sunHigh = mu;
+  }
+  z /= count;
+  let from = Math.ceil(x0), to = Math.ceil(x1) - 1;
+  if (from < 0) from = 0;
+  if (to >= W) to = W - 1;
+  if (from > to) return;
+  const rows = rowOf, feet = foot;
+  // (Behind what is drawn already, all of it: only how high the land lies there is noted.)
+  if (!above) {
+    let hid = true;
+    for (let n = from; n <= to; n += 1) if (rows[n] >= y0) { hid = false; break; }
+    if (hid) {
+      COUNT.behind += 1;
+      for (let n = from; n <= to; n += 1) feet[n] = z;
+      return;
+    }
+  }
+  const tops = TOP, lows = LOW;
+  for (let n = from; n <= to; n += 1) { tops[n] = 1e9; lows[n] = -1e9; }
+  let ax = xy[count * 2 - 2], ay = xy[count * 2 - 1];
+  for (let n = 0; n < count; n += 1) {
+    const bx = xy[n * 2], by = xy[n * 2 + 1];
+    if (ax !== bx) {
+      const l = ax < bx ? ax : bx, ly = ax < bx ? ay : by, r = ax < bx ? bx : ax;
+      let i = Math.ceil(l), e = Math.ceil(r) - 1;
+      if (i < from) i = from;
+      if (e > to) e = to;
+      const g = (by - ay) / (bx - ax);
+      for (let y = ly + (i - l) * g; i <= e; i += 1, y += g) {
+        if (y < tops[i]) tops[i] = y;
+        if (y > lows[i]) lows[i] = y;
+      }
+    }
+    ax = bx;
+    ay = by;
+  }
+  const bySun = hueSun === hueSun && what === 0;
+  if (sunLow < DAY && sunHigh > NIGHT || (bySun && ownBySun(sunLow) !== ownBySun(sunHigh))) {
+    dusk(A, at, count, z, from, to, what, kind, tint, shaded, bed);
+    return;
+  }
+  const sun = sunLow >= DAY ? SUNS : 0;
+  const k = drawnAs(kind, z, bySun ? ownBySun(sunLow) : 0);
+  const ink = inkFor(what, k, tint, shaded, sun);
+  const laid = LAID.on;
+  const label = what === 2 ? 100 : kind;
+  const out = px;
+  if (above) {
+    for (let x = from; x <= to; x += 1) {
+      // (Half a cell over either way: two sheets a step apart leave a gap between them, seen from above.)
+      let y = Math.ceil(tops[x] - 0.5), e = Math.ceil(lows[x] + 0.5) - 1;
+      if (y < 0) y = 0;
+      if (e >= HH) e = HH - 1;
+      for (let i = y * W + x; y <= e; y += 1, i += W) {
+        out[i] = ink;
+        if (laid) { LAID.what[i] = label; LAID.high[i] = z; }
+      }
+    }
+    return;
+  }
+  const wall = what === 2 ? ink : inkFor(1, k, bed, shaded, sun);
+  for (let x = from; x <= to; x += 1) {
+    let r = rows[x], i = r * W + x;
+    if (r - lows[x] > 0.02) {
+      let e = Math.ceil(lows[x]);
+      if (e < 0) e = 0;
+      const gap = r + 1 - lows[x], under = feet[x], first = r;
+      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.4 * gap ? own : 0;
+      const c = tall >= WALL_WHOLE ? wall : tall <= WALL_FROM ? ink : C.blend(ink, wall, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
+      for (; r >= e; r -= 1, i -= W) {
+        out[i] = c;
+        if (laid) { LAID.what[i] = tall > 2 ? 200 : label; LAID.high[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
+      }
+    }
+    feet[x] = z;
+    let e = Math.ceil(tops[x]);
+    if (e < 0) e = 0;
+    for (; r >= e; r -= 1, i -= W) {
+      out[i] = ink;
+      if (laid) { LAID.what[i] = label; LAID.high[i] = z; }
+    }
+    rows[x] = r;
+  }
+}
+
+/** The same where the light goes over it (into night, or from one colour of its world to the other): each cell by its own sun, in steps too small to see. The line into night was in squares, a patch each. */
+function dusk(A: Float32Array, at: number, count: number, z: number, from: number, to: number, what: number, kind: number, tint: number, shaded: number, bed: number): void {
+  // (The sun's height runs straight over a piece: through three of its corners, those that stand widest apart.)
+  let best = -1, a = 0, b = 1, c = 2;
+  for (let n = 1; n + 1 < count; n += 1) {
+    const e = Math.abs((XY[n * 2] - XY[0]) * (XY[n * 2 + 3] - XY[1]) - (XY[n * 2 + 2] - XY[0]) * (XY[n * 2 + 1] - XY[1]));
+    if (e > best) { best = e; a = 0; b = n; c = n + 1; }
+  }
+  const mu = (n: number): number => A[at + n * CORNER] * V.Px + A[at + n * CORNER + 1] * V.Py + A[at + n * CORNER + 2] * V.Pz;
+  const m0 = mu(a), m1 = mu(b) - m0, m2 = mu(c) - m0;
+  const ux = XY[b * 2] - XY[a * 2], uy = XY[b * 2 + 1] - XY[a * 2 + 1], wx = XY[c * 2] - XY[a * 2], wy = XY[c * 2 + 1] - XY[a * 2 + 1];
+  const det = ux * wy - uy * wx;
+  let least = m0, most = m0;
+  for (let n = 1; n < count; n += 1) { const m = mu(n); if (m < least) least = m; if (m > most) most = m; }
+  if (Math.abs(det) < 0.25) { SUN.x = 0; SUN.y = 0; SUN.at = (least + most) / 2; }
+  else {
+    SUN.x = (m1 * wy - m2 * uy) / det;
+    SUN.y = (m2 * ux - m1 * wx) / det;
+    SUN.at = m0 - SUN.x * XY[a * 2] - SUN.y * XY[a * 2 + 1];
+  }
+  RAMP.fill(0);
+  const by = hueSun === hueSun && what === 0;
+  const plain = drawnAs(kind, z, 0), own = by ? drawnAs(kind, z, 1) : plain;
+  const laid = LAID.on;
+  const label = what === 2 ? 100 : kind;
+  const inkAt = (x: number, y: number, wall: number): number => {
+    let m = SUN.at + SUN.x * x + SUN.y * y;
+    if (m < least) m = least;
+    else if (m > most) m = most;
+    const sun = m <= NIGHT ? 0 : m >= DAY ? SUNS : (((m - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
+    const mine = by ? ownBySun(m) : 0;
+    const k = (sun * 2 + mine) * 2 + wall;
+    let q = RAMP[k];
+    if (q === 0) RAMP[k] = q = wall === 1 && what !== 2 ? inkFor(1, mine === 1 ? own : plain, bed, shaded, sun) : inkFor(what, mine === 1 ? own : plain, tint, shaded, sun);
+    return q;
+  };
+  for (let x = from; x <= to; x += 1) {
+    if (above) {
+      let y = Math.ceil(TOP[x] - 0.5), e = Math.ceil(LOW[x] + 0.5) - 1;
+      if (y < 0) y = 0;
+      if (e >= HH) e = HH - 1;
+      for (let i = y * W + x; y <= e; y += 1, i += W) {
+        px[i] = inkAt(x, y, 0);
+        if (laid) { LAID.what[i] = label; LAID.high[i] = z; }
+      }
+      continue;
+    }
+    let r = rowOf[x], i = r * W + x;
+    if (r - LOW[x] > 0.02) {
+      let e = Math.ceil(LOW[x]);
+      if (e < 0) e = 0;
+      const gap = r + 1 - LOW[x], under = foot[x], first = r;
+      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.4 * gap ? own : 0;
+      const ink = inkAt(x, e, 0);
+      const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
+      for (; r >= e; r -= 1, i -= W) {
+        px[i] = c1;
+        if (laid) { LAID.what[i] = tall > 2 ? 200 : label; LAID.high[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
+      }
+    }
+    foot[x] = z;
+    let e = Math.ceil(TOP[x]);
+    if (e < 0) e = 0;
+    for (; r >= e; r -= 1, i -= W) {
+      px[i] = inkAt(x, r, 0);
+      if (laid) { LAID.what[i] = label; LAID.high[i] = z; }
+    }
+    rowOf[x] = r;
+  }
+}
+
+/* ------------------------------------------------------------------ cutting a patch */
+
+/** A corner while it is cut: x y z, height, how wet, how far the shadow stands over it, how far out in a lake, and up to three numbers that part one kind from the rest. */
+const HEIGHT = 3;
+const WETS = 4;
+const SHADE = 5;
+const POND = 6;
+const KIND = 7;
+const VERT = 10;
+/** The same numbers at the place the columns run from, carried on as straight as they lie over the bit in hand: over the cut there, the side at or over it is the nearer. */
+const EF = new Float64Array(VERT);
+const BIT = new Float64Array(VERT * 4);
+/** Room for each cut's outcome, one deeper each time. */
+const ROOM = Array.from({ length: 24 }, () => new Float64Array(VERT * 20));
+let deep = 0;
+/** The part of a piece where its number is at least `cut` (keep 1) or under it (0). */
+function snip(A: Float64Array, count: number, field: number, cut: number, keep: number, out: Float64Array): number {
+  let n = 0;
+  let pa = (count - 1) * VERT;
+  let va = A[pa + field] - cut;
+  for (let k = 0; k < count; k += 1) {
+    const pb = k * VERT;
+    const vb = A[pb + field] - cut;
+    if (va >= 0 !== vb >= 0) {
+      const t = va / (va - vb);
+      const o = n * VERT;
+      for (let c = 0; c < VERT; c += 1) out[o + c] = A[pa + c] + (A[pb + c] - A[pa + c]) * t;
+      out[o + field] = cut;
+      n += 1;
+    }
+    if (vb >= 0 === (keep === 1)) {
+      const o = n * VERT;
+      for (let c = 0; c < VERT; c += 1) out[o + c] = A[pb + c];
+      n += 1;
+    }
+    pa = pb;
+    va = vb;
+  }
+  return n;
+}
+/** What the patch being cut is of, for the pieces it gives. */
+const CUT: { thin: number; lake: number; isLake: boolean; edges: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number } = { thin: 0, lake: 0, isLake: false, edges: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0 };
+const LANDS = new Uint8Array(8);
+const WATERS = new Uint8Array(8);
+type Next = (A: Float64Array, count: number) => void;
+
+function give(A: Float64Array, count: number, what: number, which: number): void {
+  const { thin, lake, kind, shaded } = CUT;
+  if (CUT.at + HEAD + count * CORNER > CUT.to.length) {
+    const more = new Float32Array(Math.max(4096, CUT.to.length * 2));
+    more.set(CUT.to);
+    CUT.to = more;
+  }
+  const P = CUT.to;
+  let o = CUT.at;
+  const z = which * thin;
+  P[o] = count;
+  P[o + 1] = what;
+  P[o + 2] = what === 2 ? which : tintAt(z);
+  P[o + 3] = shaded;
+  P[o + 4] = kind;
+  P[o + 5] = what === 2 ? 0 : bedOf(z);
+  o += HEAD;
+  const base = what === 2 ? lake : (which & 1) === 0 ? z : z - thin;
+  const more = what === 2 || (which & 1) === 0 ? 0 : thin;
+  for (let k = 0, a = 0; k < count; k += 1, a += VERT, o += CORNER) {
+    P[o] = A[a];
+    P[o + 1] = A[a + 1];
+    P[o + 2] = A[a + 2];
+    P[o + 3] = base;
+    P[o + 4] = more;
+  }
+  CUT.at = o;
+}
+/** Both sides of one cut, the nearer first. */
+function both(A: Float64Array, count: number, field: number, cut: number, over: Next, under: Next): void {
+  const high = EF[field] >= cut;
+  for (let q = 0; q < 2; q += 1) {
+    const is = q === 0 ? high : !high;
+    const B = ROOM[deep];
+    const n = snip(A, count, field, cut, is ? 1 : 0, B);
+    if (n < 3) continue;
+    deep += 1;
+    if (is) over(B, n);
+    else under(B, n);
+    deep -= 1;
+  }
+}
+/** By the shadow's edge. */
+function shades(A: Float64Array, count: number, next: Next): void {
+  if (CUT.edges !== 2) {
+    CUT.shaded = CUT.edges;
+    next(A, count);
+    return;
+  }
+  both(A, count, SHADE, 0, (B, n) => { CUT.shaded = 1; next(B, n); }, (B, n) => { CUT.shaded = 0; next(B, n); });
+}
+/** By its kinds, one parted from the rest at a time. */
+function kindsFrom(A: Float64Array, count: number, list: Uint8Array, many: number, one: number, next: Next): void {
+  if (one >= many - 1 || one >= VERT - KIND) {
+    CUT.kind = list[one];
+    next(A, count);
+    return;
+  }
+  both(A, count, KIND + one, 0, (B, n) => { CUT.kind = list[one]; next(B, n); }, (B, n) => kindsFrom(B, n, list, many, one + 1, next));
+}
+/** A piece in bands: `step` apart along a number, or at the cuts of a list. `next` draws each. */
+function sheets(A: Float64Array, count: number): void {
+  const { thin } = CUT;
+  let lo = 99, hi = -99;
+  for (let k = 0; k < count; k += 1) {
+    const h = A[k * VERT + HEIGHT];
+    if (h < lo) lo = h;
+    if (h > hi) hi = h;
+  }
+  const s0 = Math.max(0, Math.floor(lo / thin)), s1 = Math.max(0, Math.floor((hi - 1e-7) / thin));
+  if (s0 >= s1) { give(A, count, 0, s0); return; }
+  if (s1 - s0 > 12) { give(A, count, 0, (s0 + s1) >> 1); return; }
+  const stand = Math.floor(EF[HEIGHT] / thin) - s0;
+  const many = s1 - s0 + 1;
+  for (let q = 0; q < many; q += 1) {
+    const s = s0 + nth(q, many, stand);
+    let B = A, n = count;
+    if (s > s0) { n = snip(B, n, HEIGHT, s * thin, 1, ROOM[deep]); B = ROOM[deep]; }
+    if (n > 2 && s < s1) { n = snip(B, n, HEIGHT, (s + 1) * thin, 0, ROOM[deep + 1]); B = ROOM[deep + 1]; }
+    if (n > 2) give(B, n, 0, s);
+  }
+}
+/** Water by its depth: a sea's by how far down its bed lies, a lake's by how far out from its shore a place is. */
+function depths(A: Float64Array, count: number): void {
+  const field = CUT.isLake ? POND : HEIGHT;
+  const cuts = CUT.isLake ? LAKE_AT : SEA_AT;
+  let lo = 999, hi = -999;
+  for (let k = 0; k < count; k += 1) {
+    const h = A[k * VERT + field];
+    if (h < lo) lo = h;
+    if (h > hi) hi = h;
+  }
+  let s0 = 0, s1 = 0, stand = 0;
+  for (const c of cuts) {
+    if (lo >= c) s0 += 1;
+    if (hi > c) s1 += 1;
+    if (EF[field] >= c) stand += 1;
+  }
+  if (s1 < s0) s1 = s0;
+  // (The sea's sheets go darker downward; a lake's outward, the first of them the shallow sea's.)
+  const tint = (s: number): number => (CUT.isLake ? (s === 0 ? 0 : LAKE_TINT + s - 1) : cuts.length - s);
+  if (s0 === s1) { give(A, count, 2, tint(s0)); return; }
+  const many = s1 - s0 + 1;
+  for (let q = 0; q < many; q += 1) {
+    const s = s0 + nth(q, many, stand - s0);
+    let B = A, n = count;
+    if (s > s0) { n = snip(B, n, field, cuts[s - 1], 1, ROOM[deep]); B = ROOM[deep]; }
+    if (n > 2 && s < s1) { n = snip(B, n, field, cuts[s], 0, ROOM[deep + 1]); B = ROOM[deep + 1]; }
+    if (n > 2) give(B, n, 2, tint(s));
+  }
+}
+const landOf: Next = (A, count) => shades(A, count, sheets);
+const waterOf: Next = (A, count) => shades(A, count, depths);
+const lands: Next = (A, count) => kindsFrom(A, count, LANDS, CUT.lands, 0, landOf);
+const waters: Next = (A, count) => kindsFrom(A, count, WATERS, CUT.waters, 0, waterOf);
+
+const SHARES = new Float64Array(8 * 4);
+/** One four-cornered bit of a patch: its corners' numbers, `m` of the way from its parent's map to its own; (eu, ev) the place the columns run from, in its sides. */
+function bit(b: Net, q: number, step: number, m: number, eu: number, ev: number, mask: number): void {
+  const { at, h, up, wet, upWet, over, upOver, pond, upPond, share, upShare, kinds } = b;
+  const Q = BIT;
+  const l = 1 - m;
+  for (let k = 0; k < 4; k += 1) {
+    const c = q + (k === 1 || k === 2 ? step : 0) + (k > 1 ? step * N : 0);
+    const o = k * VERT;
+    Q[o] = at[c * 3];
+    Q[o + 1] = at[c * 3 + 1];
+    Q[o + 2] = at[c * 3 + 2];
+    Q[o + HEIGHT] = h[c] * m + up[c] * l;
+    Q[o + WETS] = wet[c] * m + upWet[c] * l;
+    Q[o + SHADE] = over[c] * m + upOver[c] * l;
+    Q[o + POND] = pond === null || upPond === null ? 0 : pond[c] * m + upPond[c] * l;
+  }
+  let wets = 0;
+  for (let k = 0; k < 4; k += 1) if (Q[k * VERT + WETS] >= WET) wets += 1;
+  // THE KINDS there are in the patch, those of the land and those of the water each by themselves.
+  CUT.lands = CUT.waters = 0;
+  for (let n = 0; n < kinds.length; n += 1) if ((mask >> n) & 1) {
+    if (WATER[kinds[n]] === 1) WATERS[CUT.waters++] = kinds[n];
+    else LANDS[CUT.lands++] = kinds[n];
+  }
+  if (CUT.lands === 0) { LANDS[0] = b.kinds.find((x) => WATER[x] === 0) ?? BIOME.GRASS; CUT.lands = 1; }
+  if (CUT.waters === 0) { WATERS[0] = b.kinds.find((x) => WATER[x] === 1) ?? BIOME.SHELF; CUT.waters = 1; }
+  const part = (list: Uint8Array, many: number): void => {
+    if (many < 2 || share === null || upShare === null) return;
+    for (let k = 0; k < 4; k += 1) {
+      const c = q + (k === 1 || k === 2 ? step : 0) + (k > 1 ? step * N : 0);
+      for (let n = 0; n < many; n += 1) { const s = kinds.indexOf(list[n]); SHARES[n * 4 + k] = share[s][c] * m + upShare[s][c] * l; }
+      for (let n = 0; n < many - 1 && n < VERT - KIND; n += 1) {
+        let most = 0;
+        for (let r = n + 1; r < many; r += 1) if (SHARES[r * 4 + k] > most) most = SHARES[r * 4 + k];
+        Q[k * VERT + KIND + n] = SHARES[n * 4 + k] - most;
+      }
+    }
+  };
+  const seen = (): void => {
+    for (let c = 3; c < VERT; c += 1) EF[c] = Q[c] + (Q[VERT + c] - Q[c] + Q[2 * VERT + c] - Q[3 * VERT + c]) * 0.5 * eu + (Q[3 * VERT + c] - Q[c] + Q[2 * VERT + c] - Q[VERT + c]) * 0.5 * ev;
+  };
+  deep = 0;
+  if (wets === 4) { part(WATERS, CUT.waters); seen(); waters(Q, 4); return; }
+  if (wets === 0) { part(LANDS, CUT.lands); seen(); lands(Q, 4); return; }
+  for (let side = 0; side < 2; side += 1) {
+    seen();
+    const w = EF[WETS] >= WET === (side === 0);
+    if (w) part(WATERS, CUT.waters);
+    else part(LANDS, CUT.lands);
+    seen();
+    const B = ROOM[23];
+    const n = snip(Q, 4, WETS, WET, w ? 1 : 0, B);
+    if (n < 3) continue;
+    if (w) waters(B, n);
+    else lands(B, n);
+  }
+}
+
+/* ------------------------------------------------------------------ over the land */
+
+/** Where we stand along each face's two axes, as its own places have it (a face turned away: far off on the side that is the nearer). */
+const STAND = new Float64Array(12);
+/**
+ * The picture's columns all run over the land from ONE place: where a line from the eye straight down the SCREEN meets the land (under us when we look level, behind us when we look down). By that
+ * place goes the order; by the place under us, columns at the sides crossed two patches the wrong way round, and walls had teeth.
+ */
+function standAll(): void {
+  const M = CAM;
+  const b = M[0] * M[6] + M[1] * M[7] + M[2] * M[8];
+  const disc = b * b - (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1);
+  const t = b >= 0 ? 0 : disc > 0 ? -b - Math.sqrt(disc) : -b; // (It passes the world by: from where it comes nearest.)
+  const x = M[0] + t * M[6], y = M[1] + t * M[7], z = M[2] + t * M[8];
+  for (let n = 0; n < 6; n += 1) {
+    const f = FACES[n];
+    const cn = x * f[0] + y * f[1] + z * f[2], cu = x * f[3] + y * f[4] + z * f[5], cv = x * f[6] + y * f[7] + z * f[8];
+    STAND[n * 2] = cn > 1e-3 ? cu / cn : cu > 0 ? 1e6 : -1e6;
+    STAND[n * 2 + 1] = cn > 1e-3 ? cv / cn : cv > 0 ? 1e6 : -1e6;
+  }
+}
+/** Whether a ball about a place can be in the picture at all. */
+function inView(x: number, y: number, z: number, r: number): boolean {
+  const M = CAM;
+  const dx = x - M[0], dy = y - M[1], dz = z - M[2], f = dx * M[9] + dy * M[10] + dz * M[11];
+  if (f < -r) return false;
+  const a = dx * M[3] + dy * M[4] + dz * M[5], b = dx * M[6] + dy * M[7] + dz * M[8];
+  const left = (M[13] + 1) / M[12], right = (W - M[13]) / M[12], upper = (M[14] + 1) / M[12], lower = (HH - M[14]) / M[12];
+  const tall = r + TALLEST * lift;
+  return a - right * f <= r * Math.sqrt(1 + right * right) && -a - left * f <= r * Math.sqrt(1 + left * left) && -b - upper * f <= r * Math.sqrt(1 + upper * upper) && b - lower * f <= tall * Math.sqrt(1 + lower * lower);
+}
+
+/** The tiles drawn in the last picture (whose shadows are wanted), and those whose nets will soon be. */
+const DRAWN: Tile[] = [];
+const SOON: Tile[] = [];
+/** (Only the cutting counts: the drawing between two nets is no part of it.) */
+const timeLeft = (): boolean => COUNT.bakeMs < C.ms;
+
+function visit(t: Tile): void {
+  const f = FACES[t.face];
+  const a = t.a0 + t.side / 2, c = t.b0 + t.side / 2, l0 = 1 / Math.sqrt(1 + a * a + c * c);
+  const x = (f[0] + a * f[3] + c * f[6]) * l0, y = (f[1] + a * f[4] + c * f[7]) * l0, z = (f[2] + a * f[5] + c * f[8]) * l0;
+  const r = t.side * 0.78 * l0 + 1e-6;
+  if (t.level > 0 && !inView(x, y, z, r)) return;
+  const M = CAM;
+  const d = Math.sqrt((x - M[0]) ** 2 + (y - M[1]) ** 2 + (z - M[2]) ** 2);
+  if (d - r > dMost) return;
+  t.used = V.frame;
+  const want = tL[far(d - r)] - t.level;
+  if (want >= SOONER && t.level < MOST_LEVEL - 1) {
+    let ready = true;
+    for (let q = 0; q < 4; q += 1) {
+      const k = t.children[q];
+      if (k === null || k.asked) {
+        ready = false;
+        finest(V.wt, t.face, t.a0 + (((q & 1) + 0.5) * t.side) / 2, t.b0 + (((q >> 1) + 0.5) * t.side) / 2, t.level + 1, V.frame);
+      }
+    }
+    if (ready && want >= 1) {
+      // (No time left to cut them all: the land as their parent has it, one picture more.)
+      for (let q = 0; q < 4 && ready; q += 1) if (!has(t.children[q] as Tile) && !timeLeft()) ready = false; else netOf(t.children[q] as Tile);
+      if (ready) {
+        const e0 = STAND[t.face * 2] - a > 0 ? 1 : 0, e1 = STAND[t.face * 2 + 1] - c > 0 ? 1 : 0;
+        for (let q = 0; q < 4; q += 1) visit(t.children[((q & 1) ^ e0) + (((q >> 1) ^ e1) << 1)] as Tile);
+        return;
+      }
+      COUNT.late += 1;
+    } else if (ready) for (let q = 0; q < 4; q += 1) if (!has(t.children[q] as Tile)) SOON.push(t.children[q] as Tile);
+  }
+  DRAWN.push(t);
+  tile(netOf(t));
+}
+/** Finer tiles are asked for this much of a level before they are wanted. */
+const SOONER = 0.55;
+
+/** Whether a square of a tile (its middle place, half as wide as `rr`, its highest) can't be seen: aside, under the foot, or behind what is drawn. */
+function hidden(A: Float32Array, mid: number, rr: number, high: number): boolean {
+  const M = CAM;
+  const X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2];
+  const fw = x * M[9] + y * M[10] + z * M[11];
+  if (fw < -rr) return true;
+  const rt = x * M[3] + y * M[4] + z * M[5];
+  const side = rt < 0 ? (M[13] + 1) / M[12] : (W - M[13]) / M[12];
+  if ((rt < 0 ? -rt : rt) > side * fw + rr * 1.5) return true;
+  if (above) return x * x + y * y + z * z > (horizon + rr) * (horizon + rr);
+  const e = (high > 0 ? high : 0) * lift;
+  const tf = fw + e * (X * M[9] + Y * M[10] + Z * M[11]);
+  if (tf <= rr * 1.01) return false;
+  const tw = x * M[6] + y * M[7] + z * M[8] + e * (X * M[6] + Y * M[7] + Z * M[8]) - rr;
+  const n1 = tw / (tf - rr), n2 = tw / (tf + rr);
+  const top = (n1 < n2 ? n1 : n2) * M[12] + M[14];
+  if (top > HH) return true;
+  const sx = (rt / fw) * M[12] + M[13], pad = ((rr * 1.2) / (tf - rr)) * M[12] + 1;
+  const l = sx - pad < 0 ? 0 : (sx - pad) | 0, q1 = sx + pad >= W ? W - 1 : (sx + pad) | 0;
+  for (let q = l; q <= q1; q += 1) if (rowOf[q] >= top) return false;
+  return true;
+}
+function tile(b: Net): void {
+  COUNT.tiles += 1;
+  b.used = V.frame;
+  const { t, at } = b;
+  const r = (t.side / S) * 0.75;
+  const cu = ((STAND[t.face * 2] - t.a0) / t.side) * S, cv = ((STAND[t.face * 2 + 1] - t.b0) / t.side) * S;
+  // (Far from where the columns run from, all of a tile is looked at from one side.)
+  b.turn = Math.abs(cu - 8) + Math.abs(cv - 8) > 120 ? ((Math.atan2(cv - 8, cu - 8) + 3.2) * 10.18) | 0 : -1;
+  for (let bj = 0; bj < 4; bj += 1) {
+    const J = nth(bj, 4, cv / 4);
+    for (let bi = 0; bi < 4; bi += 1) {
+      const I = nth(bi, 4, cu / 4);
+      if (hidden(at, ((J * 8 + 4) * N + I * 8 + 4) * 3, r * 4, b.bTop[J * 4 + I])) continue;
+      for (let gj = 0; gj < 2; gj += 1) {
+        const jj = J * 2 + nth(gj, 2, cv / 2 - J * 2);
+        for (let gi = 0; gi < 2; gi += 1) {
+          const ii = I * 2 + nth(gi, 2, cu / 2 - I * 2);
+          const g = (jj * S) / 2 + ii;
+          if (hidden(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2, b.gTop[g])) continue;
+          if (b.gOne[g] === 1 && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) continue;
+          for (let pj = 0; pj < 2; pj += 1) {
+            const j = jj * 2 + nth(pj, 2, cv - jj * 2);
+            for (let pi = 0; pi < 2; pi += 1) {
+              const i = ii * 2 + nth(pi, 2, cu - ii * 2);
+              const p = j * S + i;
+              if (hidden(at, ((j * 2 + 1) * N + i * 2 + 1) * 3, r, b.top[p])) continue;
+              patch(b, p, j * 2 * N + i * 2, 2, b.low[p], b.top[p], (cu - i) * 2, (cv - j) * 2);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+/** One patch, or four that are one (`wide` 4: drawn if it is one flat piece, else false). cu, cv: where we stand, in its halves. */
+function patch(b: Net, p: number, k: number, wide: number, low: number, top: number, cu: number, cv: number): boolean {
+  const M = CAM;
+  const A = b.at;
+  const mid = (k + (wide >> 1) * N + (wide >> 1)) * 3;
+  const X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2];
+  const n = far(Math.sqrt(x * x + y * y + z * z));
+  const { t } = b;
+  const mq = glide(n, t.level);
+  const m = mq / 16;
+  // THE STEP here: so many rows tall, or so far apart on the ground where a height can't be seen; the thinner of two, and how far its new sheets have risen.
+  const st = SET.rows / (1 / (b.broad[p] * tLong[n]) + tTall[n]);
+  const L = Math.min(-2.01, 0.5 * Math.log2(floor2 + st * st));
+  const whole = Math.floor(L);
+  const thin = POWER[whole + 20];
+  const rise = smooth((0.9 - (L - whole)) * 1.25);
+  const how = b.how[p];
+  const mask = b.mask[p];
+  const mu = X * V.Px + Y * V.Py + Z * V.Pz;
+  const bin = ((mu - C.airLow) / (1 - C.airLow)) * (C.light.length - 1);
+  const part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.light[bin <= 0 ? 0 : bin >= C.light.length - 1 ? C.light.length - 1 : (bin + 0.5) | 0];
+  PATCH.haze = part <= 0.004 ? 0 : (part * 80 + 0.5) | 0;
+  if (PATCH.haze > 3) {
+    const fw = x * M[9] + y * M[10] + z * M[11];
+    const gi = ((((x * M[3] + y * M[4] + z * M[5]) / (fw > 1e-7 ? fw : 1e-7)) * M[12] + M[13]) / V.SN) | 0;
+    PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
+  } else PATCH.gi = 0;
+  PATCH.tone = b.tone[p];
+  PATCH.bare = b.bare[p];
+  PATCH.tall = tTall[n];
+  const lake = b.lake[p] > 0 ? b.lake[p] - UNDER : 0;
+  if (b.edges[p] !== 2 && how !== 0 && (mask & (mask - 1)) === 0) {
+    // (Nothing in it: one piece.)
+    const s0 = low < 0 ? 0 : (low / thin) | 0;
+    let tint = -1;
+    if (how === 2) { if (s0 === (top < 0 ? 0 : (top / thin) | 0)) tint = tintAt(s0 * thin); }
+    else if (b.lake[p] === 0) { if (low >= SEA_AT[3]) tint = 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
+    if (tint >= 0) {
+      COUNT.flat += 1;
+      const odd = how === 2 && (s0 & 1) === 1;
+      const base = how === 1 ? lake : odd ? (s0 - 1) * thin : s0 * thin;
+      for (let q = 0; q < 4; q += 1) {
+        const c = (k + (q === 1 || q === 2 ? wide : 0) + (q > 1 ? wide * N : 0)) * 3;
+        const o = q * CORNER;
+        PT[o] = A[c];
+        PT[o + 1] = A[c + 1];
+        PT[o + 2] = A[c + 2];
+        PT[o + 3] = base;
+        PT[o + 4] = odd ? thin : 0;
+      }
+      piece(PT, 0, 4, rise, how === 1 ? 2 : 0, b.kinds[31 - Math.clz32(mask)], tint, b.edges[p], bedOf(s0 * thin));
+      return true;
+    }
+  }
+  if (wide === 4) return false;
+  COUNT.snipped += 1;
+  // CUT, unless it is kept as it is wanted: by the map, the step, and from which side we look (its order).
+  const turn = Math.abs(cu) < 6 && Math.abs(cv) < 6 ? (cu | 0) * 13 + (cv | 0) + 200 : b.turn >= 0 ? b.turn : ((Math.atan2(cv, cu) + 3.2) * 10.18) | 0;
+  const key = mq | ((whole + 20) << 5) | (turn << 10);
+  if (b.key[p] !== key) {
+    COUNT.cut += 1;
+    if (b.fill > POOL_MOST) {
+      // (Its store is full of cuts gone by: emptied.)
+      b.key.fill(-1);
+      b.fill = 0;
+    }
+    CUT.to = b.pool;
+    CUT.at = b.fill;
+    CUT.thin = thin;
+    CUT.lake = lake;
+    CUT.isLake = b.lake[p] > 0;
+    CUT.edges = b.edges[p];
+    if (how !== 0 && b.bend[p] < SET.straight * thin) bit(b, k, 2, m, cu / 2, cv / 2, mask);
+    else for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) {
+      const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu);
+      bit(b, k + y1 * N + x1, 1, m, cu - x1, cv - y1, mask);
+    }
+    b.pool = CUT.to;
+    b.key[p] = key;
+    b.off[p] = b.fill;
+    b.len[p] = CUT.at - b.fill;
+    b.fill = CUT.at;
+  }
+  const P = b.pool;
+  for (let o = b.off[p], end = o + b.len[p]; o < end;) {
+    const count = P[o];
+    piece(P, o + HEAD, count, rise, P[o + 1], P[o + 4], P[o + 2], P[o + 3], P[o + 5]);
+    o += HEAD + count * CORNER;
+  }
+  return true;
+}
+const POOL_MOST = 40000;
+
+/* ------------------------------------------------------------------ a picture */
+
+/** Before a picture's samples are read for the ground: whose kinds are whose, the shadows of what was drawn last, and what lies just past the picture's edges asked for. */
+export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
+  V = v;
+  C = c;
+  familiesOf(v.pal, v.world, v.told);
+  STAMP.is += 1;
+  INK.fill(0);
+  hueFor(v.world);
+  const hue = hueOf(v.world);
+  hueSun = NaN;
+  if (!HUE.by && hue.look !== 'not') {
+    // (By its sun: where its share is a half; all over: from the lowest sun there is.)
+    const one = shareAt(hue, 0, 1) > 0.5;
+    let lo = -1, hi = 1;
+    if (shareAt(hue, 0, -1) > 0.5 === one) hueSun = one ? -2 : NaN;
+    else {
+      for (let n = 0; n < 20; n += 1) { const m = (lo + hi) / 2; if (shareAt(hue, 0, m) > 0.5 === one) hi = m; else lo = m; }
+      hueSun = hi;
+    }
+    hueUp = one;
+  }
+  if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
+    const seen = new Set<Tile>();
+    for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
+    castSome(v.wt, [...seen], v.Px, v.Py, v.Pz, v.clock, CAST_MS, c.now, FAMILY, v.frame);
+  }
+}
+const DRAWN_OF: { wt: WorldTiles | null } = { wt: null };
+
+/** Draw the ground over the engine's sky. */
+export function netDraw(v: PaperView, c: NetView): void {
+  V = v;
+  C = c;
+  W = v.width;
+  HH = v.height;
+  px = v.pixels;
+  lift = c.lift;
+  COUNT.pieces = COUNT.behind = COUNT.flat = COUNT.snipped = COUNT.cut = COUNT.tiles = COUNT.baked = COUNT.bakeMs = COUNT.late = 0;
+  if (rowOf.length < W) {
+    rowOf = new Int32Array(W);
+    foot = new Float32Array(W);
+    TOP = new Float64Array(W);
+    LOW = new Float64Array(W);
+  }
+  if (LAID.on) {
+    if (LAID.what.length < W * HH) {
+      LAID.what = new Uint8Array(W * HH);
+      LAID.high = new Float32Array(W * HH);
+    }
+    LAID.what.fill(255);
+  }
+  const { CE, M, D } = c;
+  for (let o = 0; o < 12; o += 3) {
+    CAM[o] = M[0] * CE[o] + M[1] * CE[o + 1] + M[2] * CE[o + 2];
+    CAM[o + 1] = M[3] * CE[o] + M[4] * CE[o + 1] + M[5] * CE[o + 2];
+    CAM[o + 2] = M[6] * CE[o] + M[7] * CE[o + 1] + M[8] * CE[o + 2];
+  }
+  CAM[12] = c.focal;
+  CAM[13] = c.cx - 0.5;
+  CAM[14] = c.cy - 0.5;
+  MEMO2.fill(0);
+  LAKE.by = smooth((0.1 - (D - 1)) / 0.07);
+  floor2 = (SET.floor * reliefOf(v.world)) ** 2;
+  near = Math.max(1e-6, D - 1 - 0.6 * lift);
+  horizon = Math.sqrt(D * D - 1);
+  dMost = horizon + Math.sqrt(2 * TALLEST * lift);
+  tk = TAB / Math.sqrt(dMost - near);
+  for (let n = 0; n <= TAB + 1; n += 1) {
+    const d = near + (n / tk) ** 2;
+    const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
+    const wide = d / c.focal;
+    const long = wide / Math.max(0.04, facing);
+    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tLong[n] = long;
+    tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
+    let part = 0;
+    if (c.thick > 0) {
+      const zz = c.hazeK / (facing + 0.06);
+      part = Math.min(0.6, zz / (1 + zz));
+      if (c.farHaze > 0) {
+        const way = (d / c.skyline - c.hazeFrom) / (1 - c.hazeFrom);
+        const off = way <= 0 ? 0 : way >= 1 ? c.farHaze : way * c.farHaze;
+        // (Under nought: the far ground's, which no sun has a say in.)
+        if (off > part * 0.8) part = -off;
+      }
+    }
+    tPart[n] = part;
+  }
+  const mx = CAM[0] / D, my = CAM[1] / D, mz = CAM[2] / D;
+  const fw = -(mx * CAM[9] + my * CAM[10] + mz * CAM[11]), dn = -(mx * CAM[6] + my * CAM[7] + mz * CAM[8]);
+  standAll();
+  above = fw > 0 && (dn / fw) * CAM[12] + CAM[14] < HH + 2;
+  rowOf.fill(HH - 1, 0, W);
+  foot.fill(9, 0, W);
+  DRAWN.length = 0;
+  DRAWN_OF.wt = v.wt;
+  SOON.length = 0;
+  const order = FACES.map((f, n) => [mx * f[0] + my * f[1] + mz * f[2], n]).sort((p, q) => q[0] - p[0]);
+  for (const [dot, n] of order) if (dot > -0.75) visit(v.wt.roots[n]);
+  // (A cell no piece has reached, at the world's rim or between two that are cut a little otherwise: it takes the ground beside it.)
+  for (let i = 0, e = W * HH; i < e; i += 1) if (px[i] === HOLE) {
+    const x = i % W;
+    let k = i;
+    if (i + W < e && px[i + W] !== HOLE) k = i + W;
+    else if (x > 0 && px[i - 1] !== HOLE) k = i - 1;
+    else if (x < W - 1 && px[i + 1] !== HOLE) k = i + 1;
+    else if (i >= W) k = i - W;
+    px[i] = px[k] === HOLE ? 0xff000000 : px[k];
+    if (LAID.on) { LAID.what[i] = LAID.what[k]; LAID.high[i] = LAID.high[k]; }
+  }
+  // (What will be wanted next, with what is left of the time.)
+  for (const t of SOON) { if (!timeLeft()) break; netOf(t); }
+  askAhead();
+}
+export const NET_BUDGET = NET_MS;
+
+/** Asked for before they are in view: the tiles just past the picture's four sides. */
+function askAhead(): void {
+  const M = CAM;
+  if (above) return;
+  for (let n = 0; n < 24; n += 1) {
+    const u = n < 8 ? -0.12 : n < 16 ? 1.12 : (n - 15.5) / 8;
+    const w = n < 16 ? 0.3 + ((n & 7) + 0.5) * 0.09 : 1.15;
+    const a = (u * W - M[13]) / M[12], b = (w * HH - M[14]) / M[12];
+    const dx = M[9] + a * M[3] + b * M[6], dy = M[10] + a * M[4] + b * M[7], dz = M[11] + a * M[5] + b * M[8];
+    const aa = dx * dx + dy * dy + dz * dz, bb = dx * M[0] + dy * M[1] + dz * M[2], cc = M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1;
+    const disc = bb * bb - aa * cc;
+    if (disc <= 0 || bb >= 0) continue;
+    const t = (-bb - Math.sqrt(disc)) / aa;
+    faceOf(M[0] + dx * t, M[1] + dy * t, M[2] + dz * t);
+    finest(V.wt, FA[0], FA[1], FA[2], Math.min(MOST_LEVEL - 1, tL[far(t * Math.sqrt(aa))] | 0), V.frame);
+  }
+}
+
+/** Where a cell of the last picture lies (LAID on): the place on the ball as tall as it stands, into `out`; false: no ground there. */
+export function placeOf(i: number, out: Float64Array | number[]): boolean {
+  if (LAID.what[i] === 255) return false;
+  const M = CAM;
+  const u = ((i % W) - M[13]) / M[12], w = (((i / W) | 0) - M[14]) / M[12];
+  const x = M[9] + u * M[3] + w * M[6], y = M[10] + u * M[4] + w * M[7], z = M[11] + u * M[5] + w * M[8];
+  const a = x * x + y * y + z * z, b = x * M[0] + y * M[1] + z * M[2], R = 1 + LAID.high[i] * lift;
+  const disc = b * b - a * (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - R * R);
+  if (disc < 0) return false;
+  const d = (-b - Math.sqrt(disc)) / a;
+  out[0] = M[0] + x * d;
+  out[1] = M[1] + y * d;
+  out[2] = M[2] + z * d;
+  return true;
+}

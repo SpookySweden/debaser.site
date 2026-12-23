@@ -42,6 +42,7 @@ import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
 import { GROUND, papered } from './ground-on';
+import { HOLE, LAID, NET_BUDGET, netAhead, netDraw, placeOf, type NetView } from './ground-net';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1710,6 +1711,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
+  const netted = read && GROUND.on && GROUND.net;
   softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
@@ -1734,7 +1736,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
-    rayLift = (read && papered() ? paperRise(h0) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
+    // (THE NEW GROUND, piece A: as tall from everywhere, so nothing grows as one comes down.)
+    rayLift = (read && papered() ? (netted ? 1 : paperRise(h0)) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;
@@ -1759,6 +1762,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       CE[2] *= k;
     }
   }
+  // (The net stands the land up itself: the engine's samples, for its clouds and glints, lie on the ball.)
+  if (netted) rayLift = 0;
   const camK = Math.tan(v.fovHalf ?? 0.5);
   const persp = viaCam || (Number.isFinite(v.away) && v.away > 1.0001);
   const D = viaCam ? Math.hypot(CE[0], CE[1], CE[2]) : persp ? v.away : 0;
@@ -2070,12 +2075,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
   // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
+  // (Under the net the samples need no finer land than it has: the tiles are its own, not a level and a half finer ones baked for nothing.)
+  const apart = netted ? READ_APART * 2.8 : READ_APART;
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
-  const sampleNumbers = { cut: read && papered(), read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
+  const sampleNumbers = { apart, cut: read && papered(), read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
-    const { cut, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK } = sampleNumbers;
+    const { apart, cut, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -2211,7 +2218,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // the two (their geometric mean), so coasts along the limb stay sharp.
       const fp = dist / (focal * Math.sqrt(facing > 0.12 ? facing : 0.12));
       // The level is the whole number of halvings up to 2^level >= lx: its bit count, no logarithm.
-      const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * (read ? READ_APART : SN) * fp);
+      const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * (read ? apart : SN) * fp);
       // (TERRAIN READABLE: down to it instead. A tile's samples closer together than the picture's own were met now here, now there as the view
       // moved: the ground shimmered. Its own detail fades in over the octave from its parent's, `own`, so no ring of a finer level is seen.)
       const want = read ? (lx <= 1 ? 0 : lx >= 1 << ML ? ML : 31 - Math.clz32(lx)) : lx <= 1 ? 0 : lx >= 1 << ML ? ML : 32 - Math.clz32(Math.ceil(lx) - 1);
@@ -3051,6 +3058,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const mu = muL + (muR - muL) * fu;
         if (read ? mu <= NIGHT_TO : bayer > (mu - NIGHT_TO) / NIGHT_SPAN) continue;
         let c = turned < g ? (turned < g * g * GLINT_BRIGHT ? bright : soft) : faint;
+        // (Under the net the land may stand before the water.)
+        if (netted && LAID.what[i] !== 100) continue;
         if (thick > 0 && mu < DUSK_HALF) {
           if (read) c = duskOn(c, mu);
           else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
@@ -3887,7 +3896,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             }
             else if (!off) {
               cells += 1;
-              general(x, y, s00, (x - xs) / SN, fv);
+              if (netted) pixels[y * width + x] = HOLE;
+              else general(x, y, s00, (x - xs) / SN, fv);
             }
           }
         }
@@ -3905,7 +3915,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             if (q >= 1) rimCell(x, y, ux, vy, q, false);
             else if (!off) {
               cells += 1;
-              general(x, y, s00, (x - xs) / SN, fv);
+              if (netted) pixels[y * width + x] = HOLE;
+              else general(x, y, s00, (x - xs) / SN, fv);
             }
           }
         }
@@ -3915,6 +3926,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // (TERRAIN READABLE: under whole cloud there is no ground to draw.)
       if (hidden && sCloud[s00] > SOLID && sCloud[s10] > SOLID && sCloud[s01] > SOLID && sCloud[s11] > SOLID) continue;
       if (paper !== null) {
+        if (netted) {
+          for (let y = ys; y <= ye; y += 1) pixels.fill(HOLE, y * width + xs, y * width + xe + 1);
+          continue;
+        }
         paperBlock(paper, xs, xe, ys, ye, s00);
         continue;
       }
@@ -4173,6 +4188,19 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       glintBlock(xs, Math.min(xs + SN - 1, x1), ys, ye, s00);
     }
   };
+  /** THE NEW GROUND: life's lights by night, each cell by where the net has laid it. */
+  const netLights = (): void => {
+    const at = [0, 0, 0];
+    for (let y = y0; y <= y1; y += 1) for (let x = x0, i = y * width + x0; x <= x1; x += 1, i += 1) {
+      const b = LAID.what[i];
+      if (b >= 100 || LIGHTS_OF[b] !== 1 || LAID.high[i] >= 0.07 || !placeOf(i, at)) continue;
+      const l = 1 / Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+      if ((at[0] * Px + at[1] * Py + at[2] * Pz) * l >= 0) continue;
+      const s = Math.min(GH - 2, ((y - y0) / SN) | 0) * GW + Math.min(GW - 2, ((x - x0) / SN) | 0);
+      const lit = townLight(at[0] * l, at[1] * l, at[2] * l, lightFp(s, GW));
+      if (lit !== 0) pixels[i] = lit === 2 ? lightOn : lightDim;
+    }
+  };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
   const uprightOf = (): number => {
     const across = CE[0] * CE[3] + CE[1] * CE[4] + CE[2] * CE[5];
@@ -4193,6 +4221,31 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       return thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF ? duskOn(c, mu) : c;
     },
   };
+  // THE NEW GROUND, piece A (ground-net.ts): the ground cut from the land's own tiles, over the sky the engine has drawn; then its glints and its clouds, off the engine's samples as ever.
+  if (paper !== null && netted) {
+    const now1 = now.now ?? now0;
+    const net: NetView = {
+      CE: viaCam ? CE : DISC_CE, M, focal: viaCam ? focal : persp ? focal : r * Math.sqrt(FAR_OFF * FAR_OFF - 1), cx, cy, D: persp ? D : FAR_OFF, lift: PAPER_TALL * RELIEF * RELIEF_NEAR, starIn, nightPal, starPal, stars: STARS, light: air.light, airLow: AIR_LOW,
+      hazeK: eight ? 1.3 * hazeK * HAZE_EIGHT : 1.3 * hazeK, hazeFrom: eight ? HAZE_FROM_EIGHT : HAZE_FROM, farHaze, skyline: persp && !viaCam ? Math.sqrt(D * D - 1) : skyline, thick, duskK, dusk, duskHalf: DUSK_HALF, nightTo: NIGHT_TO, nightSpan: NIGHT_SPAN, blend, apart: READ_APART,
+      now: now1, ms: warming ? 0 : (now.bakeMs ?? 1) >= 1e5 ? Infinity : NET_BUDGET,
+    };
+    if (!viaCam) DISC_CE[2] = -net.D;
+    netAhead(paper, net, warming ? 0 : (now.bakeMs ?? 1));
+    let glints = false;
+    for (let s = 0; s < GW * GH && !glints; s += 1) glints = sGlint[s] > GLINT_LEAST;
+    const lights = now.manmade && muLeast(sMu, sBiome, GW * GH) < 0;
+    LAID.on = glints || lights || NOTED.on;
+    for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+    netDraw(paper, net);
+    if (lights) netLights();
+    for (let bj = 0; bj < GH - 1; bj += 1) {
+      if (glints) glintRow(bj);
+      if (cast !== null) cloudRow(bj);
+      if (two) twoRow(bj);
+    }
+    if (!warming) sendMore(wt, now.clock, frame);
+    return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };
+  }
   if (paper !== null) {
     paperAhead(paper, wt, frame, warming ? 0 : (now.bakeMs ?? 1), now.now ?? now0);
     paperHeights(paper);
@@ -4232,6 +4285,16 @@ const WARM_EVERY = 2;
 const WARM_W = 64;
 const WARM_H = 36;
 const WARM_SUN = new Float64Array(3);
+/** A world seen as a disc, as from a camera before it (the facing frame: right, down, ahead); so far off that no perspective is left. */
+const DISC_CE = Float64Array.from([0, 0, -1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+const FAR_OFF = 400;
+/** For a check: what the net lays in every picture (ground-net.ts `LAID`), not only where it is wanted. */
+export const NOTED = { on: false };
+function muLeast(sMu: Float32Array, sBiome: Uint8Array, count: number): number {
+  let least = 1;
+  for (let s = 0; s < count; s += 1) if (sBiome[s] !== OFF && sMu[s] < least) least = sMu[s];
+  return least;
+}
 let warmed = 0;
 let warming = false;
 let warmCells: Uint32Array | null = null;

@@ -80,7 +80,7 @@ const SHADES = 1.12;
 /** No shadow (paper-shadow.ts). */
 const NONE = -1;
 /** Heights are counted from this far down, so that none is under nought (a whole number of the thickest step). */
-const LIFT = 8;
+export const LIFT = 8;
 
 /** What one picture hands over: globe.ts's samples, its camera's numbers, and its own ways of finding a kind and laying haze, dusk and night. */
 export type PaperView = {
@@ -203,7 +203,7 @@ const holds = (t: Tile, a: number, b: number): boolean => a >= t.a0 && a <= t.a0
 const sheetTile = (t: Tile): Tile => t.parent ?? t;
 
 /** How steep a tile's ground is at each of its samples (heights a radian; kept with it), and between them. */
-function risesOf(t: Tile): Float32Array {
+export function risesOf(t: Tile): Float32Array {
   const out = new Float32Array(TILE * TILE);
   const S = t.slope;
   for (let k = 0; k < out.length; k += 1) out[k] = Math.sqrt(S[k * 3] * S[k * 3] + S[k * 3 + 1] * S[k * 3 + 1] + S[k * 3 + 2] * S[k * 3 + 2]);
@@ -237,12 +237,12 @@ function riseAbout(t: Tile, a: number, b: number, own: number): number {
 export { COVER } from './paper-sheet';
 
 /** The inks of this picture: per kind, by height (TINTS steps), a sheet, its edge toward the sun, its edge from it. Mixed when first asked for. */
-const TINTS = 10;
+export const TINTS = 10;
 /** ...and each of those in the sun, at a shadow's soft edge and in the shade (by day: `dark` 1). */
-const PARTS = 9;
-const INK = new Int32Array((BIOMES * 2 + BEDS) * TINTS * PARTS);
+export const PARTS = 9;
+export const INK = new Int32Array((BIOMES * 2 + BEDS) * TINTS * PARTS);
 /** From here on in INK: the beds. */
-const BEDS_FROM = BIOMES * 2 * TINTS * PARTS;
+export const BEDS_FROM = BIOMES * 2 * TINTS * PARTS;
 const SHEET = 0;
 const LIT = 1;
 const DARK = 2;
@@ -261,7 +261,7 @@ function bedOf(v: PaperView, bed: number): number {
 }
 /** The bed (as a kind of its own, after the land's) whose edge lies `low` high. */
 const bedAt = (low: number): number => BIOMES * 2 + (Math.round((low - LIFT) / BED) + BEDS * 64) % BEDS;
-function inkOf(v: PaperView, at: number): number {
+export function inkOf(v: PaperView, at: number): number {
   const part = at % 3;
   const shaded = ((at % PARTS) / 3) | 0;
   const tint = ((at / PARTS) | 0) % TINTS;
@@ -294,11 +294,11 @@ function inkOf(v: PaperView, at: number): number {
 }
 
 /** Per kind as the tiles have it, the kind it is drawn as: the first with its ink; and per one of those in its world's own hue. */
-const LIKE = new Uint8Array(256);
-const FAMILY = new Uint8Array(256);
+export const LIKE = new Uint8Array(256);
+export const FAMILY = new Uint8Array(256);
 /** Whose they are: worked out again only for another world or other colours (the snow's own softening as you come down leaves them be). */
 const OF: { pal: Uint32Array | null; world: World | null } = { pal: null, world: null };
-function familiesOf(pal: Uint32Array, w: World, told: boolean): void {
+export function familiesOf(pal: Uint32Array, w: World, told: boolean): void {
   if (OF.pal === pal && OF.world === w) return;
   OF.pal = pal;
   OF.world = w;
@@ -575,8 +575,8 @@ function oneAt(v: PaperView, t: Tile, s: number): number {
   return allOf(sheet.kind, k, kind) ? kind : -1;
 }
 /** In its world's own colour or not: by the height of the ground (`by`), along a sheet's own edge, or by its sun, as the samples have it. */
-const HUE = { by: false, at: 0, below: false };
-function hueFor(w: World): void {
+export const HUE = { by: false, at: 0, below: false };
+export function hueFor(w: World): void {
   const change = changesAt(hueOf(w));
   HUE.by = change !== null;
   if (change === null) return;
@@ -923,7 +923,7 @@ export function paperAhead(v: PaperView, wt: WorldTiles, frame: number, bakeMs: 
 }
 
 /** A colour in the shade, `by` of the way: one clear cool tone, never black. */
-function cool(c: number, by: number): number {
+export function cool(c: number, by: number): number {
   const r = 256 - ((by * 118) | 0);
   const g = 256 - ((by * 100) | 0);
   const b = 256 - ((by * 62) | 0);
@@ -938,7 +938,7 @@ const LAKE_AT = [0.72, 0.95];
 const LAKE_TONES = [0.93, 0.85];
 const LAKE_TINT = SEA_TONES.length;
 /** How strongly this picture has them. */
-const LAKE = { by: 0 };
+export const LAKE = { by: 0 };
 /** Which sheet of water a place `h` high lies on, `pool` of the ground about it water. */
 const deepAt = (h: number, pool: number): number => (h < LIFT + 0.01 || pool < LAKE_AT[0] ? deepOf(h) : pool < LAKE_AT[1] ? LAKE_TINT : LAKE_TINT + 1);
 /** Which of the sea's a place `h` high (LIFT up) lies on. */

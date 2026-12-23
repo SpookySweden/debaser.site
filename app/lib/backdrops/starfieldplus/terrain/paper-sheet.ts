@@ -7,6 +7,7 @@
 import { BIOMES, isSea } from './biome';
 import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
+import type { Net } from './ground-net';
 
 const STEPS = TILE - 1;
 /** Places to each of a tile's own samples; along a side, the last shared with the next tile. */
@@ -21,6 +22,9 @@ export type Sheet = {
   flat: Uint8Array;
   /** How much of the ground about each place is water (0 to 255): how far out from the shore it lies. */
   pool: Uint8Array;
+  /** THE NEW GROUND: the kinds at its samples and those just past its edges, as they were laid from; and the net cut from it (ground-net.ts), once there is one. */
+  about: Uint8Array;
+  net?: Net;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
@@ -167,7 +171,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     const b = kind[k];
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
-  const out: Sheet = { height, kind, flat, pool, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
+  const out: Sheet = { height, kind, flat, pool, about: kinds.slice(), single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
   t.sheet = out;
   return out;
 }

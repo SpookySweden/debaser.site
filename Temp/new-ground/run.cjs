@@ -1,4 +1,6 @@
-// node Temp/paper-steady/run.cjs outdir [--clips a,b] [--plants 'today,no beds'] [--dump]   Film 4's own flights, drawn and measured. Four at once.
+// THE NEW GROUND: film 4's three flights, drawn and measured by STEADY's meter (from claude/think-paper-steady-853335), old and new in one run. Four at once.
+//   node Temp/new-ground/run.cjs outdir [--clips green,sand,evening] [--plants 'old,new'] [--dump] [--small]
+// old: paper as it was; new: the net; any other name: a planted fault (PLANTS).
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +14,7 @@ if (isMainThread) {
   const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
   const out = args[0];
   fs.mkdirSync(out, { recursive: true });
-  const jobs = opt('clips', 'green,sand,evening').split(',').flatMap((clip) => opt('plants', 'today').split(',').map((plant) => ({ clip, plant, out, dump: args.includes('--dump'), rev: opt('rev', undefined) })));
+  const jobs = opt('clips', 'green,sand,evening').split(',').flatMap((clip) => opt('plants', 'old,new').split(',').map((plant) => ({ clip, plant, out, small: args.includes('--small'), dump: args.includes('--dump'), rev: opt('rev', undefined) })));
   const rows = [];
   let next = 0;
   let left = jobs.length;
@@ -23,19 +25,23 @@ if (isMainThread) {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const { keep, compare, drawn, walked, painted } = require('./meter.cjs');
   const { clip, plant, out, dump, rev } = workerData;
+  const PLANTS = require('./plants.cjs');
   const paint = plant.startsWith('paint ') ? plant.slice(6) : null;
-  const cured = ['cured', 'maps', 'net2', 'net3', 'net4', 'net5'].includes(plant) ? require(`./${plant}.cjs`) : null;
-  const L = load({ plants: cured ? cured.plants : require('./plants.cjs')[paint ? 'today' : plant], ...(rev ? { rev } : {}) });
-  if (cured) { cured.draw.PAPERS = L.PAPERS; globalThis.STEADY = cured.draw; }
-  let ms = 0;
+  const old = plant === 'old' || paint !== null;
+  const cured = !old;
+  const L = load({ plants: PLANTS[plant] ?? [], ...(rev ? { rev } : {}) });
+
   L.FIN.READ.on = true;
   L.PAPER.on = true;
+  if (cured) { L.GROUND.on = true; L.G.NOTED.on = true; }
+  const net = () => { const n = W * H, P = new Float32Array(n * 3).fill(NaN), at = [0, 0, 0]; for (let i = 0; i < n; i += 1) if (L.NET.placeOf(i, at)) { P[i * 3] = at[0]; P[i * 3 + 1] = at[1]; P[i * 3 + 2] = at[2]; } return P; };
   const c = CLIPS[clip];
-  const [W, H] = [480, 270];
+  const [W, H] = workerData.small ? [384, 216] : [480, 270];
+  const planetCam = ({ CE, M }) => { const o = new Float64Array(12); for (let k = 0; k < 12; k += 3) { o[k] = M[0] * CE[k] + M[1] * CE[k + 1] + M[2] * CE[k + 2]; o[k + 1] = M[3] * CE[k] + M[4] * CE[k + 1] + M[5] * CE[k + 2]; o[k + 2] = M[6] * CE[k] + M[7] * CE[k + 1] + M[8] * CE[k + 2]; } return o; };
   const all = [];
   const last = []; // (The last sixteen pictures.)
   let fd = null, md = null;
-  if (dump) { fd = fs.openSync(path.join(out, `${clip}${plant === 'today' ? '' : '-' + plant}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}${plant === 'today' ? '' : '-' + plant}.mask`), 'w'); }
+  if (dump) { fd = fs.openSync(path.join(out, `${clip}${plant === 'old' ? '' : '-' + plant}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}${plant === 'old' ? '' : '-' + plant}.mask`), 'w'); }
   const judge = (next) => {
     const now = last[last.length - 1];
     const was = last[last.length - 2];
@@ -51,9 +57,8 @@ if (isMainThread) {
     if (md !== null) fs.writeSync(md, mask);
   };
   fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {
-    const k = cured ? { n: f.n, px: f.px.slice(), P: cured.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H } : keep(f);
+    const k = cured ? { n: f.n, px: f.px.slice(), P: net(), C: planetCam(f.probe), at: { ...f.probe.PROBE_AT }, W, H } : keep(f);
     if (paint) painted(k, paint);
-    if (cured) ms += cured.FRAME.ms;
     if (last.length > 0) judge(k);
     last.push(k);
     if (last.length > 16) last.shift();
@@ -63,5 +68,5 @@ if (isMainThread) {
   const part = (test) => { const r = all.filter((x) => test(x) && x.ground > 0); const s = (k) => r.reduce((a, x) => a + x[k], 0); const g = Math.max(1, s('ground')); return `${(100 * s('pop') / g).toFixed(2)} / ${(100 * s('blink') / g).toFixed(2)} / ${(100 * s('drift') / Math.max(1, s('driftOf'))).toFixed(1)} / ${(100 * s('edge') / Math.max(1, s('of'))).toFixed(1)}`; };
   const walk = (test) => { const r = all.filter((x) => test(x) && x.of0 > 200 && x.of1 > 200); let a = 0, b = 0; for (const x of r) { const g = x.gone / x.of0, c = x.come / x.of1; a += Math.min(g, c); b += Math.max(g, c) - Math.min(g, c); } return r.length === 0 ? '-' : `${((100 * a) / r.length).toFixed(1)} (+${((100 * b) / r.length).toFixed(1)})`; };
   const slide = (x) => x.n > c.seconds * 30 * 0.44 && x.n < c.seconds * 30 * 0.6;
-  parentPort.postMessage({ clip, plant, all, row: { clip, plant: plant + (cured ? ` (${(ms / all.length).toFixed(0)} ms)` : ''), 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide), 'walked: >0.3': walk((x) => x.high > 0.3), '0.3-0.05': walk((x) => x.high <= 0.3 && x.high > 0.05), '<0.05': walk((x) => x.high <= 0.05 && !slide(x)), 'slide': walk(slide) } });
+  parentPort.postMessage({ clip, plant, all, row: { clip, plant, 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide), 'walked: >0.3': walk((x) => x.high > 0.3), '0.3-0.05': walk((x) => x.high <= 0.3 && x.high > 0.05), '<0.05': walk((x) => x.high <= 0.05 && !slide(x)), 'slide': walk(slide) } });
 }
