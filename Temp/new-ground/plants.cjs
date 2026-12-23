@@ -3,4 +3,6 @@ const N = 'ground-net.ts';
 module.exports = {};
 void N;
 // (For trying numbers.)
-for (const [f, g] of [[-1.2, 0.4], [-1.2, 0.8], [-1.3, 0.6]]) module.exports[`fine ${f} ${g}`] = [[N, 'fine: -1.2, finer: 0.8 };', `fine: ${f}, finer: ${g} };`]];
+const now = 'fine: 0.1, finer: -0.2 }';
+const try1 = (name, to, more = []) => { module.exports[name] = [[N, now, to], ...more]; };
+for (const n of [3, 5]) try1('about ' + n, now, [[N, 'const ABOUT = 4', 'const ABOUT = ' + n]]);

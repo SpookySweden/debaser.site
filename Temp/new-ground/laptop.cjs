@@ -33,7 +33,7 @@ async function flight(L, [, kind, nth, away, down]) {
   const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let n = 0; n < 60; n += 1) L.T.cameraStep(cam, 1 / 60, fov);
   for (let n = 0; n < 200; n += 1) { clock += 1 / 60; const s = L.T.terrainDraw(ts, w, px, W, H, view()); if (s.wanted === 0 && n > 24 && !(L.GROUND.on && L.NET.COUNT.baked + L.NET.COUNT.late > 0)) break; await tick(4); }
-  const times = [], pieces = [], late = [], nets = [], frames = down ? 170 : 100, from = down ? 20 : 40;
+  const times = [], pieces = [], late = [], nets = [], draws = [], frames = down ? 170 : 100, from = down ? 20 : 40;
   for (let n = 0; n < frames; n += 1) {
     clock += 1 / 60;
     if (down) cam.lhAim = Math.log(1.35) + (Math.log(away - 1) - Math.log(1.35)) * Math.min(1, n / (frames - 1));
@@ -44,17 +44,17 @@ async function flight(L, [, kind, nth, away, down]) {
     const v = view(), t = performance.now();
     L.T.terrainDraw(ts, w, px, W, H, v);
     const took = performance.now() - t;
-    if (n >= from) { times.push(took); if (L.GROUND.on) { pieces.push(L.NET.COUNT.pieces); late.push(L.NET.COUNT.late); nets.push(L.NET.COUNT.bakeMs); } }
+    if (n >= from) { times.push(took); if (L.GROUND.on) { pieces.push(L.NET.COUNT.pieces); late.push(L.NET.COUNT.late); nets.push(L.NET.COUNT.bakeMs); draws.push(L.NET.COUNT.ms); } }
     // (The rest of the sixtieth of a second is the helpers'.)
     await tick(Math.max(1, 16 - took));
   }
-  return { times, pieces, late, nets };
+  return { times, pieces, late, nets, draws };
 }
 (async () => {
   const lib = Object.fromEntries(ways.map((w) => [w, open(w)])), got = {};
-  for (let r = 0; r < Number(opt('rounds', 2)); r += 1) for (const v of views) for (const w of r % 2 ? ways.slice().reverse() : ways) { const f = await flight(lib[w], VIEWS[v]), k = (got[v] ??= {})[w] ??= { times: [], pieces: [], late: [], nets: [] }; for (const n of Object.keys(k)) k[n].push(...f[n]); }
+  for (let r = 0; r < Number(opt('rounds', 2)); r += 1) for (const v of views) for (const w of r % 2 ? ways.slice().reverse() : ways) { const f = await flight(lib[w], VIEWS[v]), k = (got[v] ??= {})[w] ??= { times: [], pieces: [], late: [], nets: [], draws: [] }; for (const n of Object.keys(k)) k[n].push(...f[n]); }
   const two = (x) => `${at(x, 0.5).toFixed(1)} / ${at(x, 0.95).toFixed(1)}`;
   console.log(`${require('node:os').cpus()[0].model}; ${W} x ${H}; ms a whole picture, the middle one / one in twenty`);
-  console.table(views.map((v) => ({ view: VIEWS[v][0], ...Object.fromEntries(ways.map((w) => [w, two(got[v][w].times)])), ...(got[v].net ? { 'pieces, middle / most': `${at(got[v].net.pieces, 0.5)} / ${at(got[v].net.pieces, 1)}`, 'of it cutting new tiles': two(got[v].net.nets), 'late tiles': got[v].net.late.reduce((a, b) => a + b, 0), aim: at(got[v].net.times, 0.5) <= 9 && at(got[v].net.times, 0.95) <= 13 ? 'inside' : 'OVER' } : {}) })));
+  console.table(views.map((v) => ({ view: VIEWS[v][0], ...Object.fromEntries(ways.map((w) => [w, two(got[v][w].times)])), ...(got[v].net ? { 'pieces, middle / most': `${at(got[v].net.pieces, 0.5)} / ${at(got[v].net.pieces, 1)}`, 'of it setting the net down': two(got[v].net.draws), 'cutting new tiles': two(got[v].net.nets), 'late tiles': got[v].net.late.reduce((a, b) => a + b, 0), aim: at(got[v].net.times, 0.5) <= 9 && at(got[v].net.times, 0.95) <= 13 ? 'inside' : 'OVER' } : {}) })));
   process.exit(0);
 })();
