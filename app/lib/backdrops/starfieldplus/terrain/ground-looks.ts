@@ -465,13 +465,16 @@ const longLight: Look = {
 
 /* ------------------------------------------------------------------ 7. OVERGROWN */
 
+/** (The two biggest are for the view from orbit only: low down nobody sees them stand, but their shadows fell across the land.) */
+const HEAPS_FAR = [4.5, 6, 7.5, 9];
+const HEAPS_NEAR = [7.5, 9, 10.5, 12, 13.5];
 const overShape = (q: Float64Array, fp: number): number => {
   faceOf(q[0], q[1], q[2]);
   const [face, a, b] = FA;
   const h = heightOn(face, a, b, fp);
   setPre(h);
   if (h <= 0) return 0;
-  return h + grown(face, a, b, fp, 2.4, [4.5, 6, 7.5, 9, 10.5, 12, 13.5], 3) * 0.8;
+  return h + grown(face, a, b, fp, 2.4, S.out > 0.4 ? HEAPS_FAR : HEAPS_NEAR, 3) * 0.8;
 };
 const overgrown: Look = {
   name: 'OVERGROWN',

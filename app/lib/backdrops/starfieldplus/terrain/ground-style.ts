@@ -111,6 +111,8 @@ export const S = {
   tall: RELIEF,
   hue: null as unknown as Hue,
   graded: false,
+  /** How far out the camera stands, in radii over the ground. */
+  out: 0,
 };
 
 /** What `readAt` found: height, the land's slope, its kind, how much of it is water. */
@@ -403,6 +405,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   const C = Float64Array.from(v.cam);
   const pitch = v.k / v.r;
   const D0 = Math.hypot(C[0], C[1], C[2]);
+  S.out = D0 - 1;
   // (Stood on the ground as it is drawn here.)
   Q[0] = C[0] / D0;
   Q[1] = C[1] / D0;
