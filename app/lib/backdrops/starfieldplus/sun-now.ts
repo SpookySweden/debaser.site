@@ -39,6 +39,8 @@ export type SunNow = {
   red: number;
   /** How far its bare heart shows: 1, the hottest there is. */
   bare: number;
+  /** What it was truly born weighing (the Sun = 1): its colour goes by it. */
+  weight: number;
   /** One of the great ones (`book.ts` HEAVY): swollen, it is redder than the rest. */
   great: boolean;
   /** How long it has shone, 0 to 1: what its galaxy's age was to every sun alike till now (`new-stars.ts` AGE_COOL). */
@@ -134,7 +136,7 @@ export const giantOf = (life: number, great = false): number => Math.min(great ?
 
 const PUFFS = 5;
 export const newSunNow = (): SunNow => ({
-  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, great: false, old: 0, light: 0, beat: 1, dust: 0, shell: -1, fresh: 0,
+  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, weight: 1, great: false, old: 0, light: 0, beat: 1, dust: 0, shell: -1, fresh: 0,
   puffs: 0, puff: Array.from({ length: PUFFS }, () => ({ run: 0, much: 0, lit: 0 })), flash: 0,
 });
 /** A shell let go of `since` steps ago, that is seen for `stands` of them. */
@@ -156,6 +158,7 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   // (Written one by one: it is asked for hundreds of suns a picture, and leaves nothing behind to be swept up.)
   out.state = 'unborn';
   out.end = end;
+  out.weight = (book.mass[k] ?? 1000) / 1000;
   out.great = great;
   out.age = out.last = out.red = out.bare = out.old = out.light = out.dust = out.fresh = out.flash = out.puffs = 0;
   out.size = out.reached = out.beat = 1;
@@ -247,14 +250,19 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   return out;
 }
 
+/** How much of its heat the oldest sun has lost (R3, `new-stars.ts`: an aged galaxy's suns are cooler). */
+export const AGE_COOL = 0.75;
 /**
- * A sun of about our own Sun's weight is dealt a blue-white here; in life it is a warm white. So the middle of the scale leans that far to gold: beside the blue ones it is seen to be
- * what it is, and its glow, spread thin over the dark, is not grey. The blue ones and the cool ones keep the colour they were dealt.
+ * A sun's own colour goes by what it was truly born weighing, as its life does: ours a warm white, two of it white, five and up blue, less than ours gold to orange. (The heat it was dealt
+ * goes by the sky's older masses, in which one like ours is among the heaviest, and so nearly blue.) Those under half a Sun keep their own differences, but none is whiter than ours.
  */
-const warmly = (heat: number): number => heat - 0.22 * smooth(1 - Math.abs(heat - 0.58) / 0.3);
-/** The heat a sun is drawn at: the dealt one, less by its own years, gone to the reddest as it swells, and to the hottest where it is laid bare. `cools`: how much of it the oldest lose (AGE_COOL). */
+const bornAs = (weight: number, dealt: number): number => {
+  const small = 0.34 * dealt;
+  return clamp(small + (0.32 + 0.32 * Math.log(Math.max(0.1, weight)) - small) * smooth((weight - 0.5) / 0.4));
+};
+/** The heat a sun is drawn at: its own, less by its years, gone to the reddest as it swells, and to the hottest where it is laid bare. `cools`: how much of it the oldest lose (AGE_COOL). */
 export const heatNow = (sun: SunNow, dealt: number, cools: number): number => {
-  const own = warmly(dealt * (1 - sun.red) * (1 - cools * sun.old));
+  const own = bornAs(sun.weight, dealt) * (1 - sun.red) * (1 - cools * sun.old);
   const bare = sun.state === 'ember' ? Math.min(1, sun.bare * (0.3 + 0.8 * sun.light)) : sun.bare;
   return own + (Math.max(own, bare) - own) * sun.bare;
 };
@@ -280,3 +288,13 @@ export function sunHere(state: StarState, k: number): SunNow | null {
 }
 /** The book a sky's suns are read from, and its moment (what stands round the dead ones reads it too). */
 export const livedBy = (state: StarState): { readonly book: Book; readonly f: number } | null => (SUNS_LIVE.on ? (LIVED.get(state) ?? null) : null);
+/**
+ * The heat to ask a sun's colour for (`draw-open.ts` `sunColour`), for whatever its light falls on or shines through: sun `k` as it is now; what it was dealt where there is no book.
+ * `share`: a partner's weight against it, whose own colour it is then (its years are the same, its swelling is not). `sunColour` takes its whole galaxy's age off, so that is put back.
+ */
+export function heatSeen(state: StarState, k: number, dealt: number, share = 0): number {
+  const sun = k < 0 ? null : sunHere(state, k);
+  if (sun === null) return dealt;
+  const own = share > 0 ? bornAs(sun.weight * share, dealt) * (1 - AGE_COOL * sun.old) : heatNow(sun, dealt, AGE_COOL);
+  return own / (1 - AGE_COOL * (state.age ?? 0));
+}

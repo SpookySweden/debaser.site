@@ -25,7 +25,7 @@ import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
-import { livedBy, sunHere } from './sun-now';
+import { heatSeen, livedBy, sunHere } from './sun-now';
 
 /**
  * The near wisps of the galaxy drawn (one sky's at a time: a new portrait, or a new sky of the same galaxy, starts them again, so
@@ -257,7 +257,7 @@ export function drawGas(f: OpenSystems) {
   const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, away: farNow.along > 0 ? cloudOff : undefined });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
-    const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+    const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1));
     // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
     // last start here, in their sun's colour (motion off: no shell, the afterglow at once).
     if (novasHeld.portrait !== portrait || novasHeld.sky !== state) Object.assign(novasHeld, { portrait, sky: state, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });

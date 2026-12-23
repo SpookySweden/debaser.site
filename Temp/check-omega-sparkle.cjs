@@ -28,7 +28,7 @@ const PLANTS = {
   'all-one-blue': ['3', SPARKLE_TS, 'const heat = clamp(', 'const heat = 1 || clamp('],
   'never-reddens': ['3', SPARKLE_TS, 'const red = swells * (1 - bared);', 'const red = 0 * swells * (1 - bared);'],
   'as-many-anywhere': ['4', SPARKLE_TS, 'const rich = gas < RULE.thick / 1000 ? 0 :', 'const rich = 6 || gas < RULE.thick / 1000 ? 6 :'],
-  'small-ones-anywhere': ['4', SPARKLE_TS, 'luck(own, k, j, 22) ** 1.8', 'luck(own, k, j, 22) ** 0.2'],
+  'small-ones-anywhere': ['4', SPARKLE_TS, 'luck(own, k, j, 22) ** 2.4', 'luck(own, k, j, 22) ** 0.2'],
   'small-ones-go-first': ['4', SPARKLE_TS, 'stays: [80, 170]', 'stays: [8, 17]'],
   'one-lot-for-all': ['4', SPARKLE_TS, 'const at = (j: number)', 'all.length % 2 === 1 && (all.length = all.length - 1);\n    const at = (j: number)'],
   'dark-ones-prick': ['5', SPARKLE_TS, '.filter(({ k }) => all[k].end !== END.dark)', ''],

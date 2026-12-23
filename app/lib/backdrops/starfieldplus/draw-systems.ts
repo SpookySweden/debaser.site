@@ -28,8 +28,7 @@ import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
 import { endSeen, noEnds } from './draw-ends';
-import { SUNS_LIVE, heatNow as heatOf, sunHere } from './sun-now';
-import { AGE_COOL } from './new-stars';
+import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -109,7 +108,7 @@ export function drawSystems(f: DrawGas) {
     const how = sb.how[k];
     // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
     const sun = sunHere(state, k);
-    const heatNow = sun === null ? system.heat : Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool);
+    const heatNow = heatSeen(state, k, system.heat);
     const shineNow = sun === null ? 1 : sun.light;
     const wideNow = sun === null ? 1 : sun.state === 'ember' ? 0.7 : Math.min(5, sun.size);
     const radiusNow = sun === null ? sunRadiusOf(sb, system, k) : (sun.state === 'ember' ? system.radius : sunRadiusOf(sb, system, k)) * sun.size;
@@ -265,7 +264,7 @@ export function drawSystems(f: DrawGas) {
             }
             [lastX, lastY] = [dx, dy];
             const share = 0.4 + (0.6 * lightOfSun(comp.radius, kelvinOf(comp.heat))) / most;
-            farCell(farCells, pixels, w, h, cx + dx, cy + dy, mix(farGround, sunColour(comp.heat, (comp.heat * 7.3) % 1, k), shine * share));
+            farCell(farCells, pixels, w, h, cx + dx, cy + dy, mix(farGround, sunColour(heatSeen(state, k, comp.heat, comp.mass / system.mass), (comp.heat * 7.3) % 1, k), shine * share));
             pairPicked(k, c, cx + dx + 0.5, cy + dy + 0.5);
           }
         }
@@ -371,7 +370,7 @@ export function drawSystems(f: DrawGas) {
         where.sy += bentY;
         const cr = (comp.radius * size * focal) / where.depth;
         if (where.sx < -cr * 3 - 4 || where.sx > w + cr * 3 + 4 || where.sy < -cr * 3 - 4 || where.sy > h + cr * 3 + 4) continue;
-        const cc = sunColour(comp.heat, (comp.heat * 7.3) % 1, k);
+        const cc = sunColour(heatSeen(state, k, comp.heat, comp.mass / system.mass), (comp.heat * 7.3) % 1, k);
         s.kind[drawn] = 0;
         s.sx[drawn] = where.sx;
         s.sy[drawn] = where.sy;
@@ -396,7 +395,7 @@ export function drawSystems(f: DrawGas) {
   }
   if (rush && staged) rushRepeats(state, pixels, count, far, farGround, twinkle, still, (k) => {
     const system = state.systems[k];
-    const sunCol = sb.how[k] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k);
+    const sunCol = sb.how[k] === DWARF ? white : sunColour(heatSeen(state, k, system.heat), (system.heat * 7.3) % 1, k);
     let biggest = -1;
     for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
     return sb.how[k] === DWARF || state.features.omega ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));

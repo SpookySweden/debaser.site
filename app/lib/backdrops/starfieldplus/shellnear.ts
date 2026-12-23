@@ -222,10 +222,12 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
     for (let s = 0; s <= steps; s += 1) {
       const t = s / steps;
       const at = from + (out - from) * t;
-      // (A round knot near its head, and what it leaves behind it thinning out.)
-      const knot = Math.exp(-(((t - 0.9) / 0.07) ** 2));
-      const half = thick * (0.25 + 0.3 * t + knot);
-      const light = fades * (0.03 + 0.42 * t ** 2 * (1 - smooth(0.92, 1, t)) + 0.8 * knot) * (0.6 + 0.4 * lot(form.seed, 40 + n, 6));
+      // A round knot at its head, as long as it is wide, and what it leaves behind it: a streak thinning out toward the shell. (Under a cell and a
+      // half across there is no room for a round thing: one bright cell, one cell wide behind it, or it is a small cross.)
+      const off = Math.abs(across * (out - from) * (1 - t) - thick) / thick;
+      const knot = off < 1 ? Math.sqrt(1 - off * off) : 0;
+      const half = thick < 1.5 ? 0 : thick * Math.max(0.12 + 0.3 * t, knot);
+      const light = fades * (0.03 + 0.45 * t ** 2 * (t > 0.9 ? 0.4 : 1) + 0.8 * knot) * (0.6 + 0.4 * lot(form.seed, 40 + n, 6));
       for (let q = -Math.ceil(half); q <= Math.ceil(half); q += 1) {
         const x = Math.floor(cx + u * r * at + px * q);
         const y = Math.floor(cy + v * r * at + py * q);

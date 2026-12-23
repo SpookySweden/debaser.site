@@ -122,7 +122,7 @@ export function* sparkling({ seed, cycle, book, suns }: SparkleInput): Generator
     const crowd = gas < RULE.thick / 1000 ? 0 : Math.round(SPARKLE.small.few + SPARKLE.small.more * ((gas - RULE.thick / 1000) / (1 - RULE.thick / 1000)) ** 1.1);
     for (let j = 0; j < crowd; j += 1) {
       const a = 6.283 * luck(own, k, j, 21);
-      const r = 1.05 * wide * luck(own, k, j, 22) ** 1.8;
+      const r = 1.05 * wide * luck(own, k, j, 22) ** 2.4;
       const faint = luck(own, k, j, 23);
       small.push({ x: s.x, y: s.y, z: s.z, dx: r * Math.cos(a), dy: SPARKLE.flat * r * (2 * luck(own, k, j, 24) - 1), dz: r * Math.sin(a), born: book.born[k] + SPARKLE.over * luck(own, k, j, 25), stays: SPARKLE.small.stays[0] + (SPARKLE.small.stays[1] - SPARKLE.small.stays[0]) * luck(own, k, j, 26), heat: 0.1 + 0.55 * faint ** 1.5, light: SPARKLE.small.light[0] + (SPARKLE.small.light[1] - SPARKLE.small.light[0]) * faint ** 2, of: k });
     }

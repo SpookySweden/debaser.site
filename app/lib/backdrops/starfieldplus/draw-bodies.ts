@@ -19,7 +19,7 @@ import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from 
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
 import { drawEnds, drawSwollen } from './draw-ends';
-import { SUNS_LIVE, heatNow, sunHere } from './sun-now';
+import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
 import {
@@ -373,7 +373,7 @@ export function drawBodies(f: AddBodies) {
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
     // TWO SUNS: its other sun's light too, in that sun's own colour, close up and from low over its clouds; and the day there is by whichever is higher.
-    const second = twoAt(n, (heat) => sunColour(heat, (heat * 7.3) % 1, s.system[n]));
+    const second = twoAt(n, (heat) => sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]));
     const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
     const low = deck === NO_DECK || frame === undefined ? null : { two: second, colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day, clock: airClock(state), pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
@@ -403,7 +403,7 @@ export function drawBodies(f: AddBodies) {
           frame,
           colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
-          sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
+          sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(heatSeen(state, s.system[n], system.heat), (system.heat * 7.3) % 1, s.system[n])),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),
@@ -432,7 +432,7 @@ export function drawBodies(f: AddBodies) {
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], second);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
-      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
+      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(heatSeen(state, s.system[n], state.systems[s.system[n]].heat), (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
       // (And its other sun's along the edge that one lights; not on ground the terrain draws, which that sun does not light yet.)
       if (blooming && close && world === null && r >= 3 && second !== undefined) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, second.x, second.y, second.z, mix(black, second.ink, second.lit2));
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);

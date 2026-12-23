@@ -18,6 +18,6 @@ for (const q of shots) {
   at += long;
 }
 fs.writeFileSync(path.join(folder, 'graph.txt'), `scale=1920:1080:flags=neighbor,${draws.join(',')},format=yuv420p`);
-const ff = spawn(FF, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-/filter:v', path.join(folder, 'graph.txt'), '-threads', '4', '-c:v', 'libx264', '-profile:v', 'high', '-preset', process.env.PRESET || 'veryfast', '-crf', '19', '-maxrate', '9000k', '-bufsize', '18000k', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+const ff = spawn(FF, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', process.platform === 'linux' ? '-filter_script:v' : '-/filter:v', path.join(folder, 'graph.txt'), '-threads', '4', '-c:v', 'libx264', '-profile:v', 'high', '-preset', process.env.PRESET || 'veryfast', '-crf', '19', '-maxrate', '9000k', '-bufsize', '18000k', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 (async () => { for (const q of shots) for (const f of q.files) for await (const c of fs.createReadStream(path.join(folder, f)).pipe(zlib.createGunzip())) if (!ff.stdin.write(c)) await new Promise((r) => ff.stdin.once('drain', r)); ff.stdin.end(); })();
 ff.on('close', (code) => { console.log(`${out}: ${at.toFixed(1)} s, ${code === 0 ? (fs.statSync(out).size / 1e6).toFixed(1) + ' MB' : 'failed'}`); process.exitCode = code; });

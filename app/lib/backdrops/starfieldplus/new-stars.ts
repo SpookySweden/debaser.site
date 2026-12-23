@@ -11,7 +11,7 @@ import { newGovernor } from './skydial';
 import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
-import { livedBy } from './sun-now';
+import { AGE_COOL, livedBy } from './sun-now';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
@@ -161,7 +161,7 @@ export function placeCamera(state: StarState): void {
  * salmon up to light blue), this share of the suns are DWARF, and the holes this much larger (2.5 times). First picks:
  * OMEGA tunes them.
  */
-export const AGE_COOL = 0.75;
+export { AGE_COOL };
 export const AGE_DWARFS = 0.15;
 export const AGE_HOLES = 1.5;
 /**
