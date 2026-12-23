@@ -4,7 +4,9 @@ import { BEACONS } from './beacons';
 import { type Camera, NEAR_PLANE, type Planet, type Projected, type StarSystem, type Vec, aimCamera, placeOnOrbit, project } from './universe';
 import { type Hang, RATIOS, type Ratios, seen, sunRamp } from './stretch';
 import { type Anchor, SPHERE_SPAN, moonsOf, seenNear } from './spheres';
-import { type Free, GONE, HOLE, PLANET, WHOLE, sunRadiusOf } from './powers';
+import { isBanded } from './edits';
+import { gone } from './loose';
+import { type Free, HOLE, PLANET, WHOLE, sunRadiusOf } from './powers';
 import { at } from './draw-lists';
 import { type Pose, REPEAT, REPEAT_UP, type StarState, type Visit, num, simTime, wrap } from './state';
 
@@ -95,11 +97,11 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   // (And within a world's sphere, by that world as it is drawn: a comet strikes the world it flies to, not a place 52 times its last gap away.)
   // (Not for what is in the hand: it is drawn under the hand, wherever that passes.)
   let near = 1;
-  if (state.sb.how[j] === WHOLE && state.sb.grab?.body !== b) {
+  if ((state.sb.how[j] === WHOLE || state.sb.loose?.has(j) === true) && state.sb.grab?.body !== b) {
     const gear = gearOfSystem(state, j, RATIOS.SUN);
     for (let p = 0; p < system.planets.length; p += 1) {
       const planet = system.planets[p];
-      if (planet.gone === true || b.of === j * 16 + p) continue;
+      if (planet.gone === true || planet.lost === true || b.of === j * 16 + p) continue;
       const radius = planet.radius * size;
       placeOnOrbit(planet, simTime(state), FREE_WORLD);
       const gap = Math.hypot(dx - FREE_WORLD.x, dy - FREE_WORLD.y, dz - FREE_WORLD.z);
@@ -600,7 +602,7 @@ export function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: 
     const s = systems[n];
     const c = n === rulerSun ? rulerAt(state, n) : null;
     const d = c !== null ? Math.hypot(x - c.x, y - c.y, z - c.z) : Math.hypot(x - s.x - sb.off[n * 3], y - s.y - sb.off[n * 3 + 1], z - s.z - sb.off[n * 3 + 2]);
-    looseOver[n] = sb.how[n] === GONE ? Infinity : (d - 2) / Math.max(s.reach, 1e-6);
+    looseOver[n] = gone(sb, n) ? Infinity : (d - 2) / Math.max(s.reach, 1e-6);
     least = Math.min(least, looseOver[n]);
   }
   for (let n = 0; n < systems.length; n += 1) {
@@ -656,4 +658,4 @@ export function inFrameOf(state: StarState, x: number, y: number, z: number, k: 
  * (2.4 radii, CAMERA_FROM) for one you can land on, and clear of its disc for the rest. (`MOONS` off: where STARFIELDPLUS has them, for the checks, as `BURN` is.)
  */
 export const MOONS = { on: true };
-export const moonsOut = (planet: Planet, size: number): number => (MOONS.on ? 1 : 0) * Math.max(0, planet.radius * size * (planet.radius > 0.36 ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);
+export const moonsOut = (planet: Planet, size: number): number => (MOONS.on ? 1 : 0) * Math.max(0, planet.radius * size * (isBanded(planet) ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);

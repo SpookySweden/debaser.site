@@ -192,6 +192,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- BODY EDITOR B6 (LIVE 2026-12-22, 67042401): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
   from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
   (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Signed out, a browser that
@@ -357,6 +358,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
   NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
   The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
+  WEIGHT (2026-12-22, `claude/seeing-4-weight`; Luke: "Yes, WEIGHT (Recommended)"; "Filaments, map as a layer (Recommended)"): the fourth: no light, a
+  chart of where the mass is. On the web a thread is as strong as what weighs about it (`LEADS`, `cyclical/darksheet.ts`), so the knots lead; in the dark ages the
+  solid dark matter's shape is part of the map, there alone (`BODY`, `seeing/weigh-web.ts`). Down on a world it shows what NATURAL does and the corner says why
+  (`onWorld`, `cyclical/dive.ts`). With time running the web costs less than NATURAL's (a cloud machine; the laptop not timed): `Temp/SEEING/web-cost.cjs`.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
@@ -469,7 +474,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
-  STORMS (2026-12-22, branch `claude/storms-land`, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
+  STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
@@ -519,6 +524,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
   Not wired, on purpose: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar). Measured by CYCLICAL 2026-12-19 (`Temp/cyclical/g1on/probe-gas.cjs`):
   a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
+  OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
+  it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
+  opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
   (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
   SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is
@@ -676,7 +684,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it
   pulls nothing; never inside its dealt width. Its brightening, glow and dotted orbit are laid over the picture by `drawFated`
   (the drawing itself has no way to dim a second sun). Press and hold one to stop it; its mark stays red and on it while it is
-  there, and the flight from it keeps both suns in view. Check: check-omega-second-suns (30 plants); drive-omega-second-suns.
+  there, and the flight from it keeps both suns in view. A gas giant is lit by both suns, each over its whole half (`litShare`); a
+  rocky world and the sky from the ground wait for `claude/terrain-readable`. Check: check-omega-second-suns (46 plants); drive-omega-second-suns.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28

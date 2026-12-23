@@ -17,6 +17,7 @@ import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_RE
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
+import { holdsWords } from './way-out';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
@@ -29,6 +30,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
+import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -2064,6 +2066,52 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
+/** FOUR WAYS OF SEEING, WEIGHT: the opening's own picture, on the map's scale (`weighLight`), till here (a share of the cycle); then the map comes over it as it thins. */
+const WEIGHS = { from: 0.05, full: 0.08 };
+/** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
+function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
+  const { s, ox, oy, ws, hs, free } = low;
+  pixels.fill(0);
+  Object.assign(state, { countKey: '', countW: w, countH: h });
+  state.gooStale = true;
+  const share = Math.min(1, (rails.f - WEIGHS.from) / (WEIGHS.full - WEIGHS.from));
+  if (share < 1) {
+    drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
+    weighLight(pixels, w, palette, state.ground, 1 - ease(share));
+  }
+  weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
+    const traits = traitsOf(cycle);
+    const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
+    if (openAt(deep.height) > 0) {
+      placeDots(placed, cycle, rails, deep, MARGIN);
+      for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]), false);
+    } else for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (rails.matterIn[i] === 1) continue;
+      const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
+      // (A cell each, and all of them there: its one place, and no list made for each of eighteen thousand.)
+      if (r === 0 && view.free) {
+        const x = fold(rails.matterX[i] * view.s - view.ox, view.ws);
+        const y = fold(rails.matterY[i] * view.s - view.oy, view.hs);
+        if (x < w && y < h) put(x, y, 0, false);
+        continue;
+      }
+      for (const x of copiesOf(rails.matterX[i] * view.s - view.ox, view.ws, w, r * 2, view.free)) for (const y of copiesOf(rails.matterY[i] * view.s - view.oy, view.hs, h, r * 2, view.free)) put(x, y, r, false);
+    }
+    for (let k = 0; k < cycle.holes.length; k += 1) {
+      if (!(rails.holeMass[k] > 0)) continue;
+      const r = holeDisc(cycle, rails, k, s / low.k, h);
+      if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
+      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
+    }
+    // Your own, as they grow and go (POINTER's BLACK HOLE).
+    if (main) for (const poke of state.root.pokes) {
+      const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+      if (!(mass > 0)) continue;
+      const r = discOf(mass, s / low.k, h);
+      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
+    }
+  });
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2082,7 +2130,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const calm = env.still === true || speed > 100;
   if (main) driveSeen(state, cam, sigma);
   if (sigma < 1) {
-    drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
+    // (WEIGHT: what stands shrinks as the universe does; what the last pinch makes of it is on the map's scale too.)
+    const weighs = SEEING.layer === 'weight';
+    if (weighs && rails.f >= STILL_FROM) {
+      const ss = viewOf(w, h).s * sigma * cam.z;
+      weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
+        const traits = traitsOf(cycle);
+        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * sigma, traits[i]) * (cam.z * sigma >= ZOOM.smudgeFrom ? 1 : 0), false);
+        for (let k = 0; k < cycle.holes.length; k += 1) {
+          const r = rails.holeMass[k] > 0 ? holeDisc(cycle, rails, k, ss, h) : 0;
+          if (r > 0) put(rails.holeX[k], rails.holeY[k], r, true);
+        }
+      });
+    } else drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
     // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
     if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm, { s: viewOf(w, h).s * sigma * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) });
@@ -2094,9 +2154,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) < u) pixels[y * w + x] = other[y * w + x];
     }
     state.gooStale = true;
+    if (weighs) weighLight(pixels, w, palette, state.ground);
     return;
   }
 
+  if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
+    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
+    return;
+  }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
   if (DARK.look !== 'goo') {
     Object.assign(state, { countKey: '', countW: w, countH: h });
@@ -2216,6 +2281,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
+  // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
+  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
@@ -3084,7 +3151,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
     const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
-    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}`;
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}${holdsWords(cycle, best)}`;
   }
   // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
   for (let k = 0; k < cycle.holes.length; k += 1) {

@@ -12,10 +12,11 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
+import { SEEING, coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
-import { DWARF, GONE } from './powers';
+import { gone } from './loose';
+import { DWARF } from './powers';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
 import type { OpenFrame } from './draw-open';
@@ -263,8 +264,8 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
   farNow.along = farAlong(state, gcam, still || wave > 0.5); // (seen from outside, or just come to: at once, whatever it was when last left)
   const { along } = farNow;
-  // (Before its first suns a galaxy has no stars to show close to: its sky is black, with a little gas.)
-  const unlit = starless ? 1 - along : 1;
+  // (Before its first suns a galaxy has no stars to show anywhere in it: its sky is black, with a little gas.)
+  const unlit = starless ? 0 : 1;
   // (A faint dot goes toward the empty sky's own colour there, never darker than it: on a dark violet page black specks showed.)
   const black = along > 0 ? mix(f.black, farGround, along) : f.black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
@@ -324,6 +325,8 @@ export function drawBehind(f: OpenFrame) {
       grand.on = on;
     }
   };
+  // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole };
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
@@ -350,7 +353,7 @@ export function drawBehind(f: OpenFrame) {
       const ink = mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
       grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
     }
-    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
+    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
@@ -475,17 +478,18 @@ export function drawBehind(f: OpenFrame) {
 
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 
-  // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none.
-  if (num(values, 'moments') > 0) {
-    const sky = chosen === 'sky';
+  // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none, nor has a galaxy with no suns.
+  if (num(values, 'moments') > 0 && !starless) {
+    const bySky = chosen === 'sky';
     const blue = dye(palette, 'light-blue');
     drawMoments(state.moments, camera, w, h, pixels, state.stars, {
-      streak: (tone) => (sky ? mix(white, blue, 0.15) : fromSet(tone)),
-      comet: (tone) => (sky ? mix(blue, white, 0.35) : fromSet(tone)),
+      streak: (tone) => (bySky ? mix(white, blue, 0.15) : fromSet(tone)),
+      comet: (tone) => (bySky ? mix(blue, white, 0.35) : fromSet(tone)),
       star: (n) => {
         const tone = state.starTone[n];
-        return sky ? dye(palette, STAR_HEAT[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]]) : fromSet(tone);
+        return bySky ? dye(palette, STAR_HEAT[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]]) : fromSet(tone);
       },
+      lit: (n) => !skyOn || lightOf(sky, n) > 0,
       white,
     });
   }

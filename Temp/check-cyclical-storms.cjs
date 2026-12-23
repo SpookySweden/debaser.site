@@ -89,6 +89,11 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
     const told = show(s).filter((tag) => tag.held);
     ok(rideOf(s) !== null && told.length === 1 && told[0].name === place.name, `${word}: ridden, and the page told the view is the ride's (${told.map((tag) => tag.name)})`);
     const was = height(s);
+    // (Its galaxy going dark, `cyclical/way-out.ts`: no name stands bright over it, and ESC is nobody's but the way out's.)
+    s.dark = 0.5;
+    ok(show(s).length === 0, `${word}: as the picture goes dark no storm's name is left on it`);
+    s.dark = 0;
+    show(s);
     engine.action(s, key, values, env);
     ok(rideOf(s) === null, `${word}: ${name} lets go at the first press`);
     ok(!show(s).some((tag) => tag.held), `${word}: and the page is told so with the next picture`);

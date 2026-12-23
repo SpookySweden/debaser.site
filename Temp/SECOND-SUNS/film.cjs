@@ -45,7 +45,12 @@ const apart = () => {
   const at = M.U.placeOnOrbit(galaxy.systems[e.system].planets[planet], M.SP.simTime(galaxy), { x: 0, y: 0, z: 0 });
   const unit = (x, y, z) => { const d = Math.hypot(x, y, z); return [x / d, y / d, z / d]; };
   const [a, b] = [unit(-at.x, -at.y, -at.z), unit(one.now.x - at.x, one.now.y - at.y, one.now.z - at.z)];
-  return { mid: unit(a[0] + b[0], a[1] + b[1], a[2] + b[2]), angle: (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI };
+  // `--beside 30`: that many degrees off the second sun, toward the first: the second sun in the picture beside the world, the first lighting its other side.
+  const off = (Number(opt('beside', 0)) * Math.PI) / 180;
+  const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const p = unit(a[0] - d * b[0], a[1] - d * b[1], a[2] - d * b[2]);
+  const mid = off > 0 ? b.map((x, i) => x * Math.cos(off) + p[i] * Math.sin(off)) : unit(a[0] + b[0], a[1] + b[1], a[2] + b[2]);
+  return { mid, angle: (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI };
 };
 const lookBoth = () => {
   const m = both ? apart() : null;

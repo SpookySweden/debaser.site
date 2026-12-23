@@ -117,6 +117,8 @@ function homeList(n, share, detail, later = null, door = 0) {
   D.omegaEngine.step(state, v, env);
   const live = H.FATED_OF.get(state.galaxy);
   if (live === undefined) return null;
+  // (Its hole takes it with you in it, and you are put out: OUT BEFORE THE END. What is asked after is the HOME that was played.)
+  const { phase, galaxy } = state;
   const words = live.all.map((e) => `${e.id} ${e.kind} ${e.at.toFixed(6)} ${e.system}:${e.planet}:${e.moon}`).join('\n');
   // Played on: the clock moved through the rest of the cycle a step at a time, so fate sinks its moons and drops its worlds.
   if (later !== null) {
@@ -128,11 +130,11 @@ function homeList(n, share, detail, later = null, door = 0) {
   // HOME's fading stretch this cycle (its own dot's fate, which is that dot's at this DETAIL): where its falls may be dealt.
   const own = S.homeDotOf(state.cosmos.cycle);
   const fate = FA.fateOf(FA.fateAt(state.cosmos.cycle, own, FA.newFate()));
-  const lived = FA.fateOf(state.phase.life.fate);
+  const lived = FA.fateOf(phase.life.fate);
   const one = lived.ignite === fate.ignite && lived.tau === fate.tau && lived.swallow === fate.swallow;
   const outside = live.events.filter((e) => !(e.at >= lived.ignite && e.at < lived.swallow)).length;
   const fading = F.fadingOf(fate);
-  return { words, count: live.all.length, written: wrote(state.galaxy.systems), fading, fate, state, live, dot, doors: doors.length, outside, one, gone: state.cosmos.rails.matterIn[own] === 1 };
+  return { words, count: live.all.length, written: wrote(galaxy.systems), fading, fate, state, live, dot, doors: doors.length, outside, one, gone: state.cosmos.rails.matterIn[own] === 1 };
 }
 
 /** How many of the universe's planets and moons fate has moved off their rails or taken (a planet gone, a moon gone). */
