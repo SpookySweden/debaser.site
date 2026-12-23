@@ -2949,6 +2949,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const ye = Math.min(ys + SN - 1, y1);
     const last = GW - 1;
     const coreHere = coreAcross((ys + SN / 2 - cy) / r, SN / r);
+    // (No sun near its two rows of the net: `netRow` has drawn a straight line from every NET_WIDEth place of them to the next.)
+    const wide = coreAcross((ys + 0.5 - cy) / r, (NET_FINE * SN) / r) || coreAcross((ys + SN + 0.5 - cy) / r, (NET_FINE * SN) / r) ? 1 : NET_WIDE;
     for (let from = 0; from < last; from += 1) {
       if (SKY_ROW.is[from] === 0) continue;
       let to = from;
@@ -3007,7 +3009,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         }
         let end = bi;
         while (end + 1 <= to && (is[end + 1] & 1) === 1 && (!coreHere || coresIn(x0 + (end + 1) * SN, ys) === 0)) end += 1;
-        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, (y - ys) / SN, SKY_ROW, bi);
+        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, (y - ys) / SN, SKY_ROW, bi, wide);
         bi = end;
       }
       if (rest !== null) {

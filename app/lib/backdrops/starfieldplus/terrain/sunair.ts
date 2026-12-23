@@ -282,25 +282,33 @@ const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**
  * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
- * sun, from `at` on, and at its lower ones from `under` on; the row lies `part` of the way down. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
+ * sun, from `at` on, and at its lower ones from `under` on; the row lies `part` of the way down. `wide`: over how many blocks,
+ * from every so-manieth on, the glows go in one straight line (1: not known): those of one plain sky are laid at one go. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
  * which dither on a cell is of the second.
  */
-export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, part: number, plain: PlainSky, bi: number): void {
+export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, part: number, plain: PlainSky, bi: number, wide: number): void {
   const row = (y & 3) << 2;
   const suns = GLOWS.length;
-  const per = STEPS / size;
   const offs = OFFS;
   const known = LAID;
   let i = y * width + x;
-  for (let xs = x; xs <= xe; xs += size, at += suns, under += suns, bi += 1) {
+  let blocks = 1;
+  for (let xs = x; xs <= xe; xs += size * blocks, at += suns * blocks, under += suns * blocks, bi += blocks) {
     const later = plain.is[bi] === 3;
     const one = plain.one[bi];
     const two = plain.two[bi];
     const turns = plain.from[bi];
-    const end = xs + size - 1 < xe ? xs + size - 1 : xe;
+    blocks = 1;
+    if (wide > 1 && later && bi % wide === 0 && xs + size * wide - 1 <= xe) {
+      while (blocks < wide && plain.is[bi + blocks] === 3 && plain.one[bi + blocks] === one && plain.two[bi + blocks] === two && plain.from[bi + blocks] === turns) blocks += 1;
+      if (blocks < wide) blocks = 1;
+    }
+    const end = xs + size * blocks - 1 < xe ? xs + size * blocks - 1 : xe;
+    const next = suns * blocks;
+    const per = STEPS / (size * blocks);
     const first = net[at] + (net[under] - net[at]) * part;
     let a = first * STEPS;
-    const da = (net[at + suns] + (net[under + suns] - net[at + suns]) * part - first) * per;
+    const da = (net[at + next] + (net[under + next] - net[at + next]) * part - first) * per;
     if (suns === 1) {
       // (One sun, as nearly every world has: the same, with nothing asked about another.)
       for (let q = xs; q <= end; q += 1, i += 1, a += da) {
@@ -315,7 +323,7 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
     }
     const other = net[at + 1] + (net[under + 1] - net[at + 1]) * part;
     let b = other * STEPS;
-    const db = (net[at + suns + 1] + (net[under + suns + 1] - net[at + suns + 1]) * part - other) * per;
+    const db = (net[at + next + 1] + (net[under + next + 1] - net[at + next + 1]) * part - other) * per;
     const third = suns > 2 ? net[at + 2] + (net[under + 2] - net[at + 2]) * part : 0;
     for (let q = xs; q <= end; q += 1) {
       const d = (q & 3) + row;
@@ -326,7 +334,7 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
       const p = (b + off) | 0;
       key |= (p > STEPS ? STEPS : p) << 4;
       b += db;
-      if (suns > 2) key |= Math.min(STEPS, ((third + ((net[at + 5] + (net[under + 5] - net[at + 5]) * part - third) * (q - xs)) / size) * STEPS + off) | 0) << 8;
+      if (suns > 2) key |= Math.min(STEPS, ((third + ((net[at + next + 2] + (net[under + next + 2] - net[at + next + 2]) * part - third) * (q - xs)) / (size * blocks)) * STEPS + off) | 0) << 8;
       const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
       if (key === 0) pixels[i] = c;
       else {
