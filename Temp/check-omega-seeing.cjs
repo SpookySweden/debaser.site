@@ -452,6 +452,8 @@ function pictured(L, scene) {
     }
     if (at === null) return [[12, 'an EYE world to look at', false]];
     const g = p.sky();
+    // (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+    { const from = p.state.line.orbit; g.t -= from; g.simT -= from; g.heldT += from; g.heldClock += from; }
     L.of('starfieldplus/sim.ts').goTo(g, at[0], p.gv(), at[1]);
     p.skip(700);
     const O = L.of('cyclical/dive.ts');
@@ -580,21 +582,26 @@ function pictured(L, scene) {
       const cells = px.reduce((n, c) => n + (c === ink ? 1 : 0), 0);
       claim(14, `WEIGHT has a mark where a far sun can be clicked (${marked} of ${suns.length}, ${cells} cells of that ink)`, suns.length > 20 && marked > suns.length * 0.7 && cells <= suns.length);
     }
-    // The rings of a hand that pulls (POWERS) are where NATURAL has them.
+    // The rings of a hand that pulls (POWERS) are where NATURAL has them, but on a sun's bright cells: there they darken nothing (`on-page.ts`), so NATURAL shows none.
     {
       const g = p.sky();
       const SIMS = L.of('starfieldplus/sim.ts');
       SIMS.goTo(g, 1, p.gv(), -1);
       p.skip(700);
       const { x, y, z } = g.systems[g.visit.system];
-      const cellsOf = (layer) => { g.sb.well = null; g.sb.touched = true; for (let k = 0; k < 10; k += 1) draw(layer); const bare = Uint32Array.from(p.pixels); g.sb.well = { x, y, z }; draw(layer); g.sb.well = null; const at = []; for (let i = 0; i < bare.length; i += 1) if (bare[i] !== p.pixels[i]) at.push(i); return at; };
-      const [seen, weighed] = ['natural', 'weight'].map(cellsOf);
-      claim(14, `the pulling hand's rings are in WEIGHT where NATURAL has them (${weighed.length} cells, all of them among NATURAL's ${seen.length})`, seen.length > 0 && weighed.length > 0 && weighed.every((i) => seen.includes(i)));
+      const cellsOf = (layer) => { g.sb.well = null; g.sb.touched = true; for (let k = 0; k < 10; k += 1) draw(layer); const bare = Uint32Array.from(p.pixels); g.sb.well = { x, y, z }; draw(layer); g.sb.well = null; const at = []; for (let i = 0; i < bare.length; i += 1) if (bare[i] !== p.pixels[i]) at.push(i); return { at, bare, with: Uint32Array.from(p.pixels) }; };
+      const [plain, heavy] = ['natural', 'weight'].map(cellsOf);
+      const [seen, weighed] = [plain.at, heavy.at];
+      const over = (i) => [0, 8, 16].every((by) => ((plain.bare[i] >>> by) & 255) >= ((heavy.with[i] >>> by) & 255));
+      const there = weighed.filter((i) => seen.includes(i)).length;
+      claim(14, `the pulling hand's rings are in WEIGHT where NATURAL has them (${weighed.length} cells: ${there} among NATURAL's ${seen.length}, the rest on cells brighter than they are)`, seen.length > 0 && there > 0 && weighed.every((i) => seen.includes(i) || over(i)));
     }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
     if (!g.visit?.heart) L.of('starfieldplus/sim.ts').goToHeart(g, 0, p.gv());
+    // (ONE WORLD CLOCK: at hour nought, as this was chosen; at the shared hour one cell of 36,864 comes back 1 of 255 lighter, a rounding.)
+    { const h = p.state.line.orbit; g.t -= h; g.simT -= h; g.heldT += h; g.heldClock += h; g.heldAir += h; }
     p.skip(400);
     // (The old picture itself eases on there for some twenty drawings: till it stands still.)
     for (let k = 0; k < 10; k += 1) draw();

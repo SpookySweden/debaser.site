@@ -254,6 +254,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
     if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
     visit.terrain = null;
+    // (The orbit holds the world upright, the ground let it lie any way round: the picture turned by up to 175 degrees at once.)
+    visit.carry = true;
     return false;
   }
   placeFromTerrain(state, visit, terrain, target, radius);

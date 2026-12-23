@@ -1,0 +1,10 @@
+# FEEDBACK for SECOND SUNS 4 (coordinator, 2026-12-23 03:20Z)
+
+LUKE has seen the evening: **"i like the sunset, i think i still see some strong shadows after the sun is set tho, if those exist they should come from moonlight"**. He is right: from about second 28 of the film, with both suns at or under the horizon, the land keeps hard dark patches (cloud shadows that stay as strong as by day, and after them the clumps, which read as shadows). The law, for one sun or two, on every world:
+1. **A shadow is only as strong as the light it blocks.** As a sun sinks into the haze its shadows grow long, soft and faint, and they are gone when its disc is gone. No dark patch may outlive its sun.
+2. **After that the light comes from the whole sky:** soft, from everywhere, a little stronger from where the sun went down, dimming with the dusk. Slopes differ by a hair, nothing casts. What is dark by its own stuff (woods, rock) stays a little darker, with much less contrast than by day, and must not look like a shadow.
+3. **Moonlight is the next light, if there is a moon in that sky.** Worlds have moons with true places: each up moon lights the land by its size, its nearness and its phase (a full one well, a thin one hardly), cool and dim, from its own direction, and IT throws the night's shadows, short under a high moon, long under a low one. Two moons: the brighter one's count. A ringed giant or a great planet in the sky lights the night too.
+4. **No moon: starlight.** Nearly flat, dark, the great shapes just readable.
+5. The hand-over from sun to dusk to moon has no step: the claim runs one whole night, picture by picture. Plants: a cloud's shadow kept after sunset; a moon under the horizon that still lights; a new moon that lights like a full one.
+In the pictures for Luke, one more still: the same land by a full moon, with its shadows.
+The new ground (`claude/paper-land`) takes its shadows from the same numbers: hand over, for every light in the sky, its direction, colour and strength, the strongest first.

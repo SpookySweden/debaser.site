@@ -344,7 +344,8 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
   if (m !== null) {
     const ts = require('typescript');
     const js = ts.transpileModule(m[0], { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText;
-    const dottedRing = new Function(`${js}; return dottedRing;`)();
+    // (`laidOn`, on-page.ts, says only how bright a dot is laid; which cells it has is what is asked: here the colour as it comes, as with that rule off.)
+    const dottedRing = new Function('laidOn', `${js}; return dottedRing;`)((_under, colour) => colour);
     const W = 90;
     const Hh = 70;
     let seed = 7;

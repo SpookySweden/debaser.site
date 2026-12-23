@@ -42,7 +42,7 @@ let soupLit = new Uint32Array(0);
 export function drawLast(f: DrawBodies): void {
   const {
     state, values, pixels, palette, w, h, gcam, chosen, fromSet, sunColour, white, still, farGround, trail, from, holed, count, drawn,
-    systemsInView, bodiesInView, terrainNow, airy, sb, groundNear, groundMs, blooming,
+    systemsInView, bodiesInView, terrainNow, airy, sb, groundNear, groundMs, blooming, clouded,
   } = f;
   const s = scratch;
   if (sb.touched) {
@@ -69,7 +69,8 @@ export function drawLast(f: DrawBodies): void {
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
-    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, farNow.along);
+    // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
+    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)

@@ -120,6 +120,7 @@ export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Came
   const cells = (long * camera.focal) / Math.max(1, Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z));
   const each = Math.round(JET_DOTS * Math.max(LEAST, Math.min(1, cells / ALL_FROM)));
   let drawn = 0;
+  const view = grand.on ? grand.view : Math.cos(Math.atan(Math.hypot(halfW, halfH) / camera.focal) + 0.001);
   for (let n = 0; n < ALL; n += 1) {
     if (n % JET_DOTS >= each) continue;
     const way = n < JET_DOTS ? 1 : -1;
@@ -140,6 +141,9 @@ export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Came
     const x = heart.x + way * JET_AXIS.x * far + ACROSS.x * a + OTHER.x * b;
     const y = heart.y + way * JET_AXIS.y * far + OTHER.y * b;
     const z = heart.z + way * JET_AXIS.z * far + ACROSS.z * a + OTHER.z * b;
+    // (Too far round from straight ahead to be seen, bent or not.)
+    const [ox, oy, oz] = [x - camera.x, y - camera.y, z - camera.z];
+    if (ox * camera.fx + oy * camera.fy + oz * camera.fz < view * Math.sqrt(ox * ox + oy * oy + oz * oz)) continue;
     let near = true;
     let sx: number;
     let sy: number;

@@ -10,6 +10,7 @@
  *
  * Seeded and pure: no clock of its own (the hour is handed to it). The site's own dots and dyes; nothing is loaded, traced or copied.
  */
+import { seenWays, waysOf } from './in-view';
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
 import type { NightGalaxy } from '../cyclical/nightmap';
@@ -138,7 +139,11 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
   // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
   const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
   const kept = keptOf(FIELD.count, look.keep);
-  for (let k = 0; k < kept; k += 1) {
+  const ways = waysOf(way, FIELD.count);
+  seenWays(ways, FIELD.count, fx, fy, fz, corner, 0, 0, 0, 2);
+  for (let word = 0; word << 5 < kept; word += 1) for (let bits = ways.seen[word]; bits !== 0; bits &= bits - 1) {
+    const k = (word << 5) + 31 - Math.clz32(bits & -bits);
+    if (k >= kept) break;
     const x = way[k * 3];
     const y = way[k * 3 + 1];
     const z = way[k * 3 + 2];

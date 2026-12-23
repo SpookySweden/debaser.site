@@ -20,7 +20,7 @@ import type { Points } from '../starfieldplus/draw-sparkle';
 import { EDGE, GREAT_CROWD, RULE, STEPS, eatenOf, type Book } from './book';
 
 export const SPARKLE = {
-  /** Off until Luke has seen it: true is all it takes. */
+  /** The one switch. OFF for visitors (Luke, 2026-12-23: "features that need work"). */
   on: false as boolean,
   /** Among how many of the galaxy's faint suns the points are picked (any first part of them is an even sample). */
   among: 6000,
