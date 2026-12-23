@@ -153,6 +153,9 @@ function claims(e, old, only, say) {
     Object.assign(lib('drawing-in').DRAWN, { on: true, from: 456 });
     const said = (n) => K.lineAt({ n, f: 0.8499 }, { n, f: 0.8501 });
     claim(5, said(455) === 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' && said(456) === 'POINT B: ONE HORIZON HOLDS EVERYTHING', `said: ${said(455)} / ${said(456)}`);
+    // (SHOW VIEW's large words, all through POINT B.)
+    const shows = (n) => K.actOf({ n, f: 0.9 }).line;
+    claim(5, shows(455) === said(455) && shows(456) === said(456) && K.actOf({ n: 456, f: 0.5 }).line === K.actAt(0.5).line, `SHOW says: ${shows(455)} / ${shows(456)}`);
     claim(5, K.lineStands({ line: said(456), at: 0 }, 9000, { n: 456, f: 0.851 }) && !K.lineStands({ line: said(456), at: 0 }, 9000, { n: 455, f: 0.851 }), 'the new line does not stand its twelve seconds');
   }
   if (does(6)) {
