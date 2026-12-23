@@ -12,6 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
+import { farSkyShut } from './inside';
 import { SEEING, coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
@@ -400,16 +401,18 @@ export function drawBehind(f: OpenFrame) {
     }
   };
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
-  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole };
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false };
+  // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
+  const shut = farSkyShut(state);
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
-  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
+  if (!shut) drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
-  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * (farSky.share ?? hour.galaxies), real: farSky.near, shown: along, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
-  if (portrait !== null && !rush) {
+  if (along > 0 && state.sky !== null && !shut) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * (farSky.share ?? hour.galaxies), real: farSky.near, shown: along, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
+  if (portrait !== null && !rush && !shut) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
     const gasBody = starless || gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
@@ -469,7 +472,7 @@ export function drawBehind(f: OpenFrame) {
   const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   // NIGHT SKY: close to a star every other is the colour its heat gives it, as the suns you visit are (MIX's; RAINBOW keeps its own).
   const nightInk = (heat: number, tint: number): number => heatDyes[Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tint * (STAR_HEAT.length - 1))))];
-  if (galaxy > 0) {
+  if (galaxy > 0 && !shut) {
     // With the galaxy: each star its heat's colour (COLOURS SKY), most faint and a few bright, the brightest with a small glint.
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     const seen = looking();
@@ -482,7 +485,7 @@ export function drawBehind(f: OpenFrame) {
     for (let word = 0; word < ways.seen.length; word += 16) skyDrawn = someStars(now, word, Math.min(ways.seen.length, word + 16), skyDrawn);
   }
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
-  if (along > 0 && skyOn && !starless) {
+  if (along > 0 && skyOn && !starless && !shut) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     const seen = looking();
     if (seen !== null) starInks(seen, palette, heatDyes);
@@ -511,7 +514,7 @@ export function drawBehind(f: OpenFrame) {
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 
   // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none, nor has a galaxy with no suns.
-  if (num(values, 'moments') > 0 && !starless) {
+  if (num(values, 'moments') > 0 && !starless && !shut) {
     const bySky = chosen === 'sky';
     const blue = dye(palette, 'light-blue');
     drawMoments(state.moments, camera, w, h, pixels, state.stars, {
@@ -525,7 +528,7 @@ export function drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole };
+  return { galaxy, grandHole, from, holed, drawWhole, shut };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & ReturnType<typeof drawBehind>;

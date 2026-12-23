@@ -319,6 +319,55 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
   return flashLight(inside.age) * inside.flash.power;
 }
 
+/* ================================================================== the sky far behind it */
+
+/**
+ * THE SKY FAR BEHIND (the galaxy's body, its stars, its clouds of gas) is a fifth of a picture's work, and in the thick of a storm, or by day down in the air, not a
+ * cell of it is seen. So it is not worked out while that is so: every `AGAIN` pictures it is drawn all the same and looked for in what is left of the picture
+ * (`farSkyLeft`), and it comes back at once when the storm opens, or is out of sight.
+ */
+export const FAR_SKY = { on: true, again: 40, wait: 12 };
+/** A cell of it counts as seen from this many steps of 255 on, and so many of them may be. */
+const FAR_SEEN = { by: 3, cells: 6 };
+/** Whether this picture goes without it. Asked once a picture, before any of it is drawn. */
+export function farSkyShut(state: { storms: Storms; clock: number; features: { omega?: boolean } }): boolean {
+  if (!INSIDE.on || !state.features.omega) return false;
+  const { far } = state.storms.inside;
+  // (Only where the picture just before this was looked at through a storm.)
+  if (!(Math.abs(state.clock - far.at) < 0.1)) far.shut = 0;
+  far.drawn = far.shut <= 0;
+  if (!far.drawn) far.shut -= 1;
+  return !far.drawn;
+}
+let farWas = new Uint32Array(0);
+let farKept: Storms | null = null;
+/** The picture with nothing on it yet but the sky far behind, kept to look for it later, when it is time to. */
+export function farSkyDrawn(state: { storms: Storms; clock: number }, pixels: Uint32Array): void {
+  farKept = null;
+  const { far } = state.storms.inside;
+  if (!INSIDE.on || !FAR_SKY.on || !far.drawn || !(Math.abs(state.clock - far.at) < 0.1) || (far.wait -= 1) > 0) return;
+  if (farWas.length !== pixels.length) farWas = new Uint32Array(pixels.length);
+  farWas.set(pixels);
+  farKept = state.storms;
+}
+/** How many of its cells can still be told, the planet and its air over it, and the storm (read off the grid) over them. */
+function farSkyLeft(pixels: Uint32Array, w: number, h: number, cols: number): number {
+  let seenOf = 0;
+  for (let y = 0; y < h; y += 1) {
+    const row = Math.round(y / STEP) * cols;
+    for (let x = 0; x < w; x += 1) {
+      const c = farWas[y * w + x];
+      if (c === 0 || (c & 0xffffff) === 0 || c !== pixels[y * w + x]) continue;
+      const i = Math.round(x / STEP);
+      const g = row + i;
+      const [H, M] = todo[0][g] === TODO.done ? [hides[0][g], dims[0][g]] : [0, 0];
+      const left = (1 - H) * DIM[Math.round(M * STEEPS) * 768 + 256 + 255] / 255;
+      if (Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) * left > FAR_SEEN.by) seenOf += 1;
+    }
+  }
+  return seenOf;
+}
+
 /* ================================================================== looking through it */
 
 let cap = 0;
@@ -917,6 +966,16 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     if (lit) struck[g] = lightOnGround(view, eye[0] + nx * fars[g], eye[1] + ny * fars[g], eye[2] + nz * fars[g], spark, tall) * light;
   }
 
+  // THE SKY FAR BEHIND: is any of it to be seen? (`farSkyShut`)
+  const { far: sky } = inside;
+  let open = 0;
+  for (let g = 0; g < size; g += 1) if (todo[0][g] !== TODO.none) open = Math.max(open, todo[0][g] === TODO.done ? 1 - hides[0][g] : 1);
+  sky.at = view.real;
+  if (farKept === storms) {
+    farKept = null;
+    const shut = farSkyLeft(pixels, w, h, cols) <= FAR_SEEN.cells;
+    [sky.shut, sky.wait, sky.open] = shut ? [FAR_SKY.again, 0, open] : [0, FAR_SKY.wait, open];
+  } else if (open > sky.open + 0.06) sky.shut = 0;
   // THE CELLS, read off the grid: what is behind, dimmed; the storm's ink over it, in steps, so a cell changes only as a step is crossed.
   // A square of the grid at a time: one with nothing of the storm at its corners is left as it is.
   for (let j = 0; j < rows - 1; j += 1) {

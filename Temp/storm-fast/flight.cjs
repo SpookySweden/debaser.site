@@ -32,7 +32,8 @@ I.INSIDE.on = !argv.includes('--off');
 need('starfieldplus/grand').CARE.now = () => 0;
 const spent = {};
 const wrap = (file, name) => { const m = need(file); const was = m[name]; spent[name] = 0; m[name] = (...a) => { const t = real(); try { return was(...a); } finally { spent[name] += real() - t; } }; };
-if (!still) for (const [f, n] of [['starfieldplus/inside', 'drawInside'], ['starfieldplus/inside', 'groundSeen'], ['starfieldplus/terrain/index', 'terrainDraw'], ['starfieldplus/giants', 'cloudTops'], ['starfieldplus/air', 'airSky'], ['starfieldplus/bloom', 'bloomDraw']]) { try { wrap(f, n); } catch { delete spent[n]; } }
+const PARTS = { 'starfieldplus/inside': ['drawInside', 'groundSeen'], 'starfieldplus/draw-behind': ['drawBehind'], 'starfieldplus/draw-gas': ['drawGas'], 'starfieldplus/draw-systems': ['drawSystems'], 'starfieldplus/draw-sparkle': ['drawSparkle'], 'starfieldplus/draw-bodies': ['drawBodies'], 'starfieldplus/draw-last': ['drawLast'], 'starfieldplus/terrain/globe': ['terrainDraw'], 'starfieldplus/closeup': ['bandedDisc', 'cloudDisc'], 'starfieldplus/ground': ['nightTexture'], 'starfieldplus/giants': ['cloudTops'] };
+if (!still) for (const [f, names] of Object.entries(PARTS)) for (const n of names) wrap(f, n);
 if (still) { fs.mkdirSync(still, { recursive: true }); fs.rmSync(path.join(still, `${which}.strip`), { force: true }); }
 const k = B.open(OUT, F.place);
 k.run(F.wait);
