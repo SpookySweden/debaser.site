@@ -30,9 +30,9 @@ export const MAKE = {
   /** The moment the last of the tails is home (the event ends at 1). */
   home: 1.3,
   /** Star-steps, and grain reads, to a slice. */
-  slice: { tide: 3000, grains: 60 },
+  slice: { tide: 1500, grains: 40 },
   /** Tries of a grain's place, and cells of the last stamp, to a slice. */
-  deal: 4000,
+  deal: 800,
   cells: 400,
   /** The nearest the hearts come at the first pass, in mean radii: least and most, by seed. */
   gap: [1.25, 1.75] as readonly number[],
@@ -373,13 +373,11 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
     const ring = (q: number): number => rings[q] / Math.max(1, cells[q]);
     const even = ring(lo) + (ring(lo + 1) - ring(lo)) * (r - lo);
     const thick = (0.35 * counts[at] + 0.65 * even) / area;
-    // (Where it is thin each map cell has a luck of its own, or the dither would lay a square lattice there and the rim be a plate's.)
-    const thin = 1 - Math.exp(-thick);
-    const own = 1 + (1 - ease(thin / 0.5)) * (1.7 * luck(host.seed, 0x93, at) - 0.95);
-    dens[at] = Math.round(255 * clamp01(thin * own) * ease((1 - r / half) / 0.45));
+    // (`loose`: the dither would lay a square lattice where it is thin.)
+    dens[at] = Math.round(255 * clamp01(1 - Math.exp(-thick)) * ease((1 - r / half) / 0.45));
     shift[at] = dens[at] === 0 ? 0 : r < 0.16 * half ? 2 : r < 0.55 * half ? 1 : 0;
   }
-  return { grown, stamp: { look: 'elliptical', seed: hash(host.seed, pair.sides[1].body.seed), n: side, half, flat, tilt, arms: 0, bar: false, sense: 0, dens, shift } };
+  return { grown, stamp: { look: 'elliptical', seed: hash(host.seed, pair.sides[1].body.seed), n: side, half, flat, tilt, arms: 0, bar: false, sense: 0, dens, shift, loose: true } };
 }
 
 /** Make a pair to its end (a film, a check). */

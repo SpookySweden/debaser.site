@@ -6,10 +6,10 @@ import { leftAt } from './fate';
 import { galaxySeed } from './galaxies';
 import { GREAT, type Meeting } from './great';
 import { baseOf, heightOf, LIFT, lightOf, liftsOf, zoomOf, type Lifted, type LiftView } from './lift';
-import { edged, MAP_MARKS } from './map-marks';
+import { BOLD_UNDER, edged, MAP_MARKS } from './map-marks';
 import { wordCells, wordWidth } from './map-words';
 import { aheadOf, apartAt, burstAt, drawLeft, drawPair, freePair, LOOK } from './pair-draw';
-import { ease, hostOf, MAKE, makePair, planPair, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
+import { ease, hostOf, MAKE, makePair, planPair, UNIT, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
@@ -63,8 +63,9 @@ export const MEET_MARK = {
   come: 30,
 };
 export const RIDE = {
-  /** The zoom a click on the mark goes to (nearer already: it stays), how much of the way to the visitor the view leans as they come, and how long (ms) the way out is said. */
-  zoom: 26,
+  /** The zoom a click on the mark goes to (nearer already: it stays): as near as shows the two at their farthest in this share of the screen's height, between these. How much of the way to the visitor the view leans as they come, and how long (ms) the way out is said. */
+  zoom: [22, 40] as readonly [number, number],
+  share: 0.42,
   lean: 0.5,
   say: 6000,
   words: 'ESC OR DRAG TO LEAVE',
@@ -216,7 +217,7 @@ function settle(state: CyclicalState, meet: Meet): void {
 export function pairLift(state: CyclicalState, i: number): number {
   const { lift } = liftsOf(state.cycle);
   const meets = pairsAt(state);
-  if (meets === null || meets.flags[i] < VISITOR) return lift[i];
+  if (meets === null || !(meets.flags[i] >= VISITOR)) return lift[i];
   const meet = meets.of.get(i) as Meet;
   return lift[i] + (lift[meet.host] - lift[i]) * (1 - meet.now.still);
 }
@@ -255,14 +256,14 @@ function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lo
 /** Where dot `i` is drawn if it is in a meeting, else null. `lost`: the zoom to go by once the view has gone by it. */
 export function pairPlace(state: CyclicalState, i: number, view: LiftView, lost?: number): Place | null {
   const meets = pairsAt(state);
-  if (meets === null || meets.flags[i] === NONE) return null;
+  if (meets === null || !meets.flags[i]) return null;
   return seatOf(state, meets.of.get(i) as Meet, meets.flags[i] === VISITOR ? 1 : 0, view, meets.flags[i] === HOST ? lost : undefined);
 }
 
 /** The camera that draws dot `i` of a meeting at the cell (x, y) at zoom `z`; null: it is in none. */
 export function pairCam(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): Cam | null {
   const meets = pairsAt(state);
-  if (meets === null || meets.flags[i] === NONE) return null;
+  if (meets === null || !meets.flags[i]) return null;
   const meet = meets.of.get(i) as Meet;
   const { now } = meet;
   const lift = pairLift(state, i);
@@ -325,7 +326,7 @@ export function railsSeen(state: CyclicalState, view: LiftView): { rails: Cyclic
 /** A galaxy's ink while new suns light in its meeting, seen as an oval or a dot (its grains show it one by one). */
 export function burstInk(state: CyclicalState, i: number, ink: number): number {
   const meets = pairsAt(state);
-  if (meets === null || meets.flags[i] === NONE) return ink;
+  if (meets === null || !meets.flags[i]) return ink;
   const meet = meets.of.get(i) as Meet;
   const push = burstAt({ ...meet.plan, ask: meet.ask }, meet.now.f);
   return push > 0 ? mix(ink, topInk(state), push * LOOK.blue) : ink;
@@ -551,8 +552,16 @@ export function rideArm(state: CyclicalState, meet: Meet | null): void {
   if (!MEET.on) return;
   rideOf(state.root).armed = meet;
 }
+/** How near a ride comes: the visitor at its farthest from the host's rail still in the picture. */
+function rideZoom(state: CyclicalState, meet: Meet, env: EngineEnv): number {
+  const far = (meet.plan.heavy * meet.plan.swing.farthest) / UNIT;
+  const [least, most] = RIDE.zoom;
+  let zoom = least;
+  while (zoom < most && halfOf(traitsOf(state.cycle)[meet.host], zoom + 1) * far < env.h * RIDE.share) zoom += 1;
+  return zoom;
+}
 /** The press let go as a click: true, a mark's, and the ride is on. */
-export function rideTake(state: CyclicalState, clicked: boolean): boolean {
+export function rideTake(state: CyclicalState, clicked: boolean, env: EngineEnv): boolean {
   const ride = RIDES.get(state.root);
   if (ride === undefined) return false;
   const meet = ride.armed;
@@ -562,7 +571,7 @@ export function rideTake(state: CyclicalState, clicked: boolean): boolean {
   if (meet === null) return false;
   ride.cycle = state.cycle;
   ride.from = CYCLICAL_CLOCK.now();
-  state.root.camTo = { ...state.root.camTo, z: Math.max(state.root.camTo.z, RIDE.zoom) };
+  state.root.camTo = { ...state.root.camTo, z: Math.max(state.root.camTo.z, rideZoom(state, meet, env)) };
   return true;
 }
 
@@ -614,8 +623,13 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
     const zoom = zoomOf(view.height, lift[meet.host]);
     if (meet.now.f >= 1 || meet === ride.on || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
     const half = halfOf(traits[meet.host], zoom);
-    const r = Math.max(MEET_MARK.least, half * SMUDGE.halo + MEET_MARK.gap);
     const { x, y } = seatOf(state, meet, 0, view);
+    // (Round the host; round both while the visitor is close by, so it never cuts through one.)
+    const v = seatOf(state, meet, 1, view);
+    const off = Math.hypot(v.x - x, v.y - y);
+    const alone = Math.max(MEET_MARK.least, half * SMUDGE.halo + MEET_MARK.gap);
+    const both = off + halfOf(traits[meet.visitor], zoom) * SMUDGE.halo + MEET_MARK.gap;
+    const r = alone + Math.max(0, both - alone) * (1 - ease((off / half - 1.8) / 1.2));
     if (half > MEET_MARK.near || x < 0 || y < 0 || x >= w || y >= h) continue;
     // (Never round a black hole, whose own ring it would be taken for.)
     if (holes.some((hole) => Math.hypot(hole.x - x, hole.y - y) < r + hole.r + 2)) continue;
@@ -641,13 +655,18 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
     if (meet.mark <= 0) continue;
     const r = each.r + beat * MEET_MARK.breath;
     const ink = mix(ground, mix(webInkOf(state, meet.host), dye(palette, 'white'), MEET_MARK.light), MEET_MARK.strength * ease(meet.mark));
-    const dots = Math.max(12, Math.round((Math.PI * 2 * each.r) / MEET_MARK.apart));
+    const dots = Math.max(12, Math.round((Math.PI * 2 * each.r) / (MEET_MARK.apart * (state.root.cam.z < BOLD_UNDER ? 1.5 : 1))));
     const cells = new Set<number>();
+    // (Far out its dots are 2 cells across, as HOME's are, to read in the web's own grain.)
+    const size = state.root.cam.z < BOLD_UNDER ? 2 : 1;
     for (let d = 0; d < dots; d += 1) {
       const a = (d / dots) * Math.PI * 2;
       const cx = Math.floor(x + Math.cos(a) * r);
       const cy = Math.floor(y + Math.sin(a) * r);
-      if (cx >= 0 && cx < w && cy >= 0 && cy < h) cells.add(cy * w + cx);
+      for (let q = 0; q < size * size; q += 1) {
+        const [px, py] = [cx + (q % size), cy + Math.floor(q / size)];
+        if (px >= 0 && px < w && py >= 0 && py < h) cells.add(py * w + px);
+      }
     }
     edged(pixels, w, h, cells, ink, ground);
     if (chosen.has(meet)) ride.marks.push({ meet, x, y, r: each.r });

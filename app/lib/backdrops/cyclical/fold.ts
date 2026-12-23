@@ -71,9 +71,11 @@ export const FOLD = {
     inner: 1.2,
     outer: 1.8,
     short: 1.5,
-    /** A cap is this many radians either side of its axis; its thickness, all of it inward: sharp outside, trailing off inside, as real shells do. */
-    half: Math.PI / 4,
-    thick: 0.35,
+    /** A cap is this many radians either side of its axis; its thickness, all of it inward: trailing off inside, as real shells do. */
+    half: 1.35,
+    thick: 0.85,
+    /** How much its grains crowd to its outside (3: a sharp line, which on the map read as a pair of brackets beside the galaxy; GALAXIES MEET ON THE MAP, 2026-12-23). */
+    sharp: 1.4,
     /** A cap thins toward its rim, to nothing (1: even to a hard rim, which from above is a straight cut across the sky). */
     fade: 2,
     /** Of the visitor's grains not on the stream: the share on the outer and the inner shell; a short event's one. */
@@ -273,7 +275,7 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
     const outer = kind === KIND.outer;
     const at = rem.short ? FOLD.shell.short : outer ? FOLD.shell.outer : FOLD.shell.inner;
     const inward = u01(seed, 0x62, rank, disc);
-    const rho = R * (at - inward * inward * inward * FOLD.shell.thick);
+    const rho = R * (at - Math.pow(inward, FOLD.shell.sharp) * FOLD.shell.thick);
     shellPoint(rem, rem.short || outer ? 1 : -1, rho, u01(seed, 0x61, rank, disc), u01(seed, 0x63, rank, disc), out);
     out[1] *= FOLD.shell.squash;
   }

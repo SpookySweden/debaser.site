@@ -2632,7 +2632,7 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
     if (env.still !== true && was.far > GRIP.click) root.glide = { vx: was.vx, vy: was.vy };
     // MAP INTUITIVE N2: a quick click on a galaxy glides to it (or, again, goes in): `click-go.ts`, `goStep`.
     // (On a meeting's mark: the view goes there and stays with the two, `pair-map.ts`.)
-    if (rideTake(state, goRelease(root, CYCLICAL_CLOCK.now(), was.far) !== null)) forgetGo(root);
+    if (rideTake(state, goRelease(root, CYCLICAL_CLOCK.now(), was.far) !== null, env)) forgetGo(root);
   }
   const on = root.glide;
   if (on === null) return;
