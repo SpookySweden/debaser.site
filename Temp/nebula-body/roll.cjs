@@ -1,6 +1,6 @@
 /*
  * NEBULA BODY: what a whole picture costs while you roll into a cloud, rest in it and roll out, at a real pace, the helper in a thread of its own. On the LAPTOP, alone.
- *   node Temp/nebula-body/roll.cjs [size=480x270] [rounds=3]      today's clouds and the new ones by turns, each in a process of its own
+ *   node Temp/nebula-body/roll.cjs [size=480x270] [rounds=3] [which=today,new,mute,spin,small,big]      today's clouds and the new ones by turns, each in a process of its own
  */
 const os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -8,25 +8,40 @@ const { Worker, isMainThread, parentPort, workerData } = require('node:worker_th
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 const [w, h] = (opt.size ?? '480x270').split('x').map(Number);
-if (!isMainThread) {
+/** Made-up helpers, beside a roll whose own helper is silent: `spin` only sums (no memory), `small` walks 256 KB, `big` walks 16 MB. All work without a break. */
+const LOADS = { spin: 0, small: 1 << 16, big: 1 << 22 };
+if (!isMainThread && workerData.load !== undefined) {
+  const n = LOADS[workerData.load], v = new Float32Array(Math.max(1, n)).fill(0.5);
+  let q = 1, sum = 0;
+  const go = () => { const until = now() + 12; while (now() < until) for (let k = 0; k < 20000; k += 1) { q = (Math.imul(q, 1664525) + 1013904223) | 0; if (n > 0) { const at = (q >>> 8) & (n - 1); sum += v[at]; v[at] = sum * 1e-9; } else sum = Math.sqrt(sum * 0.999 + (q >>> 8) * 1e-9); } setImmediate(go); };
+  go();
+} else if (!isMainThread) {
   // The helper, as the page's own thread runs it: a little at a time between messages.
-  const helper = require('./world.cjs').loader(workerData.root).of('starfieldplus/nebula/helper.ts').makeHelper((m, t) => parentPort.postMessage(m, t), now);
+  const L = require('./world.cjs').loader(workerData.root), helper = L.of('starfieldplus/nebula/helper.ts').makeHelper((m, t) => parentPort.postMessage(m, t), now);
+  // How long it works (ms), told to the page: looks, of those the lighting, making, its garbage.
+  const told = workerData.told, V = L.of('starfieldplus/nebula/volume.ts'), lights = V.lightVolume;
+  V.lightVolume = function* (...a) { const t = now(); yield* lights(...a); told[1] += now() - t; };
+  new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) told[3] += e.duration; }).observe({ entryTypes: ['gc'] });
+  const timed = (k, work) => { const t = now(); work(); told[k] += now() - t; };
   let going = false;
-  const goOn = () => { going = helper.more(); if (!going) return; helper.goOn(); setTimeout(goOn, 8); };
-  parentPort.on('message', (m) => { helper.take(m); if (!going) goOn(); });
+  const goOn = () => { going = helper.more(); if (!going) return; timed(2, () => helper.goOn()); setTimeout(goOn, 8); };
+  parentPort.on('message', (m) => { timed(0, () => helper.take(m)); if (!going) goOn(); });
 } else if (opt.one === undefined) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
   console.log(`${os.cpus()[0].model.trim()}; ${w} x ${h}; ms a whole picture (one step and one drawing)`);
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
-  const got = { today: [], new: [], mute: [] };
-  for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? ['mute', 'new', 'today'] : ['today', 'new', 'mute']) {
+  const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
+  for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
     const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     try { got[which].push(JSON.parse(p.stdout.trim().split('\n').pop())); } catch { console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => /rror/.test(l)).slice(0, 2).join(' ') || 'nothing said'})`); }
   }
-  for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of ['today', 'new', 'mute']) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}`); }
+  for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of names) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}   the rest: ${mid(v.map((q) => q.rest)).toFixed(1)}   the helper works ${v[0].works.map((_, k) => `${['looks', 'of it light', 'making', 'garbage'][k]} ${(100 * mid(v.map((q) => q.works[k]))).toFixed(0)}%`).join(', ')}; the page's garbage ${(100 * mid(v.map((q) => q.garbage))).toFixed(0)}%`); }
 } else (async () => {
   const { home, loader, lookAt, ROOT } = require('./world.cjs');
-  const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (opt.one === 'mute' && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
+  const told = new Float64Array(new SharedArrayBuffer(32)), silent = opt.one === 'mute' || opt.one in LOADS;
+  let garbage = 0;
+  new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) garbage += e.duration; }).observe({ entryTypes: ['gc'] });
+  const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root, told } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (silent && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
   const on = opt.one !== 'today', tree = on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
@@ -52,7 +67,7 @@ if (!isMainThread) {
     await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done)));
   };
   const said = {};
-  const part = async (name, enough) => { sets = { all: [], ours: [], rolls: name !== 'resting in it' }; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95) }; sets = null; };
+  const part = async (name, enough) => { sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; sets = null; };
   p.P.goTo(g, c.k, p.gv());
   while (!(g.visit?.arrive >= 1)) await frame();
   const far = () => Z.zoomMost(g, g.visit, p.gv()) ** 0.8, every = Number(opt.every ?? 14);
@@ -60,6 +75,7 @@ if (!isMainThread) {
   lookAt(p, c.q);
   held = g.visit.yaw;
   for (let k = 0; k < 150; k += 1) await frame();
+  if (opt.one in LOADS) new Worker(__filename, { workerData: { load: opt.one } }).unref();
   await part('rolling in', (k) => { if (k % every === 0) p.act('wheel-in'); return F.farNow.along >= 0.97; });
   await part('resting in it', (k) => k >= 120);
   await part('rolling out', (k) => { if (k % every === 0) p.act('wheel-out'); return g.visit.shown >= far() * 0.9; });
