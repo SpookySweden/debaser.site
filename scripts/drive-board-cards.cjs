@@ -185,7 +185,7 @@ async function recommend(page, only = null) {
   await page.getByRole('button', { name: /BACK TO THE PRE-LIST/ }).click();
   for (const item of FOUND) await page.getByRole('button', { name: `Put "${item.title}" at the end of your queue` }).click();
   await page.getByLabel(/^MESSAGE/).fill('Seven things about concrete');
-  await (only === null ? page.getByLabel(/^PUBLIC/) : page.getByLabel(only)).check();
+  await (only === null ? page.getByLabel(/^PUBLIC/) : page.getByRole('checkbox', { name: only })).check();
   await page.getByRole('button', { name: 'SEND', exact: true }).click();
   await page.getByText('SENT.').waitFor();
   await page.keyboard.press('Escape');
@@ -341,16 +341,21 @@ async function signout(browser) {
 async function takenBack(browser) {
   console.log('8b. A document taken back');
   const { context, page, seen } = await open(browser);
+  // The mock store reads the browser's storage once and then answers from memory: what it holds is caught as it is read.
+  await page.addInitScript(() => {
+    const parse = JSON.parse;
+    JSON.parse = function (...given) {
+      const made = parse.apply(this, given);
+      if (Array.isArray(made?.docs) && Array.isArray(made?.folders)) window.docsHeld = made;
+      return made;
+    };
+  });
   await board(page);
   await toggle(page, 'doc');
   check(/Nine blocks/.test(await settled(page, 'doc')), 'read while it is public');
   await toggle(page, 'doc');
   await card(page, 'doc').waitFor({ state: 'detached' });
-  await page.evaluate(() => {
-    const store = JSON.parse(localStorage.getItem('debaser.docs.mock.v1'));
-    store.docs.find((doc) => doc.id === 'doc-open').access = 'private';
-    localStorage.setItem('debaser.docs.mock.v1', JSON.stringify(store));
-  });
+  await page.evaluate(() => { window.docsHeld.docs.find((doc) => doc.id === 'doc-open').access = 'private'; });
   await toggle(page, 'doc');
   const words = await settled(page, 'doc', 'gone');
   check(words === 'DOC GONE, OR NOT OPEN TO YOU.', 'made private by its owner: opened again, nothing of it', words);
@@ -367,12 +372,14 @@ async function privateRecommendation(browser) {
   await page.evaluate((other) => {
     const change = (key, how) => { const store = JSON.parse(localStorage.getItem(key)); how(store); localStorage.setItem(key, JSON.stringify(store)); };
     change('debaser.auth.mock.v1', (store) => store.users.push({ ...store.users[0], id: other, email: 'drive-other@debaser.site', displayName: 'MARMALADE', hidden: false }));
-    change('debaser.forum.ugc.v2', (store) => store.threads.unshift({ ...store.threads.find((thread) => thread.id === 'rec-none'), id: 'rec-sent', createdAt: new Date().toISOString(), comments: [], anchor: { kind: 'board', id: 'recommendation:mock-rec-1', label: 'RECOMMENDATION' } }));
+    change('debaser.forum.ugc.v2', (store) => store.threads.unshift({ ...store.threads.find((thread) => thread.id === 'rec-none'), id: 'rec-sent', title: 'FOR ONE PERSON', anchor: { kind: 'board', id: 'recommendation:mock-rec-1', label: 'RECOMMENDATION' } }));
   }, OTHER);
   await recommend(page, 'MARMALADE');
   // In the same page load: the mock keeps what was sent only that long.
   await page.evaluate(() => window.next.router.push('/forum?view=activity'));
-  await page.locator('#thread-rec-sent').waitFor({ timeout: 45000 });
+  await page.locator('#forum-thread-list article').first().waitFor({ timeout: 45000 });
+  await page.locator('#forum-per-page').selectOption('20');
+  await page.locator('#thread-rec-sent').waitFor();
   await sleep(1000);
   await toggle(page, 'rec-sent');
   check(/A night train film/.test(await settled(page, 'rec-sent')), 'its sender sees what is in it', await said(page, 'rec-sent'));
