@@ -30,6 +30,8 @@ import { castAt, castSome, CAST_MS, fallOf, shadeBy } from './paper-shadow';
 export const PAPER = { on: false };
 /** How much taller than the readable ground this one stands up close in (raycast.ts): a land of sheets has to have height. */
 export const PAPER_TALL = 1.6;
+/** Nearer the world's middle than this (radii) its samples stand five cells apart on a big screen, not four: its surface runs in a smooth curve between them (from farther out its shapes are too small for that: they flickered more). */
+export const PAPER_WIDE_UNDER = 1.8;
 
 const STEPS = TILE - 1;
 /** How wide a sheet is on the screen where the land lies as it does about there (cells). */
@@ -611,8 +613,8 @@ export function paperHeights(v: PaperView): void {
 }
 
 /** The weights of the four samples in a line for a cell so far on from the second (the cubic through them all: Catmull and Rom's), and for the slope there. */
-const CURVE = Float64Array.from({ length: 65 * 8 }, (_, n) => {
-  const x = ((n / 8) | 0) / 64;
+const CURVE = Float64Array.from({ length: 61 * 8 }, (_, n) => {
+  const x = ((n / 8) | 0) / 60;
   const y = x * x;
   const z = y * x;
   return [(-z + 2 * y - x) / 2, (3 * z - 5 * y + 2) / 2, (-3 * z + 4 * y + x) / 2, (z - y) / 2, (-3 * y + 4 * x - 1) / 2, (9 * y - 10 * x) / 2, (-9 * y + 8 * x + 1) / 2, (3 * y - 2 * x) / 2][n % 8];
@@ -673,7 +675,7 @@ function patchOf(v: PaperView, s00: number): boolean {
   if (any || past(v, s11, s11 + GW + 1, wide)) P[15] = P[14] + P[11] - P[10];
   return true;
 }
-/** One row of cells of a block, `at` of 64 down it: ROW. */
+/** One row of cells of a block, `at` of 60 down it (a whole number of them to a cell, for samples up to six cells apart): ROW. */
 function rowOf(P: Float64Array, at: number, per: number): void {
   const w = at * 8;
   const a = CURVE[w], b = CURVE[w + 1], c = CURVE[w + 2], d = CURVE[w + 3];
@@ -880,7 +882,7 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
   const slantX = (t10 - t00 + t11 - t01) * 0.5 * per;
   const slantY = (t01 - t00 + t11 - t10) * 0.5 * per;
   const soft = SOFT * thin;
-  const unit = (64 * per) | 0;
+  const unit = Math.round(60 * per);
   const C = CURVE;
   for (let y = ys; y <= ye; y += 1) {
     const n = y - ys;
@@ -965,7 +967,7 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
 function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number, lowSun: boolean): void {
   const { GW, SN, x0, y0, width, height, sMu, pixels } = v;
   const turns = cTurns[s00] === 1;
-  const unit = (64 / SN) | 0;
+  const unit = Math.round(60 / SN);
   const C = CURVE;
   const B = cB;
   const { wall, part, sky, shade, dark, hazed } = K;
