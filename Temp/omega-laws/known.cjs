@@ -6,4 +6,5 @@
  */
 module.exports = [
   { cell: '*/young|burning|fading/air|ground/steady', lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
+  { cell: '0.3/burning/gulf/still', lane: 'nobody yet', why: "two near wisps come in by the viewer's own clock while time is paused; 0.500 before clouds stayed where they are (2026-12-23), 0.629 after: the same two patches, on brighter gas (docs/lanes/nebula-body-live/REPORT.md)" },
 ];

@@ -14,7 +14,7 @@ const FILES = {
 };
 const PLANTS = [
   { at: 'NEBULAE_SRC', name: "the light taken from the cloud's middle (one colour again)", from: 'lightAt(suns, px, py, pz, sunLight);', to: 'lightAt(suns, cloud.x, cloud.y, cloud.z, sunLight);' },
-  { at: 'NEBULAE_SRC', name: "no sun's colour at all", from: 'own = Math.max(sunLight.amount, edge * 0.75) * (1 - far);', to: 'own = edge * 0.75 * (1 - far);' },
+  { at: 'NEBULAE_SRC', name: "no sun's colour at all", from: 'own = sunLight.amount * (1 - far);', to: 'own = 0;' },
   { at: 'NEBULAE_SRC', name: 'the nova read at the cloud\'s middle (no rings)', from: 'novaAt(novas, px, py, pz, novaHere);', to: 'novaAt(novas, cloud.x, cloud.y, cloud.z, novaHere);' },
   { at: 'NEBULAE_SRC', name: 'the shell lights nothing', from: 'bright *= novaHere.boost;', to: 'void novaHere.boost;' },
   { at: 'NEBULAE_SRC', name: 'no afterglow', from: 'if (novaHere.of >= 0) {', to: 'if (novaHere.of >= 99) {' },

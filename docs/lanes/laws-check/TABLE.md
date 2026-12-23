@@ -1,7 +1,7 @@
 # THE LAWS, in every state: the table
 
-Written by `node Temp/check-omega-laws.cjs --table` (never by hand). The sky's code: `5a9db2ed 2026-12-23 02:53` UTC.
-726 cells: **692 hold, 34 are red**.
+Written by `node Temp/check-omega-laws.cjs --table` (never by hand). The sky's code: `bbdff185 2026-12-23 05:23` UTC.
+726 cells: **710 hold, 16 are red**.
 
 A cell is a moment of the hour, the galaxy you are in (or the web), and how near you are. The number is what a person would notice there. **Bold is red**, over its limit.
 
@@ -24,11 +24,8 @@ A cell is a moment of the hour, the galaxy you are in (or the web), and how near
 
 | Law | Cells red | The worst | Where it is worst, and what is there | Who holds it |
 |---|---|---|---|---|
-| STILL MEANS STILL | 7 | 13.353 % of the cells | `0.3/burning/world/still` | claude/terrain-readable and claude/storms-land: what still moves on a world when paused, since STORMS landed (the clouds' own drift was most of it; what this is has not been looked into) |
-| STILL MEANS STILL | 6 | 29.792 % of the cells | `0.3/young/gulf/still` | claude/one-world-clock: the gas round the great hole goes on when paused |
-| STILL MEANS STILL | 4 | 1.944 % of the cells | `0.3/fading/star/still` | claude/one-world-clock: the gas of the sky goes on when paused |
-| STEADY | 16 | 87.51 % of the ground | `0.72/burning/ground/steady` | claude/terrain-readable: the pattern that picks the ground stands on the screen, not on the ground |
-| THE BARS OF THEN | 1 | 25 moments | `replay/web/back/marked`: of 25 | claude/one-world-clock: the F bar is to be marked as belonging to the moment shown |
+| STILL MEANS STILL | 1 | 0.629 % of the cells | `0.3/burning/gulf/still` | nobody yet: two near wisps come in by the viewer's own clock while time is paused; 0.500 before clouds stayed where they are (2026-12-23), 0.629 after: the same two patches, on brighter gas (docs/lanes/nebula-body-live/REPORT.md) |
+| STEADY | 15 | 84.16 % of the ground | `0.72/burning/ground/steady` | claude/terrain-readable: the pattern that picks the ground stands on the screen, not on the ground |
 
 A lane runs its own with `node Temp/check-omega-laws.cjs --lane <its name>`, any one cell with `--only 0.88/taken/star`.
 
@@ -46,8 +43,8 @@ A spiral, dot 9401: lit at 0.293, taken at 0.632.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.008 |  | 2 |
-| the gulf |  |  | 0 | 0 | 0.036 |  | 0 |
+| far end |  |  | 0 | 0 | 0 |  | 2 |
+| the gulf |  |  | 0 | 0 | 0 |  | 0 |
 | a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | 0 |  |
@@ -59,7 +56,7 @@ A spiral, dot 9401: lit at 0.293, taken at 0.632.
 | | NO JUMP | NO CUT |
 |---|---|---|
 | the way in | 0.7 | 0 |
-| the way out | 3.5 | 0 |
+| the way out | 2.9 | 0 |
 
 ### 0.05 of the hour (minute 3), on the web
 
@@ -73,8 +70,8 @@ A spiral, dot 9401: lit at 0.293, taken at 0.632.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.01 |  | 1 |
-| the gulf |  |  | 0 | 0 | 0.04 |  | 0 |
+| far end |  |  | 0 | 0 | 0 |  | 1 |
+| the gulf |  |  | 0 | 0 | 0 |  | 0 |
 | a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | 0 |  |
@@ -85,8 +82,8 @@ A spiral, dot 9401: lit at 0.293, taken at 0.632.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.7 | 0 |
-| the way out | 3.5 | 0 |
+| the way in | 0.7 | 0.1 |
+| the way out | 2.2 | 0.1 |
 
 ### 0.15 of the hour (minute 9), on the web
 
@@ -100,8 +97,8 @@ A spiral, dot 9204: lit at 0.27, taken at 0.766.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.002 |  | 0 |
-| the gulf |  |  | 0 | 0 | 0.025 |  | 0 |
+| far end |  |  | 0 | 0 | 0 |  | 0 |
+| the gulf |  |  | 0 | 0 | 0 |  | 0 |
 | a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
 | its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | 0 |  |
@@ -112,8 +109,8 @@ A spiral, dot 9204: lit at 0.27, taken at 0.766.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.6 | 0 |
-| the way out | 2 | 0.1 |
+| the way in | 0.2 | 0 |
+| the way out | 2.5 | 0.1 |
 
 ### 0.3 of the hour (minute 18), on the web
 
@@ -139,28 +136,28 @@ A dwarf, dot 9203: lit at 0.383, taken at 0.775.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.1 | 0.1 |
-| the way out | 3.2 | 0.1 |
+| the way in | 0.4 | 0.4 |
+| the way out | 1.7 | 0.1 |
 
 ### 0.3 of the hour (minute 18), in a young galaxy
 A spiral, dot 9204: lit at 0.27, taken at 0.766.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.017 |  | 0 |
-| the gulf |  |  | 0 | 0 | **29.792** |  | 0 |
-| a star | 4 (0 over 4) | 1 | 0 | 0 | **0.726** |  | 0 |
-| a world | 4 (0 over 4) | 1 | 0 | 0 | **0.861** |  | 0 |
-| its air | 4 (0 over 4) | 1 | 0 | 0 | 0 | **31.28** |  |
-| its ground | 4 (0 over 4) | 1 | 0 | 0 | 0 | **30.15** |  |
+| far end |  |  | 0 | 0 | 0 |  | 0 |
+| the gulf |  |  | 0 | 0 | 0.002 |  | 0 |
+| a star | 4 (0 over 4) | 1 | 0 | 0 | 0.008 |  | 0 |
+| a world | 4 (0 over 4) | 1 | 0 | 0 | 0 |  | 0 |
+| its air | 4 (0 over 4) | 1 | 0 | 0 | 0 | **78.2** |  |
+| its ground | 4 (0 over 4) | 1 | 0 | 0 | 0 | **55.8** |  |
 
 ### 0.3 of the hour (minute 18), in a young galaxy: the ways in and out
 A spiral, dot 9204: lit at 0.27, taken at 0.766.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.7 | 12.3 |
-| the way out | 3 | 19.7 |
+| the way in | 0.7 | 13.3 |
+| the way out | 2.2 | 3.3 |
 
 ### 0.3 of the hour (minute 18), in a burning galaxy
 A dwarf, dot 7115: lit at 0.254, taken at 0.707.
@@ -168,39 +165,39 @@ A dwarf, dot 7115: lit at 0.254, taken at 0.707.
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
 | far end |  |  | 0 | 0 | 0 |  | 0 |
-| the gulf |  |  | 0 | 0 | **13.962** |  | 0 |
+| the gulf |  |  | 0 | 0 | **0.629** |  | 0 |
 | a star | 1 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
-| a world | 1 (0 over 4) | 0 | 0 | 0 | **13.353** |  | 0 |
-| its air | 1 (0 over 4) | 0 | 0 | 0 | 0 | **15.97** |  |
-| its ground | 1 (0 over 4) | 0 | 0 | 0 | 0 | **70.98** |  |
+| a world | 1 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| its air | 1 (0 over 4) | 0 | 0 | 0 | 0 | **57.92** |  |
+| its ground | 1 (0 over 4) | 0 | 0 | 0 | 0 | **65.21** |  |
 
 ### 0.3 of the hour (minute 18), in a burning galaxy: the ways in and out
 A dwarf, dot 7115: lit at 0.254, taken at 0.707.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.4 | 16.2 |
-| the way out | 3.5 | 5.5 |
+| the way in | 0.1 | 7.2 |
+| the way out | 2.9 | 8.1 |
 
 ### 0.3 of the hour (minute 18), in a fading galaxy
 A giant, dot 12245: lit at 0.252, taken at 0.693.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.001 |  | 0 |
+| far end |  |  | 0 | 0 | 0 |  | 0 |
 | the gulf |  |  | 0 | 0 | 0 |  | 0 |
-| a star | 0 (0 over 4) | 0 | 0 | 0 | **1.944** |  | 0 |
-| a world | 0 (0 over 4) | 0 | 0 | 0 | **6.799** |  | 0 |
-| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **20.44** |  |
-| its ground | 0 (0 over 4) | 0 | 0 | 0 | 0 | **15.83** |  |
+| a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **38.16** |  |
+| its ground | 0 (0 over 4) | 0 | 0 | 0 | 0 | **75.29** |  |
 
 ### 0.3 of the hour (minute 18), in a fading galaxy: the ways in and out
 A giant, dot 12245: lit at 0.252, taken at 0.693.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.9 | 21.2 |
-| the way out | 1.9 | 10.4 |
+| the way in | 0.9 | 4.5 |
+| the way out | 3 | 3.6 |
 
 ### 0.45 of the hour (minute 27), on the web
 
@@ -226,7 +223,7 @@ A dwarf, dot 9202: lit at null, taken at 0.807.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.1 | 0.4 |
+| the way in | 0.3 | 0.2 |
 | the way out | 2.9 | 0.1 |
 
 ### 0.45 of the hour (minute 27), in a young galaxy
@@ -235,19 +232,19 @@ A dwarf, dot 8832: lit at 0.398, taken at 0.836.
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
 | far end |  |  | 0 | 0 | 0 |  | 0 |
-| the gulf |  |  | 0 | 0 | **15.705** |  | 0 |
+| the gulf |  |  | 0 | 0 | 0.44 |  | 0 |
 | a star | 6 (3 over 4) | 3 | 0 | 0 | 0 |  | 0 |
-| a world | 6 (3 over 4) | 3 | 0 | 0 | 0.055 |  | 0 |
-| its air | 6 (3 over 4) | 3 | 0 | 0 | 0 | **60.09** |  |
-| its ground | 6 (3 over 4) | 3 | 0 | 0 | 0.096 | **55.94** |  |
+| a world | 6 (3 over 4) | 3 | 0 | 0 | 0 |  | 0 |
+| its air | 6 (3 over 4) | 3 | 0 | 0 | 0 | **12.42** |  |
+| its ground | 6 (3 over 4) | 3 | 0 | 0 | 0 | **26.42** |  |
 
 ### 0.45 of the hour (minute 27), in a young galaxy: the ways in and out
 A dwarf, dot 8832: lit at 0.398, taken at 0.836.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.4 | 10.3 |
-| the way out | 3.3 | 8.5 |
+| the way in | 0.2 | 10.2 |
+| the way out | 3 | 8.3 |
 
 ### 0.45 of the hour (minute 27), in a burning galaxy
 A dwarf, dot 9201: lit at 0.324, taken at 0.722.
@@ -255,39 +252,39 @@ A dwarf, dot 9201: lit at 0.324, taken at 0.722.
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
 | far end |  |  | 0 | 0 | 0 |  | 0 |
-| the gulf |  |  | 0 | 0 | **15.804** |  | 0 |
-| a star | 4 (0 over 4) | 2 | 0 | 0 | 0.003 |  | 0 |
-| a world | 4 (0 over 4) | 2 | 0 | 0 | **4.129** |  | 0 |
-| its air | 4 (0 over 4) | 2 | 0 | 0 | 0 | **29.3** |  |
-| its ground | 4 (0 over 4) | 2 | 0 | 0 | 0 | **25.37** |  |
+| the gulf |  |  | 0 | 0 | 0.186 |  | 0 |
+| a star | 4 (0 over 4) | 2 | 0 | 0 | 0 |  | 0 |
+| a world | 4 (0 over 4) | 2 | 0 | 0 | 0 |  | 0 |
+| its air | 4 (0 over 4) | 2 | 0 | 0 | 0 | **9.39** |  |
+| its ground | 4 (0 over 4) | 2 | 0 | 0 | 0 | 4.58 |  |
 
 ### 0.45 of the hour (minute 27), in a burning galaxy: the ways in and out
 A dwarf, dot 9201: lit at 0.324, taken at 0.722.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.3 | 4.9 |
-| the way out | 3.5 | 1.5 |
+| the way in | 0.4 | 3.3 |
+| the way out | 3.3 | 5.2 |
 
 ### 0.45 of the hour (minute 27), in a fading galaxy
 A giant, dot 12052: lit at 0.281, taken at 0.727.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.001 |  | 0 |
-| the gulf |  |  | 0 | 0 | **28.258** |  | 0 |
-| a star | 0 (0 over 4) | 0 | 0 | 0 | **1.889** |  | 0 |
-| a world | 0 (0 over 4) | 0 | 0 | 0 | **1.016** |  | 0 |
-| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **23** |  |
-| its ground | 0 (0 over 4) | 0 | 0 | 0 | 0 | **32.53** |  |
+| far end |  |  | 0 | 0 | 0 |  | 0 |
+| the gulf |  |  | 0 | 0 | 0.005 |  | 0 |
+| a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **25.1** |  |
+| its ground | 0 (0 over 4) | 0 | 0 | 0 | 0 | **12.28** |  |
 
 ### 0.45 of the hour (minute 27), in a fading galaxy: the ways in and out
 A giant, dot 12052: lit at 0.281, taken at 0.727.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.4 | 6.8 |
-| the way out | 3.5 | 5.6 |
+| the way in | 0.4 | 3.8 |
+| the way out | 2.2 | 2.4 |
 
 ### 0.45 of the hour (minute 27), in a taken galaxy
 A spiral, dot 11098: lit at 0.277, taken at 0.429.
@@ -333,7 +330,7 @@ A dwarf, dot 9202: lit at null, taken at 0.807.
 | | NO JUMP | NO CUT |
 |---|---|---|
 | the way in | 0.1 | 0 |
-| the way out | 2.6 | 0 |
+| the way out | 1.7 | 0.1 |
 
 ### 0.72 of the hour (minute 43), in a burning galaxy
 A dwarf, dot 14268: lit at 0.665, taken at 0.819.
@@ -341,39 +338,39 @@ A dwarf, dot 14268: lit at 0.665, taken at 0.819.
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
 | far end |  |  | 0 | 0 | 0 |  | 0 |
-| the gulf |  |  | 0 | 0 | **13.931** |  | 0 |
-| a star | 6 (1 over 4) | 4 | 0 | 0 | 0.002 |  | 0 |
-| a world | 6 (1 over 4) | 4 | 0 | 0 | 0.025 |  | 0 |
-| its air | 6 (1 over 4) | 4 | 0 | 0 | 0 | **77.94** |  |
-| its ground | 6 (1 over 4) | 4 | 0 | 0 | 0 | **87.51** |  |
+| the gulf |  |  | 0 | 0 | 0 |  | 0 |
+| a star | 6 (1 over 4) | 4 | 0 | 0 | 0 |  | 0 |
+| a world | 6 (1 over 4) | 4 | 0 | 0 | 0 |  | 0 |
+| its air | 6 (1 over 4) | 4 | 0 | 0 | 0 | **77.67** |  |
+| its ground | 6 (1 over 4) | 4 | 0 | 0 | 0 | **84.16** |  |
 
 ### 0.72 of the hour (minute 43), in a burning galaxy: the ways in and out
 A dwarf, dot 14268: lit at 0.665, taken at 0.819.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.4 | 8.3 |
-| the way out | 2.2 | 0.5 |
+| the way in | 0.4 | 9 |
+| the way out | 2.8 | 3.3 |
 
 ### 0.72 of the hour (minute 43), in a fading galaxy
 A giant, dot 1226: lit at 0.513, taken at 0.798.
 
 | | TOO NEAR | TOO MANY | BEFORE ITS TIME | ONE MOMENT | STILL MEANS STILL | STEADY | NEVER DARKER |
 |---|---|---|---|---|---|---|---|
-| far end |  |  | 0 | 0 | 0.008 |  | 0 |
+| far end |  |  | 0 | 0 | 0 |  | 0 |
 | the gulf |  |  | 0 | 0 | 0 |  | 0 |
-| a star | 0 (0 over 4) | 0 | 0 | 0 | **1.604** |  | 0 |
-| a world | 0 (0 over 4) | 0 | 0 | 0 | **0.674** |  | 0 |
-| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **25.61** |  |
-| its ground | 0 (0 over 4) | 0 | 0 | 0 | **1.189** | **16.79** |  |
+| a star | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| a world | 0 (0 over 4) | 0 | 0 | 0 | 0 |  | 0 |
+| its air | 0 (0 over 4) | 0 | 0 | 0 | 0 | **35.62** |  |
+| its ground | 0 (0 over 4) | 0 | 0 | 0 | 0 | **43.12** |  |
 
 ### 0.72 of the hour (minute 43), in a fading galaxy: the ways in and out
 A giant, dot 1226: lit at 0.513, taken at 0.798.
 
 | | NO JUMP | NO CUT |
 |---|---|---|
-| the way in | 0.3 | 4 |
-| the way out | 3.2 | 1.9 |
+| the way in | 0.3 | 11.4 |
+| the way out | 2.3 | 25.5 |
 
 ### 0.72 of the hour (minute 43), in a taken galaxy
 A spiral, dot 9205: lit at 0.32, taken at 0.715.
@@ -484,4 +481,4 @@ A spiral, dot 12242: lit at 0.296, taken at 0.807.
 
 | | REPLAY | THE BARS OF THEN |
 |---|---|---|
-| dragged back | 0 | **25** |
+| dragged back | 0 | 0 |

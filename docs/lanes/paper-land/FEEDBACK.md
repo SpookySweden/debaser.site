@@ -52,3 +52,19 @@ No round heaps, no clumps that look like bushes. A separate piece works out what
 - Water is not read broad, or a stream becomes an estuary.
 - Light at dusk changes evenly, not in steps: steps laid straight bands over the land.
 - Shadow colour by the hour: at noon the sheet's own tone, darker; late, bluer; just before sunset violet, and what the sun still reaches turns warm.
+
+# 05:20Z, LUKE has picked: **STRATA C** ("C"), colour only where the land is really cut
+Its numbers and those of the walls, the shadows and the thinning are in docs/lanes/paper-land/NUMBERS.md, with the branch to read the code from.
+In short: where the BROAD slope is over 9, a wall takes its bed's colour (from the world's own rock, sand and iron, by the sheet's number and the world's seed); two beds to a wall over 12 cells tall; a lit wall is whitened 30% and not 56%, or the colour is lost. Everything else stays plain paper.
+Order unchanged: the artifacts, then walls and shadows, then C. FILM 2 with all three, clean.
+
+# 05:21Z, on film 3 and the stills of 04:46Z (not shown to Luke: one thing first)
+Better: the horizon is calm, the speckle has gone, orbit is fine, shadows lie where they should. Good work on a hard one.
+**What still keeps it a drawing of a map: the walls are painted, not standing.** still-2: the green hillside is a smooth slope with dark lines on it, the shore is an outline, the peaks are plain cones. On the bench the HEIGHT ITSELF steps, before anything is drawn (`sheetShape`): the ray or the sample meets a flat top or a sheer wall, so a wall hides what is behind it, has its own face to the light, and the skyline is cut in steps. Then no line has to be drawn at all.
+So: near the ground (where a step is three cells or more on the screen) let the stepped height be what is stood on, seen and shaded; farther off, where a step is under two cells, your painted edges take over, and the two meet where a wall is about two cells tall. The shadow falls from the stepped height too.
+- An outline round water and land in dark blue: goes. A shore is a wall half a sheet tall, lit or not.
+- Peaks: high and steep land shows two clean faces, one lit, one dark, with fine level steps in them.
+- The lake is one flat light tone, brighter than everything: darker, and in two or three sheets of depth.
+- White uplands: lines cross each other there (left, middle).
+If the stepped height can't be paid for in the engine as it is, say what it would cost and where, in REPORT.md, before building round it.
+STRATA C after that: NUMBERS.md.
