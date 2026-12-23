@@ -399,10 +399,17 @@ const family = (p) => {
   const hue = hi === r ? ((g - u) / (hi - lo) + 6) % 6 : hi === g ? (u - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
   return Math.floor(hue * 2);
 };
-/** Where each old hole's place is on the screen (the opening's places do not move), as the frame just drawn saw it. */
-const placesOn = (s, edge) =>
+/** Where each old hole's place is on the screen, as the frame just drawn saw it. `f`: that frame's moment, while MOMENTUM (`COAST`) still carries it there; none: where it comes to rest. */
+const coastedTo = (p, f) => {
+  if (f === undefined || !D.COAST.on) return p;
+  const [dx, dy] = [p.x - w / 2, p.y - h / 2];
+  const [x, y] = D.coastKnot(dx, dy, w / 2, h / 2, D.coastLeft(f, Math.min(1, (2 * Math.hypot(dx, dy)) / w)));
+  return { x, y };
+};
+const placesOn = (s, edge, f) =>
   R.oldHolesOf(s.state.cycle.n, s.state.cycle.spread, s.state.cycle.holes)
     .map((hole) => ({ x: (((hole.qx * drew.view.s - drew.view.ox) % drew.view.ws) + drew.view.ws) % drew.view.ws, y: (((hole.qy * drew.view.s - drew.view.oy) % drew.view.hs) + drew.view.hs) % drew.view.hs }))
+    .map((p) => coastedTo(p, f))
     .filter((p) => p.x > edge && p.x < w - edge - 1 && p.y > edge && p.y < h - edge - 1);
 const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] ?? 0);
 {
@@ -429,7 +436,7 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
           if (f < 0.0045 && !still) continue;
           if (f >= 0.03) continue;
           const r = (10.5 * drew.view.s * R.W) / 768; // one ring of light (about 10.5 squares of the pour), in cells
-          for (const p of placesOn(s, Math.ceil(r) + 2)) {
+          for (const p of placesOn(s, Math.ceil(r) + 2, still ? undefined : f)) {
             let sum = 0;
             for (let a = 0; a < 24; a += 1) sum += lumaAt(s.pixels, p.x + Math.cos((a * Math.PI) / 12) * r, p.y + Math.sin((a * Math.PI) / 12) * r);
             const heart = Math.max(lumaAt(s.pixels, p.x, p.y), lumaAt(s.pixels, p.x + 1, p.y), lumaAt(s.pixels, p.x, p.y + 1), lumaAt(s.pixels, p.x + 1, p.y + 1));
