@@ -178,14 +178,13 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
 /**
  * Out from a planet to its sun. OMEGA, on the road: no flight, the sun followed from just where it is drawn (`StarState.halt`),
  * the road's cell the planet kept going on with it, so what was picked stays under the pointer (DIVE.md's rule 2: "the picked
- * thing stays under the pointer at every scale").
+ * thing stays under the pointer at every scale"). Flown to by a click, it kept none: its sun is what is looked at then, turned to gently (`Visit.carry`).
  */
 function stepOut(state: StarState, visit: Visit, values: Values): void {
   goTo(state, visit.system, values, -1, true);
   const sun = state.visit;
   if (!state.features.omega || state.halt === undefined || sun === null) return;
-  state.halt(state, sun, values);
-  if (visit.off !== undefined && sun.arrive >= 1 && sun.off !== undefined) Object.assign(sun, { off: visit.off, trail: visit.trail ?? [] });
+  state.halt(state, sun, values, visit);
 }
 
 /**

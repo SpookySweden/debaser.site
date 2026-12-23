@@ -26,6 +26,7 @@ import {
 import { layoutTop } from '../lib/ui/window-layout';
 import { footFloor } from '../lib/ui/use-float-frame';
 import { installModulesBarStore } from '../lib/ui/bar-float-store';
+import { useBarRoving } from '../lib/ui/bar-roving';
 import { barAt, barDrag, barPrompt, setBarDrag, subscribeBarDrop } from '../lib/ui/bar-drop';
 import { requestCarry } from '../lib/ui/bar-carry-store';
 import {
@@ -62,6 +63,8 @@ import {
  * its own frame). Esc puts everything back. A floating bar's body is the SAME element, taken out of the grid by `position: fixed`, so
  * floating and docking never restart what a bar is showing. Keys for all of it: FLOAT/DOCK on the name strip, arrows on a floating
  * name strip move it, arrows on an edge resize it.
+ *
+ * THE KEYBOARD (Luke, 2026-12-23): each bar is one Tab stop and the arrows walk its keys (../lib/ui/bar-roving.ts).
  */
 
 const SLIDE_MS = 220;
@@ -102,8 +105,8 @@ export function nudgeBar(name: BarKey, dx: number, dy: number): void {
 /**
  * The keys on a bar's name strip, which every bar has (SPEC rule: everything the mouse does has a key). ENTER or SPACE: a docked bar is
  * lifted off the foot and floats; a floating bar docks again. A floating bar: the ARROWS move it, SHIFT with LEFT or RIGHT makes it
- * narrower or wider (its left edge stays, the bar's height is its own frame), ESC puts a bar just lifted back on the foot. Side by side on the foot: LEFT or RIGHT
- * swaps the two. The words for these are on screen while the strip has the focus (`BarKeyHint`).
+ * narrower or wider (its left edge stays, the bar's height is its own frame), ESC puts a bar just lifted back on the foot. Side by side on the foot: SHIFT with LEFT or
+ * RIGHT swaps the two (the arrows alone walk the bar's keys). The words for these are on screen while the strip has the focus.
  */
 export function barGripKey(event: React.KeyboardEvent, name: BarKey, state: { floating: boolean; swap: boolean }): void {
   const key = event.key;
@@ -132,18 +135,27 @@ export function barGripKey(event: React.KeyboardEvent, name: BarKey, state: { fl
     }
     return;
   }
-  if (state.swap && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+  if (state.swap && event.shiftKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
     event.preventDefault();
     swapBars();
   }
 }
 
-/** The words for the keys, on screen while a bar's name strip or an edge has the focus. */
+/** The words for the keys, on screen while the keyboard is in a bar. */
 export const KEY_HINT = {
-  docked: 'ENTER LIFTS THE BAR OFF THE FOOT. WITH TWO SIDE BY SIDE, LEFT OR RIGHT SWAPS THEM.',
-  floating: 'ARROWS MOVE. SHIFT + LEFT OR RIGHT NARROWS OR WIDENS. ENTER DOCKS IT AGAIN.',
+  docked: 'ENTER LIFTS THE BAR OFF THE FOOT. ARROWS GO FROM KEY TO KEY. WITH TWO SIDE BY SIDE, SHIFT + LEFT OR RIGHT SWAPS THEM.',
+  floating: 'ARROWS MOVE. SHIFT + LEFT OR RIGHT NARROWS OR WIDENS. ENTER DOCKS IT AGAIN. TAB GOES ON TO ITS KEYS.',
   edge: 'LEFT OR RIGHT ARROW MAKES THE BAR NARROWER OR WIDER.',
+  slider: 'LEFT OR RIGHT CHANGES IT. UP OR DOWN GOES TO THE NEXT KEY.',
+  walk: 'ARROWS GO FROM KEY TO KEY. TAB LEAVES THE BAR.',
 } as const;
+
+/** Which words go with what has the keyboard in a bar. */
+function hintFor(target: HTMLElement): 'grip' | 'edge' | 'slider' | 'walk' {
+  if (target.closest('[data-bar-resize]') !== null) return 'edge';
+  if (target.closest('[data-bar-grip]') !== null) return 'grip';
+  return target.matches('input[type="range"]') ? 'slider' : 'walk';
+}
 
 /** Whether the foot has stood once already: a bar that mounts after that slides in; the ones there at the start just stand. */
 let footSettled = false;
@@ -167,9 +179,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const isDocked = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'docked';
   const isFloating = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'floating';
   const dockedBoth = isDocked('personal') && isDocked('room');
-  /** The floating bar last touched stands on top, its whole key row in view; and the bar whose name strip or edge has the keyboard, for the words on screen. */
+  /** The floating bar last touched stands on top, its whole key row in view; and the bar that has the keyboard, for the words on screen. */
   const [touched, setTouched] = useState<BarName | null>(null);
-  const [hint, setHint] = useState<{ name: BarName; edge: boolean } | null>(null);
+  const [hint, setHint] = useState<{ name: BarName; of: ReturnType<typeof hintFor> } | null>(null);
   // What is in use, as the carry's handlers (made once) need to read it.
   const inUse = useRef({ personal: false, room: false });
   useLayoutEffect(() => {
@@ -642,6 +654,34 @@ export default function BarsFoot({ personal, room }: Props) {
     };
   }, [any]);
 
+  // Which bar has the keyboard, for the words for its keys and for which floating bar is in front. The foot's own DOM listeners, not
+  // React's onFocus: the room draws its keys into its bar from outside (a portal), and React would not say when one of them has it.
+  useEffect(() => {
+    const element = foot.current;
+    if (element === null) return;
+    const came = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
+      if (slotName !== 'personal' && slotName !== 'room') return;
+      setTouched(slotName);
+      // The words for the keys are for the keyboard: a press with the mouse leaves the focus on the name, and the words would stand over the corner
+      // (CYCLICAL OMEGA's readout, the docked windows) for nothing. `:focus-visible` is the browser's own word for "the keyboard is here".
+      const words = () => {
+        if (document.activeElement === target && target.matches(':focus-visible')) setHint({ name: slotName, of: hintFor(target) });
+      };
+      // An arrow pressed after a click walks on before the browser has said that the keyboard is here: asked again a frame later.
+      if (target.matches(':focus-visible')) words();
+      else requestAnimationFrame(words);
+    };
+    const went = () => setHint(null);
+    element.addEventListener('focusin', came);
+    element.addEventListener('focusout', went);
+    return () => {
+      element.removeEventListener('focusin', came);
+      element.removeEventListener('focusout', went);
+    };
+  }, [any]);
+
   // A resize handle's arrow keys: one step per press.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const keyed = event.target as HTMLElement;
@@ -649,7 +689,8 @@ export default function BarsFoot({ personal, room }: Props) {
     // A key pressed on a name or an edge whose focus the mouse gave: the keyboard is using it now, so the words for the keys come.
     if ((keyedSlot === 'personal' || keyedSlot === 'room') && !event.altKey && !event.ctrlKey && !event.metaKey && event.key !== 'Tab' && event.key !== 'Shift') {
       const edgeKeyed = keyed.closest('[data-bar-resize]') !== null;
-      if (edgeKeyed || keyed.closest('[data-bar-grip]') !== null) setHint((was) => (was !== null && was.name === keyedSlot && was.edge === edgeKeyed ? was : { name: keyedSlot, edge: edgeKeyed }));
+      const of = hintFor(keyed);
+      if (edgeKeyed || of === 'grip') setHint((was) => (was !== null && was.name === keyedSlot && was.of === of ? was : { name: keyedSlot, of }));
     }
     const handle = keyed.closest<HTMLElement>('[data-bar-resize]');
     if (handle === null) return;
@@ -688,21 +729,8 @@ export default function BarsFoot({ personal, room }: Props) {
         // The columns finished moving: a bar carried over the foot is placed again against where they ended up.
         if (event.propertyName === 'grid-template-columns') place();
       }}
-      onFocus={(event) => {
-        const target = event.target as HTMLElement;
-        const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
-        if (slotName !== 'personal' && slotName !== 'room') return;
-        setTouched(slotName);
-        // The words for the keys are for the keyboard: a press with the mouse leaves the focus on the name, and the words would stand over the corner
-        // (CYCLICAL OMEGA's readout, the docked windows) for nothing. `:focus-visible` is the browser's own word for "the keyboard is here".
-        if (!target.matches(':focus-visible')) return;
-        if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, edge: true });
-        else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, edge: false });
-      }}
-      onBlur={() => {
-        setHint(null);
-        lifted.clear();
-      }}
+      // React's own, which says nothing about a key taken off the page while the bar is redrawn (a lone bar, lifted, stays one ESC puts back).
+      onBlur={() => lifted.clear()}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
       // A fixed foot is a stacking layer of its own, so a floating bar inside it is only as high as the foot: with one floating the foot
       // stands over the docked windows (which reach 98), as the floating video does; docked, the foot stays where it always was.
@@ -733,11 +761,11 @@ export default function BarsFoot({ personal, room }: Props) {
               </div>
             ) : null}
             {body === null ? null : (
-              <SlotBody half={half} style={bodyStyle(name)} lift={hint?.name === name && !isFloating(name)}>
+              <SlotBody name={name} half={half} floating={isFloating(name)} style={bodyStyle(name)} lift={hint?.name === name && !isFloating(name)}>
                 {body}
                 {hint?.name === name ? (
                   <span role="note" data-bar-key-hint className="bars-key-hint">
-                    {hint.edge ? KEY_HINT.edge : isFloating(name) ? KEY_HINT.floating : KEY_HINT.docked}
+                    {hint.of === 'grip' ? (isFloating(name) ? KEY_HINT.floating : KEY_HINT.docked) : KEY_HINT[hint.of]}
                   </span>
                 ) : null}
                 {isFloating(name)
@@ -772,10 +800,12 @@ export default function BarsFoot({ personal, room }: Props) {
 }
 
 /** A bar that arrives after the foot is settled slides in from its own edge. */
-function SlotBody({ half, style, lift, children }: { half: 0 | 1; style?: React.CSSProperties; /** A docked bar showing its key words stands as the place they are drawn from. */ lift: boolean; children: ReactNode }) {
+function SlotBody({ name, half, floating, style, lift, children }: { name: BarName; half: 0 | 1; floating: boolean; style?: React.CSSProperties; /** A docked bar showing its key words stands as the place they are drawn from. */ lift: boolean; children: ReactNode }) {
   const [slides, setSlides] = useState(() => footSettled);
+  const body = useRef<HTMLDivElement>(null);
+  useBarRoving(body, name, floating);
   return (
-    <div onAnimationEnd={() => setSlides(false)} className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={lift && style === undefined ? { position: 'relative' } : style} data-bar-body>
+    <div ref={body} onAnimationEnd={() => setSlides(false)} className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={lift && style === undefined ? { position: 'relative' } : style} data-bar-body>
       {children}
     </div>
   );

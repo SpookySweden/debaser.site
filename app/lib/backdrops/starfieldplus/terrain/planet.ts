@@ -23,7 +23,7 @@
  */
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
-import { R8, REUSE, finishOver, scaleEight } from './finish';
+import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -85,6 +85,8 @@ export type World = {
   seaScale: number;
   /** Made with round eight's switch on (finish.ts): its tiles and frames are drawn that way. */
   eight: boolean;
+  /** Made with TERRAIN READABLE's switch on (finish.ts READ; read.ts): its kinds' edges are drawn clean, its frames that way. */
+  read: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -265,6 +267,7 @@ export function* worldSteps(
     landScale: 1,
     seaScale: 1,
     eight: R8.on,
+    read: R8.on && READ.on,
   };
   yield;
   yield* bakeLevels(world);

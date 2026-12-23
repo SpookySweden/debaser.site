@@ -50,13 +50,19 @@ const FAST_FOR = 8;
 /** Frames further apart than this (seconds of the clock) are not one picture going on. */
 const REST_GAP = 0.1;
 
+/** Whether a view's ground is drawn by two suns: a second one with next to no light yet is none. */
+export const twoLit = (second: GlobeView['second']): boolean => second !== undefined && second.lit2 > 0.002;
+
 /** How far apart two views put the same ground on the screen, in cells, about (the sun's and the land's own turning left out). */
 export function apart(a: GlobeView, b: GlobeView): number {
   const p = a.camera;
   const q = b.camera;
   if ((p === undefined) !== (q === undefined) || (a.weather === null) !== (b.weather === null) || a.manmade !== b.manmade || a.fog !== b.fog || a.fovHalf !== b.fovHalf) return Infinity;
   const sun = Math.abs(a.lx - b.lx) + Math.abs(a.ly - b.ly) + Math.abs(a.lz - b.lz) + (p === undefined ? 0 : Math.abs(Math.sin((a.spin - b.spin) / 2)));
-  if (sun > 0.06) return Infinity;
+  const [s, t] = [a.second, b.second];
+  const other = s === undefined || t === undefined ? (s === t ? 0 : Infinity) : Math.abs(s.x - t.x) + Math.abs(s.y - t.y) + Math.abs(s.z - t.z) + Math.abs(s.lit1 - t.lit1) + Math.abs(s.lit2 - t.lit2);
+  // (Its light coming or going: samples taken by one sun have nothing of a second's in them.)
+  if (sun > 0.06 || other > 0.06 || twoLit(s) !== twoLit(t)) return Infinity;
   const disc = Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) + Math.abs(a.r - b.r);
   if (p === undefined || q === undefined) return disc + (a.away === b.away ? 0 : Math.abs(1 / a.away - 1 / b.away) * a.r) + Math.abs(a.tilt - b.tilt) * a.r;
   const focal = a.r / Math.tan(a.fovHalf ?? 0.5);

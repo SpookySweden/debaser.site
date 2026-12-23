@@ -22,6 +22,7 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
   const own = world.systems !== undefined;
   if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
+  const now = world.now ?? 0;
   const random = seeded(77);
   const stars = new Float32Array(MOST_STARS * 3);
   const starTone = new Float32Array(MOST_STARS);
@@ -42,8 +43,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     systems: own ? world.systems! : theUniverse(),
     holes,
     camera: newCamera(),
-    t: 0,
-    simT: 0,
+    t: now,
+    simT: now,
     hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0, air: 0, space: { wash: 0, hiss: 0, shimmer: 0 }, spaceAt: null },
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     span,
@@ -95,9 +96,10 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     sb: newSandbox(span),
     clock: 0,
     ease: 1,
-    heldT: 0,
-    heldClock: 0,
-    heldAir: 0,
+    // (What keeps its own pace, the twinkle and the like, still begins at nought.)
+    heldT: 0 - now,
+    heldClock: 0 - now,
+    heldAir: 0 - now,
     weather: makeWeather(),
     storms: makeStorms(),
     wheelOut: -1,

@@ -353,7 +353,7 @@ const shadeOf = new Int32Array(shades.length);
 let tiles = 0;
 
 /** One tile of the sky with a sun's halo in it: its brightness cell by cell, so the halo's steps are round; its colour one for the tile. */
-function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: number, grid: (typeof grids)[number], gr: number, gg: number, gb: number, share: number, lifts: boolean): void {
+function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: number, grid: (typeof grids)[number], gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number): void {
   const a = cornerAt(grid, tx, ty);
   const b = cornerAt(grid, tx + 1, ty);
   const c = cornerAt(grid, tx, ty + 1);
@@ -408,6 +408,13 @@ function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: num
       }
       const shade = shades[on];
       if (was === 0) pixels[row + x] = shade;
+      else if (night > 0) {
+        // (NEBULAE: a sun in a cloud lights the cloud before it, as `bloomRow` has it: brighter of the two only, its halo cut a dark disc out of the cloud.)
+        const k = on * STEP * 255;
+        const by = 1 - night;
+        const lit = (add: number, own: number, over: number): number => Math.min(255, own + add * k * night + Math.max(0, over - own) * by);
+        pixels[row + x] = (black | (lit(blue, (was >>> 16) & 255, (shade >>> 16) & 255) << 16) | (lit(green, (was >>> 8) & 255, (shade >>> 8) & 255) << 8) | lit(red, was & 255, shade & 255)) >>> 0;
+      }
       else pixels[row + x] = (black | (Math.max((shade >>> 16) & 255, (was >>> 16) & 255) << 16) | (Math.max((shade >>> 8) & 255, (was >>> 8) & 255) << 8) | Math.max(shade & 255, was & 255)) >>> 0;
     }
   }
@@ -469,7 +476,7 @@ function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across:
       // (A tile a planet or a sun is drawn all over has nothing to light.)
       if (covered(pixels, w, tx * 4, ty * 4, Math.min(w, tx * 4 + 4), yEnd)) continue;
       if (near > 0) {
-        haloTile(pixels, w, h, tx, ty, grids[0], gr, gg, gb, share, lifts);
+        haloTile(pixels, w, h, tx, ty, grids[0], gr, gg, gb, share, lifts, night);
         continue;
       }
       // Many suns together never wash out: the sum is held under a sun's own light.

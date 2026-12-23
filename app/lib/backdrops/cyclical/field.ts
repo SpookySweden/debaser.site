@@ -1,5 +1,5 @@
 import { seeded } from '../starfieldplus/universe';
-import { armAngle, armsOf, BAR, LY_PER_UNIT, RADIUS, spurAngle, type Arms, type Kind } from './layout';
+import { armAngle, armsOf, BAR, LY_PER_UNIT, RADIUS, type Arms, type Kind } from './layout';
 import type { Stage } from './phase-layer';
 
 /**
@@ -25,15 +25,20 @@ import type { Stage } from './phase-layer';
 /** One read: four numbers 0 to 1, and the arm's bump (0 between arms, 1 on an arm's line; always 0 for a dwarf or a giant). */
 export type FieldAt = { stars: number; gas: number; dust: number; young: number; arm: number };
 
+/** What of a read is wanted: `gas` alone, or what the `sky`'s stars ask (stars, gas, young). The rest of `out` is then left as it was. None given: all of it. */
+export type FieldAsked = 'gas' | 'sky';
+
 /** A galaxy's field. `radius` and `kind` as given; `at` writes into `out` when one is handed in (no garbage in a hot loop). */
 export type Field = {
   kind: Kind;
   seed: number;
   radius: number;
   stage: Stage;
-  at: (x: number, y: number, z: number, out?: FieldAt) => FieldAt;
+  at: (x: number, y: number, z: number, out?: FieldAt, only?: FieldAsked) => FieldAt;
   /** Arm `arm`'s lump 0.15 to 1 at radius `r` (a spiral's: where along the arm the gas is rich or poor; 1 for a dwarf or a giant, which have none). */
   lump: (arm: number, r: number) => number;
+  /** No place in it has more gas than this. */
+  gasMost: number;
 };
 
 /** The numbers the map is built from. Widths are shares of the radius, lengths in units. */
@@ -127,6 +132,10 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 const wrap = (d: number): number => d - TAU * Math.round(d / TAU);
+/** A bump this far down (a power of e, times 1 at the most) is under half the last place of the least it is ever added to (0.00055). */
+const NOTHING = -46;
+/** Counted for the check (`Temp/check-omega-flight.cjs`): how often any field was read. */
+export const FIELD_READS = { is: 0 };
 
 /** One arm (or spur) as the map reads it. */
 type Line = {
@@ -140,6 +149,11 @@ type Line = {
   bright: number;
   /** The along-the-arm lumps: seeded smooth numbers 0 to 1, one at each stretch. */
   lumps: Float32Array;
+  /** Its angle (`armAngle`, `spurAngle`), the parts that are the same everywhere: where it starts, how fast it winds, how it wanders; a spur's root. */
+  start: number;
+  winds: number;
+  wander: number;
+  root: number;
 };
 
 /** The lumps of one arm: seeded, one at each knot, read smoothly between. */
@@ -178,9 +192,10 @@ function raggedOf(seed: number, radius: number): (x: number, z: number) => numbe
   const p = [0, 1, 2, 3].map(() => (0.6 + random()) * wave);
   const turn = [0, 1, 2, 3].map(() => random() * TAU);
   const angle = [random() * TAU, random() * TAU];
+  const [c0, s0, c1, s1] = [Math.cos(angle[0]), Math.sin(angle[0]), Math.cos(angle[1]), Math.sin(angle[1])];
   return (x, z) => {
-    const a = Math.sin(p[0] * (x * Math.cos(angle[0]) + z * Math.sin(angle[0])) + turn[0]) * Math.sin(p[1] * (z * Math.cos(angle[0]) - x * Math.sin(angle[0])) + turn[1]);
-    const b = Math.sin(p[2] * (x * Math.cos(angle[1]) + z * Math.sin(angle[1])) + turn[2]) * Math.sin(p[3] * (z * Math.cos(angle[1]) - x * Math.sin(angle[1])) + turn[3]);
+    const a = Math.sin(p[0] * (x * c0 + z * s0) + turn[0]) * Math.sin(p[1] * (z * c0 - x * s0) + turn[1]);
+    const b = Math.sin(p[2] * (x * c1 + z * s1) + turn[2]) * Math.sin(p[3] * (z * c1 - x * s1) + turn[3]);
     return FIELD.lumpLeast + (1 - FIELD.lumpLeast) * smooth(-0.5, 0.3, (a + b) * 0.5);
   };
 }
@@ -211,12 +226,12 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
       const look = arms.each[k];
       const pitch = ((look?.pitch ?? arms.pitch) * Math.PI) / 180;
       const from = (arms.bar > 0 ? arms.bar * RADIUS.spiral : 400) * g;
-      lines.push({ arm: k, spur: -1, tan: Math.tan(pitch), sin: Math.sin(pitch), from, to: (look?.reach ?? 1) * R, bright: look?.bright ?? 1, lumps: lumpsFor(seed, k, sections) });
+      lines.push({ arm: k, spur: -1, tan: Math.tan(pitch), sin: Math.sin(pitch), from, to: (look?.reach ?? 1) * R, bright: look?.bright ?? 1, lumps: lumpsFor(seed, k, sections), start: arms.turn + (k * Math.PI * 2) / arms.arms, winds: Math.tan(((look === undefined ? arms.pitch : look.pitch) * Math.PI) / 180), wander: look?.wander ?? 0, root: 0 });
     }
     arms.spurs.forEach((s, n) => {
       const pitch = (s.pitch * Math.PI) / 180;
       const parent = lines[s.arm];
-      lines.push({ arm: s.arm, spur: n, tan: Math.tan(pitch), sin: Math.sin(pitch), from: s.from * g, to: (s.from + s.length) * g, bright: 0.6 * (parent?.bright ?? 1), lumps: parent?.lumps ?? lumpsFor(seed, s.arm, sections) });
+      lines.push({ arm: s.arm, spur: n, tan: Math.tan(pitch), sin: Math.sin(pitch), from: s.from * g, to: (s.from + s.length) * g, bright: 0.6 * (parent?.bright ?? 1), lumps: parent?.lumps ?? lumpsFor(seed, s.arm, sections), start: armAngle(arms, s.arm, s.from * g, g), winds: Math.tan((s.pitch * Math.PI) / 180), wander: 0, root: s.from * g });
     });
   }
   const ragged = kind === 'spiral' ? null : raggedOf(seed, R);
@@ -235,8 +250,15 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
     return Math.exp(-across * across - end * end) * (0.35 + 0.65 * smooth(-1, 1, tc));
   };
 
-  const at = (x: number, y: number, z: number, out?: FieldAt): FieldAt => {
+  // (Where every arm is measured from: `armAngle`'s own.)
+  const armFrom = arms.bar > 0 ? arms.bar * RADIUS.spiral * g : 400 * g;
+  const [wide2, narrow2, lump2] = [wideW * wideW, narrowW * narrowW, lumpW * lumpW];
+  const [dustOff, youngOff] = [FIELD.dustShift * R, FIELD.youngShift * R];
+
+  const at = (x: number, y: number, z: number, out?: FieldAt, only?: FieldAsked): FieldAt => {
     const o = out ?? { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+    FIELD_READS.is += 1;
+    const [starry, dusty] = [only !== 'gas', only === undefined];
     const r = Math.hypot(x, z);
     const ay = Math.abs(y);
     const vertical = Math.exp(-ay / FIELD.gasHeight);
@@ -260,48 +282,71 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
       // The lump here is the arms' lumps blended by how near each arm is (smooth between two arms); far from every arm, a middling 0.55.
       let wLump = 0.55e-3;
       let wSum = 1e-3;
+      let logged = false;
+      let log = 0;
       for (let n = 0; n < lines.length; n += 1) {
         const l = lines[n];
         if (r < l.from * 0.85 || r > l.to + 0.1 * R) continue;
         // The arm's own brightness thins its stars as `layout.ts` does; its gas only a little (a dim arm's gas is still an arm's, 4 times the gap's).
         const alive = smooth(0.85 * l.from, 1.15 * l.from, r) * (1 - smooth(l.to, l.to + 0.1 * R, r));
-        const a = l.spur < 0 ? armAngle(arms, l.arm, r, g) : spurAngle(arms, arms.spurs[l.spur], Math.max(r, l.from), g);
+        if (alive === 0) continue;
+        // (`armAngle` and `spurAngle`, with what is the same everywhere worked out once, and every arm's one logarithm.)
+        let a: number;
+        if (l.spur < 0) {
+          if (!logged) [logged, log] = [true, Math.log(r / armFrom)];
+          a = l.start + log / l.winds + l.wander * Math.sin(2.6 * log);
+        } else a = l.start + Math.log(Math.max(r, l.from) / l.root) / l.winds;
         const d = wrap(th - a);
         // How far to the side of the arm this point is: a turn of the angle at this radius times the sine of the arm's pitch.
         const side = r * l.sin * d;
-        const bump = (shift: number, w: number, strength: number): number => {
-          const e = side - shift;
-          return alive * strength * Math.exp(-(e * e) / (w * w));
-        };
-        const gasPower = 0.6 + 0.4 * l.bright;
-        const w0 = bump(0, wideW, l.bright);
-        if (w0 > wide) wide = w0;
-        const g0 = bump(0, narrowW, gasPower);
-        if (g0 > nGas) nGas = g0;
-        const d0 = bump(FIELD.dustShift * R, narrowW, gasPower);
-        if (d0 > nDust) nDust = d0;
-        const y0 = bump(FIELD.youngShift * R, narrowW, gasPower);
-        if (y0 > nYoung) nYoung = y0;
-        const weight = alive * Math.exp(-(side * side) / (lumpW * lumpW)) ;
+        const gas = alive * (0.6 + 0.4 * l.bright);
+        const side2 = -(side * side);
+        if (starry) {
+          const w0 = alive * l.bright * Math.exp(side2 / wide2);
+          if (w0 > wide) wide = w0;
+        }
+        // (Under `NOTHING` a bump is lost in the last place of what it is added to: not worked out.)
+        if (side2 / narrow2 > NOTHING) {
+          const g0 = gas * Math.exp(side2 / narrow2);
+          if (g0 > nGas) nGas = g0;
+        }
+        if (dusty) {
+          const e = side - dustOff;
+          const d0 = gas * Math.exp(-(e * e) / narrow2);
+          if (d0 > nDust) nDust = d0;
+        }
+        if (starry) {
+          const e = -((side - youngOff) * (side - youngOff)) / narrow2;
+          if (e > NOTHING) {
+            const y0 = gas * Math.exp(e);
+            if (y0 > nYoung) nYoung = y0;
+          }
+        }
+        if (side2 / lump2 <= NOTHING) continue;
+        const weight = alive * Math.exp(side2 / lump2);
         wLump += weight * lumpAt(l.lumps, (Math.max(0, r - l.from) / l.sin) / (FIELD.lumpLength * R));
         wSum += weight;
       }
       lump = wLump / wSum;
       armBump = wide;
-      const disc = Math.exp(-r / (FIELD.starsScale * R));
-      stars = bulge + disc * (1 - FIELD.starsLift + FIELD.starsLift * wide);
-      sky = Math.exp(-ay / FIELD.starsHeight);
+      if (starry) {
+        const disc = Math.exp(-r / (FIELD.starsScale * R));
+        stars = bulge + disc * (1 - FIELD.starsLift + FIELD.starsLift * wide);
+        sky = Math.exp(-ay / FIELD.starsHeight);
+      }
     } else if (kind === 'giant') {
-      stars = Math.exp(-Math.hypot(x, y, z) / (FIELD.giantScale * R));
+      if (starry) stars = Math.exp(-Math.hypot(x, y, z) / (FIELD.giantScale * R));
       lump = (ragged as (x: number, z: number) => number)(x, z);
       nGas = 0.3;
       nDust = 0.3;
       nYoung = 0.3;
       bulge = Math.exp(-(x * x + z * z + 4 * y * y) / (bulgeW * bulgeW));
     } else {
-      const along = smearAt(x, z, FIELD.dwarfStars);
-      stars = FIELD.dwarfShare * along;
-      sky = Math.exp(-ay / 180);
+      if (starry) {
+        const along = smearAt(x, z, FIELD.dwarfStars);
+        stars = FIELD.dwarfShare * along;
+        sky = Math.exp(-ay / 180);
+      }
       lump = (ragged as (x: number, z: number) => number)(x, z);
       const body = smearAt(x, z, FIELD.dwarfGas);
       nGas = body;
@@ -315,11 +360,13 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
     const body = sheet * centre * lump;
     const flat = kind === 'dwarf' ? 0 : FIELD.flat;
     const arm = (n: number): number => (kind === 'dwarf' ? n : flat + (1 - flat) * n);
+    o.gas = clamp01(body * arm(nGas) * stageGas);
+    if (!starry) return o;
     const edge = 1 - smooth(FIELD.starsEdge * R, FIELD.starsOut * R, kind === 'giant' ? Math.hypot(x, y, z) : r);
     o.stars = clamp01(stars * sky * edge);
-    o.gas = clamp01(body * arm(nGas) * stageGas);
-    o.dust = clamp01(body * arm(nDust) * Math.max(stageGas, DUST_KEEPS));
     o.young = clamp01(body * arm(nYoung) * stageYoung);
+    if (!dusty) return o;
+    o.dust = clamp01(body * arm(nDust) * Math.max(stageGas, DUST_KEEPS));
     o.arm = clamp01(armBump);
     return o;
   };
@@ -329,7 +376,9 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
     return l === undefined || l.spur >= 0 ? 1 : lumpAt(l.lumps, Math.max(0, r - l.from) / l.sin / (FIELD.lumpLength * R));
   };
 
-  return { kind, seed, radius, stage, at, lump };
+  // (A giant's gas has no arms: `at`'s 0.3 of the way from the gaps' to an arm's.)
+  const gasMost = clamp01(gasKind * stageGas * (kind === 'giant' ? FIELD.flat + (1 - FIELD.flat) * 0.3 : 1) * 1.0001);
+  return { kind, seed, radius, stage, at, lump, gasMost };
 }
 
 /** A field per galaxy, kept (building one is the lumps' tables and a few arrays: cheap, but not for every sun of a loop). */
