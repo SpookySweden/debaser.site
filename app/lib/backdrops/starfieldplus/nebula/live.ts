@@ -791,15 +791,3 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
 }
 /** Till when the helper rests. */
 let restTill = 0;
-
-/**
- * How much of a cloud is up on the screen, 0 to 1 (0: not made yet, too small, or out of sight): what draws in its place meanwhile (a dead sun's shell, `../draw-ends.ts`) goes by that.
- * Its cells are the round picture's or its own (`leftBy`): the round one's are up, and its own are as far as that has risen.
- */
-export function nebulaUp(sky: object, name: string): number {
-  const c = held !== null && held.sky === sky ? held.clouds.get(name) : undefined;
-  if (held === null || c === undefined) return 0;
-  const [least, end] = leftBy(held.round, name);
-  const left = (end - least) / 256;
-  return 1 - left + left * (c.view.shown === null ? 0 : c.view.risen);
-}
