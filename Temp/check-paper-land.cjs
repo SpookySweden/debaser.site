@@ -3,8 +3,8 @@
 // Temp/terrain-readable/lib.cjs and flicker.cjs, and Temp/paper-land/crumbs.cjs.
 //   AIMED   every plant's text is still in its file
 //   OFF     the switch off, the ground is the readable one's, to the bit: as it is without paper.ts at all
-//   STEADY  dragged slowly at four heights over four worlds at most 5% of the ground changes from one picture to the next; standing still nothing does
-//   DOWN    coming down (in 4 seconds: three times as fast as the films) no picture changes more than 45% of the ground, and the whole way 10% on the middle
+//   STEADY  dragged slowly at four heights over four worlds at most 3% of the ground changes from one picture to the next; standing still nothing does
+//   DOWN    coming down (in 4 seconds: three times as fast as the films) no picture changes more than 30% of the ground, and the middling one no more than 8.5%
 //   EDGES   coming down as fast as the films, no edge jumps: of an edge's cells, 97% had an edge within a cell of the same place on the land in the picture before
 //   SPLIT   the step halves without a break: at a whole step the thinner sheets' edges are the thicker ones', and a new edge starts from the old one
 //   CRUMBS  nothing is drawn that is smaller than a hand can point at: under 1% of an edge's cells lie in a piece of fewer than six
@@ -24,17 +24,17 @@ const { crumbs, thin } = require('./paper-land/crumbs.cjs');
 const P = 'paper.ts';
 const PLANTS = [
   { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? PAPER_TALL : 1)', '(read ? PAPER_TALL : 1)']] },
-  { n: 2, red: 'STEADY', what: "the ground's height is read off the samples' nearest place, not smoothly", at: [[P, 'return between(H, j * PLACES + i, u - i, w - j);', 'return H[(Math.round(w / 3) * 3 > SIDE ? SIDE : Math.round(w / 3) * 3) * PLACES + (Math.round(u / 3) * 3 > SIDE ? SIDE : Math.round(u / 3) * 3)];']] },
+  { n: 2, red: 'STEADY', what: "a pattern of the picture's own samples in the ground's height", at: [[P, 'sHigh[s] = high + LIFT;', 'sHigh[s] = high + LIFT + ((gi & 2) - 1) * 0.02;']] },
   { n: 3, red: 'EDGES', what: 'a new edge is there all at once', at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;']] },
   { n: 4, red: 'SPLIT', what: 'the thinner step is a third of the thicker one, not half', at: [[P, '2 ** (n - 20)', '3 ** (n - 20)']] },
-  { n: 5, red: 'CRUMBS', what: 'the land is cut as rough as its tiles have it', at: [['paper-sheet.ts', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3 + (((x * 7919 + y * 104729) % 13) - 6) * 0.004;']] },
+  { n: 5, red: 'CRUMBS', what: 'the land is cut as rough as its tiles have it', at: [['paper-sheet.ts', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3 + (((x * 7919 + y * 104729) % 13) - 6) * 0.012;']] },
   { n: 6, red: 'THIN', what: 'an edge one cell wide', at: [[P, 'const WIDE = 2;', 'const WIDE = 1;'], [P, 'const WIDE_HEAVY = 3;', 'const WIDE_HEAVY = 1;'], [P, 'const WALL_MOST = 7;', 'const WALL_MOST = 1;']] },
   { n: 7, red: 'SHADE', what: 'shadows go on after sunset', at: [['paper-shadow.ts', '(mu <= 0.005 ? 0 : mu >= 0.07 ? 1 : (mu - 0.005) / 0.065)', '(mu <= -9 ? 0 : 1)'], [P, 'const lit = sMu[s] > 0;', 'const lit = sMu[s] > -0.5;'], ['paper-shadow.ts', 'if (mu < -0.02) {', 'if (mu < -9) {']] },
   { n: 8, red: 'SHADE', what: 'the shade is as long at noon as at evening', at: [['paper-shadow.ts', 'const m = mu < LOWEST ? LOWEST : mu;', 'const m = 0.3;']] },
   { n: 9, red: 'STAYS', what: "the shadows go by the camera's height", at: [['paper-shadow.ts', 'const fall = fallOf(mu);\n      const fp', 'const fall = fallOf(mu) * (1 + ((frame * 7) % 5) * 0.2);\n      const fp']] },
   { n: 10, red: 'SEA', what: 'the deep sea as light as the shallows', at: [[P, 'const SEA_TONES = [1.14, 1.06, 0.95, 0.83, 0.72];', 'const SEA_TONES = [1, 1, 1, 1, 1];']] },
   { n: 11, red: 'SEAM', what: 'ground is asked for only when it is seen', at: [[P, 'const AHEAD = [5, 12];', 'const AHEAD: number[] = [];']] },
-  { n: 12, red: 'DOWN', what: "the step goes by the camera alone, and its sheets come all at once", at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;'], [P, 'const step = riseAbout(t, sA[s], sB[s], own) * long * SHEET_CELLS;', 'const step = v.high * 0.05;']] },
+  { n: 12, red: 'DOWN', what: 'the step trembles from one picture to the next', at: [[P, '0.5 * Math.log2(least2 + step * step));', '0.5 * Math.log2(least2 + step * step) + (v.frame & 1) * 0.4);']] },
 ];
 const PLANT = Number(process.env.PAPER_PLANT ?? 0);
 const WORLDS = [['temperate', 0], ['ice', 1], ['desert', 0], ['airless', 0]];
@@ -61,17 +61,17 @@ const CLAIMS = {
       if (m.change > worst) { worst = m.change; at = `${kind} ${away}`; }
     }
     const still = measure(L, { kind: 'temperate', nth: 0, path: 'still', away: 1.05, frames: 4, skip: 10, clouds: false }).change;
-    return [worst <= 5 && still === 0, `a slow drag changes at most ${worst}% of the ground a picture (${at}; 5 at most), standing still ${still}%`];
+    return [worst <= 3 && still === 0, `a slow drag changes at most ${worst}% of the ground a picture (${at}; 3 at most), standing still ${still}%`];
   },
   DOWN(L) {
     let ok = true;
     const said = [];
     for (const [kind, nth] of WORLDS.slice(0, 3)) {
       const m = measure(L, { kind, nth, path: 'down', away: 1.006, frames: 240, every: 1, clouds: false });
-      if (!(m.worst <= 45 && m.change <= 10)) ok = false;
+      if (!(m.worst <= 30 && m.change <= 8.5)) ok = false;
       said.push(`${kind} ${m.change}%, worst ${m.worst}%`);
     }
-    return [ok, `coming down in 4 seconds, the ground that changes a picture: ${said.join('; ')} (10 and 45 at most)`];
+    return [ok, `coming down in 4 seconds, the ground that changes a picture: ${said.join('; ')} (8.5 and 30 at most)`];
   },
   EDGES(L) {
     let all = 0;

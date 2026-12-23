@@ -354,8 +354,15 @@ function samplesOf(v: PaperView): void {
       const flat = Math.sqrt(Math.max(0.0004, 1 - mu * mu));
       let q = sheet;
       for (let c = 0; c < coarse && q.parent !== null; c += 1) q = q.parent;
-      const on = (q.side / SIDE) * 3;
-      faceOf(sQx[s] + ((v.Px - mu * sQx[s]) / flat) * on, sQy[s] + ((v.Py - mu * sQy[s]) / flat) * on, sQz[s] + ((v.Pz - mu * sQz[s]) / flat) * on);
+      let on = (q.side / SIDE) * 3;
+      const tx = (v.Px - mu * sQx[s]) / flat, ty = (v.Py - mu * sQy[s]) / flat, tz = (v.Pz - mu * sQz[s]) / flat;
+      faceOf(sQx[s] + tx * on, sQy[s] + ty * on, sQz[s] + tz * on);
+      if (FA[0] !== q.face) {
+        // (Past the edge of the cube's face: a little way back from the sun, then.)
+        on = -on;
+        faceOf(sQx[s] + tx * on, sQy[s] + ty * on, sQz[s] + tz * on);
+      }
+      sLean[s] = 0;
       if (FA[0] === q.face) {
         const a = FA[1];
         const b = FA[2];
@@ -363,7 +370,7 @@ function samplesOf(v: PaperView): void {
         while (q.parent !== null && !holds(q, a, b)) q = q.parent;
         const H = sheetOf(v.wt, q, FAMILY, v.frame, v.clock).height;
         sLean[s] = (readSheet(H, q, a, b) - readSheet(H, q, sA[s], sB[s])) / (on * fallOf(mu));
-      } else sLean[s] = gi > 0 ? sLean[s - 1] : 0;
+      }
       sHigh[s] = high + LIFT;
       sKind[s] = oneAt(v, sheet, s);
       sCast[s] = cast;

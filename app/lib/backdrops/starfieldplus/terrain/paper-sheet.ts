@@ -38,6 +38,7 @@ const WEIGHTS = Float64Array.from({ length: FINE * 4 }, (_, n) => {
 const P = new Float64Array(3);
 const heights = new Float64Array(PAD * PAD);
 const kinds = new Uint8Array(PAD * PAD);
+const lone = new Uint8Array(PAD * PAD);
 const between = new Float64Array(PLACES * PAD);
 const votes = new Float64Array(256);
 
@@ -81,6 +82,14 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       kinds[n] = family[q.biome[k + (x > 0.5 ? 1 : 0) + (y > 0.5 ? TILE : 0)]];
     }
   }
+  // (One sample alone among others of another kind is a crumb, not a place: it takes its neighbours'.)
+  for (let j = 1; j <= TILE; j += 1) for (let i = 1; i <= TILE; i += 1) {
+    const n = j * PAD + i;
+    const own = kinds[n];
+    const [a, b, c, d] = [kinds[n - 1], kinds[n + 1], kinds[n - PAD], kinds[n + PAD]];
+    lone[n] = own !== a && own !== b && own !== c && own !== d ? (a === b || a === c || a === d ? a : b === c || b === d ? b : c) : own;
+  }
+  for (let j = 1; j <= TILE; j += 1) for (let i = 1; i <= TILE; i += 1) kinds[j * PAD + i] = lone[j * PAD + i];
   const height = was?.height ?? new Float32Array(PLACES * PLACES);
   const kind = was?.kind ?? new Uint8Array(PLACES * PLACES);
   // (A sheet of water lies level: its height is the water's, not the shore's with it. Along the rows first, then down.)
