@@ -31,6 +31,7 @@ import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
+import { burstInk, drawPairs, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideStep, rideTake } from './pair-map';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -1571,7 +1572,7 @@ export type Crowd = {
 export function newCrowd(): Crowd {
   return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint16Array(0), away: new Float32Array(0), zoom: new Float32Array(0), dot: new Int32Array(0), light: new Float32Array(0) };
 }
-function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number, zoom: number, dot = -1, light = -1): void {
+export function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number, zoom: number, dot = -1, light = -1): void {
   if (c.n === c.x.length) {
     const size = Math.max(1024, c.n * 2);
     const grow = <T extends Float32Array | Uint32Array | Uint16Array | Int32Array>(a: T): T => {
@@ -1641,9 +1642,10 @@ function shapeCells(r: number, trait: number, long: number): number {
 /**
  * The crowd drawn, the farthest first, each at its own zoom. Past `SMUDGE.cells` of shaped cells in all, the ones nearest the middle of the
  * screen are shaped and the rest drawn plain, at the size a smudge always had (`plain`). `crowd.shaped` is the cells shaped.
+ * `last`: these are the picture's galaxies, remembered for the next one's cap (a meeting's own two are not).
  * UV1a: with `ink` (an `InkSource`: the colours its galaxies are read from) a shaped galaxy is its stamp inside the same oval where `stampable` says so.
  */
-function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null): void {
+export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null, last = true): void {
   // (What of it is on the screen.)
   const cellsOf = (j: number): number => {
     const r = c.r[j] * longOf(c.zoom[j]) * SMUDGE.halo;
@@ -1702,7 +1704,7 @@ function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: Ink
     }
   }
   c.shaped = drawn;
-  if (ink !== null) STAMPED_LAST.set(pixels, new Set((c.stampedDots ?? []).slice(0, c.stamped)));
+  if (ink !== null && last) STAMPED_LAST.set(pixels, new Set((c.stampedDots ?? []).slice(0, c.stamped)));
 }
 
 const CORE = pixel(255, 255, 255);
@@ -1780,7 +1782,7 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
 }
 
 /** A shaped galaxy's bright core (two or three cells, two tones above what is behind it) and its heart: the last of `shapeAt`, and drawn over a stamp. */
-function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number): void {
+export function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number): void {
   const kind = trait & 3;
   if (kind === 0 || a < 2 || part < 0.5) return;
   // The core: two or three cells across, bright, and always two tones above what is behind it.
@@ -1813,19 +1815,19 @@ export function renderNeighbours(state: CyclicalState, pixels: Uint32Array, pale
   if (scaleAt(state.rails.f) < 1) return;
   colours(state, palette, env.ground ?? 0, cam.z);
   setSparkle(state, env, CYCLICAL_CLOCK.now());
-  drawMatter(state, pixels, env.w, env.h, viewAt(env.w, env.h, cam, spreadOf(state)), null, skip, cam.z);
+  drawMatter(state, pixels, env.w, env.h, viewAt(env.w, env.h, cam, spreadOf(state)), null, skip, cam.z, env.still === true);
 }
 
 /**
  * The matter: colour by what it has left, brightness by how hard it burns now (and how hard you stirred it, POINTER's
  * FRICTION). Zoomed in to the KNOT rung each dot is a small smudge of light, a galaxy seen from afar.
  */
-function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, heat: Float32Array | null, skip = -1, seen = view.z): void {
+function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, heat: Float32Array | null, skip = -1, seen = view.z, still = false): void {
   const { s, ox, oy, ws, hs, free } = view;
   const { rails, cycle } = state;
   const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
   if (openAt(deep.height) > 0) {
-    drawDeep(state, pixels, deep, heat, skip);
+    drawDeep(state, pixels, deep, heat, skip, still);
     return;
   }
   const smudge = view.z >= ZOOM.smudgeFrom ? ZOOM.smudge * view.z : 0;
@@ -1838,10 +1840,17 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   crowd.moving = pannedFast(pixels, false, s, ox, oy, 1);
   const edge = free ? 0 : -1;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
+  const pairs = pairsAt(state);
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1 || i === skip) continue;
     let fx = rails.matterX[i] * s - ox;
     let fy = rails.matterY[i] * s - oy;
+    // GALAXIES MEET: where the pass has it; the lighter one, once the two are one, not at all.
+    if (pairs !== null && pairs.flags[i] !== 0) {
+      if (oneWith(state, i) !== i) continue;
+      const at = pairPlace(state, i, deep) as { x: number; y: number };
+      [fx, fy] = [free ? fold(at.x, ws) : at.x, free ? fold(at.y, hs) : at.y];
+    }
     if (fx < 0 && fx <= edge) fx += ws;
     if (fy < 0 && fy <= edge) fy += hs;
     let x = 0;
@@ -1851,7 +1860,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       y = fy | 0;
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
     } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
-    const colour = inkOf(state, i, heat, 0, dwarfs);
+    const colour = pairs === null ? inkOf(state, i, heat, 0, dwarfs) : burstInk(state, i, inkOf(state, i, heat, 0, dwarfs));
     if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
@@ -1871,7 +1880,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
  * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. `dwarfs` (UV1b):
  * the web's own drawing, where a dwarf sparkles or sits dim (dwarfs.ts); without them (a stamp, the sky inside a galaxy) the ink is steady. */
-function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
+export function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
   const { rails } = state;
   const stirred = heat === null ? 0 : heatAt(heat, rails.matterX[i], rails.matterY[i]);
   const burn = rails.friction[i] + stirred * POKE.burn;
@@ -1886,6 +1895,8 @@ function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older
   if (dwarfs === null || dwarfs.is[i] === 0) return lit;
   return dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
 }
+/** The ink of suns just lit: the freshest matter's, burning full, a little toward white (GALAXIES MEET). */
+export const topInk = (state: CyclicalState): number => mix(state.matterLut[(POTENTIAL_STEPS - 1) * BRIGHT_STEPS + BRIGHT_STEPS - 1], CORE, 0.3);
 /** UV1b: the frame's moment, and whether the sparkle is held still; and the last blue ones of the cycle being drawn (`of`), or null. */
 const SPARKLE: { moment: number; calm: boolean; of: Cycle | null; blue: LastBlue | null } = { moment: 0, calm: true, of: null, blue: null };
 function setBlue(cycle: Cycle): void {
@@ -1936,17 +1947,18 @@ function stampsAllowed(c: Crowd, limit: number, pixels: Uint32Array): Uint8Array
 }
 const STAMPS_KEPT = makeCache();
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
-const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
+export const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
-function litOf(ink: number, light: number, floor: number): number {
+export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
 /**
  * Crowd member `j`'s stamp if it is stamped (GALAXY-LIFE 15.2: its own dealt arms, from the seed the dive enters), or null for the
  * plain oval. Sets STAMP_NOW to what `stampAt` reads. `left`: the frame's shaped cells still to spend.
+ * `always`: a stamp however small it is (GALAXIES MEET's two).
  */
-function stampFor(c: Crowd, j: number, source: InkSource, left: number): Stamp | null {
+export function stampFor(c: Crowd, j: number, source: InkSource, left: number, always = false): Stamp | null {
   const i = c.dot[j];
   if (i < 0) return null;
   const trait = c.trait[j];
@@ -1958,7 +1970,7 @@ function stampFor(c: Crowd, j: number, source: InkSource, left: number): Stamp |
   // The oval as `shapeAt` draws it: a spiral long and flat, turned by its trait; a giant and a dwarf round.
   const a = kindIx === 1 ? r * long : r;
   const flat = kindIx === 1 ? SMUDGE.flat / long : 1;
-  if (!stampable(look, a, flat, { gliding: c.moving === true, left })) return null;
+  if (!always && !stampable(look, a, flat, { gliding: c.moving === true, left })) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
   const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt);
@@ -1999,7 +2011,7 @@ function pannedFast(pixels: Uint32Array, deep: boolean, s: number, ox: number, o
  * The web in depth (DIVE part 3; Luke, 2026-12-11: "weeding through the universe on the way to it"): each galaxy at its own zoom
  * (`./lift.ts`), so those nearer than the one you go to grow and slide out past the edges and those beyond it stay behind, dimmer.
  */
-function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, heat: Float32Array | null, skip: number): void {
+function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, heat: Float32Array | null, skip: number, still: boolean): void {
   const { w, h } = view;
   const traits = traitsOf(state.cycle);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
@@ -2009,6 +2021,9 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   crowd.stood = -1;
   crowd.left = state.standIn?.left;
   placeDots(placed, state.cycle, state.rails, view, MARGIN);
+  // GALAXIES MEET: the two of a meeting where the pass has them; those with their grains are drawn after the crowd.
+  const jobs = MEET.on ? pairJobs(state, view, skip, still) : [];
+  if (MEET.on) pairsInto(placed, state, view, MARGIN, 0, new Set(jobs.map((job) => job.meet)));
   const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
@@ -2022,7 +2037,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       continue;
     }
     const light = placed.light[n];
-    const ink = inkOf(state, i, heat, 0, dwarfs);
+    const ink = MEET.on ? burstInk(state, i, inkOf(state, i, heat, 0, dwarfs)) : inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
     if (zoom < ZOOM.smudgeFrom) {
@@ -2035,6 +2050,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     else smudgeAt(pixels, w, h, x, y, r, colour);
   }
   crowdDraw(crowd, pixels, w, h, { state, heat, floor });
+  if (jobs.length > 0) drawPairs(state, pixels, view, heat, floor, jobs);
 }
 /** How far past the screen's edges a galaxy may stand and still show on it: the biggest one's long half, halo and all. */
 const MARGIN = 92;
@@ -2084,9 +2100,10 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
     if (openAt(deep.height) > 0) {
       placeDots(placed, cycle, rails, deep, MARGIN);
+      if (MEET.on) pairsInto(placed, state, deep, MARGIN);
       for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]), false);
     } else for (let i = 0; i < cycle.matter.n; i += 1) {
-      if (rails.matterIn[i] === 1) continue;
+      if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
       const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
       // (A cell each, and all of them there: its one place, and no list made for each of eighteen thousand.)
       if (r === 0 && view.free) {
@@ -2203,10 +2220,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     if (view.z > COMPANIONS.from / 2) {
       const traits = traitsOf(cycle);
       placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k));
+      if (MEET.on) pairsInto(farPlaced, state, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k), COMPANIONS.margin, COMPANIONS.from);
       drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
     }
   }
-  drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
+  drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
@@ -2248,7 +2266,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // GL10: a galaxy in its last three minutes, HOME too, is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235));
+  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), MEET.on ? (i) => oneWith(state, i) !== i : undefined);
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
@@ -2494,7 +2512,7 @@ function focusOn(root: Root, lift: number): boolean {
 export const seenZoom = (state: CyclicalState): number => state.root.cam.z * Math.exp(-state.root.lag);
 
 /** The zoom read from dot `i`, the picture as it is. False: the view has gone by it. */
-export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(state.root, liftsOf(state.cycle).lift[i]);
+export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(state.root, pairLift(state, i));
 
 /**
  * THE DRAG (Luke, 2026-12-11: "in the most zoomed out version of the universe U need to be able to click and drag around"): how
@@ -2504,7 +2522,8 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
  */
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
-export type Followed = { dot: number; n: number; x: number; y: number; k: number };
+/** `seen`: a galaxy in a meeting goes as the pass has it: the cells it is on, and is sent to. */
+export type Followed = { dot: number; n: number; x: number; y: number; k: number; seen?: { env: EngineEnv; at: { x: number; y: number }; to: { x: number; y: number } } };
 
 /**
  * THE FOLLOW BETWEEN ROLLS: the galaxy rolled on, where it is before the web steps, while the pointer stays on it; null: none.
@@ -2517,6 +2536,7 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
   const { root, rails } = state;
   const aim = root.aim;
   if (aim === null || aim.dot < 0) return null;
+  aim.dot = oneWith(state, aim.dot);
   const p = env.pointer;
   const now = CYCLICAL_CLOCK.now();
   const still = p !== null && !p.down && Math.hypot(p.x - aim.px, p.y - aim.py) <= AIM.moved && rails.matterIn[aim.dot] !== 1;
@@ -2529,14 +2549,24 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
   aim.follow = Math.hypot(sent.x - aim.px - aim.dx, sent.y - aim.py - aim.dy) <= AIM.moved;
   if (!aim.follow) return null;
   aim.at = now;
-  return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state) };
+  const seen = MEET.on && inMeeting(state, aim.dot) ? { env, at: dotAt(state, aim.dot, env), to: sent } : undefined;
+  return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state), seen };
 }
+
+/** Whether a galaxy is in a meeting now. */
+const inMeeting = (state: CyclicalState, dot: number): boolean => dot >= 0 && (pairsAt(state)?.flags[dot] ?? 0) !== 0;
 
 /** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
 export function follow(state: CyclicalState, was: Followed): void {
   const { root, rails } = state;
   // (A new universe: none of its galaxies is the one followed.)
   if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;
+  if (was.seen !== undefined) {
+    const { env, at, to } = was.seen;
+    root.cam = camForDot(state, was.dot, dotZoom(state, was.dot, root.cam), at.x, at.y, env);
+    root.camTo = camForDot(state, was.dot, dotZoom(state, was.dot, root.camTo), to.x, to.y, env);
+    return;
+  }
   const by = was.k / spreadOf(state);
   const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
   root.cam = moved(root.cam);
@@ -2585,7 +2615,10 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
     was.y = p.y;
     was.far += Math.hypot(dx, dy);
     // MAP INTUITIVE N2: the map moved by hand: no galaxy clicked to any more.
-    if (was.far > GRIP.click) forgetGo(root);
+    if (was.far > GRIP.click) {
+      forgetGo(root);
+      rideEnd(root);
+    }
     if (was.poke !== null && was.far > GRIP.click) {
       const made = was.poke;
       root.pokes = root.pokes.filter((poke) => poke !== made);
@@ -2598,7 +2631,8 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
     root.drag = null;
     if (env.still !== true && was.far > GRIP.click) root.glide = { vx: was.vx, vy: was.vy };
     // MAP INTUITIVE N2: a quick click on a galaxy glides to it (or, again, goes in): `click-go.ts`, `goStep`.
-    goRelease(root, CYCLICAL_CLOCK.now(), was.far);
+    // (On a meeting's mark: the view goes there and stays with the two, `pair-map.ts`.)
+    if (rideTake(state, goRelease(root, CYCLICAL_CLOCK.now(), was.far) !== null)) forgetGo(root);
   }
   const on = root.glide;
   if (on === null) return;
@@ -2616,6 +2650,7 @@ export function letWebGo(state: CyclicalState): void {
   state.root.drag = null;
   state.root.glide = null;
   forgetGo(state.root);
+  rideEnd(state.root);
 }
 
 /**
@@ -2670,6 +2705,7 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
     if (pending !== null) pressNow(state, pending.x, pending.y, values, env);
   }
   goStep(state, env);
+  if (MEET.on) rideStep(state, env);
   if (k === 1 && p !== null && p.down && mode === 'friction' && held !== 'wait') {
     const v = viewAt(env.w, env.h, root.cam, spreadOf(state));
     // (Dragging the calm web, the way the hand came lies under it no more: only what it holds burns.)
@@ -2737,11 +2773,12 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   if (hole) focusOn(root, LIFT.floor);
   else if (isDeep(t)) {
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
+    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
     best = pickDot(placed, px, py, AIM.reach);
   } else {
     let bestD = AIM.reach;
     for (let i = 0; i < state.cycle.matter.n; i += 1) {
-      if (rails.matterIn[i] === 1) continue;
+      if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
       const d = Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z * spreadOf(state);
       if (d < bestD) {
         best = i;
@@ -2796,6 +2833,13 @@ function aimedAt(state: CyclicalState, env: EngineEnv): { x: number; y: number }
   return { x: state.rails.matterX[aim.dot] - aim.dx / s, y: state.rails.matterY[aim.dot] - aim.dy / s };
 }
 
+/** GALAXIES MEET: aimed at a galaxy in a meeting, the view is sent to where the pass has it at the new zoom (its rail is not where it is drawn). */
+function aimMet(state: CyclicalState, env: EngineEnv): void {
+  const { aim, camTo } = state.root;
+  if (!MEET.on || aim === null || riding(state) !== null || !inMeeting(state, aim.dot) || camTo.z * spreadOf(state) <= 1 + 1e-9) return;
+  state.root.camTo = camForDot(state, aim.dot, camTo.z, aim.px + aim.dx, aim.py + aim.dy, env);
+}
+
 /** The dot the aim holds for a pointer there, or -1. */
 export function aimHeld(state: CyclicalState, x: number, y: number): number {
   const aim = state.root.aim;
@@ -2845,6 +2889,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
   if (action === 'wheel-in' || action === 'wheel-out') {
     const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
     zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'), ZOOM.most, spreadOf(state));
+    aimMet(state, env);
   }
   else if (action === 'zoom-in') {
     // The + key has nothing to aim with: from the smudge rung it goes to the galaxy its dive takes (the nearest the middle,
@@ -2856,9 +2901,12 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     if (middle >= 0 && focusDot(state, middle)) {
       const at = dotAt(state, middle, env, root.camTo);
       zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] }, ZOOM.most, spreadOf(state));
+      if (inMeeting(state, middle)) root.camTo = camForDot(state, middle, root.camTo.z, at.x, at.y, env);
     } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state));
   }
   else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state));
+  // (Riding a meeting, ESC lets go of it and the view stays; an arrow lets go too.)
+  else if (rideEnd(root) && action === 'wide') return;
   else if (action === 'left') step(-0.1, 0);
   else if (action === 'right') step(0.1, 0);
   else if (action === 'up') step(0, -0.1);
@@ -2878,12 +2926,18 @@ function goHome(state: CyclicalState): void {
 export function pressCyclical(state: CyclicalState, x: number, y: number, values: Values, env: EngineEnv): void {
   const root = state.root;
   if (panesShown(state) !== 1) return;
+  const mark = MEET.on ? markUnder(state, x, y, env) : null;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
   const real = CYCLICAL_CLOCK.now();
   // The hand takes hold of the web (and a gliding one stops under it).
   root.glide = null;
   root.drag = !root.sandbox.on || mode === 'look' ? { x, y, vx: 0, vy: 0, far: 0, poke: null } : null;
   // MAP INTUITIVE N2: on a galaxy, nothing yet: a quick click glides to it, a hold presses (`steer`).
+  if (root.drag !== null) rideArm(state, mark);
+  if (root.drag !== null && mark !== null) {
+    goPress(root, real, x, y, mark.host);
+    return;
+  }
   const dot = root.drag === null ? -1 : pressedDot(root, x, y, goDotAt(state, x, y, env));
   if (dot >= 0) {
     goPress(root, real, x, y, dot);
@@ -3043,6 +3097,15 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
   return null;
 }
 
+/** GALAXIES MEET: the meetings the hour shows, or null until the list is made (it is begun, never waited for; a check, in node, has it at once). */
+export function keptMeetings(cycle: Cycle & HolePlaces): ReadonlySet<Meeting> | null {
+  const have = GREAT_LISTS.get(cycle.ripples);
+  if (have !== undefined) return have.kept;
+  if (inNode()) return greatListOf(cycle)?.kept ?? null;
+  greatAhead(cycle);
+  return null;
+}
+
 /** GL2b's hover line for a galaxy: its meeting and its taking (`MEETS A SPIRAL AT MINUTE 41 · A GREAT COLLISION · TAKEN BY ...`), or null. */
 function greatLine(state: CyclicalState, patch: number, home: boolean): string | null {
   const cycle = state.cycle;
@@ -3159,6 +3222,9 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     if (rails.holeMass[k] > 0 || seedStage(rails.f, hole.born, hole.id, cycle.n) !== 'rush') continue;
     if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(seedSuns(hole.id, cycle.n))}`;
   }
+  // GALAXIES MEET: a great collision's mark says its words.
+  const marked = MEET.on ? markWords(state, x, y, env) : null;
+  if (marked !== null) return marked;
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
   if (view.z >= ZOOM.smudgeFrom) {
@@ -3207,6 +3273,7 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   if (isDeep(state.root.cam)) {
     const traits = traitsOf(state.cycle);
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
     return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) : undefined);
   }
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
@@ -3214,7 +3281,7 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   let best = -1;
   let bestD = reach;
   for (let i = 0; i < state.cycle.matter.n; i += 1) {
-    if (rails.matterIn[i] === 1) continue;
+    if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
     const d = Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
     if (d < bestD) {
       best = i;
@@ -3238,6 +3305,7 @@ export function dotsNear(state: CyclicalState, x: number, y: number, env: Engine
   let n = 0;
   const deep = isDeep(state.root.cam);
   if (deep) placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+  if (deep && MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
   const count = deep ? placed.n : state.cycle.matter.n;
   for (let m = 0; m < count; m += 1) {
     const i = deep ? placed.dot[m] : m;
@@ -3268,7 +3336,7 @@ export function dotsNear(state: CyclicalState, x: number, y: number, env: Engine
 
 /** The camera put round dot `i` at zoom `z` at once, no glide (push 2a: the climb back out of a galaxy lands on its dot). */
 export function centreOnDot(state: CyclicalState, i: number, z: number): void {
-  const cam = { x: state.rails.matterX[i], y: state.rails.matterY[i], z: Math.min(ZOOM.most, z), lift: liftsOf(state.cycle).lift[i] };
+  const cam = { x: state.rails.matterX[i], y: state.rails.matterY[i], z: Math.min(ZOOM.most, z), lift: pairLift(state, i) };
   state.root.cam = { ...cam };
   state.root.camTo = { ...cam };
   state.root.aim = null;
@@ -3276,6 +3344,8 @@ export function centreOnDot(state: CyclicalState, i: number, z: number): void {
 
 /** The dive's: the camera that draws dot `i` at the cell (x, y), at zoom `z` (past the deepest too). */
 export function camForDot(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): Cam {
+  const own = pairCam(state, i, z, x, y, env);
+  if (own !== null) return own;
   const s = Math.max(env.w / W, env.h / H) * z * spreadOf(state);
   return { x: fold(state.rails.matterX[i] - (x - env.w / 2) / s, W), y: fold(state.rails.matterY[i] - (y - env.h / 2) / s, H), z, lift: liftsOf(state.cycle).lift[i] };
 }
@@ -3286,10 +3356,11 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
   state.root.glide = null;
   const at = (aimed ? env.pointer : null) ?? { x: env.w / 2, y: env.h / 2 };
   zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), ZOOM.most * Math.pow(ZOOM.step, 24), spreadOf(state));
+  aimMet(state, env);
 }
 
 /** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
-export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
+export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), pairLift(state, i)) || cam.z;
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
@@ -3316,6 +3387,8 @@ export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
 
 /** The cell dot `i` is drawn at now, through the camera as drawn. */
 export function dotAt(state: CyclicalState, i: number, env: EngineEnv, cam: Cam = state.root.cam): { x: number; y: number } {
+  const own = pairPlace(state, i, liftView(env.w, env.h, cam, cam.z, spreadOf(state)), cam.z);
+  if (own !== null) return own;
   const s = Math.max(env.w / W, env.h / H) * dotZoom(state, i, cam) * spreadOf(state);
   return { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
 }

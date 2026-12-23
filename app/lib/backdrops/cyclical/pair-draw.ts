@@ -6,7 +6,7 @@ import { stampAt, type Stamp } from './stamps';
  * GALAXIES MEET, the drawing (2026-12-22; `docs/lanes/galaxies-meet/BRIEF.md`; `HOOK.md` there says how the map calls it): two galaxies
  * that collide, in their own grains, from the first touch to the one galaxy that is left. `makePair` (pair-make.ts) does the slow work
  * first, in slices. Here one call draws one moment: pure but for the picture it writes to and the key moments it keeps (which
- * change how fast it is, never what it draws). HOOKED UP NOWHERE YET.
+ * change how fast it is, never what it draws). `pair-map.ts` calls it for the map.
  *
  * It begins as the two stamps the map draws, cell for cell, and lets go of them grain by grain before the pull begins (`HAND.over`);
  * it ends as one stamp, taken from the fold's last moment, the same way (`HAND.back`). A grain is one cell, always. Where grains
@@ -64,7 +64,7 @@ export type Drawn = { grains: number; reads: number; lit: number };
 const P6 = new Float64Array(6);
 
 /** From the host's heart to the visitor's, in the host's radius, on the screen (x, y) and into it. */
-function apartAt(pair: Pair, f: number): [number, number, number] {
+export function apartAt(pair: Pick<Pair, 'swing' | 'axes'>, f: number): [number, number, number] {
   pair.swing.path(Math.min(1, f), P6);
   const d = [P6[3] - P6[0], P6[4] - P6[1], P6[5] - P6[2]];
   return [0, 1, 2].map((q) => (pair.axes[0][q] * d[0] + pair.axes[1][q] * d[1] + pair.axes[2][q] * d[2]) / UNIT) as [number, number, number];
@@ -89,7 +89,7 @@ export function heartsOf(pair: Pair, f: number, a: Place, b: Place, cells: numbe
 }
 
 /** How hard new suns are lighting at `f`, 0 to 1: a first burst after the first pass, the great one as the two fall together. */
-export function burstAt(pair: Pair, f: number): number {
+export function burstAt(pair: Pick<Pair, 'swing' | 'ask'>, f: number): number {
   const m = pair.swing.moments;
   const last = ease((f - m.pass2) / 0.06) * (1 - ease((f - m.meet) / 0.17));
   const one = pair.ask.short ? 0 : 0.55 * ease((f - m.pass1) / 0.03) * (1 - ease((f - m.pass1 - 0.04) / 0.16));
@@ -289,7 +289,7 @@ export function drawLeft(pixels: Uint32Array, w: number, h: number, left: Left, 
 /** From afar, where a galaxy is one cell: two cells, brighter while suns are lighting, one from the meeting of the hearts on. */
 export function drawFar(pixels: Uint32Array, w: number, h: number, pair: Pick<Pair, 'swing' | 'ask' | 'swapped'>, f: number, at: readonly [Place, Place], inks: readonly [Uint32Array, Uint32Array], fresh: number): number {
   const m = pair.swing.moments;
-  const push = burstAt(pair as Pair, f);
+  const push = burstAt(pair, f);
   const one = Math.floor(at[0].x) === Math.floor(at[1].x) && Math.floor(at[0].y) === Math.floor(at[1].y);
   const host = pair.swapped ? 1 : 0;
   let lit = 0;

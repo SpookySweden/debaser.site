@@ -1,6 +1,7 @@
 import type { EngineEnv } from '../engine';
 import { STILL_FROM, scaleAt } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
+import { oneWith } from './pair-map';
 import { dotAt, panesShown, swallowWords, type CyclicalState } from './sim';
 
 /**
@@ -42,6 +43,7 @@ export function webMarksOf(state: CyclicalState, env: EngineEnv, minutes: number
     if (!(share <= 1)) continue; // Infinity or NaN: never swallowed
     const left = (share - f) * cycleS;
     if (left > WEB_LEAD_S || left < -WEB_LEAD_S) continue; // a taken dot sits at its hole: that is where the purple one goes
+    if (oneWith(state, i) !== i) continue; // one with the galaxy it met (GALAXIES MEET): only that one is taken
     const p = dotAt(state, i, env);
     if (p.x < 0 || p.x >= env.w || p.y < 0 || p.y >= env.h) continue;
     const words = swallowWords(state, i);

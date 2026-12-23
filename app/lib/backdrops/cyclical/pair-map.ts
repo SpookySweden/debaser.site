@@ -1,0 +1,659 @@
+import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
+import { spreadAt } from './cosmology';
+import { universeTime } from './cycle';
+import { shownScale as scaleAt } from './darkmatter';
+import { leftAt } from './fate';
+import { galaxySeed } from './galaxies';
+import { GREAT, type Meeting } from './great';
+import { baseOf, heightOf, LIFT, lightOf, liftsOf, zoomOf, type Lifted, type LiftView } from './lift';
+import { edged, MAP_MARKS } from './map-marks';
+import { wordCells, wordWidth } from './map-words';
+import { aheadOf, apartAt, burstAt, drawLeft, drawPair, freePair, LOOK } from './pair-draw';
+import { ease, hostOf, MAKE, makePair, planPair, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
+import { KIND_IDS, patchIndexOf, placesOf } from './places';
+import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
+import { gliding, speedNow } from './sandbox';
+import {
+  coreAt, crowdAdd, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
+  SMUDGE, smudgeRadius, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, ZOOM, type Cam, type Crowd, type CyclicalState,
+} from './sim';
+import type { Stamp } from './stamps';
+
+/**
+ * GALAXIES MEET ON THE MAP (docs/lanes/galaxies-meet-map; HOOK.md of docs/lanes/galaxies-meet is the plan it was built to): the hour's
+ * great meetings (`great.ts`), each drawn on the map where it happens, true to size, as two galaxies become one (`pair-make.ts`,
+ * `pair-draw.ts`); a quiet mark that draws the eye to it; and the ride, the view staying with the two to the end.
+ *
+ * Off (`MEET.on`), nothing here is asked and the map is the map it was, cell for cell.
+ *
+ * WHERE THE TWO ARE is a pure function of the moment and the camera (`planPair`: no grains needed), so the hover, a click, the dive and
+ * the picture ask one place (`pairPlace`), it is the same for everybody, and it runs back when time does. The heavier, the host, keeps its
+ * rail; the lighter leaves its own, and its own depth, for the host's by the first pass. Only the GRAINS take time to make (about a
+ * second of work, `MEET.budget` ms a picture): till they are there the two are drawn as every galaxy is, where the pass has them.
+ * At MEDIUM and LOW a galaxy with no dot has nothing to draw or click: its meeting is left out, and the others are where HIGH has them.
+ */
+export const MEET = {
+  /** The one switch. */
+  on: false,
+  /** Only meetings whose two stand this near each other as they begin, in the host's half lengths (at zoom `at`, on a screen `screen` cells big: the same for everybody). */
+  within: 20,
+  at: 24,
+  screen: [480, 270] as readonly [number, number],
+  /** Pairs with grains at once; ms a picture for making them; pictures in which the grains take the ovals' place. */
+  most: 3,
+  budget: 2.5,
+  come: 40,
+  /** SANDBOX's speeds past this: no grains are made (a meeting is over in seconds). */
+  fastest: 100,
+};
+export const MEET_MARK = {
+  /** Marks at once; the ring's least radius, and how far it stands outside the host's oval (cells); cells from one of its dots to the next. */
+  most: 2,
+  least: 8,
+  gap: 4,
+  apart: 3.2,
+  /** Its breath: how far in and out (cells), how long (seconds). */
+  breath: 1.6,
+  period: 7,
+  /** How far its ink goes to white, and from the ground to its ink. */
+  light: 0.25,
+  strength: 0.85,
+  /** Gone once the host is this long (half, cells): you are there. Pictures it takes to come or go. */
+  near: 26,
+  come: 30,
+};
+export const RIDE = {
+  /** The zoom a click on the mark goes to (nearer already: it stays), how much of the way to the visitor the view leans as they come, and how long (ms) the way out is said. */
+  zoom: 26,
+  lean: 0.5,
+  say: 6000,
+  words: 'ESC OR DRAG TO LEAVE',
+};
+
+type Place = { x: number; y: number };
+/** One meeting of a cycle, as the map has it. */
+export type Meet = {
+  m: Meeting;
+  /** The dots of the host and the visitor, and their patches. */
+  host: number;
+  visitor: number;
+  patches: [number, number];
+  /** Where each's HIGH dot starts (null at HIGH: its own rail is that). */
+  starts: [Place, Place] | null;
+  ask: PairAsk;
+  plan: Plan;
+  /** Half lengths apart as they begin. */
+  gap: number;
+  pair: Pair | null;
+  work: Generator<number, Pair, void> | null;
+  left: Left | null;
+  /** How far the grains have taken the ovals' place (0 to 1), and how far its mark is there. */
+  come: number;
+  mark: number;
+  now: Now;
+};
+/** A meeting at a moment: its share `f` (0 begins, 1 one galaxy), the two rails, how much of the way from rail to pass is left, the pass's way less the start's (host radii). */
+type Now = { of: object | null; at: number; f: number; rails: [Place, Place]; still: number; dx: number; dy: number };
+type Meets = { list: Meet[]; of: Map<number, Meet>; flags: Uint8Array; on: Meet[]; at: number; rails: object | null };
+/** What a dot is now: nothing, a host, a visitor, a visitor that is one with its host. */
+export const [NONE, HOST, VISITOR, MERGED] = [0, 1, 2, 3];
+
+const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
+const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
+/** A galaxy's long half in cells at a zoom, as the crowd draws it. */
+const halfOf = (trait: number, zoom: number): number => smudgeRadius(zoom, trait) * ((trait & 3) === 1 ? longOf(zoom) : 1);
+
+const MEETS = new WeakMap<object, Meets>();
+
+/** A cycle's meetings as the map shows them, once its great list is there (made ahead, never waited for). */
+function meetsOf(state: CyclicalState): Meets | null {
+  const { cycle } = state;
+  const have = MEETS.get(cycle);
+  if (have !== undefined) return have;
+  const kept = keptMeetings(cycle);
+  if (kept === null) return null;
+  const list = [...kept].sort((a, b) => a.start - b.start || a.i - b.i);
+  const made: Meets = { list: [], of: new Map(), flags: new Uint8Array(cycle.matter.n), on: [], at: -1, rails: null };
+  const wanted = new Set(list.flatMap((m) => [m.i, m.j]));
+  // Patch to dot; a patch two dots hold (MEDIUM, LOW) is one galaxy drawn twice: left as it is.
+  const dots = new Map<number, number>();
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    const patch = patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
+    if (wanted.has(patch)) dots.set(patch, dots.has(patch) ? -1 : i);
+  }
+  const starts = highStarts(cycle, wanted);
+  const { home } = placesOf(cycle);
+  for (const m of list) {
+    const [a, b] = [dots.get(m.i) ?? -1, dots.get(m.j) ?? -1];
+    if (a < 0 || b < 0 || home[m.i] === 1 || home[m.j] === 1 || made.of.has(a) || made.of.has(b)) continue;
+    const meet = meetOf(state, m, a, b, [starts.get(m.i) as Place, starts.get(m.j) as Place]);
+    if (meet === null) continue;
+    made.list.push(meet);
+    made.of.set(a, meet).set(b, meet);
+  }
+  MEETS.set(cycle, made);
+  return made;
+}
+
+/** One meeting, or null where its two stand too far from each other. What is asked for the pair is the same for everybody: none of it is this screen's. */
+function meetOf(state: CyclicalState, m: Meeting, a: number, b: number, starts: [Place, Place]): Meet | null {
+  const cycle = state.cycle as Cycle & HolePlaces;
+  const traits = traitsOf(cycle);
+  const like = (i: number): { kind: Body['kind']; size: number } => ({ kind: KIND_IDS[traits[i] & 3], size: sizeOf(traits[i]) });
+  const swap = hostOf(like(a), like(b)) === 1;
+  const [host, visitor] = swap ? [b, a] : [a, b];
+  const from: [Place, Place] = swap ? [starts[1], starts[0]] : starts;
+  const patches: [number, number] = swap ? [m.j, m.i] : [m.i, m.j];
+  const { lift } = liftsOf(cycle);
+  const t = universeTime(m.start);
+  const [h, v] = from.map((p) => highPlaceAt(cycle, p, t));
+  const zoom = zoomOf(heightOf(MEET.at, lift[host]), lift[visitor]);
+  if (zoom === 0) return null;
+  const s = baseOf(MEET.screen[0], MEET.screen[1]) * zoom * spreadAt(m.start);
+  const [dx, dy] = [nearOn(v.x - h.x, W) * s, nearOn(v.y - h.y, H) * s];
+  const body = (i: number): Body => {
+    const trait = traits[i];
+    const spiral = (trait & 3) === 1;
+    // (As `stampFor` and the stamps' own steps have it.)
+    return { ...like(i), seed: galaxySeed(state.u, state.n, cycle.matter, i), cells: halfOf(trait, MEET.at), flat: spiral ? Math.round((SMUDGE.flat / longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
+  };
+  const [ba, bb] = [body(host), body(visitor)];
+  const gap = Math.hypot(dx, dy) / ba.cells;
+  if (gap > MEET.within) return null;
+  const lives = patchRailsOf(cycle);
+  const left = (patch: number): number => (t < lives.ignite[patch] ? 1 : leftAt((t - lives.ignite[patch]) / lives.tau[patch]));
+  const ask: PairAsk = { a: ba, b: bb, dx, dy, short: m.len < GREAT.long * 0.75, gas: 1 - 0.6 * Math.min(1, Math.max(0, m.youngest / GREAT.gas)), age: 1 - (left(m.i) + left(m.j)) / 2 };
+  return {
+    m, host, visitor, patches, starts: state.detail === 'high' && state.share === 1 ? null : from, ask, plan: planPair(ask), gap, pair: null, work: null, left: null, come: 0, mark: 0,
+    now: { of: null, at: -1, f: 0, rails: [{ x: 0, y: 0 }, { x: 0, y: 0 }], still: 1, dx: 0, dy: 0 },
+  };
+}
+
+/** The meetings begun by now and what each dot is to them; null: none (or the switch is off). */
+export function pairsAt(state: CyclicalState): Meets | null {
+  if (!MEET.on) return null;
+  const meets = meetsOf(state);
+  if (meets === null || meets.list.length === 0) return null;
+  const { f } = state.rails;
+  if (meets.at !== f || meets.rails !== state.rails) {
+    for (const meet of meets.on) meets.flags[meet.host] = meets.flags[meet.visitor] = NONE;
+    meets.on = meets.list.filter((meet) => f >= meet.m.start);
+    for (const meet of meets.on) {
+      settle(state, meet);
+      meets.flags[meet.host] = HOST;
+      meets.flags[meet.visitor] = meet.now.f >= meet.plan.swing.moments.meet ? MERGED : VISITOR;
+    }
+    meets.at = f;
+    meets.rails = state.rails;
+  }
+  return meets.on.length === 0 ? null : meets;
+}
+
+/** A meeting brought to the moment: its rails and how far the pass has the two from them. */
+function settle(state: CyclicalState, meet: Meet): void {
+  const { rails, cycle } = state;
+  const { now, plan, m } = meet;
+  now.f = (rails.f - m.start) / m.len;
+  now.still = 1 - ease(now.f / plan.swing.moments.pass1);
+  const way = apartAt(plan, now.f);
+  const first = apartAt(plan, 0);
+  now.dx = way[0] - first[0] * now.still;
+  now.dy = way[1] - first[1] * now.still;
+  [meet.host, meet.visitor].forEach((dot, q) => {
+    const own = { x: rails.matterX[dot], y: rails.matterY[dot] };
+    if (meet.starts !== null && rails.matterIn[dot] !== 1) {
+      // (MEDIUM, LOW: from this DETAIL's dot to where HIGH has it by the first pass, and back before its hole takes it.)
+      const high = highPlaceAt(cycle, meet.starts[q], rails.t);
+      const part = (1 - now.still) * ease((cycle.swallow[dot] - rails.t - FALL) / 0.05);
+      own.x += nearOn(high.x - own.x, W) * part;
+      own.y += nearOn(high.y - own.y, H) * part;
+    }
+    now.rails[q] = own;
+  });
+}
+
+/** A dot's depth over the map: a visitor's goes to its host's by the first pass. */
+export function pairLift(state: CyclicalState, i: number): number {
+  const { lift } = liftsOf(state.cycle);
+  const meets = pairsAt(state);
+  if (meets === null || meets.flags[i] < VISITOR) return lift[i];
+  const meet = meets.of.get(i) as Meet;
+  return lift[i] + (lift[meet.host] - lift[i]) * (1 - meet.now.still);
+}
+
+/** The host a dot is one with now, or the dot itself. */
+export function oneWith(state: CyclicalState, i: number): number {
+  const meets = pairsAt(state);
+  return meets !== null && meets.flags[i] === MERGED ? (meets.of.get(i) as Meet).host : i;
+}
+
+/** The zooms the two rails are seen at: a galaxy the view has gone by is held at LIFT.fade (`lost`: the host's, where the caller knows it). */
+function zoomsOf(state: CyclicalState, meet: Meet, height: number, lost: number): [number, number] {
+  const { lift } = liftsOf(state.cycle);
+  return [zoomOf(height, lift[meet.host]) || lost, Math.min(LIFT.fade, zoomOf(height, pairLift(state, meet.visitor)) || LIFT.fade)];
+}
+
+/** Where a meeting's host or visitor is drawn, in cells: `heartsOf` (pair-draw.ts) for rails seen through this view. */
+function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lost = LIFT.fade): Place {
+  const { now, plan } = meet;
+  const [hz, vz] = zoomsOf(state, meet, view.height, lost);
+  const s = baseOf(view.w, view.h) * (view.k ?? 1);
+  const at = (q: 0 | 1, zoom: number): Place => ({ x: nearOn(now.rails[q].x - view.x, W) * s * zoom, y: nearOn(now.rails[q].y - view.y, H) * s * zoom });
+  const h = at(0, hz);
+  const cells = halfOf(traitsOf(state.cycle)[meet.host], hz);
+  const share = who === 0 ? plan.heavy - 1 : plan.heavy;
+  let [x, y] = [h.x, h.y];
+  if (who === 1 && now.still > 0) {
+    // (The visitor's rail the short way round from the host's, so it never flips to the universe's other side.)
+    const v = at(1, vz);
+    x += (v.x - h.x) * now.still;
+    y += (v.y - h.y) * now.still;
+  }
+  return { x: view.w / 2 + x + share * now.dx * cells, y: view.h / 2 + y + share * now.dy * cells };
+}
+
+/** Where dot `i` is drawn if it is in a meeting, else null. `lost`: the zoom to go by once the view has gone by it. */
+export function pairPlace(state: CyclicalState, i: number, view: LiftView, lost?: number): Place | null {
+  const meets = pairsAt(state);
+  if (meets === null || meets.flags[i] === NONE) return null;
+  return seatOf(state, meets.of.get(i) as Meet, meets.flags[i] === VISITOR ? 1 : 0, view, meets.flags[i] === HOST ? lost : undefined);
+}
+
+/** The camera that draws dot `i` of a meeting at the cell (x, y) at zoom `z`; null: it is in none. */
+export function pairCam(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): Cam | null {
+  const meets = pairsAt(state);
+  if (meets === null || meets.flags[i] === NONE) return null;
+  const meet = meets.of.get(i) as Meet;
+  const { now } = meet;
+  const lift = pairLift(state, i);
+  const height = heightOf(z, lift);
+  const k = spreadAt(state.rails.f);
+  // The place moves in a line with the camera: read it from over the host, and go the rest.
+  const [hz, vz] = zoomsOf(state, meet, height, z);
+  const s = baseOf(env.w, env.h) * k;
+  const who = meets.flags[i] === VISITOR ? 1 : 0;
+  const per = who === 0 ? hz * s : (hz * (1 - now.still) + vz * now.still) * s;
+  const [h] = now.rails;
+  const seen = seatOf(state, meet, who, { w: env.w, h: env.h, x: h.x, y: h.y, height, seen: z, k }, z);
+  return { x: fold(h.x + (seen.x - x) / per, W), y: fold(h.y + (seen.y - y) / per, H), z, lift };
+}
+
+/** The galaxies of meetings put where they are drawn, in a list of placed ones (`placeDots`); not those in `omit`, nor one that is one with its host. */
+export function pairsInto(out: Lifted, state: CyclicalState, view: LiftView, margin: number, least = 0, omit: ReadonlySet<Meet> | null = null): void {
+  const meets = pairsAt(state);
+  if (meets === null) return;
+  let n = 0;
+  for (let k = 0; k < out.n; k += 1) {
+    if (meets.flags[out.dot[k]] !== NONE) continue;
+    if (n !== k) [out.dot[n], out.x[n], out.y[n], out.zoom[n], out.light[n]] = [out.dot[k], out.x[k], out.y[k], out.zoom[k], out.light[k]];
+    n += 1;
+  }
+  for (const meet of meets.on) {
+    if (omit !== null && omit.has(meet)) continue;
+    for (const who of [0, 1] as const) {
+      const dot = who === 0 ? meet.host : meet.visitor;
+      if (meets.flags[dot] === MERGED || state.rails.matterIn[dot] === 1) continue;
+      const zoom = zoomOf(view.height, pairLift(state, dot));
+      if (zoom === 0 || zoom < least) continue;
+      const at = seatOf(state, meet, who, view);
+      if (at.x < -margin || at.x >= view.w + margin || at.y < -margin || at.y >= view.h + margin) continue;
+      [out.dot[n], out.x[n], out.y[n], out.zoom[n], out.light[n]] = [dot, at.x, at.y, zoom, lightOf(zoom, view.seen)];
+      n += 1;
+    }
+  }
+  out.n = n;
+}
+
+/** The map's galaxies where they are drawn, for what reads the rails itself (the sky inside a galaxy, `websky.ts`): the rails and the depths, those of meetings moved to match. */
+export function railsSeen(state: CyclicalState, view: LiftView): { rails: CyclicalState['rails']; lift: Float32Array } {
+  const { lift } = liftsOf(state.cycle);
+  const meets = pairsAt(state);
+  if (meets === null) return { rails: state.rails, lift };
+  const [x, y, gone, depth] = [state.rails.matterX.slice(), state.rails.matterY.slice(), state.rails.matterIn.slice(), lift.slice()];
+  const s = baseOf(view.w, view.h) * (view.k ?? 1);
+  for (const meet of meets.on) for (const dot of [meet.host, meet.visitor]) {
+    if (meets.flags[dot] === MERGED) { gone[dot] = 1; continue; }
+    const at = seatOf(state, meet, dot === meet.host ? 0 : 1, view);
+    depth[dot] = pairLift(state, dot);
+    const zoom = zoomOf(view.height, depth[dot]) || LIFT.fade;
+    x[dot] = fold(view.x + (at.x - view.w / 2) / (s * zoom), W);
+    y[dot] = fold(view.y + (at.y - view.h / 2) / (s * zoom), H);
+  }
+  return { rails: { ...state.rails, matterX: x, matterY: y, matterIn: gone }, lift: depth };
+}
+
+/** A galaxy's ink while new suns light in its meeting, seen as an oval or a dot (its grains show it one by one). */
+export function burstInk(state: CyclicalState, i: number, ink: number): number {
+  const meets = pairsAt(state);
+  if (meets === null || meets.flags[i] === NONE) return ink;
+  const meet = meets.of.get(i) as Meet;
+  const push = burstAt({ ...meet.plan, ask: meet.ask }, meet.now.f);
+  return push > 0 ? mix(ink, topInk(state), push * LOOK.blue) : ink;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The grains.
+
+/** A meeting drawn in grains this picture (`left`: over, as the one stamp it left), and how much of it: the rest is its ovals. */
+export type Job = { meet: Meet; part: number; left: boolean; size: number };
+let SCRATCH = new Uint32Array(0);
+let LUCK = new Float32Array(0);
+const plain = newCrowd();
+const two = newCrowd();
+
+/** Which meetings are drawn in grains in this view, and the next slice of making. `skip`: the galaxy you are in. */
+export function pairJobs(state: CyclicalState, view: LiftView, skip: number, still: boolean): Job[] {
+  const meets = pairsAt(state);
+  if (meets === null) return [];
+  const { lift } = liftsOf(state.cycle);
+  const traits = traitsOf(state.cycle);
+  const seen: Job[] = [];
+  for (const meet of meets.on) {
+    if (state.rails.matterIn[meet.host] === 1 || meet.host === skip || meet.visitor === skip) continue;
+    const zoom = zoomOf(view.height, lift[meet.host]);
+    if (zoom <= SMUDGE.blend) continue;
+    const size = halfOf(traits[meet.host], zoom);
+    const at = seatOf(state, meet, 0, view);
+    const reach = size * 6;
+    if (at.x < -reach || at.y < -reach || at.x > view.w + reach || at.y > view.h + reach) continue;
+    // (One going by in front fades out; its grains go with it.)
+    const near = Math.min(1, (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend));
+    seen.push({ meet, part: near, left: meet.now.f >= MAKE.home, size });
+  }
+  // The largest first; one that has its grains keeps them against one hardly larger.
+  seen.sort((p, q) => q.size * (q.meet.pair ? 1.2 : 1) - p.size * (p.meet.pair ? 1.2 : 1));
+  const grains = seen.filter((job) => !job.left).slice(0, MEET.most);
+  const holds = new Set(grains.map((job) => job.meet));
+  const alive = meets.list.filter((meet) => meet.pair !== null || meet.work !== null);
+  for (const meet of alive) if (!holds.has(meet) && (alive.length > MEET.most || holds.size === MEET.most || meet.now.f >= MAKE.home)) letGo(meet);
+  work(state, [...grains, ...seen.filter((job) => job.left)].map((job) => job.meet), still);
+  const jobs: Job[] = [];
+  for (const job of [...grains, ...seen.filter((each) => each.left)]) {
+    const { meet } = job;
+    const ready = job.left ? meet.left !== null : meet.pair !== null && isAhead(state, view, meet, still);
+    meet.come = !ready ? 0 : still ? 1 : Math.min(1, meet.come + 1 / MEET.come);
+    const dot = state.standIn?.dot;
+    const part = job.part * ease(meet.come) * (dot === meet.host || dot === meet.visitor ? (state.standIn?.left ?? 1) : 1);
+    if (part > 0) jobs.push({ ...job, part });
+  }
+  return jobs;
+}
+
+/** Its grains let go: what stays is the galaxy that is left. */
+function letGo(meet: Meet): void {
+  if (meet.pair !== null) meet.left = freePair(meet.pair);
+  meet.pair = null;
+  meet.work = null;
+  if (meet.now.f < MAKE.home) meet.come = 0;
+}
+
+/** The slice of making a picture has: the first of these that wants it. One that is over is made, and let go at once. */
+function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): void {
+  const { clock } = state.root.sandbox;
+  const real = CYCLICAL_CLOCK.now();
+  if (speedNow(clock, real) > MEET.fastest || (gliding(clock, real) && !still)) return;
+  const until = CYCLICAL_CLOCK.perf() + MEET.budget;
+  for (const meet of wanted) {
+    const over = meet.now.f >= MAKE.home;
+    if (over ? meet.left !== null : meet.pair !== null) continue;
+    meet.work ??= makePair(meet.ask, meet.plan);
+    for (;;) {
+      const r = meet.work.next();
+      if (r.done === true) {
+        meet.pair = r.value;
+        meet.work = null;
+        if (over) letGo(meet);
+        break;
+      }
+      if (!still && CYCLICAL_CLOCK.perf() >= until) return;
+    }
+    if (!still && CYCLICAL_CLOCK.perf() >= until) return;
+  }
+}
+
+/** The two's long halves in this view. */
+function cellsOf(state: CyclicalState, view: LiftView, meet: Meet): [number, number] {
+  const traits = traitsOf(state.cycle);
+  const [hz, vz] = zoomsOf(state, meet, view.height, LIFT.fade);
+  return [halfOf(traits[meet.host], hz), halfOf(traits[meet.visitor], vz)];
+}
+/** Its grains' next moments worked out a few at a time (`aheadOf`): whether they are all there. */
+function isAhead(state: CyclicalState, view: LiftView, meet: Meet, still: boolean): boolean {
+  if (still || meet.come > 0) return true;
+  const cells = cellsOf(state, view, meet);
+  const reads = readsFor(cells[0]);
+  return aheadOf(meet.pair as Pair, meet.now.f, cells, reads) < reads;
+}
+const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * cells));
+
+/** The host (0) and the visitor (1) of a meeting as members of a crowd, each as it is placed, lit and sized now; `shown`: only those there are to see as galaxies. */
+function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: Float32Array | null, floor: number, shown: boolean): void {
+  const traits = traitsOf(state.cycle);
+  c.n = 0;
+  c.moving = false;
+  c.stood = -1;
+  c.left = state.standIn?.left;
+  for (const who of [0, 1] as const) {
+    const dot = who === 0 ? meet.host : meet.visitor;
+    if (shown && who === 1 && meet.now.f >= meet.plan.swing.moments.meet) continue;
+    const seen = zoomOf(view.height, pairLift(state, dot));
+    if (shown && seen === 0) continue;
+    const zoom = seen || LIFT.fade;
+    const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
+    const at = seatOf(state, meet, who, view);
+    if (shown && dot === state.standIn?.dot) c.stood = c.n;
+    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]), litOf(inkOf(state, dot, heat), light, floor), traits[dot], 0, zoom, dot, light);
+  }
+}
+
+/** The one galaxy that is left: its halo, the stamp the meeting left, its core. */
+function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
+  const c = two;
+  stampFor(c, 0, { state, heat, floor }, Infinity, true);
+  shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), 1, false);
+  drawLeft(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, STAMP_NOW.cells, STAMP_NOW.tones);
+  coreAt(pixels, w, h, c.x[0], c.y[0], c.colour[0], c.trait[0], c.zoom[0], STAMP_NOW.cells, 1);
+}
+
+/** The two in their grains: the halos, the pair, the cores; one halo and one core, the host's, once the hearts are one. */
+function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
+  const c = two;
+  const pair = meet.pair as Pair;
+  const at: Place[] = [];
+  const stamps: Stamp[] = [];
+  const inks: Uint32Array[] = [];
+  const cells: number[] = [];
+  const young: number[] = [];
+  for (const g of [0, 1]) {
+    at.push({ x: c.x[g], y: c.y[g] });
+    stamps.push(stampFor(c, g, { state, heat, floor }, Infinity, true) as Stamp);
+    inks.push(STAMP_NOW.tones.slice());
+    cells.push(STAMP_NOW.cells);
+    young.push(STAMP_NOW.young);
+  }
+  const hearts = meet.now.f >= meet.plan.swing.moments.meet ? [0] : [0, 1];
+  for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), 1, false);
+  const both: [number, number] = [cells[0], cells[1]];
+  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true });
+  aheadOf(pair, meet.now.f, both, readsFor(both[0]));
+  for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], 1);
+}
+
+/** The meetings of `jobs`, after the crowd: each in its grains, and, while those are coming in, its ovals where they are not yet. */
+export function drawPairs(state: CyclicalState, pixels: Uint32Array, view: LiftView, heat: Float32Array | null, floor: number, jobs: readonly Job[]): void {
+  const { w, h } = view;
+  const draw = (to: Uint32Array, job: Job): void => (job.left ? drawOne : drawGrains)(state, to, w, h, job.meet, heat, floor);
+  // (The largest last: the nearest.)
+  for (const job of [...jobs].reverse()) {
+    fill(two, state, view, job.meet, heat, floor, false);
+    if (job.part >= 1) {
+      draw(pixels, job);
+      continue;
+    }
+    if (SCRATCH.length !== pixels.length) {
+      SCRATCH = new Uint32Array(pixels.length);
+      LUCK = Float32Array.from(SCRATCH, (_, n) => ((Math.imul(n + 1, 2654435761) ^ Math.imul(n + 7, 1597334677)) >>> 0) / 4294967296);
+    }
+    SCRATCH.set(pixels);
+    draw(SCRATCH, job);
+    fill(plain, state, view, job.meet, heat, floor, true);
+    crowdDraw(plain, pixels, w, h, { state, heat, floor }, false);
+    for (let n = 0; n < pixels.length; n += 1) if (LUCK[n] < job.part) pixels[n] = SCRATCH[n];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The mark, and the ride.
+
+type Ride = { on: Meet | null; armed: Meet | null; cycle: object | null; from: number; marks: { meet: Meet; x: number; y: number; r: number }[] };
+const RIDES = new WeakMap<object, Ride>();
+function rideOf(root: object): Ride {
+  let ride = RIDES.get(root);
+  if (ride === undefined) RIDES.set(root, (ride = { on: null, armed: null, cycle: null, from: 0, marks: [] }));
+  return ride;
+}
+/** The meeting the view is riding, or null. */
+export const riding = (state: CyclicalState): Meet | null => RIDES.get(state.root)?.on ?? null;
+/** The marks of the last picture (the checks and the films read them). */
+export const marksShown = (state: CyclicalState): readonly { meet: Meet; x: number; y: number; r: number }[] => RIDES.get(state.root)?.marks ?? [];
+
+/** The ride over: the view stays where it is. True: there was one. */
+export function rideEnd(root: object): boolean {
+  const ride = RIDES.get(root);
+  if (ride === undefined) return false;
+  const was = ride.on !== null;
+  ride.on = null;
+  ride.armed = null;
+  return was;
+}
+
+/** The view of the web as its camera has it. */
+const viewNow = (state: CyclicalState, env: EngineEnv, cam: Cam = state.root.cam): LiftView => ({ w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen: cam.z, k: spreadAt(state.rails.f) });
+
+/** The meeting whose mark a cell is in (not where another galaxy, named by the hover, is under it), or null. */
+export function markUnder(state: CyclicalState, x: number, y: number, env: EngineEnv): Meet | null {
+  if (!MEET.on || panesShown(state) !== 1) return null;
+  const ride = RIDES.get(state.root);
+  const mark = ride?.marks.find((each) => each.meet !== ride.on && Math.hypot(x - each.x, y - each.y) <= each.r + 2);
+  if (mark === undefined) return null;
+  if (state.root.cam.z < ZOOM.smudgeFrom) return mark.meet;
+  const dot = goDotAt(state, x, y, env);
+  return dot < 0 || dot === mark.meet.host || dot === mark.meet.visitor ? mark.meet : null;
+}
+/** The hover's words for a mark: its host's, as over the galaxy itself (`MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION`). */
+export function markWords(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
+  const meet = markUnder(state, x, y, env);
+  return meet === null ? null : galaxyLine(state, meet.host);
+}
+
+/** A press on a mark: a quick click rides it (`rideTake`). */
+export function rideArm(state: CyclicalState, meet: Meet | null): void {
+  if (!MEET.on) return;
+  rideOf(state.root).armed = meet;
+}
+/** The press let go as a click: true, a mark's, and the ride is on. */
+export function rideTake(state: CyclicalState, clicked: boolean): boolean {
+  const ride = RIDES.get(state.root);
+  if (ride === undefined) return false;
+  const meet = ride.armed;
+  ride.armed = null;
+  if (!clicked) return false;
+  ride.on = meet;
+  if (meet === null) return false;
+  ride.cycle = state.cycle;
+  ride.from = CYCLICAL_CLOCK.now();
+  state.root.camTo = { ...state.root.camTo, z: Math.max(state.root.camTo.z, RIDE.zoom) };
+  return true;
+}
+
+/** Each step of a ride: the view sent to stand over the two, the wheel's zoom kept. It ends as the last of the tails is home. */
+export function rideStep(state: CyclicalState, env: EngineEnv): void {
+  const ride = RIDES.get(state.root);
+  if (ride === undefined || ride.on === null) return;
+  const { root } = state;
+  const meet = ride.on;
+  const meets = pairsAt(state);
+  if (meets === null || ride.cycle !== state.cycle || meets.flags[meet.host] === NONE || meet.now.f >= MAKE.home || state.rails.matterIn[meet.host] === 1 || panesShown(state) !== 1) {
+    ride.on = null;
+    return;
+  }
+  // (Nothing else is aimed at, and the zoom is read from the host's own height all the way.)
+  root.aim = null;
+  root.glide = null;
+  focusDot(state, meet.host);
+  const { z } = root.camTo;
+  const [h] = meet.now.rails;
+  const lift = pairLift(state, meet.host);
+  const view: LiftView = { w: env.w, h: env.h, x: h.x, y: h.y, height: heightOf(z, lift), seen: z, k: spreadAt(state.rails.f) };
+  // The two go round the host's rail: over that, leaning to the visitor while it is still coming.
+  const v = seatOf(state, meet, 1, view, z);
+  const far = [(v.x - env.w / 2) * RIDE.lean, (v.y - env.h / 2) * RIDE.lean];
+  const most = Math.min(1, (Math.min(env.w, env.h) * 0.3) / (Math.hypot(far[0], far[1]) || 1)) * meet.now.still;
+  const s = baseOf(env.w, env.h) * z * (view.k as number);
+  root.camTo = { x: fold(h.x + (far[0] * most) / s, W), y: fold(h.y + (far[1] * most) / s, H), z, lift: root.camTo.lift };
+  root.roamed = true;
+}
+
+/** The marks over the web as drawn, and, as a ride begins, how to leave it. */
+export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  if (!MEET.on) return;
+  const ride = rideOf(state.root);
+  ride.marks = [];
+  if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  const meets = pairsAt(state);
+  if (meets === null) return;
+  const { w, h } = env;
+  const view = viewNow(state, env);
+  const { lift } = liftsOf(state.cycle);
+  const traits = traitsOf(state.cycle);
+  const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  const real = CYCLICAL_CLOCK.now();
+  const holes = holesShown(state, env);
+  const seen: { meet: Meet; x: number; y: number; r: number; off: number }[] = [];
+  for (const meet of meets.on) {
+    const zoom = zoomOf(view.height, lift[meet.host]);
+    if (meet.now.f >= 1 || meet === ride.on || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
+    const half = halfOf(traits[meet.host], zoom);
+    const r = Math.max(MEET_MARK.least, half * SMUDGE.halo + MEET_MARK.gap);
+    const { x, y } = seatOf(state, meet, 0, view);
+    if (half > MEET_MARK.near || x < 0 || y < 0 || x >= w || y >= h) continue;
+    // (Never round a black hole, whose own ring it would be taken for.)
+    if (holes.some((hole) => Math.hypot(hole.x - x, hole.y - y) < r + hole.r + 2)) continue;
+    // The nearest the middle first, the larger counting as nearer; one that is marked keeps its mark against one hardly nearer.
+    seen.push({ meet, x, y, r, off: (Math.hypot(x - w / 2, y - h / 2) - 4 * half) * (meet.mark > 0 ? 0.8 : 1) });
+  }
+  seen.sort((p, q) => p.off - q.off || p.meet.host - q.meet.host);
+  const chosen = new Set(seen.slice(0, MEET_MARK.most).map((each) => each.meet));
+  // (One on its way out leaves first: never more than two.)
+  let shown = 0;
+  for (const meet of meets.list) {
+    if (!chosen.has(meet)) meet.mark = env.still === true ? 0 : Math.max(0, meet.mark - 1 / MEET_MARK.come);
+    if (!chosen.has(meet) && meet.mark > 0 && seen.some((each) => each.meet === meet)) shown += 1;
+  }
+  const speed = speedNow(state.root.sandbox.clock, real);
+  const beat = env.still === true ? 0 : Math.sin((momentOf(state) / Math.max(1, speed) / 1000 / MEET_MARK.period) * Math.PI * 2);
+  for (const each of seen) {
+    const { meet, x, y } = each;
+    if (chosen.has(meet) && (meet.mark > 0 || shown < MEET_MARK.most)) {
+      meet.mark = env.still === true ? 1 : Math.min(1, meet.mark + 1 / MEET_MARK.come);
+      shown += 1;
+    }
+    if (meet.mark <= 0) continue;
+    const r = each.r + beat * MEET_MARK.breath;
+    const ink = mix(ground, mix(webInkOf(state, meet.host), dye(palette, 'white'), MEET_MARK.light), MEET_MARK.strength * ease(meet.mark));
+    const dots = Math.max(12, Math.round((Math.PI * 2 * each.r) / MEET_MARK.apart));
+    const cells = new Set<number>();
+    for (let d = 0; d < dots; d += 1) {
+      const a = (d / dots) * Math.PI * 2;
+      const cx = Math.floor(x + Math.cos(a) * r);
+      const cy = Math.floor(y + Math.sin(a) * r);
+      if (cx >= 0 && cx < w && cy >= 0 && cy < h) cells.add(cy * w + cx);
+    }
+    edged(pixels, w, h, cells, ink, ground);
+    if (chosen.has(meet)) ride.marks.push({ meet, x, y, r: each.r });
+  }
+  if (ride.on !== null && real - ride.from < RIDE.say && real >= ride.from) {
+    const words = wordCells(RIDE.words, w / 2 - wordWidth(RIDE.words) / 2, h * 0.78, w, h);
+    edged(pixels, w, h, words, mix(ground, dye(palette, 'moon-ink'), 0.9), ground);
+  }
+}

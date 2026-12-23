@@ -1,5 +1,5 @@
 import { foldGrainAt, KIND, remnantOf, type Remnant } from './fold';
-import type { Kind } from './layout';
+import { armAngle, armsOf, RADIUS, type Kind } from './layout';
 import { hash } from './rails';
 import { lookOf, makeStamp, STAMPS, type Stamp } from './stamps';
 import { SURROUND } from './surroundings';
@@ -30,7 +30,10 @@ export const MAKE = {
   /** The moment the last of the tails is home (the event ends at 1). */
   home: 1.3,
   /** Star-steps, and grain reads, to a slice. */
-  slice: { tide: 15_000, grains: 400 },
+  slice: { tide: 3000, grains: 60 },
+  /** Tries of a grain's place, and cells of the last stamp, to a slice. */
+  deal: 4000,
+  cells: 400,
   /** The nearest the hearts come at the first pass, in mean radii: least and most, by seed. */
   gap: [1.25, 1.75] as readonly number[],
   /** How far apart they start (and swing back to), in disc widths: least and most. */
@@ -63,6 +66,14 @@ export type Seeds = { n: number; u: Float32Array; v: Float32Array; tone: Uint8Ar
 
 /** Deal `n` grains out of a stamp: thick where it is thick, evenly spread (a low-discrepancy sequence, not a dice). */
 export function seedsOf(stamp: Stamp, n: number): Seeds {
+  const work = dealing(stamp, n);
+  for (;;) {
+    const r = work.next();
+    if (r.done === true) return r.value;
+  }
+}
+/** `seedsOf` in slices of `MAKE.deal` tries. */
+function* dealing(stamp: Stamp, n: number): Generator<number, Seeds, void> {
   const out: Seeds = { n, u: new Float32Array(n), v: new Float32Array(n), tone: new Uint8Array(n), shift: new Int8Array(n), luck: new Uint8Array(n), lit: 0 };
   const cos = Math.cos(stamp.tilt);
   const sin = Math.sin(stamp.tilt);
@@ -73,6 +84,7 @@ export function seedsOf(stamp: Stamp, n: number): Seeds {
   const from = luck(stamp.seed, 0x91);
   let i = 0;
   for (let t = 0; i < n && t < n * 400; t += 1) {
+    if (t % MAKE.deal === MAKE.deal - 1) yield i;
     const u = 2 * ((from + (t + 1) * 0.8191725133961645) % 1) - 1;
     const v = 2 * ((from + (t + 1) * 0.6710436067037893) % 1) - 1;
     const want = (from + (t + 1) * 0.5497004779019703) % 1;
@@ -127,28 +139,41 @@ export function axesOf(flat: number, tilt: number, side: number): [V3, V3, V3] {
   return [x, cross(z, x), z];
 }
 
-/** Which way a stamped galaxy turns, in its own oval: a spiral trails its arms; a round one has no one way, and answers a pass as a disc turning against it does (no thin tails). */
-const turnOf = (stamp: Stamp): 1 | -1 | 0 => (stamp.look === 'spiral' ? (stamp.sense > 0 ? -1 : 1) : 0);
+/** Which way a galaxy as it is stamped turns (`makeStamp`'s `sense`), in its own oval: a spiral trails its arms; a round one has no one way, and answers a pass as a disc turning against it does (no thin tails). */
+function turnOf(b: Body): 1 | -1 | 0 {
+  if (b.kind !== 'spiral') return 0;
+  const arms = armsOf(b.kind, b.seed);
+  return armAngle(arms, 0, 0.8 * RADIUS.spiral, 1) - armAngle(arms, 0, 0.4 * RADIUS.spiral, 1) >= 0 ? -1 : 1;
+}
 
 const mass = (b: Pick<Body, 'kind' | 'size'>): number => SURROUND.weights[b.kind] * b.size * b.size;
 /** Which of two is the host, the heavier: 0 or 1 (the first on a tie). */
 export const hostOf = (a: Pick<Body, 'kind' | 'size'>, b: Pick<Body, 'kind' | 'size'>): 0 | 1 => (mass(b) > mass(a) ? 1 : 0);
 
-/** Make a pair: a generator, so no slice is long. It yields the pieces of work done so far. */
-export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
+/** Everything about a pair that is quick to know: which is the host, their masses, the plane and the path of the pass. Where the two stand is read from this alone, long before their grains are made. */
+export type Plan = {
+  swapped: boolean;
+  bodies: [Body, Body];
+  seed: number;
+  radii: [number, number];
+  ratio: number;
+  /** The heavier's share of the two masses. */
+  heavy: number;
+  lay: { side: 1 | -1; own: [V3, V3, V3]; turn: 1 | -1 | 0; up: number }[];
+  axes: [V3, V3, V3];
+  sense: 1 | -1;
+  gap: number;
+  swing: Swing;
+};
+export function planPair(ask: PairAsk): Plan {
   const swapped = hostOf(ask.a, ask.b) === 1;
   const bodies: [Body, Body] = swapped ? [ask.b, ask.a] : [ask.a, ask.b];
   const long = Math.hypot(ask.dx, ask.dy) || 1;
   const way = swapped ? -1 / long : 1 / long;
   const seed = hash(0x6d65, bodies[0].seed, bodies[1].seed);
-  const radii = [UNIT, (UNIT * bodies[1].cells) / bodies[0].cells];
+  const radii: [number, number] = [UNIT, (UNIT * bodies[1].cells) / bodies[0].cells];
   const mean = (radii[0] + radii[1]) / 2;
   const ratio = mass(bodies[1]) / mass(bodies[0]);
-  const stamps: Stamp[] = [];
-  for (const b of bodies) {
-    stamps.push(makeStamp(lookOf(b.kind), b.kind, b.seed, STAMPS.half, b.flat, b.tilt));
-    yield 0;
-  }
 
   // The pass's plane: it holds the line the two stand on (the path starts along minus x) and leans to you by a seeded angle. Of the few
   // angles dealt, the one the discs lie nearest is taken: a great collision is one that throws tails. Which side of each disc is the far
@@ -156,7 +181,7 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const ax: V3 = [-ask.dx * way, -ask.dy * way, 0];
   const laid = bodies.map((b, d) => {
     const side: 1 | -1 = luck(seed, 3, d) < 0.5 ? 1 : -1;
-    return { side, own: axesOf(b.flat, b.tilt, side), turn: turnOf(stamps[d]) };
+    return { side, own: axesOf(b.flat, b.tilt, side), turn: turnOf(b) };
   });
   let best = -1;
   let along = 0;
@@ -177,9 +202,21 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const apart = Math.max(MAKE.apart[0], Math.min(MAKE.apart[1], ((long / bodies[0].cells) * UNIT) / (2 * mean)));
   const swing = swingPath({ a: { mass: 1, radius: radii[0] }, b: { mass: ratio, radius: radii[1] }, sense, form: ask.short ? 'short' : 'long', gap, apart });
 
+  return { swapped, bodies, seed, radii, ratio, heavy: 1 / (1 + ratio), lay, axes, sense, gap, swing };
+}
+
+/** Make a pair: a generator, so no slice is long. It yields the pieces of work done so far. (`plan`: the pair's, if it is known already.) */
+export function* makePair(ask: PairAsk, plan: Plan = planPair(ask)): Generator<number, Pair, void> {
+  const { swapped, bodies, seed, radii, ratio, lay, axes, sense, gap, swing } = plan;
+  yield 0;
+  const stamps: Stamp[] = [];
+  for (const b of bodies) {
+    stamps.push(makeStamp(lookOf(b.kind), b.kind, b.seed, STAMPS.half, b.flat, b.tilt));
+    yield 0;
+  }
   const dealt: Seeds[] = [];
   for (const stamp of stamps) {
-    dealt.push(seedsOf(stamp, MAKE.grains));
+    dealt.push(yield* dealing(stamp, MAKE.grains));
     yield 0;
   }
   const sides = bodies.map((body, d): Side => {
@@ -221,7 +258,7 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   // (A round host has no disc to lose: it stays as it is.)
   const kept = bodies[0].kind !== 'spiral' ? 0.9 : discLeft({ ratio, gas: ask.gas, spin: discs[0].turn * sense * lay[0].up, gap, age: ask.age });
   const rem = yield* through(remnantOf(tide, { discs, fate, swing, seed, kept, grains: [sides[0].grains, sides[1].grains], fEnd: MAKE.home }, MAKE.slice.grains));
-  const pair: Pair = { ask, swapped, sides, axes, swing, tide, fate, rem, left: { stamp: stamps[0], grown: 1 }, kept, heavy: 1 / (1 + ratio), slots: [], bytes: 0 };
+  const pair: Pair = { ask, swapped, sides, axes, swing, tide, fate, rem, left: { stamp: stamps[0], grown: 1 }, kept, heavy: plan.heavy, slots: [], bytes: 0 };
   pair.left = yield* through(leftOf(pair));
   const each = (s: Side): number => s.seeds.n * (4 * 2 + 3 + 12);
   const slot = 3 * 16 * (sides[0].seeds.n + sides[1].seeds.n);
@@ -293,13 +330,16 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
   const flat = Math.max(0.5, Math.min(1, Math.sqrt(Math.max(0, mid - off) / (mid + off))));
   const [c, n] = [Math.cos(tilt), Math.sin(tilt)];
   const out = (x: number, y: number): number => Math.hypot(x * c + y * n, (y * c - x * n) / flat);
-  const far = Float64Array.from(px, (x, i) => out(x, py[i])).sort();
+  const far = Float64Array.from(px, (x, i) => out(x, py[i]));
+  yield far.length;
+  far.sort();
   const grown = far[Math.floor(far.length * 0.985)];
   yield far.length;
   const half = STAMPS.half;
   const side = half * 2 + 1;
   const counts = new Float64Array(side * side);
   for (let i = 0; i < px.length; i += 1) {
+    if (i % 2000 === 1999) yield i;
     // Spread over the four cells round it.
     const gx = half + (px[i] / grown) * half;
     const gy = half + (py[i] / grown) * half;
@@ -323,7 +363,9 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
   const shift = new Int8Array(side * side);
   // (Counts are for ovals of long half 1; a map cell is this much of one.)
   const area = (grown / half) ** 2;
-  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+  yield side;
+  for (let j = 0, met = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    if ((met += 1) % MAKE.cells === 0) yield met;
     const r = ringAt(i, j);
     if (r >= half) continue;
     const at = j * side + i;
