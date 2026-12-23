@@ -155,8 +155,9 @@ export function groundSeen(ts: TerrainState, world: string, clock: number, camer
 
 /** A block of noise that meets itself on every side: read smoothly, so a cloud has no edge of its own. */
 const N = 32;
-const NOISE = new Float32Array(N * N * N);
-for (let k = 0; k < NOISE.length; k += 1) NOISE[k] = hash(k, 71, 5);
+// (In steps of a 255th: small enough to stay at hand, being asked forty thousand times a picture; read between, no step shows.)
+const NOISE = new Uint8Array(N * N * N);
+for (let k = 0; k < NOISE.length; k += 1) NOISE[k] = Math.round(hash(k, 71, 5) * 255);
 function noise(x: number, y: number, z: number): number {
   const fx = Math.floor(x);
   const fy = Math.floor(y);
@@ -183,7 +184,7 @@ function noise(x: number, y: number, z: number): number {
   const d = d0 + (NOISE[z1 + y1 + x1] - d0) * tx;
   const e = a + (b - a) * ty;
   WORK.noise += 1;
-  return e + (c + (d - c) * ty - e) * tz;
+  return (e + (c + (d - c) * ty - e) * tz) * (1 / 255);
 }
 
 /* ================================================================== the storms as bodies of cloud */
@@ -192,9 +193,18 @@ function noise(x: number, y: number, z: number): number {
 type Cloud = { name: string; x: number; y: number; z: number; ox: number; oy: number; oz: number; off: number; size: number; worst: number; eye: number; wide: number; /** The cosine of how far out its cloud ends. */ edge: number };
 export const clouds: Cloud[] = [];
 
+/** The angle whose cosine this is: `Math.acos` to a hundred-thousandth of it over the width of a storm, in a fraction of its time. */
+function angleOf(cos: number): number {
+  const q = 2 - 2 * cos;
+  if (q <= 0) return 0;
+  if (q > 1.2) return Math.acos(Math.max(-1, cos));
+  // (The straight way across, bent back to the round one.)
+  return Math.sqrt(q) * (1 + q * (1 / 24 + q * (3 / 640 + (q * 5) / 7168)));
+}
 /** How much of a storm stands `off` radians from its middle, 0 to 1, `up` (0 to 1) its height: its edge in three steps' room, its eye open. */
 function standing(c: Cloud, off: number, up = 0): number {
   const edge = 1 - smooth(EDGES[0], EDGES[2], off / c.size);
+  if (c.eye <= 0) return edge;
   return edge * (1 - c.eye * (1 - smooth(0.75, 1.15, off / (c.wide * (1 + EYE_LEANS * up)))));
 }
 
@@ -326,7 +336,7 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
  * cell of it is seen. So it is not worked out while that is so: every `AGAIN` pictures it is drawn all the same and looked for in what is left of the picture
  * (`farSkyLeft`; by day, or where the storm hides all but nothing of the sky: by night it shines through the air in ways of its own), and it comes back at once when the storm opens, or is out of sight.
  */
-export const FAR_SKY = { on: true, again: 40, wait: 12, day: 0.05, open: 0.07 };
+export const FAR_SKY = { on: true, again: 40, wait: 12, day: -0.09, open: 0.07 };
 /** A cell of it counts as seen from this many steps of 255 on, and so many of them may be. */
 const FAR_SEEN = { by: 3, cells: 6 };
 /** ...or, where the storm's cloud is all over the sky (it leaves at most this share of it open), a few specks of it, no brighter than this, may go: they were its stars, seen as grains in the cloud. */
@@ -503,7 +513,7 @@ function chord(r: number, aside: number, along: number, near: number, far: numbe
 }
 
 /** How fine the cloud may be between two places of the wide grid, and how far those about a place may differ (in tones; in shares hidden, dimmed, lit), for it to be read off them. */
-export const SOFT = { fine: 0.5, tone: 0.9, share: 0.1, far: 0.12 };
+export const SOFT = { fine: 0.5, tone: 1.5, share: 0.16, far: 0.12 };
 /** Whether the cloud is soft, and all but the same, over a square of the wide grid, its corner `g`: then its four corners say all there is to say of it. */
 function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   const what = todo[k];
@@ -863,7 +873,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
         const px = eye[0] + nx * last;
         const py = eye[1] + ny * last;
         const pz = eye[2] + nz * last;
-        over = Math.acos(Math.min(1, (px * c.x + py * c.y + pz * c.z) / Math.sqrt(px * px + py * py + pz * pz)));
+        over = angleOf((px * c.x + py * c.y + pz * c.z) / Math.sqrt(px * px + py * py + pz * pz));
       }
       dim = Math.max(dim, Math.sqrt(c.worst) * standing(c, over));
     }
@@ -931,7 +941,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       for (let m = 0; m < list.length; m += 1) {
         const c = list[m];
         const cos = (px * c.x + py * c.y + pz * c.z) / r;
-        if (cos > c.edge) here = Math.max(here, c.worst * standing(c, Math.acos(Math.min(1, cos)), deck.at));
+        if (cos > c.edge) here = Math.max(here, c.worst * standing(c, angleOf(cos), deck.at));
       }
       if (here <= 0.02) continue;
       const go = (deck.speed * gust) / size;
@@ -996,13 +1006,13 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     if (both && todo[k][g] === TODO.cloud) second(k, g, nx, ny, nz, false);
   };
   // What each place is of: the sky, the land, or both, near the skyline; and how far the land is there.
-  for (let i = 0; i < cols; i += 1) {
+  const place = (every: number, from: number): void => { for (let i = 0; i < cols; i += 1) {
     const x = i * STEP;
     // (A cell between two columns is read off both: each has what either side of it needs, however steep the skyline.)
     const line = Math.min(skyline[i], skyline[Math.max(0, i - 1)], skyline[Math.min(cols - 1, i + 1)]);
     const foot = Math.max(skyline[i], skyline[Math.max(0, i - 1)], skyline[Math.min(cols - 1, i + 1)]);
     let lastFar = NaN;
-    for (let j = rows - 1; j >= 0; j -= 1) {
+    for (let j = rows - 1 - ((rows - 1 - from) % every); j >= 0; j -= every) {
       const y = j * STEP;
       const g = j * cols + i;
       if (y < foot + STEP) todo[0][g] = TODO.wanted;
@@ -1013,7 +1023,21 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       if (!Number.isNaN(far)) lastFar = far;
       fars[g] = lastFar;
     }
+  } };
+  // None of any storm in sight the picture before: one row in four is looked along, another four each picture, till there is some again.
+  if (inside.none > 0) {
+    place(4, inside.none % 4);
+    for (let j = inside.none % 4; j < rows; j += 4) for (let i = 0; i < cols; i += 1) {
+      const g = j * cols + i;
+      if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, false);
+      if (todo[1][g] === TODO.wanted) looked(i, j, 1, g, fars[g], false);
+    }
+    if (!seenAny) {
+      inside.none += 1;
+      return;
+    }
   }
+  place(1, 0);
   for (let j = 0; j < rows; j += 2) for (let i = 0; i < cols; i += 2) {
     const g = j * cols + i;
     if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, true);
@@ -1041,6 +1065,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     }
   }
   // Nothing of any storm in sight: done.
+  inside.none = seenAny ? 0 : 1;
   if (!seenAny) return;
   for (let k = 0 as 0 | 1; k < 2 && clearAny; k += 1) {
     const what = todo[k];
