@@ -12,7 +12,7 @@
 import { mix, shade, type Palette } from '../../engine';
 import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
-import { GLOWS, TONES } from './palette';
+import { GLOWS, TONES, isDried } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -83,7 +83,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     }
     if (hue.look === 'graded') take(BIOME.ROCK + BIOMES, BIOME.ROCK);
     // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.
-    for (const half of [0, BIOMES]) take(BIOME.DEEP + half, BIOME.SEA);
+    // (But the last pool of a dried sea, grown/dry.ts, is the dark eye of its pan.)
+    if (!isDried(w)) for (const half of [0, BIOMES]) take(BIOME.DEEP + half, BIOME.SEA);
     // (And its ice, on land or water, one white: a frozen sea is only a water of its own on a world frozen over.)
     if (w.kind !== 'ice') for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold);
   }
@@ -103,7 +104,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 1] = mix(out[k + 1], shade(base, 0.54), 0.7);
     // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their level and lit tones stay where that puts them.)
     if (COLD_ALL.has(kind)) continue;
-    out[k + 2] = shade(base, 0.86);
+    // (The salt of a dried sea is a ring in its pan, not all of it: whiter lying level than a bare pan's, but under its lit tones still.)
+    out[k + 2] = shade(base, kind === BIOME.SALT && isDried(w) ? 0.95 : 0.86);
     // (Nor is any ground of a SALT world, whose pans fill a view: palette.ts SOFT_SALT.)
     if (w.kind === 'salt') continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);

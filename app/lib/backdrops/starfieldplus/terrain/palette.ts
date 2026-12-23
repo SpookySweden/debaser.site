@@ -11,7 +11,8 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BIOME, BIOMES } from './biome';
+import { BIOME, BIOMES, meansOf } from './biome';
+import { GROWN, brineLives } from './grown/dry';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
@@ -43,7 +44,7 @@ export const TONES = 5;
 
 type DyeName = Parameters<typeof dyeOf>[1];
 /** A dye from the palette (the engine's names), black where it lacks one. */
-const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
+const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'mint' | 'tangerine' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
   palette[name] ?? 0;
 
 /**
@@ -82,6 +83,31 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
+  [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
+  [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
+  [BIOME.BLOOM]: ['deep-red', 'light-red', 0.5, 'sepia-paper', 0.3],
+};
+
+/** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
+const BRINE: typeof NATURAL = {
+  [BIOME.SHELF]: ['deep-green', 'light-blue', 0.42, 'nigrosine', 0.16],
+  [BIOME.SEA]: ['deep-green', 'light-blue', 0.26, 'nigrosine', 0.3],
+  [BIOME.DEEP]: ['deep-green', 'royal-blue', 0.3, 'nigrosine', 0.55],
+};
+const LIFELESS: typeof NATURAL = {
+  [BIOME.BLUSH]: ['moon-ink', 'mint', 0.12, 'nigrosine', 0.08],
+  [BIOME.BLOOM]: ['moon-ink', 'mint', 0.4, 'deep-green', 0.24],
+};
+/** Whether a world is drawn with the dried sea's inks. */
+export const isDried = (w: Pick<World, 'kind' | 'dry'>): boolean => w.kind === 'salt' && (w.dry !== undefined || GROWN.dry);
+/** What a kind of ground is made of on this world. (A world known only by its first facts is asked for its colour from afar, which has no rim in it.) */
+const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
+  if (w.kind !== 'salt') return NATURAL[b];
+  // (A SALT world's one rock, RUST there, is bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
+  if (b === BIOME.RUST) return NATURAL[BIOME.ROCK];
+  if (!isDried(w)) return NATURAL[b];
+  if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
+  return BRINE[b] ?? NATURAL[b];
 };
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
@@ -178,8 +204,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
-    // (A SALT world's one rock, RUST there, is bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
-    const [first, second, part, third, part3] = NATURAL[w.kind === 'salt' && b === BIOME.RUST ? BIOME.ROCK : b];
+    const [first, second, part, third, part3] = naturalOf(w, b);
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
     if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);

@@ -21,6 +21,7 @@ import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
 import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
 import { hash32, stream } from './terrain/noise';
+import { GROWN } from './terrain/grown/dry';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
 import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
 import { UNIVERSE_SEED, type StarSystem } from './universe';
@@ -42,6 +43,8 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   shattered: [[[BIOME.BASALT, 1]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
+/** ...and a SALT world whose pans are dried seas (terrain/grown/dry.ts): more mud than salt. */
+const DRIED: readonly Face[] = [[[BIOME.MUD, 0.65], [BIOME.SALT, 0.35]]];
 /** The land a world with seas shows beside them when the hue rule colours it. */
 const LAND_OF: Partial<Record<WorldKind, number>> = { ocean: BIOME.FOREST, temperate: BIOME.FOREST, ice: BIOME.ICE };
 /** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
@@ -81,7 +84,7 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * its land may be drawn in its own colour.
  */
 export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null): number {
-  const faces = FACES[kind];
+  const faces = kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
   const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });

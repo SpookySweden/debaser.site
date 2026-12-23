@@ -27,7 +27,8 @@ import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
-import { SMOOTHED, saltAt } from './salt';
+import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
+import { GROWN, drySteps } from './grown/dry';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -91,6 +92,8 @@ export type World = {
   eight: boolean;
   /** Made with TERRAIN READABLE's switch on (finish.ts READ; read.ts): its kinds' edges are drawn clean, its frames that way. */
   read: boolean;
+  /** A SALT world made with the dried sea's switch on (grown/dry.ts): what each of its seas left. */
+  dry?: Float64Array;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -297,6 +300,7 @@ export function* worldSteps(
   yield* bakeLevels(world);
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
+  if (kind === 'salt' && GROWN.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   return world;
 }
 
@@ -390,6 +394,15 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  if (w.dry !== undefined && !isBareUpland(w, x, y, z, footprint)) {
+    // (THE DRIED SEA, grown/dry.ts: here the ground is a SALT world's own shape and nothing under it.)
+    OUT[0] = saltAt(w, 0, x, y, z, footprint, true);
+    const up = SHAPE[1] * x + SHAPE[2] * y + SHAPE[3] * z;
+    OUT[1] = SHAPE[1] - up * x;
+    OUT[2] = SHAPE[2] - up * y;
+    OUT[3] = SHAPE[3] - up * z;
+    return OUT[0];
+  }
   const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
   const scale = raw >= w.sea ? w.landScale : w.seaScale;
   let lin = (raw - w.sea) * scale;

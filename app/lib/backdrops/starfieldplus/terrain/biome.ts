@@ -56,8 +56,12 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
+  // What a dried sea left (grown/dry.ts): its mud, its pink rim, its red one.
+  MUD: 27,
+  BLUSH: 28,
+  BLOOM: 29,
 } as const;
-export const BIOMES = 27;
+export const BIOMES = 30;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
@@ -321,7 +325,7 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
  */
 export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5): Biome {
   // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
-  if (w.kind === 'salt') return BIOME[saltGround()];
+  if (w.kind === 'salt') return BIOME[saltGround(w)];
   climateAt(w, x, y, z, h);
   const j = jitter - 0.5;
   const t = CLIMATE[0] + JITTER_HEAT * 2 * j;

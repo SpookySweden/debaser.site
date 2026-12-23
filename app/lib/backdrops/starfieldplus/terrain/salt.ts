@@ -13,6 +13,7 @@
  */
 import type { BIOME } from './biome';
 import { SHAPE } from './drowned';
+import { PAN, panAt, panKind, type Pans } from './grown/dry';
 import { GRAD, hash32, snoise } from './noise';
 import type { World } from './planet';
 
@@ -84,6 +85,45 @@ export function pansOf(w: World): Float64Array {
   return out;
 }
 
+/** Each pan's say in where a place lies (they sum to 1), and how that says it changes: what the dried sea (grown/dry.ts) asks. */
+const SAID: Pans = { count: PANS, at: new Float64Array(3), out: new Float64Array(4), share: new Float64Array(PANS), way: new Float64Array(PANS * 3) };
+const BYS = new Float64Array(PANS * 4);
+/** The place `askPans` was last asked, and how finely: asked again straight after, it is not worked out again. */
+let lastWorld: World | null = null;
+let lastFp = -1;
+/** A place against the pans, for grown/dry.ts. */
+export function askPans(w: World, x: number, y: number, z: number, fp: number): Pans {
+  const { at, out, share, way } = SAID;
+  if (lastWorld === w && at[0] === x && at[1] === y && at[2] === z && lastFp === fp) return SAID;
+  outward(w, x, y, z, fp, true);
+  lastWorld = w;
+  lastFp = fp;
+  at[0] = x;
+  at[1] = y;
+  at[2] = z;
+  for (let m = 0; m < 4; m += 1) out[m] = OUTWARD[m];
+  let sum = 0;
+  let mx = 0;
+  let my = 0;
+  let mz = 0;
+  for (let n = 0; n < PANS; n += 1) sum += BYS[n * 4];
+  for (let n = 0; n < PANS; n += 1) {
+    const s = (share[n] = BYS[n * 4] / sum);
+    mx += s * BYS[n * 4 + 1];
+    my += s * BYS[n * 4 + 2];
+    mz += s * BYS[n * 4 + 3];
+  }
+  for (let n = 0; n < PANS; n += 1) {
+    const k = -share[n] / PAN_JOIN;
+    way[n * 3] = k * (BYS[n * 4 + 1] - mx);
+    way[n * 3 + 1] = k * (BYS[n * 4 + 2] - my);
+    way[n * 3 + 2] = k * (BYS[n * 4 + 3] - mz);
+  }
+  return SAID;
+}
+/** Whether a place's height hangs on its younger ground at all (only the bare uplands' does), so that needn't be worked out: grown/dry.ts pays for its cracks with it. */
+export const isBareUpland = (w: World, x: number, y: number, z: number, fp: number): boolean => askPans(w, x, y, z, fp).out[0] >= SHORES * APART;
+
 /** How far a place lies out from the pans' edge (radians; under 0, in a pan), how that changes (x, y, z), and how fast along the ground (1 where nothing was asked). */
 export const OUTWARD = new Float64Array(5);
 function outward(w: World, x: number, y: number, z: number, fp: number, slope: boolean): void {
@@ -99,6 +139,10 @@ function outward(w: World, x: number, y: number, z: number, fp: number, slope: b
     const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
     const by = Math.exp((pans[n + 3] - d) / PAN_JOIN);
     sum += by;
+    BYS[n] = by;
+    BYS[n + 1] = d > 1e-9 ? ex / d : 0;
+    BYS[n + 2] = d > 1e-9 ? ey / d : 0;
+    BYS[n + 3] = d > 1e-9 ? ez / d : 0;
     if (d > 1e-9) {
       gx += (by * ex) / d;
       gy += (by * ey) / d;
@@ -163,7 +207,22 @@ function stair(t: number, wide: number, fp: number, tiers: number, over: boolean
 
 /** The height of a SALT world at a point of the unit sphere, its younger ground's height there `lin`. */
 export function saltAt(w: World, lin: number, x: number, y: number, z: number, fp: number, slope: boolean): number {
-  outward(w, x, y, z, fp, slope);
+  if (w.dry !== undefined) {
+    const p = askPans(w, x, y, z, fp);
+    if (p.out[0] < 0) {
+      // (Its cracks ask other places of the pans: what this one is, is kept from that.)
+      const here = OUTWARD.slice();
+      panAt(w, w.dry, p, x, y, z, fp, askPans);
+      OUTWARD.set(here);
+      lastWorld = null;
+      ON_STEP[0] = 0;
+      SHAPE[0] = 0;
+      SHAPE[1] = PAN[1];
+      SHAPE[2] = PAN[2];
+      SHAPE[3] = PAN[3];
+      return PAN[0];
+    }
+  } else outward(w, x, y, z, fp, slope);
   const out = OUTWARD[0];
   ON_STEP[0] = 0;
   SHAPE[0] = 0;
@@ -193,9 +252,9 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
   return h;
 }
 
-/** What the land is made of where `saltAt` last was (call it straight after): the pan, the sand of the treads, and the rock of the steps and the uplands. */
-export function saltGround(): keyof typeof BIOME {
-  if (OUTWARD[0] < 0) return 'SALT';
+/** What the land is made of where `saltAt` last was (`w` that world; call it straight after): the pan (or what the dried sea left there), the sand of the treads, and the rock of the steps and the uplands. */
+export function saltGround(w: World): keyof typeof BIOME {
+  if (OUTWARD[0] < 0) return w.dry === undefined ? 'SALT' : panKind();
   if (ON_STEP[0] === 2) return 'SAND';
   return ON_STEP[0] === 1 || OUTWARD[0] >= SHORES * APART ? 'RUST' : 'DUNES';
 }

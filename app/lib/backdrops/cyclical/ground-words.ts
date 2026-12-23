@@ -43,7 +43,7 @@ type Point = readonly [x: number, y: number, z: number];
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA]);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT]);
+const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM]);
 
 const river = makeRiverOut();
 /** The river net once it is made; none on a world that has none. */
@@ -166,7 +166,7 @@ function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
 export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   read(w, p);
   const { h, biome } = HERE;
-  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   if (biome === BIOME.LAVA) return LAVA;
   if (lakeAt(w, net, p, h, biome)) return FROZEN.has(biome) || w.kind === 'ice' ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
@@ -183,7 +183,7 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   if (rise >= RISE.mountains) return MOUNTAINS;
   if (rise >= RISE.hills) return HILLS;
   if (COLD.has(biome)) return ICE;
-  if (biome === BIOME.SAND && least < 0) return BEACH;
+  if (biome === BIOME.SAND && least < 0) return w.dry === undefined ? BEACH : DESERT;
   if (SANDS.has(biome) || (biome === BIOME.COLD_DESERT && w.kind === 'desert') || (biome === BIOME.BASALT && isEyed(w))) return DESERT;
   return TREES.has(biome) ? FOREST : PLAIN;
 }
@@ -232,7 +232,7 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   read(w, q);
   const { h, slope, biome } = HERE;
   let kind: number;
-  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   else if (wanted.includes(LAND)) kind = LAND;
   // (By its real line, and as wide as `wordAt` will have it.)
   else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome) && riverHere(w, net, q, FP, biome)) kind = RIVER;
