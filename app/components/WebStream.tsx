@@ -725,6 +725,9 @@ export default function WebStream() {
     noteSettingChanged('mediaFolds');
   };
 
+  /** A key behind OPTIONS is drawn while OPTIONS is open, or while its own panel is (Luke, 2026-12-23): an open panel keeps the key that folds it. */
+  const optionKeyShown = (panel: string) => folds.has('media-options') || folds.has(panel);
+
   /** The FILTERS groups: open unless their own fold word is kept. */
   const groupShut = (id: FilterGroupId) => folds.has(shutId(id));
 
@@ -1097,9 +1100,10 @@ export default function WebStream() {
             {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
           </button>
         </div>
-        <div id="media-options-panel" hidden={!folds.has('media-options')} className="flex flex-wrap items-center gap-2 py-1" data-options-panel>
+        <div id="media-options-panel" hidden={!['media-filters', 'media-view', 'media-order'].some(optionKeyShown)} className="flex flex-wrap items-center gap-2 py-1" data-options-panel>
           <button
             type="button"
+            hidden={!optionKeyShown('media-filters')}
             onClick={() => toggleFold('media-filters')}
             aria-expanded={folds.has('media-filters')}
             aria-controls="media-filters-panel"
@@ -1109,15 +1113,15 @@ export default function WebStream() {
           >
             {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
           </button>
-          <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
+          <button type="button" hidden={!optionKeyShown('media-view')} onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle{...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
             {`[ VIEW: ${viewLabel(view)} ]`}
           </button>
-          {(view === 'grid' || view === 'shelves') && oneKind ? (
+          {folds.has('media-options') && (view === 'grid' || view === 'shelves') && oneKind ? (
             <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
               {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
             </button>
           ) : null}
-          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
+          <button type="button" hidden={!optionKeyShown('media-order')} onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggledata-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
             {`[ ORDER: ${orderLabel(boxSort)} ]`}
           </button>
         </div>
