@@ -96,6 +96,7 @@ const PLANTS = {
   'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);', ''],
   'ring-dark-in-the-firsts-shadow': [GIANTS, 'if (two === undefined) continue;', 'continue;'],
   'ring-lit-where-neither-reaches': [GIANTS, 'if (other < 0 && reach * reach - other * other < 1) continue;', ''],
+  'the-view-flips': [GO, 'go.stand += (far - go.stand) * STAND_EASE;', 'go.stand = far;'],
   'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
 };
 const plant = process.env.SUNS_PLANT;
@@ -727,6 +728,38 @@ function hold(a, from, out, steps, kept) {
   const full = seen.filter(([, l]) => l > 0.98).map(([, , c]) => c);
   const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
   assert.ok(early.length > 0 && full.length > 0 && mean(early) < 0.45 * mean(full), `11: a cell that switches on: ${mean(early).toFixed(0)} in its first seconds, ${mean(full).toFixed(0)} when it is whole`);
+  // Its mark clicked while its own system is visited: how wide a system is drawn goes by how far off the view stands, and the view stands off by how wide the two are drawn.
+  {
+    const FLOWN = into(e.at - 20 / 3600);
+    const of = H.FATED_OF.get(FLOWN.galaxy);
+    SP.goTo(FLOWN.galaxy, e.system, v);
+    let t = 60;
+    const placeNow = () => L.fatedSeen(of, H.fatedSky(FLOWN.galaxy), FLOWN.galaxy.camera, 320, 180).suns[0]?.at ?? null;
+    for (let j = 0; j < 700; j += 1) {
+      stepAt(FLOWN, (t += 1 / 60));
+      D.omegaEngine.render(FLOWN, v, pixels, palette, env);
+    }
+    D.omegaEngine.marks(FLOWN, v, env);
+    D.omegaEngine.action(FLOWN, `${loadTs(at('marks.ts')).GO_ACTION}fated:${e.id}`, v, env);
+    let [was, most, looks] = [null, 0, 0];
+    for (let j = 0; j < 600; j += 1) {
+      stepAt(FLOWN, (t += 1 / 60));
+      D.omegaEngine.render(FLOWN, v, pixels, palette, env);
+      const now = placeNow();
+      // (Its flight takes under two seconds, and the turn to it some more.)
+      if (j > 240 && now !== null && was !== null) [most, looks] = [Math.max(most, Math.hypot(now.x - was.x, now.y - was.y)), looks + 1];
+      was = now === null ? null : { ...now };
+    }
+    assert.ok(FLOWN.go !== undefined && looks > 300, `11: the view is still held by its mark (${looks} looks)`);
+    assert.ok(most < 1, `11: the view from its mark stands still: the sun moves ${most.toFixed(2)} cells at most from one picture to the next`);
+    if (process.env.SUNS_SAY) console.log('STILL', most, looks);
+    // And a press where it is drawn takes hold of it.
+    const { x, y } = placeNow();
+    of.sun = null;
+    D.omegaEngine.press(FLOWN, x, y, v, env, false);
+    assert.equal(of.sun?.id, e.id, '11: a press on it, in the view from its mark, takes hold of it');
+    of.sun = null;
+  }
   // On a theme's tinted desk an empty cell shows the desk: its glow is laid over that, and leaves no dark patch.
   {
     const tinted = E.pixel(48, 20, 6);

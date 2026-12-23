@@ -159,6 +159,7 @@ async function drive(browser, kind) {
     await page.screenshot({ path: path.join(SHOTS, `${kind}-0-flown-to.png`) });
     await page.mouse.click(WIDE / 2, TALL / 2);
     for (let k = 0; k < 80 && !(await inside()); k += 1) await sleep(200);
+    // (The first click may have brought it all the way in: the second then marks a star, and the view is still flying there as the FATED mark is clicked.)
     await sleep(2500);
     const seen = async () => {
       // (The sky is drawn in a thread of its own, or on the page itself where that can't be had.)
