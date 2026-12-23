@@ -28,7 +28,8 @@ After the blend no step across a joint is steeper than the steepest in open grou
 - `node Temp/check-land-in-the-picture.cjs`: 9 claims, 50 s; `--plants`: 9 faults, all red. Off is `main`'s tiles number for number; the same tiles by three roads, on two pages, with helpers and without; no height moves by more than 0.017 from picture to picture (a fifth of a sheet is 0.02); coasts within one WORLD cell; no river begins and ends in nothing.
 - `node Temp/land-by-rain/flicker.cjs`: a fall of 4 s and a slow drag on three worlds, the limit a tenth over today's or half a cell in a hundred; `--plant` red.
 - `same-sky.cjs` against `main`: 1604 pictures, all the same. The laws: 726 cells, none otherwise than listed. All 13 terrain and ground-word checks; `npm run verify`.
-- **Switch ON:** `next build` passes, and the packed helper gives the source's own land (9 pieces) and tiles (5), bit for bit. In Chromium (development server): 14 pieces, those compared are Node's. **Not done:** the packed site itself driven in a browser with the switch on.
+- **In a fresh clone of the pushed branch:** both checks, all 27 faults, `npm run verify`.
+- **Switch ON (in that clone; the branch has it off):** `next build` passes, `next start` serves a page, and the packed helper gives the source's own land (9 pieces) and tiles (5), bit for bit. In Chromium (development server): 14 pieces, those compared are Node's. **Not done:** the packed site itself driven in a browser with the switch on.
 
 ## Time: NOT on the laptop
 `laptop.cjs` on this cloud machine (4 cores), one fall of each, so a pointer only. Orbit 4 s, then down.
