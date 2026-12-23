@@ -1695,6 +1695,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const ct = step >= 2 ? 0 : (from - h0) / (from - (wide ? CRISP_FULL_EIGHT : CRISP_FULL));
     crisp = ct <= 0 ? 0 : ct >= 1 ? 1 : ct;
     // (TERRAIN READABLE: the close ground keeps the hue rule's colours, stepped down or not. They went out all at once as the close look came in.)
+    // (The close look comes in from 0.045 radii but what it reads was only filled in from RAYCAST_FROM, 0.03: all of it came at once there. A breath of it from
+    // where it begins. Only on the kinds new with this: every older one has that jump still, for whoever may change how they are drawn.)
+    if (read && crisp > 0 && closeIn === 0 && (w.kind === 'drowned' || w.kind === 'salt' || w.kind === 'shattered')) closeIn = 1e-6;
     plainInk = !read && nearBand && step >= 1 && crisp === 0;
     const st = (STAR_FROM - d0) / (STAR_FROM - STAR_FULL);
     starIn = st <= 0 ? 0 : st >= 1 ? 1 : st * st * (3 - 2 * st);

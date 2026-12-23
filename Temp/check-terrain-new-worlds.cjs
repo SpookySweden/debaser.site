@@ -3,9 +3,10 @@
 //   AIMED   every plant's target text is still in its file, once
 //   AGREE   on every planet of the 320 systems the EDIT card names the kind the ground is made of, whatever kind it is
 //   ONE     no world could be two of the three; an EYE world stays one at any age; at a middling age none of the three is ever made
-//   LIP     each step of a SALT world has one lit edge: over the dark rock of its face the lip, a quarter lighter than the sand or more; pan, sand and rock are clearly three
+//   LIP     each step of a SALT world has one lit edge: over the dark rock of its face the lip, a seventh lighter than the sand or more (a third by day); pan, sand and rock are clearly three
 //   PALE    a DROWNED world's shallows are a fifth lighter than an ocean world's and never near white
 //   SEAM    a SHATTERED world's seam is one orange by day, and never fills the picture as you arrive (a quarter of the land in view at most, over the worst seam place)
+//   POP     nothing jumps where the close look's rays begin (0.03 radii up): the ground just over and just under that height is the same picture but for a twentieth
 //   STEADY  the three stay put as the view moves: dragged low, coming down, standing still, by the new ground's own meter
 // Run: npm run checks -- --names check-terrain-new-worlds.cjs   (--plants runs every plant)
 const fs = require('node:fs');
@@ -17,12 +18,13 @@ const CARD = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical', '
 const PLANTS = [
   { n: 1, red: 'AGREE', at: ['edit-model.ts', "shattered: 'SHATTERED WORLD', ", ''] },
   { n: 2, red: 'ONE', at: ['planet.ts', "if (body.locked === true || HELD.has(body)) return 'eye';", "if (body.locked === true && age <= OLD) return 'eye';"] },
-  { n: 3, red: 'LIP', at: ['read.ts', 'const LIP = 0.44;', 'const LIP = 0;'] },
+  { n: 3, red: 'LIP', at: ['read.ts', 'const LIP = 0.5;', 'const LIP = 0;'] },
   { n: 4, red: 'LIP', at: ['read.ts', "(w.kind === 'salt' && family === DRY)", 'false'] },
   { n: 5, red: 'LIP', at: ['salt.ts', "if (ON_STEP[0] === 2) return 'SAND';", ''] },
   { n: 6, red: 'PALE', at: ['read.ts', 'const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];', 'const PALE_SHALLOWS = [0, 0, 0, 0, 0];'] },
   { n: 7, red: 'SEAM', at: ['read.ts', 'if (n > 0) for (const b of [BIOME.LAVA, BIOME.RUST])', 'if (n > 9) for (const b of [BIOME.LAVA, BIOME.RUST])'] },
   { n: 8, red: 'SEAM', at: ['shattered.ts', '0.45 * fp', '4 * fp'] },
+  { n: 10, red: 'POP', at: ['globe.ts', 'closeIn = 1e-6;', 'closeIn = 0;'] },
   { n: 9, red: 'STEADY', at: ['globe.ts', 'const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];', 'const biome = sBiome[s];'], and: ['globe.ts', 'const DITH = read ? FLAT : BAYER4;', 'const DITH = BAYER4;'], also: ['globe.ts', 'const dithered = !read && (', 'const dithered = ('] },
 ];
 const PLANT = Number(process.env.NEW_WORLDS_PLANT ?? 0);
@@ -117,7 +119,7 @@ if (process.argv.includes('--plants')) {
         if (next !== B.RUST) { steps += 1; if (next === B.SAND) with_ += 1; }
       }
     }
-    claim('LIP', lip >= 1.2 && pan >= 1.08 && rock >= 1.5 && steps > 100 && with_ / steps > 0.85, `at ${with_} of ${steps} places the rock of a step ends in its lit lip, ${lip.toFixed(2)} times as light as the sand beside it or more; the pan ${pan.toFixed(2)} times the sand, the sand ${rock.toFixed(2)} times the rock, on ${sand} palettes`);
+    claim('LIP', lip >= 1.15 && pan >= 1.08 && rock >= 1.5 && steps > 100 && with_ / steps > 0.85, `at ${with_} of ${steps} places the rock of a step ends in its lit lip, ${lip.toFixed(2)} times as light as the sand beside it or more; the pan ${pan.toFixed(2)} times the sand, the sand ${rock.toFixed(2)} times the rock, on ${sand} palettes`);
   }
   if (asks('PALE')) {
     const shelf = (w, own) => light(L.READ.fourInks(w, L.PAL.huedPaletteOf(w, pal, { world: pal[own], sun: pal.salmon }, false), L.HUE.hueOf(w), L.READ.kindsOn(w), pal, pal.white)[B.SHELF * L.T.TONES + 2]);
@@ -150,6 +152,19 @@ if (process.argv.includes('--plants')) {
       said.push(`${id} ${(100 * glow).toFixed(0)}%`);
     }
     claim('SEAM', oranges === 1 && worst <= 0.25, `${oranges} orange by day; on the way down onto a seam at most ${said.join(', ')} of the land in view glows`);
+  }
+  if (asks('POP')) {
+    const said = [];
+    let ok = true;
+    for (const [kind, id] of [['drowned', 's199p0'], ['salt', 's203p0'], ['shattered', 's12p0']]) {
+      const at = (away) => { let px; fly(L, { id, path: 'still', frames: 1, away, clouds: false }, (f) => { px = f.px.slice(); }); return px; };
+      const [over, under] = [at(1.03002), at(1.02998)];
+      let off = 0;
+      for (let n = 0; n < over.length; n += 1) if (over[n] !== under[n]) off += 1;
+      if (off / over.length > 0.05) ok = false;
+      said.push(`${kind} ${((100 * off) / over.length).toFixed(1)}%`);
+    }
+    claim('POP', ok, `over and under the height the rays begin at, another colour: ${said.join(', ')} of the picture (5 at most)`);
   }
   if (asks('STEADY')) {
     const MOST = { drag: 2.5, down: 17, still: 1.5 };

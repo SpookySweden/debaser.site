@@ -120,7 +120,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
 const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];
 /** A SALT world's sand is this much deeper than a desert's, so its pans are the palest ground there under any sun. */
 const DEEP_SAND = 0.86;
-const LIP = 0.44;
+const LIP = 0.5;
 const LIP_TONES = [0.4, 0.7, 1, 1, 1];
 /** How much paler a SHATTERED world's bare rock is than its dark one: one hue, so what is seen is the tilt. */
 const BARE = [0.05, 0.1, 0.2, 0.24, 0.28];
