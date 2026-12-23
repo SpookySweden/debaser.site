@@ -16,6 +16,8 @@
 //   EVEN    a sun goes behind the edge of the world with no flash and no step
 //   LAND    a low sun's own colour on the slopes that face it, not on those turned away, and none of it from a high one
 //   NUMBERS what is handed to a ground: the way to each sun, how bright it is, how red, and its colour at any height
+//   KEPT    a view at rest keeps the world's turn it was begun with, whatever is written after where that turn was read from (the list of bodies drawn: another's comes there as one
+//           more is in view). Until 2026-12-23 the ground was another place's for some pictures, and the sky another hour's.
 // Run: npm run checks -- --names check-terrain-sun-air.cjs   (or: node Temp/check-terrain-sun-air.cjs; --plants runs every plant, four at a time)
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -42,6 +44,7 @@ const PLANTS = [
   { n: 18, red: 'LAND', what: 'the second sun gives the land nothing', at: [[G, 'for (let m = 0; m < lowOnes; m += 1) {\n          const k', 'for (let m = 0; m < 1; m += 1) {\n          const k']] },
   { n: 19, red: 'THREE', what: 'the glow where the ground’s one second light comes from', at: [[G, 'second.suns?.map((o) => ({ ...o, lit: eyeOf(o.lit) }))', 'undefined']] },
   { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'Math.max(0, 1 - sCloud[s] * 4.5)', '1']] },
+  { n: 21, red: 'KEPT', what: 'the turn read again from where it was', at: [['rest.ts', '...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ', '']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
 ];
 const PLANT = Number(process.env.AIR_PLANT ?? 0);
@@ -239,6 +242,21 @@ if (process.argv.includes('--plants')) {
     };
     const [low, high, second] = [by(0.05), by(0.6), by(0.05, true)];
     claim('LAND', low.n > 200 && low.face > 20 && low.face > 3 * low.back && Math.abs(high.face) < 0.5 && second.face > 20 && second.face > 3 * second.back, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%; by the second sun alone ${second.face.toFixed(0)}% and ${second.back.toFixed(0)}%`);
+  }
+  if (wants('KEPT')) {
+    // One view, still, sixteen pictures; after the tenth another body's turn is where its own was, and its own is somewhere else.
+    const run = (moves) => {
+      const list = new Float64Array(18);
+      const own = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      const other = [0, 0, 1, 0, 1, 0, -1, 0, 0];
+      list.set(own, 0);
+      const out = [];
+      fly(L, { kind: 'temperate', path: 'still', away: 1.006, frames: 16, W, H, clouds: false, sunInk: WHITE, turned: (n) => { const at = moves && n >= 10 ? 9 : 0; list.set(own, at); list.set(other, 9 - at); return list.subarray(at, at + 9); }, suns: (n, at) => ({ first: way(at, [0.1, 20]) }) }, (f) => out.push(f.px.slice()));
+      return out;
+    };
+    const [still, moved] = [run(false), run(true)];
+    const off = still.map((px, k) => { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== moved[k][i]) n += 1; return n; });
+    claim('KEPT', Math.max(...off) === 0, `one still view, its turn kept in another place from the eleventh picture: at most ${Math.max(...off)} of ${W * H} cells are another colour`);
   }
   if (wants('NUMBERS')) {
     const [a, b] = [[0.4, -30], [-0.05, 20]];
