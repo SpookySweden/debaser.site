@@ -9,6 +9,8 @@
 //   POP     nothing jumps where the close look's rays begin (0.03 radii up): or where that look itself begins (0.045): the ground just over and just under each height is the same picture but for a twentieth
 //   STEADY  the three stay put as the view moves: dragged low, coming down, standing still, by the new ground's own meter
 // Run: npm run checks -- --names check-terrain-new-worlds.cjs   (--plants runs every plant)
+// (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
+{ const S = require('./terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');

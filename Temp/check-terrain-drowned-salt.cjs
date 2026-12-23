@@ -16,6 +16,8 @@
 //   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt keeps its own colour under any world's
 //   WORDS   the body card says DROWNED WORLD and SALT WORLD, and of no other world; edited out of it it does not; put back, or RESET, it does
 // Run: npm run checks -- --names check-terrain-drowned-salt.cjs   (or: node Temp/check-terrain-drowned-salt.cjs; --plants runs every plant)
+// (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
+{ const S = require('./terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

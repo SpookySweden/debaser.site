@@ -1,5 +1,7 @@
 // How a visitor meets them: of the 320 systems, how many hold a DROWNED, a SALT or a SHATTERED world, and how likely it is that a tour of NEXT (keys.ts: the
 // nearest sun with planets not seen yet) passes one, from every sun as its start.  node Temp/new-worlds/meet.cjs
+// (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
+{ const S = require('../terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
 const { load } = require('../terrain-readable/lib.cjs');
 const L = load();
 const all = L.Bo.makeBodies(L.systems);

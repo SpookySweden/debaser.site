@@ -101,6 +101,9 @@ export function lightOf(sunHeat: number, starDistance: number): number {
   return Math.min(3, Math.max(0.08, (0.45 + 1.1 * sunHeat) * r * r));
 }
 
+/** The three kinds that come of a world's years, each behind a switch of its own (docs/lanes/dried-sea/): off, such a world is what it was before there were any. */
+export const NEW_KINDS: Record<'salt' | 'drowned' | 'shattered', boolean> = { salt: false, drowned: false, shattered: false };
+
 /** Air this thick (a share of the radius) counts as thick as any (climate.ts's `AIR_FULL`). */
 const AIR_FULL = 0.017;
 
@@ -118,8 +121,12 @@ export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: numbe
   // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
   if (body.locked === true || HELD.has(body)) return 'eye';
   // (Its years: SHATTERED, shattered.ts; DROWNED and SALT, drowned.ts, salt.ts.)
-  if (isShattered(age, light, () => kindOf(body, light, roll))) return 'shattered';
-  if (age > OLD) return agedKind(kindOf(body, light, roll));
+  if (NEW_KINDS.shattered && isShattered(age, light, () => kindOf(body, light, roll))) return 'shattered';
+  if (age > OLD) {
+    const was = kindOf(body, light, roll);
+    const aged = agedKind(was);
+    return (aged === 'salt' && !NEW_KINDS.salt) || (aged === 'drowned' && !NEW_KINDS.drowned) ? was : aged;
+  }
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';

@@ -1,6 +1,8 @@
 // NEW WORLDS' pictures: DROWNED, SALT and SHATTERED on the new ground, each beside the very world it would have been (the same body, the rule of its
 // years taken out of planet.ts in memory). Drawn by Temp/terrain-readable/lib.cjs, the site's own ground code.
 //   node Temp/new-worlds/draw.cjs strip out.png --id s203p0 [--sun 0.62] [--no-clouds] [--views 2.2,1.12,1.02,1.006] [--day|--all]
+// (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
+{ const S = require('../terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
 const sharp = require('sharp');
 const { load, fly, worldOf } = require('../terrain-readable/lib.cjs');
 const { rgb } = require('../terrain-readable/film.cjs');

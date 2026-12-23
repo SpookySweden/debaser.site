@@ -23,6 +23,8 @@
 //   AFAR    its colour from afar is near what its lit side shows once the ground takes over
 //   WORDS   the card calls these 21 SHATTERED WORLD and no other; with its air gone or moved far out it no longer does; RESET brings it back
 // Run: npm run checks -- --names check-terrain-shattered.cjs   (or: node Temp/check-terrain-shattered.cjs; --plants runs every plant)
+// (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
+{ const S = require('./terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
