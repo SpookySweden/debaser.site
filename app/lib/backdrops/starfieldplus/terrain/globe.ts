@@ -38,7 +38,8 @@ import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
-import { restStep, type Rest } from './rest';
+import { restStep, twoLit, type Rest } from './rest';
+import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -383,6 +384,8 @@ export type GlobeView = {
   fovHalf?: number;
   /** GRAND part 6: its own sun's disc on the screen (cells), already drawn: it shows through the air by day. */
   sunDisc?: { x: number; y: number; r: number };
+  /** SECOND SUNS: its other sun (`two.ts`): its light, and where it and any other stand in the picture, already drawn. None: a world of one sun. */
+  second?: SecondSun;
   /** GRAND part 6: what its night ground is lit by close in (none given: the night sky's blue). The same for a world always. */
   nightLight?: number;
   /** And where that hangs: the way to it, in the frame `lx` is in. The night's slopes facing it catch its colour. */
@@ -416,7 +419,7 @@ const RELIEF_NEAR = 5;
 // ROUND EIGHT (finish.ts, behind its switch): from far out the relief twice as tall (its ground has lower ridges).
 const RELIEF_FAR_EIGHT = 28;
 /** How much more the relief's slopes turn the light than the sphere's curve does. */
-const RELIEF_SHADE = 1.8;
+export const RELIEF_SHADE = 1.8;
 /** The clouds' detail map. */
 const DETAIL_W = 512;
 const DETAIL_H = 256;
@@ -692,16 +695,16 @@ const SOLID = 1 / 4.5 + 1e-3;
  * CLOUD_DARK; the land's own light fading over DAY_FROM to DAY_TO. On the sphere these are circles about the sun's point,
  * so the band bends with the globe. (T2 had them about 3.5 times wider: a column across the disc in ORBIT LOW.)
  */
-const NIGHT_FROM = 0.02;
-const NIGHT_TO = -0.045;
+export const NIGHT_FROM = 0.02;
+export const NIGHT_TO = -0.045;
 const NIGHT_SPAN = NIGHT_FROM - NIGHT_TO;
 const DUSK_HALF = 0.02;
 const CLOUD_LIT = 0.04;
 /** Above this a storm cloud is drawn by its daylight (as `general` has it). */
 const STORM_LIT = 0.05;
 const CLOUD_DARK = -0.04;
-const DAY_FROM = 0.06;
-const DAY_TO = -0.02;
+export const DAY_FROM = 0.06;
+export const DAY_TO = -0.02;
 /** Above this every cell is in full day: no night dither, no warm band. */
 const DAY_LEAST = Math.max(NIGHT_FROM, DUSK_HALF);
 /** TERRAIN READABLE: the light along that line goes in steps this fine (some 260 from day to night: under one of 255 each). */
@@ -822,6 +825,10 @@ let sA = new Float32Array(0);
 let sB = new Float32Array(0);
 let sHued = new Float32Array(0);
 let sShade = new Float32Array(0);
+/** SECOND SUNS: how much of a sample's light is the second sun's, on its slope and on level ground there, and how bright it is (`two.ts` LIT). */
+let sSide = new Float32Array(0);
+let sLevel = new Float32Array(0);
+let sLight = new Float32Array(0);
 let sTile: (Tile | null)[] = [];
 function grow(n: number): void {
   if (n <= cap) return;
@@ -851,20 +858,23 @@ function grow(n: number): void {
   sB = new Float32Array(cap);
   sHued = new Float32Array(cap);
   sShade = new Float32Array(cap);
+  sSide = new Float32Array(cap);
+  sLevel = new Float32Array(cap);
+  sLight = new Float32Array(cap);
   sTile = new Array<Tile | null>(cap).fill(null);
 }
 /**
  * T7 SPEED: the samples are kept in two sets: the one drawn, and the one being taken while the view is at rest (rest.ts).
  * The names above are whichever is in hand. `whose`: the state whose samples the drawn set holds.
  */
-const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, rayTop, raySky });
+const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sSide, sLevel, sLight, sTile, rayTop, raySky });
 /**
  * T7 SPEED: a frame's numbers, said once to be any number (or any weather, or none): first seen whole (0 on a frame far out,
  * a fraction coming in), each one that turned into a fraction threw the rows' compiled code away, several times on the way
  * down, and the frames after ran it uncompiled.
  */
 const LOOSE = new Set<string>();
-const ANY_NUMBER = new Set('cx cy r camK focal skyIn upX upY upZ dip Lx Ly Lz heartX heartY heartZ heartOn skyS skyLit twilight lim2 kp D kRelief closeIn crisp starIn Px Py Pz deckIn sunLon drift clock thick hazeK perSN reach2 duskK'.split(' '));
+const ANY_NUMBER = new Set('cx cy r camK focal skyIn upX upY upZ dip Lx Ly Lz heartX heartY heartZ heartOn skyS skyLit twilight lim2 kp D kRelief closeIn crisp starIn Px Py Pz deckIn sunLon drift clock thick hazeK perSN reach2 duskK twi1 twi2 mainK'.split(' '));
 function loosen(name: string, numbers: object): void {
   if (LOOSE.has(name)) return;
   LOOSE.add(name);
@@ -890,7 +900,7 @@ function takeBank(n: number): void {
     raySky = new Float64Array(0);
     return;
   }
-  ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, rayTop, raySky } = b);
+  ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sSide, sLevel, sLight, sTile, rayTop, raySky } = b);
 }
 
 /**
@@ -1426,17 +1436,50 @@ function grainOf(u: number, v: number, g0: number, rise: number): number {
   return rise <= 0 ? at(g0 * 0.5) : rise >= 1 ? at(g0) : at(g0 * 0.5) * (1 - rise) + at(g0) * rise;
 }
 /** Whether there is any cloud at all (more than `cloudAt` makes none of). */
+/** SECOND SUNS: `sunward` for the brighter of two (`p`), going as that one sets, whatever the other does; `k` of it. */
+function shadeTwo(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, p: readonly [number, number, number], k: number, sunLon: number, drift: number): number {
+  const mu = qx * p[0] + qy * p[1] + qz * p[2];
+  const high = mu <= 0 ? 0 : mu >= SHADOW_LOW * 2 ? 1 : mu / (SHADOW_LOW * 2);
+  return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;
+}
+/** ...and the second sun's reflection on the sea at (hx, hy, hz), seen along (dx, dy, dz): the first's own (GLINT_MOST). */
+function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz: number): number {
+  const mu = secondHigh(hx, hy, hz);
+  if (mu <= 0) return 0;
+  // (Half the way between the eye and the sun, less the eye's own way: |L - d|^2 = 2 - 2 L.d.)
+  const n = Math.sqrt(Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz)));
+  const thin = (mu - (hx * dx + hy * dy + hz * dz)) / n;
+  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit() : 0;
+  return gl < GLINT_LEAST * 0.5 ? 0 : gl;
+}
 function anyCloud(g: Weather): boolean {
   for (let n = 0; n < g.cloud.length; n += 1) if (g.cloud[n] > 0.02) return true;
   return false;
 }
+/** SECOND SUNS: each other sun's disc as it was drawn before the sky went over it, and its glow (the first one's sizes, by its light). */
+type Disc = { x: number; y: number; r: number; out: number; glow: number; pale: number; hue: number; shown: number; cells: Map<number, number> };
+function discsOf(list: SecondSun['discs'], pixels: Uint32Array, width: number, height: number, white: number, glowOf: (d: OtherSun) => number): Disc[] | null {
+  if (list === undefined || list.length === 0) return null;
+  return list.map((d) => {
+    const r = Math.max(0.5, d.r);
+    const cells = new Map<number, number>();
+    // (Only what is that sun: a ringed one's dark gap is the sky's, and so is a cell of it that something nearer covers.)
+    const least = 0.28 * Math.max(d.ink & 255, (d.ink >>> 8) & 255, (d.ink >>> 16) & 255);
+    for (let y = Math.max(0, Math.floor(d.y - r)); y <= Math.min(height - 1, Math.floor(d.y + r)); y += 1) for (let x = Math.max(0, Math.floor(d.x - r)); x <= Math.min(width - 1, Math.floor(d.x + r)); x += 1) {
+      const c = pixels[y * width + x];
+      const own = r < 1 ? x === Math.floor(d.x) && y === Math.floor(d.y) : (x + 0.5 - d.x) ** 2 + (y + 0.5 - d.y) ** 2 < r * r;
+      if (own && Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > least) cells.set(y * width + x, c);
+    }
+    return { x: d.x, y: d.y, r, out: r + (24 + Math.min(r, 60)) * (0.35 + 0.65 * eyeOf(d.lit)), glow: glowOf(d), pale: mix(d.ink, white, 0.6), hue: mix(d.ink, white, 0.25), shown: d.shows, cells };
+  });
+}
 /** How far along the ground a cloud's shadow falls from it (radii, by a sun on the horizon). */
 const SHADOW_STEP = 0.035;
 /** The sun's height (sine) from which level ground gets no lighter. */
-const LEVEL_SUN = 0.5;
+export const LEVEL_SUN = 0.5;
 /** How much more strongly a slope is told from level ground by each step of the sun over that: land, and snow (whose level tone goes on rising with the sun: it stays light). */
-const TELL = 2;
-const TELL_SNOW = 1.2;
+export const TELL = 2;
+export const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
 const SHADOW_LOW = 0.05;
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
@@ -1651,6 +1694,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
   let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
   const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
+
   const dusk = air.dusk;
 
   const { cx, cy, r } = v;
@@ -1719,6 +1763,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
+  // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
+  const second = read && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  const two = second !== undefined;
+  if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
   const Px = M[0] * Lx + M[1] * Ly + M[2] * Lz;
   const Py = M[3] * Lx + M[4] * Ly + M[5] * Lz;
@@ -1757,7 +1805,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const upX = viaCam ? CE[0] / D : 0;
   const upY = viaCam ? CE[1] / D : 0;
   const upZ = viaCam ? CE[2] / D : 0;
-  const muCam = upX * Lx + upY * Ly + upZ * Lz;
+  const mu1 = upX * Lx + upY * Ly + upZ * Lz;
+  // (SECOND SUNS: the day here by whichever of two is higher.)
+  const mu2 = two ? secondHigh(upX, upY, upZ) : -1;
+  const muCam = two ? bothHigh(upX, upY, upZ) : mu1;
   // SURFACE SKY: the aurora's share: at night, under a sky, from a camera near enough a pole to see its ring, as strong as
   // this world's are.
   const camLat = covered ? Math.asin(Math.min(1, Math.abs(M[3] * upX + M[4] * upY + M[5] * upZ))) : 0;
@@ -1779,24 +1830,49 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   }
   // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
   // (Only worked out when the sky is drawn: the disc's frames and airless worlds skip it; credit review of bccd171e.)
-  let skyTop = skyIn > 0 ? mix(airAt(air, muCam), air.night, 0.2) : 0;
+  const topOf = (mu: number): number => mix(airAt(air, mu), air.night, 0.2);
+  let skyTop = skyIn > 0 ? topOf(mu1) : 0;
   // (GRAND part 6: the dusk's red goes out of it as the sun goes on down, so the galaxy rises over a clear dark horizon.)
   const deepNight = muCam >= -0.06 ? 0 : muCam <= -0.22 ? 1 : (-0.06 - muCam) / 0.16;
+  // SECOND SUNS: the sky each of two suns makes, by how much light each gives the air here: one down and one up is a day of the one's own colour. `ofTwo`: the second's share.
+  let ofTwo = 0;
+  let twoSky = 0;
+  if (second !== undefined && skyIn > 0) {
+    const up1 = Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3));
+    const up2 = Math.min(1, Math.max(0, (mu2 + 0.25) / 0.3));
+    const by2 = second.lit2 * (0.05 * up2 + lightAt(air, mu2));
+    ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 0.02);
+    twoSky = up2;
+    skyTop = mix(skyTop, skyInTwo(topOf(mu2), up2), ofTwo);
+  }
   // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
-  const airHue = air.sky[airBin(muCam)];
-  const skyPlainLow = skyIn > 0 ? mix(mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight) : 0;
-  const skyLow = skyIn > 0 ? mix(skyPlainLow, asBright(airHue, skyPlainLow), 0.4 * Math.min(1, Math.max(0, muCam * 4))) : 0;
+  let airHue = air.sky[airBin(mu1)];
+  const lowOf = (mu: number, own: number): number => {
+    const plain = mix(mix(mix(airAt(air, mu), own, 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
+    return mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
+  };
+  let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
+  if (second !== undefined && skyIn > 0) {
+    const hue2 = air.sky[airBin(mu2)];
+    skyLow = mix(skyLow, skyInTwo(lowOf(mu2, hue2), twoSky), ofTwo);
+    airHue = mix(airHue, skyInTwo(hue2, twoSky), ofTwo);
+  }
   // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
   // an aurora lift it.)
   const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) * deepNight + 0.05 * aurIn : 0.2;
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
-  const duskLit = !covered || muCam >= 0 ? 0 : muCam <= -duskEnd ? 0 : 0.5 * (1 + muCam / duskEnd) * (1 + muCam / duskEnd);
-  const dayLit = Math.max(lightAt(air, muCam), duskLit);
+  const duskAt = (mu: number): number => (!covered || mu >= 0 ? 0 : mu <= -duskEnd ? 0 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
+  // (SECOND SUNS: under two the glow a sun leaves is there before it has set as well as after, or each would set with a flash; coming in as the second does.)
+  const lowGlow = second === undefined || !covered ? 0 : 0.5 * Math.min(1, second.lit2 * 2);
+  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), mu >= 0 ? lowGlow : duskAt(mu));
+  const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
-  const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
+  const twi1 = thick * Math.max(0, 1 - Math.abs(mu1) / 0.3) * (second === undefined ? 1 : second.lit1);
+  const twi2 = second === undefined ? 0 : thick * Math.max(0, 1 - Math.abs(mu2) / 0.3) * second.lit2;
+  const twilight = twi1 > twi2 ? twi1 : twi2;
   if (skyIn > 0) SKY_INK.fill(0);
   // GRAND part 6: how much of the ground's haze is in, and how far off the horizon is (radii).
   const farHaze = skyIn > 0 ? HAZE_MOST * skyS * Math.min(1, 0.5 + thick) : 0;
@@ -1824,6 +1900,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       let c = mix(mix(cloudLit, white, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
       c = mix(mix(cloudNight, black, thickK * 0.45), c, dayK);
       c = mix(c, cloudDusk, duskness * (0.75 - 0.35 * thickK));
+      if (two) c = skyInTwo(c, ofTwo * twoSky);
       for (let k = 0; k < DECK_HAZES; k += 1) DECK_INK[n * DECK_HAZES + k] = mix(c, mix(black, skyLow, skyLit), (k / DECK_HAZES) * 0.75);
     }
   }
@@ -1987,10 +2064,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
-  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn };
+  // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
+  const main = two ? mainSun() : null;
+  const mainK = two ? mainShare() : 0;
+  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
-    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn } = sampleNumbers;
+    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -2014,7 +2094,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
           sBiome[s] = OFF;
           sMu[s] = ((dx * upX + dy * upY + dz * upZ) * n - dip) / (1 - dip);
-          sTv[s] = (dx * Lx + dy * Ly + dz * Lz) * n;
+          sTv[s] = two ? glowWay(dx * n, dy * n, dz * n, twi1, twi2) : (dx * Lx + dy * Ly + dz * Lz) * n;
           sHit[s] = 1;
           if (deck !== null) sDeck[s] = ((gi | gj) & 1) === 1 && !deckWhole ? DECK_BETWEEN : deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift) - (1 - deckIn) * 0.5;
           continue;
@@ -2051,14 +2131,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             // T7 SPEED: a sample of the sky keeps its ray (how far up, the cosine from the sun) in sMu and sTv, so the cells
             // between four of them are the sky's without a ray each; sHit 1 where the rim's glow is clearly the fainter.
             const up = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
-            const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
+            const sd = two ? glowWay(RAY[0], RAY[1], RAY[2], twi1, twi2) : RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
             sMu[s] = up;
             sTv[s] = sd;
             sHit[s] = 1;
             if (rimCan && RAY[7] < air.height) {
               const a = up < 0 ? 0 : up > 1 ? 1 : up;
               const low = (1 - a) * (1 - a) * (1 - a);
-              const kR = rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, RAY[7]) * (1 - skyS);
+              const kR = rimK(air, two ? bothHigh(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, RAY[7]) * (1 - skyS);
               if (kR > 0.8 * skyIn * (skyLit * (0.55 + 0.45 * low) + (sd > 0 ? twilight * sd * sd * low * 1.2 : 0))) sHit[s] = 0;
             }
           } else sHit[s] = thick === 0 || (RAY[7] >= air.height && (!edgeOn || RAY[7] * focal >= EDGE * RAY[6])) ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
@@ -2112,7 +2192,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         hz = -Math.sqrt(1 - q);
         dist = 1;
       }
-      const mu = hx * Lx + hy * Ly + hz * Lz;
+      const mu = two ? levelLit(hx, hy, hz) : hx * Lx + hy * Ly + hz * Lz;
       const facing = -(hx * dx + hy * dy + hz * dz);
       const qx = M[0] * hx + M[1] * hy + M[2] * hz;
       const qy = M[3] * hx + M[4] * hy + M[5] * hz;
@@ -2203,6 +2283,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
+        if (two && biome !== BIOME.SEA_ICE) {
+          // (SECOND SUNS: and the second one's own path of light, in its own colour.)
+          const gl2 = glintTwo(hx, hy, hz, dx, dy, dz);
+          if (gl2 > gl) {
+            LIT.side += (1 - LIT.side) * (1 - gl / gl2) * Math.min(1, gl2 * 4);
+            gl = gl2;
+          }
+        }
       } else {
         // LAND: the normal from the slope (the relief drawn taller from far out), its light and shade made stronger than the
         // sphere's curve (ranges read as ridges), day fading into night across the line.
@@ -2243,7 +2331,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // (TERRAIN READABLE: level ground stays at the middle tone however high the sun, and a slope is told from it more strongly the higher it stands: with the
         // sun overhead level ground and every face to it were one bright tone, and no hill could be seen.)
         // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
-        const relit = read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
+        const relit = two ? bothLit(nx * up, ny * up, nz * up, qx, qy, qz, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
         if (closeIn > 0) {
           // T7 LOOK (see grainMap). The map's scale here: two whole halvings round the size of a cell, blended.
@@ -2336,7 +2424,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         fury = STORM[0];
       }
       // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
-      if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift);
+      if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = main === null ? sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift) : shadeTwo(cast, detail, qx, qy, qz, main, mainK, sunLon, drift);
       // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
       let part = 0;
       if (thick > 0) {
@@ -2365,6 +2453,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           part += fog * (1 - part);
           if (part > FOG_MOST) part = FOG_MOST;
         }
+      }
+      if (two) {
+        // (The far ground's haze is the sky's own colour already.)
+        const bare = farHaze > 0 ? 1 - part : 1;
+        sSide[s] = LIT.side * bare;
+        sLevel[s] = LIT.level * bare;
+        sLight[s] = 1 - (1 - LIT.light) * bare;
       }
       sMu[s] = mu;
       sTv[s] = tv;
@@ -2412,7 +2507,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
             sStorm[s] = STORM[0];
           }
-          if (cast !== null) sShade[s] = sunward(cast, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift);
+          if (cast !== null) sShade[s] = main === null ? sunward(cast, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift) : shadeTwo(cast, detail, sQx[s], sQy[s], sQz[s], main, mainK, sunLon, drift);
         } else {
           if (cast !== null) sShade[s] = (sShade[a] + sShade[b] + sShade[c] + sShade[d]) * 0.25;
           if (cloudCoarse && weather !== null) {
@@ -2456,7 +2551,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // glint) takes a short path; the rest go cell by cell.
 
   // GRAND part 6: the horizon's band is paler still by day: the far ground runs off into it.
-  const skyPale = skyIn > 0 ? 0.4 * lightAt(air, muCam) : 0;
+  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : Math.max(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
   // GRAND part 6: the world's own sun, where it stands on the screen: its disc shows through its air by day.
   const sunR = skyIn > 0 ? (now.sunDisc?.r ?? 0) : 0;
   const sunX = now.sunDisc?.x ?? 0;
@@ -2464,7 +2559,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Its glow in the air round it, so many cells out, and how strong: none once it is well down.)
   const sunOut = sunR > 0 ? sunR + 24 + Math.min(sunR, 60) : 0;
   // (SURFACE SKY: from under the air its glow is a pale glare, half as strong: no blotches of the sun's own colour in the clouds' gaps.)
-  const sunGlow = sunR > 0 ? (covered ? 0.3 : 0.6) * Math.min(1, Math.max(0, (muCam + 0.16) / 0.2)) : 0;
+  const sunGlow = sunR > 0 ? (covered ? 0.3 : 0.6) * Math.min(1, Math.max(0, (mu1 + 0.16) / 0.2)) : 0;
   const sunInk = mix(v.sun, white, 0.3);
   const sunPale = mix(v.sun, white, 0.75);
   // (A ringed sun has a dark gap inside its ring: space, so the air's light fills it like the rest of the sky.)
@@ -2511,6 +2606,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** SURFACE SKY: how bright the sky is against what is behind it (its strength with no night floor, the night's own light). */
   const dayLight = covered ? dayLit : 0;
   const skyVis = (low: number, toSun: number): number => skyIn * (dayLight * (0.55 + 0.45 * low) + skyPale * low + twilight * toSun * 1.2 + COVER.nightGlow * (0.3 + 0.7 * low));
+  // (SECOND SUNS: the glow round a low second sun is in its own colour.)
+  const skyDusk = two ? skyInTwo(dusk, twi2 / (twi1 + twi2 + 1e-6)) : dusk;
   /** The sky's colour at step `f` (1 to SKY_STEPS) of its strength, mixed once a frame each. */
   const skyInk = (low: number, toSun: number, f: number): number => {
     const warm = twilight * toSun * 1.6;
@@ -2519,7 +2616,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     let c = SKY_INK[key];
     if (c === 0) {
       c = mix(skyTop, skyLow, ((low * SKY_LOWS + 0.5) | 0) / SKY_LOWS);
-      if (wq > 0) c = mix(c, dusk, wq / SKY_WARMS);
+      if (wq > 0) c = mix(c, skyDusk, wq / SKY_WARMS);
       if (f < SKY_STEPS) c = mix(black, c, f / SKY_STEPS);
       SKY_INK[key] = c;
     }
@@ -2568,7 +2665,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       dy -= u * upY;
       dz -= u * upZ;
       const n = Math.sqrt(1 - dip * dip) / (Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-9);
-      const sd = (dx * Lx + dy * Ly + dz * Lz) * n + dip * muCam;
+      const sd = two ? glowWay(dx * n + dip * upX, dy * n + dip * upY, dz * n + dip * upZ, twi1, twi2) : (dx * Lx + dy * Ly + dz * Lz) * n + dip * muCam;
       const toSun = sd > 0 ? sd * sd : 0;
       const kS = skyK(1, toSun);
       const ink = mix(black, skyInk(1, toSun, SKY_STEPS), kS >= 1 ? 1 : kS);
@@ -2586,9 +2683,35 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
   // (Kept small, so the block loop that calls it keeps the ground's own drawing inline: the sun's blocks are their own.)
+  // SECOND SUNS: the other suns' discs, as they were put down before the sky, and the glow of each in the air, by its true size there and its light.
+  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (covered ? 0.45 : 0.7) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
+  const otherSuns = (xs: number, xe: number, ys: number, ye: number): void => {
+    if (others === null) return;
+    for (const o of others) {
+      const near = o.out + SN;
+      if (Math.abs(xs - o.x) > near || Math.abs(ys - o.y) > near) continue;
+      for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) {
+        const i = y * width + x;
+        const dd = (x + 0.5 - o.x) ** 2 + (y + 0.5 - o.y) ** 2;
+        const own = o.cells.get(i);
+        const bayer = BAYER4[(x & 3) + ((y & 3) << 2)];
+        if (own !== undefined) {
+          // (Paler the stronger the air's light, as the first one's; and one still coming, no more of it than has come.)
+          const step = (skyLit * (covered ? 0.6 + 0.2 * depth : 0.45) * 6 + bayer) | 0;
+          pixels[i] = mix(pixels[i], step > 0 ? mix(own, o.pale, step / 6) : own, o.shown);
+          continue;
+        }
+        if (pixels[i] === 0) continue;
+        const g = 1 - Math.max(0, Math.sqrt(dd) - o.r) / (o.out - o.r);
+        const step = g <= 0 ? 0 : (o.glow * g * g * 6 + bayer) | 0;
+        if (step > 0) pixels[i] = mix(pixels[i], covered ? o.pale : o.hue, step / 6);
+      }
+    }
+  };
   const skyBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
     if (sunR > 0 && nearSun(xs, ys)) sunBlock(xs, xe, ys, ye, up, sd);
     else skyPlain(xs, xe, ys, ye, up, sd);
+    if (others !== null) otherSuns(xs, xe, ys, ye);
   };
   /** A block of sky near its sun: the disc cell by cell, or the plain sky and its glow over it. */
   const sunBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
@@ -2770,8 +2893,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     // (GRAND part 6: the lit edge's whole line is drawn over what is behind it, so the galaxy leaves no gap in it.)
     const whole = edgeOn && out < 1 && mu > 0;
     if (pixels[i] !== 0 && !whole) return;
+    const was = pixels[i];
     if (hgt < air.height && !whole) rim(pixels, i, air, mu, hgt, bayer, black);
     if (edgeOn && out < EDGE && (whole || pixels[i] === 0)) edgeInk(pixels, i, air, mu, out, bayer, black, white);
+    if (two && pixels[i] !== was) pixels[i] = inTwo(pixels[i], LIT.level, LIT.light);
   };
   /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). `rayed`: its ray is in RAY already. */
   const rimCell = (x: number, y: number, ux: number, vy: number, q: number, rayed: boolean): void => {
@@ -2781,15 +2906,21 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (!rayed) camRay(ux, vy, camK);
       const bayer = screenBayer(x, y);
       const a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
-      const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
+      const sd = two ? glowWay(RAY[0], RAY[1], RAY[2], twi1, twi2) : RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
       const hgt = RAY[7];
       if (nearSun(x, y)) {
         sunCell(x, y, bayer, a, sd);
+        if (others !== null) otherSuns(x, x, y, y);
         return;
       }
       // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
-      const kR = rimCan && hgt < air.height ? rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt) * (1 - skyS) : 0;
-      if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) rim(pixels, i, air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt, bayer, black);
+      const rimMu = two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+      const kR = rimCan && hgt < air.height ? rimK(air, rimMu, hgt) * (1 - skyS) : 0;
+      if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) {
+        rim(pixels, i, air, rimMu, hgt, bayer, black);
+        if (two && pixels[i] !== 0) pixels[i] = inTwo(pixels[i], LIT.level, LIT.light);
+      }
+      if (others !== null) otherSuns(x, x, y, y);
       return;
     }
     if (thick === 0) return;
@@ -2798,7 +2929,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // Through a camera: the air the ray passes through at its lowest (from inside the air, all the sky above).
       if (!rayed) camRay(ux, vy, camK);
       const hgt = RAY[7];
-      edge(i, hgt, RAY[6] > 0 ? (hgt / RAY[6]) * focal : EDGE, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, bayer);
+      edge(i, hgt, RAY[6] > 0 ? (hgt / RAY[6]) * focal : EDGE, two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, bayer);
     } else if (persp) {
       let dx = ux * kp;
       let dy = vy * kp;
@@ -2814,11 +2945,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const my = tc * dy;
       const mz = -D + tc * dz;
       const ml = Math.sqrt(mx * mx + my * my + mz * mz);
-      edge(i, hgt, out, (mx * Lx + my * Ly + mz * Lz) / ml, bayer);
+      edge(i, hgt, out, two ? levelLit(mx / ml, my / ml, mz / ml) : (mx * Lx + my * Ly + mz * Lz) / ml, bayer);
     } else {
       const d = Math.sqrt(q);
       const hgt = d - 1;
-      edge(i, hgt, hgt * r, (ux * Lx + vy * Ly) / d, bayer);
+      edge(i, hgt, hgt * r, two ? levelLit(ux / d, vy / d, 0) : (ux * Lx + vy * Ly) / d, bayer);
     }
   };
 
@@ -2939,6 +3070,45 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
   };
 
+  /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
+  const sideAt = (s: number): number => (weather !== null && sCloud[s] > 0 ? sLevel[s] : sSide[s]);
+  /** Pixel i, drawn as by one sun, in the light of both: `side` the second's share of it, `light` how bright. */
+  const twoCell = (i: number, side: number, light: number): void => {
+    const k = (((side * SIDES + 0.5) | 0) * (LIGHTS + 1) + ((light * LIGHTS + 0.5) | 0)) * 3;
+    const c = pixels[i];
+    const red = ((c & 255) * TWO_INK[k]) >>> 8;
+    const green = (((c >>> 8) & 255) * TWO_INK[k + 1]) >>> 8;
+    const blue = (((c >>> 16) & 255) * TWO_INK[k + 2]) >>> 8;
+    pixels[i] = (0xff000000 | ((blue > 255 ? 255 : blue) << 16) | ((green > 255 ? 255 : green) << 8) | (red > 255 ? 255 : red)) >>> 0;
+  };
+  /** The same over a row of whole blocks, once their ground, its glints and its clouds are drawn. */
+  const twoRow = (bj: number): void => {
+    const ys = y0 + bj * SN;
+    const ye = Math.min(ys + SN - 1, y1);
+    for (let bi = 0; bi < GW - 1; bi += 1) {
+      const s00 = bj * GW + bi;
+      const s10 = s00 + 1;
+      const s01 = s00 + GW;
+      const s11 = s01 + 1;
+      if (sBiome[s00] === OFF || sBiome[s10] === OFF || sBiome[s01] === OFF || sBiome[s11] === OFF) continue;
+      if (!(viaCam ? sHit[s10] + sHit[s00] + sHit[s11] + sHit[s01] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1)) continue;
+      const a00 = sideAt(s00), a10 = sideAt(s10), a01 = sideAt(s01), a11 = sideAt(s11);
+      const l00 = sLight[s00], l10 = sLight[s10], l01 = sLight[s01], l11 = sLight[s11];
+      // (All by the first sun, as bright as it is: drawn already.)
+      if (Math.max(a00, a10, a01, a11) * SIDES < 0.5 && Math.min(l00, l10, l01, l11) * LIGHTS > LIGHTS - 0.5) continue;
+      const xs = x0 + bi * SN;
+      const xe = Math.min(xs + SN - 1, x1);
+      for (let y = ys; y <= ye; y += 1) {
+        const fv = (y - ys) / SN;
+        let a = a00 + (a01 - a00) * fv;
+        const da = (a10 + (a11 - a10) * fv - a) / SN;
+        let l = l00 + (l01 - l00) * fv;
+        const dl = (l10 + (l11 - l10) * fv - l) / SN;
+        let i = y * width + xs;
+        for (let x = xs; x <= xe; x += 1, i += 1, a += da, l += dl) twoCell(i, a, l);
+      }
+    }
+  };
   /** A cell of the disc, the whole way: blended from its four samples (s00 the top left one; fu, fv across them). */
   const general = (x: number, y: number, s00: number, fu: number, fv: number): void => {
     const bayer = read ? 0.5 : screenBayer(x, y);
@@ -3033,6 +3203,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
     pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
     if (cast !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
+    if (two) twoCell(i, sideAt(s00) * w00 + sideAt(s10) * w10 + sideAt(s01) * w01 + sideAt(s11) * w11, sLight[s00] * w00 + sLight[s10] * w10 + sLight[s01] * w01 + sLight[s11] * w11);
   };
 
   /**
@@ -3985,6 +4156,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     blockRow(bj);
     glintRow(bj);
     if (cast !== null) cloudRow(bj);
+    if (two) twoRow(bj);
   }
   if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
@@ -4024,7 +4196,7 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   const camera = cameraBasis(c, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
   warming = true;
   try {
-    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], bakeMs: 0, fovHalf: v.fovHalf ?? 0.5, camera });
+    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf: v.fovHalf ?? 0.5, camera });
   } finally {
     warming = false;
     // (The samples in hand are the small picture's now: the next frame is drawn whole.)
