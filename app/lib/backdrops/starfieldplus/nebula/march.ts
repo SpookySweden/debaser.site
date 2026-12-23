@@ -108,14 +108,14 @@ function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   airs.set(v, { word, air });
   return air;
 }
-/** The way light falls at a place (`of` 0: hard light, 3: starlight), into `way`: a unit way from the sun, and how much of one mind the suns are there (0: from every side alike). */
+/** The way the starlight goes at a place, into `way`: a unit way from the sun, and how much of one mind the suns are there (0: from every side alike). */
 const way = new Float64Array(4);
-function wayAt(v: Volume, of: 0 | 3, x: number, y: number, z: number): void {
+function wayAt(v: Volume, x: number, y: number, z: number): void {
   const { m, ways } = v;
   const i = Math.max(0, Math.min(m - 1, ((x + 1) * 0.5 * m) | 0));
   const j = Math.max(0, Math.min(m - 1, ((y + 1) * 0.5 * m) | 0));
   const k = Math.max(0, Math.min(m - 1, ((z + 1) * 0.5 * m) | 0));
-  const o = ((k * m + j) * m + i) * 6 + of;
+  const o = ((k * m + j) * m + i) * 3;
   const [a, b, c] = [ways[o], ways[o + 1], ways[o + 2]];
   const long = Math.sqrt(a * a + b * b + c * c);
   way[3] = long;
@@ -325,7 +325,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       let all = here[0];
       if (cold > 0.3 && all > 0.004) {
         // (The side of a thread that faces the sun has the light, and its back is in its own shade: less gas a little way toward the sun is more light here.)
-        wayAt(v, 3, x, y, z);
+        wayAt(v, x, y, z);
         const less = fine - grainAt(x - way[0] * 0.025, y - way[1] * 0.025, z - way[2] * 0.025, threads);
         // (By how much of it comes from that way, and not by the way alone: so each sun lights its own side, and one put out takes only its own with it.)
         all = Math.max(0.03 * all, Math.min(all, 0.55 * all + LOOK.faces * less * way[3]));
@@ -346,11 +346,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
 function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
   const { n, cells, m } = v;
   fingerAt(v, x, y, z);
-  const [tx, ty, tz] = finger;
+  const [ux, uy, uz] = finger;
   const grain = (px: number, py: number, pz: number): number => {
     const fine = grainAt(px, py, pz, 1);
     const out = v.kind === 'planetary' ? 0 : LOOK.fingers * greatest[0];
-    gasHere(cells, n, px + tx * out, py + ty * out, pz + tz * out);
+    gasHere(cells, n, px + ux * out, py + uy * out, pz + uz * out);
     return there[0] + GRAIN * fine;
   };
   // Which way it faces, by its own bumps: toward where the front came from.
@@ -363,12 +363,30 @@ function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g
   const off = 0.045;
   airAt(air, m, x + ax * off, y + ay * off, z + az * off);
   if (here[5] <= 0) return 0;
-  wayAt(v, 0, x + ax * off, y + ay * off, z + az * off);
-  // (Whole square on, half side on, none from behind. So each sun's share is a sum of its own: with none under nothing, two that light a thin wall from both sides never undo each other.)
-  const falls = Math.max(0, here[5] - (ax * way[0] + ay * way[1] + az * way[2]) * way[3]) / 2;
+  // (Each sun by itself: two that light a thin wall from both sides must not undo each other.)
+  let falls = 0;
+  for (let k = 0; k < v.strong.length; k += 1) {
+    const l = v.lamps[v.strong[k]];
+    const [tx, ty, tz] = [l.x - x, l.y - y, l.z - z];
+    const faces = (ax * tx + ay * ty + az * tz) / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-6);
+    if (faces > 0) falls += faces * sampleOf(v.falls, k * m ** 3, m, x + ax * off, y + ay * off, z + az * off);
+  }
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
   const edge = Math.min(6, 1 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.1));
   return falls * edge * smooth(0, 0.35, g);
+}
+
+/** What lies between the samples round a place, in the block that begins at `from`. */
+function sampleOf(field: Float32Array, from: number, n: number, x: number, y: number, z: number): number {
+  const most = n - 1.001;
+  const gx = Math.max(0, Math.min(most, (x + 1) * 0.5 * n - 0.5));
+  const gy = Math.max(0, Math.min(most, (y + 1) * 0.5 * n - 0.5));
+  const gz = Math.max(0, Math.min(most, (z + 1) * 0.5 * n - 0.5));
+  const [ix, iy, iz] = [gx | 0, gy | 0, gz | 0];
+  const [fx, fy, fz] = [gx - ix, gy - iy, gz - iz];
+  const o = from + (iz * n + iy) * n + ix;
+  const row = (at: number): number => (field[at] * (1 - fx) + field[at + 1] * fx) * (1 - fy) + (field[at + n] * (1 - fx) + field[at + n + 1] * fx) * fy;
+  return row(o) * (1 - fz) + row(o + n * n) * fz;
 }
 
 /** The gas at a place, and (`there`) when the front reaches it: the two lie side by side, so they are read as one. */
