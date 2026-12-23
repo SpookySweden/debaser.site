@@ -6,7 +6,7 @@ const { load, fly } = require('../terrain-readable/lib.cjs');
 const { plants } = require('./cured.cjs');
 const N = 65, S = 16;
 const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]];
-const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.15, fine: -1 };
+const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1, sunny: 1.17, shady: 0.68, steeper: 6 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 let O = null, V = null, C = null;
 const COUNT = { tiles: 0, asked: 0, hidden: 0, flat: 0, snipped: 0, pieces: 0, baked: 0, bakeMs: 0 };
@@ -18,7 +18,7 @@ function netOf(t) {
   let b = BAKED.get(s);
   if (b !== undefined && b.cast === t.cast) return b;
   const from = performance.now();
-  const at = b?.at ?? new Float32Array(N * N * 3), H = s.height, F = s.pool, up = new Float32Array(N * N), upWet = new Float32Array(N * N), shade = new Uint8Array(N * N);
+  const at = b?.at ?? new Float32Array(N * N * 3), H = s.height, F = s.pool, up = new Float32Array(N * N), upWet = new Float32Array(N * N), over = new Float32Array(N * N), light = new Float32Array(N * N);
   const f = FACES[t.face], o = t.parent, os = o === null ? s : O.sheetOf(V.wt, o, O.FAMILY, V.frame, V.clock);
   for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
     const a = t.a0 + (i / 64) * t.side, c = t.b0 + (j / 64) * t.side, l = 1 / Math.sqrt(1 + a * a + c * c);
@@ -28,14 +28,24 @@ function netOf(t) {
       up[k] = (P[q] * (1 - x) + P[q + 1] * x) * (1 - y) + (P[q + N] * (1 - x) + P[q + N + 1] * x) * y;
       upWet[k] = (G[q] * (1 - x) + G[q + 1] * x) * (1 - y) + (G[q + N] * (1 - x) + G[q + N + 1] * x) * y;
     }
-    shade[k] = O.castAt(t, a, c, 1, V.clock) > Math.max(0, H[k]) + 0.03 ? 1 : 0;
+    over[k] = Math.max(-0.2, Math.min(0.2, O.castAt(t, a, c, 1, V.clock) - Math.max(0, H[k]) - 0.03));
   }
   let q = t;
-  for (let n = 0; n < 2 && q.parent !== null; n += 1) q = q.parent;
+  for (let n = 0; n < 3 && q.parent !== null; n += 1) q = q.parent;
   const R = q.rise ?? O.risesOf(q), SL = q.slope;
-  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), dark = new Uint8Array(n2), broad = new Float32Array(n2), lie = new Float32Array(n2 * 3), bend = new Float32Array(n2);
+  // THE LIGHT the land's own broad slope has there, over what level ground has: the sun never taken higher than 40 degrees, the relief steeper the farther off this map is made for (PAPER FITS 3a).
+  const cellOf = (t.side / 16) / (2 * C.READ_APART), steeper = 1 + (SET.steeper - 1) * smooth((Math.log2(cellOf / 4e-4)) / 3);
+  for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
+    const a = t.a0 + (i / 64) * t.side, c = t.b0 + (j / 64) * t.side, u = Math.min(15.999, ((a - q.a0) / q.side) * 16), w = Math.min(15.999, ((c - q.b0) / q.side) * 16), x = u - (u | 0), y = w - (w | 0), g = (w | 0) * 17 + (u | 0);
+    const X = at[k * 3], Y = at[k * 3 + 1], Z = at[k * 3 + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, out = 1 / Math.sqrt(Math.max(4e-4, 1 - mu * mu));
+    let to = 0;
+    for (let n = 0; n < 3; n += 1) { const e = ((n === 0 ? V.Px : n === 1 ? V.Py : V.Pz) - mu * at[k * 3 + n]) * out; to += e * ((SL[g * 3 + n] * (1 - x) + SL[g * 3 + 3 + n] * x) * (1 - y) + (SL[(g + 17) * 3 + n] * (1 - x) + SL[(g + 18) * 3 + n] * x) * y); }
+    const s = Math.min(0.64, Math.max(0.1, mu)), slope = -to * C.lift * steeper;
+    light[k] = (1 + slope * Math.sqrt(1 - s * s) / s) / Math.sqrt(1 + slope * slope);
+  }
+  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), edges = new Uint8Array(n2), wetKind = new Uint8Array(n2), broad = new Float32Array(n2), lie = new Float32Array(n2 * 3), bend = new Float32Array(n2);
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
-    let lo = 99, hi = -99, wl = 999, wh = -1, sum = 0;
+    let lo = 99, hi = -99, wl = 999, wh = -1, ol = 9, oh = -9, ll = 9, lh = -9, wk = O.SHELF;
     const m = (j * 4 + 2) * N + i * 4 + 2, votes = {};
     let kd = s.kind[m], best = 0, all = true;
     const c0 = j * 4 * N + i * 4, c1 = c0 + 4, c2 = c0 + 4 * N, c3 = c2 + 4;
@@ -43,19 +53,19 @@ function netOf(t) {
     for (let y = 0; y <= 4; y += 1) for (let x = 0; x <= 4; x += 1) {
       const k = (j * 4 + y) * N + i * 4 + x;
       lo = Math.min(lo, H[k], up[k]); hi = Math.max(hi, H[k], up[k]); wl = Math.min(wl, F[k], upWet[k]); wh = Math.max(wh, F[k], upWet[k]);
-      sum += shade[k];
-      if (O.WATER[s.kind[k]] !== 1) { const v = (votes[s.kind[k]] = (votes[s.kind[k]] ?? 0) + 1); if (v > best) { best = v; kd = s.kind[k]; } }
+      ol = Math.min(ol, over[k]); oh = Math.max(oh, over[k]); ll = Math.min(ll, light[k]); lh = Math.max(lh, light[k]);
+      if (O.WATER[s.kind[k]] !== 1) { const v = (votes[s.kind[k]] = (votes[s.kind[k]] ?? 0) + 1); if (v > best) { best = v; kd = s.kind[k]; } } else wk = s.kind[k];
       if (s.kind[k] !== s.kind[m]) all = false;
       const u = x / 4, w = y / 4;
       off = Math.max(off, Math.abs(H[k] - ((H[c0] * (1 - u) + H[c1] * u) * (1 - w) + (H[c2] * (1 - u) + H[c3] * u) * w)), Math.abs(up[k] - ((up[c0] * (1 - u) + up[c1] * u) * (1 - w) + (up[c2] * (1 - u) + up[c3] * u) * w)));
     }
-    low[p] = lo; top[p] = hi; how[p] = wl > 127 ? 1 : wh <= 127 ? 2 : 0; kind[p] = all ? s.kind[m] : best > 0 ? kd | 128 : s.kind[m]; dark[p] = sum === 25 ? 1 : sum === 0 ? 0 : 2; bend[p] = off;
+    low[p] = lo; top[p] = hi; how[p] = wl > 127 ? 1 : wh <= 127 ? 2 : 0; kind[p] = all ? s.kind[m] : best > 0 ? kd | 128 : s.kind[m]; edges[p] = (ol > 0 ? 1 : 0) | (oh > 0 && ol <= 0 ? 2 : 0) | (lh < SET.shady ? 4 : ll > SET.sunny ? 8 : ll < SET.shady || lh > SET.sunny ? 16 : 0); wetKind[p] = wk; bend[p] = off;
     const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side, u = Math.min(15.999, ((a - q.a0) / q.side) * 16), w = Math.min(15.999, ((c - q.b0) / q.side) * 16), x = u - (u | 0), y = w - (w | 0), k = (w | 0) * 17 + (u | 0);
     const read4 = (A, st, o2) => (A[k * st + o2] * (1 - x) + A[(k + 1) * st + o2] * x) * (1 - y) + (A[(k + 17) * st + o2] * (1 - x) + A[(k + 18) * st + o2] * x) * y;
     broad[p] = Math.max(1e-6, read4(R, 1, 0));
     for (let n = 0; n < 3; n += 1) lie[p * 3 + n] = read4(SL, 3, n);
   }
-  b = { at, h: H, up, wet: F, upWet, shade, k: s.kind, low, top, how, kind, dark, broad, lie, bend, level: t.level, t, cast: t.cast };
+  b = { at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, broad, lie, bend, level: t.level, t, cast: t.cast };
   BAKED.set(s, b);
   COUNT.baked += 1;
   COUNT.bakeMs += performance.now() - from;
@@ -69,12 +79,9 @@ const TAB = 2048, tL = new Float32Array(TAB + 2), tLong = new Float32Array(TAB +
 const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
 // ---- a patch's inks, mixed when first asked for: its sheet by its height, its wall, each in the sun and in the shade; night, dusk and haze by the patch
 const INK = { kind: 0, tone: 0, bare: 0, mu: 1, part: 0, gi: 0, n: 0 };
-const KEPT = new Map();
-let patchNo = 0;
-const last = (c, shaded) => {
-  if (shaded) c = O.cool(c, O.shadeBy(INK.mu));
-  return c;
-};
+/** lit: 0 plain, 1 sunlit, 2 turned away or in a shadow: one tone, so that they join into one shape. */
+const last = (c, lit) => (lit === 1 ? C.blend(c, V.white, 0.2 * O.shadeBy(INK.mu)) : lit === 2 ? O.cool(c, O.shadeBy(INK.mu)) : c);
+const kindOf = (kind, h, mu) => { const b = O.BEDS_FROM / O.TINTS / O.PARTS / 2; return O.LIKE[kind < b && O.WATER[kind] === 0 && (O.HUE.by ? h + 8 < O.HUE.at === O.HUE.below : O.shareAt(O.hueOf(V.world), h, mu) > 0.5) ? kind + b : kind]; };
 function finish(c, kind, tone) {
   const { mu, part } = INK, cc = C;
   if (mu < V.lowFrom) {
@@ -90,7 +97,7 @@ const raw = (at) => { const c = O.INK[at]; return c !== 0 ? c : O.inkOf(V, at); 
 const T5 = (sheet, lit, dark, tone) => (tone >= 0 ? C.blend(sheet, lit, tone / 2) : C.blend(sheet, dark, -tone / 2));
 /** what: 0 a sheet, 1 its wall, 2 water; at: a sheet's tint or a water's, or a wall's bed; shaded. */
 function inkFor(what, at, shaded) {
-  const key = ((what << 6) | (at << 1) | shaded) + 1, kp = PATCH_INK;
+  const key = ((what << 7) | (at << 2) | shaded) + 1, kp = PATCH_INK;
   for (let n = 0; n < kp.n; n += 1) if (kp.key[n] === key) return kp.ink[n];
   const { kind, tone, bare } = INK;
   let c;
@@ -105,6 +112,7 @@ const PATCH_INK = { n: 0, key: new Int32Array(32), ink: new Int32Array(32) };
 // ---- a piece: a convex bit of the land's net, flat, z high. Its corners' places: PT (x y z each), `count` of them.
 const PT = new Float64Array(3 * 16), XY = new Float64Array(2 * 16);
 function piece(PT1, count, z, ink, wall) {
+  const half = ink === wall ? ink : C.blend(ink, wall, 0.5) | 0;
   COUNT.pieces += 1;
   const up = 1 + z * lift, M = CAM;
   let x0 = 1e9, x1 = -1e9;
@@ -151,7 +159,7 @@ function piece(PT1, count, z, ink, wall) {
       let e = Math.ceil(LOW[x]);
       if (e < 0) e = 0;
       // (A rise of under a row and a half is no wall to see: its sheet's own ink.)
-      const c = r - e < 1 ? ink : wall;
+      const rows = (z - foot[x]) * ST.tall, c = rows > 2 ? wall : rows > 1.1 ? half : ink;
       for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = z; }
     }
     foot[x] = z;
@@ -162,13 +170,13 @@ function piece(PT1, count, z, ink, wall) {
   }
 }
 /** The part of a piece where its field is at least `cut` (keep 1) or under it (keep 0): into OUT. Corners as x y z height wet. */
-const IN = [new Float64Array(5 * 16), new Float64Array(5 * 16), new Float64Array(5 * 16), new Float64Array(5 * 16)];
+const IN = [new Float64Array(7 * 16), new Float64Array(7 * 16), new Float64Array(7 * 16), new Float64Array(7 * 16)];
 function snip(A, count, field, cut, keep, OUT) {
-  let n = 0, pa = (count - 1) * 5, va = A[pa + field] - cut;
+  let n = 0, pa = (count - 1) * 7, va = A[pa + field] - cut;
   for (let k = 0; k < count; k += 1) {
-    const pb = k * 5, vb = A[pb + field] - cut;
-    if (va >= 0 !== vb >= 0) { const t = va / (va - vb); for (let c = 0; c < 5; c += 1) OUT[n * 5 + c] = A[pa + c] + (A[pb + c] - A[pa + c]) * t; OUT[n * 5 + field] = cut; n += 1; }
-    if (vb >= 0 === (keep === 1)) { for (let c = 0; c < 5; c += 1) OUT[n * 5 + c] = A[pb + c]; n += 1; }
+    const pb = k * 7, vb = A[pb + field] - cut;
+    if (va >= 0 !== vb >= 0) { const t = va / (va - vb); for (let c = 0; c < 7; c += 1) OUT[n * 7 + c] = A[pa + c] + (A[pb + c] - A[pa + c]) * t; OUT[n * 7 + field] = cut; n += 1; }
+    if (vb >= 0 === (keep === 1)) { for (let c = 0; c < 7; c += 1) OUT[n * 7 + c] = A[pb + c]; n += 1; }
     pa = pb; va = vb;
   }
   return n;
@@ -177,24 +185,44 @@ function snip(A, count, field, cut, keep, OUT) {
 function highNear(A, count, field) {
   // (Its slope's way over the piece, by its corners about their middle, against the way to where we stand.)
   let mx = 0, my = 0, mz = 0, mh = 0;
-  for (let k = 0; k < count; k += 1) { mx += A[k * 5]; my += A[k * 5 + 1]; mz += A[k * 5 + 2]; mh += A[k * 5 + field]; }
+  for (let k = 0; k < count; k += 1) { mx += A[k * 7]; my += A[k * 7 + 1]; mz += A[k * 7 + 2]; mh += A[k * 7 + field]; }
   mx /= count; my /= count; mz /= count; mh /= count;
   const dx = CAM[0] - mx, dy = CAM[1] - my, dz = CAM[2] - mz;
   let s = 0;
-  for (let k = 0; k < count; k += 1) s += (A[k * 5 + field] - mh) * ((A[k * 5] - mx) * dx + (A[k * 5 + 1] - my) * dy + (A[k * 5 + 2] - mz) * dz);
+  for (let k = 0; k < count; k += 1) s += (A[k * 7 + field] - mh) * ((A[k * 7] - mx) * dx + (A[k * 7 + 1] - my) * dy + (A[k * 7 + 2] - mz) * dz);
   return s > 0;
 }
-const give = (A, count, z, ink, wall) => { for (let k = 0; k < count; k += 1) { PT[k * 3] = A[k * 5]; PT[k * 3 + 1] = A[k * 5 + 1]; PT[k * 3 + 2] = A[k * 5 + 2]; } piece(PT, count, z, ink, wall); };
+const give = (A, count, z, ink, wall) => { for (let k = 0; k < count; k += 1) { PT[k * 3] = A[k * 7]; PT[k * 3 + 1] = A[k * 7 + 1]; PT[k * 3 + 2] = A[k * 7 + 2]; } piece(PT, count, z, ink, wall); };
 const SEA_AT = [0.07, 0.18, 0.36, 0.62];
-const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1 };
-function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 5 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, tint, ST.shaded); INK.kind = own; give(A, count, -0.02, c, c); }
+const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0 };
+/** A piece by its shadow and its light: up to three tones, the nearer first. `next` draws each. */
+const CUTS = [0, 1, 2, 3].map(() => new Float64Array(7 * 16));
+function toned(A, count, next, deep) {
+  if ((ST.edges & 2) !== 0) { const hn = highNear(A, count, 5); for (let q = 0; q < 2; q += 1) { const hi = q === 0 ? hn : !hn, n = snip(A, count, 5, 0, hi ? 1 : 0, CUTS[0]); if (n < 3) continue; if (hi) { ST.shaded = 2; next(CUTS[0], n); } else lights(CUTS[0], n, next, deep); } return; }
+  if ((ST.edges & 1) !== 0) { ST.shaded = 2; next(A, count); return; }
+  lights(A, count, next, deep);
+}
+function lights(A, count, next, deep) {
+  if (deep || (ST.edges & 16) === 0) { ST.shaded = deep ? 0 : (ST.edges & 4) !== 0 ? 2 : (ST.edges & 8) !== 0 ? 1 : 0; next(A, count); return; }
+  const hn = highNear(A, count, 6);
+  for (let q = 0; q < 3; q += 1) {
+    const part = hn ? 2 - q : q; // (0 turned away, 1 plain, 2 sunlit)
+    let B = A, n = count;
+    if (part < 2) { n = snip(B, n, 6, part === 0 ? SET.shady : SET.sunny, 0, CUTS[1]); B = CUTS[1]; }
+    if (n > 2 && part > 0) { n = snip(B, n, 6, part === 1 ? SET.shady : SET.sunny, 1, CUTS[2]); B = CUTS[2]; }
+    if (n < 3) continue;
+    ST.shaded = part === 0 ? 2 : part === 2 ? 1 : 0;
+    next(B, n);
+  }
+}
+function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 7 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, tint, ST.shaded); INK.kind = own; give(A, count, -0.02, c, c); }
 const tintAt = (z) => { const t = (z / 0.25 + 1) | 0; return t < 0 ? 0 : t > 9 ? 9 : t; };
 const bedOf = (z) => ((Math.round(z * 16) % 7) + 7) % 7;
 /** A dry piece by its sheets. */
 function landPiece(A, count) {
   const { thin, rise, shaded } = ST;
   let lo = 99, hi = -99;
-  for (let k = 0; k < count; k += 1) { const h = A[k * 5 + 3]; if (h < lo) lo = h; if (h > hi) hi = h; }
+  for (let k = 0; k < count; k += 1) { const h = A[k * 7 + 3]; if (h < lo) lo = h; if (h > hi) hi = h; }
   const s0 = Math.max(0, Math.floor(lo / thin)), s1 = Math.max(0, Math.floor((hi - 1e-7) / thin));
   if (s0 === s1) { sheet(A, count, s0, thin, rise, shaded); return; }
   if (s1 - s0 > 12) { sheet(A, count, (s0 + s1) >> 1, thin, rise, shaded); return; }
@@ -209,22 +237,22 @@ function landPiece(A, count) {
     sheet(B, n, s1, thin, rise, shaded);
   }
 }
-const TOPS = new Float64Array(5 * 16);
+const TOPS = new Float64Array(7 * 16);
 function sheet(A, count, s, thin, rise, shaded) { const z = ((s & 1) === 0 ? s : s - 1 + rise) * thin; give(A, count, z, inkFor(0, tintAt(s * thin), shaded), inkFor(1, INK.bare > 0 ? bedOf(s * thin) : 0, shaded)); }
 /** One four-cornered bit of a patch with something in it. */
 function bit(A, b, q, stepX, stepY, m) {
-  const { at, h, up, wet, upWet } = b, Q = IN[0];
+  const { at, h, up, wet, upWet, over, light } = b, Q = IN[0];
   for (let k = 0; k < 4; k += 1) {
-    const c = q + (k === 1 || k === 2 ? stepX : 0) + (k > 1 ? stepY * N : 0), o = k * 5;
+    const c = q + (k === 1 || k === 2 ? stepX : 0) + (k > 1 ? stepY * N : 0), o = k * 7;
     Q[o] = at[c * 3]; Q[o + 1] = at[c * 3 + 1]; Q[o + 2] = at[c * 3 + 2];
-    Q[o + 3] = h[c] * m + up[c] * (1 - m); Q[o + 4] = wet[c] * m + upWet[c] * (1 - m);
+    Q[o + 3] = h[c] * m + up[c] * (1 - m); Q[o + 4] = wet[c] * m + upWet[c] * (1 - m); Q[o + 5] = over[c]; Q[o + 6] = light[c];
   }
   let n = 0;
-  for (let k = 0; k < 4; k += 1) if (Q[k * 5 + 4] >= 127.5) n += 1;
-  if (n === 4) { waterPiece(Q, 4); return; }
-  if (n === 0) { landPiece(Q, 4); return; }
+  for (let k = 0; k < 4; k += 1) if (Q[k * 7 + 4] >= 127.5) n += 1;
+  if (n === 4) { toned(Q, 4, waterPiece, true); return; }
+  if (n === 0) { toned(Q, 4, landPiece, false); return; }
   const wetNear = highNear(Q, 4, 4);
-  for (let part = 0; part < 2; part += 1) { const w = part === 0 ? wetNear : !wetNear, c = snip(Q, 4, 4, 127.5, w ? 1 : 0, IN[1]); if (c > 2) { if (w) waterPiece(IN[1], c); else landPiece(IN[1], c); } }
+  for (let part = 0; part < 2; part += 1) { const w = part === 0 ? wetNear : !wetNear, c = snip(Q, 4, 4, 127.5, w ? 1 : 0, IN[1]); if (c > 2) { if (w) toned(IN[1], c, waterPiece, true); else toned(IN[1], c, landPiece, false); } }
 }
 /** Whether a ball about a place can be in the picture at all. */
 function seen(x, y, z, r) {
@@ -295,16 +323,17 @@ function tile(b) {
       const st = SET.rows / (1 / (b.broad[p] * tLong[n]) + tTall[n]), L = Math.min(-2.01, 0.5 * Math.log2(FLOOR2 + st * st)), whole = Math.floor(L), thin = POWER[whole + 20];
       ST.thin = thin;
       ST.rise = smooth((0.9 - (L - whole)) * 1.25);
-      const how = b.how[p], K = b.kind[p] & 127, D = b.dark[p];
+      const how = b.how[p], K = b.kind[p] & 127, E = b.edges[p];
+      ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p];
       // THE PATCH'S OWN INKS: its kind, its sun, its haze; the light on its walls by how squarely the land lies to the sun, in five tones.
       const mu = X * V.Px + Y * V.Py + Z * V.Pz, lx = b.lie[p * 3], ly = b.lie[p * 3 + 1], lz = b.lie[p * 3 + 2];
       const to = -(lx * (V.Px - mu * X) + ly * (V.Py - mu * Y) + lz * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lx * lx + ly * ly + lz * lz + 1e-12) * 1.7;
-      INK.kind = O.LIKE[K]; INK.mu = mu; INK.part = tPart[n]; INK.gi = Math.min(V.GW - 1, Math.max(0, (((rt / Math.max(fw, 1e-7)) * M[12] + M[13]) / V.SN) | 0));
+      INK.kind = O.WATER[K] === 1 ? K : kindOf(K, (b.low[p] + b.top[p]) / 2, mu); INK.mu = mu; INK.part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.air.light[Math.max(0, Math.min(C.AIR_BINS - 1, Math.round(((mu - C.AIR_LOW) / (1 - C.AIR_LOW)) * (C.AIR_BINS - 1))))]; INK.gi = Math.min(V.GW - 1, Math.max(0, (((rt / Math.max(fw, 1e-7)) * M[12] + M[13]) / V.SN) | 0));
       INK.tone = Math.round(to < -1 ? -2 : to > 1 ? 2 : to * 2) || -1; INK.bare = smooth((b.broad[p] - 7) / 6);
       PATCH_INK.n = 0;
       const s0 = Math.max(0, Math.floor(b.low[p] / thin)), s1 = Math.max(0, Math.floor(b.top[p] / thin));
-      ST.shaded = D === 1 ? 1 : 0;
-      if (D !== 2 && (how === 1 ? b.top[p] > 0 || b.low[p] > -0.07 || b.top[p] - b.low[p] < 0.06 : how === 2 && s0 === s1)) {
+      ST.shaded = (E & 1) !== 0 || (how !== 1 && (E & 4) !== 0) ? 2 : how !== 1 && (E & 8) !== 0 ? 1 : 0;
+      if ((E & 2) === 0 && ((E & 16) === 0 || how === 1) && (how === 1 ? b.top[p] > 0 || b.low[p] > -0.07 || b.top[p] - b.low[p] < 0.06 : how === 2 && s0 === s1)) {
         COUNT.flat += 1;
         PT[0] = A[k * 3]; PT[1] = A[k * 3 + 1]; PT[2] = A[k * 3 + 2];
         let q = (k + 4) * 3; PT[3] = A[q]; PT[4] = A[q + 1]; PT[5] = A[q + 2];
@@ -315,13 +344,12 @@ function tile(b) {
       }
       COUNT.snipped += 1;
       // (Straight enough to be snipped in one, unless a shadow's edge or a shore with bends runs through it.)
-      if (D !== 2 && how !== 0 && b.bend[p] < SET.straight * thin) { bit(A, b, k, 4, 4, m); continue; }
-      const fine = D === 2 ? 1 : 2, many = 4 / fine;
+      if (how !== 0 && b.bend[p] < SET.straight * thin) { bit(A, b, k, 4, 4, m); continue; }
+      const fine = 2, many = 4 / fine;
       for (let yn = 0; yn < many; yn += 1) {
         const y1 = (v0 < 0 || (own && j > v0) ? yn : many - 1 - yn) * fine;
         for (let xn = 0; xn < many; xn += 1) {
           const x1 = (u0 < 0 || (own && i > u0) ? xn : many - 1 - xn) * fine, q = k + y1 * N + x1;
-          if (D === 2) ST.shaded = b.shade[q + (y1 > 1 ? N : 0) + (x1 > 1 ? 1 : 0)];
           bit(A, b, q, fine, fine, m);
         }
       }
@@ -344,10 +372,9 @@ function draw(v, c, w, h, out, heights = null) {
     tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long; tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
     let part = 0;
-    if (c.thick > 0) { const zz = c.hazeK / (facing + 0.06); part = Math.min(0.6, (zz / (1 + zz)) * c.air.light[Math.round(0.8 * (c.AIR_BINS - 1))]); if (c.farHaze > 0) { const way = (d / c.skyline - c.hazeFrom) / (1 - c.hazeFrom); part = Math.max(part, way <= 0 ? 0 : way >= 1 ? c.farHaze : way * c.farHaze); } }
+    if (c.thick > 0) { const zz = c.hazeK / (facing + 0.06); part = Math.min(0.6, zz / (1 + zz)); if (c.farHaze > 0) { const way = (d / c.skyline - c.hazeFrom) / (1 - c.hazeFrom); const far = way <= 0 ? 0 : way >= 1 ? c.farHaze : way * c.farHaze; if (far > part * 0.8) part = -far; } }
     tPart[n] = part;
   }
-  for (let q = 0; q < 24; q += 1) if (O.WATER[q] === 1) { ST.wetKind = q; if (q > 0) break; }
   const m = [CAM[0] / D, CAM[1] / D, CAM[2] / D];
   const dots = FACES.map((f, n) => [m[0] * f[0] + m[1] * f[1] + m[2] * f[2], n]).sort((p, q) => q[0] - p[0]);
   const f = FACES[dots[0][1]], q = dots[0][0];
