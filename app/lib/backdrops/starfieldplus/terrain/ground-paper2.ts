@@ -37,7 +37,7 @@ type Way = {
 };
 
 /** What the last shaped point was: its land, its material, which step it stands by and how far (radians of ground) from the wall under it and the one over it. */
-const AT = { h: 0, slope: 0, wet: 0, made: ROCK, tier: 0, part: 0, rim: 0, foot: 0, rimGreat: false, footGreat: false, base: 0, top: 0, great: false, ledge: 0, stone: 0, crag: 0, dune: 0 };
+const AT = { h: 0, slope: 0, wet: 0, made: ROCK, tier: 0, part: 0, rim: 0, foot: 0, rimGreat: false, footGreat: false, base: 0, top: 0, great: false, ledge: 0, stone: 0, crag: 0, dune: 0, sx: 0, sy: 0, sz: 0 };
 
 const clampOn = (v: number): number => (v > 0.99999 ? 0.99999 : v < -0.99999 ? -0.99999 : v);
 /** A shore made to wander, the land with it. */
@@ -130,12 +130,17 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   let h = heightOn(face, a, b, Math.max(fp * 2.8, 2.2e-4));
   readOn(face, a, b, Math.max(fp * 8, 1.4e-3));
   const slope = Math.max(0.4, Math.hypot(R.sx, R.sy, R.sz));
+  AT.sx = R.sx;
+  AT.sy = R.sy;
+  AT.sz = R.sz;
+  // (How far this is seen as a globe: there are no blocks and no crags there, only the land's broad lie to the light.)
+  const globe = smooth(0.16, 0.5, S.out);
   const kind = R.biome;
   AT.slope = slope;
   AT.stone = 0;
   // Broken in flat faces the more the steeper (never at a line: a line of it stood slivers up); up high the whole mountain is crags.
-  const sharp = COLD.has(kind) ? 1 : GREEN.has(kind) ? smooth(3.6, 6, slope) : smooth(3, 6.5, slope);
-  const crag = smooth(0.42, 0.72, h) * smooth(3.5, 8, slope);
+  const sharp = (1 - globe) * (COLD.has(kind) ? 1 : GREEN.has(kind) ? smooth(3.6, 6, slope) : smooth(3, 6.5, slope));
+  const crag = (1 - globe) * smooth(0.42, 0.72, h) * smooth(3.5, 8, slope);
   AT.crag = crag;
   AT.made = COLD.has(kind) ? ICE : LOOSE.has(kind) && slope < 7 ? SAND : slope > 4.6 || kind === BIOME.ROCK || !GREEN.has(kind) ? ROCK : SOIL;
   const stream = wetAbout(face, a, b, Math.max(fp * 1.5, 1.3e-4), 5, Math.max(fp, 6e-5));
@@ -157,7 +162,7 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   if (way.carve > 0 && sharp > 0 && wet < 0.2) {
     // Blocks of fixed sizes, each two and a half times the next: the ones that stand some fourteen to forty cells wide here (wider from high up), and the
     // next finer ones growing into them as we come closer. Never one size for another at a line.
-    const want = Math.max(4, Math.min(8.49, -Math.log2(fp * (14 + 12 * smooth(0.01, 0.04, S.out)))));
+    const want = Math.max(4, Math.min(8.49, -Math.log2(fp * (14 + 24 * smooth(0.01, 0.04, S.out)))));
     const step = Math.floor((want - 4) / 1.5);
     const finer = smooth(0.35, 1, (want - 4) / 1.5 - step);
     const seen = sharp * (1 - smooth(0, 0.2, wet));
@@ -190,7 +195,7 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const tallCells = (side * way.great * S.tall) / fp;
   const apart = (0.3 * way.great) / (slope * fp);
   // (None in sand: it lies in folds, never in steps.)
-  const near = (1 - smooth(0.12, 0.25, S.out)) * (LOOSE.has(kind) ? smooth(0.3, 0.7, sharp) : 1) * smooth(2.2, 4, tallCells) * smooth(4, 7, apart);
+  const near = (1 - smooth(0.12, 0.25, S.out)) * (LOOSE.has(kind) ? 0 : 1) * smooth(2.2, 4, tallCells) * smooth(4, 7, apart);
   // (Here and there a ledge dies out into a slope: nothing in the land goes on for ever.)
   const kept = smooth(0.32, 0.5, noiseAt(BENT, 90, 21.7));
   const ledge = side * near;
@@ -242,7 +247,7 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   if (LOOSE.has(kind) && wet < 0.05 && slope < 9) {
     for (const [size, tall] of [[0.0052, 0.036], [0.019, 0.085]] as const) {
       const wide = size / fp;
-      const seen = smooth(34, 52, wide) * (1 - smooth(230, 420, wide)) * (1 - smooth(3.5, 6.5, slope));
+      const seen = smooth(34, 52, wide) * (1 - smooth(230, 420, wide)) * (1 - smooth(3.5, 6.5, slope)) * (1 - sharp);
       if (seen <= 0) continue;
       const field = smooth(0.4, 0.62, noiseAt(BENT, 0.32 / size, 41.3));
       if (field <= 0) continue;
@@ -331,7 +336,8 @@ function lookOf(name: string, law: string, way: Way): Look {
 
       const cellsTall = ((at.top - at.base) * S.tall) / c.fp;
       const lean = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
-      const wall = lean > (at.made === SAND ? 0.22 : 0.34) && at.stone === 0 && at.crag < 0.5;
+      const globe = smooth(0.16, 0.5, S.out);
+      const wall = lean > (at.made === SAND ? 0.22 : 0.34) && at.stone === 0 && at.crag < 0.5 && globe < 0.5;
       // (A bank by the water is of the rock beside it.)
       const rockAt = (v: number): number => c.water ? mix(tone(BIOME.ROCK, v), tone(BIOME.SHELF, v), 0.14) : mix(tone(BIOME.ROCK, v), tone(kind, v), GREEN.has(own(kind)) ? 0.16 : loose ? 0.5 : 0.3);
       // (By the way the land's own flat face lies, not by each cell's: a wall is one tone from end to end.)
@@ -390,6 +396,13 @@ function lookOf(name: string, law: string, way: Way): Look {
       if (told(rimWide) && at.rim < rimWide && at.wet < 0.02) ink = mix(base, at.rim < rimWide * 0.34 ? mix(worn, rockAt(3), cold ? 0 : 0.3) : worn, at.rim < rimWide * 0.34 ? 0.92 : 0.5);
       // Where wall and sheet meet it is always dark: what gives a wall its weight.
       if (at.foot < 2.6 * c.fp && at.footGreat) ink = shade(mix(ink, VIOLET, 0.16), 0.74);
+      if (globe > 0.5) {
+        // The land's own lie to the light, read broad, in three flat tones: ranges and great valleys, no rings.
+        const lie = -(at.sx * S.sun[0] + at.sy * S.sun[1] + at.sz * S.sun[2]);
+        const up = lie > 1.5 ? 0.75 : lie < -1.5 ? -0.8 : 0;
+        const stone = at.h > 0.5 && !cold && Math.abs(lie) > 1.5 ? mix(ink, rockAt(2.6), 0.4) : ink;
+        return aired(lighted(stone, up));
+      }
       // From high up a great edge is a line of light or shade, two cells wide.
       if (c.fp > 1.2e-4 && at.rimGreat && at.rim < 2.1 * c.fp) return aired(lighted(cold ? white : rockAt(3.2), c.gp[0] * S.sun[0] + c.gp[1] * S.sun[1] + c.gp[2] * S.sun[2] < 0 ? 0.7 : -0.8));
       // By the water: wet ground, then a pale beach.
