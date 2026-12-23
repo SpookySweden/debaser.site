@@ -69,7 +69,7 @@ const TYPE = [
   ['text-show-name', "SHOW VIEW: the act's name"],
   ['text-show-line', "SHOW VIEW: the act's line"],
   ['text-show-corner', "SHOW VIEW: OMEGA's corner"],
-  ['text-show-card', 'SHOW VIEW: the WHAT IS REAL card'],
+  ['text-show-card', 'SHOW VIEW: the small lines'],
 ] as const;
 
 const FACES = [

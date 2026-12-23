@@ -256,12 +256,14 @@ const FIRST_YEAR: readonly (readonly [number, string])[] = [
   [1, 'SECOND'],
 ];
 
-/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
+/** One decimal, but from 10 up a whole number says no `.0`: `9.8`, `20.2`, `10`, `100`. */
+export const tenths = (n: number): string => n.toFixed(1).replace(/^(\d\d+)\.0$/, '$1');
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);
-  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500_000) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
+  if (y >= 999_500_000) return `${tenths(y / 1e9)} BILLION YEARS`;
+  if (y >= 999_500) return `${tenths(y / 1e6)} MILLION YEARS`;
   if (y >= 1e3) {
     const step = 10 ** (Math.floor(Math.log10(y)) - 2);
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;

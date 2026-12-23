@@ -5,6 +5,7 @@ import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/ba
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
+import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
@@ -64,6 +65,17 @@ const pressShow = (event: MouseEvent<HTMLButtonElement>): void => {
   setShowing(up);
   if (event.detail > 0) window.setTimeout(() => key.blur(), 0);
 };
+
+/** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
+const LEAVE_MS = 6_000;
+function LeaveLine() {
+  const [said, setSaid] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSaid(false), LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return said ? <div data-show-leave="">S OR ESC TO LEAVE</div> : null;
+}
 
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
@@ -177,6 +189,17 @@ export default function CyclicalReadout() {
       {show}
       <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div aria-hidden="true">
+        {showing ? (
+          <>
+            {showCornerLines(now, minutes, meters).map((line) => (
+              <div key={line.kind + line.text} data-show-line={line.kind}>
+                {line.text}
+              </div>
+            ))}
+            <LeaveLine />
+          </>
+        ) : (
+        <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
         {said === undefined ? null : (
@@ -205,6 +228,8 @@ export default function CyclicalReadout() {
         <div className="time-scale" data-time-scale="">
           {pace}
         </div>
+        </>
+        )}
         </div>
         {/* The corner's controls. The words say what you look through, a press looks through the next (Luke, 2026-12-22: "switchable layers"); SHOW sets it out for a room. */}
         <div className="corner-keys">
@@ -219,7 +244,7 @@ export default function CyclicalReadout() {
           </button>
         </div>
       </div>
-      {card ? <Contained name="OMEGA's WHAT IS REAL card"><WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /></Contained> : null}
+      {card && !showing ? <Contained name="OMEGA's WHAT IS REAL card"><WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /></Contained> : null}
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
           {RULER_TICKS.map((at, k) => (

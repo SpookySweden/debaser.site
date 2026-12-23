@@ -66,6 +66,17 @@ async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = nu
 
 const up = (page) => page.evaluate(() => document.documentElement.getAttribute('data-omega-show') === 'on');
 const waitUp = (page, want) => page.waitForFunction((want) => (document.documentElement.getAttribute('data-omega-show') === 'on') === want, want, { timeout: 15000 }).then(() => true, () => false);
+/** SHOW's corner: what it says, and how much of the screen it covers. */
+const panel = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('[data-cyclical-readout]');
+    const box = el.getBoundingClientRect();
+    return { text: el.innerText, kinds: [...el.querySelectorAll('[data-show-line]')].map((line) => line.getAttribute('data-show-line')), part: (box.width * box.height) / (innerWidth * innerHeight), w: Math.round(box.width), h: Math.round(box.height), leave: el.querySelector('[data-show-leave]') !== null };
+  });
+const GONE = /CYCLICAL OMEGA|CYCLE \d|E [■·]|ON A THREAD|CLICK|1 S =|SEEN IN|\[ /;
+const small = (at) => !GONE.test(at.text) && at.part <= 0.1;
+/** The key of WHAT IS REAL as it is drawn now: its words on its own fill. */
+const openKey = (page) => page.evaluate(() => { const style = getComputedStyle(document.querySelector('[data-omega-real-key]')); return { ink: style.color, ground: style.backgroundColor }; });
 /** What of the page can be seen, and where. */
 const seen = (page) =>
   page.evaluate(() => {
@@ -111,6 +122,12 @@ async function onAndOff(browser, label, options, sizes) {
   say(during.words?.shown === true && during.corner?.shown === true, 'the large words and the corner are there');
   say(during.name !== null && during.name.size >= sizes.name && during.line.size >= sizes.line && during.corner.size >= sizes.corner, `the sizes: name ${during.name?.size}px, line ${during.line?.size}px, corner ${during.corner?.size}px (it was ${before.corner.size}px)`);
   say(contrast(during.name.ink, during.words.ground) >= 7 && contrast(during.corner.ink, during.corner.ground) >= 7, `contrast ${contrast(during.name.ink, during.words.ground).toFixed(1)} and ${contrast(during.corner.ink, during.corner.ground).toFixed(1)} to 1`);
+  const said = await panel(page);
+  say(small(said) && said.kinds.includes('time') && said.kinds.includes('sky'), `the corner says only its facts and covers ${(said.part * 100).toFixed(1)}% (${said.w} x ${said.h}): ${said.text.replace(/\n/g, ' / ')}`);
+  say(said.leave && said.text.includes('S OR ESC TO LEAVE'), 'S OR ESC TO LEAVE is said');
+  await sleep(6000);
+  const later = await panel(page);
+  say(!later.leave && small(later), 'and after six seconds it is gone');
   const view = page.viewportSize();
   const inside = (b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= view.width + 1 && b.y + b.h <= view.height + 1;
   say(inside(during.words) && inside(during.corner) && during.words.y + during.words.h < during.corner.y, `both stand whole on ${view.width} x ${view.height}, the corner clear below the words (${Math.round(during.words.h)}px and ${Math.round(during.corner.h)}px)`);
@@ -125,8 +142,8 @@ async function onAndOff(browser, label, options, sizes) {
 
   await page.keyboard.press('Enter');
   say(await waitUp(page, true), 'ENTER on the key puts it up');
-  await page.keyboard.press('Enter');
-  say((await waitUp(page, false)) && (await seen(page)).focus === 'key', 'ENTER again takes it down, the keyboard still on the key');
+  await page.keyboard.press('Escape');
+  say((await waitUp(page, false)) && (await seen(page)).focus === 'key', 'ESC takes it down again, the keyboard back on the key');
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press('s');
   say(await waitUp(page, true), 'S on the bare page puts it up');
@@ -137,20 +154,25 @@ async function onAndOff(browser, label, options, sizes) {
   await page.waitForSelector('[data-what-real]', { timeout: 15000 });
   const card = await page.locator('[data-what-real]').boundingBox();
   say(card.x >= 0 && card.y >= 0 && card.x + card.width <= view.width + 1 && card.y + card.height <= view.height + 1 && (await page.locator('[data-what-real-column]').count()) === 3, `the card opens whole with three columns (${Math.round(card.width)} x ${Math.round(card.height)})`);
+  await page.mouse.move(view.width / 2, 5);
+  const key = await openKey(page);
+  say(contrast(key.ink, key.ground) >= 4.5, `the open key reads at ${contrast(key.ink, key.ground).toFixed(1)} to 1 (${key.ink} on ${key.ground})`);
+  await page.locator('[data-omega-real-key]').hover();
+  const over = await openKey(page);
+  say(contrast(over.ink, over.ground) >= 4.5, `and under the pointer at ${contrast(over.ink, over.ground).toFixed(1)} to 1`);
   await page.keyboard.press('Escape');
   await page.waitForSelector('[data-what-real]', { state: 'detached', timeout: 15000 });
   const shut = await seen(page);
   say(shut.window?.shown === true && (await page.evaluate(() => document.activeElement?.getAttribute('data-omega-real-key') === '')), 'ESC shuts the card alone: the window stays open, the keyboard back on its key');
-  await page.locator('[data-omega-show-key]').click();
-  await waitUp(page, true);
   await page.locator('[data-omega-real-key]').click();
   await page.waitForSelector('[data-what-real]', { timeout: 15000 });
-  const large = await page.locator('[data-what-real]').boundingBox();
-  say(large.y >= 0 && large.y + large.height <= view.height + 1, `in SHOW the card is larger and still whole (${Math.round(large.height)}px high)`);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('s');
+  say((await waitUp(page, true)) && (await page.locator('[data-what-real]').count()) === 0, 'with the card open, S puts SHOW up and the card away');
   await page.keyboard.press('Escape');
-  say((await page.locator('[data-what-real]').count()) === 0 && (await up(page)), 'ESC shuts the card first, SHOW stays');
+  say((await waitUp(page, false)) && (await page.locator('[data-what-real]').count()) === 1, 'ESC takes SHOW down and the card is there again');
   await page.keyboard.press('Escape');
-  say(await waitUp(page, false), 'ESC again takes SHOW down');
+  say((await page.locator('[data-what-real]').count()) === 0, 'ESC shuts it');
   say(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
   await context.close();
 }
@@ -187,7 +209,12 @@ async function inside(browser, wants, file) {
   await page.locator('[data-omega-show-key]').click();
   await waitUp(page, true);
   await sleep(2000);
-  const scale = () => page.evaluate(() => (document.querySelector('[data-cyclical-title]')?.textContent ?? '').split(' · ').pop());
+  const place = () => page.evaluate(() => [...document.querySelectorAll('[data-show-line="place"]')].map((line) => line.textContent).join(' / '));
+  const there = async (what) => {
+    await sleep(500);
+    const at = await panel(page);
+    say(small(at), `${what}: ${(at.part * 100).toFixed(1)}% (${at.w} x ${at.h}): ${at.text.replace(/\n/g, ' / ')}`);
+  };
   const until = async (test, ms) => {
     for (const from = Date.now(); Date.now() - from < ms; await sleep(400)) if (await test()) return true;
     return false;
@@ -196,16 +223,17 @@ async function inside(browser, wants, file) {
   await page.mouse.click(at.x, at.y);
   await sleep(4000);
   await page.mouse.click(at.x, at.y);
-  if (!(await until(async () => (await scale()) !== 'COSMOS', 9000))) {
+  if (!(await until(async () => (await place()) !== '', 9000))) {
     await page.mouse.move(at.x, at.y);
     await until(async () => {
       await page.mouse.wheel(0, -100);
-      return (await scale()) !== 'COSMOS';
+      return (await place()) !== '';
     }, 40000);
   }
-  say((await scale()) !== 'COSMOS', `in a galaxy (${await scale()})`);
+  say((await place()).includes('GALAXY'), `in a galaxy (${await place()})`);
   await page.mouse.move(1900, 400);
   await sleep(9000);
+  await there('in the galaxy');
   if (wants('3-galaxy')) await titled(browser, await page.screenshot(), 'SHOW: A GALAXY', file('3-galaxy'));
   if (wants('4-world')) {
     const press = async (name) => {
@@ -217,9 +245,10 @@ async function inside(browser, wants, file) {
     await press('big');
     await sleep(9000);
     await press('follow');
-    say(await until(async () => (await scale()) === 'PLANET', 20000), 'at a world');
+    say(await until(async () => (await place()).includes('A WORLD'), 20000), 'at a world');
     await sleep(8000);
-    await titled(browser, await page.screenshot(), 'SHOW: A WORLD', file('4-world'));
+    await there('at the world');
+    if (file !== null) await titled(browser, await page.screenshot(), 'SHOW: A WORLD', file('4-world'));
   }
   await context.close();
 }
@@ -250,6 +279,20 @@ async function overBlock(browser) {
   say((await page.locator('[data-block-words]').isVisible()) && (await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) === 'on', 'and the block is there as it was, the windows still aside');
   say(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
   await context.close();
+}
+
+/** The most SHOW ever says on the web, measured: the opening (NOT TO SCALE, the long sky) and the map. */
+async function smallAt(browser) {
+  console.log('the corner at the opening, the map and a long age, 1920 x 1080');
+  for (const f of [0.0025, 0.045, 0.45]) {
+    const { page, context } = await open(browser, { f });
+    await page.locator('[data-omega-show-key]').click();
+    await waitUp(page, true);
+    await sleep(2500);
+    const at = await panel(page);
+    say(small(at) && at.kinds.includes('width'), `${(at.part * 100).toFixed(1)}% (${at.w} x ${at.h}): ${at.text.replace(/\n/g, ' / ')}`);
+    await context.close();
+  }
 }
 
 async function pictures(browser) {
@@ -307,6 +350,8 @@ async function pictures(browser) {
     await onAndOff(browser, '1920 x 1080, dark', {}, { name: 90, line: 46, corner: 39 });
     await onAndOff(browser, '1280 x 720, light, motion off', { width: 1280, height: 720, theme: 'default', reducedMotion: 'reduce' }, { name: 60, line: 30, corner: 26 });
     await overBlock(browser);
+    await smallAt(browser);
+    await inside(browser, (name) => name === '4-world', null);
   }
   await browser.close();
   if (PICTURES === null) console.log(bad === 0 ? 'drive-show-view: all passed' : `drive-show-view: ${bad} BAD`);
