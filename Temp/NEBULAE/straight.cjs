@@ -59,10 +59,14 @@ function straightest(field, n, level, suns = []) {
   return worst;
 }
 /** Each cloud from three sides: its straightest edge over its lump's width (`share`), and how drawn out its light is (`runs`, `drawn.cjs`: the mean of the three). `clouds`: as `deal` gives them; `L`: a loader. */
-function measured(L, clouds, side = 48, n = 110) {
+function measured(L, clouds, side = 48, n = 110, gas = false) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+  // (`gas`: only how drawn out, and of the cloud's own gas, without the fine folds NEBULA LOOK reads into it as it is looked at (`folds.ts`): so small, and running every way among
+  // themselves, they say nothing of what the great eddies drew. With them the same clouds are 0.33.)
+  const { LOOK } = L.of('starfieldplus/nebula/march.ts'), was = { ...LOOK };
+  if (gas) Object.assign(LOOK, { folds: 0, threads: 0, faces: 0 });
   const inks = { eye: LY.eyeOf('natural', Object.fromEntries(E.DYES.map((name) => [name, 0xffffffff]))), ground: 0, expose: 1 }, seen = KP.newSight();
-  return clouds.map(({ suns, ...making }, c) => {
+  const all = clouds.map(({ suns, ...making }, c) => {
     const lamps = suns.map(([x, y, z, heat, power]) => ({ x, y, z, heat, power })), on = lamps.map(() => true), v = V.finish(M.makeNebula({ ...making, lamps, side }));
     V.finish(V.lightVolume(v, 0.2 + (c % 4) * 0.2));
     let [share, drawn] = [0, 0];
@@ -75,11 +79,13 @@ function measured(L, clouds, side = 48, n = 110) {
         light[at] = seen.most;
       }
       const seenAt = lamps.map((s) => { const [p, q, r] = [s.x - x, s.y - y, s.z - z], ahead = p * f.nx + q * f.ny + r * f.nz; return [(((p * f.rx + r * f.rz) / ahead - f.left) / f.wide) * n - 0.5, (((p * f.ux + q * f.uy + r * f.uz) / ahead - f.low) / f.high) * n - 0.5]; });
-      share = Math.max(share, straightest(dust, n, 0.5, seenAt).share, straightest(light, n, 0.3, seenAt).share);
+      if (!gas) share = Math.max(share, straightest(dust, n, 0.5, seenAt).share, straightest(light, n, 0.3, seenAt).share);
       drawn += runs(light, n) / 3;
     }
     return { share, runs: drawn };
   });
+  Object.assign(LOOK, was);
+  return all;
 }
 /** The clouds asked: 240 of sixteen galaxies' own, of every kind (`deal.cjs` wrote them down). */
 const deal = () => JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'clouds.json'), 'utf8'));

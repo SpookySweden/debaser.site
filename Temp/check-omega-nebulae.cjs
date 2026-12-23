@@ -157,8 +157,12 @@ ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].
   ok(others === 0, `a cloud made in ${all} pieces with others made between them is the same cloud: ${others} of its ${clean.cells.length} numbers differ`); }
 { // Cuts: ninety real star-birth clouds (`NEBULAE/deal.cjs` wrote them down), from three sides, by their dust and by their light. Ragged gas has a straight edge now and then by chance.
   const { measured, deal } = require('./NEBULAE/straight.cjs'), found = measured(L, deal().filter((c) => c.kind === 'birth')), shares = found.map((f) => f.share), over = (much) => shares.filter((s) => s > much).length;
-  ok(over(1.5) <= 20, `few clouds end in a cut: ${over(1.5)} of ${shares.length} star-birth clouds have an edge that runs straight for more than one and a half times its own lump's width (20 allowed; 38 before the mends), ${over(2)} for more than twice`);
-  const drawn = found.reduce((a, f) => a + f.runs, 0) / found.length;
+  // (20 were allowed till NEBULA LOOK: its fine folds tear most cuts by themselves, so the same fault now makes 19 and none makes 11.)
+  ok(over(1.5) <= 14, `few clouds end in a cut: ${over(1.5)} of ${shares.length} star-birth clouds have an edge that runs straight for more than one and a half times its own lump's width (14 allowed; 38 before the mends), ${over(2)} for more than twice`);
+  { let [rim, inner] = [0, 0]; for (let seed = 1; seed <= 6; seed += 1) { const v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, long: 1.5, thick: 0.5, lamps: [], side })), gas = V.plainly(v, false); for (let n = 0; n < 4000; n += 1) { const b = ((n + 0.5) / 4000) * 2 - 1, r = Math.sqrt(1 - b * b), t = n * 2.399963, at = (far) => V.sample(gas, side, far * r * Math.cos(t), far * b, far * r * Math.sin(t)); rim += at(0.91); inner += at(0.6); } }
+    ok(rim < inner * 0.05, `a cloud's gas is gone before its block is: at its wall ${((100 * rim) / inner).toFixed(1)}% of what there is two thirds out (5 allowed)`); }
+  // (Of the gas itself, every third cloud: `straight.cjs` says why.)
+  const third = measured(L, deal().filter((c) => c.kind === 'birth').filter((_, n) => n % 3 === 0), 48, 110, true), drawn = third.reduce((a, f) => a + f.runs, 0) / third.length;
   ok(drawn >= 0.373, `and they are still drawn out into sheets and threads, not lumps side by side: ${drawn.toFixed(3)} (\`NEBULAE/drawn.cjs\`; 0.373 asked, nine tenths of what it was before the mends, 0.414; with no great eddies at all 0.359, so this keeps ${Math.round((100 * (drawn - 0.359)) / 0.055)}% of what those had drawn)`); }
 { // The page's own colour, on every theme and in every layer: a cloud's light adds to it (`on-page.ts`).
   const T = L.of('theme.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];

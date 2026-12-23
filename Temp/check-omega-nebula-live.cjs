@@ -104,6 +104,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   ok(b.most < 0.12, `on a machine with 25 pictures a second and a helper that takes 0.4 s: never more than ${(b.most * 100).toFixed(1)}%`);
   // (As fast as it goes at CYCLE 10; the slow one goes by twos: stopped at a tick they share, 216, and between two.)
   const apartAt = (tick) => { const [c, d] = [run(60, 0.05, 13, tick / 512 - 0.4), run(25, 0.4, 13, tick / 512 - 0.4)]; let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); return [n, c.changed]; };
+  // (13% between two since NEBULA LOOK, 10 before: a cloud now covers more of the view, so more cells can be on their way from one tick to the next.)
   const [shared, between] = [apartAt(216), apartAt(214.5)];
   ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.13 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
 }
@@ -136,7 +137,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   };
   const [out, into] = [excess(-40, -520), excess(-520, -40)]; ok(out < 0.065 && into < 0.065, `a flight out of a cloud and one into it: a picture changes by at the most ${(out * 100).toFixed(1)}% and ${(into * 100).toFixed(1)}% of the cloud's light more than the camera's own move makes it`);
 }
-{ // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come.
+{ // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come. (To under 0.8 since NEBULA LOOK, 0.6 before: a cloud is hardly dimmer inside now.)
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };
   const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.8 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
 }
@@ -155,11 +156,12 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const before = light(); p.camera = { ...p.camera, z: -190 }; let most = 0; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); most = Math.max(most, light()); } const after = light(); ok(p.Y.NEBULAE_SEEN.within === 1 && most < Math.max(before, after) * 1.12, `as a cloud becomes the sky round you it is at the most ${((100 * most) / Math.max(before, after)).toFixed(0)}% as bright as before or after`);
 }
 { // In it, a quick turn that slows: its big dots give way to fine ones, and no one picture is darker or brighter than those before and after it.
-  const p = on(); p.camera = { ...p.camera, x: 20, y: 0, z: -40 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
+  // (Asked of a picture that is all dots of two tones, as they all were till NEBULA LOOK: of its clear steps hardly any light hangs on which rows are gone over.)
+  const p = on(); Object.assign(p.L.of('starfieldplus/nebula/kept.ts').INK, { tones: 10, clear: 0 }); p.camera = { ...p.camera, x: 20, y: 0, z: -40 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
   const look = (yaw, pitch) => { const [s, c, u, d] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)]; p.camera = { ...p.camera, fx: s * d, fy: u, fz: c * d, rx: c, ry: 0, rz: -s, ux: -s * u, uy: d, uz: -c * u }; };
   let [pitch, most, slowed, was, lights] = [0, 0, 0, 0, [light(), light()]];
   for (let k = 0; k < 480; k += 1) { const by = 2.4 * Math.cos(k / 14); slowed += Number(was > 1.4 && Math.abs(by) <= 1.4); was = Math.abs(by); pitch += by / p.camera.focal; look(0.4, pitch); p.draw(); if (k % 9 === 0) p.serve(1); lights = [...lights.slice(-2), light()]; if (k > 1) most = Math.max(most, Math.abs(lights[1] - (lights[0] + lights[2]) / 2) / lights[1]); }
-  ok(p.Y.NEBULAE_SEEN.within === 1 && slowed >= 10 && most < 0.03, `inside, a quick turn slows ${slowed} times: no picture is out by more than ${(most * 100).toFixed(1)}% of its light from the two beside it`);
+  ok(p.Y.NEBULAE_SEEN.within === 1 && slowed >= 10 && most < 0.015, `inside, a quick turn slows ${slowed} times: no picture is out by more than ${(most * 100).toFixed(1)}% of its light from the two beside it`);
 }
 { // The making rests while it is told to, and goes on after.
   const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();

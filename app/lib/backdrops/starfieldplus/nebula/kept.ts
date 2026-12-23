@@ -174,7 +174,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     for (let c = 0; c < 4; c += 1) dots[at + c] = (dots[p + c] + dots[q + c]) / 2;
     return true;
   };
-  const whole = w < 40;
+  const whole = w < 24;
   for (let j = 0; j < h; j += 2) {
     for (let i = 0; i < w; i += 2) one(i, j);
     for (let i = 1; i < w; i += 2) if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);

@@ -435,7 +435,7 @@ function tearing(v: Volume, age: number): void {
     }
   }
   for (let at = 0; at < bare.length; at += 1) bare[at] = cold[at] === 0 ? 0 : 255;
-  // (A cube holds what its places do, and touches the next ones'.)
+  // (A cube is asked at its middle: torn gas is spread so evenly that it says it for the whole of it, all but at the faintest edge.)
   for (let c = 0, at = 0; c < cubes; c += 1) for (let b = 0; b < cubes; b += 1) for (let a = 0; a < cubes; a += 1, at += 1) {
     if (bare[at] === 0) continue;
     const mid = (q: number): number => Math.min(m - 1, Math.floor(((q + 0.5) * m) / cubes));

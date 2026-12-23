@@ -105,7 +105,7 @@ function burningOf(v: Volume, on: readonly boolean[]): Burning[] {
  * What the light and the torn gas are at each place of a block, side by side, for a look asks for them together (`AIR` numbers a place, `m` places a side): the starlight that arrives, and
  * that times its suns' heat (`lightVolume`); what strips gas there, how much and how hard; how much torn gas has spread there. Put together once for a cloud, an age and the suns that burn.
  */
-const AIR = 5;
+export const AIR = 5;
 const airs = new WeakMap<Volume, { word: string; air: Float32Array }>();
 function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   const word = `${v.age}/${on.join()}`;
@@ -232,6 +232,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       const off = bare[(cz * cubes + cy) * cubes + cx];
       if (off > 0) {
         before = -1;
+        ds = short;
         if (off > 1) s += ds * Math.floor((off - 1) * strides);
         continue;
       }
