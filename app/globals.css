@@ -245,7 +245,7 @@ html[data-omega-show] .cyclical-readout-label {
   width: max-content;
   max-width: calc(100vw - var(--spacing) * 6);
   font-size: var(--text-show-corner);
-  line-height: 1.2;
+  line-height: 1.1;
 }
 
 /* (The corner's keys are not for the room. Unseen, not gone: the keyboard comes back to the one that had it.) */
