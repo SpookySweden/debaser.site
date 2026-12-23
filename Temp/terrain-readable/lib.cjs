@@ -38,6 +38,12 @@ function load({ rev, plants = [], bare = false } = {}) {
     }
     // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
     if (!bare && f === 'paper.ts' && t.includes('const MEMO_AT')) {
+      // (PAPER FAST: its sheets' own painter, and the water's.)
+      const swap = (from, to) => { if (!t.includes('function sheetsBlock')) return; if (t.split(from).length !== 2) throw new Error(`paper.ts: the probe: ${from.slice(0, 60)}`); t = t.replace(from, () => to); };
+      swap("        pixels[i] = MEMO_AT[bed & 15] ===", "        EDGE[i] = bed % 3;\n        SHADED[i] = K.dark > 0 ? shaded : 0;\n        pixels[i] = MEMO_AT[bed & 15] ===");
+      swap("(k % PARTS), mine);\n      pixels[i] = c;", "(k % PARTS), mine);\n      EDGE[i] = k % 3;\n      SHADED[i] = K.dark > 0 ? shaded : 0;\n      pixels[i] = c; //");
+      swap("      pixels[i] = MEMO_AT[m] ===", "      EDGE[i] = at % 3;\n      SHADED[i] = K.dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = MEMO_AT[m] ===");
+      swap("        const at = (B[ys * width + xs] * TINTS + tintOf(low)) * PARTS;", "        if (dark > 0) for (let y = ys; y <= ye; y += 1) SHADED.fill(shade, y * width + xs, y * width + xe + 1);\n        const at = (B[ys * width + xs] * TINTS + tintOf(low)) * PARTS;");
       t = t.replace(/      pixels\[i\] = c;\n(      if \(standing\) cEdge[^\n]*\n)?    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n$1    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
       // (...and set down with their sheets, where walls stand: `paperStand` moves the picture's cells, so these go with them.)
       if (t.includes('export function paperStand')) {
