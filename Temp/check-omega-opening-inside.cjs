@@ -9,22 +9,22 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { bench } = require('./OPENING-INSIDE/bench.cjs');
 const [DIVE, IN] = ['cyclical/dive.ts', 'cyclical/opening-inside.ts'];
-/** What is broken, which claim must see it, the file, the line, the line instead. */
+/** What is broken: which claim must see it, the file, the line, the line instead (and again, where two lines guard it). */
 const PLANTS = {
   'the mark not cleared by a touch': [1, DIVE, 'readSandboxAction(action) === null) state.parked = state.stay = null;', 'readSandboxAction(action) === null) state.parked = null;'],
   'a press is no touch': [1, DIVE, '    state.due = null;\n    state.parked = state.stay = null;', '    state.due = null;\n    state.parked = null;'],
   'the last to light, not the first': [1, IN, 'lights > first) continue;', 'false) continue;'],
   'a tab asleep taken in too': [1, DIVE, 'real - stay.at < STAY_ASLEEP', 'true'],
-  'the galaxy picked for another DETAIL': [1, DIVE, 'stay.of !== next.cycle', 'stay.of === null'],
+  'the galaxy picked for another DETAIL': [1, DIVE, 'stay.of !== next.cycle', 'stay.of === null', DIVE, 'stay.of === cycle && stay.dot >= 0 ? stay.dot', 'stay.dot >= 0 ? stay.dot'],
   'the place lost with the DETAIL': [1, DIVE, '  if (kept !== undefined) return kept;\n', ''],
   'only who a hole put out': [1, DIVE, '  if (!OPENING_INSIDE.on) return;\n  // (Its hole', "  if (!OPENING_INSIDE.on || why !== 'hole') return;\n  // (Its hole"],
   'a map picture between': [2, DIVE, '  state.stay = null;\n  // (Any other cycle', '  if (rails.f < 0.0002) return;\n  state.stay = null;\n  // (Any other cycle'],
   'the pale flash kept': [2, IN, 'mix(black, dusk, ease(flight))', "mix(mix(black, dusk, ease(flight)), dye(palette, 'white'), 0.25 * (1 - flight))"],
   'the streaks run inward': [3, IN, 'const q = wayOn(u);', 'const q = wayOn(1 - u);'],
-  'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 4,', 'const [atX, atY] = [(((x * 7.31 + 0.4) % 1) / W) * PW + PW * 4,'],
+  'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 4,', 'const [atX, atY] = [(x / W) * PW + PW * (4 + dealt(Math.round(x * 1e6), 1, 1)),'],
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
-  'the galaxy shows through the opening': [6, DIVE, '  if (opened !== null) openingOver(pixels, opened, f);\n', ''],
+  'the galaxy shows through the opening': [6, DIVE, 'openingOver(pixels, opened, f);', 'void 0;'],
   'WEIGHT without it': [6, DIVE, '  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
   'the camera left at the hole': [8, DIVE, '      root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);\n      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);\n', ''],
@@ -61,7 +61,7 @@ if (process.argv.includes('--plants')) {
 }
 
 const only = arg('--only')?.split(',').map(Number);
-const plant = process.env.OPENING_PLANT === undefined ? null : PLANTS[process.env.OPENING_PLANT].slice(1);
+const plant = process.env.OPENING_PLANT === undefined ? null : PLANTS[process.env.OPENING_PLANT].slice(1).reduce((all, part, n) => { if (n % 3 === 0) all.push([]); all[all.length - 1].push(part); return all; }, []);
 let [bad, claims] = [0, 0];
 let claim = 0;
 const ok = (yes, what) => { claims += 1; if (!yes) bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${claim}. ${what}`); };
