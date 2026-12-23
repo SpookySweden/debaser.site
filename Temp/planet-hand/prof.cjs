@@ -1,0 +1,8 @@
+// Where a step's time goes: node Temp/planet-hand/prof.cjs. Self time by function, from Node's own profiler.
+const { Session } = require('node:inspector'); const { makeLand, growLand } = require('./land.js');
+const L = makeLand(256, 3); growLand(L, 3); for (let k = 0; k < 600; k += 1) L.step();
+const s = new Session(); s.connect(); s.post('Profiler.enable'); s.post('Profiler.setSamplingInterval', { interval: 200 }); s.post('Profiler.start');
+const t0 = process.hrtime.bigint(); const n = 2500; for (let k = 0; k < n; k += 1) L.step(); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+s.post('Profiler.stop', (e, { profile }) => { const by = {}; let all = 0; const own = new Map(profile.nodes.map((x) => [x.id, x])); profile.samples.forEach((id, i) => { const f = own.get(id).callFrame, name = `${f.functionName || '(top)'}:${f.lineNumber + 1}`; by[name] = (by[name] || 0) + profile.timeDeltas[i]; all += profile.timeDeltas[i]; }); console.log(`     by part: ${(ms / n).toFixed(2)} ms a step`); for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log(`     by part: ${k} ${(v / all * ms / n).toFixed(3)} ms`); });
+let wetT = 0, moveT = 0; const was = L.G.slice(); for (let k = 0; k < 40; k += 1) L.step(); for (let ty = 0; ty < 16; ty += 1) for (let tx = 0; tx < 16; tx += 1) { let w = 0, m = 0; for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) { const i = (ty * 16 + y) * 256 + tx * 16 + x; if (L.water[i]) w += 1; if (L.G[i] !== was[i]) m += 1; } if (w) wetT += 1; if (m) moveT += 1; }
+let wet = 0; for (const v of L.water) if (v) wet += 1; console.log(`     by part: ${wet} of 65536 places have any water; ${wetT} of 256 tiles have; the ground moved in ${moveT} tiles over 40 steps`);
