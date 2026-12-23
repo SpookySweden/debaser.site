@@ -309,8 +309,10 @@ if (asked(6)) {
     other.go(one, N + 1, 0.03);
     // (One way passes into another over 0.7 s.)
     for (let k = 0; k < 60; k += 1) { other.step(one); other.draw(one); }
-    const lit = litOf(other.draw(one)).reduce((t, c) => t + c, 0);
-    ok(lit > w * h * 0.4, `seen in ${layer.toUpperCase()} the opening is all round too (${((100 * lit) / (w * h)).toFixed(0)} of a hundred cells)`);
+    // (By how many inks there are away from the middle, where WEIGHT has its chart.)
+    const inks = new Set();
+    other.draw(one).forEach((c, i) => { if (Math.hypot((i % w) - w / 2, Math.floor(i / w) - h / 2) > 88) inks.add(c); });
+    ok(inks.size > 8, `seen in ${layer.toUpperCase()} the opening is all round too (${inks.size} inks out there)`);
   }
   // In the dark: its own gas about its middle, no sun, and nothing beyond.
   const dark = (at) => {
