@@ -336,7 +336,7 @@ require('./provinces.cjs')(scenes, { B, map, kinds, slopeOf, fromCoarse });
 let pan = null;
 scenes.pan = {
   title: 'THE DRIED SEA, ASKED PLACE BY PLACE', cause: 'One number, how deep the sea was, gives the pool, the salt, the mud and the size of its plates.',
-  world: { kind: 'desert', nth: 1 }, sun: [-0.8, 0.25, 0.45],
+  world: { kind: 'desert', nth: 8 }, sun: [-0.8, 0.25, 0.45],
   views: { near: { at: [0.05, -0.36], up: 0.0115, turn: 0.05, down: 0.42 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   at(w) { const { makePan, square, lookAt } = require('./pan.cjs'); const T = require('./round-world.cjs').terrain(); const P = makePan(T, w); const S = square(lookAt(T, P), Math.tan(0.12), 1024); pan = { P, S }; return { c: S.c, e: S.e, n: S.n, mean: 0, land: 1, rough: 0 }; },
   grow(base, N) {

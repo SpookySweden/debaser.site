@@ -31,8 +31,8 @@ function makePan(T, w, { plant = false } = {}) {
       const water = (level) => { let s = 0; for (const d of list) { if (d <= level) break; s += d - level; } return s; };
       const all = water(0);
       const levelFor = (share) => { let lo = 0, hi = list[0] ?? 1; for (let k = 0; k < 40; k += 1) { const m = (lo + hi) / 2; if (water(m) > all * share) lo = m; else hi = m; } return hi; };
-      const shrunk = 14 + 60 * at(n, 5); // so many times less water than the old sea; from sixty on nothing is left of it
-      const salt = levelFor(1 / 10), pool = shrunk > 60 ? 9 : levelFor(1 / shrunk);
+      const shrunk = 24 + 80 * at(n, 5); // so many times less water than the old sea; from eighty on nothing is left of it
+      const salt = levelFor(1 / 10), pool = shrunk > 80 ? 9 : levelFor(1 / shrunk);
       return { n, shrunk, salt, pool, deepest: list[0] ?? 1, plaster: levelFor(1 / 3.5) };
     });
   })();
@@ -41,7 +41,7 @@ function makePan(T, w, { plant = false } = {}) {
     const out = outward(q); if (out >= 0) return { out, zone: 'SHORE', mud: 0, deep: 0, water: 0 };
     const d = deepAt(q, out), L = left[panOf(q)];
     // (The edges of what the water left wander a little, as the brine crept in the mud.)
-    const e = d + 0.02 * T.snoise(w.hillNoise, q[0] * 31, q[1] * 31, q[2] * 31) + 0.008 * T.snoise(w.hillNoise, q[0] * 120, q[1] * 120, q[2] * 120);
+    const e = d + 0.02 * T.snoise(w.hillNoise, q[0] * 31, q[1] * 31, q[2] * 31) + 0.0035 * T.snoise(w.hillNoise, q[0] * 120, q[1] * 120, q[2] * 120);
     const span = Math.max(0.02, (Math.min(L.pool, L.deepest) - L.salt));
     const zone = e > L.pool ? 'POOL' : e > L.pool - span * 0.22 ? 'RED' : e > L.pool - span * 0.5 ? 'PINK' : e > L.salt ? 'SALT' : 'MUD';
     return { out, zone, mud: clamp(d / Math.max(0.05, L.salt), 0, 1) ** 1.4, deep: d, water: Math.max(0, e - L.pool), toSalt: L.salt - e, L };
@@ -98,6 +98,7 @@ function makePan(T, w, { plant = false } = {}) {
     const b = bent(q, 0.0019, 60, 0); const s = mudNet.plate(mudNet.nearest(b));
     const d = b[0] * s.q[0] + b[1] * s.q[1] + b[2] * s.q[2]; const p = [(b[0] * s.e[0] + b[1] * s.e[1] + b[2] * s.e[2]) / d, (b[0] * s.n[0] + b[1] * s.n[1] + b[2] * s.n[2]) / d];
     let v = -1, gen = 9;
+    if (PLATE < 14 * fp) return OUTSIDE;
     for (const l of s.sides) { const u = 0.00075 * open - Math.abs(side(p, l)); if (u > v) { v = u; gen = 0; } }
     for (let t = s.tree; ;) { const l = cutOf(s, t); if (l === null || t.size < 14 * fp) break; const x = side(p, l); const u = Math.max(0.00016, 0.00068 * 0.82 ** t.gen) * open - Math.abs(x); if (u > v) { v = u; gen = t.gen; } t = t.kids[x >= 0 ? 0 : 1]; }
     return { v, gen };
@@ -106,7 +107,7 @@ function makePan(T, w, { plant = false } = {}) {
   function ridgeAt(q, here = placeAt(q)) {
     if (here.zone !== 'SALT' && here.zone !== 'PINK') return -1;
     const b = bent(q, 0.0006, 190, 40); const s = saltNet.plate(saltNet.nearest(b)); const d = b[0] * s.q[0] + b[1] * s.q[1] + b[2] * s.q[2]; const p = [(b[0] * s.e[0] + b[1] * s.e[1] + b[2] * s.e[2]) / d, (b[0] * s.n[0] + b[1] * s.n[1] + b[2] * s.n[2]) / d];
-    let v = -1; for (const l of s.sides) v = Math.max(v, 0.00022 - Math.abs(side(p, l))); return v;
+    let v = -1; for (const l of s.sides) v = Math.max(v, 0.00013 - Math.abs(side(p, l))); return v;
   }
   return { w, pans, left, outward, deepAt, placeAt, crackAt, ridgeAt, point, mudNet };
 }
@@ -126,7 +127,8 @@ if (require.main === module) (async () => {
   for (const [k, w] of worlds.entries()) {
     const P = makePan(T, w, { plant }); say(`world ${k}: ${P.left.map((l) => `pan ${l.n} ${l.shrunk.toFixed(0)} times less water, ${l.pool > 5 ? 'dry' : 'pool under ' + l.pool.toFixed(2)}, salt under ${l.salt.toFixed(2)}`).join('; ')}`);
     // Over the cube's edges: a hair to either side the same crack.
-    for (let f = 0; f < 6; f += 1) for (let b = -0.98; b < 0.98; b += 0.004) { const p = P.crackAt(P.point(f, 0.9999999, b)), q = P.crackAt(P.point(f, 1.0000001, b)); if (p === undefined || (p.v <= -1 && q.v <= -1)) continue; all.jumps += 1; if (p.v > 0 !== q.v > 0 && Math.abs(p.v - q.v) > 2e-5) all.jump += 1; }
+    // (Walked across, a hair at a time: the pattern is read a little aside, so its own edge lies up to 0.006 from the cube's.)
+    for (let f = 0; f < 6; f += 1) for (let b = -0.98; b < 0.98; b += 0.02) { let was = null; const step = 1e-5; for (let a = 1 - 0.007; a < 1.007; a += step) { const c = P.crackAt(P.point(f, a, b)); if (was !== null && c.v > -1 && was.v > -1) { all.jumps += 1; if (c.v > 0 !== was.v > 0 && Math.abs(c.v - was.v) > 6 * step) all.jump += 1; } was = c; } }
     // A square of mud: does every crack hang together, and are plates large where the mud is deep?
     const pts = T.fibonacci(3000); let done = 0;
     for (let i = 0; i < 3000 && done < 6; i += 1) { const c = [pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]; const here = P.placeAt(c); if (here.zone !== 'MUD' || here.toSalt < 0.12 || here.out > -0.05 || (done % 2 === 0 ? here.mud < 0.6 : here.mud > 0.25)) continue; done += 1;
@@ -136,7 +138,7 @@ if (require.main === module) (async () => {
       if (plates.length > 3) (here.mud >= 0.6 ? all.thick : all.thin).push(Math.sqrt(plates.reduce((s, v) => s + v, 0) / plates.length) * (2 * half / n)); }
   }
   const mean = (l) => l.reduce((s, v) => s + v, 0) / Math.max(1, l.length);
-  claim(all.jump === 0, `over a cube's edge the same crack to either side: ${all.jump} of ${all.jumps} places not`);
+  claim(all.jump === 0, `walked over a cube's edge no crack begins or ends at once: ${all.jump} in ${all.jumps} steps`);
   claim(all.lone / all.mask < 0.004, `cracks that hang in the open, joined to nothing: ${((100 * all.lone) / all.mask).toFixed(2)}% of ${all.mask} samples`);
   claim(mean(all.thick) > 2 * mean(all.thin), `plates on thin mud ${mean(all.thin).toFixed(4)} radians, on deep mud ${mean(all.thick).toFixed(4)} (${all.thin.length} and ${all.thick.length} squares)`);
   { const w = worlds[1], A = makePan(T, w, { plant }), B = makePan(T, w, { plant }); const S = square(lookAt(T, A), 0.1, 120); const a = [], b = []; for (let i = 0; i < 14400; i += 1) a[i] = A.crackAt(S.q(i % 120, (i / 120) | 0)).v; for (let i = 14399; i >= 0; i -= 1) b[i] = B.crackAt(S.q(i % 120, (i / 120) | 0)).v; claim(a.every((v, i) => v === b[i]), 'asked in another order the same, to the bit'); }
