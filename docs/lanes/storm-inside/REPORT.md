@@ -39,12 +39,15 @@ Rain and flashes aside, the share of the picture that changes from one to the ne
 ## Proof
 - `Temp/check-omega-inside-storm.cjs`: 83 claims, green on this branch, and on a throwaway merge with `claude/ground-and-clouds` with its new ground on. (That merge has a conflict in `draw-gas.ts`; it is that branch's own with `main`, not this one's.)
 - `node Temp/storm-inside/prove.cjs`: 21 faults put in on purpose, each seen red.
-- A fresh review found four faults that had to be mended. All four are, and three of them have a claim in the check; the smaller ones it named are mended too but for those below.
-RUNS
+- A fresh review found four faults that had to be mended. All four are. Three have a claim in the check; the fourth (the slow glow, seen from orbit) was mended and has none. The mended code was not reviewed a second time.
+- `npm run verify`: green. `same-sky.cjs` against `main`: 1,604 pictures in 27 scenes, all the same (STARFIELDPLUS, and OMEGA with the switch off).
+- `check-cyclical-storms.cjs` with the switch **on** (in a copy): all 113 green, so ESC, TIME, BACKWARDS, EDIT, rings and names hold inside a storm too.
+- `npm run checks:changed`: 125 of 130 green. The five red ones are red on plain `main` too, run on the same machine with the same words: `check-floating-player`, `check-owed-renders`, `check-starfieldplus-descent`, `check-starfieldplus-grand`, and the time limit of `check-starfieldplus`.
 
 ## Not proved, and small things left
 - **Speed is not judged here.** To time on the laptop, 600 x 323, switch on against off: (1) galaxy 23, sun 1, planet 4 (ocean), its strongest storm ridden from 15 seconds in, once down low; the pictures of a near flash over land are the dearest; (2) galaxy 3, sun 0, planet 1 (giant), the same.
 - **Not seen in a real browser,** nor on the page with its windows.
 - `claude/second-suns-3` was not tried together with this. It changes `globe.ts`, which this doesn't touch.
+- Coming down to a world for the first time, the hills under the storm are read from a picture or two before, for a second or so. It should not be seen.
 - A moon nearer than the planet's middle is drawn after the storm, so it could shine through the cloud.
 - The odd worlds (one a galaxy) keep their old lightning and have no storm to be inside of.
