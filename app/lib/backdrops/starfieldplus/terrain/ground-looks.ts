@@ -8,6 +8,8 @@ import { HEAP, LOD, P, PLANE, R, S, across, hash, heaps, heightOn, lod, noise2, 
 import { FA, faceOf } from './tiles';
 
 const white = pixel(255, 255, 255);
+/** 0 near the ground, 1 seen from orbit: the thin things go (packed closer than cells they only flicker), the big shapes stay. */
+const farOff = (c: Cell): number => smooth(5e-4, 3e-3, c.fp);
 const ink0 = pixel(14, 14, 26);
 const own = (kind: number): number => kind % BIOMES;
 const GROWS: Record<number, number> = {
@@ -49,7 +51,7 @@ function water(c: Cell): number {
   const wide = shoreOf(c, 26);
   let ink = sea && c.deep > 0.3 ? deep : sea && c.deep > 0.075 ? mix(deep, shelf, 0.34) : sea ? mix(shelf, deep, 0.25) : wide > 0.96 ? mix(shelf, deep, 0.42) : mix(shelf, deep, 0.14);
   if (own(c.biome) === BIOME.SEA_ICE) ink = tone(c.biome, 2);
-  if (near < 0.93) ink = mix(ink, white, 0.2);
+  if (near < 0.93 && c.fp < 1.2e-3) ink = mix(ink, white, 0.2);
   if (near < 0.72) ink = mix(ink, white, 0.3);
   return c.dark > 0 ? cool(ink, 0.5) : ink;
 }
@@ -163,7 +165,7 @@ const titan: Look = {
       ink = tone(c.kind, v);
       // The rim: a lit edge along the top of every face; a dark foot along its bottom.
       if (c.h > 0.05 && f > 0.55 && (f - 0.55) / wide < 1.6) ink = warm(tone(c.kind, 4), 0.35);
-      else if (c.h > 0.05 && f < 0.45 && (0.45 - f) / wide < 1.6) ink = cool(ink, 0.45);
+      else if (c.fp < 2e-3 && c.h > 0.05 && f < 0.45 && (0.45 - f) / wide < 1.6) ink = cool(ink, 0.45);
       // The shore: a pale beach.
       const near = shoreOf(c, 6);
       if (near > 0.12) ink = mix(tone(BIOME.SAND, 3), ink, near > 0.3 ? 0.1 : 0.45);
@@ -308,7 +310,7 @@ const pen: Look = {
     const slant = c.steep * RELIEF_K(c);
     const shadeOf = Math.min(1, Math.max(0, slant * 0.55 + Math.max(0, -c.lit) * 0.9 + (c.dark > 0 ? 0.2 : 0) - 0.16));
     {
-      const s = streaks(c, downhill(c.fp * 5), 2.6, 9);
+      const s = streaks(c, downhill(c.fp * 5), 2.6 + 1.6 * farOff(c), 9);
       ink = mix(ink, tone(c.kind, 1), 0.5 * shadeOf);
       // (Gentle ground has them too, few and pale: the way it lies is never lost.)
       const some = 0.13 + 0.2 * Math.min(1, slant * 3);
@@ -412,14 +414,14 @@ const strata: Look = {
     const id = ((n % BEDS) + BEDS) % BEDS;
     const slant = c.steep * RELIEF_K(c);
     // Bare where it is steep; where it is gentle the ground's own cover lies over the beds and only their edges show.
-    const bare = smooth(0.16, 0.34, slant + (GREEN.has(own(c.kind)) ? -0.05 : 0.1) + (noise2(c.q, 60, 1.7) - 0.5) * 0.16) > 0.5;
+    const bare = smooth(0.16, 0.34, slant + (GREEN.has(own(c.kind)) ? -0.05 : 0.1) + (noise2(c.q, 60, 1.7) - 0.5) * 0.16 * (1 - farOff(c))) > 0.5;
     const v = 2.1 + (c.lit > 0.3 ? 1 : c.lit > 0.05 ? 0.45 : c.lit > -0.25 ? -0.35 : -1.1);
     // Nine beds: pale, rust, dark, cream ... mixed from the world's own rock, sand and iron.
     const hue = hash(id, 3, S.w.seed & 255);
     const bed = hue < 0.3 ? mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.6) : hue < 0.52 ? mix(tone(BIOME.ROCK, v), white, 0.42) : hue < 0.74 ? tone(BIOME.ROCK, v - 0.6) : mix(tone(BIOME.SAND, v), tone(BIOME.RUST, v), 0.22);
-    let ink = bare ? (wide < 0.9 ? mix(bed, tone(c.kind, v), 0.22) : mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.3)) : tone(c.kind, 2 + (c.lit > 0.2 ? 1 : c.lit < -0.2 ? -0.8 : 0.2) + patches(c, 0.4) * 0.4);
+    let ink = bare ? (wide < 0.6 ? mix(bed, tone(c.kind, v), 0.22) : mix(tone(BIOME.ROCK, v), tone(BIOME.RUST, v), 0.3)) : tone(c.kind, 2 + (c.lit > 0.2 ? 1 : c.lit < -0.2 ? -0.8 : 0.2) + patches(c, 0.4) * 0.4);
     const r = c.pre - n;
-    if (hard(n) > 0.45 && wide < 0.5) {
+    if (hard(n) > 0.45 && wide < 0.32) {
       if (r > 0.86 && (r - 0.86) / wide < 1.4) ink = warm(ink, 0.45);
       else if (r < 0.62 && (0.62 - r) / wide < 1.2) ink = cool(ink, 0.5);
     }
@@ -578,13 +580,15 @@ const atlas: Look = {
     const snow = mix(tone(BIOME.SNOW, 3), white, 0.35);
     const AT = [0, 0.12, 0.26, 0.44, 0.68, 0.95];
     const TINTS = [mix(lowland, tone(BIOME.FOREST, 1.6), GREEN.has(own(c.kind)) ? 0.3 : 0), lowland, gold, brown, stone, snow];
+    const tints = c.fp > 1.2e-3 ? 2 : 4;
     let n = 0;
     while (n < 4 && h > AT[n + 1]) n += 1;
-    const f = Math.floor(Math.min(1, Math.max(0, (h - AT[n]) / (AT[n + 1] - AT[n]))) * 4) / 4;
+    const f = Math.floor(Math.min(1, Math.max(0, (h - AT[n]) / (AT[n + 1] - AT[n]))) * tints) / tints;
     let ink = mix(TINTS[n], TINTS[n + 1], f);
     // Light at three sizes: the slope's own, the hill's (over or under what lies round it), the range's.
     const l = Math.max(-1, Math.min(1, c.lit * 0.95 + Math.max(-0.3, Math.min(0.3, c.rise * 6)) + Math.max(-0.22, Math.min(0.22, c.riseWide * 1.3))));
-    const s = Math.round(l * 7) / 7;
+    const lights = c.fp > 1.2e-3 ? 2.5 : 5;
+    const s = Math.round(l * lights) / lights;
     ink = s > 0 ? warm(mix(ink, white, s * 0.32), s * 0.4) : mix(shade(ink, 1 + s * 0.5), pixel(70, 60, 130), -s * 0.32);
     return ink;
   },
@@ -614,7 +618,7 @@ const weathered: Look = {
     else if (low > 0.36) ink = chalk;
     else if (low < -0.55) ink = mix(ink, rust, low < -1.3 ? 0.62 : 0.36);
     // Runs down the faces.
-    if (slant > 0.07) {
+    if (slant > 0.07 && c.fp < 1.5e-3) {
       const s = streaks(c, downhill(c.fp * 4), 2.6, 12);
       const much = Math.min(1, slant * 1.7);
       if (s < 0.14 + 0.24 * much) ink = mix(ink, wet, 0.68);
@@ -759,10 +763,10 @@ const windswept: Look = {
     const big = streaks(c, wind, 15, 10);
     if (big > 0.66) ink = mix(ink, drift, 0.7);
     else if (big < 0.32) ink = mix(ink, tone(c.kind, v - 1.1), 0.55);
-    if (comb < 0.24) ink = mix(ink, tone(c.kind, 0.9), 0.62);
-    else if (comb > 0.78) ink = mix(ink, drift, 0.8);
+    if (c.fp < 1.5e-3 && comb < 0.24) ink = mix(ink, tone(c.kind, 0.9), 0.62);
+    else if (c.fp < 1.5e-3 && comb > 0.78) ink = mix(ink, drift, 0.8);
     // Waves standing across it on level open ground: a lit crest and its shade.
-    if (Math.abs(meets) < 0.14 && big > 0.4) {
+    if (Math.abs(meets) < 0.14 && big > 0.4 && c.fp < 1.5e-3) {
       const wave = streaks(c, crossWind, 5.5, 9);
       if (wave > 0.76) ink = mix(tone(c.kind, v + 1.2), white, 0.14);
       else if (wave > 0.62) ink = tone(c.kind, v - 1);
@@ -833,7 +837,7 @@ const cross: Look = {
       const v = 2.35 + (Math.floor(c.pre + 0.5) % 2) * 0.28 + (second ? 0.5 : 0) + (c.lit > 0.3 ? 0.4 : c.lit < -0.3 ? -0.7 : 0);
       ink = mix(tone(c.kind, v), gold, c.lit > 0.3 ? 0.26 : 0.08);
       if (c.h > 0.05 && f > 0.555 && (f - 0.555) / wide < 1.6) ink = mix(tone(c.kind, 4), gold, 0.55);
-      else if (c.h > 0.05 && f < 0.445 && (0.445 - f) / wide < 1.6) ink = inShade(ink);
+      else if (c.fp < 2e-3 && c.h > 0.05 && f < 0.445 && (0.445 - f) / wide < 1.6) ink = inShade(ink);
       const near = shoreOf(c, 6);
       if (near > 0.12) ink = mix(tone(BIOME.SAND, 3), ink, near > 0.3 ? 0.1 : 0.45);
     }

@@ -73,7 +73,7 @@ async function one(name) {
     // (The still is the first picture that counts. The meter's pictures come after WARM of the drag: it starts on a spring, and a view that hardly moves
     // makes anything look steady.)
     const nth = Math.round((v.clock - 1030) * 60);
-    if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 1 + GAP(name)))) return stats;
+    if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 2 || nth === WARM + 1 + GAP(name)))) return stats;
     if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
     for (const n of looks) {
       STYLE.n = n;
@@ -84,11 +84,11 @@ async function one(name) {
       // (`--fault`: a pattern fixed to the screen laid over the ground, as the meter's own proof: it must come out far over 5%.)
       if (has('fault')) for (let i = 0; i < mine.length; i += 1) if (!Number.isNaN(P.t[i]) && (Math.imul(i, 2654435761) >>> 13) & 1) mine[i] = 0xff000000;
       if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);
-      const g = (got[n] ??= { ms: [], moved: [], px: mine });
+      const g = (got[n] ??= { ms: [], next: [], moved: [], px: mine });
       g.ms.push(ms);
       if (nth === 1) continue;
       const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
-      if (was.has(n)) g.moved.push(meter(was.get(n), frame));
+      if (was.has(n)) { const m = meter(was.get(n), frame); if (nth === WARM + 2) g.next.push(m[0]); else g.moved.push(m[1]); }
       if (has('where') && frame.where) g.where = frame.where;
       if (!was.has(n)) was.set(n, frame);
     }
@@ -103,7 +103,9 @@ async function one(name) {
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
     const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
-    console.log(JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), moved: mean(got[n].moved) }));
+    const line = JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].next), moved: mean(got[n].moved) });
+    console.log(line);
+    if (has('meter')) fs.writeFileSync(path.join(OUT, `${name}-${n}.json`), line);
   }
   console.error(`${name}: ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
@@ -123,8 +125,9 @@ function meter(a, b) {
     const n = f.t[i] / Math.hypot(...d);
     return [f.C[0] + d[0] * n, f.C[1] + d[1] * n, f.C[2] + d[2] * n];
   };
-  // (Only ground that has gone by a cell or more: what stands still under the view cannot be seen to flicker. Stricter than STEADY, which counts it.)
-  let went = 0, wrong = 0;
+  // [0] `next`, STEADY's way: every cell, one picture to the next. [1] `moved`, stricter: across GAP pictures, only ground that has gone by a cell or more
+  // (what stands still under the view cannot be seen to flicker).
+  let cells = 0, changed = 0, went = 0, wrong = 0;
   b.where = new Uint32Array(b.px.length);
   for (let i = 0; i < b.px.length; i += 1) {
     if (Number.isNaN(b.t[i])) continue;
@@ -137,10 +140,12 @@ function meter(a, b) {
     if (Number.isNaN(a.t[j]) || Math.abs(a.t[j] - Math.hypot(x - a.C[0], y - a.C[1], z - a.C[2])) > a.t[j] * 0.03) continue;
     const by = far(a.px[j], b.px[i]);
     b.where[i] = by >= 4 ? 0xff0000ff : 0xff505050;
+    cells += 1;
+    if (by >= 4) changed += 1;
     if (j !== i) { went += 1; if (by >= 4) wrong += 1; }
   }
   if (process.env.TIMES) console.error('cells compared', went);
-  return (100 * wrong) / Math.max(1, went);
+  return [(100 * changed) / Math.max(1, cells), (100 * wrong) / Math.max(1, went)];
 }
 module.exports = { VIEWS };
 if (require.main === module) {
