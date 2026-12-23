@@ -10,6 +10,7 @@
  * bands (some), or dark patches that turn (the rest). All made from one noise map on a sphere, drawn once, and a handful of
  * numbers: nothing is made anew while drawing.
  */
+import { type Veil, under } from './veil';
 import { mix, pixel } from '../engine';
 import { PAGE } from './on-page';
 import { seeded } from './universe';
@@ -331,7 +332,7 @@ const belts = new Float64Array(64);
  * With `cap` (the angle from the middle of what is seen to its edge, under a right angle when closer than a few radii): lit as
  * that much of the ball, so close up the ground under the camera is lit when it is day there.
  */
-export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2, frame?: ArrayLike<number>, two?: TwoLight): void {
+export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2, frame?: ArrayLike<number>, two?: TwoLight, veil: Veil | null = null): void {
   const black = pixel(0, 0, 0);
   const dark = mix(black, colour, 0.74);
   const darker = mix(black, colour, 0.55);
@@ -445,6 +446,11 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     const half = r * Math.sqrt(Math.max(0, beyond - ny * ny)) + 1.5;
     const xEnd = Math.min(x1, Math.ceil(cx + half));
     for (let x = Math.max(x0, Math.floor(cx - half)); x <= xEnd; x += 1) {
+      // (Under a storm's thick cloud one row of each square is enough: `veil.ts`.)
+      if (veil !== null && (y & 7) !== 0 && under(veil, x, y)) {
+        x |= 7;
+        continue;
+      }
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
       if (runs && d2 < whole && x >= tryAt && x + RUN.cells <= x1) {
@@ -584,7 +590,7 @@ const LEASTS = Float64Array.from({ length: 16 }, (_, n) => LEAST(n & 3, n >> 2))
  * covered or not by a dither on how cloudy it is there (ragged at the edges by the patch map), in the planet's colour paled
  * toward white by day, faint on the night side; a storm darker, its core solid. Only over the disc (the air's rim stays).
  */
-export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>, two?: TwoLight): void {
+export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>, two?: TwoLight, veil: Veil | null = null): void {
   const black = pixel(0, 0, 0);
   const lit = mix(colour, white, 0.72);
   const shade = mix(colour, white, 0.42);
@@ -620,6 +626,9 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
     const ny = ((by + yEnd + 1) / 2 - cy) / r;
     for (let bx = x0; bx <= x1; bx += BLOCK) {
       const xEnd = Math.min(x1, bx + BLOCK - 1);
+      const veiled = veil !== null && by >> 3 === yEnd >> 3 && under(veil, bx, by) && under(veil, xEnd, by);
+      if (veiled && (by & 7) !== 0) continue;
+      const yLast = veiled ? by : yEnd;
       const dxNear = cx < bx ? bx - cx : cx > xEnd + 1 ? cx - (xEnd + 1) : 0;
       if (dxNear * dxNear + dyNear * dyNear > r2) continue;
       const nx = ((bx + xEnd + 1) / 2 - cx) / r;
@@ -671,7 +680,7 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const fury = sa * (1 - fr) + sb * fr;
       // Billows: a finer turn of the patch map shades the hollows between the tops of thick cloud.
       const fine = cover > 0.35 ? patches[Math.min(MAP_H - 1, vrow * 2 % MAP_H) * MAP_W + ((u * 3) % MAP_W)] : 1;
-      for (let y = by; y <= yEnd; y += 1) {
+      for (let y = by; y <= yLast; y += 1) {
         const py = (y + 0.5 - cy) / r;
         for (let x = bx; x <= xEnd; x += 1) {
           const bayer = BAYER[(x & 3) + ((y & 3) << 2)];

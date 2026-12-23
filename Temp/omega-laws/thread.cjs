@@ -606,7 +606,8 @@ function install({ epoch, length }) {
     L.draw(values);
     [L.watch, L.round] = [false, false];
     // (Still in the code but drawing no more: something else does, that nobody hears. At a star or nearer both are asked in every picture.)
-    if (round === 'near' && st().rung === 'galaxy') for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
+    // (In the thick of a storm the sky far behind is not worked out, as none of it is seen: `inside.ts` farSkyShut. Nothing of it is there then, too near or too many.)
+    if (round === 'near' && st().rung === 'galaxy' && st().galaxy?.storms?.inside?.far?.drawn !== false) for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);
