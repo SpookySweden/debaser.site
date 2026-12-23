@@ -72,3 +72,53 @@ Eight people walked out of there in three years. Ivo, Nils, Yara, Nessa and Pell
   stealing, and never did. They died two days later, with more than 900 measures still in that store.
 - **They still rob a neighbour before they open their own rationed store.** There was more stealing than ever: 4,934 thefts, against 2,120.
 - **Mira and Yara**, in Longroad, thought the world of each other for months. Mira turned Yara down every time, still with Aven, who was dead.
+
+# Twenty villages, three years
+In brackets the lowest village, the middle one and the highest. Every village by itself is in `SEEDS-five.md`.
+
+| | LIFE FOUR | LIFE FIVE |
+|---|---|---|
+| People after 1 year (from 152) | 130 (1, 7, 12) | **143** (1, 6, 16) |
+| after 2 years | 115 (1, 5.5, 13) | **158** (1, 6, 20) |
+| after 3 years | 89 (1, 3.5, 11) | **107** (0, 5, 12) |
+| Starved | 136 | **380** |
+| ...for each year somebody lived there | 0.35 | **0.74** |
+| ...of them under five | 28 | **82** |
+| Born | 32 | **40** |
+| Strangers who came in | 41 | **307**, and 551 were sent on |
+| Walked out | 0 | **10** |
+| Thefts | 2,120 | **4,934** |
+| Ended with nobody, with one, with three or fewer | 0, 4, 10 | **1, 0, 6** |
+| Days of food at midwinter, year 1 | (0, 26.5, 148) | **(0, 6.5, 60)** |
+| year 2 | (0, 33, 241) | **(0, 7, 144)** |
+| year 3 | (0, 50.5, 168) | **(0, 14, 171)** |
+
+**What got worse, plainly: nearly three times as many starved**, and somebody living there was twice as likely to starve in a year. 223 of the 380 had come in as strangers; the other 157 founded a village or were born in one (it was 114).
+The middle village goes into the winter with a week's food, where it had a month's.
+
+**What got better.** No village ends with one person, and somebody lived alone on 674 days in all, where it was 2,330. There are a few more people at the end, and a few more births.
+
+## What each law did
+Each column is the same twenty villages with that one law switched off.
+
+| | All on | Nobody lonely | Nobody leaves | A stranger is only a mouth | Winters teach nothing | No claim to the ground | A mild land's dates |
+|---|---|---|---|---|---|---|---|
+| People after 3 years | 107 | 113 | 114 | **112** | 119 | 120 | 124 |
+| Starved | 380 | 369 | 378 | **110** | 393 | 383 | 375 |
+| ...for each year lived | 0.74 | 0.74 | 0.73 | **0.27** | 0.80 | 0.76 | 0.79 |
+| Born | 40 | 39 | 39 | **31** | 38 | 40 | 36 |
+| Came in | 307 | 294 | 303 | **44** | 338 | 328 | 330 |
+| Walked out | 10 | 0 | 0 | **4** | 11 | 14 | 16 |
+| Thefts | 4,934 | 4,779 | 4,928 | **1,579** | 5,307 | 4,583 | 4,402 |
+| Ended with nobody, one, three or fewer | 1, 0, 6 | 0, 2, 5 | 0, 1, 6 | **0, 0, 5** | 1, 2, 7 | 1, 0, 4 | 1, 1, 8 |
+| Days somebody lived there alone | 674 | 713 | 513 | **247** | 602 | 574 | 447 |
+| Middle village's days of food, third winter | 14 | 25 | 14.5 | **34.5** | 7 | 8.5 | 14.5 |
+
+**One law does nearly all of it: weighing a stranger as two hands and a sack.** It counts them as they are, and it adds up to a yes about one time in three. The people who say yes are right about the hands. But the
+hands sow and dry in summer, and the mouth eats in winter too, and one village's bushes feed only so many. As many people live there in the end with that law as without it (107 and 112), and 270 more of them starve on the way.
+
+- **Without it, the other five laws together do well**: 110 starved, 44 came in, and still nobody is left the only one in a village at the end. That's better than LIFE FOUR on most lines, though the stores are thinner in the third winter.
+- **Being alone** opens doors where somebody is alone: 14 of 19 let in, and 11 of 33 without it. In the totals it can't be seen, because hardly anybody is alone for long.
+- **Leaving** is rare. Ten people went, eight of them from the one village told above.
+- **What a winter teaches, the ground, and a land's own dates**: the differences are too small to tell from luck. Every change deals the dice again, and in LIFE FOUR's tables luck alone
+  moved the number who starved from 184 to 221.
