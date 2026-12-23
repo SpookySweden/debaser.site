@@ -45,7 +45,7 @@ function load({ rev, plants = [] } = {}) {
         t = t.replace('      pixels[to * width + x] = c;\n      bottom[x] = to;', '      EDGE[to * width + x] = EDGE[i];\n      SHADED[to * width + x] = SHADED[i];\n      pixels[to * width + x] = c;\n      bottom[x] = to;')
           .replace('r < end; r += 1, k += width) pixels[k] = c;', 'r < end; r += 1, k += width) { pixels[k] = c; EDGE[k] = EDGE[i]; SHADED[k] = SHADED[i]; }')
           .replace('      cWall[k] = STOOD;', '      cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
-        if (t.split('EDGE[').length < was.split('EDGE[').length + 4) throw new Error('paper.ts: the walls\' probe');
+        if (t.split('EDGE[').length < was.split('EDGE[').length + 5) throw new Error('paper.ts: the walls\' probe');
       }
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }

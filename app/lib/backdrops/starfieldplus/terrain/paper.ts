@@ -236,6 +236,8 @@ const TINTS = 10;
 /** ...and each of those in the sun, at a shadow's soft edge and in the shade (by day: `dark` 1). */
 const PARTS = 9;
 const INK = new Int32Array((BIOMES * 2 + BEDS) * TINTS * PARTS);
+/** From here on in INK: the beds. */
+const BEDS_FROM = BIOMES * 2 * TINTS * PARTS;
 const SHEET = 0;
 const LIT = 1;
 const DARK = 2;
@@ -647,7 +649,10 @@ export function paperHeights(v: PaperView): void {
       const s11 = s01 + 1;
       if (sBiome[s00] === 255 || sBiome[s10] === 255 || sBiome[s01] === 255 || sBiome[s11] === 255) continue;
       // (Under whole cloud there is no ground to work out.)
-      if (cloud !== null && cloud[s00] > solid && cloud[s10] > solid && cloud[s01] > solid && cloud[s11] > solid) continue;
+      if (cloud !== null && cloud[s00] > solid && cloud[s10] > solid && cloud[s01] > solid && cloud[s11] > solid) {
+        if (v.lift > 0) for (let y = y0 + bj * SN, e = Math.min(y + SN - 1, y1); y <= e; y += 1) cBase.fill(HIDDEN, y * width + x0 + bi * SN, y * width + Math.min(x0 + bi * SN + SN - 1, x1) + 1);
+        continue;
+      }
       const t0 = sTile[s00];
       const t1 = sTile[s10];
       const t2 = sTile[s01];
@@ -889,6 +894,10 @@ function layBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, 
 }
 /** What `cEdge` says of a cell no wall stands under: water, and ground past a ridge (it lies behind, not over, what is below it). */
 const NEVER = 2;
+/** ...of an edge in its bed's own colour (1: in its sheet's). */
+const BEDDED = 3;
+/** What `cBase` says of a cell under whole cloud: nothing is painted there yet. */
+const HIDDEN = -1;
 /** Water lies level up to its shore, though the ground read for it climbs a little there: its sheets step so much farther up. */
 const poolAt = (h: number): number => (h < LIFT + 2 * BED ? LIFT : h - 2 * BED);
 /** One cell's: water lies half a sheet lower than the land round it. */
@@ -1006,8 +1015,11 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
           let stands = K.w0 + K.wy * n;
           const dw = K.wx + K.wxy * n;
           for (let i = y * width + xs, k = i + xe - xs, h = w0; i <= k; i += 1, h += wd, stands += dw) {
-            cBase[i] = base;
-            cDrop[i] = (h - base) * stands;
+            // (The new edge's own height at each cell, as the cells one by one have it.)
+            const dx = i - y * width - xs;
+            const at = upper ? low + t00 + (t10 - t00) * per * dx + (t01 - t00) * per * n + (t11 - t10 - t01 + t00) * per * per * dx * n : low;
+            cBase[i] = at;
+            cDrop[i] = (h - at) * stands;
             cEdge[i] = 0;
           }
         }
@@ -1084,8 +1096,8 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
         if (aside) cEdge[i] = NEVER;
         else if (from < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * climb) {
           if (K.cut && K.b0 + K.bx * (x - xs) + K.by * n > CUT.at) at = bedAt(over ? low + thin : low) * TINTS * PARTS;
+          if (standing) cEdge[i] = at >= BEDS_FROM ? BEDDED : 1;
           at += toSun < 0 ? LIT : DARK;
-          if (standing) cEdge[i] = 1;
         }
         else if (roof - h < (toSun > 0.9 ? 1.01 : toSun * SHADES) * (roof - base)) shaded = 2;
         if (shade !== 0 && shaded === 0) {
@@ -1198,7 +1210,7 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
         MEMO[m] = c;
       }
       pixels[i] = c;
-      if (standing) cEdge[i] = WATER[biome] === 1 || BASE.aside ? NEVER : at % 3 === SHEET ? 0 : 1;
+      if (standing) cEdge[i] = WATER[biome] === 1 || BASE.aside ? NEVER : at % 3 === SHEET ? 0 : at >= BEDS_FROM ? BEDDED : 1;
     }
   }
 }
@@ -1348,6 +1360,9 @@ let wTop = new Int32Array(4096);
 let wEnd = new Int32Array(4096);
 let wInk = new Uint32Array(4096);
 let wNext = new Int32Array(4096);
+/** ...whether it is a bed's (1); and whether one goes on to it from the left. */
+let wBeds = new Uint8Array(4096);
+let wLed = new Uint8Array(4096);
 let cWall = new Int32Array(0);
 /** A piece of wall narrower than this (cells) takes the ink of the wall it is part of. */
 const PIECE = 7;
@@ -1358,13 +1373,15 @@ const SUN_GOES = 0.02;
 /** Two sheets nearer in height than this (heights) are one: the new edge rises a little over the land as the step changes. */
 const SAME = 0.012;
 function moreWalls(): void {
-  const more = <T extends Int32Array | Uint32Array>(from: T, to: T): T => { to.set(from); return to; };
+  const more = <T extends Int32Array | Uint32Array | Uint8Array>(from: T, to: T): T => { to.set(from); return to; };
   const n = wCell.length * 2;
   wCell = more(wCell, new Int32Array(n));
   wTop = more(wTop, new Int32Array(n));
   wEnd = more(wEnd, new Int32Array(n));
   wInk = more(wInk, new Uint32Array(n));
   wNext = new Int32Array(n);
+  wLed = new Uint8Array(n);
+  wBeds = more(wBeds, new Uint8Array(n));
 }
 const RUN: number[] = [];
 /** Whether two walls' inks are one but for the light going down along them (and neither is none). */
@@ -1375,7 +1392,8 @@ const STOOD = -1;
 function drawWalls(pixels: Uint32Array, width: number, height: number): void {
   const heads = wNext;
   heads.fill(0, 0, WALLS);
-  const led = new Uint8Array(WALLS);
+  const led = wLed;
+  led.fill(0, 0, WALLS);
   for (let n = 0; n < WALLS; n += 1) {
     const i = wCell[n];
     if ((i + 1) % width === 0) continue;
@@ -1393,14 +1411,16 @@ function drawWalls(pixels: Uint32Array, width: number, height: number): void {
     for (let k = n + 1; k > 0; k = wNext[k - 1]) RUN.push(k - 1);
     // (The ink so far; and the first that has one goes back over those before it.)
     let ink = 0;
+    let beds = 0;
     for (let a = 0; a < RUN.length; ) {
       const c = wInk[RUN[a]];
       let b = a + 1;
       while (b < RUN.length && alike(wInk[RUN[b]], wInk[RUN[b - 1]])) b += 1;
       if (c !== 0 && (b - a >= PIECE || ink === 0)) {
-        if (ink === 0) for (let q = 0; q < a; q += 1) wInk[RUN[q]] = c;
+        if (ink === 0) for (let q = 0; q < a; q += 1) { wInk[RUN[q]] = c; wBeds[RUN[q]] = wBeds[RUN[a]]; }
         ink = wInk[RUN[b - 1]];
-      } else if (ink !== 0) for (let q = a; q < b; q += 1) wInk[RUN[q]] = ink;
+        beds = wBeds[RUN[b - 1]];
+      } else if (ink !== 0) for (let q = a; q < b; q += 1) { wInk[RUN[q]] = ink; wBeds[RUN[q]] = beds; }
       a = b;
     }
   }
@@ -1411,14 +1431,14 @@ function drawWalls(pixels: Uint32Array, width: number, height: number): void {
     const x = i % width;
     // (One nothing was painted on anywhere along it is a little darker than its sheet.)
     const ink = wInk[n] === 0 ? shade(pixels[to * width + x], 0.72) : wInk[n];
-    const beds = end - to > TWO_BEDS ? (to + end) >> 1 : end;
+    const beds = wBeds[n] === 1 && end - to > TWO_BEDS ? (to + end) >> 1 : end;
     const low = beds < end ? shade(ink, 0.86) : ink;
     for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) {
       pixels[k] = r < beds ? ink : low;
       cWall[k] = STOOD;
     }
     // (Its edge's own rows over it are of it.)
-    if (cEdge[i] === 1) {
+    if ((cEdge[i] & 1) === 1) {
       pixels[to * width + x] = ink;
       cWall[to * width + x] = STOOD;
     }
@@ -1458,6 +1478,13 @@ export function paperStand(v: PaperView): void {
     for (let x = x0, i = y * width + x0; x <= x1; x += 1, i += 1) {
       const base = cBase[i];
       const end = bottom[x];
+      if (base === HIDDEN) {
+        // (Ground under whole cloud, which is laid over it later: the nearer ground goes on up to it.)
+        if (end > y + 1 && end < height) for (let r = y + 1; r < end; r += 1) pixels[r * width + x] = pixels[end * width + x];
+        bottom[x] = y;
+        from[x] = 0;
+        continue;
+      }
       if (base === 0) {
         // The sky, or a cloud: over ground set down lower than this, what is above it goes on down (four rows at a time, so its dots stay in their places).
         if (end > y + 1) for (let r = y + 1; r < end; r += 1) {
@@ -1480,7 +1507,8 @@ export function paperStand(v: PaperView): void {
           wCell[WALLS] = i;
           wTop[WALLS] = to;
           wEnd[WALLS] = end;
-          wInk[WALLS] = cEdge[i] === 1 ? c : 0;
+          wInk[WALLS] = (cEdge[i] & 1) === 1 ? c : 0;
+          wBeds[WALLS] = cEdge[i] === BEDDED ? 1 : 0;
           WALLS += 1;
           cWall[i] = WALLS;
         } else for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) pixels[k] = c;

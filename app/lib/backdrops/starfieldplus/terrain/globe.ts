@@ -4195,7 +4195,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const uprightOf = (): number => {
     const across = CE[0] * CE[3] + CE[1] * CE[4] + CE[2] * CE[5];
     const down = -(CE[0] * CE[6] + CE[1] * CE[7] + CE[2] * CE[8]);
-    return cam === undefined || down <= 0 ? 0 : down / Math.hypot(across, down);
+    const out = Math.hypot(across, down);
+    // (Looking straight down there is no up on the screen: held upright, then.)
+    const sure = Math.min(1, out / (D * 0.1));
+    return cam === undefined ? 0 : 1 - sure + (down <= 0 ? 0 : (down / out) * sure);
   };
   const paper: PaperView | null = !read || !PAPER.on ? null : {
     world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, upright: uprightOf(), camera: cam === undefined ? null : { px: M[0] * CE[0] + M[1] * CE[1] + M[2] * CE[2], py: M[3] * CE[0] + M[4] * CE[1] + M[5] * CE[2], pz: M[6] * CE[0] + M[7] * CE[1] + M[8] * CE[2] }, focal, clock: v.clock, Px, Py, Pz, pixels, pal, told: v.inks !== undefined, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
@@ -4215,12 +4218,17 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Its walls stand once all of it is painted, and before the clouds go over it.)
   const stands = paper !== null && paper.lift > 0;
   if (stands) {
-    for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+    for (let bj = 0; bj < GH - 1; bj += 1) {
+      blockRow(bj);
+      glintRow(bj);
+    }
     paperStand(paper);
   }
   for (let bj = 0; bj < GH - 1; bj += 1) {
-    if (!stands) blockRow(bj);
-    glintRow(bj);
+    if (!stands) {
+      blockRow(bj);
+      glintRow(bj);
+    }
     if (cast !== null) cloudRow(bj);
     if (two) twoRow(bj);
   }

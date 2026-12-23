@@ -13,8 +13,8 @@
 //   SHADE   the shade is the sun's: more of the land lies in it under a low sun than a high one, and none once the sun is down
 //   STAYS   a shadow stays on the land as the camera comes down: how high it stands over a place is the same from both heights
 //   SEA     the sea's sheets go darker with the depth
-//   STANDS  near the ground the walls stand: a sheet's wall is as many rows tall as its height says, and the skyline is cut in steps
-//   STRATA  a wall shows its bed's colour where the land is really cut, and nowhere else
+//   STANDS  near the ground the walls stand: most of an edge's cells are in runs four rows deep or more (painted lines are two or three; how tall each wall is by its height is not measured)
+//   STRATA  walls show beds on a world of old mountains and hardly any on gentle sand (two views; which wall has which bed is not measured)
 //   NIGHT   the sun down, no wall is lit by it: every one is darker than its sheet
 //   SEAM    no line where ground comes into view: what the picture's foot shows was asked for before it was seen
 // Run: npm run checks -- --names check-paper-land.cjs   (or: node Temp/check-paper-land.cjs; --plants runs every plant, four at a time)
@@ -212,6 +212,7 @@ const CLAIMS = {
   },
   NIGHT(L) {
     // (Every wall's cell beside the sheet over it: the first cell up its column that is none.)
+    let least = Infinity;
     const lit = (sunHigh) => {
       let bright = 0;
       let all = 0;
@@ -225,10 +226,11 @@ const CLAIMS = {
           if (light(f.px[i]) > light(f.px[i - f.W]) + 6) bright += 1;
         }
       });
+      least = Math.min(least, all);
       return bright / Math.max(1, all);
     };
     const [day, night] = [0.62, -0.2].map(lit);
-    return [day > 0.1 && night < 0.05, `${(100 * night).toFixed(1)}% of the walls are brighter than the sheet over them with the sun down (5 at most), ${(100 * day).toFixed(1)}% by day (10 at least)`];
+    return [day > 0.1 && night < 0.05 && least > 1000, `${(100 * night).toFixed(1)}% of the walls are brighter than the sheet over them with the sun down (5 at most), ${(100 * day).toFixed(1)}% by day (10 at least)`];
   },
   SEAM(L) {
     // (Coming down, a tile drawn for the first time that its neighbours were long since: how many tiles in the lowest rows are still coming in.)
