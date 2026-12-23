@@ -145,7 +145,7 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
   return {
     scale: scale === undefined ? null : (SCALES[scale] ?? null),
     // (One not lit yet that will be, `opening-inside.ts`: when it does. Luke's to choose.)
-    galaxy: named === undefined ? null : lights !== undefined ? `NO GALAXY HERE YET · ONE LIGHTS AT ${Math.floor(lights / 60)}:${String(Math.floor(lights % 60)).padStart(2, '0')}` : `THIS GALAXY · ${galaxyAge()}`,
+    galaxy: named === undefined ? null : lights !== undefined ? `NO GALAXY HERE YET · ONE LIGHTS AT ${clockOf(lights * 1000)}` : `THIS GALAXY · ${galaxyAge()}`,
     rate: rate === undefined ? null : rate,
     // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
     live: counts.length === 0 ? null : `[ LIVE ] ${counts.join(' · ')}`,

@@ -486,7 +486,7 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
 }
 
 /** The way from a galaxy's far end to its middle as it is made (`standOf`): where the opening comes from, for whoever is in it, however they turn. */
-const TO_MIDDLE = new WeakMap<StarState, Vec>();
+export const TO_MIDDLE = new WeakMap<StarState, Vec>();
 /** How long (steps) the waiting takes to pass, once over. */
 const WAIT_PASSES = 90;
 /** While you wait for its first light nothing but your hand moves the view, and no other galaxy shows; then, or as you roll, both come back by degrees. */
@@ -1504,7 +1504,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
 const AHEAD: Vec = { x: 0, y: 0, z: 1 };
 /** Where on the map dot `dot` of a cycle is as its soup begins. */
 const SOUP_PLACES = new WeakMap<object, { dot: number; at: { x: number; y: number } }>();
-function placeInSoup(cycle: CyclicalState['cycle'], dot: number): { x: number; y: number } {
+export function placeInSoup(cycle: CyclicalState['cycle'], dot: number): { x: number; y: number } {
   let kept = SOUP_PLACES.get(cycle);
   if (kept?.dot !== dot) SOUP_PLACES.set(cycle, (kept = { dot, at: webPlaceAt(cycle, cycle.matter.qx[dot], cycle.matter.qy[dot], SOUP.from) }));
   return kept.at;

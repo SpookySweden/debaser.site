@@ -155,8 +155,8 @@ type Streak = { k: number; at: number; till: number; from: Vec3; to: Vec3; turn:
 type Near = { key: string; size: Float32Array; streaks: Streak[] };
 const NEARS = new WeakMap<object, Near>();
 /** The point carried away: so far round to one side (radians) at the flight's end, slowly at first. */
-const CARRIED = { by: 1.5, power: 1.7, arms: 0.55, gone: 0.8 };
-function pointAt(from: Vec3, flight: number): Vec3 {
+const CARRIED = { by: 1.6, power: 2.6, arms: 0.55, gone: 0.8 };
+export function pointAt(from: Vec3, flight: number): Vec3 {
   const l = Math.hypot(from.x, from.z);
   const side = l < 1e-6 ? { x: 1, z: 0 } : { x: from.z / l, z: -from.x / l };
   const a = CARRIED.by * clamp01(flight) ** CARRIED.power;
@@ -164,10 +164,10 @@ function pointAt(from: Vec3, flight: number): Vec3 {
   return { x: from.x * c + side.x * s, y: from.y * c, z: from.z * c + side.z * s };
 }
 /** How far along its way a streak is: out of the far point slowly, past you fast, slowing into its place. */
-const wayOn = (u: number): number => 1 - (1 - clamp01(u) ** 1.35) ** 2.2;
+export const wayOn = (u: number): number => 1 - (1 - clamp01(u) ** 1.15) ** 2.2;
 
 /** What the opening is from one place: how large each area is by how near it is, and the streaks, each an area on its way. */
-function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
+export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
   const key = `${x} ${y} ${from.x} ${from.y} ${from.z}`;
   const kept = NEARS.get(cycle);
   if (kept !== undefined && kept.key === key) return kept;
@@ -321,6 +321,9 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     // (As the colours pour, each area comes to the size the map has it: what the soup begins from.)
     const less = near.size.map((s) => 1 / (1 + (s - 1) * near1));
     const goes = ease(thin);
+    // (And the nearer the brighter, while it is larger than the map has it.)
+    const most = near.size.reduce((a, s) => Math.max(a, s), 1);
+    const gain = near.size.map((s) => 1 + (0.72 + 0.6 * (s / most) - 1) * near1);
     for (let c = 0; c < cells.length; c += 1) {
       const own = luck[c];
       if (own >= glow) continue;
@@ -338,7 +341,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
       let v = lit[d < reach ? d | 0 : reach - 1];
       const age = t <= 0 ? -1 : front - far;
       if (age >= 0) v += (age < 16 ? age / 16 : 1) * (level * lift[far < reach ? far | 0 : reach - 1] + (age < reach ? rims[age | 0] : 0) * (0.16 + 0.5 * level));
-      const n = v * 4 + dither[c];
+      const n = v * gain[whose] * 4 + dither[c];
       if (n >= 1) cells[c] = ramp[whose * 5 + (n > 4 ? 4 : n | 0)];
       else if (own < goes) cells[c] = 0;
     }
