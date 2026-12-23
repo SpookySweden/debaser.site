@@ -91,7 +91,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'switch', key: 'moons', label: 'MOONS', help: 'Moons round the bigger planets.' },
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
               // (Beside COLOURS, which is for its first way; and here its larger keys have room: the first column is full to the foot.)
-              { type: 'ways', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, one filter a gas, or heat. V switches it too.' },
+              { type: 'ways', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, a filter a gas, heat, or its mass. V switches it.' },
               { type: 'choice', key: 'colours', label: 'COLOURS', help: "For SEEN IN: NATURAL. TRUE is what a camera takes. The others are free, till a galaxy's age sets them." },
             ],
           },
