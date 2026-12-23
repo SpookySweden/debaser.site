@@ -25,6 +25,7 @@ const PLANTS = {
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
   'the galaxy shows through the opening': [6, DIVE, '  if (opened !== null) openingOver(pixels, opened, f);\n', ''],
+  'WEIGHT without it': [6, DIVE, '  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
   'the camera left at the hole': [8, DIVE, '      root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);\n      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);\n', ''],
   'its cells dealt afresh every picture': [9, IN, '  let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);', '  let since = OPENING.handover * (0.5 + 0.4 * Math.random());'],
@@ -300,6 +301,16 @@ if (asked(6)) {
     I.openingSky(sky, w, h, { ...state.galaxy.camera }, state.cosmos.cycle, state.cosmos.n === N + 1 ? (clock.now - moment(N + 1, 0)) / 600_000 : 0, place.x, place.y, b.palette, b.ground, clock.now, false, O.TO_MIDDLE.get(state.galaxy));
     // (The moment in milliseconds is a hair off the share: a cell's ink may go by it, a star would not.)
     ok(differ(px, sky) < w * h * 0.001, `at ${at} nothing but the opening is on the sky (${differ(px, sky)} cells of anything else)`);
+  }
+  // The other ways of seeing have it too (WEIGHT draws no sky, and had none of it).
+  for (const layer of ['gases', 'heat', 'weight']) {
+    const other = bench({ plant, w, h, N, over: { layer } });
+    const one = other.stay();
+    other.go(one, N + 1, 0.03);
+    // (One way passes into another over 0.7 s.)
+    for (let k = 0; k < 60; k += 1) { other.step(one); other.draw(one); }
+    const lit = litOf(other.draw(one)).reduce((t, c) => t + c, 0);
+    ok(lit > w * h * 0.4, `seen in ${layer.toUpperCase()} the opening is all round too (${((100 * lit) / (w * h)).toFixed(0)} of a hundred cells)`);
   }
   // In the dark: its own gas about its middle, no sun, and nothing beyond.
   const dark = (at) => {

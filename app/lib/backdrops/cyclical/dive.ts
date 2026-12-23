@@ -1476,11 +1476,12 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.list = [];
     farSky.near = [];
   }
+  const opening = (at: { x: number; y: number }, sky: Uint32Array, w: number, h: number, camera: Camera): boolean => openingSky(sky, w, h, camera, cycle, f, at.x, at.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, TO_MIDDLE.get(galaxy) ?? AHEAD);
   if (place !== null) {
     const { soup } = farSky;
     farSky.soup = (sky, w, h, camera) => {
       opened = sky;
-      const any = openingSky(sky, w, h, camera, cycle, f, place.x, place.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, TO_MIDDLE.get(galaxy) ?? AHEAD);
+      const any = opening(place, sky, w, h, camera);
       return (soup?.(sky, w, h, camera) ?? false) || any;
     };
   }
@@ -1495,6 +1496,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
   drawAround(state, values, pixels, palette, env);
   if (opened !== null) openingOver(pixels, opened, f);
+  // (WEIGHT draws no sky to lay it on: over its chart, which comes as it thins.)
+  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
