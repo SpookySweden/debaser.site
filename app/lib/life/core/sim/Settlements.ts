@@ -338,7 +338,7 @@ export class Settlements {
     const main = this.main;
     for (const npc of [...main.everyone]) {
       const j = npc.journey;
-      if (!j) continue;
+      if (!j || !main.everyone.includes(npc)) continue; // (turned away with whoever they went with, a moment ago)
       npc.busy = true;
       if (!npc.coarse && (npc.asleep || this.hooks.fighting(npc))) continue;
       if (this.clock.elapsed >= j.nextLook) {

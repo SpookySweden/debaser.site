@@ -14,13 +14,15 @@ const { fork } = require('node:child_process');
 
 const SEEDS = [...Array.from({ length: 19 }, (_, i) => i + 1), 88];
 const FARM = 'core/sim/Farming.js';
-/** law: [compiled file, from, to][]. With all six off the villages live LIFE FOUR's years, day for day. */
+/** law: [compiled file, from, to][]. `home` is no law but a mend (whoever strays knows the way home). With all
+ * seven off the villages live LIFE FOUR's years, day for day. */
 const OFF = {
   alone: [['core/sim/Brain.js', 'return this.minds.get(who)?.alone ?? 0;', 'return 0;'], [FARM, 'this.hooks.spoke(by);', '']],
   leaving: [[FARM, 'this.roads(l, here);', ''], [FARM, 'return l && this.last(npc, l) ?', 'return false ?']],
   stranger: [['village.js', 'this.population.stranger = () => this.farming.stranger();', ''], [FARM, 'this.coldWas(l, mine, hangs / this.meal);', '']],
-  lesson: [[FARM, ' * this.mind(npc).lesson)', ')'], [FARM, 'if (says.length < 2 || !says.includes(npc))', 'if (true)'], [FARM, 'Math.max(1, m.lesson)', '1']],
+  lesson: [[FARM, ' * this.mind(npc).lesson)', ')'], [FARM, 'if (says.length < 2 || !says.includes(npc))', 'if (true)'], [FARM, 'Math.min(2, Math.max(1, m.lesson))', '1']],
   ground: [[FARM, 'const worked = this.strips((p) => p.by === s && p.broken && this.handsOf(p, goers) > 0.5);', 'const worked = [];']],
+  home: [[FARM, '|| this.homeAt(npc, s)', '']],
   calendar: [['village.js', ', (s, share) => this.farming.dateOver(s, share))', ')']],
 };
 

@@ -173,6 +173,7 @@ export class Teller {
   private readonly events = new Map<number, { day: number; type: string }>();
   private asking: { by: string; of: string; day: number; time: string; said: Moment } | null = null; // the last time somebody asked for their dead too
   private readonly told = new Set<string>();
+  private readonly turnedOff = new Set<string>(); // who of this world was sent on from another door
   private readonly deaths = new Map<string, number>(); // who went on which day
   private readonly widowed = new Map<Npc, Npc>(); // whose partner went, and who that was
   private readonly grudges = new Map<string, { said: string; weighed: string }>(); // the reason given for a hatred, and the one that weighed most
@@ -402,6 +403,7 @@ export class Teller {
     else if (e.type === 'rationed') this.add('rations', who, '', `${this.aged(npc)} said that the store would not last. It held enough for ${n('days') === 1 ? 'a day' : `${number(n('days'))} days`}, and ${who} reckoned on ${number(n('ahead'))} more before the bushes fed them again. ${n('grown') > 1 ? 'The grown-ups agreed to eat from it' : `${who} would eat from it`} only with a heart under ${n('said')}% full.`);
     else if (e.type === 'sent-on') {
       const kids = n('kids');
+      if (e.detail?.name) this.turnedOff.add(nice(String(e.detail.name)));
       this.add('sent-on', who, '', `${e.detail?.name ? nice(String(e.detail.name)) : 'A stranger'} came by${kids ? ` with ${kids === 1 ? 'a child' : `${number(kids)} children`}` : ''} and asked ${this.aged(npc)} if they could stay.${this.seen(e)}${n('alone') >= 50 ? ` ${who} had been alone a long time (${n('alone')}%).` : ''} ${who} sent them on: ${this.letting(e.reason, who, 'them', true)}.`, n('alone') >= 50);
     } else if (e.type === 'set-out') {
       const along = String(e.detail?.with ?? '').split(', ').filter(Boolean).map(nice);
@@ -412,8 +414,8 @@ export class Teller {
     } else if (e.type === 'taken-in') {
       this.add('arrived', who, to, `${this.aged(npc)} came to another door, and asked to stay.${this.seen(e)} ${other ? `${to} let them: ${this.letting(e.reason, to, who, true)}` : 'There was nobody left there to ask'}.`);
     } else if (e.type === 'lesson') {
-      const more = n('now') > n('was');
-      this.add('lesson', who, '', `${this.aged(npc)} ${more ? (e.reason === 'WENT HUNGRY' ? 'had gone hungry' : 'had feared that the store would not last') : 'had come through an easy winter'}, and would lay by for ${number(n('plans'))} days from now on: ${more ? 'more' : 'less'} than before.`);
+      const why = { 'WENT HUNGRY': 'had gone hungry', 'FEARED TO GO HUNGRY': 'had feared that the store would not last', 'AN EASY WINTER': 'had come through an easy winter' }[e.reason] ?? 'had come through the lean months well';
+      this.add('lesson', who, '', `${this.aged(npc)} ${why}, and would lay by for ${number(n('plans'))} days from now on, not ${number(n('before'))}.`);
     } else if (e.type === 'parted' && other) {
       const out = e.reason === 'PUT OUT';
       const kids = String(e.detail?.kids ?? '').split(', ').filter(Boolean).map(nice);
@@ -461,6 +463,8 @@ export class Teller {
     // (Whoever shut the door is told of already.)
     if (e.causedBy !== null && this.events.get(e.causedBy)?.type === 'set-out') {
       this.counts.gone = (this.counts.gone ?? 0) + 1;
+      // (In a world with other doors: every one of them was shut.)
+      if (this.turnedOff.has(who)) this.moments.push({ ...this.now, kind: 'gone', who, to: '', text: `${who} had been sent on from every door there was, and went out of this world. Nothing more is known of them here.` });
       return;
     }
     const cause = String(e.detail?.cause ?? 'other') as GoneCause;

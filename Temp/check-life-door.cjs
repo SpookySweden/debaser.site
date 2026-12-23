@@ -66,7 +66,11 @@ const PLANTS = {
   'taught-twice': [4, FARM, 'const same = hard &&', 'const same = false && hard &&'],
   'never-careless': [4, FARM, '(1 - forgets * (1 - mine.dread))', '1'],
   'plans-alone': [4, FARM, 'own + (said - own) * this.keepsTo', 'own + 0 * this.keepsTo'],
-  'no-farther': [4, FARM, 'Math.max(1, m.lesson)', '1'],
+  'no-farther': [4, FARM, 'Math.min(2, Math.max(1, m.lesson))', '1'],
+  'the-gone-still-ask': [2, 'core/sim/Settlements.js', '|| !main.everyone.includes(npc)', ''],
+  'children-of-two-stores': [5, FARM, 'this.start(npc, takes ? goers : [npc])', 'this.start(npc, goers)'],
+  'counts-their-supper': [3, FARM, 'food: outside ? 0 :', 'food:'],
+  'keeps-the-old-door': [2, FARM, 's.keepers = s.keepers.filter((k) => !goers.includes(k));', ''],
   'no-claim': [5, FARM, 'const ground = worked.length > 0 &&', 'const ground = false &&'],
   'always-theirs': [5, FARM, 'said(Math.abs(v.SHARING)) + j.hands >= 0', 'true'],
   'anybody-worked-it': [5, FARM, 'this.handsOf(p, goers) > 0.5', 'true'],
@@ -352,6 +356,24 @@ claim(2, 'they may leave', () => {
   const out = road({ SHARING: -90, LIFE: -90 });
   assert.equal(last(out.events, 'sent-on').target, out.a.id, 'sent on by one who does not');
   assert.ok(!out.village.everyone.includes(out.a), 'and with no other door, out of this world');
+  assert.match(told(out.teller, 'gone'), /had been sent on from every door there was/);
+  // Two on the road, sent on: neither is seen again, or asked for.
+  {
+    const one = live(6, { settlements: 2 });
+    const { village, farm, events } = one;
+    village.step(300);
+    const [here, there] = village.settlements.places.filter((p) => p.site && !p.site.field);
+    const [a, b] = here.people.filter((n) => n.years >= 18);
+    const c = there.people.find((n) => n.years >= 18);
+    alone(one, [a, b, c]);
+    farm.setOut([a, b], farm.lands.find((l) => l.place === here.id));
+    assert.ok(b.journey.with === a.id && !farm.stores.some((s) => s.keepers.includes(a) || s.keepers.includes(b)), 'the door is shut behind them');
+    farm.admits = (at, x) => { assert.equal(x.hands, 2, 'one asks for both'); return { by: c, yes: false, why: 'IT WOULD NOT LAST', lasts: 0, offers: [], alone: 0 }; };
+    for (const n of [a, b]) { n.asleep = false; n.place(n.journey.x, n.journey.y); }
+    village.settlements.travelOn(60_000);
+    assert.ok(!village.everyone.includes(a) && !village.everyone.includes(b), 'both are gone');
+    assert.equal(events.filter((e) => e.type === 'sent-on').length, 1, 'after one no');
+  }
 });
 
 claim(3, 'a stranger is a mouth, two hands and what they carry', () => {
@@ -386,7 +408,6 @@ claim(3, 'a stranger is a mouth, two hands and what they carry', () => {
   assert.ok(idle(false, 0) > 0.3 && idle(true, 0) === 0 && idle(true, 1) === idle(false, 0), 'in the cold months hands are worth what the bread is: nothing, if it would not last till there is work');
   // What they carry, as bread.
   const lasts = (c) => { s.grain = 300; farm.look(); return farm.admits({ x: a.x, y: a.y }, c).lasts; };
-  const saw = { yes: false };
   const weigh = farm.weigh;
   const seen = [];
   farm.weigh = (...args) => { seen.push(args[2]); return { ...weigh.apply(farm, args), yes: false }; };
@@ -396,8 +417,8 @@ claim(3, 'a stranger is a mouth, two hands and what they carry', () => {
   const full = seen.splice(0);
   assert.ok(full[0] > bare[0], 'the food they bring is reckoned with');
   assert.ok(bare.length === 2 && bare[1] > bare[0], 'to live by no store costs the stores nothing');
+  near(full[1], bare[1], 'and what they carry then feeds nobody else');
   delete farm.weigh;
-  assert.ok(!saw.yes);
   // Two lives, for one who holds that life is life.
   const life = (kids) => { a.values.LIFE = 80; const n = farm.weigh(a, [], 1, 1 + kids).much; a.values.LIFE = 0; return n; };
   assert.ok(life(1) > life(0), 'a child on the arm is a second life');
@@ -469,7 +490,7 @@ claim(4, 'hard times teach the next year\'s work', () => {
   const reset = (more = {}) => Object.assign(m, { dread: 0.5, hope: 4, craft: 100, lesson: 1, base: 1, bad: 0, low: 1, fear: 0, taught: -Infinity, ...more });
   const learns = (more, hard = true) => { reset(more); farm.taught(a, m, hard); return m.lesson; };
   assert.ok(learns({ low: 0.1 }) > 1.7, 'whoever starved lays by for much more');
-  assert.match(told(teller, 'lesson'), /had gone hungry, and would lay by for \S+ days from now on: more than before/);
+  assert.match(told(teller, 'lesson'), /had gone hungry, and would lay by for \S+ days from now on, not (?:ninety|90)\./);
   near(learns({ low: 0.9, fear: 1 }), 1.5, 'whoever feared to learns half as much');
   // The same bad spring, back after three good weeks.
   Object.assign(m, { low: 0.9, fear: 1 });
@@ -547,6 +568,22 @@ claim(5, 'whoever leaves a store has a claim to the ground they worked', () => {
   const hated = parts({ SHARING: 0 }, -8);
   assert.ok(hated.p.by === hated.s && hated.c.memories.has(hated.a, ['keptMyGround']), 'a grudge refuses it, and that is remembered');
   assert.match(hated.text, /would not let them have the strip/);
+  // No bread, but their ground: the children stay with the store that feeds them.
+  {
+    const { village, farm, a, c } = strict;
+    const kid = village.everyone.find((n) => n.years < 12);
+    kid.carer = c;
+    const s = farm.start(a, [a, c, kid]);
+    s.grain = 90;
+    kid.data.x = s.x; kid.data.y = s.y;
+    c.values = { ...VALUES, SHARING: 90, LOYALTY: 90 };
+    const strip = farm.lands[0].strips[2];
+    Object.assign(strip, { state: 'sown', seed: 30, by: s, broken: true, hands: new Map([[c, 12]]) });
+    for (const o of farm.stores) if (o !== s) o.keepers = o.keepers.filter((k) => k !== c && k !== kid);
+    farm.part(c, a, s, true);
+    assert.ok(strip.by !== s && strip.by.keepers.includes(c), 'given the ground');
+    assert.equal(farm.stores.filter((o) => o.keepers.includes(kid)).length, 1, 'nobody keeps two stores');
+  }
   const lent = parts({ SHARING: 60 }, 0, 2, 12);
   assert.ok(lent.p.by === lent.s && lent.e.detail.ground === 0, 'who hardly worked it has no claim');
 });
@@ -575,7 +612,7 @@ claim(6, 'a cold land has its own calendar', () => {
   for (let d = 0; d < 365; d += 5) assert.ok(hot(d) > 80 && hot(d) < 325, 'and where it is never cold nothing sleeps');
   // On the bushes themselves: the same date, two lands.
   const { growth } = village;
-  while (village.clock.month !== undefined || new Date(village.clock.now).getUTCMonth() !== 3) { village.step(720); if (village.clock.day > 60) break; }
+  while (new Date(village.clock.now).getUTCMonth() !== 3) village.step(720);
   at(10);
   const mildly = growth.factors(spot).season;
   at(1);

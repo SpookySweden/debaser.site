@@ -804,8 +804,10 @@ export class Farming implements LandBrain {
     mine.bad = bad;
     mine.lesson = bad > 0 ? mine.base * (1 + bad) : (1 + (was - 1) * (1 - forgets)) * (1 - forgets * (1 - mine.dread));
     [mine.low, mine.fear, mine.taught] = [1, 0, this.day];
-    if (!can(npc, 'fend') || Math.abs(mine.lesson - was) < 0.1) return;
-    this.causes?.event('lesson', npc.id, bad <= 0 ? 'AN EASY WINTER' : starved >= feared ? 'WENT HUNGRY' : 'FEARED TO GO HUNGRY', { detail: { was: Math.round(was * 100), now: Math.round(mine.lesson * 100), plans: Math.round(this.dreads(npc)) } });
+    const now = this.dreads(npc);
+    const before = Math.min(this.data.mind.planMost, this.data.mind.leanDays * mine.dread * was);
+    if (!can(npc, 'fend') || Math.abs(now - before) < 5) return;
+    this.causes?.event('lesson', npc.id, bad <= 0 ? (hard ? 'CAME THROUGH WELL' : 'AN EASY WINTER') : starved >= feared ? 'WENT HUNGRY' : 'FEARED TO GO HUNGRY', { detail: { was: Math.round(was * 100), now: Math.round(mine.lesson * 100), before: Math.round(before), plans: Math.round(now) } });
   }
 
   // ---------- the road ----------
@@ -878,6 +880,12 @@ export class Farming implements LandBrain {
     take('seed', room);
     this.book.went += sack.grain + sack.seed + sack.dried;
     first.sack = sack;
+    // (The door is shut: what is left belongs to those who stay, or to whoever finds it.)
+    for (const s of this.stores) {
+      if (!s.keepers.some((k) => goers.includes(k))) continue;
+      s.keepers = s.keepers.filter((k) => !goers.includes(k));
+      if (!s.keepers.length) this.abandon(s);
+    }
     this.stats.setOut += goers.length;
     const top = (parts: [string, number][]) => parts.reduce((a, b) => (b[1] > a[1] ? b : a));
     const ev = this.causes?.event('set-out', first.id, top(pull)[0], {
@@ -1064,7 +1072,9 @@ export class Farming implements LandBrain {
     let said: Verdict | null = null;
     const tried = new Set<Offer>();
     for (const offers of c ? this.offers(by, c) : [[]]) {
-      const food = c ? { food: c.sack.grain + c.sack.dried, seed: c.sack.seed, outside: offers.includes('outside') } : {};
+      const outside = offers.includes('outside');
+      // (Whoever would live by no store here eats their own: it feeds nobody else.)
+      const food = c ? { food: outside ? 0 : c.sack.grain + c.sack.dried, seed: outside && !offers.includes('seed') ? 0 : c.sack.seed, outside } : {};
       const lasts = this.lasts(by, c ? c.hands + c.kids : 1, false, food);
       said = { by, lasts, offers, alone, ...this.weigh(by, c ? this.sees(by, c, offers, lasts) : [], lasts, 1 + (c?.kids ?? 0), this.staysFor(by)) };
       if (said.yes) break;
@@ -1181,7 +1191,7 @@ export class Farming implements LandBrain {
     const standing = worked.filter((p) => p.state === 'sown' || p.state === 'ripe');
     const ground = worked.length > 0 && said(Math.abs(v.SHARING)) + j.hands >= 0;
     if (ground) {
-      const own = this.stores.find((o) => o !== s && o.keepers.includes(npc)) ?? this.start(npc, goers);
+      const own = this.stores.find((o) => o !== s && o.keepers.includes(npc)) ?? this.start(npc, takes ? goers : [npc]); // (with no food to take, the children still belong to the store that feeds them)
       for (const p of worked) {
         // (What was brought in is with the store that had it, and on its account.)
         if (p.reaped > p.gone) this.count(s, { day: this.day, strips: 1, sown: p.seed * (p.reaped - p.gone), got: p.got, lost: NONE() });
@@ -1476,7 +1486,7 @@ export class Farming implements LandBrain {
     }
     // Laying by: more hangs on the bushes than it can eat, and it dreads the months when nothing will. Anybody can dry fruit.
     if (m.dread > 0 && can(npc, 'forage') && !this.hooks.hungry(npc) && (!s || this.daysLeft(s) < this.plans(npc, s))) {
-      const spot = this.hooks.wild(npc, Math.max(1, m.lesson)); // (whoever learned what winter is goes farther for it)
+      const spot = this.hooks.wild(npc, Math.min(2, Math.max(1, m.lesson))); // (whoever learned what winter is goes farther for it, up to twice as far)
       const short = s ? 1 - this.daysLeft(s) / this.plans(npc, s) : 1;
       if (spot) {
         offer('drying', null, spot, [m.dread, 0.4 + 0.6 * short], `THE BUSHES BEAR NOW, DREADS THE LEAN MONTHS ${pct(m.dread)}`);
