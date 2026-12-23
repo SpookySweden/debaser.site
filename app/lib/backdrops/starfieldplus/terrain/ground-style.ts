@@ -697,9 +697,15 @@ function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
     piece.push(from);
     seen[from] = 1;
     const round = new Map<number, number>();
+    let [left, right, top, foot] = [W, 0, H, 0];
     for (let n = 0; n < piece.length; n += 1) {
       const i = piece[n];
       const x = i % W;
+      const y = (i / W) | 0;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > foot) foot = y;
       for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
         if (j < 0 || j >= W * H || Number.isNaN(P.t[j])) continue;
         // (The light's own slow turning is no edge.)
@@ -710,7 +716,8 @@ function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
         }
       }
     }
-    if (piece.length >= least) continue;
+    // (And a dash one cell thin, however long under forty: nothing narrower than two cells.)
+    if (piece.length >= least && !(piece.length < 40 && (left === right || top === foot))) continue;
     let best = ink;
     let most = 0;
     for (const [other, count] of round) if (count > most) [best, most] = [other, count];
