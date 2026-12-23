@@ -487,7 +487,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (With a second thread at work a small machine does everything else slower: the laptop 16 ms a picture against 10; not the memory it takes, a thread that only sums does the same.)
   // (Far out a roll moves little on the screen: it is told by how quickly you come nearer to your star, or go off from it.)
   const away = how.to === undefined ? 0 : Math.hypot(camera.x - how.to.x, camera.y - how.to.y, camera.z - how.to.z);
-  const rolls = held.flies || (dt > 0 && away > 0 && held.away > 0 && Math.abs(Math.log(away / held.away)) > ROLLS * dt);
+  // (In the cloud your star is in, by that cloud's size: the last of the way to a star is next to nothing beside it, and for three seconds of standing still in it what was seen from without stayed up.)
+  const wide = Math.max(away, held.away, ...[...clouds.values()].filter((c) => c.off < 1 && holdsGoal(c)).map((c) => c.stood.size));
+  const rolls = held.flies || (dt > 0 && away > 0 && held.away > 0 && Math.abs(away - held.away) > ROLLS * dt * wide);
   // (By the star, not by the cloud's middle: past that on your way to the star you are coming still.)
   if (dt > 0 && held.away > 0 && away !== held.away) held.nears = away < held.away;
   held.away = away;
