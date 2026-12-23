@@ -2,7 +2,7 @@
 import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { type Vec, aimCamera } from './universe';
-import { GONE } from './powers';
+import { gone } from './loose';
 import { REPEAT_UP, RUSH_SWELL, type StarState, TOP_SPEED, num, sunOn, sunTop, warpOf } from './state';
 import { middleOf, syncRuler } from './whereabouts';
 
@@ -98,7 +98,7 @@ function flyByStep(state: StarState, values: Values, dt: number, lean: number): 
     const ahead = way * (rx * camera.fx + ry * camera.fy + rz * camera.fz);
     // Off too far above or below, the nearest repeat of it could soon be the next one up or down (300 away): let it go.
     const lost = (ahead < d * 0.2 && d > state.systems[k].reach * 3) || Math.abs(ry) > FLY_UP;
-    if (!sunOn(state, k, count) || state.sb.how[k] === GONE || ahead < 0 || lost) { // SKY
+    if (!sunOn(state, k, count) || gone(state.sb, k) || ahead < 0 || lost) { // SKY
       state.flyLast = k;
       state.flyBy = -1;
       state.flyRest = FLY_REST;
@@ -150,7 +150,7 @@ function nextFlyBy(state: StarState, count: number, way: number): number {
   let bestScore = Infinity;
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
-    if (k === state.flyLast || state.sb.how[k] === GONE) continue;
+    if (k === state.flyLast || gone(state.sb, k)) continue;
     middleOf(state, k, true, flyAt);
     const [rx, ry, rz] = [flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z];
     const d = Math.hypot(rx, ry, rz);

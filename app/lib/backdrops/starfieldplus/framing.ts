@@ -5,6 +5,7 @@ import { AIR, AIR_SHARE_LEAST } from './air';
 import { ARRIVE_AT, GRAND, HEART_STEP_TO, HEART_WHEEL, NEAREST_AT, grandRadius, radiiOff } from './grand';
 import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
+import type { Planet } from './universe';
 import { type StarState, type Visit, num } from './state';
 import { BACK_SECONDS, ease, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
 
@@ -27,6 +28,12 @@ export function heartStep(state: StarState, visit: Visit): number | null {
   return Math.pow(1.22, HEART_WHEEL * (1 - k)) * Math.pow(1.25, k);
 }
 
+/** How far out a world's outermost moon goes round: as its rail was laid, for one off its rails (`loose.ts`). */
+const outermost = (planet: Planet): number => {
+  const moon = planet.moons[planet.moons.length - 1];
+  return moon.loose?.a ?? moon.a;
+};
+
 /** How far out the camera sits: the whole system in view for a sun, the planet and its moons for a planet; times the zoom. */
 export function visitDistance(state: StarState, visit: Visit, values: Values, room: number, zoom = visit.zoom): number {
   const system = state.systems[visit.system];
@@ -44,10 +51,10 @@ export function visitDistance(state: StarState, visit: Visit, values: Values, ro
       // RT3, THE FRAMINGS (rule 8): the sum as it is worked with the true sun off, the SIZE knob's own number and the moons where that draws them; then
       // the camera that many times nearer. So the world is as wide on the screen as it always was on arrival, and nothing is drawn bigger than it is.
       const knob = 0.5 + 0.5 * num(values, 'size');
-      const rails = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + moonsOut(planet, knob)) * 1.15 : 0;
+      const rails = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + moonsOut(planet, knob)) * 1.15 : 0;
       return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * state.camera.focal * zoom) / Math.max(8, room);
     }
-    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(state, planet) * 1.15 : 0;
+    const moons = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(state, planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
   // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
@@ -81,7 +88,7 @@ export function zoomMoons(state: StarState, visit: Visit, values: Values): numbe
   if (planet.moons.length === 0) return null;
   const last = planet.moons[planet.moons.length - 1];
   const room = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
-  const away = ((last.a * (1 + last.e) + moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME * room);
+  const away = ((outermost(planet) * (1 + (last.loose === undefined ? last.e : 0)) + moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME * room);
   return away / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
 }
 /** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
