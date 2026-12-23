@@ -91,7 +91,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
 const BRINE: typeof NATURAL = {
-  [BIOME.SHELF]: ['deep-green', 'light-blue', 0.34, 'nigrosine', 0.2],
+  [BIOME.SHELF]: ['light-blue', 'deep-green', 0.42, 'sepia-paper', 0.3],
   [BIOME.SEA]: ['deep-green', 'light-blue', 0.26, 'nigrosine', 0.3],
   [BIOME.DEEP]: ['deep-green', 'royal-blue', 0.3, 'nigrosine', 0.55],
 };

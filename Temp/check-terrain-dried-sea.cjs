@@ -7,6 +7,7 @@
 //   OPEN    no crack hangs in the open, joined to nothing: under 0.4% of all samples of cracks
 //   EDGE    walked over the cube's edges, 1e-5 radians a step, no crack begins or ends at once
 //   PLATES  plates on deep mud are twice as wide as on thin mud or more
+//   NET     from 1.05 radii the deep mud is a net already, ten plates or more to a picture's width; close to, each plate holds a net of its own, two and a half times finer or more
 //   ORDER   from the shore to the pool mud, salt, pink, red, water, never another, on ten worlds, from orbit's fineness to the ground's
 //   POOL    each world's water lies at one height, under all the pan round it; no pan's pool covers more than a tenth of it; some pans have none, some have one
 //   SPECKS  no island of one ground in another under four samples, but one in a thousand samples at most
@@ -29,18 +30,20 @@ const DRY = 'grown/dry.ts';
 const PLANTS = [
   { n: 1, red: 'OFF', at: ['salt.ts', 'const PAN_DEEP = 0.03;', 'const PAN_DEEP = 0.0301;'] },
   { n: 2, red: 'ROADS', at: [DRY, 'const SURE = 1e-7;', 'const SURE = -1e-3;'] },
-  { n: 3, red: 'OPEN', at: [DRY, 'const LINE_SEEN = 2.2;', 'const LINE_SEEN = 0.5;'] },
+  { n: 3, red: 'OPEN', at: [DRY, 'const LINE_SEEN = 2;', 'const LINE_SEEN = 0.5;'] },
   { n: 4, red: 'EDGE', at: [DRY, 'if (!known) CELLS[count++] = k;', 'if (!known && AT[0] === face) CELLS[count++] = k;'] },
-  { n: 5, red: 'PLATES', at: [DRY, 'const MOST = 0.021;', 'const MOST = 0.006;'] },
-  { n: 6, red: 'ORDER', at: [DRY, "way < red ? 'BLUSH' : 'BLOOM'", "way < red && x > 0 ? 'BLUSH' : 'BLOOM'"] },
+  { n: 5, red: 'PLATES', at: [DRY, 'const MOST = 0.0125;', 'const MOST = 0.004;'] },
+  { n: 6, red: 'ORDER', at: [DRY, "if (way >= red) return 'BLOOM';", "if (way >= pink) return 'BLOOM';"] },
   { n: 7, red: 'POOL', at: [DRY, '    PAN[0] = -EDGE - FALL - BANK;', '    PAN[0] = -EDGE - FALL - BANK * LAID.way;'] },
   { n: 8, red: 'POOL', at: [DRY, 'const POOL_MOST = 0.075;', 'const POOL_MOST = 0.3;'] },
   { n: 9, red: 'SPECKS', at: [DRY, 'const RAGGED = 0.2;', 'const RAGGED = 1.6;'] },
-  { n: 10, red: 'KEPT', at: [DRY, 'const seen = Math.min(0.5, SEEN * fp * LAID_STEEP[0]);', 'const seen = Math.min(0.5, 9 * SEEN * fp * LAID_STEEP[0]);'] },
-  { n: 11, red: 'WHOLE', at: [DRY, 'lineBy = (-4 * k * s) / wide;', 'lineBy = (-2 * k * s) / wide;'] },
+  { n: 10, red: 'KEPT', at: [DRY, 'const seen = Math.min(0.3, SEEN * fp', 'const seen = Math.min(0.3, 9 * SEEN * fp'] },
+  { n: 11, red: 'WHOLE', at: [DRY, 'lineBy = (-4 * k * s * deep) / wide;', 'lineBy = (-2 * k * s * deep) / wide;'] },
   { n: 12, red: 'WHOLE', at: [DRY, 'PAN[1] = byOut * ox + byR', 'PAN[1] = byOut * ox + 2 * byR'] },
   { n: 13, red: 'LIFE', at: ['palette.ts', '!brineLives(w.thick, meansOf(w).global)', 'false'] },
   { n: 14, red: 'LIFE', at: ['palette.ts', 'const SOFT_CRUST: readonly number[] = [0.78, 0.79, 0.8];', 'const SOFT_CRUST: readonly number[] = [0.95, 0.97, 0.98];'] },
+  { n: 16, red: 'NET', at: [DRY, 'const PLATE_SEEN = 11;', 'const PLATE_SEEN = 60;'] },
+  { n: 17, red: 'NET', at: [DRY, 'const HAIR = 0.2;', 'const HAIR = 1.4;'] },
   { n: 15, red: 'FALL', at: [DRY, 'const bowl = inn / (inn + BOWL);', 'const bowl = (inn / (inn + BOWL)) * (1 + 3 * fp / (fp + 0.002));'] },
 ];
 const NAMES = [...new Set(PLANTS.map((p) => p.red))];
@@ -74,6 +77,8 @@ if (process.argv.includes('--plants')) {
     claim(lost.length === 0, `each of ${PLANTS.length} plants finds its place once${lost.length ? ` (lost: ${lost})` : ''}`);
   }
   if (only === 'OFF') process.env.SWITCH_ON = 'NEW_KINDS.salt,READ.on';
+  // (PLATES measures the plates themselves, the hair cracks inside them left out.)
+  if (only === 'PLATES') swaps.push([DRY, 'const HAIR = 0.2;', 'const HAIR = 1.4;']);
   const L = load({ plants: swaps });
   const B = L.G_BIOME;
   const worlds = D.saltWorlds(L);
@@ -167,6 +172,27 @@ if (process.argv.includes('--plants')) {
     claim(sizes[0].length > 8 && sizes[1].length > 8 && mean(sizes[1]) >= 2 * mean(sizes[0]), `a plate is ${mean(sizes[0]).toFixed(4)} radians across by the shore, ${mean(sizes[1]).toFixed(4)} by the salt (${sizes[0].length} and ${sizes[1].length} squares)`);
   }
 
+  if (only === 'NET') {
+    // (How far one goes over deep mud from one crack to the next, read as from 1.05 radii and as from close to; great cracks and all.)
+    const gap = { 0.0007: [0, 0], 0.00008: [0, 0] };
+    for (const { w } of worlds) {
+      let done = 0;
+      for (let k = 0; k < 4000 && done < 8; k += 1) {
+        const c = place((k * 7919) % N);
+        if (![B.MUD, B.DUNES, B.RUST].includes(D.kindAt(L, w, c, 0.0008)[0]) || L.DRY.LAID.mud < 0.75) continue;
+        done += 1;
+        const l = Math.hypot(c[0], c[2]), e = [c[2] / l, 0, -c[0] / l];
+        for (const fp of [0.0007, 0.00008]) {
+          let was = false;
+          for (let t = 0; t < 0.05; t += fp / 2) { const b = D.kindAt(L, w, go(c, e, t), fp)[0]; if (b !== B.MUD && b !== B.DUNES && b !== B.RUST) break; gap[fp][0] += fp / 2; const now = b !== B.MUD; if (now && !was) gap[fp][1] += 1; was = now; }
+        }
+      }
+    }
+    const [far, close] = [0.0007, 0.00008].map((fp) => gap[fp][0] / gap[fp][1]);
+    // (A picture from 1.05 radii is some 0.15 radians of ground wide at its middle.)
+    claim(0.15 / far >= 10 && far / close >= 2.5, `over deep mud a crack every ${far.toFixed(4)} radians as from 1.05 radii (${(0.15 / far).toFixed(0)} to a picture's width), every ${close.toFixed(4)} from close to, ${(far / close).toFixed(1)} times finer`);
+  }
+
   if (only === 'EDGE') {
     // (The pattern is read a little aside, so its own edge lies up to 0.004 from the cube's: the walk goes well past it.)
     let [jumps, steps] = [0, 0];
@@ -195,6 +221,8 @@ if (process.argv.includes('--plants')) {
       let was = null;
       for (let t = 0; t < (fp > 0.005 ? 3 : 0.7); t += fp / 3) {
         const [b, h] = D.kindAt(L, w, go(c, u, t), fp);
+        // (A ridge of the salt stands on the pink too: it is no ring.)
+        if (b === B.CRUST) continue;
         const now = h >= 0 ? -1 : RANK[b];
         if (now === undefined) { lost += 1; continue; }
         met.add(now);

@@ -1,4 +1,4 @@
-// THE DRIED SEA's film, 40 s: from orbit down over the rings to the pink rim, low along the pool, out over the great plates; BEFORE beside NEW, the very same way.
+// THE DRIED SEA's film, 40 s: from orbit down over the old shores, low over the cracked floor from its small plates to its great ones, over the salt to the last pool; BEFORE beside NEW, the very same way.
 //   node Temp/dried-sea/film.cjs out.mp4 [--id s138p0] [--turn 0] [--stills folder]     (one side: --side now|was, raw pictures to stdout)
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
@@ -20,13 +20,13 @@ if (side !== null) {
   /** ...and where the salt round it does; and how much mud lies past that. */
   const salt = (a) => { let r = 0; for (let t = 0.01; t < 0.6; t += 0.01) { const [b, h] = D.kindAt(N, w, at(t, a), 0.004); if (h >= 0) break; if (b !== B.MUD) r = t; } return r; };
   const mud = (a) => { let n = 0; for (let t = salt(a); t < 0.9 && D.kindAt(N, w, at(t + 0.01, a), 0.004)[1] < 0; t += 0.01) n += 0.01; return n; };
-  // (Out over the mud by the way with the least salt before it and enough mud after.)
-  let [end, top] = [0, 9];
-  for (let a = 0; a < 6.28; a += 0.13) { const v = salt(a) - shore(a) + (mud(a) < 0.22 ? 1 : 0); if (v < top) { top = v; end = a; } }
-  const from = end - 1.2, wide = salt(end) - shore(end);
+  // (In by a way with enough mud to fly over, and not too much salt after it; the camera stays on that one line.)
+  let [from, top] = [0, 9];
+  for (let a = 0; a < 6.28; a += 0.13) { const m = mud(a), v = Math.abs(m - 0.3) + Math.abs(salt(a) - shore(a) - 0.12); if (v < top) { top = v; from = a; } }
+  const wide = salt(from) - shore(from), edge = wide + mud(from);
   const rims = Array.from({ length: 41 }, (_, k) => shore(from + (k / 40) * 1.2)), rim = (k) => { let s = 0, n = 0; for (let j = Math.max(0, k - 5); j <= Math.min(40, k + 5); j += 1) { s += rims[j]; n += 1; } return s / n; };
-  // Seconds; how far out from the rim (radians), how far round it (0 to 1), the height (radii), which way it looks (0 at the pool, 1 along its shore, 2 away from it).
-  const KEYS = [[0, 0.3, 0, 2.35, 0], [4, 0.28, 0, 1.9, 0], [10, 0.2, 0, 1.25, 0], [16, 0.12, 0, 1.06, 0], [20, 0.05, 0.02, 1.018, 0.25], [23, 0.02, 0.12, 1.011, 0.5], [31, 0.02, 0.95, 1.01, 0.6], [34, wide * 0.7, 1, 1.01, 1.8], [40, wide + 0.14, 1, 1.012, 2]];
+  // Seconds; how far out from the rim (radians), how far round it, the height (radii), which way it looks (0 at the pool): over the old shores, low over the mud from its small plates to its great ones, over the salt to the last water.
+  const KEYS = [[0, edge + 0.4, 0, 2.35, 0], [4, edge + 0.32, 0, 1.75, 0], [9, edge + 0.16, 0, 1.16, 0], [13, edge + 0.04, 0, 1.045, 0], [17, edge - 0.04, 0, 1.02, 0], [29, wide + 0.015, 0, 1.009, 0], [35, 0.045, 0, 1.01, 0], [40, 0.008, 0, 1.016, 0]];
   const guide = (cam, n) => {
     const t = Math.min(SECONDS, n / 60);
     let k = 0;
@@ -41,8 +41,8 @@ if (side !== null) {
     cam.lhAim = of(3, (v) => Math.log(v - 1));
   };
   if (side === 'was') process.env.SWITCH_ON = 'NEW_KINDS.salt,READ.on';
-  const L = side === 'was' ? load() : N, start = at(rim(0) + 0.3, from), pics = [];
-  const ahead = at(rim(0) + 0.299, from).map((v, m) => v - start[m]);
+  const L = side === 'was' ? load() : N, start = at(rim(0) + edge + 0.4, from), pics = [];
+  const ahead = at(rim(0) + edge + 0.399, from).map((v, m) => v - start[m]);
   fly(L, { id, kind: 'salt', path: 'film', guide, frames: SECONDS * 60, every: 2, W, H, away: 2.35, sunHigh: 0.62, noon: true, over: { g: start, t: D.unit(ahead) } }, (f) => pics.push(f.px.slice()));
   (async () => { for (const px of pics) if (!process.stdout.write(rgb(px, W, H, S))) await new Promise((r) => process.stdout.once('drain', r)); })();
 } else {

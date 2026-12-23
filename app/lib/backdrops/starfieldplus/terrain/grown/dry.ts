@@ -217,17 +217,19 @@ export function* drySteps(w: World, pans: Float64Array, ask: AskPans, points: Fl
 /* ------------------------------------------------------------------ plates */
 
 /** The first plates lie so far apart (radians), and the salt's ridges. */
-const PLATE = 0.034;
+const PLATE = 0.024;
 const RIDGE = 0.0085;
 /** A plate is this large on no mud, and on the deepest. */
-const LEAST = 0.0032;
-const MOST = 0.021;
+const LEAST = 0.0026;
+const MOST = 0.0125;
+/** ...and inside each, once one is near, a net of hair cracks: its own size this many times less. */
+const HAIR = 0.2;
 /** Kept of each net at most; past it all are let go and made again as they are asked for (the same ones). */
 const KEPT = 6000;
 /** How often a plate may be split. */
-const SPLITS = 9;
+const SPLITS = 13;
 
-type Piece = { poly: number[]; dice: number; gen: number; size: number; cut: readonly [number, number, number] | null | undefined; one: Piece | null; two: Piece | null };
+type Piece = { poly: number[]; dice: number; gen: number; size: number; hair: boolean; cut: readonly [number, number, number] | null | undefined; one: Piece | null; two: Piece | null };
 type Plate = { q: readonly [number, number, number]; e: readonly [number, number, number]; n: readonly [number, number, number]; sides: number[]; tree: Piece };
 type Net = { many: number; step: number; salt: number; seeds: Map<number, Float64Array>; plates: Map<number, Plate>; last: Plate | null };
 
@@ -318,13 +320,13 @@ function half(poly: readonly number[], a: number, b: number, c: number, over: bo
   return out;
 }
 
-const piece = (poly: number[], dice: number, gen: number): Piece => {
+const piece = (poly: number[], dice: number, gen: number, hair: boolean): Piece => {
   let area = 0;
   for (let i = 0; i < poly.length; i += 2) {
     const j = i + 2 === poly.length ? 0 : i + 2;
     area += poly[i] * poly[j + 1] - poly[j] * poly[i + 1];
   }
-  return { poly, dice, gen, size: Math.sqrt(Math.abs(area) / 2), cut: undefined, one: null, two: null };
+  return { poly, dice, gen, hair, size: Math.sqrt(Math.abs(area) / 2), cut: undefined, one: null, two: null };
 };
 
 /** Nearer than this to a plate's side (radians) the last plate isn't trusted to be a place's own: which it is must not hang on the road there. */
@@ -398,10 +400,10 @@ function plateOf(w: World, net: Net, own: number): Plate {
     for (let j = 0; j < poly.length; j += 2) if (Math.abs(poly[j] * lines[i] + poly[j + 1] * lines[i + 1] + lines[i + 2]) < 1e-9) on += 1;
     if (on >= 2) sides.push(lines[i], lines[i + 1], lines[i + 2]);
   }
-  return { q: [x, y, z], e, n, sides, tree: piece(poly, own, 1) };
+  return { q: [x, y, z], e, n, sides, tree: piece(poly, own, 1, false) };
 }
 
-/** The next crack through a piece: across its longest way, a little off its middle; none if it is small enough for its mud (0 to 1, asked at its middle). */
+/** The next crack through a piece: across its longest way, a little off its middle; a hair crack if it is small enough for its mud, and none if it is for those too (0 to 1, asked at its middle). */
 function cutOf(w: World, s: Plate, t: Piece, mudAt: MudAt): Piece['cut'] {
   if (t.cut !== undefined) return t.cut;
   t.cut = null;
@@ -426,7 +428,9 @@ function cutOf(w: World, s: Plate, t: Piece, mudAt: MudAt): Piece['cut'] {
   const l = Math.sqrt(x * x + y * y + z * z);
   const want = LEAST + (MOST - LEAST) * mudAt(x / l, y / l, z / l);
   const dice = (n: number): number => hash32(t.dice, n, w.seed) / 4294967296;
-  if (t.size * t.size < want * want * (0.75 + 0.8 * dice(3))) return null;
+  const enough = want * want * (0.75 + 0.8 * dice(3));
+  if (t.size * t.size < enough) t.hair = true;
+  if (t.hair && t.size * t.size < enough * HAIR * HAIR) return null;
   let xx = 0;
   let yy = 0;
   let xy = 0;
@@ -448,25 +452,28 @@ function cutOf(w: World, s: Plate, t: Piece, mudAt: MudAt): Piece['cut'] {
   const one = half(poly, a, b, c, true);
   const two = half(poly, a, b, c, false);
   if (one.length < 6 || two.length < 6) return null;
-  t.one = piece(one, hash32(t.dice, 1, w.seed), t.gen + 1);
-  t.two = piece(two, hash32(t.dice, 2, w.seed), t.gen + 1);
+  t.one = piece(one, hash32(t.dice, 1, w.seed), t.gen + 1, t.hair);
+  t.two = piece(two, hash32(t.dice, 2, w.seed), t.gen + 1, t.hair);
   return (t.cut = [a, b, c]);
 }
 
 /* ------------------------------------------------------------------ lines on the ground */
 
 /** Half a crack's width: the first plates' and the later ones' (radians), each of theirs this much of the last's, the least; half a ridge's. */
-const WIDE = 0.00075;
-const WIDE_NEXT = 0.00066;
+const WIDE = 0.00062;
+const WIDE_NEXT = 0.00052;
 const WIDE_FALL = 0.82;
-const WIDE_LEAST = 0.00016;
+const WIDE_LEAST = 0.00015;
+/** A hair crack's half width, and how deep it is of a great one's depth. */
+const WIDE_HAIR = 0.00005;
+const HAIR_DEEP = 0.1;
 const RIDGE_WIDE = 0.00013;
 /** A rim is never drawn narrower than this many samples (thinner it breaks into dots); a line, which runs across the view far off where a row of the picture is deep, than this many. */
 export const SEEN = 1.7;
-const LINE_SEEN = 2.2;
+const LINE_SEEN = 2;
 /** A plate shows once it is this many samples wide, a ridge's own later (coming in, its lines were a tenth of it); under twice that a crack is only darker mud, so none begins or ends dark in the open where the ground is read finer. */
-const PLATE_SEEN = 18;
-const RIDGE_SEEN = 22;
+const PLATE_SEEN = 11;
+const RIDGE_SEEN = 12;
 /** How deep a crack is and how tall a ridge (heights). */
 const CRACK_DEEP = 0.01;
 const RIDGE_TALL = 0.0007;
@@ -501,18 +508,18 @@ let lineOwn = 0;
 /** Whether the place lies in a line of a plate wide enough to be dark. */
 let lineDark = false;
 /** One line of a plate, the place `off` it, `own` half its width, but never under `least`. */
-const line = (off: number, own: number, least: number, a: number, b: number, dark: boolean): void => {
+const line = (off: number, own: number, least: number, a: number, b: number, dark: boolean, deep = 1): void => {
   const wide = own > least ? own : least;
   const s = off / wide;
   const k = 1 - s * s;
   if (k <= 0) return;
   if (dark) lineDark = true;
-  if (k * k <= LINE[0]) return;
-  LINE[0] = k * k;
+  if (k * k * deep <= LINE[0]) return;
+  LINE[0] = k * k * deep;
   lineA = a;
   lineB = b;
-  lineBy = (-4 * k * s) / wide;
-  lineOwn = own > least ? 4 * k * s * s : 0;
+  lineBy = (-4 * k * s * deep) / wide;
+  lineOwn = own > least ? 4 * k * s * s * deep : 0;
 };
 /** ...and its slope, brought back from the plate's plane to the ground. */
 function lineSlope(s: Plate): void {
@@ -549,7 +556,8 @@ function crackAt(w: World, x: number, y: number, z: number, fp: number, open: nu
     const cut = cutOf(w, s, t, mudAt);
     if (cut === null || cut === undefined) break;
     const off: number = u * cut[0] + v * cut[1] + cut[2];
-    line(off, Math.max(WIDE_LEAST, wide) * open, least, cut[0], cut[1], t.size >= dark);
+    if (t.hair) line(off, WIDE_HAIR * open, least, cut[0], cut[1], t.size >= 2 * dark, HAIR_DEEP);
+    else line(off, Math.max(WIDE_LEAST, wide) * open, least, cut[0], cut[1], t.size >= dark);
     t = off >= 0 ? t.one : t.two;
   }
   lineSlope(s);
@@ -567,10 +575,10 @@ function ridgeAt(w: World, x: number, y: number, z: number, fp: number): void {
 /* ------------------------------------------------------------------ what a sea left at a place */
 
 /** The share of the way from the salt's edge (0) to the pool's (1) from which it is pink, and red. */
-const PINK = 0.5;
-const RED = 0.77;
-/** The pool's middle tone and its darkest, by how much of its depth. */
-const SEA_FROM = 0.16;
+const PINK = 0.8;
+const RED = 0.93;
+/** The pool's edge, where the sky lies on it, is this wide of the way from the salt; its darkest, by how much of its depth. */
+const EDGE_LIT = 0.03;
 const DEEP_FROM = 0.5;
 /** The floor under the pan's edge and how soon it is level (radians); how much lower the pool's rim lies, and the water under that. */
 const EDGE = 0.03;
@@ -608,10 +616,10 @@ export const RELIEF_LAID = new Float64Array(4);
 export function layAt(w: World, x: number, y: number, z: number, fp: number, mudAt: MudAt): LaidKind {
   const { way, waySlope, mud, mudSlope, shore, shoreSlope, deep } = LAID;
   RELIEF_LAID.fill(0);
-  if (way >= 1) return deep > DEEP_FROM ? 'DEEP' : deep > SEA_FROM ? 'SEA' : 'SHELF';
-  const [wx, wy, wz] = waySlope;
   // (A rim is never narrower than a line may be: the outer one gives way.)
-  const seen = Math.min(0.5, SEEN * fp * LAID_STEEP[0]);
+  const seen = Math.min(0.3, SEEN * fp * Math.sqrt(waySlope[0] * waySlope[0] + waySlope[1] * waySlope[1] + waySlope[2] * waySlope[2]));
+  if (way >= 1) return way - 1 < Math.max(EDGE_LIT, seen) ? 'SHELF' : deep > DEEP_FROM ? 'DEEP' : 'SEA';
+  const [wx, wy, wz] = waySlope;
   const red = Math.min(RED, 1 - seen);
   const pink = Math.min(PINK, red - seen);
   const from = Math.min(0, pink - seen);
@@ -639,18 +647,17 @@ export function layAt(w: World, x: number, y: number, z: number, fp: number, mud
     RELIEF_LAID[3] = k * LINE[3] + cm * mz + cw * wz + cs * sz;
     return lineDark ? 'RUST' : 'DUNES';
   }
-  if (way >= pink) return way < red ? 'BLUSH' : 'BLOOM';
-  if (RIDGE < RIDGE_SEEN * fp) return 'SALT';
+  if (way >= red) return 'BLOOM';
+  const flat = way < pink ? 'SALT' : 'BLUSH';
+  if (RIDGE < RIDGE_SEEN * fp) return flat;
   // (They sink into the wet rim and the mud.)
-  const tall = RIDGE_TALL * smooth(from, from + 0.04, way) * smooth(pink, pink - 0.06, way);
-  if (tall <= 0) return 'SALT';
+  const tall = RIDGE_TALL * smooth(from, from + 0.04, way) * smooth(red, red - 0.04, way);
+  if (tall <= 0) return flat;
   ridgeAt(w, x, y, z, fp);
-  if (LINE[0] <= 0) return 'SALT';
+  if (LINE[0] <= 0) return flat;
   for (let m = 0; m < 4; m += 1) RELIEF_LAID[m] = tall * LINE[m];
   return 'CRUST';
 }
-/** How steeply LAID's `way` runs, its finest waves left out (what a rim's width on the ground goes by). */
-export const LAID_STEEP = new Float64Array(1);
 
 /* ------------------------------------------------------------------ a SALT world's pans */
 
@@ -714,7 +721,6 @@ export function panAt(w: World, dry: Float64Array, p: Pans, x: number, y: number
   LAID.waySlope[0] = ex / span;
   LAID.waySlope[1] = ey / span;
   LAID.waySlope[2] = ez / span;
-  LAID_STEEP[0] = steep / span;
   LAID.shore = -out;
   LAID.shoreSlope[0] = -ox;
   LAID.shoreSlope[1] = -oy;

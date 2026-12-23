@@ -127,6 +127,7 @@ const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];
 /** A SALT world's sand is this much deeper than a desert's, so its pans are the palest ground there under any sun. */
 const DEEP_SAND = 0.8;
 const LIP = 0.5;
+const EVENING = 0.78;
 const LIP_TONES = [0.4, 0.7, 1, 1, 1];
 /** ...held where snow is (0.8 of white's light), for the same eyes. */
 const LIP_MOST = 0.8;
@@ -144,6 +145,8 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
     }
     // (THE DRIED SEA, grown/dry.ts: the lip of a crack catches the sun a little, never white: a net of bright dots lay along every one.)
     if (isDried(w)) {
+      // (Its floor is level, so toward evening all of it turns to its shaded tone along one straight line: that tone is near the lit one here, or the line reads as a great shadow.)
+      for (const b of [BIOME.MUD, BIOME.DUNES, BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM]) out[at(b) + 1] = shade(out[at(b) + 2], EVENING);
       for (const n of [3, 4]) out[at(BIOME.MUD) + n] = shade(out[at(BIOME.MUD) + 2], 1.07);
       out[at(BIOME.RUST) + 4] = out[at(BIOME.RUST) + 3];
     }
