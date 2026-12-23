@@ -35,6 +35,7 @@ const PLANTS = [
   ['no name over a window', G + 'storms.js', 'const rooms = [...view.solids]', 'const rooms = []'],
   ["no name over another storm's", G + 'storms.js', 'rooms.push(room)', 'void room'],
   ['the ring made of light dots', G + 'storms.js', /pixels\[i\] = \(0, on_page_1\.laidOn\)\(pixels\[i\], .*0\.9 \* s\.light\)\);/, ''],
+  ["the ring's dark foot, black on bright cloud", G + 'storms.js', /\(0\.27 \* Math\.max/, '(0 * Math.max'],
   ["the ring's dark foot, on bright cloud", G + 'storms.js', /if \(x \+ 1 < w && y \+ 1 < h && onPlanet/, 'if (false'],
 ];
 const CHECKS = ['check-starfield-weather-time.cjs', 'check-starfield-storms.cjs', 'check-cyclical-storms.cjs'];
