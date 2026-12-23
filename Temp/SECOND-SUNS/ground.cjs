@@ -2,6 +2,7 @@
  * SECOND SUNS 4: standing on a world born with two suns, in plain node, through OMEGA's own drawing: pictures at any hour of its day, and the evening's film.
  *   node Temp/SECOND-SUNS/ground.cjs --dot 11 --sys 180 --world 1 --find 12                                 where and when both set in one view over a coast (the best 12)
  *   ... --spot 1234,5 --t 100,140,180 --name x [--away 1.006] [--user 0] [--w 480 --h 270 --cell 4]          pictures (Temp/second-suns-shots) at those seconds of world time from now
+ *   the evening of two-sun-evening-2 and -3: --dot 11 --sys 180 --world 1 --spot 3224,10 --user 0.12 --from 52.7 --to 55.9 --secs 40 (-3 with --air 12.5 --airat 55.02: a second of air a second)
  *   ... --spot 1234,5 --film a.mp4 --from 90 --to 260 --secs 40 [--part 0/4]                                 a film (a part of one, to be joined: they are made side by side)
  * `--spot`: the place (of 6000 even ones) and the way ahead (of 24). After stage.cjs's build.
  */
@@ -34,13 +35,15 @@ const world = TE.terrainWorld(galaxy.terrain, galaxy.systems, K, P);
 console.log(`${system.name} world ${P}: ${world.kind}, heats ${[system, ...system.companions].map((s) => s.heat.toFixed(2)).join(' ')}, lives ${g.live.lives.map((x) => x.toFixed(2)).join(' to ')}`);
 const zero = { t: galaxy.t, heldT: galaxy.heldT, heldClock: galaxy.clock - 0 - (galaxy.clock - galaxy.heldClock), heldAir: galaxy.heldAir };
 const [t0, day0] = [M.SP.simTime(galaxy), galaxy.clock - galaxy.heldClock];
+/** The air's clock is never slowed near the ground, as the day is: `--air 12.5` lets it go so many times as fast as the hours, `--airat` the hour at which it is what it was without. */
+const airOf = (sec) => num('airat', 0) + (sec - num('airat', 0)) * num('air', 1);
 /** The world time so many seconds from when it was come to: orbits, days and air. */
 function hour(sec) {
   galaxy.heldT += galaxy.t - (t0 + sec);
   galaxy.t = t0 + sec;
   if (galaxy.simRate !== undefined) galaxy.simT = t0 + sec;
   galaxy.heldClock = galaxy.clock - (day0 + sec);
-  galaxy.heldAir = galaxy.t + galaxy.heldT - (zero.air ??= galaxy.t + galaxy.heldT - galaxy.heldAir) - sec;
+  galaxy.heldAir = galaxy.t + galaxy.heldT - (zero.air ??= galaxy.t + galaxy.heldT - galaxy.heldAir) - airOf(sec);
 }
 /** The ways to its suns, in its own frame. */
 function suns() {

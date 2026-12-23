@@ -7,12 +7,11 @@
  *  - THE NIGHT'S LIGHTS, each from where it truly is: a moon by its size, nearness and phase, a great planet, a galaxy's heart. The strongest that is up lights the slopes that face it
  *    and throws the clouds' shadows. Nothing under the horizon lights anything.
  *  - STARLIGHT: next to nothing, from everywhere.
- *  - THE SEA is a mirror: of the very sky that is drawn, broken by its waves.
+ *  - THE SEA is a mirror: of the very sky that is drawn, broken by its waves (`seaglass.ts`).
  *
  * Numbers in, colours out: which ground they are laid on is no business of this file.
  */
 import { mix, pixel } from '../../engine';
-import { over } from './sunair';
 
 /** One light of the night: the way to it (the facing frame, `GlobeView.lx`'s), its colour, and how strong it is (0 to 1: 1 a great full moon). */
 export type NightLight = { x: number; y: number; z: number; ink: number; strength: number };
@@ -78,40 +77,30 @@ export const HAIRS = 2;
 const PER = (NIGHTS + 1) * (HAIRS + 1);
 /** Each kind of ground's colour this frame, by those steps. */
 export const DARK = new Uint32Array(256 * PER);
+/** SECOND SUNS 5: how much of its colour a ground has lost, by how much light there is (1 full day): in failing light all colours leave together, whatever they are. */
+export const dullBy = (light: number): number => 0.9 * (1 - smooth(light / 0.8));
 /** Starlight, in red, green and blue. */
-const STARLIGHT = [0.15, 0.18, 0.25];
+export const STARLIGHT = [0.1, 0.115, 0.145];
 
 /**
- * The frame's table: `land` each kind's own colour, `like` all land's middle one (what is dark by its own stuff differs less by such light), `sky` the sky's light on it (a colour), `light` the
+ * The frame's table: `land` each kind's own colour, `like` all land's middle one (what is dark by its own stuff differs less by such light), `sky` the sky's light on it (a colour), `lamp` the
  * strongest night light (its colour and how strong), or none.
  */
-export function darkFrame(land: ArrayLike<number>, like: number, sky: number, light: NightLight | null): void {
+export function darkFrame(land: ArrayLike<number>, like: number, sky: number, lamp: NightLight | null): void {
   for (let b = 0; b < land.length; b += 1) {
     const own = mix(land[b], like, 0.3);
+    const grey = 0.3 * (own & 255) + 0.59 * ((own >>> 8) & 255) + 0.11 * ((own >>> 16) & 255);
     for (let n = 0; n <= NIGHTS; n += 1) for (let h = 0; h <= HAIRS; h += 1) {
-      const c = [0, 8, 16].map((k, i) => {
-        const from = (((sky >>> k) & 255) / 255) * 1.2 * (0.94 + 0.12 * (h / HAIRS)) + STARLIGHT[i];
-        const moon = light === null ? 0 : (((light.ink >>> k) & 255) / 255) * light.strength * 0.9 * (n / NIGHTS);
-        return Math.min(255, Math.round(((own >>> k) & 255) * (from + moon)));
+      const light = [0, 8, 16].map((k, i) => {
+        const moon = lamp === null ? 0 : (((lamp.ink >>> k) & 255) / 255) * lamp.strength * 0.9 * (n / NIGHTS);
+        return (((sky >>> k) & 255) / 255) * 1.2 * (0.94 + 0.12 * (h / HAIRS)) + STARLIGHT[i] + moon;
       });
+      // (What is green by day is only darker than the sand by night.)
+      const dull = dullBy(0.3 * light[0] + 0.59 * light[1] + 0.11 * light[2]);
+      const c = light.map((l, i) => { const o = (own >>> (i * 8)) & 255; return Math.min(255, Math.round((o + (grey - o) * dull) * l)); });
       DARK[(b * (NIGHTS + 1) + n) * (HAIRS + 1) + h] = pixel(c[0], c[1], c[2]);
     }
   }
 }
 /** The colour of kind `b`, `moon` (0 to 1) of the night light on it, `hair` (0 to 1) turned toward where the sun went down. */
 export const darkOf = (b: number, moon: number, hair: number): number => DARK[(b * (NIGHTS + 1) + ((moon * NIGHTS + 0.5) | 0)) * (HAIRS + 1) + ((hair * HAIRS + 0.5) | 0)];
-
-/** The sea's own colour `deep` with the sky `mirrored` in it, seen at `face` (the cosine from straight down): flat to the view it is all mirror. `by`: how much light there is to see its own colour by. */
-export function seaOf(deep: number, mirrored: number, face: number, by: number): number {
-  const flat = 1 - Math.min(1, Math.max(0, face));
-  const own = pixel(Math.round((deep & 255) * by), Math.round(((deep >>> 8) & 255) * by), Math.round(((deep >>> 16) & 255) * by));
-  return over(own, mirrored, 0.35 + 0.6 * flat * flat);
-}
-/** A colour's light in clear steps, its hue kept: a mirrored sky lies in bands, as the sky does. */
-const BAND = 7;
-export function banded(c: number): number {
-  const l = (77 * (c & 255) + 150 * ((c >>> 8) & 255) + 29 * ((c >>> 16) & 255)) >> 8;
-  if (l < 2) return c;
-  const k = Math.max(BAND * 0.6, Math.round(l / BAND) * BAND) / l;
-  return pixel(Math.min(255, Math.round((c & 255) * k)), Math.min(255, Math.round(((c >>> 8) & 255) * k)), Math.min(255, Math.round(((c >>> 16) & 255) * k)));
-}

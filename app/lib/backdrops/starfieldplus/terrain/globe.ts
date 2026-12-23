@@ -39,8 +39,9 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, coreAt, coreNear, glowAt, glows, lit as litSky, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun } from './sunair';
-import { DUSK_FROM, type NightLight, banded, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, seaOf, SIDELESS, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
+import { HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, coreAt, coreNear, glowAt, glows, lit as litSky, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun } from './sunair';
+import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
+import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -832,9 +833,17 @@ let sShade = new Float32Array(0);
 /** SECOND SUNS: how much of a sample's light is the second sun's, on its slope and on level ground there, and how bright it is (`two.ts` LIT). */
 /** SECOND SUNS 4: each sun's glow at each sample of the sky (`sunair.ts`). */
 let GLOW = new Float32Array(0);
-/** The sky the sea mirrors at each sample: from its calm, and from its waves. */
-let MIRROR = new Uint32Array(0);
-let WAVES = new Uint32Array(0);
+/** SECOND SUNS 5: what the sea shows at each sample (`seaglass.ts` SEA_KEEPS numbers each), which samples have theirs this frame, and the sky they mirror by height and way round. */
+let SEA = new Float32Array(0);
+let SEA_HAS = new Uint8Array(0);
+const SKY_SEEN = new Float32Array(SKY_HIGHS * SKY_ROUND * 3);
+const SKY_INKS = new Float64Array(3);
+/** The block and the row of the sea in hand: its numbers at the row's first cell, a cell's step of them, and the waves' map there (`seaBlock`, `seaRow`). */
+const SEA_ROW = new Float64Array(SEA_KEEPS);
+const SEA_STEP = new Float64Array(SEA_KEEPS);
+const SEA_MAP = new Float64Array(8);
+const WAVE_ROW = new Float64Array(4);
+const SEA_IN = new Int32Array(2);
 const LAND_OF = new Uint32Array(256);
 const GLOW_STEP = new Float64Array(MOST_SUNS);
 /** Steps from one tone of the ground to the next as its sun goes down. */
@@ -3223,6 +3232,17 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   /** The same for one cell of the sea (coloured `c`), where the cells go one by one. */
   const glintOn = (c: number, s00: number, fu: number, fv: number, g: number): number => {
+    const turned = turnedAt(s00, fu, fv);
+    if (turned >= g * GLINT_SHEEN) return c;
+    return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
+  };
+  /** ...and how much of the light is on a cell of its path, 0 to 1. */
+  const glintOf = (s00: number, fu: number, fv: number, g: number): number => {
+    const turned = turnedAt(s00, fu, fv);
+    return turned >= g * GLINT_SHEEN ? 0 : turned < g ? (turned < g * g * GLINT_BRIGHT ? 0.92 : 0.55) : 0.2;
+  };
+  /** How far a cell's ripple, or the nearer of the two on its left, is from turned the sun's way. */
+  const turnedAt = (s00: number, fu: number, fv: number): number => {
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -3237,9 +3257,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const y = (sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11) * per + RIPPLE_FROM;
     const z = (sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11) * per + RIPPLE_FROM;
     const step = per / SN;
-    const turned = RIPPLE_SHARE * Math.min(rippleAt(x, y, z, rippleTime), rippleAt(x - dx * step, y - dy * step, z - dz * step, rippleTime), rippleAt(x - 2 * dx * step, y - 2 * dy * step, z - 2 * dz * step, rippleTime));
-    if (turned >= g * GLINT_SHEEN) return c;
-    return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
+    return RIPPLE_SHARE * Math.min(rippleAt(x, y, z, rippleTime), rippleAt(x - dx * step, y - dy * step, z - dz * step, rippleTime), rippleAt(x - 2 * dx * step, y - 2 * dy * step, z - 2 * dz * step, rippleTime));
   };
 
   /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
@@ -3294,13 +3312,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     for (let n = 0; n < glowing; n += 1) GLOWS_HERE[n] = glowAt(n, x, y, z, false);
     return litSky(c, 0.47);
   };
-  let skyLight = 0;
+  // (Level ways there: to where the first sun stands, and to its side.)
+  const levelL = Math.hypot(Lx - mu1 * upX, Ly - mu1 * upY, Lz - mu1 * upZ) || 1;
+  const [ax, ay, az] = [(Lx - mu1 * upX) / levelL, (Ly - mu1 * upY) / levelL, (Lz - mu1 * upZ) / levelL];
+  const [bx, by, bz] = [upY * az - upZ * ay, upZ * ax - upX * az, upX * ay - upY * ax];
+  // SECOND SUNS 5: whose light lies on the sea in a path: each sun by its colour through that air, and the night's strongest light. Five numbers and a colour each.
+  const paths: { x: number; y: number; z: number; ink: number; much: number; thin: number }[] = [];
   if (darkens) {
     // The whole sky's light on level ground: nine ways of it, the ones overhead counting most.
     let [red, green, blue, sum] = [0, 0, 0, 0];
-    const flat = Math.hypot(Lx - mu1 * upX, Ly - mu1 * upY, Lz - mu1 * upZ) || 1;
-    const [ax, ay, az] = [(Lx - mu1 * upX) / flat, (Ly - mu1 * upY) / flat, (Lz - mu1 * upZ) / flat];
-    const [bx, by, bz] = [upY * az - upZ * ay, upZ * ax - upX * az, upX * ay - upY * ax];
     for (let n = 0; n < 9; n += 1) {
       const high = n === 0 ? 1 : n < 5 ? 0.6 : 0.2;
       const turn = (n * Math.PI) / 2 + (n < 5 ? 0 : Math.PI / 4);
@@ -3312,7 +3332,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       sum += high;
     }
     const sky = pixel(Math.round(red / sum), Math.round(green / sum), Math.round(blue / sum));
-    skyLight = (0.3 * red + 0.59 * green + 0.11 * blue) / sum / 255;
     let [lr, lg, lb, n] = [0, 0, 0, 0];
     for (let b = BIOME.SEA_ICE + 1; b < BIOMES; b += 1) if (GLOW_OF[b] === 0) {
       const c = pal[b * TONES + 2];
@@ -3320,15 +3339,60 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
     for (let b = 0; b < BIOMES * 2; b += 1) LAND_OF[b] = pal[b * TONES + 2];
     darkFrame(LAND_OF.subarray(0, BIOMES * 2), pixel(Math.round(lr / n), Math.round(lg / n), Math.round(lb / n)), sky, moon);
-    if (MIRROR.length < GW * GH) {
-      MIRROR = new Uint32Array(GW * GH);
-      WAVES = new Uint32Array(GW * GH);
+    if (SEA_HAS.length < GW * GH) {
+      SEA = new Float32Array(GW * GH * SEA_KEEPS);
+      SEA_HAS = new Uint8Array(GW * GH);
     }
-    MIRROR.fill(0, 0, GW * GH);
+    SEA_HAS.fill(0, 0, GW * GH);
+    SKY_SEEN.fill(NaN);
+    SEA_IN.fill(-1);
+    for (const o of airSuns) {
+      const high = o.x * upX + o.y * upY + o.z * upZ - dip;
+      const much = Math.min(1, Math.max(0, (high + 0.012) / 0.03)) * o.lit ** 0.5;
+      if (much > 0) paths.push({ x: o.x, y: o.y, z: o.z, much, thin: GLINT_THIN * (1 - 0.5 * Math.min(1, Math.max(0, 1 - high / DUSK_FROM))), ink: mix(through(o.ink, 1 / (Math.max(0, high) + 0.025), depth), white, 0.3) });
+    }
+    if (moon !== null && moon.strength * lead > 0.15) paths.push({ x: moon.x, y: moon.y, z: moon.z, thin: GLINT_THIN * 0.6, much: Math.min(1, Math.max(0, moon.strength * lead - 0.15) * 1.4), ink: moon.ink });
   }
-  /** What the sea mirrors at a sample, worked out when it is first wanted: the sky its calm face sends to the eye, and the higher sky (and the moon's own path) its waves do. */
-  const mirrorOf = (s: number): void => {
-    if (MIRROR[s] !== 0) return;
+  /** The sky at height `n` and way round `m` of the table, worked out when it is first wanted, evenly: `at` where its three numbers are. */
+  const skySeen = (n: number, m: number): number => {
+    const at = (n * SKY_ROUND + m) * 3;
+    if (SKY_SEEN[at] === SKY_SEEN[at]) return at;
+    const a = (n / (SKY_HIGHS - 1)) ** 2;
+    const up = dip + a * (1 - dip);
+    const flat = Math.sqrt(Math.max(0, 1 - up * up));
+    const [c, d] = [Math.cos((m / SKY_ROUND) * Math.PI * 2) * flat, Math.sin((m / SKY_ROUND) * Math.PI * 2) * flat];
+    const [x, y, z] = [upX * up + ax * c + bx * d, upY * up + ay * c + by * d, upZ * up + az * c + bz * d];
+    const low = (1 - a) * (1 - a) * (1 - a);
+    const sd = two ? glowWay(x, y, z, twi1, twi2) : x * Lx + y * Ly + z * Lz;
+    const toSun = sd > 0 ? sd * sd * low : 0;
+    const warm = Math.min(1, twilight * toSun * 1.6);
+    const k = Math.min(1, skyK(low, toSun));
+    for (let i = 0; i < 3; i += 1) {
+      const c0 = ((skyTop >>> (i * 8)) & 255) * (1 - low) + ((skyLow >>> (i * 8)) & 255) * low;
+      SKY_INKS[i] = (c0 + (((skyDusk >>> (i * 8)) & 255) - c0) * warm) * k;
+    }
+    for (let o = 0; o < glowing; o += 1) GLOWS_HERE[o] = glowAt(o, x, y, z, false);
+    if (glowing > 0) litEven(SKY_INKS);
+    // (And the stars in it, all together.)
+    for (let i = 0; i < 3; i += 1) SKY_INKS[i] += STARLIGHT[i] * 30;
+    SKY_SEEN[at] = SKY_INKS[0];
+    SKY_SEEN[at + 1] = SKY_INKS[1];
+    SKY_SEEN[at + 2] = SKY_INKS[2];
+    return at;
+  };
+  /** The sky `high` over the horizon (0 to 1) and `round` steps round, between the table's four places, into SEA at `to`. */
+  const skyInto = (high: number, round: number, to: number): void => {
+    const h = Math.min(SKY_HIGHS - 1.001, Math.sqrt(high <= 0 ? 0 : high) * (SKY_HIGHS - 1));
+    const [n, m] = [h | 0, round | 0];
+    const [fn, fm, m1] = [h - n, round - m, m + 1 >= SKY_ROUND ? 0 : m + 1];
+    const [a, b, c, d] = [skySeen(n, m), skySeen(n, m1), skySeen(n + 1, m), skySeen(n + 1, m1)];
+    for (let i = 0; i < 3; i += 1) SEA[to + i] = (SKY_SEEN[a + i] * (1 - fm) + SKY_SEEN[b + i] * fm) * (1 - fn) + (SKY_SEEN[c + i] * (1 - fm) + SKY_SEEN[d + i] * fm) * fn;
+  };
+  /** What the sea shows at a sample, worked out when it is first wanted: the ends of the sky its waves mirror, how much of a wave is seen, and the suns' path. */
+  const seaSample = (s: number): void => {
+    if (SEA_HAS[s] === 1) return;
+    SEA_HAS[s] = 1;
+    const to = s * SEA_KEEPS;
     const [ux, vy] = [(x0 + (s % GW) * SN + 0.5 - cx) / r, (y0 + ((s / GW) | 0) * SN + 0.5 - cy) / r];
     let [dx, dy, dz] = [CE[9] + (ux * CE[3] + vy * CE[6]) * camK, CE[10] + (ux * CE[4] + vy * CE[7]) * camK, CE[11] + (ux * CE[5] + vy * CE[8]) * camK];
     const l = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -3337,17 +3401,98 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const [hx, hy, hz] = [M[0] * qx + M[3] * qy + M[6] * qz, M[1] * qx + M[4] * qy + M[7] * qz, M[2] * qx + M[5] * qy + M[8] * qz];
     const down = dx * hx + dy * hy + dz * hz;
     const [rx, ry, rz] = [dx - 2 * down * hx, dy - 2 * down * hy, dz - 2 * down * hz];
-    const [wx, wy, wz] = [rx + hx * 0.35, ry + hy * 0.35, rz + hz * 0.35];
-    const wl = 1 / Math.sqrt(wx * wx + wy * wy + wz * wz);
+    const high = (rx * upX + ry * upY + rz * upZ - dip) / (1 - dip);
+    let round = (Math.atan2(rx * bx + ry * by + rz * bz, rx * ax + ry * ay + rz * az) / (Math.PI * 2)) * SKY_ROUND;
+    if (round < 0) round += SKY_ROUND;
+    if (round >= SKY_ROUND) round = 0;
+    skyInto(high - 2 * LEAN, round, to);
+    skyInto(high + 2 * LEAN, round, to + 3);
+    // (Its own hue, as light as the sky it shows; and far off the horizon's, as the haze has it.)
     const deep = pal[(sBiome[s] !== OFF && SEA_OF[sBiome[s]] === 1 ? sBiome[s] : BIOME.SEA) * TONES + 2];
-    const by = skyLight + 0.05;
-    MIRROR[s] = seaOf(deep, skyToward(rx, ry, rz), -down, by);
-    let waves = seaOf(deep, skyToward(wx * wl, wy * wl, wz * wl), -down, by);
-    if (moon !== null) {
-      const near = (rx * moon.x + ry * moon.y + rz * moon.z - 0.95) / 0.05;
-      if (near > 0) waves = overInk(waves, moon.ink, Math.min(1, near) * moon.strength * 0.85 * lead);
+    const hue = ownHue(-down) / Math.max(1, lumaOf(deep));
+    const far = sPart[s] < 0.04 ? 0 : sPart[s];
+    const sky = far > 0 ? skySeen(0, Math.round(round) % SKY_ROUND) : 0;
+    for (let end = to; end < to + 6; end += 3) {
+      const light = (0.3 * SEA[end] + 0.59 * SEA[end + 1] + 0.11 * SEA[end + 2]) * hue;
+      const kept = 1 - ownHue(-down);
+      for (let i = 0; i < 3; i += 1) {
+        const c = SEA[end + i] * kept + ((deep >>> (i * 8)) & 255) * light;
+        SEA[end + i] = far > 0 ? c + (SKY_SEEN[sky + i] - c) * far : c;
+      }
     }
-    WAVES[s] = waves;
+    SEA[to + 6] = wavesBy((WAVE_LONG / waveMap) / (Math.hypot(hx - CE[0], hy - CE[1], hz - CE[2]) * camK / r));
+    let [g, red, green, blue] = [0, 0, 0, 0];
+    for (const o of paths) {
+      const n = Math.sqrt(Math.max(1e-9, 2 - 2 * (o.x * dx + o.y * dy + o.z * dz)));
+      const thin = (o.x * hx + o.y * hy + o.z * hz - down) / n;
+      if ((thin - 1) * o.thin < -6) continue;
+      // (A low sun's path is a long one.)
+      const k = GLINT_MOST * Math.exp((thin - 1) * o.thin) * o.much;
+      g += k;
+      red += k * (o.ink & 255);
+      green += k * ((o.ink >>> 8) & 255);
+      blue += k * ((o.ink >>> 16) & 255);
+    }
+    SEA[to + 7] = Math.min(GLINT_MOST, g);
+    SEA[to + 8] = g > 0 ? red / g : 0;
+    SEA[to + 9] = g > 0 ? green / g : 0;
+    SEA[to + 10] = g > 0 ? blue / g : 0;
+  };
+  // (The waves' map on the water, by how high the eye is over it: a size of them stays while the eye is within a halving of its height, and the next comes in evenly.)
+  const waveWant = WAVE_LONG / (WAVE_OF * Math.max(1e-6, D - 1));
+  const waveMap = 2 ** Math.floor(Math.log2(waveWant));
+  const waveRise = waveWant / waveMap - 1;
+  const waveTime = (now.airClock ?? now.clock) % 65536;
+  /** The sea of the block at s00 taken in hand, and its row `y`. */
+  const seaRow = (s00: number, y: number): void => {
+    const fv = (y - y0) / SN - ((s00 / GW) | 0);
+    if (SEA_IN[0] !== s00) {
+      SEA_IN[0] = s00;
+      // (On the side of the world its first corner is on, all four.)
+      const [ox, oy, oz] = [Math.abs(sQx[s00]), Math.abs(sQy[s00]), Math.abs(sQz[s00])];
+      const side = ox >= oy && ox >= oz ? 0 : oy >= oz ? 1 : 2;
+      for (let n = 0; n < 4; n += 1) {
+        const s = s00 + (n & 1) + (n >> 1) * GW;
+        seaSample(s);
+        const [p, a, b] = side === 0 ? [sQx[s], sQy[s], sQz[s]] : side === 1 ? [sQy[s], sQz[s], sQx[s]] : [sQz[s], sQx[s], sQy[s]];
+        SEA_MAP[n * 2] = (a / p + 2) * waveMap;
+        SEA_MAP[n * 2 + 1] = (b / p + 2) * waveMap;
+      }
+    }
+    SEA_IN[1] = y;
+    const [a, b] = [s00 * SEA_KEEPS, (s00 + GW) * SEA_KEEPS];
+    for (let k = 0; k < SEA_KEEPS; k += 1) {
+      const left = SEA[a + k] + (SEA[b + k] - SEA[a + k]) * fv;
+      const right = SEA[a + SEA_KEEPS + k] + (SEA[b + SEA_KEEPS + k] - SEA[a + SEA_KEEPS + k]) * fv;
+      SEA_ROW[k] = left;
+      SEA_STEP[k] = (right - left) / SN;
+    }
+    for (let k = 0; k < 2; k += 1) {
+      const left = SEA_MAP[k] + (SEA_MAP[4 + k] - SEA_MAP[k]) * fv;
+      WAVE_ROW[k] = left;
+      WAVE_ROW[2 + k] = (SEA_MAP[2 + k] + (SEA_MAP[6 + k] - SEA_MAP[2 + k]) * fv - left) / SN;
+    }
+  };
+  /** One cell of the sea at dusk, `n` cells into its block (at s00): its wave's piece of the sky, or a glint of the path of a light. */
+  const seaCell = (s00: number, n: number, x: number, y: number, fv: number): number => {
+    if (SEA_IN[0] !== s00 || SEA_IN[1] !== y) seaRow(s00, y);
+    const much = SEA_ROW[6] + SEA_STEP[6] * n;
+    const t = much <= 0.01 ? 0.5 : 0.5 + 0.5 * much * leanAt(WAVE_ROW[0] + WAVE_ROW[2] * n, WAVE_ROW[1] + WAVE_ROW[3] * n, waveRise, waveTime);
+    let red = SEA_ROW[0] + SEA_STEP[0] * n;
+    let green = SEA_ROW[1] + SEA_STEP[1] * n;
+    let blue = SEA_ROW[2] + SEA_STEP[2] * n;
+    red += (SEA_ROW[3] + SEA_STEP[3] * n - red) * t;
+    green += (SEA_ROW[4] + SEA_STEP[4] * n - green) * t;
+    blue += (SEA_ROW[5] + SEA_STEP[5] * n - blue) * t;
+    const g = SEA_ROW[7] + SEA_STEP[7] * n;
+    if (g > GLINT_LEAST) {
+      // (As by day: the same ripples, turned the same way.)
+      const k = glintOf(s00, n / SN, fv, g);
+      red += (SEA_ROW[8] + SEA_STEP[8] * n - red) * k;
+      green += (SEA_ROW[9] + SEA_STEP[9] * n - green) * k;
+      blue += (SEA_ROW[10] + SEA_STEP[10] * n - blue) * k;
+    }
+    return seaInk(red, green, blue, BAYER4[(x & 3) + ((y & 3) << 2)]);
   };
   /** Whether a cell was drawn as a cloud (`cloudCell`'s own rule): it has no slopes, and is no sea. */
   const cloudHere = (s00: number, w00: number, w10: number, w01: number, w11: number, x: number, y: number): boolean => weather !== null && (sCloud[s00] * w00 + sCloud[s00 + 1] * w10 + sCloud[s00 + GW] * w01 + sCloud[s00 + GW + 1] * w11) * 4.5 > screenBayer(x, y);
@@ -3366,7 +3511,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const sea = SEA_OF[biome] === 1 && biome !== BIOME.SEA_ICE;
     if (mu >= EVEN_FROM || GLOW_OF[biome] === 1 || cloudHere(s00, w00, w10, w01, w11, x, y)) return c;
     const even = evenBy(mu) * skyS;
-    // (A sun's path on the sea lies on it as it was drawn, and goes out into the mirror more slowly.)
+    // (A sun's path on the sea lies on it as it was drawn.)
     const path = sea && lumaOf(c) > SEA_BRIGHT;
     if (even > 0 && !path) {
       // The sun's light goes down evenly, not a tone at a time for a whole country: from the tone level ground is drawn in toward the next one's, by where between the two it is.
@@ -3397,37 +3542,16 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       c = pixel(lift(c & 255, 0), lift((c >>> 8) & 255, 8), lift((c >>> 16) & 255, 16));
     }
     if (mu >= DUSK_FROM) return c;
-    let e = (sea ? duskSea(mu) : duskLand(mu)) * skyS;
+    const e = (sea ? duskSea(mu) : duskLand(mu)) * skyS;
     if (e <= 0) return c;
     let to: number;
-    if (sea) {
-      if (path) e *= 0.35 + 0.65 * duskLand(mu + 0.06);
-      mirrorOf(s00);
-      mirrorOf(s10);
-      mirrorOf(s01);
-      mirrorOf(s11);
-      const from = wavesAt(s00, w00, w10, w01, w11) ? WAVES : MIRROR;
-      to = banded(overInk(overInk(from[s00], from[s10], fu), overInk(from[s01], from[s11], fu), fv));
-    } else {
+    if (sea) return overInk(c, seaCell(s00, Math.round(fu * SN), x, y, fv), e); // (Its haze is in what it shows.)
+    else {
       to = darkOf(biome, sMoon[s00] * w00 + sMoon[s10] * w10 + sMoon[s01] * w01 + sMoon[s11] * w11, sHair[s00] * w00 + sHair[s10] * w10 + sHair[s01] * w01 + sHair[s11] * w11);
       if (now.manmade && mu < 0) to = lightsOn(to, biome, s00, fu, fv, lightFp(s00, GW));
     }
     if (part >= 0.04) to = blend(to, haze, part);
     return overInk(c, to, e);
-  };
-  /** Whether a cell of the sea is a wave's turned face: tied to the water, slowly changing (as the sun's path is). */
-  const wavesAt = (s00: number, w00: number, w10: number, w01: number, w11: number): boolean => {
-    const s10 = s00 + 1;
-    const s01 = s00 + GW;
-    const s11 = s01 + 1;
-    const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
-    const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
-    const per = 1 << (31 - Math.clz32(want < 1 ? 1 : want > 4e6 ? 4e6 : want));
-    const x = (sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11) * per + RIPPLE_FROM;
-    const y = (sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11) * per + RIPPLE_FROM;
-    const z = (sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11) * per + RIPPLE_FROM;
-    const step = per / SN;
-    return Math.min(rippleAt(x, y, z, rippleTime), rippleAt(x - dx * step, y - dy * step, z - dz * step, rippleTime)) < 7000;
   };
   /** The same over a row of whole blocks. */
   const darkRow = (bj: number): void => {
