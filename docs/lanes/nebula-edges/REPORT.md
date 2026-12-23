@@ -2,7 +2,7 @@
 
 Branch `claude/nebula-edges`, on `claude/nebulae-3-landing` (41890ac7). Not on `main`. What the first session found is in this file at 03038b67.
 
-**Both at once was possible: 14 cuts of 90 (they were 38; 20 or fewer asked), and 92% as drawn out as they were (nine tenths asked).** So there is no choice of mixtures to make.
+**Both at once was possible: 14 cuts of 90 (they were 38; 20 or fewer asked), and 92% as drawn out as they were (nine tenths asked).** That is by the measure's plain number. Counted from clouds with no great eddies at all, about four tenths of the drawing out is kept (see the caution below), so judge by the pictures too.
 
 ## To look at (left: as it was; middle: 03038b67; right: now)
 - `6-swept-arm` (the old `4-worst-c`): the long arm, the sheets one over another and the hook at the top are back; the arm's edges are ragged, and its lower end is torn into short pillars.
@@ -23,8 +23,8 @@ At every place in a cloud's light: do the edges round about run the same way, or
 | only the thinning before the wall | 27 / 13 | 0.413 |
 | **now** | **14 / 8** | **0.382** |
 
-You were right: the first mend threw away all that the great eddies had drawn out. In `6-swept-arm`, seen from its side, the measure goes from 0.53 to 0.48 and it is lower in 81 of the 90.
-- **A caution.** With no great eddies it is 0.359, not 0. Counted from there, 0.382 keeps about four tenths of what they had drawn, not nine. Some of that must go, for a torn edge runs less one way than a smooth one.
+You were right: the first mend threw away all that the great eddies had drawn out. The measure sees that loss: from as they were to the first mend it falls in 81 of the 90, and in the cloud of `6-swept-arm` from 0.53 to 0.48.
+- **A caution.** With no great eddies it is 0.359, not 0. Counted from there, 0.382 keeps about four tenths of what they had drawn, not nine. I expect some of that has to go, for a torn edge runs less one way than a smooth one; I did not measure how much.
 - How long against wide a lump is was tried too. It hardly sees the loss (0.98 to 1.00 of what it was), so it was not taken.
 
 ## The law now
@@ -33,7 +33,7 @@ The great eddies carry all of a cloud's crinkles again. From the same push it is
 **Chosen on these ninety, so tried on others too:** the same ninety places with other gas give 10 cuts (32 as they were, 18 after the first mend), and again 92% as drawn out.
 
 ## What it changes in the other clouds
-The share of a cloud's dust, seen from outside, that is where it was (both pictures' dust laid over each other; stricter than the first report's 78%, so not to be set beside it):
+The share of a cloud's dust, seen from outside, that is where it was (both pictures' dust laid over each other). The first report's 78% was worked out by a script that was not kept, so all three rows here are measured afresh, by a stricter rule; don't set them beside it:
 
 | | all 90 | the 52 with no cut |
 |---|---|---|
@@ -57,16 +57,23 @@ Dead suns' shells and blasts are not touched.
 | a cloud's gas alone | 46 | 45 | 54 |
 | a whole cloud with its suns | 83 | 81 | **74** |
 
-The tearing costs a fifth more on the gas. The walk out from each sun wrote little lists for every sample; with plain numbers in their place it gives the same cloud to the last bit (60 clouds compared) and pays for it and more. **A dark cloud with no sun in it has no such walk, so making one is about a fifth slower.** What a picture costs was not timed: nothing in the looking was changed.
+The tearing costs a fifth more on the gas. The walk out from each sun wrote little lists for every sample; with plain numbers in their place it gives the same cloud to the last bit (60 clouds compared) and pays for it and more. (Beside it, a heap of gas too far off to add a millionth is no longer asked: that can move a stored number by a step, and no figure here moved.) **A dark cloud with no sun in it has no such walk, so making one is about a fifth slower.** What a picture costs was not timed: nothing in the looking was changed.
 
 ## The claims (`check-omega-nebulae`)
 - At most 20 cuts of 90: it says 14. Plants: `smeared` (nothing torn) 27, `wall` 25. Both red.
 - New: drawn out at least 0.373. Plant: `lumps` (torn everywhere) 0.290, red.
-- **One older claim was changed, please look:** "pillars point away from their sun" went red (1.49 and 1.40 at two of its suns, 1.5 asked). It asked three clouds a sun. Over 32 the pillars are as strong as after the first mend (2.17 and 2.15; 2.32 as they were), and even the clouds as they were fail it for 2 groups of three in 30. It now asks 24 clouds a sun, the old three among them, and the line went **up**, to 1.7. Its plant, `shadow`, is still red.
+- **One older claim was changed, please look:** "pillars point away from their sun" went red (1.49 and 1.40 at two of its suns, 1.5 asked). It asked three clouds a sun. Over 32 the pillars are as strong as after the first mend (over all three suns the gas goes on away from the sun 2.17 times as often as sideways; 2.15 after the first mend, 2.32 as they were), and even the clouds as they were fail it for 2 groups of three in 30. It now asks 24 clouds a sun, the old three among them, and the line went **up**, to 1.7. Its plant, `shadow`, is still red.
 
 ## Not done
 - `5-in-the-browser.png`'s own cloud is still not found, and no browser was driven.
 - Not timed on Luke's laptop.
 
 ## The proof
-PROOF
+On this Linux machine, Node 24, on 0f3631cc (after it only this report changed):
+- `npm run verify`: passed. (A fresh clone wants `npx next typegen` first, or the type check misses Next's own page types.)
+- The checks this change can reach, but the six the first session also left out: **120 of 122**. The two red:
+  - `check-omega-seeing`: the pulling hand's rings in WEIGHT, and its plant. Red in the same two places on 41890ac7, without this lane's work.
+  - `check-starfieldplus`: its speed limits. Run alone it missed a black hole filling the view (8.16 and 8.58 ms, 8 allowed), then DUST LIGHT. On 41890ac7 it is red too, on AFTERGLOW, then on the same DUST LIGHT. So this machine is too slow or too uneven for it: **it wants one run alone at home.**
+- Not run: `check-cyclical-dive`, `check-starfieldplus-grand`, `check-build-trace`, `check-floating-player`, `check-cyclical-true-colour`, `check-starfieldplus-omega`.
+- All 15 plants of `check-omega-nebulae`: red, as they should be. Those of `check-omega-nebula-live` were not run again; the check itself is green.
+- A fresh review, twice. The first look: two must-fix points (the time, and saying the four tenths plainly), both acted on. The second: none left in the code; its points on this report's words are in.
