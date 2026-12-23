@@ -118,7 +118,7 @@ export function airFrame(f: AirFrame): boolean {
   if (!same) {
     cloudFrame();
     LAID.fill(0);
-    FIRE_KNOWN.fill(0);
+    FIRED.fill(0);
   }
   return same;
 }
@@ -192,7 +192,8 @@ export const coreAcross = (v: number, more: number): boolean => GLOWS.some((g) =
 /** How strong the core of sun `n` alone is at (u, v) on the screen. */
 export function coreAt(u: number, v: number, n: number): number {
   const g = GLOWS[n];
-  return g.litCore * g.core * Math.exp(-(((u - g.sx) ** 2 + (v - g.sy) ** 2) * 9.5) / (g.reach * g.reach));
+  const out = (((u - g.sx) * (u - g.sx) + (v - g.sy) * (v - g.sy)) * 9.5) / (g.reach * g.reach);
+  return out < 9 ? g.litCore * g.core * Math.exp(-out) : 0;
 }
 
 /** How much the haze's layers cut out of a low sun's glow, the way (x, y, z), `over` the horizon: long flat streaks, standing over the land. */
@@ -378,11 +379,9 @@ export function over(from: number, to: number, t: number): number {
   const b = ((from >>> 16) & 255) + ((((to >>> 16) & 255) - ((from >>> 16) & 255)) * k >> 8);
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
-/** The clouds' inks (`id`, under FIRE_INKS), each by the steps of the fire on it (nine a sun): the ink it was, what came of it, and whether it is known yet. */
+/** The clouds' inks (`id`, under FIRE_INKS), each by the steps of the fire on it (nine a sun), two numbers a place: the ink it was (0: not known yet), and what came of it. */
 const FIRE_INKS = 16;
-const FIRE_KNOWN = new Uint8Array(FIRE_INKS * 9 ** MOST_SUNS);
-const FIRE_FROM = new Uint32Array(FIRE_INKS * 9 ** MOST_SUNS);
-const FIRED = new Uint32Array(FIRE_INKS * 9 ** MOST_SUNS);
+const FIRED = new Int32Array(FIRE_INKS * 9 ** MOST_SUNS * 2);
 /** How many tones a cloud has (globe.ts DECK_TONES), and for each sun and tone how much of its glow comes through as steps of fire: a low one sets its underside alight, a high one its edge. */
 const TONES = 4;
 const COMES = new Float64Array(MOST_SUNS * TONES);
@@ -394,23 +393,26 @@ function cloudFrame(): void {
 /** A cloud's ink `c`, the `id`th of them, of tone `tone`, before its suns' glows (no core): between `k` from `at` on and the next place there, `t` of the way; `d` the cell's place in the dither. */
 export function alight(c: number, id: number, tone: number, k: Float64Array, at: number, t: number, d: number): number {
   const suns = GLOWS.length;
+  const off = OFFS[d];
   let key = id;
   for (let n = 0; n < suns; n += 1) {
     const from = k[at + n];
-    const p = ((from + (k[at + suns + n] - from) * t) * COMES[n * TONES + tone] + OFFS[d]) | 0;
-    key = key * 9 + (p > 8 ? 8 : p);
+    const p = ((from + (k[at + suns + n] - from) * t) * COMES[n * TONES + tone] + off) | 0;
+    key = (key * 9 + (p > 8 ? 8 : p)) | 0;
   }
-  if (FIRE_KNOWN[key] === 0 || FIRE_FROM[key] !== c) {
-    FIRE_KNOWN[key] = 1;
-    FIRE_FROM[key] = c;
-    let ink = c;
-    for (let n = 0; n < suns; n += 1) {
-      const p = Math.floor(key / 9 ** (suns - 1 - n)) % 9;
-      if (p > 0) ink = over(ink, GLOWS[n].fire, p / 8);
-    }
-    FIRED[key] = ink;
+  const place = key << 1;
+  return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
+}
+/** ...worked out: an ink with each sun's fire over it, in turn. */
+function fire(c: number, key: number): number {
+  let ink = c >>> 0;
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const p = Math.floor(key / 9 ** (GLOWS.length - 1 - n)) % 9;
+    if (p > 0) ink = over(ink, GLOWS[n].fire, p / 8);
   }
-  return FIRED[key];
+  FIRED[key * 2] = c;
+  FIRED[key * 2 + 1] = ink;
+  return ink;
 }
 /** A cloud before a sun itself (`k` its core: `coreAt`): thin, it hardly dims it; thick, a pale place shows where it is. */
 export function burning(c: number, k: number, n: number, thick: number, bayer: number): number {

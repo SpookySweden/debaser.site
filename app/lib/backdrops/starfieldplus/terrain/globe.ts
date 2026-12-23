@@ -845,7 +845,7 @@ const GLOW_EDGE = new Float64Array(MOST_SUNS * 2);
 const SKY_ROW: PlainSky = { is: new Uint8Array(0), one: new Int32Array(0), two: new Int32Array(0), from: new Float64Array(0) };
 /** The net's step along a row, in samples; and how far from a sun's core (in samples) every one is worked out. */
 const NET_WIDE = 4;
-const NET_FINE = 6;
+const NET_FINE = 2;
 /** SECOND SUNS 5: what the sea shows at each sample (`seaglass.ts` SEA_KEEPS numbers each), which samples have theirs this frame, and the sky they mirror by height and way round. */
 let SEA = new Float32Array(0);
 let SEA_HAS = new Uint8Array(0);
@@ -2918,7 +2918,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (SKY_ROW.is[from] === 0) continue;
       let to = from;
       while (to + 1 < last && SKY_ROW.is[to + 1] > 0) to += 1;
-      const [net, rows] = [GLOW, GLOW_ROWS];
+      const net = GLOW;
+      const rows = GLOW_ROWS;
       const under = GW * glowing;
       for (let gi = from; gi <= to + 1; gi += 1) {
         const s = bj * GW + gi;
@@ -2935,12 +2936,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         if (SKY_ROW.is[bi] === 2) continue;
         const xs = x0 + bi * SN;
         const cores = coreHere ? coresIn(xs, ys) : 0;
+        const plain = SKY_ROW.is[bi] === 3;
         if (cores > 0) {
           for (let y = ys; y <= ye; y += 1) {
             const row = (y & 3) << 2;
             const v = (y + 0.5 - cy) / r;
             const at = ((y - ys) * GW + bi) * glowing;
-            for (let x = xs, i = y * width + xs; x < xs + SN && x <= x1; x += 1, i += 1) pixels[i] = litNear(SKY_ROW.is[bi] === 3 ? (BAYER4[(x & 3) + row] >= SKY_ROW.from[bi] ? SKY_ROW.two[bi] : SKY_ROW.one[bi]) >>> 0 : pixels[i], (x & 3) + row, rows, at, (x - xs) / SN, cores, (x + 0.5 - cx) / r, v);
+            for (let x = xs, i = y * width + xs; x < xs + SN && x <= x1; x += 1, i += 1) pixels[i] = litNear(plain ? (BAYER4[(x & 3) + row] >= SKY_ROW.from[bi] ? SKY_ROW.two[bi] : SKY_ROW.one[bi]) >>> 0 : pixels[i], (x & 3) + row, rows, at, (x - xs) / SN, cores, (x + 0.5 - cx) / r, v);
           }
           continue;
         }
@@ -2954,7 +2956,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const xs = x0 + bi * SN;
         const xe = Math.min(xs + SN - 1, x1);
         if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
-        if (deckIn > 0) deckBlock(xs, xe, ys, ye, s00, (sMu[s00] + sMu[s00 + 1] + sMu[s00 + GW] + sMu[s00 + GW + 1]) * 0.25);
+        if (deckIn > 0 && (sDeck[s00] >= DECK_LEAST || sDeck[s00 + 1] >= DECK_LEAST || sDeck[s00 + GW] >= DECK_LEAST || sDeck[s00 + GW + 1] >= DECK_LEAST)) deckBlock(xs, xe, ys, ye, s00, (sMu[s00] + sMu[s00 + 1] + sMu[s00 + GW] + sMu[s00 + GW + 1]) * 0.25);
       }
       from = to;
     }
@@ -3108,6 +3110,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const dither = BAYER4;
     const near = glowing > 0 && coresIn(xs, ys) > 0;
     const ink = DECK_INK;
+    const rows = GLOW_ROWS;
+    const perSN = 1 / SN;
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - ys) / SN;
       let c = c00 + (c01 - c00) * fv;
@@ -3122,7 +3126,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const tone = n >= DECK_TONES ? DECK_TONES - 1 : (n | 0) - 1;
         const id = tone * DECK_HAZES + ((far + bayer) | 0);
         let c1 = ink[id];
-        if (glowing > 0) c1 = alight(c1, id, tone, GLOW_ROWS, glowsAlong, (x - xs) / SN, (x & 3) + by);
+        if (glowing > 0) c1 = alight(c1, id, tone, rows, glowsAlong, (x - xs) * perSN, (x & 3) + by);
         // (Before a sun itself: its core comes through.)
         if (near) for (let m = 0; m < glowing; m += 1) c1 = burning(c1, coreAt((x + 0.5 - cx) / r, (y + 0.5 - cy) / r, m), m, tone / DECK_TONES, bayer);
         pixels[i] = c1;
@@ -3845,7 +3849,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (cast !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
     if (two) twoCell(i, sideAt(s00) * w00 + sideAt(s10) * w10 + sideAt(s01) * w01 + sideAt(s11) * w11, sLight[s00] * w00 + sLight[s10] * w10 + sLight[s01] * w01 + sLight[s11] * w11);
     if (darkens) pixels[i] = darkCell(pixels[i], biome, s00, fu, fv, part < 0.04 ? 0 : hazeAt(s00, mu, part), part, x, y);
-    if (!cloudHere(s00, w00, w10, w01, w11, x, y)) for (let n = 0; n < lowOnes; n += 1) pixels[i] = inWarmth(pixels[i], warmOf(n, s00) * w00 + warmOf(n, s10) * w10 + warmOf(n, s01) * w01 + warmOf(n, s11) * w11, n);
+    if (lowOnes > 0 && !cloudHere(s00, w00, w10, w01, w11, x, y)) for (let n = 0; n < lowOnes; n += 1) pixels[i] = inWarmth(pixels[i], warmOf(n, s00) * w00 + warmOf(n, s10) * w10 + warmOf(n, s01) * w01 + warmOf(n, s11) * w11, n);
   };
 
   /**
