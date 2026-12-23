@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
-import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
@@ -154,7 +154,7 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
-  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} /></Contained>;
+  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actOf(cycleAt(now, minutes)) : null} /></Contained>;
   if (!shown || now === null)
     return (
       <>

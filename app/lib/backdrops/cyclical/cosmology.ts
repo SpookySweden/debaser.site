@@ -71,6 +71,11 @@ export const ACTS: readonly Act[] = [
 const BLACK_LINE = 'POINT B: ONE HORIZON HOLDS EVERYTHING';
 /** What is said as `act` begins in cycle `n`. */
 export const lineOf = (act: Act, n: number): string => (act.id === 'point-b' && drawnFrom(n) ? BLACK_LINE : act.line);
+/** The act of that moment, with its own cycle's line (SHOW VIEW's large words). */
+export const actOf = ({ n, f }: Pick<Moment, 'n' | 'f'>): Act => {
+  const act = actAt(f);
+  return { ...act, line: lineOf(act, n) };
+};
 
 /** The act at share `f` of the cycle. */
 export function actAt(f: number): Act {
