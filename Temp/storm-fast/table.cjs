@@ -1,7 +1,7 @@
 /*
  * The storm's own share, second by second: the switch off, the storm as it was (`--copy before`) and as it is, one after the other's heels in three processes at once,
  * so all three meet the same machine; `--rounds 3` times over, and of each second the quietest round, for all three alike (a busy machine's hiccups fall on any second).
- * `node Temp/storm-fast/table.cjs <water|gas> [--all] [--rounds 3] [--small]`: at 600 x 323, Luke's own size, or 480 x 270. What it adds = a second's middle picture with it, less the same second without.
+ * `node Temp/storm-fast/table.cjs <water|gas> [--all] [--rounds 3] [--size 384x216]`: that is DOT SIZE 5 on Luke's laptop, the slowest that counts; 480x270 is DOT SIZE 4 there, 600x323 his desktop. What it adds = a second's middle picture with it, less the same second without.
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -9,7 +9,8 @@ const os = require('node:os');
 const path = require('node:path');
 const which = process.argv[2];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storm-fast-'));
-const size = process.argv.includes('--small') ? [] : ['--w', '600', '--h', '323'];
+const [w, h] = (process.argv.includes('--size') ? process.argv[process.argv.indexOf('--size') + 1] : '384x216').split('x');
+const size = ['--w', w, '--h', h];
 const runs = { off: ['--off'], was: ['--copy', 'before'], now: [] };
 const rounds = process.argv.includes('--rounds') ? Number(process.argv[process.argv.indexOf('--rounds') + 1]) : 3;
 (async () => {
@@ -24,7 +25,7 @@ const rounds = process.argv.includes('--rounds') ? Number(process.argv[process.a
   const adds = (run) => run.map((r, n) => r.ms - off[n].ms).slice(2);
   const [a, b] = [adds(was), adds(now)];
   const worst = a.indexOf(Math.max(...a));
-  console.log(`${which}: the middle second off ${mid(off.map((r) => r.ms)).toFixed(1)}, was ${mid(was.map((r) => r.ms)).toFixed(1)}, now ${mid(now.map((r) => r.ms)).toFixed(1)}. The storm adds, middle second: ${mid(a).toFixed(1)} -> ${mid(b).toFixed(1)} (${(mid(b) / mid(a)).toFixed(2)}); its worst second: ${a[worst].toFixed(1)} -> ${Math.max(...b).toFixed(1)}`);
+  console.log(`${which} ${w}x${h}: the middle second off ${mid(off.map((r) => r.ms)).toFixed(1)}, was ${mid(was.map((r) => r.ms)).toFixed(1)}, now ${mid(now.map((r) => r.ms)).toFixed(1)}. The storm adds, middle second: ${mid(a).toFixed(1)} -> ${mid(b).toFixed(1)} (${(mid(b) / mid(a)).toFixed(2)}); its worst second: ${a[worst].toFixed(1)} -> ${Math.max(...b).toFixed(1)}`);
   const [o, x, y] = [off, was, now].map((run) => run.slice(1).flatMap((r) => r.each).sort((p, q) => p - q));
   const at = (l, q) => l[Math.min(l.length - 1, Math.floor(l.length * q))].toFixed(1);
   console.log(`  by picture (the first second aside): the middle ${at(o, 0.5)} / ${at(x, 0.5)} / ${at(y, 0.5)}, one in 20 slower than ${at(o, 0.95)} / ${at(x, 0.95)} / ${at(y, 0.95)}, the slowest ${at(o, 1)} / ${at(x, 1)} / ${at(y, 1)} (off / was / now)`);
