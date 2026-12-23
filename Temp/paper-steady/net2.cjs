@@ -46,9 +46,9 @@ function netOf(t) {
     const s = Math.min(0.64, Math.max(0.1, mu)), slope = -to * C.lift * steeper;
     light[k] = (1 + slope * Math.sqrt(1 - s * s) / s) / Math.sqrt(1 + slope * slope);
   }
-  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), edges = new Uint8Array(n2), wetKind = new Uint8Array(n2), broad = new Float32Array(n2), lie = new Float32Array(n2 * 3), bend = new Float32Array(n2);
+  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), edges = new Uint8Array(n2), wetKind = new Uint8Array(n2), lake = new Float32Array(n2), broad = new Float32Array(n2), lie = new Float32Array(n2 * 3), bend = new Float32Array(n2);
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
-    let lo = 99, hi = -99, wl = 999, wh = -1, ol = 9, oh = -9, ll = 9, lh = -9, wk = O.SHELF;
+    let lo = 99, hi = -99, wl = 999, wh = -1, ol = 9, oh = -9, ll = 9, lh = -9, wk = O.SHELF, wettest = -1, lk = 0;
     const m = (j * 4 + 2) * N + i * 4 + 2, votes = {};
     let kd = s.kind[m], best = 0, all = true;
     const c0 = j * 4 * N + i * 4, c1 = c0 + 4, c2 = c0 + 4 * N, c3 = c2 + 4;
@@ -58,11 +58,12 @@ function netOf(t) {
       lo = Math.min(lo, H[k], up[k]); hi = Math.max(hi, H[k], up[k]); wl = Math.min(wl, F[k], upWet[k]); wh = Math.max(wh, F[k], upWet[k]);
       ol = Math.min(ol, over[k]); oh = Math.max(oh, over[k]); ll = Math.min(ll, light[k]); lh = Math.max(lh, light[k]);
       if (O.WATER[s.kind[k]] !== 1) { const v = (votes[s.kind[k]] = (votes[s.kind[k]] ?? 0) + 1); if (v > best) { best = v; kd = s.kind[k]; } } else wk = s.kind[k];
+      if (F[k] > wettest) { wettest = F[k]; lk = H[k]; }
       if (s.kind[k] !== s.kind[m]) all = false;
       const u = x / 4, w = y / 4;
       off = Math.max(off, Math.abs(H[k] - ((H[c0] * (1 - u) + H[c1] * u) * (1 - w) + (H[c2] * (1 - u) + H[c3] * u) * w)), Math.abs(up[k] - ((up[c0] * (1 - u) + up[c1] * u) * (1 - w) + (up[c2] * (1 - u) + up[c3] * u) * w)));
     }
-    low[p] = lo; top[p] = hi; how[p] = wl > 127 ? 1 : wh <= 127 ? 2 : 0; kind[p] = all ? s.kind[m] : best > 0 ? kd | 128 : s.kind[m]; edges[p] = (ol > 0 ? 1 : 0) | (oh > 0 && ol <= 0 ? 2 : 0) | (lh < SET.shady ? 4 : ll > SET.sunny ? 8 : ll < SET.shady || lh > SET.sunny ? 16 : 0); wetKind[p] = wk; bend[p] = off;
+    low[p] = lo; top[p] = hi; how[p] = wl > 127 ? 1 : wh <= 127 ? 2 : 0; kind[p] = all ? s.kind[m] : best > 0 ? kd | 128 : s.kind[m]; edges[p] = (ol > 0 ? 1 : 0) | (oh > 0 && ol <= 0 ? 2 : 0) | (lh < SET.shady ? 4 : ll > SET.sunny ? 8 : ll < SET.shady || lh > SET.sunny ? 16 : 0); wetKind[p] = wk; lake[p] = lk > 0.005 ? Math.round(lk * 64) / 64 : 0; bend[p] = off;
     const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side, u = Math.min(15.999, ((a - q.a0) / q.side) * 16), w = Math.min(15.999, ((c - q.b0) / q.side) * 16), x = u - (u | 0), y = w - (w | 0), k = (w | 0) * 17 + (u | 0);
     const read4 = (A, st, o2) => (A[k * st + o2] * (1 - x) + A[(k + 1) * st + o2] * x) * (1 - y) + (A[(k + 17) * st + o2] * (1 - x) + A[(k + 18) * st + o2] * x) * y;
     broad[p] = Math.max(1e-6, read4(R, 1, 0));
@@ -78,7 +79,7 @@ function netOf(t) {
     const e = (j >> 1) * 4 + (i >> 1);
     if (gTop[g] > bTop[e]) bTop[e] = gTop[g];
   }
-  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, broad, lie, bend, level: t.level, t, cast: t.cast };
+  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, lake, broad, lie, bend, level: t.level, t, cast: t.cast };
   BAKED.set(s, b);
   COUNT.baked += 1;
   COUNT.bakeMs += performance.now() - from;
@@ -200,32 +201,26 @@ function snip(A, count, field, cut, keep, OUT) {
   }
   return n;
 }
-/** Whether we stand on the higher side of a field's slope over a piece: then its high part is the nearer. */
-function highNear(A, count, field) {
-  // (Its slope's way over the piece, by its corners about their middle, against the way to where we stand.)
-  let mx = 0, my = 0, mz = 0, mh = 0;
-  for (let k = 0; k < count; k += 1) { mx += A[k * 7]; my += A[k * 7 + 1]; mz += A[k * 7 + 2]; mh += A[k * 7 + field]; }
-  mx /= count; my /= count; mz /= count; mh /= count;
-  const dx = EYE[0] - mx, dy = EYE[1] - my, dz = EYE[2] - mz;
-  let s = 0;
-  for (let k = 0; k < count; k += 1) s += (A[k * 7 + field] - mh) * ((A[k * 7] - mx) * dx + (A[k * 7 + 1] - my) * dy + (A[k * 7 + 2] - mz) * dz);
-  return s > 0;
-}
+/**
+ * WHICH SIDE OF A SNIP IS THE NEARER: the side of its LINE we stand on. A bit's fields are carried on as straight as they lie over it to the place the columns run from (EF: height, wet, shade, light there):
+ * over the cut there, the high side is the nearer. Lines through the world's middle are straight on a face, so this is exact.
+ */
+const EF = new Float64Array(7);
 const give = (A, count, z, ink, wall) => { for (let k = 0; k < count; k += 1) { PT[k * 3] = A[k * 7]; PT[k * 3 + 1] = A[k * 7 + 1]; PT[k * 3 + 2] = A[k * 7 + 2]; } piece(PT, count, z, ink, wall); };
 const SEA_AT = [0.07, 0.18, 0.36, 0.62];
-const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0 };
+const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0, lake: 0 };
 /** A piece by its shadow and its light: up to three tones, the nearer first. `next` draws each. */
 const CUTS = [0, 1, 2, 3].map(() => new Float64Array(7 * 16));
 function toned(A, count, next, deep) {
-  if ((ST.edges & 2) !== 0) { const hn = highNear(A, count, 5); for (let q = 0; q < 2; q += 1) { const hi = q === 0 ? hn : !hn, n = snip(A, count, 5, 0, hi ? 1 : 0, CUTS[0]); if (n < 3) continue; if (hi) { ST.shaded = 2; next(CUTS[0], n); } else lights(CUTS[0], n, next, deep); } return; }
+  if ((ST.edges & 2) !== 0) { const hn = EF[5] >= 0; for (let q = 0; q < 2; q += 1) { const hi = q === 0 ? hn : !hn, n = snip(A, count, 5, 0, hi ? 1 : 0, CUTS[0]); if (n < 3) continue; if (hi) { ST.shaded = 2; next(CUTS[0], n); } else lights(CUTS[0], n, next, deep); } return; }
   if ((ST.edges & 1) !== 0) { ST.shaded = 2; next(A, count); return; }
   lights(A, count, next, deep);
 }
 function lights(A, count, next, deep) {
   if (deep || (ST.edges & 16) === 0) { ST.shaded = deep ? 0 : (ST.edges & 4) !== 0 ? 2 : (ST.edges & 8) !== 0 ? 1 : 0; next(A, count); return; }
-  const hn = highNear(A, count, 6);
+  const pe = EF[6] < SET.shady ? 0 : EF[6] < SET.sunny ? 1 : 2;
   for (let q = 0; q < 3; q += 1) {
-    const part = hn ? 2 - q : q; // (0 turned away, 1 plain, 2 sunlit)
+    const part = nth(q, 3, pe); // (0 turned away, 1 plain, 2 sunlit; the one we stand on first)
     let B = A, n = count;
     if (part < 2) { n = snip(B, n, 6, part === 0 ? SET.shady : SET.sunny, 0, CUTS[1]); B = CUTS[1]; }
     if (n > 2 && part > 0) { n = snip(B, n, 6, part === 1 ? SET.shady : SET.sunny, 1, CUTS[2]); B = CUTS[2]; }
@@ -234,7 +229,7 @@ function lights(A, count, next, deep) {
     next(B, n);
   }
 }
-function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 7 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, tint, ST.shaded); INK.kind = own; give(A, count, -0.02, c, c); }
+function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 7 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, tint, ST.shaded); INK.kind = own; give(A, count, ST.lake, c, c); }
 const tintAt = (z) => { const t = (z / 0.25 + 1) | 0; return t < 0 ? 0 : t > 9 ? 9 : t; };
 const bedOf = (z) => ((Math.round(z * 16) % 7) + 7) % 7;
 /** A dry piece by its sheets. */
@@ -245,32 +240,31 @@ function landPiece(A, count) {
   const s0 = Math.max(0, Math.floor(lo / thin)), s1 = Math.max(0, Math.floor((hi - 1e-7) / thin));
   if (s0 === s1) { sheet(A, count, s0, thin, rise, shaded); return; }
   if (s1 - s0 > 12) { sheet(A, count, (s0 + s1) >> 1, thin, rise, shaded); return; }
-  // (From the side we stand on.)
-  if (highNear(A, count, 3)) {
+  // (The one we stand on first, then down from it, then up.)
+  const se = Math.floor(EF[3] / thin) - s0, many = s1 - s0 + 1;
+  for (let q = 0; q < many; q += 1) {
+    const s = s0 + nth(q, many, se);
     let B = A, n = count;
-    for (let s = s1; s > s0; s -= 1) { const o = IN[2 + ((s1 - s) & 1)], top = snip(B, n, 3, s * thin, 1, TOPS); if (top > 2) sheet(TOPS, top, s, thin, rise, shaded); n = snip(B, n, 3, s * thin, 0, o); B = o; if (n < 3) return; }
-    sheet(B, n, s0, thin, rise, shaded);
-  } else {
-    let B = A, n = count;
-    for (let s = s0; s < s1; s += 1) { const o = IN[2 + ((s - s0) & 1)], low = snip(B, n, 3, (s + 1) * thin, 0, TOPS); if (low > 2) sheet(TOPS, low, s, thin, rise, shaded); n = snip(B, n, 3, (s + 1) * thin, 1, o); B = o; if (n < 3) return; }
-    sheet(B, n, s1, thin, rise, shaded);
+    if (s > s0) { n = snip(B, n, 3, s * thin, 1, IN[2]); B = IN[2]; }
+    if (n > 2 && s < s1) { n = snip(B, n, 3, (s + 1) * thin, 0, IN[3]); B = IN[3]; }
+    if (n > 2) sheet(B, n, s, thin, rise, shaded);
   }
 }
-const TOPS = new Float64Array(7 * 16);
 function sheet(A, count, s, thin, rise, shaded) { const z = ((s & 1) === 0 ? s : s - 1 + rise) * thin; give(A, count, z, inkFor(0, tintAt(s * thin), shaded), inkFor(1, INK.bare > 0 ? bedOf(s * thin) : 0, shaded)); }
 /** One four-cornered bit of a patch with something in it. */
-function bit(A, b, q, stepX, stepY, m) {
+function bit(A, b, q, stepX, stepY, m, eu, ev) {
   const { at, h, up, wet, upWet, over, light } = b, Q = IN[0];
   for (let k = 0; k < 4; k += 1) {
     const c = q + (k === 1 || k === 2 ? stepX : 0) + (k > 1 ? stepY * N : 0), o = k * 7;
     Q[o] = at[c * 3]; Q[o + 1] = at[c * 3 + 1]; Q[o + 2] = at[c * 3 + 2];
     Q[o + 3] = h[c] * m + up[c] * (1 - m); Q[o + 4] = wet[c] * m + upWet[c] * (1 - m); Q[o + 5] = over[c]; Q[o + 6] = light[c];
   }
+  for (let c = 3; c < 7; c += 1) EF[c] = Q[c] + (Q[7 + c] - Q[c] + Q[14 + c] - Q[21 + c]) * 0.5 * eu + (Q[21 + c] - Q[c] + Q[14 + c] - Q[7 + c]) * 0.5 * ev;
   let n = 0;
   for (let k = 0; k < 4; k += 1) if (Q[k * 7 + 4] >= 127.5) n += 1;
   if (n === 4) { toned(Q, 4, waterPiece, true); return; }
   if (n === 0) { toned(Q, 4, landPiece, false); return; }
-  const wetNear = highNear(Q, 4, 4);
+  const wetNear = EF[4] >= 127.5;
   for (let part = 0; part < 2; part += 1) { const w = part === 0 ? wetNear : !wetNear, c = snip(Q, 4, 4, 127.5, w ? 1 : 0, IN[1]); if (c > 2) { if (w) toned(IN[1], c, waterPiece, true); else toned(IN[1], c, landPiece, false); } }
 }
 /** Whether a ball about a place can be in the picture at all. */
@@ -306,7 +300,7 @@ const EYE = new Float64Array(3);
  * place goes the order; by the place under us, columns at the sides crossed two patches the wrong way round, and walls had teeth.
  */
 function standAll() {
-  const M = CAM, b = M[0] * M[6] + M[1] * M[7] + M[2] * M[8], disc = b * b - (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1), t = disc > 0 && b < 0 ? -b - Math.sqrt(disc) : 4;
+  const M = CAM, b = M[0] * M[6] + M[1] * M[7] + M[2] * M[8], disc = b * b - (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1), t = b >= 0 ? 0 : disc > 0 ? -b - Math.sqrt(disc) : -b; // (It passes the world by: from where it comes nearest.)
   const px1 = M[0] + t * M[6], py1 = M[1] + t * M[7], pz1 = M[2] + t * M[8];
   EYE[0] = px1; EYE[1] = py1; EYE[2] = pz1;
   for (let n = 0; n < 6; n += 1) {
@@ -363,7 +357,7 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
       ST.thin = thin;
       ST.rise = smooth((0.9 - (L - whole)) * 1.25);
       const how = b.how[p], K = b.kind[p] & 127, E = b.edges[p];
-      ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p];
+      ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p]; ST.lake = b.lake[p] - 0.02;
       // THE PATCH'S OWN INKS: its kind, its sun, its haze; the light on its walls by how squarely the land lies to the sun, in five tones.
       const mu = X * V.Px + Y * V.Py + Z * V.Pz, lx = b.lie[p * 3], ly = b.lie[p * 3 + 1], lz = b.lie[p * 3 + 2];
       const to = -(lx * (V.Px - mu * X) + ly * (V.Py - mu * Y) + lz * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lx * lx + ly * ly + lz * lz + 1e-12) * 1.7;
@@ -377,14 +371,14 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
         let q = (k + wide) * 3; PT[3] = A[q]; PT[4] = A[q + 1]; PT[5] = A[q + 2];
         q = (k + wide * N + wide) * 3; PT[6] = A[q]; PT[7] = A[q + 1]; PT[8] = A[q + 2];
         q = (k + wide * N) * 3; PT[9] = A[q]; PT[10] = A[q + 1]; PT[11] = A[q + 2];
-        if (how === 1) { const dd = -(low + top) / 2, c = inkFor(2, dd < SEA_AT[0] ? 0 : dd < SEA_AT[1] ? 1 : dd < SEA_AT[2] ? 2 : dd < SEA_AT[3] ? 3 : 4, ST.shaded); piece(PT, 4, -0.02, c, c); } else piece(PT, 4, ((s0 & 1) === 0 ? s0 : s0 - 1 + ST.rise) * thin, inkFor(0, tintAt(s0 * thin), ST.shaded), inkFor(1, INK.bare > 0 ? bedOf(s0 * thin) : 0, ST.shaded));
+        if (how === 1) { const dd = -(low + top) / 2, c = inkFor(2, dd < SEA_AT[0] ? 0 : dd < SEA_AT[1] ? 1 : dd < SEA_AT[2] ? 2 : dd < SEA_AT[3] ? 3 : 4, ST.shaded); piece(PT, 4, ST.lake, c, c); } else piece(PT, 4, ((s0 & 1) === 0 ? s0 : s0 - 1 + ST.rise) * thin, inkFor(0, tintAt(s0 * thin), ST.shaded), inkFor(1, INK.bare > 0 ? bedOf(s0 * thin) : 0, ST.shaded));
         return true;
       }
       if (wide === 8) return false;
       COUNT.snipped += 1;
       // (Straight enough to be snipped in one, unless a shore with bends runs through it.)
-      if (how !== 0 && b.bend[p] < SET.straight * thin) { bit(A, b, k, 4, 4, m); return true; }
-      for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) bit(A, b, k + nth(yn, 2, cv) * 2 * N + nth(xn, 2, cu) * 2, 2, 2, m);
+      if (how !== 0 && b.bend[p] < SET.straight * thin) { bit(A, b, k, 4, 4, m, cu / 2, cv / 2); return true; }
+      for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) { const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu); bit(A, b, k + y1 * 2 * N + x1 * 2, 2, 2, m, cu - x1, cv - y1); }
       return true;
 }
 function draw(v, c, w, h, out, heights = null) {
