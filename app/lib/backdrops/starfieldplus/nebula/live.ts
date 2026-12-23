@@ -879,7 +879,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     return { block: blockOf(m, side), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], x: m.e.x + dx, y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };
   });
   v.asked = true;
-  const patient = round && !rough && !rolling(now);
+  // (Every sky round you asked for at rest, the first rough one as you arrive too: that one alone held the helper for the first half of a roll.)
+  const patient = round && !rolling(now);
   const mine = held;
   const from = now.now;
   thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round ? 1.4 : 1, patient }, (tiles) => {

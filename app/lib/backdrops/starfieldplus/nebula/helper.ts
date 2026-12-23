@@ -43,6 +43,8 @@ const KEEP = 100e6;
 const BUSY_MS = 2000;
 /** How long a piece of making goes on before the messages are looked at again (ms). */
 const PIECE = 12;
+/** ...and of a patient look: somebody stands there waiting for it. */
+const PATIENT = 40;
 
 type Kept = { block: Volume; bytes: number; lit: string };
 
@@ -118,8 +120,8 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   }
   /** Goes on with a patient look, or else the making, for so long (ms). */
   const goOn = (ms: number): void => {
-    const until = now() + ms;
     const first = patient[0];
+    const until = now() + (first === undefined ? ms : Math.max(ms, PATIENT));
     if (first !== undefined) {
       for (;;) {
         const step = first.work.next();
