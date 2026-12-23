@@ -245,6 +245,8 @@ export const glintOrder: number[] = [];
 export const MOST_DOTS = 8192;
 export const dotAt = new Int32Array(MOST_DOTS);
 export const dotCol = new Uint32Array(MOST_DOTS);
+/** ...and what the sky has there before any body is drawn: still that, and the dot is over the open sky (a cloud, a star), not before a body. */
+export const dotSky = new Uint32Array(MOST_DOTS);
 export const dotDepth = new Float64Array(MOST_DOTS);
 /** Each one's depth in 64ths (one whole number), and the order they sort into: nearest first (see `sortDots`). */
 export const dotKey = new Uint32Array(MOST_DOTS);

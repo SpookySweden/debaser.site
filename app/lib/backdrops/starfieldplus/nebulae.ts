@@ -93,6 +93,8 @@ export type CloudLook = {
   flow?: { wake: Wake; moving: boolean } | null;
   /** The governor's share of `MOST_SAMPLES` (`skydial.ts` `shedOf`); omit for all. */
   samples?: number;
+  /** Over NEBULAE's clouds (`./nebula/live.ts`): what hides them dims them evenly and lights add, as theirs do; in dots it would leave them full of black specks. */
+  soft?: boolean;
   /** LIVING SKY: a cloud the samples have no room for goes out, and comes back, over `CLOUD_FADE` seconds, not in one picture (OMEGA's). */
   fade?: boolean;
   /**
@@ -765,7 +767,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
       goOn(Infinity);
     }
   }
-  blit(pixels, w, h, look.ground, moved === 'moved');
+  blit(pixels, w, h, look.ground, moved === 'moved', look.soft === true);
   gasNow = true;
   for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show);
 }
@@ -1319,7 +1321,12 @@ function toneUp(ground: number): void {
 /** The gas, from its coarse grid to the picture's cells, in dots; `moved`: each little square of it from where it was (`shiftX`). */
 const STEP_TO = new Int32Array(64);
 let stepsFor = 0;
-function blit(picture: Uint32Array, w: number, h: number, ground: number, moved: boolean): void {
+/** `was` behind gas that hides so much of it (0 to 255): dimmed toward the page and never darker, with the gas's own light `c` (0: none) over it, the brighter of the two in each colour. */
+const veiled = (was: number, hide: number, c: number, ground: number): number => {
+  const left = hide === 0 ? was : mix(ground, was, 1 - hide / 255);
+  return (0xff000000 | Math.max(left & 0xff0000, c & 0xff0000) | Math.max(left & 0xff00, c & 0xff00) | Math.max(left & 0xff, c & 0xff)) | 0;
+};
+function blit(picture: Uint32Array, w: number, h: number, ground: number, moved: boolean, soft: boolean): void {
   // (Read and written as whole numbers with a sign: a colour is then an ordinary small number to the machine, half the time.)
   const pixels = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
   const { gw } = fineGas;
@@ -1373,7 +1380,8 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, moved:
               if (c !== 0 || black) pixels[at] = black ? deep : c;
               continue;
             }
-            if (hide > HIDE[place]) pixels[at] = black ? deep : c;
+            if (soft) pixels[at] = veiled(was, hide, hide > HIDE[place] || dot >= over ? c : 0, ground);
+            else if (hide > HIDE[place]) pixels[at] = black ? deep : c;
             else if (c !== 0 && dot >= over && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
             else continue;
             blotted += 1;
@@ -1399,7 +1407,8 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, moved:
             continue;
           }
           // A star stays but for where the gas hides it, or is brighter than it.
-          if (hides[s] > HIDE[place]) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
+          if (soft) pixels[at] = veiled(was, hides[s], hides[s] > HIDE[place] || dot >= over ? c : 0, ground);
+          else if (hides[s] > HIDE[place]) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
           else if (c !== 0 && dot >= over && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
           else continue;
           blotted += 1;

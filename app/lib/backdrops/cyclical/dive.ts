@@ -20,6 +20,8 @@ import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
+import { NEBULAE } from '../starfieldplus/nebula/live';
+import { joinNebulae } from './nebula-hookup';
 import { HOME } from './home-switch';
 import { joinSparkle } from './sparkle-hookup';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
@@ -950,6 +952,8 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy, heartOf(standLaid));
+  // (NEBULAE: its clouds from the first it is seen, so the old coloured gas never shows on the way in.)
+  if (NEBULAE.on) joinNebulae(stand.galaxy, shareNow(cosmos, values), stand.seed === HOME_SEED, fateOf(fateAt(cosmos.cycle, stand.dot, FATE_BUF)));
   paceGalaxy(stand.galaxy, state.cosmos.root.sandbox.clock, standLaid);
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
@@ -1166,6 +1170,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
     if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
+    if (NEBULAE.on && (state.rung === 'galaxy' || state.rung === 'in')) joinNebulae(galaxy, shareNow(state.cosmos, values), state.seed === HOME_SEED, state.phase?.life ? fateOf(state.phase.life.fate) : null);
     if (state.rung === 'galaxy') sparkleNow(state, galaxy, values, false);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
