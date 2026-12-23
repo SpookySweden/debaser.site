@@ -39,6 +39,16 @@ if (isMainThread) {
   const [W, H] = workerData.small ? [384, 216] : [480, 270];
   const planetCam = ({ CE, M }) => { const o = new Float64Array(12); for (let k = 0; k < 12; k += 3) { o[k] = M[0] * CE[k] + M[1] * CE[k + 1] + M[2] * CE[k + 2]; o[k + 1] = M[3] * CE[k] + M[4] * CE[k + 1] + M[5] * CE[k + 2]; o[k + 2] = M[6] * CE[k] + M[7] * CE[k + 1] + M[8] * CE[k + 2]; } return o; };
   const all = [];
+  /** The longest upright line one cell wide on the ground, that neither side of it shares: a seam, never land. */
+  const lineIn = ({ px, P }) => {
+    let most = 0;
+    const lum = (v) => (v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255);
+    for (let x = 1; x < W - 1; x += 1) for (let y = 0, run = 0, i = x; y < H; y += 1, i += W) {
+      const a = lum(px[i]), b = a - lum(px[i - 1]), c = a - lum(px[i + 1]);
+      if (P[i * 3] === P[i * 3] && P[i * 3 - 3] === P[i * 3 - 3] && P[i * 3 + 3] === P[i * 3 + 3] && ((b > 50 && c > 50) || (b < -50 && c < -50))) { run += 1; if (run > most) most = run; } else run = 0;
+    }
+    return most;
+  };
   const last = []; // (The last sixteen pictures.)
   let fd = null, md = null;
   if (dump) { fd = fs.openSync(path.join(out, `${clip}${plant === 'old' ? '' : '-' + plant}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}${plant === 'old' ? '' : '-' + plant}.mask`), 'w'); }
@@ -53,11 +63,11 @@ if (isMainThread) {
     let back = 1;
     while (back < 15 && back + 1 < last.length && Math.abs(Math.log2(up(last[last.length - 1 - back]) / up(now))) < 0.33) back += 1;
     const went = last.length >= 16 && (now.n / 2) % 3 === 0 ? walked(last[last.length - 1 - back], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
-    all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, missed: cured ? L.NET.COUNT.missed : 0, drift: old.pop, driftOf: old.ground, ...drawn(now) });
+    all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, missed: cured ? now.missed : 0, line: lineIn(now), drift: old.pop, driftOf: old.ground, ...drawn(now) });
     if (md !== null) fs.writeSync(md, mask);
   };
   fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {
-    const k = cured ? { n: f.n, px: f.px.slice(), P: net(), C: planetCam(f.probe), at: { ...f.probe.PROBE_AT }, W, H } : keep(f);
+    const k = cured ? { n: f.n, px: f.px.slice(), P: net(), C: planetCam(f.probe), at: { ...f.probe.PROBE_AT }, W, H, missed: L.NET.COUNT.missed } : keep(f);
     if (paint) painted(k, paint);
     if (last.length > 0) judge(k);
     last.push(k);

@@ -11,7 +11,8 @@ const ALLOWED = require('./new-ground/allowed.json');
 const NOW = require('./new-ground/now.json');
 const DRAWN = { green: [11, 9], sand: [5.5, 7] }; // (Near the ground, moving and sliding: an empty picture must not pass.)
 const MOST_PIECES = 12000;
-const FLIGHTS = { 'order from under us': 'green', 'light by the screen': 'sand', 'split back': 'green', 'maps swapped at once': 'green', 'night by a switch': 'evening' };
+const LINE = 14; // (Rows: a line one cell wide on the ground longer than this is a seam.)
+const FLIGHTS = { 'gap closed at once': 'green', 'order from under us': 'green', 'light by the screen': 'sand', 'split back': 'green', 'maps swapped at once': 'green', 'night by a switch': 'evening' };
 if (!isMainThread) {
   const { load, fly } = require('./terrain-readable/lib.cjs');
   const L = load();
@@ -42,12 +43,14 @@ if (!isMainThread) {
     const parts = [row['orbit to 0.3'], row['0.3 to 0.05'], row['under 0.05, moving down or up'], row['slide low down']].map(num), walk = [row['walked: >0.3'], row['0.3-0.05'], row['<0.05'], row['slide']].map((s) => parseFloat(s));
     const out = [];
     parts.forEach((p, n) => { const own = ALLOWED[row.clip]?.[n] ?? LIMIT[n]; [p[0], p[1], walk[n]].forEach((x, k) => { if (x > Math.max(own[k], LIMIT[n][k])) out.push(`${['pop', 'blink', 'walked'][k]} ${x} over ${Math.max(own[k], LIMIT[n][k])} (${['orbit', '0.3 to 0.05', 'under 0.05', 'sliding'][n]})`); }); if (n > 1 && DRAWN[row.clip] && p[3] < DRAWN[row.clip][n - 2]) out.push(`only ${p[3]}% drawn (${n === 2 ? 'under 0.05' : 'sliding'})`); });
+    const line = all.reduce((a, x) => (x.line > a.line ? x : a), { line: 0 });
+    if (line.line > LINE) out.push(`a line one cell wide, ${line.line} rows long (picture ${line.n})`);
     const now = NOW[row.clip];
     if (now !== undefined && !process.argv.includes('--mark')) marks({ row, all }).forEach((x, k) => { if (x > now[k] * 1.1 + 0.1) out.push(`${MARKS[k]}: ${x}, was ${now[k]}`); });
     return out;
   };
-  /** A flight's own marks: each limit's number, the worst single picture, and the most columns a nearer patch missed in one. */
-  const MARKS = [...['orbit', '0.3 to 0.05', 'under 0.05', 'sliding'].flatMap((h) => [`pop ${h}`, `walked ${h}`]), 'the worst picture', 'columns missed'];
+  /** A flight's own marks: each limit's number, the worst single picture, and the most columns left open in one. */
+  const MARKS = [...['orbit', '0.3 to 0.05', 'under 0.05', 'sliding'].flatMap((h) => [`pop ${h}`, `walked ${h}`]), 'the worst picture', 'columns left open'];
   const marks = ({ row, all }) => [
     ...[['orbit to 0.3', 'walked: >0.3'], ['0.3 to 0.05', '0.3-0.05'], ['under 0.05, moving down or up', '<0.05'], ['slide low down', 'slide']].flatMap(([p, w]) => [num(row[p])[0], parseFloat(row[w])]),
     +Math.max(...all.map((x) => (100 * x.pop) / Math.max(1, x.ground))).toFixed(2), Math.max(...all.map((x) => x.missed)),

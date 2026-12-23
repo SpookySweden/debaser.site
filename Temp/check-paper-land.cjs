@@ -27,7 +27,7 @@ const { crumbs, thin } = require('./paper-land/crumbs.cjs');
 
 const P = 'paper.ts';
 const PLANTS = [
-  { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? paperRise(h0) * PAPER_TALL : rs)', '(read ? paperRise(h0) * PAPER_TALL : rs)']] },
+  { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && papered() ? landRise(h0) * PAPER_TALL : rs)', '(read ? landRise(h0) * PAPER_TALL : rs)']] },
   { n: 2, red: 'STEADY', what: 'the cells pick their sheet by a dither tied to the screen', at: [[P, 'const h = r1 + x * (h1 + x * (h2 + x * h3));\n      if (turns)', 'const h = r1 + x * (h1 + x * (h2 + x * h3)) + (((x * 7 + y * 13) % 5) - 2) * thin * 0.1;\n      if (turns)']] },
   { n: 3, red: 'EDGES', what: 'a new edge is there all at once', at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;']] },
   { n: 4, red: 'SPLIT', what: 'the thinner step is a third of the thicker one, not half', at: [[P, '2 ** (n - 20)', '3 ** (n - 20)']] },

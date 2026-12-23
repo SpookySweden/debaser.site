@@ -150,7 +150,7 @@ export type Net = {
   used: number;
 };
 
-/** What the last picture did (`missed`: columns some nearer patch should have filled and didn't; for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
+/** What the last picture did (`missed`: columns whose open gap nothing came to fill; for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
 export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, missed: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0, ms: 0 };
 /** For the checks and for what is laid over the ground: what lies in each cell (a kind; 100 water, 200 a wall, 255 no ground) and how high (heights). Filled only where asked for. */
 export const LAID: { on: boolean; what: Uint8Array; high: Float32Array } = { on: false, what: new Uint8Array(0), high: new Float32Array(0) };
@@ -596,7 +596,7 @@ const glide = (n: number, level: number): number => (8 * smooth((tL[n] - level -
 /* ------------------------------------------------------------------ inks */
 
 /** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths), whether all of it is in full day (1), and and which part of the sky it goes off into. */
-const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0 };
+const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0, thin: 1 };
 /** The sun's height each step of the light stands for. */
 const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY - NIGHT) * n) / SUNS);
 const MEMO = new Int32Array(8192);
@@ -684,6 +684,71 @@ const SUN = { at: 0, x: 0, y: 0 };
 
 /** A gap no rise accounts for, more rows than this: some nearer patch missed the column, and it takes what lies beside it. */
 const MISSED = 3;
+/**
+ * THE OPEN GAP of a column. The pieces come in order of how far off they lie; but a column of the picture doesn't run straight away from us over the ground (least of all at its sides, or near the rim), so
+ * now and then the piece laid first in a column isn't its lowest. Whatever order is chosen, some column somewhere has it wrong: that was a line through the sea, or a curtain over a quarter of the picture.
+ * So a gap no rise accounts for is filled only for the time being, and stays open: what is laid later and belongs there is laid there still. `gapEnd` its lowest row, `gapTop` its highest, `gapFoot` how high the land lies under it.
+ */
+let gapEnd = new Int32Array(0);
+let gapTop = new Int32Array(0);
+let gapFoot = new Float32Array(0);
+/** Under a wall of more than one step: how high its top lies (only land between its foot and that belongs there), and which of the noted walls it is, from 1 on. */
+let gapHigh = new Float32Array(0);
+let gapWall = new Int32Array(0);
+/** One step of the land is this many sheets at the most. */
+const ONE_STEP = 2.2;
+/** The lowest row of each column that is still to be had. */
+let reach = new Int32Array(0);
+function openGap(x: number, top: number, end: number, under: number, high: number, wall: number): void {
+  if (gapEnd[x] - gapTop[x] >= end - top) return;
+  gapEnd[x] = end;
+  gapTop[x] = top;
+  gapFoot[x] = under;
+  gapHigh[x] = high;
+  gapWall[x] = wall;
+}
+/** The piece in hand, laid into the column's open gap as far as it lies in it; true: it did. */
+function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: number, y: number, wall: number) => number): boolean {
+  const end = gapEnd[x], top = gapTop[x];
+  let e = Math.ceil(TOP[x]), r = Math.ceil(LOW[x]) - 1;
+  if (e < top) e = top;
+  if (r > end) r = end;
+  if (r < e) return false;
+  if (gapWall[x] > 0) {
+    if (z <= gapFoot[x] || z >= gapHigh[x]) return false;
+    // (It wasn't one wall: land lies on the way up.)
+    const o = (gapWall[x] - 1) * 4;
+    for (let y = wallAt[o + 1], i = y * W + x; y <= wallAt[o + 2]; y += 1, i += W) wallMap[i] = 0;
+    wallAt[o + 2] = wallAt[o + 1] - 1;
+  }
+  const gap = end - r, under = gapFoot[x];
+  if (gap > 0) {
+    const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.3 * (end + 1 - LOW[x]) ? own : 0;
+    if (tall === 0 && gap > MISSED && gap >= e - top) {
+      // (Something nearer is still to come under it: of the two gaps left, the longer stays open.)
+      gapTop[x] = r + 1;
+    } else {
+      const ink = inkAt(x, r, 0), c = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, r, 1), Math.min(1, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM)));
+      if (tall > WALL_FROM) noteWall(x, r + 1, end, ink);
+      for (let y = end, i = y * W + x; y > r; y -= 1, i -= W) {
+        px[i] = c;
+        if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = z; }
+      }
+      gapEnd[x] = e - 1;
+      gapFoot[x] = z;
+    }
+  } else {
+    gapEnd[x] = e - 1;
+    gapFoot[x] = z;
+  }
+  for (let y = r, i = y * W + x; y >= e; y -= 1, i -= W) {
+    px[i] = inkAt(x, y, 0);
+    if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
+  }
+  reach[x] = gapEnd[x] >= gapTop[x] ? gapEnd[x] : rowOf[x];
+  if (reach[x] === rowOf[x]) { gapEnd[x] = -1; gapTop[x] = 0; }
+  return true;
+}
 function beside(x: number, r: number, i: number, ink: number): number {
   if (x > 0 && rowOf[x - 1] < r) return px[i - 1];
   if (x < W - 1 && rowOf[x + 1] < r) return px[i + 1];
@@ -782,7 +847,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   // (Behind what is drawn already, all of it: only how high the land lies there is noted.)
   if (!above) {
     let hid = true;
-    for (let n = from; n <= to; n += 1) if (rows[n] >= y0) { hid = false; break; }
+    for (let n = from; n <= to; n += 1) if (reach[n] >= y0) { hid = false; break; }
     if (hid) {
       cBehind += 1;
       for (let n = from; n <= to; n += 1) feet[n] = z;
@@ -834,6 +899,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   // (Its wall's ink is asked for only where it stands.)
   let wall = 0;
   for (let x = from; x <= to; x += 1) {
+    if (gapEnd[x] >= 0 && intoGap(x, z, what, label, (_x, _y, w) => w === 0 ? ink : wall === 0 ? (wall = inkFor(1, k, bed, shaded, sun)) : wall) && rows[x] < tops[x]) continue;
     let r = rows[x], i = r * W + x;
     if (r - lows[x] > 0.02) {
       let e = Math.ceil(lows[x]);
@@ -843,10 +909,11 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       if (tall > WALL_FROM && wall === 0) wall = inkFor(1, k, bed, shaded, sun);
       const c = tall >= WALL_WHOLE ? wall : tall <= WALL_FROM ? ink : C.blend(ink, wall, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
-      const miss = what !== 2 && tall === 0 && gap > MISSED;
-      if (miss) cMissed += 1;
+      const miss = tall === 0 && gap > MISSED;
+      if (miss) openGap(x, e, r, under, 99, 0);
+      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls);
       for (; r >= e; r -= 1, i -= W) {
-        out[i] = miss ? beside(x, r, i, ink) : c;
+        out[i] = miss && what !== 2 ? beside(x, r, i, ink) : c;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
       }
     }
@@ -858,6 +925,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
     }
     rows[x] = r;
+    reach[x] = gapEnd[x] >= 0 ? gapEnd[x] : r;
   }
 }
 
@@ -907,6 +975,7 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       }
       continue;
     }
+    if (gapEnd[x] >= 0 && intoGap(x, z, what, label, inkAt) && rowOf[x] < TOP[x]) continue;
     let r = rowOf[x], i = r * W + x;
     if (r - LOW[x] > 0.02) {
       let e = Math.ceil(LOW[x]);
@@ -916,10 +985,11 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       const ink = inkAt(x, e, 0);
       const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
-      const miss = what !== 2 && tall === 0 && gap > MISSED;
-      if (miss) cMissed += 1;
+      const miss = tall === 0 && gap > MISSED;
+      if (miss) openGap(x, e, r, under, 99, 0);
+      else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls);
       for (; r >= e; r -= 1, i -= W) {
-        px[i] = miss ? beside(x, r, i, ink) : c1;
+        px[i] = miss && what !== 2 ? beside(x, r, i, ink) : c1;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
       }
     }
@@ -931,6 +1001,7 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
     }
     rowOf[x] = r;
+    reach[x] = gapEnd[x] >= 0 ? gapEnd[x] : r;
   }
 }
 
@@ -1328,7 +1399,10 @@ function hidden(A: Float32Array, mid: number, rr: number, high: number): boolean
   const rr2 = rt + e * (X * M[3] + Y * M[4] + Z * M[5]);
   const left = (M[13] + 1) / M[12], right = (W - M[13]) / M[12];
   if ((rt > right * fw + rr * 1.5 && rr2 > right * tf + rr * 1.5) || (-rt > left * fw + rr * 1.5 && -rr2 > left * tf + rr * 1.5)) return true;
-  if (above) return x * x + y * y + z * z > (horizon + rr) * (horizon + rr);
+  // (Past the horizon: behind the ball itself. At the picture's foot nothing nearer is laid yet that would hide it.)
+  const seen = horizon + rr + (above ? 0 : Math.sqrt(2 * e));
+  if (x * x + y * y + z * z > seen * seen) return true;
+  if (above) return false;
   if (tf <= rr * 1.01 || fw <= rr * 1.01) return false;
   const tw = x * M[6] + y * M[7] + z * M[8] + e * (X * M[6] + Y * M[7] + Z * M[8]) - rr;
   const n1 = tw / (tf - rr), n2 = tw / (tf + rr);
@@ -1337,7 +1411,7 @@ function hidden(A: Float32Array, mid: number, rr: number, high: number): boolean
   const s1 = (rt / fw) * M[12] + M[13], s2 = (rr2 / tf) * M[12] + M[13], pad = ((rr * 1.2) / ((tf < fw ? tf : fw) - rr)) * M[12] + 1;
   const l0 = (s1 < s2 ? s1 : s2) - pad, q0 = (s1 < s2 ? s2 : s1) + pad;
   const l = l0 < 0 ? 0 : l0 | 0, q1 = q0 >= W ? W - 1 : q0 | 0;
-  for (let q = l; q <= q1; q += 1) if (rowOf[q] >= top) return false;
+  for (let q = l; q <= q1; q += 1) if (reach[q] >= top) return false;
   return true;
 }
 /** Where we stand on a tile, in its patches; and, far from it, from which side all of it is looked at. */
@@ -1462,6 +1536,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);
   PATCH.bare = STRATA.on && !V.told ? smooth((broad - BARE_FROM) / (BARE_FULL - BARE_FROM)) : 0;
   // (By how deep in the picture it lies, not how far off: toward the corners a wall stands taller than in the middle.)
+  PATCH.thin = thin;
   PATCH.tall = fw > off * 0.3 ? (tTall[n] * off) / fw : tTall[n] * 3.3;
   // (A LAKE lies as high as the sheet of land its shore is of, and rises with it: a hair higher or lower, and it stood over its own shore, or in a pit with a fence of posts.)
   const peak = b.peak[p] * m + b.upPeak[p] * (1 - m);
@@ -1618,6 +1693,12 @@ export function netDraw(v: PaperView, c: NetView): void {
   if (rowOf.length < W) {
     rowOf = new Int32Array(W);
     foot = new Float32Array(W);
+    gapEnd = new Int32Array(W);
+    gapTop = new Int32Array(W);
+    gapFoot = new Float32Array(W);
+    gapHigh = new Float32Array(W);
+    gapWall = new Int32Array(W);
+    reach = new Int32Array(W);
     TOP = new Float64Array(W);
     LOW = new Float64Array(W);
   }
@@ -1676,6 +1757,9 @@ export function netDraw(v: PaperView, c: NetView): void {
   above = fw > 0 && (dn / fw) * CAM[12] + CAM[14] < HH + 2;
   rowOf.fill(HH - 1, 0, W);
   foot.fill(9, 0, W);
+  reach.fill(HH - 1, 0, W);
+  gapEnd.fill(-1, 0, W);
+  gapTop.fill(0, 0, W);
   DRAWN.length = 0;
   DRAWN_OF.wt = v.wt;
   SOON.length = 0;
@@ -1683,9 +1767,17 @@ export function netDraw(v: PaperView, c: NetView): void {
   const order = FACES.map((f, n) => ({ n, seen: mx * f[0] + my * f[1] + mz * f[2], near: FACE_NEAR[n] })).sort((p, q) => q.near - p.near);
   for (const { n, seen } of order) if (seen > -0.75) visit(v.wt.roots[n]);
   tidyWalls();
+  // (A gap nothing came to fill, one column of it alone: it takes what stands beside it.)
+  if (!above) for (let x = 0; x < W; x += 1) {
+    if (gapEnd[x] - gapTop[x] < MISSED || gapWall[x] > 0) continue;
+    cMissed += 1;
+    const shut = (k: number): boolean => k >= 0 && k < W && gapEnd[k] - gapTop[k] < MISSED;
+    if (shut(x - 1) && shut(x + 1)) for (let r = gapTop[x], i = r * W + x; r <= gapEnd[x]; r += 1, i += W) px[i] = px[i - 1];
+  }
   // (A cell no piece has reached, at the world's rim or between two that are cut a little otherwise: it takes the ground beside it.)
   const cells = px;
-  for (let i = 0, e = W * HH; i < e; i += 1) if (cells[i] === 0x00010203) {
+  // (From the foot of the picture up: a whole column missed at the world's rim took the sky over it, and stood as a black post.)
+  for (let e = W * HH, i = e - 1; i >= 0; i -= 1) if (cells[i] === 0x00010203) {
     const x = i % W;
     let k = i;
     if (i + W < e && px[i + W] !== HOLE) k = i + W;
