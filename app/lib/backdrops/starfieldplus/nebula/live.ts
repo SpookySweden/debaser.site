@@ -61,6 +61,8 @@ const RISE = 1.9;
 const SWAP = 0.85;
 /** ...and how much quicker, at the most, the sky round you comes up over a cloud's own picture from outside. */
 const QUICKER = 4;
+/** ...and how much quicker it goes as you come out, its own picture standing ready. */
+const GOES = 6;
 /** How fine a cloud is worked out, by how many cells it is from its middle to its edge (a galaxy may have a hundred: the far ones must cost next to nothing). A big one's first is `FIRST`. */
 const FIRST = 32;
 /** ...but for the sky round you, no coarser than this: from within, a block of `FIRST` shows its own straight sides. */
@@ -407,7 +409,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   // (The picture from outside is one flat sheet, and soon you are past it: the deeper in you are, the quicker the sky round you takes over from it, or what is still left to it is bare.)
   const into = round.members[round.members.length - 1];
-  goOn(round, now, dt, round.here, into === undefined ? 12 : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)));
+  goOn(round, now, dt, round.here, into === undefined ? GOES : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)));
   if (!round.here && round.risen <= 0) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
