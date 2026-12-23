@@ -242,7 +242,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     let river = -1e9;
     let agree = 0;
     let half = 0;
-    const far = wide > SIZE[l] * 1.3;
+    // (COUNTRY has all its rivers from where it draws them at all: with its great ones alone, one that REGION had drawn from afar was gone as one came nearer.)
+    const far = l < FINEST && wide > SIZE[l] * 1.3;
     for (let k = 0; k < n; k += 1) {
       const p = kept.get(WHO.name[k]);
       if (p === undefined) continue;

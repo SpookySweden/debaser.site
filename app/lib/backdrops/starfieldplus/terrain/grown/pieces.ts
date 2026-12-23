@@ -33,18 +33,21 @@ const LIFT = 0.0125;
 const STANDS = 0.66;
 const TALLEST = 2.4;
 const LIFT_ON = 0.18;
+/** Land higher than this is asked for crests narrower than a cell: at four places in it, seen so finely (radians). */
+const CRESTS_FROM = 0.05;
+const CREST_FINE = 0.006;
+/** For water it counts so many times. */
+const ROUND_IT = 2;
 /** In a range: from so much water (cells of full rain) a river of the whole world's land begins to lie in a valley of its own, and with so much it lies as deep as the rain has cut it. */
 const GORGE_FROM = 2;
 const GORGE_FULL = 18;
-/** A great river, drawn for eyes farther off, has so many times the water of the least one drawn. COUNTRY's are as many as REGION draws: else a river seen from afar was gone as one came nearer. */
-const GREATER = [0, 8, 2.8];
 /** A shore is hard by where the parent's land has both sea and land within so many of our samples: about one of its own. (A steep coast, where no height is near the sea's.) */
 const HARD_BY = 5;
 /** The least rain anywhere: a desert has its rivers too. */
 const DEW = 0.08;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
@@ -103,6 +106,9 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   const { at, next, far, size } = netOf();
   yield;
   const own = new Float32Array(cells);
+  const crest = new Float32Array(cells);
+  const over = new Float32Array(cells);
+  const P = new Float64Array(3);
   const heat = new Float32Array(cells);
   const wet = new Float32Array(cells);
   const rain = new Float32Array(cells);
@@ -111,6 +117,15 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   for (let c = 0; c < cells; c += 1) {
     const [x, y, z] = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
     own[c] = ownHeight(w, x, y, z, SIZE[0]);
+    crest[c] = own[c];
+    if (own[c] > CRESTS_FROM) {
+      let top = own[c];
+      for (let k = 0; k < 4; k += 1) {
+        facePoint(Math.floor(c / (NET * NET)), (((c % NET) + 0.25 + 0.5 * (k & 1)) / NET) * 2 - 1, (((Math.floor(c / NET) % NET) + 0.25 + 0.5 * (k >> 1)) / NET) * 2 - 1, P);
+        top = Math.max(top, ownHeight(w, P[0], P[1], P[2], CREST_FINE));
+      }
+      crest[c] += (top - own[c]) / 2;
+    }
     skyAt(w, x, y, z);
     heat[c] = SKY[0];
     wet[c] = SKY[1];
@@ -126,15 +141,20 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   const dx = SIZE[0] / FINE;
   const old = new Float32Array(cells);
   const { filled, rec, order, area } = way;
+  // (Water goes round a crest that its cell is too wide to show, from the first round on: a bed once cut there would stay.)
+  const round = (): void => {
+    for (let c = 0; c < cells; c += 1) over[c] = h[c] > 0 ? h[c] + ROUND_IT * (crest[c] - own[c]) : h[c];
+    wayRound(way, over, next, far, rain);
+  };
   for (let r = 0; r < SOLVES[0]; r += 1) {
-    wayRound(way, h, next, far, rain);
+    round();
     yield;
     for (let k = 0; k < way.count; k += 1) {
       const c = order[k];
       const j = rec[c];
       if (j < 0) continue;
       const cut = (WORTH[0] * RAIN.cut * Math.sqrt(Math.max(0, area[c] * dx * dx - RAIN.least))) / dx;
-      h[c] = (Math.max(h[c], Math.min(filled[c], h[c] + SILT)) + WORTH[0] * lift[c] + cut * Math.max(0, h[j])) / (1 + cut);
+      h[c] = (Math.max(h[c], Math.min(filled[c] - over[c] + h[c], h[c] + SILT)) + WORTH[0] * lift[c] + cut * Math.max(0, h[j])) / (1 + cut);
     }
     old.set(h);
     for (let c = 0; c < cells; c += 1) {
@@ -163,12 +183,12 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     if (h[c] <= 0) continue;
     h[c] *= tall;
     // (A range keeps the world's own height; what the rain has cut stays cut where water comes together.)
-    const range = rangeOf(own[c]);
+    const range = rangeOf(crest[c]);
     if (range <= 0) continue;
     const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);
     h[c] += range * (own[c] + bed * (Math.min(own[c], h[c]) - own[c]) - h[c]);
   }
-  wayRound(way, h, next, far, rain);
+  round();
   downhill(way, h);
   // How far a place stands over its water: what the finer pieces take at their rims.
   const up = new Float32Array(cells);
@@ -179,7 +199,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     up[c] = Math.max(0, h[c] - to[c]);
   }
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
+  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
 }
 
 /* ------------------------------------------------------------------ a piece */
@@ -290,6 +310,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const cWet = new Float32Array(WIDE * WIDE);
   const cLift = new Float32Array(WIDE * WIDE);
   const cOwn = new Float32Array(WIDE * WIDE);
+  const cCrest = new Float32Array(WIDE * WIDE);
   for (let y = 0; y < WIDE; y += 1) {
     for (let x = 0; x < WIDE; x += 1) {
       facePoint(f, a0 + ((x * EVERY - PAD) / CORE) * side, b0 + ((y * EVERY - PAD) / CORE) * side, P);
@@ -300,6 +321,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       netAt(P[0], P[1], P[2]);
       cLift[c] = LIFT_ON * STRONG * onNet(world.lift);
       cOwn[c] = onNet(world.own);
+      cCrest[c] = onNet(world.crest);
     }
   }
   // (A sample toward a face's corner is less ground than one at its middle, and catches less rain: so a river's water is one amount in every piece.)
@@ -310,7 +332,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       const a = a0 + ((x - PAD) / CORE) * side;
       const m = 1 + a * a + b * b;
       rain[c] = (DEW + read(cWet, WIDE, x / EVERY, y / EVERY)) / (m * Math.sqrt(m));
-      range[c] = rangeOf(read(cOwn, WIDE, x / EVERY, y / EVERY));
+      range[c] = rangeOf(read(cCrest, WIDE, x / EVERY, y / EVERY));
       // (A range has its height already: no rock rises under it.)
       lift[c] = read(cLift, WIDE, x / EVERY, y / EVERY) * (1 - range[c]);
     }
@@ -408,7 +430,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     to[c] = g[c] <= 0 ? 0 : area[c] >= stream ? g[c] : r < 0 ? g[c] - rimUp[c] : to[r];
     tall[c] = Math.max(0, g[c] - to[c]);
   }
-  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, GREATER[l], 2.6, at, s, PAD - BAND);
+  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND);
   yield;
 
   /* 6. kept: its own ground and a little round it */

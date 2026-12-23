@@ -140,6 +140,8 @@ export function heldIn(g: Float32Array, beds: readonly number[], great = false):
 /** How far an old bed's own valley reaches (samples as wide as at a face's middle) and how its sides rise, at each fineness (heights such a sample, steeper the farther off, without end at its rim: so it has no edge). */
 const VALE = 8;
 const VALE_RISE = [0, 0.018, 0.009];
+/** On a range so many times steeper: a narrow peak beside a river is not planed away. */
+const STEEPER = 3;
 /** The ground beside an old bed opened into a valley before any rain: it is fixed to the place, so a neighbour has the very same. (By the true way over the ball, not by samples: over a cube's edge the neighbour's lie askew to ours and are of another width.) */
 export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number, range: Float32Array, fall: Float32Array): void {
   const rise = VALE_RISE[p.l];
@@ -167,7 +169,7 @@ export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: n
         if (g[j] <= beds[k + 1] || d2 >= VALE * VALE) continue;
         const d = Math.sqrt(d2);
         const wall = range[j] * fall[j];
-        const most = beds[k + 1] + (climb > wall ? climb : wall) * d + (rise * (0.6 * d + d2 / 6)) / (1 - d2 / (VALE * VALE));
+        const most = beds[k + 1] + (climb > wall ? climb : wall) * d + (rise * (1 + STEEPER * range[j]) * (0.6 * d + d2 / 6)) / (1 - d2 / (VALE * VALE));
         if (g[j] > most) g[j] = most;
       }
     }

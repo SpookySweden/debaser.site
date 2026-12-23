@@ -69,7 +69,7 @@ function readAt(land: Land, l: number, x: number, y: number, z: number, wide: nu
     all += share;
     one.h += share * read(p.h, KEEPS, u, v);
     one.up += (share * read(p.up, KEEPS, u, v)) / UPS;
-    const river = read(wide > SIZE[l] * GREAT ? p.great : p.line, KEEPS, u, v);
+    const river = read(l < FINEST && wide > SIZE[l] * GREAT ? p.great : p.line, KEEPS, u, v);
     one.river += (share * river * SIZE[l]) / LINES;
     one.water += share * most(p, u, v, river > 0 ? BED : 0);
     one.rain += share * read(p.wet, SKIES, u / EVERY, v / EVERY);

@@ -9,6 +9,8 @@ import type { Way } from './way';
 
 /** How far outside a river its field still knows of it (samples). */
 export const REACH = 15;
+/** The water, over what a river needs to be drawn, from which it is a great one. */
+const GREAT = 8;
 /** A river's half width by its water, and how far its bends go (samples) at what length. */
 const WIDTH = 0.75;
 const BEND = 2.2;
@@ -48,8 +50,8 @@ export type Lines = { all: Float32Array; /** Half the width of the line that has
 export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
 const inner = (x: number, y: number, n: number): number => Math.min(x, y, n - 1 - x, n - 1 - y);
-/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `greater` so many times more water makes it a great one; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
-export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, greater: number, most: number, at: Float64Array, s: number, margin: number): void {
+/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
+export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number): void {
   const { n, rec, order, area, count } = way;
   const { all, broad, great, fed, used, long } = L;
   all.fill(-REACH);
@@ -128,7 +130,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       if (there < 1) wide = -3 + (wide + 3) * there;
       if (!first) {
         lay(all, broad, n, px, py, pw, x, y, wide);
-        if (area[run[m]] >= least * greater) lay(great, null, n, px, py, pw, x, y, wide);
+        if (area[run[m]] >= least * GREAT) lay(great, null, n, px, py, pw, x, y, wide);
       }
       first = false;
       px = x;
