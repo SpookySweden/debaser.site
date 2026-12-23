@@ -86,7 +86,7 @@ export default function CyclicalReadout() {
       const line = lineAt(seen.current, moment);
       seen.current = moment;
       if (line !== null) setSaid({ line, at });
-      else setSaid((was) => (was !== undefined && !lineStands(was, at, moment.f) ? undefined : was));
+      else setSaid((was) => (was !== undefined && !lineStands(was, at, moment) ? undefined : was));
     };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);

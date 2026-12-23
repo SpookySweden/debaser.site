@@ -285,6 +285,8 @@ function install({ epoch, length }) {
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
       if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < (until || alive + 0.06)) continue;
+      // (One that is gone: long enough ago that the way out, 4 seconds of dark, is over by then. THE DRAWING IN's dates had one gone half a second before.)
+      if (stage === 'swallowed' && swallow[i] > f - 5000 / length) continue;
       // (Not one that lights while you are on your way in it.)
       if (stage === 'unlit' && ignite[i] < f + 0.06) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);

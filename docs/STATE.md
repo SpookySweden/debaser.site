@@ -547,6 +547,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
   it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
   opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
+  THE DRAWING IN (Luke, 2026-12-23, of its film: "new one looks good"; `cyclical/drawing-in.ts`, switch and first cycle `DRAWN`, from cycle 456; `rim-look.ts`;
+  check-omega-drawing-in, check-omega-drawn-fates): after the turn one dark spreads from the heaviest hole with a soft, uneven edge. What it is coming for dims, thins and is
+  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`.
+  THE BLACK ENDING (Luke, 2026-12-23: the holes stay gone, the crunch stays; `rim-look.ts` `leftAt`, `ENDS.rise`; check-omega-black-ending): the heaviest hole fades last, and
+  from 51:00 nothing is on the screen. From 58:05 the crunch's own lights come up out of the black one by one; from 58:41 the crunch and the opening are as they were.
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
   (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
   SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is

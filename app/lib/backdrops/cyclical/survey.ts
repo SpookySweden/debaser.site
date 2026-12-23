@@ -7,6 +7,7 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
+import { leftAt } from './rim-look';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
@@ -394,7 +395,9 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
   }
   if (edge <= 0) return;
   const light = 1 - edge * (1 - (STRIPS_SHOW.is === 'round' ? SURVEY.dim : 0));
-  const line = mix(floor, dye(palette, 'moon-ink'), SURVEY.line * edge);
+  // (THE BLACK ENDING: its line goes with the last of what it is round.)
+  const left = leftAt(cosmos.cycle, f);
+  const line = mix(floor, dye(palette, 'moon-ink'), SURVEY.line * edge * left);
   for (let y = 0; y < h; y += 1) {
     const off = y < y0 || y >= y0 + bh;
     for (let x = 0; x < w; x += 1) {
@@ -404,7 +407,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
       }
       const i = y * w + x;
       const onLine = (off && (y === y0 - 1 || y === y0 + bh) && x % 2 === 0) || (!off && (x === x0 - 1 || x === x0 + bw) && y % 2 === 0);
-      if (onLine) pixels[i] = line;
+      if (onLine && left > 0) pixels[i] = line;
       else if (pixels[i] !== 0) pixels[i] = mix(floor, pixels[i], light);
     }
   }
