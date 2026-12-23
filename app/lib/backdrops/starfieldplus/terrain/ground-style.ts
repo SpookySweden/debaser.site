@@ -71,6 +71,8 @@ export type Cell = {
   h: number;
   pre: number;
   top: number;
+  /** The height the ray met it at: on a sheer face, how far up the face. */
+  met: number;
   /** The drawn slope (heights a radian, a tangent vector), the field's, the land's own; their sizes. */
   g: Float64Array;
   gp: Float64Array;
@@ -355,7 +357,7 @@ export function across(i: number, buf: Float32Array): number {
 }
 
 /** The picture's cells: where each lies on the world, its drawn height, its field, how far. */
-export const P = { W: 0, H: 0, qx: new Float64Array(0), qy: new Float64Array(0), qz: new Float64Array(0), t: new Float32Array(0), top: new Float32Array(0), pre: new Float32Array(0), C: new Float64Array(3) };
+export const P = { W: 0, H: 0, qx: new Float64Array(0), qy: new Float64Array(0), qz: new Float64Array(0), t: new Float32Array(0), top: new Float32Array(0), met: new Float32Array(0), pre: new Float32Array(0), C: new Float64Array(3) };
 
 let PRE = 0;
 export const setPre = (v: number): void => {
@@ -371,7 +373,7 @@ const Q = new Float64Array(3);
 const Q2 = new Float64Array(3);
 const T1 = new Float64Array(3);
 const T2 = new Float64Array(3);
-const cell: Cell = { x: 0, y: 0, i: 0, q: new Float64Array(3), face: 0, a: 0, b: 0, t: 0, fp: 0, fpv: 0, h: 0, pre: 0, top: 0, g: new Float64Array(3), gp: new Float64Array(3), s: new Float64Array(3), steep: 0, lit: 0, dark: 0, mu: 0, kind: 0, biome: 0, water: false, deep: 0, rise: 0, riseWide: 0 };
+const cell: Cell = { x: 0, y: 0, i: 0, q: new Float64Array(3), face: 0, a: 0, b: 0, t: 0, fp: 0, fpv: 0, h: 0, pre: 0, top: 0, met: 0, g: new Float64Array(3), gp: new Float64Array(3), s: new Float64Array(3), steep: 0, lit: 0, dark: 0, mu: 0, kind: 0, biome: 0, water: false, deep: 0, rise: 0, riseWide: 0 };
 /** The tallest ground looked for, in heights. */
 const MOST = 1.5;
 
@@ -393,6 +395,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
     P.qz = new Float64Array(W * H);
     P.t = new Float32Array(W * H);
     P.top = new Float32Array(W * H);
+    P.met = new Float32Array(W * H);
     P.pre = new Float32Array(W * H);
   }
   P.W = W;
@@ -481,6 +484,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
         Q[1] = P.qy[i] = py / l;
         Q[2] = P.qz[i] = pz / l;
         P.t[i] = t;
+        P.met[i] = (l - 1) / tall;
         P.top[i] = shape(Q, t * pitch);
         P.pre[i] = PRE;
         hits += 1;
@@ -580,6 +584,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       }
       c.pre = P.pre[i];
       c.top = P.top[i];
+      c.met = P.met[i];
       faceOf(q[0], q[1], q[2]);
       c.face = FA[0];
       c.a = FA[1];

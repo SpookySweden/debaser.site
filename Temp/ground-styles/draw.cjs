@@ -1,4 +1,5 @@
 // GROUND STYLES: draws looks. One process a view: the ground is baked once, then every look asked for is drawn over it.
+// `--fault`: the meter's own proof, a pattern fixed to the screen. `--where`: a picture of the cells that changed.
 //   node Temp/ground-styles/draw.cjs --looks 1,2 [--views green-low,sand-orbit] [--out folder] [--most 4] [--meter] [--scale 2]
 // Pictures: <out>/<view>-<look>.png at 480 x 270 cells (`--scale` cells to dots). `--meter`: also a slow drag, the share of the ground that changes.
 const { spawn } = require('node:child_process');
@@ -10,6 +11,9 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const has = (n) => args.includes('--' + n);
 const [W, H] = [480, 270];
+const WARM = 40;
+/** How many pictures apart the two compared stand: far enough that the ground has gone by a cell or more (low down one picture moves it by half of one, and nothing could be seen to flicker). */
+const GAP = (name) => (name.endsWith('orbit') ? 4 : 6);
 const VIEWS = {
   'green-orbit': { kind: 'temperate', nth: 0, away: 2.2, pace: 2 },
   'green-high': { kind: 'temperate', nth: 0, away: 1.05 },
@@ -66,7 +70,10 @@ async function one(name) {
       restore(L, w, mine0, file);
     }
     const stats = draw(ts, w, px, pw, ph, v);
-    if (!(v.clock > 1030)) return stats;
+    // (The still is the first picture that counts. The meter's pictures come after WARM of the drag: it starts on a spring, and a view that hardly moves
+    // makes anything look steady.)
+    const nth = Math.round((v.clock - 1030) * 60);
+    if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 1 + GAP(name)))) return stats;
     if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
     for (const n of looks) {
       STYLE.n = n;
@@ -74,19 +81,21 @@ async function one(name) {
       const mine = new Uint32Array(px.length);
       draw(ts, w, mine, pw, ph, v);
       const ms = Date.now() - at;
+      // (`--fault`: a pattern fixed to the screen laid over the ground, as the meter's own proof: it must come out far over 5%.)
+      if (has('fault')) for (let i = 0; i < mine.length; i += 1) if (!Number.isNaN(P.t[i]) && (Math.imul(i, 2654435761) >>> 13) & 1) mine[i] = 0xff000000;
       if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);
-      const g = (got[n] ??= { ms: [], change: [], jump: [], px: mine });
+      const g = (got[n] ??= { ms: [], moved: [], px: mine });
       g.ms.push(ms);
-      if (!has('meter')) continue;
+      if (nth === 1) continue;
       const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
-      if (was.has(n)) { const m = meter(was.get(n), frame); g.change.push(m[0]); g.jump.push(m[1]); }
+      if (was.has(n)) g.moved.push(meter(was.get(n), frame));
       if (has('where') && frame.where) g.where = frame.where;
-      was.set(n, frame);
+      if (!was.has(n)) was.set(n, frame);
     }
     STYLE.n = 0;
     return stats;
   } };
-  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 3 : 1, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
+  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
   save(mine0, file);
   fs.mkdirSync(OUT, { recursive: true });
   for (const n of looks) {
@@ -94,7 +103,7 @@ async function one(name) {
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
     const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
-    console.log(JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), change: mean(got[n].change), jump: mean(got[n].jump) }));
+    console.log(JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), moved: mean(got[n].moved) }));
   }
   console.error(`${name}: ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
@@ -114,7 +123,8 @@ function meter(a, b) {
     const n = f.t[i] / Math.hypot(...d);
     return [f.C[0] + d[0] * n, f.C[1] + d[1] * n, f.C[2] + d[2] * n];
   };
-  let cells = 0, changed = 0, jump = 0;
+  // (Only ground that has gone by a cell or more: what stands still under the view cannot be seen to flicker. Stricter than STEADY, which counts it.)
+  let went = 0, wrong = 0;
   b.where = new Uint32Array(b.px.length);
   for (let i = 0; i < b.px.length; i += 1) {
     if (Number.isNaN(b.t[i])) continue;
@@ -125,13 +135,12 @@ function meter(a, b) {
     if (Math.abs(ax - cx) > 0.15 || Math.abs(ay - cy) > 0.15 || cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
     const j = cy * W + cx;
     if (Number.isNaN(a.t[j]) || Math.abs(a.t[j] - Math.hypot(x - a.C[0], y - a.C[1], z - a.C[2])) > a.t[j] * 0.03) continue;
-    cells += 1;
     const by = far(a.px[j], b.px[i]);
-    jump += by;
     b.where[i] = by >= 4 ? 0xff0000ff : 0xff505050;
-    if (by >= 4) changed += 1;
+    if (j !== i) { went += 1; if (by >= 4) wrong += 1; }
   }
-  return [(100 * changed) / Math.max(1, cells), jump / Math.max(1, cells)];
+  if (process.env.TIMES) console.error('cells compared', went);
+  return (100 * wrong) / Math.max(1, went);
 }
 module.exports = { VIEWS };
 if (require.main === module) {

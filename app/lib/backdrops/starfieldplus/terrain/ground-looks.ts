@@ -82,14 +82,19 @@ const CLUMP = { up: 0, id: 0, big: 0 };
 function grown(face: number, a: number, b: number, fp: number, rich: number, sizes: readonly number[], salt: number): number {
   CLUMP.up = 0;
   let add = 0;
+  let small = false;
   const keeps = (ca: number, cb: number): number => {
     if (Math.abs(ca) >= 1 || Math.abs(cb) >= 1) return 0;
     readOn(face, ca, cb, Math.max(fp * 2, 6e-5));
     if (R.wet > 0.02 || R.h < 0.004) return 0;
     const steep = Math.hypot(R.sx, R.sy, R.sz);
     // Groves and clearings: where it is wetter and more sheltered more stands.
-    const lie = noise2(Float64Array.of(ca * 40 + face * 7, cb * 40, 1), 1, 2) ;
+    const green = GREEN.has(R.biome);
+    if (!green && small) return 0;
     const much = (GROWS[R.biome] ?? 0) * rich;
+    // (Under the land about it, water gathers: more stands there. Over it, less.)
+    const hollow = Math.max(-0.16, Math.min(0.2, (heightOn(face, ca, cb, 0.004) - R.h) * 2.2));
+    const lie = noise2(Float64Array.of(ca * 40 + face * 7, cb * 40, 1), 1, 2) + (green ? hollow : 0);
     return much * smooth(0.62 - much * 0.5, 0.75 - much * 0.4, lie) * (1 - smooth(9, 22, steep) * 0.8);
   };
   for (const k of sizes) {
@@ -97,6 +102,7 @@ function grown(face: number, a: number, b: number, fp: number, rich: number, siz
     // (Seen from about five cells wide, whole from nine; too near and too big it lies down again.)
     const whole = smooth(4, 9, wide) * (1 - smooth(46, 88, wide));
     if (whole <= 0) continue;
+    small = k < 11;
     heaps(face, a, b, k, keeps, whole, salt);
     if (HEAP.up <= 0) continue;
     const up = (HEAP.r * 0.72 * HEAP.up ** 0.7) / S.tall;
@@ -171,7 +177,7 @@ const titan: Look = {
 const SHEET = 0.075;
 const paperShape = (q: Float64Array, fp: number): number => {
   faceOf(q[0], q[1], q[2]);
-  const h = heightOn(FA[0], FA[1], FA[2], Math.max(fp * 2.2, 2.5e-4));
+  const h = heightOn(FA[0], FA[1], FA[2], Math.max(fp * (2.2 + 2 * smooth(6e-4, 3e-3, fp)), 2.5e-4));
   const f = h / SHEET + 0.5;
   setPre(f);
   return h <= 0 ? 0 : Math.max(0, tier(f, 0.03) - 0.5) * SHEET;
@@ -192,7 +198,7 @@ const paper: Look = {
       const down = Math.min(4, Math.floor(c.deep / 0.09));
       let ink = mix(mix(tone(BIOME.SHELF, 3), white, 0.12), tone(BIOME.SEA, 0), down / 4);
       const edge = c.deep / 0.09 - Math.floor(c.deep / 0.09);
-      if (c.deep > 0.01 && edge < 0.12) ink = mix(ink, white, 0.22);
+      if (c.fp < 3e-4 && c.deep > 0.01 && edge < 0.12) ink = mix(ink, white, 0.22);
       return c.dark > 0 ? cool(ink, 0.55) : ink;
     }
     // Low sheets dark and full of colour, high ones pale: the height told by tone alone.
@@ -328,11 +334,18 @@ function edgeAt(c: Cell): number {
 
 /* ------------------------------------------------------------------ 4. WOODCUT */
 
+/** (From far out the cuts follow the big shapes only: fine ones came and went as the world turned.) */
+const cutShape = (q: Float64Array, fp: number): number => {
+  faceOf(q[0], q[1], q[2]);
+  const h = heightOn(FA[0], FA[1], FA[2], fp * (1 + 2.4 * smooth(3e-4, 3e-3, fp)));
+  setPre(h);
+  return h > 0 ? h : 0;
+};
 const woodcut: Look = {
   name: 'WOODCUT',
   law: 'LIGHT: the land is cut in lines that run level round the hills, thick in the shade, gone in the sun',
   tall: 1.5,
-  shape: penShape,
+  shape: cutShape,
   low: 0.45,
   long: 1.5,
   ink: (c) => {
@@ -347,7 +360,7 @@ const woodcut: Look = {
     const light = c.dark > 0 ? 0.12 : Math.min(1, Math.max(0, 0.66 + c.lit * 0.95));
     // The cuts: level lines of the land's height, as many as the slope leaves room for (doubling as it opens out).
     const slope = Math.max(1e-7, across(c.i, P.pre));
-    const kf = -Math.log2(slope * 5.2);
+    const kf = -Math.log2(slope * (5.2 + 2.6 * smooth(3e-4, 3e-3, c.fp)));
     const k = Math.floor(kf);
     const cutAt = (n: number): number => Math.abs(((c.pre * 2 ** n + 0.5) % 1) - 0.5) * 2;
     const fine = smooth(0.35, 0.95, kf - k);
@@ -453,11 +466,11 @@ const overShape = (q: Float64Array, fp: number): number => {
   const h = heightOn(face, a, b, fp);
   setPre(h);
   if (h <= 0) return 0;
-  return h + grown(face, a, b, fp, 2.4, [7.5, 9, 10.5, 12, 13.5], 3) * 0.8;
+  return h + grown(face, a, b, fp, 2.4, [4.5, 6, 7.5, 9, 10.5, 12, 13.5], 3) * 0.8;
 };
 const overgrown: Look = {
   name: 'OVERGROWN',
-  law: 'WATER: where it gathers the cover stands thick and tall, on dry and steep ground it thins to single stones',
+  law: 'WATER: cover stands thick in the hollows where it gathers, thins on the rises, and dry ground has only stones',
   tall: 1.3,
   shape: overShape,
   low: 0.5,
@@ -472,13 +485,16 @@ const overgrown: Look = {
       // Each heap has its own ink out of four, a lit top, a side in shade; the biggest wear a second, smaller mottle.
       const mine = id < 0.5 ? 1.7 : id < 0.8 ? 2.3 : 1.1;
       const v = mine + (c.lit > 0.2 ? 1.15 : c.lit < -0.1 ? -0.9 : 0.1);
-      let ink = GREEN.has(own(kind)) ? tone(kind, v) : COLD.has(own(kind)) ? mix(tone(BIOME.ROCK, v), tone(kind, v), 0.5) : rockOf(kind, v + 0.4);
+      let ink = GREEN.has(own(kind)) ? tone(kind, v) : COLD.has(own(kind)) ? mix(tone(BIOME.ROCK, v), tone(kind, v), 0.5) : mix(rockOf(kind, v), tone(kind, v), 0.5);
       if (id > 0.8 && GREEN.has(own(kind))) ink = mix(ink, tone(BIOME.SAVANNA, v + 0.6), 0.5);
       return c.dark > 0 ? cool(ink, 0.6) : ink;
     }
     // Between them: the bare ground, paler the drier.
     const low = shoreOf(c, 9);
-    const ink = mix(tone(kind, c.lit > 0.25 ? 3.4 : c.lit < -0.25 ? 1.6 : 2.7), tone(BIOME.SAND, 2.8), low > 0.1 ? 0.5 : 0.18 + 0.16 * patches(c, 0.4));
+    // (Darker where it lies low and damp, stony where it is steep: bare ground tells the same story as the cover.)
+    const damp = c.riseWide < -0.012 ? 0.7 : c.riseWide < -0.004 ? 0.35 : 0;
+    let ink = mix(tone(kind, (c.lit > 0.25 ? 3.4 : c.lit < -0.25 ? 1.6 : 2.7) - damp), tone(BIOME.SAND, 2.8), low > 0.1 ? 0.5 : 0.18 + 0.16 * patches(c, 0.4));
+    if (c.steep * RELIEF_K(c) > 0.34 && !GREEN.has(own(kind))) ink = mix(ink, rockOf(kind, c.lit > 0 ? 2.6 : 1.2), 0.5);
     return c.dark > 0 ? cool(ink, 0.62) : ink;
   },
 };
@@ -527,10 +543,11 @@ const dots: Look = {
     const v = c.lit > 0.24 ? 3.5 : c.lit > -0.14 ? 2.4 : 1.1;
     const base = tone(c.kind, v);
     const step = Math.floor(thick * 4.99) / 5;
-    let ink = dotAt(c, 3.6, step) ? tone(c.kind, v - 1.3) : base;
+    const far = 1 + 0.35 * smooth(5e-4, 3e-3, c.fp);
+    let ink = dotAt(c, 3.6 * far, step) ? tone(c.kind, v - 1.3) : base;
     // The turn from light to shade is dots too, in a narrow band.
     const turn = c.lit < 0.04 && c.lit > -0.14 ? (0.04 - c.lit) * 3.4 : c.lit > 0.06 && c.lit < 0.24 ? (c.lit - 0.06) * 2.6 : 0;
-    if (turn > 0 && dotAt(c, 3.6, turn)) ink = tone(c.kind, v + (c.lit > 0.05 ? 1.1 : -1.3));
+    if (turn > 0 && dotAt(c, 3.6 * far, turn)) ink = tone(c.kind, v + (c.lit > 0.05 ? 1.1 : -1.3));
     if (c.dark > 0) ink = dotAt(c, 3.6, 0.3) ? tone(c.kind, 1.9) : cool(tone(c.kind, 1), 0.45);
     return ink;
   },
@@ -754,4 +771,74 @@ const windswept: Look = {
   },
 };
 
-export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept];
+/* ------------------------------------------------------------------ 13. THE CROSS */
+
+/** TITAN's shape, the beds of STRATA in its faces, the light of LONG SHADOWS; its cover in the hollows, its dots only where one ground turns to another. */
+const crossShape = (q: Float64Array, fp: number): number => {
+  faceOf(q[0], q[1], q[2]);
+  const [face, a, b] = FA;
+  const h = heightOn(face, a, b, fp);
+  if (h <= 0.002) {
+    setPre(h / TIER);
+    return h > 0 ? h : 0;
+  }
+  const p = planed(face, a, b, fp, 13, 9);
+  const f = (h + (p - h) * smooth(0.02, 0.1, h)) / TIER;
+  const sheer = 0.055 + 0.4 * smooth(0.6, 0.76, noiseAt(q, 17, 4.4));
+  setPre(f);
+  const step = h + (tier(f, sheer) * TIER - h) * smooth(0.015, 0.09, h);
+  return Math.max(0, step + grown(face, a, b, fp, 0.72, [8, 9.5, 11, 12.5], 1));
+};
+const cross: Look = {
+  name: 'THE CROSS',
+  law: 'TITAN\'s flat tops and sheer faces, STRATA\'s beds in every cut, under the low sun of LONG SHADOWS',
+  tall: 1.2,
+  low: 0.32,
+  long: 1.7,
+  haze: 1.1,
+  shape: crossShape,
+  ink: (c) => {
+    const gold = pixel(255, 214, 142);
+    const dusk = pixel(52, 42, 104);
+    const inShade = (ink: number): number => mix(shade(ink, 0.66), dusk, 0.3);
+    if (c.water) {
+      const w = water({ ...c, dark: 0 });
+      if (c.dark > 0) return inShade(w);
+      return streaks(c, abreast, 2.6, 8) > 0.87 ? mix(w, gold, 0.5) : w;
+    }
+    crossShape(c.q, c.fp);
+    const clump = CLUMP.up;
+    const id = CLUMP.id;
+    const f = c.pre - Math.floor(c.pre);
+    const wide = Math.max(1e-6, across(c.i, P.pre));
+    const cliff = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall > 0.3 && clump <= 0;
+    let ink: number;
+    if (clump > 0) {
+      const v = 1.05 + (id > 0.6 ? 0.5 : 0) + (c.lit > 0.12 ? 1.1 : c.lit < -0.15 ? -0.65 : 0.15);
+      ink = GREEN.has(own(c.kind)) ? tone(c.kind, v) : mix(rockOf(c.kind, v + 0.3), tone(c.kind, v), 0.4);
+      if (c.lit > 0.12) ink = mix(ink, gold, 0.24);
+    } else if (cliff) {
+      // The beds, where the face cuts them: four to a tier, the same ones round every hill.
+      const n = Math.floor(bedAt(c.q, c.met) * 1.25);
+      const kindOf = hash(((n % BEDS) + BEDS) % BEDS, 3, S.w.seed & 255);
+      const v = c.lit > 0.35 ? 3.2 : c.lit > 0.05 ? 2.4 : c.lit > -0.3 ? 1.5 : 0.9;
+      const rock = rockOf(c.kind, v);
+      ink = c.fp > 7e-4 ? rock : kindOf < 0.3 ? mix(rock, tone(BIOME.RUST, v), 0.42) : kindOf < 0.55 ? mix(rock, white, 0.24) : kindOf < 0.78 ? shade(rock, 0.76) : rock;
+      if (c.lit > 0.35) ink = mix(ink, gold, 0.3);
+    } else {
+      // Two grounds to a flat, and the line between them dots, not an edge.
+      const lie = noise2(c.q, 26, 3.3) * 0.6 + (c.fp < 0.0006 ? noise2(c.q, 190, 8.1) : 0.5) * 0.4;
+      const share = lie > 0.6 ? 1 : lie > 0.53 ? (lie - 0.53) * 9 : 0;
+      const second = share >= 1 || (share > 0 && dotAt(c, 3.4, share));
+      const v = 2.35 + (Math.floor(c.pre + 0.5) % 2) * 0.28 + (second ? 0.5 : 0) + (c.lit > 0.3 ? 0.4 : c.lit < -0.3 ? -0.7 : 0);
+      ink = mix(tone(c.kind, v), gold, c.lit > 0.3 ? 0.26 : 0.08);
+      if (c.h > 0.05 && f > 0.555 && (f - 0.555) / wide < 1.6) ink = mix(tone(c.kind, 4), gold, 0.55);
+      else if (c.h > 0.05 && f < 0.445 && (0.445 - f) / wide < 1.6) ink = inShade(ink);
+      const near = shoreOf(c, 6);
+      if (near > 0.12) ink = mix(tone(BIOME.SAND, 3), ink, near > 0.3 ? 0.1 : 0.45);
+    }
+    return c.dark > 0 ? inShade(ink) : ink;
+  },
+};
+
+export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross];
