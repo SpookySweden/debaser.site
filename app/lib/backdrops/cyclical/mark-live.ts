@@ -2,6 +2,7 @@ import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { fallOf, glareCross, glareOf, newGlareCells, sunTiers } from '../starfieldplus/beacons';
 import { drawnBy, drawnLast, farPick, scratch } from '../starfieldplus/draw-lists';
+import { deckEase } from '../starfieldplus/giants';
 import { bareSpot, planetMost, visitDistance, ZOOM_SYSTEM } from '../starfieldplus/framing';
 import { bendPoint, grand, grandRadius, spot } from '../starfieldplus/grand';
 import { CLICK, notInFront } from '../starfieldplus/hands-picks';
@@ -10,8 +11,10 @@ import { BAYER } from '../starfieldplus/draw-marks';
 import { gone } from '../starfieldplus/loose';
 import { bodyUnder, galaxyCameraOf, goTo, inFrameOf, outOf, planetPlace, rushMode, setGalaxyCamera, syncRuler, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+import { num } from '../starfieldplus/state';
 import { clampPitch, poseOf, starsOf, sunIn } from '../starfieldplus/whereabouts';
 import { fatedFollowing } from './fated-hookup';
+import { type EditLive, pickAt } from './edit-live';
 import { edged } from './map-marks';
 import { FACE, LETTER, wordWidth } from './map-words';
 import { leftAt, markOf, MARKGO, planLeg, rollT, stepT, type Leg } from './mark-go';
@@ -57,6 +60,12 @@ export const MARK_LIVE = {
   hole: 6,
   /** How much of what is still to roll is gone in one frame, at the most. */
   ease: 0.2,
+  /** The view stands still while a star is marked and nothing is rolled (off: it turns slowly by itself, as ever, and the star drifts off the screen). */
+  hold: true,
+  /** The click that marks opens no big card; a second one on the marked star does (off: the first does). */
+  quiet: true,
+  /** Up to this zoom of his system its worlds keep their clicks: the corner says SYSTEM (`SYSTEM_TO`, `dive.ts`). */
+  worlds: 8,
   /** Over so many rolls the way joins a view that has moved on meanwhile (a world's). */
   join: 2,
 };
@@ -111,10 +120,13 @@ type Live = {
   left: Visit | null;
   /** The star's colour at its brightest since it was marked. */
   ink: number;
+  /** The visit held still, and with none the drift: where it is set back to before each step, and where the step left it. */
+  held: Visit | null;
+  drift: { along: number; gaze: number; to: number; look: number } | null;
 };
 
 /** What of OMEGA's state is read here (its own type is `dive.ts`'s, which imports this). */
-type Omega = { rung: string; galaxy: StarState | null; go?: unknown; held?: unknown; edit?: { hold?: unknown } | null; drift?: { alone: number } };
+type Omega = { rung: string; galaxy: StarState | null; go?: unknown; held?: unknown; edit?: EditLive | null; drift?: { alone: number } };
 
 const LIVE = new WeakMap<object, Live>();
 /** The system marked in this sky (-1: none), the rolls made toward it and the whole way in rolls: for the checks. */
@@ -410,12 +422,67 @@ function stepGo(galaxy: StarState, go: Go, star: number): number {
   return least === go.t ? go.t + (want - go.t) / 512 : least;
 }
 
+/** A world's visit held still: what kept its day side in view, the way it is held at, and where the last step left it. */
+const WORLDS = new WeakMap<Visit, { aside: Visit['aside']; eye: Visit['eye']; day: boolean; yaw: number; out: number }>();
+/**
+ * THE VIEW STANDS STILL while a star is marked (the coordinator, 2026-12-23): before the step, so that the step turns nothing by itself. A drag, the arrows
+ * and a flight move it as ever, and it is held from where they leave it. A sun's visit: `still`. A world's: its day side is not kept meanwhile, and the
+ * slow turn any other visit has is taken off first. The drift: set back to where it was.
+ */
+function hold(live: Live, values: Values, env: EngineEnv): void {
+  const { galaxy } = live;
+  const { visit } = galaxy;
+  if (live.held !== visit) {
+    if (live.go?.home !== live.held) free(live.held);
+    live.held = null;
+  }
+  if (!MARK_LIVE.hold || env.still === true) return;
+  if (visit === null) {
+    const d = live.drift;
+    if (d === null || d.to !== galaxy.along || d.look !== galaxy.gaze) live.drift = { along: galaxy.along, gaze: galaxy.gaze, to: NaN, look: NaN };
+    else Object.assign(galaxy, { along: d.along, gaze: d.gaze });
+    return;
+  }
+  live.drift = null;
+  if (visit.arrive < 1 || (visit.terrain ?? null) !== null || galaxy.storms.ride !== null) return;
+  live.held = visit;
+  if (visit.planet < 0) return still(visit);
+  let was = WORLDS.get(visit);
+  if (was === undefined) {
+    was = { aside: visit.aside, eye: visit.eye, day: visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch, yaw: visit.yaw, out: visit.yaw };
+    WORLDS.set(visit, was);
+    delete visit.aside;
+    delete visit.eye;
+  }
+  // (Turned by a hand: held from there, and its day side is his no more, as after any drag.)
+  if (visit.yaw !== was.out) [was.yaw, was.day] = [visit.yaw, false];
+  // (Under a hand nothing turns by itself.)
+  const own = env.pointer?.down === true && galaxy.sb.grab === null ? 0 : ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
+  visit.yaw = was.yaw - own;
+}
+/** After it: where the step left what is held. */
+function heldTo(live: Live): void {
+  const { galaxy, drift, held } = live;
+  if (drift !== null) [drift.to, drift.look] = [galaxy.along, galaxy.gaze];
+  const was = held === null ? undefined : WORLDS.get(held);
+  if (held !== null && was !== undefined) was.out = held.yaw;
+}
+
 /** A visit held still: its own slow turn stopped (`keepDay` turns nothing at a sun), as long as the leg has the camera. */
 function still(visit: Visit | null): void {
   if (visit !== null && visit.planet < 0) Object.assign(visit, { aside: 0, heading: visit.yaw, lean: visit.pitch });
 }
 function free(visit: Visit | null): void {
-  if (visit === null || visit.planet >= 0) return;
+  if (visit === null) return;
+  if (visit.planet >= 0) {
+    const was = WORLDS.get(visit);
+    if (was === undefined) return;
+    WORLDS.delete(visit);
+    // (Its day side kept again, from the view as it stands.)
+    Object.assign(visit, { aside: was.aside, eye: was.eye });
+    if (was.day) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
+    return;
+  }
   delete visit.aside;
   delete visit.heading;
   delete visit.lean;
@@ -494,6 +561,8 @@ function endGo(live: Live, values: Values): void {
 /** The mark let go. The view stays where it is. */
 function letGo(live: Live, values: Values): void {
   endGo(live, values);
+  free(live.held);
+  live.held = live.drift = null;
   live.star = -1;
 }
 
@@ -577,6 +646,7 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
       free(live.go.home);
       free(live.go.there);
     }
+    free(live.held);
     LIVE.delete(state);
     live = undefined;
   }
@@ -584,37 +654,84 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
   if (!taken && pending !== null) {
     const hand = env.pointer;
     if (hand === null || !hand.down) {
-      if (pending.moved < CLICK && click(state, galaxy, live, pending.x, pending.y, values)) galaxy.pending = null;
+      const pressed = PRESSED.get(state);
+      PRESSED.delete(state);
+      if (pending.moved < CLICK && click(state, galaxy, live, pending.x, pending.y, values, pressed)) galaxy.pending = null;
       live = LIVE.get(state);
     } else if (live !== undefined && live.go !== null && !live.go.arrived && Math.hypot(hand.x - pending.x, hand.y - pending.y) >= CLICK) endGo(live, values);
   }
   if (live === undefined) return;
   if (live.star >= 0 && state.drift !== undefined) state.drift.alone = 0;
   const { go } = live;
-  if (go === null || go.arrived) return;
+  if (go === null) {
+    if (live.star >= 0) hold(live, values, env);
+    return;
+  }
+  if (go.arrived) return;
   galaxy.visit = go.far ? go.there : go.home;
   if (!go.far && go.home !== null && go.pose !== null) Object.assign(go.home.from, go.pose);
   live.left = galaxy.visit;
+  // (A world he left goes on round its sun, and the view of it with it; but it turns no more than it did.)
+  if (!go.far && go.home !== null && go.home.planet >= 0) hold(live, values, env);
+}
+
+type Hit = readonly [number, number];
+/** What was under the last press, and where that was. */
+const PRESSED = new WeakMap<object, { x: number; y: number; hit: Hit | null }>();
+
+/**
+ * Whether a click on it is the mark's: any body of another system marks its star (a world drawn beside its sun out there is a cell or two of it, and
+ * nothing is flown to). The system he is in keeps its clicks; out in the galaxy he is in none, whichever sun is followed.
+ */
+function marks({ visit }: StarState, [k, planet]: Hit): boolean {
+  if (visit === null || visit.spot !== undefined || visit.heart !== undefined || k !== visit.system) return true;
+  return visit.planet < 0 && Math.min(visit.zoom, visit.shown) > (planet >= 0 ? MARK_LIVE.worlds : ZOOM_SYSTEM);
+}
+
+/**
+ * A press, as it is made: what is under it is what the click will be about. (Asked again when it was let go, a star could have slid from under the hand:
+ * the EDIT card opened on the press, the bare desk was another, and the view moves to its middle. Out at GALAXY a click on nothing leaves the visit, so it flew off.)
+ * True: it will mark a star, and opens no card (one open of another body is put away).
+ */
+export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
+  PRESSED.delete(state);
+  if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
+  const hit = bodyUnder(galaxy, x, y);
+  PRESSED.set(state, { x, y, hit });
+  if (!MARK_LIVE.quiet || hit === null || !marks(galaxy, hit)) return false;
+  // (Somebody else has the camera: the click is not the mark's, and the card is as ever. An edited body's hold is let go by the next card, as ever.)
+  if (state.go !== undefined || (state.held ?? null) !== null || (state.edit?.hold ?? null) !== null || galaxy.rushing || rushMode(values)) return false;
+  const live = LIVE.get(state);
+  if (live !== undefined && live.galaxy === galaxy && live.star === hit[0] && live.go?.arrived !== true) return false;
+  // (A body let loose, a comet, over the star: its own card.)
+  const picked = pickAt(galaxy, x, y);
+  if (picked !== null && 'free' in picked && picked.free.part?.k !== hit[0]) return false;
+  state.edit = null;
+  return true;
 }
 
 /** A press let go where it was made. True: it marked, or let go of the mark, and the sky is not to act on it. */
-function click(state: object, galaxy: StarState, live: Live | undefined, x: number, y: number, values: Values): boolean {
+function click(state: object, galaxy: StarState, live: Live | undefined, x: number, y: number, values: Values, pressed?: { x: number; y: number; hit: Hit | null }): boolean {
   const { visit } = galaxy;
-  const hit = bodyUnder(galaxy, x, y);
+  const now = bodyUnder(galaxy, x, y);
+  const hit = (pressed !== undefined && pressed.x === x && pressed.y === y ? pressed.hit : null) ?? now;
   if (hit === null) {
     if (live === undefined || live.star < 0 || live.go?.arrived === true) return false;
     letGo(live, values);
     return true;
   }
   const [k, planet] = hit;
-  // The system he is in keeps its clicks; out in the galaxy he is in none, whichever sun is followed.
-  const inside = visit !== null && visit.spot === undefined && visit.heart === undefined && k === visit.system && (visit.planet >= 0 || Math.min(visit.zoom, visit.shown) <= ZOOM_SYSTEM);
-  if (planet >= 0 || inside) return false;
+  if (!marks(galaxy, hit)) {
+    // (One of his own system's, and another system's star has slid under the hand since: it is still the one pressed.)
+    if (visit === null || now === null || now[0] === k) return false;
+    if (planet !== visit.planet) goTo(galaxy, k, values, planet);
+    return true;
+  }
   if (live !== undefined && live.star === k && live.go?.arrived !== true) return true;
   if (live !== undefined) letGo(live, values);
-  const now = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0 };
-  Object.assign(now, { star: k, back: false, ink: 0 });
-  LIVE.set(state, now);
+  const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, held: null, drift: null };
+  Object.assign(mark, { star: k, back: false, ink: 0 });
+  LIVE.set(state, mark);
   return true;
 }
 
@@ -622,6 +739,7 @@ function click(state: object, galaxy: StarState, live: Live | undefined, x: numb
 export function markAfter(state: Omega & object, galaxy: StarState, values: Values, env: EngineEnv): void {
   const live = LIVE.get(state);
   if (live === undefined || !MARK_LIVE.on || live.galaxy !== galaxy || state.rung !== 'galaxy') return;
+  heldTo(live);
   const { go } = live;
   if (go === null) {
     // (Off to something else from a view turned aside: the turn is given back on the way, or it would stand beside the middle there too.)

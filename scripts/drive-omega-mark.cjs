@@ -18,12 +18,41 @@ if (base < 0) {
 }
 const BASE = process.argv[base + 1];
 setTimeout(() => {
-  console.error('drive-omega-mark: stopped at its 6-minute limit');
+  console.error('drive-omega-mark: stopped at its 9-minute limit');
   process.exit(3);
-}, 6 * 60_000).unref();
+}, 9 * 60_000).unref();
 /** The same moment of the same universe each run: cycle 2552, four tenths in. */
 const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.4) * 600_000;
 
+
+/** Stars clicked one after another, spread over the sky, by a plain hand (moved there, pressed, let go): each marked, none flown to; let go again by ESC. */
+const PICKS = { asked: 0, right: 0 };
+async function picks(page, seen, [WIDE, TALL], name, wrong) {
+  const tried = new Set();
+  for (let n = 0; n < 10; n += 1) {
+    // (Every third pick from farther out, so they are made from a system, between the suns and out in the galaxy.)
+    if (n > 0 && n % 3 === 0) { for (let r = 0; r < 4; r += 1) { await page.mouse.wheel(0, 100); await sleep(450); } await sleep(900); }
+    const now = await seen();
+    const able = (now.suns ?? []).filter(([k, x, y]) => k !== now.visit && !tried.has(k) && x * now.cell > 60 && x * now.cell < WIDE * 0.62 && y * now.cell > 100 && y * now.cell < TALL - 190);
+    if (able.length === 0) continue;
+    const [k, x, y] = able[(n * 7) % able.length];
+    tried.add(k);
+    await page.mouse.move((x + 0.5) * now.cell, (y + 0.5) * now.cell);
+    await page.mouse.down();
+    await sleep(60 + (n % 3) * 90);
+    await page.mouse.up();
+    await sleep(500);
+    const then = await seen();
+    PICKS.asked += 1;
+    const where = `${name}: star ${k} from ${now.visit}, ${now.title.split(' · ').pop()}, pressed at ${((x + 0.5)).toFixed(1)},${(y + 0.5).toFixed(1)}`;
+    // (Suns of one spot stand over one another: the click marks the one it was told of at the press.)
+    if (then.visit !== now.visit) wrong.push(`${where}: the click flew off, to ${then.visit} (${JSON.stringify(then.clicked)})`);
+    else if (then.mark.star < 0 || then.mark.star !== then.clicked?.star) wrong.push(`${where}: marked ${then.mark.star} (${JSON.stringify(then.clicked)})`);
+    else PICKS.right += 1;
+    for (let r = 0; r < 3 && (await seen()).mark.star >= 0; r += 1) { await page.keyboard.press('Escape'); await sleep(350); }
+    if ((await seen()).visit !== now.visit) return;
+  }
+}
 
 async function journey(browser, [WIDE, TALL], how, wrong) {
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
@@ -53,7 +82,7 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
     const page1 = await page.evaluate(() => ({ told: window.__debaserMarkSeen, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent }));
     let told = page1.told;
     for (const worker of page.workers()) told = (await worker.evaluate(() => (globalThis.__debaserMarkSeen?.mark === undefined ? null : globalThis.__debaserMarkSeen)).catch(() => null)) ?? told;
-    return { mark: told.mark, visit: told.visit, suns: told.suns, cell: page1.cell, title: page1.title };
+    return { mark: told.mark, visit: told.visit, suns: told.suns, clicked: told.clicked, cell: page1.cell, title: page1.title };
   };
   const roll = async (way) => { if (how === 'the keys') await page.keyboard.press(way < 0 ? '+' : '-'); else await page.mouse.wheel(0, way * 100); };
   /** Rolled until `done` says so. */
@@ -92,6 +121,7 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
     await sleep(900);
   }
   if (found === null) { wrong.push(`${name}: no star to mark was found`); await context.close(); return; }
+  await picks(page, seen, [WIDE, TALL], name, wrong);
   const from = await seen();
   // (The view turns slowly by itself, so the star is followed as a hand follows it: read twice, and pressed where it will be. The steadiest of those aside.)
   const at0 = Date.now();
@@ -147,8 +177,12 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
 async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const wrong = [];
-  for (const [size, how] of [[[1920, 1080], 'the wheel'], [[1920, 1080], 'the keys'], [[1280, 720], 'the wheel']]) await journey(browser, size, how, wrong);
+  // (`--only 0`: the first of the three alone.)
+  const only = process.argv.indexOf('--only');
+  for (const [size, how] of [[[1920, 1080], 'the wheel'], [[1920, 1080], 'the keys'], [[1280, 720], 'the wheel']].filter((_, n) => only < 0 || n === Number(process.argv[only + 1]))) await journey(browser, size, how, wrong);
   for (const each of wrong) console.log(`WRONG ${each}`);
+  console.log(`${PICKS.right} of ${PICKS.asked} picks marked`);
+  if (only < 0 && PICKS.asked < 20) wrong.push(`only ${PICKS.asked} picks were made`);
   console.log(wrong.length === 0 ? 'every claim holds' : `${wrong.length} claims broken`);
   await browser.close();
   process.exit(wrong.length === 0 ? 0 : 1);

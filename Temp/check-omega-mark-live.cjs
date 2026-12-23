@@ -115,16 +115,15 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0 };
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0 };
 const bad = (what, first) => {
   const f = problems.get(what) ?? { n: 0, first };
   f.n += 1;
   problems.set(what, f);
 };
 
-const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0 } = {}) => {
+const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
   // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
-  const hour = kind === 'spiral' ? 0.35 : 0.55;
   let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
   let seed = 5;
   S.CYCLICAL_CLOCK.now = () => t;
@@ -150,7 +149,7 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0 } = {})
   for (let i = 0; i < matter.n && dot < 0; i += 5) {
     const p = S.dotAt(cosmos, i, env);
     if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
-    if (kind !== 'spiral' && FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.25) continue;
+    if ((kind !== 'spiral' || skip > 0) && FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.25) continue;
     if (G.specOfDot(cosmos.cycle, matter, i, G.galaxySeed(cosmos.u, cosmos.n, matter, i)).kind === kind && (skip -= 1) < 0) dot = i;
   }
   for (let n = 0; n < 900 && state.rung !== 'galaxy'; n += 1) {
@@ -726,6 +725,83 @@ part('mark', () => {
       for (let x = 1; x < ML.MARK_LIVE.corner - 1; x += 1) for (const j of [i + x, i - x]) if (go.pixels[j] !== under[j] && x > most) bad('9. a cross longer than it has', `${kind}: ${x} cells, it has ${most}`);
     }
   }
+});
+
+/* ---- 10: every star a hand can point at, from everywhere */
+/** The four galaxies the claims stand in: a spiral, another one that lives long, a giant (the round ones), a dwarf. */
+const FOUR = { spiral: ['spiral'], 'another spiral': ['spiral', { skip: 1 }], giant: ['giant', { hour: 0.45 }], dwarf: ['dwarf'] };
+const four = () => Object.entries(FOUR).filter(([name]) => process.env.OMEGA_MARK_KIND === undefined || process.env.OMEGA_MARK_KIND.split(',').includes(name));
+/** The big card as the page lays it on the desk (`OmegaInspect.tsx`): the bare desk is what it leaves, and the view goes to its middle. */
+const desk = (go) => { go.env.solids = go.state.edit ? go.card : go.bare; };
+const withDesk = (go) => Object.assign(go, { bare: [], card: [{ x0: go.w * 0.7, y0: go.h * 0.1, x1: go.w - 4, y1: go.h * 0.9 }] });
+part('walk', () => {
+  const wrong = [];
+  const sizes = [[480, 270], [200, 150]].filter(([w]) => process.env.OMEGA_MARK_WIDE === undefined || Number(process.env.OMEGA_MARK_WIDE) === w);
+  const at = {};
+  const LY = 9.4607e15;
+  for (const [kind, [of, how]] of four()) for (const [w, h] of sizes) {
+    const go = withDesk(to(journey(of, { ...how, w, h }), 'a system'));
+    const { galaxy } = go.state;
+    const values = O.galaxyValues(go.state, go.v);
+    const own = galaxy.systems.map((_, k) => k).filter((k) => galaxy.sb.how[k] === 0);
+    const froms = Array.from({ length: 12 }, (_, n) => own[Math.floor((n * own.length) / 12)]);
+    for (const from of froms) {
+      const stand = (zoom) => {
+        go.state.edit = null;
+        desk(go);
+        // (ESC with nothing marked goes out to the web.)
+        if (go.mark().star >= 0) go.act('wide');
+        ST.goTo(galaxy, from, values, -1, true);
+        const far = Math.min(zoom, ST.zoomMost(galaxy, galaxy.visit, values) * 0.9);
+        Object.assign(galaxy.visit, { arrive: 1, zoom: far, shown: far, swing: 0 });
+        go.step(12);
+        go.draw();
+        if (go.state.rung !== 'galaxy') throw new Error('out of the galaxy');
+      };
+      stand(1);
+      const wide = ruler(go) * LY;
+      // (By the corner's own bands, `RULER_BANDS`: a system, just out of it, between the suns, the galaxy.)
+      for (const [name, zoom] of [['SYSTEM', 1], ['just out of a system', 14], ['BETWEEN SUNS', 1e17 / wide], ['GALAXY', 2.5e19 / wide]]) {
+        stand(zoom);
+        if (galaxy.visit === null || galaxy.visit.system !== from) continue;
+        const spots = new Map();
+        const add = (k, x, y) => { if (k >= 0 && !spots.has(k)) spots.set(k, [x, y]); };
+        for (let n = 0; n < DL.drawnLast.is; n += 1) if (DL.scratch.kind[n] <= 1) add(DL.scratch.system[n], DL.scratch.sx[n], DL.scratch.sy[n]);
+        for (let n = 0; n < DL.farPick.n; n += 1) add(DL.farPick.k[n], DL.farPick.sx[n], DL.farPick.sy[n]);
+        // (OMEGA_MARK_WALK=all: every one of them, some minutes a galaxy; else some of them from each place, others from the next.)
+        const each = process.env.OMEGA_MARK_WALK === 'all' ? 1 : Math.ceil(spots.size / 12);
+        let turn = 0;
+        for (const [k, [px, py]] of [...spots].filter((_, n) => (n + from) % each === 0)) {
+          // (A hand is a cell or two off: each star by a spot of its own round it.)
+          const [dx, dy] = [[0, 0], [1.5, 0], [0, -1.5], [-2, 1], [1, 2]][(turn += 1) % 5];
+          const [x, y] = [px + dx, py + dy];
+          if (x < 1 || y < 1 || x > w - 1 || y > h - 1) continue;
+          const hit = ST.bodyUnder(galaxy, x, y);
+          if (hit === null || hit[0] === from) continue;
+          const said = engine.probe(go.state, x, y, go.v, go.env);
+          const { visit } = galaxy;
+          told.walked += 1;
+          (at[name] ??= [0, 0])[1] += 1;
+          // A tenth of a second under the finger, a picture each frame or so, the page's card laid when there is one.
+          go.press(x, y);
+          for (let n = 0; n < 3; n += 1) { desk(go); go.step(2); }
+          go.draw();
+          go.lift();
+          go.step();
+          const m = go.mark().star;
+          const flew = galaxy.visit !== visit;
+          if (m !== hit[0] || flew) {
+            at[name][0] += 1;
+            wrong.push(`${kind}, ${w} by ${h}: from ${from} at ${name}, on ${hit} (${said}), marked ${m}${flew ? `, flew to ${galaxy.visit === null ? 'the open sky' : `${galaxy.visit.system}/${galaxy.visit.planet}`}` : ''}`);
+          } else if (go.state.edit) bad('11. the click that marks opened the big card', `${kind}, ${name}`);
+          if (flew || go.state.edit) stand(zoom);
+          else { go.act('wide'); go.step(); go.draw(); }
+        }
+      }
+    }
+  }
+  if (process.env.OMEGA_MARK_TIMES) { for (const line of wrong.slice(0, 12)) console.log(line); console.log(`${wrong.length} of ${told.walked} wrong: ${JSON.stringify(at)}; flew ${wrong.filter((l) => /, flew/.test(l)).length}`); }
+  for (const line of wrong) bad(/, flew to/.test(line) ? '10. a click on a star flew' : '10. the click marked another star than the hover names', line);
 });
 
 for (const line of lengths) console.log(line);

@@ -54,7 +54,7 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
-import { drawMark, markAct, markAfter, markBefore } from './mark-live';
+import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
@@ -2435,12 +2435,13 @@ export const omegaEngine: Engine<OmegaState> = {
     state.parked = null;
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
     else if (state.rung === 'galaxy' && state.galaxy !== null) {
-      // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
-      if (fatedPressAt(state.galaxy, x, y)) return;
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       // (Not a plain press on a storm's ring: that is a click to ride it, `storms.ts`.)
       const toStorm = move !== true && (values.press ?? 'look') === 'look' && !state.galaxy.visit?.terrain && stormRingAt(state.galaxy.storms, x, y);
-      if (!toStorm) state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
+      const toMark = !toStorm && markPress(state, state.galaxy, x, y, values, move === true); // MARK AND GO: a press that will mark a star: no card, nor a sinking moon beside it taken
+      // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
+      if (!toMark && fatedPressAt(state.galaxy, x, y)) return;
+      if (!toStorm && !toMark) state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
       // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would, and the camera stays on it ("Stay
       // on the comet": a flight to a mark ends there); any other press ends that.
