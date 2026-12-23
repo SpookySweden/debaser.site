@@ -580,16 +580,18 @@ function pictured(L, scene) {
       const cells = px.reduce((n, c) => n + (c === ink ? 1 : 0), 0);
       claim(14, `WEIGHT has a mark where a far sun can be clicked (${marked} of ${suns.length}, ${cells} cells of that ink)`, suns.length > 20 && marked > suns.length * 0.7 && cells <= suns.length);
     }
-    // The rings of a hand that pulls (POWERS) are where NATURAL has them.
+    // The rings of a hand that pulls (POWERS) are where NATURAL has them. (Over a light brighter than they are, a sun's disc, NATURAL lays none: `on-page.ts`, never darker.)
     {
       const g = p.sky();
       const SIMS = L.of('starfieldplus/sim.ts');
       SIMS.goTo(g, 1, p.gv(), -1);
       p.skip(700);
       const { x, y, z } = g.systems[g.visit.system];
-      const cellsOf = (layer) => { g.sb.well = null; g.sb.touched = true; for (let k = 0; k < 10; k += 1) draw(layer); const bare = Uint32Array.from(p.pixels); g.sb.well = { x, y, z }; draw(layer); g.sb.well = null; const at = []; for (let i = 0; i < bare.length; i += 1) if (bare[i] !== p.pixels[i]) at.push(i); return at; };
-      const [seen, weighed] = ['natural', 'weight'].map(cellsOf);
-      claim(14, `the pulling hand's rings are in WEIGHT where NATURAL has them (${weighed.length} cells, all of them among NATURAL's ${seen.length})`, seen.length > 0 && weighed.length > 0 && weighed.every((i) => seen.includes(i)));
+      const cellsOf = (layer) => { g.sb.well = null; g.sb.touched = true; for (let k = 0; k < 10; k += 1) draw(layer); const bare = Uint32Array.from(p.pixels); g.sb.well = { x, y, z }; draw(layer); g.sb.well = null; const at = []; for (let i = 0; i < bare.length; i += 1) if (bare[i] !== p.pixels[i]) at.push(i); return { at, bare, px: Uint32Array.from(p.pixels) }; };
+      const [natural, map] = ['natural', 'weight'].map(cellsOf);
+      const [seen, weighed] = [natural.at, map.at];
+      const outshone = weighed.filter((i) => !seen.includes(i) && [0, 8, 16].every((c) => ((natural.bare[i] >>> c) & 255) >= ((map.px[i] >>> c) & 255)));
+      claim(14, `the pulling hand's rings are in WEIGHT where NATURAL has them (${weighed.length} cells, all of them among NATURAL's ${seen.length} but ${outshone.length} on a brighter light)`, seen.length > 0 && weighed.length > outshone.length && weighed.every((i) => seen.includes(i) || outshone.includes(i)));
     }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
