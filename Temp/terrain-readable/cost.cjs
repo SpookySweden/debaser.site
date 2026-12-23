@@ -19,7 +19,8 @@ const SIDES = {
   coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
   noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
   // (PAPER FAST: paper's samples so far apart, from everywhere. A side whose name begins with `paper` has the paper finish on.)
-  paper5: [['paper.ts', '(high < RISES_FROM ? 5 : 6)', '(high < RISES_FROM ? 5 : 5)']],
+  paper5low: [['paper.ts', '(high < RISES_FROM ? 6 : 6)', '(high < RISES_FROM ? 5 : 6)']],
+  paper5: [['paper.ts', '(high < RISES_FROM ? 6 : 6)', '(high < RISES_FROM ? 5 : 5)']],
   none: [],
 };
 if (isMainThread) {

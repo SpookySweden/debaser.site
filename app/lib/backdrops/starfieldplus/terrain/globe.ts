@@ -1973,7 +1973,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // the next).
   const rayOn = rayLift > 0;
   const rayRows = GH;
-  const RC = Math.ceil((GW - 1) / RAYCAST_COLS) + 1;
+  // (PAPER LAND's samples stand six cells apart: a column to each, or a peak twenty cells wide has two; the heights read over ten cells, as they are with five.)
+  const COLS = SN > STRIDE_FAST + 1 ? 1 : RAYCAST_COLS;
+  const RC = Math.ceil((GW - 1) / COLS) + 1;
   RAY_LAST.on = rayOn;
   if (rayOn && begins) {
     if (rayUs.length < GW) rayUs = new Float64Array(GW);
@@ -1984,11 +1986,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (rayVs.length < rayRows) rayVs = new Float64Array(rayRows);
     const us = rayUs.subarray(0, RC);
     const vs = rayVs.subarray(0, rayRows);
-    for (let c = 0; c < RC; c += 1) us[c] = (x0 + c * RAYCAST_COLS * SN + 0.5 - cx) / r;
+    for (let c = 0; c < RC; c += 1) us[c] = (x0 + c * COLS * SN + 0.5 - cx) / r;
     for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
     const groundOf = (x: number, y: number, z: number, fp: number): number =>
       heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
-    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
+    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, COLS === RAYCAST_COLS ? RAYCAST_STEP / RAYCAST_COLS : 10 / SN, false, RAYCAST_WALK);
     RAY_CAM.set(CE);
     RAY_LAST.k = camK;
     RAY_LAST.cols = RC;
@@ -2005,9 +2007,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
     const skyOf = (c: number): number => (RG.top[c] === Infinity ? Infinity : RG.top[c] * r + cy - 0.5 - y0);
     for (let gi = 0; gi < GW; gi += 1) {
-      const c = (gi / RAYCAST_COLS) | 0;
+      const c = (gi / COLS) | 0;
       const a = skyOf(c);
-      const f = gi / RAYCAST_COLS - c;
+      const f = gi / COLS - c;
       const b = f > 0 ? skyOf(c + 1) : a;
       // (Between a column that meets ground and one that meets none: the one's line, as rayGround takes it.)
       raySky[gi] = a === Infinity ? b : b === Infinity ? a : a + (b - a) * f;
@@ -2015,8 +2017,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   }
   /** T5 RAYCAST: a sample's ray from the grid into RAY (as camRay would; a miss near a ridge takes the ridge's top). */
   const gridRay = (gi: number, gj: number, u: number, vv: number): boolean => {
-    const c = (gi / RAYCAST_COLS) | 0;
-    const f = gi / RAYCAST_COLS - c;
+    const c = (gi / COLS) | 0;
+    const f = gi / COLS - c;
     let i = gj * RC + c;
     let met = RG.hit[i] === 1;
     let mid = false;

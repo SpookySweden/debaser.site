@@ -40,7 +40,7 @@ export function paperRise(high: number): number {
 const RISES_FROM = 0.1;
 const RISES_FULL = 0.015;
 /** How far apart its samples stand on a big screen (cells; a whole share of 60: CURVE): its surface runs in a smooth curve between them. Where walls stand, nearer: the peaks along the skyline are small. */
-export const paperStride = (high: number): number => (high < RISES_FROM ? 5 : 6);
+export const paperStride = (high: number): number => (high < RISES_FROM ? 6 : 6);
 
 const STEPS = TILE - 1;
 /** How wide a sheet is on the screen where the land lies as it does about there (cells). */
