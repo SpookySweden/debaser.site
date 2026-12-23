@@ -1,16 +1,16 @@
 // ONE LAND AT EVERY HEIGHT (Luke, 2026-12-23: "when zooming in a lot of structure changes and pops in"). Coming down, every piece of one kind that is large enough to see (60 cells) is looked for in the picture
 // taken from half as high: its cells' own places on the land, and whether the same kind lies there, give or take a cell. A piece is LOST when under half of it is; KEPT is the share of all their cells. Walls apart:
 // a wall's cell is kept when a wall stands within four cells of its place (the wall is twice as tall by then); one hidden behind a hill counts as gone, so read those as "at most".
-//   node Temp/paper-steady/kept.cjs outdir kind:nth[,kind:nth...] [net]
+// (PAPER STEADY's kept.cjs, for THE NEW GROUND's net. ONE LAND's limits are a gate from piece C on; here it is counted.)
+//   node Temp/new-ground/kept.cjs outdir kind:nth[,kind:nth...]
 const { load, fly } = require('../terrain-readable/lib.cjs');
 const { whereIn, seenIn, OUT } = require('./meter.cjs');
 const fs = require('node:fs');
-const [out, worlds, name = 'net3'] = process.argv.slice(2);
-const net = require('./' + name + '.cjs');
+const [out, worlds] = process.argv.slice(2), name = 'net';
 const [W, H] = [480, 270], LEAST = 60;
-const L = load({ plants: net.plants });
-net.draw.PAPERS = L.PAPERS; globalThis.STEADY = net.draw;
-L.FIN.READ.on = true; L.PAPER.on = true;
+const L = load();
+L.FIN.READ.on = true; L.GROUND.on = true; L.G.NOTED.on = true;
+const places = () => { const P = new Float32Array(W * H * 3).fill(NaN), at = [0, 0, 0]; for (let i = 0; i < W * H; i += 1) if (L.NET.placeOf(i, at)) { P[i * 3] = at[0]; P[i * 3 + 1] = at[1]; P[i * 3 + 2] = at[2]; } return P; };
 const NAMES = Object.fromEntries(Object.entries(L.G_BIOME).map(([k, v]) => [v, k.toLowerCase()]));
 const say = (l) => (l === 100 ? 'water' : l === 200 ? 'wall' : NAMES[l] ?? 'kind ' + l);
 fs.mkdirSync(out, { recursive: true });
@@ -34,7 +34,7 @@ for (const world of worlds.split(',')) {
     const high = Math.hypot(f.probe.CE[0], f.probe.CE[1], f.probe.CE[2]) - 1;
     const last = keep[keep.length - 1];
     if (last && Math.log2(last.high / high) < 0.5) return;
-    keep.push({ high, px: f.px.slice(), lb: net.FRAME.labels.map((l) => (l < 100 && L.PAPERS.OPEN.WATER[l] === 1 ? 100 : l)), P: net.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H });
+    keep.push({ high, px: f.px.slice(), lb: L.NET.LAID.what.slice(0, W * H), P: places(), C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H });
   });
   for (let a = 0; a + 2 < keep.length; a += 1) {
     const A = keep[a], B = keep[a + 2], by = {};

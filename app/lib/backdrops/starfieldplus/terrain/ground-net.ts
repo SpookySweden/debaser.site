@@ -839,7 +839,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       let e = Math.ceil(lows[x]);
       if (e < 0) e = 0;
       const gap = r + 1 - lows[x], under = feet[x], first = r;
-      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.4 * gap ? own : 0;
+      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.3 * gap ? own : 0;
       if (tall > WALL_FROM && wall === 0) wall = inkFor(1, k, bed, shaded, sun);
       const c = tall >= WALL_WHOLE ? wall : tall <= WALL_FROM ? ink : C.blend(ink, wall, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
@@ -912,7 +912,7 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       let e = Math.ceil(LOW[x]);
       if (e < 0) e = 0;
       const gap = r + 1 - LOW[x], under = foot[x], first = r;
-      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.4 * gap ? own : 0;
+      const own = (z - under) * PATCH.tall, tall = what !== 2 && own > 0.3 * gap ? own : 0;
       const ink = inkAt(x, e, 0);
       const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
@@ -1169,6 +1169,8 @@ function bit(b: Net, q: number, step: number, m: number, eu: number, ev: number,
 
 /** Where we stand along each face's two axes, as its own places have it (a face turned away: far off on the side that is the nearer). */
 const STAND = new Float64Array(12);
+/** ...and how near to it each face lies. */
+const FACE_NEAR = new Float64Array(6);
 /**
  * The picture's columns all run over the land from ONE place: where a line from the eye straight down the SCREEN meets the land (under us when we look level, behind us when we look down). By that
  * place goes the order; by the place under us, columns at the sides crossed two patches the wrong way round, and walls had teeth.
@@ -1182,9 +1184,50 @@ function standAll(): void {
   for (let n = 0; n < 6; n += 1) {
     const f = FACES[n];
     const cn = x * f[0] + y * f[1] + z * f[2], cu = x * f[3] + y * f[4] + z * f[5], cv = x * f[6] + y * f[7] + z * f[8];
+    FACE_NEAR[n] = cn;
     STAND[n * 2] = cn > 1e-3 ? cu / cn : cu > 0 ? 1e6 : -1e6;
     STAND[n * 2 + 1] = cn > 1e-3 ? cv / cn : cv > 0 ? 1e6 : -1e6;
   }
+}
+/**
+ * WHICH WAY A COLUMN RUNS OVER A SQUARE OF STEEP LAND. The order by one place holds for land that lies low. A column is a plane through the eye and the way down the screen, and leans, to the picture's sides, when
+ * we look down: up a steep hillside there it meets the land the other way round, for the hill rises across it, and by the one place alone whole hillsides were laid in boxes. So the square's own slope is asked:
+ * `cu`, `cv` (where we stand, in patches from its middle) are turned round, each by itself, where the column runs over THIS land plainly against them. Off the four corners of its heights.
+ */
+const TURN = new Float64Array(2);
+const NINE = new Float32Array(27);
+const NINE_HIGH = new Float32Array(9);
+function turned(A: Float32Array, H: Float32Array, N: number, wide: number, mid: number, half: number, cu: number, cv: number): void {
+  TURN[0] = cu;
+  TURN[1] = cv;
+  const M = CAM;
+  const k0 = mid - half * N - half, k1 = k0 + 2 * half, k2 = k0 + 2 * half * N, k3 = k2 + 2 * half;
+  const hu = (H[k1] + H[k3] - H[k0] - H[k2]) / 2, hv = (H[k2] + H[k3] - H[k0] - H[k1]) / 2;
+  const side = (wide * 2 * half) / (N - 1);
+  // (Land that rises less than one in four hardly leans a column.)
+  if ((hu * hu + hv * hv) * lift * lift < side * side * 0.06) return;
+  const o = mid * 3, up = 1 + (H[mid] > 0 ? H[mid] : 0) * lift;
+  const X = A[o], Y = A[o + 1], Z = A[o + 2];
+  const q1 = k1 * 3, q0 = k0 * 3, q2 = k2 * 3;
+  // (The land's two sides there, as it stands: a step along each, and what it rises.)
+  const ux = A[q1] - A[q0] + X * hu * lift, uy = A[q1 + 1] - A[q0 + 1] + Y * hu * lift, uz = A[q1 + 2] - A[q0 + 2] + Z * hu * lift;
+  const vx = A[q2] - A[q0] + X * hv * lift, vy = A[q2 + 1] - A[q0 + 1] + Y * hv * lift, vz = A[q2 + 2] - A[q0 + 2] + Z * hv * lift;
+  const ex = X * up - M[0], ey = Y * up - M[1], ez = Z * up - M[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const out = nx * X + ny * Y + nz * Z;
+  // (Turned away from us: it isn't seen.)
+  if ((nx * ex + ny * ey + nz * ez) * out >= 0) return;
+  // (The column's plane: how much of it each side crosses; along the column the two cancel.)
+  const px1 = M[7] * ez - M[8] * ey, py1 = M[8] * ex - M[6] * ez, pz1 = M[6] * ey - M[7] * ex;
+  const cu1 = ux * px1 + uy * py1 + uz * pz1, cv1 = vx * px1 + vy * py1 + vz * pz1;
+  let du = cv1, dv = -cu1;
+  const tx = ux * du + vx * dv, ty = uy * du + vy * dv, tz = uz * du + vz * dv;
+  const fw = ex * M[9] + ey * M[10] + ez * M[11], dn = ex * M[6] + ey * M[7] + ez * M[8];
+  if ((tx * M[6] + ty * M[7] + tz * M[8]) * fw - dn * (tx * M[9] + ty * M[10] + tz * M[11]) > 0) { du = -du; dv = -dv; }
+  const l = Math.sqrt(du * du + dv * dv);
+  // (It comes from where it doesn't go.)
+  if (Math.abs(du) > 0.12 * l && du * cu > 0) TURN[0] = -cu;
+  if (Math.abs(dv) > 0.12 * l && dv * cv > 0) TURN[1] = -cv;
 }
 /** Whether a ball about a place can be in the picture at all. */
 function inView(x: number, y: number, z: number, r: number): boolean {
@@ -1193,8 +1236,9 @@ function inView(x: number, y: number, z: number, r: number): boolean {
   if (f < -r) return false;
   const a = dx * M[3] + dy * M[4] + dz * M[5], b = dx * M[6] + dy * M[7] + dz * M[8];
   const left = (M[13] + 1) / M[12], right = (W - M[13]) / M[12], upper = (M[14] + 1) / M[12], lower = (HH - M[14]) / M[12];
+  // (As tall as land can stand, to every side but the top one: raised, a near hill leans well past where it lies on the ball.)
   const tall = r + TALLEST * lift;
-  return a - right * f <= r * Math.sqrt(1 + right * right) && -a - left * f <= r * Math.sqrt(1 + left * left) && -b - upper * f <= r * Math.sqrt(1 + upper * upper) && b - lower * f <= tall * Math.sqrt(1 + lower * lower);
+  return a - right * f <= tall * Math.sqrt(1 + right * right) && -a - left * f <= tall * Math.sqrt(1 + left * left) && -b - upper * f <= r * Math.sqrt(1 + upper * upper) && b - lower * f <= tall * Math.sqrt(1 + lower * lower);
 }
 
 /** The tiles drawn in the last picture (whose shadows are wanted), and those whose nets will soon be. */
@@ -1243,7 +1287,21 @@ function visit(t: Tile): void {
     return;
   }
   // Each quarter by its own tile; where that isn't there yet, or there is no time left to cut it, that quarter alone by this one's land, one picture more.
-  const e0 = STAND[t.face * 2] - a > 0 ? 1 : 0, e1 = STAND[t.face * 2 + 1] - c > 0 ? 1 : 0;
+  let e0 = STAND[t.face * 2] - a > 0 ? 1 : 0, e1 = STAND[t.face * 2 + 1] - c > 0 ? 1 : 0;
+  if (!above) {
+    // (By the tile's own samples at its corners and its middle: it may have no net.)
+    const f = FACES[t.face], H = t.height, e = TILE - 1;
+    for (let k = 0; k < 9; k += 1) {
+      const i = k % 3, j = (k / 3) | 0, p = t.a0 + (i / 2) * t.side, q = t.b0 + (j / 2) * t.side, l = 1 / Math.sqrt(1 + p * p + q * q);
+      NINE[k * 3] = (f[0] + p * f[3] + q * f[6]) * l;
+      NINE[k * 3 + 1] = (f[1] + p * f[4] + q * f[7]) * l;
+      NINE[k * 3 + 2] = (f[2] + p * f[5] + q * f[8]) * l;
+      NINE_HIGH[k] = H[((j * e) / 2) * TILE + (i * e) / 2];
+    }
+    turned(NINE, NINE_HIGH, 3, t.side, 4, 1, STAND[t.face * 2] - a, STAND[t.face * 2 + 1] - c);
+    e0 = TURN[0] > 0 ? 1 : 0;
+    e1 = TURN[1] > 0 ? 1 : 0;
+  }
   let own = false;
   for (let n = 0; n < 4; n += 1) {
     const q = ((n & 1) ^ e0) + (((n >> 1) ^ e1) << 1);
@@ -1262,20 +1320,23 @@ function hidden(A: Float32Array, mid: number, rr: number, high: number): boolean
   const M = CAM;
   const X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2];
   const fw = x * M[9] + y * M[10] + z * M[11];
-  if (fw < -rr) return true;
-  const rt = x * M[3] + y * M[4] + z * M[5];
-  const side = rt < 0 ? (M[13] + 1) / M[12] : (W - M[13]) / M[12];
-  if ((rt < 0 ? -rt : rt) > side * fw + rr * 1.5) return true;
-  if (above) return x * x + y * y + z * z > (horizon + rr) * (horizon + rr);
   const e = (high > 0 ? high : 0) * lift;
+  // (Where it lies on the ball and where it stands, raised: it is only aside if both are, and what may hide it is looked for from the one to the other.)
   const tf = fw + e * (X * M[9] + Y * M[10] + Z * M[11]);
-  if (tf <= rr * 1.01) return false;
+  if (fw < -rr && tf < -rr) return true;
+  const rt = x * M[3] + y * M[4] + z * M[5];
+  const rr2 = rt + e * (X * M[3] + Y * M[4] + Z * M[5]);
+  const left = (M[13] + 1) / M[12], right = (W - M[13]) / M[12];
+  if ((rt > right * fw + rr * 1.5 && rr2 > right * tf + rr * 1.5) || (-rt > left * fw + rr * 1.5 && -rr2 > left * tf + rr * 1.5)) return true;
+  if (above) return x * x + y * y + z * z > (horizon + rr) * (horizon + rr);
+  if (tf <= rr * 1.01 || fw <= rr * 1.01) return false;
   const tw = x * M[6] + y * M[7] + z * M[8] + e * (X * M[6] + Y * M[7] + Z * M[8]) - rr;
   const n1 = tw / (tf - rr), n2 = tw / (tf + rr);
   const top = (n1 < n2 ? n1 : n2) * M[12] + M[14];
   if (top > HH) return true;
-  const sx = (rt / fw) * M[12] + M[13], pad = ((rr * 1.2) / (tf - rr)) * M[12] + 1;
-  const l = sx - pad < 0 ? 0 : (sx - pad) | 0, q1 = sx + pad >= W ? W - 1 : (sx + pad) | 0;
+  const s1 = (rt / fw) * M[12] + M[13], s2 = (rr2 / tf) * M[12] + M[13], pad = ((rr * 1.2) / ((tf < fw ? tf : fw) - rr)) * M[12] + 1;
+  const l0 = (s1 < s2 ? s1 : s2) - pad, q0 = (s1 < s2 ? s2 : s1) + pad;
+  const l = l0 < 0 ? 0 : l0 | 0, q1 = q0 >= W ? W - 1 : q0 | 0;
   for (let q = l; q <= q1; q += 1) if (rowOf[q] >= top) return false;
   return true;
 }
@@ -1285,8 +1346,9 @@ function standOn(b: Net): void {
   b.at0 = STAMP.is;
   b.used = V.frame;
   const { t } = b;
-  b.cu = ((STAND[t.face * 2] - t.a0) / t.side) * S;
-  b.cv = ((STAND[t.face * 2 + 1] - t.b0) / t.side) * S;
+  turned(b.at, b.h, N, t.side, NN >> 1, N >> 1, ((STAND[t.face * 2] - t.a0) / t.side) * S - S / 2, ((STAND[t.face * 2 + 1] - t.b0) / t.side) * S - S / 2);
+  b.cu = TURN[0] + S / 2;
+  b.cv = TURN[1] + S / 2;
   b.turn = Math.abs(b.cu - 8) + Math.abs(b.cv - 8) > 120 ? ((Math.atan2(b.cv - 8, b.cu - 8) + 3.2) * 10.18) | 0 : -1;
 }
 /** How far off a place of a net lies, in levels past its own: under nought, its parent's land is the finest wanted there. */
@@ -1320,20 +1382,35 @@ function tile(b: Net, quarter: number): void {
           standOn(g);
           const j = (o.t.j & 1) * 8 + jj, i = (o.t.i & 1) * 8 + ii, p = j * S + i;
           patch(g, p, j * 2 * N + i * 2, 2, g.low[p], g.top[p], (g.cu - i) * 2, (g.cv - j) * 2);
-        } else four(o, jj, ii, r * 2);
+        } else {
+          let cu1 = o.cu, cv1 = o.cv;
+          if (!above) {
+            turned(o.at, o.h, N, o.t.side, (jj * 4 + 2) * N + ii * 4 + 2, 2, cu1 - ii * 2 - 1, cv1 - jj * 2 - 1);
+            cu1 = TURN[0] + ii * 2 + 1;
+            cv1 = TURN[1] + jj * 2 + 1;
+          }
+          four(o, jj, ii, r * 2, cu1, cv1);
+        }
         continue;
       }
       if (b.bOne[J * 4 + I] >= (above ? 1 : 2) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
+      // (Sixteen patches by their own slope.)
+      let cu1 = cu, cv1 = cv;
+      if (!above) {
+        turned(at, b.h, N, t.side, mid, 4, cu - I * 4 - 2, cv - J * 4 - 2);
+        cu1 = TURN[0] + I * 4 + 2;
+        cv1 = TURN[1] + J * 4 + 2;
+      }
       for (let gj = 0; gj < 2; gj += 1) {
-        const jj = J * 2 + nth(gj, 2, cv / 2 - J * 2);
-        for (let gi = 0; gi < 2; gi += 1) four(b, jj, I * 2 + nth(gi, 2, cu / 2 - I * 2), r);
+        const jj = J * 2 + nth(gj, 2, cv1 / 2 - J * 2);
+        for (let gi = 0; gi < 2; gi += 1) four(b, jj, I * 2 + nth(gi, 2, cu1 / 2 - I * 2), r, cu1, cv1);
       }
     }
   }
 }
 /** Four patches of a net, `r` half a patch's width. */
-function four(b: Net, jj: number, ii: number, r: number): void {
-  const { at, cu, cv } = b;
+function four(b: Net, jj: number, ii: number, r: number, cu: number, cv: number): void {
+  const { at } = b;
   const g = (jj * S) / 2 + ii;
   if (hidden(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2, b.gTop[g])) return;
   if (b.gOne[g] >= (above ? 1 : 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) return;
@@ -1354,7 +1431,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const A = b.at;
   const mid = (k + (wide >> 1) * N + (wide >> 1)) * 3;
   const X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2];
-  const n = far(Math.sqrt(x * x + y * y + z * z));
+  const off = Math.sqrt(x * x + y * y + z * z);
+  const n = far(off);
   const { t } = b;
   const mq = glide(n, t.level);
   const m = mq / 8;
@@ -1375,15 +1453,16 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const bin = ((mu - C.airLow) / (1 - C.airLow)) * (C.light.length - 1);
   const part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.light[bin <= 0 ? 0 : bin >= C.light.length - 1 ? C.light.length - 1 : (bin + 0.5) | 0];
   PATCH.haze = part <= 0.004 ? 0 : (part * 80 + 0.5) | 0;
+  const fw = x * M[9] + y * M[10] + z * M[11];
   if (PATCH.haze > 3) {
-    const fw = x * M[9] + y * M[10] + z * M[11];
     const gi = ((((x * M[3] + y * M[4] + z * M[5]) / (fw > 1e-7 ? fw : 1e-7)) * M[12] + M[13]) / V.SN) | 0;
     PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
   } else PATCH.gi = 0;
   PATCH.sun = hueSun !== hueSun && mu - t.side * 0.5 * (wide / (N - 1)) * 1.5 > DAY ? 1 : 0;
   PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);
   PATCH.bare = STRATA.on && !V.told ? smooth((broad - BARE_FROM) / (BARE_FULL - BARE_FROM)) : 0;
-  PATCH.tall = tTall[n];
+  // (By how deep in the picture it lies, not how far off: toward the corners a wall stands taller than in the middle.)
+  PATCH.tall = fw > off * 0.3 ? (tTall[n] * off) / fw : tTall[n] * 3.3;
   // (A LAKE lies as high as the sheet of land its shore is of, and rises with it: a hair higher or lower, and it stood over its own shore, or in a pit with a fence of posts.)
   const peak = b.peak[p] * m + b.upPeak[p] * (1 - m);
   const level = Math.round((b.lake[p] * m + b.upLake[p] * (1 - m)) * 64) / 64;
@@ -1600,8 +1679,9 @@ export function netDraw(v: PaperView, c: NetView): void {
   DRAWN.length = 0;
   DRAWN_OF.wt = v.wt;
   SOON.length = 0;
-  const order = FACES.map((f, n) => [mx * f[0] + my * f[1] + mz * f[2], n]).sort((p, q) => q[0] - p[0]);
-  for (const [dot, n] of order) if (dot > -0.75) visit(v.wt.roots[n]);
+  // (The cube's faces too in order from where the columns run from: by the one under us, a face beyond an edge near by was laid before the one in front of it.)
+  const order = FACES.map((f, n) => ({ n, seen: mx * f[0] + my * f[1] + mz * f[2], near: FACE_NEAR[n] })).sort((p, q) => q.near - p.near);
+  for (const { n, seen } of order) if (seen > -0.75) visit(v.wt.roots[n]);
   tidyWalls();
   // (A cell no piece has reached, at the world's rim or between two that are cut a little otherwise: it takes the ground beside it.)
   const cells = px;

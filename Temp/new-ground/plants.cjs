@@ -3,6 +3,8 @@ const N = 'ground-net.ts';
 module.exports = {
   // The patches in order from the place under the camera, not from where the picture's columns run from.
   'order from under us': [[N, 'const x = M[0] + t * M[6], y = M[1] + t * M[7], z = M[2] + t * M[8];', 'const x = M[0] + t * 0, y = M[1], z = M[2];']],
+  // The cube's faces in order from under us (the ice world at 1.05, where two meet near by).
+  'faces from under us': [[N, 'FACE_NEAR[n] = cn;', 'FACE_NEAR[n] = M[0] * f[0] + M[1] * f[1] + M[2] * f[2];']],
   // A wall's light by where it stands on the screen.
   'light by the screen': [[N, 'PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);', 'PATCH.tone = ((((((x * M[3] + y * M[4] + z * M[5]) / (x * M[9] + y * M[10] + z * M[11])) * M[12] + M[13]) / 24) | 0) & 1) * 16 - 8;']],
   // A new edge leaves an old one and walks to its place (paper's `split`).
