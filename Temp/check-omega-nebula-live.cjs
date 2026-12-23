@@ -10,7 +10,7 @@ const plant = process.argv.includes('--plant') ? process.argv[process.argv.index
 const LIVE = 'app/lib/backdrops/starfieldplus/nebula/live.ts';
 const PLANTS = {
   zips: [LIVE, 'c.off = off / stood.size;', 'c.off = (off / stood.size) * (1 + 3 * (how.night ?? 0)); c.e.x *= 1 + 3 * (how.night ?? 0); c.e.y *= 1 + 3 * (how.night ?? 0); c.e.z *= 1 + 3 * (how.night ?? 0);'],
-  jump: [LIVE, 'const SWAP = 0.7;', 'const SWAP = 0.0001;'],
+  jump: [LIVE, 'const SWAP = 0.85;', 'const SWAP = 0.0001;'],
   wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
   own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
@@ -21,7 +21,7 @@ const PLANTS = {
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
-  passed: [LIVE, 'const QUICKER = 5;', 'const QUICKER = 0;'],
+  passed: [LIVE, 'const QUICKER = 4;', 'const QUICKER = 0;'],
   // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
   gaps: [LIVE, '    shot.tiles = tiles;', '    shot.tiles = rough && round ? tiles.map((t, n) => (n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t)) : tiles;'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],

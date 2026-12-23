@@ -721,6 +721,8 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   return looked;
 }
 
+/** So much brighter than the page (its three colours together, of 765) and it is seen. */
+const FAINT = 14;
 /**
  * ONE PICTURE GIVES WAY TO ANOTHER in its brightness: `other` (the same sky with the new one laid) is let into `sheet` (with the old one), `much` of it (0 to 1), on every `every`th row from `first` on. Both keep the
  * dots they have; only how bright each cell is goes over from one to the other. (Cell by cell, some already the new one's and some still the old's, it was a storm of loose dots.)
@@ -745,7 +747,9 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
       }
       const x = p === 0 ? page : p;
       const y = q === 0 ? page : q;
-      sheet[at] = ((((x & 0xff00ff) * (256 - t) + (y & 0xff00ff) * t) >>> 8) & 0xff00ff) | ((((x & 0xff00) * (256 - t) + (y & 0xff00) * t) >>> 8) & 0xff00) | veil;
+      const ink = ((((x & 0xff00ff) * (256 - t) + (y & 0xff00ff) * t) >>> 8) & 0xff00ff) | ((((x & 0xff00) * (256 - t) + (y & 0xff00) * t) >>> 8) & 0xff00);
+      // (Come from the empty sky or gone into it, what is hardly brighter than the page is the page: so it goes from its faint parts to its bright ones, and not all of it in the last picture.)
+      sheet[at] = (p === 0 || q === 0) && (ink & 255) - (page & 255) + (((ink >>> 8) & 255) - ((page >>> 8) & 255)) + ((ink >>> 16) - (page >>> 16)) < FAINT ? veil : ink | veil;
     }
   }
 }
