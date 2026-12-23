@@ -13,7 +13,7 @@ const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map(
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', lag = Number(opt.lag ?? 0.25);
 const known = on ? CURES3 : CURES, causes = on ? Object.keys(CURES3) : CAUSES, asked = opt.but !== undefined ? causes.filter((k) => k !== opt.but) : (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (k === 'all' ? causes : [k]));
 const swaps = asked.flatMap((k) => known[k]);
-const L = loader(opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, swaps), Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), F = L.of('starfieldplus/faraway.ts');
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, swaps), Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), F = L.of('starfieldplus/faraway.ts');
 Y.NEBULAE.on = on;
 // NEBULAE 3's helper, in this thread, its answers `lag` seconds late.
 let clock = 0, hand = null;

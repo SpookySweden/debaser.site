@@ -8,7 +8,7 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]));
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]));
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 const line = [], lag = Number(opt.lag ?? 0.25);
@@ -24,7 +24,9 @@ const drawClouds = N.drawClouds;
 N.drawClouds = (...a) => { if (!Y.NEBULAE.on) given = a[4]; return drawClouds(...a); };
 const p = home(L, { w, h, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0), changes: { cell } }), g = p.sky();
 fs.mkdirSync(out, { recursive: true });
-const film = fs.openSync(path.join(out, `${opt.name}.rgb`), 'w');
+// (`stills=90,210`: only those pictures, as one sheet, and what the clouds were doing in each; no film.)
+const stills = (opt.stills ?? '').split(',').filter(Boolean).map(Number), cards = [];
+const film = stills.length > 0 ? null : fs.openSync(path.join(out, `${opt.name}.rgb`), 'w');
 let [n, kept, held] = [0, 0, null];
 const row = Buffer.alloc(w * h * 3);
 const frame = (keep = true) => {
@@ -36,6 +38,12 @@ const frame = (keep = true) => {
   p.draw();
   n += 1;
   if (!keep || n % 2 !== 0) return;
+  if (stills.length > 0) {
+    if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }
+    kept += 1;
+    if (kept > Math.max(...stills)) { require('../NEBULAE/png.cjs').png(path.join(out, `stills-${opt.name}.png`), cards, Number(opt.cols ?? 3), w, h, 1, 0xff0a0a0a); process.exit(0); }
+    return;
+  }
   const px = p.keep();
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
