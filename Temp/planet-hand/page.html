@@ -68,7 +68,7 @@ let seed = Number(query.get('seed')) || 3;
 
 /* ---- the land lives in a helper thread, so that the picture never waits for it ---- */
 const WORK = `${CODE}
-let L, keep = [], held = false, sun = [1, 0.45, 0.17];
+let L, keep = [], held = false, sun = [1, 0.45, 0.2];
 const SAY = (a) => postMessage(a);
 onmessage = (e) => {
   const m = e.data;
@@ -117,7 +117,7 @@ const press = () => {
 HANDS.forEach(([id, word], i) => { const b = document.createElement('button'); b.dataset.id = id; b.innerHTML = `${word}<small>${i + 1}</small>`; b.onclick = () => { S.hand = id; press(); }; $('hands').append(b); });
 TIMES.forEach(([id, word]) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = word; b.onclick = () => { S.time = id; press(); }; $('times').append(b); });
 const wider = (by) => { S.r = Math.max(2, Math.min(48, S.r + by)); press(); };
-const nearer = (k) => { eye.dist = Math.max(230, Math.min(1150, eye.dist * k)); };
+const nearer = (k) => { eye.dist = Math.max(230, Math.min(1300, eye.dist * k)); };
 const turn = (a) => { S.turnTo = (S.turnTo ?? eye.turn) + a; };
 $('less').onclick = () => wider(-3); $('more').onclick = () => wider(3);
 $('give').onclick = () => { S.take = !S.take; press(); };
@@ -172,7 +172,7 @@ function bits(k) {
 function begin() { ready = false; say('THE RAIN IS CUTTING THE LAND...', 0); worker.postMessage({ kind: 'new', seed, first: 900 }); }
 worker.onmessage = (e) => {
   const m = e.data;
-  if (m.kind === 'ready') { ready = true; waiting = false; S.met = 0; say('HOLD THE MOUSE DOWN ON THE LAND', 9000); return; }
+  if (m.kind === 'ready') { ready = true; waiting = false; S.met = 0; S.draw = 0; S.first = 0; say('HOLD THE MOUSE DOWN ON THE LAND', 9000); return; }
   spare = shown; shown = { H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim }; waiting = false; S.fresh = true; S.answer = m;
   S.land += (m.ms - S.land) * 0.1;
   for (let k = 0; k < m.steam.length && S.bits.length < 1400; k += 2) { const i = m.steam[k], x = i % N, y = (i / N) | 0; S.bits.push({ x, y, z: eye.topAt(shown, x, y), v: 0.24 + Math.random() * 0.2, col: PALE, long: 1, fat: 2, life: 50, wander: true }); }
@@ -212,7 +212,7 @@ function picture(now) {
     bits(gap / 16.7);
     pen.putImageData(eye.img, 0, 0);
   }
-  S.draw += (performance.now() - t0 - S.draw) * 0.08;
+  const took = performance.now() - t0; S.draw += (took - S.draw) * ((S.first = (S.first || 0) + 1) < 12 ? 0.5 : 0.05);
   const rate = TIMES.find((t) => t[0] === S.time)[2];
   S.owe = Math.min(S.owe + (gap * rate) / 1000, 20);
   if (ready && !waiting) {
@@ -225,7 +225,7 @@ function picture(now) {
   if ((S.tick = (S.tick || 0) + 1) % 20 === 0) {
     const mean = S.fps.reduce((a, b) => a + b, 0) / S.fps.length;
     $('ms').textContent = S.draw.toFixed(1);
-    $('rest').textContent = `THE LAND ${S.land.toFixed(0)}, ${Math.round(1000 / mean)} A SECOND`;
+    $('rest').textContent = `${Math.round(1000 / mean)} A SECOND`;
     // Dots grow before the picture stutters.
     if (!query.get('dot') && ready && S.tick % 120 === 0 && S.draw > 11 && S.dot < 6) { S.dot += 1; size(); }
   }

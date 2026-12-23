@@ -1,7 +1,7 @@
 /* THE PICTURE: each column of the screen walks the land once from near to far and lays paper sheets, cut walls, water and shade. No graphics card is asked. */
 function makeEye(N) {
   const SHEET = 2, TALL = 1.9, BASE = -4; // unit sheets to one drawn sheet; cells a unit sheet is tall; how deep the block goes, in unit sheets
-  const E = { W: 0, Hh: 0, turn: 4.05, dist: 960, tip: 0.7, tx: N / 2, ty: N / 2, tz: 4, px: null };
+  const E = { W: 0, Hh: 0, turn: 4.05, dist: 1130, tip: 0.7, tx: N / 2, ty: N / 2, tz: 4, px: null };
   // Inks: rock, soil, sand, wet earth, dry grass, grass, wood, needle wood, reed, ice, lava, crusted lava, new stone, ash, fire, wet sand, glass
   const INK = [[176, 140, 124], [150, 106, 78], [222, 186, 128], [104, 72, 58], [170, 176, 84], [122, 170, 62], [54, 122, 48], [44, 98, 78], [64, 146, 104], [222, 236, 248], [255, 150, 20], [196, 52, 20], [74, 62, 76], [70, 62, 62], [255, 206, 40], [186, 146, 96], [150, 214, 196]];
   const KIN = INK.length, QS = 40;
@@ -30,7 +30,7 @@ function makeEye(N) {
   const frame = () => {
     const c = Math.cos(E.turn), s = Math.sin(E.turn), away = E.dist * Math.cos(E.tip), up = E.dist * Math.sin(E.tip);
     E.fx = c; E.fy = s; E.cx = E.tx - c * away; E.cy = E.ty - s * away; E.cz = E.tz * TALL + up; E.away = away;
-    E.yh = E.Hh * 0.47 - (up * E.f) / away;
+    E.yh = E.Hh * 0.45 - (up * E.f) / away;
   };
   /** Where a place stands on the screen: [x, y, how far]. h in unit sheets. */
   E.at = (x, y, h) => { const a = x - E.cx, b = y - E.cy, t = a * E.fx + b * E.fy, r = -a * E.fy + b * E.fx; return [E.W / 2 + (r * E.f) / t, E.yh + ((E.cz - h * TALL) * E.f) / t, t]; };

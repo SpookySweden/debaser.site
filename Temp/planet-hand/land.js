@@ -26,7 +26,7 @@ function makeLand(N, seed) {
 
   /* ---- the sky gives back what it took, more of it on high ground ---- */
   function skyRain() {
-    const all = Math.floor(L.sky / 3000);
+    const all = Math.floor(L.sky / 2000);
     const drops = 48, each = Math.floor(all / drops);
     if (each < 1) return;
     for (let k = 0; k < drops; k += 1) {
@@ -464,7 +464,7 @@ function growLand(L, seed) {
     if (dry > 0 && top > SEA) { beach += dry * 4 * (0.6 + 0.8 * Math.max(0, fbm(x / 13, y / 30, 26, 2) + 0.25)) * flat; earth = 0; }
     L.sand[i] = Math.max(0, Math.round(beach * U)); L.soil[i] = Math.max(0, Math.round(earth * U)); L.rock[i] = Math.max(400, Math.round(top * U) - L.sand[i] - L.soil[i]);
     const sea = Math.round(SEA * U) - L.rock[i] - L.soil[i] - L.sand[i];
-    L.water[i] = sea > 0 ? sea : f.area[i] > 500 ? Math.min(700, Math.round(Math.sqrt(f.area[i]) * 9)) : 0;
+    L.water[i] = sea > 0 ? sea : f.area[i] > 500 ? Math.min(700, Math.round(Math.sqrt(f.area[i]) * 11)) : 0;
     const hold = Math.min(L.soil[i] + L.sand[i], 2000) >> 1;
     L.damp[i] = Math.min(hold, dry > 0 ? 0 : Math.round(hold * Math.max(0.12, 0.95 - (h[i] - SEA) * 0.05)));
     L.crag[i] = Math.max(40, Math.min(420, Math.round(256 + 330 * fbm(x / 9, y / 9, 31, 3))));
