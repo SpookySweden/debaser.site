@@ -15,8 +15,8 @@ async function one(tree, grown, seconds) {
     const cam = T.makeCamera(q[0] / ql, q[1] / ql, q[2] / ql, n[0] / nl, n[1] / nl, n[2] / nl, away, 0.00005); cam.user = 0; for (let f = 0; f < 120; f += 1) T.cameraStep(cam, 1 / 60, 0.5); cam.user = 0;
     return T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
   });
-  let hand = null, Live = null, Ball = null; const Shim = grown ? require('./shim.cjs').makeShim() : require(path.join(tree, 'Temp', 'terrain-bake2', 'shim.cjs')).makeShim();
-  if (grown) { const of = (f) => D.load(path.join(tree, 'app/lib/backdrops/starfieldplus/terrain/grown', `${f}.ts`)); Live = of('live'); Ball = of('ball'); hand = Live.makeLandHand(); const S = of('switch'); S.GROWN.rain = true; S.landHand.see = hand.see; }
+  const own = []; let hand = null, Live = null, Ball = null; const Shim = grown ? require('./shim.cjs').makeShim() : require(path.join(tree, 'Temp', 'terrain-bake2', 'shim.cjs')).makeShim();
+  if (grown) { const of = (f) => D.load(path.join(tree, 'app/lib/backdrops/starfieldplus/terrain/grown', `${f}.ts`)); Live = of('live'); Ball = of('ball'); hand = Live.makeLandHand(); const S = of('switch'); S.GROWN.rain = true; S.landHand.see = (...a) => { const f = performance.now(); hand.see(...a); own.push(performance.now() - f); }; }
   const pool = B.createBakePool(() => (hand === null ? new Shim() : hand.tap(new Shim())), { idleMs: 60_000 }); TL.bakeHand.start = () => pool;
   const ts = T.makeTerrainState(); const px = new Uint32Array(W * H); const took = { far: [], fall: [], down: [] }; let worldIn = null, tilesIn = null; const whole = [null, null, null, null]; let end = null;
   const t0 = performance.now(); let next = t0;
@@ -29,7 +29,7 @@ async function one(tree, grown, seconds) {
     next = Math.max(next + 1000 / 60, performance.now()); await D.sleep(Math.max(0, next - performance.now()));
   }
   const at = (v, q) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))]; const told = (v) => ({ middle: at(v, 0.5), slow: at(v, 0.95), slowest: at(v, 1), many: v.length });
-  pool.end(); console.log(`GOT ${JSON.stringify({ worldIn, whole: whole.slice(1), tilesIn, far: told(took.far), fall: told(took.fall), down: told(took.down), land: hand?.told ?? null })}`); process.exit(0);
+  pool.end(); console.log(`GOT ${JSON.stringify({ worldIn, whole: whole.slice(1), tilesIn, far: told(took.far), fall: told(took.fall), down: told(took.down), own: told(own.length > 0 ? own : [0]), land: hand?.told ?? null })}`); process.exit(0);
 }
 
 if (process.argv.includes('--one')) one(value('--one'), process.argv.includes('--grown'), +value('--seconds')).catch((e) => { console.error(e); process.exit(1); });
@@ -40,7 +40,7 @@ else {
   const med = (v) => (v.some((x) => x === null) ? null : [...v].sort((a, b) => a - b)[v.length >> 1]); const s = (v) => (v === null ? 'not in time' : `${v.toFixed(2)} s`); const ms = (v) => v.toFixed(1).padStart(5);
   for (const seconds of value('--seconds', '2,3').split(',').map(Number)) {
     const land = [], was = []; for (let k = 0; k < rounds; k += 1) for (const grown of k % 2 === 0 ? [false, true] : [true, false]) (grown ? land : was).push(run(grown ? ROOT : tree, grown, seconds));
-    console.log(`\nDOWN IN ${seconds} s (${rounds} falls each). WORLD in ${s(med(land.map((r) => r.worldIn)))} from the first picture; from touching the ground: ${['REGION', 'COUNTRY', 'VALLEY'].map((n, l) => `${n} whole ${s(med(land.map((r) => r.whole[l])))}`).join(', ')}; the last tile ${s(med(land.map((r) => r.tilesIn)))} (main ${s(med(was.map((r) => r.tilesIn)))}); ${med(land.map((r) => r.land.ms / Math.max(1, r.land.grown))).toFixed(0)} ms a piece, ${med(land.map((r) => r.land.dropped))} let go`);
+    console.log(`\nDOWN IN ${seconds} s (${rounds} falls each). WORLD in ${s(med(land.map((r) => r.worldIn)))} from the first picture; from touching the ground: ${['REGION', 'COUNTRY', 'VALLEY'].map((n, l) => `${n} whole ${s(med(land.map((r) => r.whole[l])))}`).join(', ')}; the last tile ${s(med(land.map((r) => r.tilesIn)))} (main ${s(med(was.map((r) => r.tilesIn)))}); ${med(land.map((r) => r.land.ms / Math.max(1, r.land.grown))).toFixed(0)} ms a piece, ${med(land.map((r) => r.land.dropped))} let go; its own share of a picture: the middle ${med(land.map((r) => r.own.middle)).toFixed(2)} ms, the slowest ${med(land.map((r) => r.own.slowest)).toFixed(1)}`);
     for (const [part, name] of [['far', 'before it, from orbit'], ['fall', 'coming down'], ['down', 'on the ground']]) console.log(`  a picture ${name.padEnd(22)} middle ${ms(med(land.map((r) => r[part].middle)))} ms (main ${ms(med(was.map((r) => r[part].middle)))})   slow ${ms(med(land.map((r) => r[part].slow)))} (${ms(med(was.map((r) => r[part].slow)))})   slowest ${ms(med(land.map((r) => r[part].slowest)))} (${ms(med(was.map((r) => r[part].slowest)))})`);
   }
   if (tmp !== null) fs.rmSync(tmp, { recursive: true, force: true });

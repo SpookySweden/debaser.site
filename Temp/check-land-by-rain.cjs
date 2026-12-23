@@ -1,5 +1,5 @@
 /**
- * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Fourteen claims, each with a fault
+ * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Fifteen claims, each with a fault
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
@@ -17,6 +17,7 @@
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
  *   WANT      coarse before fine, a child only once its parents are in, no more than two a helper; what is no longer wanted is let go
  *   LIMIT     kept land stays under its limit in number and in bytes, the farthest going first
+ *   ASK       a place answers with the finest land that is in, the coarser where it is not, the whole world's always; from one fineness to the next without a jump
  *   OFF       shipped off; off, a drawn world asks for nothing, and the pages' own code holds none of it but the switch
  *
  *   node Temp/check-land-by-rain.cjs                     everything, side by side (half a minute)
@@ -56,6 +57,7 @@ const PLANTS = [
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
   { red: 'WANT', what: 'a child asked for before its parents', at: [['grown/live.ts', 'if (parents.some((p) => !k.land.kept.has(p))) continue;', '']] },
   { red: 'LIMIT', what: 'nothing ever let go', at: [['grown/live.ts', 'if (over <= 0) break;', 'break;']] },
+  { red: 'ASK', what: 'one fineness for another at a stroke', at: [['grown/ask.ts', 'const t = l < want || l === 0 ? 1 : 1 - (l - want);', 'const t = 1;']] },
   { red: 'OFF', what: 'called whatever the switch says', at: [['globe.ts', 'if (GROWN.rain && ', 'if (']] },
 ];
 
@@ -165,6 +167,19 @@ const CLAIMS = {
   },
   async WANT(L) { await handed(L, 'WANT'); },
   async LIMIT(L) { await handed(L, 'LIMIT'); },
+  ASK(L) {
+    const w = worldOf(L, 'temperate', 11); const land = worldLand(L, w); const { ask, ball } = L; const [q] = spots(L, land, 1); const { PLACE } = ask; const S = ball.SIZE;
+    const near = (k) => { const a = k * 2.399963, r = 0.012 * Math.sqrt(k / 60); const v = [q[0] + r * Math.cos(a), q[1] + r * Math.sin(a), q[2]]; const l = Math.hypot(...v); return v.map((x) => x / l); };
+    assert.equal(ask.landAt(L.pieces.makeLand(w), ...q, 0.001), false, 'ASK: no land yet, and yet an answer');
+    assert.ok(ask.landAt(land, ...q, 1e-5)); assert.equal(PLACE.level, 0, 'ASK: only WORLD is in'); assert.ok(Math.abs(PLACE.h - Lib.heightAt(L, land, 0, q)) < 1e-9, "ASK: WORLD's own height");
+    for (const l of [1, 2, 3]) {
+      for (let k = 0; k < 60; k += 1) Lib.heightAt(L, land, l, near(k));
+      for (let k = 0; k < 60; k += 1) { const z = near(k); assert.ok(ask.landAt(land, ...z, 1e-5)); assert.equal(PLACE.level, l, 'ASK: the finest that is in answers'); assert.ok(Math.abs(PLACE.h - Lib.heightAt(L, land, l, z)) < 1e-6, `ASK: ${ball.NAMES[l]}'s own height`); assert.ok(PLACE.rain >= 0 && PLACE.rain <= 1 && PLACE.heat > -80 && PLACE.heat < 80 && PLACE.up >= 0 && PLACE.water >= 0); }
+    }
+    // Coming down: the cells of the picture grow finer by a hundredth at a time, and no height jumps by a fifth of a sheet.
+    let worst = 0, wet = 0; for (let k = 0; k < 60; k += 1) { const z = near(k); let was = null; for (let wide = 0.03; wide > 1e-4; wide *= 0.99) { ask.landAt(land, ...z, wide); if (was !== null) worst = Math.max(worst, Math.abs(PLACE.h - was)); was = PLACE.h; } if (PLACE.river > 0) { wet += 1; assert.ok(PLACE.water > 100 * S[3] ** 2, 'ASK: a river with no water'); } }
+    assert.ok(worst < 0.02, `ASK: a height jumps by ${worst.toFixed(3)} as the picture grows finer`); say('ASK', `60 places: each fineness answers for itself, the coarser where it is not in; coming down, the greatest step ${worst.toFixed(4)} (a sheet is 0.1); ${wet} of them in a river, with its water`);
+  },
   OFF(L) {
     assert.equal(L.switch.GROWN.rain, false, 'OFF: shipped off');
     const G = L.of(path.join(TERRAIN, 'globe.ts')); const w = worldOf(L, 'temperate', 11); let asked = 0; L.switch.landHand.see = () => { asked += 1; };

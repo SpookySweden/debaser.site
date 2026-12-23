@@ -14,7 +14,7 @@ export type Place = {
   h: number;
   /** How far inside a river it is (radians; under 0: that far outside, down to what a piece's lines reach). */
   river: number;
-  /** How much water comes through here (radians of ground squared, times rain). */
+  /** How much water comes through here, in a river the whole river's (radians of ground squared, times rain). */
   water: number;
   /** How high it stands over the water it drains to (heights). */
   up: number;
@@ -70,8 +70,9 @@ function readAt(land: Land, l: number, x: number, y: number, z: number, wide: nu
     all += share;
     one.h += share * read(p.h, KEEPS, u, v);
     one.up += (share * read(p.up, KEEPS, u, v)) / UPS;
-    one.river += (share * read(wide > SIZE[l] * GREAT ? p.great : p.line, KEEPS, u, v) * SIZE[l]) / LINES;
-    one.water += share * most(p, u, v);
+    const river = read(wide > SIZE[l] * GREAT ? p.great : p.line, KEEPS, u, v);
+    one.river += (share * river * SIZE[l]) / LINES;
+    one.water += share * most(p, u, v, river > 0 ? BED : 0);
     one.rain += share * read(p.wet, SKIES, u / EVERY, v / EVERY);
     one.heat += share * read(p.heat, SKIES, u / EVERY, v / EVERY);
   }
@@ -83,12 +84,15 @@ function readAt(land: Land, l: number, x: number, y: number, z: number, wide: nu
   one.heat /= all;
   return true;
 }
-/** The most water of the four samples round a place: a river is a sample wide in the water's way. */
-function most(p: Piece, u: number, v: number): number {
-  const i = clamp(Math.floor(u), 0, KEEPS - 2);
-  const j = clamp(Math.floor(v), 0, KEEPS - 2);
-  const k = j * KEEPS + i;
-  return Math.max(p.area[k], p.area[k + 1], p.area[k + KEEPS], p.area[k + KEEPS + 1]);
+/** A river's line is eased and bent, and up to ten samples wide: its water's own way lies within so many of any place in it. */
+const BED = 8;
+/** The most water of the four samples round a place (the water's way is a sample wide), and of those `r` farther: in a river, the river's own. */
+function most(p: Piece, u: number, v: number, r: number): number {
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  let sum = 0;
+  for (let y = clamp(j - r, 0, KEEPS - 1); y <= clamp(j + 1 + r, 0, KEEPS - 1); y += 1) for (let x = clamp(i - r, 0, KEEPS - 1); x <= clamp(i + 1 + r, 0, KEEPS - 1); x += 1) if (p.area[y * KEEPS + x] > sum) sum = p.area[y * KEEPS + x];
+  return sum;
 }
 
 /** The grown land at a unit point, seen with cells `wide` radians across, into `to` (`PLACE`); false where there is none (its world step not in, or a world that keeps today's land). */
