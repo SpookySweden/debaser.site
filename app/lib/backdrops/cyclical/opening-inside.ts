@@ -452,7 +452,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
   }
   if (flight < 1) {
     rush(cells, w, h, eye, near, ramp, flight, from, short);
-    const { full } = collapseInks(cycle, palette);
+    const { full } = collapseInks(palette, cycle);
     const white = dye(palette, 'white');
     drawPoint(cells, w, h, eye, flight, from, white, full.length === 0 ? white : full[Math.floor(clock / KNOT.step) % full.length]);
   }

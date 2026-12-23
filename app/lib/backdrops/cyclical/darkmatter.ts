@@ -2,6 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
 import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
+import { dustShown, risenAt } from './rim-look';
 import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
@@ -138,8 +139,10 @@ function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState
   let out = 0;
   for (let i = 0; i < n; i += 1) {
     if (rails.gooIn[i] === 1) continue;
-    out += 1;
-    ridge[Math.min(FH - 1, (rails.gooY[i] * FH) / H | 0) * FW + Math.min(FW - 1, (rails.gooX[i] * FW) / W | 0)] += 1;
+    // (What the edge of the dark is coming for counts for less and less: the dust has no cut along it.)
+    const there = dustShown(cycle, i, rails.t);
+    out += there;
+    ridge[Math.min(FH - 1, (rails.gooY[i] * FH) / H | 0) * FW + Math.min(FW - 1, (rails.gooX[i] * FW) / W | 0)] += there;
   }
   yield;
   soften(ridge, tmp, 2);
@@ -1287,11 +1290,11 @@ function sparks(own: Spark[], pixels: Uint32Array, w: number, h: number, view: D
 export const ENDING = { from: 0.978, point: 0.9972, out: 0.9986 };
 let lastCells = new Int32Array(0);
 let lastInks = new Uint32Array(0);
-/** For a screen's cells: how the oblong is drawn round, when each sets out, its own luck in the turning. */
-let falling: { w: number; h: number; round: Float32Array; start: Float32Array; luck: Float32Array } = { w: 0, h: 0, round: new Float32Array(0), start: new Float32Array(0), luck: new Float32Array(0) };
+/** For a screen's cells: how the oblong is drawn round, when each sets out, its own luck in the turning, and its turn to come up out of the black (`drawRise`). */
+let falling: { w: number; h: number; round: Float32Array; start: Float32Array; luck: Float32Array; rank: Float32Array } = { w: 0, h: 0, round: new Float32Array(0), start: new Float32Array(0), luck: new Float32Array(0), rank: new Float32Array(0) };
 function fallingOn(w: number, h: number): void {
   if (falling.w === w && falling.h === h) return;
-  falling = { w, h, round: new Float32Array(w * h), start: new Float32Array(w * h), luck: new Float32Array(w * h) };
+  falling = { w, h, round: new Float32Array(w * h), start: new Float32Array(w * h), luck: new Float32Array(w * h), rank: new Float32Array(w * h) };
   const [mx, my] = [w / 2, h / 2];
   for (let i = 0; i < w * h; i += 1) {
     const wide = (i % w) + 0.5 - mx;
@@ -1301,6 +1304,7 @@ function fallingOn(w: number, h: number): void {
     falling.round[i] = (Math.max(Math.abs(wide) / mx, Math.abs(tall) / my) * my) / r - 1;
     falling.start[i] = 0.55 * (dealt(i, 5, 5) / 4294967296) + 0.06 * (r / mx);
     falling.luck[i] = dealt(i, 6, 6) / 4294967296 - 0.5;
+    falling.rank[i] = dealt(i, 7, 7) / 4294967296;
   }
 }
 /** The fall, by how far along it a light is, in `STEPS`. */
@@ -1351,45 +1355,19 @@ function collapseRamp(palette: Palette, tint: Exclude<Collapse, 'many'>): Uint32
   rampKept = { palette, tint, ramp };
   return ramp;
 }
-/**
- * The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its shades), or every
- * old hole's own (`ramp` null). `full`: each old hole's ink in it, which the held point steps through, one every `KNOT.step` ms.
- */
-export function collapseInks(next: Cycle & HolePlaces, palette: Palette): { ramp: Uint32Array | null; full: number[] } {
-  const tint = collapseOf(next);
-  const ramp = tint === 'many' ? null : collapseRamp(palette, tint);
-  return { ramp, full: placesOf(next).inks.map((k, i) => (ramp === null ? dye(palette, INTENTS[k][0]) : ramp[[150, 200, 250][i % 3]])) };
-}
 let rampKept: { palette: Palette | null; tint: Collapse; ramp: Uint32Array } = { palette: null, tint: 'many', ramp: new Uint32Array(0) };
-/**
- * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
- * as a mote in its own colours, falls into the middle, turning; the middle is a hot knot banded in the colours that have come
- * in; then one point, which holds through the black, stepping through the holes' colours, until the bounce.
- */
-export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean, small: SmallView | null = null): void {
-  // The opening's picture is made through the last minutes of the zoom, a little a frame, so the turn costs nothing. Calm (SANDBOX
-  // at x1000 crosses the zoom in a score of frames) makes it a frame's budget at a time, so its dispersal comes in colour too.
-  if (next !== null) pourOf(next, still ? OPENING.late : OPENING.spare);
-  // Reduced motion, or SANDBOX's time so fast that it would flash: no fall and no black, the zoom's picture until the new universe.
-  if (still) return;
-  if (f < ENDING.from) return;
+type Places = ReturnType<typeof placesOf>;
+/** The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its shades), or every old hole's own. */
+export function collapseInks(palette: Palette, next: (Cycle & HolePlaces) | null): { holes: Places | null; ramp: Uint32Array | null; full: number[] } {
   const holes = next === null ? null : placesOf(next);
-  const { ramp, full } = next === null ? { ramp: null, full: [] } : collapseInks(next, palette);
-  const white = dye(palette, 'white');
+  const tint = next === null ? 'many' : collapseOf(next);
+  const ramp = tint === 'many' ? null : collapseRamp(palette, tint);
+  const full = holes === null ? [] : holes.inks.map((k, i) => (ramp === null ? dye(palette, INTENTS[k][0]) : ramp[[150, 200, 250][i % 3]]));
+  return { holes, ramp, full };
+}
+/** What falls: every lit cell of the zoom's picture, and every mote, into `lastCells` and `lastInks`; how many. */
+function gatherLights(pixels: Uint32Array, w: number, h: number, ground: number, ramp: Uint32Array | null, full: number[], holes: Places | null, small: SmallView | null): number {
   const [mx, my] = [w / 2, h / 2];
-  const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
-  if (p >= 1) {
-    // The held point: all of it, kept, in one. Its four round it step through the holes' colours.
-    pixels.fill(BLACK);
-    const at = Math.floor(my) * w + Math.floor(mx);
-    pixels[at] = white;
-    const ink = full.length === 0 ? white : full[Math.floor((small?.clock ?? 0) / KNOT.step) % full.length];
-    for (const i of [at - 1, at + 1, at - w, at + w]) if (i >= 0 && i < pixels.length) pixels[i] = ink;
-    return;
-  }
-  const ground = groundGiven === 0 ? BLACK : groundGiven;
-  const floor = mix(ground, BLACK, ease(p * 1.15));
-  fallingOn(w, h);
   if (lastCells.length !== w * h) {
     lastCells = new Int32Array(w * h);
     lastInks = new Uint32Array(w * h);
@@ -1425,6 +1403,53 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
       }
     }
   }
+  return n;
+}
+/** THE BLACK ENDING's rise: the crunch's lights, each on the cell where it will set out, in its ink, and its turn to come up (its cell's own, 0 to 1). */
+export type Rise = { cells: Int32Array; inks: Uint32Array; turns: Float32Array };
+/** Those lights, from the zoom's picture as it is laid when the crunch begins. To be kept while nothing it is made of changes: making it costs that whole picture. */
+export function riseOf(pixels: Uint32Array, w: number, h: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, small: SmallView): Rise {
+  const { holes, ramp, full } = collapseInks(palette, next);
+  fallingOn(w, h);
+  const n = gatherLights(pixels, w, h, groundGiven === 0 ? BLACK : groundGiven, ramp, full, holes, small);
+  const cells = lastCells.slice(0, n);
+  return { cells, inks: lastInks.slice(0, n), turns: Float32Array.from(cells, (i) => falling.rank[i]) };
+}
+/** The rise at `f`: a light's turn never changes, so they only ever come, few at first; all are there as the crunch begins, and that is its first picture. */
+export function drawRise(pixels: Uint32Array, { cells, inks, turns }: Rise, f: number, groundGiven: number): void {
+  const risen = risenAt(f, ENDING.from);
+  pixels.fill(groundGiven === 0 ? BLACK : groundGiven);
+  for (let k = 0; k < cells.length; k += 1) if (turns[k] < risen) pixels[cells[k]] = inks[k];
+}
+/**
+ * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
+ * as a mote in its own colours, falls into the middle, turning; the middle is a hot knot banded in the colours that have come
+ * in; then one point, which holds through the black, stepping through the holes' colours, until the bounce.
+ */
+export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean, small: SmallView | null = null): void {
+  // The opening's picture is made through the last minutes of the zoom, a little a frame, so the turn costs nothing. Calm (SANDBOX
+  // at x1000 crosses the zoom in a score of frames) makes it a frame's budget at a time, so its dispersal comes in colour too.
+  if (next !== null) pourOf(next, still ? OPENING.late : OPENING.spare);
+  // Reduced motion, or SANDBOX's time so fast that it would flash: no fall and no black, the zoom's picture until the new universe.
+  if (still) return;
+  if (f < ENDING.from) return;
+  const { holes, ramp, full } = collapseInks(palette, next);
+  const white = dye(palette, 'white');
+  const [mx, my] = [w / 2, h / 2];
+  const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
+  if (p >= 1) {
+    // The held point: all of it, kept, in one. Its four round it step through the holes' colours.
+    pixels.fill(BLACK);
+    const at = Math.floor(my) * w + Math.floor(mx);
+    pixels[at] = white;
+    const ink = full.length === 0 ? white : full[Math.floor((small?.clock ?? 0) / KNOT.step) % full.length];
+    for (const i of [at - 1, at + 1, at - w, at + w]) if (i >= 0 && i < pixels.length) pixels[i] = ink;
+    return;
+  }
+  const ground = groundGiven === 0 ? BLACK : groundGiven;
+  const floor = mix(ground, BLACK, ease(p * 1.15));
+  fallingOn(w, h);
+  const n = gatherLights(pixels, w, h, ground, ramp, full, holes, small);
   pixels.fill(floor);
   const into = ease(p * 1.5);
   // How much a light turns, by how far out it is.

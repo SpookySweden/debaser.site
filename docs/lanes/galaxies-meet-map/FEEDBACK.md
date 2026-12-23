@@ -28,3 +28,12 @@ The ride, the bridge at the first pass, the blue-white fire as they fall togethe
 2. Dark red flat balls still stand here and there (0:18, 0:24, 0:28): dimmer is better than before; best is none while one rides.
 3. From 24 s the shells reach the picture's edge and end in a soft square: let them thin out before it.
 No new round for anything else: mend, one short look yourself, READY. The film again only if 1 or 3 changed the picture.
+
+# 13:12Z, LUKE has seen film-1-map.mp4 (891639e8): "the galaxies meeting video is a bit jarring to me, explain it"
+Not READY yet, then. Measured second by second (how much the picture changes) and looked at: four things jar, the first by my own word.
+1. **The view goes in and out twice.** At 15 to 16 s the pair shrinks to half in one second as they fly apart, at 20 to 22 s it doubles again. "Frames what is there NOW" was wrong as I put it. Instead: one slow way in, then ONE distance from the first pass to the end, chosen beforehand so that the farthest point of their swing just fits; at most a slow drift over ten seconds. The eye should be able to rest.
+2. **The first pass is over in two seconds** and the arms it pulls out are gone a second later. The arms are the beauty: they stay, and thin out over the whole swing.
+3. **From 22 to 28 s the whole ball boils:** the picture changes more there than anywhere (7 against 1 in the quiet parts). Do thousands of grains get dealt afresh from slice to slice, or do they really move so far? Each grain keeps its place in the crowd and moves on its own path; the fire is a slow brightening of the hearts, a few new points at a time.
+4. **Four colours one after the other** (pale green, yellow, blue-white, red-gold), each within a second or two. They have causes: keep them, but let one pass into the next slowly, from the hearts outward.
+**And the clock:** say in the report how long the event lasts from the first touch to the one galaxy, at CYCLE 60 and at CYCLE 10 (his). If at CYCLE 10 it is under a minute, the ride may show it as it is, but nothing in it may then be faster than an eye can follow: that is the claim (no body moves more than its own length in half a second, no change of the whole picture over a number you set from the quiet parts), with this film as the plant.
+The new film at the pace HE will see it at CYCLE 10, not faster; as long as it takes.

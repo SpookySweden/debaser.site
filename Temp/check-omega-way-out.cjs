@@ -37,7 +37,7 @@ const PLANTS = {
   'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {", "if (false) {"],
   'a way into a galaxy that is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset))) return;\n', ''],
   'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
-  'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? openCam(spreadAt(rails.f)) :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
+  'the new web seen off to one side': [DIVE, 'root.camTo = at === null ? openCam(spreadAt(rails.f)) :', 'root.camTo = at === null ? { ...root.camTo, z: 1 } :'],
 };
 const names = Object.keys(PLANTS);
 const planted = process.env.WAY_OUT_PLANT;
@@ -69,6 +69,7 @@ const at = (f) => require(path.join(K.OUT, `${f}.js`));
 const { S, C, D, R, P, palette, ground } = K;
 const { farSky } = at('starfieldplus/galaxy');
 const GAL = at('cyclical/galaxies');
+const rimLook = at('cyclical/rim-look');
 const values = { ...at('cyclical/looks').OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore' };
 const LENGTH = 600_000, N = 2520, [w, h] = [240, 136];
 const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground, still: false };
@@ -102,7 +103,8 @@ const inside = (dot, f, e = env) => {
   return state;
 };
 const spirals = [];
-for (let i = 0; i < cycle.matter.n && spirals.length < 2; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6 && cycle.swallow[i] < 0.8) spirals.push(i);
+// (That a hole takes: one the edge of the dark takes is put out over where it stood, check-omega-drawn-fates.)
+for (let i = 0; i < cycle.matter.n && spirals.length < 2; i += 1) if (places.kind[i] === 1 && cycle.by[i] === 0 && places.home[i] === 0 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6 && cycle.swallow[i] < 0.8) spirals.push(i);
 const dot = spirals[0];
 const taken = cycle.swallow[dot];
 const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state.cosmos.root.cam; return at0 !== null && Math.hypot(c.x - at0.x, c.y - at0.y) * w * c.z < 3; };
@@ -209,7 +211,10 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     if (k > 2) ok(!said.some((m) => m.id === 'galaxy-stage') && state.cosmos.n === n, `${who}: the numbers are the web's alone, of now`);
   }
   ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
-  ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
+  // (THE BLACK ENDING, 2026-12-23: at minute 54 of a cycle that is drawn in nothing is left to see there.)
+  const black = rimLook.blackAt(state.cosmos.cycle, f);
+  ok(black === (f === 0.9), `${who}: black only where it should be`);
+  ok(state.rung === 'cosmos' && (black ? draw(state) === 0 : draw(state) > 0), `${who}: out on the web`);
   ok(whole(state), `${who}: with the whole web in view`);
 }
 /* 8. The end is seen whole. */
@@ -294,6 +299,23 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); ok(!state.stand, 'nor is it kept to be drawn'); }
   engine.render = real;
   ok(whole(state) && drawn === 0, `at minute 51.6 it is everything you look at (${state.cosmos.root.cam.z}, ${drawn})`);
+  if (rimLook.blackAt(state.cosmos.cycle, 0.86)) {
+    // (THE BLACK ENDING, 2026-12-23: in a cycle that is drawn in there is no light to come back to at that minute, so not one cell may be lit on the way. The light is
+    // asked for where there is some: the same minute of the same cycle as it is before that law's first one, its holes standing.)
+    ok(lights.every((l) => l === 0), `and all of it is black (${Math.max(...lights)})`);
+    const { DRAWN } = at('cyclical/drawing-in');
+    const { from } = DRAWN;
+    DRAWN.from = N + 1;
+    const before = R.makeCycle(0, N, { detail: 'high' });
+    const then = before.swallow.findIndex((v, i) => places.home[i] === 0 && places.kind[i] === 1 && before.ignite[i] < 0.5 && v > 0.82 && v < 0.835);
+    const state = inside(then, 0.8);
+    ok(!rimLook.blackAt(state.cosmos.cycle, 0.86), 'a cycle before the law keeps its holes');
+    now = moment(N, 0.86);
+    lights.length = 0;
+    for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); }
+    ok(whole(state), 'it too is everything you look at');
+    DRAWN.from = from;
+  }
   const end = lights.at(-1);
   const rises = lights.map((l, k) => (k === 0 ? 0 : l - lights[k - 1]));
   ok(end > 0 && Math.max(...lights) < end * 1.1 && Math.max(...rises) < end * 0.08, `and its light comes back with no flash (${end.toFixed(1)}, at most ${Math.max(...lights).toFixed(1)}, ${Math.max(...rises).toFixed(2)} in one picture)`);

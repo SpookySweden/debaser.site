@@ -1,5 +1,5 @@
 import { HOME } from './home-switch';
-import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
+import { actAt, ACTS, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { STAGES, stageWord, wordsOf } from './fate';
 import { heartWords } from './places';
@@ -239,11 +239,12 @@ export function quietWords(lonely: number | null, nearestLy: number, thirdLy: nu
 export const PLACE_LINE = { alone: 3, felt: 0.3, hard: 0.65 };
 const PULL_WORDS = ['ITS HOLE', 'A HOLE', 'A DWARF', 'A SPIRAL', 'A GIANT'] as const;
 
-/** `IN A KNOT OF 31`, `ON A THREAD OF 12`, `ALONE IN A VOID`, `TAKEN BY ITS HOLE` (here-place 3), or null without both. */
+/** `IN A KNOT OF 31`, `ON A THREAD OF 12`, `ALONE IN A VOID`, `TAKEN BY ITS HOLE` (here-place 3), `TAKEN` (4: by the edge of the dark), or null without both. */
 export function placeWords(place: number | null, count: number | null): string | null {
   if (place === null || count === null) return null;
   const n = Math.round(count);
   if (place === 3) return 'TAKEN BY ITS HOLE';
+  if (place === 4) return 'TAKEN';
   if (place === 0) return n <= PLACE_LINE.alone ? 'ALONE IN A VOID' : `IN A VOID OF ${n}`;
   if (place === 1) return `ON A THREAD OF ${n}`;
   if (place === 2) return `IN A KNOT OF ${n}`;
@@ -330,8 +331,13 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
   if (scale !== 0) return null;
   const { f } = cycleAt(nowMs, minutes);
   const view = meters.find((meter) => meter.id === 'view-ly')?.value;
-  return view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
+  const line = view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
+  return toScale(f) ? line : `${line} · ${NOT_TO_SCALE}`;
 }
+
+/** From the opening until the first suns the widths are a race to be read, not a measurement, and the line says so. */
+export const NOT_TO_SCALE = 'NOT TO SCALE';
+const toScale = (f: number): boolean => f >= (ACTS.find((act) => act.id === 'dawn')?.from ?? 0);
 
 /** The way in, said on the web: by hand (`click-go.ts`: a click flies to a galaxy, a second goes in), and where a click does something else or nothing, by the wheel. */
 export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO GO IN', wheel: 'ROLL THE WHEEL OVER A GALAXY TO GO IN' };
