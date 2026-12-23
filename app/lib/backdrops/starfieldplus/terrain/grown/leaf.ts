@@ -135,12 +135,15 @@ export const LEAF_WATER_UNDER = 0.3;
  * alike, to 1.6 from its level ground where they are nearer. Darker only if they were already darker, still show (the floor) and
  * stay over the open sea (`sea`), so the two waters stay two; else lighter.
  */
-export function waterFromLeaf(out: Uint32Array, water: number, leaf: number, sea: number, white: number): void {
+export function waterFromLeaf(out: Uint32Array, water: number, leaf: number, sea: number, white: number, sunHeat: number | undefined, wood = leaf): void {
   const land = light(out[leaf + 2]);
+  const deep = light(out[wood + 2]);
   const have = light(out[water + 2]);
-  const want = LEAF_WATER + 0.02;
-  if (Math.max(land, have) >= want * Math.min(land, have)) return;
-  const darker = land / want;
+  // (Coming in from a sun of 0.3, wholly there by 0.2: an orange sun, so that nothing jumps as a sun reddens.)
+  const want = 1 + (LEAF_WATER + 0.02 - 1) * Math.min(1, leafBy(sunHeat) / 0.2);
+  const apart = (of: number): boolean => Math.max(of, have) >= want * Math.min(of, have);
+  if (apart(land) && apart(deep)) return;
+  const darker = Math.min(land, deep) / want;
   if (have < land && darker >= Math.max(LEAF_FLOOR * light(white), 1.15 * light(out[sea + 2]))) {
     for (let n = 0; n < 5; n += 1) out[water + n] = shade(out[water + n], darker / have);
     return;
@@ -149,5 +152,54 @@ export function waterFromLeaf(out: Uint32Array, water: number, leaf: number, sea
   for (let n = 0; n < 5; n += 1) out[water + n] = mix(out[water + n], white, by);
 }
 
-/** The palette a world with leaves changed would have had without (read.ts needs both: sand beside a savanna keeps its ink). */
-export const UNLEAFED = new WeakMap<Uint32Array, Uint32Array>();
+/** For a palette with leaves changed: the one it would have been without, and the natural colours as changed (read.ts needs both). */
+export const UNLEAFED = new WeakMap<Uint32Array, { plain: Uint32Array; natural: Uint32Array }>();
+
+/** The woods, drawn a step darker than the grass beside them. */
+const WOODS: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
+/** Dry ground: painted a green of its world's own it looks like moss, and follows the sun as grass does. */
+const DRY_GROUND: ReadonlySet<number> = new Set([BIOME.SAND, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.TUNDRA, BIOME.DUNES, BIOME.SALT]);
+/** A colour the eye takes for something growing: a clear green, yellow-green to blue-green. */
+export function looksGreen(c: number): boolean {
+  const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const most = Math.max(r, g, b);
+  const d = most - Math.min(r, g, b);
+  if (d === 0 || d < 0.35 * most) return false;
+  const hue = 60 * (most === r ? ((g - b) / d + 6) % 6 : most === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  return hue >= 55 && hue <= 175;
+}
+/** How much lighter than the woods grass stands under a red sun, on a world painted its own colour. */
+export const LEAF_GRASS = 1.25;
+
+/**
+ * Under a sun redder than 0.3, on a world painted its own colour, what lives still follows its sun (the coordinator's feedback on the
+ * stills, 2026-12-23: the brightest green of all stood under the reddest sun): its coloured ground turns toward the leaf's own olive
+ * and near black, the grass a step lighter than the woods, wholly from a sun of 0.1 down, not at all at 0.3. `out`: the palette
+ * (two halves of `biomes` x 5 tones); `plain`: as under our own sun; `natural`: the natural colours under this sun; `halves`: which
+ * halves are painted; `living`: whether a kind is drawn as living here; `level`: the share of the middle tone level ground has.
+ * Returns where each changed ink's tones begin, with whether it is the woods'.
+ */
+export function followSun(out: Uint32Array, plain: Uint32Array, natural: Uint32Array, sunHeat: number | undefined, halves: readonly number[], living: (b: number) => boolean, level: number, biomes: number): [number, boolean][] {
+  const changed: [number, boolean][] = [];
+  if (sunHeat === undefined || sunHeat >= LEAF_WATER_UNDER) return changed;
+  const t = Math.min(1, leafBy(sunHeat) / 0.5);
+  if (t <= 0) return changed;
+  const grass = light(shade(natural[BIOME.GRASS * 5 + 2], level));
+  const least = LEAF_FLOOR * 255 + 2;
+  const wood = light(shade(natural[BIOME.FOREST * 5 + 2], level));
+  const from = [BIOME.GRASS, BIOME.FOREST].map((n) => natural[n * 5 + 2]);
+  for (const half of halves) for (let b = 0; b < biomes; b += 1) {
+    const k = (b + half) * 5;
+    if (!living(b) && !(DRY_GROUND.has(b) && looksGreen(plain[k + 2]))) continue;
+    const w = WOODS.has(b) ? 1 : 0;
+    // (Grass as light as the natural grass, the woods a step under it, neither under the floor, and never lighter than the ground was.)
+    const lawn = Math.max(least * LEAF_GRASS, Math.min(grass, 0.9 * light(plain[k + 2])));
+    const want = w === 0 ? lawn : Math.max(least, Math.min(wood, lawn / LEAF_GRASS));
+    const leaf = shade(from[w], want / Math.max(1, light(from[w])));
+    // (Its five tones go by the level one's steps: shaded, level and lit stay apart.)
+    const steps = [0.5, 0.7, 1, 1.45, 1.7];
+    for (let n = 0; n < 5; n += 1) out[k + n] = mix(out[k + n], shade(leaf, steps[n]), t);
+    changed.push([k, w === 1]);
+  }
+  return changed;
+}

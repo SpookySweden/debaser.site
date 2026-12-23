@@ -3,10 +3,12 @@
 // app/lib/backdrops/starfieldplus/terrain/palette.ts, read.ts, hue.ts, app/lib/backdrops/starfieldplus/true-colour.ts.
 //   AIMED  every plant's target text is still in its file, once
 //   OFF    switched off, every world of the universe has main's colours (8e606066): both palettes, the readable inks, the colour from afar
-//   WATER  under a sun redder than 0.3, fresh water (rivers, lakes, shallows) and the living green there is most of are 1.6 apart in lightness
+//   WATER  under an orange or red sun (0.2 and under), fresh water (rivers, lakes, shallows) and every living green drawn are 1.6 apart in lightness
 //   SAME   switched on, suns of heat 0.3 to 0.5 change nothing
 //   ONLY   switched on, under any sun, no colour of any other kind of ground than the seven changes, on any world, readable or not
-//          (but fresh water under a sun redder than 0.3: the coordinator's feedback of 2026-12-23)
+//          (but, under a sun redder than 0.3, fresh water and ground painted green: the coordinator's feedback of 2026-12-23)
+//   FOLLOWS  on a world painted its own colour, under a sun of 0.1 or less: nothing that lives or is painted green stays bright (0.4 of
+//          white at most), and grass stands 1.2 or more over the woods
 //   FALLS  a leaf's level ground gets no lighter as its sun reddens from 0.3 to 0, and is darker at 0; under a blue one, never darker
 //   STEPS  readable ground, every world with greens, under its own sun and five others: a leaf's shaded, level and lit tones at least
 //          1.35 apart in lightness, level ground at least 0.13 of white's; the plain palette keeps the floor too
@@ -34,7 +36,8 @@ const PLANTS = [
   { n: 6, red: 'STEPS', file: 'read.ts', from: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n      leafSteps(out, k, white);\n', to: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n' },
   { n: 7, red: 'TWO', file: 'leaf.ts', from: '[0, nearBlack, 0.72],', to: '[0, nearBlack, 1.45],' },
   { n: 10, red: 'SEA', file: 'read.ts', from: 'leaves && LEAVES.has(kind)) {\n      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);\n      leafSteps(out, k, white);\n', to: 'leaves && LEAVES.has(kind)) {\n      leafSteps(out, k, white);\n' },
-  { n: 8, red: 'WATER', file: 'read.ts', from: 'waterFromLeaf(out, (BIOME.SHELF + half) * TONES, living * TONES, BIOME.SEA * TONES, white);', to: '{}' },
+  { n: 8, red: 'WATER', file: 'read.ts', from: 'waterFromLeaf(out, (BIOME.SHELF + half) * TONES, top,', to: '((...x) => x)(out, (BIOME.SHELF + half) * TONES, top,' },
+  { n: 12, red: 'FOLLOWS', file: 'read.ts', from: "w.kind !== 'eye' && hue.look !== 'not'", to: 'false' },
   { n: 11, red: 'SHOWS', file: 'read.ts', from: "w.kind !== 'eye' && hue.look === 'graded'", to: 'living < -1' },
   { n: 9, red: 'EYE', file: 'read.ts', from: 'out.set(grown.subarray(k, k + TONES), k);', to: "out.set(w.kind === 'eye' ? pal.subarray((BIOME.DUNES + BIOMES) * TONES, (BIOME.DUNES + BIOMES + 1) * TONES) : grown.subarray(k, k + TONES), k);" },
 ];
@@ -174,6 +177,7 @@ now.G.GROWN.leaf.on = true;
   let bad = 0;
   let changed = 0;
   let wet = 0;
+  let moss = 0;
   let first = '';
   for (const o of worlds) for (const heat of [...HEATS, o.heat]) {
     const [a, b] = [pals(was, o, heat), pals(now, o, heat)];
@@ -181,6 +185,7 @@ now.G.GROWN.leaf.on = true;
       if (a[key][i] === b[key][i]) continue;
       const kind = Math.floor(i / N) % BIOMES;
       if (LEAF.includes(kind)) changed += 1;
+      else if (heat < 0.3 && DRY.includes(now.T.BIOME_NAMES[kind]) && now.G.looksGreen(a[key][Math.floor(i / N) * N + 2])) moss += 1;
       else if (kind === B.SHELF && heat < 0.3) wet += 1;
       else {
         bad += 1;
@@ -188,7 +193,7 @@ now.G.GROWN.leaf.on = true;
       }
     }
   }
-  claim('ONLY', bad === 0 && changed > 0, `${changed} leaf tones changed, ${bad} of any other kind but ${wet} of fresh water under suns redder than 0.3${first}`);
+  claim('ONLY', bad === 0 && changed > 0, `${changed} leaf tones changed, ${bad} of any other kind but ${wet} of fresh water and ${moss} of ground painted green, under suns redder than 0.3${first}`);
 }
 {
   let bad = 0;
@@ -238,13 +243,19 @@ now.G.GROWN.leaf.on = true;
   let low = 9;
   let plain = 9;
   let tried = 0;
-  for (const o of green) for (const heat of [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.29, o.heat]) {
-    if (heat >= 0.3) continue;
+  for (const o of green) for (const heat of [0, 0.05, 0.1, 0.15, 0.2, o.heat]) {
+    if (heat > 0.2) continue;
     const p = pals(now, o, heat);
-    const living = [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND].filter((b) => o.count[b] > 0).sort((a, b) => o.count[b] - o.count[a])[0] ?? (asSand(o, B.SAVANNA) ? undefined : B.SAVANNA);
-    if (living === undefined) continue;
-    const halves = now.H.hueOf(p.w).look === 'graded' ? [0] : [0, BIOMES];
-    for (const half of halves) low = Math.min(low, ratio(p.read[(B.SHELF + half) * N + 2], p.read[(living + half) * N + 2]));
+    const living = [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.SAVANNA].filter((b) => o.count[b] > 0 && !asSand(o, b) && (b !== B.SAVANNA || now.H.hueOf(p.w).look !== 'not' || ![B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND].some((g) => o.count[g] > 0)));
+    if (living.length === 0) continue;
+    for (const half of [0, BIOMES]) for (const b of living) {
+      // (Tan savanna in its natural colour is not a living green: brown against blue reads by itself. It counts where it follows its
+      // sun on a world painted its own colour, or is all the green there is.)
+      const look = now.H.hueOf(p.w).look;
+      const follows = o.w.kind !== 'eye' && (look === 'fully' || (look === 'graded' && half === BIOMES));
+      if (b === B.SAVANNA && !follows && living.length > 1) continue;
+      low = Math.min(low, ratio(p.read[(B.SHELF + half) * N + 2], p.read[(b + half) * N + 2]));
+    }
     plain = Math.min(plain, ratio(p.plain[B.SHELF * N + 2], p.plain[B.GRASS * N + 2]));
     tried += 1;
   }
@@ -269,7 +280,43 @@ now.G.GROWN.leaf.on = true;
       }
     }
   }
-  claim('SHOWS', same_ === 0 && tried > 0, `${tried} drawn leaf inks under the reddest sun: ${same_} as light as before${worst}`);
+  // (And under the bluest, on the coloured half of a graded world: paler than today's, not the low ground's ink untouched.)
+  for (const o of green.filter((g) => g.w.kind !== 'eye')) {
+    const [a, b] = [pals(was, o, 1), pals(now, o, 1)];
+    if (now.H.hueOf(b.w).look !== 'graded') continue;
+    for (const kind of [B.GRASS, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND]) {
+      if (o.count[kind] === 0) continue;
+      const k = (kind + BIOMES) * N + 2;
+      tried += 1;
+      // (A light ink already at the ceiling cannot go paler.)
+      if (a.read[k] === b.read[k] && lum(a.read[k]) < lum(white) / 1.4) { same_ += 1; worst = ` (${o.w.key} ${now.T.BIOME_NAMES[kind]} under a blue sun: unchanged)`; }
+    }
+  }
+  claim('SHOWS', same_ === 0 && tried > 0, `${tried} drawn leaf inks under the reddest and bluest suns: ${same_} as before${worst}`);
+}
+{
+  let bright = 0;
+  let close = 0;
+  let tried = 0;
+  let worst = '';
+  for (const o of green.filter((g) => g.w.kind !== 'eye')) for (const heat of [0.05, 0.1]) {
+    const [a, b] = [pals(was, o, heat), pals(now, o, heat)];
+    const look = now.H.hueOf(b.w).look;
+    if (look === 'not') continue;
+    for (const half of look === 'fully' ? [0, BIOMES] : [BIOMES]) {
+      const inks = [[], []];
+      for (let kind = 4; kind < BIOMES; kind += 1) {
+        const k = (kind + half) * N + 2;
+        const lives = LEAF.includes(kind) && !asSand(o, kind);
+        if (o.count[kind] === 0 || !(lives || (DRY.includes(now.T.BIOME_NAMES[kind]) && now.G.looksGreen(a.read[k])))) continue;
+        tried += 1;
+        if (lum(b.read[k]) > 0.4 * lum(white)) { bright += 1; worst = ` (${o.w.key} ${now.T.BIOME_NAMES[kind]} at ${heat}: ${(lum(b.read[k]) / lum(white)).toFixed(2)})`; }
+        inks[[B.FOREST, B.BOREAL, B.JUNGLE].includes(kind) ? 1 : 0].push(lum(b.read[k]));
+      }
+      if (inks[0].length && inks[1].length && Math.min(...inks[0]) < 1.2 * Math.max(...inks[1])) close += 1;
+    }
+  }
+  claim('FOLLOWS', bright === 0 && close === 0 && tried > 0, `${tried} living or green-painted inks on worlds of their own colour: ${bright} still bright${worst}, ${close} worlds where grass and woods are not a step apart`);
 }
 {
   let two = 0;

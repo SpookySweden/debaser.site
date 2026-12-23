@@ -14,7 +14,7 @@ import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
 import { sample, type World } from './planet';
-import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafFromSea, leafSteps, leafOf, light, waterFromLeaf } from './grown/leaf';
+import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, followSun, leafFromSea, leafSteps, leafOf, light, waterFromLeaf } from './grown/leaf';
 
 /** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
@@ -64,8 +64,9 @@ function commonest(family: readonly number[], count: ArrayLike<number>): number 
  * all its low ground, and rock and snow stay natural, so the two halves together are still four. An EYE world keeps its rings' own colours.
  */
 export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number): Uint32Array {
-  const plain = UNLEAFED.get(pal);
-  if (plain === undefined) return inked(w, pal, hue, count, palette, white, false);
+  const was = UNLEAFED.get(pal);
+  if (was === undefined) return inked(w, pal, hue, count, palette, white, false);
+  const { plain, natural } = was;
   // LEAF COLOUR: every ink as under our own sun, then what grows from the changed palette, so nothing else moves.
   const today = inked(w, plain, hue, count, palette, white, false);
   const out = Uint32Array.from(today);
@@ -92,7 +93,26 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
       leafSteps(out, k, white);
     }
   }
-  if (living >= 0 && (w.sunHeat ?? LEAF_WATER_UNDER) < LEAF_WATER_UNDER) for (const half of [0, BIOMES]) waterFromLeaf(out, (BIOME.SHELF + half) * TONES, living * TONES, BIOME.SEA * TONES, white);
+  // (And on ground painted its world's own colour, what lives and what looks as if it did goes to the leaf's own colour.)
+  let followed: [number, boolean][] = [];
+  if (w.kind !== 'eye' && hue.look !== 'not') {
+    followed = followSun(out, today, natural, w.sunHeat, hue.look === 'fully' ? [0, BIOMES] : [BIOMES], (b) => LEAVES.has(b) && !asSand(b), 0.86, BIOMES);
+    for (const [k] of followed) {
+      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);
+      leafSteps(out, k, white);
+    }
+  }
+  if ((living >= 0 || followed.length > 0) && (w.sunHeat ?? LEAF_WATER_UNDER) < LEAF_WATER_UNDER) {
+    for (const half of [0, BIOMES]) {
+      // (The lightest and the darkest of what grows on this half: the woods and grass, and whatever else followed its sun.)
+      const inks = [...followed.map(([k]) => k).filter((k) => k >= BIOMES * TONES === (half === BIOMES)), ...[...GREEN, BIOME.SAVANNA].filter((b) => count[b] > 0 && (b !== BIOME.SAVANNA || living === b)).map((b) => (b + half) * TONES)];
+      if (inks.length === 0) continue;
+      const lum = (k: number): number => light(out[k + 2]);
+      const top = inks.reduce((a, b) => (lum(b) > lum(a) ? b : a));
+      const low = inks.reduce((a, b) => (lum(b) < lum(a) ? b : a));
+      waterFromLeaf(out, (BIOME.SHELF + half) * TONES, top, BIOME.SEA * TONES, white, w.sunHeat, low);
+    }
+  }
   return out;
 }
 

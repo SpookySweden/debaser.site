@@ -14,7 +14,7 @@ import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
-import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafBy, leafFloor, leafOf, waterFromLeaf } from './grown/leaf';
+import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, followSun, leafBy, leafFloor, leafOf, waterFromLeaf } from './grown/leaf';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -224,7 +224,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
-  if (sunHeat !== undefined && sunHeat < LEAF_WATER_UNDER) waterFromLeaf(out, BIOME.SHELF * TONES, BIOME.GRASS * TONES, BIOME.SEA * TONES, white);
+  if (sunHeat !== undefined && sunHeat < LEAF_WATER_UNDER) waterFromLeaf(out, BIOME.SHELF * TONES, BIOME.GRASS * TONES, BIOME.SEA * TONES, white, sunHeat);
   return out;
 }
 
@@ -302,6 +302,10 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
-  if (changed) UNLEAFED.set(out, huedPaletteOf(w, palette, inks, near, false));
+  if (changed) {
+    const plain = huedPaletteOf(w, palette, inks, near, false);
+    if (H.look !== 'not' && H.field !== 'eye') followSun(out, plain, a, w.sunHeat, H.look === 'fully' ? [0, BIOMES] : [BIOMES], (b) => LEAVES.has(b), 1, BIOMES);
+    UNLEAFED.set(out, { plain, natural: a });
+  }
   return out;
 }
