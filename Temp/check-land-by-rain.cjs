@@ -184,7 +184,7 @@ const CLAIMS = {
   async VALLEYS(L, plants) {
     const V = require('./land-by-rain/valleys.cjs'); const { withLand, bench } = require('./land-by-rain/view.cjs'); void L; const got = []; const own1 = value('--world'); const THREE = [['temperate', 3], ['temperate', 11], ['desert', 4]];
     if (own1 === undefined) got.push(...(await worlds('VALLEYS', 3)).flat());
-    const P = own1 === undefined ? null : withLand({ grown: plants.map(([f, a, b]) => [f.replace('grown/', ''), a, b]) }); if (P !== null) P.FIN.READ.on = true;
+    const P = own1 === undefined ? null : withLand({ plants }); if (P !== null) P.FIN.READ.on = true;
     if (P !== null) for (const [kind, nth] of [THREE[+own1]]) { const { w } = bench.worldOf(P, kind, nth); const land = P.pieces.makeLand(w); land.world = P.pieces.whole(P.pieces.worldSteps(w)); for (const r of V.look(P, land, { kind, nth })) got.push({ ...r, of: `${kind} ${nth} ${r.at}` }); }
     if (own1 !== undefined) return hand(got);
     const seen = got.filter((g) => g.wide >= V.H / 10).length; const sided = got.filter((g) => Math.min(...g.rises) >= V.SIDE && g.floor >= 0.002).length;
