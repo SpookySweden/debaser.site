@@ -49,7 +49,7 @@ export type Lines = { all: Float32Array; /** Half the width of the line that has
 export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
 const inner = (x: number, y: number, n: number): number => Math.min(x, y, n - 1 - x, n - 1 - y);
-/** `margin` how wide the piece's margin is. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
+/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
 export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number): void {
   const { n, rec, order, area, count } = way;
   const { all, broad, great, fed, used, long } = L;
@@ -83,7 +83,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       used[i] = 1;
       if (rec[i] < 0) break;
     }
-    // (A river that keeps to the margin is the neighbour's to draw, or nobody's: drawn here it would stand in the neighbour's land with no beginning and no end.)
+    // (A river that keeps to where this piece has no say is the neighbour's to draw, or nobody's: drawn here it would stand in the neighbour's land with no beginning and no end.)
     if (run.length < SHORTEST || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
       for (let m = 0; m < run.length - over; m += 1) used[run[m]] = 0;
       continue;

@@ -90,7 +90,7 @@ export function openValleys(h: Float32Array, w: Way, l: number, old: Float32Arra
 }
 
 /** The most that rain may change the ground a piece began with, at each fineness (heights): what it began with is the same in its neighbour, what each cuts for itself is not quite. */
-const MOST = [0, 0.07, 0.05];
+const MOST = [0, 0.1, 0.05];
 /** Cuts and fills over half of that count for less and less, and never come to all of it. */
 export function heldTo(h: Float32Array, first: Float32Array, l: number): void {
   const half = MOST[l] / 2;

@@ -27,7 +27,7 @@ export function skyAt(w: World, x: number, y: number, z: number): void {
 /** How near the sea's height a place must stand for the world's own coast to be asked for, at each fineness. */
 const COAST = [0, 0.05, 0.07];
 /** HOW STRONG THE LAND IS: the one number for it (Luke judges it in the film). It is found by measuring (`Temp/land-by-rain/relief.cjs`): two thirds of the relief of the page it comes from (SECOND-CHAIN.md). Hills, and what the rock rises under the rain, go by it. */
-export const STRONG = 0.5;
+export const STRONG = 0.32;
 /** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
 const HILLS = [0, 0.22, 0.17];
 const SOON = [0, 0.16, 0.12];

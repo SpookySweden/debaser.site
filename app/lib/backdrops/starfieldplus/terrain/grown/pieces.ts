@@ -29,6 +29,9 @@ const WORTH = [6, 9, 9];
 const FINE = 2.35e-4;
 /** What a round lifts the rock by where the world's own land is of middling height; and how much of it is left to the finer pieces. */
 const LIFT = 0.0125;
+/** Rain solved to its end leaves a world lower than it was, some to less than half: so its land is made taller again, all by one number (no water runs another way for that), till it stands on the whole at two thirds of its own height. */
+const STANDS = 0.66;
+const TALLEST = 2.4;
 const LIFT_ON = 0.18;
 /** A shore is hard by where the parent's land has both sea and land within so many of our samples: about one of its own. (A steep coast, where no height is near the sea's.) */
 const HARD_BY = 5;
@@ -143,6 +146,15 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     }
     yield;
   }
+  let was = 0;
+  let is = 0;
+  for (let c = 0; c < cells; c += 1) {
+    if (own[c] <= 0) continue;
+    was += own[c] * size[c];
+    is += h[c] * size[c];
+  }
+  const tall = clamp((STANDS * was) / Math.max(1e-9, is), 1, TALLEST);
+  for (let c = 0; c < cells; c += 1) if (h[c] > 0) h[c] *= tall;
   wayRound(way, h, next, far, rain);
   downhill(way, h);
   // How far a place stands over its water: what the finer pieces take at their rims.
@@ -356,7 +368,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     to[c] = g[c] <= 0 ? 0 : area[c] >= stream ? g[c] : r < 0 ? g[c] - rimUp[c] : to[r];
     tall[c] = Math.max(0, g[c] - to[c]);
   }
-  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - 1);
+  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND);
   yield;
 
   /* 6. kept: its own ground and a little round it */
