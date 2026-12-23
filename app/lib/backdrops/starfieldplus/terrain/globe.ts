@@ -1607,10 +1607,11 @@ function styledDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: numb
   const { px, py, pz, rx, ry, rz, dx, dy, dz, fx, fy, fz } = now.camera as CameraBasis;
   const l = Math.hypot(now.lx, now.ly, now.lz) || 1;
   const [x, y, z] = [now.lx / l, now.ly / l, now.lz / l];
+  const inPlanet = (row: number): number => x * M[row] + y * M[row + 1] + z * M[row + 2];
   const { GW, SN } = DRAWN;
   restyle(look, {
     wt: seen.tiles, w, pal: seen.pal, cam: Float64Array.of(px, py, pz, rx, ry, rz, dx, dy, dz, fx, fy, fz), k: Math.tan(now.fovHalf ?? 0.5), cx: now.cx, cy: now.cy, r: now.r,
-    sun: [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z],
+    sun: [inPlanet(0), inPlanet(3), inPlanet(6)],
     clock: now.clock, frame: ts.frame, ground: (gx, gy) => sBiome[((gy / SN) | 0) * GW + ((gx / SN) | 0)] !== OFF,
   }, pixels, width, height);
   return stats;
