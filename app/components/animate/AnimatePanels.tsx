@@ -9,6 +9,8 @@ import { COPY_DIVISORS, copySize, switchRule } from '../../lib/animate/pixel-exp
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import AnimateExportPanel from './AnimateExportPanel';
+import AnimateHuePanel from './AnimateHuePanel';
+import AnimateReplacePanel from './AnimateReplacePanel';
 import AnimateNewPixel from './AnimateNewPixel';
 import AnimateMenu from './AnimateMenu';
 import AnimateOnionPanel from './AnimateOnionPanel';
@@ -226,5 +228,7 @@ export default function AnimatePanels() {
   if (panel === 'sound') return <AnimateSoundPanel />;
   if (panel === 'pixelmode') return <PixelModePanel />;
   if (panel === 'server') return <AnimateServerPanel />;
+  if (panel === 'replace') return <AnimateReplacePanel />;
+  if (panel === 'hue') return <AnimateHuePanel />;
   return null;
 }
