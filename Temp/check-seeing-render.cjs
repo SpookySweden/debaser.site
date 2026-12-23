@@ -22,6 +22,8 @@ const stub = (file, exports) => {
   require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
 };
 stub('components/AuthProvider.js', { useAuth: () => auth });
+// The tray's finds are MEDIA's own card since 2026-12-22 (ONE CARD), which reads the music player, as it always can on the site.
+stub('components/MusicPlayerProvider.js', { useMusicPlayer: () => ({ track: null, playing: false, toggle() {}, playList() {} }) });
 
 const at = (name) => require(path.join(OUT, `components/seeing/${name}.js`)).default;
 const T = require(path.join(OUT, 'lib/seeing/tabs.js'));
@@ -124,6 +126,11 @@ assert.equal(html(el(SeeKey.default, { href: 'https://example.com/' })), '', 'no
 assert.equal(html(el(SeeKey.SeeKeysIn, { text: 'see https://example.com/ and javascript:x' })), '');
 const tray = html(el(at('SeeingTray'), { items: [{ key: 'a', title: '<b>x</b>', site: 'y.org', kind: 'VIDEO', seconds: 61, picture: null, rung: 2, link: { url: 'https://y.org/a.mp4', kind: 'file', title: 'x' } }, { key: 'b', title: 'z', site: 'z.org', kind: 'VIDEO', seconds: null, picture: null, rung: 5, reason: 'WHY' }] }));
 // SPEC-browser-hooked-in.md stage 1: the halves are ▶ PLAY and + QUEUE, the count is in the heading, and the remembered place is said.
+assert.equal((tray.match(/<li[^>]*class="[^"]*media-card[^"]*"[^>]*data-view="grid"/g) ?? []).length, 2, "every find is MEDIA's own card");
+const sendable = tray.slice(tray.indexOf('data-tray-row="top"'), tray.indexOf('data-tray-row="more"'));
+const unsendable = tray.slice(tray.indexOf('data-tray-row="more"'));
+assert.ok(/data-tray-key="play"/.test(sendable) && /data-tray-key="queue"/.test(sendable) && /data-tray-picture-press/.test(sendable), 'a find that can go has both keys and its picture to press');
+assert.ok(/data-tray-reason[^>]*>WHY</.test(unsendable) && !/<button|<a /.test(unsendable), "one that can't says why, and has no key");
 assert.ok(tray.includes('&lt;b&gt;x') && /▶ PLAY</.test(tray) && /\+ QUEUE/.test(tray) && tray.includes('1:01') && tray.includes('WHY') && tray.includes('MEDIA (2)') && tray.includes('data-tray-place="queue"'));
 // The tray's two halves each say what they do and why (EXPLAIN; the morning's gap G3).
 assert.ok(tray.includes('data-explain="Plays this in your room now') && tray.includes('data-explain="Adds this to the queue'), "the tray's PLAY IN ROOM and + QUEUE each explain themselves");

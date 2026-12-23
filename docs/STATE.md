@@ -1627,6 +1627,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
+- BOARD CARDS (Luke's yes 2026-12-23; joined on `claude/forum-media-cards`, waits for the coordinator's merge): an open post about a book, a recommendation, a document or
+  a MEDIA item shows it on a card, and a highlight is a quote. Pictures: `docs/lanes/forum-media-cards/`.
 - CARDBOT's log setup (2026-12-06): with Hearthstone closed, double-click `C:\DEBASER-SETUP\RUN-ME-hearthstone-logs.cmd`
   (one administrator OK) on the computer you play on. It turns on the game's match log and puts it in
   `C:\Users\lukek\Hearthstone-Logs`, the folder to pick in CONNECT LOGS FOLDER when LIVE arrives (push 2).
@@ -1729,3 +1731,4 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   Edge fallback, check-auth-at-once reads the site's own address).
 - LIFE FOUR (on `main` 2026-12-23, b6cf0f09; nothing on the site calls it): the village's people eat less to make a store last, wild bushes feel the weather, shared stores can end, and
   strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/REPORT-four.md`, `YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.
+- ONE CARD (Luke's yes to both places 2026-12-23; joined on `claude/forum-media-cards`, NOT live, waits for the coordinator's merge; pictures in `docs/lanes/forum-media-cards/`): FOR YOU's lanes MEDIA, FROM YOUR YOUTUBE, FROM YOUR BROWSING, LIVE NOW and BOOKS, and the finds in BROWSER's MEDIA tray, are MEDIA's own card (`CardHost` in `media-card/card-parts.tsx`; `PickCard` in `ForYouParts.tsx`; `TrayCard` in `seeing/SeeingTray.tsx`). A browsed thing or a find is handed to the card with no address and no platform's id, so the card asks nobody about it. Proof: `scripts/drive-one-card.cjs` (needs `NEXT_PUBLIC_GOOGLE_VIDEOS_LINK=on`).
