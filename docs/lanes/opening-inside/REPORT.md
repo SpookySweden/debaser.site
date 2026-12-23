@@ -25,7 +25,7 @@ The browser's films were made shortly before two late changes: the wait now move
 3. The view looks at the galaxy, so the nearest colour is often to one side.
 
 ## The claims, and the faults each was seen red with
-`Temp/check-omega-opening-inside.cjs`: CLAIMS_LINE
+`Temp/check-omega-opening-inside.cjs`: 69 of 69 hold and 30 of 30 planted faults are seen red, both from a fresh clone of the pushed branch, `main` merged in.
 | | Claim | Faults seen red |
 |---|---|---|
 | 1 | Untouched (put out by the hole, by the hour or by the turn): inside, in the galaxy the rule names. A roll, key or press since, or a tab asleep over the turn: the map | mark not cleared by a key; by a press; the last to light; a sleeping tab; only who a hole put out; DETAIL changed after the pick; the place lost with the DETAIL |
@@ -43,9 +43,13 @@ The browser's films were made shortly before two late changes: the wait now move
 Three faults were first NOT seen, because the code had changed under them or guarded them twice. Each was mended until it was red.
 
 ## The other proofs
-PROOFS
+- **`npm run verify`** passes.
+- **The map as `main`, cell for cell, with both switches off:** 8 scenes, 215 pictures (`Temp/OPENING-INSIDE/same-map.cjs`); with OPENING_INSIDE on, the 7 for people on the map by their own hand too. So what moves on the map is momentum alone.
+- **STARFIELDPLUS** (`same-sky.cjs`): 24 of 27 scenes the same. In `sun` and `young` every cell is the same and only the corner's new line differs (switch off: the same). `edit` fails on `main` against itself.
+- **The laws**, both switches on: 726 cells, 710 hold, 16 red and known already, none not as its list says.
+- **Changed checks:** 148 run. Five failed: two of them described the old state and are mended (`check-cyclical-dive`: the corner's line; `check-omega-darkmatter`: a heart is looked for where it has glided to). `check-floating-player` and `check-starfieldplus-descent` fail on `main` too. `check-starfieldplus-grand` measures time: it fell with four at once and passes alone.
 
-**Checks of others that I changed**, because they described what Luke has now changed: `check-omega-way-out` (an untouched stay ends inside the next opening), `check-omega-opening-motion` (its cell-for-cell part leaves momentum out; it also claims now that no knot goes back or past its place), `check-omega-laws` (THE END at 0.002 of the next cycle; the corner's new words).
+**Checks of others that I changed**, because they described what Luke has now changed: `check-omega-way-out` (an untouched stay ends inside the next opening), `check-omega-opening-motion` (its cell-for-cell part leaves momentum out; it also claims now that no knot goes back or past its place), `check-omega-laws` (THE END at 0.002 of the next cycle; the corner's new words), and the two above.
 
 **Built with both on**, started, and lived through a galaxy's end and the turn: the rush and the colours are there, no page errors (`Temp/OPENING-INSIDE/built.cjs`; `Temp/switch-on.cjs` runs only on GitHub's computers).
 
