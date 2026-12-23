@@ -36,7 +36,8 @@ async function freePort() {
 }
 
 function mockEnv() {
-  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+  // (Google's answers for the faces, kept: now and then it gives one Next can't read, and the page is a 500 for good: `google-fonts-ask.cjs`.)
+  const env = { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: join(__dirname, 'google-fonts.cjs'), ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
   const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS';
   for (const name of switches.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
   // A drive that goes to OMEGA's HOME says so in its own first lines (HOME is switched off on the site: home-switch.ts).

@@ -38,6 +38,8 @@ jobs:
       CI: ''
       NEXT_TELEMETRY_DISABLED: '1'
       FLEET: '1'
+      # (Google's answers for the site's faces, kept: now and then it gives one Next can't read. Temp/google-fonts-ask.cjs says more.)
+      NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/Temp/google-fonts.cjs
     steps:
       - uses: actions/checkout@v5
         with:
