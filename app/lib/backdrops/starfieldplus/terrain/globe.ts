@@ -842,7 +842,7 @@ const SKY_INKS = new Float64Array(3);
 const SEA_ROW = new Float64Array(SEA_KEEPS);
 const SEA_STEP = new Float64Array(SEA_KEEPS);
 const SEA_MAP = new Float64Array(8);
-const WAVE_ROW = new Float64Array(4);
+const WAVE_ROW = new Float64Array(6);
 /** (...and the last of them wholly in SEA_OUT.) */
 const SEA_IN = new Int32Array(4);
 const SEA_OUT = new Uint32Array(16);
@@ -3479,6 +3479,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         SEA_MAP[n * 2] = (a / p + 2) * waveMap;
         SEA_MAP[n * 2 + 1] = (b / p + 2) * waveMap;
       }
+      // (The eye's way over the water: up the picture.)
+      const [u, v] = [SEA_MAP[4] - SEA_MAP[0], SEA_MAP[5] - SEA_MAP[1]];
+      const l = Math.sqrt(u * u + v * v) + 1e-12;
+      WAVE_ROW[4] = u / l;
+      WAVE_ROW[5] = v / l;
     }
     SEA_IN[1] = y;
     const [a, b] = [s00 * SEA_KEEPS, (s00 + GW) * SEA_KEEPS];
@@ -3510,7 +3515,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     let lr = at[0] + dr * from, lg = at[1] + dg * from, lb = at[2] + db * from;
     let hr = at[3] + dR * from, hg = at[4] + dG * from, hb = at[5] + dB * from;
     for (let n = from; n <= to; n += 1) {
-      const t = waves ? 0.5 + 0.5 * leanAt(WAVE_ROW[0] + WAVE_ROW[2] * n, WAVE_ROW[1] + WAVE_ROW[3] * n, waveOdd, waveRise, at[6] + by[6] * n, at[11] + by[11] * n, at[12] + by[12] * n, waveTime) : 0.5;
+      const t = waves ? 0.5 + 0.5 * leanAt(WAVE_ROW[0] + WAVE_ROW[2] * n, WAVE_ROW[1] + WAVE_ROW[3] * n, WAVE_ROW[4], WAVE_ROW[5], waveOdd, waveRise, at[6] + by[6] * n, at[11] + by[11] * n, at[12] + by[12] * n, waveTime) : 0.5;
       let red = lr + (hr - lr) * t;
       let green = lg + (hg - lg) * t;
       let blue = lb + (hb - lb) * t;

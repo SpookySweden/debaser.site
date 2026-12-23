@@ -22,19 +22,27 @@ export const SEA_KEEPS = 13;
 /** The waves' map: SIDE by SIDE places, WAVES_ACROSS waves of it the long way; it goes on over its edges. */
 const SIDE = 256;
 const WAVES_ACROSS = 14;
-/** Two dozen trains of waves, each about across the wind, their crests nowhere in line. */
+/**
+ * Two dozen trains of waves, most of them about along the wind, their crests nowhere in line: at each place how the water leans along the map's own two ways, one number after the other. (Two and not
+ * one: a wave shows by how it leans to the eye or from it. One that runs across the view leans sideways, and mirrors the same sky as calm water.)
+ */
 const MAP = (() => {
-  const out = new Float32Array(SIDE * SIDE);
+  const out = new Float32Array(SIDE * SIDE * 2);
   let seed = 7;
   const next = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < 24; n += 1) {
-    const way = (next() + next() - 1) * 1.15;
+    const way = (next() + next() - 1) * 1.9;
     const k = WAVES_ACROSS * (0.55 + 0.9 * next());
     const [a, b] = [Math.round(Math.cos(way) * k), Math.round(Math.sin(way) * k)];
+    const l = Math.hypot(a, b) || 1;
     const turn = next() * Math.PI * 2;
-    for (let v = 0; v < SIDE; v += 1) for (let u = 0; u < SIDE; u += 1) out[v * SIDE + u] += Math.sin(((a * u + b * v) / SIDE) * Math.PI * 2 + turn);
+    for (let v = 0; v < SIDE; v += 1) for (let u = 0; u < SIDE; u += 1) {
+      const lean = Math.cos(((a * u + b * v) / SIDE) * Math.PI * 2 + turn);
+      out[(v * SIDE + u) * 2] += (lean * a) / l;
+      out[(v * SIDE + u) * 2 + 1] += (lean * b) / l;
+    }
   }
-  // (From -127 to 127, a fiftieth of it cut off at either end.)
+  // (From -127 to 127, the few that lean the most cut off.)
   const most = Float32Array.from(out).map(Math.abs).sort()[Math.floor(out.length * 0.96)];
   return Int8Array.from(out, (x) => Math.round(Math.max(-1, Math.min(1, x / most)) * 127));
 })();
@@ -46,19 +54,22 @@ export const WAVE_OF = 0.19;
 /** How far it goes in a second of the air's clock, in the map's places. */
 const WAVE_PACE = 1.3;
 
-/** One size of them at (u, v) of its own map, `odd` or not: every other one lies across the last and goes its own way along the wind, so that no picture of it comes back. */
-const waveAt = (u: number, v: number, odd: boolean, go: number): number =>
-  odd ? MAP[(((u * 0.42 + v * 0.91 + go * 0.4) & 255) << 8) | ((u * 0.91 - v * 0.42 - go * 1.3) & 255)] : MAP[(((v - go * 0.25) & 255) << 8) | ((u - go) & 255)];
+/** How one size of them leans the way (`wu`, `wv`) at (u, v) of its own map, `odd` or not: every other one goes its own way along the wind, so that no picture of it comes back. */
+const waveAt = (u: number, v: number, odd: boolean, wu: number, wv: number, go: number): number => {
+  const at = (odd ? (((v + 97 + go * 0.5) & 255) << 8) | ((u + 41 - go * 1.3) & 255) : (((v - go * 0.25) & 255) << 8) | ((u - go) & 255)) << 1;
+  return MAP[at] * wu + MAP[at + 1] * wv;
+};
 /**
- * How a cell's wave leans, -1 to 1: three sizes of them, each half the last, at (u, v) on the map of the longest; `odd` whether that is an odd halving; `rise` (0 to 1) how far the longest has given
- * way to the shortest (as the eye comes down: then the next is the longest, and nothing jumps); `one`, `two`, `three` how much of each a cell shows; `time` the air's clock.
+ * How a cell's waves lean to the eye, -1 to 1: three sizes of them, each half the last, at (u, v) on the map of the longest, the eye's way there (`wu`, `wv`: a unit way on the map); `odd` whether that
+ * is an odd halving; `rise` (0 to 1) how far the longest has given way to the shortest (as the eye comes down: then the next is the longest, and nothing jumps); `one`, `two`, `three` how much of each
+ * a cell shows; `time` the air's clock.
  */
-export function leanAt(u: number, v: number, odd: boolean, rise: number, one: number, two: number, three: number, time: number): number {
+export function leanAt(u: number, v: number, wu: number, wv: number, odd: boolean, rise: number, one: number, two: number, three: number, time: number): number {
   const go = time * WAVE_PACE;
   let t = 0;
-  if (one > 0.01) t = waveAt(u, v, odd, go) * one * (1 - rise);
-  if (two > 0.01) t += waveAt(u * 2, v * 2, !odd, go) * two;
-  if (three > 0.01) t += waveAt(u * 4, v * 4, odd, go) * three * rise;
+  if (one > 0.01) t = waveAt(u, v, odd, wu, wv, go) * one * (1 - rise);
+  if (two > 0.01) t += waveAt(u * 2, v * 2, !odd, wu, wv, go) * two;
+  if (three > 0.01) t += waveAt(u * 4, v * 4, odd, wu, wv, go) * three * rise;
   t *= 1 / 127 / 1.3;
   return t < -1 ? -1 : t > 1 ? 1 : t;
 }
