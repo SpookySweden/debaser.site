@@ -96,6 +96,7 @@ function act(word: string): void {
   else if (word === 'drop') handDoor.view = false;
   else if (word.startsWith('width ')) tool.width = Math.max(NARROW, Math.min(WIDE, Math.round(Number(word.slice(6))) || WIDTH));
   else if ((HANDS as readonly string[]).includes(word)) tool.what = word as Hand;
+  handDoor.steady = tool.on;
   if (!tool.on) {
     handDoor.view = false;
     hold(null);

@@ -64,6 +64,8 @@ export type Land = Fields & {
   all: Int32Array;
   /** The water's own: the height of what lies under it (where there is a river), which step had a slot in hand, whether its water carries anything; and of each rim place, for those beside it: its face, its water, its crest, the pipe outward, the sand and soil that go over. */
   crest: Int32Array;
+  /** ...and the water's own face there. */
+  face: Int32Array;
   rimFace: Int32Array;
   rimWater: Int32Array;
   rimCrest: Int32Array;
@@ -106,7 +108,7 @@ const at = (slot: number, x: number, y: number): number => slot * SLOT + (y + 1)
 
 export function makeLand(grounds: Grounds, salt: number): Land {
   const all = new Int32Array(SLOTS * SLOT);
-  const names = [...MOVES, ...STOOD, 'crest'] as const;
+  const names = [...MOVES, ...STOOD, 'crest', 'face'] as const;
   if (names.length > SLOT / SIZE) throw new Error('more amounts than a slot has room for');
   const fields = {} as Record<(typeof names)[number], Int32Array>;
   // (Each a view of the whole from its own first place on, so that one number finds a place in all of them.)

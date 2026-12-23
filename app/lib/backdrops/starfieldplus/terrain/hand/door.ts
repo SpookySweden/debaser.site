@@ -17,8 +17,10 @@ export type HandDoor = {
   draw: ((pixels: Uint32Array, w: number, h: number, view: HandView) => void) | null;
   /** The middle button holds the view: its drag moves the camera as the left one's does without a hand. */
   view: boolean;
+  /** A hand is out: the camera does not wander off over the land by itself. */
+  steady: boolean;
 };
-export const handDoor: HandDoor = { act: null, point: null, draw: null, view: false };
+export const handDoor: HandDoor = { act: null, point: null, draw: null, view: false, steady: false };
 /** The action words the page sends begin so (`hand on`, `hand off`, `hand give`, `hand take`, `hand lift`, `hand view`, `hand drop`, `hand width 12`, `hand rain` and the other seven). */
 export const HAND_ACTION = 'hand ';
 /** How low over the ground (radii) the hand is offered. */

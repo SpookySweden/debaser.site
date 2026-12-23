@@ -70,7 +70,7 @@ function showRim(L: Land, slot: number): void {
 
 /** The rows with water in them, a bit each (0 and 17 the rim's). */
 function gather(L: Land, slot: number, river: boolean): number {
-  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest } = L;
+  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;
   const o = slot * SLOT;
   let rows = 0;
   if (river || (L.hot[slot] | L.iced[slot]) !== 0) {
@@ -81,6 +81,7 @@ function gather(L: Land, slot: number, river: boolean): number {
         const w = water[i];
         any |= w;
         crest[i] = top;
+        face[i] = top + w;
         WATER[k] = w;
         FACE[k] = top + w;
       }
@@ -104,7 +105,10 @@ function gather(L: Land, slot: number, river: boolean): number {
     const w = rimWater[from];
     WATER[to] = w;
     FACE[to] = rimFace[from];
-    if (river) crest[o + to] = rimCrest[from];
+    if (river) {
+      crest[o + to] = rimCrest[from];
+      face[o + to] = rimFace[from];
+    }
     if (w !== 0) rows |= k < 32 ? 2 << (k & 15) : k < 48 ? 131072 : 1;
   }
   return rows;
@@ -451,6 +455,17 @@ function cut(L: Land, slot: number, silty: boolean): void {
   if (any !== 0 || holds !== 0) L.moved[slot] = L.t;
 }
 
+/** Whether the water on a place stands in a pool: what is lower beside it is filled as high. (On a dam's bare flank it only runs down, and no spring feeds it there.) */
+function pooled(L: Land, i: number): boolean {
+  const { crest, face } = L;
+  if (face[i] === crest[i]) return false;
+  for (let d = 0; d < 4; d += 1) {
+    const j = d === 0 ? i + 1 : d === 1 ? i - 1 : d === 2 ? i + ROW : i - ROW;
+    if (crest[j] < crest[i] && face[j] < face[i] - 12) return false;
+  }
+  return true;
+}
+
 /** A place that was wet before any hand, `w` deep now: what its river or sea brings, or takes. */
 function brought(L: Land, i: number, w: number): number {
   const { crest, sea0, top0, run0, given } = L;
@@ -460,7 +475,7 @@ function brought(L: Land, i: number, w: number): number {
   if (s < was) more = Math.min(sea0[i] === 1 ? 512 : BRINGS * 4, was - s);
   else if (sea0[i] === 1) {
     if (s > was && w > 0) more = -Math.min(w, ((s - was) >> 2) + 1);
-  } else if (given[i] < BRINGS_MOST) {
+  } else if (given[i] < BRINGS_MOST && (crest[i] < was || pooled(L, i))) {
     // (A dam beside it: ground over the river's old face, on the side it runs to.)
     for (let d = 0; d < 4; d += 1) {
       const j = d === 0 ? i + 1 : d === 1 ? i - 1 : d === 2 ? i + ROW : i - ROW;

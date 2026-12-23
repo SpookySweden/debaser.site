@@ -239,7 +239,7 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   if (state.features.omega && state.storms.ride !== null && rideGround(state.storms, skyNow(state), c, c.held !== null || terrain.turning)) terrain.sun = null;
   keepOver(state, visit, terrain, values);
   // (Paused, the slide over the ground waits, and counts its seconds afresh as time runs again; one already begun comes to rest on its springs.)
-  if (timeStands(state)) c.idle = 0;
+  if (timeStands(state) || handDoor.steady) c.idle = 0;
   // (Motion off: where it was going, at once, so one ESC is back in orbit.)
   if (still) cameraSettle(c, fovHalf);
   else cameraStep(c, dt, fovHalf);

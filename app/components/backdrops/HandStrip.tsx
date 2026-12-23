@@ -117,11 +117,11 @@ export default function HandStrip({ minutes }: { minutes: number }) {
     <div className="frame fixed left-2 top-1/4 z-sky-label bg-hardware p-2 text-title text-ink-bar max-sm:hidden" data-hand-strip="" data-sandbox-keep="">
       {live ? (
         <button type="button" className={on ? KEY_ON : KEY} aria-pressed={on} onClick={() => setAsked(!on)} data-hand="" data-explain="POUR, DIG AND BURN ON THE GROUND UNDER YOU. ESC ENDS IT">
-          HAND
+          [ HAND ]
         </button>
       ) : (
         <button type="button" className={KEY} onClick={() => { const now = sandboxNow(); setSandbox({ ...now, clock: backToNow(now.clock, Date.now(), minutes) }); }} data-hand-now="" data-explain="THE HAND WORKS AT THE LIVE MOMENT ONLY: GO THERE">
-          NOW
+          [ NOW ]
         </button>
       )}
       {live ? null : <p>THE HAND WORKS NOW ONLY</p>}
@@ -130,14 +130,14 @@ export default function HandStrip({ minutes }: { minutes: number }) {
           <div className="mt-1 flex flex-col items-start" role="group" aria-label="What the hand gives">
             {GIVES.map(([id, word], n) => (
               <button key={id} type="button" className={gives === id ? KEY_ON : KEY} aria-pressed={gives === id} onClick={() => choose(id)} data-hand-gives={id}>
-                {`${n + 1} ${word}`}
+                {`[ ${n + 1} ${word} ]`}
               </button>
             ))}
           </div>
           <div className="mt-1 flex items-center gap-1" data-hand-width={width}>
-            <button type="button" className={KEY} onClick={() => wider(-ROLL)} aria-label="Narrower hand">-</button>
+            <button type="button" className={KEY} onClick={() => wider(-ROLL)} aria-label="Narrower hand">[ - ]</button>
             <span>{`WIDTH ${width}`}</span>
-            <button type="button" className={KEY} onClick={() => wider(ROLL)} aria-label="Wider hand">+</button>
+            <button type="button" className={KEY} onClick={() => wider(ROLL)} aria-label="Wider hand">[ + ]</button>
           </div>
           <p className="mt-1">LEFT POURS</p>
           <p>RIGHT TAKES BACK</p>

@@ -63,7 +63,7 @@ import { gasValues } from './field';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
 import { awayOf, terrainWorld } from '../starfieldplus/terrain';
-import { HAND_ACTION, HAND_FROM, handAct } from '../starfieldplus/terrain/hand/door';
+import { HAND_ACTION, HAND_FROM, handAct, handDoor } from '../starfieldplus/terrain/hand/door';
 import { HAND } from '../starfieldplus/terrain/hand/switch';
 import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
@@ -2604,7 +2604,8 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
-    if (state.rung !== 'galaxy' || state.galaxy === null) return null;
+    // (With a hand out, its ring is there: no name in it.)
+    if (state.rung !== 'galaxy' || state.galaxy === null || handDoor.steady) return null;
     const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);
     return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
   },
