@@ -138,6 +138,7 @@ export class Social extends Emitter {
   // Growing up (Upbringing.ts; set by the HUD): learning from what it sees and what's done to it, and how much more
   // strongly its tags make it judge an act.
   upbringing: { learn(npc: Npc, act: Act, sign: 1 | -1): void; likes(opinion: number): boolean; judgeBy(npc: Npc, act: Act): number } | null = null;
+  talkative: (a: Npc, b: Npc) => number = () => 1; // how much more readily these two talk: one long alone doesn't let a passer-by go
   // What came of talking, since the game was opened (Dev Info, the year simulator).
   readonly talked = {
     gossip: 0, believed: 0, doubted: 0, exaggerated: 0, aboutYou: 0, deep: 0, insults: 0, persuaded: 0, hates: 0,
@@ -270,7 +271,7 @@ export class Social extends Emitter {
     for (let i = 0; i < free.length; i++)
       for (let j = i + 1; j < free.length; j++) {
         const [a, b] = [free[i], free[j]];
-        if (dist(a, b) > d.talkRadius || worldRandom() >= d.talkChance * this.chatChance(a, b)) continue;
+        if (dist(a, b) > d.talkRadius || worldRandom() >= d.talkChance * this.chatChance(a, b) * this.talkative(a, b)) continue;
         this.meet(a, b);
         this.meet(b, a);
         this.talkTogether(a, b);
