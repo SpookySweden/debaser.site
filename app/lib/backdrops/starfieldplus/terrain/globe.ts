@@ -36,6 +36,8 @@ import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
+import { LOOKS } from './ground-looks';
+import { STYLE, restyle } from './ground-style';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
@@ -1642,8 +1644,29 @@ function likesOf(pal: Uint32Array, nightPal: Uint32Array, starPal: Uint32Array, 
 /** The most times a picture that stands alone is drawn to have its ground whole (a finer tile is asked for only once its parent is there: 14 levels at the most). */
 const WHOLE_MOST = 24;
 
+/** GROUND STYLES (ground-style.ts), off as shipped: the picture as it is, then its ground drawn again in the look STYLE names. */
+const DRAWN = { GW: 0, SN: 1 };
+function styledDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
+  const stats = drawOnce(ts, w, pixels, width, height, now);
+  const look = LOOKS[STYLE.n - 1];
+  const seen = ts.seen.get(w.key);
+  if (look === undefined || seen === undefined) return stats;
+  const { px, py, pz, rx, ry, rz, dx, dy, dz, fx, fy, fz } = now.camera as CameraBasis;
+  const l = Math.hypot(now.lx, now.ly, now.lz) || 1;
+  const [x, y, z] = [now.lx / l, now.ly / l, now.lz / l];
+  const inPlanet = (row: number): number => x * M[row] + y * M[row + 1] + z * M[row + 2];
+  const { GW, SN } = DRAWN;
+  restyle(look, {
+    wt: seen.tiles, w, pal: seen.pal, cam: Float64Array.of(px, py, pz, rx, ry, rz, dx, dy, dz, fx, fy, fz), k: Math.tan(now.fovHalf ?? 0.5), cx: now.cx, cy: now.cy, r: now.r,
+    sun: [inPlanet(0), inPlanet(3), inPlanet(6)],
+    clock: now.clock, frame: ts.frame, ground: (gx, gy) => sBiome[((gy / SN) | 0) * GW + ((gx / SN) | 0)] !== OFF,
+  }, pixels, width, height);
+  return stats;
+}
+
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
+  if (STYLE.n > 0 && !warming && now.camera !== undefined) return styledDraw(ts, w, pixels, width, height, now);
   if (ts.whole !== true || warming) return drawOnce(ts, w, pixels, width, height, now);
   const behind = pixels.slice();
   for (let n = 1; ; n += 1) {
@@ -3536,6 +3559,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   };
   const stormAt = (s00: number, fu: number, fv: number): number => (sStorm[s00] * (1 - fu) + sStorm[s00 + 1] * fu) * (1 - fv) + (sStorm[s00 + GW] * (1 - fu) + sStorm[s00 + GW + 1] * fu) * fv;
+  if (STYLE.n > 0 && !warming) {
+    DRAWN.GW = GW;
+    DRAWN.SN = SN;
+  }
   let drawn = 0;
   const perSN = 1 / SN;
   const qOf = (gi: number, gj: number): number => {
