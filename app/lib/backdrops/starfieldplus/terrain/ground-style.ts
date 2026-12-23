@@ -556,7 +556,16 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
         // (From the same row, four cells or more to the side, where there is sky: copied down a column it built towers of dots.)
         if (v.ground(x, y) && y >= 4) {
           let from = -1;
-          for (let n = 4; low && n < W && from < 0; n += 4) for (const at of [x - n, x + n]) if (from < 0 && at >= 0 && at < W && !v.ground(at, y)) from = y * W + at;
+          if (low) {
+            // (A piece as long as the gap, whole, from beside it: its dots stay in step and nothing repeats.)
+            const gap = (at: number): boolean => at >= 0 && at < W && v.ground(at, y);
+            let left = x;
+            let right = x;
+            while (gap(left - 1)) left -= 1;
+            while (gap(right + 1)) right += 1;
+            const long = Math.ceil((right - left + 1) / 4) * 4;
+            for (const at of [x - long, x + long]) if (from < 0 && at >= 0 && at < W && !v.ground(at, y)) from = y * W + at;
+          }
           pixels[i] = low ? pixels[from < 0 ? i - 4 * W : from] : black;
         }
         continue;

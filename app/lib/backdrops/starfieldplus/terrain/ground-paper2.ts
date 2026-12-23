@@ -184,7 +184,8 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const side = (1 - way.wall) / 2;
   const tallCells = (side * way.great * S.tall) / fp;
   const apart = (0.3 * way.great) / (slope * fp);
-  const near = S.out < 0.2 ? smooth(2.2, 4, tallCells) * smooth(4, 7, apart) : 0;
+  // (None in sand: it lies in folds, never in steps.)
+  const near = S.out < 0.2 && !(LOOSE.has(kind) && sharp < 0.5) ? smooth(2.2, 4, tallCells) * smooth(4, 7, apart) : 0;
   // (Here and there a ledge dies out into a slope: nothing in the land goes on for ever.)
   const kept = smooth(0.32, 0.5, noiseAt(BENT, 90, 21.7));
   const ledge = side * near;
@@ -236,11 +237,11 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   if (LOOSE.has(kind) && wet < 0.05 && slope < 9) {
     for (const [size, tall] of [[0.0052, 0.036], [0.019, 0.085]] as const) {
       const wide = size / fp;
-      const seen = smooth(18, 30, wide) * (1 - smooth(230, 420, wide)) * (1 - smooth(5, 9, slope));
+      const seen = smooth(34, 52, wide) * (1 - smooth(230, 420, wide)) * (1 - smooth(3.5, 6.5, slope));
       if (seen <= 0) continue;
       const field = smooth(0.4, 0.62, noiseAt(BENT, 0.32 / size, 41.3));
       if (field <= 0) continue;
-      const bend = 1.5 * (noiseAt(BENT, 0.4 / size, 51.9) - 0.5) + 0.35 * (noiseAt(BENT, 1.3 / size, 61.1) - 0.5);
+      const bend = 1.5 * (noiseAt(BENT, 0.4 / size, 51.9) - 0.5) + 0.12 * (noiseAt(BENT, 0.9 / size, 61.1) - 0.5);
       const run = (BENT[0] * 0.62 + BENT[1] * 0.31 - BENT[2] * 0.72) / size + bend;
       const p = run - Math.floor(run);
       const back = p < 0.76 ? smooth(0, 1, p / 0.76) : 1 - (p - 0.76) / 0.24;
@@ -375,7 +376,8 @@ function lookOf(name: string, law: string, way: Way): Look {
       const damp = cold ? mix(tone(BIOME.ICE, 2), tone(BIOME.SHELF, 2), 0.34) : loose ? mix(tone(kind, 1.9), tone(BIOME.RUST, 2), 0.2) : mix(tone(kind, 1.7), tone(BIOME.WETLAND, 1.6), 0.3);
       if (broad > 0.56) base = mix(base, worn, 0.26);
       else if (broad < 0.4) base = mix(base, damp, 0.3);
-      const rimWide = (at.rimGreat ? 8.5e-4 : 3.6e-4) * ragged;
+      // (Old land is worn far in from its rims, young land hardly.)
+      const rimWide = (at.rimGreat ? 8.5e-4 : 3.6e-4) * ragged * (0.6 + 0.8 * Math.min(1, S.w.age));
       const footWide = (at.footGreat ? 1.25e-3 : 4.4e-4) * ragged;
       const told = (wide: number): boolean => wide > 3.2 * c.fp;
       let ink = base;
