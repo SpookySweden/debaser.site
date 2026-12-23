@@ -559,8 +559,8 @@ function chord(r: number, aside: number, along: number, near: number, far: numbe
 
 /** How fine the cloud may be between two places of the wide grid, and how far those about a place may differ (in tones; in shares hidden, dimmed, lit), for it to be read off them. */
 export const SOFT = { fine: 0.5, tone: 1.5, share: 0.16, far: 0.12 };
-/** ...and how many times that where nobody could tell: the cloud is racing by, or it is one of the first nets a page makes, on the storm's faint edge. */
-export const LOOSE = { racing: 3, first: 30, nets: 10 };
+/** ...and how many times that where nobody could tell: the cloud is racing by, or these are the first pictures a page draws of any, on a storm's faint edge. */
+export const LOOSE = { racing: 3, first: 30, pictures: 12 };
 const EASE = { by: 1, made: 0 };
 /** Whether the cloud is soft, and all but the same, over a square of the wide grid, its corner `g`: then its four corners say all there is to say of it. */
 function isSoft(k: 0 | 1, g: number, cols: number): boolean {
@@ -1317,11 +1317,11 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     KEPT.making = make(spare);
   };
   let shown = 1;
+  if (storms !== stampStorms) EASE.made += 1;
   // (The very same moment drawn once more: as it was.)
   if (parts === 0) shown = -1;
   else if (parts === 1) {
-    EASE.by = EASE.made < LOOSE.nets && storms !== stampStorms ? LOOSE.first : KEPT.raced ? LOOSE.racing : 1;
-    if (storms !== stampStorms) EASE.made += 1;
+    EASE.by = EASE.made < LOOSE.pictures && storms !== stampStorms ? LOOSE.first : KEPT.raced ? LOOSE.racing : 1;
     begin(1);
     const some = run(Infinity) === true;
     EASE.by = 1;
