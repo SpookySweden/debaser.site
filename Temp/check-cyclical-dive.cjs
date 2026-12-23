@@ -125,8 +125,9 @@ const engine = O.omegaEngine;
 const SFP = ST.starfieldplusEngine;
 const GX = require(path.join(OUT, 'starfieldplus/galaxy.js'));
 // The galaxy's own picture with its sky as OMEGA draws it (DIVE part 4: the web's galaxies; check-cyclical-websky holds them).
-const withSky = (state, draw) => {
-  GX.farSky.list = O.skyShown(state);
+// (`v`, `env`: what the picture is drawn with: which of them are alight goes by the hour, and their inks by the page.)
+const withSky = (state, v, env, draw) => {
+  GX.farSky.list = O.ovalsNow(state, v, palette, env.ground ?? 0);
   try {
     draw();
   } finally {
@@ -876,7 +877,7 @@ const rolledOut = (state, values, env, most = 80) => {
       if (state.fade > O.DIVE.unseen) {
         // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
         const own = new Uint32Array(W * H);
-        withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
+        withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
         let [strange, its] = [0, 0];
         for (let i = 0; i < px.length; i += 1) {
           if (px[i] === cosmosPx[i]) continue;
@@ -908,7 +909,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const cell = R_ROAD.middleCell(state.galaxy);
     ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
     const alone = new Uint32Array(W * H);
-    withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
+    withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
     ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
@@ -1435,7 +1436,7 @@ const rolledOut = (state, values, env, most = 80) => {
       const out = state.galaxy.outer.p;
       if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
-      withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
+      withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
       // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
       // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)

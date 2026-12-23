@@ -1267,12 +1267,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
   farSky.hour = shareNow(state.cosmos, values);
   // (The web's inks as they are now, worked out once for the two that ask.)
-  let webInk: ((dot: number) => number) | null = null;
-  const inks = () => {
-    if (webInk === null) webColours(state.cosmos, palette, env.ground ?? 0);
-    return (webInk ??= (dot) => webInkOf(state.cosmos, dot));
-  };
-  farSky.list = skyShown(state, state.sky ? skyLit(state.cosmos.cycle, state.sky, farSky.hour, inks, palette, env.ground ?? 0) : null);
+  const inks = webInks(state, palette, env.ground ?? 0);
+  farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);
   farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, inks, palette, env.ground ?? 0);
   farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
   try {
@@ -1335,6 +1331,18 @@ function aroundLight(state: OmegaState): number {
 
 /** The sky as drawn now: it gives way to the web's own picture round the galaxy (the same galaxies: never both at once). */
 let skyFaded: { from: SkyGalaxy[] | null; step: number; list: SkyGalaxy[] } = { from: null, step: -1, list: [] };
+/** The web's own ink for each of its dots as they are now, worked out when first asked for. */
+function webInks(state: OmegaState, palette: Palette, ground: number): () => (dot: number) => number {
+  let inkOf: ((dot: number) => number) | null = null;
+  return () => {
+    if (inkOf === null) webColours(state.cosmos, palette, ground);
+    return (inkOf ??= (dot) => webInkOf(state.cosmos, dot));
+  };
+}
+/** The ovals the sky is drawn with at this moment: those alight on the map (`skyLit`), giving way to the web's own picture (`skyShown`). */
+export function ovalsNow(state: OmegaState, values: Values, palette: Palette, ground: number, inks = webInks(state, palette, ground)): SkyGalaxy[] | null {
+  return skyShown(state, state.sky ? skyLit(state.cosmos.cycle, state.sky, shareNow(state.cosmos, values), inks, palette, ground) : null);
+}
 export function skyShown(state: OmegaState, sky: SkyGalaxy[] | null = state.sky ?? null): SkyGalaxy[] | null {
   if (sky === null) return null;
   const light = aroundLight(state);

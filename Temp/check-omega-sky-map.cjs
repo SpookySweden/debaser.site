@@ -20,7 +20,7 @@ const PLANTS = [
   ['neighbours shown whether they are alight or not', 'cyclical/nightmap.ts', 'const lit = alight(cycle, g.dot, f);', 'const lit = 1;'],
   ['neighbours in other places than the map\'s', 'cyclical/nightmap.ts', 'list.push({ x: g.x, y: g.y, z: g.z,', 'list.push({ x: g.z, y: g.y, z: -g.x,'],
   ['every neighbour with a shape', 'cyclical/nightmap.ts', '  shapes: 4,', '  shapes: 160,'],
-  ['the gulf\'s sky as it was when you went in', 'cyclical/dive.ts', 'skyShown(state, state.sky ? skyLit(state.cosmos.cycle, state.sky, farSky.hour, inks, palette, env.ground ?? 0) : null)', 'skyShown(state)'],
+  ['the gulf\'s sky as it was when you went in', 'cyclical/dive.ts', 'farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);', 'farSky.list = skyShown(state);'],
   ['a neighbour drawn large', 'starfieldplus/nightsky.ts', '  cells: 3,', '  cells: 12,'],
 ];
 if (process.argv.includes('--plants')) {
