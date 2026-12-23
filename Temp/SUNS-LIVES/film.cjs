@@ -23,6 +23,8 @@ NOW.SUNS_LIVE.on = !today;
 if (process.env.HAND === 'mine') K.at('cyclical/nebula-hookup').DEAD.on = false;
 // (EMBER=power,from,to: another lamp for a dead sun's cloud, to look at.)
 if (process.env.EMBER) { const [power, from, to] = process.env.EMBER.split(',').map(Number); Object.assign(K.at('cyclical/nebula-hookup').EMBER, { power, from, to }); }
+// (JITTER=0: every line of sight begins as deep as the one beside it, NEBULA LOOK's find.)
+if (process.env.JITTER) Object.assign(K.at('starfieldplus/nebula/kept').ALIKE, { jitter: Number(process.env.JITTER) });
 const { END } = K.at('cyclical/sun-fate');
 const { S, C, D, palette, ground } = K;
 const St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts');
@@ -67,6 +69,8 @@ function cast() {
   return best;
 }
 let now = 0;
+/** What each picture took to draw, the helper's own work not counted. */
+const TOOK = [];
 const moment = (step) => C.CYCLE_EPOCH + (N + step / 1200) * CYCLE * 60_000;
 S.CYCLICAL_CLOCK.now = () => now;
 function enter({ dot }, step, w = 60, h = 60) {
@@ -127,7 +131,7 @@ function shot(c, t0) {
   const hold = (t) => { if (g.visit !== null && on >= 0) { const at = { x: 0, y: 0, z: 0 }, U = K.at('starfieldplus/universe'); U.placeOnOrbit(s.planets[on], K.at('starfieldplus/state').simTime(g), at); const zoom = along(p.near, t); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-at.x, -at.z) + 0.62, pitch: Math.atan2(-at.y, Math.hypot(at.x, at.z)) + 0.06 }); return; } if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
   for (let k = 0; k < 300; k += 1) { hold(t0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error(`the camera is not there yet: ${g.visit?.arrive}`);
-  const draw = () => { globalThis.__tick?.(); pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
+  const draw = () => { globalThis.__tick?.(); pixels.fill(0); const t0 = process.hrtime.bigint(); D.omegaEngine.render(state, values, pixels, palette, env); TOOK.push(Number(process.hrtime.bigint() - t0) / 1e6); };
   Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
   for (let k = 0; k < 24; k += 1) { hold(t0); go(1); draw(); pump(); }
   Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
@@ -167,6 +171,7 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   const early = from - 140, v = shot(c, Math.max(0, early) / FPS), gz = require('node:zlib').createGzip({ level: 3 }), file = fs.createWriteStream(path.join(folder, `${want}${today ? '-today' : ''}-${part}.gz`));
   gz.pipe(file); const words = [];
   for (let k = early; k < to; k += 1) { const f = v.frame(Math.max(0, k) / FPS, 2, Math.max(0, (k - 1) / FPS)); if (k < from) continue; words.push([k / FPS, along(steps, k / FPS), c.sun >= 0 && c.view === undefined && !today ? sayOf(v.g, c.sun) : '']); if (!gz.write(bytes(f.cells))) await new Promise((q) => gz.once('drain', q)); }
+  const drew = TOOK.slice(-(to - from)).sort((a, b) => a - b); console.log(`DREW ${want} ${process.env.HAND ?? 'as it is'}: ${drew.length} pictures, the middle ${drew[drew.length >> 1].toFixed(2)} ms, one in twenty over ${drew[Math.floor(drew.length * 0.95)].toFixed(2)} ms`);
   gz.end(); await new Promise((q) => file.on('close', q));
   fs.writeFileSync(path.join(folder, `${want}${today ? '-today' : ''}-${part}.json`), JSON.stringify({ name: c.name, mass: c.mass, words }));
 })().catch((e) => { console.error(e); process.exitCode = 1; });
