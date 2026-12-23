@@ -2892,7 +2892,7 @@ const MUTATIONS = [
   { name: 'no dissolve (a finer tile pops in whole)', file: 'globe.js', from: /if \(age < DS && t\.parent !== null\)/, to: 'if (false && t.parent !== null)', red: ['RIPPLE'] },
   // T3: the line into night (T2's widths back).
   { name: "T2's wide warm band (DUSK_HALF 0.07)", file: 'globe.js', from: /const DUSK_HALF = 0\.02;/, to: 'const DUSK_HALF = 0.07;', red: ['TERMINATOR'] },
-  { name: "T2's long night dither (to mu -0.16)", file: 'globe.js', from: /const NIGHT_TO = -0\.045;/, to: 'const NIGHT_TO = -0.16;', red: ['TERMINATOR'] },
+  { name: "T2's long night dither (to mu -0.16)", file: 'globe.js', from: /exports\.NIGHT_TO = -0\.045;/, to: 'exports.NIGHT_TO = -0.16;', red: ['TERMINATOR'] },
   { name: "T2's early warm haze (warm once 12% of the blue is gone)", file: 'atmosphere.js', from: /through \/ 0\.004/, to: 'through / 0.12', red: ['TERMINATOR'] },
   // T3b: biome contrast under the tint (T2's values back).
   { name: "T2's world tint (0.24, a wash)", file: 'palette.js', from: /const WORLD_TINT = 0\.15;/, to: 'const WORLD_TINT = 0.24;', red: ['CONTRAST'] },
@@ -2940,7 +2940,7 @@ const MUTATIONS = [
   // (SURFACE SKY: from the ground what shows through is skycover.js's rule; SKY_OVER is the sky's only with SKYCOVER off.)
   { name: 'the sky never drawn over the stars', file: 'skycover.js', from: /if \(l > need\)/, to: 'if (l >= 0)', red: ['SKY'] },
   { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/g, to: 'const low = a * a * a;', red: ['SKY'] },
-  { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
+  { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const mu1 = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const mu1 = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
   { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /\(pixels\[i\] === 0 \|\| covered\) && bayer < skyS\)/g, to: 'false)', red: ['SKY'] },
   // T5: rivers and lakes (never baked in again after the rivers; no valleys; lakes not flat; never frozen).
@@ -2984,7 +2984,7 @@ const MUTATIONS = [
   // T7 SPEED: a view at rest.
   { name: 'a moving view drawn as if at rest', file: 'rest.js', from: /return disc [+] [(]gone [+] turned[)] [*] focal;/, to: 'return 0;', red: ['REST'] },
   { name: 'a still view drawn from samples half taken', file: 'globe.js', from: /if \(!ends\)\s*takeBank\(front\);/, to: '', red: ['REST'] },
-  { name: "another sun over a still view left for later", file: 'rest.js', from: /if \(sun > 0.06\)/, to: 'if (sun > 1e9)', red: ['REST'] },
+  { name: "another sun over a still view left for later", file: 'rest.js', from: /if \(sun > 0\.06 \|\|/, to: 'if (sun > 1e9 ||', red: ['REST'] },
   { name: 'a still view never at rest', file: 'rest.js', from: /r\.still < 3/, to: 'r.still < 3e9', red: ['REST'] },
   { name: 'a view left coarse after a fast move', file: 'rest.js', from: /r\.fast = 0;/, to: '', red: ['REST'] },
   // The sea's ice.
@@ -3024,7 +3024,7 @@ const MUTATIONS = [
   // SURFACE SKY: what shows through the sky from the ground.
   { name: 'all of space through the sky by day (nothing outshone)', file: 'skycover.js', from: /const need = bright \* \(0\.6 \+ 0\.8 \* bayer\);/, to: 'const need = -1;', red: ['COVER'] },
   { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
-  { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /const dayLit = Math\.max\(lightAt\(air, muCam\), duskLit\);/, to: 'const dayLit = lightAt(air, muCam);', red: ['COVER'] },
+  { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /mu >= 0 \? lowGlow : duskAt\(mu\)/, to: '0', red: ['COVER'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
