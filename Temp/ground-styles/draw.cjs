@@ -32,6 +32,9 @@ const VIEWS = {
   'green-high': { kind: 'temperate', nth: 0, away: 1.05 },
   'green-low': { kind: 'temperate', nth: 0, away: 1.006 },
   'sand-orbit': { kind: 'desert', nth: 4, away: 2.2, pace: 2 },
+  'ice-low': { kind: 'ice', nth: 2, away: 1.006 },
+  'ice-high': { kind: 'ice', nth: 2, away: 1.05 },
+  'ice-orbit': { kind: 'ice', nth: 2, away: 2.2, pace: 2 },
   'sand-high': { kind: 'desert', nth: 4, away: 1.05 },
   'sand-low': { kind: 'desert', nth: 4, away: 1.006 },
 };
@@ -78,7 +81,10 @@ async function one(name) {
   const draw = L.T.terrainDraw;
   const got = {};
   const was = new Map();
-  const file = path.join(KEEP, `${name}.bin`);
+  // (`--before`: the engine's own PAPER LAND, as its films have it, saved as look 0. A world keeps the switch it was made with: a run of its own.)
+  L.FIN.READ.on = true;
+  if (has('before')) L.PAPER.on = true;
+  const file = path.join(KEEP, `${name}${has('before') ? '-before' : ''}.bin`);
   let mine0 = null;
   // (Every picture is drawn by the same call the sky makes; for each that counts, not the ones that bake the ground, it is drawn again in every look.)
   const T = { ...L.T, terrainDraw: (ts, w, px, pw, ph, v) => {
@@ -93,6 +99,10 @@ async function one(name) {
     const nth = Math.round((v.clock - 1030) * 60);
     if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 2 || nth === WARM + 1 + GAP(name)))) return stats;
     if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
+    if (has('before')) {
+      (got[0] ??= { ms: [0], onward: [], moved: [], px: px.slice() });
+      return stats;
+    }
     for (const n of looks) {
       STYLE.n = n;
       const at = Date.now();
@@ -116,7 +126,7 @@ async function one(name) {
   fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
   save(mine0, file);
   fs.mkdirSync(OUT, { recursive: true });
-  for (const n of looks) {
+  for (const n of has('before') ? [0] : looks) {
     if (!got[n]) continue;
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));

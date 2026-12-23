@@ -5,6 +5,7 @@
 import { mix, pixel, shade } from '../../engine';
 import { BIOME, BIOMES } from './biome';
 import { HEAP, LOD, P, PLANE, R, S, across, hash, heaps, heightOn, lod, noise2, noiseAt, planeOn, readOn, setPre, smooth, steps, tone, type Cell, type Look } from './ground-style';
+import { PAPERS } from './ground-paper2';
 import { FA, faceOf } from './tiles';
 
 const white = pixel(255, 255, 255);
@@ -1016,4 +1017,4 @@ function paperOf(name: string, strata: 'none' | 'edges' | 'quiet' | 'cuts'): Loo
   };
 }
 
-export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross, paperOf('PAPER + SHADOWS', 'none'), paperOf('STRATA A: CUT EDGES ONLY', 'edges'), paperOf('STRATA B: THREE QUIET TONES', 'quiet'), paperOf('STRATA C: ONLY WHERE THE LAND IS CUT', 'cuts')];
+export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross, paperOf('PAPER + SHADOWS', 'none'), paperOf('STRATA A: CUT EDGES ONLY', 'edges'), paperOf('STRATA B: THREE QUIET TONES', 'quiet'), paperOf('STRATA C: ONLY WHERE THE LAND IS CUT', 'cuts'), ...PAPERS];

@@ -100,6 +100,10 @@ export type Cell = {
   /** Over (+) or under (-) the land round it, in heights, at about 10 and 40 cells' width. */
   rise: number;
   riseWide: number;
+  /** The far air's own ink; whether this is seen from too high up for a sky; how squarely the way we look points at the sun. */
+  air: number;
+  high: boolean;
+  toSun: number;
 };
 
 /* ------------------------------------------------------------------ reading the tiles */
@@ -384,7 +388,7 @@ const Q = new Float64Array(3);
 const Q2 = new Float64Array(3);
 const T1 = new Float64Array(3);
 const T2 = new Float64Array(3);
-const cell: Cell = { x: 0, y: 0, i: 0, q: new Float64Array(3), face: 0, a: 0, b: 0, t: 0, fp: 0, fpv: 0, h: 0, pre: 0, top: 0, met: 0, g: new Float64Array(3), gp: new Float64Array(3), s: new Float64Array(3), steep: 0, lit: 0, dark: 0, mu: 0, kind: 0, biome: 0, water: false, deep: 0, rise: 0, riseWide: 0 };
+const cell: Cell = { x: 0, y: 0, i: 0, q: new Float64Array(3), face: 0, a: 0, b: 0, t: 0, fp: 0, fpv: 0, h: 0, pre: 0, top: 0, met: 0, g: new Float64Array(3), gp: new Float64Array(3), s: new Float64Array(3), steep: 0, lit: 0, dark: 0, mu: 0, kind: 0, biome: 0, water: false, deep: 0, rise: 0, riseWide: 0, air: 0, high: false, toSun: 0 };
 /** The tallest ground looked for, in heights. */
 const MOST = 1.5;
 
@@ -634,6 +638,9 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       const vz = C[2] / (1 + P.top[i] * tall) - q[2];
       const facing = Math.max(0.04, (vx * q[0] + vy * q[1] + vz * q[2]) / Math.hypot(vx, vy, vz));
       c.fpv = c.fp / facing;
+      c.air = farInk;
+      c.high = !low;
+      c.toSun = -(vx * S.sun[0] + vy * S.sun[1] + vz * S.sun[2]) / Math.hypot(vx, vy, vz);
       // The light: the sun's own way along the ground, from a height of the look's choosing, over slopes made plain.
       const flat = Math.sqrt(Math.max(1e-6, 1 - c.mu * c.mu));
       const s1 = (S.sun[0] - c.mu * q[0]) / flat;
