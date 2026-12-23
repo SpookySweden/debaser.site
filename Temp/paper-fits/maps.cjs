@@ -81,15 +81,15 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
   /** First pass: what lies at each sample and how high; its margin is worked out with it. */
   function raw(n, f, i, j) {
     const id = key(n, f, i, j); let t = RAW.get(id); if (t !== undefined) return t;
-    const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G);
+    const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G), bare = new Float32Array(G * G);
     for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
       const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
       const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
       let z = Math.max(0, v); made[c] = 4;
       if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) { const w = shape.at(q, cell); z += (w - z) * stand; made[c] = shape.AT.made; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand; }
-      const th = THICK[k]; top[c] = z + th * smooth(0.5, 1.5, (th * TALL) / cell);
+      const th = THICK[k]; bare[c] = z; top[c] = z + th * smooth(0.5, 1.5, (th * TALL) / cell);
     }
-    t = { n, f, i, j, top, h, kind, made, base, roof }; count.raw += 1;
+    t = { n, f, i, j, top, bare, h, kind, made, base, roof }; count.raw += 1;
     // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
     clean(kind, null, 16, (k) => k === K.WATER); if (stand > 0) clean(made, null, 60, () => false);
     RAW.set(id, t); return t;
@@ -151,7 +151,8 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     for (let c = 0; c < G * G; c += 1) if (beside[c] === 1) { form[c] = 1; hollow[c] = 0; fall[c] = 0; } else if (beside[c] === 2) { form[c] = Math.max(2, form[c]); hollow[c] = 0; fall[c] = 0; }
     // (WHAT A WALL IS, said once for all of it: its foot, its lip, its matter and its light, from all the wall within four samples; and the ground beside it knows them too, whichever side a picture meets it from.)
     const wBase = new Float32Array(G * G), wRoof = new Float32Array(G * G), wMade = new Uint8Array(G * G).fill(1), wFace = Uint8Array.from(face);
-    for (let y = 4; y < G - 4; y += 1) for (let x = 4; x < G - 4; x += 1) { const c = y * G + x; if (inWall[c] !== 1 && beside[c] === 0) continue; let n1 = 0, lo = 0, hi = 0, up = -9, dn = 9, kUp = 0, kDn = 0; const m4 = [0, 0, 0, 0, 0], f4 = [0, 0, 0, 0]; for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; n1 += 1; if (top[o] > up) { up = top[o]; kUp = r.kind[o]; } if (top[o] < dn) { dn = top[o]; kDn = r.kind[o]; } lo += base[o]; hi += roof[o]; m4[r.made[o]] += 1; f4[face[o]] += 1; } if (n1 === 0) continue; wBase[c] = lo / n1; wRoof[c] = hi / n1; m4[4] = 0; m4[2] = 0; const cover = (THICK[kUp] ?? 0) - (THICK[kDn] ?? 0) > 0.02 && (hi - lo) / n1 < 0.075; wMade[c] = cover ? 4 : m4[3] > 0 && m4[3] >= m4[0] && m4[3] >= m4[1] ? 3 : m4[0] > m4[1] ? 0 : 1; let q = 0; for (let k = 1; k < 4; k += 1) if (f4[k] > f4[q]) q = k; wFace[c] = q; }
+    for (let y = 4; y < G - 4; y += 1) for (let x = 4; x < G - 4; x += 1) { const c = y * G + x; if (inWall[c] !== 1 && beside[c] === 0) continue; let n1 = 0, lo = 0, hi = 0, up = -9, dn = 9; const m4 = [0, 0, 0, 0, 0], f4 = [0, 0, 0, 0]; for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; n1 += 1; if (r.bare[o] > up) up = r.bare[o]; if (r.bare[o] < dn) dn = r.bare[o]; lo += base[o]; hi += roof[o]; m4[r.made[o]] += 1; f4[face[o]] += 1; } if (n1 === 0) continue; wBase[c] = lo / n1; wRoof[c] = hi / n1; m4[4] = 0; m4[2] = 0; // (Where the land itself doesn't step there, it is only the edge of a wood lying on it.)
+      const cover = up - dn < 0.022; wMade[c] = cover ? 4 : m4[3] > 0 && m4[3] >= m4[0] && m4[3] >= m4[1] ? 3 : m4[0] > m4[1] ? 0 : 1; let q = 0; for (let k = 1; k < 4; k += 1) if (f4[k] > f4[q]) q = k; wFace[c] = q; }
     { const none = new Uint8Array(G * G); clean(none, wMade, 90, () => false); clean(none, wFace, 60, () => false); }
     t = { ...r, wBase, wRoof, wMade, wFace, top, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
