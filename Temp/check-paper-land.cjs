@@ -5,8 +5,8 @@
 //   OFF     the switch off, the ground is the readable one's, to the bit: as it is without paper.ts at all
 //   STEADY  dragged so that the ground crosses whole cells, at most 5.5% of it changes from one picture to the next, over four worlds, and 8% on none (the readable
 //           ground: 4 to 9%); standing still nothing does
-//   DOWN    coming down (in 4 seconds: three times as fast as the films) no picture changes more than 30% of the ground, and the middling one no more than 8.5%
-//   EDGES   coming down as fast as the films, no edge jumps: of an edge's cells, 97% had an edge within a cell of the same place on the land in the picture before
+//   DOWN    coming down (in 4 seconds: three times as fast as the films) no picture changes more than 22% of the ground, and the middling one no more than 7%
+//   EDGES   coming down as fast as the films, no edge jumps: of an edge's cells, 98% had an edge within a cell of the same place on the land in the picture before
 //   SPLIT   the step halves without a break: at a whole step the thinner sheets' edges are the thicker ones', and a new edge starts from the old one
 //   CRUMBS  nothing is drawn that is smaller than a hand can point at: under 1% of an edge's cells lie in a piece of fewer than six
 //   THIN    ...and an edge is two cells wide: at most 13% of its cells lie in no two by two square of it
@@ -79,10 +79,10 @@ const CLAIMS = {
     const said = [];
     for (const [kind, nth] of WORLDS.slice(0, 3)) {
       const m = measure(L, { kind, nth, path: 'down', away: 1.006, frames: 240, every: 1, clouds: false });
-      if (!(m.worst <= 30 && m.change <= 8.5)) ok = false;
+      if (!(m.worst <= 22 && m.change <= 7)) ok = false;
       said.push(`${kind} ${m.change}%, worst ${m.worst}%`);
     }
-    return [ok, `coming down in 4 seconds, the ground that changes a picture: ${said.join('; ')} (8.5 and 30 at most)`];
+    return [ok, `coming down in 4 seconds, the ground that changes a picture: ${said.join('; ')} (7 and 22 at most)`];
   },
   EDGES(L) {
     let all = 0;
@@ -113,7 +113,7 @@ const CLAIMS = {
       });
     }
     const share = 1 - far / all;
-    return [share >= 0.97, `coming down as the films do, ${(100 * share).toFixed(1)}% of the edges' cells had an edge within a cell of there the picture before (97 at least; the worst picture ${(100 * (1 - worst)).toFixed(0)}%)`];
+    return [share >= 0.98, `coming down as the films do, ${(100 * share).toFixed(1)}% of the edges' cells had an edge within a cell of there the picture before (98 at least; the worst picture ${(100 * (1 - worst)).toFixed(0)}%)`];
   },
   SPLIT(L) {
     const { split, cutsAt } = L.PAPERS;

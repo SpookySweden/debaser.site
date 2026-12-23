@@ -879,17 +879,25 @@ function layBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, 
   const s10 = s00 + 1;
   const s01 = s00 + GW;
   const s11 = s01 + 1;
-  for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) {
-    const i = y * width + x;
-    const biome = cB[i];
-    if (biome === 255) continue;
-    const fu = (x - bx) * per;
+  const h00 = sHigh[s00], h10 = sHigh[s10], h01 = sHigh[s01], h11 = sHigh[s11];
+  const l00 = sStep[s00], l10 = sStep[s10], l01 = sStep[s01], l11 = sStep[s11];
+  const w00 = sWall[s00], w10 = sWall[s10], w01 = sWall[s01], w11 = sWall[s11];
+  for (let y = ys; y <= ye; y += 1) {
     const fv = (y - by) * per;
-    const s = s00 + (fu >= 0.5 ? 1 : 0) + (fv >= 0.5 ? GW : 0);
-    const at = (F: Float32Array): number => (F[s00] * (1 - fu) + F[s10] * fu) * (1 - fv) + (F[s01] * (1 - fu) + F[s11] * fu) * fv;
-    const h = crest ? sHigh[s] : at(sHigh);
-    layCell(i, WATER[biome] === 1, h, baseOf(WATER[biome] === 1 ? poolAt(h) : h, crest ? sStep[s] : at(sStep)), crest ? sWall[s] : at(sWall));
-    cEdge[i] = crest || WATER[biome] === 1 ? NEVER : 0;
+    const hl = h00 + (h01 - h00) * fv, hr = h10 + (h11 - h10) * fv;
+    const ll = l00 + (l01 - l00) * fv, lr = l10 + (l11 - l10) * fv;
+    const wl = w00 + (w01 - w00) * fv, wr = w10 + (w11 - w10) * fv;
+    for (let x = xs; x <= xe; x += 1) {
+      const i = y * width + x;
+      const biome = cB[i];
+      if (biome === 255) continue;
+      const wet = WATER[biome] === 1;
+      const fu = (x - bx) * per;
+      const s = s00 + (fu >= 0.5 ? 1 : 0) + (fv >= 0.5 ? GW : 0);
+      const h = crest ? sHigh[s] : hl + (hr - hl) * fu;
+      layCell(i, wet, h, baseOf(wet ? poolAt(h) : h, crest ? sStep[s] : ll + (lr - ll) * fu), crest ? sWall[s] : wl + (wr - wl) * fu);
+      cEdge[i] = crest || wet ? NEVER : 0;
+    }
   }
 }
 /** What `cEdge` says of a cell no wall stands under: water, and ground past a ridge (it lies behind, not over, what is below it). */
@@ -1145,6 +1153,8 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   const bx = x0 + (s00 % GW) * SN;
   const by = y0 + ((s00 / GW) | 0) * SN;
   const mine = nextBlock();
+  // (Water with no land in two cells of it has no coast to look for.)
+  const coast = !wet || landRound(xs, xe, ys, ye, width, height) + landRound(xs - 1, xe + 1, ys - 1, ye + 1, width, height) > 0;
   for (let y = ys; y <= ye; y += 1) {
     const fv = (y - by) * per;
     let i = y * width + xs;
@@ -1157,15 +1167,14 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       const h = ROW[0] * C[w] + ROW[1] * C[w + 1] + ROW[2] * C[w + 2] + ROW[3] * C[w + 3];
       const l = K.l0 + K.lx * (x - bx) + K.ly * (y - by) + K.lxy * (x - bx) * (y - by);
       const stood = K.c0 + K.cx * (x - bx) + K.cy * (y - by) + K.cxy * (x - bx) * (y - by);
-      const stands = K.w0 + K.wx * (x - bx) + K.wy * (y - by) + K.wxy * (x - bx) * (y - by);
+      const stands = standing ? K.w0 + K.wx * (x - bx) + K.wy * (y - by) + K.wxy * (x - bx) * (y - by) : 0;
       let at: number;
       if (WATER[biome] === 1) {
         at = (biome * TINTS + deepOf(h)) * PARTS;
         // THE COAST: the heaviest line of all, two cells of it, drawn on the water's side.
         // (None where walls stand: there the shore is one.)
-        const level = baseOf(poolAt(h), l);
-        if (standing) layCell(i, true, h, level, stands);
-        if (stands * BASE.thin < STANDS_FROM && ((x > 0 && LAND[B[i - 1]] === 1) || (x + 1 < width && LAND[B[i + 1]] === 1) || (y > 0 && LAND[B[i - width]] === 1) || (y + 1 < height && LAND[B[i + width]] === 1) || (x > 1 && LAND[B[i - 2]] === 1) || (x + 2 < width && LAND[B[i + 2]] === 1) || (y > 1 && LAND[B[i - 2 * width]] === 1) || (y + 2 < height && LAND[B[i + 2 * width]] === 1))) at += DARK;
+        if (standing) layCell(i, true, h, baseOf(poolAt(h), l), stands);
+        if (coast && (!standing || stands * BASE.thin < STANDS_FROM) && ((x > 0 && LAND[B[i - 1]] === 1) || (x + 1 < width && LAND[B[i + 1]] === 1) || (y > 0 && LAND[B[i - width]] === 1) || (y + 1 < height && LAND[B[i + width]] === 1) || (x > 1 && LAND[B[i - 2]] === 1) || (x + 2 < width && LAND[B[i + 2]] === 1) || (y > 1 && LAND[B[i - 2 * width]] === 1) || (y + 2 < height && LAND[B[i + 2 * width]] === 1))) at += DARK;
         else if (shade !== 0) {
           const over = (wet ? (sOver[s00] * (1 - fu) + sOver[s10] * fu) * (1 - fv) + (sOver[s01] * (1 - fu) + sOver[s11] * fu) * fv : stood - Math.max(h, LIFT));
           if (over > 0) at += over < 0.001 ? 3 : 6;
