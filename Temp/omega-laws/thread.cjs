@@ -544,7 +544,13 @@ function install({ epoch, length }) {
     const g = st().galaxy;
     L.step(1);
     let first = null;
-    const list = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    const whole = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    // (SUNS LIVE AND DIE: a world whose sun is not born yet, or is out, lies in the dark: no ground is drawn there. So one is asked for whose sun shines, where there is
+    // any. The galaxy's book is read a little a step, and says nothing till it is.)
+    const sun = (k) => globalThis.__lookSun?.(g, k) ?? null;
+    for (let n = 0; n < 900 && globalThis.__lookSun !== undefined && whole.length > 0 && sun(whole[0].k) === null; n += 1) L.step(1);
+    const lit = whole.filter(({ k }) => (sun(k)?.state ?? 'shining') === 'shining');
+    const list = lit.length > 0 ? lit : whole;
     for (const kind of kinds)
       for (const { k, s } of list)
         for (let p = 0; p < s.planets.length; p += 1) {
