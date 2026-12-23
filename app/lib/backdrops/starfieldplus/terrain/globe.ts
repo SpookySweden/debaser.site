@@ -42,7 +42,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
-import { PAPER, PAPER_TALL, PAPER_WIDE_UNDER, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
+import { PAPER, PAPER_TALL, paperStride, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1952,7 +1952,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // and the end of every move; the kinds' edges are read off the ground for every cell, so they are no coarser for it.)
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : read && PAPER.on && disc > BIG_SCREEN && viaCam && D < PAPER_WIDE_UNDER ? STRIDE_FAST + 1 : (disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)) || (read && PAPER.on) ? STRIDE_FAST : STRIDE; // (PAPER LAND's ground runs in a smooth curve between its samples: the wide stride does on a small screen too.)
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : read && PAPER.on && disc > BIG_SCREEN && viaCam ? paperStride(D - 1) : (disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)) || (read && PAPER.on) ? STRIDE_FAST : STRIDE; // (PAPER LAND's ground runs in a smooth curve between its samples: the wide stride does on a small screen too.)
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.

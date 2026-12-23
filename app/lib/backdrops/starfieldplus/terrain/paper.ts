@@ -39,8 +39,8 @@ export function paperRise(high: number): number {
 }
 const RISES_FROM = 0.1;
 const RISES_FULL = 0.015;
-/** Nearer the world's middle than this (radii) its samples stand five cells apart on a big screen, not four: its surface runs in a smooth curve between them (from farther out its shapes are too small for that: they flickered more). */
-export const PAPER_WIDE_UNDER = 1.8;
+/** How far apart its samples stand on a big screen (cells; a whole share of 60: CURVE): its surface runs in a smooth curve between them. Where walls stand, nearer: the peaks along the skyline are small. */
+export const paperStride = (high: number): number => (high < RISES_FROM ? 5 : 6);
 
 const STEPS = TILE - 1;
 /** How wide a sheet is on the screen where the land lies as it does about there (cells). */
@@ -217,20 +217,6 @@ function riseIn(t: Tile, a: number, b: number): number {
   const k = j * TILE + i;
   return (R[k] * (1 - x) + R[k + 1] * x) * (1 - v + j) + (R[k + TILE] * (1 - x) + R[k + TILE + 1] * x) * (v - j);
 }
-/** How a tile's ground climbs along (x, y, z), at a place of it (heights a radian). */
-function slopeIn(t: Tile, a: number, b: number, x: number, y: number, z: number): number {
-  const S = t.slope;
-  const u = Math.min(STEPS, Math.max(0, ((a - t.a0) / t.side) * STEPS));
-  const v = Math.min(STEPS, Math.max(0, ((b - t.b0) / t.side) * STEPS));
-  const i = u >= STEPS ? STEPS - 1 : u | 0;
-  const j = v >= STEPS ? STEPS - 1 : v | 0;
-  const p = u - i;
-  const q = v - j;
-  const k = (j * TILE + i) * 3;
-  const l = k + TILE * 3;
-  const w00 = (1 - p) * (1 - q), w10 = p * (1 - q), w01 = (1 - p) * q, w11 = p * q;
-  return (S[k] * w00 + S[k + 3] * w10 + S[l] * w01 + S[l + 3] * w11) * x + (S[k + 1] * w00 + S[k + 4] * w10 + S[l + 1] * w01 + S[l + 4] * w11) * y + (S[k + 2] * w00 + S[k + 5] * w10 + S[l + 2] * w01 + S[l + 5] * w11) * z;
-}
 /** How steep the land lies about a place (heights a radian), without its small shapes: off the tiles some levels up, going evenly from one to the next (`own`: globe.ts). */
 const ABOUT = 3;
 function riseAbout(t: Tile, a: number, b: number, own: number): number {
@@ -375,8 +361,29 @@ function kindIn(B: Uint8Array, k: number, x: number, y: number): number {
   return wc >= w11 ? c : d;
 }
 
+/** How many levels over the sheets' own ground (from high up; one fewer where walls stand) the way it lies to the sun is read: a wall's light is its hillside's, one tone along it, not each small bend's. */
+const LEAN_UP = 2;
 /** The thickest step there is (heights). */
 const STEP_MOST = 2 ** -2.01;
+/** How the smooth ground of tile t climbs along (x, y, z) from the place (qx, qy, qz) of the world, at (a, b) of its face: over three of its places (heights a radian). */
+function climbIn(v: PaperView, t: Tile, a: number, b: number, qx: number, qy: number, qz: number, x: number, y: number, z: number): number {
+  let on = (t.side / SIDE) * 3;
+  faceOf(qx + x * on, qy + y * on, qz + z * on);
+  if (FA[0] !== t.face) {
+    // (Past the edge of the cube's face: a little way back, then.)
+    on = -on;
+    faceOf(qx + x * on, qy + y * on, qz + z * on);
+    if (FA[0] !== t.face) return 0;
+  }
+  const a1 = FA[1];
+  const b1 = FA[2];
+  // (Both off one tile: past its edge, off the one above it.)
+  let q = t;
+  while (q.parent !== null && !holds(q, a1, b1)) q = q.parent;
+  const H = sheetOf(v.wt, q, FAMILY, v.frame, v.clock).height;
+  return (readSheet(H, q, a1, b1) - readSheet(H, q, a, b)) / on;
+}
+
 /** How many levels coarser the ground is read for each doubling of how much longer than wide the ground under a cell is. */
 const FLAT_COARSER = 0.8;
 /** What the sheets go by at each sample. */
@@ -431,18 +438,18 @@ function samplesOf(v: PaperView): void {
       sOver[s] = cast - Math.max(0, high);
       // (The rest at every other sample each way: it changes slowly over the ground.)
       if (((gi | gj) & 1) === 1 && gi + 1 < GW && gj + 1 < GH) continue;
-      // HOW IT RISES TOWARD THE SUN: by the land's own slope there, off the same ground as its height, going evenly from a tile's to its parent's. So a wall's light is the land's: the view moving changes none.
+      // HOW IT RISES TOWARD THE SUN: off the same ground as its height, going evenly from a tile's to its parent's. So a wall's light is the land's: the view moving changes none.
       const mu = sMu[s];
       const flat = 1 / Math.sqrt(Math.max(0.0004, 1 - mu * mu));
       const tx = (v.Px - mu * sQx[s]) * flat, ty = (v.Py - mu * sQy[s]) * flat, tz = (v.Pz - mu * sQz[s]) * flat;
       let q = sheet;
-      let share = coarse + 1 - own;
+      let share = coarse + LEAN_UP - near - own;
       while (share >= 1 && q.parent !== null) {
         q = q.parent;
         share -= 1;
       }
-      const mine = slopeIn(q, sA[s], sB[s], tx, ty, tz);
-      sLean[s] = (q.parent === null || share <= 0 ? mine : mine * (1 - share) + slopeIn(q.parent, sA[s], sB[s], tx, ty, tz) * share) / fallOf(mu);
+      const mine = climbIn(v, q, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz);
+      sLean[s] = (q.parent === null || share <= 0 ? mine : mine * (1 - share) + climbIn(v, q.parent, sA[s], sB[s], sQx[s], sQy[s], sQz[s], tx, ty, tz) * share) / fallOf(mu);
       // THE STEP: what makes a sheet SHEET_CELLS wide where the land lies as steep as it does about here; at least the plain's.
       const broad = riseAbout(t, sA[s], sB[s], own);
       // (How many rows a height is seen as there: none from straight over it.)
@@ -1015,9 +1022,9 @@ const bent = (P: Float64Array): number => Math.max(Math.abs(P[4] - 2 * P[5] + P[
  * (nearly always; else false, and nothing is drawn), and the new edge's height is carried straight between them.
  */
 function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, width: number, pixels: Uint32Array, l00: number, l10: number, l01: number, l11: number, turns: boolean, shoreToo: boolean, single: boolean): boolean {
-  const whole = Math.floor(Math.min(l00, l10, l01, l11));
-  // (Just over a whole step the thinner sheets are all there and just under it the thicker have not split yet: the same edges. So a block across it goes by the lower.)
-  if (Math.max(l00, l10, l01, l11) > whole + 1.2) return false;
+  // (Where the step changes by more than a whole one across it, along the world's edge and on a sheer side, the thinner corners go by the thickest's: every edge of a thicker step is one of the thinner.)
+  const lMost = Math.max(l00, l10, l01, l11);
+  const whole = Math.floor(Math.max(Math.min(l00, l10, l01, l11), lMost - 1.2));
   const B = cB;
   const ink = INK;
   const P = PATCH;
@@ -1122,7 +1129,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   const unit = Math.round(60 * per);
   const most = xe - xs;
   const all = count * PARTS;
-  const quick = single && !standing && shade !== 1;
+  const quick = shade !== 1 && !turns;
   // (Its colours are mixed as they are asked for: none yet.)
   for (let k = 0; k < all; k += 1) ink[k] = 0;
   let last = single ? B[ys * width + xs] : -1;
@@ -1159,11 +1166,28 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       const gn = gap0 + gd * most;
       const gl = gap0 < gn ? gap0 : gn;
       const gh = gap0 < gn ? gn : gap0;
-      if (lo > foot0 + footG * gh + reach && hi < top0 + topG * gl - share * (top0 + topG * gh - foot0 - footG * gl)) {
-        const k = j * PARTS + shade * 3;
-        let c = ink[k];
-        if (c === 0) ink[k] = c = landInk(v, (last * TINTS + tintOf(foot0)) * PARTS + shade * 3, mine);
-        for (let i = row, end = row + most; i <= end; i += 1) pixels[i] = c;
+      const back = sun0 > 0.9 && sun0 + sd * most > 0.9;
+      if (lo > foot0 + footG * gh + reach && hi < top0 + topG * gl - (back ? 0 : share * (top0 + topG * gh - foot0 - footG * gl))) {
+        const part = (back ? 2 : shade) * 3;
+        const k = j * PARTS + part;
+        for (let x = 0; x <= most; x += 1) {
+          const i = row + x;
+          const kind = B[i];
+          if (kind !== last) {
+            if (shoreToo && WATER[kind] === 1) continue;
+            last = kind;
+            for (let n = 0; n < all; n += 1) ink[n] = 0;
+          }
+          let c = ink[k];
+          if (c === 0) ink[k] = c = landInk(v, (kind * TINTS + tintOf(foot0)) * PARTS + part, mine);
+          pixels[i] = c;
+          if (standing) {
+            const foot = foot0 + footG * (gap0 + gd * x);
+            cBase[i] = foot;
+            cDrop[i] = (r1 + x * (h1 + x * (h2 + x * h3)) - foot) * (stands0 + wd * x);
+            cEdge[i] = 0;
+          }
+        }
         continue;
       }
     }
@@ -1263,6 +1287,7 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   const standing = v.lift > 0;
   const mine = nextBlock();
   const coast = shore || coastBy(xs, xe, ys, ye, s00, GW, width, height);
+  const quick = !coast && !standing && shade !== 1 && (cAny[s00] & 4) !== 0;
   const o00 = sOver[s00], o10 = sOver[s00 + 1], o01 = sOver[s00 + GW], o11 = sOver[s00 + GW + 1];
   for (let y = ys; y <= ye; y += 1) {
     const n = y - ys;
@@ -1274,6 +1299,19 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
     const over0 = o00 + (o01 - o00) * n * per;
     const overD = (o10 + (o11 - o10) * n * per - over0) * per;
     let i = y * width + xs;
+    if (quick) {
+      // (Of one depth all along the row, by its ends.)
+      const n1 = xe - xs;
+      const hn = r1 + n1 * (h1 + n1 * (h2 + n1 * h3));
+      const slack = (Math.abs(h2) + Math.abs(h3) * n1 * 1.5) * n1 * n1 * 0.25;
+      const deep = deepOf((r1 < hn ? r1 : hn) - slack);
+      if (deep === deepOf((r1 < hn ? hn : r1) + slack)) {
+        const at = (B[i] * TINTS + deep) * PARTS + shade * 3;
+        const c = MEMO_AT[at & 15] === (mine | at) ? MEMO[at & 15] : landInk(v, at, mine);
+        for (const end = i + n1; i <= end; i += 1) pixels[i] = c;
+        continue;
+      }
+    }
     for (let x = 0; x <= xe - xs; x += 1, i += 1) {
       const kind = B[i];
       if (WATER[kind] === 0) continue;
