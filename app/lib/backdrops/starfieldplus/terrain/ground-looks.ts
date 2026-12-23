@@ -5,6 +5,7 @@
 import { mix, pixel, shade } from '../../engine';
 import { BIOME, BIOMES } from './biome';
 import { HEAP, LOD, P, PLANE, R, S, across, hash, heaps, heightOn, lod, noise2, noiseAt, planeOn, readOn, setPre, smooth, steps, tone, type Cell, type Look } from './ground-style';
+import { LIVE, living } from './ground-living';
 import { FA, faceOf } from './tiles';
 
 const white = pixel(255, 255, 255);
@@ -851,4 +852,5 @@ const cross: Look = {
   },
 };
 
-export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross];
+export const LOOKS: Look[] = [titan, paper, pen, woodcut, strata, longLight, overgrown, dots, atlas, weathered, broken, windswept, cross, living];
+LIVE.outside = paper;

@@ -1,0 +1,276 @@
+/**
+ * LIVING GROUND (Luke, 2026-12-23: "i want a way of terrain gen that accounts for natural structures and biology and ecosytems"): the bench's fourteenth look,
+ * for stills only, never for `main` as it is. The land here is not made in this file: `Temp/living-ground/` runs the causes (rain, ice, wind, salt, coral,
+ * thirst, fire) over one piece of a real world and hands it in as LIVE: heights, what covers them, water and lines. This draws it as PAPER LAND does: level
+ * sheets with cut edges. A cover is a thin sheet of its own lying on the land: flat, with an edge, never a heap and never a plant.
+ */
+import { mix, pixel, shade } from '../../engine';
+import { BIOMES } from './biome';
+import { S, smooth, tone, type Cell, type Look } from './ground-style';
+import { shareAt } from './hue';
+
+type Mips = { N: number; g: Float32Array }[];
+/** An ink: a kind of ground at a tone, `white` toward white, `with` another kind's ink by a share. */
+export type LiveInk = { kind: number; v: number; white?: number; with?: [number, number, number]; dark?: number };
+export type Live = {
+  N: number;
+  /** Half its width (the tangent of it), its middle, its right and its ahead on the world. */
+  half: number;
+  c: number[];
+  e: number[];
+  n: number[];
+  h: Mips;
+  slope: Mips;
+  /** Water: how much of a place is under it, how deep. */
+  wet: Mips;
+  deep: Mips;
+  inks: (LiveInk & { up: number; m: Mips | null })[];
+  /** Lines: rivers or cracks, one field for each size of line; `from` the cells' width (in samples) from which only that size and over is drawn. */
+  lines: { fields: Float32Array[]; from: number[]; ink: LiveInk; dip: number; least: number; until?: number }[];
+  water: { shallow: LiveInk; deep: LiveInk; step: number };
+  sheet: number;
+  /** The height at which paper is palest. */
+  high: number;
+  /** How steep the light comes in (its climb, heights a radian over `tall`). */
+  rake: number;
+  /** Sheets give way to plain sides where they would stand closer than this many cells. */
+  apart: number;
+  /** Beds of rock, bottom up, shown on cut sides only: [top height, ink]. */
+  beds?: { top: number; ink: LiveInk }[];
+};
+export const LIVE: { now: Live | null; outside: Look | null } = { now: null, outside: null };
+
+const white = pixel(255, 255, 255);
+const cool = (c: number, by: number): number => mix(shade(c, 1 - by * 0.62), pixel(34, 30, 92), by * 0.3);
+
+/** Where a place lies in the piece (samples), or not. */
+const AT = { x: 0, y: 0 };
+function locate(L: Live, q: ArrayLike<number>): boolean {
+  const d = q[0] * L.c[0] + q[1] * L.c[1] + q[2] * L.c[2];
+  if (d < 0.5) return false;
+  const u = (q[0] * L.e[0] + q[1] * L.e[1] + q[2] * L.e[2]) / d / L.half;
+  const v = (q[0] * L.n[0] + q[1] * L.n[1] + q[2] * L.n[2]) / d / L.half;
+  if (u <= -1 || u >= 1 || v <= -1 || v >= 1) return false;
+  AT.x = ((u + 1) / 2) * (L.N - 1);
+  AT.y = ((v + 1) / 2) * (L.N - 1);
+  return true;
+}
+function one(m: { N: number; g: Float32Array }, N: number, x: number, y: number): number {
+  const f = (m.N - 1) / (N - 1);
+  const a = Math.min(m.N - 1.001, Math.max(0, x * f));
+  const b = Math.min(m.N - 1.001, Math.max(0, y * f));
+  const i = a | 0;
+  const j = b | 0;
+  let u = a - i;
+  let v = b - j;
+  u = u * 0.5 + u * u * (3 - 2 * u) * 0.5;
+  v = v * 0.5 + v * v * (3 - 2 * v) * 0.5;
+  const k = j * m.N + i;
+  const { g } = m;
+  return (g[k] * (1 - u) + g[k + 1] * u) * (1 - v) + (g[k + m.N] * (1 - u) + g[k + m.N + 1] * u) * v;
+}
+/** A field at a place, as fine as `wide` samples. */
+function at(m: Mips, N: number, x: number, y: number, wide: number): number {
+  const l = Math.min(m.length - 1.001, Math.max(0, Math.log2(Math.max(1, wide))));
+  const i = l | 0;
+  const f = l - i;
+  const a = one(m[i], N, x, y);
+  return f < 0.02 ? a : a + (one(m[i + 1], N, x, y) - a) * f;
+}
+
+/** What `sheetAt` found. */
+const G = { top: 0, step: 0, over: 0, n: 0, plain: 0, line: -1, wet: 0, land: 0, slope: 0 };
+function sheetAt(L: Live, x: number, y: number, cell: number, fp: number): number {
+  const wide = cell * 1.5;
+  const h = at(L.h, L.N, x, y, wide);
+  const slope = at(L.slope, L.N, x, y, cell * 3);
+  // How many cells wide a sheet lies here; where that is too few, sheets close two by two, and where even that is too few the side is plain.
+  const k = Math.max(0, Math.log2((L.apart * slope * cell) / L.sheet));
+  const plain = smooth(1.6, 2.8, k);
+  const o = Math.min(3, k | 0);
+  const closing = smooth(0.25, 0.95, Math.min(1, k - o));
+  const step = L.sheet * 2 ** o;
+  const f = Math.max(0, h) / step;
+  const n = Math.floor(f);
+  let top = (n % 2 === 1 ? n - closing : n) * step;
+  // (The step up is taken in a sliver of a sheet: a wall, and not a slope.)
+  const r = f - n;
+  if (r > 0.955) top += ((n % 2 === 1 ? 1 + closing : 1 - closing) * step * (r - 0.955)) / 0.045;
+  if (plain > 0) top += (Math.max(0, h) - top) * plain;
+  G.land = h;
+  G.step = step;
+  G.over = r;
+  G.n = n;
+  G.plain = plain;
+  G.slope = slope;
+  G.line = -1;
+  G.wet = 0;
+  const cut = Math.min(L.sheet * 0.45, (1.6 * fp) / S.tall);
+  if (at(L.wet, L.N, x, y, cell) > 0.5) {
+    G.wet = 1;
+    top = Math.min(top, n * step) - cut;
+  } else {
+    for (let m = 0; m < L.lines.length; m += 1) {
+      const line = L.lines[m];
+      if (line.until !== undefined && cell > line.until) continue;
+      let k0 = 0;
+      while (k0 + 1 < line.fields.length && cell > line.from[k0 + 1]) k0 += 1;
+      if (one({ N: L.N, g: line.fields[k0] }, L.N, x, y) > -Math.max(0, cell * line.least)) {
+        G.line = m;
+        top -= cut * line.dip;
+        break;
+      }
+    }
+  }
+  G.top = top;
+  return top;
+}
+/** Which ink covers a place: the one that has most of it. */
+function coverAt(L: Live, x: number, y: number, cell: number): number {
+  let best = 0;
+  let most = 0.5;
+  for (let m = 1; m < L.inks.length; m += 1) {
+    const v = at(L.inks[m].m as Mips, L.N, x, y, cell);
+    if (v > most) {
+      most = v;
+      best = m;
+    }
+  }
+  if (best > 0) return best;
+  // (Where none has half: the most of them all, bare ground among them.)
+  let sum = 0;
+  most = 0;
+  for (let m = 1; m < L.inks.length; m += 1) {
+    const v = at(L.inks[m].m as Mips, L.N, x, y, cell);
+    sum += v;
+    if (v > most) {
+      most = v;
+      best = m;
+    }
+  }
+  return most > 1 - sum ? best : 0;
+}
+
+const shape = (q: Float64Array, fp: number): number => {
+  const L = LIVE.now;
+  if (L === null || !locate(L, q)) {
+    const out = (LIVE.outside as Look).shape as (q: Float64Array, fp: number) => number;
+    return out(q, fp);
+  }
+  const cell = (fp / (2 * L.half)) * (L.N - 1);
+  const { x, y } = AT;
+  let top = sheetAt(L, x, y, cell, fp);
+  if (G.wet === 0 && G.line < 0) {
+    const c = coverAt(L, x, y, cell);
+    const { up } = L.inks[c];
+    // (Seen as a thing with an edge once that edge is over a cell tall.)
+    if (up > 0) top += up * smooth(0.5, 1.4, (up * S.tall) / fp);
+  }
+  return top;
+};
+
+function inkOf(i: LiveInk, v: number, hue: boolean): number {
+  const of = (kind: number, t: number): number => tone(hue ? kind + BIOMES : kind, t);
+  let ink = of(i.kind, i.v + v);
+  if (i.with !== undefined) ink = mix(ink, of(i.with[0], i.with[1] + v), i.with[2]);
+  if (i.white !== undefined && i.white > 0) ink = mix(ink, white, i.white);
+  return i.dark === undefined ? ink : shade(ink, i.dark);
+}
+
+const W = new Float64Array(3);
+const LX = new Float64Array(2);
+export const living: Look = {
+  name: 'LIVING GROUND',
+  law: 'WHAT HAPPENED THERE',
+  tall: 1.5,
+  low: 0.5,
+  long: 1,
+  haze: 0.8,
+  shape,
+  ink: (c: Cell): number => {
+    const L = LIVE.now;
+    if (L === null || !locate(L, c.q)) return (LIVE.outside as Look).ink(c);
+    const { x, y } = AT;
+    const cell = (c.fp / (2 * L.half)) * (L.N - 1);
+    const q = c.q;
+    // The sun's way along the ground here, in the piece's own right and ahead.
+    const flat = Math.sqrt(Math.max(1e-6, 1 - c.mu * c.mu));
+    const s1 = (S.sun[0] - c.mu * q[0]) / flat;
+    const s2 = (S.sun[1] - c.mu * q[1]) / flat;
+    const s3 = (S.sun[2] - c.mu * q[2]) / flat;
+    LX[0] = s1 * L.e[0] + s2 * L.e[1] + s3 * L.e[2];
+    LX[1] = s1 * L.n[0] + s2 * L.n[1] + s3 * L.n[2];
+    // The lie of the land, read wide, so that a wall is lit or dark along its whole length and not cell by cell.
+    const w = Math.max(1.5, cell * 3);
+    const gx = (at(L.h, L.N, x + w, y, w) - at(L.h, L.N, x - w, y, w)) / (2 * w);
+    const gy = (at(L.h, L.N, x, y + w, w) - at(L.h, L.N, x, y - w, w)) / (2 * w);
+    const gl = Math.hypot(gx, gy);
+    let face = gl < 1e-9 ? 0 : -(gx * LX[0] + gy * LX[1]) / gl;
+    sheetAt(L, x, y, cell, c.fp);
+    const { over, step, n, plain, line, wet, land, slope } = G;
+    const top = G.top;
+    const hue = S.graded && shareAt(S.hue, Math.max(0, land), c.mu) > 0.5;
+    // Shadows: a walk toward the light over the sheets as they are drawn.
+    let dark = false;
+    if (c.mu > 0.02) {
+      const own = shape(q, c.fp);
+      const climb = L.rake / S.tall;
+      let far = c.fp * 1.5;
+      for (let m = 0; m < 26; m += 1) {
+        W[0] = q[0] + s1 * far;
+        W[1] = q[1] + s2 * far;
+        W[2] = q[2] + s3 * far;
+        const want = own + far * climb + (c.fp * 0.55) / S.tall;
+        if (want > 1.6) break;
+        if (shape(W, Math.max(c.fp, far * 0.05)) > want) {
+          dark = true;
+          break;
+        }
+        far *= 1.24;
+      }
+    }
+    sheetAt(L, x, y, cell, c.fp);
+    let ink: number;
+    if (wet > 0) {
+      const d = Math.min(4, Math.floor(at(L.deep, L.N, x, y, cell * 1.5) / L.water.step));
+      ink = mix(inkOf(L.water.shallow, 0, false), inkOf(L.water.deep, 0, false), d / 4);
+      return dark ? cool(ink, 0.45) : ink;
+    }
+    if (line >= 0) {
+      ink = inkOf(L.lines[line].ink, 0, false);
+      return dark ? cool(ink, 0.45) : ink;
+    }
+    const cover = L.inks[coverAt(L, x, y, cell)];
+    const up = Math.min(1, Math.max(0, (n * step) / L.high));
+    const pale = (v: number): number => {
+      const i = inkOf(cover, v + 1.1 * (up - 0.4), hue);
+      return mix(i, white, 0.22 * up * up);
+    };
+    ink = pale(0);
+    if (n % 2 === 1 && plain < 0.5) ink = shade(ink, 0.945);
+    const steep = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
+    // A plain side (too steep for sheets to be told apart): three flat lights, by which way it lies.
+    if (plain > 0.5) {
+      const tilt = Math.min(1, slope * 60);
+      const l = face * tilt;
+      const bed = L.beds?.find((b) => land < b.top);
+      const base = bed === undefined ? ink : inkOf(bed.ink, 0, hue);
+      ink = l > 0.42 ? mix(base, white, 0.42) : l > 0.02 ? mix(base, white, 0.16) : l > -0.4 ? shade(base, 0.82) : shade(base, 0.6);
+      return dark ? cool(ink, 0.5) : ink;
+    }
+    if (steep > 0.3) {
+      // A wall: a sheet's cut edge, or the edge of what lies on it (then its own way decides).
+      const edge = Math.min(over, 1 - over) * step;
+      if (edge > slope * cell * 3.2 || gl < 1e-6) face = c.lit > 0 ? 0.5 : -0.5;
+      const bed = L.beds?.find((b) => c.met < b.top);
+      const base = bed === undefined ? ink : inkOf(bed.ink, 0, hue);
+      ink = face > 0.25 ? mix(base, white, 0.52) : face > -0.2 ? mix(base, white, 0.14) : shade(base, 0.6);
+    } else if (c.fp > (step * S.tall) / 2.2 && land > step * 0.5 && (over * step) / Math.max(1e-9, slope * cell) < 1.5) {
+      // A sheet's rim, where its wall is too low to be seen: pale toward the light, dark away from it.
+      ink = face > -0.15 ? mix(ink, white, 0.4) : shade(ink, 0.74);
+    }
+    return dark ? cool(ink, 0.55) : ink;
+  },
+};
+// (The bench loads the looks by their list alone: this is how it hands a piece in.)
+Object.assign(living, { live: LIVE });
