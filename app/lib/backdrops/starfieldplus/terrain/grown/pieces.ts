@@ -40,11 +40,13 @@ export type WorldLand = { h: Float32Array; own: Float32Array; up: Float32Array; 
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
-/** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample); `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; heat: Float32Array; wet: Float32Array; doors: number };
+/** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number };
 export const UPS = 16384;
 export const LINES = 8;
-export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1) + SKIES * SKIES * 8;
+/** Half a river's width is kept in so many steps to a sample (`broad`). */
+export const BROADS = 32;
+export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1) + SKIES * SKIES * 8;
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };
@@ -359,7 +361,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
 
   /* 6. kept: its own ground and a little round it */
   const K2 = KEEPS * KEEPS;
-  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors };
+  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), broad: new Uint8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors };
   const cut = PAD - EDGE;
   for (let y = 0; y < KEEPS; y += 1) {
     for (let x = 0; x < KEEPS; x += 1) {
@@ -370,6 +372,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       p.up[k] = Math.min(65535, Math.floor(tall[c] * UPS + 0.5));
       p.rec[k] = wayOut(rec[c] - c);
       p.line[k] = Math.floor(clamp(lines.all[c], -REACH, 15) * LINES + 0.5);
+      p.broad[k] = Math.floor(clamp(lines.broad[c], 0, 7.9) * BROADS + 0.5);
       p.great[k] = Math.floor(clamp(lines.great[c], -REACH, 15) * LINES + 0.5);
     }
   }

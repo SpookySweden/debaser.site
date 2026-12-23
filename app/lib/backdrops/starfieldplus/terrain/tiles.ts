@@ -108,6 +108,40 @@ export type BakeHand = {
 /** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
+/**
+ * LAND GROWN BY RAIN (grown/): the ground under a tile's samples, where a world has land of its own making. This is the one place the two meet: whatever draws or stands on the tiles
+ * (either look of the ground, the camera, the lights, the weather) has the grown land by reading them, and nothing else asks for it. `read` answers for a place seen with samples so wide apart,
+ * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
+ */
+export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
+export const UNDER = new Float64Array(7);
+/** The samples of the finest grown land (radians): what is finer is the world's own. */
+export const GROWN_FINE = 2 / 16 / 128;
+/** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
+const RIVER_LEAST = 0.62;
+const RIVER_COARSE = 0.03;
+/** Its banks are green in dry country so many of its half widths off, and at the least so far (radians). */
+const RIVER_GREEN = 5;
+const RIVER_GREEN_LEAST = 0.0022;
+
+/** The world's own fine noise on the grown land, from its samples down: `UNDER`'s height and slope take it up. Whole at the water's edge (the coast is the world's own), and elsewhere by how steep the land is: rough mountains, quiet plains. */
+function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
+  const h = sample(w, x, y, z, fp, true);
+  const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
+  const rock = BRUSH_ROCK[0];
+  const less = sample(w, x, y, z, GROWN_FINE, true);
+  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
+  const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
+  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  UNDER[0] += (h - less) * much;
+  UNDER[1] += (gx - OUT[1]) * much;
+  UNDER[2] += (gy - OUT[2]) * much;
+  UNDER[3] += (gz - OUT[3]) * much;
+  BRUSH_ROCK[0] = rock;
+}
+
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
@@ -272,18 +306,36 @@ function shoreAt(w: World, fp: number, jitter: number): number {
   return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
 }
 
+/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green. It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
+function grownRiver(w: World, t: Tile, k: number, fp: number): void {
+  const [, , , , off, half] = UNDER;
+  if (half <= 0 || fp > RIVER_COARSE || FROZEN.has(t.biome[k])) return;
+  if (off < Math.max(half, fp * RIVER_LEAST)) {
+    t.biome[k] = BIOME.SHELF;
+    t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
+    if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
+  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+}
+
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
   const wet = net !== null && net.baked && net.active;
-  const fine = wet && t.level >= STREAM_LEVEL;
+  // (The small streams belong to today's rivers: none where the land is grown.)
+  const fine = wet && t.level >= STREAM_LEVEL && !(landUnder.read !== null && landUnder.read(w, 0, 1, 0, 1));
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
     for (let si = 0; si < TILE; si += 1) {
       const a = t.a0 + (si / STEPS) * t.side;
       facePoint(t.face, a, b, P);
       const fp = footprintAt(t.level, a, b);
-      const h = sample(w, P[0], P[1], P[2], fp, true);
       const k = sj * TILE + si;
+      const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      let h: number;
+      if (grown) {
+        if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
+        h = UNDER[0];
+        for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
+      } else h = sample(w, P[0], P[1], P[2], fp, true);
       if (fine) MOVES[k * 5 + 3] = 0;
       t.height[k] = h;
       t.slope[k * 3] = OUT[1];
@@ -331,7 +383,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
       // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
       // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
-      if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
+      if (grown) {
+        if (!isSea(t.biome[k])) grownRiver(w, t, k, fp);
+      } else if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
         riverAt(net, P[0], P[1], P[2], fp, RO);
         if (fine) {
           // Kept for the small streams' pass (`streams`, below).

@@ -50,7 +50,7 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
-    T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
+    get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),

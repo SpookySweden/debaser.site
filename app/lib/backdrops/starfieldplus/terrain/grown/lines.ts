@@ -20,7 +20,7 @@ const EASE = 4;
 const THIN = 3;
 const SHORTEST = 10;
 
-function lay(field: Float32Array, n: number, x0: number, y0: number, w0: number, x1: number, y1: number, w1: number): void {
+function lay(field: Float32Array, broad: Float32Array | null, n: number, x0: number, y0: number, w0: number, x1: number, y1: number, w1: number): void {
   const lx = x1 - x0;
   const ly = y1 - y0;
   const ll = lx * lx + ly * ly || 1e-9;
@@ -36,21 +36,25 @@ function lay(field: Float32Array, n: number, x0: number, y0: number, w0: number,
       const ey = y - y0 - ly * t;
       const v = w0 + (w1 - w0) * t - Math.sqrt(ex * ex + ey * ey);
       const i = y * n + x;
-      if (v > field[i]) field[i] = v;
+      if (v > field[i]) {
+        field[i] = v;
+        if (broad !== null) broad[i] = w0 + (w1 - w0) * t;
+      }
     }
   }
 }
 
 /** Where the lines are worked out: lent, as the way's arrays are. */
-export type Lines = { all: Float32Array; great: Float32Array; fed: Uint8Array; used: Uint8Array; long: Int32Array };
-export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
+export type Lines = { all: Float32Array; /** Half the width of the line that has a place (samples; under 0 at its spring). */ broad: Float32Array; great: Float32Array; fed: Uint8Array; used: Uint8Array; long: Int32Array };
+export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
 /** Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
 export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number): void {
   const { n, rec, order, area, count } = way;
-  const { all, great, fed, used, long } = L;
+  const { all, broad, great, fed, used, long } = L;
   all.fill(-REACH);
   great.fill(-REACH);
+  broad.fill(0);
   fed.fill(0);
   used.fill(0);
   const springs: number[] = [];
@@ -110,8 +114,8 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       // (A spring is a point: the line grows out of nothing, it does not begin with a square end.)
       if (m < 12) wide = -3 + (wide + 3) * ((m + 1) / 12);
       if (!first) {
-        lay(all, n, px, py, pw, x, y, wide);
-        if (area[run[m]] >= least * GREAT) lay(great, n, px, py, pw, x, y, wide);
+        lay(all, broad, n, px, py, pw, x, y, wide);
+        if (area[run[m]] >= least * GREAT) lay(great, null, n, px, py, pw, x, y, wide);
       }
       first = false;
       px = x;

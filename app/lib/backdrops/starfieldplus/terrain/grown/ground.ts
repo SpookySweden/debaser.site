@@ -1,0 +1,263 @@
+/**
+ * THE GROUND THE TILES READ (`../tiles.ts` `landUnder`): the grown land at a place as a picture of a given fineness needs it, with its slope, and what river runs there.
+ *
+ * Read by a smooth curve through the samples (a quadratic spline, nine of them), so that a slope never shows the grid it was grown on. A finer land comes in where it is kept; toward a
+ * neighbour that is not in yet it goes out again over `FADE` samples, so that no joint between a fine and a coarse piece is a line in the picture. Nothing is grown by asking.
+ */
+import { snoise } from '../noise';
+import { faceOf, facePoint, FA, UNDER } from '../tiles';
+import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
+import { levelFor } from './ask';
+import { smooth } from './grid';
+import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
+
+/** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
+const FADE_FROM = 3;
+const FADE = 44;
+/** The whole world's net with a rim of its neighbours' cells, face by face: read as a piece is. */
+const RIM = 2;
+const WIDE = NET + 2 * RIM;
+
+/** What is read, summed: height, and its slope over the ball. */
+const S = new Float64Array(4);
+const P = new Float64Array(3);
+
+/** Each face's outward, right and up. */
+const AXES = Array.from({ length: 6 }, (_, f) => {
+  const at = (a: number, b: number): number[] => {
+    facePoint(f, a, b, P);
+    return [...P];
+  };
+  const out = at(0, 0);
+  return [out, at(1, 0).map((v, k) => Math.round(v * Math.SQRT2 - out[k])), at(0, 1).map((v, k) => Math.round(v * Math.SQRT2 - out[k]))].flat();
+});
+
+/** A square of samples `g` (`n` a side, from `o` on) read at (u, v) by the spline, `share` of it into `S`; `to` samples to one of the face's plane, on face `f` at the unit point (x, y, z). */
+function curve(g: Float32Array, o: number, n: number, u: number, v: number, to: number, f: number, x: number, y: number, z: number, share: number): void {
+  const most = n - 2;
+  let i = Math.floor(u + 0.5);
+  let j = Math.floor(v + 0.5);
+  i = i < 1 ? 1 : i > most ? most : i;
+  j = j < 1 ? 1 : j > most ? most : j;
+  const s = u - i;
+  const t = v - j;
+  const a0 = 0.5 * (0.5 - s) * (0.5 - s);
+  const a1 = 0.75 - s * s;
+  const a2 = 0.5 * (0.5 + s) * (0.5 + s);
+  const b0 = 0.5 * (0.5 - t) * (0.5 - t);
+  const b1 = 0.75 - t * t;
+  const b2 = 0.5 * (0.5 + t) * (0.5 + t);
+  const k = o + j * n + i;
+  const r0 = g[k - n - 1] * a0 + g[k - n] * a1 + g[k - n + 1] * a2;
+  const r1 = g[k - 1] * a0 + g[k] * a1 + g[k + 1] * a2;
+  const r2 = g[k + n - 1] * a0 + g[k + n] * a1 + g[k + n + 1] * a2;
+  const d0 = g[k - n - 1] * (s - 0.5) - g[k - n] * 2 * s + g[k - n + 1] * (s + 0.5);
+  const d1 = g[k - 1] * (s - 0.5) - g[k] * 2 * s + g[k + 1] * (s + 0.5);
+  const d2 = g[k + n - 1] * (s - 0.5) - g[k + n] * 2 * s + g[k + n + 1] * (s + 0.5);
+  const du = (d0 * b0 + d1 * b1 + d2 * b2) * to * share;
+  const dv = (r0 * (t - 0.5) - r1 * 2 * t + r2 * (t + 0.5)) * to * share;
+  S[0] += (r0 * b0 + r1 * b1 + r2 * b2) * share;
+  // (From the face's plane to the ball: a place on it is (right / outward, up / outward).)
+  const e = AXES[f];
+  const out = x * e[0] + y * e[1] + z * e[2];
+  const a = (x * e[3] + y * e[4] + z * e[5]) / out;
+  const b = (x * e[6] + y * e[7] + z * e[8]) / out;
+  S[1] += (du * (e[3] - a * e[0]) + dv * (e[6] - b * e[0])) / out;
+  S[2] += (du * (e[4] - a * e[1]) + dv * (e[7] - b * e[1])) / out;
+  S[3] += (du * (e[5] - a * e[2]) + dv * (e[8] - b * e[2])) / out;
+}
+
+/** The whole world's coarse land made ready to be read: its net with rims, and its great rivers as lines on the ball. */
+type Ready = { h: Float32Array; lines: Float64Array; near: Map<number, number[]> };
+const readied = new WeakMap<WorldLand, Ready>();
+/** Water in radians of ground squared, times rain (`pieces.ts`): what a REGION piece needs to draw a river, and what counts as a great one. */
+const UNIT = 1300 * 2.35e-4 * 2.35e-4;
+const GREAT = 40 * UNIT;
+/** Half a river's width for its water (radians), true in size at every fineness; `pieces.ts` has lines in samples: what one of them is, at each. */
+const THIN = 0.34 * SIZE[2];
+const widthOf = (water: number): number => {
+  const r = Math.sqrt(water / (2.5 * UNIT));
+  return THIN * Math.sqrt(r) * Math.sqrt(Math.sqrt(r));
+};
+const PER = [0, 1.47 * 0.45 * SIZE[2], 0.45 * SIZE[2]];
+/** Its bends, as `beds.ts` has them, so that a river is where the finer land will have it. */
+const ASIDE = 0.55;
+const LONG = 5;
+
+function readyOf(land: Land, world: WorldLand): Ready {
+  const had = readied.get(world);
+  if (had !== undefined) return had;
+  const h = new Float32Array(6 * WIDE * WIDE);
+  for (let f = 0; f < 6; f += 1) {
+    for (let y = 0; y < WIDE; y += 1) {
+      for (let x = 0; x < WIDE; x += 1) {
+        facePoint(f, ((x - RIM + 0.5) / NET) * 2 - 1, ((y - RIM + 0.5) / NET) * 2 - 1, P);
+        h[(f * WIDE + y) * WIDE + x] = world.h[cellAt(P[0], P[1], P[2])];
+      }
+    }
+  }
+  const { w } = land;
+  const { rec, area, at } = world;
+  const s = SIZE[0];
+  const wave = 1 / (s * LONG);
+  const eased = (c: number): number[] => {
+    const own = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
+    if (world.h[c] <= 0) return own;
+    const d = rec[c] < 0 ? c : rec[c];
+    const e = rec[d] < 0 ? d : rec[d];
+    const q = own.map((v, k) => v * 0.5 + at[d * 3 + k] * 0.35 + at[e * 3 + k] * 0.15);
+    const [a, b, g] = q.map((v) => v * wave);
+    return [q[0] + ASIDE * s * snoise(w.warpNoise, a, b, g), q[1] + ASIDE * s * snoise(w.contNoise, a, b, g), q[2] + ASIDE * s * snoise(w.ridgeNoise, a, b, g)];
+  };
+  const list: number[] = [];
+  const near = new Map<number, number[]>();
+  for (let c = 0; c < area.length; c += 1) {
+    if (area[c] < GREAT || rec[c] < 0 || world.h[c] <= 0) continue;
+    const from = eased(c);
+    const to = eased(rec[c]);
+    const n = list.length / 7;
+    list.push(...from, ...to, area[c]);
+    const met = new Set<number>();
+    for (let k = 0; k <= 4; k += 1) {
+      const m = from.map((v, i) => v + ((to[i] - v) * k) / 4);
+      faceOf(m[0], m[1], m[2]);
+      const [f, a, b] = FA;
+      for (let y = -1; y <= 1; y += 1) {
+        for (let x = -1; x <= 1; x += 1) {
+          facePoint(f, a + (x * 2) / NET, b + (y * 2) / NET, P);
+          met.add(cellAt(P[0], P[1], P[2]));
+        }
+      }
+    }
+    for (const m of met) {
+      const l = near.get(m);
+      if (l === undefined) near.set(m, [n]);
+      else l.push(n);
+    }
+  }
+  const made = { h, lines: Float64Array.from(list), near };
+  readied.set(world, made);
+  return made;
+}
+
+/** The great river nearest a place on the whole world's land: how far off its middle runs and how wide it is, into `UNDER`. */
+function greatRiver(r: Ready, x: number, y: number, z: number, wide: number): void {
+  const { lines } = r;
+  const list = r.near.get(cellAt(x, y, z));
+  if (list === undefined) return;
+  // (From far out only the greatest: as many as can be told apart.)
+  const least = GREAT * Math.max(1, (wide / 0.008) * (wide / 0.008));
+  for (const n of list) {
+    const o = n * 7;
+    if (lines[o + 6] < least) continue;
+    const [ax, ay, az] = [lines[o], lines[o + 1], lines[o + 2]];
+    const [lx, ly, lz] = [lines[o + 3] - ax, lines[o + 4] - ay, lines[o + 5] - az];
+    let t = ((x - ax) * lx + (y - ay) * ly + (z - az) * lz) / (lx * lx + ly * ly + lz * lz || 1e-12);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const [ex, ey, ez] = [x - ax - lx * t, y - ay - ly * t, z - az - lz * t];
+    const off = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (off < UNDER[4]) {
+      UNDER[4] = off;
+      UNDER[5] = widthOf(lines[o + 6]);
+    }
+  }
+}
+
+/** The pieces round a piece: left, right, below, above, then the corners. */
+const ROUND = new Map<number, Int32Array>();
+function roundOf(name: number): Int32Array {
+  let list = ROUND.get(name);
+  if (list !== undefined) return list;
+  const { l, f, a0, b0, side } = whereIs(name);
+  const past = side * 0.02;
+  const [a, b] = [[a0 - past, a0 + side / 2, a0 + side + past], [b0 - past, b0 + side / 2, b0 + side + past]];
+  list = Int32Array.from([[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]], ([i, j]) => {
+    facePoint(f, a[i], b[j], P);
+    return pieceAt(l, P[0], P[1], P[2]);
+  });
+  if (ROUND.size > 4000) ROUND.clear();
+  ROUND.set(name, list);
+  return list;
+}
+/** How much say a fineness has at a place in its piece `name`, (u, v) from the corner of its own ground: 1, and toward a side where the neighbour is missing less and less, to none. */
+function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: number): number {
+  const left = u < FADE;
+  const right = u > CORE - FADE;
+  const low = v < FADE;
+  const high = v > CORE - FADE;
+  if (!left && !right && !low && !high) return 1;
+  const list = roundOf(name);
+  let far = FADE;
+  if (left && !kept.has(list[0])) far = Math.min(far, u);
+  if (right && !kept.has(list[1])) far = Math.min(far, CORE - u);
+  if (low && !kept.has(list[2])) far = Math.min(far, v);
+  if (high && !kept.has(list[3])) far = Math.min(far, CORE - v);
+  if (left && low && !kept.has(list[4])) far = Math.min(far, Math.max(u, v));
+  if (right && low && !kept.has(list[5])) far = Math.min(far, Math.max(CORE - u, v));
+  if (left && high && !kept.has(list[6])) far = Math.min(far, Math.max(u, CORE - v));
+  if (right && high && !kept.has(list[7])) far = Math.min(far, Math.max(CORE - u, CORE - v));
+  return smooth(FADE_FROM, FADE, far);
+}
+
+/** A line field read between its samples. */
+const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
+  const i = u | 0;
+  const j = v | 0;
+  const s = u - i;
+  const t = v - j;
+  const k = j * KEEPS + i;
+  return (g[k] * (1 - s) + g[k + 1] * s) * (1 - t) + (g[k + KEEPS] * (1 - s) + g[k + KEEPS + 1] * s) * t;
+};
+
+/** The grown land under a unit point, seen with samples `wide` radians apart, into `UNDER` (tiles.ts); false where this world has none yet. */
+export function groundAt(land: Land, x: number, y: number, z: number, wide: number): boolean {
+  const { world, kept } = land;
+  if (world === null) return false;
+  const ready = readyOf(land, world);
+  faceOf(x, y, z);
+  S[0] = S[1] = S[2] = S[3] = 0;
+  curve(ready.h, FA[0] * WIDE * WIDE, WIDE, ((FA[1] + 1) / 2) * NET - 0.5 + RIM, ((FA[2] + 1) / 2) * NET - 0.5 + RIM, NET / 2, FA[0], x, y, z, 1);
+  UNDER[0] = S[0];
+  UNDER[1] = S[1];
+  UNDER[2] = S[2];
+  UNDER[3] = S[3];
+  UNDER[4] = 9;
+  UNDER[5] = 0;
+  UNDER[6] = 0;
+  const want = levelFor(wide);
+  let drawn = 0;
+  for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
+    const n = whoAt(l, x, y, z);
+    const own = kept.get(WHO.name[0]);
+    if (own === undefined) break;
+    let t = sayOf(kept, own.name, WHO.x[0] - EDGE, WHO.y[0] - EDGE);
+    if (want < l) t *= want - l + 1;
+    if (t <= 0) continue;
+    S[0] = S[1] = S[2] = S[3] = 0;
+    let all = 0;
+    for (let k = 0; k < n; k += 1) if (kept.has(WHO.name[k])) all += WHO.k[k];
+    let river = -1e9;
+    let half = 0;
+    const far = wide > SIZE[l] * 1.3;
+    for (let k = 0; k < n; k += 1) {
+      const p = kept.get(WHO.name[k]);
+      if (p === undefined) continue;
+      curve(p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
+      // (A river is where any of those who have a say has it: two that lie a sample apart are one there, not a thinner one between.)
+      const inside = lineAt(far ? p.great : p.line, WHO.x[k], WHO.y[k]) / LINES;
+      if (inside > river) {
+        river = inside;
+        half = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
+      }
+    }
+    for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
+    UNDER[6] += t;
+    if (t >= 0.5) {
+      drawn = l;
+      UNDER[4] = river <= -15 ? 9 : (half - river) * SIZE[l];
+      UNDER[5] = half <= 0 ? 0 : half * PER[l];
+    }
+  }
+  if (drawn === 0) greatRiver(ready, x, y, z, wide);
+  return true;
+}

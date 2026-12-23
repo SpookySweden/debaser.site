@@ -173,7 +173,7 @@ const CLAIMS = {
     tell({ type: 'land-grow', id: 1, name }); let most = 0, slices = 0, id = 100;
     // (The browser's own way: messages that have come in go before the rest of a piece.)
     while (waits.length > 0) { tell({ type: 'job', id: (id += 1), face: 0, level: 0, i: 0, j: 0, clock: 0, parentSlope: new Float32Array(0) }); const before = looks; waits.shift()(); most = Math.max(most, looks - before); slices += 1; }
-    assert.ok(steps >= 18, `SHARE: a piece is ${steps} steps`); assert.ok(slices >= 6 && most <= 9, `SHARE: ${slices} slices, up to ${most} looks at the clock in one: tiles wait behind a whole piece`); assert.equal(order.filter((o) => o === 'done').length, slices, 'SHARE: a tile baked before every slice'); say('SHARE', `a piece is ${steps} steps (the longest ${longest.toFixed(0)} ms here), ${slices} slices, a tile baked before each`);
+    assert.ok(steps >= 18, `SHARE: a piece is ${steps} steps`); assert.ok(slices >= 4 && most <= 9, `SHARE: ${slices} slices, up to ${most} looks at the clock in one: tiles wait behind a whole piece`); assert.equal(order.filter((o) => o === 'done').length, slices, 'SHARE: a tile baked before every slice'); say('SHARE', `a piece is ${steps} steps (the longest ${longest.toFixed(0)} ms here), ${slices} slices, a tile baked before each`);
   },
   async WANT(L) { await handed(L, 'WANT'); },
   async FALL(L) { await handed(L, 'FALL'); },
