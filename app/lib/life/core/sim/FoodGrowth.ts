@@ -49,7 +49,7 @@ export interface GrowthRules {
 
 // Food growing back, by circumstances. Every tickMs every empty food spot may grow food again: its kind's own pace
 // (a berry bush in a couple of days, an apple tree slower, fish in the lake), times
-//  - the season (by the world's calendar date: berries in summer, apples in autumn, little in winter),
+//  - the season (by the date, as the warmth has it where the spot is: berries in summer, apples in autumn, little in winter),
 //  - the weather (the same the fields have: Farming.overBush; dry, drowned or frozen ground grows less, and takes some of what hangs),
 //  - the soil under it (each spot's own, from the world's seed: some ground is better than other),
 //  - how hard it has been picked lately (each pick counts, fading by half every halfLifeDays, against being picked
@@ -71,6 +71,7 @@ export class FoodGrowth {
     private boost: (s: Spot) => number = () => 1, // food on land grows this many times as readily there right now (the weather)
     private averageBoost: (s: Spot) => number = boost, // ...and as the weather usually is at this time of year
     private loses: (s: Spot) => number = () => 0, // the share of the food hanging there that today's weather takes
+    private when: (s: Spot, share: number) => number = (_s, share) => share, // the date it's like there, as the seasons above have it (Farming.dateOver)
   ) {
     if (!(data.tickMs > 0)) throw new Error('survival.json: "growth.tickMs" must be more than 0');
     for (const s of main.foodSpots)
@@ -170,7 +171,7 @@ export class FoodGrowth {
   factors(s: Spot, average = false, sustained = false): { base: number; season: number; weather: number; soil: number; picked: number; strain: number } {
     const kind = this.data.kinds[s.texture];
     const base = this.data.tickMs / Math.max(1, kind.days * DAY_MS);
-    const season = this.seasonFactor(s.texture);
+    const season = this.seasonFactor(s.texture, s);
     const weather = kind.weather ? (average ? this.averageBoost(s) : this.boost(s)) : 1;
     const soil = kind.soil ? this.soil(s) : 1;
     const now = this.strainOf(s);
@@ -249,7 +250,11 @@ export class FoodGrowth {
 
   // How readily this kind of food grows now, by the season: its value for each season, changing smoothly from the
   // middle of one season to the middle of the next.
-  seasonFactor(texture: string): number {
+  // (`at` = the spot it grows at: a cold land's spring comes later than a mild one's, and its autumn sooner: `when`.)
+  seasonFactor(texture: string, at?: Spot): number {
+    const share = this.yearShare();
+    const date = at ? this.when(at, share) : share;
+    const key = `${texture} ${date}`;
     // (worked out once for each kind at each moment of the world's date: it's asked for every food spot, many times an
     // hour. Nothing kept but the same sum's answer, outside the world's state: `seasonMemo`.)
     if (seasonMemo.at !== this.clock.now || seasonMemo.of !== this) {
@@ -257,19 +262,18 @@ export class FoodGrowth {
       seasonMemo.of = this;
       seasonMemo.values.clear();
     }
-    let v = seasonMemo.values.get(texture);
+    let v = seasonMemo.values.get(key);
     if (v === undefined) {
-      v = this.seasonNow(texture);
-      seasonMemo.values.set(texture, v);
+      v = this.seasonNow(texture, date);
+      seasonMemo.values.set(key, v);
     }
     return v;
   }
 
-  private seasonNow(texture: string): number {
+  private seasonNow(texture: string, t: number): number {
     const values = this.data.kinds[texture]?.seasons ?? {};
     const spans = this.seasonSpans();
     if (!spans.length) return 1;
-    const t = this.yearShare();
     const value = (i: number) => values[spans[(i + spans.length) % spans.length].name] ?? 1;
     // The two middles the date lies between (going round the end of the year).
     for (let i = 0; i < spans.length; i++) {

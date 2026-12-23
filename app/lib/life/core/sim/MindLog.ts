@@ -24,6 +24,10 @@ export type WorldEventType =
   | 'expecting' | 'couple' | 'split'
   | 'act' | 'gave-food' | 'refused-food' | 'gift' | 'trade' | 'refused-trade' | 'swap' | 'refused-swap' | 'theft' | 'band'
   | 'insult' | 'deep-talk' | 'gossip' | 'ate' | 'ate-person' | 'claim' | 'heard-of-you' | 'turned-down' | 'woke'
+  | 'set-out' // it shut its door and set off to look for people (Farming.ts setOut)
+  | 'stays-on' // left alone, and it doesn't go: why (roads)
+  | 'taken-in' // it came to another door, and was let in
+  | 'lesson' // what hard times, or an easy winter, taught it of laying by (taught)
   | 'sent-on' // a stranger came by, and whoever they asked didn't let them stay (Farming.ts admits)
   | 'parted' // somebody left a shared store, or was put out of it (Farming.ts)
   | 'rationed' | 'took-more' | 'winter' // on the land (Farming.ts): a store put on short rations, somebody who ate more than was said, what a winter taught

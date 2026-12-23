@@ -32,7 +32,8 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = 'c9981318011e5e93';
+// (Restated for LIFE FIVE: the bushes keep the land's own calendar, strangers come with a sack and offers, and a hard spring changes what is laid by.)
+const PINNED = 'ce14d7abffe7b285';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -591,7 +592,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     if (d % 5) continue;
     const { book, stores } = one.farm;
     const there = stores.reduce((a, s) => a + s.dried + s.grain + s.seed, 0);
-    near(book.brought + book.reaped + book.gleaned + book.dried - book.eaten - book.sown - book.spoilt - book.robbed, there, `on day ${d + 1}, every measure is accounted for`, 1e-6);
+    near(book.brought + book.came - book.went + book.reaped + book.gleaned + book.dried - book.eaten - book.sown - book.spoilt - book.robbed, there, `on day ${d + 1}, every measure is accounted for`, 1e-6);
   }
   assert.ok(one.farm.book.sown > 0 && one.farm.book.reaped > 0 && one.farm.book.eaten > 0, 'it sowed, reaped and ate');
   assert.ok(one.farm.book.reaped <= one.farm.book.sown * DATA.strip.returns * 1.3, 'and reaped no more than its seed could give');

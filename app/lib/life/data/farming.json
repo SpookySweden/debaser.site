@@ -23,6 +23,7 @@
   "sky": {
     "swing": {"atZero":16,"perDegree":-0.5,"least":2,"most":18},
     "coldestDay": 20,
+    "mild": 10,
     "warmSpell": 3,
     "rain": {"base":0.6,"byHumidity":0.8,"spell":0.8,"shower":1.2},
     "soak": 0.05,
@@ -58,7 +59,10 @@
     "watchRadius": 48,
     "winter": [60,150],
     "reckonsOnDay": 202,
-    "wholeYear": 300
+    "wholeYear": 300,
+    "planMost": 365,
+    "carries": 60,
+    "forgets": 0.5
   },
   "body": {"spares":0.4,"shivers":0.02},
   "ration": {"least":0.3,"faith":0.25,"child":0.25,"liking":0.25,"margin":0.1,"keeps":0.5},
@@ -76,6 +80,8 @@
     "life": 0.2,
     "hands": 0.15,
     "short": 0.5,
-    "dread": 0.2
-  }
+    "dread": 0.2,
+    "alone": 0.5
+  },
+  "caller": {"heart":[0.3,1],"child":0.17,"childYears":[0,4]}
 }

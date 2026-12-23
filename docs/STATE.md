@@ -262,7 +262,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the suite). Deckstrings vendored (`app/lib/cardbot/vendor/deckstrings/`). Checks `Temp/check-cardbot-{deck,setup}.cjs`.
   The phone shows its desktop-only card until `/m/cardbot`. Next: push 4, storing finished matches (card_matches) and
   HISTORY, after Luke's typed OK.
-- PIXEL TOOLS (2026-12-23, branch `claude/pixel-tools`, live only once merged to `main`): in a pixel project OUTLINE Shift+P,
+- PIXEL TOOLS (live 2026-12-23 04:10Z, dc25babc): in a pixel project OUTLINE Shift+P,
   REPLACE COLOUR Shift+C, HUE, LIGHTNESS Ctrl+U, and OPEN A FILE also opens `.aseprite` / `.ase` as a new project. Checks
   `Temp/check-animate-pixel.cjs`, `Temp/check-animate-aseprite.cjs`, drive `--only pixeltools`.
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
@@ -1741,4 +1741,6 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   Edge fallback, check-auth-at-once reads the site's own address).
 - LIFE FOUR (on `main` 2026-12-23, b6cf0f09; nothing on the site calls it): the village's people eat less to make a store last, wild bushes feel the weather, shared stores can end, and
   strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/REPORT-four.md`, `YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.
-- ONE CARD (Luke's yes to both places 2026-12-23; joined on `claude/forum-media-cards`, NOT live, waits for the coordinator's merge; pictures in `docs/lanes/forum-media-cards/`): FOR YOU's lanes MEDIA, FROM YOUR YOUTUBE, FROM YOUR BROWSING, LIVE NOW and BOOKS, and the finds in BROWSER's MEDIA tray, are MEDIA's own card (`CardHost` in `media-card/card-parts.tsx`; `PickCard` in `ForYouParts.tsx`; `TrayCard` in `seeing/SeeingTray.tsx`). A browsed thing or a find is handed to the card with no address and no platform's id, so the card asks nobody about it. Proof: `scripts/drive-one-card.cjs` (needs `NEXT_PUBLIC_GOOGLE_VIDEOS_LINK=on`).
+- LIFE FIVE (on `main` 2026-12-23; nothing on the site calls it): the lonely, leaving, a stranger weighed as two hands and a sack, what a winter teaches, a claim to the ground worked,
+  a cold land's own calendar. The last one in a village is seldom left alone now, and nearly three times as many starve; one law does it. Still on no page. `docs/lanes/life/REPORT-five.md`, `YEAR-DOOR.md`; check `Temp/check-life-door.cjs`, count `scripts/life-count.cjs`.
+- ONE CARD (Luke's yes to both places; live 2026-12-23 04:10Z, dc25babc; pictures in `docs/lanes/forum-media-cards/`): FOR YOU's lanes MEDIA, FROM YOUR YOUTUBE, FROM YOUR BROWSING, LIVE NOW and BOOKS, and the finds in BROWSER's MEDIA tray, are MEDIA's own card (`CardHost` in `media-card/card-parts.tsx`; `PickCard` in `ForYouParts.tsx`; `TrayCard` in `seeing/SeeingTray.tsx`). A browsed thing or a find is handed to the card with no address and no platform's id, so the card asks nobody about it. Proof: `scripts/drive-one-card.cjs` (needs `NEXT_PUBLIC_GOOGLE_VIDEOS_LINK=on`).
