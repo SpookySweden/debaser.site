@@ -599,7 +599,7 @@ export const FOG_NOON = 0.5;
 export const FOG_DAWN = 0.08;
 /** The fog's light from the air's (atmosphere.ts's light, 0 in the dark): full from 1 / FOG_LIT of it. */
 export const FOG_LIT = 2.5;
-const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice', 'eye']);
+const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice', 'eye', 'drowned']);
 
 /**
  * The fog's share of a cell (0 to FOG_MOST): ground `deep` below its surroundings (height units), seen with footprint `fp`,
@@ -1019,7 +1019,7 @@ export function strataBetween(u: number, v: number, steep: number, part: number)
 }
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
-const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
+const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
 
 /** A plain block's tones, hazed (scratch). */
 const TONE_INK = new Uint32Array(TONES);

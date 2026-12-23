@@ -1,5 +1,6 @@
 import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
 import { lookMass, lookType } from '../starfieldplus/edits';
+import { HELD } from '../starfieldplus/terrain/eye';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
 import { worldBasics, type WorldKind } from '../starfieldplus/terrain/planet';
@@ -242,7 +243,7 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
       air: b.air,
       rings: b.rings,
       ...(b.kind === 'rocky' && b.locked === true ? { eye: true as const } : {}),
-      ...(b.moon < 0 ? { soil: { starDistance: b.starDistance, heat: data.suns[0]?.heat ?? sys.heat, locked: b.locked === true } } : {}),
+      ...(b.moon < 0 ? { soil: { starDistance: b.starDistance, heat: data.suns[0]?.heat ?? sys.heat, locked: b.locked === true || HELD.has(b) } } : {}),
       orbit,
       held: b.moon < 0 ? sys.mass : worldMass(data.bodies.find((one) => one.planet === b.planet && one.moon < 0) ?? b),
     });
@@ -1098,7 +1099,7 @@ export function groundOf(b: EditBody): WorldKind | undefined {
   return worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }, { heat }).kind;
 }
 /** The card's words for a ground. */
-const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', eye: 'EYE WORLD' };
+const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', eye: 'EYE WORLD' };
 
 const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF', hole: 'BLACK HOLE', rock: 'ROCKY', ice: 'ICE', gas: 'GAS GIANT', metal: 'METAL WORLD', anomaly: 'ANOMALY' };
 

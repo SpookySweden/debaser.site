@@ -11,6 +11,7 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   const P = load(path.join(SF, 'terrain', 'planet.ts'));
   const U = load(path.join(SF, 'universe.ts'));
   const B = load(path.join(SF, 'bodies.ts'));
+  const HU = load(path.join(SF, 'terrain', 'hue.ts'));
   const E = load(path.join(root, 'app', 'lib', 'backdrops', 'engine.ts'));
   const themes = load(path.join(root, 'app', 'lib', 'ui', 'themes.ts'));
   const palette = {};
@@ -25,6 +26,8 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   for (const e of B.makeBodies(U.makeUniverse())) for (const b of e.bodies) {
     // (A locked world with air and ground is the one kind that changes.)
     if (b.locked === true && b.kind === 'rocky' && b.air > 0) continue;
+    // (Nor an old ocean or desert world: DROWNED and SALT, drowned.ts and salt.ts, whatever this copy of the source calls it.)
+    if (HU.hueAge({ key: `${U.UNIVERSE_SEED}:${b.id}`, age: 0.5 }) > 0.6 && ['ocean', 'desert', 'drowned', 'salt'].includes(P.worldBasics(b, e.suns[0]).kind)) continue;
     counted += 1;
     const q = P.worldBasics(b, e.suns[0]);
     facts.update(`${b.id} ${q.kind} ${q.seed} ${r(q.light)} ${r(q.water)} ${r(q.thick)};`);

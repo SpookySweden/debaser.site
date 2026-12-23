@@ -140,6 +140,9 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
   [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],
   [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],
 ]);
+/** SALT WORLDS (salt.ts): their pans fill a view from every height, so they are held to snow's near limit from orbit too, and turned less to blue (salt, not ice). */
+const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
+const SALT_COOL = 0.14;
 /** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
 const SOFT_COOL = 0.6;
 const SOFT_COOL_OWN = 0.45;
@@ -175,7 +178,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
-    const [first, second, part, third, part3] = NATURAL[b];
+    // (A SALT world's one rock, RUST there, is bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
+    const [first, second, part, third, part3] = NATURAL[w.kind === 'salt' && b === BIOME.RUST ? BIOME.ROCK : b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
     if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
@@ -207,13 +211,15 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
     // and shade is all the relief they show.)
     const steps = STEP_LIT.has(b);
-    const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    // (A SALT world's sand and rock too: a sand part pink, part gold is a colour too many.)
+    const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
-    const soft = SOFT.get(b)?.[near ? 'near' : 'far'];
+    const salt = w.kind === 'salt' && b === BIOME.SALT;
+    const soft = salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
-    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
+    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, salt ? SALT_COOL : near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
   return out;
 }
@@ -269,7 +275,7 @@ export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b 
 
 export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false): Uint32Array {
   const H = hueOf(w);
-  // (paletteOf reads only a world's seed.)
+  // (paletteOf reads only a world's seed and kind.)
   const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
   let inksH = inks;
   const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;

@@ -25,13 +25,16 @@ import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
+import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
+import { hueAge } from './hue';
+import { SMOOTHED, saltAt } from './salt';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
 export const RELIEF = 0.0012;
 
 /** What kind of world it is: picks its water, its craters and (biome.ts) its biome table. */
-export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye';
+export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye' | 'drowned' | 'salt';
 
 export type World = {
   /** `${galaxy seed}:${body id}`: the key its tiles are kept under (a dive into another galaxy never shares them). */
@@ -101,13 +104,15 @@ export function lightOf(sunHeat: number, starDistance: number): number {
 const AIR_FULL = 0.017;
 
 /** Which kind of world a body makes, from its kind, air and sunlight, whether it keeps one face to its sun, and a roll of its own seed. */
-export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number): WorldKind {
+export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number, age = 0.5): WorldKind {
   if (body.kind === 'gas') return 'gas';
   if (body.kind === 'anomaly') return 'anomaly';
   if (body.kind === 'metal') return 'metal';
   if (body.kind === 'moon' || body.air <= 0) return 'airless';
   // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
   if (body.locked === true || HELD.has(body)) return 'eye';
+  // (DROWNED and SALT WORLDS, drowned.ts, salt.ts: an ocean or a desert world of an old system.)
+  if (age > OLD) return agedKind(kindOf(body, light, roll));
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';
@@ -122,6 +127,8 @@ const WATER: Record<WorldKind, readonly [number, number]> = {
   ice: [0.35, 0.3],
   volcanic: [0.06, 0.1],
   eye: [0.2, 0.14],
+  drowned: [0.95, 0.04],
+  salt: [0, 0],
   metal: [0, 0],
   airless: [0, 0],
   gas: [0, 0],
@@ -165,6 +172,7 @@ export function worldBasics(
   body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
 ): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
@@ -172,7 +180,7 @@ export function worldBasics(
   const basicsSeed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(basicsSeed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random());
+  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
   const [least, more] = WATER[kind];
   return { seed: basicsSeed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
 }
@@ -185,7 +193,7 @@ export function hueWorldOf(
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): HueWorld {
-  const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed);
+  const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed, age);
   return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
 }
 
@@ -201,7 +209,7 @@ export function* worldSteps(
   const seed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(seed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random());
+  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
   const [least, more] = WATER[kind];
   const water = least + more * random();
   const thick = Math.min(1, body.air / AIR_FULL);
@@ -211,7 +219,7 @@ export function* worldSteps(
   const plates = new Float64Array(plateCount * 3);
   const lift = new Float64Array(plateCount);
   // The more sea, the fewer plates are raised continents.
-  const raised = kind === 'ocean' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
+  const raised = kind === 'ocean' || kind === 'drowned' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
   for (let n = 0; n < plateCount; n += 1) {
     // Fibonacci points, jittered: plates of about even size, never two on one spot.
     const z = 1 - (2 * (n + 0.5)) / plateCount + (random() - 0.5) * (1.2 / plateCount);
@@ -258,7 +266,7 @@ export function* worldSteps(
     meeting: 0.5 + random() * 0.25,
     riftDepth: kind === 'volcanic' ? 0.32 : 0.16,
     hillFreq: 7 + random() * 4,
-    hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : 1),
+    hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : kind === 'salt' ? SMOOTHED : 1),
     erosion: (kind === 'desert' ? 0.12 : 0.25) * (0.6 + 0.8 * age) * (0.4 + 0.6 * thick),
     craterDensity: kind === 'airless' ? 0.85 : kind === 'metal' ? 0.32 : thick < 0.6 ? 0.1 * (1 - thick) : 0,
     craterScale: 3 + random() * 2,
@@ -401,6 +409,9 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   // EYE WORLDS (eye.ts): the seas under the sun have dried to pans, so the shore draws back from the middle.
   const eye = w.kind === 'eye';
   if (eye) lin = dryMiddle(lin, eyeMu(x));
+  const drowned = w.kind === 'drowned';
+  const shaped = drowned || w.kind === 'salt';
+  if (shaped) lin = drowned ? drownedAt(w, lin, x, y, z, footprint, withSlope) : saltAt(w, lin, x, y, z, footprint, withSlope);
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
   const h = bent ? Math.pow(lin, LAND_BEND) : lin;
@@ -413,6 +424,12 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
       cx = cx * DRY[0] - DRY[1];
       cy *= DRY[0];
       cz *= DRY[0];
+    }
+    if (shaped) {
+      for (let n = 0; n < 3; n += 1) S[n] *= SHAPE[0];
+      cx = cx * SHAPE[0] + SHAPE[1];
+      cy = cy * SHAPE[0] + SHAPE[2];
+      cz = cz * SHAPE[0] + SHAPE[3];
     }
     const gx = (S[0] * scale + cx) * bend;
     const gy = (S[1] * scale + cy) * bend;

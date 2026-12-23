@@ -77,6 +77,8 @@ export function hueOf(w: HueWorld): Hue {
   let look: HueLook = hue >= FULLY ? 'fully' : hue >= GRADED ? 'graded' : 'not';
   let cause: string;
   let field: Hue['field'] = null;
+  // (A SALT world is three colours, its pan, its sand and its rock: none of them turned to another.)
+  if (w.kind === 'salt') look = 'not';
   if (w.locked === true && thick >= 0.15 && look !== 'not') {
     look = 'graded';
     cause = 'locked to its sun';

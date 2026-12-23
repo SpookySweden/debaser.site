@@ -379,7 +379,8 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     RAW[0] = g1;
     RAW[1] = g2;
     RAW[2] = g3;
-    const land = w.hasSea ? smooth(0, 0.015, h) : 1;
+    // (A SALT world has its own shape whole: no planes, no brushes on its steps.)
+    const land = w.hasSea ? smooth(0, 0.015, h) : w.kind === 'salt' ? 0 : 1;
     if (land <= 0) return h;
     // (The plate's edge at THIS point, which biome.ts reads for lava: every read below would leave another point's.)
     const edge = OUT[4];
@@ -398,7 +399,8 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
-    const t = tS > tH ? tS : tH;
+    // (No flat planes on a DROWNED world: a stack narrower than a plane would be cut to a pyramid.)
+    const t = w.kind === 'drowned' ? 0 : tS > tH ? tS : tH;
     if (t > 0) {
       fFacet(w, x, y, z, footprint, FACET_D);
       fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);
