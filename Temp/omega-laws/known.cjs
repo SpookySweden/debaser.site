@@ -7,7 +7,6 @@
 const NOBODY = 'nobody yet';
 const CLOCK = 'claude/one-world-clock';
 module.exports = [
-  { cell: '0.002|0.05|0.15/unlit/gulf/before', lane: NOBODY, why: 'far galaxies in the sky of an unlit galaxy (up to 149) while the map has none lit; its own suns, shooting stars and flares are gone from there since OUT BEFORE THE END' },
   { cell: 'replay/web/back/marked', lane: CLOCK, why: 'the F bar is to be marked as belonging to the moment shown' },
   { cell: '*/young|burning|fading/air|ground/steady', lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
   { cell: '0.3|0.45|0.72/young|burning|fading/world/still', but: ['0.45/young/*/*', '0.72/burning/*/*'], lane: 'claude/terrain-readable and claude/storms-land', why: "what still moves on a world when paused, since STORMS landed (the clouds' own drift was most of it; what this is has not been looked into)" },
