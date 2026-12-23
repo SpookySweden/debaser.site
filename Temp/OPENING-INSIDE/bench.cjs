@@ -54,9 +54,11 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
     const to = moment(n, f);
     while (clock.now < to - 1e-6) { const by = Math.min(dt, to - clock.now); step(state, 1, by); }
   };
+  const held = { by: -1 };
   /** Lived through to just before the turn, untouched. */
   const stay = (n = N, to = 0.9995) => {
     const state = inside(0.8, 0.835, n);
+    held.by = state.phase.life.hole;
     go(state, n, 0.84);
     step(state, 400);
     go(state, n, to);
@@ -83,7 +85,7 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
     clock.now = moment(n, f);
     return state;
   };
-  return { ...e, I, Soup, Grid, Rails, Places, values, env, moment, E, step, draw, inside, go, stay, rolled, makeSoup, w, h, N, ground };
+  return { ...e, I, Soup, Grid, Rails, Places, values, env, moment, E, step, draw, get heldBy() { return held.by; }, inside, go, stay, rolled, makeSoup, w, h, N, ground };
 }
 module.exports = { bench, png };
 

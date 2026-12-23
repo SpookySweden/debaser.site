@@ -231,7 +231,7 @@ export type OmegaState = {
   /** Put over the hole that took your galaxy, in this cycle, and the view not touched since: where its camera was put, and where it was last drawn out to. */
   parked?: { n: number; cam: CyclicalState['root']['cam']; at: CyclicalState['root']['cam'] } | null;
   /** OPENING FROM INSIDE (`opening-inside.ts`): put on the map by the way out, for any reason, and not touched since: in this cycle, that hole (by `Hole.id`), or this place; the galaxy to be taken into at the turn; when it was last seen to (real ms). */
-  stay?: { n: number; hole: number; x: number; y: number; dot: number; at: number } | null;
+  stay?: { n: number; hole: number; x: number; y: number; dot: number; of: CyclicalState['cycle'] | null; at: number } | null;
   /** Taken in so: the galaxy waited in, how much of the waiting is left (1 all of it, until its own first light or a roll: the view stands still, and no other galaxy shows), and whether it is over. */
   wait?: { galaxy: StarState; left: number; over: boolean } | null;
 };
@@ -431,7 +431,7 @@ function overHole(state: OmegaState, life: Life | null, why: Why): void {
   if (!OPENING_INSIDE.on) return;
   // (Its hole; none: where its dot last stood; that forgotten, its cycle being over: the middle of what you look at.)
   const had = life !== null && life.n === cosmos.n && state.dot >= 0 && state.dot < cycle.matter.n;
-  state.stay = { n: cosmos.n, hole: life !== null && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: had ? rails.matterX[state.dot] : root.cam.x, y: had ? rails.matterY[state.dot] : root.cam.y, dot: -1, at: CYCLICAL_CLOCK.now() };
+  state.stay = { n: cosmos.n, hole: life !== null && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: had ? rails.matterX[state.dot] : root.cam.x, y: had ? rails.matterY[state.dot] : root.cam.y, dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
 }
 
 /** From this share of the cycle on the galaxy to be taken into is made ahead, `AHEAD_MS` of every other picture. */
@@ -458,7 +458,11 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
       stay.y = rails.holeY[h];
     }
     if (next === null || rails.f < STAY_FROM) return;
-    if (stay.dot < 0) stay.dot = dotToWatch(next.cycle, stay.x, stay.y);
+    // (Another DETAIL, by hand or by AUTO: the next universe is made again with other dots.)
+    if (stay.of !== next.cycle) {
+      stay.of = next.cycle;
+      stay.dot = dotToWatch(next.cycle, stay.x, stay.y);
+    }
     if (stay.dot < 0) return;
     const seed = galaxySeed(cosmos.u, next.n, next.cycle.matter, stay.dot);
     if (galaxyMade(seed)) return;
@@ -470,7 +474,7 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   state.stay = null;
   // (Any other cycle than the next, deep into it, time too fast to follow, more than one universe on the screen, or the view moved by some other hand: the map.)
   if (cosmos.n !== stay.n + 1 || rails.f >= OPENING.flight || !awake || root.roamed || panesShown(cosmos) !== 1 || speedNow(root.sandbox.clock, real) > 100) return;
-  const dot = stay.dot >= 0 ? stay.dot : dotToWatch(cycle, stay.x, stay.y);
+  const dot = stay.of === cycle && stay.dot >= 0 ? stay.dot : dotToWatch(cycle, stay.x, stay.y);
   if (dot < 0) return;
   dive(state, dot, values, env);
   const { galaxy } = state;
@@ -1466,15 +1470,14 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const speed = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now());
   farSky.soup = SOUP.on && f < SOUP.to && speed <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', env.still === true, cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
   // OPENING FROM INSIDE: the opening from this place (where its dot will be as the soup begins), under the soup.
-  const opens = OPENING_INSIDE.on && f < opensTill() && speed <= 100 && state.dot >= 0;
+  const place = OPENING_INSIDE.on && f < opensTill() && speed <= 100 ? placeOf(state, galaxy) : null;
   let opened: Uint32Array | null = null;
   if (state.wait && state.wait.left >= 1) {
     farSky.list = [];
     farSky.near = [];
   }
-  if (opens) {
+  if (place !== null) {
     const { soup } = farSky;
-    const place = placeInSoup(cycle, dot);
     farSky.soup = (sky, w, h, camera) => {
       opened = sky;
       const any = openingSky(sky, w, h, camera, cycle, f, place.x, place.y, palette, env.ground ?? 0, momentOf(state.cosmos) / Math.max(1, speed), env.still === true, TO_MIDDLE.get(galaxy) ?? AHEAD);
@@ -1514,6 +1517,17 @@ export function placeInSoup(cycle: CyclicalState['cycle'], dot: number): { x: nu
   let kept = SOUP_PLACES.get(cycle);
   if (kept?.dot !== dot) SOUP_PLACES.set(cycle, (kept = { dot, at: webPlaceAt(cycle, cycle.matter.qx[dot], cycle.matter.qy[dot], SOUP.from) }));
   return kept.at;
+}
+
+/** The same for the galaxy you are in: kept with it, for its dot has another number once DETAIL has changed. Null: its dot was never known. */
+const PLACE_OF = new WeakMap<StarState, { x: number; y: number }>();
+function placeOf(state: OmegaState, galaxy: StarState): { x: number; y: number } | null {
+  const kept = PLACE_OF.get(galaxy);
+  if (kept !== undefined) return kept;
+  if (!dotHeld(state)) return null;
+  const at = placeInSoup(state.cosmos.cycle, state.dot);
+  PLACE_OF.set(galaxy, at);
+  return at;
 }
 
 let stood: Uint32Array = new Uint32Array(0);

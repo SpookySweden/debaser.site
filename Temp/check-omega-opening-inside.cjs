@@ -2,7 +2,7 @@
  * OPENING FROM INSIDE (Luke, 2026-12-23: "It rushes out past you, and you stay inside to watch the first galaxy near you light."), on OMEGA's own
  * code with its switch on, one stay lived through a galaxy's end and the turn (`Temp/OPENING-INSIDE/bench.cjs`). The claims are the brief's ten
  * (docs/lanes/opening-inside/BRIEF.md), each with the fault that must turn it red.
- *   node Temp/check-omega-opening-inside.cjs [--only 3,4] [--plants]
+ *   node Temp/check-omega-opening-inside.cjs [--only 3,4] [--cycle 41] [--plants]
  */
 'use strict';
 const { spawn } = require('node:child_process');
@@ -15,17 +15,19 @@ const PLANTS = {
   'a press is no touch': [1, DIVE, '    state.due = null;\n    state.parked = state.stay = null;', '    state.due = null;\n    state.parked = null;'],
   'the last to light, not the first': [1, IN, 'lights > first) continue;', 'false) continue;'],
   'a tab asleep taken in too': [1, DIVE, 'real - stay.at < STAY_ASLEEP', 'true'],
+  'the galaxy picked for another DETAIL': [1, DIVE, 'stay.of !== next.cycle', 'stay.of === null'],
+  'the place lost with the DETAIL': [1, DIVE, '  if (kept !== undefined) return kept;\n', ''],
   'only who a hole put out': [1, DIVE, '  if (!OPENING_INSIDE.on) return;\n  // (Its hole', "  if (!OPENING_INSIDE.on || why !== 'hole') return;\n  // (Its hole"],
   'a map picture between': [2, DIVE, '  state.stay = null;\n  // (Any other cycle', '  if (rails.f < 0.0002) return;\n  state.stay = null;\n  // (Any other cycle'],
   'the pale flash kept': [2, IN, 'mix(black, dusk, ease(flight))', "mix(mix(black, dusk, ease(flight)), dye(palette, 'white'), 0.25 * (1 - flight))"],
   'the streaks run inward': [3, IN, 'const q = wayOn(u);', 'const q = wayOn(1 - u);'],
-  'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 64,', 'const [atX, atY] = [(((x * 7.31 + 0.4) % 1) / W) * PW + PW * 64,'],
+  'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 4,', 'const [atX, atY] = [(((x * 7.31 + 0.4) % 1) / W) * PW + PW * 4,'],
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
   'the galaxy shows through the opening': [6, DIVE, '  if (opened !== null) openingOver(pixels, opened, f);\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
   'the camera left at the hole': [8, DIVE, '      root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);\n      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);\n', ''],
-  'its cells dealt afresh every picture': [9, IN, 'if (own >= glow) continue;', 'if (own >= glow || Math.random() < 0.02) continue;'],
+  'its cells dealt afresh every picture': [9, IN, '  let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);', '  let since = OPENING.handover * (0.5 + 0.4 * Math.random());'],
   'a rush with motion off': [9, IN, 'const flight = calm ? 1 :', 'const flight = calm ? clamp01(f / OPENING.flight) :'],
   'aimed every picture': [10, IN, '  if (aimed.key === key) return aimed.at;\n', ''],
   'the view turns by itself': [10, DIVE, '  Object.assign(galaxy, { waits: true, turns: 0 });\n', ''],
@@ -64,7 +66,7 @@ let claim = 0;
 const ok = (yes, what) => { claims += 1; if (!yes) bad += 1; console.log(`${yes ? 'ok  ' : 'FAIL'} ${claim}. ${what}`); };
 const asked = (n) => { claim = n; return only === undefined || only.includes(n); };
 const [w, h] = [320, 180];
-const N = 40;
+const N = Number(arg('--cycle') ?? 40);
 const FRAME = 1 / 36_000; // a sixtieth of a second of a ten-minute cycle
 const luma = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /** The cells that are not the sky's floor (the ink most of the picture has). */
@@ -129,6 +131,32 @@ if (asked(1)) {
   clock.now = moment(N + 1, 0.002);
   step(slept, 5);
   ok(slept.rung === 'cosmos', 'a tab asleep over the turn: the map');
+  // Another DETAIL (AUTO's own step may do it, no touch) after the galaxy was picked.
+  for (const [was, is] of [['high', 'low'], ['low', 'high']]) {
+    const one = bench({ plant, w, h, N, over: { detail: was } });
+    const s = one.stay(N, 0.95);
+    one.values.detail = is;
+    one.go(s, N + 1, 0.0005);
+    const at = s.rung === 'galaxy' ? s.dot : -1;
+    const fresh = one.I.dotToWatch(s.cosmos.cycle, ...(() => { const old = one.Rails.makeCycle(0, N, { detail: is }); const j = old.holes.findIndex((q) => q.id === one.heldBy); const r = one.Rails.stateAt(old, 0.9999, one.Rails.newState(old)); return [r.holeX[j], r.holeY[j]]; })());
+    one.draw(s);
+    ok(at === fresh && at < s.cosmos.cycle.matter.n, `DETAIL from ${was} to ${is} at 57:00: the galaxy its new map has first (${at}, ${fresh})`);
+    if (at < 0) continue;
+    one.D.pourOf(s.cosmos.cycle, Infinity);
+    one.go(s, N + 1, 0.01);
+    const there = one.draw(s);
+    one.values.detail = was;
+    one.step(s, 130, 0);
+    one.D.pourOf(s.cosmos.cycle, Infinity);
+    for (let k = 0; k < 40; k += 1) one.draw(s);
+    // (Its threads are other dots' then, on the map too: but every area is where it was.)
+    const then = one.draw(s);
+    const blocks = (px) => { const sum = new Float64Array(20 * 12); px.forEach((c, i) => { sum[Math.floor(Math.floor(i / w) / 15) * 20 + Math.floor((i % w) / 16)] += luma(c); }); const mean = sum.reduce((t, c) => t + c, 0) / sum.length; return sum.map((c) => c - mean); };
+    const [p, q] = [blocks(there), blocks(then)];
+    const dot = (x, y) => x.reduce((t, c, i) => t + c * y[i], 0);
+    const alike = dot(p, q) / Math.sqrt(dot(p, p) * dot(q, q));
+    ok(s.rung === 'galaxy' && alike > 0.6 && litOf(there).some((c) => c === 1), `and changed again inside, the opening is where it was (alike by blocks: ${alike.toFixed(2)})`);
+  }
   // By nobody's hand, whatever the map is drawn with.
   const low = bench({ plant, w, h, N, over: { detail: 'low' } });
   const other = low.stay();
@@ -230,15 +258,21 @@ if (asked(4)) {
   const steps = new Map([...b.D.openingRamp(b.D.placesOf(cycle).inks, b.palette, b.palette.nigrosine)].map((ink, i) => [ink, i % 5]));
   const light = Float32Array.from(sky, (c) => (steps.get(c) ?? 0) / 4);
   let [most, sx, sy] = [0, 0, 0];
+  const sums = [];
   for (let v = 8; v < h - 8; v += 2) for (let u = 8; u < w - 8; u += 2) {
     let sum = 0;
     for (let j = -8; j <= 8; j += 1) for (let i = -8; i <= 8; i += 1) sum += light[(v + j) * w + u + i];
+    sums.push([sum, u, v]);
     if (sum > most) [most, sx, sy] = [sum, u, v];
   }
+  // (Broad and all as bright: its middle, of what is within a fortieth of the most and about it.)
+  const flat = sums.filter(([sum, u, v]) => sum > most * 0.975 && Math.hypot(u - sx, v - sy) < 40);
+  sx = flat.reduce((t, c) => t + c[1], 0) / flat.length;
+  sy = flat.reduce((t, c) => t + c[2], 0) / flat.length;
   const ray = (x, y) => { const v = [x + 0.5 - w / 2, h / 2 - y - 0.5, eye.focal]; const l = Math.hypot(...v); return v.map((c) => c / l); };
   const [p, q] = [ray(wx, wy), ray(sx, sy)];
   const off = (Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) * 180) / Math.PI;
-  ok(best > 0.5 && off <= 10, `the brightest colour is where the map has the nearest area: ${off.toFixed(1)} degrees off (cycle ${n}, ${is.toFixed(2)})`);
+  ok(is > 0.5 && off <= 10, `the brightest colour is where the map has the nearest area: ${off.toFixed(1)} degrees off (cycle ${n}, ${is.toFixed(2)})`);
 }
 if (asked(5)) {
   const state = carried(0.048);

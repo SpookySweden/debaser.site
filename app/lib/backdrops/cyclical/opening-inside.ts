@@ -217,7 +217,7 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
   const { places } = placesOf(cycle);
   const size = Float32Array.from(places, (p) => {
     const off = Math.hypot(wrap(p.x - x, W), wrap(p.y - y, H)) / W;
-    return Math.max(2.2, Math.min(9, 0.6 / (off + 0.035)));
+    return Math.max(3.4, Math.min(20, 1 / (off + 0.035)));
   });
   const all = places.flatMap((p, k) => waysTo(p.x - x, p.y - y).map(() => k));
   const each = Math.max(1, Math.floor(OPENING_INSIDE.streaks / Math.max(1, all.length)));
@@ -226,7 +226,7 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
     for (let n = 0; n < each; n += 1) {
       const luck = (m: number): number => dealt(k * 64 + n, cycle.n, m);
       // (Over the breadth the area will have.)
-      const wide = (3 * size[k] * Math.sqrt(luck(1)) * W) / PW;
+      const wide = (2 * size[k] * Math.sqrt(luck(1)) * W) / PW;
       const way = luck(2) * TAU;
       waysTo(p.x - x + wide * Math.cos(way), p.y - y + wide * Math.sin(way)).forEach((to, m) => {
         const at = 0.72 * luck(3 + m * 4);
@@ -336,6 +336,8 @@ export function openingOver(pixels: Uint32Array, cells: Uint32Array, f: number):
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0 && luck[i] >= show) pixels[i] = cells[i];
 }
 
+/** Each place's light, made again every picture in the same room. */
+let lights = { own: new Float32Array(0), web: new Float32Array(0) };
 function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Array, cycle: World, pour: Pour | null, up: number, f: number, x: number, y: number, palette: Palette, page: number, clock: number, calm: boolean, from: Vec3): void {
   OPENING_WORK.inked += cells.length;
   const { places, inks } = placesOf(cycle);
@@ -366,11 +368,11 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     // (As the colours pour, each area comes to the size the map has it: what the soup begins from. And while it is larger, the nearer the brighter.)
     const most = near.size.reduce((a, one) => Math.max(a, one), 1);
     // Each place's light by how far along it a square is: what it has of itself, and what it has for each part of the web's thickness there.
-    const own = new Float32Array(places.length * REACH);
-    const web = new Float32Array(places.length * REACH);
+    if (lights.own.length !== places.length * REACH) lights = { own: new Float32Array(places.length * REACH), web: new Float32Array(places.length * REACH) };
+    const { own, web } = lights;
     for (let k = 0, q = 0; k < places.length; k += 1) {
       const less = 1 / (1 + (near.size[k] - 1) * near1);
-      const gain = 4 * (1 + (0.72 + 0.6 * (near.size[k] / most) - 1) * near1);
+      const gain = 4 * (1 + (0.6 + 0.8 * (near.size[k] / most) ** 1.5 - 1) * near1);
       for (let far = 0; far < REACH; far += 1, q += 1) {
         const age = t <= 0 ? -1 : front - far;
         const edge = age < 0 ? 0 : Math.min(1, age / 16);
@@ -379,13 +381,18 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
         web[q] = gain * edge * (lift[far] + 0.5 * rim);
       }
     }
+    // (The palest ink is the nearest one's alone until they have poured.)
+    const nearest = near.size.reduce((a, one, k) => (one > near.size[a] ? k : a), 0);
+    const tops = Float32Array.from({ length: places.length * 5 }, (_, i) => (i === nearest * 5 ? 9 : 4.2 - 1.6 * near1));
     const { luck, dither } = lucks;
     const { place, far: fars, level: levels, again } = squaresOf(cycle, pour, at, luck);
     const goes = ease(thin);
     // (Two loops: the one there is most of the time asks nothing of a cell but its light.)
     if (glow >= 1 && thin <= 0) for (let c = 0; c < cells.length; c += 1) {
       const q = fars[c];
-      const n = own[q] + levels[c] * web[q] + dither[c];
+      const v = own[q] + levels[c] * web[q];
+      const top = tops[place[c]];
+      const n = (v < top ? v : top) + dither[c];
       if (n >= 1) cells[c] = ramp[place[c] + (n >= 4 ? 4 : n | 0)];
     } else for (let c = 0; c < cells.length; c += 1) {
       if (luck[c] >= glow) continue;
@@ -394,7 +401,9 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
         continue;
       }
       const q = fars[c];
-      const n = own[q] + levels[c] * web[q] + dither[c];
+      const v = own[q] + levels[c] * web[q];
+      const top = tops[place[c]];
+      const n = (v < top ? v : top) + dither[c];
       if (n >= 1) cells[c] = ramp[place[c] + (n >= 4 ? 4 : n | 0)];
       else if (luck[c] < goes) cells[c] = 0;
     }
