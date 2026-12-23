@@ -150,7 +150,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const focal = Math.max(W, H) * 0.55;
   const fov = Math.atan(H / 2 / focal);
   const top = 2.35;
-  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' || way === 'trip' ? top : away, 0.003);
+  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' || way === 'trip' ? top : away, Math.min(0.003, away - 1));
   cam.idle = -1e9;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
