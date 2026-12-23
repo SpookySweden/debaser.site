@@ -15,23 +15,25 @@ import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, ringNear } from '.
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
-import { type Camera, NEAR_PLANE, type StarSystem, project } from './universe';
+import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import { DWARF } from './powers';
 import { type AddBodies, listDots } from './draw-added';
 import {
   LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
   glintCol, glintDepth, glintInk, glintOrder, glintOver, heartInk, hider, keepCells, laterAt, laterCol, laterDepth, laterOrder, lensDepth,
-  lensDisc, lensOrder, lensRing, lensX, lensY, scratch, twoAt, where,
+  lensDisc, lensOrder, lensRing, lensX, lensY, othersSeen, scratch, twoAt, where,
 } from './draw-lists';
 import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, holeTime, simTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
 
+/** Where the world whose ground is drawn is, from its first sun. */
+const HERE: Vec = { x: 0, y: 0, z: 0 };
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
 /**
@@ -293,7 +295,7 @@ export function drawBodies(f: AddBodies) {
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
       }
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: state.clock, colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
       if (grand.drawn) giveBack(pixels, w, 1 - wave);
       continue;
     }
@@ -301,13 +303,13 @@ export function drawBodies(f: AddBodies) {
       const hole = s.which[n] > 0 ? state.holes[s.which[n] - 1] : undefined;
       const whole = hole === undefined ? 0 : Math.min(1, (s.rad[n] - LOOSE_FROM) / LOOSE_OVER);
       if (hole !== undefined && whole > 0) {
-        if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+        if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
         drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
         continue;
       }
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
       if (holesShown > 0) s.rad[n] = Math.min(s.rad[n], BIGGEST_DISC);
-      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
       continue;
     }
     const ring = s.ring[n];
@@ -372,6 +374,10 @@ export function drawBodies(f: AddBodies) {
           colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
           sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
+          // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
+          ...(second === undefined
+            ? {}
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),

@@ -1,20 +1,21 @@
 /* OMEGA's picture, 5c, THE MOONS of one world, their rails and their halo. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { mix } from '../engine';
 import { nightShare } from '../seeing/looking';
+import type { Companion } from '../cyclical/variety';
 import type { Values } from '../knobs';
 import { GLINT_LIGHT, LAYERS, RING_LIGHT, dataMoonsOf, railsOf } from './layers';
 import { HALO_LIGHT, ORBIT_FADE, farCell } from './stages';
 import { BEACONS, DISC_FULL, moonHaloWeight } from './beacons';
-import { type Camera, NEAR_PLANE, type Planet, type StarSystem, placeOnOrbit, project } from './universe';
+import { type Camera, NEAR_PLANE, type Planet, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import {
   MOON_PICKS, SUN_TINT, at, depthBehind, farCells, glintAt, glintCol, glintDepth, glintOver, haloAt, hiddenByFollowed, layerAt, layerWhere,
-  moonAt, moonPick, scratch, where,
+  moonAt, moonPick, scratch, twoLight, where,
 } from './draw-lists';
 import { beaconed } from './draw-marks';
 import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
-import { moonGearOf, moonsIn, moonsOut, stretched } from './whereabouts';
+import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
 import { overPage } from './on-page';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
@@ -63,7 +64,7 @@ export function drawRails({
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
         if (readable) {
-          onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
+          onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * slowed(moon, out) : simTime(state));
           onRing.e = moon.e;
           onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
@@ -100,7 +101,7 @@ export function drawRails({
     if (shown > 0.02) {
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
-        placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+        placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, out) : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
         project(camera, mh.x, mh.y, mh.z, w, h, haloAt);
@@ -130,9 +131,11 @@ export function drawRails({
   return { out };
 }
 
+/** Where a moon is, from its system's first sun. */
+const MOON_FROM: Vec = { x: 0, y: 0, z: 0 };
 /** One world's moons, put in the list of bodies. */
 export function drawMoons({
-  state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, p, planet, px, py,
+  state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, pair, p, planet, px, py,
   pz, out,
 }: {
   state: StarState;
@@ -154,6 +157,7 @@ export function drawMoons({
   bentY: number;
   sunCol: number;
   fade: number;
+  pair: readonly Companion[] | null;
   p: number;
   planet: Planet;
   px: number;
@@ -168,7 +172,7 @@ export function drawMoons({
     if (moon.lost === true) continue;
     if (drawn >= MOST_DRAWN) break;
     // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
-    placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+    placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, out) : simTime(state), moonAt);
     if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
     const mp = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
     project(camera, mp.x, mp.y, mp.z, w, h, where);
@@ -195,6 +199,11 @@ export function drawMoons({
     s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
     s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
     s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
+    // SECOND SUNS: a moon of a system with two is lit by both, as its planet is.
+    if (pair !== null) {
+      [MOON_FROM.x, MOON_FROM.y, MOON_FROM.z] = [-mx, -my, -mz];
+      twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);
+    }
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
     // (OMEGA draws its face close up: a number of its own, below any planet's, and no air.)

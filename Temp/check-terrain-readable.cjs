@@ -31,7 +31,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { load, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
+const { load: loaded, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
+// (Off for visitors since 2026-12-23: this is the check of what it is when on, in every copy it loads, those it is compared with too.)
+const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; return one; };
 const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 
 const G = 'globe.ts';

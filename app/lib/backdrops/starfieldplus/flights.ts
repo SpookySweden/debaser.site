@@ -77,7 +77,7 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     state.visit.looked = [was.looked[0], was.looked[1], was.looked[2]];
     state.visit.behind = true;
   }
-  // OMEGA: a planet of what the road follows keeps the cell its sun was kept at (`keptAt`, `stepOut`).
+  // OMEGA: a planet of what the road follows remembers the cell its sun was kept at, for the way out (`stepOut`).
   if (state.features.omega && planet >= 0 && was !== null && was.system === k && was.off !== undefined) {
     Object.assign(state.visit, { off: was.off, trail: was.trail ?? [], twist: was.twist });
   }

@@ -35,9 +35,13 @@ export type PixelToolSettings = {
   dither: DitherPattern | null;
   /** BAYER's share of MAIN, in sixteenths. */
   mix: number;
+  /** OUTLINE: on the drawing's own edge pixels, or round them outside. */
+  outlineInside: boolean;
+  /** OUTLINE: diagonal corners filled. */
+  outlineJoined: boolean;
 };
 
-export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0, dither: null, mix: 8 };
+export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0, dither: null, mix: 8, outlineInside: false, outlineJoined: false };
 
 export type Settings = {
   uiScale: number;
@@ -120,7 +124,7 @@ export function saveSettings(settings: Settings): void {
 export type SaveState = 'saved' | 'saving' | 'failed' | 'waiting';
 /** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. */
 export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'full' | 'failed';
-export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server';
+export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server' | 'replace' | 'hue' | 'opened';
 
 export type StudioState = {
   project: Project;
@@ -166,6 +170,8 @@ export type StudioState = {
   exportProgress: string | null;
   /** Counts up as sounds finish decoding, so what draws them can look again. */
   soundReady: number;
+  /** What the Aseprite file just opened held that ANIMATE can't: said once, after opening. */
+  openedNotes: string[];
 };
 
 export const useStudio = create<StudioState>(() => ({
@@ -200,6 +206,7 @@ export const useStudio = create<StudioState>(() => ({
   traceSide: 'prev',
   exportProgress: null,
   soundReady: 0,
+  openedNotes: [],
 }));
 
 export function loadStoredSettings(): void {

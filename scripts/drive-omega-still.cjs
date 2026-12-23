@@ -25,7 +25,8 @@ setTimeout(() => {
   process.exit(3);
 }, 6 * 60_000).unref();
 /** The same moment of the same universe each run: cycle 2552, three tenths in. */
-const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.3) * 600_000;
+// (0.32 and not 0.3 since ONE WORLD CLOCK: at 0.3 that world's sun now stands under the pointer, and the wheel goes to what is under it.)
+const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.32) * 600_000;
 
 async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
