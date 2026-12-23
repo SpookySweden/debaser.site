@@ -183,7 +183,7 @@ function riseAbout(t: Tile, a: number, b: number, own: number): number {
 }
 
 /** The inks of this picture: per kind, by height (TINTS steps), a sheet, its edge toward the sun, its edge from it. Mixed when first asked for. */
-const TINTS = 6;
+const TINTS = 10;
 /** ...and each of those in the sun, at a shadow's soft edge and in the shade (by day: `dark` 1). */
 const PARTS = 9;
 const INK = new Int32Array(BIOMES * 2 * TINTS * PARTS);
@@ -199,9 +199,11 @@ function inkOf(v: PaperView, at: number): number {
   const b = (at / PARTS / TINTS) | 0;
   const base = v.pal[b * TONES + 2];
   // (Higher is paler, as on a map: a tone of its own to a sheet, close to its neighbours'.)
-  const sheet = mix(shade(base, Math.min(1, 0.93 + 0.05 * tint)), v.white, 0.03 * Math.max(0, tint - 1));
+  // (On pale ground, snow and ice, the steps are smaller: it is kept under white for his eyes, palette.ts SOFT.)
+  const pale = 0.3 * (base & 255) + 0.59 * ((base >>> 8) & 255) + 0.11 * ((base >>> 16) & 255) > PALE;
+  const sheet = pale ? shade(base, Math.min(1.04, 0.88 + 0.035 * tint)) : mix(shade(base, Math.min(1.05, 0.78 + 0.075 * tint)), v.white, Math.min(0.4, 0.05 * Math.max(0, tint - 2)));
   const light = 0.3 * (sheet & 255) + 0.59 * ((sheet >>> 8) & 255) + 0.11 * ((sheet >>> 16) & 255);
-  let c = part === SHEET ? sheet : part === LIT ? (light > PALE ? cool(sheet, 0.42) : mix(sheet, v.white, 0.42)) : cool(shade(sheet, light > PALE ? 0.6 : 0.66), 1);
+  let c = part === SHEET ? sheet : part === LIT ? (light > PALE ? cool(sheet, 0.42) : mix(sheet, v.white, 0.5)) : cool(shade(sheet, light > PALE ? 0.6 : 0.66), 1);
   if (shaded > 0) c = cool(c, shaded === 1 ? 0.5 : 1);
   INK[at] = c;
   return c | 0;
@@ -720,7 +722,7 @@ function cool(c: number, by: number): number {
  * A sheet's tint, by how high it lies: in broad bands of BAND, whose edges are edges of the sheets themselves at every step there is (each is a whole number of the
  * thickest). So a sheet is one tone all over, and no tone changes but at an edge.
  */
-const BAND = 0.5;
+const BAND = 0.25;
 function tintOf(low: number): number {
   const tint = ((low - LIFT) / BAND + 1) | 0;
   return tint < 0 ? 0 : tint >= TINTS ? TINTS - 1 : tint;

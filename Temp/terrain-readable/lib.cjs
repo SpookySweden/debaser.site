@@ -36,6 +36,8 @@ function load({ rev, plants = [] } = {}) {
       if (!t.includes(from)) throw new Error(`plant not found in ${f}: ${from.slice(0, 70)}`);
       t = t.split(from).join(to);
     }
+    // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
+    if (f === 'paper.ts' && t.includes('const MEMO_AT')) t = t.replace(/      pixels\[i\] = c;\n    \}\n  \}/g, "      EDGE[i] = at % 3;\n      pixels[i] = c;\n    }\n  }") .replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n') + '\nconst EDGE = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\n';
     if (f === 'globe.ts') {
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
@@ -50,6 +52,7 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
+    PAPERS: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')) : null,
     PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),

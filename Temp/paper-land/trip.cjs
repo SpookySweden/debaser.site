@@ -21,8 +21,8 @@ if (isMainThread) {
   L.PAPER.on = true;
   const [kind, nth, seconds = '12.5', sun = '0.62'] = workerData.w.split(':');
   const frames = Math.round(Number(seconds) * 60);
-  const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '60', '-i', '-', '-vf', `scale=${W * 4}:${H * 4}:flags=neighbor`, '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', opt('crf', '24'), '-pix_fmt', 'yuv420p', workerData.file], { stdio: ['pipe', 'inherit', 'inherit'] });
-  fly(L, { kind, nth: Number(nth), path: 'trip', away: Number(opt('low', 1.006)), frames, W, H, sunHigh: Number(sun), clouds: args.includes('--clouds'), pace: Number(opt("pace", 3)) }, (f) => {
+  const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', opt('fps', '30'), '-i', '-', '-vf', `scale=${W * 4}:${H * 4}:flags=neighbor`, '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', opt('crf', '24'), '-pix_fmt', 'yuv420p', workerData.file], { stdio: ['pipe', 'inherit', 'inherit'] });
+  fly(L, { kind, nth: Number(nth), path: 'trip', away: Number(opt('low', 1.006)), frames, every: 60 / Number(opt('fps', '30')), W, H, sunHigh: Number(sun), clouds: args.includes('--clouds'), pace: Number(opt("pace", 3)) }, (f) => {
     const px = f.px.slice();
     for (let i = 0; i < px.length; i += 1) if (px[i] === 0) px[i] = 0xff000000;
     ff.stdin.write(Buffer.from(px.buffer));
