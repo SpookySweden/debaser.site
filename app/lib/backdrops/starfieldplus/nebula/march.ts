@@ -17,6 +17,7 @@
  */
 import { nothing, type Stuff } from '../../seeing/matter';
 import { foldsAt, foldsTable } from './folds';
+import { HOT } from './makers';
 import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
@@ -39,7 +40,7 @@ export const LOOK = {
   oxygen: 0.42,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
-  /** How far the small eddies push a wall to and fro along the light that eats it (half blocks, for a whole fold): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
+  /** How far the small eddies push a wall to and fro along the light that ate it (half blocks, for a whole fold): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
   fingers: 0.2,
   /** Dust that is left in torn gas, against cold. */
   haze: 0.022,
@@ -153,20 +154,24 @@ function airAt(air: Float32Array, n: number, x: number, y: number, z: number): v
   const wh = fx * fy * fz;
   for (let c = 0; c < AIR; c += 1) here[c] = air[o + c] * wa + air[o + c + AIR] * wb + air[q + c] * wc + air[q + c + AIR] * wd + air[p + c] * we + air[p + c + AIR] * wf + air[r + c] * wg + air[r + c + AIR] * wh;
 }
-/** The way the light that eats the walls goes at a place, into `finger`: where none gets to, the way it would from the strongest sun of the block. */
+/** The suns that ate a cloud's hollows, whether or not they burn now: where a wall stands is what they left, and does not move when one goes out. */
+const eaters = new WeakMap<Volume, Volume['lamps']>();
+/** The way a wall at a place was eaten, into `finger`: from its suns, the nearer and the stronger the more; less than a whole way where they ate it from two sides at once, and none in a cloud no sun has eaten. */
 const finger = new Float64Array(3);
 function fingerAt(v: Volume, x: number, y: number, z: number): void {
-  wayAt(v, 3, x, y, z);
-  if (way[3] > 1e-3) {
-    finger[0] = way[0];
-    finger[1] = way[1];
-    finger[2] = way[2];
-    return;
+  let mine = eaters.get(v);
+  if (mine === undefined) eaters.set(v, (mine = v.lamps.filter((l) => l.heat >= HOT)));
+  let [a, b, c] = [0, 0, 0];
+  for (let k = 0; k < mine.length; k += 1) {
+    const l = mine[k];
+    const [p, q, r] = [x - l.x, y - l.y, z - l.z];
+    const r2 = p * p + q * q + r * r + 0.02;
+    const much = l.power / (r2 * Math.sqrt(r2));
+    a += p * much;
+    b += q * much;
+    c += r * much;
   }
-  let most: Volume['lamps'][number] | null = null;
-  for (let k = 0; k < v.lamps.length; k += 1) if (most === null || v.lamps[k].power > most.power) most = v.lamps[k];
-  const [a, b, c] = most === null ? [0, 1, 0] : [x - most.x, y - most.y, z - most.z];
-  const by = 1 / Math.sqrt(a * a + b * b + c * c + 1e-6);
+  const by = 1 / Math.sqrt(a * a + b * b + c * c + 0.1);
   finger[0] = a * by;
   finger[1] = b * by;
   finger[2] = c * by;
