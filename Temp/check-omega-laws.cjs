@@ -249,8 +249,8 @@ async function trip(sky, one, tellAll) {
       tell('steady', cells < 1000 ? 0 : percent, !inside ? 'you are out on the web' : cells < 1000 ? 'no ground is drawn: no sun is lit yet' : '');
     });
     await ask('still', async () => {
-      const { percent } = await L.still(3600);
-      tell('still', percent, '');
+      const { percent, came } = await L.still(3600, 240, LAWS.still.most);
+      tell('still', percent, came);
     });
     await ask('dark', async () => {
       const { cells, share } = await L.dark(PAGE);

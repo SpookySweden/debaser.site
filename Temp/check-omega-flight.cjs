@@ -47,7 +47,8 @@ if (process.argv[2] === '--one') {
   const all = JSON.parse(changes), done = new Set();
   const C = (globalThis.__flightWork = Object.fromEntries(Object.keys(COUNTED).map((k) => [k, 0])));
   const p = home(loader(root, (file, code) => {
-    let text = code;
+    // (The limits were measured with every sun there: which are out decides from how near the hole a flight begins. So they are held still.)
+    let text = code.replace('SUNS_LIVE = { on: true', 'SUNS_LIVE = { on: false');
     for (const [n, [of, was, now]] of all.entries()) if (of === file && text.includes(was)) { text = text.replace(was, now); done.add(n); }
     for (const [what, [of, line]] of Object.entries(COUNTED)) if (of === file) { if (!text.includes(line)) throw new Error(`the line that counts ${what} is gone from ${file}`); text = text.replace(line, `globalThis.__flightWork[${JSON.stringify(what)}] += 1; ${line}`); }
     return text;

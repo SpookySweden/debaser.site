@@ -18,6 +18,7 @@ import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { gone } from './loose';
 import { DWARF } from './powers';
+import { heatSeen, sunHere } from './sun-now';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
 import type { OpenFrame } from './draw-open';
@@ -390,7 +391,7 @@ export function drawBehind(f: OpenFrame) {
     holed.is = true;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
     // their places as it draws away, and are worked out once.)
-    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own, 1));
+    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own, 1));
     drawAround(pixels, w, h, look, true, ink);
     drawGrand(pixels, w, h, look, ink);
     drawAround(pixels, w, h, look, false, ink);
@@ -430,7 +431,7 @@ export function drawBehind(f: OpenFrame) {
       const ink = mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
       grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
     }
-    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
+    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || sunHere(state, k)?.light === 0 || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF && sunHere(state, k) === null ? white : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);

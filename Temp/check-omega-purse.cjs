@@ -72,8 +72,9 @@ claim('it keeps to the red glow\'s curve, and what the web says a galaxy has lef
     const p = g.purse.at(f);
     const left = F.leftAt(x);
     assert.ok(p.gas >= F.gasAt(x) - 1e-9, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: more has lit than was drawn together (${p.gas.toFixed(4)} of gas, ${F.gasAt(x).toFixed(4)} by the curve)`);
-    assert.ok(p.gas + p.suns >= left - 0.005, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${(left * 100).toFixed(1)}% is left to burn, and only ${((p.gas + p.suns) * 100).toFixed(1)}% is there to burn it`);
-    assert.ok(p.embers + p.ash + p.lost <= 1 - left + 0.005, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${((p.embers + p.ash + p.lost) * 100).toFixed(1)}% is burnt out, of ${((1 - left) * 100).toFixed(1)}% burnt`);
+    // (Within one listed sun's part: since suns of clean gas are spent sooner, the first to go of a small galaxy's 144 goes a moment before the curve has it.)
+    assert.ok(p.gas + p.suns >= left - 0.005 - 1 / g.book.born.length, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${(left * 100).toFixed(1)}% is left to burn, and only ${((p.gas + p.suns) * 100).toFixed(1)}% is there to burn it`);
+    assert.ok(p.embers + p.ash + p.lost <= 1 - left + 0.005 + 1 / g.book.born.length, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${((p.embers + p.ash + p.lost) * 100).toFixed(1)}% is burnt out, of ${((1 - left) * 100).toFixed(1)}% burnt`);
   }
   // (Four of the web's own dots, each as a galaxy of its fate: what the rails, whence ENTROPY and POTENTIAL, say it has left.)
   const dots = [...K.cycle.ignite.keys()].filter((i) => K.cycle.ignite[i] < 0.4 && K.cycle.swallow[i] > K.cycle.ignite[i] + 0.2).filter((i, n, all) => n % Math.ceil(all.length / 4) === 0);
@@ -92,13 +93,13 @@ claim('every death gives back all of its part; with no deaths, no ash and no dus
     const made = g.book.born.filter((b) => b >= 0).length;
     // (Its part: of all that is drawn together by the end of the story, one sun's.)
     const part = ((1 - F.gasAt((g.book.until / STEPS - g.fate.ignite) / g.fate.tau)) * (1 - G.PURSE.heart)) / made;
-    const at = [...g.book.dies].map((d, k) => [d, k]).filter(([d, k]) => g.book.born[k] >= 0 && g.book.mass[k] >= 500 && d < Math.min(STEPS, g.fate.swallow * STEPS));
+    const at = [...g.book.dies].map((d, k) => [d, k]).filter(([d, k]) => g.book.born[k] >= 0 && g.book.mass[k] >= 500 && d + 1 < Math.min(STEPS, g.fate.swallow * STEPS)); // (asked half a step after the last of them, and still before the hole has it)
     assert.ok(at.length > 5, `3: ${name(g)} has deaths (${at.length})`);
     let [embers, back] = [0, 0];
     const last = Math.max(...at.map(([d]) => d));
     for (const [, k] of at) {
       const mass = g.book.mass[k] / 1000;
-      const ember = mass >= B.HEAVY || g.book.late[k] <= last ? 0 : Math.min(1, B.emberOf(mass) / mass);
+      const ember = g.book.end[k] === 6 ? 1 : mass >= B.HEAVY || g.book.late[k] <= last ? 0 : Math.min(1, B.emberOf(mass) / mass);
       embers += ember * part;
       back += (1 - ember) * part;
     }
