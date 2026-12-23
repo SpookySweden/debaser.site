@@ -14,11 +14,12 @@ const SAME = 12;
 const ALONG = 12;
 
 type Door = { c: number; at: number; river: boolean };
-export type Rim = { /** A river's place `c` of the coarser land comes in at our sample `at`. */ in(c: number, at: number, river: boolean): void; doors: Door[]; /** Its bed runs over the rim itself at our sample `at`. */ on(c: number, at: number): void; touched: number[] };
+export type Rim = { /** A river's place `c` of the coarser land comes in at our sample `at`. */ in(c: number, at: number, river: boolean): void; doors: Door[]; /** Its bed runs over the rim itself at our sample `at`. */ on(c: number, at: number): void; touched: number[]; /** It leaves the piece over the rim there, having been inside. */ leaves(at: number): void; left: number[] };
 export function makeRim(): Rim {
   const doors: Door[] = [];
   const touched: number[] = [];
-  return { doors, touched, on: (c, at) => void touched.push(c, at), in: (c, at, river) => void doors.push({ c, at, river }) };
+  const left: number[] = [];
+  return { doors, touched, left, leaves: (at) => void left.push(at), on: (c, at) => void touched.push(c, at), in: (c, at, river) => void doors.push({ c, at, river }) };
 }
 
 /** Water let in (`inflow`, in our samples of `cell` radians squared) and the rim made ready (`out`: 1 where water may leave: there, and in the sea). How many doors. */
@@ -49,6 +50,13 @@ export function openDoors(rim: Rim, land: Coarse, cell: number, inflow: Float64A
     if (water <= 0) continue;
     inflow[d.at] += water / cell;
     for (let m = 0, c = land.down(d.c); m < SAME && c >= 0; m += 1, c = land.down(c)) brought.set(c, (brought.get(c) ?? 0) + water);
+  }
+  // (Where a river runs out its way is open, though it comes in again farther on: shut there, its whole valley was filled like a bath. But not hard by where water comes in.)
+  for (const at of rim.left) {
+    const x = at % N;
+    const y = Math.floor(at / N);
+    if (rim.doors.some((d) => d.river && Math.abs((d.at % N) - x) <= SHUT + 2 && Math.abs(Math.floor(d.at / N) - y) <= SHUT + 2)) continue;
+    out[at] = 1;
   }
   for (let i = 0; i < N * N; i += 1) if (sea[i] === 1) out[i] = 1;
   return list.filter((d) => d.river).length;

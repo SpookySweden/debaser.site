@@ -121,6 +121,7 @@ export function bedsIn(g: Float32Array, p: Where, w: World, land: Coarse, dx: nu
         const bed = Math.max(DRY, h <= 0 ? 0 : (h * h) / (h + dip));
         beds.push(i, bed, big ? 1 : 0, Math.max(DRY, h));
         if (inner === 0 && own) rim.on(c, i);
+        if (inner === 0 && was >= 1) rim.leaves(i);
         // (The coarser land's water at `c` is all that comes down this stretch: it comes in where the stretch does.)
         if (own && was < 1 && inner >= 1 && k > 0) rim.in(c, i, true);
       }
