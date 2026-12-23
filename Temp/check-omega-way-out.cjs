@@ -297,6 +297,23 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); ok(!state.stand, 'nor is it kept to be drawn'); }
   engine.render = real;
   ok(whole(state) && drawn === 0, `at minute 51.6 it is everything you look at (${state.cosmos.root.cam.z}, ${drawn})`);
+  if (rimLook.blackAt(state.cosmos.cycle, 0.86)) {
+    // (THE BLACK ENDING, 2026-12-23: in a cycle that is drawn in there is no light to come back to at that minute, so not one cell may be lit on the way. The light is
+    // asked for where there is some: the same minute of the same cycle as it is before that law's first one, its holes standing.)
+    ok(lights.every((l) => l === 0), `and all of it is black (${Math.max(...lights)})`);
+    const { DRAWN } = at('cyclical/drawing-in');
+    const { from } = DRAWN;
+    DRAWN.from = N + 1;
+    const before = R.makeCycle(0, N, { detail: 'high' });
+    const then = before.swallow.findIndex((v, i) => places.home[i] === 0 && places.kind[i] === 1 && before.ignite[i] < 0.5 && v > 0.82 && v < 0.835);
+    const state = inside(then, 0.8);
+    ok(!rimLook.blackAt(state.cosmos.cycle, 0.86), 'a cycle before the law keeps its holes');
+    now = moment(N, 0.86);
+    lights.length = 0;
+    for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); }
+    ok(whole(state), 'it too is everything you look at');
+    DRAWN.from = from;
+  }
   const end = lights.at(-1);
   const rises = lights.map((l, k) => (k === 0 ? 0 : l - lights[k - 1]));
   ok(end > 0 && Math.max(...lights) < end * 1.1 && Math.max(...rises) < end * 0.08, `and its light comes back with no flash (${end.toFixed(1)}, at most ${Math.max(...lights).toFixed(1)}, ${Math.max(...rises).toFixed(2)} in one picture)`);
