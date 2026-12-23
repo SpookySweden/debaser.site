@@ -14,7 +14,7 @@ import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
 import {
-  coreAt, crowdAdd, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
+  coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
   SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
@@ -72,20 +72,21 @@ export const RIDE = {
   at: 30,
   most: 40,
   /**
-   * What is there NOW fills this share of the screen's height, or `across` of its width: the bright bodies (`body` of each one's oval; of the one that is left, `left`),
-   * not every loose grain. In all the change is even: the two are weighed softly (`soft`), and allowed `apart` more as they swing far apart, so that no turn of theirs is a corner in the ride. `big` the most a host's half is of the height.
+   * ONE distance, so that the eye can rest (Luke, 2026-12-23: "a bit jarring"): chosen before the way in, so that the farthest point of their swing from the first
+   * pass on just fits (`fit` of the screen's height, `across` of its width, to each side of the middle; `body` how much of an oval is bright), and never bigger than
+   * `big` of the height. The middle is the host's rail, which they go round: it hardly moves. As they fall together the view drifts nearer, once, `nearer` times,
+   * between these two moments: half a minute at CYCLE 10.
    */
-  share: 0.5,
+  fit: 0.45,
   across: 0.46,
-  apart: 0.35,
   body: 0.72,
-  left: 0.8,
-  soft: 6,
-  big: 0.36,
+  big: 0.3,
+  nearer: 1.6,
+  drift: [0.52, 1] as readonly [number, number],
   /** Steps (sixtieths of a second) of the flight there; the share of its way the lens goes a step after it, and as a ride ends. */
-  steps: 170,
-  follow: 0.025,
-  back: 0.07,
+  steps: 300,
+  follow: 0.03,
+  back: 0.05,
   /** The wheel's own part: a roll, and between what. */
   roll: 1.12,
   own: [0.4, 2.2] as readonly [number, number],
@@ -396,7 +397,8 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
   const traits = traitsOf(state.cycle);
   const seen: Job[] = [];
   for (const meet of meets.on) {
-    if (state.rails.matterIn[meet.host] === 1 || meet.host === skip || meet.visitor === skip) continue;
+    // (One the edge of the dark is coming for goes as every other: `rim-look.ts`.)
+    if (state.rails.matterIn[meet.host] === 1 || meet.host === skip || meet.visitor === skip || goingNow(state, meet.host).shown < 1) continue;
     const zoom = zoomOf(view.height, lift[meet.host]);
     if (zoom <= SMUDGE.blend) continue;
     const size = halfOf(traits[meet.host], zoom) * lensOf(state);
@@ -666,6 +668,28 @@ export function rideRoll(state: CyclicalState, inward: boolean): boolean {
   return true;
 }
 
+/** How long (cells) the host's half may be for the whole swing to fit, from just before the first pass to the end: the same at every moment. */
+function reachOf(state: CyclicalState, meet: Meet, zoom: number, env: EngineEnv): number {
+  const { plan } = meet;
+  const traits = traitsOf(state.cycle);
+  const wide = halfOf(traits[meet.visitor], zoom) / halfOf(traits[meet.host], zoom);
+  const body = (i: number, size: number): Place => {
+    const { flat, lean } = webOvalOf(state, i, zoom);
+    return { x: size * Math.hypot(Math.cos(lean), flat * Math.sin(lean)), y: size * Math.hypot(Math.sin(lean), flat * Math.cos(lean)) };
+  };
+  const bodies = [body(meet.host, RIDE.body), body(meet.visitor, RIDE.body * wide)];
+  let [ex, ey] = [0.1, 0.1];
+  for (let k = 0; k <= 48; k += 1) {
+    const [x, y] = apartAt(plan, plan.swing.moments.pass1 * 0.9 + (k / 48) * (plan.swing.moments.meet - plan.swing.moments.pass1 * 0.9));
+    for (const who of [0, 1]) {
+      const share = who === 0 ? 1 - plan.heavy : plan.heavy;
+      ex = Math.max(ex, Math.abs(x) * share + bodies[who].x);
+      ey = Math.max(ey, Math.abs(y) * share + bodies[who].y);
+    }
+  }
+  return Math.min((env.h * RIDE.fit) / ey, (env.w * RIDE.across) / ex);
+}
+
 /** Each step of a ride: one slow flight to the two, then the view over them, as near as shows both. It ends as the last of the tails is home, or before its hole begins to pull the new galaxy in. */
 export function rideStep(state: CyclicalState, env: EngineEnv): void {
   const ride = RIDES.get(state.root);
@@ -673,7 +697,7 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
   const { root } = state;
   const meet = ride.on;
   const meets = meet === null ? null : pairsAt(state);
-  if (meet === null || meets === null || ride.cycle !== state.cycle || !meets.flags[meet.host] || meet.now.f >= MAKE.home || state.cycle.swallow[meet.host] - state.rails.t < FALL * 1.5 || state.rails.matterIn[meet.host] === 1 || panesShown(state) !== 1) {
+  if (meet === null || meets === null || ride.cycle !== state.cycle || !meets.flags[meet.host] || meet.now.f >= MAKE.home || state.cycle.swallow[meet.host] - state.rails.t < FALL * 1.5 || goingNow(state, meet.host).shown < 1 || state.rails.matterIn[meet.host] === 1 || panesShown(state) !== 1) {
     ride.on = null;
     ride.lens = env.still === true || Math.abs(ride.lens - 1) < 0.004 ? 1 : Math.exp(Math.log(ride.lens) * (1 - RIDE.back));
     return;
@@ -684,29 +708,10 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
   focusDot(state, meet.host);
   const traits = traitsOf(state.cycle);
   const [h] = meet.now.rails;
-  const lift = pairLift(state, meet.host);
   const goal = ride.start.z;
-  // The two as they will be seen there, in the host's half lengths from its rail.
   const half = halfOf(traits[meet.host], goal);
-  const view: LiftView = { w: env.w, h: env.h, x: h.x, y: h.y, height: heightOf(goal, lift), seen: goal, k: spreadOf(state) };
-  const [a, b] = ([0, 1] as const).map((who) => { const at = seatOf(state, meet, who, view, goal); return { x: (at.x - env.w / 2) / (half * ride.lens), y: (at.y - env.h / 2) / (half * ride.lens) }; });
-  // The view stands between the two.
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const wide = halfOf(traits[meet.visitor], goal) / half;
-  // Each one's bright body on the screen, up and across: its oval as it leans; as they become one, the galaxy that is left.
-  const body = (i: number, size: number): Place => {
-    const { flat, lean } = webOvalOf(state, i, goal);
-    return { x: size * Math.hypot(Math.cos(lean), flat * Math.sin(lean)), y: size * Math.hypot(Math.sin(lean), flat * Math.cos(lean)) };
-  };
-  const one = ease((meet.now.f - meet.plan.swing.moments.pass2) / (meet.plan.swing.moments.meet - meet.plan.swing.moments.pass2));
-  const [ha, hb] = [body(meet.host, RIDE.body), body(meet.visitor, RIDE.body * wide)];
-  const span = (q: 'x' | 'y'): number => {
-    const both = Math.max(a[q] + ha[q], b[q] + hb[q]) - Math.min(a[q] - ha[q], b[q] - hb[q]);
-    return both + (RIDE.left * 2 * (q === 'x' ? 1 : 0.8) - both) * one;
-  };
-  const room = 1 + RIDE.apart * ease((Math.hypot(b.x - a.x, b.y - a.y) - 2) / 4);
-  const [up, along] = [(env.h * RIDE.share * room) / span('y'), (env.w * RIDE.across * room) / span('x')];
-  const long = Math.min(env.h * RIDE.big, Math.pow(Math.pow(up, -RIDE.soft) + Math.pow(along, -RIDE.soft), -1 / RIDE.soft));
+  const [from, to] = RIDE.drift;
+  const long = Math.min(env.h * RIDE.big, reachOf(state, meet, goal, env)) * Math.pow(RIDE.nearer, ease((meet.now.f - from) / (to - from)));
   const lens = (long / half) * ride.own;
   ride.step = env.still === true ? RIDE.steps : ride.step + 1;
   const u = env.still === true ? 1 : ease(ride.step / RIDE.steps);
@@ -721,10 +726,11 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
     ride.lens = env.still === true ? lens : now * Math.pow(lens / now, RIDE.follow);
   }
   // (On the way, the host's rail goes evenly from the cell it was on to the middle.)
-  const at = { x: ride.start.at.x + (env.w / 2 - ride.start.at.x) * u, y: ride.start.at.y + (env.h / 2 - ride.start.at.y) * u };
+  // (The middle of a cell, never its edge: there a hair's rounding would set the whole galaxy a cell aside and back.)
+  const middle = { x: Math.floor(env.w / 2) + 0.5, y: Math.floor(env.h / 2) + 0.5 };
+  const at = { x: ride.start.at.x + (middle.x - ride.start.at.x) * u, y: ride.start.at.y + (middle.y - ride.start.at.y) * u };
   const s = baseOf(env.w, env.h) * z * spreadOf(state);
-  const size = halfOf(traits[meet.host], z) * ride.lens * u;
-  const cam = { x: fold(h.x + (mid.x * size - (at.x - env.w / 2)) / s, W), y: fold(h.y + (mid.y * size - (at.y - env.h / 2)) / s, H), z, lift: root.cam.lift };
+  const cam = { x: fold(h.x - (at.x - env.w / 2) / s, W), y: fold(h.y - (at.y - env.h / 2) / s, H), z, lift: root.cam.lift };
   root.cam = cam;
   root.camTo = { ...cam };
   root.roamed = true;

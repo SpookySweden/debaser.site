@@ -39,7 +39,7 @@ export const MAKE = {
   /** The nearest the hearts come at the first pass, in mean radii: least and most, by seed. */
   gap: [1.25, 1.75] as readonly number[],
   /** How far apart they start (and swing back to), in disc widths: least and most. */
-  apart: [1.8, 3] as readonly number[],
+  apart: [1.4, 2] as readonly number[],
   /** How many leans of the pass's plane are dealt, the best of them taken. */
   leans: 4,
 };

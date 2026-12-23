@@ -50,9 +50,9 @@ export const FOLD = {
   /** ... and in this share of its disc that is farthest there. */
   tenth: 0.1,
   /** The wanted sweeps, in turns (20.9 T2). */
-  turns: { least: 0.5, most: 1.5, stream: 1 },
+  turns: { least: 0.5, most: 0.7, stream: 0.5 },
   /** The most of its turning (turns over the span) a grain carries far out; one swinging close by its heart at the hand-over turns faster, and loses the rest within a third of `spend` radians. */
-  whirl: { most: 8, spend: 1.5 },
+  whirl: { most: 2, spend: 1.5 },
   /** How near its own heart a grain may swing: this share of the lesser of its start and home distances (20.9 T1). */
   swingFloor: 0.5,
   /** A kept grain's height is this many times its dealt height; a grain dealt flat gets a height by seed within `flat` R. */

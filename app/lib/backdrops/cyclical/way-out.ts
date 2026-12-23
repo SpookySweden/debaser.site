@@ -23,18 +23,21 @@ export const WAY_OUT = {
   zoom: 6,
 };
 
-/** A galaxy's life as it is taken up at a dive: its fate, its cycle, the hole that will have it (by `Hole.id`), and its kind in words. */
-export type Life = { fate: FateBuf; n: number; hole: number; kind: string };
+/**
+ * A galaxy's life as it is taken up at a dive: its fate, its cycle, the hole that will have it (by `Hole.id`), and its kind in words. `edge`: no hole
+ * will, the edge of the dark comes for it (`drawing-in.ts`): where it set out on the web, for you are put out over where it stood.
+ */
+export type Life = { fate: FateBuf; n: number; hole: number; kind: string; edge?: { x: number; y: number } };
 
 /** Whether that galaxy is gone at this moment (`cycleAt`'s). One put back from another cycle's save has no life: gone with all the rest from POINT B. */
 export const goneAt = (life: Life | null, now: { n: number; f: number }): boolean => now.f >= STILL_FROM || (life !== null && (now.n !== life.n || now.f >= life.fate[SWALLOW_AT]));
 
-/** Why you are put out: its hole has it, the cycle's end has come, or its cycle is over. */
-export type Why = 'hole' | 'end' | 'turned';
+/** Why you are put out: its hole has it, the edge of the dark has, the cycle's end has come, or its cycle is over. */
+export type Why = 'hole' | 'edge' | 'end' | 'turned';
 export function whyGone(life: Life | null, now: { n: number; f: number }): Why | null {
   if (!goneAt(life, now)) return null;
   if (life !== null && now.n !== life.n) return 'turned';
-  return now.f >= STILL_FROM ? 'end' : 'hole';
+  return now.f >= STILL_FROM ? 'end' : life?.edge === undefined ? 'hole' : 'edge';
 }
 
 /** The camera at `f` of a view left over a hole at `from`: there until POINT B, then out to `to`, the whole web, by the shrink (`gone`: the cycle is over). */
@@ -71,7 +74,7 @@ export function dim(pixels: Uint32Array, dark: number, ground: number | undefine
 /** What each hole of a cycle holds that you were inside of. */
 const HOLDS = new WeakMap<Cycle, Map<number, string>>();
 export function holdsNow(cycle: Cycle, life: Life): void {
-  if (life.n !== cycle.n) return;
+  if (life.n !== cycle.n || life.edge !== undefined) return;
   if (!HOLDS.has(cycle)) HOLDS.set(cycle, new Map());
   HOLDS.get(cycle)?.set(life.hole, life.kind);
 }

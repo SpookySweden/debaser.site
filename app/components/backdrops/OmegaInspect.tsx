@@ -25,6 +25,7 @@ let closeCard: (() => void) | null = null;
  */
 function escape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || closeCard === null) return;
+  if (document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   if (target !== document.body && target.closest('[data-omega-inspect]') === null) return;

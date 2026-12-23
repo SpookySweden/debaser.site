@@ -10,6 +10,8 @@
  *   8 the marks: at most two, never round a black hole, none in a galaxy; its words; a click rides it, one slow flight, near enough that the two fill half the picture, to the end with both in view; ESC and a drag let go where you are
  *   9 making: no slice over 3 ms, and what is left of a pair that is over is its one stamp
  *  10 a meeting's grains are drawn: tails and all, more cells than the two ovals, and the one that is left is not the old host's oval
+ *  11 a ride at CYCLE 10, as Luke watches it, rests the eye: no body goes more than its own length in half a second, and the picture never changes by more than 4 in a
+ *    thirtieth of a second (mean brightness a cell; the quiet parts have about 1.5). The film he found jarring ran 2.7 times as fast and had up to 9.9: its plant is `hurry`
  * Run: node Temp/check-omega-pair-map.cjs [--only 3,8]    the claims (in three processes side by side)
  *      node Temp/check-omega-pair-map.cjs --plants         each planted fault must be caught (three at a time)
  */
@@ -33,11 +35,13 @@ const PLANTS = {
   own: [MAP, 'const part = (1 - now.still) * ease(', 'const part = 0 * ease(', '7'],
   crowd: [MAP, '  most: 2,\n  least', '  most: 5,\n  least', '8'],
   deaf: [MAP, '  ride.on = meet;\n', '  ride.on = null;\n', '8'],
-  far: [MAP, '  share: 0.5,\n  across: 0.46,\n', '  share: 0.12,\n  across: 0.1,\n', '8'],
+  breathes: [MAP, 'const long = Math.min(env.h * RIDE.big, reachOf(state, meet, goal, env))', 'const long = 80 * (1 + 0.1 * Math.sin(meet.now.f * 30))', '8'],
+  hurry: [MAP, '  budget: 2.5,\n', '  budget: 2.51,\n', '11'],
+  boil: ['cyclical/pair-draw.ts', '(i * 7 + q * 29 + d * 13) & 63', '(i * 7 + q * 29 + d * 13 + Math.floor(f * 9600) * 17) & 63', '11'],
   short: [MAP, 'const now = (ride.lens * root.cam.z) / goal;', 'const now = ride.lens;', '8'],
   balls: [MAP, 'others: { lens: 0.12, light: 0.45 }', 'others: { lens: 3, light: 1 }', '8'],
   thin: [MAP, 'near: Math.min(1,', 'near: 0 * Math.min(1,', '8'],
-  jolt: [MAP, '  steps: 170,\n', '  steps: 9,\n', '8'],
+  jolt: [MAP, '  steps: 300,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
   never: [MAP, '!holds.has(meet) && !over.has(meet) &&', '!holds.has(meet) &&', '9'],
@@ -67,7 +71,7 @@ async function main() {
       console.log(`${ok ? 'red, as it must be' : 'NOT CAUGHT RIGHTLY'}: ${name}: ${said}`);
     }), 3);
   } else {
-    await pool(['1,2,3,4', '5,7,9', '6,8,10'].map((claims) => async () => {
+    await pool(['1,2,3,4', '5,7,9,11', '6,8,10'].map((claims) => async () => {
       const r = await run(['--one', claims], {});
       process.stdout.write(r.out);
       if (r.code !== 0) { bad += 1; process.stdout.write(r.err); }
@@ -368,13 +372,13 @@ function claims(which) {
         assert.ok(/MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION/.test(words ?? ''), `8 its mark says what it is (${words})`);
         press(p);
         assert.ok(M.riding(me.c) === meet, '8 a click on the mark rides it');
-        me.go(180);
+        me.go(310);
         const seen = S.dotZoom(me.c, meet.host);
         assert.ok(seen > 21.9 && seen < 40.1, `8 it comes near enough to see (zoom ${seen.toFixed(1)})`);
       };
       ride();
       const out = [];
-      for (let f = 0.1; f < 1.28; f += 0.02) {
+      for (let f = 0.24; f < 1.28; f += 0.02) {
         me.at(when(meet, f));
         me.go(20, false);
         for (const who of ['host', 'visitor']) { const p = S.dotAt(me.c, meet[who], me.env); out.push(Math.max(-p.x, p.x - W, -p.y, p.y - H)); }
@@ -392,10 +396,10 @@ function claims(which) {
       let had = null;
       let quick = 0;
       let back = 0;
-      for (let k = 0; k < 200; k += 1) {
+      for (let k = 0; k < 320; k += 1) {
         me.go(1, false);
         const near = Math.log(me.c.root.cam.z * M.lensOf(me.c));
-        if (had !== null) { quick = Math.max(quick, Math.abs(near - had)); if (k < 165) back = Math.max(back, had - near); }
+        if (had !== null) { quick = Math.max(quick, Math.abs(near - had)); if (k < 290) back = Math.max(back, had - near); }
         had = near;
       }
       assert.ok(quick < 0.06 && back < 1e-3, `8 the ride goes there in one slow movement (${quick.toFixed(3)} a step, back ${back.toFixed(3)})`);
@@ -405,38 +409,41 @@ function claims(which) {
       me.look(meet.host, 1, 300, 90);
       M.rideArm(me.c, meet);
       M.rideTake(me.c, true, me.env);
-      for (let k = 0; k < 9; k += 1) me.act('wheel-out');
+      M.RIDE.own = [0.1, 2.2];
+      for (let k = 0; k < 20; k += 1) me.act('wheel-out');
       let out2 = null;
       let leapt = 0;
-      for (let k = 0; k < 260; k += 1) { me.go(1, false); const near = Math.log(me.c.root.cam.z * M.lensOf(me.c)); if (out2 !== null) leapt = Math.max(leapt, Math.abs(near - out2)); out2 = near; }
+      for (let k = 0; k < 420; k += 1) { me.go(1, false); const near = Math.log(me.c.root.cam.z * M.lensOf(me.c)); if (out2 !== null) leapt = Math.max(leapt, Math.abs(near - out2)); out2 = near; }
       assert.ok(leapt < 0.06, `8 nor does it jump at the end of a flight that stays far off (${leapt.toFixed(3)} a step)`);
-      for (let k = 0; k < 20; k += 1) me.act('wheel-in');
+      M.RIDE.own = [0.4, 2.2];
       M.rideEnd(me.c.root);
       me.go(200, false);
       M.rideArm(me.c, meet);
       M.rideTake(me.c, true, me.env);
-      me.go(200, false);
-      // The bright bodies' height and width now, in shares of the screen's height; and nothing else on it is larger or as bright as the two.
-      const big = (f) => {
+      me.go(320, false);
+      // ONE distance: the same from the first pass to the second, then a single slow drift nearer; the whole swing in the picture; nothing beside the two larger or as bright.
+      const far1 = [];
+      const nearness = (f) => {
         me.at(when(meet, f));
-        me.go(260, false);
-        const bodies = (f > 0.8 ? ['host'] : ['host', 'visitor']).map((who) => {
-          const o = S.webOvalOf(me.c, meet[who], S.dotZoom(me.c, meet[who]));
-          const [c, n] = [Math.cos(o.lean), Math.sin(o.lean)];
-          const k = o.half * (f > 0.8 ? 0.8 : 0.72);
-          return { ...S.dotAt(me.c, meet[who], me.env), x2: f > 0.8 ? k : k * Math.hypot(c, o.flat * n), y2: f > 0.8 ? k * 0.8 : k * Math.hypot(n, o.flat * c), half: o.half };
-        });
+        me.go(200, false);
+        for (const who of f > 0.8 ? ['host'] : ['host', 'visitor']) {
+          const p = S.dotAt(me.c, meet[who], me.env);
+          far1.push(Math.max(-p.x, p.x - W, -p.y, p.y - H));
+        }
+        const half = S.webOvalOf(me.c, meet.host, S.dotZoom(me.c, meet.host)).half;
         for (let i = 0; i < me.c.cycle.matter.n; i += 211) {
           if (me.c.rails.matterIn[i] === 1 || i === meet.host || i === meet.visitor) continue;
           const zoom = S.dotZoom(me.c, i);
-          if (zoom < 60) assert.ok(S.webOvalOf(me.c, i, Math.min(30, zoom)).half <= bodies[0].half, '8 no other galaxy is larger than the pair ridden');
+          if (zoom < 60) assert.ok(S.webOvalOf(me.c, i, Math.min(30, zoom)).half <= half, '8 no other galaxy is larger than the pair ridden');
           assert.ok(M.besideRide(me.c, i) < ((S.traitsOf(me.c.cycle)[i] & 3) === 0 ? 0.3 : 0.75), '8 the others are dimmer while it lasts, the dwarfs all but gone');
         }
-        const span = (q, r) => Math.max(...bodies.map((b) => b[q] + b[r])) - Math.min(...bodies.map((b) => b[q] - b[r]));
-        return Math.max(span('y', 'y2') / H, (span('x', 'x2') / W) * (0.5 / 0.46));
+        return half;
       };
-      const fills = [0.255, 0.4, 0.62, 0.95].map(big);
-      assert.ok(Math.min(...fills) > 0.38 && Math.max(...fills) < 0.75, `8 riding, what is there now fills about half the picture (${fills.map((x) => x.toFixed(2)).join(', ')})`);
+      const held = [0.24, 0.3, 0.36, 0.42, 0.5].map(nearness);
+      assert.ok(Math.max(...held) / Math.min(...held) < 1.02, `8 riding, the view keeps one distance from the first pass on (${held.map((x) => x.toFixed(0)).join(', ')} cells)`);
+      const after = [0.6, 0.7, 0.8, 0.9, 1.05].map(nearness);
+      assert.ok(after.every((x, k) => x >= (k ? after[k - 1] : held[4]) - 0.5) && after[4] / held[4] < 1.7, `8 then drifts nearer once (${after.map((x) => x.toFixed(0)).join(', ')})`);
+      assert.ok(Math.max(...far1) < 0, `8 the whole swing is in the picture (${Math.max(...far1).toFixed(0)} cells past its edge)`);
       const bright = () => me.draw().reduce((n, c) => n + (c !== 0 && c !== palette.nigrosine ? 1 : 0), 0);
       me.at(when(meet, 0.34));
       me.go(200);
@@ -546,6 +553,55 @@ function claims(which) {
       left.forEach((c, i) => { if (Math.hypot((i % W) - W / 2, Math.floor(i / W) - H / 2) < 40 && c !== old[i]) more += 1; });
       assert.ok(more > 100, `10 what is left is a new galaxy (${more} cells)`);
       console.log(`10 drawn in its grains: cells that are not the ovals' ${said.join(', ')}; what is left differs from the old host in ${more}`);
+    },
+    11() {
+      const LEN = 600_000;
+      const pace = process.env.MEET_PLANT === 'hurry' ? 2.7 : 1;
+      const v = parseValues(CYCLICAL_DEF, { detail: 'high', cell: 4, readout: 'off', minutes: 10 });
+      const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground: palette.nigrosine, still: false };
+      now = C.CYCLE_EPOCH + 414.8 * LEN;
+      const state = O.omegaEngine.init(env, v);
+      const c = state.cosmos;
+      const step = () => O.omegaEngine.step(state, v, env);
+      step();
+      const meet = M.pairsAt(c).list[5];
+      const at = (f) => C.CYCLE_EPOCH + (414 + when(meet, f)) * LEN;
+      const px = new Uint32Array(W * H);
+      const luma = (q) => (q === 0 ? 22 : 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255));
+      now = at(0.2);
+      step();
+      M.rideArm(c, meet);
+      M.rideTake(c, true, env);
+      let [most, quick] = [0, 0];
+      const all = [];
+      for (let f = 0.2; f < 1.27; f += 0.02) {
+        // (Each look: the grains and the lens put there at once, then the page's own steps, and two pictures a thirtieth of a second apart.)
+        env.still = true;
+        now = at(f);
+        step();
+        O.omegaEngine.render(state, v, px, palette, env);
+        env.still = false;
+        const seen = [];
+        const spots = [];
+        for (const k of [-2, -1, 0, 1]) {
+          for (const q of [1, 2]) { now = at(f) + ((k * 2 + q) * 1000 * pace) / 60; step(); }
+          O.omegaEngine.render(state, v, px, palette, env);
+          if (k < 0) continue;
+          seen.push(Float32Array.from(px, luma));
+          spots.push([meet.host, meet.visitor].map((dot) => ({ ...S.dotAt(c, dot, env), long: 2 * S.webOvalOf(c, dot, S.dotZoom(c, dot)).half })));
+        }
+        const change = seen[0].reduce((n, x, i) => n + Math.abs(x - seen[1][i]), 0) / (W * H);
+        all.push(change);
+        if (process.env.SHOW) console.log(f.toFixed(2), change.toFixed(2));
+        most = Math.max(most, change);
+        if (f < 0.78) for (const q of [0, 1]) quick = Math.max(quick, (far(spots[0][q], spots[1][q]) * 15) / spots[0][q].long);
+      }
+      const quiet = [...all].sort((a, b) => a - b)[all.length >> 1];
+      assert.ok(quick < 1, `11 no body goes more than its own length in half a second (${quick.toFixed(2)})`);
+      assert.ok(most < 4, `11 the picture never changes by more than 4 (${most.toFixed(1)}, ${quiet.toFixed(1)} in the middle)`);
+      // (Grains dealt afresh from picture to picture are a small change each time, and never stop: the middle shows them.)
+      assert.ok(quiet < 1.85, `11 the picture is quiet for most of the event (${quiet.toFixed(2)} in the middle)`);
+      console.log(`11 at CYCLE 10 the event lasts ${(meet.m.len * 600).toFixed(0)} s; a body goes at most ${quick.toFixed(2)} of its length in half a second; the picture changes by at most ${most.toFixed(1)}, ${quiet.toFixed(1)} in the middle`);
     },
   };
   M.MEET.on = true;

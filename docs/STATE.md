@@ -496,6 +496,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
   THE HOT SOUP (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
+  SHOW AND TRUE (2026-12-23, Luke: yes to the plan; `backdrops/show-view.ts`, `cyclical/show-words.ts`, `sky-temperature.ts`, `real-words.ts`): [ SHOW ] in OMEGA's corner or S sets the sky out for a room (windows out of sight, the act's
+  name very large, the corner's few facts), ESC or S brings all back; the corner says the sky's temperature and, till the first suns, NOT TO SCALE; [ WHAT IS REAL ] says what is computed, chosen and drawn. No switch.
   INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning.
   Check: `check-omega-inside-storm`; ridden on the built page: `Temp/ride-storm.cjs`.
   PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
@@ -552,6 +554,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
   it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
   opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
+  THE DRAWING IN (Luke, 2026-12-23, of its film: "new one looks good"; `cyclical/drawing-in.ts`, switch and first cycle `DRAWN`, from cycle 456; `rim-look.ts`;
+  check-omega-drawing-in, check-omega-drawn-fates): after the turn one dark spreads from the heaviest hole with a soft, uneven edge. What it is coming for dims, thins and is
+  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`.
+  THE BLACK ENDING (Luke, 2026-12-23: the holes stay gone, the crunch stays; `rim-look.ts` `leftAt`, `ENDS.rise`; check-omega-black-ending): the heaviest hole fades last, and
+  from 51:00 nothing is on the screen (`POINT B: ONE HORIZON HOLDS EVERYTHING`). From 55:48 the crunch's own lights come up out of the black, few at first; from 58:41 the crunch and the opening are as they were.
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
   (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
   SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is

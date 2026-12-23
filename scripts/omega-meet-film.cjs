@@ -2,8 +2,8 @@
 /**
  * GALAXIES MEET ON THE MAP, for Luke's eyes (docs/lanes/galaxies-meet-map/BRIEF.md): films from the site's own engine (the omega engine the page
  * runs: its steps, its clicks, its picture), with the switch on. Window 1920 x 1080, DOT SIZE 4, DETAIL HIGH. Nothing is put in by hand but the clock's pace.
- *   node scripts/omega-meet-film.cjs map [out.mp4]    40 s: a real meeting on the map, its mark, the click, the ride to its end
- *   node scripts/omega-meet-film.cjs near [out.mp4]   20 s: the same ride, begun on the two and a roll nearer
+ *   node scripts/omega-meet-film.cjs map [out.mp4]    102 s, the pace of the page at CYCLE 10: a real meeting on the map, its mark, the click, the ride to its end
+ *   node scripts/omega-meet-film.cjs near [out.mp4]   92 s: the same ride, begun on the two and a roll nearer
  *   --hour N --pick N   which meeting     --stills   a sheet of twelve frames (JPG) instead
  */
 const path = require('node:path');
@@ -26,31 +26,27 @@ const { parseValues } = L('knobs.ts');
 const palette = K.paletteOf(E);
 const [W, H] = [480, 270];
 const FPS = 30;
-const SECONDS = mode === 'map' ? 40 : 20;
-const HOUR = 3_600_000;
+const SECONDS = mode === 'map' ? 102 : 92;
+const CYCLE = 600_000;
 const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
 async function main() {
   M.MEET.on = true;
   S.AUTO.on = false;
-  // (The film runs the event about 13 times too fast: its grains get as much of the making as they would in that much of the event.)
-  M.MEET.budget *= 13;
   let now = 0;
   S.CYCLICAL_CLOCK.now = () => now;
-  const start = C.CYCLE_EPOCH + Number(opt('hour', 414)) * HOUR;
-  const values = parseValues(CYCLICAL_DEF, { detail: 'high', cell: 4, readout: 'off' });
+  const start = C.CYCLE_EPOCH + Number(opt('hour', 414)) * CYCLE;
+  const values = parseValues(CYCLICAL_DEF, { detail: 'high', cell: 4, readout: 'off', minutes: 10 });
   const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground: palette.nigrosine };
-  now = start + 0.8 * HOUR;
+  now = start + 0.8 * CYCLE;
   const state = O.omegaEngine.init(env, values);
   const c = state.cosmos;
   O.omegaEngine.step(state, values, env);
   const meet = M.pairsAt(c).list[Number(opt('pick', 5))];
-  const at = (f) => start + (meet.m.start + f * meet.m.len) * HOUR;
+  const at = (f) => start + (meet.m.start + f * meet.m.len) * CYCLE;
   const moments = meet.plan.swing.moments;
-  /** The meeting's moment at second `s`: the map at rest, then the event about 13 times too fast. */
-  const momentOf = mode === 'map'
-    ? (s) => (s < 8 ? 0.04 + s * 0.002 : s < 12 ? 0.056 + 0.124 * ease((s - 8) / 4) : s < 36 ? 0.18 + ((s - 12) / 24) * 0.84 : 1.02 + ((s - 36) / 4) * 0.27)
-    : (s) => (s < 2 ? 0.1 + 0.07 * ease(s / 2) : s < 17 ? 0.17 + ((s - 2) / 15) * 0.85 : 1.02 + ((s - 17) / 3) * 0.27);
+  /** The meeting's moment at second `s`: the page's own time at CYCLE 10, no faster. */
+  const momentOf = (s) => (mode === 'map' ? 0.01 : 0.12) + (s * 1000) / (meet.m.len * CYCLE);
   const px = new Uint32Array(W * H);
   now = at(momentOf(0));
   O.omegaEngine.step(state, values, env);

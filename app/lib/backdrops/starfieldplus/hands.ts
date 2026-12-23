@@ -132,6 +132,7 @@ export function pressPower(state: StarState, x: number, y: number, values: Value
       take(state, 'free', -1, addFree(sb, PLANET, put, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
       return true;
     case 'hole':
+      if (values.showing === true) return false; // (SHOW VIEW: no hole is dropped unseen.)
       take(state, 'free', -1, addFree(sb, HOLE, put, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
       return true;
     case 'well':

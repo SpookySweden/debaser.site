@@ -5,7 +5,7 @@ import { SUNS_LIVE } from './sun-now';
 import { hotInk, looking } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type Vec, project } from './universe';
 import { drawnByItsSystem, looseBody } from './loose';
-import { type Free, MOST_SPARKS, PLANET, SUN } from './powers';
+import { type Free, HOLE, MOST_SPARKS, PLANET, SUN } from './powers';
 import {
   DOT_TONES, MOST_DOTS, at, depthBehind, dotAt, dotCol, dotCount, dotDepth, dotKey, dotOrder, dotSeen, dotSpare, dotTones, heartBack, heartSD,
   heartSR, heartSX, heartSY, hiddenByFollowed, holeOf, holeSD, holeSR, holeSX, holeSY, layerWhere, moonPick, scratch, where,
@@ -176,7 +176,7 @@ function whereDrawn(b: Free, part: { k: number; p: number; m: number }, drawn: n
 export function addBodies(f: DrawSystems) {
   const {
     state, palette, w, h, realCamera, gcam, gearG, black, chosen, fromSet, sunColour, planetColour, planetInk, white, size, focal, far,
-    holesSeen, heartsSeen, terrainNow, sb, rulerSun, rf,
+    holesSeen, heartsSeen, terrainNow, sb, rulerSun, rf, values,
   } = f;
   let { camera, drawn } = f;
   const s = scratch;
@@ -189,6 +189,7 @@ export function addBodies(f: DrawSystems) {
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
+    if (b.kind === HOLE && values.showing === true) continue; // (SHOW VIEW: the holes you dropped are not drawn.)
     // BODY EDITOR B6: a body of a system off its rails that its own system has drawn already (`loose.ts`): only where that is, for the hand.
     if (b.part !== undefined && drawnByItsSystem(sb, b)) {
       whereDrawn(b, b.part, f.drawn);

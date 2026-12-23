@@ -42,6 +42,10 @@ export const LOOK = {
    * radius, each at `dust` of its light; and a faint one is lifted further (`strong`). The tails and the bridge are the same, with more suns in them.
    */
   near: { most: 5, spread: 0.14, dust: 0.85, strong: 0.36, edge: [0.62, 1] as readonly number[] },
+  /** Seen near, the arms a pass pulls out stay: a thrown grain is never fainter than this, as it is thrown, as the second pass comes, and as the hearts meet. */
+  arms: [0.85, 0.4, 0.2] as readonly number[],
+  /** New suns: how slowly a grain takes to it (in luck), and the shares of the event in which the fire comes and goes, and by how much later a radius farther out. */
+  fire: { soft: 0.45, first: [0.07, 0.05, 0.2] as readonly number[], last: [0.17, 0.02, 0.24] as readonly number[], out: 0.045 },
   /** Two grains in one cell: how much nearer (in the host's radius) one must be to have the most of its colour. */
   front: 0.12,
 };
@@ -95,12 +99,14 @@ export function heartsOf(pair: Pair, f: number, a: Place, b: Place, cells: numbe
   return pair.swapped ? [other, host] : [host, other];
 }
 
-/** How hard new suns are lighting at `f`, 0 to 1: a first burst after the first pass, the great one as the two fall together. */
-export function burstAt(pair: Pick<Pair, 'swing' | 'ask'>, f: number): number {
+/** How hard new suns are lighting at `f`, 0 to 1: a first burst after the first pass, the great one as the two fall together. `rho`: so many radii from a heart, where it comes, and goes, later. */
+export function burstAt(pair: Pick<Pair, 'swing' | 'ask'>, f: number, rho = 0): number {
   const m = pair.swing.moments;
-  const last = ease((f - m.pass2) / 0.06) * (1 - ease((f - m.meet) / 0.17));
-  const one = pair.ask.short ? 0 : 0.55 * ease((f - m.pass1) / 0.03) * (1 - ease((f - m.pass1 - 0.04) / 0.16));
-  return pair.ask.gas * Math.max(one, last);
+  const { first, last, out } = LOOK.fire;
+  const at = f - out * Math.min(2, rho);
+  const great = ease((at - m.pass2 + 0.02) / last[0]) * (1 - ease((at - m.meet - last[1]) / last[2]));
+  const one = pair.ask.short ? 0 : 0.55 * ease((at - m.pass1) / first[0]) * (1 - ease((at - m.pass1 - first[1]) / first[2]));
+  return pair.ask.gas * Math.max(one, great);
 }
 
 /** The slot of key moment `key`, worked out for the first `n` grains of each side; `reads` is how many may be read (whether it is whole is the return's `whole`). */
@@ -194,9 +200,13 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
     const hostCells = now.cells[host];
     const way = apartAt(pair, f);
     const [ex, ey, ez] = [way[0] * hostCells, way[1] * hostCells, way[2] * hostCells];
-    const push = burstAt(pair, f);
+    const push = Math.max(burstAt(pair, f), burstAt(pair, f, 1), burstAt(pair, f, 2));
+    const m1 = m.pass1;
+    const stay = f < m1 ? 0 : f < m.pass2 ? LOOK.arms[0] + (LOOK.arms[1] - LOOK.arms[0]) * ((f - m1) / Math.max(1e-6, m.pass2 - m1)) : LOOK.arms[1] + (LOOK.arms[2] - LOOK.arms[1]) * Math.min(1, (f - m.pass2) / (m.meet - m.pass2));
     let touched = 0;
     let held = 0;
+    // (Fewer beside each as the two fall together: that many at once, each on its way, would boil.)
+    const dust = LOOK.near.dust * (1 - 0.55 * ease((f - m.pass2) / 0.08) * (1 - ease((f - m.meet) / 0.2)));
     for (const d of [0, 1] as const) {
       const g = order[d];
       const s = pair.sides[d];
@@ -217,7 +227,7 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
         const tail = isTail(pair, d, i);
         if (lot >= grain || (tail ? lot < gone || f >= MAKE.home : lot < back || f >= 1)) continue;
         let light = p[i * 4 + 3] + (q[i * 4 + 3] - p[i * 4 + 3]) * part;
-        if (light <= 0.02) continue;
+        if (light <= 0.02 && near === 0) continue;
         const x = p[i * 4] + (q[i * 4] - p[i * 4]) * part;
         const y = p[i * 4 + 1] + (q[i * 4 + 1] - p[i * 4 + 1]) * part;
         const z = p[i * 4 + 2] + (q[i * 4 + 2] - p[i * 4 + 2]) * part;
@@ -225,6 +235,9 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
         const sy = (t[3] * x + t[4] * y + t[5] * z) * cells;
         const sz = (t[6] * x + t[7] * y + t[8] * z) * cells;
         const mine = sx * sx + sy * sy + sz * sz;
+        // (Seen near, the arms stay, and thin out over the whole swing.)
+        if (near > 0 && stay > 0) light = Math.max(light, near * stay * ease((f - m1) / 0.03) * ease((Math.sqrt(mine) / cells - 1.05) / 0.4));
+        if (light <= 0.02) continue;
         if (i >= own[d]) {
           light *= LOOK.few * ease((Math.sqrt(mine) / cells - LOOK.thrown[0]) / (LOOK.thrown[1] - LOOK.thrown[0]));
           if (light <= 0.02) continue;
@@ -241,7 +254,8 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
           const r2 = hostCells * hostCells;
           const close = Math.exp(-Math.min(mine, theirs) / (0.2 * r2));
           const both = ease(1.6 - Math.sqrt(mine / r2)) * ease(1.6 - Math.sqrt(theirs / r2));
-          lights = ease((push * Math.max(close, both) - ((seeds.luck[i] * 157 + 83) & 255) / 255) / 0.15);
+          const fire = burstAt(pair, f, Math.sqrt(Math.min(mine, theirs) / r2));
+          lights = ease((fire * Math.max(close, both) * (1 + LOOK.fire.soft) - ((seeds.luck[i] * 157 + 83) & 255) / 255) / LOOK.fire.soft);
         }
         if (now.strong === true) light = Math.pow(light, power);
         if (near > 0) {
@@ -264,7 +278,7 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
             const py = Math.floor(at.y + sy + missY * lean + BESIDE[lay + 1] * LOOK.near.spread * hostCells);
             if (px < 0 || px >= w || py < 0 || py >= h) continue;
             cell = py * w + px;
-            shine = light * LOOK.near.dust * thrown;
+            shine = light * dust * thrown;
           }
           const o = cell * 5;
           const worth = LOOK.worth[seeds.tone[i]] * shine + LOOK.burst * lights;
