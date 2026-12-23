@@ -214,7 +214,7 @@ function check() {
     const wide = marks[2].f - marks[1].f;
     const thin = CO.fOfYears(250e6) - CO.fOfYears(200e6);
     ok(wide > 0.1 && thin < wide / 5, `3: the ignition can be dragged through (${(wide * 100).toFixed(0)}% of this scale, ${(thin * 100).toFixed(2)}% of the TIMELINE)`);
-    ok(SH.lifeMoment(CO.fOfYears(232e6), true) === `PREVIEW · ${CO.ageAt(CO.fOfYears(232e6))} IN · THE IGNITION` && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10.0 BILLION YEARS IN · FRICTION', '3: the moment in words');
+    ok(SH.lifeMoment(CO.fOfYears(232e6), true) === `PREVIEW · ${CO.ageAt(CO.fOfYears(232e6))} IN · THE IGNITION` && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10 BILLION YEARS IN · FRICTION', '3: the moment in words');
     ok(/^NOW · NO SCALE · /.test(SH.lifeMoment(0.99, false)) && /^NOW · AGE — · /.test(SH.lifeMoment(0.95, false)), `3: where the panel gives no age, none is made up (${SH.lifeMoment(0.95, false)} / ${SH.lifeMoment(0.99, false)})`);
     const parts = SH.lifeParts({ green: 12, stirring: 1, worlds: 690, room: 0, suns: 0 });
     ok(parts.green === '12 WORLDS GREEN' && parts.stirring === '1 STIRRING' && parts.rest === 'OF 690', '3: LIFE\'s count in words');
