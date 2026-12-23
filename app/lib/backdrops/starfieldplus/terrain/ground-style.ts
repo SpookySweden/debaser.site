@@ -49,6 +49,8 @@ export type Look = {
   /** Once a picture, before any cell. */
   begin?: () => void;
   ink: (c: Cell) => number;
+  /** Last of all, scraps smaller than a hand can point at take the ink round them (stills only: it is done on the picture). */
+  clean?: boolean;
   /** The land's height where the camera stands over, when it isn't the tiles' own. */
   under?: (q: Float64Array, fp: number) => number | null;
   /** How much the far ground goes off into the air (1 as the bench has it). */
@@ -659,6 +661,50 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       pixels[i] = ink;
     }
   }
+  if (look.clean === true) {
+    scraps(pixels, W, H);
+    scraps(pixels, W, H);
+  }
   return P;
+}
+/** Pieces of one ink under sixteen cells, and threads one cell thin under forty, take the ink most of their edge touches. */
+function scraps(pixels: Uint32Array, W: number, H: number): void {
+  const seen = new Uint8Array(W * H);
+  const stack: number[] = [];
+  const like = (a: number, b: number): boolean => Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 14;
+  for (let s = 0; s < W * H; s += 1) {
+    if (seen[s] === 1 || Number.isNaN(P.t[s])) continue;
+    const own = pixels[s];
+    const mine: number[] = [];
+    const round = new Map<number, number>();
+    let inner = 0;
+    stack.push(s);
+    seen[s] = 1;
+    while (stack.length > 0) {
+      const i = stack.pop() as number;
+      mine.push(i);
+      const x = i % W;
+      let same = 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+        if (j < 0 || j >= W * H || Number.isNaN(P.t[j])) continue;
+        if (like(pixels[j], own)) {
+          same += 1;
+          if (seen[j] === 0) {
+            seen[j] = 1;
+            stack.push(j);
+          }
+        } else if (mine.length <= 60) round.set(pixels[j], (round.get(pixels[j]) ?? 0) + 1);
+      }
+      if (same >= 3) inner += 1;
+    }
+    if (round.size === 0 || !(mine.length < 16 || (mine.length < 40 && inner < 2))) continue;
+    let to = own;
+    let most = 0;
+    for (const [ink, n] of round) if (n > most) {
+      most = n;
+      to = ink;
+    }
+    for (const i of mine) pixels[i] = to;
+  }
 }
 export { BIOME };

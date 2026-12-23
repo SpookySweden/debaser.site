@@ -72,7 +72,8 @@ module.exports = (scenes, { B, map, kinds, slopeOf, fromCoarse }) => {
     views: { near: { at: [-0.12, -0.72], up: 0.036, turn: 0.2, down: 0.62 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
     grow(base, N) {
       let h = fromCoarse(land.begin(N), N, (g, n) => land.rain(g, n, land.lift(n), n === N ? 10 : n === N / 2 ? 26 : 56));
-      h = blur(h, N, 1, 1);
+      // (Soil creeps: the heads of valleys are hollows, not the ends of boxes.)
+      h = blur(h, N, 3, 2);
       const life = land.live(h, N);
       const share = new Float64Array(INK.length); let all = 0;
       for (let i = 0; i < N * N; i += 1) if (!life.wet[i]) { share[life.cover[i]] += 1; all += 1; }

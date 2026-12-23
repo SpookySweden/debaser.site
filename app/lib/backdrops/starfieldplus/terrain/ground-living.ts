@@ -120,11 +120,13 @@ function slant(q: ArrayLike<number>): void {
 /** What `sheetAt` found. */
 const G = { top: 0, step: 0, over: 0, n: 0, plain: 0, line: -1, wet: 0, land: 0, slope: 0 };
 function sheetAt(L: Live, x: number, y: number, cell: number, fp: number): number {
-  const wide = cell * 1.5;
+  // (Where the view lies flat, a cell covers far more ground one way than the other: the land is read as much coarser, and its sheets join as much sooner.)
+  const flat = 0.45 + 0.55 * squeeze;
+  const wide = cell * 1.5 * flat;
   const h = at(L.h, L.N, x, y, wide);
   const slope = at(L.slope, L.N, x, y, cell * 3);
   // How many cells wide a sheet lies here; where that is too few, sheets close two by two, and where even that is too few the side is plain.
-  const k = Math.max(0, Math.log2((L.apart * slope * cell) / L.sheet));
+  const k = Math.max(0, Math.log2((L.apart * slope * cell * flat) / L.sheet));
   const plain = L.sand === true ? 1 : Math.max(smooth(1.6, 2.8, k), L.crag === undefined ? 0 : smooth(L.crag - 0.05, L.crag + 0.05, h));
   const o = Math.min(3, k | 0);
   const closing = smooth(0.25, 0.95, Math.min(1, k - o));
@@ -196,7 +198,8 @@ const shape = (q: Float64Array, fp: number): number => {
   const L = LIVE.now;
   if (L === null || !locate(L, q)) {
     const out = (LIVE.outside as Look).shape as (q: Float64Array, fp: number) => number;
-    return out(q, fp);
+    // (The world outside a piece is only its frame: read broad, so that no crumb of it draws the eye.)
+    return L === null ? out(q, fp) : out(q, fp * 3);
   }
   const cell = L.round !== undefined ? fp : (fp / (2 * L.half)) * (L.N - 1);
   const { x, y } = AT;
@@ -230,6 +233,7 @@ export const living: Look = {
   long: 1,
   haze: 0.8,
   shape,
+  clean: true,
   under: (q, fp) => {
     const L = LIVE.now;
     return L !== null && typeof L.h === 'function' ? L.h(q, fp) : null;
@@ -354,7 +358,9 @@ export const living: Look = {
     if (side && high - low > least) {
       const bed = L.beds?.find((b) => c.met < b.top);
       const base = bed === undefined ? ink : inkOf(bed.ink, 0, hue);
-      ink = wface > 0.25 ? mix(base, white, 0.5) : wface > -0.25 ? mix(base, white, 0.1) : shade(base, 0.72);
+      // (The light turns with the wall in six steps: no lit wall ends square.)
+      const turn = Math.round(smooth(-0.35, 0.75, wface) * 5) / 5;
+      ink = turn > 0.3 ? mix(base, white, 0.62 * (turn - 0.2)) : shade(base, 0.72 + turn * 1.1);
     } else if (-low > Math.min(edge, 0.02) && -low > high && L.rim > 0) {
       // The lip of a sheet or a cover: pale toward the light, darker away from it.
       ink = wface > -0.1 ? mix(ink, white, 0.34 * L.rim) : shade(ink, 1 - 0.2 * L.rim);
