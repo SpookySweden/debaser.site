@@ -243,7 +243,7 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
 }
 
 /** The streaks and the point, over the sky. */
-function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number, from: Vec3): void {
+function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number): void {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
   const seen = (d: Vec3): [number, number] | null => {
     const depth = d.x * fx + d.y * fy + d.z * fz;
@@ -298,7 +298,7 @@ export const opensTill = (): number => (SOUP.on && SEEING.layer !== 'weight' ? S
 const stillOpens = (f: number): boolean => (SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f) : f < OPENING.gone);
 
 /** The picture last made, a cell each (0: nothing of the opening there), and what it was made of: asked for again, it is given again. */
-let made: { key: string; of: object | null; palette: Palette | null; cells: Uint32Array } = { key: '', of: null, palette: null, cells: new Uint32Array(0) };
+const made: { key: string; of: object | null; palette: Palette | null; cells: Uint32Array } = { key: '', of: null, palette: null, cells: new Uint32Array(0) };
 /** A universe whose pour was not made yet when it was first looked at: the pictures since it was (its colours come up over `OPENING.handover` of them, never at once). */
 const SINCE = new WeakMap<object, number>();
 
@@ -409,7 +409,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     }
   }
   if (flight < 1) {
-    rush(cells, w, h, eye, near, ramp, flight, from);
+    rush(cells, w, h, eye, near, ramp, flight);
     const { full } = collapseInks(cycle, palette);
     const white = dye(palette, 'white');
     drawPoint(cells, w, h, eye, flight, from, white, full.length === 0 ? white : full[Math.floor(clock / KNOT.step) % full.length]);
