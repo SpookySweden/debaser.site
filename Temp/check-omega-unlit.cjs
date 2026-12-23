@@ -52,6 +52,8 @@ const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.j
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.
 require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
+// (SUNS LIVE AND DIE: at an hour like this most suns are not born yet, lit or not; what is asked here is the galaxy's own light, with every sun there.)
+require(OUT + '/starfieldplus/sun-now.js').SUNS_LIVE.on = false;
 const E = require(OUT + '/engine.js');
 const SIM = require(OUT + '/starfieldplus/sim.js');
 const U = require(OUT + '/starfieldplus/universe.js');
