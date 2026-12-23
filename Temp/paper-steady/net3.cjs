@@ -164,7 +164,7 @@ function piece(PT1, from0, count, stands, ink, wall) {
   if (to >= W) to = W - 1;
   if (from > to) return;
   // (Behind what is drawn already, all of it: only how high the land lies there is noted.)
-  if (!above) { let hid = true; for (let n = from; n <= to; n += 1) if (rowOf[n] >= y0) { hid = false; break; } if (hid) { COUNT.behind += 1; return; } }
+  if (!above) { let hid = true; for (let n = from; n <= to; n += 1) if (rowOf[n] >= y0) { hid = false; break; } if (hid) { COUNT.behind += 1; for (let n = from; n <= to; n += 1) foot[n] = z; return; } }
   for (let n = from; n <= to; n += 1) { TOP[n] = 1e9; LOW[n] = -1e9; }
   let ax = XY[count * 2 - 2], ay = XY[count * 2 - 1];
   for (let n = 0; n < count; n += 1) {
@@ -194,10 +194,11 @@ function piece(PT1, from0, count, stands, ink, wall) {
       let e = Math.ceil(LOW[x]);
       if (e < 0) e = 0;
       // (A rise of under a row and a half is no wall to see: its sheet's own ink.)
-      // (A gap of under a row is only two patches cut a little otherwise: the piece's own ink.)
-      const rows = r + 1 - LOW[x], c = rows > 2 || ink === wall ? wall : rows > 1.1 ? (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000 : ink;
-      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = z; }
+      // (A gap of under a row is only two patches cut a little otherwise; and one the land's own rise doesn't account for is a column some nearer patch missed: the piece's own ink, or grass had posts on it.)
+      const gap = r + 1 - LOW[x], under = foot[x], from1 = r, rows = (z - under) * ST.tall > 0.5 * gap ? gap : 0, c = rows > 2 || ink === wall ? wall : rows > 1.1 ? (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000 : ink;
+      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = rows > 0 ? under + ((z - under) * (from1 - r + 0.5)) / Math.max(1, gap) : z; } // (Where on the wall this row lies: the meter follows it.)
     }
+    foot[x] = z;
     let e = Math.ceil(TOP[x]);
     if (e < 0) e = 0;
     for (; r >= e; r -= 1, i -= W) { px[i] = ink; if (zb !== null) zb[i] = z; }

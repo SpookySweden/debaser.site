@@ -186,7 +186,8 @@ function piece(PT1, from0, count, z, ink, wall) {
       if (e < 0) e = 0;
       // (A rise of under a row and a half is no wall to see: its sheet's own ink.)
       const rows = (z - foot[x]) * ST.tall, c = rows > 2 || ink === wall ? wall : rows > 1.1 ? (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000 : ink;
-      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = z; }
+      const under = foot[x], from1 = r, gap = Math.max(1, r + 1 - LOW[x]);
+      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = under > 8 ? z : Math.min(z, under + ((z - under) * (from1 - r + 0.5)) / gap); }
     }
     foot[x] = z;
     let e = Math.ceil(TOP[x]);
