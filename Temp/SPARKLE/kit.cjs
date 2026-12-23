@@ -19,7 +19,8 @@ function compiled(text) {
   fs.mkdirSync(STORE, { recursive: true });
   const part = `${kept}.${process.pid}`;
   fs.writeFileSync(part, js);
-  fs.renameSync(part, kept);
+  // (Another run may have put the same one there a moment ago, and be reading it: then theirs will do.)
+  try { fs.renameSync(part, kept); } catch { fs.rmSync(part, { force: true }); }
   return js;
 }
 
