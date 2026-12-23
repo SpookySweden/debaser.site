@@ -8,7 +8,7 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]));
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : []));
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 const line = [], lag = Number(opt.lag ?? 0.25);
@@ -56,7 +56,7 @@ const it = given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) =>
 // (`pick=new`: one of the NEW clouds, worked out from the galaxy alone, so it is the same star whichever clouds are drawn: the greatest with a sun well inside it, away from the heart.)
 if (opt.pick === 'new') {
   const all = require('../NEBULAE/fly.cjs').clouds(p)(Number(opt.minute ?? 24) / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
-  const best = all.map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 4).sort((a, b) => b.c.r - a.c.r)[Number(opt.nth ?? 0)];
+  const best = all.map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && (opt.cloud === undefined ? q.heart > 4 : q.c.seed === Number(opt.cloud))).sort((a, b) => b.c.r - a.c.r)[Number(opt.nth ?? 0)];
   Object.assign(it, best);
   console.log(`${opt.name}: the new cloud ${best.c.seed}, size ${best.c.r.toFixed(0)}, star ${best.in} in it and ${best.out} beside it`);
 }
@@ -81,8 +81,6 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   wait(0.5);
   held = null;
 }
-// (`parts=...,tally`: what each picture of the greatest cloud was made from.)
-if (globalThis.__looks) { const L0 = globalThis.__looks, by = {}; for (const q of L0) by[q.name] = Math.max(by[q.name] ?? 0, q.all ? 0 : q.cells * (q.off < 1.7 ? 10 : 1)); const names = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 6).map((q) => q[0]); for (const q of L0) if (names.includes(q.name) || q.all) { const n = q.from ? Math.hypot(...q.from) : 1, e = Math.hypot(...q.eye); console.log(`LOOK ${names.indexOf(q.name)} ${q.name.slice(0, 14)}${q.all ? ' sky' : ''} t ${q.t.toFixed(1)} off ${q.off} ${q.why === 2 ? 'READY' : q.why === 1 ? 'next' : 'need ' + q.need} dots ${q.dots} side ${q.side} on ${q.on} age ${q.age.toFixed(4)} from ${q.from ? n.toFixed(2) + ' way ' + q.from.map((v) => (v / n).toFixed(2)).join(',') : '-'} you way ${q.eye.map((v) => (v / e).toFixed(2)).join(',')} look ${q.looks.map((v) => v.toFixed(2)).join(',')}`); } }
 fs.closeSync(film);
 fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
 console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
