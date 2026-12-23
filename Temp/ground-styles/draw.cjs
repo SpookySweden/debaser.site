@@ -31,6 +31,11 @@ const VIEWS = {
   'green-orbit': { kind: 'temperate', nth: 0, away: 2.2, pace: 2 },
   'green-high': { kind: 'temperate', nth: 0, away: 1.05 },
   'green-low': { kind: 'temperate', nth: 0, away: 1.006 },
+  // (Standing: a person's height over the ground, `along` that far on toward where the low view looks.)
+  'stand-a': { kind: 'temperate', nth: 0, away: 1.0009, along: 0.0065 },
+  'stand-b': { kind: 'temperate', nth: 0, away: 1.0009, along: 0.0095 },
+  'stand-c': { kind: 'temperate', nth: 0, away: 1.0009, along: 0.0125 },
+  'stand-d': { kind: 'temperate', nth: 0, away: 1.0016, along: 0.0165 },
   'sand-orbit': { kind: 'desert', nth: 4, away: 2.2, pace: 2 },
   'ice-low': { kind: 'ice', nth: 2, away: 1.006 },
   'ice-high': { kind: 'ice', nth: 2, away: 1.05 },
@@ -141,7 +146,16 @@ async function one(name) {
     STYLE.n = 0;
     return stats;
   } };
-  fly({ ...L, T }, { ...VIEWS[name], path: has('down') ? 'down' : 'drag', frames: has('down') ? 240 : has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
+  // (`--moon`: the ground lit by a moon that high, the sun well down.)
+  STYLE.moon = Number(opt('moon', 0));
+  let over = null;
+  if (VIEWS[name].along) {
+    const { w } = require('../terrain-readable/lib.cjs').worldOf(L, VIEWS[name].kind, VIEWS[name].nth);
+    const { g, t } = require('../terrain-readable/lib.cjs').placeOf(L, w);
+    const [x, y] = [Math.cos(VIEWS[name].along), Math.sin(VIEWS[name].along)];
+    over = { g: g.map((v, i) => v * x + t[i] * y), t: t.map((v, i) => v * x - g[i] * y) };
+  }
+  fly({ ...L, T }, { over, ...VIEWS[name], path: has('down') ? 'down' : 'drag', frames: has('down') ? 240 : has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && (name.endsWith('low') || name.startsWith('stand')), sunHigh: Number(opt('sun', 0.62)) }, () => {});
   save(mine0, file);
   fs.mkdirSync(OUT, { recursive: true });
   for (const n of has('before') ? [0] : looks) {

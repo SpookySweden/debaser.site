@@ -15,7 +15,8 @@ import { RELIEF, type World } from './planet';
 import { FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, type Tile, type WorldTiles } from './tiles';
 
 /** Which look the ground is drawn in: 0 none (the ground as globe.ts has it), 1 on by number (ground-looks.ts LOOKS). */
-export const STYLE = { n: 0 };
+/** `moon`: 0, or the sine of a moon's height that lights the ground in the sun's place (the sky stays the hour's own). */
+export const STYLE = { n: 0, moon: 0 };
 
 const STEPS = TILE - 1;
 
@@ -400,6 +401,14 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   S.pal = v.pal;
   S.frame = v.frame;
   S.sun.set(v.sun);
+  if (STYLE.moon > 0) {
+    // (Over to the left and a little before us.)
+    const l = Math.hypot(v.cam[0], v.cam[1], v.cam[2]);
+    const flat = Math.sqrt(1 - STYLE.moon * STYLE.moon);
+    for (let n = 0; n < 3; n += 1) S.sun[n] = (v.cam[n] / l) * STYLE.moon + (-v.cam[3 + n] * 0.86 + v.cam[9 + n] * 0.5) * flat;
+    const m = Math.hypot(S.sun[0], S.sun[1], S.sun[2]);
+    for (let n = 0; n < 3; n += 1) S.sun[n] /= m;
+  }
   S.hue = hueOf(v.w);
   S.graded = S.hue.look === 'graded';
   const tall = RELIEF * 5 * (look.tall ?? 1);
@@ -427,7 +436,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   forget();
   clearNet();
   const near = 1 - smooth(0.05, 0.4, D0 - 1);
-  const under = Math.max(0, heightOf(Q, Math.max(1e-4, (D0 - 1) * 0.5))) * tall * near;
+  const under = Math.max(0, look.trueSun === true ? shape(Q, Math.max(1.5e-5, (D0 - 1) * 0.03)) : heightOf(Q, Math.max(1e-4, (D0 - 1) * 0.5))) * tall * near;
   for (let i = 0; i < 3; i += 1) C[i] *= (D0 + under) / D0;
   P.C.set(C.subarray(0, 3));
   const cc = C[0] * C[0] + C[1] * C[1] + C[2] * C[2];
@@ -676,7 +685,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
           Q2[2] = q[2] + s3 * far;
           const want = (real ? c.met : c.top) + far * climb + c.fp * 0.35 / tall;
           if (want > MOST) break;
-          if (shape(Q2, Math.max(c.fp, far * (real ? 0.035 : 0.07))) > want) {
+          if (shape(Q2, Math.max(c.fp, far * (real ? 0.09 : 0.07))) > want) {
             c.dark = 1;
             break;
           }
