@@ -36,7 +36,12 @@ async function main() {
   for (let n = 0; n < 60; n += 1) L.T.cameraStep(cam, 1 / 60, fov);
   // The way: a breath in orbit, down as one falls (each second the same share of the height), a slow walk forward near the ground.
   const ease = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); }; const from = Math.log(2.2 - 1), to = Math.log(LOW - 1);
-  const poses = []; for (let n = 0; n < N; n += 1) { const f = n / FPS; for (let k = 0; k < 60 / FPS; k += 1) { cam.lhAim = from + (to - from) * ease((f - 1) / (SECONDS * 0.68)); if (f > SECONDS * 0.6) L.T.cameraPan(cam, 0, 0.0016 * ease((f - SECONDS * 0.6) / 3)); L.T.cameraStep(cam, 1 / 60, fov); cam.idle = -1e9; } poses.push({ ...L.T.cameraBasis(cam, { ...basis }) }); }
+  // (Slowest in the middle, where a country turns into a place: there the eye has to keep hold of one river and one hill.)
+  const pace = []; { let s = 0; for (let k = 0; k <= 400; k += 1) { const x = k / 400; s += ease(x / 0.12) * ease((1 - x) / 0.14) * (1 - 0.5 * Math.exp(-(((x - 0.55) / 0.2) ** 2))) + 1e-4; pace.push(s); } } const way = (f) => { const x = clamp((f - 1.5) / (SECONDS * 0.72 - 1.5), 0, 1) * 400, i = Math.min(399, Math.floor(x)); return ((pace[i] + (pace[i + 1] - pace[i]) * (x - i)) - pace[0]) / (pace[400] - pace[0]); };
+  const poses = []; for (let n = 0; n < N; n += 1) { const f = n / FPS; for (let k = 0; k < 60 / FPS; k += 1) { cam.lhAim = from + (to - from) * way(f); if (f > SECONDS * 0.7) L.T.cameraPan(cam, 0, 0.0016 * ease((f - SECONDS * 0.7) / 3)); L.T.cameraStep(cam, 1 / 60, fov); cam.idle = -1e9; } poses.push({ ...L.T.cameraBasis(cam, { ...basis }) }); }
+  // Where the place one lands by is seen, all the way down: the river's own bed at the spot (for whoever follows it by eye, and to prove it is one place).
+  const seenAt = (p, q3) => { const y = Math.max(0, land.h(q3, 1e-3)), X = q3.map((c, i) => c * (1 + y * TALL) - [p.px, p.py, p.pz][i]); const z = X[0] * p.fx + X[1] * p.fy + X[2] * p.fz, k = Math.tan(fov); return [Math.round(((X[0] * p.rx + X[1] * p.ry + X[2] * p.rz) / z / k) * (H / 2) + W / 2), Math.round(((X[0] * p.dx + X[1] * p.dy + X[2] * p.dz) / z / k) * (H / 2) + H / 2)]; };
+  if (PART === 0) fs.writeFileSync(path.join(OUT, 'follow.json'), JSON.stringify(poses.map((p, n) => ({ n, high: +(Math.hypot(p.px, p.py, p.pz) - 1).toFixed(5), spot: seenAt(p, spot) }))));
   say('flown', N, 'pictures', JSON.stringify(poses.filter((_, n) => n % Math.round(N / 8) === 0).map((p) => +(Math.hypot(p.px, p.py, p.pz)).toFixed(4))));
 
   /* ---- reading the maps */

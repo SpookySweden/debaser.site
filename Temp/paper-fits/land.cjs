@@ -11,7 +11,7 @@ function chain() {
   put('const ROUNDS = [8, TRY.solves, TRY.solves];', 'const ROUNDS = [8, TRY.solves, TRY.solves, 1];');
   put('const WORTH = [6, TRY.worth, TRY.worth]', 'const WORTH = [6, TRY.worth, TRY.worth, TRY.worth * 0.5]');
   put('[0, 0.0055, 0.0075][l]', '[0, 0.0055, 0.0075, 0.006][l]');
-  put('classes: [1, 8]', 'classes: [1, 8, 60]');
+  put('classes: [1, 8]', 'classes: [1, 8, 22]');
   put('great: r.fields[1],', 'great: r.fields[1], main: r.fields[2],');
   put('([0, 7, 2.5][l] * 1300)', '([0, 7, 2.5, 1][l] * 1300)');
   const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file)); m._compile(t, file); return m.exports.makeRound;
