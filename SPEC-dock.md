@@ -101,6 +101,8 @@ The interview, 2026-12-02, in the box (question, then his answer, word for word)
 - Speed: no layout jump on load (the dock's space is reserved from the first paint); hover motion is transform-only.
 - Accessibility: every key is a real button with its full word as its name; keyboard focus shows the focus ring; the pop-out
   also shows on keyboard focus; contrast 3:1 in all 19 themes (check-focus-ring's way).
+- The keyboard (Luke, 2026-12-23: "Dock as one stop too"): the whole dock is one Tab stop, OS the first time and then the key last used;
+  the arrows walk its keys round and round, ENTER and SPACE press. After a mouse click the arrows stay the page's (`app/lib/ui/bar-roving.ts`).
 
 ## Steps (each its own push: lines and a 1366 picture to the coordinator, then its word)
 1. THE DOCK: the centred dock with OS (renamed from WINDOW, same job), ROOM, PLAYER (their jobs moved, old shelf and tiles

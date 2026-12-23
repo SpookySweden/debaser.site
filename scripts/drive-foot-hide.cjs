@@ -143,7 +143,8 @@ async function dismissAsks(page) {
 
     console.log('5. THE KEYBOARD');
     await page.evaluate(() => document.querySelector('[data-dock-key="os"]').focus());
-    await page.keyboard.press('Tab');
+    // The dock is one Tab stop (2026-12-23): the next key is an arrow away.
+    await page.keyboard.press('ArrowRight');
     await sleep(100);
     now = await state(page);
     assert.equal(now.up, true, 'a dock key reached by Tab brings it up');
