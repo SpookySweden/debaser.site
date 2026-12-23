@@ -2,6 +2,14 @@
 
 The rule: the same for everyone; stopped is stopped; backwards is the same pictures in reverse.
 
+## What Luke will see
+- Two people at one world see the same side of it lit, the same land and the same clouds. So does one person who leaves, comes back or reloads.
+- PAUSE stops all a world does, and the gas round it. A ride on a storm stands too, and goes on from there without a jump.
+- TIME BACKWARDS runs days and clouds back the way they came, and stops at the start of the cycle.
+
+## The question for Luke: the word in the corner
+While time runs back the corner says `BACKWARDS` today. This branch says `REPLAY`: it is a moment gone by, seen again (`replay-corner.png`). `REPLAY`, `BACKWARDS`, or a word of his own?
+
 ## The two ways to take it
 - With the word `REPLAY`: the branch as it is.
 - Without it: revert `21613b4e`, `f50d832c` and `9a84f737`, in that order (tried in a copy at `012ebfbe`: all three come out clean, and the readout's check holds). `replay/web/back/marked` then goes back into `Temp/omega-laws/known.cjs`, as the F bar is no longer marked. The two pictures of the corner go too.
@@ -42,3 +50,10 @@ Red in the full run and green when run alone, here and on `main`: `check-cyclica
 
 Found by the laws' check on the way, and not this lane's: `0.3/burning/in|out/cut`, a world's whole ground changing colour in one picture (LOOSE ENDS has it).
 Three reviews by helpers who had not seen the reasoning, all their faults mended; what came after the third (the air's own hand, the camera's wake, the glitter, the merges) has the checks alone.
+
+## The proof a second time, by the finishing session on another machine
+Two sessions finished this branch side by side and joined their work. The sky's code is the same in every commit named here.
+- `npm run verify` passes on `7194afdd`, the build too. `checks:changed` there: 197 green, 3 red (`check-floating-player`, `-descent`, `-grand`), the same three as plain `main`; the ten that time themselves were run alone, most on `a4457c0b`.
+- On `a4457c0b`: the 134 cells of the laws' check for PAUSE and REPLAY all hold; STORMS' planted faults are all caught; two browser pages opened 30 seconds apart: under 0.001 s apart, clouds the same to the last bit, 0.8% of the picture different (91% for one page 20 s later).
+- Speed limits only, over and under them in turns on this machine, and `main` the same: `check-cyclical`, `check-starfieldplus`.
+- A fourth helper who had not seen the reasoning read the join with STORMS: one clock, no second one left.
