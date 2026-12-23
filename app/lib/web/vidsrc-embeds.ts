@@ -20,3 +20,10 @@ export function vidsrcTvEmbed(tmdbId: number, season?: number, episode?: number)
 export type VidsrcAvailability = {
   available: boolean;
 };
+
+const VIDSRC_EMBED_PATTERN = /^https:\/\/vidsrc\.sh\/embed\/(?:movie|tv)\/[1-9][0-9]{0,9}(?:\/[1-9][0-9]{0,4}\/[1-9][0-9]{0,4})?$/;
+
+/** Whether a URL is a valid VidSrc embed: https on vidsrc.sh, the exact embed path shape, nothing else. */
+export function isVidsrcEmbedUrl(url: unknown): boolean {
+  return typeof url === 'string' && VIDSRC_EMBED_PATTERN.test(url);
+}

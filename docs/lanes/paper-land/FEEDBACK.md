@@ -16,3 +16,17 @@ A sheet's shadow is as strong as the light it blocks: faint and long as the sun 
 4. **Lakes** have straight, cut-out corners in places (the bench had them too): their shore is the edge of a sheet and should wander like one.
 5. In orbit it is very good already. Keep it.
 Your long shadows (cf44e38a) come on top of that; film again when 1 to 3 stand, same path, **PAPER LAND FILM 2** in the subject.
+
+# 03:41Z, LUKE has watched the first film: "i can see a lot of visual artificts in the paper video, its definetyl far more readable than what is currently live, but lacking some substance and those visual artifacts detract from the gains of readability"
+**So the artifacts come first now, before any new idea.** Looked at picture by picture (times in the film):
+1. **The far land breaks into dashes and specks** (sand at 13 s, the green world's uplands at 4 s): sheets thinner than a cell each light one now and then. This is the worst.
+2. **On the white mountains (2.6 to 4.2 s) fine grey and white lines run through each other like a moire** and are other lines in the next picture.
+3. **Soft smudges of light with no dots,** a blurred glow on the same mountains (3.0 s): nothing else in the picture is blurred.
+4. **Crumbs along every shore and edge:** ticks, single cells, a red or brown cell here and there where two kinds of ground meet, edges with a pale and a dark line side by side.
+5. **Lines that end in the middle of nowhere** (the pale ones on the sand): an edge goes all the way round or meets another; it doesn't stop.
+6. **Square lakes and a river that turns at right angles** (4.2 s, foreground).
+**One law cures 1, 2, 4 and most of 5: nothing is drawn that isn't at least two cells wide and as long as a hand can point at.** The step between sheets is chosen by how large it is ON THE SCREEN at that place, not once for the whole view: near, a sheet's wall is several cells tall; toward the horizon the sheets are fewer and taller, joining two by two along a line that doesn't move over the land as you go; the last of them before the horizon are three or four broad silhouettes, each paler than the one before. On a steep mountain the same: broad facets with one lit and one dark side, few edges. A speck or a tick smaller than that is left out, and its cell takes the sheet it lies in.
+A measure for it, seen red on this film's code: in one picture, the share of lit or dark cells of an edge that belong to a piece of fewer than six cells; lines that end free; cells that are neither a sheet's tone, its edge's nor its shadow's. And picture to picture: an edge cell that comes and goes within three pictures.
+**Then the substance** (he says it lacks some): height you can feel, walls, the long shadows, and what lies on a sheet. In that order.
+FILM 2 only when 1 to 6 are gone: no need to hurry it out with them in. Look at it yourself at full size, still by still.
+(The blocks in the sky are the film's own packing, not yours: use a better quality, `-crf 16`, even if the film is shorter.)
