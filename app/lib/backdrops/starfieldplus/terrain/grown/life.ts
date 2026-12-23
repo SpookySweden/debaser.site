@@ -110,8 +110,8 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
   return hot ? 'HOT_DESERT' : 'COLD_DESERT';
 }
 
-/** A patch of fewer samples than this is a crumb: too small to be a place where anything lives. */
-export const CRUMB = 6;
+/** A patch of fewer samples than this is a crumb: it can nowhere be two samples wide both ways. */
+export const CRUMB = 4;
 const seen = new Uint8Array(17 * 17);
 const patch = new Int32Array(17 * 17);
 /**
