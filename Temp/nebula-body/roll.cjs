@@ -67,7 +67,7 @@ if (!isMainThread && workerData.load !== undefined) {
   let garbage = 0;
   new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) garbage += e.duration; }).observe({ entryTypes: ['gc'] });
   const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root, told } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (silent && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
-  const on = opt.one !== 'today' && opt.one !== 'live', tree = opt.one === 'live' ? require('./fixtree.cjs')() : on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
+  const on = opt.one !== 'today' && opt.one !== 'live', tree = opt.one === 'live' ? require('./fixtree.cjs')() : ROOT, L = loader(tree);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
