@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"windows-latest","minutes":30,"keep":"","name":"node Temp/dockwait-red-green.cjs","command":"node Temp/dockwait-red-green.cjs"},{"id":"job-1","os":"windows-latest","minutes":30,"keep":"","name":"npm run lint","command":"npm run lint"}]
