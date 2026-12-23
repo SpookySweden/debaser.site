@@ -51,10 +51,10 @@ export const LOOK = {
   torn: 0.3,
   strands: 2.4,
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
-  faces: 9,
+  faces: 18,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
-  light: 450,
-  shade: 0.35,
+  light: 70,
+  shade: 1.4,
 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.5;
@@ -257,6 +257,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     f += GRAIN * fine;
     const cold = coldOf(f, age);
     const thick = g * Math.exp(LOOK.threads * fine);
+    if (ds > short * 0.35 && thick * cold * ds * counts * dust > 0.35 && !ember) {
+      // (Into a wall it goes by short steps, from the last place that was clear: all that is seen of it is its skin, and one long step would come down in it now here, now there: grain.)
+      s -= ds;
+      ds = short * 0.3;
+      continue;
+    }
     let haze = 0;
     if (cold < 1) {
       const near = here[2];
@@ -293,6 +299,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     before = f;
     // (Long since eaten, it changes only as slowly as its folds do: it goes the faster.)
     ds = cold === 0 && age - f > 0.25 ? short * 1.6 : short;
+    if (s < 0.4) ds *= 0.4 + 1.5 * s;
     const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     if (stops > 0) {
       let all = here[0];
@@ -310,7 +317,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       sBy += stops * here[1] * eyed;
       deep += stops;
       if (sDust > CLOSE) close();
-      if (deep > 6) break;
+      if (deep > 5) break;
+      ds = Math.max(short * 0.3, Math.min(ds, (0.35 * ds) / stops));
     }
   }
   close();

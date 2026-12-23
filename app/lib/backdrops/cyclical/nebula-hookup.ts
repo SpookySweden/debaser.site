@@ -10,7 +10,7 @@ import { DWARF } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/state';
 import { fieldFor, type Field } from './field';
 import { standInGas } from './gas-there';
-import { standingAt, type Nebula, type Standing } from './nebula-deal';
+import { BIRTH, standingAt, type Nebula, type Standing } from './nebula-deal';
 import { standInLives } from './sun-lives';
 
 /** HOME's own life in the cycle, as every other galaxy has its (`fate.ts`): it ages like the rest. */
@@ -21,7 +21,7 @@ const ON: readonly string[] = ['birth', 'dark'];
 const ASK_AGAIN = 0.0004;
 
 /** A sun as a lamp in a cloud: where it stands in the cloud's block, and its light by its heat (a bigger block has it farther off). */
-export const lampOf = (s: { x: number; y: number; z: number; heat: number }, n: Pick<Nebula, 'x' | 'y' | 'z' | 'size'>): Lamp => ({ x: (s.x - n.x) / n.size, y: (s.y - n.y) / n.size, z: (s.z - n.z) / n.size, heat: s.heat, power: (0.04 + 1.1 * s.heat ** 3) * (150 / n.size) ** 1.2 });
+export const lampOf = (s: { x: number; y: number; z: number; heat: number }, n: Pick<Nebula, 'kind' | 'x' | 'y' | 'z' | 'size'>): Lamp => ({ x: (s.x - n.x) / n.size, y: (s.y - n.y) / n.size, z: (s.z - n.z) / n.size, heat: s.heat, power: (0.04 + 1.1 * s.heat ** 3) * ((150 * (n.kind === 'birth' ? BIRTH.wide : 1)) / n.size) ** 1.2 });
 /** A cloud's age as its front goes: lit, it has begun; and the last of it is let be. */
 export const frontAt = (age: number): number => 0.03 + 0.92 * Math.max(0, Math.min(1, age));
 

@@ -67,7 +67,7 @@ const SPECK = 1.6;
 const ROUND = 1.32;
 const LET_GO = 1.42;
 /** The most dots across a tile. */
-const MOST = { outside: 320, within: 100 };
+const MOST = { outside: 480, within: 150 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
 const OUT = { fine: 1.4, round: 4, rough: 9 };
 /** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
@@ -531,7 +531,7 @@ function seenWay(x: number, y: number, z: number, { camera: c, wide, high }: Now
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal } }: Now, rough: boolean): number {
   const c = v.members[0];
-  if (round || c.off < 1.06) return Math.round(Math.min(MOST.within, focal * 0.36) * (rough ? 0.4 : 1));
+  if (round || c.off < 1.06) return Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? 0.4 : 1));
   const all = (2 * BALL * focal) / Math.sqrt(c.off * c.off - BALL * BALL);
   return Math.max(6, Math.round(rough ? Math.min(90, all * 0.5) : Math.min(MOST.outside, all)));
 }
