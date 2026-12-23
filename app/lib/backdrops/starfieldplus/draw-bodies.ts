@@ -3,6 +3,7 @@ import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf, turnBody } from './turns';
+import { fill, veilOf } from './veil';
 import { type Cover, sunBurn, sunEdge } from './suns';
 import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from './climate';
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
@@ -368,6 +369,8 @@ export function drawBodies(f: AddBodies) {
     const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
     const low = deck === NO_DECK || frame === undefined ? null : { two: second, colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day, clock: airClock(state), pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
+    // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
+    const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
     const drawPlanet = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
       if (ringDots && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
@@ -411,7 +414,7 @@ export function drawBodies(f: AddBodies) {
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
       } else if (close && low !== null && groundPart === 1) drawDeck(1);
       else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second);
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second, veil);
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
@@ -419,11 +422,12 @@ export function drawBodies(f: AddBodies) {
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
           if (groundPart > 0 && low === null) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white: pale });
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale);
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, veil);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16, true) : null;
-        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second);
+        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second, veil);
+        if (veil !== null) fill(veil, pixels, w);
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], second);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).

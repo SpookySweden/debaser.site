@@ -23,6 +23,7 @@ import { type Storms, type StormView, onGround, project, seen } from './storms';
 import { heightAt } from './terrain/heights';
 import { type TerrainState, rayLast } from './terrain/globe';
 import { makeRayGrid } from './terrain/raycast';
+import { SIDE, VEIL } from './veil';
 
 /** The one switch, `on`. Off, nothing here happens and every picture is what it was. (`falls` and `flashes`: for the check alone, which measures how steady the rest is.) */
 export const INSIDE = { on: false, falls: true, flashes: true };
@@ -530,7 +531,11 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   FELT.round = round * under;
   FELT.storm = storm * under;
   if (light > 0.02 && under < 1) flashFromAbove(storms, pixels, w, h, view, light * (1 - under), sunX, sunY, sunZ);
-  if (under <= 0 || clouds.length === 0 || !low) return FELT;
+  if (under <= 0 || clouds.length === 0 || !low) {
+    // (Not the first pictures of a page: they have enough to make ready.)
+    if (PRACTICE.left > 0 && storms.list.length > 0 && clouds.length > 0 && (PRACTICE.left -= 1) < PRACTICE.times) practise(view, w, h);
+    return FELT;
+  }
   look(storms, pixels, w, h, view, { tall, D, ux, uy, uz, high, under, light, sun: sunX * ux + sunY * uy + sunZ * uz });
   fall(storms, pixels, w, h, view, FELT.round, { ux, uy, uz, sun: sunX * ux + sunY * uy + sunZ * uz });
   return FELT;
@@ -1429,7 +1434,72 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       if (land) square(pixels, w, 1, g, g + 1, g + cols, STEP, x0, x1, y0, y1, split ? lineA : NaN, lineB, glowOn, strikes);
     }
   }
+  // UNDER THICK CLOUD so little of a giant's disc is left that its next picture draws a row in eight of it there (`veil.ts`).
+  if (view.kind === 'gas' && THIN.on) veilOver(storms, w, h, cols, view.real, Math.max(...filter), hour);
   if (light > 0.45 && spark.bolt) bolt(storms, pixels, w, h, thickness, near, L, flash);
+}
+
+/**
+ * PRACTICE: the first time a page looks through a storm the browser has all this still to make ready, and one picture took a tenth of a second for it. So on the way
+ * to a world with storms it is gone through on a picture the size of a stamp, once a picture, till it is quick; nothing of it is shown, and nothing of the sky's is changed.
+ */
+export const PRACTICE = { times: 90, left: 120 };
+const STAMP = { w: 64, h: 40, pixels: new Uint32Array(64 * 40), grid: makeRayGrid(), real: 0 };
+const stampStorms = { inside: { clock: 0, way: [1, 0, 0], blown: [0, 0, 0], carried: [0, 0, 0], flash: { slot: 0, x: 0, y: 1, z: 0.02, bolt: true, power: 1 }, none: 0, far: { shut: 0, wait: 0, drawn: true, at: 0, open: 0, was: false } } } as unknown as Storms;
+function practise(view: InsideView, wide: number, high: number): void {
+  const { w, h, pixels, grid } = STAMP;
+  const [was, work, felt] = [[...clouds], { ...WORK }, VEIL.any];
+  // (In the nets' own size, so that they are not made twice.)
+  room((Math.ceil(wide / STEP) + 1) * (Math.ceil(high / STEP) + 1), Math.ceil(wide / STEP) + 1);
+  const n = PRACTICE.left;
+  const kind = n % 4 < 2 ? 'ocean' : 'gas';
+  const tall = kind === 'gas' ? TALL_GAS : TALL;
+  const D = 1 + tall * 0.42;
+  clouds.length = 0;
+  clouds.push({ name: 'stamp', x: 0, y: 1, z: 0, ox: 0.01, oy: 0, oz: 0.02, off: 0.022, size: 0.16, worst: 0.9, eye: n % 3 === 0 ? 0.6 : 0, wide: 0.05, edge: Math.cos(0.2) });
+  VIEW.eye.set([0, D, 0]);
+  VIEW.across.set([0.03, 0, 0]);
+  VIEW.down.set([0, -0.03, 0]);
+  VIEW.at.set([-0.96, 0.4, 1]);
+  if (grid.hit.length < 200) Object.assign(grid, { hit: new Uint8Array(200).fill(1), t: new Float32Array(200).fill(0.04), top: new Float64Array(17).fill(-0.3), rows: 11, cols: 17 });
+  const steps = Float64Array.from({ length: 17 }, (_, k) => k * 0.2);
+  const ground = kind === 'gas' ? null : ({ grid, us: steps, vs: steps, cam: new Float64Array(12), k: 0 } as InsideView['ground']);
+  const { inside } = stampStorms;
+  // (Now drifting, now racing by, now by lightning: each way it goes.)
+  inside.blown[0] += n % 24 < 12 ? 0.0001 : 0.5;
+  inside.flash.slot = n >> 3;
+  STAMP.real += 1 / 60;
+  pixels.fill(0xff607080);
+  const L = { tall, D, ux: 0, uy: 1, uz: 0, high: tall * 0.42, under: 1, light: n % 8 < 3 ? 0.8 : 0, sun: 0.5 };
+  look(stampStorms, pixels, w, h, { ...view, kind, camera: null, ground, height: ground === null ? null : (x, y, z) => 0.0005 + 0.0003 * x * z * y, real: STAMP.real, still: false }, L);
+  clouds.length = 0;
+  clouds.push(...was);
+  Object.assign(WORK, work);
+  KEPT.of = LIT_GROUND.of = null;
+  VEIL.any = felt;
+}
+
+/** So much of a giant's disc may be left, in all, where it is drawn a row in eight. */
+export const THIN = { on: true, left: 0.12 };
+/** Marks those squares, all of them ground, on the net just shown. */
+function veilOver(storms: Storms, w: number, h: number, cols: number, real: number, filter: number, hour: number): void {
+  const [wide, tall] = [Math.floor(w / SIDE), Math.floor(h / SIDE)];
+  if (VEIL.is.cols !== wide || VEIL.is.mask.length !== wide * tall) VEIL.is = { cols: wide, mask: new Uint8Array(wide * tall) };
+  const { mask } = VEIL.is;
+  const dimmer = (1 - Math.min(1, filter * 1.25)) * (1 - 0.6 * hour);
+  let any = false;
+  for (let y = 0, b = 0; y < tall; y += 1) for (let x = 0; x < wide; x += 1, b += 1) {
+    // (Its middle and its corners; and below the skyline by a square, which may move before the next picture.)
+    const [i, j] = [x * 2, y * 2];
+    let ok = (y - 1) * SIDE >= Math.max(skyline[i], skyline[i + 1], skyline[i + 2]);
+    for (let dj = 0; dj <= 2 && ok; dj += 1) for (let di = 0; di <= 2 && ok; di += 1) {
+      const g = (j + dj) * cols + i + di;
+      ok = todo[1][g] === TODO.done && (1 - hides[1][g]) * (1 - dims[1][g] * dimmer) <= THIN.left;
+    }
+    mask[b] = ok ? 1 : 0;
+    any ||= ok;
+  }
+  Object.assign(VEIL, { of: storms, w, h, at: real, any });
 }
 
 /** How much a near flash lights a place of the ground: none behind a hill, or on a slope turned from it. */
