@@ -1,0 +1,100 @@
+/* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+module.exports = (parts = ['place', 'deep', 'out']) => {
+const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
+fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
+process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
+const edit = (name, pairs) => { const f = path.join(dir, name); let s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (s.split(a).length !== 2) throw new Error(`${name}: ${s.split(a).length - 1} times: ${a.slice(0, 70)}`); s = s.replace(a, () => b); } fs.writeFileSync(f, s); };
+
+if (parts.includes('deep')) {
+edit('nebula/march.ts', [
+  ['export type Told = { n: number; slab: Stuff[] };', 'export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block\'s own measure). */ at: Float64Array };'],
+  ['({ n: 0, slab: Array.from({ length: SLABS }, nothing) })', '({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS) })'],
+  ['  let [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];\n  const close', '  let [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];\n  let [sAt, sMuch, now] = [0, 0, 0];\n  const close'],
+  ['    s.hot = sHot;\n', '    s.hot = sHot;\n    out.at[out.n - 1] = sMuch > 0 ? sAt / sMuch : now;\n    sAt = sMuch = 0;\n'],
+  ['    sGlow += much * counts;\n', '    sGlow += much * counts;\n    sAt += much * counts * now;\n    sMuch += much * counts;\n'],
+  ['    const x = ox + dx * s;\n    const y = oy + dy * s;\n    const z = oz + dz * s;\n    const cx', '    now = s;\n    const x = ox + dx * s;\n    const y = oy + dy * s;\n    const z = oz + dz * s;\n    const cx'],
+  ['      sDust += stops;\n', '      sDust += stops;\n      sAt += stops * s;\n      sMuch += stops;\n'],
+]);
+
+edit('nebula/kept.ts', [
+  ['  readonly under: Int32Array;\n  readonly over: Int32Array;\n};', `  readonly under: Int32Array;
+  readonly over: Int32Array;
+  /** One over how far off (along the way the tile faces) the light at each of its KNOTS is: one every \`KNOT\` dots, smooth from one to the next. */
+  readonly near: Float32Array;
+  readonly kw: number;
+  readonly kh: number;
+};
+/** Dots from one knot to the next. */
+export const KNOT = 4;`],
+  ['export type Sight = { r: number; g: number; b: number; most: number; hides: number };', 'export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };'],
+  ['({ r: 0, g: 0, b: 0, most: 0, hides: 0 })', '({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0 })'],
+  ['  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];', '  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];\n  let [nears, much_] = [0, 0];'],
+  ['      pr *= seen.passR;', '      const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);\n      nears = nears * seen.passG + there / Math.max(0.02, told.at[q] * (c.size ?? 1));\n      much_ = much_ * seen.passG + there;\n      pr *= seen.passR;'],
+  ['  out.hides = 1 - pass;\n  return out;', '  out.hides = 1 - pass;\n  out.near = much_ > 0 ? nears / much_ : 0;\n  out.seen = much_;\n  return out;'],
+  ['readonly x: number; readonly y: number; readonly z: number };\n/** How unlike', 'readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };\n/** How unlike'],
+  ['  PAINTED.dots += w * h;\n', '  PAINTED.dots += w * h;\n  const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
+  ['aside, inks, long, sighted);\n    const by = most', `aside, inks, long, sighted);
+    if (sighted.seen > 0.01) {
+      const k = Math.round((j + 0.5) / KNOT) * kw + Math.round((i + 0.5) / KNOT), weigh = Math.min(1, sighted.seen);
+      sums[k] += (weigh * sighted.near) / unit;
+      weighs[k] += weigh;
+    }
+    const by = most`],
+  ['  return { ...f, under, over };\n}', '  return { ...f, under, over, near: knotted(sums, weighs, kw, kh, f.plane), kw, kh };\n}\n' + `/** The knots made smooth, and those with nothing at them given what their neighbours have (none has any: the cloud's middle). */
+function knotted(sums: Float32Array, weighs: Float32Array, kw: number, kh: number, plane: number): Float32Array {
+  let [all, much] = [0, 0];
+  for (let n = 0; n < sums.length; n += 1) { all += sums[n]; much += weighs[n]; }
+  const middling = much > 0 ? all / much : plane > 0 ? 1 / plane : 0;
+  let [s, m] = [Float32Array.from(sums, (v) => v + middling * 1e-3), Float32Array.from(weighs, (v) => v + 1e-3)];
+  for (let turn = 0; turn < 3; turn += 1) for (const step of [1, kw]) {
+    const [s2, m2] = [new Float32Array(s.length), new Float32Array(s.length)];
+    for (let y = 0; y < kh; y += 1) for (let x = 0; x < kw; x += 1) {
+      const n = y * kw + x, [p, q] = step === 1 ? [x > 0 ? n - 1 : n, x < kw - 1 ? n + 1 : n] : [y > 0 ? n - kw : n, y < kh - 1 ? n + kw : n];
+      s2[n] = s[p] + 2 * s[n] + s[q];
+      m2[n] = m[p] + 2 * m[n] + m[q];
+    }
+    [s, m] = [s2, m2];
+  }
+  return s.map((v, n) => v / m[n]);
+}`],
+  ['/** The sheet over the picture: dust', fs.readFileSync(path.join(__dirname, 'laydeep.ts.txt'), 'utf8') + '\n/** The sheet over the picture: dust'],
+]);
+
+edit('nebula/helper.ts', [
+  ['const parts = msg.parts.map(({ block, age, on, x, y, z }) => {', 'const parts = msg.parts.map(({ block, age, on, x, y, z, size }) => {'],
+  ['return { v: mine.block, on, x, y, z };', 'return { v: mine.block, on, x, y, z, size };'],
+  ['tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer])', 'tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer])'],
+]);
+edit('nebula/helper.ts', [['x: number; y: number; z: number };\n/** A galaxy as', 'x: number; y: number; z: number; size?: number };\n/** A galaxy as']]);
+edit('nebula/live.ts', [
+  ['import { BALL, hiddenAt, hidesAt, lay, outside,', 'import { BALL, hiddenAt, hidesAt, layDeep as lay, outside,'],
+  ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: round ? (v.members.length > 0 && all ? m.stood.size : 1) : 1 };"],
+  // (With every fold in its own place, what is out is only what one fold now hides of another.)
+  ['  return (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;', '  return 0.35 * (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;'],
+  ['(0.35 * least)) * focal;', '(0.35 * least)) * focal * 0.35;'],
+]);
+}
+if (parts.includes('place')) edit('nebula/live.ts', [
+  ['    const by = how.away === undefined ? 1 : how.away(off) ** Math.max(0, Math.min(1, (off / stood.size - 1) / 1.2));', '    const by = 1;'],
+  ['const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds),', 'const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds) * (v === round ? 1 : nightAt(v.members[0].off)),'],
+  ['/** The clouds a sun may be behind, listed once a picture. */', `/** Night never moves a cloud or makes it small: at a star (not passing one) those you are not in are dimmed where they stand, evenly, to this share. */
+const NIGHT = 0.35;
+function nightAt(off: number): number {
+  const by = (v: number): number => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+  return 1 - (1 - NIGHT) * by((farNow.along - 0.5) * 2) * by((off - 1) / 0.3);
+}
+
+/** The clouds a sun may be behind, listed once a picture. */`],
+  ["import type { Making } from './makers';", "import type { Making } from './makers';\nimport { farNow } from '../faraway';"],
+]);
+if (parts.includes('out')) edit('nebula/live.ts', [
+  // The way out: its own picture from outside is asked for while the sky round you still has it, and before all else; it is not let go; and the one goes over into the other quickly.
+  ['c.off < ROUND && holds(round, name))', 'c.off < LEAVE && holds(round, name))'],
+  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 1.08;'],
+  ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
+  ['into === undefined || into.view.shown === null', 'into === undefined ? 5 : into.view.shown === null'],
+  ['((up ? quick : -1) * dt) / RISE', '((up ? quick : -quick) * dt) / RISE'],
+]);
+return root;
+};
