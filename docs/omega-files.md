@@ -101,6 +101,17 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 
 A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
 
+## The hot soup (3:00 to 4:58 of the hour)
+
+| File | What it does |
+|---|---|
+| `cyclical/soup.ts` | the soup: colours loose, bubbles, first elements, sound, cooling. `SOUP.on` is its one switch, and the clock's (`cosmology.ts`, `HOT_AGES`) |
+| `cyclical/clearing.ts` | its end: when each place clears, the bright lip, the light that flies off, the web coming out of the dark |
+| `cyclical/soup-grid.ts` | the squares it is worked out on; where each cell looks: on the map a row at a time, from inside on coarse nets (`aimRound`, `readRound`, `rowRound`; how coarse: `stepOf`); `WORKED` counts it (`Temp/SOUP-FAST/work.cjs`); what GASES makes of its light |
+| `cyclical/darkmatter.ts` | `drawUnseen` lays it on the map, `soupSky` on a galaxy's own sky (`dive.ts` hands it to `draw-last.ts`); making it, and coming up after a jump |
+
+Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `cost.cjs`).
+
 ## Rules that keep it working
 
 - **No rings.** A file never imports one that (by any road) imports it. `sim.ts` is imported by none of them.

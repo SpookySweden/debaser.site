@@ -72,6 +72,10 @@ working sessions' status notes.
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
 - Lane files live today (2026-12-19; sums so you can tell a changed file; each has a .before-tooling1218[-n] copy beside it): SERVER's heavy-step.cjs sha1 d78de71b (a League match and Crimson Desert are the only games that hold SERVER; --force-server ignored while the PC is on, except for verify:clean and a speed step; a waiting speed step holds the second lane at most 10 min; a PC run counts as measured), remote-lane.cjs sha1 e1423832 (node scripts/run-checks.cjs --only/--names is judged as npm run checks), the PC's G:\debaser-worker\worker-slots.cjs md5 60e98560 (the same two games only; the alone-mark holds the PC at most 10 min, one mark at a time) and free-models\guard-service.cjs md5 3cc70a51 (the same two games only). The rule is Luke's (12-18, D20 12-19): only a League match, not the client, and Crimson Desert, whatever launcher; any other Steam game does not pause anything. Checks that time themselves run alone at the end of a run (scripts/run-checks.cjs TIMING).
+- LEAGUE HOLD (2026-12-23): a file `server-game-hold.on` beside heavy-step.cjs keeps every heavy step off SERVER between matches too, `gaming-pc.off` the
+  same for the PC: only on Luke's word, lifted on his word (the site's own build is not held, but never starts in a match). A watchman raises `MATCH-ON`
+  in the sessions folder while a match runs on SERVER: every session ends its turn then. heavy-step.cjs changed for it that day (copy:
+  heavy-step.before-hold.cjs), so the sum above is the older one.
 - **No speed test runs on SERVER (2026-12-22, Luke: "we should keep them off the server entirely").** Old against new goes
   to the rented Google computer first (`heavy-step <GROUP> --old-new`), then the PC, then the laptop; "is it fast enough"
   goes to the laptop, then the PC. The Google computer is paid by his free trial (£229, ends 2027-03-23), wakes when
@@ -317,7 +321,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   picture is today's): `check-omega-opening-motion` + 25 plants. (check-cyclical's horizon pin, red since UV3b, is re-pinned in the UV3b web bend + GL10 stream push.)
   THE REALM PULSE'S CARRY-ON (momentum.ts, live 6bee4d2, 2026-12-18): the ring's glow cools over about 6 s and a faint dotted ripple
   runs out from each hole; from 6.2 s the picture is today's (`check-omega-event-momentum` + 14 plants). MARK AND GO
-  (2026-12-22, branch `claude/mark-and-go-2`, waiting for Luke's yes to its film, `docs/lanes/mark-and-go/mark-and-go.mp4`): inside a
+  (LIVE since 2026-12-23 05:43Z, 5a504635; film `docs/lanes/mark-and-go/mark-and-go.mp4`): inside a
   galaxy a click on another star marks it and the wheel goes there and back (`cyclical/mark-live.ts`, one switch `MARK_LIVE.on`;
   `check-omega-mark-live` + 19 plants, `drive-omega-mark.cjs`). Second session (2026-12-23, `claude/mark-and-go-2`): every click on a star marks it, none flies; no big card on that click; the view holds still.
   GL2b THE GREAT LIST (2026-12-18): a galaxy's hover ends with its meeting and its taking (`MEETS A SPIRAL AT MINUTE 19 · A GREAT
@@ -484,6 +488,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  THE HOT SOUP (on `main` 2026-12-23, SWITCHED OFF till Luke's yes: `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
+  colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
   INSIDE A STORM (on `main` 2026-12-23, SWITCHED OFF: `INSIDE.on`, `starfieldplus/inside.ts`): dark and close in it, its eye, its lightning. On it
   doubles a picture's time on the laptop (15.5 to 29.2 ms), so `claude/storm-fast` comes first, then Luke's yes. Check: `check-omega-inside-storm`.
   PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
