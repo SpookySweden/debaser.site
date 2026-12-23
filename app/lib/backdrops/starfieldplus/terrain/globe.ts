@@ -39,6 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
+import { PAPER, paperBlock, paperHeights, type PaperView } from './paper';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -823,6 +824,8 @@ let sB = new Float32Array(0);
 let sHued = new Float32Array(0);
 let sShade = new Float32Array(0);
 let sTile: (Tile | null)[] = [];
+// PAPER LAND: how many times over the ground's own detail there would do (the tile level wanted, before it is a whole one: `lx`).
+let sFine = new Float32Array(0);
 function grow(n: number): void {
   if (n <= cap) return;
   cap = Math.ceil(n * 1.25);
@@ -852,12 +855,13 @@ function grow(n: number): void {
   sHued = new Float32Array(cap);
   sShade = new Float32Array(cap);
   sTile = new Array<Tile | null>(cap).fill(null);
+  sFine = new Float32Array(cap);
 }
 /**
  * T7 SPEED: the samples are kept in two sets: the one drawn, and the one being taken while the view is at rest (rest.ts).
  * The names above are whichever is in hand. `whose`: the state whose samples the drawn set holds.
  */
-const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, rayTop, raySky });
+const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, sFine, rayTop, raySky });
 /**
  * T7 SPEED: a frame's numbers, said once to be any number (or any weather, or none): first seen whole (0 on a frame far out,
  * a fraction coming in), each one that turned into a fraction threw the rows' compiled code away, several times on the way
@@ -890,7 +894,7 @@ function takeBank(n: number): void {
     raySky = new Float64Array(0);
     return;
   }
-  ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, rayTop, raySky } = b);
+  ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, sA, sB, sHued, sShade, sTile, sFine, rayTop, raySky } = b);
 }
 
 /**
@@ -1987,10 +1991,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
-  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn };
+  const sampleNumbers = { cut: read && PAPER.on, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
-    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn } = sampleNumbers;
+    const { cut, read, hue, sA, sB, sHued, sShade, sTile, sFine, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -2175,12 +2179,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         sA[s] = a;
         sB[s] = b;
         sTile[s] = t;
+        sFine[s] = lx;
         sHued[s] = 0;
       } else if (eight) {
         const full = t.biome[k + (fu > gb ? 1 : 0) + (fv > 1 - gb ? TL : 0)];
         if (VEG_OF[biome] === 1 && VEG_OF[full] === 1) biome = full;
       }
-      let tv: number;
+      let tv = 0;
       let gl = 0;
       let steepAt = -9;
       if (SEA_OF[biome] === 1) {
@@ -2203,7 +2208,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
-      } else {
+      } else if (!cut) {
+        // (PAPER LAND: its sheets take their light from their own edges, paper.ts.)
         // LAND: the normal from the slope (the relief drawn taller from far out), its light and shade made stronger than the
         // sphere's curve (ranges read as ridges), day fading into night across the line.
         const S = t.slope;
@@ -2965,6 +2971,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
         return;
       }
+    }
+    if (paper !== null) {
+      paperBlock(paper, x, x, y, y, s00, 0);
+      if (cast !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
+      return;
     }
     // The ground: one of the four samples' biomes, picked by this cell's dither.
     const pick = eight ? 0.5 + (bayer - 0.5) * 0.35 : bayer;
@@ -3738,6 +3749,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           for (let x = xs; x <= xe; x += 1, c += dc, bit <<= 1) if (c > BAYER[(x & 3) + by] + 1e-6) over |= bit;
         }
       }
+      if (paper !== null) {
+        paperBlock(paper, xs, xe, ys, ye, s00, over);
+        continue;
+      }
       const m00 = sMu[s00];
       const m10 = sMu[s10];
       const m01 = sMu[s01];
@@ -3981,6 +3996,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       glintBlock(xs, Math.min(xs + SN - 1, x1), ys, ye, s00);
     }
   };
+  // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
+  const paper: PaperView | null = !read || !PAPER.on ? null : {
+    GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, KINDS, hazeAt, veil,
+    kindsOf: (s00) => kindsOf(s00, GW, SN, -1),
+    lowFrom: DAY_LEAST,
+    lowSun: (from, biome, tone, mu, s00, fu, fv) => {
+      let c = mu < NIGHT_FROM ? nightOn(from, biome, tone + 0.5, mu < NIGHT_TO ? NIGHT_TO : mu) : from;
+      if (mu < 0) c = lightsOn(c, biome, s00, fu, fv, lightFp(s00, GW));
+      return thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF ? duskOn(c, mu) : c;
+    },
+  };
+  if (paper !== null) paperHeights(paper);
   for (let bj = 0; bj < GH - 1; bj += 1) {
     blockRow(bj);
     glintRow(bj);

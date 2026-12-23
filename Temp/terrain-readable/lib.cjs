@@ -50,6 +50,7 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
+    PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
@@ -131,7 +132,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const focal = Math.max(W, H) * 0.55;
   const fov = Math.atan(H / 2 / focal);
   const top = 2.35;
-  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
+  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' || way === 'trip' ? top : away, 0.003);
   cam.idle = -1e9;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
@@ -177,6 +178,13 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
       cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * f;
+    } else if (way === 'trip') {
+      // (Down from orbit, a slow slide low over the land, and up again: PAPER LAND's film.)
+      const f = n / (frames + skip - 1);
+      const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+      const down = ease(f / 0.42) - ease((f - 0.6) / 0.4);
+      cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * down;
+      if (f > 0.36 && f < 0.66) L.T.cameraPan(cam, 0, 0.0022 * pace);
     } else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;
