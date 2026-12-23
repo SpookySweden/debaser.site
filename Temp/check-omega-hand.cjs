@@ -27,6 +27,9 @@ const PLANTS = {
   'dry-side': ['river', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = state[mate[slot * 4 + (k >> 4)]] === AWAKE ? w : 0;\n    FACE[to] = rimFace[from] - (state[mate[slot * 4 + (k >> 4)]] === AWAKE ? 0 : w);'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest, state, mate } = L;']],
   'no-current': ['dam', ['hand/water.ts', 's < crest[j]) more += BRINGS;', 's < crest[j]) more += 0;']],
   'edge-wall': ['edge', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = colour[slot * 4 + (k >> 4)] > 1 ? 0 : w;\n    FACE[to] = colour[slot * 4 + (k >> 4)] > 1 ? 1e6 : rimFace[from];'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest, colour } = L;']],
+  'one-unit': ['none'],
+  'no-tree': ['seen'],
+  'restless': ['still', ['hand/look.ts', '      rises[n] = r;', '      rises[n] = r + ((L.t >> 3) & 1 ? 90 : 0);']],
   'slack': ['laws', ['hand/slides.ts', 'export const SAND_DRY = 110;', 'export const SAND_DRY = 900;']],
   'by-slot': ['order', ['hand/hands.ts', 'chance(id, L.t, 51 + L.salt)', 'chance(slot, L.t, 51 + L.salt)']],
 };
@@ -132,6 +135,54 @@ const CLAIMS = {
     for (const t of [...H.places.around(middle(H), 3)].reverse()) { b.near.add(t.key); H.land.wake(b, H.land.slotFor(b, t.key)); }
     mess(a, 700); mess(b, 700);
     is(H.land.fingerprint(a) === H.land.fingerprint(b), `the same land whichever tiles woke first and wherever they lie: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} on ${process.platform}`);
+  },
+  none() {
+    // The ground as `main` draws it (no hand's files loaded at all) beside the same with a helper awake over it and nothing poured: every tile looked at and laid.
+    const { open, bench } = require('./hand/scene.cjs');
+    const plants = plant === 'one-unit' ? [['hand/look.ts', '+ deep - top0[i];', '+ deep - top0[i] + 1;']] : [];
+    let differ = 0, tiles = 0, pictures = 0; const seen = [];
+    for (const [kind, nth] of [['temperate', 10], ['ocean', 0], ['desert', 0], ['ice', 0], ['volcanic', 0], ['airless', 0]]) {
+      const pair = [open({ kind, nth, W: 192, H: 108, plants }), open({ kind, nth, W: 192, H: 108, plants })];
+      const { g, t } = bench.placeOf(pair[0].L, pair[0].w);
+      const shots = pair.map((S, n) => {
+        S.sun = g; const out = [];
+        S.look(g, t, 1.01); S.whole(); if (n === 1) { S.H.places.placeAt(...g); const key = S.H.places.AT[0]; for (const near of S.H.places.around(key, 3)) { S.land.near.add(near.key); S.H.land.wake(S.land, S.H.land.slotFor(S.land, near.key)); } S.run(12, () => { for (const s of S.land.awake) { S.land.moved[s] = S.land.t; S.land.dug[s] = S.land.t; } }); }
+        for (const away of [1.0045, 1.05, 1.6]) { S.clock = 2000; S.look(g, t, away); S.whole(); out.push(S.px.slice()); }
+        return out;
+      });
+      shots[0].forEach((px, a) => { pictures += 1; px.forEach((c, i) => { if (c !== shots[1][a][i]) differ += 1; }); });
+      tiles += pair[1].land.awake.length; seen.push(kind);
+    }
+    is(differ === 0 && tiles > 100, `no stroke: ${differ} cells differ in ${pictures} pictures of ${seen.join(', ')}, at three heights, over ${tiles} tiles awake`);
+  },
+  seen() {
+    const { open, overCell } = require('./hand/scene.cjs');
+    const S = open({ nth: 10, W: 384, H: 216, plants: plant === 'no-tree' ? [['hand/shown.ts', 'if (level === 0) break;', 'if (level <= 11) break;']] : [] });
+    S.air = 1000; overCell(S, 5212, 1.05); S.whole(); const before = S.px.slice(); const q = S.under(210, 125);
+    // (What moves by itself, the sun on the sea, is no lake.)
+    S.clock += 1; S.whole(); const own = S.px.map((c, i) => (c !== before[i] ? 1 : 0));
+    // (A lake sixty places wide: poured into a bowl dug for it.)
+    S.run(70, () => S.hand('lower', q, 34)); S.run(240, () => S.hand('rain', q, 28)); S.run(900);
+    let wide = 0; for (const [, l] of S.eye.last) wide += [...l.kind].filter((k) => k === 3).length;
+    S.clock += 1; S.whole(); const xs = [], ys = []; S.px.forEach((c, i) => { if (c !== before[i] && own[i] === 0) { xs.push(i % 384); ys.push(Math.floor(i / 384)); } }); const cells = xs.length, mid = (v) => v.sort((a, b) => a - b)[v.length >> 1];
+    const at = cells === 0 ? null : S.under(mid(xs), mid(ys)); const off = at === null ? 99 : Math.hypot(...at.at.map((v, i) => v - q.at[i])) / 4.6e-5;
+    let far = 0; for (const n of S.shown.levels[8].values()) n.kind.forEach((k, i) => { if (k === 3 && n.share[i] >= 0.5) far += 1; });
+    is(wide > 2000 && cells >= 8 && off < 60 && far > 20, `a lake of ${wide} places is seen from 1.05 radii: ${cells} cells differ there, ${off.toFixed(0)} places from where it was poured; ${far} of the far picture's own places are water`);
+  },
+  still() {
+    const { open, overCell } = require('./hand/scene.cjs');
+    const run = (pour) => {
+      const S = open({ nth: 10, W: 240, H: 135, plants: plant === 'restless' ? [PLANTS.restless[1]] : [] }); S.air = 1000; overCell(S, 5212, 1.0045); S.whole();
+      if (pour) { const a = S.under(75, 85), b = S.under(40, 110); S.run(200, () => S.hand('rain', a, 14)); S.run(90, () => S.hand('lava', b, 6)); S.run(900); }
+      S.whole(); let was = S.px.slice(), before = null, fro = 0, work = 0;
+      for (let k = 0; k < 100; k += 1) { if (pour) S.run(9); S.clock += 1 / 10; const done = S.shown.dirty.size; S.draw(); work += done; const now = S.px.slice(); if (before !== null) for (let i = 0; i < now.length; i += 1) if (now[i] === before[i] && now[i] !== was[i]) fro += 1; before = was; was = now; }
+      // Then till all of it sleeps: the work of a picture is counted, and is nothing.
+      let rest = 0; if (pour) { for (let k = 0; k < 25 && S.land.awake.length > 0; k += 1) S.run(900); S.tell(); S.draw(); S.draw(); const told = S.shown.told; for (let k = 0; k < 30; k += 1) { S.run(3); S.draw(); rest += S.shown.dirty.size; } rest += S.shown.told - told; }
+      return { fro: (fro / 100 / (240 * 135)) * 100, work, rest, awake: S.land.awake.length };
+    };
+    const [a, b] = [run(false), run(true)];
+    is(b.fro <= a.fro + 0.02, `poured and left alone, ${b.fro.toFixed(3)} cells in a hundred go to and fro a picture, and ${a.fro.toFixed(3)} on the untouched ground`);
+    is(b.rest === 0 && b.awake === 0, `the work of a picture falls to nothing when all sleeps: ${b.rest} tiles made or told in 30 pictures, ${b.awake} awake`);
   },
 };
 module.exports = { CLAIMS, PLANTS };

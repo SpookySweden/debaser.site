@@ -47,6 +47,13 @@ function load({ rev, plants = [] } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
+  // (A fault in a file of the hand's, terrain/hand/.)
+  for (const [n, [file, from, to]] of plants.filter(([f]) => f.startsWith('hand/')).entries()) {
+    const real = path.join(TERRAIN, file), t = text(over[real] ?? real);
+    if (!t.includes(from)) throw new Error(`plant not found in ${file}: ${from.slice(0, 70)}`);
+    over[real] = path.join(dir, `hand-${n}.ts`);
+    fs.writeFileSync(over[real], t.split(from).join(to));
+  }
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
@@ -57,7 +64,9 @@ function load({ rev, plants = [] } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
-  fs.rmSync(dir, { recursive: true, force: true });
+  // (A planted file of the hand's is read when first asked for.)
+  if (plants.some(([f]) => f.startsWith('hand/'))) process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  else fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;

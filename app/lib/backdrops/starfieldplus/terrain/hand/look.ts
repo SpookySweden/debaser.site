@@ -6,7 +6,11 @@
  * over the places round it, and a place unlike all about it takes its neighbours' kind.
  */
 import { BIOME } from '../biome';
-import { FREE, at, type Land } from './land';
+import { FREE as FREE_, ROW as ROW_, SLOT as SLOT_, type Land } from './land';
+
+const FREE = FREE_;
+const ROW = ROW_;
+const SLOT = SLOT_;
 
 /** Water is seen from this deep, till it is less than that, and either for so many looks at least. */
 const SHOWS = 40;
@@ -19,6 +23,10 @@ type Calm = { water: Float32Array; ice: Float32Array; wet: Uint8Array; rest: Uin
 const PLACES = 256;
 const kinds = new Uint8Array(PLACES);
 const soft = new Float32Array(PLACES);
+const rises = new Int16Array(PLACES);
+const shown = new Uint8Array(PLACES);
+const WATER = BIOME.SHELF + 1;
+const HOT = BIOME.LAVA + 1;
 
 export type Eye = { calm: Map<number, Calm>; last: Map<number, Look> };
 export const makeEye = (): Eye => ({ calm: new Map(), last: new Map() });
@@ -52,80 +60,90 @@ function lookAt(L: Land, eye: Eye, slot: number): Look | null {
     c = { water: new Float32Array(PLACES), ice: new Float32Array(PLACES), wet: new Uint8Array(PLACES), rest: new Uint8Array(PLACES), at: -1, still: false };
     eye.calm.set(key, c);
   }
-  const { water, ice, ground, lava, top0 } = L;
+  const { water, ice, ground, lava, top0, water0, ice0, green, green0, soil, soil0, sand, sand0, glass, fire, ash, fresh, bed0 } = L;
+  const { water: easedW, ice: easedI, wet, rest } = c;
   const before = eye.last.get(key);
+  const o = slot * SLOT + ROW + 1;
   let still = true;
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      const n = y * 16 + x;
-      const i = at(slot, x, y);
+  let snowy = 0;
+  for (let y = 0, n = 0; y < 16; y += 1) {
+    for (let i = o + y * ROW, end = i + 16; i < end; i += 1, n += 1) {
       const w = water[i];
+      const f = ice[i];
+      snowy |= f;
       if (first) {
-        c.water[n] = w;
-        c.ice[n] = ice[i];
-        c.wet[n] = before !== undefined ? (before.kind[n] === BIOME.SHELF + 1 ? 1 : 0) : w > SHOWS ? 1 : 0;
+        easedW[n] = w;
+        easedI[n] = f;
+        wet[n] = before !== undefined ? (before.kind[n] === WATER ? 1 : 0) : w > SHOWS ? 1 : 0;
       } else {
-        const d = w - c.water[n];
+        const was = easedW[n];
+        const d = w - was;
         if (d > 1 || d < -1) {
-          c.water[n] += d * (c.water[n] > 200 || w > 400 ? 0.3 : 0.12);
+          easedW[n] = was + d * (was > 200 || w > 400 ? 0.3 : 0.12);
           still = false;
-        } else c.water[n] = w;
-        const e = ice[i] - c.ice[n];
+        } else if (d !== 0) easedW[n] = w;
+        const e = f - easedI[n];
         if (e > 1 || e < -1) {
-          c.ice[n] += e * 0.12;
+          easedI[n] += e * 0.12;
           still = false;
-        } else c.ice[n] = ice[i];
+        } else if (e !== 0) easedI[n] = f;
       }
-      if (c.rest[n] > 0) {
-        c.rest[n] -= 1;
+      if (rest[n] > 0) {
+        rest[n] -= 1;
         still = false;
-      } else if (c.wet[n] === 0 ? c.water[n] > SHOWS : c.water[n] < GOES) {
-        c.wet[n] ^= 1;
-        c.rest[n] = first ? 0 : STAYS;
+      } else if (wet[n] === 0 ? easedW[n] > SHOWS : easedW[n] < GOES) {
+        wet[n] ^= 1;
+        rest[n] = first ? 0 : STAYS;
       }
     }
   }
   // Snow lies in sheets.
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      let s = 0;
-      let m = 0;
-      for (let b = y > 0 ? y - 1 : 0; b <= y + 1 && b < 16; b += 1) for (let a = x > 0 ? x - 1 : 0; a <= x + 1 && a < 16; a += 1) {
-        s += c.ice[b * 16 + a];
-        m += 1;
+  if (snowy === 0) soft.set(easedI);
+  else {
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        let s = 0;
+        let m = 0;
+        for (let b = y > 0 ? y - 1 : 0; b <= y + 1 && b < 16; b += 1) {
+          for (let a = x > 0 ? x - 1 : 0; a <= x + 1 && a < 16; a += 1) {
+            s += easedI[b * 16 + a];
+            m += 1;
+          }
+        }
+        soft[y * 16 + x] = s / m;
       }
-      soft[y * 16 + x] = s / m;
     }
   }
-  const rise = new Int16Array(PLACES);
-  const kind = new Uint8Array(PLACES);
-  let some = false;
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      const n = y * 16 + x;
-      const i = at(slot, x, y);
-      const deep = c.wet[n] !== 0 || L.water0[i] > 0 ? Math.round(c.water[n]) : 0;
-      const r = ground[i] + lava[i] + Math.round(c.ice[n]) + deep - top0[i];
-      rise[n] = r;
-      if (r !== 0) some = true;
-      kinds[n] = kindNow(L, i, c.wet[n] !== 0, soft[n]);
+  let some = 0;
+  let news = before === undefined ? 1 : 0;
+  for (let y = 0, n = 0; y < 16; y += 1) {
+    for (let i = o + y * ROW, end = i + 16; i < end; i += 1, n += 1) {
+      const deep = wet[n] !== 0 || water0[i] > 0 ? Math.round(easedW[n]) : 0;
+      const r = ground[i] + lava[i] + Math.round(easedI[n]) + deep - top0[i];
+      rises[n] = r;
+      some |= r;
+      // (Most places of most tiles: nothing here is another than it was.)
+      const same = (ground[i] ^ bed0[i]) | (green[i] ^ green0[i]) | (soil[i] ^ soil0[i]) | (sand[i] ^ sand0[i]) | (ice[i] ^ ice0[i]) | lava[i] | fire[i] | ash[i] | fresh[i] | glass[i];
+      kinds[n] = same === 0 && (wet[n] === 0 || water0[i] > 0) && (water0[i] === 0 || water[i] * 4 > water0[i]) && soft[n] <= 60 ? 0 : kindNow(L, i, wet[n] !== 0, soft[n]);
     }
   }
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      const n = y * 16 + x;
-      let k = kinds[n];
-      if (x > 0 && x < 15 && y > 0 && y < 15 && k !== BIOME.LAVA + 1) {
-        const [a, b, d, e] = [kinds[n - 1], kinds[n + 1], kinds[n - 16], kinds[n + 16]];
-        if ((a === k ? 1 : 0) + (b === k ? 1 : 0) + (d === k ? 1 : 0) + (e === k ? 1 : 0) < 2) k = a === b || a === d || a === e ? a : b === d || b === e ? b : d === e ? d : k;
-      }
-      kind[n] = k;
-      if (k !== 0) some = true;
+  for (let n = 0; n < PLACES; n += 1) {
+    let k = kinds[n];
+    const x = n & 15;
+    if (x > 0 && x < 15 && n > 15 && n < 240 && k !== HOT) {
+      const a = kinds[n - 1];
+      const b = kinds[n + 1];
+      const d = kinds[n - 16];
+      const e = kinds[n + 16];
+      if ((a === k ? 1 : 0) + (b === k ? 1 : 0) + (d === k ? 1 : 0) + (e === k ? 1 : 0) < 2) k = a === b || a === d || a === e ? a : b === d || b === e ? b : d === e ? d : k;
     }
+    shown[n] = k;
+    some |= k;
+    if (before !== undefined && (before.kind[n] !== k || before.rise[n] !== rises[n])) news = 1;
   }
   c.still = still;
-  if (before === undefined ? !some : before.rise.every((v, n) => v === rise[n]) && before.kind.every((v, n) => v === kind[n])) return null;
-  const look = { key, rise, kind };
+  if (news === 0 || (before === undefined && some === 0)) return null;
+  const look = { key, rise: rises.slice(), kind: shown.slice() };
   eye.last.set(key, look);
   return look;
 }

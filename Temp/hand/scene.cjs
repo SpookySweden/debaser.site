@@ -25,7 +25,7 @@ function open({ kind = 'temperate', nth = 3, plants = [], W = 480, H = 270, whit
   S.settleList = () => { list = [...new Map(list.map((l) => [l.key, l])).values()]; };
   S.draw = () => {
     L.T.cameraBasis(S.cam, basis); px.fill(0);
-    return L.T.terrainDraw(ts, w, px, W, H, { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: S.sun[0], ly: S.sun[1], lz: S.sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, L.systems[system].planets[planet].tone % 1), sun: pick(L.dyes.SUN_HEAT, L.systems[system].heat), airHeight: body.air, palette, clock: S.clock, manmade: false, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: 0, weather: null });
+    return L.T.terrainDraw(ts, w, px, W, H, { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: S.sun[0], ly: S.sun[1], lz: S.sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, L.systems[system].planets[planet].tone % 1), sun: pick(L.dyes.SUN_HEAT, L.systems[system].heat), airHeight: body.air, palette, clock: S.clock, airClock: S.air ?? S.clock, manmade: false, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: 0, weather: null });
   };
   /** The place under a cell of the picture: { key, x, y }, or null for the sky. */
   S.under = (cx, cy) => { L.T.cameraBasis(S.cam, basis); const out = new Float64Array(3); if (!H1.pick.pickGround([...ts.seen.values()][0].tiles, basis, fov, (cx - W / 2) / (H / 2), (cy - H / 2) / (H / 2), ts.frame, S.clock, out)) return null; H1.places.placeAt(...out); const [key, x, y] = H1.places.AT; return { key, x, y, at: [...out] }; };

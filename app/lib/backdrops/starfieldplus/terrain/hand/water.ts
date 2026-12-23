@@ -34,8 +34,10 @@ const PUSH = 16;
 const RUB = 6;
 const STILLS = 12;
 /** Once nowhere has the water run so much as LOUD (two to this, both ways of a place together) for QUIET steps, falls of two no longer push either: the last ripples of
- * whole amounts, which would go to and fro for ever and let no lake sleep, end. */
+ * whole amounts, which would go to and fro for ever and let no lake sleep, end. After three times as long, falls of six: by then nothing but a grain here and
+ * there still circles. */
 const HUSHED = 44;
+const ASLEEP = 108;
 const LOUD_BITS = 10;
 const QUIET = 900;
 /** How hard it must run to carry: `run x run / (deep + 160)` over this is what it can hold. */
@@ -118,6 +120,22 @@ const pushed = (was: number, d: number, w: number, w1: number, stills: number): 
   return ((a ^ g) - g) | 0;
 };
 
+const WAS_X = new Int32Array(SIZE);
+const WAS_Y = new Int32Array(SIZE);
+/** Whether any pipe is another than it was; one that runs in over the rim is its mate's to say. */
+function changed(fx: Int32Array, fy: Int32Array, o: number): boolean {
+  for (let y = 0; y <= 16; y += 1) {
+    for (let x = 0; x <= 16; x += 1) {
+      const k = y * ROW + x;
+      const e = fx[o + k];
+      const s = fy[o + k];
+      if (y > 0 && e !== WAS_X[k] && !(x === 0 && e > 0) && !(x === 16 && e < 0)) return true;
+      if (x > 0 && s !== WAS_Y[k] && !(y === 0 && s > 0) && !(y === 16 && s < 0)) return true;
+    }
+  }
+  return false;
+}
+
 /** Which rows the step in hand goes over, a slot each. */
 const GOES = new Int32Array(SLOTS_);
 
@@ -126,15 +144,23 @@ function pipes(L: Land, slot: number): void {
   const o = slot * SLOT;
   const m = slot * 4;
   const river = (L.river[slot] | L.river[L.mate[m]] | L.river[L.mate[m + 1]] | L.river[L.mate[m + 2]] | L.river[L.mate[m + 3]]) !== 0;
-  const stills = L.t - L.loud > QUIET ? HUSHED : STILLS;
+  const quiet = L.t - L.loud;
+  const stills = quiet > QUIET * 3 ? ASLEEP : quiet > QUIET ? HUSHED : STILLS;
   const wet = gather(L, slot, river);
   const near = wet | (wet << 1) | (wet >> 1);
   // (And those that had some the last time: their pipes have to come to rest.)
   const rows = near | L.rows[slot];
   L.rows[slot] = near;
   GOES[slot] = rows;
-  if ((river ? riverPipes(L, o, stills) : dryPipes(FACE, WATER, L.fx, L.fy, o, rows, stills)) !== 0) L.moved[slot] = L.t;
-  limit(WATER, L.fx, L.fy, o, wet);
+  const { fx, fy } = L;
+  for (let k = 0; k < SIZE; k += 1) {
+    WAS_X[k] = fx[o + k];
+    WAS_Y[k] = fy[o + k];
+  }
+  const any = river ? riverPipes(L, o, stills) : dryPipes(FACE, WATER, fx, fy, o, rows, stills);
+  const cut = limit(WATER, fx, fy, o, wet);
+  // (Where a thin film's pipes are cut to what it has, step after step the same, nothing moves.)
+  if (any !== 0 && (!cut || changed(fx, fy, o))) L.moved[slot] = L.t;
   const { all, rimOut } = L;
   for (let k = 0, q = slot * 64; k < 64; k += 1, q += 1) rimOut[q] = Math.imul(all[o + PIPE[k]], PIPE_WAY[k]);
 }
@@ -181,7 +207,8 @@ function dryPipes(F: Int32Array, W: Int32Array, fx: Int32Array, fy: Int32Array, 
 }
 
 /** No place gives more than three quarters of what it has. */
-function limit(W: Int32Array, fx: Int32Array, fy: Int32Array, o: number, rows: number): void {
+function limit(W: Int32Array, fx: Int32Array, fy: Int32Array, o: number, rows: number): boolean {
+  let cut = false;
   for (let y = 1; y <= 16; y += 1) {
     if (((rows >> y) & 1) === 0) continue;
     const r = y * ROW + 1;
@@ -194,10 +221,14 @@ function limit(W: Int32Array, fx: Int32Array, fy: Int32Array, o: number, rows: n
       const w = W[k];
       const can = (w - (w >> 2)) | 0;
       b = -e | 0;
-      if (out > can) less(fx, fy, i, out, can);
       // (What it gives on is already less where that was cut: the next place's own pipe back is its own to cut.)
+      if (out > can) {
+        less(fx, fy, i, out, can);
+        cut = true;
+      }
     }
   }
+  return cut;
 }
 function less(fx: Int32Array, fy: Int32Array, i: number, out: number, can: number): void {
   let by = 1;

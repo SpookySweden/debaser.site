@@ -15,6 +15,7 @@ const ROW = ROW_;
 const SLOT = SLOT_;
 
 const SOAKS = 64;
+const LEAST_WET = 3;
 
 function warmPair(L: Land, i: number, j: number, act: boolean): boolean {
   const { warm } = L;
@@ -112,6 +113,12 @@ function change(L: Land, s: number): void {
             const m = Math.min(water[i], 8, hold - damp[i]);
             water[i] -= m;
             damp[i] += m;
+            any = true;
+          }
+          // (The very last of it dries: a grain here and there would go round for ever. At a lake's shore that ends with its ripples.)
+          if (water[i] > 0 && water[i] <= LEAST_WET) {
+            L.sky += water[i];
+            water[i] = 0;
             any = true;
           }
         }

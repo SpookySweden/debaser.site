@@ -15,6 +15,8 @@ export const STEPS_A_SECOND = 90;
 /** The longest one go of steps may take (ms), and the most it catches up. */
 const GO_MS = 14;
 const BEHIND = 18;
+/** How often the picture is told, at most (ms). */
+const TELL_MS = 28;
 
 export type HeldHand = { what: Hand; key: number; x: number; y: number; width: number; take: boolean };
 export type ToHand =
@@ -37,12 +39,14 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, no
   let owed = 0;
   let last = 0;
   let told = true;
+  let toldAt = -Infinity;
   let spent = 0;
   let steps = 0;
   const out: Look[] = [];
 
   const tell = (): void => {
-    if (at === null || !told) return;
+    if (at === null || !told || now() - toldAt < TELL_MS) return;
+    toldAt = now();
     looks(at.land, at.eye, out);
     if (out.length === 0) return;
     told = false;
