@@ -212,7 +212,7 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
       else if (/NEAREST SUN/.test(bySun)) counted += 1;
       // 5. Two paces, named.
       if (!K.measuresAt(f).rate) assert.equal(now.pace, '1 S = —');
-      else assert.match(now.pace, f >= C.STILL_FROM ? /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE TIME STOPPED · NO YEARS LEFT TO COUNT$/ : /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = [\d.]+ [A-Z ]+$/, `both paces, each named (${now.pace})`);
+      else assert.match(now.pace, f >= C.STILL_FROM ? /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE TIME STOPPED · NO YEARS LEFT TO COUNT$/ : /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = (?:< )?[\d.]+ [A-Z ]+$/, `both paces, each named (${now.pace})`);
     }
 }
 assert.ok(years > 20 && counted > 0, `and years were said on the way, and suns once lit (${years}, ${counted})`);

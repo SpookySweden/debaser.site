@@ -140,7 +140,7 @@ export function farGalaxies(): Far[] {
 }
 
 /** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
-export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number } = { list: null };
+export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number; /** While the universe is still a hot soup (`cyclical/soup.ts`): lays it on an empty sky, and says whether it did. */ soup?: (sky: Uint32Array, w: number, h: number, camera: Camera) => boolean } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
