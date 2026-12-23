@@ -2436,8 +2436,8 @@ export const omegaEngine: Engine<OmegaState> = {
     return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
   },
   card: cardOmega,
-  // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, or off its rung: said once, none.)
-  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy', (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)),
+  // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, off its rung, or the picture going dark: said once, none.)
+  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy' && !state.dark, (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

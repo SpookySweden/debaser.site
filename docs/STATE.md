@@ -192,7 +192,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
-- BODY EDITOR B6 (built 2026-12-22 on branch `claude/body-editor-b6`; NOT live until merged): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
+- BODY EDITOR B6 (LIVE 2026-12-22, 67042401): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
   from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
   (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Signed out, a browser that
@@ -474,7 +474,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
-  STORMS (2026-12-22, branch `claude/storms-land`, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
+  STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own

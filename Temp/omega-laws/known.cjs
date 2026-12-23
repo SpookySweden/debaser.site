@@ -4,14 +4,9 @@
  * `Temp/check-omega-laws.cjs` fails on a red cell that is not here, and on one here that is mended: the lane that mends it takes its line out (or
  * adds what still stands), in the same push. A new line is for a fault somebody has looked at, with its number in docs/lanes/laws-check/TABLE.md.
  */
-const INSIDE = 'claude/inside-at-the-end';
 const NOBODY = 'nobody yet';
 const CLOCK = 'claude/one-world-clock';
 module.exports = [
-  { cell: '*/unlit/*/before', lane: INSIDE, why: 'shooting stars, flares and far suns in a galaxy with none lit (its part 5)' },
-  { cell: '0.88|0.99|next/taken/*/before', but: ['next/*/end/*'], lane: INSIDE, why: 'you are still at its suns and worlds when every galaxy is gone (its part 1)' },
-  { cell: '*/taken/*/moment', lane: INSIDE, why: 'nobody is inside a galaxy the map says is gone (its part 1)' },
-  { cell: 'stay/taken/*/end', lane: INSIDE, why: 'out before the end, and the end seen whole (its part 1)' },
   { cell: 'replay/web/back/marked', lane: CLOCK, why: 'the F bar is to be marked as belonging to the moment shown' },
   { cell: '*/young|burning|fading|taken/air|ground/steady', lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
   { cell: '0.3|0.45|0.72/young|burning|fading/world/still', but: ['0.45/young/*/*', '0.72/burning/*/*'], lane: 'claude/terrain-readable and claude/storms-land', why: "what still moves on a world when paused, since STORMS landed (the clouds' own drift was most of it; what this is has not been looked into)" },
