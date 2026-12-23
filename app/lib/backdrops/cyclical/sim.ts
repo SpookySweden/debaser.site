@@ -32,7 +32,7 @@ import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
-import { burstInk, drawPairs, inMeeting, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
+import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -2039,7 +2039,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]) * lens, 0, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
       continue;
     }
-    const light = placed.light[n];
+    const light = placed.light[n] * (lens === 1 ? 1 : besideRide(state, i));
     const ink = MEET.on ? burstInk(state, i, inkOf(state, i, heat, 0, dwarfs)) : inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
@@ -2047,7 +2047,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       pixels[Math.floor(y) * w + Math.floor(x)] = colour;
       continue;
     }
-    const r = smudgeRadius(zoom, traits[i]) * lens;
+    const r = smudgeRadius(zoom, traits[i]) * (lens === 1 ? 1 : lensFor(state, i));
     if (i === state.standIn?.dot) crowd.stood = crowd.n;
     if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom, i, light);
     else smudgeAt(pixels, w, h, x, y, r, colour);
@@ -2227,7 +2227,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       const traits = traitsOf(cycle);
       placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k));
       if (MEET.on) pairsInto(farPlaced, state, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k), COMPANIONS.margin, COMPANIONS.from);
-      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensOf(state), brightest, state.ground);
+      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensFor(state, i), brightest, state.ground);
     }
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
@@ -3281,7 +3281,7 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
     const traits = traitsOf(state.cycle);
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
     if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
-    return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensOf(state) : undefined);
+    return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensFor(state, dot) : undefined);
   }
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, x, y);
@@ -3380,7 +3380,7 @@ export const webColours = (state: CyclicalState, palette: Palette, ground: numbe
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
   const z = Math.min(zoom, ZOOM.most);
   const trait = traitsOf(state.cycle)[i];
-  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1) * lensOf(state);
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1) * lensFor(state, i);
   // Only a spiral is long and flat; a giant and a dwarf are round.
   const long = (trait & 3) === 1 ? longOf(z) : 1;
   return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };

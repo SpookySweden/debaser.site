@@ -33,8 +33,10 @@ const PLANTS = {
   own: [MAP, 'const part = (1 - now.still) * ease(', 'const part = 0 * ease(', '7'],
   crowd: [MAP, '  most: 2,\n  least', '  most: 5,\n  least', '8'],
   deaf: [MAP, '  ride.on = meet;\n', '  ride.on = null;\n', '8'],
-  far: [MAP, '  share: 0.5,\n', '  share: 0.12,\n', '8'],
+  far: [MAP, '  share: 0.5,\n  across: 0.46,\n', '  share: 0.12,\n  across: 0.1,\n', '8'],
   short: [MAP, 'const now = (ride.lens * root.cam.z) / goal;', 'const now = ride.lens;', '8'],
+  balls: [MAP, 'others: { lens: 0.12, light: 0.45 }', 'others: { lens: 3, light: 1 }', '8'],
+  thin: [MAP, 'near: Math.min(1,', 'near: 0 * Math.min(1,', '8'],
   jolt: [MAP, '  steps: 170,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
@@ -414,15 +416,36 @@ function claims(which) {
       M.rideArm(me.c, meet);
       M.rideTake(me.c, true, me.env);
       me.go(200, false);
-      const tall = (f) => {
+      // The bright bodies' height and width now, in shares of the screen's height; and nothing else on it is larger or as bright as the two.
+      const big = (f) => {
         me.at(when(meet, f));
-        me.go(160, false);
-        const ends = ['host', 'visitor'].map((who) => ({ ...S.dotAt(me.c, meet[who], me.env), half: S.webOvalOf(me.c, meet[who], S.dotZoom(me.c, meet[who])).half }));
-        return Math.max(...ends.map((p) => p.y + p.half), ...ends.map((p) => p.x + p.half) .map((x) => x - W / 2 + H / 2)) - Math.min(...ends.map((p) => p.y - p.half), ...ends.map((p) => p.x - p.half).map((x) => x - W / 2 + H / 2));
+        me.go(260, false);
+        const bodies = (f > 0.8 ? ['host'] : ['host', 'visitor']).map((who) => {
+          const o = S.webOvalOf(me.c, meet[who], S.dotZoom(me.c, meet[who]));
+          const [c, n] = [Math.cos(o.lean), Math.sin(o.lean)];
+          const k = o.half * (f > 0.8 ? 0.8 : 0.72);
+          return { ...S.dotAt(me.c, meet[who], me.env), x2: f > 0.8 ? k : k * Math.hypot(c, o.flat * n), y2: f > 0.8 ? k * 0.8 : k * Math.hypot(n, o.flat * c), half: o.half };
+        });
+        for (let i = 0; i < me.c.cycle.matter.n; i += 211) {
+          if (me.c.rails.matterIn[i] === 1 || i === meet.host || i === meet.visitor) continue;
+          const zoom = S.dotZoom(me.c, i);
+          if (zoom < 60) assert.ok(S.webOvalOf(me.c, i, Math.min(30, zoom)).half <= bodies[0].half, '8 no other galaxy is larger than the pair ridden');
+          assert.ok(M.besideRide(me.c, i) < 0.75, '8 the others are dimmer while it lasts');
+        }
+        const span = (q, r) => Math.max(...bodies.map((b) => b[q] + b[r])) - Math.min(...bodies.map((b) => b[q] - b[r]));
+        return Math.max(span('y', 'y2') / H, (span('x', 'x2') / W) * (0.5 / 0.46));
       };
-      const [close, wide] = [tall(0.255), tall(0.4)];
-      assert.ok(close > 0.4 * H && close < 0.75 * H, `8 riding, the two fill about half the picture's height at their closest (${(close / H).toFixed(2)})`);
-      assert.ok(wide > close, '8 and more as they go apart');
+      const fills = [0.255, 0.4, 0.62, 0.95].map(big);
+      assert.ok(Math.min(...fills) > 0.38 && Math.max(...fills) < 0.75, `8 riding, what is there now fills about half the picture (${fills.map((x) => x.toFixed(2)).join(', ')})`);
+      const bright = () => me.draw().reduce((n, c) => n + (c !== 0 && c !== palette.nigrosine ? 1 : 0), 0);
+      me.at(when(meet, 0.34));
+      me.go(200);
+      const full = bright();
+      const was5 = D.LOOK.near.most;
+      D.LOOK.near.most = 0;
+      const bare = bright();
+      D.LOOK.near.most = was5;
+      assert.ok(full - bare > 60, `8 seen near, the tails have more grains (${full} cells lit, ${bare} without)`);
       const lens = M.lensOf(me.c);
       me.act('wheel-in');
       me.act('wheel-in');

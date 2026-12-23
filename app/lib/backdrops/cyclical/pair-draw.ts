@@ -37,6 +37,11 @@ export const LOOK = {
   more: 3,
   few: 0.6,
   thrown: [1.15, 1.7] as readonly number[],
+  /**
+   * Seen near (a ride: `PairNow.near`), a grain thrown out of its galaxy is a little cloud of them: up to so many beside it, within `spread` of the host's
+   * radius, each at `dust` of its light; and a faint one is lifted further (`strong`). The tails and the bridge are the same, with more suns in them.
+   */
+  near: { most: 5, spread: 0.14, dust: 0.85, strong: 0.36 },
   /** Two grains in one cell: how much nearer (in the host's radius) one must be to have the most of its colour. */
   front: 0.12,
 };
@@ -58,6 +63,8 @@ export type PairNow = {
   fresh: number;
   floor: number;
   strong?: boolean;
+  /** How near it is seen, 0 (the map) to 1 (a ride): more grains in what is thrown out. */
+  near?: number;
 };
 export type Drawn = { grains: number; reads: number; lit: number };
 
@@ -143,6 +150,9 @@ let WORTH = new Float32Array(0);
 let DEEP = new Float32Array(0);
 let NEW = new Float32Array(0);
 let SHIFT = new Int8Array(0);
+let WHOSE = new Uint8Array(0);
+/** A cloud's places round its grain: evenly dealt, thickest in the middle. */
+const BESIDE = Float32Array.from({ length: 128 }, (_, q) => { const r = ((q >> 1) * 0.618034) % 1; const a = (q >> 1) * 2.399963; return r * (q % 2 === 0 ? Math.cos(a) : Math.sin(a)); });
 
 /** Draw the pair at a moment on `pixels` (`w` by `h`). */
 export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, now: PairNow): Drawn {
@@ -161,22 +171,32 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
   if (grain > 0 && gone < 1) {
     const own = shownNow(pair, now.cells);
     const n = workedNow(pair, now.cells);
-    const near = Math.floor(Math.max(0, f) * MAKE.keys);
-    const part = Math.max(0, f) * MAKE.keys - near;
-    const k0 = keyed(pair, near, n, Infinity, near);
-    const k1 = keyed(pair, near + 1, n, Infinity, near);
+    const key = Math.floor(Math.max(0, f) * MAKE.keys);
+    const part = Math.max(0, f) * MAKE.keys - key;
+    const k0 = keyed(pair, key, n, Infinity, key);
+    const k1 = keyed(pair, key + 1, n, Infinity, key);
     reads = k0.spent + k1.spent;
-    const room = n[0] + n[1];
+    const near = Math.max(0, Math.min(1, now.near ?? 0));
+    const beside = Math.round(LOOK.near.most * near);
+    const power = LOOK.strong + (LOOK.near.strong - LOOK.strong) * near;
+    const room = (n[0] + n[1]) * (1 + beside);
     if (SUM.length < w * h * 5) SUM = new Float32Array(w * h * 5);
     if (CELL.length < room) {
       const size = Math.max(room, MAKE.grains * 2);
-      [CELL, TOUCHED, WORTH, DEEP, NEW, SHIFT] = [new Int32Array(size), new Int32Array(size), new Float32Array(size), new Float32Array(size), new Float32Array(size), new Int8Array(size)];
+      CELL = new Int32Array(size);
+      TOUCHED = new Int32Array(size);
+      WORTH = new Float32Array(size);
+      DEEP = new Float32Array(size);
+      NEW = new Float32Array(size);
+      SHIFT = new Int8Array(size);
+      WHOSE = new Uint8Array(size);
     }
     const hostCells = now.cells[host];
     const way = apartAt(pair, f);
     const [ex, ey, ez] = [way[0] * hostCells, way[1] * hostCells, way[2] * hostCells];
     const push = burstAt(pair, f);
     let touched = 0;
+    let held = 0;
     for (const d of [0, 1] as const) {
       const g = order[d];
       const s = pair.sides[d];
@@ -191,11 +211,8 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
       const p = k0.slot.at[d];
       const q = k1.slot.at[d];
       const { seeds } = s;
-      const first = d === 0 ? 0 : n[0];
       const young = now.young[g] * 255;
       for (let i = 0; i < n[d]; i += 1) {
-        const j = first + i;
-        CELL[j] = -1;
         const lot = seeds.luck[i] / 255;
         const tail = isTail(pair, d, i);
         if (lot >= grain || (tail ? lot < gone || f >= MAKE.home : lot < back || f >= 1)) continue;
@@ -226,33 +243,49 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
           const both = ease(1.6 - Math.sqrt(mine / r2)) * ease(1.6 - Math.sqrt(theirs / r2));
           lights = ease((push * Math.max(close, both) - ((seeds.luck[i] * 157 + 83) & 255) / 255) / 0.15);
         }
-        if (now.strong === true) light = Math.pow(light, LOOK.strong);
-        const cell = cy * w + cx;
-        const o = cell * 5;
-        const worth = LOOK.worth[seeds.tone[i]] * light + LOOK.burst * lights;
+        if (now.strong === true) light = Math.pow(light, power);
         const deep = d === 0 ? sz : sz - oz;
-        if (SUM[o] === 0) {
-          TOUCHED[touched] = cell;
-          touched += 1;
-          SUM[o + 4] = deep;
-        } else if (deep < SUM[o + 4]) SUM[o + 4] = deep;
-        SUM[o] += worth;
-        CELL[j] = cell;
-        WORTH[j] = worth;
-        DEEP[j] = deep;
-        NEW[j] = lights;
-        SHIFT[j] = seeds.shift[i] < 0 && ((seeds.luck[i] * 91 + 17) & 255) >= young ? 0 : seeds.shift[i];
+        const shift = seeds.shift[i] < 0 && ((seeds.luck[i] * 91 + 17) & 255) >= young ? 0 : seeds.shift[i];
+        // (Thrown out of its own galaxy and seen near, it has others about it.)
+        const thrown = beside === 0 ? 0 : ease((Math.sqrt(mine) / cells - 1) / 0.5);
+        const many = thrown > 0 ? beside : 0;
+        for (let q = 0; q <= many; q += 1) {
+          let cell = cy * w + cx;
+          let shine = light;
+          if (q > 0) {
+            const lay = ((i * 7 + q * 29 + d * 13) & 63) * 2;
+            const px = Math.floor(at.x + sx + missX * lean + BESIDE[lay] * LOOK.near.spread * hostCells);
+            const py = Math.floor(at.y + sy + missY * lean + BESIDE[lay + 1] * LOOK.near.spread * hostCells);
+            if (px < 0 || px >= w || py < 0 || py >= h) continue;
+            cell = py * w + px;
+            shine = light * LOOK.near.dust * thrown;
+          }
+          const o = cell * 5;
+          const worth = LOOK.worth[seeds.tone[i]] * shine + LOOK.burst * lights;
+          if (SUM[o] === 0) {
+            TOUCHED[touched] = cell;
+            touched += 1;
+            SUM[o + 4] = deep;
+          } else if (deep < SUM[o + 4]) SUM[o + 4] = deep;
+          SUM[o] += worth;
+          CELL[held] = cell;
+          WORTH[held] = worth;
+          DEEP[held] = deep;
+          NEW[held] = lights;
+          SHIFT[held] = shift;
+          WHOSE[held] = d;
+          held += 1;
+        }
       }
     }
     // Each cell's tone is its light in all; its colour its grains', the nearest the most.
     const soft = LOOK.front * hostCells;
-    for (let j = 0; j < room; j += 1) {
+    for (let j = 0; j < held; j += 1) {
       const cell = CELL[j];
-      if (cell < 0) continue;
       const o = cell * 5;
       const sum = SUM[o];
       const tone = sum >= LOOK.tones[1] ? 3 : sum >= LOOK.tones[0] ? 2 : 1;
-      let ink = now.inks[j < n[0] ? host : order[1]][(SHIFT[j] + 1) * 3 + tone - 1];
+      let ink = now.inks[order[WHOSE[j]]][(SHIFT[j] + 1) * 3 + tone - 1];
       if (NEW[j] > 0) ink = mix(ink, now.fresh, NEW[j] * LOOK.blue);
       const weight = WORTH[j] / (1 + Math.max(0, DEEP[j] - SUM[o + 4]) / soft);
       SUM[o + 1] += weight * (ink & 255);
@@ -260,7 +293,7 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
       SUM[o + 3] += weight * ((ink >>> 16) & 255);
       WORTH[j] = weight;
     }
-    weigh(room);
+    weigh(held);
     for (let k = 0; k < touched; k += 1) {
       const cell = TOUCHED[k];
       const o = cell * 5;
@@ -276,9 +309,9 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
 }
 
 /** The weights of each cell's colours summed, in the place of the nearest depth (which has done its work). */
-function weigh(room: number): void {
-  for (let j = 0; j < room; j += 1) if (CELL[j] >= 0) SUM[CELL[j] * 5 + 4] = 0;
-  for (let j = 0; j < room; j += 1) if (CELL[j] >= 0) SUM[CELL[j] * 5 + 4] += WORTH[j];
+function weigh(held: number): void {
+  for (let j = 0; j < held; j += 1) SUM[CELL[j] * 5 + 4] = 0;
+  for (let j = 0; j < held; j += 1) SUM[CELL[j] * 5 + 4] += WORTH[j];
 }
 
 /** The one galaxy that is left, for the rest of the hour: `cells` the oval the host would have, `inks` its twelve. */

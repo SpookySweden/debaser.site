@@ -15,7 +15,7 @@ import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type Hol
 import { gliding, speedNow } from './sandbox';
 import {
   coreAt, crowdAdd, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, type Cam, type Crowd, type CyclicalState,
+  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
 
@@ -71,13 +71,20 @@ export const RIDE = {
    */
   at: 30,
   most: 40,
-  /** The two fill this share of the screen's height at their closest; `wider` how much the view opens as they go apart (per host radius); never past `edge` of the screen. */
+  /**
+   * What is there NOW fills this share of the screen's height, or `across` of its width: the bright bodies (`body` of each one's oval; of the one that is left, `left`),
+   * not every loose grain. In all the change is even: the two are weighed softly (`soft`), and allowed `apart` more as they swing far apart, so that no turn of theirs is a corner in the ride. `big` the most a host's half is of the height.
+   */
   share: 0.5,
-  wider: 0.45,
-  edge: 0.46,
+  across: 0.46,
+  apart: 0.35,
+  body: 0.72,
+  left: 0.8,
+  soft: 6,
+  big: 0.36,
   /** Steps (sixtieths of a second) of the flight there; the share of its way the lens goes a step after it, and as a ride ends. */
   steps: 170,
-  follow: 0.04,
+  follow: 0.025,
   back: 0.07,
   /** The wheel's own part: a roll, and between what. */
   roll: 1.12,
@@ -86,6 +93,8 @@ export const RIDE = {
   say: 6000,
   /** How much brighter the far lights behind are, the lens fully on (deepfield.ts: `lit`). */
   sky: 1,
+  /** The other galaxies, the lens on: how much of it they have, and how much of their light: nothing beside the two is larger or plainer than they are. */
+  others: { lens: 0.12, light: 0.45 },
   words: 'ESC OR DRAG TO LEAVE',
 };
 
@@ -521,7 +530,7 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const hearts = meet.now.f >= meet.plan.swing.moments.meet ? [0] : [0, 1];
   for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), 1, false);
   const both: [number, number] = [cells[0], cells[1]];
-  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true });
+  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, near: Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
   aheadOf(pair, meet.now.f, both, readsFor(both[0]));
   for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], 1);
 }
@@ -575,6 +584,17 @@ export const lensOf = (state: CyclicalState): number => (MEET.on ? (RIDES.get(st
 
 /** The light of the far galaxies behind a ride: a sky, where the lens would leave it all but black. */
 export const skyBehind = (state: CyclicalState): number => 1 + RIDE.sky * Math.min(1, Math.max(0, lensOf(state) - 1));
+
+/** How much of the lens galaxy `i` is drawn by: a pair all of it, the others hardly any. */
+export function lensFor(state: CyclicalState, i: number): number {
+  const lens = lensOf(state);
+  return lens === 1 || inMeeting(state, i) ? lens : 1 + (lens - 1) * RIDE.others.lens;
+}
+/** What is left of another galaxy's light beside a ride. */
+export function besideRide(state: CyclicalState, i: number): number {
+  const lens = lensOf(state);
+  return lens <= 1 || inMeeting(state, i) ? 1 : 1 - (1 - RIDE.others.light) * Math.min(1, (lens - 1) / 0.8);
+}
 
 /** The meeting the view is riding, or null. */
 export const riding = (state: CyclicalState): Meet | null => RIDES.get(state.root)?.on ?? null;
@@ -644,14 +664,14 @@ export function rideRoll(state: CyclicalState, inward: boolean): boolean {
   return true;
 }
 
-/** Each step of a ride: one slow flight to the two, then the view over them, as near as shows both. It ends as the last of the tails is home. */
+/** Each step of a ride: one slow flight to the two, then the view over them, as near as shows both. It ends as the last of the tails is home, or before its hole begins to pull the new galaxy in. */
 export function rideStep(state: CyclicalState, env: EngineEnv): void {
   const ride = RIDES.get(state.root);
   if (ride === undefined) return;
   const { root } = state;
   const meet = ride.on;
   const meets = meet === null ? null : pairsAt(state);
-  if (meet === null || meets === null || ride.cycle !== state.cycle || !meets.flags[meet.host] || meet.now.f >= MAKE.home || state.rails.matterIn[meet.host] === 1 || panesShown(state) !== 1) {
+  if (meet === null || meets === null || ride.cycle !== state.cycle || !meets.flags[meet.host] || meet.now.f >= MAKE.home || state.cycle.swallow[meet.host] - state.rails.t < FALL * 1.5 || state.rails.matterIn[meet.host] === 1 || panesShown(state) !== 1) {
     ride.on = null;
     ride.lens = env.still === true || Math.abs(ride.lens - 1) < 0.004 ? 1 : Math.exp(Math.log(ride.lens) * (1 - RIDE.back));
     return;
@@ -668,12 +688,23 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
   const half = halfOf(traits[meet.host], goal);
   const view: LiftView = { w: env.w, h: env.h, x: h.x, y: h.y, height: heightOf(goal, lift), seen: goal, k: spreadOf(state) };
   const [a, b] = ([0, 1] as const).map((who) => { const at = seatOf(state, meet, who, view, goal); return { x: (at.x - env.w / 2) / (half * ride.lens), y: (at.y - env.h / 2) / (half * ride.lens) }; });
-  // They go round the host's rail: the view stands over that, and between the two while the visitor is still coming.
-  const mid = { x: ((a.x + b.x) / 2) * meet.now.still, y: ((a.y + b.y) / 2) * meet.now.still };
+  // The view stands between the two.
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const wide = halfOf(traits[meet.visitor], goal) / half;
-  const [ex, ey] = (['x', 'y'] as const).map((q) => Math.max(Math.abs(a[q] - mid[q]) + 1, Math.abs(b[q] - mid[q]) + wide));
-  const apart = Math.hypot(b.x - a.x, b.y - a.y);
-  const long = Math.min((env.h * RIDE.share) / (3.2 + RIDE.wider * Math.max(0, apart - 1.2)), (env.h * RIDE.edge) / ey, (env.w * RIDE.edge) / ex);
+  // Each one's bright body on the screen, up and across: its oval as it leans; as they become one, the galaxy that is left.
+  const body = (i: number, size: number): Place => {
+    const { flat, lean } = webOvalOf(state, i, goal);
+    return { x: size * Math.hypot(Math.cos(lean), flat * Math.sin(lean)), y: size * Math.hypot(Math.sin(lean), flat * Math.cos(lean)) };
+  };
+  const one = ease((meet.now.f - meet.plan.swing.moments.pass2) / (meet.plan.swing.moments.meet - meet.plan.swing.moments.pass2));
+  const [ha, hb] = [body(meet.host, RIDE.body), body(meet.visitor, RIDE.body * wide)];
+  const span = (q: 'x' | 'y'): number => {
+    const both = Math.max(a[q] + ha[q], b[q] + hb[q]) - Math.min(a[q] - ha[q], b[q] - hb[q]);
+    return both + (RIDE.left * 2 * (q === 'x' ? 1 : 0.8) - both) * one;
+  };
+  const room = 1 + RIDE.apart * ease((Math.hypot(b.x - a.x, b.y - a.y) - 2) / 4);
+  const [up, along] = [(env.h * RIDE.share * room) / span('y'), (env.w * RIDE.across * room) / span('x')];
+  const long = Math.min(env.h * RIDE.big, Math.pow(Math.pow(up, -RIDE.soft) + Math.pow(along, -RIDE.soft), -1 / RIDE.soft));
   const lens = (long / half) * ride.own;
   ride.step = env.still === true ? RIDE.steps : ride.step + 1;
   const u = env.still === true ? 1 : ease(ride.step / RIDE.steps);

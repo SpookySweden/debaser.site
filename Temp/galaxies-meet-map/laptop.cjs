@@ -21,7 +21,7 @@ const PLACES = {
   'three-near': [387, 0.49, 7, 17],
   'three-far': [387, 0.49, 7, 5],
   // Ridden, as near as the ride goes, as the two fall together; `main` looks at the same place from its own nearest.
-  ride: [412, 0.55, 20, 30],
+  ride: [414, 0.445, 5, 30],
   making: [412, 0.4353, 8, 38],
 };
 const [sw, sh] = opt('--screen', '1920x1080').split('x').map(Number);
