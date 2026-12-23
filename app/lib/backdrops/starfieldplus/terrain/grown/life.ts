@@ -9,7 +9,7 @@ import { snoise } from '../noise';
 import type { World } from '../planet';
 
 /** The one switch. A world keeps what it was made with (`World.grown`), so a helper thread's copy settles as the page's does. OFF: Luke sees a film first. */
-export const GROWN = { on: false as boolean };
+export const GROWN: { on: boolean; thirst: { on: boolean } } = { on: false, thirst: { on: false } }; // (`thirst`: thirst.ts, whose switch it is.)
 
 /** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `fp`: how fine it is looked at. */
 export type Water = { stream: number; lake: number; sea: number; up: number; fp: number };
@@ -85,25 +85,46 @@ export function groundOf(rain: number, slope: number, water: Water): { wet: numb
   return { wet: Math.min(1.6, Math.max(banks, kept)), soil };
 }
 
+/** THIRST's pattern (thirst.ts `bandsAt`): 1 in the middle of a band, -1 midway between two, 0 for none. */
+export type Bands = (w: World, x: number, y: number, z: number, fp: number) => number;
+/** How much better one of grass and bare ground may live than the other for the pattern still to be there: its width on the ground follows the rain. */
+const BELT = 0.35;
+
 /**
  * Who lives at a place of a world: `heat` degrees and `rain` 0 to 1 as `climateAt` has them, `slope` as `biomeAt` is handed it. Judged alone, but for
- * its water: what neighbours do to each other is a later card's. The answer is a kind of ground `biome.ts` has today, by name.
+ * its water, and for the pattern plants make where rain falls short (`bands`: thirst.ts, on a world made with it on). The answer is a kind of ground
+ * `biome.ts` has today, by name.
  */
-export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' {
+export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' {
   const at = water ?? UNKNOWN;
   const s = (slope * SLOPE) / (w.eight ? 3 : 1);
   const { wet, soil } = groundOf(rain * RAIN, s, at);
   let top = BARE;
   let who = 0;
+  let crust = 0;
+  let grass = 0;
   for (let k = 0; k < KINDS.length; k += 1) {
     const K = KINDS[k];
     const plain = need(heat, K.heat) * need(wet, K.wet) * need(soil, K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, s)) * (0.55 + 0.45 * K.height);
+    if (k === 0) crust = plain;
+    else if (k === 2) grass = plain;
     // (The ragged edge is asked for only where it can still decide.)
     if (plain * (1 + RAG_MOST) <= top) continue;
     const v = plain * (1 + ragged(w, k, x, y, z, at.fp));
     if (v > top) {
       top = v;
       who = k;
+    }
+  }
+  // THIRST: where grass and bare ground live nearly as well as each other the pattern says which, and by how much the one is better moves its line. (Water near by: none.)
+  if (bands !== null && (who === 0 || who === 2)) {
+    const bare = crust > BARE ? crust : BARE;
+    if (Math.abs(grass - bare) < (BELT + RAG_MOST) * (grass + bare)) {
+      const g = grass * (1 + ragged(w, 2, x, y, z, at.fp));
+      const b = Math.max(BARE, crust * (1 + ragged(w, 0, x, y, z, at.fp)));
+      const better = (g - b) / (g + b);
+      const dry = 1 - smooth(0, 0.1, Math.max(at.stream, at.lake));
+      if (dry > 0 && Math.abs(better) < BELT) who = better + BELT * dry * bands(w, x, y, z, at.fp) > 0 ? 2 : 0;
     }
   }
   const hot = heat >= HOT;

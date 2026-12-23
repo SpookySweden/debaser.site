@@ -1,0 +1,148 @@
+/**
+ * THIRST (Luke, 2026-12-23: "i want a way of terrain gen that accounts for natural structures and biology and ecosytems"): where rain falls short, plants
+ * help each other close by and rob each other farther off, so between grass and bare ground there is no blurred edge but a pattern of one wavelength: green
+ * with gaps, bands lying across the slope like the lines of a map, lone spots, nothing (tiger bush: Niger, Somalia). Drawn hundreds of times larger than life.
+ *
+ * Near its beginning such a pattern is a sum of waves. So at places fixed to the ground stand short trains of waves, all of one length, each running uphill
+ * (Lagae's sparse Gabor noise, 2009; made even by its own strength: Tricard's phasor noise, 2019; `Temp/living-ground/stripes.cjs` on
+ * claude/laughing-tesla-a81b0e). A place adds up those near it, and `life.ts` `lives` moves the line over which it is green by how much better grass or
+ * bare ground lives there. One place asked alone: no rounds, no margin, no joint. The places stand in a grid of space, not of a face: a cube's edge is nowhere.
+ * Only + - * /, floor and sqrt, and the ground's own slope, in what decides land; no draw from a world's own dice.
+ */
+import { BRUSH_ROCK, RAW } from '../finish';
+import { hash32 } from '../noise';
+import { OUT, RELIEF, sample, type World } from '../planet';
+import { GROWN, smooth } from './life';
+
+/** The switch. It works only where `GROWN.on` is on too, and a world keeps what it was made with (`World.thirst`). OFF: Luke sees a film first. */
+GROWN.thirst = { on: false };
+
+/** From one band to the next (radians). */
+export const LONG = 0.0065;
+/** How far a train of waves reaches, and how far apart they stand (about twenty in reach of a place). */
+const REACH = LONG * 1.66;
+const APART = LONG * 0.66;
+/** How steep the ground must be, broadly, for bands (radii a radian): none under the first, whole from the second. Water runs off no flatter ground in sheets, and there the edge stays as it is without this. */
+const STEEP_NONE = 0.0012;
+const STEEP_FULL = 0.0028;
+/** The fineness the broad slope is read at: `biome.ts` BIOME_FOOTPRINT (not read from there: this file loads before it). */
+const BROAD = 0.004;
+/** A band is half a wave wide, and drawn from three samples on: tiles this deep have that everywhere, those above it nowhere. */
+const SAMPLE = LONG / 6;
+
+/** The trains of waves: where each stands (x y z), its waves a radian uphill (x y z), its phase (turns), how steep it is there (0 to 1). */
+type Trains = Float64Array;
+const EACH = 8;
+const MANY = Math.ceil(2 / APART) + 4;
+const MOST = 6000;
+const ONES = new Map<number, Trains | null>();
+const ROUNDS = new Map<number, Trains>();
+let of: World | null = null;
+
+/** The one train of a cell of space, if the sphere passes by it: a point of the cell, taken if it lies in a shell as thick as a cell, brought down to the ground (so they are as many everywhere). */
+function trainOf(w: World, key: number): Trains | null {
+  const had = ONES.get(key);
+  if (had !== undefined) return had;
+  const i = key % MANY;
+  const j = Math.floor(key / MANY) % MANY;
+  const k = Math.floor(key / (MANY * MANY));
+  const part = (n: number): number => hash32(w.seed, key, n) / 4294967296;
+  const x = (i + part(1)) * APART - 1 - 2 * APART;
+  const y = (j + part(2)) * APART - 1 - 2 * APART;
+  const z = (k + part(3)) * APART - 1 - 2 * APART;
+  const l = Math.sqrt(x * x + y * y + z * z);
+  let t: Trains | null = null;
+  if (l > 1 - APART / 2 && l <= 1 + APART / 2) {
+    t = new Float64Array(EACH);
+    t[0] = x / l;
+    t[1] = y / l;
+    t[2] = z / l;
+    sample(w, t[0], t[1], t[2], BROAD, true);
+    const s = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]);
+    t[7] = smooth(STEEP_NONE, STEEP_FULL, s * RELIEF);
+    if (s > 0) for (let n = 0; n < 3; n += 1) t[3 + n] = OUT[1 + n] / s / LONG;
+    t[6] = part(4);
+  }
+  ONES.set(key, t);
+  return t;
+}
+
+const KEEP = new Float64Array(OUT.length + 4);
+/** Every train that may reach into a cell of space, one after another. (The ground is read for them in the middle of another place's own reading: what that left behind is put back.) */
+function trainsBy(w: World, i: number, j: number, k: number): Trains {
+  const key = (k * MANY + j) * MANY + i;
+  const had = ROUNDS.get(key);
+  if (had !== undefined) return had;
+  if (ONES.size > 8 * MOST) ONES.clear();
+  if (ROUNDS.size > MOST) ROUNDS.clear();
+  KEEP.set(OUT);
+  KEEP.set(RAW, OUT.length);
+  KEEP[OUT.length + 3] = BRUSH_ROCK[0];
+  const found: number[] = [];
+  const far = Math.ceil(REACH / APART);
+  for (let c = -far; c <= far; c += 1) for (let b = -far; b <= far; b += 1) for (let a = -far; a <= far; a += 1) {
+    // (Only cells the shell can pass through.)
+    const x = (i + a + 0.5) * APART - 1 - 2 * APART;
+    const y = (j + b + 0.5) * APART - 1 - 2 * APART;
+    const z = (k + c + 0.5) * APART - 1 - 2 * APART;
+    const l = Math.sqrt(x * x + y * y + z * z);
+    if (l < 1 - 1.4 * APART || l > 1 + 1.4 * APART) continue;
+    const t = trainOf(w, ((k + c) * MANY + j + b) * MANY + i + a);
+    if (t !== null) for (let n = 0; n < EACH; n += 1) found.push(t[n]);
+  }
+  const all = Float64Array.from(found);
+  OUT.set(KEEP.subarray(0, OUT.length));
+  RAW.set(KEEP.subarray(OUT.length, OUT.length + 3));
+  BRUSH_ROCK[0] = KEEP[OUT.length + 3];
+  ROUNDS.set(key, all);
+  return all;
+}
+
+/** A wave by how many turns it is along: 1 at none, -1 at a half (a curve in place of the cosine, within 2 of 100 of it). */
+const wave = (turns: number): number => {
+  const t = 4 * Math.abs(turns - Math.floor(turns) - 0.5) - 1;
+  return t * (1.5 - 0.5 * t * t);
+};
+
+/** Whether the pattern can be seen at all from as far as this (`fp`: how fine a place is looked at). By the tile's depth, not the place on it: it comes in a tile at a time, once. */
+const seen = (x: number, y: number, z: number, fp: number): boolean => fp <= SAMPLE * Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+
+/** The pattern at a place: 1 in the middle of a band, -1 midway between two, 0 where there is none (too flat, a crest, seen from too far). */
+export function bandsAt(w: World, x: number, y: number, z: number, fp: number): number {
+  if (!seen(x, y, z, fp)) return 0;
+  if (of !== w) {
+    ONES.clear();
+    ROUNDS.clear();
+    of = w;
+  }
+  const near = trainsBy(w, Math.floor((x + 1) / APART) + 2, Math.floor((y + 1) / APART) + 2, Math.floor((z + 1) / APART) + 2);
+  let re = 0;
+  let im = 0;
+  let strong = 0;
+  let all = 0;
+  let ux = 0;
+  let uy = 0;
+  let uz = 0;
+  for (let n = 0; n < near.length; n += EACH) {
+    const dx = x - near[n];
+    const dy = y - near[n + 1];
+    const dz = z - near[n + 2];
+    const d = 1 - (dx * dx + dy * dy + dz * dz) / (REACH * REACH);
+    if (d <= 0) continue;
+    const much = d * d * d;
+    all += much;
+    const m = much * near[n + 7];
+    if (m <= 0) continue;
+    const turns = dx * near[n + 3] + dy * near[n + 4] + dz * near[n + 5] + near[n + 6];
+    re += m * wave(turns);
+    im += m * wave(turns - 0.25);
+    strong += m * m;
+    ux += m * near[n + 3];
+    uy += m * near[n + 4];
+    uz += m * near[n + 5];
+  }
+  if (strong <= 0) return 0;
+  // How steep it is round here, and all one way: over a crest or a hollow the ways cancel, and no band is drawn.
+  const one = smooth(0.35, 0.8, (Math.sqrt(ux * ux + uy * uy + uz * uz) * LONG) / all);
+  return (one * re) / Math.sqrt(re * re + im * im + 0.25 * strong);
+}

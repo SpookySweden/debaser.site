@@ -90,6 +90,8 @@ export type World = {
   read: boolean;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
+  /** And with THIRST's (grown/thirst.ts GROWN.thirst): bands and spots of green where rain falls short. */
+  thirst: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -272,6 +274,7 @@ export function* worldSteps(
     eight: R8.on,
     read: R8.on && READ.on,
     grown: GROWN.on,
+    thirst: GROWN.on && GROWN.thirst.on,
   };
   yield;
   yield* bakeLevels(world);

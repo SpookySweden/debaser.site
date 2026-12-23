@@ -21,6 +21,7 @@
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
 import { lives, type Water } from './grown/life';
+import { bandsAt } from './grown/thirst';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
@@ -368,7 +369,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   }
 
   // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
-  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
+  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, w.thirst ? bandsAt : null)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {
