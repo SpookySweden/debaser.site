@@ -6,7 +6,20 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { load, fly } = require('../terrain-readable/lib.cjs');
-const { far } = require('../terrain-readable/flicker.cjs');
+/** How far two inks stand apart, 0 to 255 (as Temp/terrain-readable/flicker.cjs has it). */
+const far = (a, b) => (Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255))) / 3;
+/** Cells to dots, each S wide. */
+const rgb = (px, w, h, S) => {
+  const out = Buffer.alloc(w * S * h * S * 3);
+  for (let y = 0; y < h * S; y += 1) for (let x = 0; x < w * S; x += 1) {
+    const c = px[((y / S) | 0) * w + ((x / S) | 0)];
+    const o = (y * w * S + x) * 3;
+    out[o] = c & 255;
+    out[o + 1] = (c >>> 8) & 255;
+    out[o + 2] = (c >>> 16) & 255;
+  }
+  return out;
+};
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const has = (n) => args.includes('--' + n);
@@ -51,8 +64,13 @@ const OUT = path.resolve(opt('out', 'Temp/ground-styles/out'));
 const looks = String(opt('looks', '1')).split(',').map(Number);
 
 async function one(name) {
+  if (opt('suns')) {
+    const { execFileSync } = require('node:child_process');
+    const rest = args.filter((a, i) => a !== '--suns' && args[i - 1] !== '--suns' && a !== '--one' && args[i - 1] !== '--one' && a !== '--out' && args[i - 1] !== '--out');
+    for (const s of opt('suns').split(',')) execFileSync(process.execPath, [__filename, ...rest, '--one', name, '--sun', s, '--out', path.join(OUT, `sun${s}`)], { stdio: 'inherit' });
+    return;
+  }
   const sharp = require('sharp');
-  const { rgb } = require('../terrain-readable/film.cjs');
   const started = Date.now();
   const L = load({ plants: [['tiles.ts', 'const MOST_TILES = 900;', 'const MOST_TILES = 9000;']] });
   const { STYLE, P } = L.style;
