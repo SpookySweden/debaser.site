@@ -29,6 +29,7 @@ const PLANTS = {
   'never-reddens': ['3', SPARKLE_TS, 'const red = swells * (1 - bared);', 'const red = 0 * swells * (1 - bared);'],
   'as-many-anywhere': ['4', SPARKLE_TS, 'const rich = gas < RULE.thick / 1000 ? 0 :', 'const rich = 6 || gas < RULE.thick / 1000 ? 6 :'],
   'shines-through-clouds': ['7', 'starfieldplus/draw-sparkle.ts', 'clouded ? bare * throughNebulae(', 'clouded && all < 0 ? bare * throughNebulae('],
+  'settles-while-paused': ['1', 'cyclical/sparkle-hookup.ts', 'if (now > 0) mine.pace', 'mine.pace'],
   'small-ones-anywhere': ['4', SPARKLE_TS, 'luck(own, k, j, 22) ** 2.4', 'luck(own, k, j, 22) ** 0.2'],
   'small-ones-go-first': ['4', SPARKLE_TS, 'stays: [80, 170]', 'stays: [8, 17]'],
   'one-lot-for-all': ['4', SPARKLE_TS, 'const at = (j: number)', 'all.length % 2 === 1 && (all.length = all.length - 1);\n    const at = (j: number)'],
@@ -82,6 +83,27 @@ if (on('1')) {
     for (let i = moments.length - 1; i >= 0; i -= 1) ok(JSON.stringify(pics(other, moments[i])) === forth[i], `1: ${g.patch}: another visitor, coming backwards, sees the same at ${moments[i].toFixed(4)}`);
     ok(JSON.stringify(pics(g.spark, 0.4)) === JSON.stringify(pics(g.spark, 0.4)), `1: ${g.patch}: time stopped, nothing moves`);
   }
+}
+if (on('1')) {
+  // Paused after time was run fast: what is seen in the first picture of the pause is what is seen in every one.
+  const [Hook, Draw, N] = [K.at('cyclical/sparkle-hookup'), K.at('starfieldplus/draw-sparkle'), K.at('starfieldplus/sun-now')], given = Draw.sparkleIn, was = N.SUNS_LIVE.on;
+  let ask = null, pricks = 0;
+  Draw.sparkleIn = (_, source) => { ask = source; };
+  N.SUNS_LIVE.on = true;
+  const seen = () => { const o = ask(false); let white = 0; const all = []; for (let i = 0; i < o.n; i += 1) { white += o.white[i]; all.push([o.x[i], o.z[i], o.light[i], o.size[i]]); } return { white, all: JSON.stringify(all) }; };
+  const { spark, sky, seed, fate } = first;
+  for (const { at } of spark.ends.filter((_, n) => n % 9 === 0).slice(0, 14)) {
+    const here = { ...sky }, f = (at + 0.35) / B.STEPS, step = (moment, real) => Hook.joinSparkle(here, seed, 420, fate, f, 10, moment, real, true);
+    let [moment, real] = [0, 0];
+    for (let k = 0; k < 200; k += 1) step((moment += 17 * 90), (real += 17));
+    step(moment, (real += 17));
+    const paused = seen();
+    pricks += paused.white;
+    for (let k = 0; k < 360; k += 1) { step(moment, (real += 17)); if (k % 30 === 29) ok(seen().all === paused.all, `1: paused after time ran fast, nothing of it moves (${(k * 0.017).toFixed(1)} s on)`); }
+  }
+  ok(pricks > 3, `1: with pricks among them (${pricks})`);
+  Draw.sparkleIn = given;
+  N.SUNS_LIVE.on = was;
 }
 if (on('2')) {
   for (const g of made) {

@@ -45,3 +45,13 @@ Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch o
 
 # 08:55Z, a second trap: a build with your switch OFF proves nothing about your code
 The packer throws switched-off code away. Another lane's build broke only with its switch ON: `[a.x, a.y] = [x, y]` on a memory written nowhere else came out as `[null,-1]=[c,b]`. Before READY: one `npm run build` and a start with your switch ON (then off again for the last commit), and say so in the report.
+
+# 10:15Z, on film.mp4 (479d74e3): the rivers are right, the mountains are gone. Not with Luke yet
+The proof is excellent, and the rivers join, bend and come to the sea as they should. But beside BEFORE the NEW land is the poorer one: the first world loses its whole range (brown peaks, snow, a high lake) for a smooth green hill with two streams, and in the second hardly a side valley is to be seen from the ground. He asked for hills AND valleys and for more substance.
+**The two thirds were my number, and they were wrong for mountains.** Rain cuts valleys INTO a range; it doesn't take the range away.
+1. **Ranges stand at their own height,** peaks and ridge lines as today (`STANDS` 1 there), and get valleys between the peaks: rock and snow above, the cut below. The two thirds hold for low hill country only, going over evenly with the height of today's land.
+2. **Valleys must be seen from the ground:** a side valley beside a river has two sides, one in light and one in shade, at the size of a tenth of the picture or more. Show it in stills from standing height, not from above.
+3. If the joints don't allow it at 0.02: judge the step where it can be seen (a steep range hides a step that a meadow shows): the limit by the slope of the land there, with a plant.
+4. Steps in a slanting gully (18 s): mend them if they are cheap, else say so.
+5. The film again: the same first world with its range, then a second one with valleys from near; for each four stills at standing height, BEFORE beside NEW.
+The laptop's run comes when the land is right.
