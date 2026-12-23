@@ -50,7 +50,7 @@ export interface GrowthRules {
 // Food growing back, by circumstances. Every tickMs every empty food spot may grow food again: its kind's own pace
 // (a berry bush in a couple of days, an apple tree slower, fish in the lake), times
 //  - the season (by the world's calendar date: berries in summer, apples in autumn, little in winter),
-//  - the weather (rain helps food on land grow: weather.json growth),
+//  - the weather (the same the fields have: Farming.overBush; dry, drowned or frozen ground grows less, and takes some of what hangs),
 //  - the soil under it (each spot's own, from the world's seed: some ground is better than other),
 //  - how hard it has been picked lately (each pick counts, fading by half every halfLifeDays, against being picked
 //    every time it grows: an over-picked spot recovers more slowly; the lake's fish are one stock, so fishing
@@ -68,8 +68,9 @@ export class FoodGrowth {
     private data: GrowthData,
     private clock: DayClock,
     private main: MainScene,
-    private boost: () => number = () => 1, // food on land grows this many times as readily right now (rain)
-    private averageBoost: () => number = boost, // ...and on average, over all the weather there is
+    private boost: (s: Spot) => number = () => 1, // food on land grows this many times as readily there right now (the weather)
+    private averageBoost: (s: Spot) => number = boost, // ...and as the weather usually is at this time of year
+    private loses: (s: Spot) => number = () => 0, // the share of the food hanging there that today's weather takes
   ) {
     if (!(data.tickMs > 0)) throw new Error('survival.json: "growth.tickMs" must be more than 0');
     for (const s of main.foodSpots)
@@ -133,6 +134,9 @@ export class FoodGrowth {
     }
     if (this.oldRule) return this.oldTick();
     const spots = this.main.foodSpots;
+    // (What the weather takes goes first: what has just grown has not hung in it yet.)
+    const lost = spots.filter((s) => this.main.hasFood(s) && this.data.kinds[s.texture].weather && this.loses(s) > 0 && worldRandom() < this.loses(s) / this.perDay);
+    for (const s of lost) this.main.setFood(s, false);
     const chances = this.chancesIfEmpty();
     const growing = spots.filter((s, i) => !this.main.hasFood(s) && worldRandom() < chances[i]);
     for (const s of growing) this.main.setFood(s, true);
@@ -167,7 +171,7 @@ export class FoodGrowth {
     const kind = this.data.kinds[s.texture];
     const base = this.data.tickMs / Math.max(1, kind.days * DAY_MS);
     const season = this.seasonFactor(s.texture);
-    const weather = kind.weather ? (average ? this.averageBoost() : this.boost()) : 1;
+    const weather = kind.weather ? (average ? this.averageBoost(s) : this.boost(s)) : 1;
     const soil = kind.soil ? this.soil(s) : 1;
     const now = this.strainOf(s);
     const strain = sustained ? Math.max(now, this.steadyStrain(s.texture, season * weather * soil)) : now;
@@ -318,7 +322,6 @@ export class FoodGrowth {
   private oldTick(): void {
     const spots = this.main.foodSpots;
     const has = spots.map((s) => this.main.hasFood(s));
-    const boost = this.boost();
     const changes: [Spot, boolean][] = [];
     spots.forEach((s, i) => {
       const r = this.group(s);
@@ -326,7 +329,7 @@ export class FoodGrowth {
       if (has[i]) {
         if (n >= r.witherFrom && worldRandom() < r.witherChance) changes.push([s, false]);
       } else {
-        const b = r === this.data.old.land ? boost : 1;
+        const b = r === this.data.old.land ? this.boost(s) : 1;
         if ((r.birth.includes(n) && worldRandom() < r.birthChance * b) || worldRandom() < r.spontaneous * b) changes.push([s, true]);
       }
     });
@@ -336,10 +339,9 @@ export class FoodGrowth {
   private oldChances(): number[] {
     const spots = this.main.foodSpots;
     const has = spots.map((s) => this.main.hasFood(s));
-    const boost = this.boost();
     return spots.map((s, i) => {
       const r = this.group(s);
-      const b = r === this.data.old.land ? boost : 1;
+      const b = r === this.data.old.land ? this.boost(s) : 1;
       const birth = r.birth.includes(this.neighbours(spots, has, i)) ? Math.min(1, r.birthChance * b) : 0;
       return 1 - (1 - birth) * (1 - Math.min(1, r.spontaneous * b));
     });

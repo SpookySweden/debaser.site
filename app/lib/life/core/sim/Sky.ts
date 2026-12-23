@@ -16,6 +16,8 @@ export interface SkyData {
 
 export type Climate = { temperature: number; humidity: number };
 
+/** The most water the ground ever stands in (1 = all it can hold). */
+export const MOST_WATER = 1.5;
 const SPELL = 45; // days: a dry month, a wet month
 const SHOWER = 8;
 const WARM = 20;
@@ -48,7 +50,7 @@ export class Sky {
   // The water in the ground a day later.
   soaked(water: number, day: number, dayOfYear: number): number {
     const warm = Math.min(1, Math.max(0.1, this.warmth(day, dayOfYear) / 20));
-    return Math.min(1.5, Math.max(0, water + this.data.soak * (this.rain(day) - this.data.drinks * warm * water) - this.data.drains * Math.max(0, water - 1)));
+    return Math.min(MOST_WATER, Math.max(0, water + this.data.soak * (this.rain(day) - this.data.drinks * warm * water) - this.data.drains * Math.max(0, water - 1)));
   }
 
   // -1 to 1, drifting smoothly from one roll to the next, `every` days apart.
