@@ -1,0 +1,53 @@
+// THE SEAS THAT CANNOT BE PAID FOR: each sea of a world shrinks to what its rivers and its rain can feed; its own floor is laid bare. (seas.cjs tried it the other way, that seas
+// once stood higher: hardly anything came of it.)     node Temp/living-ground/seas2.cjs <a checkout of claude/land-by-rain-3> [--out folder]
+// The world's own book has no free number in it: over a whole world as much water goes up from its seas as comes down again. So the sun's take is set to what ALL seas of the world
+// get together, and then each sea is judged alone: one in a dry country gets less than its share, and falls; one in a wet country is full and runs over.
+const path = require('node:path'), fs = require('node:fs'); const ROOT = path.resolve(process.argv[2]); const at = process.argv.indexOf('--out'); const OUT = path.resolve(at < 0 ? 'Temp/living-ground/out/pan' : process.argv[at + 1]); fs.mkdirSync(OUT, { recursive: true });
+const lib = require(path.join(ROOT, 'Temp/land-by-rain/lib.cjs')); const L = lib.load(); L.switch.GROWN.rain = true; const { T, ball, pieces } = L; T.snoise = L.of(path.join(lib.TERRAIN, 'noise.ts')).snoise;
+const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, 'seas2.txt'), lines.join('\n')); };
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const NET = ball.NET, cells = 6 * NET * NET, size = new Float32Array(cells), nbr = new Int32Array(cells * 8); { const V = new Float64Array(3); for (let c = 0; c < cells; c += 1) { const i = c % NET, j = Math.floor(c / NET) % NET, f = Math.floor(c / (NET * NET)); const a = ((i + 0.5) / NET) * 2 - 1, b = ((j + 0.5) / NET) * 2 - 1, m = 1 + a * a + b * b; size[c] = (4 / (NET * NET)) / (m * Math.sqrt(m)); let k = 0; for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) if (x || y) { T.facePoint(f, ((i + x + 0.5) / NET) * 2 - 1, ((j + y + 0.5) / NET) * 2 - 1, V); nbr[c * 8 + k++] = ball.cellAt(V[0], V[1], V[2]); } } }
+
+function seasOf(world) {
+  const { h, own, rec, heat, wet } = world; const sea = new Int32Array(cells).fill(-1), list = [];
+  for (let c = 0; c < cells; c += 1) { if (h[c] > 0 || sea[c] >= 0) continue; const s = { n: list.length, at: [c], area: 0, warm: 0, gets: 0, shoreWet: 0, shoreN: 0 }; sea[c] = s.n; for (let k = 0; k < s.at.length; k += 1) for (let d = 0; d < 8; d += 1) { const j = nbr[s.at[k] * 8 + d]; if (h[j] <= 0 && sea[j] < 0) { sea[j] = s.n; s.at.push(j); } } list.push(s); }
+  const to = new Int32Array(cells).fill(-1); for (let c = 0; c < cells; c += 1) if (h[c] <= 0) to[c] = sea[c];
+  for (let c = 0; c < cells; c += 1) { if (to[c] >= 0) continue; const way = []; let k = c; while (k >= 0 && to[k] < 0 && way.length < 9000) { way.push(k); k = rec[k]; } const r = k >= 0 ? to[k] : -1; for (const w of way) to[w] = r; }
+  for (let c = 0; c < cells; c += 1) { if (h[c] <= 0) { const s = list[sea[c]]; s.area += size[c]; s.warm += size[c] * clamp(0.3 + 0.028 * heat[c], 0.12, 1.6); for (let d = 0; d < 8; d += 1) { const j = nbr[c * 8 + d]; if (h[j] > 0) { s.shoreWet += wet[j]; s.shoreN += 1; } } } else if (to[c] >= 0) list[to[c]].gets += size[c] * wet[c] * wet[c]; }
+  let up = 0, down = 0; for (const s of list) { s.sky = s.shoreWet / Math.max(1, s.shoreN); up += s.warm; down += s.gets + s.sky * s.area; }
+  const sun = down / up; // what the sun takes off a place of middling warmth: as much, over all the seas, as they get
+  for (const s of list) {
+    const takes = (sun * s.warm) / s.area; s.paid = (s.gets + s.sky * s.area) / (takes * s.area); s.holds = takes > s.sky ? clamp(s.gets / (takes - s.sky) / s.area, 0, 1) : 1;
+    const deep = s.at.map((c) => [Math.max(0.0005, -own[c]), size[c]]).sort((a, b) => b[0] - a[0]); s.deepest = deep[0][0]; const vol = (l) => { let v = 0; for (const [d, a] of deep) { if (d <= l) break; v += (d - l) * a; } return v; }; const all = vol(0); const lineFor = (share) => { let lo = 0, hi = s.deepest; for (let k = 0; k < 30; k += 1) { const m = (lo + hi) / 2; if (vol(m) > all * share) lo = m; else hi = m; } return hi; };
+    s.level = 0; if (s.holds < 0.93) { let a = 0, k = 0; for (; k < deep.length && a < s.area * s.holds; k += 1) a += deep[k][1]; s.level = s.holds < 0.02 ? s.deepest * 1.01 : k < deep.length ? deep[k][0] : 0; if (deep.length < 4 && s.holds >= 0.02) s.level = s.deepest * (1 - s.holds); } s.less = all / Math.max(1e-9, vol(s.level)); s.salt = Math.min(lineFor(1 / 10), s.level * 0.8); s.bare = s.area * (1 - s.holds) * (s.level > 0 ? 1 : 0);
+  }
+  // (A place beside a sea is that sea's: three cells round it.)
+  const near = Int32Array.from(sea); for (let r = 0; r < 3; r += 1) { const was = Int32Array.from(near); for (let c = 0; c < cells; c += 1) if (was[c] < 0) for (let d = 0; d < 8; d += 1) if (was[nbr[c * 8 + d]] >= 0) { near[c] = was[nbr[c * 8 + d]]; break; } }
+  return { list, sea, near };
+}
+const picks = [];
+for (const [kind, many] of [['desert', 45], ['temperate', 40], ['ocean', 10]]) {
+  let n = 0, some = 0, water = 0, bare = 0, seas = 0, shrunk = 0, gone = 0, big = 0; const per = [];
+  for (let k = 0; k < many; k += 1) { let w; try { w = lib.worldOf(L, kind, k); } catch { break; } if (!pieces.isGrown(w)) continue; n += 1; const world = pieces.whole(pieces.worldSteps(w)); const S = seasOf(world); const dry = S.list.filter((s) => s.level > 0); const seen = dry.filter((s) => s.bare > 0.0016); // (as large as two by two cells from orbit and more: 0.04 radians square)
+    const left = S.list.reduce((v, s) => v + s.area, 0), b = dry.reduce((v, s) => v + s.bare, 0); water += left; bare += b; seas += S.list.length; shrunk += dry.length; gone += dry.filter((s) => s.holds < 0.02).length; per.push(seen.length); if (seen.length) some += 1; if (dry.some((s) => s.bare > 0.01)) big += 1;
+    const top = dry.filter((s) => s.holds >= 0.02).sort((a, b) => b.bare - a.bare)[0]; if (k < 8) say(`${kind} ${k}: ${S.list.length} seas, ${dry.length} have fallen, ${seen.length} of them to be seen from orbit; ${(100 * b / left).toFixed(0)}% of its sea floor bare${top ? `; the greatest: ${top.area.toFixed(3)} square radians, ${(100 * top.holds).toFixed(0)}% still under water, ${top.less.toFixed(0)} times less water` : ''}`); if (top && Math.abs(world.at[top.at[0] * 3 + 1]) < 0.8) picks.push({ kind, k, w, world, S, top }); }
+  per.sort((a, b) => a - b); say(`${kind.toUpperCase()}: on ${some} of ${n} worlds a dried sea can be seen from orbit (${big} have one over 0.1 radians across), ${per[per.length >> 1]} a world in the middle; ${shrunk} of ${seas} seas have fallen, ${gone} are gone; ${(100 * bare / water).toFixed(0)}% of the sea floor is bare\n`);
+}
+(async () => {
+  const { makePan, square } = require('./pan.cjs'); const sharp = require('sharp'); picks.sort((a, b) => b.top.bare - a.top.bare); const some = [...picks.filter((p) => p.kind === 'desert').slice(1, 3), ...picks.filter((p) => p.kind === 'temperate').slice(0, 1)]; const M = 560, rows = [];
+  for (const [row, p] of some.entries()) {
+    const { w, world, S, top } = p;
+    const place = (q, fp = 0.002) => { const h = T.sample(w, q[0], q[1], q[2], fp, false); const c = ball.cellAt(q[0], q[1], q[2]); const n = S.near[c]; const s = n < 0 ? null : S.list[n]; if (h > 0) return { zone: 'SHORE', out: h, h, mud: 0, water: 0 };
+      const d = -h; if (s === null) { T.climateAt(w, q[0], q[1], q[2], 0); return T.CLIMATE[1] < 0.22 ? { zone: 'SALT', out: -d, h, mud: 0, toSalt: -1, water: 0, f: 0.5 } : { zone: 'POOL', h, water: d, out: -d }; } if (!(s.level > 0)) return { zone: 'POOL', h, water: d, out: -d, full: true };
+      const e = d + s.deepest * (0.05 * T.snoise(w.hillNoise, q[0] * 40, q[1] * 40, q[2] * 40)); const span = Math.max(0.001, s.level - s.salt); const zone = e > s.level ? 'POOL' : e > s.level - span * 0.25 ? 'RED' : e > s.level - span * 0.55 ? 'PINK' : e > s.salt ? 'SALT' : 'MUD';
+      return { zone, h, water: e - s.level, out: -d * 3, mud: clamp(d / Math.max(0.004, s.salt), 0, 1) ** 1.3, toSalt: (s.salt - e) / Math.max(0.01, s.deepest) * 2, f: d / Math.max(0.004, s.salt), s }; };
+    const P = makePan(T, w, { place }); const c0 = top.at.reduce((v, c) => [v[0] + world.at[c * 3], v[1] + world.at[c * 3 + 1], v[2] + world.at[c * 3 + 2]], [0, 0, 0]); const l0 = Math.hypot(...c0); const mid = c0.map((v) => v / l0);
+    let near = mid, best = 9; for (const j of top.at) { const v = Math.abs(-world.own[j] - top.salt); if (v < best) { best = v; near = [world.at[j * 3], world.at[j * 3 + 1], world.at[j * 3 + 2]]; } }
+    for (const [col, [c, half, was]] of [[mid, 1.02, true], [mid, 1.02, false], [mid, Math.min(0.5, 0.05 + 1.1 * Math.sqrt(top.area)), false], [near, 0.07, false]].entries()) { const px = Buffer.alloc(M * M * 3), Q = square(c, half, M), fp = 2 * half / M; for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { let q; const i = (y * M + x) * 3; if (col < 2) { const a = ((x + 0.5) / M * 2 - 1) * half, b = ((y + 0.5) / M * 2 - 1) * half, z = 1 - a * a - b * b; if (z <= 0) { px.set([8, 8, 12], i); continue; } q = c.map((o, m) => o * Math.sqrt(z) + Q.e[m] * a + Q.n[m] * b); } else q = Q.q(x, y);
+      const o = place(q, Math.max(fp, 0.0004)); let k; if (o.h <= 0 && (was || o.zone === 'POOL')) { const d = was ? -o.h : o.water; k = d > 0.25 ? [34, 70, 136] : d > 0.07 ? [58, 104, 150] : [112, 174, 190]; if (!was && !o.full && o.s) k = d > o.s.deepest * 0.2 ? [46, 92, 98] : [96, 132, 130]; } else if (o.zone === 'SHORE') { T.climateAt(w, q[0], q[1], q[2], o.h); const wet = T.CLIMATE[1], t = T.CLIMATE[0]; k = t < -6 ? [206, 214, 230] : wet > 0.42 ? [50, 110, 52] : wet > 0.26 ? [112, 158, 66] : wet > 0.16 ? [196, 176, 116] : [214, 178, 128]; const e = T.sample(w, q[0] + Q.e[0] * 0.012, q[1] + Q.e[1] * 0.012, q[2] + Q.e[2] * 0.012, 0.01, false) - T.sample(w, q[0], q[1], q[2], 0.01, false); const sh = e > 0.02 ? 1.13 : e < -0.02 ? 0.72 : 1; k = k.map((v) => Math.min(245, Math.round(v * sh))); }
+      else if (o.zone === 'MUD') k = P.crackAt(q, o, fp).v > -0.6 * fp ? [112, 82, 66] : [204, 168, 134]; else k = o.zone === 'RED' ? [200, 116, 120] : o.zone === 'PINK' ? [222, 172, 176] : fp < 0.0004 && P.ridgeAt(q, o) > -0.3 * fp ? [255, 252, 246] : [240, 230, 218]; px.set(k, i); }
+      rows.push({ input: await sharp(px, { raw: { width: M, height: M, channels: 3 } }).png().toBuffer(), left: col * (M + 8), top: row * (M + 8) }); }
+    say(`drawn: ${p.kind} ${p.k}`);
+  }
+  await sharp({ create: { width: 4 * M + 24, height: some.length * (M + 8) - 8, channels: 3, background: '#000' } }).composite(rows).png().toFile(path.join(OUT, 'seas2.png'));
+})();
