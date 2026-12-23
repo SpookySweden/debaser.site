@@ -10,13 +10,21 @@ const N = Number(opt('cycle') ?? 40);
 
 /** `--plant name`: a fault put into the code as it is loaded, to see a check catch it. */
 const PLANTS = {
-  still: ['return soup === null && sameAsLast', 'return false && sameAsLast'],
-  rise: ['now: 0 });\n  else laySoup', 'now: 1 });\n  else laySoup'],
+  // (For SOUP FAST's own, `Temp/SOUP-FAST/work.cjs`: each takes one saving out.)
+  net: ['Math.floor(cells * 0.8)', 'Math.floor(cells * 0.1)'],
+  wide: ['Math.floor(cells * 2.5)', 'Math.floor(cells * 0.1)'],
+  turn: ['if (round.key === key) return;', ''],
+  eighth: ['const EVERY = 8;', 'const EVERY = 1;'],
+  loose: ['Math.min(g, SOUP.fizz[1])', 'Math.min(g, SOUP.bubbles[1])'],
+  stops: ['Math.min(g, SOUP.sound[1])', 'g'],
+  pairs: ["to === wx || to === wy ? 2 : 1", '1'],
+  still: ['if (soup === null) return LAST.get(key) ?? null;', 'if (soup === null) return null;'],
+  rise: ['now: 0 });\n  else if (!within)', 'now: 1 });\n  else if (!within)'],
   motion: ['(still || (view.tick', '((view.tick'],
-  fast: ['view.fast !== true', 'true'],
+  fast: ['view.fast === true', 'false'],
   weight: ["&& SEEING.layer !== 'weight'", ''],
   thread: ['0.5 * soup.thread[i]', '0 * soup.thread[i]'],
-  even: ['late[i] = 1.25 * near[i] + 0.3 * far[i] + thin *', 'late[i] = 0.02 *'],
+  even: ['late[i] = 0.7 * near[i] + 0.75 * crest[i] + 0.2 * far[i] + thin *', 'late[i] = 0.02 *'],
 };
 function planted(name) {
   if (name === null) return null;
@@ -55,4 +63,4 @@ const [FROM, TO] = [0.0455, 0.087];
 const SECONDS = (TO - FROM) * 600;
 const luma = (p) => 0.2126 * (p & 255) + 0.7152 * ((p >>> 8) & 255) + 0.0722 * ((p >>> 16) & 255);
 
-module.exports = { opt, CW, CH, FPS, N, start, minuteOf, FROM, TO, SECONDS, luma, png, fs, path };
+module.exports = { opt, planted, CW, CH, FPS, N, start, minuteOf, FROM, TO, SECONDS, luma, png, fs, path };

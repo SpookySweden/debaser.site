@@ -89,8 +89,8 @@ export type FlatView = Roughly & { readonly s: number; readonly cx: number; read
 export type RoundView = Roughly & { /** How many times over it lies round you, twice a turn (halves alone join up). */ readonly turns?: number; readonly cx: number; readonly cy: number; readonly eye: { readonly focal: number; readonly fx: number; readonly fy: number; readonly fz: number; readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number } };
 export type SoupView = FlatView | RoundView;
 
-/** What has been worked out since it was last set to nought (`Temp/SOUP-FAST/work.cjs` counts it): places a look was aimed at, and places a field was read at. */
-export const WORKED = { aimed: 0, read: 0 };
+/** What has been worked out since it was last set to nought (`Temp/SOUP-FAST/work.cjs` counts it): places a look was aimed at, places a field was read at, and times the fields themselves were made. */
+export const WORKED = { aimed: 0, read: 0, made: 0 };
 
 /** On the map: which squares the cells of a row lie between, and how far along; and the two rows of squares a row of cells lies between. */
 const newAims = (w: number) => ({ w, h: 0, a: new Int32Array(w), b: new Int32Array(w), t: new Float32Array(w), ra: 0, rb: 0, ty: 0 });
@@ -360,11 +360,11 @@ export function blend(from: number, to: number, part: number): number {
 /** The same cells, as numbers a loop can hold without a box for each. */
 export const wholes = (pixels: Uint32Array): Int32Array => new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
 
-/** Which way a field rises along that row, a cell each (over two squares). */
+/** Which way a field rises along that row, every other cell (over two squares). */
 export function slopesOf(field: Float32Array, across: Float32Array, down: Float32Array): void {
   const { a, ra, rb } = aims;
   const [up, low] = [(ra - SW + SIZE) % SIZE, (rb + SW) % SIZE];
-  for (let x = 0; x < aims.w; x += 1) {
+  for (let x = 0; x < aims.w; x += 2) {
     const g = a[x];
     across[x] = (field[ra + ((g + 2) & (SW - 1))] - field[ra + ((g - 2) & (SW - 1))]) / 4;
     down[x] = (field[low + g] - field[up + g]) / 3;

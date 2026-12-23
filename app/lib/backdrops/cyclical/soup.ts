@@ -3,7 +3,7 @@ import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
 import { drawClearing, makeClearing, stretchAt, webAt, type Clearing } from './clearing';
 import { fft2 } from './fft';
-import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, SOFT, SW, TAU, through, wholes, wrap, type SoupView } from './soup-grid';
+import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, SOFT, SW, TAU, through, wholes, WORKED, wrap, type SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light, which
@@ -254,6 +254,7 @@ function twoFields(soup: Pick<Soup, 're' | 'im' | 'mean'>, fromRe: Float64Array,
     halfIm[i] = fromIm[i] * a + re[i] * b;
   }
   fft2(halfRe, halfIm, HW, HH, true);
+  WORKED.made += 1;
   doubled(halfRe, 1 / soup.mean, one);
   doubled(halfIm, 1 / soup.mean, two);
 }
@@ -396,6 +397,7 @@ function loosen(soup: Soup, f: number): void {
     halfIm[i] = soup.hueIm[i] * keep;
   }
   fft2(halfRe, halfIm, HW, HH, true);
+  WORKED.made += 1;
   const paling = Math.min(1, opens * 1.5);
   const mean = soup.mean;
   // Where the hue has got to is as smooth as the waves it is made of: worked out on the half grid, then doubled.
@@ -500,8 +502,10 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   const g = Math.floor(f * MOMENTS + 1e-6) / MOMENTS;
   const loosening = bubbling < 1;
   const sounding = g >= SOUP.sound[0];
-  if (soup.at !== g) {
-    soup.at = g;
+  // (Once sound has stopped, nothing of it moves.)
+  const moment = Math.min(g, SOUP.sound[1]);
+  if (soup.at !== moment) {
+    soup.at = moment;
     const swells = through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
     // (Once all has come loose the hue is the last loose moment's, whenever a page opens.)
     const loose = Math.min(g, SOUP.fizz[1]);

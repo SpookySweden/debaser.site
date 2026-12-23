@@ -3,16 +3,16 @@
  * the very soup the map shows, all round, from the place where that galaxy is; looking round turns it.
  */
 'use strict';
-const { CW, CH, N } = require('./sky.cjs');
+const { CW, CH, N, opt, planted } = require('./sky.cjs');
 const { engine, random } = require('./load.cjs');
-function close() {
-  const e = engine();
+function close(over = {}) {
+  const e = engine(planted(opt('plant')));
   const { O, D, clock, palette } = e;
   const Soup = e.lib('cyclical/soup.ts');
   Soup.SOUP.on = true;
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
   const ground = e.lib('theme.ts').themeGround('signal', true);
-  const values = e.values();
+  const values = { ...e.values(), ...over };
   const SP = e.lib('starfieldplus/sim.ts');
   const env = { w: CW, h: CH, pointer: null, solids: [], random: random(7), ground };
   clock.now = e.moment(N, 0.045);

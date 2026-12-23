@@ -281,7 +281,8 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
         pixels[i] = fogs[tone];
         continue;
       }
-      const thin = 1 - bulk[x];
+      // (Smooth from knot to knot, it can go a hair past what it was made of.)
+      const thin = clamp01(1 - bulk[x]);
       const part = partOf(e, thin, dots);
       const fog = part < 1 ? tone + lipOf(e, thin, faces[x], dots) : 0;
       if (part <= 0) {
@@ -298,6 +299,14 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
   }
 }
 
+/** By how thin the fog is, in so many steps: how much of it goes a square past the edge, and how near an edge its lip begins. */
+const THINS = 48;
+const SOFTS = Float64Array.from({ length: THINS + 1 }, (_, k) => 1 / (1.5 + (5 * k) / THINS));
+const REACHES = Float64Array.from({ length: THINS + 1 }, (_, k) => 1 / (1.6 + (6 * k) / THINS));
+/** How much warm light there is in the clear, by how thin and by how far past the edge (-8 to 12 squares, an eighth each): once a picture, not once a cell. */
+const FROM = 8;
+const EIGHTHS = (12 + FROM) * 8 + 1;
+const warmth = new Float32Array((THINS + 1) * EIGHTHS);
 /** Where the inks of so thick a fog begin. */
 function toneOf(thick: number, dots: number): number {
   const n = (thick * (FOGS - 1) + dots) | 0;
@@ -305,15 +314,16 @@ function toneOf(thick: number, dots: number): number {
 }
 /** How much of the fog has gone at a cell `e` past the edge. Where it is `thin` it goes out softly, over a wide edge. */
 function partOf(e: number, thin: number, dots: number): number {
-  const clear = e / (1.5 + 5 * thin) + 0.5;
+  const clear = e * SOFTS[(thin * THINS + 0.5) | 0] + 0.5;
   return clear <= 0 ? 0 : clear >= 1 ? 1 : clear + (dots - 0.5) * 0.5 * Math.min(1, 4 * Math.min(clear, 1 - clear));
 }
 /** Which step of its lip's light it has there. */
 function lipOf(e: number, thin: number, faces: number, dots: number): number {
-  const reach = 1.6 + 6 * thin;
-  if (e <= -reach) return 0;
-  const near = e < 0 ? 1 + e / reach : 1;
-  return Math.min(LIPS - 1, (near * near * (0.1 + 0.9 * thin) * clamp01(0.3 + 2.2 * (faces - 0.1)) * (LIPS - 1) + dots) | 0);
+  const near = e < 0 ? 1 + e * REACHES[(thin * THINS + 0.5) | 0] : 1;
+  if (near <= 0) return 0;
+  const lit = 0.08 + 2.2 * faces;
+  const n = (near * near * (0.1 + 0.9 * thin) * (lit < 0 ? 0 : lit > 1 ? 1 : lit) * (LIPS - 1) + dots) | 0;
+  return n > LIPS - 1 ? LIPS - 1 : n;
 }
 
 /** On the map: the fog, the warm light in what is clear, today's web coming out of the dark, and the dots of light. */
@@ -326,6 +336,12 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
   const off = SINKS * (1 - ease(all)) * cellsOf(view);
   const moved = all < 1 && web > 0;
   const sinks = moved && off > 0.4;
+  const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
+  for (let k = 0, n = 0; k <= THINS; k += 1) for (let m = 0; m < EIGHTHS; m += 1, n += 1) {
+    const thin = k / THINS;
+    const e = m / 8 - FROM;
+    warmth[n] = Math.max(((0.45 * thin + 0.12) / (1 + e * e * 0.12)) * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) * goes;
+  }
   if (moved) {
     if (under.length !== pixels.length) under = new Int32Array(pixels.length);
     under.set(pixels);
@@ -337,7 +353,7 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
   const [endX, endY, apart, goesX] = [Math.min(w, wide), Math.min(h, tall), 1 / near, w / 2 + (0.5 - w / 2) / near];
   look(0);
   aim(seenBy, w, h);
-  const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
+  const ringing = ringed * goes;
   const empty = ground | 0;
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
@@ -345,9 +361,11 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
       rowOf(c.edge, edges);
       rowOf(tones, thicks);
       rowOf(c.thick, bulk);
-      // (These two change so slowly along a row that two cells share one.)
-      rowOf(c.rings, rings, 2);
-      rowOf(c.faces, faces, 2);
+      // (These two change so slowly that two cells share one, both ways.)
+      if ((y & 1) === 0) {
+        rowOf(c.rings, rings, 2);
+        rowOf(c.faces, faces, 2);
+      }
       if (sinks) slopesOf(c.thick, slopes, falls);
     }
     const by = (y & 3) << 2;
@@ -368,16 +386,16 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
         continue;
       }
       // Clear: the warm light on its way through it, longest in the great holes, the last of the skin, and the web coming out of the dark.
-      const skins = (0.45 * thin + 0.12) / (1 + e * e * 0.12);
-      const glow = Math.max(skins * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + ringed * Math.max(0, rings[x & ~1]);
-      const g = Math.min(GLOWS - 1, (glow * goes + dots * 0.999) | 0);
+      const ring = rings[x & ~1];
+      const lit = (warmth[((thin * THINS + 0.5) | 0) * EIGHTHS + (((e + FROM) * 8 + 0.5) | 0)] + (ring > 0 ? ring * ringing : 0) + dots * 0.999) | 0;
+      const g = lit > GLOWS - 1 ? GLOWS - 1 : lit;
       let ink = 0;
       if (web > 0) {
         let from = i;
         if (moved) {
           // (Far enough off nought that a whole number is only cut short.)
-          let ix = ((goesX + x * apart + (sinks ? slopes[x] * off : 0) + 65536) | 0) - 65536;
-          let iy = ((goesY + (sinks ? falls[x] * off : 0) + 65536) | 0) - 65536;
+          let ix = ((goesX + x * apart + (sinks ? slopes[x & ~1] * off : 0) + 65536) | 0) - 65536;
+          let iy = ((goesY + (sinks ? falls[x & ~1] * off : 0) + 65536) | 0) - 65536;
           // (Past the edge of the map it goes round. Past the edge of a nearer view what there is was never drawn: as much of what is just inside it stands in, so that no empty frame closes in on the picture.)
           if (ix < 0 || ix >= endX) ix = wide <= w ? ((ix % wide) + wide) % wide : ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
           if (iy < 0 || iy >= endY) iy = tall <= h ? ((iy % tall) + tall) % tall : iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
@@ -386,7 +404,7 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
         if (from >= 0) ink = below[from];
       }
       if (ink !== 0) {
-        const seen = web * clamp01(e / 3);
+        const seen = e >= 3 ? web : e <= 0 ? 0 : (web * e) / 3;
         ink = g > 0 ? blend(glows[g], ink, (seen * 128 + 0.5) | 0) : blend(empty, ink, (seen * 256 + 0.5) | 0);
       } else if (g > 0) ink = glows[g];
       pixels[i] = part < 1 ? blend(fog, ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;
