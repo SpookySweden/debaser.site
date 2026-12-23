@@ -21,6 +21,10 @@ const THEMES = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'),
 const CSS = fs.readFileSync(path.join(ROOT, 'app', 'globals.css'), 'utf8').replace(/\r\n/g, '\n');
 
 const made = new Map();
+const resolve = (from, spec) => {
+  const base = path.resolve(path.dirname(from), spec);
+  return [`${base}.ts`, path.join(base, 'index.ts')].find((each) => fs.existsSync(each)) ?? base;
+};
 function load(file, instead) {
   if (made.has(file)) return made.get(file).exports;
   const name = path.relative(BD, file).replace(/\\/g, '/');
@@ -28,12 +32,12 @@ function load(file, instead) {
   const js = ts.transpileModule(text, { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} };
   made.set(file, mod);
-  new Function('module', 'exports', 'require', js)(mod, mod.exports, (spec) => (spec.startsWith('.') ? load(path.resolve(path.dirname(file), `${spec}.ts`), instead) : require(spec)));
+  new Function('module', 'exports', 'require', js)(mod, mod.exports, (spec) => (spec.startsWith('.') ? load(resolve(file, spec), instead) : require(spec)));
   return mod.exports;
 }
 
 const W = 480;
-const H = 270;
+const H_ = 270;
 function sky(instead) {
   made.clear();
   const of = (name) => load(path.join(BD, name), instead);
@@ -46,11 +50,11 @@ function sky(instead) {
   S.CYCLICAL_CLOCK.now = () => real;
   S.CYCLICAL_CLOCK.perf = () => 1000;
   const values = { ...K.parseValues(DEF.CYCLICAL_DEF, {}), detail: 'low', pointer: 'hole' };
-  const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground: E.pixelFromHex('#000000') };
+  const env = { w: W, h: H_, pointer: null, solids: [], random: () => 0.5, ground: E.pixelFromHex('#000000') };
   const state = S.cyclicalEngine.init(env, values);
   S.cyclicalEngine.step(state, values, env);
   const draw = (more) => {
-    const pixels = new Uint32Array(W * H);
+    const pixels = new Uint32Array(W * H_);
     S.cyclicalEngine.render(state, { ...values, ...more }, pixels, palette, env);
     return pixels;
   };
@@ -67,7 +71,7 @@ const luminance = (hex) => {
 };
 
 /** Every claim; the text of a file may be swapped for a plant. */
-function run({ sim = SIM, themes = THEMES, css = CSS } = {}) {
+function run({ sim = SIM, themes = THEMES, css = CSS, galaxy = {} } = {}) {
   const s = sky({ 'cyclical/sim.ts': sim });
   const bare = s.draw({});
   assert.equal(differ(bare, s.draw({})), 0, '3: the same moment is the same picture');
@@ -84,6 +88,26 @@ function run({ sim = SIM, themes = THEMES, css = CSS } = {}) {
   s.state.root.drag = null;
   s.S.cyclicalEngine.press(s.state, 100, 100, s.values, s.env);
   assert.equal(s.state.root.pokes.length, 1, '2: with SHOW down it does');
+
+  // 6: inside a galaxy too, neither the press nor the key drops a hole while SHOW is up.
+  {
+    const of = (name) => load(path.join(BD, name), { 'cyclical/sim.ts': sim, ...galaxy });
+    const [G, H, Ks, K] = ['starfieldplus/sim.ts', 'starfieldplus/hands.ts', 'starfieldplus/keys.ts', 'knobs.ts'].map(of);
+    const DEF = of('starfieldplus/def.ts');
+    const values = K.parseValues(DEF.STARFIELD_PLUS_DEF, {});
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const env = { w: W, h: H_, pointer: null, solids: [], random, ground: 0xff000000 };
+    const state = G.starfieldplusEngine.init(env, values);
+    G.starfieldplusEngine.step(state, values, env);
+    const holes = () => state.sb.free.filter((b) => b.kind === 2).length;
+    H.pressPower(state, 20, 20, { ...values, showing: true }, 'hole', random);
+    Ks.actOn(state, 'hole', { ...values, showing: true }, env);
+    assert.equal(holes(), 0, '6: in a galaxy, SHOW up: no hole from a press or the key');
+    state.sb.grab = null;
+    Ks.actOn(state, 'hole', values, env);
+    assert.equal(holes(), 1, '6: SHOW down: the key drops one');
+  }
 
   const dyes = Object.fromEntries([...themes.matchAll(/^ {2}(\w+): '(#[0-9a-fA-F]{6})',/gm)].map((m) => [m[1], m[2]]));
   const pairs = [...themes.matchAll(/'ink-bar': DYES\.(\w+),[\s\S]*?\bhardware: DYES\.(\w+),/g)];
@@ -104,7 +128,9 @@ if (process.argv.includes('--plants')) {
     assert.ok(text.includes(from), `the plant's line is there: ${from}`);
     return text.replace(from, () => to);
   };
+  const keys = fs.readFileSync(path.join(BD, 'starfieldplus', 'keys.ts'), 'utf8').replace(/\r\n/g, '\n');
   const plants = {
+    'the key drops a hole in a galaxy in SHOW': { galaxy: { 'starfieldplus/keys.ts': sub(keys, 'if (values.showing === true) return;', '') } },
     'the dropped hole is drawn in SHOW': { sim: sub(SIM, 'if (main && !dropsHidden) {', 'if (main) {') },
     'a press drops a hole in SHOW': { sim: sub(SIM, 'if (values.showing === true) return;', '') },
     'a theme with words under 7 to 1': { themes: sub(THEMES, "'ink-bar': DYES.white,", "'ink-bar': DYES.black,") },

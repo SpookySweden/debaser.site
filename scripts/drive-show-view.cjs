@@ -57,7 +57,7 @@ async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = nu
   page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(`${BASE}${address}`, { waitUntil: 'load', timeout: 180000 });
-  await page.waitForSelector('[data-omega-show-key]', { timeout: 120000 });
+  await page.waitForSelector(process.argv.includes('--before') ? '[data-cyclical-readout]' : '[data-omega-show-key]', { timeout: 120000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   return { context, page, errors };
 }
@@ -131,6 +131,52 @@ async function onAndOff(browser, label, options, sizes) {
   await page.keyboard.press('s');
   say(await waitUp(page, false), 'S takes it down');
   say(!(await up(page)) && (await seen(page)).window?.shown === true, 'and the window is there still');
+  await page.locator('[data-omega-real-key]').click();
+  await page.waitForSelector('[data-what-real]', { timeout: 15000 });
+  const card = await page.locator('[data-what-real]').boundingBox();
+  say(card.x >= 0 && card.y >= 0 && card.x + card.width <= view.width + 1 && card.y + card.height <= view.height + 1 && (await page.locator('[data-what-real-column]').count()) === 3, `the card opens whole with three columns (${Math.round(card.width)} x ${Math.round(card.height)})`);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-what-real]', { state: 'detached', timeout: 15000 });
+  const shut = await seen(page);
+  say(shut.window?.shown === true && (await page.evaluate(() => document.activeElement?.getAttribute('data-omega-real-key') === '')), 'ESC shuts the card alone: the window stays open, the keyboard back on its key');
+  await page.locator('[data-omega-show-key]').click();
+  await waitUp(page, true);
+  await page.locator('[data-omega-real-key]').click();
+  await page.waitForSelector('[data-what-real]', { timeout: 15000 });
+  const large = await page.locator('[data-what-real]').boundingBox();
+  say(large.y >= 0 && large.y + large.height <= view.height + 1, `in SHOW the card is larger and still whole (${Math.round(large.height)}px high)`);
+  await page.keyboard.press('Escape');
+  say((await page.locator('[data-what-real]').count()) === 0 && (await up(page)), 'ESC shuts the card first, SHOW stays');
+  await page.keyboard.press('Escape');
+  say(await waitUp(page, false), 'ESC again takes SHOW down');
+  say(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
+  await context.close();
+}
+
+/** A large plain title over a picture, so it says what it is by itself. */
+async function titled(browser, png, title, file) {
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  const context = await browser.newContext({ viewport: { width, height: height + 90 } });
+  const page = await context.newPage();
+  await page.setContent(`<body style="margin:0;background:#fff"><div style="height:90px;font:bold 52px/90px monospace;color:#000;padding-left:24px;white-space:nowrap">${title}</div><img style="display:block" src="data:image/png;base64,${png.toString('base64')}"></body>`);
+  await page.screenshot({ path: file });
+  await context.close();
+}
+
+/** ESC under SHOW is SHOW's alone: with THE BLOCK open (hidden), one press takes SHOW down and the block is still as it was. */
+async function overBlock(browser) {
+  const { page, context, errors } = await open(browser, { address: '/forum?block=1' });
+  console.log('over THE BLOCK');
+  await page.waitForSelector('[data-block-words]', { timeout: 90000 });
+  await sleep(4000);
+  await page.locator('[data-omega-show-key]').click();
+  say(await waitUp(page, true), 'SHOW goes up over it');
+  await sleep(500);
+  say((await seen(page)).words?.shown === true && (await page.locator('[data-block-words]').isHidden()), "the block's strip is out of sight");
+  await page.keyboard.press('Escape');
+  say(await waitUp(page, false), 'one ESC takes SHOW down');
+  say((await page.locator('[data-block-words]').isVisible()) && (await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) === 'on', 'and the block is there as it was, the windows still aside');
   say(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
   await context.close();
 }
@@ -138,7 +184,17 @@ async function onAndOff(browser, label, options, sizes) {
 async function pictures(browser) {
   fs.mkdirSync(PICTURES, { recursive: true });
   const file = (name) => path.join(PICTURES, `${name}.png`);
-  const shown = async (name, f, zoom = 0) => {
+  const only = arg('--only');
+  const wants = (name) => only === null || name.startsWith(only);
+  const corner = { x: 0, y: 700, width: 1100, height: 380 };
+  if (process.argv.includes('--before')) {
+    const { page, context } = await open(browser, { f: 0.05 });
+    await sleep(8000);
+    await titled(browser, await page.screenshot({ clip: corner }), 'THE CORNER, BEFORE (main)', file('5-corner-before'));
+    await context.close();
+    return;
+  }
+  const shown = async (name, title, f, zoom = 0) => {
     const { page, context } = await open(browser, { f });
     await page.locator('[data-omega-show-key]').click();
     await waitUp(page, true);
@@ -147,18 +203,32 @@ async function pictures(browser) {
       await page.mouse.wheel(0, -120);
       await sleep(900);
     }
-    await sleep(zoom > 0 ? 9000 : 5000);
+    await sleep(zoom > 0 ? 9000 : 6000);
     console.log(name, JSON.stringify((await seen(page)).corner?.text));
-    await page.screenshot({ path: file(name) });
+    await titled(browser, await page.screenshot(), title, file(name));
     await context.close();
   };
-  const only = arg('--only');
-  const shots = { '1-opening': [0.0025, 0], '2-map': [0.045, 0], '3-galaxy': [0.45, Number(arg('--galaxy') ?? 5)], '4-world': [0.45, Number(arg('--world') ?? 16)] };
-  for (const [name, [f, zoom]] of Object.entries(shots)) if (only === null || name.startsWith(only)) await shown(name, f, zoom);
-  if (only === null || only === 'corner') {
+  const shots = {
+    '1-opening': ['SHOW: THE OPENING', 0.0025, 0],
+    '2-map': ['SHOW: THE MAP', 0.045, 0],
+    '3-galaxy': ['SHOW: A GALAXY', 0.45, Number(arg('--galaxy') ?? 5)],
+    '4-world': ['SHOW: A WORLD', 0.45, Number(arg('--world') ?? 16)],
+  };
+  for (const [name, [title, f, zoom]] of Object.entries(shots)) if (wants(name)) await shown(name, title, f, zoom);
+  if (wants('6-corner-after')) {
+    const { page, context } = await open(browser, { f: 0.05 });
+    await sleep(8000);
+    await titled(browser, await page.screenshot({ clip: corner }), 'THE CORNER, AFTER', file('6-corner-after'));
+    await context.close();
+  }
+  if (wants('7-card')) {
     const { page, context } = await open(browser, { f: 0.45 });
-    await sleep(6000);
-    await page.screenshot({ path: file('corner-after'), clip: { x: 0, y: 780, width: 960, height: 300 } });
+    await page.locator('[data-omega-real-key]').click();
+    await page.waitForSelector('[data-what-real]');
+    await sleep(3000);
+    await titled(browser, await page.screenshot(), 'THE CARD: WHAT IS REAL', file('7-card'));
+    await page.keyboard.press('Escape');
+    say((await page.locator('[data-what-real]').count()) === 0, 'ESC shuts the card');
     await context.close();
   }
 }
@@ -169,6 +239,7 @@ async function pictures(browser) {
   else {
     await onAndOff(browser, '1920 x 1080, dark', {}, { name: 90, line: 46, corner: 39 });
     await onAndOff(browser, '1280 x 720, light, motion off', { width: 1280, height: 720, theme: 'default', reducedMotion: 'reduce' }, { name: 60, line: 30, corner: 26 });
+    await overBlock(browser);
   }
   await browser.close();
   if (PICTURES === null) console.log(bad === 0 ? 'drive-show-view: all passed' : `drive-show-view: ${bad} BAD`);

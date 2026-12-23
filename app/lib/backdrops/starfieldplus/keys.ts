@@ -56,6 +56,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       return;
     }
     case 'hole': {
+      if (values.showing === true) return; // (SHOW VIEW: no hole is dropped unseen.)
       // A black hole: beside the system you are at (off to the right, as far out again as its planets go), or ahead of you.
       const at = { x: 0, y: 0, z: 0 };
       if (visit !== null && here !== null) {

@@ -19,7 +19,7 @@ export function realColumns(minutes: number): RealColumn[] {
   return [
     {
       title: 'COMPUTED',
-      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", 'ONE CLOCK: EVERYBODY SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE, FROM THE AGE"],
+      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", 'ONE CLOCK: THE SAME CYCLE LENGTH SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE: FROM THE AGE, AFTER THE TURN FROM THE WIDTH"],
     },
     {
       title: 'CHOSEN',
@@ -28,7 +28,7 @@ export function realColumns(minutes: number): RealColumn[] {
         `IT TURNS ${minuteOf(WIDTH.turn, minutes)}`,
         `AT ITS WIDEST: ${widthFigure(POINT_B_LY * WIDTH.widest)} LIGHT-YEARS`,
         `AGES IT IS ANCHORED TO: ${AGES.filter(([, years]) => years > 0).map(([, years]) => ageWords(years + Number.EPSILON)).join(', ')}`,
-        `FROM THE FIRST SUNS, A WHOLE CYCLE IS ${ageWords(YEARS_PER_CYCLE)}`,
+        `AFTER THE FIRST SUNS, TIME RUNS AT ${ageWords(YEARS_PER_CYCLE)} A CYCLE`,
       ],
     },
     {
