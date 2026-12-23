@@ -98,6 +98,7 @@ const AW = q('starfieldplus/faraway.js').AWAY;
 const B = q('starfieldplus/beacons.js');
 const V = q('cyclical/variety.js');
 const G = q('cyclical/galaxies.js');
+const FA = q('cyclical/fate.js');
 const E = q('engine.js');
 const { TO_HEART } = q('cyclical/structure.js');
 const { CYCLICAL_DEF } = q('cyclical/def.js');
@@ -122,8 +123,9 @@ const bad = (what, first) => {
 };
 
 const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0 } = {}) => {
-  // (A moment when a galaxy of this kind has its suns lit.)
-  let t = C.CYCLE_EPOCH + (24 * 6 + (kind === 'spiral' ? 0.35 : 0.55)) * 600_000;
+  // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
+  const hour = kind === 'spiral' ? 0.35 : 0.55;
+  let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
   let seed = 5;
   S.CYCLICAL_CLOCK.now = () => t;
   const v = K.parseValues(CYCLICAL_DEF, { minutes: 10, cell, moments: 0, crowd: 0, ...more });
@@ -148,6 +150,7 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0 } = {})
   for (let i = 0; i < matter.n && dot < 0; i += 5) {
     const p = S.dotAt(cosmos, i, env);
     if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
+    if (kind !== 'spiral' && FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.25) continue;
     if (G.specOfDot(cosmos.cycle, matter, i, G.galaxySeed(cosmos.u, cosmos.n, matter, i)).kind === kind && (skip -= 1) < 0) dot = i;
   }
   for (let n = 0; n < 900 && state.rung !== 'galaxy'; n += 1) {
