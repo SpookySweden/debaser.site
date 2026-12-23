@@ -31,5 +31,35 @@ On Luke's laptop, alone, DOT SIZE 5 (480 x 258), CYCLE 10, DETAIL HIGH, ms a pic
 | star to star | 11.8, 12.4, 12.0 | 19.6, 19.3, 19.6 | 56, 57, 50 |
 
 So +0.6 beside, **+2.9 in one** (4 was allowed), +2.3 turning, +0.5 in flight. It is more than the clouds before because they now cover the view.
-The helper thread, the same laptop, old clouds against new (`Temp/NEBULA-LOOK/cost.cjs`, before the last changes): a picture from outside 717 and 562 ms at the same dots; it now asks for finer ones, 989 ms.
-Its table of folds is made once, 0.7 s (0.4 before).
+The helper thread, the same laptop, the clouds before against these (`Temp/NEBULA-LOOK/cost.cjs`, on the last code), ms:
+
+| | before | now |
+|---|---|---|
+| a picture from outside, 320 dots across | 702 | 588 |
+| ...at 480, which it now asks for | 1487 | 994 |
+| all round, four clouds, the worst there is | 3298 | 5477 (half as many dots again each way) |
+| a cloud made | 902 | 750 |
+| its table of folds, once | 397 | 748 |
+
+## Is it calm (`Temp/NEBULAE/landing.cjs`, DOT SIZE 4, 5 and 6)
+- Held still: 0.00% of the dots flicker. Turning, at five speeds: 0.33% at the worst up to a hundredth of a turn's radian a picture; 1.05% in one picture at the wildest (3 times that) at DOT SIZE 6. Rolling: 0.56%.
+- Flying in: for about eight pictures as you arrive, the picture made in flight and the new one stand dot beside dot, and that is a short fizz (8,000 to 9,000 dots of 193,000 at the worst; 1,100 with the dimmer clouds before).
+- The most the light changes in one picture of a flight: 482%, 497% on the branch this was cut from. Not from the clouds.
+
+## The claims that were restated, and why
+- Standing in a cloud: 80% of a full ink and 90% hidden, 30 and 50 before. Luke wants walls round him in there.
+- Dimming as you come in: to under 0.8 of what it was, 0.6 before, for the same reason.
+- Between two ticks a quick and a slow machine may differ in 13% of the cells, 10 before: a cloud covers more of the view. At a tick they share: none, as ever.
+- The sky round you is there when it has 85% of the cells it will have, 95 before: the finer look that follows finds threads the first is too coarse for.
+- Straight cuts: 14 of 90 allowed, 20 before; there are 11. The fine folds tear cuts by themselves, so the planted fault now makes 19.
+- "Drawn out" is asked of the gas without the fine folds (0.378; 0.373 asked): with them the same clouds say 0.33, for so many small threads run every way.
+- New: the gas glows through and through; clear steps of tone; no wrong guesses between looked-at dots; no gas at a cloud's wall. Each with a planted fault that turns it red.
+
+## Not done, and for the coordinator
+- **The dead suns' ring, lobes and torn shell are made and drawn, but no galaxy shows them:** their shells there are still the old ones of `nebulae.ts`, flat dotted patches that now look poor beside these clouds. Switching the new ones on is its own piece (NEBULA EDGES' report says what `nebula-hookup.ts` must hand on for it).
+- Reflection clouds (switched off on the site) were not worked on.
+- PAUSED, some cells still change in five seconds (616 of 86,000 here; 3,565 on the branch this was cut from, 0 when NEBULAE 3 landed): something that was joined since. Not found.
+- The pictures and films were made by the site's own code without a browser. No browser was driven.
+- `NEBULAE.on` is on in this branch, as it was in the one it was cut from. Whoever lands it switches it off till Luke has seen it.
+
+PROOF-PENDING
