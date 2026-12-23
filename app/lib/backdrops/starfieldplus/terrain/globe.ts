@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, firstHigh, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1470,7 +1470,7 @@ function discsOf(list: SecondSun['discs'], pixels: Uint32Array, width: number, h
       const own = r < 1 ? x === Math.floor(d.x) && y === Math.floor(d.y) : (x + 0.5 - d.x) ** 2 + (y + 0.5 - d.y) ** 2 < r * r;
       if (own && Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > least) cells.set(y * width + x, c);
     }
-    return { x: d.x, y: d.y, r, out: r + (24 + Math.min(r, 60)) * (0.35 + 0.65 * d.lit), glow: glowOf(d), pale: mix(d.ink, white, 0.6), hue: mix(d.ink, white, 0.25), shown: d.shows, cells };
+    return { x: d.x, y: d.y, r, out: r + (24 + Math.min(r, 60)) * (0.35 + 0.65 * eyeOf(d.lit)), glow: glowOf(d), pale: mix(d.ink, white, 0.6), hue: mix(d.ink, white, 0.25), shown: d.shows, cells };
   });
 }
 /** How far along the ground a cloud's shadow falls from it (radii, by a sun on the horizon). */
@@ -1764,7 +1764,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
   // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
-  const second = read && v.second !== undefined && v.second.lit2 > 0.002 ? v.second : undefined;
+  const second = read && v.second !== undefined && v.second.lit2 > 0.002 ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
@@ -2682,7 +2682,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
   // (Kept small, so the block loop that calls it keeps the ground's own drawing inline: the sun's blocks are their own.)
   // SECOND SUNS: the other suns' discs, as they were put down before the sky, and the glow of each in the air, by its true size there and its light.
-  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (covered ? 0.45 : 0.7) * d.lit * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
+  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (covered ? 0.45 : 0.7) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
   const otherSuns = (xs: number, xe: number, ys: number, ye: number): void => {
     if (others === null) return;
     for (const o of others) {

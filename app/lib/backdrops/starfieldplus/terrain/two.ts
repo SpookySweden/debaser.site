@@ -4,7 +4,7 @@
  *
  * What `globe.ts` draws goes by one height of the sun. With two that is the height of whichever is higher (`bothHigh`), a slope is lit by each from where it
  * stands (`bothLit`), and what the second gives in colour, and what is lost where only the dimmer one shines, is laid over the drawn ground after
- * (`side`, `level`, `light` a sample, then `TWO_INK` a cell): few steps, of the ground's own samples, so it lies as still on the land as the land does.
+ * (`side`, `level`, `light` a sample, then `TWO_INK` a cell), off the ground's own samples, so it lies as still on the land as the land does.
  */
 import { pixel } from '../../engine';
 import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_TO, RELIEF_SHADE, TELL, TELL_SNOW } from './globe';
@@ -17,12 +17,15 @@ export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: n
 /** How much of a sun's own colour its light gives what it falls on: ground, and sky. */
 const GROUND_TINT = 0.75;
 const SKY_TINT = 0.6;
-/** Steps of colour from the first sun's light to the second's, and of brightness. */
-export const SIDES = 6;
-export const LIGHTS = 24;
-/** Under this brightness a sun's day comes up out of the night, not at once. */
-const WHOLE_LIT = 0.25;
+/** Steps of colour from the first sun's light to the second's, and of brightness: too small to be seen as lines across a plain. */
+export const SIDES = 12;
+export const LIGHTS = 64;
+/** Under this brightness (`eyeOf`) a sun's day comes up out of the night, not at once. */
+const WHOLE_LIT = 0.5;
 const UNDER = -0.4;
+
+/** How bright a day by a sun of `lit` is to somebody standing in it: the eye opens to a dim one, so its ground can be read. */
+export const eyeOf = (lit: number): number => lit ** 0.35;
 
 let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0; // toward each, in the planet's frame
 let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0; // and in the facing one
@@ -92,8 +95,9 @@ const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
 export function levelLit(x: number, y: number, z: number): number {
   const m1 = firstHigh(x, y, z);
   const m2 = secondHigh(x, y, z);
-  const c1 = comeOf(m1);
-  const c2 = comeOf(m2);
+  // (By the height the drawing takes each at: one that has hardly come yet leaves the night as dark as it is.)
+  const c1 = comeOf(upOf(m1, lit1));
+  const c2 = comeOf(upOf(m2, lit2));
   const most = c1 > c2 ? c1 : c2;
   const g1 = c1 * lit1;
   const g2 = c2 * lit2;
@@ -111,10 +115,10 @@ export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: numb
   const m2 = qx * bx + qy * by + qz * bz;
   const f1 = nx * ax + ny * ay + nz * az;
   const f2 = nx * bx + ny * by + nz * bz;
-  LIT.side = sideOf(comeOf(m1) * lit1, comeOf(m2) * lit2, f1, f2);
-  if (day <= 0) return slope(m1, f1, cold);
   const u1 = upOf(m1, lit1);
   const u2 = upOf(m2, lit2);
+  LIT.side = sideOf(comeOf(u1) * lit1, comeOf(u2) * lit2, f1, f2);
+  if (day <= 0) return slope(m1, f1, cold);
   const s1 = slope(u1, u1 + f1 - m1, cold);
   const s2 = slope(u2, u2 + f2 - m2, cold);
   // (Each against the brightness laid over the ground after, LIT.light: so a dim sun's day has the same tones, only dimmer.)
