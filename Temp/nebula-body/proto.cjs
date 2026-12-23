@@ -266,7 +266,7 @@ if (parts.includes('one')) edit('nebula/live.ts', [
   ['    thread.hush(held.flies);\n', ''],
 ]);
 // A SPARING HELPER (part `spare`): with a second thread busy the laptop does everything else slower (a picture 16 ms against 10; not memory: a thread that only sums does the same). So in a roll it does only
-// what you would see missing: the sky round you when other clouds are in it than were, and a great cloud grown too coarse, one at a time with a rest as long as the work between. What a roll will want is made while
+// what you would see missing: the sky round you when other clouds are in it than were, and a great cloud grown too coarse, one at a time with a rest twice as long as the work between. What a roll will want is made while
 // you stand: the finest block of the few largest clouds before you. (Wholly silent was tried: coarse clouds on the way in, and slabs of an old sky on the way out.)
 if (parts.includes('spare')) edit('nebula/live.ts', [
   ['const wantsSide = (c: Cloud): number => (heading(c) ? 96 :', `/** How long after you stop it is all asked for again (seconds); till when that is; and when the next look in a roll may be asked for. */
@@ -279,15 +279,20 @@ let few: readonly Cloud[] = [];
 const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
   ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 6).sort((p, q) => q.cells - p.cells).slice(0, FEW);\n'],
   ['c.side < wantsSide(c) && (!now.flies || heading(c)) &&', 'c.side < wantsSide(c) &&'],
-  ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 60 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
+  ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 300 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
   ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
   const { a } = p;
   if (rolling(now)) {
     if (round) return [v.members.some((c) => !a.names.includes(c.stood.name)) ? 60 : 0, 0];
-    return [v.members[0].cells > 36 && v.swapped >= 1 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.4) ? 45 : 0, 0];
+    return [v.members[0].cells > 36 && v.swapped >= 1 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.5) ? 45 : 0, 0];
   }
 `],
-  ['      restTill = held.at + long *', '      nextLook = held.at + long;\n      restTill = held.at + long *'],
+  // (A cloud you come to is looked at as fine as it will soon be wanted, so one look lasts; the one for the way out is soon small, and needs no more dots than this.)
+  ['Math.round(rough ? Math.min(180, all * 0.6)', 'Math.round(rough ? Math.min(240, all)'],
+  ['Math.min(MOST.outside, all)));', 'Math.min(c.off < LEAD ? 320 : MOST.outside, all)));'],
+  // (An old sky round you with none of the clouds you are now coming to in it is no sky of this place: it goes, or it would come up as slabs.)
+  ['  const shows = round.here &&', '  const { shown: old } = round;\n  if (old !== null && round.risen <= 0 && round.here && !round.members.some((c) => old.a.names.includes(c.stood.name))) forget(round);\n  const shows = round.here &&'],
+  ['      restTill = held.at + long *', '      nextLook = held.at + long * 2;\n      restTill = held.at + long *'],
 ]);
 // The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
