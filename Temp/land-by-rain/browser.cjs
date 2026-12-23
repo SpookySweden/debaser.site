@@ -16,7 +16,7 @@ const OFF = process.argv.includes('--off'); const EPOCH = Date.UTC(2026, 11, 5);
     await sky.ask(() => void (performance.now = globalThis.__realNow)); console.log('at', JSON.stringify(world));
     const t0 = Date.now(); const state = () => sky.ask(() => { const h = globalThis.__landHand; const s = globalThis.__look.state; const g = s.galaxy; const w = globalThis.__lookWorld(g, g.visit.system, g.visit.planet); const land = h?.landOf?.(w); return { hand: h !== undefined, asked: h?.asked ?? null, key: w?.key, kind: w?.kind, world: land?.world != null, pieces: land?.kept.size ?? 0 }; });
     let s = await state(); for (let n = 0; n < 120 && !OFF && !s.world; n += 1) { await L.run(2); await sleep(60); s = await state(); } console.log(`the whole world's land ${((Date.now() - t0) / 1000).toFixed(1)} s after coming to it`, JSON.stringify(s));
-    await L.down(1.012); for (let n = 0; n < (OFF ? 20 : 150); n += 1) { await L.run(2); await sleep(60); s = await state(); if (!OFF && s.pieces >= 30) break; } console.log('down:', JSON.stringify(s), 'loaded:', [...new Set(loaded)].join(', ') || 'none of it');
+    await L.down(1.012); for (let n = 0; n < (OFF ? 20 : 150); n += 1) { await L.run(2); await sleep(60); s = await state(); if (!OFF && s.pieces >= 14) break; } console.log('down:', JSON.stringify(s), 'loaded:', [...new Set(loaded)].join(', ') || 'none of it');
     assert.ok(turned > 0, 'the switch was found'); assert.deepEqual(sky.errors, []);
     if (OFF) { assert.equal(s.asked, false); assert.equal(s.pieces, 0); assert.equal(loaded.length, 0, `off, and yet loaded: ${loaded}`); console.log('OFF: nothing of it asked for or loaded'); return; }
     assert.ok(s.world && s.pieces >= 10, 'land was grown');

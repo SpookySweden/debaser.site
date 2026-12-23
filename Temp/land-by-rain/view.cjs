@@ -7,7 +7,7 @@ const { TERRAIN } = bench;
 /** The bench's own site code with the grown land's beside it, in one set of files. */
 function withLand(opts) { const L = bench.load(opts); const of = (n) => L.get(path.join(TERRAIN, 'grown', `${n}.ts`)); for (const n of ['switch', 'ball', 'grid', 'pieces', 'ask', 'ground', 'live', 'helper']) L[n] = of(n); L.T.facePoint = L.TL.facePoint; return L; }
 /** The land read by the tiles from now on: `land` as far as it is grown. */
-const readBy = (L, land) => { L.TL.landUnder.read = land === null ? null : (w, x, y, z, wide) => L.ground.groundAt(land, x, y, z, wide); };
+const readBy = (L, land) => { L.switch.GROWN.rain = land !== null; L.switch.landHand.asked = true; L.TL.landUnder.read = land === null ? null : (w, x, y, z, wide) => L.ground.groundAt(land, x, y, z, wide); };
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
 /** A river to look along: the place and the way ahead (up its valley, a little across). */
 function alongRiver(L, land, nth = 0) {

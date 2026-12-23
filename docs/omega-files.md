@@ -51,17 +51,19 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 
 ## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `switch.ts`)
 
-Hills and valleys made by rain, in pieces, by the two helper threads that bake the tiles. Nothing draws it yet: `ask.ts` says what is at a place. All but
-`switch.ts` is loaded only with the switch on. Its check: `Temp/check-land-by-rain.cjs`; what the next lane must know: `docs/lanes/land-by-rain/REPORT.md`.
+Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes tiles too. The tiles read it at ONE place, `landUnder` in `terrain/tiles.ts`; whatever draws or stands on the tiles
+(either look of the ground, the camera's floor, lights, weather) has it from there. Only `cyclical/ground-words.ts` asks besides. All but `switch.ts` is loaded only with the switch on. Its checks: `Temp/check-land-by-rain.cjs`
+(the land), `Temp/check-land-in-the-picture.cjs` (the tiles); the reports: `docs/lanes/land-by-rain/REPORT.md`, `docs/lanes/land-by-rain-2/REPORT.md`.
 
 | File | What it does |
 |---|---|
 | `switch.ts`, `boot.ts`, `land.worker.ts` | the switch and the one place the globe calls it from; where it is loaded; the helpers' own start |
-| `pieces.ts` | the whole world's coarse land and the pieces REGION, COUNTRY and VALLEY, each in short steps; which worlds have it |
-| `way.ts`, `rain.ts`, `beds.ts`, `doors.ts`, `rough.ts`, `lines.ts` | a law each: where water goes; how it cuts; old rivers keep their beds; how water comes in over a piece's rim; what the finer land adds, and the coast; rivers as lines |
+| `pieces.ts` | the one door: the whole world's coarse land and the pieces REGION and COUNTRY, each in short steps; which worlds have it |
+| `way.ts`, `rain.ts`, `beds.ts`, `doors.ts`, `rough.ts`, `lines.ts` | a law each: where water goes; how rain, solved and not rained, cuts, and beds open into valleys; old rivers keep their beds; how water comes in over a piece's rim; the hills between rivers (`STRONG`: how strong the land is), and the coast; rivers as lines |
 | `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
-| `ask.ts` | what is at a place: height, river, water, rain, warmth |
-| `live.ts`, `helper.ts` | which pieces are wanted, who grows them, what is kept; the helper's side, tiles first |
+| `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
+| `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
+| `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
 
 ## What moves
 

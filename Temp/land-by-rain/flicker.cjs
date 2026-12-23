@@ -1,0 +1,16 @@
+// DOES IT SHIMMER: how much of the ground changes colour from one picture to the next though the same ground is under it (terrain-readable/flicker.cjs's meter), the grown land beside today's: a fall of 4 s and a slow drag low down,
+// on three worlds.   node Temp/land-by-rain/flicker.cjs [--plant]    (about a minute, side by side; --plant: the land shaken by a hair every picture must be seen)
+// It fails where the grown land shimmers by more than a tenth over today's, or by half a cell in a hundred.
+const { spawn } = require('node:child_process'); const args = process.argv.slice(2); const at = args.indexOf('--one');
+if (at >= 0) {
+  const { withLand, readBy, alongRiver, bench } = require('./view.cjs'); const { measure } = require('../terrain-readable/flicker.cjs'); const [who, kind, nth, way] = args[at + 1].split(','); const L = withLand(); L.FIN.READ.on = true; const { w } = bench.worldOf(L, kind, +nth); const land = L.pieces.makeLand(w); land.world = L.pieces.whole(L.pieces.worldSteps(w)); const over = alongRiver(L, land);
+  if (who !== 'old') for (const n of L.live.wantedAt(over.g, 0.012, 2)) L.pieces.whole(L.pieces.pieceSteps(land, n)); readBy(L, who === 'old' ? null : land);
+  if (who === 'shaken') { const read = L.TL.landUnder.read; let n = 0; L.TL.landUnder.read = (...a) => { const got = read(...a); n += 1; L.TL.UNDER[1] += ((n * 7919) % 13) - 6; return got; }; const { T } = L; const draw = T.terrainDraw; T.terrainDraw = (ts, ...a) => { const wt = [...ts.seen.values()][0]?.tiles; if (wt) for (const r of wt.roots) { const go = (t) => { for (let k = 0; k < t.slope.length; k += 1) t.raw[k] += Math.sin(k + ts.frame * 2.1) * 40; for (const c of t.children) if (c !== null && !c.asked) go(c); }; go(r); } return draw(ts, ...a); }; }
+  console.log(`GOT ${JSON.stringify(measure(L, { kind, nth: +nth, path: way, frames: way === 'down' ? 240 : 100, away: 1.014, over, clouds: false }))}`); process.exit(0);
+}
+(async () => {
+  const jobs = []; for (const [kind, nth] of [['temperate', 3], ['desert', 1], ['ocean', 1]]) for (const way of ['down', 'drag']) for (const who of ['old', args.includes('--plant') ? 'shaken' : 'new']) jobs.push([who, kind, nth, way]); const got = new Map(); const left = [...jobs];
+  await Promise.all([0, 1, 2, 3].map(async () => { while (left.length > 0) { const j = left.shift(); await new Promise((ok) => { let out = ''; const c = spawn(process.execPath, [__filename, '--one', j.join(',')]); c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', () => { const l = out.split('\n').find((v) => v.startsWith('GOT ')); if (!l) console.log(out.slice(0, 600)); got.set(j.join(), l ? JSON.parse(l.slice(4)) : null); ok(); }); }); } }));
+  let bad = 0; for (let k = 0; k < jobs.length; k += 2) { const [a, b] = [got.get(jobs[k].join()), got.get(jobs[k + 1].join())]; const red = a === null || b === null || b.change > Math.max(a.change * 1.1, a.change + 0.5); if (red) bad += 1; console.log(`${red ? 'RED' : 'ok '} ${jobs[k].slice(1).join(' ').padEnd(18)} cells in a hundred that change: today ${a?.change} (worst picture ${a?.worst}), grown ${b?.change} (${b?.worst})`); }
+  process.exit(bad === 0 ? 0 : 1);
+})();

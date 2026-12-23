@@ -2482,7 +2482,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       sQy[s] = qy;
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
-      if (read && graded && !plainInk && SEA_OF[biome] === 0) sHued[s] = shareAt(hue, sH[s], mu);
+      // (Grown land: a river's own sample too, for its bank's sake: with none there the cells beside the water took the kind's plain ink, a fringe of bright dots.)
+      if (read && graded && !plainInk && (SEA_OF[biome] === 0 || (GROWN.rain && sH[s] > 0))) sHued[s] = shareAt(hue, sH[s], mu);
       sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
       if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);
       if (crisp > 0 || read) sSteep[s] = steepAt;
