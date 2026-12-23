@@ -288,7 +288,8 @@ export function drawBodies(f: AddBodies) {
           // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
           const k = s.which[n];
           drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera));
-          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * 0.78, r * (lived.great ? 2.2 : 2.6), 0.5 * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
+          // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
+          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
           return;
         }
         const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];

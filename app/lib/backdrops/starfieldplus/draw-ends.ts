@@ -170,6 +170,18 @@ export function worldEnded(state: StarState, k: number, p: number, full: number)
 }
 /** How far out what stood is swallowed: a little past where its skin has reached. */
 export const swallowsTo = (system: StarSystem, sun: SunNow, full: number): number => (sun.reached <= 1 ? 0 : (system.radius * sun.reached * 1.06) / full);
+const sweeps = { lived: null as object | null, k: -1, out: 0 };
+/** Whether dust of system `k`, drawn at a place, has been swept up by its sun's skin (as wide as that has been drawn). */
+export function sweptUp(state: StarState, k: number, { x, y, z }: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+  const lived = livedBy(state), system = state.systems[k];
+  if (lived === null || system === undefined) return false;
+  if (sweeps.lived !== lived || sweeps.k !== k) {
+    const sun = sunHere(state, k);
+    Object.assign(sweeps, { lived, k, out: sun === null ? 0 : sun.reached <= 1 ? 0 : system.radius * sun.reached * 1.06 });
+  }
+  const { off } = state.sb;
+  return sweeps.out > 0 && Math.hypot(x - system.x - off[k * 3], y - system.y - off[k * 3 + 1], z - system.z - off[k * 3 + 2]) < sweeps.out;
+}
 /** How hot the swollen sun makes a world that far out glow, 0 to 1 (1: its skin reaches it). `reach`: how far out that skin is. */
 export const scorched = (reach: number, away: number): number => smooth(0.28, 0.95, reach / Math.max(1e-6, away));
 /** How far out sun `k`'s skin is now, as its worlds' orbits are measured. */
