@@ -29,7 +29,7 @@ const along = (points, t) => { let i = 1; while (i < points.length - 1 && points
 /** How long each sun's shot is in the film, and what is left off its beginning (of eighteen seconds). */
 const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark: { secs: 7, cut: 4.6 }, blast: { secs: 14, cut: 1 } };
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
-const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ring', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.6], [14, 0.6]], pitch: -0.95 }, heart: { view: 'within', of: 'ring', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
+const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ours', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.6], [14, 0.6]], pitch: -0.95 }, heart: { view: 'within', of: 'ours', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
   if (VIEWS[want]?.of !== undefined) { // (The galaxy of one of the suns filmed, its minutes counted from its first light.)
@@ -37,23 +37,23 @@ function cast() {
     return { ...VIEWS[want], from: lit + VIEWS[want].from, to: lit + VIEWS[want].to, dot, name: want, sun: -1, born: 0, dies: 0 };
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || want === 'life' ? 'ring' : want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || want === 'life' ? 'ours' : want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
   const met = new Set(); let best = null; const until = Date.now() + 45_000;
-  for (let n = 0; n < fit.length && Date.now() < until && !(best && best.score > 3.5); n += 1) {
+  for (let n = 0; n < fit.length && Date.now() < until && !(best && best.score > (want === 'ours' ? 5.4 : 3.5)); n += 1) {
     const i = fit[(n * 7919) % fit.length];
     const inside = enter({ dot: i }, 30);
     if (met.has(inside.state.seed)) continue;
     met.add(inside.state.seed);
     const g = inside.galaxy, book = NOW.livedBy(g)?.book; if (!book) continue;
     g.systems.forEach((s, k) => {
-      const e = want === 'late' ? book.late[k] < book.until - 40 : book.end[k] === END[want];
+      const e = want === 'late' ? book.late[k] < book.until - 40 : want === 'ours' ? book.end[k] === END.ring && Math.abs(book.mass[k] / 1000 - 1.05) < 0.25 && Math.abs(s.heat - 0.42) < 0.07 : book.end[k] === END[want];
       if (!e || book.born[k] < 0 || book.dies[k] > book.until - 50) return;
       const hole = Math.min(...g.holesBorn.map((o) => Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) / Math.max(1, o.r)));
       const score = Math.min(4, s.planets.length) + (hole > 30 ? 1 : -4) + (Math.hypot(s.x, s.y, s.z) > 0.25 * g.portrait.radius ? 1 : 0) - (s.companions && want !== 'bared' && want !== 'late' ? 2 : 0) - (want === 'ring' ? Math.abs(book.mass[k] / 1000 - 1.2) : 0);
-      if (best === null || score > best.score) best = { dot: i, sun: k, score, name: s.name, born: book.born[k], dies: want === 'late' ? book.late[k] : book.dies[k], first: book.dies[k], mass: book.mass[k] / 1000, metal: book.metal[k], years: book.years[k], end: book.end[k], marks: book.marks[k] };
+      if (best === null || score > best.score) best = { dot: i, sun: k, score, name: s.name, heat: s.heat, born: book.born[k], dies: want === 'late' ? book.late[k] : book.dies[k], first: book.dies[k], mass: book.mass[k] / 1000, metal: book.metal[k], years: book.years[k], end: book.end[k], marks: book.marks[k] };
     });
   }
   if (best === null) throw new Error(`no sun that ends as ${want}`);
