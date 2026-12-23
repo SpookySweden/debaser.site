@@ -28,7 +28,7 @@ edit('nebula/kept.ts', [
   readonly much?: Float32Array;
 };
 /** Knots along the side of a tile round you. */
-const ROUND_KNOTS = 13;
+const ROUND_KNOTS = 13;\n/** ...and across a picture from outside, however fine: how far off things are goes smoothly from place to place, or a line of sight beside the cloud meets it here and misses it there, in streaks. */\nconst MOST_KNOTS = 24;
 /** Dots from one knot to the next. */
 export const KNOT = 4;`],
   ['export type Sight = { r: number; g: number; b: number; most: number; hides: number };', 'export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };'],
@@ -38,7 +38,7 @@ export const KNOT = 4;`],
   ['      pr *= seen.passR;', '      const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);\n      nears = nears * seen.passG + there / Math.max(0.02, told.at[q] * (c.size ?? 1));\n      much_ = much_ * seen.passG + there;\n      pr *= seen.passR;'],
   ['  out.hides = 1 - pass;\n  return out;', '  out.hides = 1 - pass;\n  out.near = much_ > 0 ? nears / much_ : 0;\n  out.seen = much_;\n  return out;'],
   ['readonly x: number; readonly y: number; readonly z: number };\n/** How unlike', 'readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };\n/** How unlike'],
-  ['  const dots = new Float32Array(w * h * 4);\n', '  const dots = new Float32Array(w * h * 4);\n  const flat = f.plane === 0;\n  const [kw, kh] = flat ? [ROUND_KNOTS, ROUND_KNOTS] : [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
+  ['  const dots = new Float32Array(w * h * 4);\n', '  const dots = new Float32Array(w * h * 4);\n  const flat = f.plane === 0;\n  const [kw, kh] = flat ? [ROUND_KNOTS, ROUND_KNOTS] : [Math.min(MOST_KNOTS, Math.ceil(w / KNOT) + 1), Math.min(MOST_KNOTS, Math.ceil(h / KNOT) + 1)];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
   ['aside, inks, long, sighted);\n    const by = most', `aside, inks, long, sighted);
     if (sighted.seen > 0.01) {
       const k = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1)), weigh = Math.min(1, sighted.seen);
@@ -115,10 +115,10 @@ edit('nebula/helper.ts', [['x: number; y: number; z: number };\n/** A galaxy as'
 edit('nebula/live.ts', [
   ['import { BALL, hiddenAt, hidesAt, lay, outside,', 'import { BALL, hiddenAt, hidesAt, lay as layFlat, layDeep, outside,'],
   // (Where nothing of a picture is a cell out of its place, the cheap way lays the very same: every far cloud, and all of it while you stand still.)
-  ['function layPair(sheet: Int32Array,', '/** The most a picture may be out (cells) and still be laid the cheap way, all of it as if in one plane. */\nconst PLAIN = 0.8;\nfunction layPair(lay: typeof layDeep, sheet: Int32Array,'],
+  ['function layPair(sheet: Int32Array,', '/** The most a picture may be out (cells) and still be laid the cheap way, all of it as if in one plane. */\nconst PLAIN = 0.8;\n/** ...and one seen from outside only from so far off (its own sizes): nearer, its near side is much nearer than its middle. */\nconst WELL_AWAY = 3;\nfunction layPair(lay: typeof layDeep, sheet: Int32Array,'],
   ['cells += layPair(sheet, w, h, from, v.shown,', 'cells += layPair(plain(v.shown.a, v) ? layFlat : layDeep, sheet, w, h, from, v.shown,'],
   ['cells += layPair(sheet, w, h, from, v.old,', 'cells += layPair(plain(v.old.a, v) ? layFlat : layDeep, sheet, w, h, from, v.old,'],
-  ['    const how = (p: Pair): Laid =>', '    const plain = (shot: Shot, of: View): boolean => outOf(shot, of, camera) / 0.35 < PLAIN;\n    const how = (p: Pair): Laid =>'],
+  ['    const how = (p: Pair): Laid =>', '    const plain = (shot: Shot, of: View): boolean => (of === round ? outOf(shot, of, camera) / 0.35 < PLAIN * 0.4 : of.members[0].off > WELL_AWAY && Math.hypot(shot.x, shot.y, shot.z) > WELL_AWAY && outOf(shot, of, camera) / 0.35 < PLAIN);\n    const how = (p: Pair): Laid =>'],
   // (The sky round you is told in the galaxy's measure, from where the camera was in the galaxy; a cloud's own picture, from without or within, in the cloud's.)
   ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };"],
   ['const { x, y, z } = like ?? (round ? camera : c.e);', 'const { x, y, z } = like ?? (all ? camera : c.e);'],
