@@ -18,7 +18,7 @@ const PLANTS = [
   ["the storms' keys (keys.ts)", G + 'keys.js', /state\.features\.omega && \(0, storms_1\.stormAct\)/, 'false && (0, storms_1.stormAct)'],
   ['the ride from orbit (step-visit.ts)', G + 'step-visit.js', /state\.features\.omega && state\.storms\.ride !== null/, 'false'],
   ['the ride near the ground (step-ground.ts)', G + 'step-ground.js', /state\.features\.omega && state\.storms\.ride !== null/, 'false'],
-  ['a click in a ring (hands-picks.ts)', G + 'hands-picks.js', /state\.features\.omega && best >= 0/, 'false && best >= 0'],
+  ['a click in a ring (hands-picks.ts)', G + 'hands-picks.js', /state\.features\.omega && best >= 0 && best === visit\.planet/, 'false && best >= 0 && best === visit.planet'],
   ['the rings (draw-bodies.ts)', G + 'draw-bodies.js', /state\.features\.omega && mine && frame !== undefined/, 'false'],
   ["the storm's lightning round you (draw-bodies.ts)", G + 'draw-bodies.js', /state\.features\.omega \? \(0, storms_1\.stormAir\)\(state\.storms, climate\) : climate/g, 'climate'],
   ["the lightning's clock (state.ts)", G + 'state.js', /state\.features\.omega \? state\.t \+ state\.heldT - state\.heldAir : state\.clock/, 'state.clock'],

@@ -111,6 +111,12 @@ async function visitor(browser, chosen, name) {
   await context.addInitScript(shiftClock, clockBy);
   await context.addInitScript(overhear);
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  // The sky's thread leaves its state where it can be asked, and takes a heading (your heading is your own: two people come in facing two ways).
+  await context.route(/_next\/static\/.*\.js/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/function stepOmega\(state, values, env\) \{/, (m) => `${m}\n globalThis.__sky = state; if (globalThis.__heading !== undefined && state.galaxy?.visit) Object.assign(state.galaxy.visit, globalThis.__heading);`);
+    await route.fulfill({ response, body });
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -158,7 +164,17 @@ async function visitor(browser, chosen, name) {
   await key('follow');
   await page.waitForFunction(() => / · PLANET$/.test(document.querySelector('[data-cyclical-title]')?.textContent ?? ''), null, { polling: 200, timeout: 15000 }).catch(() => {});
   say((await scale()) === 'PLANET', `${name}: at a world: ${await words()}`);
-  return { page, context, errors, key, words };
+  let thread = null;
+  for (const worker of page.workers()) if (await worker.evaluate(() => globalThis.__sky !== undefined).catch(() => false)) thread = worker;
+  if (thread === null) throw new Error('the sky never left its state: stepOmega has moved');
+  /** Its world's hour and the clouds it has, asked now. */
+  const world = () => thread.evaluate(() => {
+    const g = globalThis.__sky.galaxy;
+    const grid = g.weather.grids.get(g.visit.system * 16 + g.visit.planet);
+    return { now: Date.now(), of: `${g.visit.system}/${g.visit.planet}`, orbit: g.simRate === undefined ? g.t : g.simT, day: g.clock - g.heldClock, air: g.t + g.heldT - g.heldAir, tick: grid?.tick ?? null, cloud: grid ? [...grid.cloud] : null, heading: { yaw: g.visit.yaw, pitch: g.visit.pitch, zoom: g.visit.zoom } };
+  });
+  const face = (heading) => thread.evaluate((to) => void (globalThis.__heading = to), heading);
+  return { page, context, errors, key, words, world, face };
 }
 
 const MIDDLE = { left: WIDE / 2 - 150, top: TALL / 2 - 150, width: 300, height: 300 };
@@ -199,6 +215,17 @@ async function differ(a, b) {
     const first = await coming;
     console.log(`       (both there ${((Date.now() - opened) / 1000).toFixed(0)} s after the first was opened)`);
     await sleep(25_000);
+    const heading = (await first.world()).heading;
+    await Promise.all([first.face(heading), second.face(heading)]);
+    await sleep(3000);
+    // (Asked till both have the same step of the weather, a tenth of a second long.)
+    let [w1, w2] = await Promise.all([first.world(), second.world()]);
+    for (let n = 0; n < 60 && w1.tick !== w2.tick; n += 1) [w1, w2] = await Promise.all([first.world(), second.world()]);
+    // (Each page draws when it can: an hour is held against the moment it was asked at.)
+    const apart = Math.max(...['orbit', 'day', 'air'].map((hand) => Math.abs(w1[hand] - w2[hand] - (w1.now - w2.now) / 1000)));
+    say(w1.of === w2.of && apart < 0.25, `the same world (${w1.of}, ${w2.of}) at the same hour: its orbit, day and air at most ${apart.toFixed(3)} s apart (${w1.day.toFixed(1)} s into the cycle)`);
+    const clouds = w1.cloud === null || w1.tick !== w2.tick ? Infinity : Math.max(...w1.cloud.map((v, i) => Math.abs(v - w2.cloud[i])));
+    say(clouds === 0, `and the same clouds, to the last bit (step ${w1.tick} and ${w2.tick}: ${clouds} apart)`);
     const [a, b] = await Promise.all([first, second].map(({ page }) => page.screenshot()));
     await sleep(20_000);
     const later = await first.page.screenshot();
@@ -210,6 +237,7 @@ async function differ(a, b) {
     await sharp({ create: { width: WIDE + 12, height: TALL, channels: 3, background: '#808080' } })
       .composite([{ input: await sharp(a).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: 0, top: 0 }, { input: await sharp(b).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: WIDE / 2 + 12, top: 0 }])
       .png().toFile(path.join(SHOTS, 'two-pages.png'));
+    await first.face(undefined);
     say(second.errors.length === 0, `no errors on the second page ${second.errors.join(' | ')}`);
     await second.context.close();
     if (!process.argv.includes('--no-film')) {
