@@ -141,7 +141,9 @@ function rowOf(look: GiantLook, at: Float32Array, n: number, row: number, into: 
     const up = 1 - smooth(0, wide * 1.2, near);
     const side1 = many(x * 0.9 + ox, y * 0.9 + 5, z * 0.9, 2) - 0.5;
     const fine = many(x * 7 / wide * 0.45 + ox, y * 7 / wide * 0.45, z * 7 / wide * 0.45 + 11, 3) - 0.5;
-    into[row * side + i] = clamp(0.02 + lane * (0.16 + 0.34 * strong) + 0.5 * up ** 1.5 * lane * strong + 0.62 * fine * (0.35 + lane) + 0.6 * side1);
+    // (Soft: a giant is thin gas, and no cell of it has an edge.)
+    const v = 0.02 + lane * (0.16 + 0.34 * strong) + 0.5 * up ** 1.5 * lane * strong + 0.4 * fine * (0.35 + lane) + 0.55 * side1;
+    into[row * side + i] = clamp(0.4 + (v - 0.4) * 0.74);
   }
 }
 
@@ -184,7 +186,7 @@ export type Inks = Uint32Array;
  * Draws one: `r` its radius on the picture (cells), `inks` its TONES, `bright` how much of them it shows (a pulse, or its last dimming), `turn` how far it has turned.
  * Its last gas is thinner than a dot: there the picture shows through.
  */
-export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false): void {
+export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: GiantLook, inks: Inks, clock: number, turn: number, bright: number, still = false, shows = 1): void {
   const { side } = SKIN;
   const skin = skinOf(look, clock, still);
   const part = skin.row / side;
@@ -240,6 +242,8 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const pz = ct * mu - st * bx;
       const heat = atWay(now, side, px, by, pz);
       const dither = BAYER[line + (x & 3)];
+      // (Coming up over the sun it was, dot by dot.)
+      if (shows < 1 && shows <= dither) continue;
       let least = 0;
       if (q > 1 - soft * 1.55) {
         // Coming apart: the hotter the gas under it the farther it stands out.
@@ -256,7 +260,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const tone = clamp(light * bright) * (TONES - 1);
       const low = tone | 0;
       // (Steps with a narrow dithered seam: clear tones, never a smear.)
-      const n = Math.max(least, Math.min(TONES - 1, tone - low > 0.28 + 0.44 * dither ? low + 1 : low));
+      const n = Math.max(least, Math.min(TONES - 1, tone - low > 0.16 + 0.68 * dither ? low + 1 : low));
       pixels[y * w + x] = inks[n];
     }
   }
@@ -273,6 +277,10 @@ export function inksOf(sun: (heat: number) => number, heat: number, deep: number
   const inks = new Uint32Array(TONES);
   const gold = pixel(255, 176, 74);
   const at = [mix(ground, red, 0.42), mix(ground, red, 0.72), red, mix(red, pixel(214, 58, 26), 0.7), mix(low, pixel(236, 88, 36), 0.6), mix(own, pixel(250, 116, 44), 0.6), mix(own, gold, 0.45), mix(sun(Math.min(1, heat + 0.12)), gold, 0.6), mix(sun(Math.min(1, heat + 0.26)), pixel(255, 214, 122), 0.65), mix(sun(Math.min(1, heat + 0.4)), pixel(255, 244, 206), 0.6)];
-  for (let n = 0; n < TONES; n += 1) inks[n] = deep > 0 && n > 3 ? mix(at[n], at[n - 1], 0.7 * deep) : at[n];
+  // (That is a cool one. While it is still hot its shades are its own: the red comes as it cools.)
+  const white = pixel(255, 252, 240);
+  const hot = Math.max(0, Math.min(1, (heat - 0.08) / 0.3));
+  const still = [0.3, 0.5, 0.68, 0.82, 0.92, 1].map((k) => mix(low, own, k)).concat([mix(own, white, 0.2), mix(own, white, 0.45), mix(own, white, 0.7), mix(own, white, 0.9)]);
+  for (let n = 0; n < TONES; n += 1) inks[n] = mix(deep > 0 && n > 3 ? mix(at[n], at[n - 1], 0.7 * deep) : at[n], still[n], hot);
   return inks;
 }

@@ -49,7 +49,7 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
     breath: { seed: seed ^ 9, kind: 'ring', axis, waist: 0, uneven: 0.6 } as const,
     late: { seed: seed ^ 17, kind: 'late', axis, waist: 0, uneven: 0.25 } as const,
     // (The greater the sun against its own weight, the fewer the cells its skin has room for: Schwarzschild 1975.)
-    look: { seed, cells: great ? 9 : end === END.fades ? 56 : 34, uneven: great ? 0.85 : 0.2 },
+    look: { seed, cells: great ? 8 : end === END.fades ? 40 : 20, uneven: great ? 0.85 : 0.2 },
   };
   FORMS.set(system, made);
   return made;
@@ -131,7 +131,7 @@ function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
 
 /* ------------------------------------------------------------------ the swollen sun itself */
 /** Draws sun `k` swollen. `toward`: where its near partner is on the picture (radians, NaN: none). */
-export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, toward: number): void {
+export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, toward: number, shows = 1): void {
   const lived = livedBy(state);
   if (lived === null) return;
   const { look } = formsOf(state.systems[k], lived.book, k);
@@ -139,7 +139,7 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
   const inks = inksOf(colour, heat, sun.great ? 0.45 * sun.red : 0, ground);
   // (Laid bare it goes white-blue all over: the red is only the skin's.)
   if (sun.bare > 0) for (let n = 0; n < TONES; n += 1) inks[n] = mix(inks[n], mix(colour(1), 0xffffffff, n / TONES), sun.bare);
-  drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still);
+  drawGiant(pixels, w, h, x, y, r, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, gasTime(state) * 0.5, gasTime(state) * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still, shows);
 }
 
 /* ------------------------------------------------------------------ what answers it */

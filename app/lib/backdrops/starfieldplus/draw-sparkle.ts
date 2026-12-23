@@ -86,12 +86,13 @@ export function drawSparkle(f: DrawGas): void {
     const light = points.light[i] * all * Math.min(1, (away - near) / (whole - near)) * (points.white[i] > 0 || room >= 1 ? 1 : Math.min(1, Math.max(0, (room * 1.15 - own(x, z)) / 0.15)));
     if (light <= 0) continue;
     const kind = points.white[i] > 0 ? 1 : 0;
-    const big = points.size[i];
+    const small = points.size[i] < 0;
+    const big = small ? 0 : points.size[i];
     const ink = kind === 1 ? white : inkOf(points.heat[i]);
     const middle = kind === 1 ? white : mix(ink, white, WHITER * points.heat[i]);
     // The gas it stands in is lit by it: what is dark stays dark, what is there comes up.
     const reach = Math.round(LIGHTS.reach * (0.4 + 0.6 * big) * rims);
-    if (reach > 1) for (let dy = -reach; dy <= reach; dy += 1) for (let dx = -reach; dx <= reach; dx += 1) {
+    if (reach > 1 && !small) for (let dy = -reach; dy <= reach; dy += 1) for (let dx = -reach; dx <= reach; dx += 1) {
       const d = Math.sqrt(dx * dx + dy * dy) / (reach + 0.5);
       const [px, py] = [sx + dx, sy + dy];
       if (d >= 1 || px < 0 || px >= w || py < 0 || py >= h) continue;
@@ -101,7 +102,7 @@ export function drawSparkle(f: DrawGas): void {
       const there = Math.min(1, Math.max(under & 255, (under >>> 8) & 255, (under >>> 16) & 255) / 150);
       pixels[py * w + px] = mix(under, ink, LIGHTS.more * there * light * (1 - d) ** 2);
     }
-    const beside = kind === 1 ? PRICK[0] : BESIDE[0] + (BESIDE[1] - BESIDE[0]) * big;
+    const beside = kind === 1 ? PRICK[0] : small ? 0 : BESIDE[0] + (BESIDE[1] - BESIDE[0]) * big;
     const corner = kind === 1 ? PRICK[1] : CORNER[0] + (CORNER[1] - CORNER[0]) * big;
     for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
       const share = dx === 0 && dy === 0 ? 1 : (dx === 0 || dy === 0 ? beside : corner) * rims;

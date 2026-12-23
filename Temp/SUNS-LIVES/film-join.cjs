@@ -1,11 +1,11 @@
 /** The parts joined into one film with its words large, and a sheet. node Temp/SUNS-LIVES/film-join.cjs <folder of parts> <out.mp4> [shots,] (SERVER: C:\DEBASER-TOOLS ffmpeg) */
 const { spawn } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
 const [folder, out, only = 'far,among,ring,world,bare,dark,old'] = process.argv.slice(2);
-const FF = process.env.FFMPEG || 'C:/DEBASER-TOOLS/ffmpeg/bin/ffmpeg.exe';
+const FF = process.env.FFMPEG || (process.platform === 'linux' ? 'ffmpeg' : 'C:/DEBASER-TOOLS/ffmpeg/bin/ffmpeg.exe');
 const [W, H, FPS] = [480, 270, 30];
-const TITLES = { far: 'A YOUNG GALAXY: EACH BRIGHT POINT IS A GREAT SUN', among: 'NEARER', old: 'THE SAME GALAXY, OLD', ring: (j) => `A SUN ${j.mass.toFixed(1)} TIMES AS HEAVY AS OURS`, world: 'THE SAME SUN, FROM ONE OF ITS WORLDS', bare: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY AS OURS`, dark: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY, BORN OF CLEAN GAS`, blast: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY` };
+const TITLES = { life: (j) => `THE WHOLE LIFE OF A SUN LIKE OURS (${j.name})`, home: 'ITS GALAXY, YOUNG: EACH BRIGHT POINT A GREAT SUN, WITH SUCH A LIFE', heart: 'NEARER: THE GREAT ONES, AND THE MANY SMALL ONES BORN WITH THEM', far: 'A YOUNG GALAXY: EACH BRIGHT POINT IS A GREAT SUN', among: 'NEARER', old: 'THE SAME GALAXY, OLD', ring: (j) => `A SUN ${j.mass.toFixed(1)} TIMES AS HEAVY AS OURS`, world: 'THE SAME SUN, FROM ONE OF ITS WORLDS', bare: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY AS OURS`, dark: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY, BORN OF CLEAN GAS`, blast: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY` };
 const shots = only.split(',').map((s) => { const files = fs.readdirSync(folder).filter((f) => new RegExp(`^${s}-\\d+\\.gz$`).test(f)).sort((a, b) => parseInt(a.slice(s.length + 1)) - parseInt(b.slice(s.length + 1))); const parts = files.map((f) => JSON.parse(fs.readFileSync(path.join(folder, f.replace('.gz', '.json')), 'utf8'))); return { s, files, title: typeof TITLES[s] === 'string' ? TITLES[s] : TITLES[s](parts[0]), words: parts.flatMap((p) => p.words) }; });
-const font = "fontfile='C\\:/Windows/Fonts/consolab.ttf'";
+const font = process.platform === 'linux' ? 'fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf' : "fontfile='C\\:/Windows/Fonts/consolab.ttf'";
 const clean = (t) => t.replace(/[:']/g, (c) => `\\${c}`).replace(/,/g, '\\,');
 const text = (t, size, x, y, colour, a, b) => `drawtext=${font}:text='${clean(t)}':fontsize=${size}:fontcolor=${colour}:borderw=5:bordercolor=black@0.85:x=${x}:y=${y}:enable='gte(t,${a.toFixed(3)})*lt(t,${b.toFixed(3)})'`;
 const draws = []; let at = 0;

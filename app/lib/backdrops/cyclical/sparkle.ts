@@ -8,6 +8,7 @@
  *   COLOUR   the heaviest blue, the lesser ones blue-white; each goes gold and then red as it swells, for the last part of its life; so an old group is told from a young.
  *   SIZE     by its light, which goes up steeply with its weight: most are one soft dot, a few stand out.
  *   LENGTH   the heaviest first to go. A group thins from its brightest down, and is gone.
+ *   SMALL    round them the many small ones they were born with, packed to the middle, white to orange; still there when the great have gone, drifting apart.
  *   DEATH    most end in a blast: a white prick, and a moment's afterglow. Those that fall in go red and out, with none.
  *   LATE     long after, anywhere its suns have wandered to, an ember that was fed too much: a lone prick in an old red galaxy.
  *
@@ -40,10 +41,17 @@ export const SPARKLE = {
   /** It comes up over so many steps, and swells for this last part of its life. */
   rises: 1.6,
   swells: 0.4,
+  /**
+   * THE SMALL ONES BORN WITH THEM: far the most of a crowd, too faint to tell apart from outside but for their number. So many of them are shown, in the least crowd and more in the thickest gas; packed toward
+   * the middle of where they were born; they stay after the great ones have gone, drifting apart, for so many steps, till they are lost among the rest.
+   */
+  small: { few: 7, more: 66, stays: [80, 170], light: [0.3, 0.72], drifts: 1.1 },
 } as const;
 
 /** One of them. `heat` 0 to 1 as born; `size` how much light, 0 to 1. `late`: an ember's end, nothing is seen of it before. */
 export type Great = { readonly x: number; readonly y: number; readonly z: number; readonly born: number; readonly dies: number; readonly mass: number; readonly heat: number; readonly size: number; readonly end: End; readonly late: boolean; readonly of: number };
+/** A small one: where from its crowd's middle, how long it is seen, and its light. */
+export type Small = { readonly x: number; readonly y: number; readonly z: number; readonly dx: number; readonly dy: number; readonly dz: number; readonly born: number; readonly stays: number; readonly heat: number; readonly light: number; readonly of: number };
 export type SparkleInput = {
   /** The galaxy's seed and its cycle's number: another cycle, other suns. */
   readonly seed: number;
@@ -54,6 +62,7 @@ export type SparkleInput = {
 export type Sparkle = {
   /** In the order they are born. */
   readonly all: readonly Great[];
+  readonly small: readonly Small[];
   /** When those that blow up do, in order, and which of `all`. */
   readonly ends: readonly { readonly at: number; readonly k: number }[];
 };
@@ -83,6 +92,7 @@ export function sparkleOf(input: SparkleInput): Sparkle {
 export function* sparkling({ seed, cycle, book, suns }: SparkleInput): Generator<void, Sparkle, void> {
   const own = (seed ^ Math.imul(cycle + 1, 0x51ed270b)) >>> 0;
   const all: Great[] = [];
+  const small: Small[] = [];
   for (let k = 0; k < book.born.length; k += 1) {
     if (book.born[k] < 0) continue;
     const s = suns[k];
@@ -109,6 +119,13 @@ export function* sparkling({ seed, cycle, book, suns }: SparkleInput): Generator
       const heat = clamp(0.72 + 0.28 * ((Math.log(mass / HEAVY) / Math.log(60 / HEAVY)) ** 0.8));
       all.push({ x, y, z, born, dies: born + shownOf(life.years, true, 'true'), mass, heat, size: clamp(Math.log(mass / HEAVY) / Math.log(80 / HEAVY)), end: life.end, late: false, of: k });
     }
+    const crowd = gas < RULE.thick / 1000 ? 0 : Math.round(SPARKLE.small.few + SPARKLE.small.more * ((gas - RULE.thick / 1000) / (1 - RULE.thick / 1000)) ** 1.1);
+    for (let j = 0; j < crowd; j += 1) {
+      const a = 6.283 * luck(own, k, j, 21);
+      const r = 1.05 * wide * luck(own, k, j, 22) ** 1.8;
+      const faint = luck(own, k, j, 23);
+      small.push({ x: s.x, y: s.y, z: s.z, dx: r * Math.cos(a), dy: SPARKLE.flat * r * (2 * luck(own, k, j, 24) - 1), dz: r * Math.sin(a), born: book.born[k] + SPARKLE.over * luck(own, k, j, 25), stays: SPARKLE.small.stays[0] + (SPARKLE.small.stays[1] - SPARKLE.small.stays[0]) * luck(own, k, j, 26), heat: 0.1 + 0.55 * faint ** 1.5, light: SPARKLE.small.light[0] + (SPARKLE.small.light[1] - SPARKLE.small.light[0]) * faint ** 2, of: k });
+    }
     // And of the hundreds, now and then a pair whose ember will be fed too much.
     if (luck(own, k, 1, 13) < SPARKLE.standsFor * SPARKLE.late) {
       const waits = LATE.soonest * LATE.span ** luck(own, k, 2, 14) * STEPS;
@@ -120,11 +137,13 @@ export function* sparkling({ seed, cycle, book, suns }: SparkleInput): Generator
   }
   all.sort((a, b) => a.born - b.born || a.of - b.of || a.mass - b.mass);
   const ends = all.map((g, k) => ({ at: g.dies, k })).filter(({ k }) => all[k].end !== END.dark).sort((a, b) => a.at - b.at || a.k - b.k);
-  return { all, ends };
+  small.sort((a, b) => a.born - b.born || a.of - b.of || a.light - b.light);
+  return { all, small, ends };
 }
 
+const spot = { x: 0, y: 0, z: 0 };
 /** Room for all there can be at once. */
-export const SPARKLE_ROOM = 2400;
+export const SPARKLE_ROOM = 6000;
 export const newPoints = (): Points => ({ n: 0, x: new Float32Array(SPARKLE_ROOM), y: new Float32Array(SPARKLE_ROOM), z: new Float32Array(SPARKLE_ROOM), light: new Float32Array(SPARKLE_ROOM), size: new Float32Array(SPARKLE_ROOM), heat: new Float32Array(SPARKLE_ROOM), white: new Float32Array(SPARKLE_ROOM) });
 
 /** How one looks at `step` (a share of a step counts): how much light, how hot; none (light 0) before it and after. */
@@ -149,7 +168,7 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
   out.n = 0;
   if (!(f >= 0) || f >= 1 || !(minutes > 0)) return out;
   const step = f * STEPS;
-  const put = (g: Great, light: number, size: number, heat: number, white: number): void => {
+  const put = (g: { readonly x: number; readonly y: number; readonly z: number }, light: number, size: number, heat: number, white: number): void => {
     if (light <= 0.02 || out.n >= SPARKLE_ROOM) return;
     const i = out.n;
     out.x[i] = g.x;
@@ -161,6 +180,17 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
     out.white[i] = white;
     out.n = i + 1;
   };
+  // (`size` under nought: one of the small ones, a dot and no more.)
+  for (const g of s.small) {
+    if (g.born > step) break;
+    const on = (step - g.born) / g.stays;
+    if (on >= 1) continue;
+    const apart = 1 + SPARKLE.small.drifts * on * on;
+    spot.x = g.x + g.dx * apart;
+    spot.y = g.y + g.dy * apart;
+    spot.z = g.z + g.dz * apart;
+    put(spot, g.light * smooth((step - g.born) / (2 * SPARKLE.rises)) * (1 - smooth((on - 0.55) / 0.45)), -1, g.heat, 0);
+  }
   for (const g of s.all) {
     if (g.born > step) break;
     const now = greatAt(g, step);

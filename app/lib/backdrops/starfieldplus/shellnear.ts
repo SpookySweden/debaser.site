@@ -24,7 +24,7 @@ export type ShellMoment = { readonly lit: number; readonly age: number };
 
 const SIDE = 88;
 type Leaf = { readonly far: Float32Array; readonly gas: Float32Array; readonly out: number; readonly thick: number; readonly hot: readonly [number, number, number]; readonly cold: readonly [number, number, number]; readonly at: number; readonly much: number };
-type Shell = { readonly name: string; readonly leaves: readonly Leaf[]; readonly fill: { readonly out: number; readonly ink: readonly [number, number, number]; readonly much: number; readonly at: number } | null };
+type Shell = { readonly name: string; readonly leaves: readonly Leaf[]; readonly fill: { readonly out: number; readonly ink: readonly [number, number, number]; readonly pale: readonly [number, number, number]; readonly much: number; readonly at: number } | null };
 /** So many shells are kept made, the oldest let go of first. */
 const KEEP = 10;
 const KEPT = new Map<number, Shell>();
@@ -53,7 +53,7 @@ function leaf(form: ShellForm, salt: number, out: number, thick: number, much: n
     const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.03, 0.78, c) ** 0.75 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
     const big = noise(x * 1.7 + o, y * 1.7 + 3, z * 1.7 + 8) - 0.5;
     const rough = many(x * 4 + o, y * 4 + 11, z * 4, 3) - 0.5;
-    far[j * SIDE + i] = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * 0.16 * lop);
+    far[j * SIDE + i] = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * (form.kind === 'torn' ? 0.34 : 0.16) * lop);
     const [bx, by, bz] = [x + 0.24 * big, y + 0.24 * rough, z - 0.24 * big];
     const lumps = many(bx * fine + o, by * fine, bz * fine + 5, 4);
     const r1 = 1 - Math.abs(2 * many(bx * fine * 0.8 + 17 + o, by * fine * 0.8, bz * fine * 0.8, 3) - 1);
@@ -62,7 +62,7 @@ function leaf(form: ShellForm, salt: number, out: number, thick: number, much: n
     const holes = gaps <= 0 ? 1 : smooth(gaps - 0.17, gaps + 0.1, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop);
     // (A ring's gas is thickest round its waist.)
     const belt = form.kind === 'ring' ? 0.55 + 0.75 * (1 - c * c) * (0.4 + w) : 1;
-    gas[j * SIDE + i] = (0.12 * (1 - ridges) + body) * holes * belt;
+    gas[j * SIDE + i] = (0.12 * (1 - ridges) + body) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
   }
   return { far, gas, out, thick, hot, cold, at, much };
 }
@@ -79,7 +79,7 @@ function shellOf(which: number, form: ShellForm): Shell {
     // Hottest and bluest nearest the ember, then green, gold and orange, and dull red where its light runs out. (`at`: how far its light has to have come.)
     shell = {
       name,
-      fill: { out: 0.66, ink: [22, 74, 190], much: 0.62, at: 0.1 },
+      fill: { out: 0.7, ink: [12, 50, 196], pale: [104, 178, 226], much: 0.66, at: 0.1 },
       leaves: [
         leaf(form, 1, 0.66, 0.1, 0.55, 0.25, [96, 214, 216], ember, 0.1, 0.25, 5, 0),
         leaf(form, 2, 0.8, 0.09, 0.62, 0.45, [236, 222, 176], ember, 0.09, 0.35, 7, 0),
@@ -101,7 +101,7 @@ function shellOf(which: number, form: ShellForm): Shell {
   } else if (form.kind === 'late') {
     shell = {
       name,
-      fill: { out: 0.5, ink: [120, 200, 170], much: 0.35, at: 0 },
+      fill: { out: 0.5, ink: [120, 200, 170], pale: [170, 214, 190], much: 0.35, at: 0 },
       leaves: [
         leaf(form, 1, 1, 0.04, 1.1, 0, [120, 150, 255], [255, 236, 200], 0.1, 0.9, 5, 0.36),
         leaf(form, 2, 0.9, 0.09, 0.95, 0, [110, 226, 190], [255, 226, 170], 0.16, 0.25, 7, 0.3),
@@ -196,6 +196,49 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   return kept;
 }
 
+/**
+ * What a blast throws ahead of itself: clumps of the sun's own metal, the most of them to the side it is lopsided to, faster than the shell, each with the streak it leaves. They fade as they thin.
+ * (Real ones: Cassiopeia A's knots and its jet.)
+ */
+function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot: number): void {
+  const fades = much * (1 - smooth(0.25, 0.75, moment.age));
+  if (fades < 0.03 || r < SMALL) return;
+  const l0 = [lot(form.seed, 9, 2) - 0.5, lot(form.seed, 9, 3) - 0.5, lot(form.seed, 9, 4) - 0.5];
+  const ll = 1 / Math.hypot(l0[0], l0[1], l0[2]);
+  const count = form.kind === 'late' ? 9 : 22;
+  for (let n = 0; n < count; n += 1) {
+    // (Two in three with the lean of it, the rest anywhere.)
+    const lean = n % 3 === 0 ? 0 : 1.1;
+    const d = [0, 1, 2].map((c) => l0[c] * ll * lean + 2 * lot(form.seed, 40 + n, c) - 1);
+    const dl = 1 / Math.hypot(d[0], d[1], d[2]);
+    const u = (d[0] * ways.rx + d[1] * ways.ry + d[2] * ways.rz) * dl;
+    const v = -(d[0] * ways.ux + d[1] * ways.uy + d[2] * ways.uz) * dl;
+    const out = 1.08 + 0.42 * lot(form.seed, 40 + n, 4) ** 2 + (lean > 0 ? 0.1 : 0);
+    const from = 0.66 * out;
+    const thick = Math.max(0.7, r * (0.008 + 0.016 * lot(form.seed, 40 + n, 5)));
+    const across = Math.hypot(u, v) * r;
+    const steps = Math.max(2, Math.ceil(across * (out - from)));
+    const [px, py] = across < 1 ? [0, 0] : [(-v * r) / across, (u * r) / across];
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const at = from + (out - from) * t;
+      const half = thick * (0.35 + 1.1 * t * t);
+      const light = fades * (0.06 + 0.94 * t ** 2.2) * (0.6 + 0.4 * lot(form.seed, 40 + n, 6));
+      for (let q = -Math.ceil(half); q <= Math.ceil(half); q += 1) {
+        const x = Math.floor(cx + u * r * at + px * q);
+        const y = Math.floor(cy + v * r * at + py * q);
+        if (x < 0 || x >= w || y < 0 || y >= h) continue;
+        const by = light * Math.max(0, 1 - Math.abs(q) / (half + 0.6));
+        if (by * 1.15 <= BAYER[((y & 3) << 2) + (x & 3)] * 0.6) continue;
+        const was = pixels[y * w + x] === 0 ? ground : pixels[y * w + x];
+        // White-gold as it is thrown, then blue-white at its head and red along its streak.
+        const cold = [226 - 90 * t, 70 + 150 * t, 86 + 168 * t];
+        const part = (c: number): number => { const own = cold[c] + ([255, 226, 172][c] - cold[c]) * hot; const b = Math.min(1, by * 1.25); return Math.min(255, ((was >>> (8 * c)) & 255) * (1 - b) + own * b); };
+        pixels[y * w + x] = (0xff000000 | (part(2) << 16) | (part(1) << 8) | part(0)) >>> 0;
+      }
+    }
+  }
+}
 /** How many shells may be made in one picture (each a few thousandths of a second's work, a tenth on a slow machine), and how wide (cells) one must be to be. */
 const made = { left: 1 };
 export const shellsMayBeMade = (): void => void (made.left = 1);
@@ -237,7 +280,7 @@ function fillOf(seed: number): Float32Array {
  */
 export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, one: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
   if (much <= 0 || r < 1.5) return;
-  if (cx + 1.4 * r < 0 || cx - 1.4 * r > w || cy + 1.4 * r < 0 || cy - 1.4 * r > h) return;
+  if (cx + 1.75 * r < 0 || cx - 1.75 * r > w || cy + 1.75 * r < 0 || cy - 1.75 * r > h) return;
   // (Small, or one more than can be made for this picture: its colours round its middle, and no more.)
   if (r < SMALL || (PLATES.get(which)?.shell.name !== nameOf(form) && made.left <= 0)) {
     drawSmall(pixels, w, h, cx, cy, r, form, moment, much, ground, hot);
@@ -249,6 +292,8 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
   const n = leaves.length;
   const thin = 1 - 0.65 * moment.age;
   const ring = form.kind === 'ring';
+  const blast = form.kind === 'torn' || form.kind === 'late';
+  if (blast) drawClumps(pixels, w, h, cx, cy, r, form, moment, much, ways, ground, hot);
   // Its colours for this moment, over the whole plate.
   let mine = LIT.get(which * 8 + one);
   if (mine === undefined) {
@@ -266,7 +311,7 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
     const l = leaves[k];
     // Its light has come this far or not: before that it is only dust in the red of the old sun.
     const on = ring ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
-    const by = l.much * (ring ? 0.3 + 0.7 * on : 1 + 0.7 * hot);
+    const by = l.much * (ring ? 0.3 + 0.7 * on : blast ? (k < 2 ? 1 - 0.86 * hot : 1 + 0.9 * hot) : 1 + 0.7 * hot); // (A blast's clean front is only there once it has swept something up: at first there is only what was thrown.)
     const red = (l.cold[0] + (l.hot[0] - l.cold[0]) * on) * by;
     const green = (l.cold[1] + (l.hot[1] - l.cold[1]) * on) * by;
     const blue = (l.cold[2] + (l.hot[2] - l.cold[2]) * on) * by;
@@ -291,9 +336,9 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
       if (q >= 1) continue;
       const l = full * (1 - q) ** (1.4 - 0.9 * come) * uneven[j * side + i];
       const at = (j * side + i) * 3;
-      lights[at] += fill.ink[0] * l;
-      lights[at + 1] += fill.ink[1] * l;
-      lights[at + 2] += fill.ink[2] * l;
+      // (Deepest by the ember, where the light is hardest; paler outward, to meet the green.)
+      const p = smooth(0.12, 0.95, q);
+      for (let c = 0; c < 3; c += 1) lights[at + c] += (fill.ink[c] + (fill.pale[c] - fill.ink[c]) * p) * l;
     }
   }
   const far = r * wide;

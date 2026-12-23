@@ -284,12 +284,18 @@ export function drawBodies(f: AddBodies) {
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
         const lived = s.which[n] >= 0 ? sunHere(state, s.which[n]) : null;
-        if (lived !== null && lived.size > 1.5 && r >= 2.5) {
+        // (It is a while between the two: the sun it was shows through, less and less.)
+        const swells = lived === null || lived.state === 'shining' || lived.size <= 1.08 || r < 2.5 ? 0 : lived.state === 'ember' ? Number(lived.size > 1.5) : Math.min(1, (lived.size - 1.08) / 1.6);
+        const swollen = () => {
+          if (lived === null) return;
           // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
           const k = s.which[n];
-          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera));
+          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera), swells);
           // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
           if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
+        };
+        if (swells >= 1) {
+          swollen();
           return;
         }
         const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
@@ -301,6 +307,7 @@ export function drawBodies(f: AddBodies) {
           dot(pixels, w, h, x, y, 1, x >= 0 && x < w && y >= 0 && y < h ? laidOn(pixels[y * w + x], s.colour[n]) : s.colour[n]);
         }
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
+        if (swells > 0) swollen();
       };
       const part = entry === null ? 1 : rippleOf(entry, state.clock);
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
