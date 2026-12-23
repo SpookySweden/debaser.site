@@ -33,8 +33,11 @@ export const LOOK = {
   glow: 4.6,
   skin: 0.3,
   /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
-  hollow: 0.4,
+  hollow: 0.16,
   folds: 7,
+  /** How far from a hot sun its light is still hard enough to strip oxygen (a square, half blocks), and how hard it is beside it. */
+  hard: 0.1,
+  oxygen: 0.62,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
   /** Dust that is left in torn gas, against cold. */
@@ -102,7 +105,7 @@ function sunnyOf(v: Volume, on: readonly boolean[]): Float32Array {
     for (const m of suns) {
       const r2 = (x - m.x) ** 2 + (y - m.y) ** 2 + (z - m.z) ** 2;
       near += m.much / (r2 + 0.05);
-      hard += m.hard * Math.exp(-r2 / 0.16);
+      hard += m.hard * Math.exp(-r2 / LOOK.hard);
     }
     field[at] = near;
     field[at + 1] = hard;
@@ -221,7 +224,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const hollow = spread * Math.exp(LOOK.folds * fine);
         const [skins, fills] = [LOOK.glow * stream * lumps * there, LOOK.hollow * hollow * hollow * there];
         glows(skins, 0.32 + 0.1 * Math.min(1, hard * 1.2));
-        glows(fills, 0.18 + 0.57 * Math.min(1, hard * 1.2));
+        glows(fills, 0.08 + LOOK.oxygen * Math.min(1, hard));
         haze = LOOK.haze * hollow * (1 - cold);
       }
     }

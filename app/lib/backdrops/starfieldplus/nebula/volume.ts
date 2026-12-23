@@ -381,6 +381,8 @@ export const coldOf = (front: number, age: number): number => {
 /** How far torn gas has spread from where it lay, in blocks (it is a hundred times as hot as before: it fills its hollow evenly but for the folds it is still in), and the least of it a look sees. */
 const SPREADS = 0.1;
 export const LEAST_TORN = 0.012;
+/** The wind of a sun at least so hot: how far it has swept at first (half blocks), how much farther by the end, and how much of the gas there it takes along. */
+export const WIND = { from: 0.7, at: 0.08, grows: 0.3, clears: 0.6 };
 /** What the front has torn apart by `age`, spread into the hollows (three times evened out along each way: as good as a drift). */
 function tearing(v: Volume, age: number): void {
   const { n, m, cells, torn, bare, cold, cubes } = v;
@@ -404,6 +406,15 @@ function tearing(v: Volume, age: number): void {
       const from = step === 1 ? q * m : step === m ? Math.floor(q / m) * m * m + (q % m) : q;
       for (let i = 0; i < m; i += 1) line[i + 1] = line[i] + torn[from + i * step];
       for (let i = 0; i < m; i += 1) torn[from + i * step] = (line[Math.min(m, i + reach + 1)] - line[Math.max(0, i - reach)]) / (2 * reach + 1);
+    }
+  }
+  // A hot sun's own wind keeps the hollow round it swept, the wider the longer it has blown.
+  for (const l of v.lamps) {
+    if (l.heat < WIND.from) continue;
+    const wide = (WIND.at + WIND.grows * age) * Math.cbrt(Math.min(1.5, l.power));
+    for (let k = 0, at = 0; k < m; k += 1) for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1, at += 1) {
+      const r2 = ((placeOf(i, m) - l.x) ** 2 + (placeOf(j, m) - l.y) ** 2 + (placeOf(k, m) - l.z) ** 2) / (wide * wide);
+      if (r2 < 6) torn[at] *= 1 - WIND.clears * Math.exp(-r2 * r2);
     }
   }
   for (let at = 0; at < bare.length; at += 1) bare[at] = cold[at] === 0 ? 0 : 255;
