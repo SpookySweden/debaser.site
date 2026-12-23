@@ -473,7 +473,9 @@ function plant(v, c) {
 module.exports = { draw: plant, plants, FRAME };
 if (require.main === module) {
   const w0 = Number(process.argv[2] ?? 480), h0 = Number(process.argv[3] ?? 270);
-  const L = load({ plants, bare: true }), old = load({ bare: true }), read = load({ bare: true });
+  // (Under the net today's sheets are neither worked out nor painted; the engine's own samples and its sky still are.)
+  const none = [['paper.ts', 'export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number): void {', 'export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number): void {\n  if (s00 > -1) return;'], ['paper.ts', 'export function paperHeights(v: PaperView): void {', 'export function paperHeights(v: PaperView): void {\n  INK.fill(0); STAMP.is += 1; hueFor(v.world);\n  if (v.GW > 0) return;']];
+  const L = load({ plants: [...plants, ...none], bare: true }), old = load({ bare: true }), read = load({ bare: true });
   for (const l of [L, old, read]) l.FIN.READ.on = true;
   L.PAPER.on = old.PAPER.on = true;
   O = L.PAPERS.OPEN;
@@ -481,7 +483,7 @@ if (require.main === module) {
   const rows = [], only = process.env.VIEWS ? process.env.VIEWS.split(',').map(Number) : [0, 1, 2, 3, 4, 5];
   for (const [kind, nth, away, way] of [['temperate', 0, 1.012, 'drag'], ['temperate', 0, 1.05, 'drag'], ['temperate', 0, 2.2, 'drag'], ['desert', 4, 1.012, 'drag'], ['desert', 4, 1.5, 'drag'], ['temperate', 0, 1.006, 'down']].filter((_, n) => only.includes(n))) {
     const down = way === 'down', conf = { kind, nth, away, path: way, frames: down ? 150 : 90, skip: down ? 0 : 40, W: w0, H: h0, clouds: false };
-    const times = [];
+    const times = [], wholes = [];
     for (const k of Object.keys(COUNT)) COUNT[k] = 0;
     let lastPx = null;
     globalThis.STEADY = (v, c) => {
@@ -491,12 +493,15 @@ if (require.main === module) {
       if (took > 5000) throw new Error('a picture took 5 s');
       times.push(took);
     };
+    const T1 = L.T.terrainDraw;
+    L.T = { ...L.T, terrainDraw: (...a) => { const b = COUNT.bakeMs, t = performance.now(), o = T1(...a); wholes.push(performance.now() - t - (COUNT.bakeMs - b)); return o; } };
     fly(L, conf, (f) => { lastPx = f.px; });
+    L.T = { ...L.T, terrainDraw: T1 };
     globalThis.STEADY = undefined;
     if (process.argv[4]) { require('node:fs').mkdirSync(process.argv[4], { recursive: true }); require('node:fs').appendFileSync(process.argv[4] + '/net2.rgba', Buffer.from(lastPx.buffer.slice(0))); }
     const whole = (l) => { const T0 = l.T.terrainDraw, tt = []; l.T = { ...l.T, terrainDraw: (...a) => { const t = performance.now(); const o = T0(...a); tt.push(performance.now() - t); return o; } }; fly(l, conf, () => {}); l.T = { ...l.T, terrainDraw: T0 }; return tt.slice(down ? 20 : -60); };
-    const mine = times.slice(down ? 20 : -60), a = whole(old), b = whole(read), per = (k) => Math.round(COUNT[k] / times.length);
-    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), 'cut anew': per('cut'), pieces: per('pieces'), behind: per('behind'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
+    const mine = times.slice(down ? 20 : -60), mineAll = wholes.slice(down ? -130 : -60), a = whole(old), b = whole(read), per = (k) => Math.round(COUNT[k] / times.length);
+    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), 'cut anew': per('cut'), pieces: per('pieces'), behind: per('behind'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'WHOLE, with the net': `${mid(mineAll)} / ${mid(mineAll, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
   }
   console.table(rows);
 }
