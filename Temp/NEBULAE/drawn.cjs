@@ -21,4 +21,20 @@ function runs(field, n) {
   for (let o = 0; o < n * n; o += 1) { one += Math.hypot(a[o] - b[o], 2 * c[o]); all += a[o] + b[o]; }
   return all === 0 ? 0 : one / all;
 }
-module.exports = { runs };
+/**
+ * HOW MUCH OF THE LIGHT IS IN THREADS: at every place that stands above what is beside it, whether it does so one way only (a thread, a lip, a sheet seen edge on: it falls off across and goes on along) or
+ * every way (a lump, a stone); the mean, each place counted by how sharply it stands out. 1: all threads; 0: all round lumps. `by`: how fine a thread is looked for (dots).
+ */
+function ridges(field, n, by) {
+  const f = blur(field, n, by);
+  let [one, all] = [0, 0];
+  for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) {
+    const o = y * n + x, xx = f[o + 1] + f[o - 1] - 2 * f[o], yy = f[o + n] + f[o - n] - 2 * f[o], xy = (f[o + n + 1] + f[o - n - 1] - f[o + n - 1] - f[o - n + 1]) / 4;
+    const mid = (xx + yy) / 2, off = Math.hypot((xx - yy) / 2, xy), most = mid - off, least = mid + off;
+    if (most >= 0 || -most < Math.abs(least)) continue;
+    one += -most * (1 - Math.abs(least) / -most);
+    all += -most;
+  }
+  return all === 0 ? 0 : one / all;
+}
+module.exports = { runs, ridges };

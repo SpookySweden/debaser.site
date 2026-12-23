@@ -126,9 +126,10 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const one = into(); let [from, answers] = [-1, 0]; for (let k = 0; k < 200; k += 1) { one.p.draw(); if (from < 0 && one.p.lit() > one.bare + 0.02) from = k; if (from < 0 && k % 10 === 0) { one.p.serve(1); answers += 1; } }
   const first = patches(one.p.px), clear = first.filter((n) => n >= 0.3).length, two = into(); let to = -1;
   for (let k = 0; k < 200; k += 1) { two.p.draw(); if (k % 10 === 0 && answers > 0) { two.p.serve(1); answers -= 1; } const now = patches(two.p.px); if (to < 0 && first.every((n, at) => n < 0.3 || now[at] >= n * 0.6)) to = k; }
-  one.p.settle(); const done = patches(one.p.px), solid = done.filter((n) => n >= 0.6).length, holes = done.filter((n, at) => n >= 0.6 && first[at] < 0.2).length;
+  // (A hole is bare where the finished one is solid, and solid all round: an edge may lie a little elsewhere in a rough one.)
+  one.p.settle(); const done = patches(one.p.px), wide = W / 5, inside = done.map((n, at) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const [x, y] = [(at % wide) + a, Math.floor(at / wide) + b]; if (x < 0 || x >= wide || y < 0 || y >= H / 5 || done[y * wide + x] < 0.6) return false; } return true; }), solid = inside.filter(Boolean).length, holes = inside.filter((is, at) => is && first[at] < 0.2).length;
   ok(one.p.Y.NEBULAE_SEEN.within === 1 && one.bare < 0.5 * one.p.lit() && clear > 40 && from >= 0 && to >= from && to - from <= 24, `past the picture from outside, the first of the sky round you is all there ${to - from} pictures after it begins to come (${clear} patches of it)`);
-  ok(solid > 40 && holes <= solid * 0.01, `and it has the finished one's shape: ${holes} holes in the ${solid} patches that are solid when it is done`);
+  ok(solid > 15 && holes === 0, `and it has the finished one's shape: ${holes} holes in the ${solid} patches that are solid when it is done, and solid all round`);
 }
 { // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
   const V = loader(ROOT), VO = V.of('starfieldplus/nebula/volume.ts'), MA = V.of('starfieldplus/nebula/makers.ts'), PL = V.of('../../../Temp/NEBULAE/place.ts');
