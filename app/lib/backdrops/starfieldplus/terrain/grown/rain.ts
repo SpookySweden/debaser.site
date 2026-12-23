@@ -15,10 +15,10 @@ export const SILT = 0.01;
 const GATHERS = 9;
 
 /** A solve: so many rounds taken at once, `worth`. The law of one round is (h + lift + F x the height it drains to) / (1 + F); with lift and F so many times greater one pass, lowest first, goes straight to where the rain was heading. Over a piece, its water's way known: `dx` how many of the finest grid's samples one of ours is, `lift` what the rock rises. `old` lent for the work. */
-function solve(h: Float32Array, w: Way, worth: number, lift: Float32Array, dx: number, old: Float32Array): void {
+function solve(h: Float32Array, w: Way, worth: number, lift: Float32Array, range: Float32Array, dx: number, old: Float32Array): void {
   const { n, rec, order, spread, filled, count } = w;
   const cells = n * n;
-  const s = RAIN.lean * dx;
+  const lean = RAIN.lean * dx;
   const least = Math.max(RAIN.least / dx / dx, GATHERS);
   for (let k = 0; k < count; k += 1) {
     const i = order[k];
@@ -26,6 +26,8 @@ function solve(h: Float32Array, w: Way, worth: number, lift: Float32Array, dx: n
     if (j < 0 || h[i] <= 0) continue;
     const x = i % n;
     const step = j - i;
+    // (Rock in a range stands steeper, and has little soil to creep.)
+    const s = lean * (1 + 4 * range[i]);
     const wet = (spread[i] - least) * dx * dx;
     const cut = wet <= 0 ? 0 : (worth * RAIN.cut * Math.sqrt(wet)) / ((step === 1 || step === -1 || step === n || step === -n ? 1 : Math.SQRT2) * dx);
     const silt = h[i] + SILT < filled[i] ? h[i] + SILT : filled[i];
@@ -51,14 +53,14 @@ function solve(h: Float32Array, w: Way, worth: number, lift: Float32Array, dx: n
     for (let i = y * n + 1; i < y * n + n - 1; i += 1) {
       if (old[i] <= 0) continue;
       const mean = (2 * (Math.max(0, old[i - 1]) + Math.max(0, old[i + 1]) + Math.max(0, old[i - n]) + Math.max(0, old[i + n])) + Math.max(0, old[i - n - 1]) + Math.max(0, old[i - n + 1]) + Math.max(0, old[i + n - 1]) + Math.max(0, old[i + n + 1])) / 12;
-      const to = h[i] + RAIN.creep * (spread[i] > bed ? 0.35 : 1.7) * (mean - old[i]);
+      const to = h[i] + RAIN.creep * (spread[i] > bed ? 0.35 : 1.7 - 1.5 * range[i]) * (mean - old[i]);
       h[i] = to > 1e-4 ? to : 1e-4;
     }
   }
 }
 
 /** How steeply a bed's own banks rise at each fineness (heights a sample of ours, steeper the farther off), how much water has them, and how far they reach (samples): the little, and a river. */
-const BANKS_RISE = [0, 0.02, 0.0095];
+const BANKS_RISE = [0, 0.04, 0.035];
 const HAS_BANKS = 9;
 const NARROW = 4;
 const BROAD = 11;
@@ -112,7 +114,7 @@ export function fillUp(w: Way, h: Float32Array, l: number): void {
 }
 
 /** The land's last ease, `times` over: each sample half its own and half its eight neighbours' mean, so that no side shows the grid it was cut on. The sea is left. */
-export function easeOver(h: Float32Array, n: number, times: number, old: Float32Array): void {
+export function easeOver(h: Float32Array, n: number, times: number, range: Float32Array, old: Float32Array): void {
   for (let r = 0; r < times; r += 1) {
     old.set(h);
     for (let y = 1; y < n - 1; y += 1) {
@@ -125,19 +127,20 @@ export function easeOver(h: Float32Array, n: number, times: number, old: Float32
           if (v > 0) sum += (d & 1) === 0 ? v * 2 : v;
         }
         const to = old[i] * 0.25 + sum * 0.0625;
-        h[i] = to > 1e-4 ? to : 1e-4;
+        // (Not a peak: its edges are its own.)
+        h[i] = Math.max(1e-4, to + (old[i] - to) * range[i] * 0.85);
       }
     }
   }
 }
 
 /** Some solves on a piece, the water's way looked for before each; `after` is done at the end of each. */
-export function* rainOn(h: Float32Array, w: Way, solves: number, worth: number, dx: number, lift: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array, old: Float32Array, after: () => void): Generator<undefined, void> {
+export function* rainOn(h: Float32Array, w: Way, solves: number, worth: number, dx: number, lift: Float32Array, range: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array, old: Float32Array, after: () => void): Generator<undefined, void> {
   for (let r = 0; r < solves; r += 1) {
     wayOver(w, h, out, rain, inflow);
     share(w, rain, inflow);
     yield;
-    solve(h, w, worth, lift, dx, old);
+    solve(h, w, worth, lift, range, dx, old);
     after();
     yield;
   }

@@ -1,5 +1,5 @@
 // Stills of the grown land in the site's own picture (terrain-readable's bench: terrainDraw, its weather, his canvas), today's ground beside it.
-//   node Temp/land-by-rain/view.cjs out.png [--kind temperate --nth 11] [--aways 3,1.4,1.1,1.03,1.014] [--read 1] [--spot 0] [--only new] [--no-clouds]
+//   node Temp/land-by-rain/view.cjs out.png [--kind temperate --nth 11] [--aways 3,1.4,1.1,1.03,1.014] [--read 1] [--spot 0 | --place '[[x,y,z],[heading]]'] [--only new] [--no-clouds]
 // Every row a height; left today's ground, right the grown land. All the pieces a fall to there would have asked for are grown first.
 const path = require('node:path'); const sharp = require('sharp');
 const bench = require('../terrain-readable/lib.cjs'); const { rgb } = require('../terrain-readable/film.cjs');
@@ -18,7 +18,7 @@ module.exports = { withLand, readBy, alongRiver, bench, rgb };
 if (require.main === module) (async () => {
   const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }; const kind = opt('kind', 'temperate'), nth = +opt('nth', 11);
   const L = withLand(); L.FIN.READ.on = opt('read', '1') === '1'; const { w } = bench.worldOf(L, kind, nth); const land = L.pieces.makeLand(w); land.world = L.pieces.whole(L.pieces.worldSteps(w));
-  const over = alongRiver(L, land, +opt('spot', 0)); const W = 480, H = 270, S = 2; const only = opt('only', ''); const cols = only === '' ? ['old', 'new'] : [only]; const rows = opt('aways', '3,1.4,1.1,1.03,1.014').split(',').map(Number); const parts = [];
+  const over = opt('place', '') === '' ? alongRiver(L, land, +opt('spot', 0)) : (([g, t]) => ({ g: unit(g), t: unit(t) }))(JSON.parse(opt('place'))); const W = 480, H = 270, S = 2; const only = opt('only', ''); const cols = only === '' ? ['old', 'new'] : [only]; const rows = opt('aways', '3,1.4,1.1,1.03,1.014').split(',').map(Number); const parts = [];
   for (const [r, away] of rows.entries()) for (const [c, who] of cols.entries()) {
     const from = performance.now(); if (who === 'new') for (const n of L.live.wantedAt(over.g, away - 1, 1.6)) L.pieces.whole(L.pieces.pieceSteps(land, n)); const grown = performance.now() - from; readBy(L, who === 'new' ? land : null);
     let last = null; bench.fly(L, { kind, nth, path: 'still', frames: 1, away, over, clouds: !args.includes('--no-clouds') }, (f) => { last = f; });

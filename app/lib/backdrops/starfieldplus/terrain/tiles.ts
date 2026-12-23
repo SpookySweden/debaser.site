@@ -127,8 +127,8 @@ export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } =
  * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
 export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); how much of a range it lies in (0 to 1). */
+export const UNDER = new Float64Array(8);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -147,7 +147,8 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
-  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  // (A range is as rugged as the world's own.)
+  const much = Math.max(shore, UNDER[7], Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
   UNDER[0] += (h - less) * much;
   UNDER[1] += (gx - OUT[1]) * much;
   UNDER[2] += (gy - OUT[2]) * much;

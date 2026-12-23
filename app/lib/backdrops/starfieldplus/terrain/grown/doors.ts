@@ -14,11 +14,11 @@ const SAME = 12;
 const ALONG = 12;
 
 type Door = { c: number; at: number; river: boolean };
-export type Rim = { /** A river's place `c` of the coarser land comes in at our sample `at`. */ in(c: number, at: number, river: boolean): void; doors: Door[]; /** Its bed runs over the rim itself at our sample `at`. */ on(c: number, at: number): void; touched: number[] };
+export type Rim = { /** A river's place `c` of the coarser land comes in at our sample `at`. */ in(c: number, at: number, river: boolean): void; doors: Door[]; /** Its bed runs over the rim itself at our sample `at`. */ on(c: number, at: number): void; touched: number[]; /** Places of the coarser land's rivers that lie well outside. */ off: Set<number> };
 export function makeRim(): Rim {
   const doors: Door[] = [];
   const touched: number[] = [];
-  return { doors, touched, on: (c, at) => void touched.push(c, at), in: (c, at, river) => void doors.push({ c, at, river }) };
+  return { doors, touched, off: new Set(), on: (c, at) => void touched.push(c, at), in: (c, at, river) => void doors.push({ c, at, river }) };
 }
 
 /** Water let in (`inflow`, in our samples of `cell` radians squared) and the rim made ready (`out`: 1 where water may leave: there, and in the sea). How many doors. */
@@ -35,6 +35,8 @@ export function openDoors(rim: Rim, land: Coarse, cell: number, inflow: Float64A
   const comes = new Set(rim.doors.map((d) => d.c));
   for (let k = 0; k < rim.touched.length; k += 2) {
     for (let m = 0, c = rim.touched[k]; m < ALONG && c >= 0; m += 1, c = land.down(c)) {
+      // (Gone out for good, though it may come in again farther on: this is its way out, and stays open.)
+      if (rim.off.has(c)) break;
       if (!comes.has(c)) continue;
       shut(rim.touched[k + 1], SHUT);
       break;

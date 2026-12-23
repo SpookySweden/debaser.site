@@ -6,9 +6,10 @@
  */
 import { snoise } from '../noise';
 import { faceOf, facePoint, FA, UNDER } from '../tiles';
-import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
+import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { levelFor } from './ask';
 import { smooth } from './grid';
+import { rangeAt } from './rough';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
 /** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
@@ -227,6 +228,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
   UNDER[4] = 9;
   UNDER[5] = 0;
   UNDER[6] = 0;
+  netAt(x, y, z);
+  UNDER[7] = rangeAt(onNet(world.own));
   const want = levelFor(wide);
   let drawn = 0;
   for (let l = 1; l <= FINEST && want > l - 1; l += 1) {

@@ -1,5 +1,5 @@
 /**
- * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Seventeen claims, each with a fault
+ * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Nineteen claims, each with a fault
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
@@ -13,6 +13,8 @@
  *             margin, as its parent has it)
  *   COAST     sea stays sea and land land: not a cell of WORLD changes, and the finer coasts lie within one WORLD cell (0.021 radians) of today's
  *   GULLIES   (part 2) the small beds are no scratches: hardly a bed one sample wide that runs straight along the grid, no rows of separate dents, and ridges and side valleys on most of the ground between two rivers
+ *   RANGES    a range stands at its own height, peaks and all, though rain cuts valleys into it; the low country goes over to it evenly
+ *   SIDES     a river in the low country lies in a valley with two sides that can be seen from the ground: the land rises on both within ten samples
  *   KINDS     temperate, ocean and desert worlds are grown; ice, eye, volcanic, metal and airless ones keep today's land
  *   DROP      a piece let go half way leaves nothing, says nothing, and grows the same again afterwards
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
@@ -38,11 +40,13 @@ const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GR
 
 /** World by world: WORLD, then a REGION and a COUNTRY piece at its best spot. */
 const PRINTS = {
-  'temperate 11': ['db19930d3ede', '877247fb43f6', '996f7184fbe8'],
-  'desert 1': ['f12c4bc50f58', '52d27409e0b3', 'be6fd331c8d3'],
-  'ocean 1': ['2be696951f66', 'dbc4b497f357', 'e281e6a3ad32'],
+  'temperate 11': ['60cea95f6322', '633d129107e1', '3886b6b3a7b0'],
+  'desert 1': ['6b0ae7c924fd', '626803f7527b', '83314d1c5c24'],
+  'ocean 1': ['9c03c2f1eeb7', '4697bb68bf97', 'a48089f988da'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
+/** SIDES: so much the lower side of a valley rises within ten samples, for half the river's length (heights; at the ground's own scale a slope that takes another tone). */
+const SIDE = 0.03;
 /** The sweep's worlds are gone through in this many parts, side by side. */
 const PARTS = 4;
 
@@ -56,6 +60,8 @@ const PLANTS = [
   { red: 'DOORS', what: 'the rim left open beside a door', at: [['grown/doors.ts', 'const SHUT = 11', 'const SHUT = -1'], ['grown/doors.ts', 'const SHUT_SMALL = 1', 'const SHUT_SMALL = -1']] },
   { red: 'COAST', what: 'the finer coast wherever the coarse land has got to', at: [['grown/rough.ts', '(own <= 0 ? Math.min(to, own) : Math.max(to, DRY) + hills) - g', 'to + hills - g']] },
   { red: 'GULLIES', what: "part 1's way: water by the steepest of eight, all of it cutting, on ground with no hills of its own", at: [['grown/rain.ts', 'const wet = (spread[i] - least) * dx * dx;', 'const wet = w.area[i] * dx * dx - RAIN.least;'], ['grown/rough.ts', 'const HILLS = [0, 0.22, 0.17];', 'const HILLS = [0, 0, 0];'], ['grown/rain.ts', '  const s = BANKS_RISE[l];', '  if (l > 0) return;\n  const s = BANKS_RISE[l];'], ['grown/rain.ts', 'for (let r = 0; r < times; r += 1) {', 'for (let r = times; r < times; r += 1) {'], ['grown/rain.ts', 'const most = MOST[l] / 2;', 'const most = 0;']] },
+  { red: 'RANGES', what: 'rain takes the ranges too', at: [['grown/rough.ts', 'smooth(LOW_LAND, HIGH_LAND, own)', '0 * own']] },
+  { red: 'SIDES', what: 'the flat valley floors of the first film', at: [['grown/beds.ts', 'const VALE_RISE = [0, 0.05, 0.045];', 'const VALE_RISE = [0, 0.018, 0.009];'], ['grown/rain.ts', 'const BANKS_RISE = [0, 0.04, 0.035];', 'const BANKS_RISE = [0, 0.02, 0.0095];'], ['grown/rough.ts', 'const SOON = [0, 1.2, 1.2];', 'const SOON = [0, 0.16, 0.12];'], ['grown/rough.ts', 'export const STRONG = 0.7;', 'export const STRONG = 0.32;']] },
   { red: 'KINDS', what: 'ice worlds grown too', at: [['grown/pieces.ts', "'temperate', 'ocean', 'desert'", "'temperate', 'ocean', 'desert', 'ice'"]] },
   { red: 'DROP', what: 'a piece let go is finished all the same', at: [['grown/helper.ts', 'if (doing !== null && doing.id === msg.id) doing = null;', '']] },
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
@@ -153,6 +159,16 @@ const CLAIMS = {
     for (const [kind, nth] of [['temperate', 11], ['temperate', 3], ['desert', 1], ['ocean', 1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); for (const q of spots(L, land, 2)) for (const l of [1, 2]) { const name = L.ball.pieceAt(l, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); const r = gullies(L, land, name); for (const k of Object.keys(sum)) sum[k] += r[k]; } }
     const in1000 = (v) => (1000 * v) / sum.land; say('GULLIES', `of a thousand samples ${in1000(sum.straight).toFixed(1)} lie in a straight scratch and ${in1000(sum.dent).toFixed(2)} are dents; ${((100 * sum.ridges) / sum.land).toFixed(0)}% of the land is ridge or side valley`);
     assert.ok(in1000(sum.straight) < 12 && in1000(sum.dent) < 0.8, `GULLIES: ${in1000(sum.straight).toFixed(1)} straight and ${in1000(sum.dent).toFixed(2)} dents in a thousand`); assert.ok(sum.ridges / sum.land > 0.58, 'GULLIES: bare slopes');
+  },
+  RANGES(L) {
+    const B = L.ball; const out = []; for (const [kind, nth] of [['temperate', 3], ['temperate', 11], ['ocean', 1], ['desert', 1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); const { world } = land; const tall = [...world.own.keys()].filter((c) => world.own[c] > 0.45).sort((a, b) => world.own[b] - world.own[a]); let own = 0, is = 0, peak = 0, top = 0, n = 0;
+      for (const c of tall.filter((_, k) => k % Math.max(1, Math.floor(tall.length / 5)) === 0).slice(0, 5)) { const q = [...world.at.subarray(c * 3, c * 3 + 3)]; const name = B.pieceAt(2, ...q); const p = grow(L, land, name); let a = 0, b = 0; for (let y = B.EDGE; y < B.EDGE + B.CORE; y += 4) for (let x = B.EDGE; x < B.EDGE + B.CORE; x += 4) { const z = placeOf(L, name, x, y); B.netAt(...z); if (B.onNet(world.own) < 0.42) continue; const t = L.T.sample(w, ...z, B.SIZE[2], false), g = p.h[y * B.KEEPS + x]; own += t; is += g; n += 1; a = Math.max(a, t); b = Math.max(b, g); } peak += a; top += b; } if (n > 200) out.push([`${kind} ${nth}`, is / own, top / peak]); }
+    say('RANGES', `${out.map(([k, m, p]) => `${k}: ${m.toFixed(2)} of its own height, its peaks ${p.toFixed(2)}`).join('; ')}`); assert.ok(out.length >= 3); for (const [k, m, p] of out) assert.ok(m > 0.8 && p > 0.85, `RANGES: ${k} stands at ${m.toFixed(2)}, its peaks at ${p.toFixed(2)}`);
+  },
+  SIDES(L) {
+    const B = L.ball, N = B.GROWS; const rises = []; for (const [kind, nth] of [['temperate', 3], ['temperate', 11], ['ocean', 1], ['temperate', 20]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); for (const q of spots(L, land, 2)) { const name = B.pieceAt(2, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); land.kept.delete(name); grow(L, land, name); const { g, lines, range, way } = land.spare.at(-1);
+      for (let y = B.PAD; y < N - B.PAD; y += 1) for (let x = B.PAD; x < N - B.PAD; x += 1) { const i = y * N + x; if (lines.all[i] < 0.3 || range[i] > 0.3 || g[i] <= 0.02 || (x * 7 + y * 13) % 5 !== 0) continue; let j = i; for (let k = 0; k < 6 && way.rec[j] >= 0; k += 1) j = way.rec[j]; const dx = (j % N) - x, dy = ((j / N) | 0) - y, l = Math.hypot(dx, dy); if (l < 3) continue; const up = (s) => { let m = 0; for (let r = 3; r <= 10; r += 1) { const u = Math.round(x - (s * dy * r) / l), v = Math.round(y + (s * dx * r) / l); m = Math.max(m, g[v * N + u] - g[i]); } return m; }; rises.push(Math.min(up(1), up(-1))); } } }
+    rises.sort((a, b) => a - b); const at = (s) => rises[Math.floor(rises.length * s)]; say('SIDES', `${rises.length} places along the rivers of the low country: the lower of the two sides rises ${at(0.5).toFixed(3)} in the middle (a sheet is 0.1), ${at(0.25).toFixed(3)} for three in four`); assert.ok(rises.length > 200); assert.ok(at(0.5) > SIDE, `SIDES: the lower side rises only ${at(0.5).toFixed(3)} in the middle`);
   },
   KINDS(L) {
     const is = {}; for (const kind of ['temperate', 'ocean', 'desert', 'ice', 'eye', 'volcanic', 'metal', 'airless']) { let w; try { w = worldOf(L, kind, 0); } catch { w = { ...worldOf(L, 'temperate', 0), kind }; } is[kind] = L.pieces.isGrown(w); }
@@ -264,7 +280,7 @@ async function each(list, run) { const left = [...list.entries()]; const out = [
   }
   const only = (value('--only') ?? '').split(',').filter(Boolean);
   if (only.length === 0) {
-    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', alone.filter((n) => n !== 'SAME' && n !== 'BROWSER' && n !== 'GULLIES').join(',')]];
+    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', 'RANGES,SIDES'], ['--only', alone.filter((n) => n !== 'SAME' && n !== 'BROWSER' && !['GULLIES', 'RANGES', 'SIDES'].includes(n)).join(',')]];
     const res = await each(jobs, child); const parts = []; let bad = 0; for (const r of res) { if (r.code !== 0) bad += 1; for (const line of r.out.split('\n')) { if (line.startsWith('PART ')) parts.push(JSON.parse(line.slice(5))); else if (line.trim() !== '') console.log(line); } }
     if (parts.length === PARTS) judge(add(parts), SWEPT); assert.equal(bad, 0, `${bad} parts failed`); assert.equal(parts.length, PARTS); console.log(`check-land-by-rain: all passed (${((Date.now() - t0) / 1000).toFixed(0)} s)`); return;
   }

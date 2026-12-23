@@ -10,6 +10,11 @@ import { CLIMATE, climateAt } from '../biome';
 import { snoise } from '../noise';
 import { sample, type World } from '../planet';
 
+/** A RANGE keeps the height, the peaks and the ridge lines it has: rain cuts valleys into it and does not take it away (coordinator, 2026-12-23, on the first film). How much of one a place is, by the height the world itself has there, seen coarsely: low country none, from `HIGH_LAND` all. */
+const LOW_LAND = 0.16;
+const HIGH_LAND = 0.4;
+export const rangeAt = (own: number): number => smooth(LOW_LAND, HIGH_LAND, own);
+
 /** Rounded to a millionth, or so. */
 const even = (v: number): number => Math.floor(v * 1048576 + 0.5) / 1048576;
 
@@ -27,10 +32,10 @@ export function skyAt(w: World, x: number, y: number, z: number): void {
 /** How near the sea's height a place must stand for the world's own coast to be asked for, at each fineness. */
 const COAST = [0, 0.05, 0.07];
 /** HOW STRONG THE LAND IS: the one number for it (Luke judges it in the film). It is found by measuring (`Temp/land-by-rain/relief.cjs`): two thirds of the relief of the page it comes from (SECOND-CHAIN.md). Hills, and what the rock rises under the rain, go by it. */
-export const STRONG = 0.32;
+export const STRONG = 0.7;
 /** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
 const HILLS = [0, 0.22, 0.17];
-const SOON = [0, 0.16, 0.12];
+const SOON = [0, 1.2, 1.2];
 /** Land higher than this has its hills whole. */
 const LOW = 0.12;
 /** How long their waves are (samples), the longest first, and how high each is. */
@@ -45,8 +50,15 @@ export const DRY = 1e-4;
  */
 export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number): number {
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  const hills = hillsAt(w, x, y, z, l, s, g, up);
-  if (near >= COAST[l] && !shore) return hills;
+  const range = rangeAt(coarse);
+  const hills = hillsAt(w, x, y, z, l, s, g, up) * (1 - range);
+  if (near >= COAST[l] && !shore) {
+    if (range <= 0) return hills;
+    const its = ownHeight(w, x, y, z, s);
+    // (High over its water a range is the world's own land, whatever the coarser pieces wore off it; low over it, the valley that was cut, with the world's own finer rock.)
+    const high = smooth(0.03, 0.2, up);
+    return hills + range * ((its - ownHeight(w, x, y, z, was)) * (1 - high) + (its - g) * high);
+  }
   const own = ownHeight(w, x, y, z, s);
   const to = g + own - ownHeight(w, x, y, z, was);
   // (The last word on what is sea and what is land is the world's own. Hills only add: they turn no sea to land here, nor land to sea.)

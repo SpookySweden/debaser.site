@@ -20,6 +20,8 @@ const DEEPEST = 5;
 /** From this much water its banks stand over it by `DIP` at the least, so far to either side (our samples). */
 const BANKED = 20;
 const BANK = 3;
+/** A river so far outside the rim (samples) has left the piece. */
+const OFF = 5;
 /** How far it bends aside, and over what length (samples of the coarser land). */
 const ASIDE = 0.55;
 const LONG = 5;
@@ -105,6 +107,7 @@ export function bedsIn(g: Float32Array, p: Where, w: World, land: Coarse, dx: nu
     const [x0, y0, h0] = AT;
     eased(p, w, land, to);
     const [x1, y1, h1] = AT;
+    if (innerOf(x1, y1) < -OFF) rim.off.add(to);
     const steps = Math.max(1, Math.floor(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1));
     const dip = dip0 * Math.min(DEEPEST, Math.sqrt(land.water(c) / least));
     const big = land.water(c) >= BANKED * s * s;
@@ -138,7 +141,7 @@ export function heldIn(g: Float32Array, beds: readonly number[], great = false):
 
 /** How far an old bed's own valley reaches (samples as wide as at a face's middle) and how its sides rise, at each fineness (heights such a sample, steeper the farther off, without end at its rim: so it has no edge). */
 const VALE = 8;
-const VALE_RISE = [0, 0.018, 0.009];
+const VALE_RISE = [0, 0.05, 0.045];
 /** The ground beside an old bed opened into a valley before any rain: it is fixed to the place, so a neighbour has the very same. (By the true way over the ball, not by samples: over a cube's edge the neighbour's lie askew to ours and are of another width.) */
 export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number): void {
   const rise = VALE_RISE[p.l];

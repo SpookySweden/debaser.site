@@ -1,14 +1,15 @@
 // THE SMALL GULLIES (feedback of 07:55Z): how straight the cut samples of a grown piece run, how many dents stand alone, and how much ground is ridge and side valley; and a picture from above.
 //   node Temp/land-by-rain/gullies.cjs [--kind temperate --nth 11] [--levels 1,2,3] [--out folder] [--spots 2]
 // The water's own way can't tell a scratch from a brook (over three samples any line on a grid lies on one of its eight directions four times in ten), so the ground itself is asked, small waters only (no drawn river within three samples):
+// (Low country only: a range has the world's own crags, which are no scratches of ours. RANGES=1: the ranges alone.)
 // NOTCH: a sample that lies under the middle of its two neighbours, left and right, up and down or slantwise, by a tenth or more of the fall those three samples may have, and by six tenths of what it lies under the two three samples off (a valley's sides rise on: a third or less there): a bed one sample wide. STRAIGHT: a notch with notches one, two and three
 // samples on in one of the grid's eight directions. DENT: a sample lower than the four beside it by half as much: a bed that runs slantwise is a row of them. All in a thousand samples of land. RIDGES: the share of the land that stands out over, or lies under, the mean of the ground four samples round it.
 const { load, worldOf, grow, spots } = require('./lib.cjs');
 /** What the grown ground `g` of a piece says, over its own ground. */
 function gullies(L, land, name) {
-  const B = L.ball, N = B.GROWS; land.kept.delete(name); grow(L, land, name); const { g, lines } = land.spare.at(-1); const { l } = B.whereIs(name); const lean = [0, 0.03, 0.0125, 0.004][l];
+  const B = L.ball, N = B.GROWS; land.kept.delete(name); grow(L, land, name); const { g, lines, range } = land.spare.at(-1); const { l } = B.whereIs(name); const lean = [0, 0.03, 0.0125, 0.004][l];
   const notch = new Uint8Array(N * N); const D = [1, N, N + 1, N - 1]; const got = { land: 0, notch: 0, straight: 0, dent: 0, ridges: 0 }; const h = (i) => Math.max(0, g[i]);
-  const own = (call) => { for (let y = B.PAD; y < N - B.PAD; y += 1) for (let x = B.PAD; x < N - B.PAD; x += 1) { const i = y * N + x; if (g[i] > 2e-3 && lines.all[i] < -3) call(i); } };
+  const own = (call) => { for (let y = B.PAD; y < N - B.PAD; y += 1) for (let x = B.PAD; x < N - B.PAD; x += 1) { const i = y * N + x; if (g[i] > 2e-3 && lines.all[i] < -3 && (range === undefined || (process.env.RANGES ? range[i] > 0.5 : range[i] < 0.05))) call(i); } };
   own((i) => { got.land += 1; for (const [k, d] of D.entries()) { const c = (h(i - d) + h(i + d)) / 2 - h(i); if (c > 0.1 * lean * (k < 2 ? 1 : Math.SQRT2) && c > 0.6 * ((h(i - 3 * d) + h(i + 3 * d)) / 2 - h(i))) notch[i] = 1; } let low = Infinity, m = 0; for (const [k, d] of D.entries()) { if (k < 2) low = Math.min(low, h(i + d), h(i - d)); m += h(i + 4 * d) + h(i - 4 * d); } if (low - h(i) > 0.05 * lean) got.dent += 1; if (Math.abs(m / 8 - h(i)) > 0.3 * lean) got.ridges += 1; });
   own((i) => { if (notch[i] === 0) return; got.notch += 1; if (D.some((d) => (notch[i + d] && notch[i + 2 * d] && notch[i + 3 * d]) || (notch[i - d] && notch[i - 2 * d] && notch[i - 3 * d]))) got.straight += 1; });
   return got;
