@@ -7,7 +7,7 @@
  * - `remnant`: the thin, lumpy gas between the suns, which a dying sun's blast sweeps up.
  */
 import { seeded } from '../universe';
-import { makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
+import { carried, makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
 
 /** How hot a sun must be for its light to tear gas apart, so that it glows of itself (a real one: hotter than about B1); under it, dust only throws its light back. */
 export const HOT = 0.7;
@@ -37,7 +37,7 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     if (off >= 0.98) return 0;
     const l = ca * x + sa * z;
     const s = ca * z - sa * x;
-    // Pushed about by the great eddies, so its edge is ragged and its threads curl.
+    // Pushed about by the great eddies: its heaps and lumps bend and its threads curl.
     const [wx, wy, wz] = [noise(x * 1.6 + ox, y * 1.6 + oy, z * 1.6 + oz) - 0.5, noise(x * 1.6 + oy, y * 1.6 + oz, z * 1.6 + ox) - 0.5, noise(x * 1.6 + oz, y * 1.6 + ox, z * 1.6 + oy) - 0.5];
     const [ql, qu, qs] = [l + wx * 0.55, y + wy * 0.5, s + wz * 0.55];
     let body = 0;
@@ -48,8 +48,10 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     if (body < 0.01) return 0;
     const edge = 1 - smooth(0.72, 0.98, off);
     const [px, py, pz] = [ql * 2.6 + wx + ox, qu * 2.6 + wy + oy, qs * 2.6 + wz + oz];
-    const lumps = many(px, py, pz, 5, 0.66) - 0.5;
-    const thread = 1 - Math.abs(2 * many(px * 1.35 + 9, py * 1.35 + 3, pz * 1.35 + 21, 3) - 1);
+    // (The small eddies are where it is now, not where it came from: `carried`.)
+    const [hx, hy, hz] = [l * 2.6 + ox, y * 2.6 + oy, s * 2.6 + oz];
+    const lumps = carried(px, py, pz, hx, hy, hz, 5, 0.66) - 0.5;
+    const thread = 1 - Math.abs(2 * carried(px * 1.35 + 9, py * 1.35 + 3, pz * 1.35 + 21, hx * 1.35 + 9, hy * 1.35 + 3, hz * 1.35 + 21, 3) - 1);
     // (Turbulence leaves gas thick and thin by equal ratios: the logarithm of it is what is evenly spread.)
     return Math.min(1, body) * edge * Math.exp(how.sharp * lumps + how.threads * (thread - 0.8));
   };

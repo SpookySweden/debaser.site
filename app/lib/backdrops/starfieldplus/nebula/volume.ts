@@ -110,6 +110,27 @@ export function many(x: number, y: number, z: number, layers: number, less = 0.5
   }
   return sum / all;
 }
+/**
+ * As `many`, in gas that great eddies have pushed about: its broadest layer is asked where they carried it from (cx, cy, cz), the finer ones where it is now (x, y, z).
+ * Small eddies turn over many times while a great one turns once, so what crinkles a cloud's edge is made anew where the gas has come to. Carried along instead,
+ * the crinkles are drawn out wherever a great eddy squeezes gas into a sheet, and the sheet's edge is as straight and clean as a cut.
+ */
+export function carried(cx: number, cy: number, cz: number, x: number, y: number, z: number, layers: number, less = 0.52): number {
+  let sum = noise(cx, cy, cz);
+  let weight = 1;
+  let all = 1;
+  for (let n = 1; n < layers; n += 1) {
+    const px = x;
+    const py = y;
+    x = 2.03 * (0.36 * px + 0.48 * py - 0.8 * z) + 11.3;
+    y = 2.03 * (-0.8 * px + 0.6 * py) + 5.1;
+    z = 2.03 * (0.48 * px + 0.64 * py + 0.6 * z) + 17.7;
+    weight *= less;
+    sum += weight * noise(x, y, z);
+    all += weight;
+  }
+  return sum / all;
+}
 
 /* ------------------------------------------------------------------ 1. the gas */
 

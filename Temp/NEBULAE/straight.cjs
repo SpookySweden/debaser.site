@@ -1,0 +1,60 @@
+/*
+ * STRAIGHT EDGES, found with no eye: the outline of a picture (a grid of numbers cut at a level) is walked round, and its longest straight piece is
+ * measured against how wide the lump it belongs to is.
+ *   straightest(field, n, level, suns) -> { share, long, wide, line }: the worst outline's longest straight piece over its lump's width (over 1: straight for longer than it is wide)
+ * STRAIGHT: no point of it farther from the line between its ends than `OFF` of its own length (or `DOT` of a dot): so it is asked the same of small and great, and
+ * ripples do not hide a cut. Nothing round is ever straight so: of a ball's edge a tenth of its width at the most. A lump's WIDTH: the mean length of the lines through it, pi x area / outline
+ * (Cauchy). Pieces that point at a sun are left out: the edge of a shadow is straight in truth.
+ */
+const OFF = 0.035;
+const DOT = 0.55;
+/** How much the picture changes across it, two and a half dots either side (of the most there is). */
+const SHARP = 0.3;
+/** Lumps with less outline than this, or thinner (a thread is long and thin in truth), are not asked (dots). */
+const LEAST = 50;
+const THREAD = 9;
+/** The outlines of `field` (n x n) at `level`, each a ring of points between the dots, in dots. */
+function outlines(field, n, level) {
+  const at = (i, j) => (i < 0 || j < 0 || i >= n || j >= n ? 0 : field[j * n + i]);
+  const next = new Map(), key = (h, i, j) => (j + 1) * (n + 3) * 2 + (i + 1) * 2 + h, points = new Map();
+  // (h 0: between (i, j) and (i + 1, j); 1: between (i, j) and (i, j + 1).)
+  const cut = (h, i, j) => { const k = key(h, i, j); if (!points.has(k)) { const a = at(i, j), b = h === 0 ? at(i + 1, j) : at(i, j + 1), t = (level - a) / (b - a); points.set(k, h === 0 ? [i + t, j] : [i, j + t]); } return k; };
+  for (let j = -1; j < n; j += 1) for (let i = -1; i < n; i += 1) {
+    const [a, b, c, d] = [at(i, j) >= level, at(i + 1, j) >= level, at(i + 1, j + 1) >= level, at(i, j + 1) >= level], word = Number(a) | (b << 1) | (c << 2) | (d << 3);
+    if (word === 0 || word === 15) continue;
+    const [top, right, low, left] = [() => cut(0, i, j), () => cut(1, i + 1, j), () => cut(0, i, j + 1), () => cut(1, i, j)];
+    // (What is in lies on the right hand.)
+    const go = (p, q) => next.set(p(), q());
+    if (word === 1) go(top, left); else if (word === 2) go(right, top); else if (word === 3) go(right, left); else if (word === 4) go(low, right); else if (word === 5) { go(top, left); go(low, right); }
+    else if (word === 6) go(low, top); else if (word === 7) go(low, left); else if (word === 8) go(left, low); else if (word === 9) go(top, low); else if (word === 10) { go(right, top); go(left, low); }
+    else if (word === 11) go(right, low); else if (word === 12) go(left, right); else if (word === 13) go(top, right); else go(left, top);
+  }
+  const rings = [];
+  while (next.size > 0) { const ring = []; let k = next.keys().next().value; while (next.has(k)) { ring.push(points.get(k)); const to = next.get(k); next.delete(k); k = to; } if (ring.length > 3) rings.push(ring); }
+  return rings;
+}
+function straightest(field, n, level, suns = []) {
+  let worst = { share: 0, long: 0, wide: 0, line: null };
+  for (const ring of outlines(field, n, level)) {
+    let [area, round] = [0, 0];
+    ring.forEach(([x, y], k) => { const [p, q] = ring[(k + 1) % ring.length]; area += (x * q - p * y) / 2; round += Math.hypot(p - x, q - y); });
+    if (round < LEAST) continue;
+    const wide = (Math.PI * Math.abs(area)) / round, m = ring.length;
+    if (wide < THREAD) continue;
+    const off = (from, by) => { const [ax, ay] = ring[from % m], [bx, by2] = ring[(from + by) % m], l = Math.hypot(bx - ax, by2 - ay); if (l <= worst.share * wide) return Infinity; const most = Math.max(DOT, OFF * l); for (let k = 1; k < by; k += 1) { const [x, y] = ring[(from + k) % m]; if (Math.abs((x - ax) * (by2 - ay) - (y - ay) * (bx - ax)) / l > most) return Infinity; } return l; };
+    for (let from = 0; from < m; from += 2) for (let by = Math.max(8, Math.floor(worst.share * wide)); by < Math.min(m - 1, 220); by += 2) {
+      const long = off(from, by);
+      if (long === Infinity) continue;
+      const [a, b] = [ring[from], ring[(from + by) % m]];
+      const [cx, cy] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [ux, uy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+      if (suns.some(([x, y]) => Math.abs((x - cx) * uy - (y - cy) * ux) < 0.17 * Math.hypot(x - cx, y - cy))) continue;
+      // (A cut is sharp: glow that thins away along a line is no edge.)
+      let step = 0;
+      for (let k = 1; k < 12; k += 1) { const [x, y] = [a[0] + ((b[0] - a[0]) * k) / 12, a[1] + ((b[1] - a[1]) * k) / 12], q = (s) => field[Math.max(0, Math.min(n - 1, Math.round(y + ux * s))) * n + Math.max(0, Math.min(n - 1, Math.round(x - uy * s)))]; step += Math.abs(q(2.5) - q(-2.5)) / 11; }
+      if (step < SHARP) continue;
+      worst = { share: long / wide, long, wide, line: [a, b] };
+    }
+  }
+  return worst;
+}
+module.exports = { outlines, straightest };
