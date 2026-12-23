@@ -10,7 +10,7 @@ const lit = (heat) => smooth(CORAL_FROM, CORAL_FULL, heat);
 function stringsOf(T, w, many) {
   const out = []; for (let n = 0; n < many * 3 && out.length < many; n += 1) {
     const u = (k) => hash(w.seed | 0, n + 500, k); const y = 1.3 * u(1) - 0.65, q = Math.sqrt(1 - y * y), a = 6.283185 * u(2); const p = [q * Math.cos(a), y, q * Math.sin(a)]; if (out.some((s) => p[0] * s.p[0] + p[1] * s.p[1] + p[2] * s.p[2] > 0.82)) continue; const e = [p[2] / q, 0, -p[0] / q], m = [p[1] * e[2], p[2] * e[0] - p[0] * e[2], -p[1] * e[0]]; const d = 6.283185 * u(3); const t = e.map((v, i) => v * Math.cos(d) + m[i] * Math.sin(d)); const count = 6 + Math.floor(4 * u(4)); const isles = []; let way = 0;
-    for (let k = 0; k < count; k += 1) { const v = (j) => hash(w.seed | 0, n * 40 + k, 60 + j); const r = 0.024 + 0.018 * v(1), tall = 0.5 + 0.35 * v(2); if (k > 0) way += (r + isles[k - 1].r) * (1.12 + 0.35 * v(3)); const bend = 0.12 * way * way + 0.012 * (v(4) - 0.5); const c = p.map((o, i) => o * Math.cos(way) + t[i] * Math.sin(way)); const sideways = [p[1] * t[2] - p[2] * t[1], p[2] * t[0] - p[0] * t[2], p[0] * t[1] - p[1] * t[0]]; const at = c.map((o, i) => o + sideways[i] * bend), l = Math.hypot(...at); isles.push({ at: at.map((o) => o / l), r, tall, age: k + 0.4 * v(5), own: (w.seed ^ (n * 977 + k * 31)) | 0 }); }
+    for (let k = 0; k < count; k += 1) { const v = (j) => hash(w.seed | 0, n * 40 + k, 60 + j); const r = 0.018 + 0.028 * v(1) * v(1), tall = 0.5 + 0.35 * v(2); if (k > 0) way += (r + isles[k - 1].r) * (1.15 + 0.6 * v(3)); const bend = 0.12 * way * way + 0.05 * (v(4) - 0.5); const c = p.map((o, i) => o * Math.cos(way) + t[i] * Math.sin(way)); const sideways = [p[1] * t[2] - p[2] * t[1], p[2] * t[0] - p[0] * t[2], p[0] * t[1] - p[1] * t[0]]; const at = c.map((o, i) => o + sideways[i] * bend), l = Math.hypot(...at); isles.push({ at: at.map((o) => o / l), r, tall, age: k + 0.4 * v(5), own: (w.seed ^ (n * 977 + k * 31)) | 0 }); }
     out.push({ p, isles }); } return out;
 }
 /** How fast an island goes down (heights an age). */
@@ -21,7 +21,7 @@ function isle(T, w, I, q, floor) {
   // The hill as it was born: steep in the middle, long at the foot; its valleys cut deeper with age.
   const born = (I.tall - floor) * Math.exp(-((x * 1.25) ** 1.7)) + floor; const gone = SINKS * I.age; const cut = 0.1 * Math.min(1, 0.4 + I.age * 0.25) * Math.abs(n(3.3, 31)) * smooth(0, 0.5, born); const hill = born - gone - cut;
   // The first shore: where the hill as it was born met the sea. Coral has stood there since.
-  const shore = (Math.log((I.tall - floor) / -floor) ** (1 / 1.7)) / 1.25; T.climateAt(w, q[0], q[1], q[2], 0); const warm = lit(T.CLIMATE[0]); const old = smooth(0.15, 1.1, I.age);
+  const shore = (Math.log((I.tall - floor) / -floor) ** (1 / 1.7)) / 1.25; if (I.warm === undefined) { T.climateAt(w, ...I.at, 0); I.warm = lit(T.CLIMATE[0]); } const warm = I.warm; const old = smooth(0.15, 1.1, I.age);
   const rim = Math.abs(x - shore * 1.03), wide = 0.085 + 0.05 * old; const pass = smooth(0.66, 0.8, n(1.6, 71) * 0.5 + 0.5 + 0.12 * n(4, 83)); // (open where the island's rivers come out and the sea washes through)
   const crest = -0.004 + 0.02 * smooth(0.2, 0.6, n(2.2, 47) * 0.5 + 0.5) * old, foot = crest - (rim / wide) ** 2 * 0.05; const reef = warm > 0 ? foot * warm + (1 - warm) * -0.3 - (1 - pass) * 0 - pass * 0.05 : -9;
   // What the waves break off fills the lagoon.
