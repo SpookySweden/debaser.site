@@ -5,7 +5,7 @@ import type { Pouch } from '../sim/Pouch';
 import { Memories, MindsData, YOU } from '../sim/Memories';
 import { holds, isSmall } from '../sim/ages';
 import type { Dead } from '../sim/Mourning';
-import type { LandMind } from '../sim/Farming';
+import type { LandMind, Sack } from '../sim/Farming';
 import type { Values } from '../sim/Values';
 import type { SkillRecord } from '../sim/Skills';
 import type { InfluenceWipe } from '../sim/Influence';
@@ -170,6 +170,7 @@ export class Npc implements Drawn {
   // and, on its way to live in another one, its journey.
   settlement: string | null = null;
   journey: Journey | null = null;
+  sack: Sack | null = null; // what it took along when it shut its door (Farming.ts)
   // Simulated coarsely (src/sim/Tiers.ts): nobody's watching where it lives, so the per-step rules leave it out, and it
   // has a plain goal instead of walking anywhere.
   coarse = false;

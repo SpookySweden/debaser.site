@@ -99,7 +99,7 @@ export type StarState = {
   /** OMEGA's road (`cyclical/road.ts`): the camera turned, once this has set it, to hold what is followed where it was pointed at. */
   turn?: (state: StarState) => void;
   /** OMEGA's road: a flight to a sun still playing, stopped where it is, on the road. */
-  halt?: (state: StarState, visit: Visit, values: Values) => void;
+  halt?: (state: StarState, visit: Visit, values: Values, from?: Visit) => void;
   /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
   outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
@@ -193,6 +193,8 @@ export type StarState = {
   heldAir: number;
   /** OMEGA: the share of its pace the air goes at while a clock of your own holds the sky (0 paused; `cyclical/dive.ts` paceGalaxy), the ground's slowing left out; unset: `simRate`'s. */
   airRate?: number;
+  /** OMEGA: how much of its own slow turn the view round a sun or a world has: 1, and softly down to 0 while time is paused (`timeStands`). */
+  turns?: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */
@@ -310,6 +312,12 @@ export const GLOW_SWELL = 0.5;
 export const DRIFT_SWELL = 0.6;
 export const RUSH_SWELL = 0.25;
 
+/**
+ * PAUSE HOLDS THE VIEW TOO (OMEGA, 2026-12-23): whether SANDBOX's clock is paused. Then nothing moves by itself: neither the slow turn round a sun or a
+ * world (`step-visit.ts`) nor the slide over the ground (`step-ground.ts`). A hand still turns, rolls and flies as ever.
+ */
+export const timeStands = (state: StarState): boolean => state.features.omega === true && state.airRate === 0;
+
 /** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 /**
@@ -395,6 +403,12 @@ export type Visit = {
   behind?: boolean;
   /** M1: the way the flight looked last frame (before the road's own turn on top). */
   looked?: [number, number, number];
+  /** The view changes hands this step (a world's ground lets go of it, a roll out to its sun): it goes on from where it looked, and eases (`road.ts` carryOn). */
+  carry?: boolean;
+  /** ... and is still turning there. */
+  carrying?: boolean;
+  /** Stepped out from a planet the road went to: the zoom that was at, from which on `off` is kept (`keptAt`). */
+  held?: number;
   twist?: number;
   /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
   trail?: { x: number; y: number; away: number }[];

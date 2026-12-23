@@ -170,6 +170,12 @@ function seat(w: number, h: number, cx: number, cy: number, r: number, look: Dec
   }
 }
 
+/** INSIDE A STORM (`inside.ts`): the same view, for whatever else is looked at from here: read it before the next world is drawn. */
+export function deckRays(w: number, h: number, cx: number, cy: number, r: number, look: DeckLook): { eye: Float64Array; at: Float64Array; across: Float64Array; down: Float64Array } {
+  seat(w, h, cx, cy, r, look);
+  return { eye, at, across, down };
+}
+
 /** Where cell (x, y) meets the world (a point of its unit ball, at its edge for a cell that just misses it); says how far off. */
 const spot = new Float64Array(3);
 let slant = 1;
@@ -451,6 +457,9 @@ export function ringNear(pixels: Uint32Array, w: number, h: number, cx: number, 
   }
   // By day the sky is already its own pale colour, so the ring is paler still; by night it is the giant's colour, lit.
   const tones = [0.45, 0.7, 0.95].map((light) => mix(mix(pixel(0, 0, 0), look.colour, 0.35 + 0.6 * light), look.white, light * (0.35 + 0.6 * look.day)));
+  // SECOND SUNS: where the first sun's shadow falls the second one lights the ring, in its own colour, thinner by how much dimmer it is; dark only where neither reaches.
+  const two = look.two;
+  const theirs = two === undefined ? tones : tones.map((tone) => mix(tone, two.ink, TWO_TINT));
   const r2 = r * r;
   for (let y = 0; y < h; y += 1) {
     const dy = y + 0.5 - cy;
@@ -467,13 +476,21 @@ export function ringNear(pixels: Uint32Array, w: number, h: number, cx: number, 
       if (reach <= RING_INNER || reach >= RING_OUTER || (reach > RING_GAP[0] && reach < RING_GAP[1])) continue;
       // In the giant's shadow: behind it as its sun sees it, and no farther off that line than its edge.
       const toward = px * sun[0] + pz * sun[2];
-      if (toward < 0 && reach * reach - toward * toward < 1) continue;
+      let lit = 1;
+      let inks = tones;
+      if (toward < 0 && reach * reach - toward * toward < 1) {
+        if (two === undefined) continue;
+        const other = px * sun2[0] + pz * sun2[2];
+        if (other < 0 && reach * reach - other * other < 1) continue;
+        lit = two.lit2;
+        inks = theirs;
+      }
       const n = (((reach - RING_INNER) / (RING_OUTER - RING_INNER)) * RINGLETS) | 0;
       const turn = Math.atan2(px, pz) + (RING_ORBIT * look.clock) / (reach * Math.sqrt(reach));
       const clump = draw(Math.floor((turn / (Math.PI * 2)) * RING_CLUMPS), n, 9);
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
-      if (bayer >= ringlet[n] * (0.55 + 0.9 * clump) || draw(x, y, 3) >= part) continue;
-      pixels[y * w + x] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
+      if (bayer >= ringlet[n] * (0.55 + 0.9 * clump) * lit || draw(x, y, 3) >= part) continue;
+      pixels[y * w + x] = inks[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
       ringNearLights.dots += 1;
     }
   }

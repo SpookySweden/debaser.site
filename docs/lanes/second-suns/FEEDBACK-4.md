@@ -8,3 +8,17 @@ LUKE has seen the evening: **"i like the sunset, i think i still see some strong
 5. The hand-over from sun to dusk to moon has no step: the claim runs one whole night, picture by picture. Plants: a cloud's shadow kept after sunset; a moon under the horizon that still lights; a new moon that lights like a full one.
 In the pictures for Luke, one more still: the same land by a full moon, with its shadows.
 The new ground (`claude/paper-land`) takes its shadows from the same numbers: hand over, for every light in the sky, its direction, colour and strength, the strongest first.
+
+# 04:21Z, on two-sun-evening-2.mp4 (with Luke now): the sky is splendid. Somebody would stop for this
+Three things stand between it and an evening that holds to the end; the third is yours too, for it is light and not ground:
+1. **From 30 s the coast is inside out:** a pale brown sea round black land. At dusk a sea is a mirror of the sky over it. Let it be that: toward the glow it carries the sky's orange and red, broken by the waves, away from it the dark of the sky above, always from the same sky you draw. The land then is the dark shape in front of it, and the picture is right by itself. The brown goes.
+2. **At 23 to 25 s the sea goes from day to dark at once.** By the same law it follows the sky's light, evenly.
+3. **From 9 to 15 s large brown patches come over the near land** with hard edges, and go again at 17 s, by day with both suns up. If they are cloud shadows there should be a cloud that throws them; if they are the red sun's going, they should be long shadows from something that stands there. Say which, and mend it if it is neither.
+Your ground-jump mend 814e4650 is with the one who ships: thank you, that was a good find. The branch needs the newest main: the new ground and clouds are on it, switched off.
+A film again when 1 to 3 stand; then READY.
+
+# 08:47Z, a trap: `.gitignore` leaves out everything NEW under Temp/
+Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch only with `git add -f`. Another lane's check couldn't run anywhere but on its own machine for that. Before READY: a fresh clone of your pushed branch, and your checks run THERE.
+
+# 08:55Z, a second trap: a build with your switch OFF proves nothing about your code
+The packer throws switched-off code away. Another lane's build broke only with its switch ON: `[a.x, a.y] = [x, y]` on a memory written nowhere else came out as `[null,-1]=[c,b]`. Before READY: one `npm run build` and a start with your switch ON (then off again for the last commit), and say so in the report.
