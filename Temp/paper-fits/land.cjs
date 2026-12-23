@@ -24,9 +24,13 @@ function shares(p, N) {
   const dry = new Float32Array(N * N); for (let i = 0; i < N * N; i += 1) dry[i] = p.h[i] > 0 ? 1 : 0;
   const out = [[], []];
   for (const [n, r] of [[0, 1], [1, 3]]) { const all = blur(dry, N, r, 2); for (let k = 0; k < KINDS; k += 1) { let any = false; const m = new Float32Array(N * N); for (let i = 0; i < N * N; i += 1) if (dry[i] === 1 && OF[p.cover[i]] === k) { m[i] = 1; any = true; } if (!any) { out[n].push(null); continue; } const b = blur(m, N, r, 2); for (let i = 0; i < b.length; i += 1) b[i] = all[i] > 1e-4 ? b[i] / all[i] : 0; out[n].push(b); } }
+  // (Families, read some four of the coarser land's samples wide: whether a finer look differs from what was seen in passing, or all over.)
+  const wide = blur(dry, N, 10, 2); out.push([0, 1, 2, 3].map((g) => { const m = new Float32Array(N * N); let any = false; for (let i = 0; i < N * N; i += 1) if (dry[i] === 1 && FAM[OF[p.cover[i]]] === g) { m[i] = 1; any = true; } if (!any) return null; const b = blur(m, N, 10, 2); for (let i = 0; i < b.length; i += 1) b[i] = wide[i] > 1e-4 ? b[i] / wide[i] : 0; return b; }));
   p.fit = out; return out;
 }
-function landOf(R, own, w, finest = 3) {
+/** Wood, open, bare, cold: what a kind is one of. */
+const FAM = [2, 2, 1, 1, 0, 0, 1, 3, 2];
+function landOf(R, own, w, finest = 2) { // (Two: the finest pieces made the land over again once more; LIVING GROUND's second chain leaves them out.)
   const S = R.SPACING, N = R.N, W = R.world; const FROM = 1.6;
   const level = (wide) => { let l = 0; while (l < finest && S[l] > wide * FROM) l += 1; if (l === 0) return [0, 1]; return [l, l === finest && wide * FROM < S[l] ? 1 : smooth(S[l - 1] / FROM, (S[l - 1] / FROM) * 0.45, wide)]; };
   let lx = 9, ly = 9, lz = 9, ll = -1, last = null;
@@ -38,13 +42,20 @@ function landOf(R, own, w, finest = 3) {
   const h = (q, wide) => { let v = land(q, wide); if (v <= 0 || wide > F) return v; const k = smooth(F, F * 0.4, wide), st = Math.min(1, slope(q, wide) / 20), s = F * 5; return Math.max(1e-4, v + k * (0.003 + 0.013 * st) * (noise(q[0] / s, q[1] / s, q[2] / s) + 0.4 * noise((q[0] / s) * 2.3 + 7, (q[1] / s) * 2.3, (q[2] / s) * 2.3))); };
   const line = (name) => (q, wide) => { const [l, t] = level(wide); if (l === 0) return -1; const use = t < 0.5 && l > 1 ? l - 1 : l; let v = 0; for (const [p, x, y, k] of say(use, q)) v += k * G.read(p[use < l ? (name === 'main' ? 'main' : 'great') : name], N, x, y); return v * S[use] * 0.8; };
   const sum = new Float64Array(KINDS); const Q = [0, 0, 0];
+  const KIN = { k: 0 }, fs4 = new Float64Array(KINDS);
+  /** The family that plainly holds a place in the land of level l (or -1), and its kind there (KIN). */
+  function familyAt(l, q) { fs4.fill(0); for (const [p, x, y, k] of R.sayAt(l, q)) { const f = shares(p, N)[1]; for (let i = 0; i < KINDS; i += 1) if (f[i] !== null) fs4[i] += k * G.read(f[i], N, x, y); } const g = [0, 0, 0, 0]; for (let i = 0; i < KINDS; i += 1) g[FAM[i]] += fs4[i]; let b = 0; for (let i = 1; i < 4; i += 1) if (g[i] > g[b]) b = i; if (g[b] < 0.7) return -1; let k = -1; for (let i = 0; i < KINDS; i += 1) if (FAM[i] === b && (k < 0 || fs4[i] > fs4[k])) k = i; KIN.k = k; return b; }
   /** The kind with most of the ground about, read as broad as the picture is there; under the last fineness its border wanders by the place's own noise. */
   const kind = (q, wide) => {
     let [l, t] = level(wide); if (l === 0) { l = 1; t = 1; } if (t < 0.5 && l > 1) l -= 1;
     let p0 = q; if (wide < S[l] * 0.7) { const g = S[l] * 2.6, a = S[l] * 0.7; Q[0] = q[0] + a * noise(q[0] / g, q[1] / g, q[2] / g); Q[1] = q[1] + a * noise(q[0] / g + 9, q[1] / g, q[2] / g); Q[2] = q[2] + a * noise(q[0] / g, q[1] / g + 9, q[2] / g); const n = Math.hypot(...Q); Q[0] /= n; Q[1] /= n; Q[2] /= n; p0 = Q; }
     const broad = wide > S[l] * 0.9 ? 1 : 0; sum.fill(0);
     for (const [p, x, y, k] of R.sayAt(l, p0)) { const f = shares(p, N)[broad]; for (let i = 0; i < KINDS; i += 1) if (f[i] !== null) sum[i] += k * G.read(f[i], N, x, y); }
-    let best = 0; for (let i = 1; i < KINDS; i += 1) if (sum[i] > sum[best]) best = i; return best;
+    let best = 0; for (let i = 1; i < KINDS; i += 1) if (sum[i] > sum[best]) best = i;
+    // ONE LAND AT EVERY HEIGHT: a finer look may put detail INTO what was seen from higher up; it never overturns it. Where the coarser land is plainly one family (over seven tenths of the
+    // round about) and the finer one is mostly another there, all over and not in passing, the coarser has its way, in the finer one's nearest kind of that family.
+    if (l > 1) { const was = familyAt(l - 1, p0); if (was >= 0 && FAM[best] !== was) { let here = 0; for (const [p, x, y, k] of R.sayAt(l, p0)) { const m = shares(p, N)[2][was]; if (m !== null) here += k * G.read(m, N, x, y); } if (here < 0.5) { let b2 = -1; for (let i = 0; i < KINDS; i += 1) if (FAM[i] === was && (b2 < 0 || sum[i] > sum[b2])) b2 = i; best = sum[b2] > 0 ? b2 : KIN.k; } } }
+    return best;
   };
   return { h, slope, kind, line: line('line'), great: line('great'), main: line('main'), S, level };
 }
