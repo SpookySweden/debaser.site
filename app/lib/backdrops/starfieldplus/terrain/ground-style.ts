@@ -105,7 +105,7 @@ export { smooth };
 export const S = {
   wt: null as unknown as WorldTiles,
   w: null as unknown as World,
-  pal: new Uint32Array(0),
+  pal: new Uint32Array(0) as Uint32Array,
   frame: 0,
   sun: new Float64Array(3),
   tall: RELIEF,

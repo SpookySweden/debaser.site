@@ -299,12 +299,13 @@ const pen: Look = {
       // Lines that echo the shore, thinner and farther apart as they leave it.
       let ink = mix(tone(BIOME.SHELF, 3), white, 0.42);
       for (const [wide, at] of [[5, 0.86], [11, 0.88], [24, 0.9]] as const) {
+        if (c.fp > 2e-3 && wide !== 11) continue;
         const w = shoreOf(c, wide);
         if (w < at && w > at - 0.13) ink = mix(line, ink, wide === 5 ? 0.15 : wide === 11 ? 0.4 : 0.62);
       }
       return ink;
     }
-    const wash = mix(tone(c.kind, 3), white, 0.4 + 0.1 * patches(c, 0.5));
+    const wash = mix(tone(c.kind, 3), white, 0.4 + (c.fp < 2e-3 ? 0.1 * patches(c, 0.5) : 0.05));
     let ink = c.lit < -0.12 ? mix(wash, tone(c.kind, 1.6), 0.42) : c.lit > 0.25 ? mix(wash, white, 0.45) : wash;
     if (c.dark > 0 && c.fp < 2e-3) ink = mix(ink, tone(c.kind, 1.2), 0.35);
     const slant = c.steep * RELIEF_K(c);
@@ -750,7 +751,7 @@ const windswept: Look = {
   ink: (c) => {
     if (c.water) {
       const base = water(c);
-      return streaks(c, crossWind, 3, 9) > 0.8 ? mix(base, white, 0.3) : base;
+      return c.fp < 2e-3 && streaks(c, crossWind, 3, 9) > 0.8 ? mix(base, white, 0.3) : base;
     }
     wind(c.q, W1);
     // Which side of the hill: the wind climbing it (bare), or behind it (drifted over).
@@ -763,7 +764,7 @@ const windswept: Look = {
     // The combing, long and even, wide on open ground; two sizes of it.
     const comb = streaks(c, wind, 4, 16);
     const big = streaks(c, wind, 15 + 9 * farOff(c), 10);
-    if (big > 0.66) ink = mix(ink, drift, 0.7);
+    if (big > 0.66 + 0.12 * farOff(c)) ink = mix(ink, drift, 0.7);
     else if (c.fp < 1.5e-3 && big < 0.32) ink = mix(ink, tone(c.kind, v - 1.1), 0.55);
     if (c.fp < 1.5e-3 && comb < 0.24) ink = mix(ink, tone(c.kind, 0.9), 0.62);
     else if (c.fp < 1.5e-3 && comb > 0.78) ink = mix(ink, drift, 0.8);
