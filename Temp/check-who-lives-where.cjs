@@ -123,6 +123,8 @@ if (process.argv.includes('--plants')) {
     claim('OFF', shipped === false && w.grown === false && net.over.length + net.away.length + net.fed.length === 0, `the switch ships ${shipped ? 'ON' : 'off'}; a world made then is ${w.grown ? 'grown' : 'as it was'}, its river net carries ${net.over.length + net.away.length + net.fed.length} numbers more`);
   }
   L.LIFE.GROWN.on = true;
+  // (THIRST=1: every claim again with thirst.ts's switch on too.)
+  if (process.env.THIRST === '1') L.LIFE.GROWN.thirst.on = true;
   const made = new Map();
   const grown = (kind, nth) => {
     const key = `${kind}:${nth}`;

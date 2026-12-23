@@ -25,6 +25,9 @@ const APART = LONG * 0.66;
 /** How steep the ground must be, broadly, for bands (radii a radian): none under the first, whole from the second. Water runs off no flatter ground in sheets, and there the edge stays as it is without this. */
 const STEEP_NONE = 0.0012;
 const STEEP_FULL = 0.0028;
+/** How much of the ground round a place must fall one way (1: all of it, as steep as can be): ground that turns within a band's width has none. */
+const ONE_WAY = 0.7;
+const ONE_WAY_FULL = 0.92;
 /** The fineness the broad slope is read at: `biome.ts` BIOME_FOOTPRINT (not read from there: this file loads before it). */
 const BROAD = 0.004;
 /** A band is half a wave wide, and drawn from three samples on: tiles this deep have that everywhere, those above it nowhere. */
@@ -142,7 +145,7 @@ export function bandsAt(w: World, x: number, y: number, z: number, fp: number): 
     uz += m * near[n + 5];
   }
   if (strong <= 0) return 0;
-  // How steep it is round here, and all one way: over a crest or a hollow the ways cancel, and no band is drawn.
-  const one = smooth(0.35, 0.8, (Math.sqrt(ux * ux + uy * uy + uz * uz) * LONG) / all);
+  // How steep it is round here, and all one way: over a crest, a hollow or crumpled ground the ways cancel, and no band is drawn.
+  const one = smooth(ONE_WAY, ONE_WAY_FULL, (Math.sqrt(ux * ux + uy * uy + uz * uz) * LONG) / all);
   return (one * re) / Math.sqrt(re * re + im * im + 0.25 * strong);
 }
