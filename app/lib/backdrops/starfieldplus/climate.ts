@@ -268,8 +268,9 @@ const colCos = new Float32Array(LON);
 const rowJet = new Float32Array(LAT);
 const rowMean = new Float32Array(LAT);
 
-/** A field's value at a latitude row and longitude column given as fractions (wrapping round, held at the poles). */
-function sample(field: Float32Array, row: number, col: number): number {
+/** What was carried to a cell: the heat and the water at a latitude row and longitude column given as fractions (wrapping round, held at the poles). */
+const carried = { heat: 0, wet: 0 };
+function sampleBoth(heat: Float32Array, wet: Float32Array, row: number, col: number): void {
   const r = row < 0 ? 0 : row > LAT - 1 ? LAT - 1 : row;
   const r0 = r | 0;
   const r1 = r0 + 1 < LAT ? r0 + 1 : r0;
@@ -281,9 +282,9 @@ function sample(field: Float32Array, row: number, col: number): number {
   while (c0 < 0) c0 += LON;
   while (c0 >= LON) c0 -= LON;
   const c1 = c0 + 1 === LON ? 0 : c0 + 1;
-  const a = field[r0 * LON + c0] * (1 - fc) + field[r0 * LON + c1] * fc;
-  const b = field[r1 * LON + c0] * (1 - fc) + field[r1 * LON + c1] * fc;
-  return a * (1 - fr) + b * fr;
+  const [a, b, c, d] = [r0 * LON + c0, r0 * LON + c1, r1 * LON + c0, r1 * LON + c1];
+  carried.heat = (heat[a] * (1 - fc) + heat[b] * fc) * (1 - fr) + (heat[c] * (1 - fc) + heat[d] * fc) * fr;
+  carried.wet = (wet[a] * (1 - fc) + wet[b] * fc) * (1 - fr) + (wet[c] * (1 - fc) + wet[d] * fc) * fr;
 }
 
 /** One step of the weather on a grid, under conditions `c`, taking it to `grid.tick + 1`. */
@@ -366,8 +367,9 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       const k = j * LON + i;
       const row = j - (north[k] * dt) / D_LAT;
       const col = i - ((east[k] + rowJet[j]) * dt) / (D_LON * cos);
-      let h = sample(heat, row, col);
-      let q = sample(wet, row, col);
+      sampleBoth(heat, wet, row, col);
+      let h = carried.heat;
+      let q = carried.wet;
       const lit = Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
       // Warmed by the sun through the cloud, cooled toward the cold of space (dry land faster than sea); heat spreads to the
       // cells round it. (Heat is the planet's own: 1 is as warm as its noon gets.)

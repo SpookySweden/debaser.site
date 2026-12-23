@@ -186,7 +186,7 @@ export function drawWorlds({
     });
     if (!moons || rad < 0.6) continue;
     ({ drawn } = drawMoons({
-      state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, p, planet,
+      state, w, h, camera, black, planetColour, size, focal, drawn, blooming, k, system, bx, by, bz, bentX, bentY, sunCol, fade, pair, p, planet,
       px, py, pz, out,
     }));
   }

@@ -20,7 +20,7 @@ const PLANTS = [
   ['the ride near the ground (step-ground.ts)', G + 'step-ground.js', /state\.features\.omega && state\.storms\.ride !== null/, 'false'],
   ['a click in a ring (hands-picks.ts)', G + 'hands-picks.js', /state\.features\.omega && best >= 0/, 'false && best >= 0'],
   ['the rings (draw-bodies.ts)', G + 'draw-bodies.js', /state\.features\.omega && mine && frame !== undefined/, 'false'],
-  ["the storm's lightning round you (draw-bodies.ts)", G + 'draw-bodies.js', /state\.features\.omega \? \(0, storms_1\.stormAir\)\(state\.storms, climate\) : climate/g, 'climate'],
+  ["the storm's lightning round you (draw-bodies.ts)", G + 'draw-bodies.js', /: \(0, storms_1\.stormAir\)\(state\.storms, climate\)/, ': climate'],
   ["the lightning's clock (state.ts)", G + 'state.js', /state\.features\.omega \? state\.t \+ state\.heldT - state\.heldAir : state\.clock/, 'state.clock'],
   ['the air held with a paused clock (step.ts)', G + 'step.js', /state\.heldAir \+= asked/, 'void asked'],
   ["the air's own rate by the ground (step.ts)", G + 'step.js', 'state.airRate === undefined', 'true'],

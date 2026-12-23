@@ -228,7 +228,7 @@ const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: nu
   const by = holeOff(hole, camera);
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
 };
-/** ...and how many times farther off one of NEBULAE's clouds is drawn: by the root `nebulae.ts` CLOUD_OFF takes for the old ones. */
+/** ...and how many times farther off one of NEBULAE's clouds is drawn: by this root (the old ones, `nebulae.ts`, are not drawn off any more: they stay where they are). */
 const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 
 /** The galaxy's gas, over its grains and under its systems. */
@@ -288,12 +288,15 @@ export function drawGas(f: OpenSystems) {
     // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
     // (SUNS LIVE AND DIE: the shells of those the book has put out are drawn close by with them, `draw-ends.ts`, and far off by NEBULAE.)
     const gassed = livedBy(state) !== null ? shown : state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
-    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: true, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
+
+    // (Motion off, a picture is the only one there will be: its gas is worked out whole for it, never kept from a view a little way off.)
+    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
       const field = portrait.field;
       const gasNow = shareOf(values, 'gasShare');
+      const gasMost = field.gasMost ?? Infinity;
       const clock = ownTime(state);
       const gas = gasTime(state);
       const wisps = wispsFor(portrait, field.seed, state);
@@ -309,7 +312,11 @@ export function drawGas(f: OpenSystems) {
         motion: !still,
         places: wispPlaces(state.dial),
         share: shed.wisps,
-        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        // (Where the most gas the galaxy has anywhere, with the cloud's light there, is too little for a wisp, the place is not asked.)
+        gasAt: nearGas((x, y, z) => {
+          const light = 0.5 * cloudLightAt(shown, x, y, z);
+          return gasMost * gasNow + light <= WISPS.floor ? light : field.at(x, y, z, WISP_FIELD, 'gas').gas * gasNow + light;
+        }),
         inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
         ...(nearHeart ? { most: 24 } : {}),
         // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.

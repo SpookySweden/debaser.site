@@ -13,27 +13,49 @@ import { useEffect, type RefObject } from 'react';
  *
  * A FLOATING bar's name and its two edges stay Tab stops of their own: there the arrows move and resize the bar, as they did.
  *
+ * THE DOCK is one stop the same way (Luke, 2026-12-23: "Dock as one stop too"): OS the first time, then the key last stood on.
+ *
+ * The arrows walk ONLY when the keyboard came by TAB. After a click (a mouse or a finger) they belong to whatever on the page
+ * listens for them, as before (a book's pages turn on them wherever the focus is), until TAB is pressed again.
+ *
  * It works on the page as drawn, not on the components: whatever key stands in a bar (the room draws its keys into its bar from
  * outside) is one of the bar's keys, and the mouse is untouched (only `tabindex` changes).
  */
 
 export type RovingBar = 'personal' | 'room';
+type Roving = RovingBar | 'dock';
+
+const LABELS: Record<Roving, string> = { personal: 'Personal player bar', room: 'Room bar', dock: 'Dock buttons' };
 
 const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]';
 /** Holds the `tabindex` a key had before this gave it one (empty: none), so it can be given back. */
 const MARK = 'data-bar-roving';
 
-/** The key the keyboard last stood on in each bar, by what it is: a bar redrawn in another shape (floated, halved) finds it again. */
-const last: Partial<Record<RovingBar, string>> = {};
+/** The key the keyboard last stood on in each, by what it is: a bar redrawn in another shape (floated, halved) finds it again. */
+const last: Partial<Record<Roving, string>> = {};
+
+/** Whether TAB brought the focus where it is: set by TAB, unset by any press. Heard first of all, so nothing can keep it away. */
+let byTab = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') byTab = true;
+  }, true);
+  window.addEventListener('pointerdown', () => {
+    byTab = false;
+  }, true);
+}
 
 function signature(key: HTMLElement): string {
   const named = key.closest('[data-bar-key]')?.getAttribute('data-bar-key');
   if (named !== undefined && named !== null) return `${named} ${key.tagName}`;
+  // A dock key by which it is, not by what it says: OS says PUT AWAY or BRING BACK.
+  const docked = key.getAttribute('data-dock-key');
+  if (docked !== null) return `dock ${docked}`;
   const part = ['data-bar-grip', 'data-bar-float-key', 'data-bar-swap-key', 'data-bar-hide', 'data-bar-options', 'data-stream-bar-options', 'data-bar-more'].find((name) => key.hasAttribute(name));
   return part ?? key.getAttribute('aria-label') ?? (key.textContent ?? '').trim();
 }
 
-function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean): () => void {
+function installRoving(root: HTMLElement, name: Roving, floating: boolean): () => void {
   let current: HTMLElement | null = null;
 
   /** A floating bar's handles keep their own arrows, so each is a stop of its own. */
@@ -52,12 +74,13 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && all.includes(focused)) current = focused;
     else {
-      // The keyboard is elsewhere: the stop is the key it last stood on here, else PLAY. Asked afresh every time, because keys come
-      // after the bar does (the room draws its own in) and PLAY is greyed while a song loads; a key greyed for a while gets it back.
+      // The keyboard is elsewhere: the stop is the key it last stood on here, else a bar's PLAY or the dock's first key. Asked afresh
+      // every time, because keys come after the bar does (the room draws its own in, the reader's own set of dock keys loads) and
+      // PLAY is greyed while a song loads; a key greyed for a while gets it back.
       current =
         all.find((key) => signature(key) === last[name]) ??
         all.find((key) => key.closest('[data-bar-key="play"]') !== null) ??
-        (current !== null && all.includes(current) ? current : (all[0] ?? null));
+        (name !== 'dock' && current !== null && all.includes(current) ? current : (all[0] ?? null));
     }
     for (const key of all) give(key, key === current ? '0' : '-1');
   };
@@ -72,7 +95,7 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
 
   // On the bar itself, so it is heard before React's own handlers and the page's: an arrow that walks goes no further.
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!byTab || event.defaultPrevented || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     const across = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
     const upDown = event.key === 'ArrowUp' || event.key === 'ArrowDown';
     if (!across && !upDown) return;
@@ -88,7 +111,7 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
 
   const role = root.getAttribute('role');
   root.setAttribute('role', 'toolbar');
-  root.setAttribute('aria-label', name === 'personal' ? 'Personal player bar' : 'Room bar');
+  root.setAttribute('aria-label', LABELS[name]);
   sync();
   // Keys come and go, and are greyed out, as what plays changes.
   const watch = new MutationObserver(sync);
@@ -118,6 +141,15 @@ export function useBarRoving(bar: RefObject<HTMLElement | null>, name: RovingBar
   useEffect(() => {
     const element = bar.current;
     if (!on || element === null) return;
-    return installBarRoving(element, name, floating);
+    return installRoving(element, name, floating);
   }, [bar, name, floating, on]);
+}
+
+/** Makes the dock's row one Tab stop. */
+export function useDockRoving(dock: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = dock.current;
+    if (element === null) return;
+    return installRoving(element, 'dock', false);
+  }, [dock]);
 }

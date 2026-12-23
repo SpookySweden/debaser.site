@@ -51,6 +51,7 @@ export class Mourning {
     private clock: DayClock,
     private main: Stage,
     private values: (npc: Npc) => Values,
+    private alone: (npc: Npc) => number = () => 0, // how long without the living (Brain.alone)
   ) {
     this.agedTo = clock.elapsed;
     // (Heard before anybody's memories of the one who has gone are cleared.)
@@ -92,7 +93,8 @@ export class Mourning {
     this.agedTo = now;
     for (const npc of this.main.everyone) {
       if (!npc.dead.length) continue;
-      for (const d of npc.dead) d.hold -= d.fades * days;
+      // (Whoever has only the dead for company holds on to them longer.)
+      for (const d of npc.dead) d.hold -= (d.fades * days) / (1 + this.alone(npc));
       for (const d of npc.dead.filter((d) => d.hold < LET_GO)) {
         this.stats.letGo++;
         this.causes?.event('let-go', npc.id, `LET ${d.name} GO`, { target: d.id, detail: { days: this.daysDead(d), visits: d.visits } });
@@ -105,9 +107,10 @@ export class Mourning {
     return Math.floor((this.clock.elapsed - d.at) / DAY_MS);
   }
 
-  // The dead one `npc` would go to now (the brain asks): the one it holds on to most, of those it hasn't been to lately.
+  // The dead one `npc` would go to now (the brain asks): the one it holds on to most, of those it hasn't been to lately: the more
+  // alone it is, the oftener.
   toVisit(npc: Npc): Dead | null {
-    const due = npc.dead.filter((d) => this.clock.elapsed - (d.visited ?? d.at) >= (VISIT_DAYS * DAY_MS) / d.hold);
+    const due = npc.dead.filter((d) => this.clock.elapsed - (d.visited ?? d.at) >= (VISIT_DAYS * DAY_MS) / d.hold / (1 + this.alone(npc)));
     return due.reduce<Dead | null>((a, d) => (!a || d.hold > a.hold ? d : a), null);
   }
 

@@ -28,6 +28,7 @@ const PLANTS = {
   'all-one-blue': ['3', SPARKLE_TS, 'const heat = clamp(', 'const heat = 1 || clamp('],
   'never-reddens': ['3', SPARKLE_TS, 'const red = swells * (1 - bared);', 'const red = 0 * swells * (1 - bared);'],
   'as-many-anywhere': ['4', SPARKLE_TS, 'const rich = gas < RULE.thick / 1000 ? 0 :', 'const rich = 6 || gas < RULE.thick / 1000 ? 6 :'],
+  'shines-through-clouds': ['7', 'starfieldplus/draw-sparkle.ts', 'clouded ? bare * throughNebulae(', 'clouded && all < 0 ? bare * throughNebulae('],
   'small-ones-anywhere': ['4', SPARKLE_TS, 'luck(own, k, j, 22) ** 2.4', 'luck(own, k, j, 22) ** 0.2'],
   'small-ones-go-first': ['4', SPARKLE_TS, 'stays: [80, 170]', 'stays: [8, 17]'],
   'one-lot-for-all': ['4', SPARKLE_TS, 'const at = (j: number)', 'all.length % 2 === 1 && (all.length = all.length - 1);\n    const at = (j: number)'],
@@ -190,6 +191,23 @@ if (on('7')) {
   N.SUNS_LIVE.on = true;
   const lit = shot();
   ok(seen.points > 20 && lit.some((c, i) => c !== off[i]), `7: switched on they are there (${seen.points})`);
+  // Behind a cloud that lets nothing by there is no point; behind one that lets all by, as without it. (Laid three times over the very same picture.)
+  {
+    const [clouds, drawn] = [K.at('starfieldplus/nebula/live'), K.at('starfieldplus/draw-sparkle')];
+    const [through, draw] = [clouds.throughNebulae, drawn.drawSparkle];
+    const apart = (p, q) => p.reduce((n, c, i) => n + (c === q[i] ? 0 : 1), 0);
+    let told = null;
+    drawn.drawSparkle = (f) => {
+      const [hidden, clear, bare] = [[true, 0], [true, 1], [false, 1]].map(([clouded, share]) => { clouds.throughNebulae = () => share; const pixels = Uint32Array.from(f.pixels); draw({ ...f, clouded, pixels }); return pixels; });
+      clouds.throughNebulae = through;
+      told = [apart(hidden, f.pixels), apart(clear, bare), apart(bare, f.pixels)];
+      draw(f);
+    };
+    shot();
+    drawn.drawSparkle = draw;
+    ok(told !== null && told[2] > 30 && told[0] === 0, `7: a cloud before a point hides it (${told?.[0]} of ${told?.[2]} dots shine through)`);
+    ok(told[1] === 0, `7: and a clear one does not (${told[1]} dots differ)`);
+  }
   // Motion off: the one still picture, with nothing stepped after it.
   const v = enter(K, { dot: of.dot, at: 20.5, w: 200, h: 160, zoom: 0.57, warm: 2 });
   K.at('cyclical/sparkle-hookup'); // (joined already in that sky: a fresh one is asked below)

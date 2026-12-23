@@ -1,4 +1,4 @@
-# The laws of food (LIFE THREE and FOUR), and where each number comes from
+# The laws of food (LIFE THREE, FOUR and FIVE), and where each number comes from
 
 The code is `app/lib/life/core/sim/Farming.ts` and `Sky.ts`; the numbers are in `data/farming.json`. The rule for all of
 them: a number is taken from the world or from what was already in the game, never from how many people it saves. No rule here
@@ -110,6 +110,73 @@ somebody looks at the ground and not at bread: a stranger who comes to an empty 
 times, and which other village to walk to. And two gates stay: nobody moves in and no child is conceived while somebody there is starving
 with nothing in reach, because that can be seen; and only people who are looked after have children. Where there are several
 villages, somebody nobody looks after sets off for another once the lean months are on and they don't think the bread will last them.
+
+# LIFE FIVE: the stranger at the door
+
+Where a number below is a guess, it says so. None of them was changed after a count.
+
+## Being alone
+There was a need for company already, and it didn't speak at the door for three reasons. It was full after half a day without a word, so one alone for two years needed
+people no more than one alone since breakfast. All it could do was send somebody to a friend, and there was none. And nobody asked it when a stranger came. It
+stays, as the need of a day. The new one is slow.
+
+| Law | Number | From |
+|---|---|---|
+| How it grows | half of it is there after 15 days with nobody to speak to | 15 days is where the United Nations' rules for prisons say solitary confinement becomes prolonged |
+| By who they are | twice as fast in the most loyal, half as fast in the least | the size is a guess |
+| How it eases | half of it goes in 5 days of company | a guess: slower than one talk, quicker than it came |
+| At the door | up to 0.5, as much as the worst doubt about the bread | the two needs are set equal, on purpose |
+
+It also makes them walk up to twice as far for company, go to somebody who isn't a friend yet, stay up to twice as long, talk more readily, and go to their dead
+oftener. A stranger at the door is somebody to speak to, whatever the answer.
+
+## Leaving
+Only whoever is the last grown-up in a village can shut the door, or two with nothing in store. Every morning they weigh it. **What pulls:** being alone, and bread that
+won't last. **What holds:** a grave, by its hold on them; a field sown, by their faith in it; bread, by how they dread being without; the road, by half their dread, or all of
+it in the lean months. After a week of mornings that all say go, they go. The week is the one it takes to end a shared store. Nobody leaves for less than
+the 0.2 it takes to say yes to anything.
+- **They carry** a sack of 60 measures each, the same as a founder brings. Half is seed if they know the land.
+- **Two who are each other's** go together or stay together. Small children go along.
+- **Where to.** To the nearest other village, if this world has one. They ask at the door as any stranger does, and go on if they're refused. With no other village they walk out of
+  the told world, and what becomes of them isn't known. The twenty counted villages are all alone in their worlds.
+
+## A stranger
+| Law | Number | From |
+|---|---|---|
+| What they still have with them | anything up to a sack | they set off with a sack, and have been eating |
+| Their heart | 30 to 100% full | 30% is where people here set off for want of food |
+| A small child along | about one in six | a guess |
+| Two hands | 0.15, times how strong they look; half of a pair is taken up by a child | the weight "they know the land" already had |
+| Knowing the land | 0.15, or half that if the one asked knows nothing of it | the same |
+
+- **Offers.** After a plain no they offer their seed, then their work, then to live by no store. The last is offered only by somebody who doesn't dread the lean months much, or is weak.
+- **In the cold months** there's no work for two hands. They count only as far as the bread would last until there is.
+- **The bushes.** Whoever has seen the cold months through remembers what the bushes gave: all that was picked, and what still hung at the end. That is shared out over every mouth.
+  They use the same knowledge when they think of having a child.
+- **Lies.** Nobody in the village lies to another yet, so nobody lies at the door.
+- **A child on the arm** is a second life to one who holds that life matters, and a second mouth.
+- **Whoever could go themselves** fears less for the bread, by up to half.
+
+## What a winter teaches
+When the lean months are over, each looks back. Whoever starved lays by up to twice as much for the next, and whoever only feared to, up to half as much again. One winter teaches once,
+by the worst of it. After an easy one half of what was learned is forgotten, and those who dread little lay by less than before (down to half). That is the days they plan for:
+strips, seed kept back and fruit dried all follow from it, as far as hands, seed and faith go. Nobody plans for longer than a year, and nobody
+walks more than twice as far. The halves are the same half that a harvest or a winter always counted for. People who share a store come to the middle of what each would do,
+and each works to that as far as they hold to what is said, just as when they eat less together.
+
+## The ground they worked
+A strip belongs to whoever leaves if more than half of the hours in it were theirs. The one who speaks for the store decides by the same sums as over the food, with one difference: somebody who
+holds that everybody should keep their own lets them have it for that very reason. A grudge can outweigh it, and that is remembered. What was reaped already stays.
+
+## A land's own calendar
+The seasons the bushes grow by were written down for a mild land (a yearly mean of 10 degrees, as in north-west Europe). Plants grow from 5 degrees up, the same line as barley's. Any land's growing days are now laid
+over the mild one's growing days, from midsummer outwards, and its cold days over the cold ones. In Longroad (2 degrees) spring comes five weeks later and
+autumn five weeks sooner. A land that is never cold never sleeps, so hot lands gained by this.
+
+## Found by looking at who starved
+- **They didn't know the way home.** Somebody who had strayed far for food thought only of stores within a walk of where they stood, and starved with 190 measures of their own at home. One death in LIFE FOUR's
+  count had the same cause. Now whoever lives beside a store can always go back to it.
+- **Two hands in January.** In the first count strangers were let in for their hands in months when there's no work for any. That was wrong as a law, and is mended as said above.
 
 ## Corrected on the way
 The first drafts were wrong as laws, and were mended before the count: the ground never drained; children decided who shares a store

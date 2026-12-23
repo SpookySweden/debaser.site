@@ -130,7 +130,7 @@ for (const file of AWAITING_LUKE) {
 // GL2b took great.ts off (the hover, 2026-12-18) and GL6a width-words.ts (the readout's width line, readout.ts, the same day).
 // CYCLICAL UV1a 2026-12-18: cyclical/stamps.ts is wired (sim.ts's crowd draws a galaxy through its stamp), so it is off.
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
 WAITING_WIRING.add('app/lib/backdrops/cyclical/drawing-in.ts'); // THE DRAWING IN (D1, 2026-12-22): when each galaxy is taken after the turn, switched off until Luke has judged its film; the rails' call takes it off
 for (const file of WAITING_WIRING) {

@@ -647,7 +647,9 @@ const ahead = (far) => {
       }
       return sum / cells;
     };
-    const way = [0.18, 0.19, 0.2, 0.205, 0.21, 0.22, 0.23, 0.25, 0.27, 0.3];
+    // (Every step as fine as those at the edge, since 2026-12-23: the glow round the heart climbs steeply and evenly from 0.26 on, by up to a fifth in 0.01 before that
+    // day as after it, and the last steps here were 0.02 and 0.03 wide. A jump is as big in a small step as in a wide one.)
+    const way = Array.from({ length: 25 }, (_, n) => (36 + n) / 200);
     const lit = way.map(bright);
     const jump = Math.max(...lit.slice(1).map((v, n) => Math.abs(v / lit[n] - 1)));
     ok(PO.waveOf(0.2) < 1e-6 && PO.waveOf(0.21) > 0 && jump < 0.15, `OUT: the galaxy's edge passed, its look does not jump (by ${(jump * 100).toFixed(0)} in a hundred at most)`);
