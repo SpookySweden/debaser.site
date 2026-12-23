@@ -37,7 +37,16 @@ const MISSES = 0.3;
 /** The same two for a picture from outside, in the cloud's own size. */
 const BY = 0.08;
 const ASIDE = 0.6;
-const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0 };
+const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, /** You are IN it: then every way ends in gas or in the open, as the picture has it; no line misses the cloud. */ within: false };
+/** The way itself, as it was seen: as if all of it were endlessly far. */
+function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
+  const k = tileAt(tiles, dx, dy, dz);
+  const t = tiles[k];
+  const on = dx * t.nx + dy * t.ny + dz * t.nz;
+  putK = k;
+  putX = (((dx * t.rx + dy * t.ry + dz * t.rz) / on - t.left) / t.wide) * t.w;
+  putY = (((dx * t.ux + dy * t.uy + dz * t.uz) / on - t.low) / t.high) * t.h;
+}
 function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   const { Dx, Dy, Dz, focal } = flight;
   const dx = c.fx * focal + c.rx * a + c.ux * b;
@@ -65,23 +74,23 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
     const k = tileAt(tiles, x, y, z);
     const t = tiles[k];
     const ahead = x * t.nx + y * t.ny + z * t.nz;
-    if (ahead <= 0) return;
+    if (ahead <= 0) {
+      if (flat && flight.within) asSeen(tiles, dx, dy, dz);
+      return;
+    }
     const u = (((x * t.rx + y * t.ry + z * t.rz) / ahead - t.left) / t.wide) * t.w;
     const v = (((x * t.ux + y * t.uy + z * t.uz) / ahead - t.low) / t.high) * t.h;
     const near = nearAt(t, u, v);
     if (turn < 3) {
       const along = dx * t.nx + dy * t.ny + dz * t.nz;
       if (near > 0 && along > 0) {
-        const left = 1 / near - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
-        if (flat ? left * near < PASSED : left < BY) {
+        let left = 1 / near - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
+        // (In it, gas you are coming close to grows so much and no more, all evenly: no edge where it stops, and no hole.)
+        if (flat && flight.within) left = Math.max(left, PASSED / near);
+        if (flat ? left * near < PASSED - 1e-9 : left < BY) {
           // (You have gone by this gas. In the sky round you, what was behind it is not known: the way itself, as it was seen; of a picture from outside, nothing.)
           if (!flat) return;
-          const k0 = tileAt(tiles, dx, dy, dz);
-          const t0 = tiles[k0];
-          const on = dx * t0.nx + dy * t0.ny + dz * t0.nz;
-          putK = k0;
-          putX = (((dx * t0.rx + dy * t0.ry + dz * t0.rz) / on - t0.left) / t0.wide) * t0.w;
-          putY = (((dx * t0.ux + dy * t0.uy + dz * t0.uz) / on - t0.low) / t0.high) * t0.h;
+          asSeen(tiles, dx, dy, dz);
           return;
         }
         const s = left / along;
@@ -92,7 +101,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
       }
     }
     // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
-    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
+    if (!(flat && flight.within) && near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
     putK = k;
     putX = u;
     putY = v;
@@ -111,7 +120,7 @@ let netY = new Float64Array(0);
  */
 export function layDeep(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
   if (most <= least || tiles.length === 0) return 0;
-  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal });
+  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, within: how.within === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
   const page = ground & 0xffffff;

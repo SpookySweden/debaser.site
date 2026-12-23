@@ -100,6 +100,7 @@ export function joined(tiles: Tile[]): Tile[] {
   // (Kept as the others are: one over how far off ALONG THE WAY THE TILE FACES.)
   return tiles.map(({ much: _, ...t }, at) => ({ ...t, near: Float32Array.from({ length: n * n }, (_v, k) => { const [a, b] = [t.left + (k % n) * step, t.low + Math.floor(k / n) * step]; return (s[at][k] / m[at][k]) * Math.sqrt(1 + a * a + b * b); }) }));
 }`],
+  ['readonly ground: number; readonly big: 0 | 1 };', 'readonly ground: number; readonly big: 0 | 1; /** The sky round you, and you are in it (`layDeep`). */ readonly within?: boolean };'],
   ['/** The sheet over the picture: dust', fs.readFileSync(path.join(__dirname, 'laydeep.ts.txt'), 'utf8') + '\n/** The sheet over the picture: dust'],
 ]);
 
@@ -225,7 +226,11 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   ['off: like?.off ?? (all ? nearest.off :', 'off: like?.off ?? (all ? enters :'],
   ['thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt', 'thread.looks() === 0 && now.now >= restTill && !fineReady(inIt, now)) lookAt'],
   // (A fine picture of a cloud is not given up for a rough one as you fly from it: it is moved.)
-  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && v.out < OUT.rough * 2.5 && standsReady(v.members[0])) return [0, 0];\n  if (v.out > OUT.rough) return'],
+  // (...nor for one as rough as a flight's: only when it has become too coarse for its size now.)
+  ['Math.round(rough ? Math.min(90, all * 0.5)', 'Math.round(rough ? Math.min(180, all * 0.6)'],
+  ['* (rough ? 0.4 : 1));', '* (rough ? 0.6 : 1));'],
+  ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && into !== undefined && into.off < IN,'],
+  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  if (v.out > OUT.rough) return'],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
