@@ -23,6 +23,7 @@
  */
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
+import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
 import { BALL, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
@@ -134,8 +135,8 @@ export type Looking = {
   /** Seconds that go by whether or not the universe's do. */
   now: number;
   still: boolean;
-  /** How many times farther off a thing this far away is drawn (NIGHT SKY's law; 1: where it is). */
-  away?: (off: number) => number;
+  /** How far on the night is at the star you are at (`../faraway.ts` `nightOf`; 0: none): the clouds you are not in are dimmer by it, and stand where they are. */
+  night?: number;
 };
 /** What one picture knows. */
 type Now = Looking & { camera: Camera; /** Half of what the screen takes in, corner to corner, across and up (radians). */ cone: number; wide: number; high: number; tick: number; pace: number; turning: boolean; flies: boolean };
@@ -240,6 +241,11 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   v.risen = Math.max(0, Math.min(1, v.risen + ((up ? quick : -1) * dt) / RISE));
 }
 
+/** How much of its light night leaves a cloud so far off (its own sizes): all of it to one you are in, from its edge on less, and all parts of it alike, so its outline is the same. */
+const nightAt = (off: number, night: number): number => {
+  const t = Math.max(0, Math.min(1, (off - 1) / 0.4));
+  return 1 - (1 - NIGHT.keeps) * night * t * t * (3 - 2 * t);
+};
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
 function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>, by = shownAt): number {
   const c = clouds.get(shot.near);
@@ -304,15 +310,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   for (const c of clouds.values()) {
     const { stood } = c;
-    let [x, y, z] = [stood.x - camera.x, stood.y - camera.y, stood.z - camera.z];
+    // (Where it is and as large as it is, whatever star you are at.)
+    const [x, y, z] = [stood.x - camera.x, stood.y - camera.y, stood.z - camera.z];
     const off = Math.sqrt(x * x + y * y + z * z);
-    // (One you are in, or beside, stays where it is; farther ones draw off as everything does.)
-    const by = how.away === undefined ? 1 : how.away(off) ** Math.max(0, Math.min(1, (off / stood.size - 1) / 1.2));
-    [x, y, z] = [x * by, y * by, z * by];
     Object.assign(c.e, { x: -x / stood.size, y: -y / stood.size, z: -z / stood.size, fx: camera.fx, fy: camera.fy, fz: camera.fz, rx: camera.rx, ry: camera.ry, rz: camera.rz, ux: camera.ux, uy: camera.uy, uz: camera.uz, focal });
-    c.off = (off * by) / stood.size;
+    c.off = off / stood.size;
     c.cells = c.off <= ROUND ? focal * 1.2 : focal / Math.sqrt(c.off * c.off - 1);
-    c.ahead = Math.acos(Math.max(-1, Math.min(1, (x * camera.fx + y * camera.fy + z * camera.fz) / Math.max(1e-9, off * by)))) < now.cone + (c.off <= 1.02 ? Math.PI : Math.asin(1 / c.off));
+    c.ahead = Math.acos(Math.max(-1, Math.min(1, (x * camera.fx + y * camera.fy + z * camera.fz) / Math.max(1e-9, off)))) < now.cone + (c.off <= 1.02 ? Math.PI : Math.asin(1 / c.off));
   }
   // Those you are in and among are one sky round you, the farthest first; one that has just been left stays in it till it has a picture of its own again.
   const inIt = (c: Cloud): boolean => c.view.here && (c.off < ROUND || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
@@ -370,7 +374,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);
     const most = least + (end - least) * v.risen;
     const between = v.old === null ? most : least + (most - least) * v.swapped;
-    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0 });
+    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds) * nightAt(clouds.get(p.a.near)?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0 });
     for (const [first, every] of rows) {
       cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
       if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));

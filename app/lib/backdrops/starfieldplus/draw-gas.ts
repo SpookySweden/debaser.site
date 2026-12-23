@@ -19,7 +19,7 @@ import { SEEING, looking } from '../seeing/looking';
 import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
 import { gone } from './loose';
 import { DWARF } from './powers';
-import { awayBy, farNow, holeOff } from './faraway';
+import { farNow, holeOff, nightOf } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
@@ -220,8 +220,6 @@ const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: nu
   const by = holeOff(hole, camera);
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
 };
-/** ...and how many times farther off one of NEBULAE's clouds is drawn: by the root `nebulae.ts` CLOUD_OFF takes for the old ones. */
-const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 
 /** The galaxy's gas, over its grains and under its systems. */
 export function drawGas(f: OpenSystems) {
@@ -246,7 +244,7 @@ export function drawGas(f: OpenSystems) {
   glowOver.is = olden.length > 0 && !rush;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
-  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, away: farNow.along > 0 ? cloudOff : undefined });
+  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));

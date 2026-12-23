@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped|edited]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped|edited|zips]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -9,6 +9,7 @@ let ROOT = path.join(__dirname, '..');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
 const LIVE = 'app/lib/backdrops/starfieldplus/nebula/live.ts';
 const PLANTS = {
+  zips: [LIVE, 'c.off = off / stood.size;', 'c.off = (off / stood.size) * (1 + 3 * (how.night ?? 0)); c.e.x *= 1 + 3 * (how.night ?? 0); c.e.y *= 1 + 3 * (how.night ?? 0); c.e.z *= 1 + 3 * (how.night ?? 0);'],
   jump: [LIVE, 'const SWAP = 0.7;', 'const SWAP = 0.0001;'],
   wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
   own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
@@ -136,6 +137,12 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
     return most / whole;
   };
   const [out, into] = [excess(-40, -520), excess(-520, -40)]; ok(out < 0.065 && into < 0.065, `a flight out of a cloud and one into it: a picture changes by at the most ${(out * 100).toFixed(1)}% and ${(into * 100).toFixed(1)}% of the cloud's light more than the camera's own move makes it`);
+}
+{ // NIGHT (Luke, 2026-12-23: "they are really buggy and zip around as you zoom"): as you near a star no cloud moves and none shrinks: it is the same outline, only fainter.
+  const p = on(); p.settle(); const sum = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), day = p.px, lightOf = (px) => px.reduce((n, c) => n + sum(c), 0); let [most, was] = [0, lightOf(day)];
+  for (let k = 1; k <= 60; k += 1) { p.how.night = k / 60; p.draw(); const now = lightOf(p.px); most = Math.max(most, Math.abs(now - was) / lightOf(day)); was = now; } p.settle();
+  let [other, all] = [0, 0]; for (let k = 0; k < day.length; k += 1) { const [a, b] = [day[k] !== 0, p.px[k] !== 0]; all += Number(a); other += Number(a !== b); }
+  ok(all > 1000 && other < all * 0.01 && was < lightOf(day) * 0.75 && most < 0.03, `night comes at a star: the cloud keeps its place and its size (${other} of its ${all} cells come or go), and ${((100 * was) / lightOf(day)).toFixed(0)}% of its light, never more than ${(most * 100).toFixed(1)}% less in a picture`);
 }
 { // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come. (To under 0.8 since NEBULA LOOK, 0.6 before: a cloud is hardly dimmer inside now.)
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };
