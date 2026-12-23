@@ -665,7 +665,7 @@ S.AUTO.on = false;
     assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, the age, then E, P and F (${lines.status})`);
     assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, require(path.join(OUT, 'cyclical/soup.js')).SOUP.on ? 'AGE < 0.000001 SECONDS' : 'AGE 0 SECONDS', 'the age starts as a cycle opens');
     assert.equal(O.readoutAt(base + 0.08 * minutes * 60_000, minutes, null).age, 'AGE 380,000 YEARS', 'the last light at 0.08');
-    assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 100.0 MILLION YEARS', 'the first sun at 0.25');
+    assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 100 MILLION YEARS', 'the first sun at 0.25');
     assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '·····' && s.value === null), 'before the sky says its numbers, the strips are empty');
     // The engine's own meters feed them: at POINT B ENTROPY is full and the strips hold still (the sky holds still).
     const held = [0.86, 0.88, 0.91].map((f) => S.cyclicalMeters(picture(f).state));

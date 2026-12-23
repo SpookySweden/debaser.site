@@ -24,10 +24,10 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 function load({ rev, plants = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
+  // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
+  const files = ['', 'grown/'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((n) => n.endsWith('.ts')).map((n) => d + n));
   fs.mkdirSync(path.join(dir, 'grown'));
-  // (And the law of what grew: terrain/grown/, where there is any.)
-  const grown = fs.existsSync(path.join(TERRAIN, 'grown')) ? fs.readdirSync(path.join(TERRAIN, 'grown')).map((n) => `grown/${n}`) : [];
-  for (const f of [...fs.readdirSync(TERRAIN), ...grown].filter((n) => n.endsWith('.ts'))) {
+  for (const f of files) {
     let t;
     try {
       t = rev === undefined ? text(path.join(TERRAIN, f)) : execFileSync('git', ['show', `${rev}:${REL}/terrain/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r\n/g, '\n');
@@ -55,11 +55,12 @@ function load({ rev, plants = [] } = {}) {
   const L = {
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, READ: get(path.join(TERRAIN, 'read.ts')), PAL: get(path.join(TERRAIN, 'palette.ts')), HUE: get(path.join(TERRAIN, 'hue.ts')), SALT: fs.existsSync(path.join(TERRAIN, 'salt.ts')) ? get(path.join(TERRAIN, 'salt.ts')) : null, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   // (The light of two suns; not in the ground as it was before them.)
-  if (grown.length > 0 && over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
+  if (over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
   L.PLANET = get(path.join(TERRAIN, 'planet.ts'));
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   fs.rmSync(dir, { recursive: true, force: true });

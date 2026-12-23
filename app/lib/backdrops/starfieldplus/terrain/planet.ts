@@ -21,6 +21,7 @@
  * Plain data and pure functions: a `World` is made once per planet (`makeWorld`) and is the same on every machine for the
  * same seed (only `+ - * /`, `Math.floor`, `Math.sqrt` and integer hashes inside the noise).
  */
+import { GROWN } from './grown/life';
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
@@ -28,7 +29,7 @@ import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
 import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
-import { GROWN, drySteps } from './grown/dry';
+import { GROWN as DRIED, drySteps } from './grown/dry';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -94,6 +95,8 @@ export type World = {
   read: boolean;
   /** A SALT world made with the dried sea's switch on (grown/dry.ts): what each of its seas left. */
   dry?: Float64Array;
+  /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
+  grown: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -294,13 +297,14 @@ export function* worldSteps(
     seaScale: 1,
     eight: R8.on,
     read: R8.on && READ.on,
+    grown: GROWN.on,
   };
   if (kind === 'shattered') calm(world);
   yield;
   yield* bakeLevels(world);
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
-  if (kind === 'salt' && GROWN.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
+  if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   return world;
 }
 

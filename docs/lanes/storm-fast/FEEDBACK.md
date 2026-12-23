@@ -24,3 +24,8 @@ Luke's word is that his laptop is the slowest machine that counts, with dots up 
 1. The bar: 384x216, middle under 16.7 with one in 20 at most a little over, no single picture over 33. 480x270: middle under 16.7 for the gas giant, at most 3 ms on top of the storm off for the water world. 600x323: only write it down.
 2. The flash in the eye stays the first thing to cut (38 ms, one picture of 110).
 3. If you are there by that, stop cutting and go to READY.
+
+# 11:23Z: you meet the bar. One line to take over, then READY
+Laptop, 384x216, storm off / on, middle: water 15.0 / 15.0 (one in 20: 19.9), gas 8.0 / 8.9 (11.9). 480x270: water 16.5 / 18.5, gas 11.0 / 12.8. By speed it goes on. Nothing more to cut.
+**One small fault, found in reading:** over a gas giant under thick cloud the last columns stay undrawn when the picture isn't a multiple of 8 dots wide: `under()` in `veil.ts` looks up the next row's first square. At 342 wide (a 1366 screen at DOT 4) 10.5% of the dots in the last 6 columns are wrong, 0 with the mend: `(x >> 3) < veil.cols && ...`. Take that line, with a claim at a width such as 342 and its plant.
+Your REPORT still holds placeholders for SAMESKY, LAWS and VERIFY: fill them in, then READY with `INSIDE.on` true (Luke has said yes to the film). The shipper runs those three on the join meanwhile; if it lands first, your one commit follows as a small push.

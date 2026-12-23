@@ -21,6 +21,7 @@
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
 import { drownedGround } from './drowned';
+import { lives, type Water } from './grown/life';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
@@ -322,9 +323,9 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
  * size of `sample`'s slope times RELIEF), with `jitter` 0 to 1 (the ground-tied dither there; 0.5 for none). Reads the plate
- * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point.
+ * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there.
  */
-export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5): Biome {
+export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null): Biome {
   // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
   if (w.kind === 'salt') return BIOME[saltGround(w)];
   climateAt(w, x, y, z, h);
@@ -389,6 +390,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (wet < 0.35) return t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT;
   }
 
+  // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
+  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {
@@ -407,6 +410,14 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (wet > 0.85 && h < 0.05 && slope < 0.08) return BIOME.WETLAND;
   return BIOME.JUNGLE;
 }
+
+const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
+/** Whether water on this kind of ground at a place of height `h` is ice. (WHO LIVES WHERE: moss lives where it thaws too, so on its ground the warmth is asked.) */
+export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h: number): boolean => {
+  if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA) return FROZEN.has(b);
+  climateAt(w, x, y, z, h);
+  return CLIMATE[0] < 0;
+};
 
 /** Where life's lights may be (MAN-MADE): coasts, rivers and plains; never ice, high rock, open desert or sea. */
 export function lightsCanBe(b: number): boolean {
