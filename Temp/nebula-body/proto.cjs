@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -256,6 +256,14 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   ['* (rough ? 0.4 : 1));', '* (rough ? 0.6 : 1));'],
   ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && (into === undefined || into.off < IN + 0.1),'],
   ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && !fromAfar(v.members[0], a) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  // (A great one grown too coarse for its size, as the one you are flying into does, waits for no rest: some five looks on the whole way in.)\n  if (!round && v.members[0].cells > 36 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.4)) return [45, 0];\n  if (v.out > OUT.rough) return'],
+]);
+// ONE OUTLINE: a coarse block of a cloud has another outline than its finest. The one you head for has its finest made while you are still far off, in flight too, and no cloud goes back to a coarser one.
+if (parts.includes('one')) edit('nebula/live.ts', [
+  ['const sideNow = (c: Cloud): number =>', '/** Whether you will be at it within some seconds, the way you go. */\nconst heading = (c: Cloud): boolean => (RATE.get(c.stood.name) ?? 0) < -0.05 && c.off + (RATE.get(c.stood.name) as number) * 4 < 1.2;\nconst wantsSide = (c: Cloud): number => (heading(c) ? 96 : sideFor(c.cells));\nlet hushed = false;\nconst sideNow = (c: Cloud): number => c.side > sideFor(c.cells) ? c.side :'],
+  ['  if (thread.makes() === 0 && !now.flies) {', '  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n  if (quiet !== hushed) thread.hush((hushed = quiet));\n  if (thread.makes() === 0 && !quiet) {'],
+  ['c.side < sideFor(c.cells) && (best === null || c.cells > best.cells)) best = c;', 'c.side < wantsSide(c) && (!now.flies || heading(c)) && (best === null || c.cells > best.cells)) best = c;'],
+  ['      const side = sideFor(c.cells);\n      const { made }', '      const side = wantsSide(c);\n      const { made }'],
+  ['    thread.hush(held.flies);\n', ''],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
