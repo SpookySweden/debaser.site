@@ -1,6 +1,6 @@
 /*
  * Scratch check for the ten components that arrived with no render (check-structure's OWED_RENDERS), run from the root:
- *   npx tsc app/components/LostAccountWindow.tsx app/components/CatCursor.tsx app/components/CytubeLiveStreams.tsx app/components/CytubePage.tsx app/components/MusicRoomKeeper.tsx app/components/TabWatchKeeper.tsx app/components/StreamArtShelf.tsx app/components/WebBridgeKeys.tsx app/components/WebMediaRow.tsx app/components/WebSiteFiles.tsx app/components/WebStream.tsx app/components/FloatingPlayer.tsx app/components/SiteHistoryKeeper.tsx app/components/WatchInRoomKey.tsx app/components/AuthProvider.tsx app/components/ForumProvider.tsx app/components/MusicPlayerProvider.tsx app/components/PresenceProvider.tsx app/components/PopoutWindow.tsx app/components/CommentWindow.tsx app/lib/auth/builtin-account.ts app/lib/media/catalogue.ts app/lib/ui/cursor-slot.ts app/lib/watch/canvas-repository.ts app/lib/watch/go-live.ts app/lib/watch/repository.ts app/lib/watch/use-music-room.ts app/lib/watch/use-watch-room.ts app/lib/watch/use-watching.ts app/lib/watch/watch-window.ts app/lib/web/bridges.ts app/lib/web/everywhere-client.ts app/lib/web/live-merge.ts app/lib/web/media-servers.ts app/lib/web/media-titles.ts app/lib/web/repository.ts app/lib/web/site-server.ts app/lib/web/web-filters.ts app/lib/web/web-session.ts --rootDir app --outDir Temp/owed-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/LostAccountWindow.tsx app/components/CatCursor.tsx app/components/CytubeLiveStreams.tsx app/components/CytubePage.tsx app/components/MusicRoomKeeper.tsx app/components/TabWatchKeeper.tsx app/components/WatchLaterDoneKeeper.tsx app/components/StreamArtShelf.tsx app/components/WebBridgeKeys.tsx app/components/WebMediaRow.tsx app/components/WebSiteFiles.tsx app/components/WebStream.tsx app/components/FloatingPlayer.tsx app/components/SiteHistoryKeeper.tsx app/components/WatchInRoomKey.tsx app/components/AuthProvider.tsx app/components/ForumProvider.tsx app/components/MusicPlayerProvider.tsx app/components/PresenceProvider.tsx app/components/PopoutWindow.tsx app/components/CommentWindow.tsx app/lib/auth/builtin-account.ts app/lib/media/catalogue.ts app/lib/ui/cursor-slot.ts app/lib/watch/canvas-repository.ts app/lib/watch/go-live.ts app/lib/watch/repository.ts app/lib/watch/use-music-room.ts app/lib/watch/use-watch-room.ts app/lib/watch/use-watching.ts app/lib/watch/watch-window.ts app/lib/web/bridges.ts app/lib/web/everywhere-client.ts app/lib/web/live-merge.ts app/lib/web/media-servers.ts app/lib/web/media-titles.ts app/lib/web/repository.ts app/lib/web/site-server.ts app/lib/web/web-filters.ts app/lib/web/web-session.ts --rootDir app --outDir Temp/owed-render --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-owed-renders.cjs
  *
  * What it is for: a server render shows a component's first paint and nothing else, and most of these read their data in
@@ -256,6 +256,10 @@ const FORUM = {
 stub('./owed-render/components/AuthProvider.js', { default: ({ children }) => children, useAuth: () => auth });
 // (UP NEXT step 8) What TabWatchKeeper takes from the extension: counted, never a real call.
 let tabTakes = 0;
+// (WATCH LATER's DONE, 2026-12-22) The list's own write, counted: a finish asks for one line to be marked, never the whole list.
+const laterMarked = [];
+// Replaced in place, not stubbed: the MEDIA page's list reads the same module, and keeps its other calls.
+override('./owed-render/lib/watch-later/store.js', { markDone: async (person, address) => (laterMarked.push([person, address]), true) });
 stub('./owed-render/lib/watch/tab-watches.js', { takeTabWatches: async () => { tabTakes += 1; return null; } });
 // Who moderates is the moderator list since SPEC-moderation.md (Luke, 2026-11-20, 1A); the mock store's moderator is the house
 // account, so it stands in for the list here.
@@ -412,6 +416,7 @@ const { liveRows, useLiveStreams } = require('./owed-render/components/CytubeLiv
 const CytubePage = require('./owed-render/components/CytubePage.js').default;
 const MusicRoomKeeper = require('./owed-render/components/MusicRoomKeeper.js').default;
 const TabWatchKeeper = require('./owed-render/components/TabWatchKeeper.js').default;
+const WatchLaterDoneKeeper = require('./owed-render/components/WatchLaterDoneKeeper.js').default;
 /** No main room in hand (SPEC-rooms-perpetual.md): a row's PLAY then plays where it is pressed (before your room is found). */
 const noMainRoom = () => require('./owed-render/lib/watch/own-room-client.js').setOwnRoom({ session: null, roomId: null, hostId: null, visitor: false, waiting: false });
 const StreamArtShelf = require('./owed-render/components/StreamArtShelf.js').default;
@@ -739,6 +744,57 @@ test('TabWatchKeeper: signed in, it takes what was noted as the page opens, only
   tabTakes = 0;
   await tabKeeperRuns(false);
   assert.equal(tabTakes, 0, 'a page out of view takes nothing');
+});
+
+// --- WatchLaterDoneKeeper (SPEC-bring-your-history.md, step 2, 2026-12-22): draws nothing; signed in, a video of the site watched to nine tenths,
+// or to its end, or a room's screen reaching its end, marks that one line DONE; signed out, never; unmounted, no longer.
+test('WatchLaterDoneKeeper: draws nothing, and signed out marks nothing', async () => {
+  auth = { status: 'signed-out', user: null };
+  laterMarked.length = 0;
+  assert.equal(draw(el(WatchLaterDoneKeeper)), '', 'it draws nothing');
+  await inBrowser(fakeBrowser(), async () => runEffects());
+  require('./owed-render/lib/watch-later/finished.js').noteLinkFinished('https://youtu.be/dQw4w9WgXcQ');
+  await tick();
+  assert.deepEqual(laterMarked, [], 'a visitor: nothing marked');
+});
+test('WatchLaterDoneKeeper: signed in, a room reaching the end of a video marks that video, and only a video with an address', async () => {
+  auth = { status: 'signed-in', user: { ...USER, email: 'reader@debaser.site' } };
+  laterMarked.length = 0;
+  const { noteLinkFinished } = require('./owed-render/lib/watch-later/finished.js');
+  draw(el(WatchLaterDoneKeeper));
+  let stop = () => undefined;
+  await inBrowser(fakeBrowser(), async () => {
+    stop = runEffects();
+  });
+  noteLinkFinished('https://youtu.be/dQw4w9WgXcQ');
+  noteLinkFinished('http://example.com/not-https');
+  noteLinkFinished(null);
+  await tick();
+  assert.deepEqual(laterMarked, [['reader-1', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']], 'the one line, by the address the list keeps it under');
+  stop();
+  noteLinkFinished('https://youtu.be/dQw4w9WgXcQ');
+  await tick();
+  assert.equal(laterMarked.length, 1, 'unmounted, it hears nothing more');
+});
+test('WatchLaterDoneKeeper: the floating player\'s clock marks the video at nine tenths, once, and not before', async () => {
+  auth = { status: 'signed-in', user: { ...USER, email: 'reader@debaser.site' } };
+  laterMarked.length = 0;
+  const floating = require('./owed-render/lib/ui/floating-player.js');
+  const link = { url: 'https://youtu.be/aaaaaaaaaaa', kind: 'youtube', title: 'A VIDEO' };
+  draw(el(WatchLaterDoneKeeper));
+  let stop = () => undefined;
+  await inBrowser(fakeBrowser(), async () => {
+    stop = runEffects();
+    floating.playFloating({ id: 'later-drive', title: 'A VIDEO', shape: 'video', room: { link }, player: { kind: 'file', src: 'https://example.com/a.mp4' } });
+    floating.noteClock(floating.playCount(), { seconds: 89, duration: 100 });
+    await tick();
+    assert.deepEqual(laterMarked, [], 'at 89 of 100 it is not watched');
+    floating.noteClock(floating.playCount(), { seconds: 91, duration: 100 });
+    floating.noteClock(floating.playCount(), { seconds: 95, duration: 100 });
+    await tick();
+    assert.deepEqual(laterMarked, [['reader-1', 'https://www.youtube.com/watch?v=aaaaaaaaaaa']], 'at 91 it is, and said once for this play');
+  });
+  stop();
 });
 
 // --- MusicRoomKeeper

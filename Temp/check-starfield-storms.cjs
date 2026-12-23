@@ -409,6 +409,10 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
   run(s, 1000);
   const kept = SK.skyLights;
   let ground = null;
+  // (INSIDE A STORM has a storm's lightning for its own since 2026-12-23, and the sky's lights have none of it then: check-omega-inside-storm. This is the sky's, with that off.)
+  const { INSIDE } = require(path.join(OUT, 'starfieldplus/inside.js'));
+  const inside = INSIDE.on;
+  INSIDE.on = false;
   SK.skyLights = (...args) => {
     ground = args[12];
     return kept(...args);
@@ -417,6 +421,7 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
     draw(s);
   } finally {
     SK.skyLights = kept;
+    INSIDE.on = inside;
   }
   const field = ground === null ? [] : [...ground.grid.storm];
   ok(field.length === CL.CELLS && Math.min(...field) > 0.1, `riding one, the sky's lightning is the storm's own, on every side of you (${field.length === 0 ? 'no sky' : Math.min(...field).toFixed(2)})`);
