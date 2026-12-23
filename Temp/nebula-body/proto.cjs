@@ -171,6 +171,7 @@ if (parts.includes('out')) edit('nebula/live.ts', [
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
 if (parts.includes('noleft')) edit('nebula/live.ts', [['const OUTER = 0.98;', 'const OUTER = Infinity;']]);
 if (parts.includes('nojoin')) edit('nebula/kept.ts', [['  if (tiles.length < 54 ||', '  if (tiles.length < 54) return tiles;\n  if (tiles[0].plane === 0) return tiles.map((t) => ({ ...t, near: knotted(t.near, t.much as Float32Array, t.kw, t.kh, 0) }));\n  if (tiles.length < 54 ||']]);
+if (parts.includes('nofar')) edit('nebula/live.ts', [['!(round && v.out > OUT.rough * 3) ? 35 : 60', 'true ? 35 : 60']]);
 if (parts.includes('norush')) edit('nebula/live.ts', [['[ahead ? (round ? 300 : now.flies ? 39 : 1e5)', '[ahead ? (now.flies ? 39 : round ? 300 : 1e5)'], ['!(round && v.out > OUT.rough * 3) ? 35 : 60', 'true ? 35 : 60']]);
 return root;
 };
