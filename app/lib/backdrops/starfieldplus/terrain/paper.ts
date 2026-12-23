@@ -495,6 +495,29 @@ function samplesOf(v: PaperView): void {
   }
 }
 
+/** How far apart each sample and its neighbours lie on the land (`gone`): the one to its right, the one under it, the one under that to the right, and from the right one to the one under. */
+let gRight = new Float32Array(0);
+let gDown = new Float32Array(0);
+let gFall = new Float32Array(0);
+let gRise = new Float32Array(0);
+function apartAll(v: PaperView): void {
+  const { GW, GH } = v;
+  const n = GW * GH;
+  if (gRight.length < n) {
+    gRight = new Float32Array(n);
+    gDown = new Float32Array(n);
+    gFall = new Float32Array(n);
+    gRise = new Float32Array(n);
+  }
+  for (let gj = 0, s = 0; gj < GH; gj += 1) for (let gi = 0; gi < GW; gi += 1, s += 1) {
+    const right = gi + 1 < GW;
+    const down = gj + 1 < GH;
+    gRight[s] = right ? gone(v, s, s + 1) : 0;
+    gDown[s] = down ? gone(v, s, s + GW) : 0;
+    gFall[s] = right && down ? gone(v, s, s + GW + 1) : 0;
+    gRise[s] = right && down ? gone(v, s + 1, s + GW) : 0;
+  }
+}
 /** How far apart two samples lie on the land (squared; nought where one is none). */
 const gone = (v: PaperView, m: number, n: number): number => {
   if (v.sBiome[m] === 255 || v.sBiome[n] === 255) return 0;
@@ -503,13 +526,10 @@ const gone = (v: PaperView, m: number, n: number): number => {
   const z = v.sQz[m] - v.sQz[n];
   return x * x + y * y + z * z;
 };
-/** Whether the land leaps between samples b and c, neighbours in a line of four: several times as far as from a to b, and from c to d, and as two samples stand apart there at all. (Along a ridge's top a sample may stand where its neighbour does: no way between them.) */
-const leaps = (v: PaperView, a: number, b: number, c: number, d: number): boolean => {
-  const leap = gone(v, b, c);
-  return leap > 5 * gone(v, a, b) && leap > 5 * gone(v, c, d) && leap > 2 * sApart[b] && leap > 2 * sApart[c];
-};
-/** ...or, from a block's own two samples (`within` apart, squared), to the next one, n, from s. */
-const past = (v: PaperView, s: number, n: number, within: number): boolean => gone(v, n, s) > Math.max(9 * within, 2 * sApart[s]);
+/** Whether the land leaps between samples b and c, neighbours in a line of four: several times (`leap`) as far as from the one before to b, and from c to the one after, and as two samples stand apart there at all. (Along a ridge's top a sample may stand where its neighbour does: no way between them.) */
+const leaps = (b: number, c: number, before: number, leap: number, after: number): boolean => leap > 5 * before && leap > 5 * after && leap > 2 * sApart[b] && leap > 2 * sApart[c];
+/** ...or, from a block's own two samples (`within` apart, squared), to the next one, `far` from s. */
+const past = (s: number, far: number, within: number): boolean => far > 9 * within && far > 2 * sApart[s];
 /** A block that is water all through: its shadows are read off its samples, over its own level; they fall on level water, so their edges are smooth. */
 function wetAt(s00: number, s10: number, s01: number, s11: number): void {
   cWet[s00] = 1;
@@ -679,6 +699,7 @@ export function paperHeights(v: PaperView): void {
   cAny.fill(0, 0, GW * GH);
   FOR.s00 = -1;
   samplesOf(v);
+  if (v.lift > 0) apartAll(v);
   const risen = Math.min(1, Math.max(0, (RISES_FROM - v.high) / 0.05));
   CUT.at = CUT_FROM + (CUT_FIRST - CUT_FROM) * (1 - risen) * (1 - risen);
   hueFor(v.world);
@@ -785,27 +806,30 @@ function patchOf(v: PaperView, s00: number): boolean {
   // (The samples either side of a ridge lie far apart on the land; along its top two may stand on the very same place.)
   const s01 = s00 + GW;
   const tiny = 1e-7 * sApart[s00];
-  if (gone(v, s00, s00 + 1) < tiny || gone(v, s01, s01 + 1) < tiny || gone(v, s00, s01) < tiny || gone(v, s00 + 1, s01 + 1) < tiny) return false;
-  if (leaps(v, s00 - GW, s00, s01, s01 + GW) || leaps(v, s00 + 1 - GW, s00 + 1, s01 + 1, s01 + 1 + GW) || leaps(v, s00 - 1, s00, s00 + 1, s00 + 2) || leaps(v, s01 - 1, s01, s01 + 1, s01 + 2)) return false;
-  // (And beside one: a sample past it is no neighbour. There the block's own two go on; a corner as the two beside it.)
   const s10 = s00 + 1;
   const s11 = s01 + 1;
-  const across = Math.max(gone(v, s00, s10), gone(v, s01, s11));
-  const along = Math.max(gone(v, s00, s01), gone(v, s10, s11));
+  const top = gRight[s00], foot = gRight[s01], near = gDown[s00], far = gDown[s10];
+  if (top < tiny || foot < tiny || near < tiny || far < tiny) return false;
+  const u0 = gDown[s00 - GW], u1 = gDown[s10 - GW], d0 = gDown[s01], d1 = gDown[s11];
+  const l0 = gRight[s00 - 1], l1 = gRight[s01 - 1], r0 = gRight[s10], r1 = gRight[s11];
+  if (leaps(s00, s01, u0, near, d0) || leaps(s10, s11, u1, far, d1) || leaps(s00, s10, l0, top, r0) || leaps(s01, s11, l1, foot, r1)) return false;
+  // (And beside one: a sample past it is no neighbour. There the block's own two go on; a corner as the two beside it.)
+  const across = top > foot ? top : foot;
+  const along = near > far ? near : far;
   let any = false;
-  if (past(v, s00, s00 - GW, along)) { P[1] = 2 * P[5] - P[9]; any = true; }
-  if (past(v, s10, s10 - GW, along)) { P[2] = 2 * P[6] - P[10]; any = true; }
-  if (past(v, s01, s01 + GW, along)) { P[13] = 2 * P[9] - P[5]; any = true; }
-  if (past(v, s11, s11 + GW, along)) { P[14] = 2 * P[10] - P[6]; any = true; }
-  if (past(v, s00, s00 - 1, across)) { P[4] = 2 * P[5] - P[6]; any = true; }
-  if (past(v, s01, s01 - 1, across)) { P[8] = 2 * P[9] - P[10]; any = true; }
-  if (past(v, s10, s10 + 1, across)) { P[7] = 2 * P[6] - P[5]; any = true; }
-  if (past(v, s11, s11 + 1, across)) { P[11] = 2 * P[10] - P[9]; any = true; }
-  const wide = 4 * Math.max(across, along);
-  if (any || past(v, s00, s00 - GW - 1, wide)) P[0] = P[1] + P[4] - P[5];
-  if (any || past(v, s10, s10 - GW + 1, wide)) P[3] = P[2] + P[7] - P[6];
-  if (any || past(v, s01, s01 + GW - 1, wide)) P[12] = P[13] + P[8] - P[9];
-  if (any || past(v, s11, s11 + GW + 1, wide)) P[15] = P[14] + P[11] - P[10];
+  if (past(s00, u0, along)) { P[1] = 2 * P[5] - P[9]; any = true; }
+  if (past(s10, u1, along)) { P[2] = 2 * P[6] - P[10]; any = true; }
+  if (past(s01, d0, along)) { P[13] = 2 * P[9] - P[5]; any = true; }
+  if (past(s11, d1, along)) { P[14] = 2 * P[10] - P[6]; any = true; }
+  if (past(s00, l0, across)) { P[4] = 2 * P[5] - P[6]; any = true; }
+  if (past(s01, l1, across)) { P[8] = 2 * P[9] - P[10]; any = true; }
+  if (past(s10, r0, across)) { P[7] = 2 * P[6] - P[5]; any = true; }
+  if (past(s11, r1, across)) { P[11] = 2 * P[10] - P[9]; any = true; }
+  const wide = 4 * (across > along ? across : along);
+  if (any || past(s00, gFall[s00 - GW - 1], wide)) P[0] = P[1] + P[4] - P[5];
+  if (any || past(s10, gRise[s10 - GW], wide)) P[3] = P[2] + P[7] - P[6];
+  if (any || past(s01, gRise[s01 - 1], wide)) P[12] = P[13] + P[8] - P[9];
+  if (any || past(s11, gFall[s11], wide)) P[15] = P[14] + P[11] - P[10];
   return true;
 }
 /** One row of cells of a block, `at` of 60 down it (a whole number of them to a cell, for samples up to six cells apart): ROW. */
@@ -934,6 +958,25 @@ function layBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, 
   const h00 = sHigh[s00], h10 = sHigh[s10], h01 = sHigh[s01], h11 = sHigh[s11];
   const l00 = sStep[s00], l10 = sStep[s10], l01 = sStep[s01], l11 = sStep[s11];
   const w00 = sWall[s00], w10 = sWall[s10], w01 = sWall[s01], w11 = sWall[s11];
+  const step = Math.floor(l00);
+  if (!crest && cWet[s00] === 1 && h00 < LIFT && h10 < LIFT && h01 < LIFT && h11 < LIFT && step === Math.floor(l10) && step === Math.floor(l01) && step === Math.floor(l11)) {
+    // (Under its own face all over: one level, half a sheet down.)
+    const half = 0.5 * POWER[step + 20];
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - by) * per;
+      const wl = w00 + (w01 - w00) * fv, wd = (w10 + (w11 - w10) * fv - wl) * per;
+      for (let i = y * width + xs, x = xs - bx, end = i + xe - xs; i <= end; i += 1, x += 1) {
+        cBase[i] = LIFT - half;
+        cDrop[i] = half * (wl + wd * x);
+        cEdge[i] = NEVER;
+      }
+    }
+    return;
+  }
+  let was = -1;
+  let wasWet = false;
+  let base = 0;
+  let drop = 0;
   for (let y = ys; y <= ye; y += 1) {
     const fv = (y - by) * per;
     const hl = h00 + (h01 - h00) * fv, hr = h10 + (h11 - h10) * fv;
@@ -946,9 +989,22 @@ function layBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, 
       const wet = WATER[biome] === 1;
       const fu = (x - bx) * per;
       const s = s00 + (fu >= 0.5 ? 1 : 0) + (fv >= 0.5 ? GW : 0);
-      const h = crest ? sHigh[s] : hl + (hr - hl) * fu;
-      layCell(i, wet, h, baseOf(wet ? poolAt(h) : h, crest ? sStep[s] : ll + (lr - ll) * fu), crest ? sWall[s] : wl + (wr - wl) * fu);
-      cEdge[i] = crest || wet ? NEVER : 0;
+      if (crest) {
+        if (s !== was || wet !== wasWet) {
+          was = s;
+          wasWet = wet;
+          layCell(i, wet, sHigh[s], baseOf(wet ? poolAt(sHigh[s]) : sHigh[s], sStep[s]), sWall[s]);
+          base = cBase[i];
+          drop = cDrop[i];
+        }
+        cBase[i] = base;
+        cDrop[i] = drop;
+        cEdge[i] = NEVER;
+        continue;
+      }
+      const h = hl + (hr - hl) * fu;
+      layCell(i, wet, h, baseOf(wet ? poolAt(h) : h, ll + (lr - ll) * fu), wl + (wr - wl) * fu);
+      cEdge[i] = wet ? NEVER : 0;
     }
   }
 }
@@ -1120,6 +1176,9 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   const C = CURVE;
   const R = ROW;
   const ink = SHEET_INK;
+  const bases = cBase;
+  const drops = cDrop;
+  const edges = cEdge;
   const per = 1 / SN;
   const { shade, cut } = K;
   const standing = v.lift > 0;
@@ -1183,9 +1242,9 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
           pixels[i] = c;
           if (standing) {
             const foot = foot0 + footG * (gap0 + gd * x);
-            cBase[i] = foot;
-            cDrop[i] = (r1 + x * (h1 + x * (h2 + x * h3)) - foot) * (stands0 + wd * x);
-            cEdge[i] = 0;
+            bases[i] = foot;
+            drops[i] = (r1 + x * (h1 + x * (h2 + x * h3)) - foot) * (stands0 + wd * x);
+            edges[i] = 0;
           }
         }
         continue;
@@ -1218,9 +1277,9 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       }
       const d = h - foot;
       if (standing) {
-        cBase[i] = foot;
-        cDrop[i] = d * (stands0 + wd * x);
-        cEdge[i] = 0;
+        bases[i] = foot;
+        drops[i] = d * (stands0 + wd * x);
+        edges[i] = 0;
       }
       let k = SHEET;
       const toSun = sun0 + sd * x;
@@ -1229,14 +1288,14 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         const w = x * unit * 8;
         const gy = R[4] * C[w] + R[5] * C[w + 1] + R[6] * C[w + 2] + R[7] * C[w + 3];
         const stands = stands0 + wd * x;
-        if (standing && inProfile(Math.abs(gx), gy, stands)) cEdge[i] = NEVER;
+        if (standing && inProfile(Math.abs(gx), gy, stands)) edges[i] = NEVER;
         else {
           const ax = Math.abs(gx - slantX * footG);
           const ay = Math.abs(gy - slantY * footG);
           const heavy = !heavyOne ? WIDE : footG === 1 ? heavier(gap / thin) : WIDE_HEAVY;
           if (d < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * (ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax)) {
             k = toSun < 0 ? LIT : DARK;
-            if (standing) cEdge[i] = 1;
+            if (standing) edges[i] = 1;
           }
         }
       }
@@ -1248,7 +1307,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       }
       if (cut && k !== SHEET && K.b0 + K.bx * x + K.by * m > CUT.at) {
         const bed = bedAt(foot0 + (footG === 1 ? thin : 0)) * TINTS * PARTS + k + shaded * 3;
-        if (standing) cEdge[i] = BEDDED;
+        if (standing) edges[i] = BEDDED;
         pixels[i] = MEMO_AT[bed & 15] === (mine | bed) ? MEMO[bed & 15] : landInk(v, bed, mine);
         continue;
       }
@@ -1720,9 +1779,17 @@ export function paperStand(v: PaperView): void {
   from.fill(0);
   if (cWall.length < width * height) cWall = new Int32Array(width * height);
   WALLS = 0;
-  for (let y = Math.min(height - 1, y1); y >= y0; y -= 1) {
+  const bases = cBase;
+  const drops = cDrop;
+  const edges = cEdge;
+  const { GW, GH, SN } = v;
+  // (Down from the first row of blocks with ground in it, and one row of the sky over that: over it nothing is set down.)
+  let first = 0;
+  while (first < (GH - 1) * GW && cAny[first] === 0 && !(v.sCloud !== null && v.sCloud[first] > v.solid)) first += 1;
+  const top = Math.max(y0, y0 + ((first / GW) | 0) * SN - 1);
+  for (let y = Math.min(height - 1, y1); y >= top; y -= 1) {
     for (let x = x0, i = y * width + x0; x <= x1; x += 1, i += 1) {
-      const base = cBase[i];
+      const base = bases[i];
       const end = bottom[x];
       if (base === HIDDEN) {
         // (Ground under whole cloud, which is laid over it later: the nearer ground goes on up to it.)
@@ -1741,20 +1808,20 @@ export function paperStand(v: PaperView): void {
         from[x] = 0;
         continue;
       }
-      const to = y + (cDrop[i] | 0);
+      const to = y + (drops[i] | 0);
       const was = from[x];
       from[x] = base;
       if (to >= end) continue;
       const c = pixels[i];
       if (to + 1 < end) {
         // (A wall under two rows tall is none.)
-        if (was > 0 && base > was + SAME && end - to > 2 && cEdge[i] !== NEVER) {
+        if (was > 0 && base > was + SAME && end - to > 2 && edges[i] !== NEVER) {
           if (WALLS === wCell.length) moreWalls();
           wCell[WALLS] = i;
           wTop[WALLS] = to;
           wEnd[WALLS] = end;
-          wInk[WALLS] = (cEdge[i] & 1) === 1 ? c : 0;
-          wBeds[WALLS] = cEdge[i] === BEDDED ? 1 : 0;
+          wInk[WALLS] = (edges[i] & 1) === 1 ? c : 0;
+          wBeds[WALLS] = edges[i] === BEDDED ? 1 : 0;
           WALLS += 1;
           cWall[i] = WALLS;
         } else for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) pixels[k] = c;
