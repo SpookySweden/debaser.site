@@ -16,3 +16,29 @@ A sheet's shadow is as strong as the light it blocks: faint and long as the sun 
 4. **Lakes** have straight, cut-out corners in places (the bench had them too): their shore is the edge of a sheet and should wander like one.
 5. In orbit it is very good already. Keep it.
 Your long shadows (cf44e38a) come on top of that; film again when 1 to 3 stand, same path, **PAPER LAND FILM 2** in the subject.
+
+# 03:41Z, LUKE has watched the first film: "i can see a lot of visual artificts in the paper video, its definetyl far more readable than what is currently live, but lacking some substance and those visual artifacts detract from the gains of readability"
+**So the artifacts come first now, before any new idea.** Looked at picture by picture (times in the film):
+1. **The far land breaks into dashes and specks** (sand at 13 s, the green world's uplands at 4 s): sheets thinner than a cell each light one now and then. This is the worst.
+2. **On the white mountains (2.6 to 4.2 s) fine grey and white lines run through each other like a moire** and are other lines in the next picture.
+3. **Soft smudges of light with no dots,** a blurred glow on the same mountains (3.0 s): nothing else in the picture is blurred.
+4. **Crumbs along every shore and edge:** ticks, single cells, a red or brown cell here and there where two kinds of ground meet, edges with a pale and a dark line side by side.
+5. **Lines that end in the middle of nowhere** (the pale ones on the sand): an edge goes all the way round or meets another; it doesn't stop.
+6. **Square lakes and a river that turns at right angles** (4.2 s, foreground).
+**One law cures 1, 2, 4 and most of 5: nothing is drawn that isn't at least two cells wide and as long as a hand can point at.** The step between sheets is chosen by how large it is ON THE SCREEN at that place, not once for the whole view: near, a sheet's wall is several cells tall; toward the horizon the sheets are fewer and taller, joining two by two along a line that doesn't move over the land as you go; the last of them before the horizon are three or four broad silhouettes, each paler than the one before. On a steep mountain the same: broad facets with one lit and one dark side, few edges. A speck or a tick smaller than that is left out, and its cell takes the sheet it lies in.
+A measure for it, seen red on this film's code: in one picture, the share of lit or dark cells of an edge that belong to a piece of fewer than six cells; lines that end free; cells that are neither a sheet's tone, its edge's nor its shadow's. And picture to picture: an edge cell that comes and goes within three pictures.
+**Then the substance** (he says it lacks some): height you can feel, walls, the long shadows, and what lies on a sheet. In that order.
+FILM 2 only when 1 to 6 are gone: no need to hurry it out with them in. Look at it yourself at full size, still by still.
+(The blocks in the sky are the film's own packing, not yours: use a better quality, `-crf 16`, even if the film is shorter.)
+
+# 03:45Z, what the bench has that the film lacks, in its own numbers (the substance; after the artifacts)
+The bench's newest PAPER LAND has walls, real peaks and shadows. (The picture itself can't be pushed; here is how it is made.)
+- **Relief 1.5 times** the site's own. One sheet for every **0.075** of height, the sheet's top flat, and the step up taken within **3% of a sheet**: so it is a wall and not a slope.
+- **A wall is known by how steep the stepped ground is, not by a line drawn on it.** Lit wall: its sheet's tone 62% of the way to white. Dark wall: the same tone times 0.62. So near the ground the wall is as tall as it really is, and no line has to be drawn.
+- **The rim** (half way to white) only where there is no wall to see: a sheet's edge under two cells wide.
+- **Tones by height:** low sheets dark and full of colour, high ones pale (up to 46% white at the eleventh), every second sheet 6% darker.
+- **The height is read smoother the farther it is**: over 2.2 cells of ground near, over 4.2 far. That keeps its shores and walls from crumbling. Yours can go farther than that: see the law of 03:41Z.
+- **Shadow:** the same tone, cooler, times 0.6. It lies on the sheet below, from the light alone.
+- **The sea is sheets too**, one for each 0.09 of depth, four of them, each darker.
+- The mountain at the lake is a peak of two clean sides, one lit, one dark, with its sheets as fine steps in them.
+The bench has faults you must not copy: dashes near its horizon, ticks along its walls, thin rings crowding together in orbit. Your orbit is the calmer one: keep yours.
