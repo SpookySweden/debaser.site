@@ -60,8 +60,8 @@ export type Nebula = {
   axis: readonly [number, number, number];
 };
 
-/** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. */
-export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 };
+/** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. (What a blast tore loose outlasts what a small sun breathed out, as the real ones do; quicker, and its thin sheet leaps farther in a tick of `live.ts` than it is thick: a comb of dots.) */
+export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.09 };
 /**
  * A DEAD SUN'S CLOUD, AS SEEN FROM ACROSS THE GALAXY. Close to the dead sun its shell is drawn by its end (`starfieldplus/shellnear.ts`), to its last; on the galaxy's own scale that is
  * hundreds of times smaller than this, and gone from sight long before you are out of the cloud: so the two are never seen at once, and neither takes the other's place.

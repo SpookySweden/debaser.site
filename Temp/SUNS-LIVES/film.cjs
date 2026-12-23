@@ -21,6 +21,8 @@ const pump = (() => {
 })();
 NOW.SUNS_LIVE.on = !today;
 if (process.env.HAND === 'mine') K.at('cyclical/nebula-hookup').DEAD.on = false;
+// (EMBER=power,from,to: another lamp for a dead sun's cloud, to look at.)
+if (process.env.EMBER) { const [power, from, to] = process.env.EMBER.split(',').map(Number); Object.assign(K.at('cyclical/nebula-hookup').EMBER, { power, from, to }); }
 const { END } = K.at('cyclical/sun-fate');
 const { S, C, D, palette, ground } = K;
 const St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts');
@@ -156,7 +158,7 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
     const cols = c.view !== undefined || want === 'quiet' ? 2 : ['birth', 'hand', 'handblast', 'handfar', 'handtime', 'blasttime'].includes(want) ? 4 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
     for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); if (want.startsWith('hand') || want === 'blasttime') { const g = v.g, u = g.systems[c.sun], cam = K.at('starfieldplus/whereabouts').galaxyCameraOf(g), D1 = K.at('starfieldplus/draw-ends'), off = Math.hypot(u.x - cam.x, u.y - cam.y, u.z - cam.z); console.log(`HANDFAR ${at[k]}: ${off.toFixed(1)} units off, gear ${(g.gear?.[c.sun] ?? NaN).toFixed(2)}, ${JSON.stringify(D1.endsDrawn)} ${JSON.stringify(globalThis.__debaserDriveSeen?.nebulae ?? null)} system ${c.sun}`); } tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
-    await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
+    await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}${process.env.EMBER ? `-${process.env.EMBER.replaceAll(',', '_')}` : ''}.png`));
     console.log(want, c.name, `born with ${c.mass}, gas ${c.metal}, ${c.years / 1e3} million years, end ${c.end}, marks ${c.marks}; step ${c.born} to ${c.dies}; ms a picture ${ms.join(' ')}`);
     return;
   }

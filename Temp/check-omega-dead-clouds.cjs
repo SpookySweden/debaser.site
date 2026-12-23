@@ -4,7 +4,7 @@
  *      its partner fed leaves a second, when that flashes;
  *   2. it comes little by little after its sun's end, is all there from outside, thins away as you come into it, and from within there is nothing of it, at any age; every other kind is as it was;
  *   3. on the page, in a real galaxy: at the dead sun its shell is drawn and its cloud is not handed over; from outside it is, as far off as it truly is; the camera of the picture is left as it was; and the cloud is
- *      in the picture, where without it (DEAD off) there is none.
+ *      in the picture, where without it (DEAD off) there is none; and it has the order of its sun's own ring: blue by the ember, red at its rim.
  * Plants (DEAD_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-dead-clouds.cjs [--plants]
  */
@@ -20,6 +20,7 @@ const PLANTS = {
   'seen-from-within': ['2', DEAL, ' * ease(how.thins[0], how.thins[1], off)', ''],
   'at-a-stroke': ['2', DEAL, 'planetary: { comes: [3, 12]', 'planetary: { comes: [3, 3.01]'],
   'twice-to-the-galaxy': ['3', HOOK, '    const { how } = sky.sb;\n', '    const { how } = sky.sb;\n    const mid = sky.systems[sky.ruler.of];\n    if (mid !== undefined) Object.assign(eye, { x: mid.x + (eye.x - mid.x) / sky.ruler.g, y: mid.y + (eye.y - mid.y) / sky.ruler.g, z: mid.z + (eye.z - mid.z) / sky.ruler.g });\n'],
+  'burnt-through': ['3', HOOK, 'EMBER = { power: 0.7, from: 0.12, to: 0.66 }', 'EMBER = { power: 5.57, from: 0.03, to: 0.95 }'],
   'never-handed': ['3', HOOK, 'DEAD.on && LEFT.includes(s.kind)', 'DEAD.on && LEFT.includes(`${s.kind}?`)'],
 };
 if (process.argv.includes('--plants')) {
@@ -154,6 +155,11 @@ if (on('3')) {
   let [other, all] = [0, 0];
   for (let y = Math.max(0, h / 2 - wide); y < Math.min(h, h / 2 + wide); y += 1) for (let x = w / 2 - wide; x < w / 2 + wide; x += 1) { all += 1; if (away[0].pixels[y * w + x] !== without[0].pixels[y * w + x]) other += 1; }
   console.log(`3: ${seen.map((q) => `${q.far.toFixed(1)} units off: ${q.mine.length} (${q.mine[0]?.shown.toFixed(2) ?? '-'}), ${q.shells} shells`).join('; ')}; its size ${away[0].mine[0].size.toFixed(1)}; ${other} of the ${all} cells round it are other than without it`);
+  // (Its light, red and blue, by how far out: less what is there without it.)
+  const lightAt = (from, to) => { let [red, blue] = [0, 0]; const size = (away[0].mine[0].size / away[0].far) * 88; for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const r = Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) / size; if (r < from || r >= to) continue; const [a, b] = [away[0].pixels[y * w + x], without[0].pixels[y * w + x]]; red += (a & 255) - (b & 255); blue += ((a >>> 16) & 255) - ((b >>> 16) & 255); } return blue / Math.max(1, red); };
+  const rims = [[0.06, 0.3], [0.3, 0.55], [0.55, 0.8]].map(([from, to]) => lightAt(from, to));
+  console.log(`3: blue to red, from its ember out: ${rims.map((q) => q.toFixed(2)).join(' ')}`);
+  ok(rims[0] > 1 && rims[0] > rims[1] && rims[2] < 0.75, `3: the ring's own order, blue by the ember and red at the rim: blue to red ${rims.map((q) => q.toFixed(2)).join(' ')}`);
   ok(other > all * 0.15, `3: and it is in the picture: ${other} of the ${all} cells round it are other than without it`);
 }
 console.log(`ok: ${claims} claims`);
