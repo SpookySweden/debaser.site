@@ -453,7 +453,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   }
   v.age = age;
 }
-const REDDENS = 0.5;
+const REDDENS = 0.8;
 let left = new Float32Array(0);
 
 /** All its gas, or when the front reaches each place, as plain numbers (the checks: `march.ts` reads the two together). */

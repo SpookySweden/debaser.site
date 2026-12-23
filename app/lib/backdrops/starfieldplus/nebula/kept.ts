@@ -41,9 +41,10 @@ export type Inks = { eye: Eye; ground: number; expose: number };
 /**
  * FROM LIGHT TO DOTS. `tones`: how many an ink has. `clear`: how much of the way from one tone to the next is one or the other outright, so a fine shape is a line of dots and only
  * the rest is two tones by turns. `stretch`: the light of a cloud's heart is some thousand times its faintest veil's, and both are to be seen: so what an ink shows goes by the logarithm of it, as an eye's
- * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white.
+ * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white; `black`: what is fainter than this share is
+ * the sky's own black, so a cloud ends in the dark and not in a ring of scattered dots.
  */
-export const INK = { tones: 14, clear: 0.45, stretch: 5, full: 5, pale: 3 };
+export const INK = { tones: 14, clear: 0.45, stretch: 5, full: 5, pale: 6, black: 0.07 };
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
@@ -60,12 +61,21 @@ export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light
 export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
+/** A layer's eye set for a cloud: starlight on dust is a tenth as bright as gas that glows, not a hundredth. */
+const BACK = 3.4;
+const sets = new WeakMap<Eye, Eye>();
+function setFor(eye: Eye): Eye {
+  let mine = sets.get(eye);
+  if (mine === undefined) sets.set(eye, (mine = { ...eye, back: BACK }));
+  return mine;
+}
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
 export type Sight = { r: number; g: number; b: number; most: number; hides: number };
 export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0 });
 /** Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. */
 export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight): Sight {
   let [red, green, blue, pass, light, held] = [0, 0, 0, 1, 0, 0];
+  const eye = setFor(inks.eye);
   for (let k = 0; k < clouds.length; k += 1) {
     const c = clouds[k];
     look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
@@ -73,7 +83,7 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     let [r, g, b, pr, pg, pb] = [0, 0, 0, 1, 1, 1];
     // (Its slabs from the farthest to the nearest, each as the layer sees it.)
     for (let q = told.n - 1; q >= 0; q -= 1) {
-      see(told.slab[q], inks.eye, seen);
+      see(told.slab[q], eye, seen);
       r = r * seen.passR + seen.r;
       g = g * seen.passG + seen.g;
       b = b * seen.passB + seen.b;
@@ -98,7 +108,7 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
   const ceiling = light <= 0 ? 1 : held / light;
   const most = Math.max(red, green, blue);
   const much = (most * inks.expose) / Math.sqrt(ceiling);
-  out.most = ceiling * Math.min(1, Math.log(1 + INK.stretch * much) / Math.log(1 + INK.stretch * INK.full));
+  out.most = ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * much) / Math.log(1 + INK.stretch * INK.full) - INK.black) / (1 - INK.black)));
   const burnt = most <= 0 ? 0 : (0.85 * most * (much * much)) / (much * much + INK.pale * INK.pale);
   out.r = red + (most - red) * (burnt / (most || 1));
   out.g = green + (most - green) * (burnt / (most || 1));
@@ -109,38 +119,69 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
 const sighted = newSight();
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number };
-/** One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. */
+/** How unlike each other (light and what is hidden, 0 to 1) the dots round a dot may be for it to be what lies between them, and not looked at itself. */
+const ALIKE = 0.045;
+/**
+ * One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. Every second dot each way is looked at; one between them only where they differ:
+ * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
+ */
 export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1): Generator<void, Tile, void> {
   const { w, h } = f;
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
+  // (Four numbers a dot: its light in each colour, as much of a full ink as it is; and how much is hidden.)
+  const dots = new Float32Array(w * h * 4);
+  const one = (i: number, j: number): void => {
+    const a = f.left + ((i + 0.5) / w) * f.wide;
+    const b = f.low + ((j + 0.5) / h) * f.high;
+    const unit = 1 / Math.sqrt(1 + a * a + b * b);
+    const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
+    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted);
+    const by = most <= 0 ? 0 : most / Math.max(r, g, blue);
+    const at = (j * w + i) * 4;
+    dots[at] = r * by;
+    dots[at + 1] = g * by;
+    dots[at + 2] = blue * by;
+    dots[at + 3] = hides;
+  };
+  /** What lies between two dots (so many numbers apart), if they are alike. */
+  const between = (at: number, apart: number): boolean => {
+    const p = at - apart;
+    const q = at + apart;
+    if (Math.abs(dots[p] - dots[q]) > ALIKE || Math.abs(dots[p + 1] - dots[q + 1]) > ALIKE || Math.abs(dots[p + 2] - dots[q + 2]) > ALIKE || Math.abs(dots[p + 3] - dots[q + 3]) > ALIKE * 2) return false;
+    for (let c = 0; c < 4; c += 1) dots[at + c] = (dots[p + c] + dots[q + c]) / 2;
+    return true;
+  };
+  const whole = w < 40;
+  for (let j = 0; j < h; j += 2) {
+    for (let i = 0; i < w; i += 2) one(i, j);
+    for (let i = 1; i < w; i += 2) if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
+    if ((j & 3) === 2) yield;
+  }
+  for (let j = 1; j < h; j += 2) {
+    for (let i = 0; i < w; i += 1) if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
+    if ((j & 3) === 3) yield;
+  }
   const { ground } = inks;
   const TONES = INK.tones;
-  for (let j = 0, at = 0; j < h; j += 1) {
-    const b = f.low + ((j + 0.5) / h) * f.high;
-    for (let i = 0; i < w; i += 1, at += 1) {
-      const a = f.left + ((i + 0.5) / w) * f.wide;
-      const unit = 1 / Math.sqrt(1 + a * a + b * b);
-      const dx = (f.nx + f.rx * a + f.ux * b) * unit;
-      const dy = (f.ny + f.ry * a + f.uy * b) * unit;
-      const dz = (f.nz + f.rz * a + f.uz * b) * unit;
-      const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
-      const { r: red, g: green, b: blue, most, hides: hidden } = sight(clouds, dx, dy, dz, aside, inks, long, sighted);
-      const whole = Math.max(red, green, blue);
-      const hides = Math.round(hidden * 255);
-      if (most < LEAST) {
-        if (hidden >= 0.03) over[at] = hides << 24;
-        continue;
-      }
-      const tone = Math.min(TONES, most * TONES);
-      const whole0 = Math.floor(tone);
-      const hue = (0xff000000 | (Math.round((blue / whole) * 255) << 16) | (Math.round((green / whole) * 255) << 8) | Math.round((red / whole) * 255)) >>> 0;
-      // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
-      const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground) & 0xffffff;
-      under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - INK.clear / 2) / (1 - INK.clear))) * 255) << 24);
-      over[at] = second | (hides << 24);
+  for (let at = 0; at < w * h; at += 1) {
+    const red = dots[at * 4];
+    const green = dots[at * 4 + 1];
+    const blue = dots[at * 4 + 2];
+    const hidden = dots[at * 4 + 3];
+    const most = Math.max(red, green, blue);
+    const hides = Math.round(hidden * 255);
+    if (most < LEAST) {
+      if (hidden >= 0.03) over[at] = hides << 24;
+      continue;
     }
-    if ((j & 3) === 3) yield;
+    const tone = Math.min(TONES, most * TONES);
+    const whole0 = Math.floor(tone);
+    const hue = (0xff000000 | (Math.round((blue / most) * 255) << 16) | (Math.round((green / most) * 255) << 8) | Math.round((red / most) * 255)) >>> 0;
+    // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
+    const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground) & 0xffffff;
+    under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - INK.clear / 2) / (1 - INK.clear))) * 255) << 24);
+    over[at] = second | (hides << 24);
   }
   return { ...f, under, over };
 }
