@@ -364,7 +364,8 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     // (A number's own bits, taken as a whole number, stand in the same order as the numbers: so no sorting. `>>> 14`: told apart to a five-hundredth.)
     for (let at = 0; at < all; at += 1) front[at] = upTo[by[at] >>> 14] / total;
   } else front.fill(2);
-  const m = Math.max(16, Math.round(n * LIGHT_SIDE));
+  // (A rough cloud's light no rougher than this, or its first picture lacks what a finer one's shadows leave lit.)
+  const m = Math.max(24, Math.round(n * LIGHT_SIDE));
   const cubes = Math.ceil(n / CUBE);
   const cells = new Uint16Array(all * 2);
   for (let at = 0; at < all; at += 1) {

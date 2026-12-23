@@ -364,7 +364,8 @@ function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g
   airAt(air, m, x + ax * off, y + ay * off, z + az * off);
   if (here[5] <= 0) return 0;
   wayAt(v, 0, x + ax * off, y + ay * off, z + az * off);
-  const falls = Math.max(0, -(ax * way[0] + ay * way[1] + az * way[2])) * Math.min(way[3], here[5]);
+  // (Whole square on, half side on, none from behind. So each sun's share is a sum of its own: with none under nothing, two that light a thin wall from both sides never undo each other.)
+  const falls = Math.max(0, here[5] - (ax * way[0] + ay * way[1] + az * way[2]) * way[3]) / 2;
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
   const edge = Math.min(6, 1 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.1));
   return falls * edge * smooth(0, 0.35, g);

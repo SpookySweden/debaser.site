@@ -128,6 +128,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   for (let k = 0; k < 200; k += 1) { two.p.draw(); if (k % 10 === 0 && answers > 0) { two.p.serve(1); answers -= 1; } const now = patches(two.p.px); if (to < 0 && first.every((n, at) => n < 0.3 || now[at] >= n * 0.6)) to = k; }
 // (Asked of each patch with the eight round it: an edge may lie a little elsewhere in a rough picture, and a hole is bare all over.)
   one.p.settle(); const wide = W / 5, round = (of) => of.map((_, at) => { let [n, m] = [0, 0]; for (const p of [-1, 0, 1]) for (const q of [-1, 0, 1]) { const [x, y] = [(at % wide) + p, Math.floor(at / wide) + q]; if (x >= 0 && x < wide && y >= 0 && y < H / 5) { n += of[y * wide + x]; m += 1; } } return n / m; }), done = round(patches(one.p.px)), rough = round(first), full = done.filter((n) => n >= 0.25).length, holes = done.filter((n, at) => n >= 0.25 && rough[at] < n * 0.3).length;
+  ok(one.p.Y.NEBULAE_SEEN.within === 1 && one.bare < 0.5 * one.p.lit() && clear > 40 && from >= 0 && to >= from && to - from <= 24, `past the picture from outside, the first of the sky round you is all there ${to - from} pictures after it begins to come (${clear} patches of it)`);
   ok(full > 60 && holes === 0, `and it has the finished one's shape: ${holes} of the ${full} places that are lit when it is done are bare in it`);
 }
 { // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
