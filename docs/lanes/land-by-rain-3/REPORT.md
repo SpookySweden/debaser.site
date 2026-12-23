@@ -20,17 +20,22 @@ NEW, in all four stills and in both halves of the film, from low flight and stan
 
 Mended on the way: a river that left a piece and came back in had its way out shut, and its valley filled like a bath; stubs of brooks with no beginning or end.
 
+## Luke's words of 12:51: both laws hold, and are claims now
+- **One land at every height.** Coming down, tiles give way to tiles twice as fine; what pops in is what the finer ones have and the coarser had not. Over 84 such steps at 12 places on four worlds nothing wider than 5 cells is other ground at once, and never more than 15% of the ground. Today's ground: 6 cells and 33%, mostly rivers. A river once seen stays: 46,411 of 46,470 samples.
+- **Rivers one can reason about.** 327 rivers on ten worlds: all end in the sea, none crosses another, none shrinks on its way; 296 rise in high or wet land. The other 31 rise in low dry land, all on the desert worlds; none dries up on the way yet.
+- **What this doesn't ask:** I measured from tile to tile, not picture by picture over a fall as asked. Light and shade are not in it (his "fine grain turns into great patches"), nor land that comes late, which eases in over 0.8 s. Look at those two in the film.
+
 ## What it costs
 On this cloud machine, alone: a COUNTRY piece 139 ms (part 2: 68), REGION 92 (63), WORLD 586 (284). **About twice the work for land with ranges**, since today's own peaks are asked for sample by sample. It is grown from orbit, before the fall; a fall aside will find its land later than in part 2. **Not run on the laptop.** Please: `node Temp/land-by-rain/laptop.cjs origin/main`, alone.
 
 **Shimmer:** less than today's in a fall on all three worlds; in a slow drag on the ocean world a little more (0.81 cells in a hundred against 0.69). The meter now takes three places a world. At one of the nine, on the ocean world, a fall shimmers more than today's (4.36 against 3.07) and would fail part 2's one-place limit.
 
 ## Proved, in a fresh clone of the pushed branch, newest `main` merged in
-- `check-land-by-rain.cjs`: 19 claims, under two minutes; 23 planted faults, all red. `check-land-in-the-picture.cjs`: 10 claims; 11 faults, all red. New: RANGE, VALLEYS, FIRST, the joints' law; rivers in the picture are looked at in three places a world (49 bodies, none begins or ends in nothing). `npm run verify` (a fresh clone needs `npx next typegen` first).
+- `check-land-by-rain.cjs`: 21 claims, three minutes; 25 planted faults, all red. `check-land-in-the-picture.cjs`: 10 claims; 11 faults, all red. New: RANGE, VALLEYS, FIRST, the joints' law; rivers in the picture are looked at in three places a world (49 bodies, none begins or ends in nothing). `npm run verify` (a fresh clone needs `npx next typegen` first).
 - **Switch ON:** builds, starts, 120 pictures drawn, no error. (`switch-on.cjs` can't turn this switch itself, it looks for `on:`; I set `rain: true` in the clone by hand and gave it `-`.)
 - **Motion off, that built site, a real browser** (`first-picture.cjs`): the land's files held back for 6 s, no picture till they came, then one. Switched off: the picture at once, nothing fetched.
 - **Same sky with the switch off:** 1604 pictures in 27 scenes, all `main`'s.
-- LAWSLINE
+- **The laws:** 726 cells, none otherwise than listed (run before the two last claims were written; no file of the site changed for them, but a later merge of `main` did bring some). WHO LIVES WHERE's check and the terrain checks pass.
 
 ## Defaults I took
 - What a range is: today's coarse height from 0.14 to 0.38, evenly over (`rangeOf` in `rough.ts`, the one place). Stronger or gentler: `STRONG_RANGE`, `RIBS_RANGE` there.
