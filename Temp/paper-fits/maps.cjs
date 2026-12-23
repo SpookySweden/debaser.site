@@ -18,6 +18,10 @@ function shaper(own, land, kindAt, way) {
   // (Its shores wander by a noise; the grown land's own shores are where its water is, so here nothing wanders.)
   const put = (a, b) => { if (!t.includes(a)) throw new Error('ground-paper2: ' + a); t = t.replace(a, () => b); };
   put('  wander(BENT);\n  faceOf(BENT', '  faceOf(BENT');
+  // (The grown land falls some three to four times as steeply as the land these were tuned on: what counts as steep goes with it, or every meadow breaks in blocks.)
+  put('GREEN.has(kind) ? smooth(3.6, 6, slope) : smooth(3, 6.5, slope)', 'GREEN.has(kind) ? smooth(17, 27, slope) : smooth(13, 24, slope)');
+  put('smooth(0.42, 0.72, h) * smooth(3.5, 8, slope)', 'smooth(0.5, 0.85, h) * smooth(14, 30, slope)');
+  put('slope < 7 ? SAND : slope > 4.6 ||', 'slope < 22 ? SAND : slope > 17 ||');
   t += '\nexport { shaped, AT };\n';
   const style = `
 export const BRIDGE: any = { heightOn: null, readOn: null };
@@ -59,7 +63,7 @@ const standsAt = (cell, dial) => (dial === 0 ? 0 : 1 - smooth(Math.log2(6e-5), M
 const nearAt = (cell) => 1 - smooth(Math.log2(1e-4), Math.log2(3e-4), Math.log2(cell));
 const chartAt = (cell) => cell > 5e-4 && cell < 2e-3;
 /** The step between two lines of height, the same on every world and at every scale; every fifth is the heavy one. */
-const LINE = 0.1;
+const LINE = 0.2;
 
 function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chartOn = true } = {}) {
   const V = new Float64Array(3);
@@ -106,7 +110,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
   /** Second pass: the light. By the lie of the land read broad, and the shade that is thrown; then the patches too small to be anything. */
   function done(n, f, i, j) {
     const id = key(n, f, i, j); let t = DONE.get(id); if (t !== undefined) return t;
-    const r = raw(n, f, i, j), s = 2 ** -n, cell = cellOf(n); const light = new Uint8Array(G * G).fill(1), face = new Uint8Array(G * G);
+    const r = raw(n, f, i, j), s = 2 ** -n, cell = cellOf(n); const light = new Uint8Array(G * G).fill(1), face = new Uint8Array(G * G).fill(1), inWall = new Uint8Array(G * G);
     const w = clamp(Math.round(3.6e-4 / cell), 4, M - 2), T = TALL * (1 + 5 * smooth(4e-4, 4e-3, cell));
     // (Read broad: the mean over a square as wide as the reach, by running sums.)
     const sum = new Float64Array((G + 1) * (G + 1)); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) sum[(y + 1) * (G + 1) + x + 1] = r.h[y * G + x] + sum[y * (G + 1) + x + 1] + sum[(y + 1) * (G + 1) + x] - sum[y * (G + 1) + x];
@@ -118,7 +122,9 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const su = ux * sun[0] + uy * sun[1] + uz * sun[2], sv = vx * sun[0] + vy * sun[1] + vz * sun[2], uu = ux * ux + uy * uy + uz * uz, vv = vx * vx + vy * vy + vz * vz, uv = ux * vx + uy * vy + uz * vz, det = uu * vv - uv * uv; const du = (su * vv - sv * uv) / det, dv = (sv * uu - su * uv) / det; // (the sun's way over the face, in samples)
       const gx = (mean(x, y - w, x + w, y + w) - mean(x - w, y - w, x, y + w)) / w, gy = (mean(x - w, y, x + w, y + w) - mean(x - w, y - w, x + w, y)) / w; // heights a sample
       const flat = Math.sqrt(Math.max(1e-6, 1 - mu * mu)); const toward = ((gx * du + gy * dv) / flat) * T; const g2 = ((gx * gx * vv - 2 * gx * gy * uv + gy * gy * uu) / det) * T * T;
-      const m = Math.min(mu, 0.64), fl = Math.sqrt(1 - m * m), l = (m - toward * fl) / Math.sqrt(1 + g2) / m; const turned = -toward / Math.max(1e-6, Math.sqrt(g2)); face[c] = turned > 0.62 ? 3 : turned > 0.18 ? 2 : turned > -0.3 ? 1 : 0;
+      const m = Math.min(mu, 0.64), fl = Math.sqrt(1 - m * m), l = (m - toward * fl) / Math.sqrt(1 + g2) / m; // (A wall's light goes by the land's own face, read broader still: one tone from end to end.)
+      const wf = M - 2, hx = (mean(x, y - wf, x + wf, y + wf) - mean(x - wf, y - wf, x, y + wf)) / wf, hy = (mean(x - wf, y, x + wf, y + wf) - mean(x - wf, y - wf, x + wf, y)) / wf, hg = Math.sqrt(Math.max(1e-12, (hx * hx * vv - 2 * hx * hy * uv + hy * hy * uu) / det)); const turned = -((hx * du + hy * dv) / flat) / hg; face[c] = turned > 0.62 ? 3 : turned > 0.18 ? 2 : turned > -0.3 ? 1 : 0;
+      if (r.made[c] !== 4 && r.made[c] !== 2 && r.roof[c] - r.base[c] > 0.05 && !isWet(r.kind[c])) { const T0 = r.top, sx = Math.max(Math.abs(T0[c + 1] - T0[c]), Math.abs(T0[c] - T0[c - 1])), sy = Math.max(Math.abs(T0[c + G] - T0[c]), Math.abs(T0[c] - T0[c - G])); if (Math.hypot(sx, sy) * TALL > 0.75 * cell && T0[c] < r.roof[c] - 0.02 && T0[c] > r.base[c] + 0.02) inWall[c] = 1; }
       let on = isWet(r.kind[c]) ? 1 : l < 0.68 ? 0 : l > 1.17 ? 2 : 1;
       if (on > 0 && cell < 5e-4) {
         const climb = mu / flat / TALL, high = r.top[c]; const len = Math.hypot(du * 1, dv * 1) || 1; const ka = (du / len) * s, kb = (dv / len) * s, step = Math.sqrt(uu) ; let d = 2.2;
@@ -128,11 +134,11 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     }
     // (Spikes: a sample with two or fewer of its eight like it takes the light most of them have.)
     for (let k = 0; k < 2; k += 1) { const was = light.slice(); for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; let own1 = -1; const n3 = [0, 0, 0]; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) { const v = was[c + b * G + a]; n3[v] += 1; if (v === was[c]) own1 += 1; } if (own1 <= 3) light[c] = n3[0] >= n3[1] && n3[0] >= n3[2] ? 0 : n3[1] >= n3[2] ? 1 : 2; } }
-    clean(r.kind, light, 60, () => false);
+    clean(r.kind, light, 60, () => false); { const none = new Uint8Array(G * G); clean(none, face, 90, () => false); clean(none, inWall, 14, () => false); }
     const form = new Uint8Array(G * G).fill(2), hollow = new Uint8Array(G * G), fall = new Uint8Array(G * G), patch = new Uint8Array(G * G), line = new Uint8Array(G * G);
     if (formOn && nearAt(cell) > 0) shapeOf(r, { form, hollow, fall, patch }, light, n, f, i, j, s, cell);
     if (chartOn && chartAt(cell)) linesOf(r, line, cell);
-    t = { ...r, light, face, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0 }; count.done += 1; DONE.set(id, t); return t;
+    t = { ...r, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
   /**
    * NEAR THE GROUND, FORM BEFORE KIND. Five tones by how the ground itself lies to the light, read as fine as three samples; a hollow or a wall's foot is darker, a crest paler; and on a slope strokes that run the way water would.
@@ -144,23 +150,24 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     const gu = new Float32Array(G * G), gv = new Float32Array(G * G);
     for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; gu[c] = ((soft[c + 1] - soft[c - 1]) / 2 / ul) * TALL * EX; gv[c] = ((soft[c + G] - soft[c - G]) / 2 / vl) * TALL * EX; }
     const noise = (X, Y) => { let h = Math.imul(X | 0, 374761393) ^ Math.imul(Y | 0, 668265263) ^ Math.imul(f * 31 + n, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-    const grain = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) grain[y * G + x] = noise((i * CORE + x - M) >> 1, (j * CORE + y - M) >> 1);
+    const grain = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) grain[y * G + x] = noise(Math.floor((i * CORE + x - M) / 3), Math.floor((j * CORE + y - M) / 3));
     for (let y = 2; y < G - 2; y += 1) for (let x = 2; x < G - 2; x += 1) {
       const c = y * G + x; if (isWet(r.kind[c])) { o.form[c] = light[c] === 0 ? 1 : 2; const deep = about[c] - T[c]; o.hollow[c] = 0; void deep; continue; }
       const g = Math.hypot(gu[c], gv[c]), toward = (gu[c] * su + gv[c] * sv) / sl, l = (m - toward * fl) / Math.sqrt(1 + g * g) / m; let tone = l < 0.42 ? 0 : l < 0.78 ? 1 : l < 1.14 ? 2 : l < 1.4 ? 3 : 4; if (light[c] === 0 && tone > 1) tone = 1; o.form[c] = tone;
       const low = ((about[c] - T[c]) * TALL) / cell; o.hollow[c] = low > 2.4 ? 2 : low > 1.1 ? 1 : low < -1.6 ? 3 : 0;
       // (The strokes: the ground's grain drawn out along the way it falls, so that each runs down the slope; the steeper the more.)
-      if (g > 0.2) { let sum = 0, k = 0; for (const way of [1, -1]) { let X = x, Y = y; for (let st = 0; st < 9; st += 1) { const cc = Math.round(Y) * G + Math.round(X); if (X < 1 || Y < 1 || X > G - 2 || Y > G - 2) break; sum += grain[cc]; k += 1; const gg = Math.hypot(gu[cc], gv[cc]) || 1; X -= (way * gu[cc]) / gg; Y -= (way * gv[cc]) / gg; } } o.fall[c] = sum / Math.max(1, k) < 0.5 - 0.115 + 0.05 * smooth(0.2, 0.9, g) ? 1 : 0; }
+      if (g > 0.3 && cell < 6e-5) { let sum = 0, k = 0; for (const way of [1, -1]) { let X = x, Y = y; for (let st = 0; st < 9; st += 1) { const cc = Math.round(Y) * G + Math.round(X); if (X < 1 || Y < 1 || X > G - 2 || Y > G - 2) break; sum += grain[cc]; k += 1; const gg = Math.hypot(gu[cc], gv[cc]) || 1; X -= (way * gu[cc]) / gg; Y -= (way * gv[cc]) / gg; } } o.fall[c] = sum / Math.max(1, k) < 0.5 - 0.15 + 0.06 * smooth(0.3, 1, g) ? 1 : 0; }
       // (Two quiet patches of a set size on the land, so that the ground grows smaller with distance.)
       const X = i * CORE + x - M, Y = j * CORE + y - M; let p = 0; for (const size of [2 ** -10.5, 2 ** -13]) { if (size / s < 9 || size / s > 90) continue; const a = (X * s) / size, b = (Y * s) / size, x0 = Math.floor(a), y0 = Math.floor(b), fx = a - x0, fy = b - y0, w = (t) => t * t * (3 - 2 * t); const z = (noise(x0, y0 * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, y0 * 7 + 1) * w(fx)) * (1 - w(fy)) + (noise(x0, (y0 + 1) * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, (y0 + 1) * 7 + 1) * w(fx)) * w(fy); if (z > 0.68) p = 1; else if (z < 0.3) p = 2; } o.patch[c] = p;
     }
-    clean(r.kind, o.form, 14, () => false, 8); const none = new Uint8Array(G * G); clean(none, o.fall, 9, () => false, 8); clean(none, o.hollow, 10, () => false, 8);
+    clean(r.kind, o.form, 30, () => false, 8); const none = new Uint8Array(G * G); clean(none, o.fall, 26, () => false, 8); clean(none, o.hollow, 10, () => false, 8);
   }
   /** THE OPEN MAP: lines of height on the land, one step for all worlds; every fifth heavy; where lines would stand closer than four samples only the fifths, and none where those would. Round the coast a line in the water. */
   function linesOf(r, line, cell) {
-    const H = r.h; for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) {
+    const H = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { let v = 0, n = 0; for (let b = -2; b < 3; b += 1) for (let a = -2; a < 3; a += 1) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; v += r.h[Y * G + X]; n += 1; } H[y * G + x] = v / n; } // (Read a little broad: a line of height is drawn with a calm hand.)
+    for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) {
       const c = y * G + x; if (isWet(r.kind[c])) { if (r.kind[c] === K.WATER) continue; let d = 9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) if (H[c + b * G + a] > 0) d = Math.min(d, Math.max(Math.abs(a), Math.abs(b))); if (d === 3) line[c] = 3; continue; }
-      const slope = Math.hypot(H[c + 2] - H[c - 2], H[c + 2 * G] - H[c - 2 * G]) / 4, apart = LINE / Math.max(1e-6, slope); const at = Math.floor(H[c] / LINE); let up = false; for (const e of [c + 1, c - 1, c + G, c - G]) if (Math.floor(H[e] / LINE) > at) up = true; if (!up) continue; const heavy = (at + 1) % 5 === 0; if (heavy ? apart * 5 > 5 : apart > 4.5) line[c] = heavy ? 2 : 1;
+      const slope = Math.hypot(H[c + 2] - H[c - 2], H[c + 2 * G] - H[c - 2 * G]) / 4, apart = LINE / Math.max(1e-6, slope); const at = Math.floor(H[c] / LINE); let up = false; for (const e of [c + 1, c - 1, c + G, c - G]) if (Math.floor(H[e] / LINE) > at) up = true; if (!up) continue; const heavy = (at + 1) % 5 === 0; if (heavy ? apart > 1.4 : apart > 3) line[c] = heavy ? 2 : 1;
     }
     const was = line.slice(); for (let c = G + 1; c < G * G - G - 1; c += 1) if (was[c] === 0 && !isWet(r.kind[c]) && (was[c + 1] === 2 || was[c + G] === 2)) line[c] = 2;
     // (No scraps: a line shorter than nine samples goes.)
