@@ -377,13 +377,15 @@ if (!MEASURE) {
     }
     assert.ok(live !== null, `system ${k} is there to press`);
     // (BODY EDITOR B1 and B2: a SIZE or MASS edit stays on the rails; a sun made a dwarf, a world made a black hole, takes it.)
+    // (Its sun's heat as made: off its rails its system is drawn with the heat the edit gave it, `starfieldplus/loose.ts`.)
+    const madeHeat = system.heat;
     EL.editLive(live, sky, 'type', /p[0-9]+/.test(live.id) ? 'hole' : 'dwarf');
     assert.ok(live.taken, 'the edit takes the system');
     for (const [id, f] of live.bound) {
       const [, p, m] = /^s[0-9]+b?(?:p([0-9]+))?(?:m([0-9]+))?$/.exec(id) ?? [];
       const planet = p === undefined ? null : system.planets[Number(p)];
       if (planet === undefined || (m !== undefined && planet.moons[Number(m)] === undefined)) continue;
-      const tone = planet === null ? (system.heat * 7.3) % 1 : m === undefined ? planet.tone : planet.moons[Number(m)].tone * 0.3 + 0.55;
+      const tone = planet === null ? (madeHeat * 7.3) % 1 : m === undefined ? planet.tone : planet.moons[Number(m)].tone * 0.3 + 0.55;
       held += 1;
       if (Math.abs(f.tone - tone) > 1e-9) wrong.push(`EDIT's ${id}: tone ${f.tone.toFixed(2)}, the sky's ${tone.toFixed(2)}`);
       if (planet !== null && m === undefined && f.of !== k * 16 + Number(p)) wrong.push(`EDIT's ${id} forgets which planet it is`);

@@ -5,7 +5,7 @@ import { isEyeBody } from './terrain';
 import { ringside } from './giants';
 import { type StarSystem, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { RATIOS } from './stretch';
-import { GONE } from './powers';
+import { gone } from './loose';
 import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
 import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
@@ -293,7 +293,7 @@ export function nearestTo(state: StarState, values: Values, x: number, y: number
   let bestScore = Infinity;
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
-    if (skip.includes(k) || state.sb.how[k] === GONE || !test(k)) continue;
+    if (skip.includes(k) || gone(state.sb, k) || !test(k)) continue;
     middleOf(state, k, rush, visitAt);
     const dx = visitAt.x - x;
     const dy = visitAt.y - y;

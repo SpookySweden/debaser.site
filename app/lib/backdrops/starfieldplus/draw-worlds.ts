@@ -2,7 +2,7 @@
 import { mix } from '../engine';
 import type { Values } from '../knobs';
 import { planetFrame, rollOf as poleRoll } from './turns';
-import { skyAir } from './edits';
+import { isBanded, skyAir } from './edits';
 import { BEACONS, DISC_FULL } from './beacons';
 import type { Companion } from '../cyclical/variety';
 import { nightShare } from '../seeing/looking';
@@ -73,7 +73,7 @@ export function drawWorlds({
   for (let p = 0; p < planets; p += 1) {
     const planet = system.planets[p];
     // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
-    if (planet.gone === true) continue;
+    if (planet.gone === true || planet.lost === true) continue;
     // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
     drawOrbit({
       state, pixels, w, h, gearG, camera, black, planetInk, size, readable, orbitsShown, focal, staged, farSys, airy, k, system, bx, by, bz,
@@ -154,7 +154,7 @@ export function drawWorlds({
     if (pair !== null) twoLight(system, pair, at, simTime(state), drawn, away < LIMB_FROM ? face : camera);
     s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
     s.which[drawn] = k * 16 + p + 1;
-    s.bands[drawn] = planet.radius > 0.36 ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
+    s.bands[drawn] = isBanded(planet) ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
     // TURNS (T1): its own axis and turning (turns.ts), in the frame its light is in; the lean across the screen from it.
     s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, worldClock(state), simTime(state), away < LIMB_FROM ? face : camera, PLANET_SPIN);
     s.tilt[drawn] = poleRoll(s.frame, drawn * 9);
