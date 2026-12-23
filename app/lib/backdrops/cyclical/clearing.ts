@@ -1,7 +1,7 @@
 import { dye, mix, type Palette } from '../engine';
 import { ease } from './cycle';
 import { fft2 } from './fft';
-import { aim, aimRound, alike, aimRow, along, BAYER, blend, cellsOf, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, look, meld, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, slopesOf, SOFT, SW, TAU, WALL, WALL2, wholes, wrap, type FlatView, type RoundView, type SoupView } from './soup-grid';
+import { aim, aimRound, alike, aimRow, along, BAYER, blend, cellsOf, clamp01, dealt, doubled, halfRe, HH, HW, look, meld, patches, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, slopesOf, SOFT, SW, TAU, WALL, WALL2, wholes, wrap, type FlatView, type RoundView, type SoupView } from './soup-grid';
 
 /**
  * The end of CYCLICAL OMEGA's hot soup (`soup.ts`): THE CLEARING, 4:39 to 4:58 of the default hour. A glowing fog in which light
@@ -147,21 +147,52 @@ function work(c: Clearing, went: number): void {
     edge[i] = e < -12 ? -12 : e > 12 ? 12 : e;
   }
   // Where the edges are, spread about: high where many of them face each other.
-  halfRe.fill(0);
-  halfIm.fill(0);
-  for (let y = 0; y < SH; y += 2) for (let x = 0; x < SW; x += 2) {
-    const e = edge[y * SW + x];
-    halfRe[(y >> 1) * HW + (x >> 1)] = 1 / (1 + e * e * 0.4);
-  }
-  fft2(halfRe, halfIm, HW, HH);
-  for (let i = 0; i < HALF; i += 1) {
-    const keep = Math.exp(-quarterK2[quarter[i]] * 9);
-    halfRe[i] *= keep;
-    halfIm[i] *= keep;
-  }
-  fft2(halfRe, halfIm, HW, HH, true);
-  doubled(halfRe, 1, c.faces);
+  spreadEdges(edge, c.faces);
 }
+/** (On a grid of a quarter the squares each way: what it says is five times as smooth as that.) */
+const [QX, QY] = [HW / 2, HH / 2];
+const quarters = new Float64Array(QX * QY);
+const acrossed = new Float64Array(HW * QY);
+/** A soft round of light of 4.2 squares, a quarter's share of itself and of the three on either side. */
+const SPREADS = (() => {
+  const all = [0, 1, 2, 3].map((k) => Math.exp((-k * k) / (2 * (17 / 16))));
+  const sum = all[0] + 2 * (all[1] + all[2] + all[3]);
+  return all.map((v) => v / sum);
+})();
+function spreadEdges(edge: Float32Array, faces: Float32Array): void {
+  for (let y = 0, n = 0; y < SH; y += 4) for (let x = 0; x < SW; x += 4, n += 1) {
+    const i = y * SW + x;
+    const a = edge[i];
+    const b = edge[i + 2];
+    const c = edge[i + 2 * SW];
+    const d = edge[i + 2 * SW + 2];
+    quarters[n] = (1 / (1 + a * a * 0.4) + 1 / (1 + b * b * 0.4) + 1 / (1 + c * c * 0.4) + 1 / (1 + d * d * 0.4)) / 4;
+  }
+  const [s0, s1, s2, s3] = SPREADS;
+  // Along and doubled at once (each quarter stands a square past its corner: a fourth of the way between two), then the same down.
+  for (let y = 0; y < QY; y += 1) {
+    const r = y * QX;
+    const m = QX - 1;
+    for (let x = 0; x < QX; x += 1) line[x] = quarters[r + x] * s0 + (quarters[r + ((x - 1) & m)] + quarters[r + ((x + 1) & m)]) * s1 + (quarters[r + ((x - 2) & m)] + quarters[r + ((x + 2) & m)]) * s2 + (quarters[r + ((x - 3) & m)] + quarters[r + ((x + 3) & m)]) * s3;
+    for (let x = 0; x < QX; x += 1) {
+      const [a, b, c] = [line[(x - 1) & m], line[x], line[(x + 1) & m]];
+      acrossed[y * HW + 2 * x] = a * FOURTH[1] + b * FOURTH[0] + c * FOURTH[2] + line[(x - 2) & m] * FOURTH[3];
+      acrossed[y * HW + 2 * x + 1] = a * FOURTH[2] + b * FOURTH[0] + c * FOURTH[1] + line[(x + 2) & m] * FOURTH[3];
+    }
+  }
+  const row = (y: number): number => (y & (QY - 1)) * HW;
+  for (let y = 0; y < QY; y += 1) for (let x = 0; x < HW; x += 1) line2[y * HW + x] = acrossed[row(y) + x] * s0 + (acrossed[row(y - 1) + x] + acrossed[row(y + 1) + x]) * s1 + (acrossed[row(y - 2) + x] + acrossed[row(y + 2) + x]) * s2 + (acrossed[row(y - 3) + x] + acrossed[row(y + 3) + x]) * s3;
+  for (let y = 0; y < QY; y += 1) for (let x = 0; x < HW; x += 1) {
+    const [a, b, c] = [line2[row(y - 1) + x], line2[row(y) + x], line2[row(y + 1) + x]];
+    halfRe[2 * y * HW + x] = a * FOURTH[1] + b * FOURTH[0] + c * FOURTH[2] + line2[row(y - 2) + x] * FOURTH[3];
+    halfRe[(2 * y + 1) * HW + x] = a * FOURTH[2] + b * FOURTH[0] + c * FOURTH[1] + line2[row(y + 2) + x] * FOURTH[3];
+  }
+  doubled(halfRe, 1, faces);
+}
+const line = new Float64Array(QX);
+const line2 = new Float64Array(HW * QY);
+/** A curve through four, a fourth of the way from the second to the third: the second's share, the third's, the first's, the last's. */
+const FOURTH = [0.8671875, 0.2265625, -0.0703125, -0.0234375];
 
 const FOGS = 20;
 const LIPS = 10;
@@ -244,7 +275,7 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
       const dots = BAYER[by | (x & 3)];
       const e = edges[x];
       const i = y * w + x;
-      const tone = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS;
+      const tone = toneOf(thicks[x], dots);
       if (e < -7.6) {
         // (Whole fog, far from any edge: its own ink.)
         pixels[i] = fogs[tone];
@@ -267,6 +298,11 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
   }
 }
 
+/** Where the inks of so thick a fog begin. */
+function toneOf(thick: number, dots: number): number {
+  const n = (thick * (FOGS - 1) + dots) | 0;
+  return (n < 0 ? 0 : n > FOGS - 1 ? FOGS - 1 : n) * LIPS;
+}
 /** How much of the fog has gone at a cell `e` past the edge. Where it is `thin` it goes out softly, over a wide edge. */
 function partOf(e: number, thin: number, dots: number): number {
   const clear = e / (1.5 + 5 * thin) + 0.5;
@@ -298,6 +334,7 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
   // (All of it closer together: `seenBy`.)
   const seenBy: FlatView = { ...view, s: view.s * near };
   const [wide, tall] = [Math.round(view.s), Math.round(view.s / 2)];
+  const [endX, endY, apart, goesX] = [Math.min(w, wide), Math.min(h, tall), 1 / near, w / 2 + (0.5 - w / 2) / near];
   look(0);
   aim(seenBy, w, h);
   const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
@@ -307,9 +344,10 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
       aimRow(seenBy, y);
       rowOf(c.edge, edges);
       rowOf(tones, thicks);
-      rowOf(c.rings, rings);
-      rowOf(c.faces, faces);
       rowOf(c.thick, bulk);
+      // (These two change so slowly along a row that two cells share one.)
+      rowOf(c.rings, rings, 2);
+      rowOf(c.faces, faces, 2);
       if (sinks) slopesOf(c.thick, slopes, falls);
     }
     const by = (y & 3) << 2;
@@ -318,31 +356,31 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
       const dots = BAYER[by | (x & 3)];
       const e = edges[x];
       const i = y * w + x;
-      const tone = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS;
       if (e < -7.6) {
-        pixels[i] = fogs[tone];
+        pixels[i] = fogs[toneOf(thicks[x], dots)];
         continue;
       }
       const thin = 1 - bulk[x];
       const part = partOf(e, thin, dots);
-      const fog = part < 1 ? tone + lipOf(e, thin, faces[x], dots) : 0;
+      const fog = part < 1 ? fogs[toneOf(thicks[x], dots) + lipOf(e, thin, faces[x & ~1], dots)] : 0;
       if (part <= 0) {
-        pixels[i] = fogs[fog];
+        pixels[i] = fog;
         continue;
       }
       // Clear: the warm light on its way through it, longest in the great holes, the last of the skin, and the web coming out of the dark.
       const skins = (0.45 * thin + 0.12) / (1 + e * e * 0.12);
-      const glow = Math.max(skins * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + ringed * Math.max(0, rings[x]);
+      const glow = Math.max(skins * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + ringed * Math.max(0, rings[x & ~1]);
       const g = Math.min(GLOWS - 1, (glow * goes + dots * 0.999) | 0);
       let ink = 0;
       if (web > 0) {
         let from = i;
         if (moved) {
-          let ix = Math.floor(w / 2 + (x + 0.5 - w / 2) / near + (sinks ? slopes[x] * off : 0));
-          let iy = Math.floor(goesY + (sinks ? falls[x] * off : 0));
+          // (Far enough off nought that a whole number is only cut short.)
+          let ix = ((goesX + x * apart + (sinks ? slopes[x] * off : 0) + 65536) | 0) - 65536;
+          let iy = ((goesY + (sinks ? falls[x] * off : 0) + 65536) | 0) - 65536;
           // (Past the edge of the map it goes round. Past the edge of a nearer view what there is was never drawn: as much of what is just inside it stands in, so that no empty frame closes in on the picture.)
-          if (ix < 0 || ix >= Math.min(w, wide)) ix = wide <= w ? ((ix % wide) + wide) % wide : ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
-          if (iy < 0 || iy >= Math.min(h, tall)) iy = tall <= h ? ((iy % tall) + tall) % tall : iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
+          if (ix < 0 || ix >= endX) ix = wide <= w ? ((ix % wide) + wide) % wide : ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
+          if (iy < 0 || iy >= endY) iy = tall <= h ? ((iy % tall) + tall) % tall : iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
           from = ix < 0 || iy < 0 || ix >= w || iy >= h ? -1 : iy * w + ix;
         }
         if (from >= 0) ink = below[from];
@@ -351,7 +389,7 @@ function drawOutside(pixels: Int32Array, w: number, h: number, view: FlatView, c
         const seen = web * clamp01(e / 3);
         ink = g > 0 ? blend(glows[g], ink, (seen * 128 + 0.5) | 0) : blend(empty, ink, (seen * 256 + 0.5) | 0);
       } else if (g > 0) ink = glows[g];
-      pixels[i] = part < 1 ? blend(fogs[fog], ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;
+      pixels[i] = part < 1 ? blend(fog, ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;
     }
   }
   flights(pixels, w, h, seenBy, c, all);

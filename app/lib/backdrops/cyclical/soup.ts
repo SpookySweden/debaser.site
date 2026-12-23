@@ -365,7 +365,9 @@ const rows = Array.from({ length: 8 }, () => new Float32Array(0));
 const SINES = Float32Array.from({ length: 1280 }, (_, k) => Math.sin((TAU * k) / 1024));
 /** An arrow's way as a turn, 0 to 1 (to a five-hundredth: a fraction of one step of the spectrum). */
 function wayOf(x: number, y: number): number {
-  const [ax, ay] = [x < 0 ? -x : x, y < 0 ? -y : y];
+  // (No list for the pair of them: two hundred thousand lists a picture were half of what this file cost.)
+  const ax = x < 0 ? -x : x;
+  const ay = y < 0 ? -y : y;
   const r = ax > ay ? ay / (ax + 1e-9) : ax / (ay + 1e-9);
   const a = r * (0.1591549 - 0.0455 * r * (r - 1) - 0.0341549 * r);
   const q = ax > ay ? a : 0.25 - a;
@@ -565,7 +567,8 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   const asked: [Float32Array, Float32Array, number][] = [];
   if (bubbling > 0) asked.push([web, tones, SHARP]);
   if (fading > 0) asked.push([soup.beads, bead1, SHARP]);
-  if (loosening) asked.push([comes, reached, SHARP], [field, lights, f < SOUP.fizz[1] ? SHARP : SOFT], [soup.spread, pales, SOFT]);
+  if (loosening && bubbled > -near) asked.push([comes, reached, SHARP]);
+  if (loosening) asked.push([field, lights, f < SOUP.fizz[1] ? SHARP : SOFT], [soup.spread, pales, SOFT]);
   if (joined) asked.push([gold, golds, SHARP]);
   if (hued) asked.push([soup.arrowX, wx, SOFT], [soup.arrowY, wy, SOFT]);
   const inside = 'eye' in view;
@@ -602,46 +605,62 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       if (fading > 0) for (let x = 0; x < w; x += 1) tones[x] += (bead1[x] * 0.8 - 0.47) * fading;
       if (hued) for (let x = 0; x < w; x += 2) wx[x] = wx[x + 1] = wayOf(wx[x], wy[x]);
     }
-    const row = y * w;
-    const by = (y & 3) << 2;
-    if (bound) {
-      // (All of it bound, as most of the time: nothing to ask of each cell but how thick it is.)
-      for (let x = 0; x < w; x += 1) {
-        const dots = BAYER[by | (x & 3)];
-        const tone = tones[x];
-        const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
-        if (coloured) cells[row + x] = opal[((wx[x] * OPALS + dots) | 0) * TONES + n];
-        else cells[row + x] = pearl[n * GOLDS];
-      }
+    if (bound) boundRow(cells, w, y, coloured);
+    else if (bubbled <= -near) looseRow(cells, w, y, lighter, opens < 1 ? part : 256, empty);
+    else mixedRow(cells, w, y, loosening ? bubbled : NaN, near, joined, coloured, lighter);
+  }
+}
+
+/* (Each kind of row by itself: a loop of its own is made quick by itself.) */
+/** A row all bound, as most of the time: nothing to ask of each cell but how thick it is. */
+function boundRow(cells: Int32Array, w: number, y: number, coloured: boolean): void {
+  const [tones, , , , , wx] = rows;
+  const by = (y & 3) << 2;
+  for (let x = 0, at = y * w; x < w; x += 1, at += 1) {
+    const dots = BAYER[by | (x & 3)];
+    const tone = tones[x];
+    const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
+    cells[at] = coloured ? opal[((wx[x] * OPALS + dots) | 0) * TONES + n] : pearl[n * GOLDS];
+  }
+}
+/** Which ink of the spectrum a cell has while its light is loose: the light's own hue where it has spread to. (Smooth from knot to knot, a field can go a hair past what it was made of.) */
+function looseAt(hue: number, light: number, pale: number, dots: number): number {
+  const l = (light * (LIGHTS - 1) + dots) | 0;
+  const q = (pale * (PALES - 1) + dots * 0.999) | 0;
+  return (((hue * HUES + dots) | 0) * LIGHTS + (l < 0 ? 0 : l > LIGHTS - 1 ? LIGHTS - 1 : l)) * PALES + (q < 0 ? 0 : q > PALES - 1 ? PALES - 1 : q);
+}
+/** A row with no bubble in it yet; `part` of the way (to 256) from what is drawn there. */
+function looseRow(cells: Int32Array, w: number, y: number, lighter: number, part: number, empty: number): void {
+  const [, , lights, pales, , wx] = rows;
+  const by = (y & 3) << 2;
+  for (let x = 0, at = y * w; x < w; x += 1, at += 1) {
+    const ink = spectrum[looseAt(wx[x], lights[x] + lighter, pales[x], BAYER[by | (x & 3)])];
+    const was = cells[at];
+    cells[at] = part === 256 ? ink : blend(was === 0 ? empty : was, ink, part);
+  }
+}
+/** A row with both: `bubbled`, how far the bubbles have come (no number: all of it bound). */
+function mixedRow(cells: Int32Array, w: number, y: number, bubbled: number, near: number, joined: boolean, coloured: boolean, lighter: number): void {
+  const [tones, reached, lights, pales, golds, wx] = rows;
+  const by = (y & 3) << 2;
+  const loosening = bubbled === bubbled;
+  for (let x = 0, at = y * w; x < w; x += 1, at += 1) {
+    const dots = BAYER[by | (x & 3)];
+    const since = loosening ? bubbled - reached[x] : 1;
+    if (since < near && since / near + 0.5 <= dots) {
+      cells[at] = spectrum[looseAt(wx[x], lights[x] + lighter, pales[x], dots)];
       continue;
     }
-    for (let x = 0; x < w; x += 1) {
-      const dots = BAYER[by | (x & 3)];
-      let since = 1;
-      if (loosening) since = bubbled - reached[x];
-      if (since >= near || since / near + 0.5 > dots) {
-        // Bound: the soup's own light. A bubble's rim is its palest, its middle a bead.
-        let tone = tones[x];
-        if (loosening && since < 0.24) {
-          if (since < 0.16) tone = 0.1 + (tone - 0.1) * clamp01(since * 5 + 0.2);
-          const off = (since - 0.03) / 0.085;
-          const rim = 1 / (1 + off * off);
-          tone += 0.55 * rim * rim;
-        }
-        const n = tone <= 0 ? 0 : Math.min(TONES - 1, (tone * (TONES - 1) + dots) | 0);
-        const g = joined ? Math.max(0, Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0)) : 0;
-        if (coloured && g === 0) cells[row + x] = opal[((wx[x] * OPALS + dots) | 0) * TONES + n];
-        else cells[row + x] = pearl[n * GOLDS + g];
-      } else {
-        // Loose: the light's own hue where it has spread to.
-        const p = (wx[x] * HUES + dots) | 0;
-        const l = Math.max(0, Math.min(LIGHTS - 1, ((lights[x] + lighter) * (LIGHTS - 1) + dots) | 0));
-        // (Smooth from knot to knot, it can go a hair past what it was made of.)
-        const pale = pales[x];
-        const q = pale <= 0 ? 0 : Math.min(PALES - 1, (pale * (PALES - 1) + dots * 0.999) | 0);
-        const ink = spectrum[(p * LIGHTS + l) * PALES + q];
-        cells[row + x] = opens < 1 ? blend(cells[row + x] || empty, ink, part) : ink;
-      }
+    // Bound: the soup's own light. A bubble's rim is its palest, its middle a bead.
+    let tone = tones[x];
+    if (since < 0.24) {
+      if (since < 0.16) tone = 0.1 + (tone - 0.1) * clamp01(since * 5 + 0.2);
+      const off = (since - 0.03) / 0.085;
+      const rim = 1 / (1 + off * off);
+      tone += 0.55 * rim * rim;
     }
+    const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
+    const gold = joined ? Math.max(0, Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0)) : 0;
+    cells[at] = coloured && gold === 0 ? opal[((wx[x] * OPALS + dots) | 0) * TONES + n] : pearl[n * GOLDS + gold];
   }
 }
