@@ -45,3 +45,10 @@ The bench has faults you must not copy: dashes near its horizon, ticks along its
 
 # 03:55Z, LUKE on mounds: "the planets and their terrain needs to be pretty intricate, so trees like that dont suit, i want a way of terrain gen that accounts for natural structures and biology and ecosytems"
 No round heaps, no clumps that look like bushes. A separate piece works out what lies on the land and why. Yours is the paper: clean sheets, walls, shadows. Leave one clear place in the code where another map (what covers the ground here, and how much) can give a sheet its tone and an edge, and say in REPORT.md where it is.
+
+# 05:17Z, what the bench has learned since, in case it saves you a round
+- Sheets are thinned by what the screen can hold: edges at least three cells apart, a wall at least two cells tall. The slope that decides this is read BROAD, over a wide piece of ground: read cell by cell, neighbours decide differently and edges break into crumbs.
+- Slanting faces only where the land is high AND steep (the great peaks). On every steep slope they turn hills into slabs and the paper is gone.
+- Water is not read broad, or a stream becomes an estuary.
+- Light at dusk changes evenly, not in steps: steps laid straight bands over the land.
+- Shadow colour by the hour: at noon the sheet's own tone, darker; late, bluer; just before sunset violet, and what the sun still reaches turns warm.

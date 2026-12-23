@@ -286,12 +286,15 @@ const bothDocked = async (page) => waitFor(async () => { const x = await foot(pa
     check((await page.locator('[data-bar-key-hint]').count()) === 0, 'a mouse click on the bar\'s name shows NO help line', String(await page.locator('[data-bar-key-hint]').count()));
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     await sleep(200);
-    // The keyboard: from the FLOAT key one step back, to the name.
+    // The keyboard: from the FLOAT key one step back, to the name (LEFT: a bar is one Tab stop, the arrows walk it).
     await page.focus('[data-bar-slot="personal"] [data-bar-float-key]');
+    // Away and back by TAB: the arrows walk only where TAB brought the keyboard.
     await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowLeft');
     await sleep(500);
     const on = await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') ?? null);
-    check(on === 'personal', 'Shift+Tab from the FLOAT key puts the keyboard on PERSONAL\'s name', String(on));
+    check(on === 'personal', 'LEFT from the FLOAT key puts the keyboard on PERSONAL\'s name', String(on));
     const state = await hintState(page);
     check(state.hint !== null, 'the keyboard on the name shows the help line', JSON.stringify(state));
     check(state.hint !== null && state.covered.length === 0, 'nothing stands over any part of the help line (readout, windows, the dock)', JSON.stringify(state));

@@ -70,7 +70,7 @@ const PLANTS = [
   { n: 12, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor the terrain is near', from: '1 / 60, groundNear, groundMs);', to: '1 / 60);' },
   { n: 15, red: 'SHARE', file: 'skydial.ts', what: 'the ground steps down however little of the picture it is', from: 'const groundIsIt = groundMs < 0 || g.groundTook >= GROUND_GOVERN.share * g.took;', to: 'const groundIsIt = true;' },
   { n: 16, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor how long the ground alone took', from: '1 / 60, groundNear, groundMs);', to: '1 / 60, groundNear);' },
-  { n: 14, red: 'INKS', file: 'globe.ts', what: 'a stepped ground takes the hue rule\'s hued inks (snow goes lime, shore green)', from: 'plainInk = nearBand && step >= 1 && crisp === 0;', to: 'plainInk = false;' },
+  { n: 14, red: 'INKS', file: 'globe.ts', what: 'a stepped ground takes the hue rule\'s hued inks (snow goes lime, shore green)', from: 'plainInk = !read && nearBand && step >= 1 && crisp === 0;', to: 'plainInk = false;' },
   { n: 13, red: 'GOVERN', file: 'skydial.ts', what: 'the ground never climbs back', from: 'if (g.groundQuickFor >= GOVERN.backAfter && g.ground > 0) {', to: 'if (false) {' },
 ];
 const PLANT = Number(process.env.R8STEP_PLANT ?? 0);
@@ -124,6 +124,9 @@ if (Object.keys(overrides).length > 0) process.env.SRC_OVERRIDES = JSON.stringif
 
 const D = require('./terrain-bake2/drive.cjs');
 const { T, W, H, palette } = D;
+// (Round eight's ground as it was before TERRAIN READABLE: INKS holds it to its own colours, block by block. The stepped ground of the look since is
+// held by check-terrain-readable's KEEPS.)
+D.FIN.READ.on = false;
 const MEASURE = process.env.R8STEP_MEASURE === '1' || process.argv.includes('--measure');
 let failed = 0;
 const claim = (name, ok, text) => {

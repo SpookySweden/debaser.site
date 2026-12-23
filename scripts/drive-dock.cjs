@@ -357,7 +357,11 @@ async function shortScreen(browser) {
       check(!(await measure(page)).mediaShows, 'pointer gone, it tucks away again');
       // The keyboard reaches it too.
       await page.evaluate(() => document.querySelector('[data-dock-key="os"]').focus({ focusVisible: true }));
+      // The dock is one Tab stop (2026-12-23): the next key is an arrow away.
+      // Away and back by TAB: the arrows walk only where TAB brought the keyboard.
+      await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowRight');
       await sleep(600);
       const keyed = await measure(page);
       const focus = await page.evaluate(() => document.activeElement?.getAttribute('data-dock-key') ?? null);
