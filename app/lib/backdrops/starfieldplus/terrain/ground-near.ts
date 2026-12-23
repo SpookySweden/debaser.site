@@ -127,6 +127,9 @@ function landed(q: Float64Array, fp: number): number {
   const wet = stream + (lake - stream) * smooth(0.3, 0.42, lake);
   AT.wet = wet;
   if (wet > 0.35) h = Math.min(h, heightOn(face, a, b, Math.max(fp, 6e-5)));
+  // (How near water is, in one smooth reading: asked in jumps, walls and woods came and went along every shore as posts.)
+  readOn(face, a, b, 7e-4);
+  const shore = Math.max(R.wet, wet);
   AT.h = h;
   if (h <= 0) {
     AT.falls = 0;
@@ -140,12 +143,12 @@ function landed(q: Float64Array, fp: number): number {
   // A step stands where the land truly falls; and only near: farther off it sinks into the slope's own shade (PAPER FITS: whole to 0.0001 a cell, gone by 0.0004).
   const near = 1 - smooth(1e-4, 4e-4, fp);
   // (Not at the water's edge: there the land lies as it is, or a step could stand lower than the lake beside it.)
-  const falls = near * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.02, 0.3, Math.max(lake, wet)));
+  const falls = near * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.4, shore));
   const crag = near * smooth(0.48, 0.76, h) * smooth(3.5, 8, slope);
   AT.falls = falls;
   AT.crag = crag;
   const whole = h;
-  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, broken(face, a, b, 0.75 - 0.4 * crag)) - h) * hard * near * smooth(0.1, 0.5, Math.max(falls, crag)) * (1 - smooth(0, 0.12, Math.max(lake, wet)));
+  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, broken(face, a, b, 0.75 - 0.4 * crag)) - h) * hard * near * smooth(0.1, 0.5, Math.max(falls, crag)) * (1 - smooth(0.02, 0.2, shore));
   // Water is level: its own height, whatever the land about it does.
   if (wet > 0.42) {
     AT.falls = 0;
@@ -190,7 +193,7 @@ function landed(q: Float64Array, fp: number): number {
     const hollow = Math.max(-0.12, Math.min(0.16, (heightOn(face, a, b, 0.006) - whole) * 1.6));
     const byFoot = falls > 0.3 ? 0.14 * (1 - smooth(4e-4, 1.8e-3, AT.foot)) - 0.3 * (1 - smooth(5e-4, 1.3e-3, AT.rim)) : 0;
     const want = kind === BIOME.JUNGLE ? 0.44 : kind === BIOME.FOREST || kind === BIOME.BOREAL ? 0.53 : 0.63;
-    const lot = noise2(B, 210, 71.3) + hollow + byFoot + 0.1 * smooth(0, 0.05, lake) - 0.05 * Math.max(0, slope - 3);
+    const lot = noise2(B, 210, 71.3) + hollow + byFoot + 0.12 * smooth(0, 0.2, shore) * (1 - smooth(0.25, 0.4, shore)) - 0.05 * Math.max(0, slope - 3);
     const stands = smooth(want, want + 0.012, lot) * (1 - smooth(5, 7, slope));
     if (stands > 0) {
       AT.wood = stands;
@@ -296,7 +299,7 @@ export const NEAR_GROUND: Look = {
     // Woods: a flat top, and a dark edge where the patch stands over the meadow.
     if (at.wood > 0.5 || (at.wood > 0 && steepHere > 0.3)) {
       const leaf = b === BIOME.BOREAL ? INK.needle : INK.wood;
-      return done(lit(steepHere > 0.3 ? shade(leaf, 0.7) : mix(leaf, INK.grass, 0.14), steepHere > 0.3 ? Math.min(0, wallFace) : face));
+      return done(lit(steepHere > 0.3 ? shade(leaf, 0.7) : mix(leaf, INK.grass, 0.14), steepHere > 0.3 ? 0 : face));
     }
     // Open ground. In wooded country the open is grass; bare where it is worn or too steep to hold soil.
     let base = GREEN.has(b) && b !== BIOME.TUNDRA && b !== BIOME.SAVANNA ? mix(INK.grass, b === BIOME.BOREAL ? INK.moss : INK.grass, 0.4) : lies(b);

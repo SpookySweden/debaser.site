@@ -678,14 +678,14 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       const real = look.trueSun === true;
       const climb = real ? c.mu / flat / tall : (Math.max(0.12, (c.mu / flat) * rake) / tall) / long;
       if (c.mu > (real ? 0.004 : 0.02)) {
-        let far = c.fp * (real ? 2.6 : 1.6);
+        let far = c.fp * (real ? (c.water ? 7 : 2.6) : 1.6);
         for (let n = 0; n < (real ? 54 : 15); n += 1) {
           Q2[0] = q[0] + s1 * far;
           Q2[1] = q[1] + s2 * far;
           Q2[2] = q[2] + s3 * far;
           const want = (real ? c.met : c.top) + far * climb + c.fp * 0.35 / tall;
           if (want > MOST) break;
-          if (shape(Q2, Math.max(c.fp, far * (real ? 0.06 : 0.07))) > want) {
+          if (shape(Q2, Math.max(real && c.water ? c.fp * 4 : c.fp, far * (real ? 0.06 : 0.07))) > want) {
             c.dark = 1;
             break;
           }
