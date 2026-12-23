@@ -682,7 +682,11 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
     const near = Math.exp(Math.log(ride.start.near) + (Math.log(goal * lens) - Math.log(ride.start.near)) * u);
     z = Math.min(goal, near);
     ride.lens = near / z;
-  } else ride.lens = env.still === true ? lens : ride.lens * Math.pow(lens / ride.lens, RIDE.follow);
+  } else {
+    // (A flight that ended short of `goal` goes on from as near as it was, the lens making up the rest: never a jump.)
+    const now = (ride.lens * root.cam.z) / goal;
+    ride.lens = env.still === true ? lens : now * Math.pow(lens / now, RIDE.follow);
+  }
   // (On the way, the host's rail goes evenly from the cell it was on to the middle.)
   const at = { x: ride.start.at.x + (env.w / 2 - ride.start.at.x) * u, y: ride.start.at.y + (env.h / 2 - ride.start.at.y) * u };
   const s = baseOf(env.w, env.h) * z * spreadOf(state);

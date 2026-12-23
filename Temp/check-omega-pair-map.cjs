@@ -34,6 +34,7 @@ const PLANTS = {
   crowd: [MAP, '  most: 2,\n  least', '  most: 5,\n  least', '8'],
   deaf: [MAP, '  ride.on = meet;\n', '  ride.on = null;\n', '8'],
   far: [MAP, '  share: 0.5,\n', '  share: 0.12,\n', '8'],
+  short: [MAP, 'const now = (ride.lens * root.cam.z) / goal;', 'const now = ride.lens;', '8'],
   jolt: [MAP, '  steps: 170,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
@@ -396,6 +397,23 @@ function claims(which) {
         had = near;
       }
       assert.ok(quick < 0.06 && back < 1e-3, `8 the ride goes there in one slow movement (${quick.toFixed(3)} a step, back ${back.toFixed(3)})`);
+      // The same with the wheel rolled out meanwhile: it ends farther off than the camera's own part goes, and still without a jump.
+      M.rideEnd(me.c.root);
+      me.go(200, false);
+      me.look(meet.host, 1, 300, 90);
+      M.rideArm(me.c, meet);
+      M.rideTake(me.c, true, me.env);
+      for (let k = 0; k < 9; k += 1) me.act('wheel-out');
+      let out2 = null;
+      let leapt = 0;
+      for (let k = 0; k < 260; k += 1) { me.go(1, false); const near = Math.log(me.c.root.cam.z * M.lensOf(me.c)); if (out2 !== null) leapt = Math.max(leapt, Math.abs(near - out2)); out2 = near; }
+      assert.ok(leapt < 0.06, `8 nor does it jump at the end of a flight that stays far off (${leapt.toFixed(3)} a step)`);
+      for (let k = 0; k < 20; k += 1) me.act('wheel-in');
+      M.rideEnd(me.c.root);
+      me.go(200, false);
+      M.rideArm(me.c, meet);
+      M.rideTake(me.c, true, me.env);
+      me.go(200, false);
       const tall = (f) => {
         me.at(when(meet, f));
         me.go(160, false);

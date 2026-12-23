@@ -2089,6 +2089,8 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
 const WEIGHS = { from: 0.05, full: 0.08 };
 /** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
 function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
+  // (A ride's lens draws the holes as much bigger as the rest: it is no spread of theirs.)
+  if (lensOf(state) !== 1) low = { ...low, k: low.k / lensOf(state) };
   const { s, ox, oy, ws, hs, free } = low;
   pixels.fill(0);
   Object.assign(state, { countKey: '', countW: w, countH: h });
@@ -2119,7 +2121,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     }
     for (let k = 0; k < cycle.holes.length; k += 1) {
       if (!(rails.holeMass[k] > 0)) continue;
-      const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
+      const r = holeDisc(cycle, rails, k, s / low.k, h);
       if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
       for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
     }
@@ -2127,7 +2129,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     if (main) for (const poke of state.root.pokes) {
       const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
       if (!(mass > 0)) continue;
-      const r = discOf(mass, s / (low.k / lensOf(state)), h);
+      const r = discOf(mass, s / low.k, h);
       for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
     }
   });
