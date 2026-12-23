@@ -1,4 +1,4 @@
-# One slow zoom: from the whole galaxy into a cloud and out again, on GitHub's Linux computer: bash Temp/NEBULA-LOOK/zoom.sh <name> <cell: 4 or 5> [options of nebula-body/film.cjs, as nth=1 which=2 every=14]
+# One slow zoom: from the whole galaxy into a cloud and out again, on GitHub's Linux computer: bash Temp/NEBULA-LOOK/zoom.sh <name> <cell: 4 or 5> [options of nebula-body/film.cjs, as which=3 cloud=3146704999 every=14]
 set -e
 N=$1; C=$2; shift 2; O=Temp/shots/nebula-zoom; mkdir -p $O
 (sudo apt-get install -y -q ffmpeg > /dev/null 2>&1) &

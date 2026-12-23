@@ -68,6 +68,11 @@ export const LOOK = {
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 600,
 };
+/**
+ * A BLAST SWEEPS UP what it runs through: its sheet is the thicker the farther it has come (`grows`, by the power of e, from the age `from`), till it has spent itself (`tired`) and goes out (`out`: nothing is left).
+ */
+const SWEPT = { from: 0.29, grows: 5.6, tired: 0.58, out: 0.95 };
+const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math.min(SWEPT.tired, age) - SWEPT.from)) * (1 - smooth(SWEPT.tired, SWEPT.out, age));
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -221,6 +226,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const reach = 1 + Math.floor(LOOK.fingers * 0.5 * wide);
   const strides = (CUBE * 2) / n / short;
   const blast = kind === 'remnant';
+  const swept = blast ? LOOK.sheet * sweptAt(age) : 0;
   const ember = kind === 'planetary';
   for (const s of out.slab) s.rich = ember ? 1 : 0;
   let before = -1;
@@ -292,7 +298,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         // The sheet is thin: what it adds goes by how slowly the line crosses it.
         const at = (f + before) / 2 - age;
         const wide = 0.017;
-        const thin = Math.min(3.4, wide / (Math.abs(f - before) + 0.004)) ** 2.3 * LOOK.sheet * smooth(0.05, 0.8, g) * Math.exp(LOOK.strands * fine);
+        const thin = Math.min(3.4, wide / (Math.abs(f - before) + 0.004)) ** 2.3 * swept * smooth(0.05, 0.8, g) * Math.exp(LOOK.strands * fine);
         glows(thin * Math.exp(-((at / wide) ** 2)), 1);
         glows(thin * (1.2 * Math.exp(-(((at + 0.045) / (wide * 1.4)) ** 2)) + (at < -0.05 ? 0.22 * Math.exp((at + 0.05) * 14) : 0)), 0.38);
         if (at < -0.03) sHot = Math.max(sHot, 8 * Math.exp(-age * 6));

@@ -2,7 +2,7 @@
 const path = require('node:path'), { loader } = require('../NEBULAE/loader.cjs'), { dyes } = require('../NEBULAE/png.cjs');
 const L = loader(path.join(__dirname, '..', '..')), V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/kept.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts'), H = L.of('cyclical/nebula-hookup.ts');
 const D = dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))])), inks = { eye: Y.eyeOf('natural', palette), ground: 0, expose: 1 }, seen = K.newSight();
-for (const [kind, waist, steps, lasts] of [['planetary', 0, [6, 12, 20, 30, 36, 42, 54], 60], ['planetary', 1, [6, 12, 20, 30, 36, 42, 54], 60], ['planetary', 9, [12, 30, 42], 60], ['remnant', 0, [6, 9, 12, 16, 20, 30, 38], 42]]) for (const seed of [5, 7]) {
+for (const [kind, waist, steps, lasts] of [['planetary', 0, [6, 12, 20, 30, 36, 42, 54], 60], ['planetary', 1, [6, 12, 20, 30, 36, 42, 54], 60], ['planetary', 9, [12, 30, 42], 60], ['remnant', 0, [6, 9, 12, 16, 20, 25, 30, 36, 41], 42]]) for (const seed of [5, 7]) {
   const lamps = kind === 'planetary' ? [{ x: 0, y: 0, z: 0, heat: 1, power: 1 }] : [], v = V.finish(M.makeNebula({ kind, seed, waist, axis: [0.3, 1, 0.2].map((q) => q / Math.hypot(0.3, 1, 0.2)), lamps, side: 96 })), row = [];
   for (const step of steps) {
     const age = H.frontAt(step / lasts); V.finish(V.lightVolume(v, age)); const rings = [];
