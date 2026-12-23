@@ -120,6 +120,9 @@ async function openRoom(page) {
   await page.waitForSelector('[data-dock-window="stream"] video[data-watch-video]', { timeout: 60000 });
   await page.waitForSelector('[data-bars-foot][data-bars="both"]', { timeout: 60000 });
   await sleep(1500);
+  // The room's video is five seconds long: looped, so the room bar keeps its sound and time line for as long as this looks at them.
+  await page.evaluate(() => document.querySelector('[data-bars-foot] [data-room-loop="off"]')?.click());
+  await sleep(500);
 }
 
 /** Where the keyboard is, in words. */
