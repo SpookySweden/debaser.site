@@ -3,14 +3,16 @@
 // One book for all ice: snow falls where it is cold and wet, the sun and the dry wind take it. What is over goes down the rivers' own ways. Where it runs there is ice; where it is
 // used up the tongue ends. A colder time long ago gives the ice that CARVED; today's climate gives the ice that still LIES. How thick it lies: ice bends under its own weight, so
 // thickness times the steepness of its surface is one number everywhere (Nye 1951). From that alone a sheet on a plain becomes a dome and a tongue in a valley a flat floor.
-const G = require('./grid.cjs'); const { smooth, clamp, blur } = G; const { flood } = require('./steady.cjs'); const { makeRound } = require('./round2.cjs');
+const G = require('./grid.cjs'); const { smooth, clamp, blur } = G; const { flood } = require('./steady.cjs'); const { makeRound } = require(process.env.OTHER ? './other-round.cjs' : './round2.cjs'); const terrain = () => (process.env.OTHER ? require('./other-round.cjs') : require('./round-world.cjs')).terrain();
 
 /** How much colder the time was that carved (degrees), and how much more snow. */
 const COLDER = 9;
 /** What a place adds to the ice in a year, or takes (over 0: snow stays): rain as snow by the cold, less what melts, less what the dry wind takes. */
-const budget = (heat, wet) => wet * smooth(3, -5, heat) - 0.13 * Math.max(0, heat + 1) - 0.16 * smooth(0.42, 0.12, wet);
+const budget = (heat, wet, sky) => sky.much * wet * smooth(3, -5, heat) - 0.13 * Math.max(0, heat + 1) - 0.16 * smooth(sky.dry * 1.6, sky.dry * 0.45, wet);
+/** The world's own sky: a frozen world has little snow but keeps it for ages, so it is counted by the world's own mean (`much`); and its driest third (`dry`) is swept bare by the wind. */
+const skyOf = (world, heat0) => { const wets = [], cold = []; for (let c = 0; c < world.h.length; c += 7) if (world.h[c] > 0) { wets.push(world.wet[c]); cold.push(heat0[c]); } wets.sort((a, b) => a - b); const mean = wets.reduce((s, v) => s + v, 0) / wets.length, warm = cold.reduce((s, v) => s + v, 0) / cold.length; const icy = smooth(-2, -12, warm); return { much: 1 + icy * (0.42 / Math.max(0.02, mean) - 1), dry: 0.27 * (1 - icy) + icy * wets[Math.floor(wets.length * 0.3)] }; };
 /** Of so much ice (radians squared of snow) how wide a floor (radians) and how deep under the river's old bed (heights). */
-const UNIT = 2.2e-4, LEAST = 1.2e-6; const wideOf = (q) => Math.min(0.016, 0.0088 * (q / UNIT) ** 0.42), deepOf = (q) => Math.min(0.42, 0.21 * (q / UNIT) ** 0.36);
+const UNIT = 2.2e-4, LEAST = 1.2e-6; const wideOf = (q) => Math.min(0.02, 0.0105 * (q / UNIT) ** 0.42), deepOf = (q) => Math.min(0.42, 0.21 * (q / UNIT) ** 0.36);
 /** Thickness times steepness (heights squared a radian). */
 const STIFF = 2.6;
 
@@ -18,7 +20,7 @@ function makeIce(T, w) {
   const R = makeRound(T, w); const { world, N, PAD, CORE, SPACING } = R; const LAPSE = T.LAPSE; const cells = world.h.length; const V = {};
   // The whole world's ice, on its own rivers.
   const heat0 = new Float32Array(cells); for (let c = 0; c < cells; c += 1) { T.climateAt(w, world.at[c * 3], world.at[c * 3 + 1], world.at[c * 3 + 2], 0); heat0[c] = T.CLIMATE[0]; }
-  const run = (colder) => { const q = new Float64Array(cells); for (let k = world.order.length - 1; k >= 0; k -= 1) { const c = world.order[k]; if (world.h[c] <= 0) continue; q[c] = Math.max(0, q[c] + budget(heat0[c] - colder - LAPSE * Math.max(0, world.h[c]), world.wet[c]) * world.size[c] * SPACING[0] * SPACING[0]); if (world.rec[c] >= 0) q[world.rec[c]] += q[c]; } return q; };
+  const sky = skyOf(world, heat0); const run = (colder) => { const q = new Float64Array(cells); for (let k = world.order.length - 1; k >= 0; k -= 1) { const c = world.order[k]; if (world.h[c] <= 0) continue; q[c] = Math.max(0, q[c] + budget(heat0[c] - colder - LAPSE * Math.max(0, world.h[c]), world.wet[c], sky) * world.size[c] * SPACING[0] * SPACING[0]); if (world.rec[c] >= 0) q[world.rec[c]] += q[c]; } return q; };
   V.old = run(COLDER); V.now = run(0);
   const kept = new Map();
   /** A piece with its ice: `h` the ground (carved, with its walls of rubble), `ice` how thick it lies, `lake` how deep water stands, `q` and `was` the ice that runs and that ran. */
@@ -31,12 +33,12 @@ function makeIce(T, w) {
     const order = Array.from({ length: n2 }, (_, i) => i).filter((i) => pre[i] > 0).sort((a, b) => pre[b] - pre[a] || p.area[a] - p.area[b]); const above = new Float64Array(n2); for (const i of order) if (p.rec[i] >= 0) above[p.rec[i]] += p.area[i];
     const comes = new Float64Array(n2), came = new Float64Array(n2);
     for (const i of order) { const over = p.area[i] - above[i]; if (over < 12 * cell) continue; const x = i % N, y = (i / N) | 0; const q = R.point(f, a0 + ((x - PAD) / CORE) * side, b0 + ((y - PAD) / CORE) * side); let a = 0, b = 0, top = 0; if (l === 1) { const c = R.cellAt(q); for (const k of [c, world.rec[c]]) if (k >= 0 && world.area[k] > top) { top = world.area[k]; a = V.now[k]; b = V.old[k]; } } else { const o = R.pieceOf(l - 1, q), io = iced(o); const [ox, oy] = R.inPiece(o, q); for (let v = -2; v <= 2; v += 1) for (let u = -2; u <= 2; u += 1) { const k = Math.round(oy + v) * N + Math.round(ox + u); if (o.area[k] > top && o.area[k] < p.area[i] * 1.6) { top = o.area[k]; a = io.q[k]; b = io.was[k]; } } } if (top > 0) { const share = Math.min(1.2, over / top); comes[i] = a * share; came[i] = b * share; } }
-    const q = comes.slice(), was = came.slice(); for (const i of order) { const t = heat[i] - LAPSE * pre[i]; q[i] = Math.max(0, q[i] + budget(t, wet[i]) * cell); was[i] = Math.max(0, was[i] + budget(t - COLDER, wet[i]) * cell); if (p.rec[i] >= 0) { q[p.rec[i]] += q[i]; was[p.rec[i]] += was[i]; } }
+    const q = comes.slice(), was = came.slice(); for (const i of order) { const t = heat[i] - LAPSE * pre[i]; q[i] = Math.max(0, q[i] + budget(t, wet[i], sky) * cell); was[i] = Math.max(0, was[i] + budget(t - COLDER, wet[i], sky) * cell); if (p.rec[i] >= 0) { q[p.rec[i]] += q[i]; was[p.rec[i]] += was[i]; } }
     // CARVED: the river's bed let down by the ice that ran, eased along its way; round it a floor nearly level and sides that steepen.
     const g = Float32Array.from(pre), bed = new Float32Array(n2).fill(9), eased = new Float32Array(n2); for (const i of order) if (was[i] > LEAST) bed[i] = Math.max(0.004, pre[i] - deepOf(was[i]));
     for (const i of order) if (bed[i] < 9) { let sum = 0, c = 0, a = i; for (let m = 0; m < 10 && a >= 0 && bed[a] < 9; m += 1) { sum += bed[a]; c += 1; a = p.rec[a]; } eased[i] = sum / c; }
     const splat = (i, r, go) => { const x = i % N, y = (i / N) | 0, k = Math.ceil(r / s); for (let b = Math.max(0, y - k); b <= Math.min(N - 1, y + k); b += 1) for (let a = Math.max(0, x - k); a <= Math.min(N - 1, x + k); a += 1) { const d = Math.hypot(a - x, b - y) * s; if (d <= r) go(b * N + a, d); } };
-    for (const i of order) if (bed[i] < 9) { const wd = wideOf(was[i]); if (wd < s * 0.7) continue; splat(i, wd * 2.4, (j, d) => { const at = eased[i] + (d < wd ? 0.03 * (d / wd) ** 2 : 0.03 + (d - wd) * 95); if (at < g[j] && pre[j] > 0) g[j] = Math.max(0.003, at); }); }
+    for (const i of order) if (bed[i] < 9) { const wd = wideOf(was[i]); if (wd < s * 0.7) continue; splat(i, wd * 2.6, (j, d) => { const at = eased[i] + (d < wd ? 0.03 * (d / wd) ** 2 : 0.03 + (d - wd) * 26 + (d - wd) ** 2 * 5200); if (at < g[j] && pre[j] > 0) g[j] = Math.max(0.003, at); }); }
     // Where a tongue ended: a wall of what it pushed.
     for (const i of order) { const j = p.rec[i]; if (j < 0 || was[i] < 40 * LEAST || was[j] > was[i] * 0.55 || !(was[j] < 12 * LEAST)) continue; const wd = wideOf(was[i] * 3); splat(j, wd * 1.2, (k, d) => { if (pre[k] > 0) g[k] = Math.max(g[k], Math.min(eased[i] + 0.05, eased[i] + 0.05 * (1 - (d / wd / 1.2) ** 2))); }); }
     const soft = blur(g, N, 1, 1); for (let i = 0; i < n2; i += 1) if (pre[i] > 0) g[i] = Math.max(0.002, soft[i]); else g[i] = pre[i];
@@ -54,11 +56,11 @@ function makeIce(T, w) {
 function worldsOf(T, kind, many, get = require('../terrain-bake2/loader.cjs').makeLoader()) { const path = require('node:path'); const { ROOT } = require('../terrain-bake2/loader.cjs'); const SF = path.join(ROOT, 'app/lib/backdrops/starfieldplus'); const out = []; for (const s of get(path.join(SF, 'bodies.ts')).makeBodies(get(path.join(SF, 'universe.ts')).makeUniverse())) for (const b of s.bodies) { if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0 || out.length >= many) continue; if (T.worldBasics(b, s.suns[0]).kind === kind) out.push(T.makeWorld(b, s.suns[0])); } return out; }
 /** Where to look: `lying` on an ice world, a place where tongues, bare rock and high ground lie together; else where old ice ran down from a range into mild country. */
 function spotOf(I, lying) { const { world } = I; let best = -1, top = -9; for (let c = 0; c < world.h.length; c += 1) { if (world.h[c] < 0.04 || world.h[c] > 0.5 || Math.abs(world.at[c * 3 + 1]) > 0.75) continue; const near = []; for (let k = 0; k < 24; k += 1) { const a = k * 0.785, d = k < 8 ? 0.03 : k < 16 ? 0.06 : 0.09; const q = [world.at[c * 3], world.at[c * 3 + 1], world.at[c * 3 + 2]], L = Math.hypot(q[0], q[2]), e = [q[2] / L, 0, -q[0] / L], n = [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]; const p = q.map((v, i) => v + d * (Math.cos(a) * e[i] + Math.sin(a) * n[i])), l = Math.hypot(...p); near.push(I.cellAt(p.map((v) => v / l))); } const hs = near.map((k) => world.h[k]), high = Math.max(...hs), sea = hs.filter((v) => v <= 0).length; const flow = lying ? I.ice0.now : I.ice0.old; const has = near.filter((k) => flow[k] > 1e-5).length / 24; const t = I.heat0[c] - I.LAPSE * world.h[c]; let m = Math.min(1, high) * 2 - Math.abs(has - (lying ? 0.55 : 0.6)) * 2 - (sea > 5 ? (sea - 5) * 0.2 : 0); if (!lying) m -= Math.abs(t - 6) * 0.08 + near.filter((k) => I.ice0.now[k] > 1e-5).length * 0.03; if (m > top) { top = m; best = c; } } return [world.at[best * 3], world.at[best * 3 + 1], world.at[best * 3 + 2]]; }
-module.exports = { makeIce, worldsOf, spotOf, wideOf, deepOf };
+module.exports = { makeIce, worldsOf, spotOf, wideOf, deepOf, terrain };
 
 if (require.main === module) {
   const fs = require('node:fs'), path = require('node:path'); const args = process.argv.slice(2); const i0 = args.indexOf('--out'); const OUT = path.resolve(i0 < 0 ? 'Temp/living-ground/out/pan' : args[i0 + 1]); fs.mkdirSync(OUT, { recursive: true }); const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, 'ice2.txt'), lines.join('\n')); };
-  const { terrain } = require('./round-world.cjs'); const T = terrain();
+  const T = terrain();
   for (const [kind, many] of [['ice', 12], ['temperate', 12]]) {
     const all = { lies: [], carved: [], ends: [] }; const D = [], S = { apart: [] }; let ms = 0, pieces = 0, order = true; const U = { iced: [], not: [] }; const lakes = { n: 0, level: 0, big: [] }; const tell = [];
     for (const [k, w] of worldsOf(T, kind, many).entries()) {
