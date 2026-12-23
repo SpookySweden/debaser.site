@@ -152,7 +152,7 @@ function landed(q: Float64Array, fp: number): number {
   AT.rim = 9;
   AT.foot = 9;
   if (loose && h > 0) h = Math.max(0.001, heightOn(face, a, b, Math.max(fp * 2.8, 1.5e-3)));
-  const stream = wetAbout(face, a, b, Math.max(fp * 1.5, 1.3e-4), 5, Math.max(fp, 6e-5));
+  const stream = wetAbout(face, a, b, Math.max(fp * 2, 1.9e-4), 9, Math.max(fp, 9e-5));
   const lake = wetAbout(face, a, b, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4));
   const wet = stream + (lake - stream) * smooth(0.3, 0.42, lake);
   AT.wet = wet;
@@ -189,7 +189,7 @@ function landed(q: Float64Array, fp: number): number {
     AT.falls = 0;
     AT.crag = 0;
     setPre(h / GREAT);
-    return Math.max(0, h - 0.035 * smooth(0.42, 0.6, wet));
+    return Math.max(0, h - 0.014 * smooth(0.42, 0.7, wet));
   }
   // The step: its wall at the middle, a ledge over and under it where rock is hard enough to hold one.
   const f = h / GREAT;
@@ -227,7 +227,9 @@ function landed(q: Float64Array, fp: number): number {
     const hollow = Math.max(-0.12, Math.min(0.16, (heightOn(face, a, b, 0.006) - whole) * 1.6));
     const byFoot = falls > 0.3 ? 0.14 * (1 - smooth(4e-4, 1.8e-3, AT.foot)) - 0.3 * (1 - smooth(5e-4, 1.3e-3, AT.rim)) : 0;
     const want = kind === BIOME.JUNGLE ? 0.44 : kind === BIOME.FOREST || kind === BIOME.BOREAL ? 0.53 : 0.63;
-    const lot = noise2(B, 210, 71.3) + hollow + byFoot + 0.12 * smooth(0, 0.2, shore) * (1 - smooth(0.25, 0.4, shore)) - 0.05 * Math.max(0, slope - 3);
+    const own = noise2(B, 210, 71.3) + hollow;
+    // (What lies along a foot or a shore widens a wood by a little and never makes one: alone it drew dark worms.)
+    const lot = Math.min(own + 0.05, own + byFoot + 0.12 * smooth(0, 0.2, shore) * (1 - smooth(0.25, 0.4, shore)) - 0.05 * Math.max(0, slope - 3));
     const stands = smooth(want, want + 0.012, lot) * (1 - smooth(5, 7, slope));
     if (stands > 0) {
       AT.wood = stands;
@@ -329,8 +331,8 @@ export const NEAR_GROUND: Look = {
     if (at.dune > 0.55 && steepHere > 0.06) {
       const g = Math.max(1e-6, Math.hypot(c.g[0], c.g[1], c.g[2]));
       const s = -(c.g[0] * FROM.x + c.g[1] * FROM.y + c.g[2] * FROM.z) / g;
-      // (Where a field of dunes runs out its last slip faces go with it, evenly: cut off, they lay about as dark scraps.)
-      return done(lit(INK.sand, s > 0.1 ? 1 : s < -0.1 ? -smooth(0.55, 0.9, at.dune) : 0));
+      // (Where a field of dunes runs out its last slip faces are too low to be dark: they lay about as scraps.)
+      return done(lit(INK.sand, s > 0.1 ? 1 : s < -0.1 && at.dune > 0.75 ? -1 : 0));
     }
     // Woods: a flat top, and a dark edge where the patch stands over the meadow.
     if (at.wood > 0.5 || (at.wood > 0 && steepHere > 0.3)) {
