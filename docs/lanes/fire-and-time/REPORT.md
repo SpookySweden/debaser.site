@@ -28,13 +28,13 @@ FEEDBACK's points: a step of 4/90 s, no sine, many starting cells, a fixed dryne
 ## What it costs (this cloud machine, alone, one helper, nothing kept from before)
 | | First working cut | Now |
 |---|---|---|
-| The country under him: middle, worst | 0.40 s, 1.47 s | **0.11 s, 0.38 s** |
-| Thirty countries in view, their neighbours shared: middle, worst | 2.2 s, 4.3 s | **0.7 s, 1.5 s** |
-| One country's ground, read in full | about 85 ms on ground that burns | about 25 ms over a mix of land and sea |
+| The country under him: middle, worst | 0.40 s, 1.47 s | **0.1 s, 0.4 s** |
+| Thirty countries in view, their neighbours shared: middle, worst | 2.2 s, 4.3 s | **0.7 to 0.8 s, 1.5 to 1.9 s** |
+| One country's ground, read in full | 85 ms | 47 ms |
 | A picture's own share on the page | | 0.01 ms |
 
 (Not the same measure throughout: half as much lightning is part of the gain, and "now" has one world more. The bench's 0.8 s for one country had left out reading the ground.)
-Reading the ground was 85% of it, so that is what was cut. The country under him runs without a rest; everything after it rests twice as long as it works, so thirty take two to five seconds on the clock. It starts below 2 radii over the ground, does nothing while the view flies, and sleeps when all is there. Until it answers, all wood would stand old.
+Reading the ground was 85% of it, so that is what was cut. The country under him runs without a rest; everything after it rests twice as long as it works, so thirty take some two to six seconds on the clock. It starts below 2 radii over the ground, does nothing while the view flies, and sleeps when all is there. Until it answers, all wood would stand old.
 **For the laptop:** `node Temp/fire-and-time/arrival.cjs 0,1,2,4,5`.
 
 ## The proof
@@ -47,12 +47,18 @@ Reading the ground was 85% of it, so that is what was cut. The country under him
 | Drawn water | 0.44% of 15,535 burnt cells can't be reached over dry ground (limit 0.5%); none lies under water |
 | Two waters that meet at a corner | no leap; wet ground: a fire of 2 cells, in dry wood 6,393 |
 | Borders | a fire stops at 1.3% of the lines between countries, 1.0% at a cube's edge, 2.0% anywhere else |
-| Old wood, 11 worlds, a whole cycle, squares of 3 x 3 countries | 76 to 94% on the middle moment, never under 44% |
+| Old wood, 11 worlds (a twelfth had no place green enough), a whole cycle, squares of 3 x 3 countries | 76 to 94% on the middle moment, never under 44% |
 | The largest fire | 5.1% of a square 0.1 wide |
 | Burnt again while black; single cells left standing | none; none |
 | A front of ninety cells on ground too damp to burn | does not get through (a number for each cell: it does) |
 
-@@REST@@
+**Nothing else moved** (switch off, against `main` at e06adb5f):
+- `same-sky.cjs`: all 1604 pictures in 27 scenes the same, STARFIELDPLUS among them.
+- All 11 `check-terrain-*`, `check-starfield-terrain`, `check-starfieldplus-worker` and `check-who-lives-where` hold; that one with this switch on too (17 claims).
+- **The laws check in real browsers:** 726 cells, 16 red and all of them on the known list, none new.
+- `npm run verify` passes (in a fresh copy `npx next typegen` has to run before it).
+- **A build with both switches on** starts and draws without an error (`switch-on.cjs`). Then, in a real browser down on a green world of OMEGA (`Temp/fire-and-time/drive.cjs`), the helper started and all 32 countries answered.
+- **A fresh clone of the pushed branch:** my checks hold there (75 s), and the picture comes out the same to the byte.
 
 ## What looks wrong, or isn't proved
 - **Fires are rather round** where nothing stops them: a disc with a ragged rim, longer down the wind but not by much. Brooks give them their shape. The wind's number (`WIND`) is the one to raise if Luke wants tongues.
