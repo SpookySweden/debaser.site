@@ -15,8 +15,9 @@ export const SKY_ROUND = 96;
 /** How far a wave leans (radians, about): what it shows lies twice as far off the calm water's. */
 export const LEAN = 0.05;
 
-/** The numbers a sample of the sea keeps: red, green, blue of the lowest and of the highest sky its waves show; how much of a wave a cell shows; the suns' path there: how much, and its colour times that. */
-export const SEA_KEEPS = 11;
+/** The numbers a sample of the sea keeps: red, green, blue of the lowest and of the highest sky its waves show; how much of the longest waves a cell shows; the suns' path there: how much, and its colour;
+ * how much of the two next sizes of wave. */
+export const SEA_KEEPS = 13;
 
 /** The waves' map: SIDE by SIDE places, WAVES_ACROSS waves of it the long way; it goes on over its edges. */
 const SIDE = 256;
@@ -43,18 +44,22 @@ export const WAVE_LONG = SIDE / WAVES_ACROSS;
 /** How long a wave is against how high the eye stands over the water: near, a dozen cells and more. */
 export const WAVE_OF = 0.19;
 /** How far it goes in a second of the air's clock, in the map's places. */
-const WAVE_PACE = 1.6;
+const WAVE_PACE = 1.3;
 
+/** One size of them at (u, v) of its own map, `odd` or not: every other one lies across the last and goes its own way along the wind, so that no picture of it comes back. */
+const waveAt = (u: number, v: number, odd: boolean, go: number): number =>
+  odd ? MAP[(((u * 0.42 + v * 0.91 + go * 0.4) & 255) << 8) | ((u * 0.91 - v * 0.42 - go * 1.3) & 255)] : MAP[(((v - go * 0.25) & 255) << 8) | ((u - go) & 255)];
 /**
- * How a cell's wave leans, -1 to 1: at (u, v) on the map of the longest, `rise` (0 to 1) how far the next size has come in for it (as the eye comes down), `time` the air's clock. Three sizes of them,
- * each going its own way along the wind at its own pace, so that no picture of it comes back.
+ * How a cell's wave leans, -1 to 1: three sizes of them, each half the last, at (u, v) on the map of the longest; `odd` whether that is an odd halving; `rise` (0 to 1) how far the longest has given
+ * way to the shortest (as the eye comes down: then the next is the longest, and nothing jumps); `one`, `two`, `three` how much of each a cell shows; `time` the air's clock.
  */
-export function leanAt(u: number, v: number, rise: number, time: number): number {
+export function leanAt(u: number, v: number, odd: boolean, rise: number, one: number, two: number, three: number, time: number): number {
   const go = time * WAVE_PACE;
-  const a = MAP[(((v - go * 0.22) & 255) << 8) | ((u - go) & 255)];
-  const b = MAP[(((u * 0.8 + v * 1.8 + go * 0.35) & 255) << 8) | ((u * 1.8 - v * 0.8 - go * 1.45) & 255)];
-  const c = MAP[(((v * 4 + go * 0.5) & 255) << 8) | ((u * 4 - go * 2.1) & 255)];
-  const t = (a * (1 - rise) + b * 0.8 + c * rise * 0.6) * (1 / 127 / 1.15);
+  let t = 0;
+  if (one > 0.01) t = waveAt(u, v, odd, go) * one * (1 - rise);
+  if (two > 0.01) t += waveAt(u * 2, v * 2, !odd, go) * two;
+  if (three > 0.01) t += waveAt(u * 4, v * 4, odd, go) * three * rise;
+  t *= 1 / 127 / 1.3;
   return t < -1 ? -1 : t > 1 ? 1 : t;
 }
 
@@ -80,9 +85,9 @@ export function seaInk(r: number, g: number, b: number, bayer: number): number {
   return (0xff000000 | ((z > 255 ? 255 : z) << 16) | ((y > 255 ? 255 : y) << 8) | (x > 255 ? 255 : x)) >>> 0;
 }
 
-/** How much of a wave a cell shows, by how many cells a wave is long there: far off none, there many share one cell. */
+/** How much of a wave a cell shows, by how many cells a wave is across there (the way it lies and up the screen, their middle): far off none, there many share one cell. */
 export const wavesBy = (cells: number): number => {
-  const t = (cells - 5) / 14;
+  const t = (cells - 3) / 9;
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 };
 /** How much of the water's own hue there is in what it mirrors, by how flat it is seen (`face` the cosine from straight down): its light stays the sky's. */

@@ -843,7 +843,13 @@ const SEA_ROW = new Float64Array(SEA_KEEPS);
 const SEA_STEP = new Float64Array(SEA_KEEPS);
 const SEA_MAP = new Float64Array(8);
 const WAVE_ROW = new Float64Array(4);
-const SEA_IN = new Int32Array(2);
+/** (...and the last of them wholly in SEA_OUT.) */
+const SEA_IN = new Int32Array(4);
+const SEA_OUT = new Uint32Array(16);
+/** SECOND SUNS 5, SPEED: the last cell gone evenly from one tone to the next: its colour, its kind's row of tones, its tone and the tone it was in; then the way it went, by how much, and what came of it. Most cells are as the one before. */
+const EVEN_WAS = new Float64Array(7);
+/** ...and the last colour asked about whether it is a sun's path on the sea, and the answer. */
+const PATH_WAS = new Float64Array(2);
 const LAND_OF = new Uint32Array(256);
 const GLOW_STEP = new Float64Array(MOST_SUNS);
 /** Steps from one tone of the ground to the next as its sun goes down. */
@@ -1167,6 +1173,14 @@ function rippleAt(x: number, y: number, z: number, time: number): number {
 
 /** A colour's light, 0 to 255. */
 const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/** A colour drawn in tone `a`, `part` of the way (0 to 1) to tone `b`, as light or dark against it as it was. */
+function evened(c: number, a: number, b: number, part: number): number {
+  const lift = (at: number): number => {
+    const [v, was] = [(c >>> at) & 255, (a >>> at) & 255];
+    return Math.min(255, Math.max(0, Math.round(v + (((b >>> at) & 255) - was) * part * Math.min(1.5, (v + 1) / (was + 1)))));
+  };
+  return pixel(lift(0), lift(8), lift(16));
+}
 /** Two pixels blended, `t` (0 to 1) of the way to the second: integer arithmetic, for the cell loop. */
 function blend(from: number, to: number, t: number): number {
   const k = t <= 0 ? 0 : t >= 1 ? 256 : (t * 256) | 0;
@@ -3346,6 +3360,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     SEA_HAS.fill(0, 0, GW * GH);
     SKY_SEEN.fill(NaN);
     SEA_IN.fill(-1);
+    EVEN_WAS.fill(-1);
+    PATH_WAS.fill(-1);
     for (const o of airSuns) {
       const high = o.x * upX + o.y * upY + o.z * upZ - dip;
       const much = Math.min(1, Math.max(0, (high + 0.012) / 0.03)) * o.lit ** 0.5;
@@ -3420,7 +3436,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         SEA[end + i] = far > 0 ? c + (SKY_SEEN[sky + i] - c) * far : c;
       }
     }
-    SEA[to + 6] = wavesBy((WAVE_LONG / waveMap) / (Math.hypot(hx - CE[0], hy - CE[1], hz - CE[2]) * camK / r));
+    const cells = ((WAVE_LONG / waveMap) * Math.sqrt(Math.max(0, -down))) / ((Math.hypot(hx - CE[0], hy - CE[1], hz - CE[2]) * camK) / r);
+    SEA[to + 6] = wavesBy(cells);
+    SEA[to + 11] = wavesBy(cells / 2);
+    SEA[to + 12] = wavesBy(cells / 4);
     let [g, red, green, blue] = [0, 0, 0, 0];
     for (const o of paths) {
       const n = Math.sqrt(Math.max(1e-9, 2 - 2 * (o.x * dx + o.y * dy + o.z * dz)));
@@ -3440,7 +3459,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   // (The waves' map on the water, by how high the eye is over it: a size of them stays while the eye is within a halving of its height, and the next comes in evenly.)
   const waveWant = WAVE_LONG / (WAVE_OF * Math.max(1e-6, D - 1));
-  const waveMap = 2 ** Math.floor(Math.log2(waveWant));
+  const waveSize = Math.floor(Math.log2(waveWant));
+  const waveMap = 2 ** waveSize;
+  const waveOdd = (waveSize & 1) === 1;
   const waveRise = waveWant / waveMap - 1;
   const waveTime = (now.airClock ?? now.clock) % 65536;
   /** The sea of the block at s00 taken in hand, and its row `y`. */
@@ -3473,26 +3494,44 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       WAVE_ROW[2 + k] = (SEA_MAP[2 + k] + (SEA_MAP[6 + k] - SEA_MAP[2 + k]) * fv - left) / SN;
     }
   };
-  /** One cell of the sea at dusk, `n` cells into its block (at s00): its wave's piece of the sky, or a glint of the path of a light. */
-  const seaCell = (s00: number, n: number, x: number, y: number, fv: number): number => {
+  /** The sea at dusk from cell `from` to cell `to` of a row of its block (at s00, whose first cell is x = `xs`), into SEA_OUT: each cell its wave's piece of the sky, or a glint of a light's path. */
+  const seaRun = (s00: number, xs: number, from: number, to: number, y: number): void => {
     if (SEA_IN[0] !== s00 || SEA_IN[1] !== y) seaRow(s00, y);
-    const much = SEA_ROW[6] + SEA_STEP[6] * n;
-    const t = much <= 0.01 ? 0.5 : 0.5 + 0.5 * much * leanAt(WAVE_ROW[0] + WAVE_ROW[2] * n, WAVE_ROW[1] + WAVE_ROW[3] * n, waveRise, waveTime);
-    let red = SEA_ROW[0] + SEA_STEP[0] * n;
-    let green = SEA_ROW[1] + SEA_STEP[1] * n;
-    let blue = SEA_ROW[2] + SEA_STEP[2] * n;
-    red += (SEA_ROW[3] + SEA_STEP[3] * n - red) * t;
-    green += (SEA_ROW[4] + SEA_STEP[4] * n - green) * t;
-    blue += (SEA_ROW[5] + SEA_STEP[5] * n - blue) * t;
-    const g = SEA_ROW[7] + SEA_STEP[7] * n;
-    if (g > GLINT_LEAST) {
-      // (As by day: the same ripples, turned the same way.)
-      const k = glintOf(s00, n / SN, fv, g);
-      red += (SEA_ROW[8] + SEA_STEP[8] * n - red) * k;
-      green += (SEA_ROW[9] + SEA_STEP[9] * n - green) * k;
-      blue += (SEA_ROW[10] + SEA_STEP[10] * n - blue) * k;
+    // (Numbers of its own, stepped along: this is asked of every cell of a dusk sea.)
+    const at = SEA_ROW;
+    const by = SEA_STEP;
+    SEA_IN[2] = from === 0 && to === SN - 1 ? s00 : -1;
+    SEA_IN[3] = y;
+    const waves = Math.max(at[6], at[6] + by[6] * SN) > 0.01;
+    const glints = Math.max(at[7], at[7] + by[7] * SN) > GLINT_LEAST;
+    const dither = BAYER4;
+    const line = (y & 3) << 2;
+    const dr = by[0], dg = by[1], db = by[2], dR = by[3], dG = by[4], dB = by[5];
+    let lr = at[0] + dr * from, lg = at[1] + dg * from, lb = at[2] + db * from;
+    let hr = at[3] + dR * from, hg = at[4] + dG * from, hb = at[5] + dB * from;
+    for (let n = from; n <= to; n += 1) {
+      const t = waves ? 0.5 + 0.5 * leanAt(WAVE_ROW[0] + WAVE_ROW[2] * n, WAVE_ROW[1] + WAVE_ROW[3] * n, waveOdd, waveRise, at[6] + by[6] * n, at[11] + by[11] * n, at[12] + by[12] * n, waveTime) : 0.5;
+      let red = lr + (hr - lr) * t;
+      let green = lg + (hg - lg) * t;
+      let blue = lb + (hb - lb) * t;
+      if (glints) {
+        const g = at[7] + by[7] * n;
+        // (As by day: the same ripples, turned the same way.)
+        const k = g > GLINT_LEAST ? glintOf(s00, n / SN, (y - y0) / SN - ((s00 / GW) | 0), g) : 0;
+        if (k > 0) {
+          red += (at[8] + by[8] * n - red) * k;
+          green += (at[9] + by[9] * n - green) * k;
+          blue += (at[10] + by[10] * n - blue) * k;
+        }
+      }
+      SEA_OUT[n] = seaInk(red, green, blue, dither[((xs + n) & 3) + line]);
+      lr += dr;
+      lg += dg;
+      lb += db;
+      hr += dR;
+      hg += dG;
+      hb += dB;
     }
-    return seaInk(red, green, blue, BAYER4[(x & 3) + ((y & 3) << 2)]);
   };
   /** Whether a cell was drawn as a cloud (`cloudCell`'s own rule): it has no slopes, and is no sea. */
   const cloudHere = (s00: number, w00: number, w10: number, w01: number, w11: number, x: number, y: number): boolean => weather !== null && (sCloud[s00] * w00 + sCloud[s00 + 1] * w10 + sCloud[s00 + GW] * w01 + sCloud[s00 + GW + 1] * w11) * 4.5 > screenBayer(x, y);
@@ -3510,43 +3549,68 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const mu = sMu[s00] * w00 + sMu[s10] * w10 + sMu[s01] * w01 + sMu[s11] * w11;
     const sea = SEA_OF[biome] === 1 && biome !== BIOME.SEA_ICE;
     if (mu >= EVEN_FROM || GLOW_OF[biome] === 1 || cloudHere(s00, w00, w10, w01, w11, x, y)) return c;
-    const even = evenBy(mu) * skyS;
+    const e = (sea ? duskSea(mu) : duskLand(mu)) * skyS;
+    // (All gone over to what is left of the light: nothing of what follows would show.)
+    const even = e >= 1 ? 0 : evenBy(mu) * skyS;
     // (A sun's path on the sea lies on it as it was drawn.)
-    const path = sea && lumaOf(c) > SEA_BRIGHT;
+    let path = false;
+    if (sea) {
+      if (PATH_WAS[0] !== c) {
+        PATH_WAS[0] = c;
+        PATH_WAS[1] = lumaOf(c) > SEA_BRIGHT ? 1 : 0;
+      }
+      path = PATH_WAS[1] === 1;
+    }
     if (even > 0 && !path) {
       // The sun's light goes down evenly, not a tone at a time for a whole country: from the tone level ground is drawn in toward the next one's, by where between the two it is.
       // (Sea by the sea's samples, land by the land's, as its tone was.)
       const own = SEA_OF[biome];
-      const [v00, v10, v01, v11] = [SEA_OF[sBiome[s00]] === own ? w00 : 0, SEA_OF[sBiome[s10]] === own ? w10 : 0, SEA_OF[sBiome[s01]] === own ? w01 : 0, SEA_OF[sBiome[s11]] === own ? w11 : 0];
+      const v00 = SEA_OF[sBiome[s00]] === own ? w00 : 0, v10 = SEA_OF[sBiome[s10]] === own ? w10 : 0, v01 = SEA_OF[sBiome[s01]] === own ? w01 : 0, v11 = SEA_OF[sBiome[s11]] === own ? w11 : 0;
       const sum = v00 + v10 + v01 + v11;
       const near = fu > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00;
-      const of = (a: Float32Array): number => (sum > 1e-6 ? (a[s00] * v00 + a[s10] * v10 + a[s01] * v01 + a[s11] * v11) / sum : a[near]);
+      const mixed = sum > 1e-6;
       // (The tone it is drawn in, and where between that one and the next it truly is: level ground's own place, and as many tones off it as its slope is.)
       const most = sea ? 3 : TONES - 1;
-      const tv = of(sTv);
+      const tv = mixed ? (sTv[s00] * v00 + sTv[s10] * v10 + sTv[s01] * v01 + sTv[s11] * v11) / sum : sTv[near];
       const tone = Math.min(most, Math.max(0, Math.floor(tv)));
-      const off = Math.min(1, Math.max(tone > 0 ? -1 : 0, of(sEven) - Math.floor(of(sBase))));
+      const evenTone = mixed ? (sEven[s00] * v00 + sEven[s10] * v10 + sEven[s01] * v01 + sEven[s11] * v11) / sum : sEven[near];
+      const base = mixed ? (sBase[s00] * v00 + sBase[s10] * v10 + sBase[s01] * v01 + sBase[s11] * v11) / sum : sBase[near];
+      const off = Math.min(1, Math.max(tone > 0 ? -1 : 0, evenTone - Math.floor(base)));
       const k = biome * TONES;
       // (A clump on it is a tone darker, and goes with that tone; and an edge between two may fall a cell off from here: it is in the tone it looks to be in.)
-      const own1 = lumaOf(c);
       let drawn = tone;
-      if (tone > 0 && 2 * own1 < lumaOf(pal[k + tone]) + lumaOf(pal[k + tone - 1])) drawn = tone - 1;
-      else if (tone < most && 2 * own1 > lumaOf(pal[k + tone]) + lumaOf(pal[k + tone + 1])) drawn = tone + 1;
+      const was = EVEN_WAS;
+      const like = was[0] === c && was[1] === k && was[2] === tone;
+      if (like) drawn = was[3];
+      else {
+        const own1 = lumaOf(c);
+        if (tone > 0 && 2 * own1 < lumaOf(pal[k + tone]) + lumaOf(pal[k + tone - 1])) drawn = tone - 1;
+        else if (tone < most && 2 * own1 > lumaOf(pal[k + tone]) + lumaOf(pal[k + tone + 1])) drawn = tone + 1;
+      }
       // (In steps that lie on the ground: a smooth wash would change every cell a little as the view moves.)
-      const part = Math.round(Math.abs(off - (drawn > tone ? 1 : 0)) * even * EVEN_STEPS) / EVEN_STEPS;
-      const [a, b] = [pal[k + drawn], pal[k + (off - (drawn > tone ? 1 : 0) >= 0 ? Math.min(most, drawn + 1) : Math.max(0, drawn - 1))]];
-      const lift = (v: number, at: number): number => {
-        const was = (a >>> at) & 255;
-        return Math.min(255, Math.max(0, Math.round(v + (((b >>> at) & 255) - was) * part * Math.min(1.5, (v + 1) / (was + 1)))));
-      };
-      c = pixel(lift(c & 255, 0), lift((c >>> 8) & 255, 8), lift((c >>> 16) & 255, 16));
+      const by = off - (drawn > tone ? 1 : 0);
+      const step = Math.round(Math.abs(by) * even * EVEN_STEPS);
+      const next = by >= 0 ? Math.min(most, drawn + 1) : Math.max(0, drawn - 1);
+      if (like && was[4] === next && was[5] === step) c = was[6];
+      else {
+        was[0] = c;
+        was[1] = k;
+        was[2] = tone;
+        was[3] = drawn;
+        was[4] = next;
+        was[5] = step;
+        c = was[6] = evened(c, pal[k + drawn], pal[k + next], step / EVEN_STEPS);
+      }
     }
-    if (mu >= DUSK_FROM) return c;
-    const e = (sea ? duskSea(mu) : duskLand(mu)) * skyS;
     if (e <= 0) return c;
     let to: number;
-    if (sea) return overInk(c, seaCell(s00, Math.round(fu * SN), x, y, fv), e); // (Its haze is in what it shows.)
-    else {
+    if (sea) {
+      // (Its haze is in what it shows.)
+      const n = Math.round(fu * SN);
+      if (SEA_IN[2] !== s00 || SEA_IN[3] !== y) seaRun(s00, x - n, n, n, y);
+      return overInk(c, SEA_OUT[n], e);
+    }
+    {
       to = darkOf(biome, sMoon[s00] * w00 + sMoon[s10] * w10 + sMoon[s01] * w01 + sMoon[s11] * w11, sHair[s00] * w00 + sHair[s10] * w10 + sHair[s01] * w01 + sHair[s11] * w11);
       if (now.manmade && mu < 0) to = lightsOn(to, biome, s00, fu, fv, lightFp(s00, GW));
     }
@@ -3571,7 +3635,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const haze = part < 0.04 ? 0 : hazeAt(s00, (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25, part);
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
-      for (let y = ys; y <= ye; y += 1) for (let x = xs, i = y * width + xs; x <= xe; x += 1, i += 1) pixels[i] = darkCell(pixels[i], one ? b : KINDS[((y - ys) << 3) | (x - xs)], s00, (x - xs) / SN, (y - ys) / SN, haze, part, x, y);
+      const low = Math.min(sMu[s00], sMu[s10], sMu[s01], sMu[s11]);
+      const open = one && SEA_OF[b] === 1 && b !== BIOME.SEA_ICE && low < DUSK_FROM;
+      // (Open sea with its sun down, no cloud before it: all of it what it mirrors.)
+      const all = open && duskSea(Math.max(sMu[s00], sMu[s10], sMu[s01], sMu[s11])) * skyS >= 1 && (weather === null || sCloud[s00] + sCloud[s10] + sCloud[s01] + sCloud[s11] <= 0);
+      for (let y = ys; y <= ye; y += 1) {
+        if (open) seaRun(s00, xs, 0, SN - 1, y);
+        for (let x = xs, i = y * width + xs; x <= xe; x += 1, i += 1) pixels[i] = all ? SEA_OUT[x - xs] : darkCell(pixels[i], one ? b : KINDS[((y - ys) << 3) | (x - xs)], s00, (x - xs) / SN, (y - ys) / SN, haze, part, x, y);
+      }
     }
   };
   /** SECOND SUNS 4: how much of a low sun's light a sample has: under a cloud's shadow none. */

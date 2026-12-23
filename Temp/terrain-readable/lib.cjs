@@ -61,6 +61,8 @@ function load({ rev, plants = [] } = {}) {
   if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
   // (The light that is left, the same.)
   if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
+  // (The sea at dusk, the same.)
+  if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
   // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
   if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
