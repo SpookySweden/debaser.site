@@ -6,7 +6,7 @@ let code = fs.readFileSync(path.join(__dirname, 'land.js'), 'utf8');
 const swap = (a, b) => { if (!code.includes(a)) throw new Error('plant: nothing to change'); code = code.replace(a, b); };
 if (plant === 'leak') swap('sand[a] -= m; sand[b] += m;', 'sand[a] -= m; sand[b] += m - 1;');
 if (plant === 'dice') swap('L.t += 1; skyRain();', 'L.t += 1; if (Math.random() < 0.01) L.sky -= 0, fx[5000] += 1, water[5000] += 40, water[5001] = Math.max(0, water[5001] - 40); skyRain();');
-if (plant === 'slack') swap(': 420;', ': 4200;');
+if (plant === 'slack') swap(': 330;', ': 4200;');
 const m = { exports: {} }; vm.runInThisContext(`(function (module) {${code}
 })`)(m);
 const { makeLand, growLand } = m.exports;
@@ -33,7 +33,7 @@ if (part === 'same') {
 }
 if (part.startsWith('laws')) {
   const M = 128, flat = () => { const L = makeLand(M, 1); L.rock.fill(4096); L.crag.fill(256); L.settle(); return L; };
-  if (part !== 'laws-water') { const L = flat(); for (let k = 0; k < 60; k += 1) L.act('sand', 64, 64, 10); for (let k = 0; k < 1500; k += 1) L.step(); let most = 0; for (let y = 8; y < 120; y += 1) for (let x = 8; x < 120; x += 1) most = Math.max(most, Math.abs(L.G[y * M + x] - L.G[y * M + x + 1])); is(most <= 440 && most > 200, `a sand heap rests at its own slope: steepest step ${most} (420 allowed)`); }
+  if (part !== 'laws-water') { const L = flat(); for (let k = 0; k < 60; k += 1) L.act('sand', 64, 64, 10); for (let k = 0; k < 1500; k += 1) L.step(); let most = 0; for (let y = 8; y < 120; y += 1) for (let x = 8; x < 120; x += 1) most = Math.max(most, Math.abs(L.G[y * M + x] - L.G[y * M + x + 1])); is(most <= 350 && most > 200, `a sand heap rests at its own slope: steepest step ${most} (330 allowed, 31 degrees)`); }
   { const L = flat(); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) L.rock[y * M + x] = 4096 + x * 60; L.settle(); for (let k = 0; k < 40; k += 1) L.act('rain', 100, 64, 12); for (let k = 0; k < 900; k += 1) L.step(); let l = 0, r = 0; for (let i = 0; i < M * M; i += 1) if (i % M < 64) l += L.water[i]; else r += L.water[i]; is(l > 0 && l > r * 3, `water runs downhill: ${Math.round(l / 1024)} below, ${Math.round(r / 1024)} above`); }
   { const L = flat(); for (let k = 0; k < 30; k += 1) L.act('lava', 64, 64, 8); for (let k = 0; k < 4000; k += 1) L.step(); let hot = 0; for (const v of L.lava) hot += v; is(hot === 0, `lava ends as rock: ${hot} still runs`); }
   { const L = flat(); for (let k = 0; k < 20; k += 1) L.act('rain', 64, 64, 12); for (let k = 0; k < 100; k += 1) L.step(); for (let k = 0; k < 30; k += 1) { L.act('frost', 64, 64, 40); L.step(); } let ice = 0; for (const v of L.ice) ice += v; for (let k = 0; k < 6000; k += 1) L.step(); let late = 0; for (const v of L.ice) late += v; is(ice > 1000 && late < ice / 4, `frost locks water (${Math.round(ice / 1024)}) and lets it go (${Math.round(late / 1024)})`); }

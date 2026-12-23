@@ -118,7 +118,7 @@ function makeLand(N, seed) {
     if (d < 0) { d = -d; a = j; b = i; }
     if (d < 230) return;
     if (sand[a] > 0) {
-      const rest = water[a] > 60 ? 330 : damp[a] > 120 ? 620 : 420;
+      const rest = water[a] > 60 ? 260 : damp[a] > 120 ? 520 : 330;
       if (d <= rest) return;
       let m = ((d - rest) * 3) >> 3; if (m === 0) return; if (m > sand[a]) m = sand[a];
       sand[a] -= m; sand[b] += m; G[a] -= m; G[b] += m;
