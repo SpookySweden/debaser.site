@@ -155,18 +155,23 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   }
   // Rock and ice break in flat faces: a big block and, near, the smaller ones it is broken into.
   if (way.carve > 0 && sharp > 0 && wet < 0.2) {
-    // (The size of block that stands ten to forty cells wide here; near, the finest there is.)
-    const k = Math.max(4, Math.min(8.5, Math.floor(-Math.log2(fp * (S.out > 0.02 ? 26 : 14)) / 1.5) * 1.5 + 1));
-    const wide = 2 ** -k / fp;
-    const seen = sharp * smooth(7, 12, wide) * (1 - smooth(0, 0.2, wet));
+    // Blocks of fixed sizes, each two and a half times the next: the ones that stand some fourteen to forty cells wide here (wider from high up), and the
+    // next finer ones growing into them as we come closer. Never one size for another at a line.
+    const want = Math.max(4, Math.min(8.49, -Math.log2(fp * (14 + 12 * smooth(0.01, 0.04, S.out)))));
+    const step = Math.floor((want - 4) / 1.5);
+    const finer = smooth(0.35, 1, (want - 4) / 1.5 - step);
+    const seen = sharp * (1 - smooth(0, 0.2, wet));
     if (seen > 0) {
-      nearest(face, a, b, k, 5);
-      const block = blockAt(face, k);
-      const plane = block.h + (a - NEAR.a) * block.da + (b - NEAR.b) * block.db;
-      const size = 2 ** -k * block.steep;
-      const odd = hash(NEAR.i, NEAR.j, 717);
-      const off = (NEAR.id - 0.5) * 0.85 * size + (odd < way.stacks ? 1.25 * size : 0);
-      h += (plane + off - h) * seen * way.carve;
+      const broken = (k: number): number => {
+        nearest(face, a, b, k, 5);
+        const block = blockAt(face, k);
+        const size = 2 ** -k * block.steep;
+        const odd = hash(NEAR.i, NEAR.j, 717);
+        return block.h + (a - NEAR.a) * block.da + (b - NEAR.b) * block.db + (NEAR.id - 0.5) * 0.85 * size + (odd < way.stacks ? 1.25 * size : 0);
+      };
+      const one = broken(4 + 1.5 * step);
+      const plane = finer > 0 && step < 3 ? one + (broken(5.5 + 1.5 * step) - one) * finer : one;
+      h += (plane - h) * seen * way.carve;
     }
     if (h < 0.004) h = 0.004;
   }
@@ -185,7 +190,7 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const tallCells = (side * way.great * S.tall) / fp;
   const apart = (0.3 * way.great) / (slope * fp);
   // (None in sand: it lies in folds, never in steps.)
-  const near = S.out < 0.2 && !(LOOSE.has(kind) && sharp < 0.5) ? smooth(2.2, 4, tallCells) * smooth(4, 7, apart) : 0;
+  const near = (1 - smooth(0.12, 0.25, S.out)) * (LOOSE.has(kind) ? smooth(0.3, 0.7, sharp) : 1) * smooth(2.2, 4, tallCells) * smooth(4, 7, apart);
   // (Here and there a ledge dies out into a slope: nothing in the land goes on for ever.)
   const kept = smooth(0.32, 0.5, noiseAt(BENT, 90, 21.7));
   const ledge = side * near;

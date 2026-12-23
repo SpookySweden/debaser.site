@@ -86,6 +86,23 @@ async function one(name) {
   if (has('before')) L.PAPER.on = true;
   const file = path.join(KEEP, `${name}${has('before') ? '-before' : ''}.bin`);
   let mine0 = null;
+  // `--down`: the way down from orbit in four seconds; at each of these pictures it and the next are laid against each other.
+  const DOWN = [30, 70, 110, 140, 165, 185, 205, 225];
+  const coming = (nth, stats, ts, w, px, pw, ph, v) => {
+    const first = DOWN.includes(nth);
+    if (!first && !DOWN.includes(nth - 1)) return stats();
+    for (const n of looks) {
+      STYLE.n = n;
+      const mine = new Uint32Array(px.length);
+      draw(ts, w, mine, pw, ph, v);
+      const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
+      const g = (got[n] ??= { ms: [0], onward: [], moved: [], px: mine });
+      if (first) was.set(n, frame);
+      else g.onward.push(+meter(was.get(n), frame)[0].toFixed(2));
+    }
+    STYLE.n = 0;
+    return stats();
+  };
   // (Every picture is drawn by the same call the sky makes; for each that counts, not the ones that bake the ground, it is drawn again in every look.)
   const T = { ...L.T, terrainDraw: (ts, w, px, pw, ph, v) => {
     if (mine0 === null) {
@@ -97,6 +114,7 @@ async function one(name) {
     // (The still is the first picture that counts. The meter's pictures come after WARM of the drag: it starts on a spring, and a view that hardly moves
     // makes anything look steady.)
     const nth = Math.round((v.clock - 1030) * 60);
+    if (has('down')) return coming(nth, () => stats, ts, w, px, pw, ph, v);
     if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 2 || nth === WARM + 1 + GAP(name)))) return stats;
     if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
     if (has('before')) {
@@ -123,7 +141,7 @@ async function one(name) {
     STYLE.n = 0;
     return stats;
   } };
-  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
+  fly({ ...L, T }, { ...VIEWS[name], path: has('down') ? 'down' : 'drag', frames: has('down') ? 240 : has('meter') ? 1 + GAP(name) : 1, skip: has('meter') ? WARM : 0, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
   save(mine0, file);
   fs.mkdirSync(OUT, { recursive: true });
   for (const n of has('before') ? [0] : looks) {
@@ -131,9 +149,9 @@ async function one(name) {
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
     const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
-    const line = JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].onward), moved: mean(got[n].moved) });
+    const line = has('down') ? JSON.stringify({ view: name, look: n, down: got[n].onward }) : JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].onward), moved: mean(got[n].moved) });
     console.log(line);
-    if (has('meter')) fs.writeFileSync(path.join(OUT, `${name}-${n}.json`), line);
+    if (has('meter') || has('down')) fs.writeFileSync(path.join(OUT, `${name}-${n}.json`), line);
   }
   console.error(`${name}: ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
