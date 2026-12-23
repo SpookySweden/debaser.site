@@ -9,7 +9,9 @@ import { BIOMES } from './biome';
 import { P, S, smooth, tone, type Cell, type Look } from './ground-style';
 import { shareAt } from './hue';
 
-type Mips = { N: number; g: Float32Array }[];
+/** A field of a flat piece at every fineness; or, on a round world, a way of asking for it at a place on the ball, as fine as `wide` (radians). */
+type Ask = (q: ArrayLike<number>, wide: number) => number;
+type Mips = { N: number; g: Float32Array }[] | Ask;
 /** An ink: a kind of ground at a tone, `white` toward white, `with` another kind's ink by a share. */
 export type LiveInk = { kind: number; v: number; white?: number; with?: [number, number, number]; dark?: number; own?: boolean };
 export type Live = {
@@ -26,7 +28,9 @@ export type Live = {
   deep: Mips;
   inks: (LiveInk & { up: number; m: Mips | null })[];
   /** Lines: rivers or cracks, one field for each size of line; `from` the cells' width (in samples) from which only that size and over is drawn. */
-  lines: { fields: Float32Array[]; from: number[]; ink: LiveInk; dip: number; least: number; until?: number }[];
+  /** A whole round world and not a flat piece: places are places on the ball, lengths are radians. `cover` which ink. */
+  round?: { cover: Ask };
+  lines: { fields: (Float32Array | Ask)[]; from: number[]; ink: LiveInk; dip: number; least: number; until?: number }[];
   water: { shallow: LiveInk; deep: LiveInk; step: number };
   sheet: number;
   /** The height at which paper is palest. */
@@ -51,7 +55,15 @@ const cool = (c: number, by: number): number => mix(shade(c, 1 - by * 0.62), pix
 
 /** Where a place lies in the piece (samples), or not. */
 const AT = { x: 0, y: 0 };
+const BASE = new Float64Array(3);
+const SIDE = new Float64Array(3);
 function locate(L: Live, q: ArrayLike<number>): boolean {
+  if (L.round !== undefined) {
+    BASE.set(q as Float64Array);
+    AT.x = 0;
+    AT.y = 0;
+    return true;
+  }
   const d = q[0] * L.c[0] + q[1] * L.c[1] + q[2] * L.c[2];
   if (d < 0.5) return false;
   const u = (q[0] * L.e[0] + q[1] * L.e[1] + q[2] * L.e[2]) / d / L.half;
@@ -77,6 +89,18 @@ function one(m: { N: number; g: Float32Array }, N: number, x: number, y: number)
 }
 /** A field at a place, as fine as `wide` samples. */
 function at(m: Mips, N: number, x: number, y: number, wide: number): number {
+  if (typeof m === 'function') {
+    if (x === 0 && y === 0) return m(BASE, wide);
+    const L = LIVE.now as Live;
+    let l = 0;
+    for (let k = 0; k < 3; k += 1) {
+      SIDE[k] = BASE[k] + L.e[k] * x + L.n[k] * y;
+      l += SIDE[k] * SIDE[k];
+    }
+    l = Math.sqrt(l);
+    for (let k = 0; k < 3; k += 1) SIDE[k] /= l;
+    return m(SIDE, wide);
+  }
   const l = Math.min(m.length - 1.001, Math.max(0, Math.log2(Math.max(1, wide))));
   const i = l | 0;
   const f = l - i;
@@ -130,7 +154,8 @@ function sheetAt(L: Live, x: number, y: number, cell: number, fp: number): numbe
       if (line.until !== undefined && cell > line.until) continue;
       let k0 = 0;
       while (k0 + 1 < line.fields.length && cell > line.from[k0 + 1]) k0 += 1;
-      if (one({ N: L.N, g: line.fields[k0] }, L.N, x, y) > -Math.max(0, cell * line.least * squeeze)) {
+      const lf = line.fields[k0];
+      if ((typeof lf === 'function' ? at(lf, L.N, x, y, cell) : one({ N: L.N, g: lf }, L.N, x, y)) > -Math.max(0, cell * line.least * squeeze)) {
         G.line = m;
         top -= cut * line.dip;
         break;
@@ -142,6 +167,7 @@ function sheetAt(L: Live, x: number, y: number, cell: number, fp: number): numbe
 }
 /** Which ink covers a place: the one that has most of it. */
 function coverAt(L: Live, x: number, y: number, cell: number): number {
+  if (L.round !== undefined) return at(L.round.cover, 0, x, y, cell);
   let best = 0;
   let most = 0.5;
   for (let m = 1; m < L.inks.length; m += 1) {
@@ -172,7 +198,7 @@ const shape = (q: Float64Array, fp: number): number => {
     const out = (LIVE.outside as Look).shape as (q: Float64Array, fp: number) => number;
     return out(q, fp);
   }
-  const cell = (fp / (2 * L.half)) * (L.N - 1);
+  const cell = L.round !== undefined ? fp : (fp / (2 * L.half)) * (L.N - 1);
   const { x, y } = AT;
   slant(q);
   let top = sheetAt(L, x, y, cell, fp);
@@ -204,12 +230,22 @@ export const living: Look = {
   long: 1,
   haze: 0.8,
   shape,
+  under: (q, fp) => {
+    const L = LIVE.now;
+    return L !== null && typeof L.h === 'function' ? L.h(q, fp) : null;
+  },
   ink: (c: Cell): number => {
     const L = LIVE.now;
     if (L === null || !locate(L, c.q)) return (LIVE.outside as Look).ink(c);
     const { x, y } = AT;
-    const cell = (c.fp / (2 * L.half)) * (L.N - 1);
+    const cell = L.round !== undefined ? c.fp : (c.fp / (2 * L.half)) * (L.N - 1);
     const q = c.q;
+    if (L.round !== undefined) {
+      // (East and ahead at the place itself.)
+      const l = Math.sqrt(q[0] * q[0] + q[2] * q[2]) || 1;
+      L.e = [q[2] / l, 0, -q[0] / l];
+      L.n = [q[1] * L.e[2], q[2] * L.e[0] - q[0] * L.e[2], -q[1] * L.e[0]];
+    }
     slant(q);
     // The sun's way along the ground here, in the piece's own right and ahead.
     const flat = Math.sqrt(Math.max(1e-6, 1 - c.mu * c.mu));
@@ -219,11 +255,12 @@ export const living: Look = {
     LX[0] = s1 * L.e[0] + s2 * L.e[1] + s3 * L.e[2];
     LX[1] = s1 * L.n[0] + s2 * L.n[1] + s3 * L.n[2];
     // The lie of the land, read wide, so that a wall is lit or dark along its whole length and not cell by cell.
-    const w = Math.max(1.5, cell * 3 * Math.min(4, Math.max(1, (c.fpv / c.fp) * 0.45)));
+    const w = Math.max(L.round !== undefined ? 0 : 1.5, cell * 3 * Math.min(4, Math.max(1, (c.fpv / c.fp) * 0.45)));
     const gx = (at(L.h, L.N, x + w, y, w) - at(L.h, L.N, x - w, y, w)) / (2 * w);
     const gy = (at(L.h, L.N, x, y + w, w) - at(L.h, L.N, x, y - w, w)) / (2 * w);
     const gl = Math.hypot(gx, gy);
     let face = gl < 1e-9 ? 0 : -(gx * LX[0] + gy * LX[1]) / gl;
+    locate(L, q);
     sheetAt(L, x, y, cell, c.fp);
     const { step, n, plain, line, wet, land, slope } = G;
     const hue = S.graded && shareAt(S.hue, Math.max(0, land), c.mu) > 0.5;
@@ -276,6 +313,7 @@ export const living: Look = {
         far *= 1.24;
       }
     }
+    locate(L, q);
     slant(q);
     sheetAt(L, x, y, cell, c.fp);
     let ink: number;

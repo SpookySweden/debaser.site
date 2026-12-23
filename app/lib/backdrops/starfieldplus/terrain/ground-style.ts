@@ -49,6 +49,8 @@ export type Look = {
   /** Once a picture, before any cell. */
   begin?: () => void;
   ink: (c: Cell) => number;
+  /** The land's height where the camera stands over, when it isn't the tiles' own. */
+  under?: (q: Float64Array, fp: number) => number | null;
   /** How much the far ground goes off into the air (1 as the bench has it). */
   haze?: number;
 };
@@ -413,7 +415,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   forget();
   clearNet();
   const near = 1 - smooth(0.05, 0.4, D0 - 1);
-  const under = Math.max(0, heightOf(Q, Math.max(1e-4, (D0 - 1) * 0.5))) * tall * near;
+  const under = Math.max(0, look.under?.(Q, Math.max(1e-4, (D0 - 1) * 0.5)) ?? heightOf(Q, Math.max(1e-4, (D0 - 1) * 0.5))) * tall * near;
   for (let i = 0; i < 3; i += 1) C[i] *= (D0 + under) / D0;
   P.C.set(C.subarray(0, 3));
   const cc = C[0] * C[0] + C[1] * C[1] + C[2] * C[2];

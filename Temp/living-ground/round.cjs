@@ -11,7 +11,7 @@ const WN = 96, CORE = 128, PAD = 32, N = CORE + 2 * PAD, BAND = 10;
 /** Pieces along a face's side at each fineness (0 is the whole world's net). */
 const ACROSS = [1, 4, 16, 64];
 const NAMES = ['WORLD', 'REGION', 'COUNTRY', 'VALLEY'];
-const ROUNDS = [44, 10, 8, 6];
+const ROUNDS = [44, 10, 8, 8];
 /** The samples the causes' numbers were found at (radians). */
 const FINE = 2.35e-4;
 const SPACING = [2 / WN, ...ACROSS.slice(1).map((t) => 2 / t / CORE)];
@@ -132,7 +132,7 @@ function makeRound(T, w) {
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; heat0[c] = G.read(ca, M, x / E, y / E); wet[c] = 0.08 + G.read(cb, M, x / E, y / E); lift[c] = 0.5 * G.read(cl, M, x / E, y / E); }
     let g = blur(h, N, 2, 1);
     // What the coarser land could not show: near the sea the world's own bays, elsewhere a little roughness, both fixed to the place.
-    const rough = 0.0016 * Math.sqrt(dx);
+    const rough = [0, 0.0016, 0.003, 0.006][l] * Math.sqrt(dx);
     for (let c = 0; c < N * N; c += 1) { const x = Q[c * 3], y = Q[c * 3 + 1], z = Q[c * 3 + 2]; if (Math.abs(g[c]) < 0.03 + 0.02 * l) g[c] += T.sample(w, x, y, z, s, false) - T.sample(w, x, y, z, SPACING[l - 1], false); else g[c] += rough * T.snoise(w.hillNoise, x / (s * 7), y / (s * 7), z / (s * 7)); }
     // Every sample's own number, the same in every piece of this face that holds it.
     const id = new Int32Array(N * N); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) id[y * N + x] = Math.imul(i * CORE + x + 4096, 73856093) ^ Math.imul(j * CORE + y + 4096, 19349663) ^ (f * 7 + l);
@@ -159,7 +159,7 @@ function makeRound(T, w) {
     g = C.rain(g, N, { ...RAIN, rounds: ROUNDS[l], lift, dx, outlet, inflow, rain: wet, id });
     // Life.
     const fl = flow(g, N, { sea: 0, outlet, inflow, rain: wet, salt: 3, id });
-    const least = 1300 / dx / dx, stream = Math.max(6, least * 0.3);
+    const least = ([0, 7, 2.5, 1][l] * 1300) / dx / dx, stream = Math.max(6, (390 / dx / dx) * (l === 1 ? 3 : 1));
     const up = new Float32Array(N * N), to = new Float32Array(N * N), away = new Float32Array(N * N), fed = new Float32Array(N * N);
     for (const c of fl.order) {
       const r = fl.rec[c];
@@ -179,7 +179,7 @@ function makeRound(T, w) {
     const cover = new Uint8Array(N * N);
     for (let c = 0; c < N * N; c += 1) cover[c] = g[c] <= 0 ? 0 : heat[c] < -4 && slope[c] < 0.02 ? 7 : life.kind[c] === 0 ? (slope[c] > 0.009 ? 9 : 0) : life.kind[c];
     tidy(cover, N, 24);
-    const r = rivers(fl, N, { least, width: 0.75, classes: [1, 9], most: l === 3 ? 5 : 2.6, until: g.map((v) => (v <= 0 ? 1 : 0)), smoothBy: 4, ox: i * CORE, oy: j * CORE, bend: 2.2 });
+    const r = rivers(fl, N, { least, width: 0.75, classes: [1, 8], most: l === 3 ? 5 : 2.6, until: g.map((v) => (v <= 0 ? 1 : 0)), smoothBy: 4, ox: i * CORE, oy: j * CORE, bend: 2.2 });
     const area = new Float64Array(N * N); for (let c = 0; c < N * N; c += 1) area[c] = fl.area[c] * cellRad;
     Object.assign(p, { h: g, soft: blur(g, N, 1, 2), up, area, rec: fl.rec, slope: blur(slope.map((v) => v / FINE), N, 2, 2), cover, line: r.fields[0], great: r.fields[1], open: open.length, rad: rs });
     kept.set(key, p);

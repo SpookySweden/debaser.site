@@ -4,11 +4,13 @@
 const fs = require('node:fs'); const path = require('node:path'); const crypto = require('node:crypto');
 const { terrain, follow, makeRound } = require('./round-world.cjs');
 const args = process.argv.slice(2); const OUT = path.resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : 'Temp/living-ground/out/round');
+fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'report.txt'), '');
+const say = console.log; console.log = (t) => { say(t); fs.appendFileSync(path.join(OUT, 'report.txt'), `${t}\n`); };
 const T = terrain(); const w = T.worldOf();
 const t0 = Date.now(); const R = makeRound(T, w);
 console.log(`WORLD: the whole net ${((Date.now() - t0) / 1000).toFixed(1)} s, highest ${Math.max(...R.world.h).toFixed(2)}, water ${w.water.toFixed(2)}`);
 const way = follow(R);
-for (const s of way) console.log(`FOLLOW ${R.NAMES[s.l]}: water ${s.water.toExponential(2)}, ${s.off.toFixed(2)} of the parent's samples from where the parent had it`);
+for (const s of way) console.log(`FOLLOW ${R.NAMES[s.l]}: water ${s.water.toExponential(2)}, ${s.off.toFixed(2)} of the parent's samples from where the parent had it${s.lost ? ' LOST' : ''}`);
 const spot = way[3].q;
 const print = (p) => { const h = crypto.createHash('sha1'); for (const n of ['h', 'cover', 'line']) h.update(Buffer.from(p[n].buffer, p[n].byteOffset, p[n].byteLength)); return h.digest('hex').slice(0, 12); };
 const V = R.pieceOf(3, spot);
