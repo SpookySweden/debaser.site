@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -190,6 +190,42 @@ function standsReady(c: Cloud): boolean {
   if (inIt !== undefined && inIt.off < LEAVE && !now.flies && !now.turning && round.shown !== null && round.risen >= 1 && round.drift < 2 && !inIt.view.asked && inIt.view.waits === null && thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt(inIt.view, false, thread, now, 0);
   while (thread.looks() < ASKED) {`],
   ['const rough = v.shown === null ?', 'const rough = !all && c.off < LEAVE ? false : v.shown === null ?'],
+]);
+// THE WAY IN STANDS READY: the sky round you is looked at from a place just inside, on your way, while you are still coming; it is shown once you are in, and not before.
+if (parts.includes('in')) edit('nebula/live.ts', [
+  ['const LEFT = new Map<string, number>();', `const LEFT = new Map<string, number>();
+/** In a cloud from here (its own sizes); the place just inside that the first sky round you is looked at from; and how fast each cloud's middle comes nearer or goes off (its sizes a second). */
+const IN = 1;
+const WAY_IN = 0.82;
+const RATE = new Map<string, number>();
+/** Whether you will be in it by the time a look could come. */
+const coming = (c: Cloud, took: number): boolean => c.off < 2.6 && (RATE.get(c.stood.name) ?? 0) < -0.05 && c.off + (RATE.get(c.stood.name) as number) * Math.max(0.7, took * 2.5) < IN;
+/** How far on, the way you go, you are \`WAY_IN\` of its size from its middle, or as near as you will come (the galaxy's units). */
+function toWayIn({ e, off, stood }: Cloud): number {
+  const speed = Math.hypot(SPEED.x, SPEED.y, SPEED.z);
+  if (speed < 1e-6 || off <= WAY_IN) return 0;
+  const b = (e.x * SPEED.x + e.y * SPEED.y + e.z * SPEED.z) / speed;
+  const left = b * b - off * off + WAY_IN * WAY_IN;
+  return Math.max(0, left > 0 ? -b - Math.sqrt(left) : -b) * stood.size;
+}
+/** ...and whether the picture kept for the way out is as fine as one made now would be. */
+const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.shown as Pair).a.dots >= dotsFor(c.view, false, now, false) * 0.8 && (c.view.shown as Pair).a.fine >= fineOf(c.view);`],
+  ['  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (c.off < ROUND ||', `  if (dt > 0) for (const [name, c] of clouds) {
+    const was = RATE.get(name) ?? 0;
+    RATE.set(name, was + ((c.off - (WAS.get(name) ?? c.off)) / dt - was) * Math.min(1, dt * 10));
+  }
+  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (c.off < IN || coming(c, round.took) ||`],
+  ['  goOn(round, now, dt, round.here, into === undefined ? 12 : into.view.shown', '  const shows = round.here && (round.members.some((c) => c.off < IN) || (round.risen > 0 && into !== undefined && !coming(into, round.took)));\n  goOn(round, now, dt, shows, into === undefined ? 12 : round.risen < 1 && into.off < IN ? 8 : into.view.shown'],
+  ['    weigh(round, now.camera.focal * 1.2);', '    // (Made ready and not yet shown: it waits for you, and is no further out of place for that.)\n    if (!(round.risen <= 0 && round.shown !== null && round.shown.a.word === wordOf(round, now))) weigh(round, now.camera.focal * 1.2);'],
+  ['  const soon = { x: camera.x + SPEED.x * go, y: camera.y + SPEED.y * go, z: camera.z + SPEED.z * go };', `  const close = v.members[v.members.length - 1];
+  const speed = Math.max(1e-6, Math.hypot(SPEED.x, SPEED.y, SPEED.z));
+  const far = all ? Math.max(go, (RATE.get(close.stood.name) ?? 0) < -0.05 ? toWayIn(close) / speed : 0) : 0;
+  const soon = { x: camera.x + SPEED.x * far, y: camera.y + SPEED.y * far, z: camera.z + SPEED.z * far };
+  const from = Math.hypot(close.e.x + (soon.x - camera.x) / close.stood.size, close.e.y + (soon.y - camera.y) / close.stood.size, close.e.z + (soon.z - camera.z) / close.stood.size);`],
+  ['off: like?.off ?? (all ? nearest.off :', 'off: like?.off ?? (all ? from :'],
+  ['thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt', 'thread.looks() === 0 && now.now >= restTill && !fineReady(inIt, now)) lookAt'],
+  // (A fine picture of a cloud is not given up for a rough one as you fly from it: it is moved.)
+  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && v.out < OUT.rough * 2.5 && standsReady(v.members[0])) return [0, 0];\n  if (v.out > OUT.rough) return'],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
