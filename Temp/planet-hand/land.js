@@ -4,25 +4,26 @@ function makeLand(N, seed) {
   const n = N * N, U = 1024;
   const I = () => new Int32Array(n);
   const rock = I(), glass = I(), soil = I(), sand = I(), ice = I(), lava = I(), water = I(), damp = I(), siltS = I(), siltE = I();
-  const fx = I(), fy = I(), dW = I(), dS = I(), dE = I(), G = I(), S = I(), warm = I(), green = I();
+  const fx = I(), fy = I(), dW = I(), dS = I(), dE = I(), G = I(), S = I(), warm = I(), green = I(), alt = I();
   const fire = new Uint8Array(n), ash = new Uint8Array(n), fresh = new Uint8Array(n), touched = new Uint8Array(n), crag = new Int32Array(n);
   const steam = new Int32Array(64);
   const L = { N, n, U, t: 0, sky: 0, base: 18 * 16, boil: 1510, burns: 256, feeds: 256, greens: 0, gas: 0, steamN: 0, lavaOn: 0, fireOn: 0, met: 0, put: { water: 0, sand: 0, earth: 0 },
-    rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, warm, green, fire, ash, fresh, touched, crag };
+    rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, alt, warm, green, fire, ash, fresh, touched, crag };
   const hash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return h >>> 0; };
   L.hash = hash;
   const MEET = { MUD: 1, CUT: 2, DELTA: 4, STEAM: 8, GLASS: 16, BURN: 32, ASH: 64, ICE: 128, MELT: 256, QUENCH: 512, GROW: 1024, MOLTEN: 2048, STIFF: 4096, SNOW: 8192 };
   L.MEET = MEET;
-  const heat = (i) => L.base + warm[i] - ((G[i] * 22) >> 10); // sixteenths of a degree: 1.4 degrees colder a unit sheet up
+  const heat = (i) => L.base + warm[i] - ((alt[i] * 22) >> 10); // sixteenths of a degree: 1.4 degrees colder a unit sheet up
   L.heat = heat;
 
-  L.settle = () => { for (let i = 0; i < n; i += 1) G[i] = rock[i] + glass[i] + soil[i] + sand[i]; };
+  // (`alt`: the height the air has grown used to. New ground keeps the warmth of the old for about a minute, so a heap just poured wears no snow.)
+  L.settle = () => { for (let i = 0; i < n; i += 1) { G[i] = rock[i] + glass[i] + soil[i] + sand[i]; alt[i] = G[i]; } };
   L.totals = () => {
     let w = L.sky, s = 0, e = 0;
     for (let i = 0; i < n; i += 1) { w += water[i] + ice[i] + damp[i]; s += sand[i] + siltS[i] + glass[i]; e += rock[i] + soil[i] + siltE[i] + lava[i]; }
     return { water: w, sand: s, earth: e };
   };
-  L.fingerprint = () => { let h = 7; for (const a of [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, warm, green, fx, fy]) for (let i = 0; i < n; i += 1) h = Math.imul(h ^ a[i], 16777619); return (h ^ L.sky) >>> 0; };
+  L.fingerprint = () => { let h = 7; for (const a of [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, alt, warm, green, fx, fy]) for (let i = 0; i < n; i += 1) h = Math.imul(h ^ a[i], 16777619); return (h ^ L.sky) >>> 0; };
 
   /* ---- the sky gives back what it took, more of it on high ground ---- */
   function skyRain() {
@@ -218,6 +219,7 @@ function makeLand(N, seed) {
         const a = x > 0 ? i - 1 : i, b = x < N - 1 ? i + 1 : i, c = y > 0 ? i - N : i, d = y < N - 1 ? i + N : i;
         const round = warm[a] + warm[b] + warm[c] + warm[d];
         if (w | round) { w += ((round - 4 * w) / 24) | 0; if (w > 0) w -= (w >> 6) + 1; else if (w < 0) w += (-w >> 7) + 1; warm[i] = w; }
+        const rise = G[i] - alt[i]; if (rise > 0) alt[i] += (rise >> 10) + 1; else if (rise < 0) alt[i] -= (-rise >> 10) + 1;
         const T = heat(i);
         if (T < 0) {
           if (water[i] && lava[i] === 0) { const m = Math.min(water[i], 6 + (-T >> 2)); water[i] -= m; ice[i] += m; if (touched[i] && m > 20) L.met |= MEET.ICE; }
@@ -333,7 +335,7 @@ function makeLand(N, seed) {
   };
 
   /* ---- a memory of the land, for BACK ---- */
-  const KEPT = [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, warm, green, fire, ash, fresh, touched];
+  const KEPT = [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, alt, warm, green, fire, ash, fresh, touched];
   L.save = () => ({ a: KEPT.map((k) => k.slice()), t: L.t, sky: L.sky, greens: L.greens, gas: L.gas, lavaOn: L.lavaOn, fireOn: L.fireOn, put: { ...L.put } });
   L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 

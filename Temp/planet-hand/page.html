@@ -38,7 +38,8 @@ button:focus-visible { outline: 3px solid #ff00a0; outline-offset: 2px; }
 #book td:first-child, #book th:first-child { text-align: left; white-space: nowrap; padding-right: 14px; vertical-align: top; }
 #say { position: fixed; left: 310px; right: 420px; top: 16px; text-align: center; font-size: 30px; line-height: 1.25; pointer-events: none; }
 #say span { background: #1a1525ee; padding: 6px 14px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-@media (max-height: 780px) { #hands button { min-height: 44px; font-size: 23px; } #hands small { line-height: 28px; } #book b { font-size: 56px; } button { min-height: 44px; } }
+@media (max-width: 1500px) { #foot { font-size: 18px; gap: 8px 14px; } #foot button { padding: 0 9px; } #wide { width: 44px; font-size: 24px; } #book { width: 330px; font-size: 18px; } #say { right: 360px; font-size: 26px; } }
+@media (max-height: 780px) { .gas b { font-size: 17px; } .gas b br { display: none; } #hands .gas button, .gas button { min-height: 40px; } #hands button { min-height: 44px; font-size: 23px; } #hands small { line-height: 28px; } #book b { font-size: 56px; } button { min-height: 44px; } }
 @media (max-width: 1250px) { #book { width: 290px; font-size: 17px; } #left { width: 235px; } .gas { grid-template-columns: 1fr 40px 40px; } .gas b { font-size: 18px; } #say { left: 240px; right: 320px; font-size: 24px; } #foot { gap: 8px 14px; font-size: 19px; } button { padding: 0 11px; } }
 </style>
 </head>
@@ -221,7 +222,7 @@ worker.onmessage = (e) => {
   const m = e.data;
   if (m.kind === 'ready') { ready = true; waiting = false; S.met = 0; S.draw = 0; S.first = 0; say('HOLD THE MOUSE DOWN ON THE LAND', 9000); return; }
   spare = shown; shown = { H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim }; waiting = false; S.fresh = true; S.answer = m;
-  S.land += (m.ms - S.land) * 0.1;
+  S.land += (m.ms - S.land) * 0.1; if (S.lands) S.lands.push([m.ms, m.done, m.asked]);
   for (let k = 0; k < m.steam.length && S.bits.length < 1400; k += 2) { const i = m.steam[k], x = i % N, y = (i / N) | 0; S.bits.push({ x, y, z: eye.topAt(shown, x, y), v: 0.24 + Math.random() * 0.2, col: PALE, long: 1, fat: 2, life: 50, wander: true }); }
   const now = m.met & ~S.met;
   if (now) { S.met |= now; const t = TOLD.find((q) => now & q[0]); if (t) say(t[1], 6500); }
@@ -261,7 +262,7 @@ function picture(now) {
     bits(gap / 16.7);
     pen.putImageData(eye.img, 0, 0);
   }
-  const took = performance.now() - t0; S.draw += (took - S.draw) * ((S.first = (S.first || 0) + 1) < 12 ? 0.5 : 0.05);
+  const took = performance.now() - t0; if (S.log) S.log.push([took, gap]); S.draw += (took - S.draw) * ((S.first = (S.first || 0) + 1) < 12 ? 0.5 : 0.05);
   const rate = TIMES.find((t) => t[0] === S.time)[2];
   S.owe = Math.min(S.owe + (gap * rate) / 1000, 20);
   if (ready && !waiting) {

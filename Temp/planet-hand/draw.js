@@ -42,6 +42,15 @@ function makeEye(N) {
     return b > a ? [a, b] : null;
   };
   const THIN = 0.045;
+  /** Which tone a cut wall wears: what most of the ground round it is, and which way most of it faces. One column by itself never decides, so no thin stripes. */
+  const vote = new Int32Array(9);
+  const wallOf = (K, F, i) => {
+    const x = i % N, y = (i / N) | 0; let lit = 0, m = 0;
+    for (let b = -4; b <= 4; b += 4) for (let a = -4; a <= 4; a += 4) { const X = x + a < 0 ? 0 : x + a >= N ? N - 1 : x + a, Y = y + b < 0 ? 0 : y + b >= N ? N - 1 : y + b, k = Y * N + X; vote[m] = K[k]; lit += F[k]; m += 1; }
+    let best = K[i], most = 0;
+    for (let p = 0; p < 9; p += 1) { let c = 0; for (let q = 0; q < 9; q += 1) if (vote[q] === vote[p]) c += 1; if (c > most || (c === most && vote[p] < best)) { most = c; best = vote[p]; } }
+    return best * 2 + (lit > 4 ? 1 : 0);
+  };
 
   /** One column. With `want` >= 0 nothing is drawn: it returns the place seen at that height of the screen. */
   function column(sx, H, W, K, D, F, rim, want) {
@@ -99,8 +108,8 @@ function makeEye(N) {
         if (want >= 0) { if (want >= y0) return near; low = y0; }
         else {
           if (lv > was + 0.3) {
-            const faces = F[near] === 1;
-            wall = wet ? SEAT[2] : TONE[(K[near] * QS + q) * 6 + (faces ? (shade ? 4 : 2) : 3)];
+            const v = wet ? 0 : wallOf(K, F, near);
+            wall = wet ? SEAT[2] : TONE[((v >> 1) * QS + q) * 6 + (v & 1 ? (shade ? 4 : 2) : 3)];
             let y1 = Math.ceil(yh + ((cz - was * TALL) * f) / t); if (y1 > low) y1 = low;
             for (let y = y0; y < y1; y += 1) px[y * SW + sx] = wall;
             for (let y = Math.max(y0, y1); y < low; y += 1) px[y * SW + sx] = drew ? wasTone : tone;

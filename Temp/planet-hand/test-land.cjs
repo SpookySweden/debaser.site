@@ -47,13 +47,14 @@ if (part.startsWith('laws')) {
   const M = 128, flat = () => { const L = makeLand(M, 1); L.rock.fill(4096); L.crag.fill(256); L.settle(); return L; };
   if (part !== 'laws-water') { const L = flat(); for (let k = 0; k < 60; k += 1) L.act('sand', 64, 64, 10); for (let k = 0; k < 1500; k += 1) L.step(); let most = 0; for (let y = 8; y < 120; y += 1) for (let x = 8; x < 120; x += 1) most = Math.max(most, Math.abs(L.G[y * M + x] - L.G[y * M + x + 1])); is(most <= 350 && most > 200, `a sand heap rests at its own slope: steepest step ${most} (330 allowed, 31 degrees)`); }
   { const L = flat(); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) L.rock[y * M + x] = 4096 + x * 60; L.settle(); for (let k = 0; k < 40; k += 1) L.act('rain', 100, 64, 12); for (let k = 0; k < 900; k += 1) L.step(); let l = 0, r = 0; for (let i = 0; i < M * M; i += 1) if (i % M < 64) l += L.water[i]; else r += L.water[i]; is(l > 0 && l > r * 3, `water runs downhill: ${Math.round(l / 1024)} below, ${Math.round(r / 1024)} above`); }
+  { const L = flat(); L.rock.fill(8192); L.settle(); for (let k = 0; k < 260; k += 1) L.act('sand', 64, 64, 30); for (let k = 0; k < 300; k += 1) L.step(); const i = 64 * M + 64, soon = L.heat(i) / 16, high = L.G[i] / 1024; for (let k = 0; k < 14000; k += 1) L.step(); const late = L.heat(i) / 16; is(high > 14 && soon > 2 && late < 0, `a heap ${high.toFixed(0)} high wears no snow at first (${soon.toFixed(0)} C at its top) and is cold later (${late.toFixed(0)} C)`); }
   { const L = flat(); for (let k = 0; k < 30; k += 1) L.act('lava', 64, 64, 8); for (let k = 0; k < 4000; k += 1) L.step(); let hot = 0; for (const v of L.lava) hot += v; is(hot === 0, `lava ends as rock: ${hot} still runs`); }
   { const L = flat(); for (let k = 0; k < 20; k += 1) L.act('rain', 64, 64, 12); for (let k = 0; k < 100; k += 1) L.step(); for (let k = 0; k < 30; k += 1) { L.act('frost', 64, 64, 40); L.step(); } let ice = 0; for (const v of L.ice) ice += v; for (let k = 0; k < 6000; k += 1) L.step(); let late = 0; for (const v of L.ice) late += v; is(ice > 1000 && late < ice / 4, `frost locks water (${Math.round(ice / 1024)}) and lets it go (${Math.round(late / 1024)})`); }
 }
 if (part === 'old') {
   const L = born(), wet = () => { let w = 0, i2 = 0; for (let i = 0; i < N * N; i += 1) { if (L.water[i] > 300) w += 1; i2 += L.ice[i]; } return [w, Math.round(i2 / 1024)]; };
   for (let k = 0; k < 900; k += 1) L.step(); const [w0, i0] = wet(); for (let k = 0; k < 14000; k += 1) L.step(); const [w1, i1] = wet();
-  is(w1 > w0 * 0.6 && w1 < w0 * 1.8, `after 14,000 steps there is still a sea: ${w1} places under water, ${w0} at first; ice ${i0} to ${i1}, the sky ${Math.round(L.sky / 1024)}`);
+  is(w1 > w0 * 0.6 && w1 < w0 * 1.8, `after 14,000 steps a sea is left: ${w1} places under water, ${w0} at first; ice ${i0} to ${i1}, the sky ${Math.round(L.sky / 1024)}`);
 }
 if (part === 'time') {
   const t0 = process.hrtime.bigint(); const L = born(); const ms = (a) => Number(process.hrtime.bigint() - a) / 1e6;
