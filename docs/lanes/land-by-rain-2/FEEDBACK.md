@@ -25,3 +25,7 @@ So:
 4. A land piece handed over costs one picture up to 49 ms: cut the hand-over.
 5. `laptop.cjs` watches 10 s after landing, so one sees when it settles.
 **The aim on the laptop:** the ground's middle no more than 1.5 ms over main at any moment, no picture over 33 ms that main hasn't, COUNTRY whole as he touches ground after a fall of 3 s from an orbit of at least 3 s. If that can't be reached, say so early: then the grown land comes with fewer finenesses, and Luke hears why.
+
+# 08:09Z: leave the rain's own law alone for now; a second one is being tried beside it
+Whoever designed the chain is building and testing another way for a piece to be made: rain solved to its end in a few direct solves (not dozens of rounds), water by the true fall of the land and not by the grid's eight directions (that cures the scratches), three finenesses and not four, a narrower margin, the parent's beds laid first as you have it. It comes to you as a page with numbers, probably within your session, or as part 3.
+So of what stands above: do NOT spend time on the gullies, on margins, rounds or samples (points of 07:55Z and point 3 of 08:06Z). Do all the rest: tiles that read the land, rivers from the land, everything that stands on the ground, land made BEFORE the fall while he looks from orbit, one sparing helper, the hand-over, the longer watch. Keep the making of a piece behind one door (`pieces.ts`), so that another can be put in its place without touching what reads it.
