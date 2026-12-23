@@ -69,6 +69,8 @@ for (let n = 0; n < F.seconds * PER; n += 1) {
   const t = real();
   k.draw();
   row.push({ ms: real() - t, ...spent });
+  if (argv.includes('--mark')) console.log(`== ${(n / PER).toFixed(2)} ${row.at(-1).ms.toFixed(0)}`);
+  if (argv.includes('--spikes') && row.at(-1).ms > 33) console.log(`spike at ${(n / PER).toFixed(2)} s:`, Object.entries(row.at(-1)).filter(([, v]) => v > 1).map(([a, v]) => `${a} ${v.toFixed(0)}`).join(', '));
   if (again.includes(n)) {
     const [args, under] = asked;
     const inner = [];

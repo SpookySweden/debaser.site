@@ -19,11 +19,11 @@
 import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
 import { hash } from './sky';
-import { type Storms, type StormView, onGround, project, seen } from './storms';
+import { type Storms, type StormView, makeStorms, onGround, project, seen } from './storms';
 import { heightAt } from './terrain/heights';
 import { type TerrainState, rayLast } from './terrain/globe';
 import { makeRayGrid } from './terrain/raycast';
-import { SIDE, VEIL } from './veil';
+import { SIDE, VEIL, type Veil } from './veil';
 
 /** The one switch, `on`. Off, nothing here happens and every picture is what it was. (`falls` and `flashes`: for the check alone, which measures how steady the rest is.) */
 export const INSIDE = { on: false, falls: true, flashes: true };
@@ -59,6 +59,8 @@ const DECKS = [
 export const SLOT = 2.6;
 export const GAP = 2.6;
 export const LASTS = 0.7;
+/** Where it will strike is settled this long before it does (real seconds): in those few pictures the shadows it will throw are got ready, a part in each. */
+const LEAD = 0.075;
 /** The cells between the looks through the storm, and the inks of its cloud (dark to lit), `LIT` of them for lightning alone. */
 const STEP = 4;
 const TONES = 7;
@@ -268,7 +270,7 @@ function windAt(grid: Climate, x: number, y: number, z: number, sunX: number, su
 /* ================================================================== lightning */
 
 /** Whether a flash lights the picture just drawn. */
-export const flashing = (state: { storms: Storms }): boolean => INSIDE.on && state.storms.inside.age < LASTS;
+export const flashing = (state: { storms: Storms }): boolean => INSIDE.on && state.storms.inside.age >= 0 && state.storms.inside.age < LASTS;
 
 /** A flash's light, `age` seconds in: up at once, falling, up again a little, gone. */
 export function flashLight(age: number): number {
@@ -291,7 +293,11 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
     return 0.22 * worst.worst * (0.5 + 0.5 * Math.sin((view.clock * Math.PI) / 4));
   }
   // One struck goes on in the reader's own seconds, however slow the air's clock is (and stands while that does).
-  if (gone !== 0) inside.age += Math.max(0, view.real - inside.real);
+  if (gone !== 0) {
+    const before = inside.age;
+    inside.age += Math.max(0, view.real - inside.real);
+    if (before < 0 && inside.age >= 0) inside.count += 1;
+  }
   inside.real = view.real;
   if (inside.age >= LASTS) {
     const slot = Math.floor(view.clock / SLOT);
@@ -324,8 +330,7 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
     const l = Math.hypot(x, y, z);
     inside.flash = { slot, x: x / l, y: y / l, z: z / l, bolt: hash(storms.key, slot, 66) < 0.6, power: 0.55 + 0.45 * strong[n] };
     inside.struck = view.real;
-    inside.age = 0;
-    inside.count += 1;
+    inside.age = -LEAD;
   }
   return flashLight(inside.age) * inside.flash.power;
 }
@@ -436,14 +441,14 @@ function room(n: number, cols: number): void {
 /** Whose nets are kept, how many of its pictures have gone by between the two shown, over how many, and the one in the making; how much work the last was; and the view it was all last looked at from. */
 const KEPT = {
   of: null as Storms['inside'] | null, w: 0, h: 0, real: NaN,
-  part: 0, parts: 1, /** Only one of the two is there yet. */ single: true, making: null as Generator<undefined, boolean> | null, work: 0, spent: 0, quota: Infinity,
+  part: 0, parts: 1, /** Only one of the two is there yet. */ single: true, /** The cloud races by, picture after picture of this same sky. */ raced: false, making: null as Generator<undefined, boolean> | null, work: 0, spent: 0, quota: Infinity,
   mid: new Float64Array(3), offs: new Float64Array(9),
 };
 /**
  * How many pictures a net is made and shown over, by how fast the cloud goes by (cells a picture, where it is nearest): drifting, four; quicker, two. Racing by,
  * every picture has its own: between two that far apart it would come and go, not move.
  */
-export const SHARED = { most: 4, slow: 1.8, fast: 4.5 };
+export const SHARED = { most: 4, slow: 1.8, fast: 12 };
 /** The lightning's shadows on the ground: whose flash, and which rows are looked at again next. */
 const LIT_GROUND = { of: null as Storms['inside'] | null, slot: NaN, turn: 0 };
 
@@ -554,6 +559,9 @@ function chord(r: number, aside: number, along: number, near: number, far: numbe
 
 /** How fine the cloud may be between two places of the wide grid, and how far those about a place may differ (in tones; in shares hidden, dimmed, lit), for it to be read off them. */
 export const SOFT = { fine: 0.5, tone: 1.5, share: 0.16, far: 0.12 };
+/** ...and how many times that where nobody could tell: the cloud is racing by, or it is one of the first nets a page makes, on the storm's faint edge. */
+export const LOOSE = { racing: 3, first: 30, nets: 10 };
+const EASE = { by: 1, made: 0 };
 /** Whether the cloud is soft, and all but the same, over a square of the wide grid, its corner `g`: then its four corners say all there is to say of it. */
 function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   const what = todo[k];
@@ -562,8 +570,8 @@ function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   const d = c + 2;
   if (what[g] !== TODO.done || what[b] !== TODO.done || what[c] !== TODO.done || what[d] !== TODO.done) return false;
   const F = fines[k];
-  if (F[g] > SOFT.fine || F[b] > SOFT.fine || F[c] > SOFT.fine || F[d] > SOFT.fine) return false;
-  if (apart(tones[k], g, b, c, d) > SOFT.tone || apart(hides[k], g, b, c, d) > SOFT.share || apart(dims[k], g, b, c, d) > SOFT.share) return false;
+  if (Math.max(F[g], F[b], F[c], F[d]) > SOFT.fine * EASE.by) return false;
+  if (apart(tones[k], g, b, c, d) > SOFT.tone * EASE.by || apart(hides[k], g, b, c, d) > SOFT.share * EASE.by || apart(dims[k], g, b, c, d) > SOFT.share * EASE.by) return false;
   if (k === 0) return true;
   // (A hill between them, or a valley: looked at itself. And all of it land, to its last cell.)
   const mean = (fars[g] + fars[b] + fars[c] + fars[d]) / 4;
@@ -801,6 +809,7 @@ function partsOf(inside: Storms['inside'], w: number, h: number, real: number, t
   const was = KEPT.real;
   [KEPT.w, KEPT.h, KEPT.real] = [w, h, real];
   const parts = !same ? 1 : most === 0 && real === was ? 0 : most <= SHARED.slow ? SHARED.most : most <= SHARED.fast ? Math.min(2, SHARED.most) : 1;
+  KEPT.raced = parts === 1 && real > was && real - was < 0.1;
   if (parts === 1) KEPT.making = null;
   return parts;
 }
@@ -993,8 +1002,10 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   const spark = inside.flash;
   const sh = 1 + tall * 0.5;
   const [sx, sy, sz] = [spark.x * sh - eye[0], spark.y * sh - eye[1], spark.z * sh - eye[2]];
-  const near = glowOn ? Math.hypot(sx, sy, sz) : Infinity;
+  const soon = inside.age < 0;
+  const near = glowOn || soon ? Math.hypot(sx, sy, sz) : Infinity;
   const strikes = glowOn && !view.still && near < tall * 5;
+  const ready = soon && !view.still && near < tall * 5;
   const size = cols * rows;
   const cTop = D * D - top2;
   /** Where a line of sight goes into the storm's height from over it; -1: it never does. */
@@ -1309,8 +1320,11 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   // (The very same moment drawn once more: as it was.)
   if (parts === 0) shown = -1;
   else if (parts === 1) {
+    EASE.by = EASE.made < LOOSE.nets && storms !== stampStorms ? LOOSE.first : KEPT.raced ? LOOSE.racing : 1;
+    if (storms !== stampStorms) EASE.made += 1;
     begin(1);
     const some = run(Infinity) === true;
+    EASE.by = 1;
     KEPT.making = null;
     inside.none = some ? 0 : 1;
     if (!some) {
@@ -1353,7 +1367,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   if (glowOn) lightning(cols, rows, L, [sx, sy, sz], light * Math.exp(-near * thickness * 0.1), goesIn, goesOut);
 
   // THE GROUND BY LIGHTNING, on the wide grid first: between places alike lit, or alike in shadow, it is as they are; where they differ a shadow's edge runs, and it is looked for.
-  if (strikes) {
+  if (strikes || ready) {
     const strike = (i: number, j: number, g: number): number => {
       const [x, y] = [i * STEP, j * STEP];
       const nx = at[0] + across[0] * x + down[0] * y;
@@ -1364,11 +1378,15 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       // (Under thick cloud a shadow could not be told: none is looked for.)
       return lightOnGround(hides[1][g] > HIDES * 0.9 ? { height: null } : view, eye[0] + nx * l, eye[1] + ny * l, eye[2] + nz * l, spark, tall);
     };
-    // (All of it as it strikes; from then on it is the same light on the same hills, and one row in four is looked at again as you go on over them.)
-    const first = LIT_GROUND.of !== inside || LIT_GROUND.slot !== spark.slot;
-    if (first) struck.fill(0, 0, size);
-    [LIT_GROUND.of, LIT_GROUND.slot, LIT_GROUND.turn] = [inside, spark.slot, (LIT_GROUND.turn + 1) & 3];
-    const due = (j: number): boolean => first || ((j >> 1) & 3) === LIT_GROUND.turn;
+    // (A quarter of it in each picture before it strikes; from then on it is the same light on the same hills, and a quarter is looked at again as you go on over them.)
+    if (LIT_GROUND.of !== inside || LIT_GROUND.slot !== spark.slot) {
+      struck.fill(0, 0, size);
+      [LIT_GROUND.of, LIT_GROUND.slot, LIT_GROUND.turn] = [inside, spark.slot, -1];
+    }
+    // (Struck before all of it was ready, the first picture through a storm say: what is left of it, now.)
+    const from = LIT_GROUND.turn + 1;
+    LIT_GROUND.turn = strikes && from < 3 ? 3 : from;
+    const due = (j: number): boolean => LIT_GROUND.turn - (((LIT_GROUND.turn & 3) - ((j >> 1) & 3) + 4) & 3) >= from;
     STRIKE.light = light;
     for (let j = 0; j < rows; j += 2) if (due(j)) for (let i = 0, g = j * cols; i < cols; i += 2, g += 2) struck[g] = todo[1][g] >= TODO.beside ? strike(i, j, g) : 0;
     for (let j = 0; j < rows; j += 1) if (due(j)) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
@@ -1443,26 +1461,37 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
  * PRACTICE: the first time a page looks through a storm the browser has all this still to make ready, and one picture took a tenth of a second for it. So on the way
  * to a world with storms it is gone through on a picture the size of a stamp, once a picture, till it is quick; nothing of it is shown, and nothing of the sky's is changed.
  */
-export const PRACTICE = { times: 90, left: 120 };
-const STAMP = { w: 64, h: 40, pixels: new Uint32Array(64 * 40), grid: makeRayGrid(), real: 0 };
-const stampStorms = { inside: { clock: 0, way: [1, 0, 0], blown: [0, 0, 0], carried: [0, 0, 0], flash: { slot: 0, x: 0, y: 1, z: 0.02, bolt: true, power: 1 }, none: 0, far: { shut: 0, wait: 0, drawn: true, at: 0, open: 0, was: false } } } as unknown as Storms;
-function practise(view: InsideView, wide: number, high: number): void {
-  const { w, h, pixels, grid } = STAMP;
+export const PRACTICE = { times: 150, left: 170 };
+/** ...and for the giant's disc, a row in eight of it: the stamp and its squares, while there is still to practise. */
+export const stampDisc = (): { pixels: Uint32Array; w: number; h: number; veil: Veil } | null => (PRACTICE.left > 0 && PRACTICE.left < PRACTICE.times ? STAMP_DISC : null);
+const STAMP = { pixels: new Uint32Array(128 * 72), grid: makeRayGrid(), real: 0 };
+// (A storm list like any: made where they all are, so it is the same kind of thing to the browser.)
+const stampStorms = makeStorms();
+Object.assign(stampStorms.inside, { clock: 0.1, way: [0.98, 0.1, 0.17], flash: { slot: 0, x: 0.01, y: 0.9998, z: 0.02, bolt: true, power: 0.9 } });
+const STAMP_DISC = { pixels: STAMP.pixels, w: 128, h: 72, veil: { cols: 16, mask: Uint8Array.from({ length: 16 * 9 }, (_, n) => (n % 3 === 0 ? 0 : 1)) } };
+function practise(view: InsideView, wide: number, long: number): void {
+  const { pixels, grid } = STAMP;
   const [was, work, felt] = [[...clouds], { ...WORK }, VEIL.any];
   // (In the nets' own size, so that they are not made twice.)
-  room((Math.ceil(wide / STEP) + 1) * (Math.ceil(high / STEP) + 1), Math.ceil(wide / STEP) + 1);
+  room((Math.ceil(wide / STEP) + 1) * (Math.ceil(long / STEP) + 1), Math.ceil(wide / STEP) + 1);
   const n = PRACTICE.left;
-  const kind = n % 4 < 2 ? 'ocean' : 'gas';
+  // (Twice as wide once it has the feel of it.)
+  const [w, h] = n > 100 ? [64, 40] : [128, 72];
+  const cell = 1.92 / w;
+  const kind = (n >> 2) % 3 === 0 ? 'gas' : 'ocean';
+  // In the thick of one; from over it; from beside it; in its eye; under a weak one.
+  const [high, worst, off, size, eyed] = ([[0.42, 0.9, 0.022, 0.16, 0.01], [1.06, 0.9, 0.022, 0.16, 0.3], [0.38, 0.8, 0.27, 0.16, 0.01], [0.4, 0.95, 0.011, 0.2, 0.97], [0.7, 0.12, 0.15, 0.21, 0.01]] as const)[n % 5];
   const tall = kind === 'gas' ? TALL_GAS : TALL;
-  const D = 1 + tall * 0.42;
+  const D = 1 + tall * high;
   clouds.length = 0;
-  clouds.push({ name: 'stamp', x: 0, y: 1, z: 0, ox: 0.01, oy: 0, oz: 0.02, off: 0.022, size: 0.16, worst: 0.9, eye: n % 3 === 0 ? 0.6 : 0, wide: 0.05, edge: Math.cos(0.2) });
+  const [sn, cs] = [Math.sin(off), Math.cos(off)];
+  clouds.push({ name: 'stamp', x: sn * 0.3, y: cs, z: sn * 0.954, ox: off * 0.3, oy: 1e-9, oz: off * 0.954, off, size, worst, eye: eyed, wide: size * EYE_WIDE, edge: Math.cos(size * EDGES[2]) });
   VIEW.eye.set([0, D, 0]);
-  VIEW.across.set([0.03, 0, 0]);
-  VIEW.down.set([0, -0.03, 0]);
-  VIEW.at.set([-0.96, 0.4, 1]);
+  VIEW.across.set([cell, 0, 0]);
+  VIEW.down.set([0, -cell, 0]);
+  VIEW.at.set([-0.96, n % 2 === 0 ? 0.4 : 0.1, 1]);
   if (grid.hit.length < 200) Object.assign(grid, { hit: new Uint8Array(200).fill(1), t: new Float32Array(200).fill(0.04), top: new Float64Array(17).fill(-0.3), rows: 11, cols: 17 });
-  const steps = Float64Array.from({ length: 17 }, (_, k) => k * 0.2);
+  const steps = Float64Array.from({ length: 17 }, (_, k) => (k * 8) / h);
   const ground = kind === 'gas' ? null : ({ grid, us: steps, vs: steps, cam: new Float64Array(12), k: 0 } as InsideView['ground']);
   const { inside } = stampStorms;
   // (Now drifting, now racing by, now by lightning: each way it goes.)
@@ -1470,7 +1499,8 @@ function practise(view: InsideView, wide: number, high: number): void {
   inside.flash.slot = n >> 3;
   STAMP.real += 1 / 60;
   pixels.fill(0xff607080);
-  const L = { tall, D, ux: 0, uy: 1, uz: 0, high: tall * 0.42, under: 1, light: n % 8 < 3 ? 0.8 : 0, sun: 0.5 };
+  const L = { tall, D, ux: 0, uy: 1, uz: 0, high: tall * high, under: 0.999, light: n % 4 < 2 ? 0.8 : 0, sun: 0.5 };
+  inside.none = 0;
   look(stampStorms, pixels, w, h, { ...view, kind, camera: null, ground, height: ground === null ? null : (x, y, z) => 0.0005 + 0.0003 * x * z * y, real: STAMP.real, still: false }, L);
   clouds.length = 0;
   clouds.push(...was);

@@ -13,7 +13,7 @@ import { CARE, grand, grandRadius } from './grand';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
-import { INSIDE, type Felt, drawInside, groundSeen } from './inside';
+import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
@@ -428,6 +428,14 @@ export function drawBodies(f: AddBodies) {
         const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16, true) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second, veil);
         if (veil !== null) fill(veil, pixels, w);
+        // (Gone through on a stamp on the way there, so the first cloudy picture is as quick as the next: `inside.ts` PRACTICE.)
+        const stamp = INSIDE.on && deck === GAS_DECK && state.features.omega ? stampDisc() : null;
+        if (stamp !== null) {
+          bandedDisc(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second, stamp.veil);
+          if (mine && groundPart < 1) nightTexture(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, stamp.veil);
+          if (weather !== null) cloudDisc(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second, stamp.veil);
+          fill(stamp.veil, stamp.pixels, stamp.w);
+        }
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], second);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
