@@ -2,15 +2,15 @@
 
 **The last commit with both switches off is the one just under SECOND SUNS 4 READY; READY has them on.** Nothing went to `main`; Luke sees it first. The branch is cut from `c25db895`, with `main` merged in.
 
-**For the coordinator, before this or `ground-and-clouds` lands:** two of the galaxy's laws are red, `0.45/burning/gulf/still` (1.57% of the sky moves while paused, 0.5 allowed) and `0.45/young/out/cut` (a jump
-between two planets). Both hold on `main`, and both are red already on the bare joining of `ground-and-clouds` with `main` (`c7bfa8c5`), before any of this. The first reads the same there and here; the second
-is 45% there and 52% here (40 allowed). What that branch has in the sky and `main` has not is the new nebulae, met here by the world clock for the first time. That is my reading; I have not looked for the line. I left both red and did not put them on the known list.
+Your feedback (03:20Z and 04:21Z) is in: section 6, below.
 
 ## To Luke first
-- `two-sun-evening-2.mp4` (40 s): an evening over the island sea of EN DANKOR's second world. A white sun high and a red one low, each with its own path on the water. The red one
-  goes down first, the sky turns orange, the white one follows, a red line stays on the horizon, and the stars come out.
+- `two-sun-evening-2.mp4` (40 s): an evening over the island sea of EN DANKOR's second world. A white sun high and a red one low, each with its own path on the water. The red one goes down, the sky turns orange,
+  the white one follows, the sea carries the sky's fire with the islands dark in front of it, and the stars come out.
 - `4-noon-with-both.png`, `4-red-one-low-white-one-high.png`, `4-both-setting.png`, `4-one-gone.png`.
-- Beside the old film: there it was two grey dots in a dark sky. Here the suns make the sky. My own view: yes, somebody would stop for this one.
+- `4-full-moon.png`: a full moon behind you, on snow and meadow, each slope lit from its side. It is another world (PHOQUO PHOGAL, two suns as well): EN DANKOR has no moon.
+- **"i think i still see some strong shadows after the sun is set tho, if those exist they should come from moonlight":** they were there, and now they go out with their sun. After that the light is the sky's, then the moon's, and
+  only a moon throws shadows by night.
 
 The world was found by the numbers: in about 500 galaxies of cycle 200, every world with air and sea was set against each other sun of its system, some 14,000 times, and the best thirty or so were looked at from the
 ground. EN DANKOR (galaxy 131268107) has a white sun and one of the coolest, reddest there are.
@@ -24,16 +24,24 @@ ground. EN DANKOR (galaxy 131268107) has a white sun and one of the coolest, red
    For the other ground (`claude/paper-land`): `SUNLIGHT` is the list of suns (the way to each, colour, how bright, how red), and `sunlightAt(sun, height, out)` gives its colour and strength at any place. Neither knows
    how a ground is drawn.
 
+6. **The light that is left** (`terrain/nightlight.ts`, new; from the coordinator's feedback):
+   - **A shadow is as strong as the light it blocks:** a cloud's takes 29% of the ground's light by a high sun, 10% by a low one, nothing once it is down.
+   - **Then the whole sky lights the land,** in its own colour. Slopes differ by a hair, woods and rock stay a little darker.
+   - **The sea is a mirror** of the very sky that is drawn, broken by its waves, and comes to it evenly. The brown sea is gone.
+   - **Moons, each where it is drawn,** by its width there and how much of its lit side is seen; another world of the system if it is wide enough, and a galaxy's heart. The strongest one up lights the slopes that face it and throws
+     the clouds' shadows, short when it is high, long when it is low. While two are nearly as bright neither does, so nothing flips. No moon: starlight.
+   - **The brown patches from 9 to 15 s were neither cloud shadows nor cast ones:** they were gentle slopes turned from the sun, which dropped a whole tone at once. A gentle slope counts as level ground by a low sun now, and
+     level ground's light goes down evenly, not a tone at a time. The film's largest step on the ground, from one picture to the next, was 27 of 255. It is 2.3.
+   - **For the paper land:** `LIGHTS_THERE` is every light in that sky, its way, its colour there and its strength, the strongest first.
+
 ## Two faults of today's site, each mended in a commit of its own
-- **The flash at sunset with one sun: `00d3848f`, cut from `main`** (at 4e2abb4e), so it can land by itself. It is merged into this branch. The sky brightened by 21 of 255 in a third of a degree; now by 1 at most.
+- **The flash at sunset with one sun: `00d3848f`, cut from `main`** (at 4e2abb4e), so it can land by itself. It is on `main` now. The sky brightened by 21 of 255 in a third of a degree; now by 1 at most.
 - **The ground jumps to another place for a few pictures: `814e4650`.** Last time I had seen "one picture in 200" of this and not known why. A view at rest kept its world's turn by pointing into the
-  list of bodies being drawn; when a moon came into view the list moved up, and the ground was drawn with another body's turn, and the sky at another hour. One line in `terrain/rest.ts`, and **`main` has the same line**.
-  (The commit's check needs this branch's bench; the line alone goes onto `main` as it is.)
+  list of bodies being drawn; when a moon came into view the list moved up, and the ground was drawn with another body's turn, and the sky at another hour. One line in `terrain/rest.ts`. It is on `main` now too.
 
 ## Not mended, seen on the way
-- Soft blurred patches and stripes on some ground at evening. They are there with my light switched off. Left for the ground's own lane.
-- At night shallow sea is lighter than the land beside it, so a coast can look inside out in the film's last seconds. The ground's own night colours, not touched.
-- As the first sun gets low the sea goes from its day tone to its dark one in about a third of a second of the film. That is the ground's step too.
+- Soft blurred patches on some ground at evening. They were there with my light switched off. Left for the ground's own lane.
+- By night a shadow is a cloud's only: the ground itself (hills, trees) casts none, by day or by night.
 
 ## The browser drive gets into its galaxy
 It lacked two things the newer drive has: the sky's thread has to wait until its clock is moved, and you go in by two clicks, not the wheel. It also asks the page itself for its list, where the sky is drawn there.
