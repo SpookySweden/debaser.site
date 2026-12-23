@@ -41,7 +41,7 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, handOn, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -415,7 +415,7 @@ const STAR_FULL = 1.08;
 export const BAKE_MS = 1.5;
 /** The relief made this much taller from orbit (so ranges read), down to none at the ground. */
 const RELIEF_FAR = 14;
-const RELIEF_NEAR = 5;
+export const RELIEF_NEAR = 5;
 // ROUND EIGHT (finish.ts, behind its switch): from far out the relief twice as tall (its ground has lower ridges).
 const RELIEF_FAR_EIGHT = 28;
 /** How much more the relief's slopes turn the light than the sphere's curve does. */
@@ -1674,6 +1674,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // (A HAND ON A WORLD: the ground it changed; a picture taken over several frames is begun again.)
+  if (!warming && handOn.before !== null && handOn.before(wt, frame)) ts.rest = undefined;
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.airClock ?? now.clock) } : now;
   const rest = restStep(ts, seen, flowing, width, height, whose === ts);

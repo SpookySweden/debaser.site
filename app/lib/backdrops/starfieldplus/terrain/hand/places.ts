@@ -35,15 +35,15 @@ for (let face = 0; face < 6; face += 1) {
   }
 }
 
-/** The tile beside `key` over `side`: into BESIDE (its key, the side of it that is met, 1 if that side runs the other way, the border's colour). */
+/** The tile beside `key` over `side` (`along`: how many go to a face's side, for a coarser level's): into BESIDE (its key, the side of it that is met, 1 if that side runs the other way, the border's colour). */
 export const BESIDE = new Int32Array(4);
-export function beside(key: number, side: number): void {
+export function beside(key: number, side: number, along = ALONG): void {
   const face = faceIn(key);
   const i = iIn(key);
   const j = jIn(key);
   const ni = side === 0 ? i + 1 : side === 1 ? i - 1 : i;
   const nj = side === 2 ? j + 1 : side === 3 ? j - 1 : j;
-  if (ni >= 0 && nj >= 0 && ni < ALONG && nj < ALONG) {
+  if (ni >= 0 && nj >= 0 && ni < along && nj < along) {
     BESIDE[0] = keyOf(face, ni, nj);
     BESIDE[1] = side ^ 1;
     BESIDE[2] = 0;
@@ -51,10 +51,10 @@ export function beside(key: number, side: number): void {
     return;
   }
   const o = OVER[face * 4 + side];
-  let along = side < 2 ? j : i;
-  if (o.back) along = ALONG - 1 - along;
-  const edge = o.side === 0 || o.side === 2 ? ALONG - 1 : 0;
-  BESIDE[0] = o.side < 2 ? keyOf(o.face, edge, along) : keyOf(o.face, along, edge);
+  let far = side < 2 ? j : i;
+  if (o.back) far = along - 1 - far;
+  const edge = o.side === 0 || o.side === 2 ? along - 1 : 0;
+  BESIDE[0] = o.side < 2 ? keyOf(o.face, edge, far) : keyOf(o.face, far, edge);
   BESIDE[1] = o.side;
   BESIDE[2] = o.back ? 1 : 0;
   BESIDE[3] = o.colour;

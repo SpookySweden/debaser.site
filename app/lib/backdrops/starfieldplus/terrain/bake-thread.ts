@@ -19,7 +19,7 @@
  */
 import type { World } from './planet';
 import { bakeRiversSome, type RiverNet } from './rivers';
-import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
+import { bakeHand, bakeTile, handOn, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
 
 /** The helper threads (never more). */
 export const BAKE_HELPERS = 2;
@@ -286,6 +286,8 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         p.t.kinds = null;
         p.t.born = p.clock;
         p.t.asked = false;
+        p.t.bare = null;
+        handOn.came?.(wt, p.t);
         landed.add(p.t);
       }
       if (landed.size > 0) {

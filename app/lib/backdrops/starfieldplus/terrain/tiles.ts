@@ -31,7 +31,7 @@ const MOST_TILES = 900;
 export const DISSOLVE = 0.45;
 
 /** The faces: each one's outward axis (N) and its two across (U, V), x y z each. */
-const FACES = [
+export const FACES = [
   [1, 0, 0, 0, 0, -1, 0, 1, 0],
   [-1, 0, 0, 0, 0, 1, 0, 1, 0],
   [0, 1, 0, 1, 0, 0, 0, 0, -1],
@@ -65,7 +65,13 @@ export type Tile = {
   used: number;
   /** Asked for and not yet baked. */
   asked: boolean;
+  /** A HAND ON A WORLD: what it was baked as, while a hand's difference lies on it (hand/shown.ts; null: it is as it was baked), and how often that has changed. */
+  bare: Pick<Tile, 'height' | 'slope' | 'raw' | 'biome'> | null;
+  changed: number;
 };
+
+/** A HAND ON A WORLD: told of every tile that has just been baked, and before every picture (true: some ground looks another way). Null: no hand (its switch is off, or it was never opened). */
+export const handOn: { came: ((wt: WorldTiles, t: Tile) => void) | null; before: ((wt: WorldTiles, frame: number) => boolean) | null } = { came: null, before: null };
 
 export type WorldTiles = {
   world: World;
@@ -181,6 +187,8 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     born: -Infinity,
     used: 0,
     asked: false,
+    bare: null,
+    changed: 0,
   };
 }
 
@@ -276,6 +284,11 @@ function shoreAt(w: World, fp: number, jitter: number): number {
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
   const wet = net !== null && net.baked && net.active;
   const fine = wet && t.level >= STREAM_LEVEL;
+  if (t.bare !== null) {
+    // (Baked again under a hand's difference: into what it was baked as.)
+    Object.assign(t, t.bare);
+    t.bare = null;
+  }
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
     for (let si = 0; si < TILE; si += 1) {
@@ -613,6 +626,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
         continue;
       }
       bakeTile(wt.world, t, clock, wt.rivers);
+      handOn.came?.(wt, t);
       baked += 1;
       if (now() - start >= ms) break;
     }
@@ -621,6 +635,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
       const t = wt.stale.shift() as Tile;
       if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
       bakeTile(wt.world, t, t.born, wt.rivers);
+      handOn.came?.(wt, t);
       baked += 1;
     }
   }
