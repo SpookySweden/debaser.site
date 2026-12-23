@@ -692,13 +692,14 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
     return;
   }
-  // (The sky round you, where there is none, before all else.)
-  if (!all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
+  // (The sky round you, where there is none, or only another place's, before all else, and not behind what was asked for already.)
+  const none = round.shown === null || round.out > OUT.rough * 3 || round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name) !== true);
+  if (!all && round.here && none && !round.asked && thread.looks() <= ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
   for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
   // (But the sky round you, where there is none yet, before those.)
-  if (!now.turning && !(round.here && round.shown === null)) for (const c of held?.firsts ?? []) if (thread.looks() < ASKED && lacks(c) >= 0) lookAt(c.view, false, thread, now, NEAR + lacks(c));
+  if (!now.turning && !(round.here && none)) for (const c of held?.firsts ?? []) if (thread.looks() < ASKED && lacks(c) >= 0) lookAt(c.view, false, thread, now, NEAR + lacks(c));
   if (!now.turning && thread.looks() === 0 && now.now >= restTill && (!round.here || (round.shown !== null && round.risen >= 1 && round.drift < 2))) {
     const c = [...round.members, ...(held?.few ?? [])].find((q) => (q.view.shown !== null || round.members.includes(q)) && lacks(q) >= 0);
     if (c !== undefined) lookAt(c.view, false, thread, now, NEAR + lacks(c));
@@ -850,7 +851,9 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const speed = held?.speed ?? { x: 0, y: 0, z: 0 };
   const fast = Math.hypot(speed.x, speed.y, speed.z);
   const go = Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));
-  const soon = { x: camera.x + speed.x * go, y: camera.y + speed.y * go, z: camera.z + speed.z * go };
+  // (On your way to a star in one of them: from that star, for there you will stand, however long it takes. Seen from the cloud's edge, it was another place's sky you stood in till a new one came.)
+  const end = all && held !== null && held.nears && rolling(now) && v.members.some(holdsGoal) ? held.goal : null;
+  const soon = end ?? { x: camera.x + speed.x * go, y: camera.y + speed.y * go, z: camera.z + speed.z * go };
   const kept = why >= NEAR ? why - NEAR : -1;
   const lead = kept >= 0 ? onLine(c, FROM[kept]) : c.off < LEAD ? onLine(c, FROM[0]) : ahead(c, v.took);
   const { x, y, z } = like ?? (all ? soon : lead);
@@ -872,7 +875,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now, rough ? 0 : inTime) ? dots : Math.max(6, Math.round(dots * (!rough ? 0.25 : seenWay(dx, dy, dz, now, inTime) ? 0.5 : 0.15))))) : [outside(x, y, z, dots)]);
   const sideOf = (m: Cloud): number => (kept >= 0 ? Math.max(FIRST, m.side) : sideNow(m, all));
   const nearest = v.members[v.members.length - 1];
-  const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: v.members.reduce((sum, m) => sum + sideOf(m), 0), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? (all ? nearest.off : Math.hypot(x, y, z)) };
+  const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: v.members.reduce((sum, m) => sum + sideOf(m), 0), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? (end !== null ? Math.hypot(x - nearest.stood.x, y - nearest.stood.y, z - nearest.stood.z) / nearest.stood.size : all ? nearest.off : Math.hypot(x, y, z)) };
   const parts = v.members.map((m) => {
     const side = sideOf(m);
     m.side = Math.max(m.side, side);

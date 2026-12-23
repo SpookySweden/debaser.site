@@ -5,7 +5,7 @@ const sharp = require('sharp'), path = require('node:path');
   let W = 0, H = 0;
   for (const [k, f] of films.entries()) {
     const file = path.join(f, 'nebula-slow', `look-0${sheet}.png`), m = await sharp(file).metadata(), w = Math.floor((m.width + 4) / 5), h = Math.round(w * 274 / 484);
-    const at = { left: Number(from) * w, top: Number(row) * h, width: Math.min(n * w, m.width - Number(from) * w), height: h };
+    const at = { left: Number(from) * w, top: Number(row) * h, width: Math.min(n * w, m.width - Number(from) * w), height: Math.min(h, m.height - Number(row) * h) };
     W = at.width; H = h; list.push({ input: await sharp(file).extract(at).png().toBuffer(), left: 0, top: k * h });
   }
   await sharp({ create: { width: W, height: H * films.length, channels: 3, background: '#444' } }).composite(list).png().toFile(out);

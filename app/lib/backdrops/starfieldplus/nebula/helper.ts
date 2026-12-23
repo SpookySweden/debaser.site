@@ -98,6 +98,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** The blocks of a look, there and lit. (In one go: two lightings would write over each other.) */
   const readyFor = (msg: Extract<ToHelper, { type: 'look' }>): Seen[] => {
     grainTable();
+    still();
     const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     return msg.parts.map(({ block, age, on, x, y, z, size }) => {
       const name = nameOf(block);
