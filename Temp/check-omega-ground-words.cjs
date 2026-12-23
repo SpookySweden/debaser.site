@@ -13,6 +13,7 @@
  *   COST   a picture's share is a quarter of a millisecond and one place more: coming to a world adds no long frame.
  * Seen red: `--plants` puts one fault in at a time, and each must fail. `--say` prints every claim, `--lines` the lines.
  * Run: node Temp/check-omega-ground-words.cjs
+ * @serial: COST is measured by the clock, and beside other checks it reads eight times as much.
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
