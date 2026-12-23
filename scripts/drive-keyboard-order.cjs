@@ -238,6 +238,12 @@ async function theDock(page) {
   const all = await dockRound(page);
   check(all.came && new Set(all.met).size === count && count >= 8, 'RIGHT goes round every dock key and back', `${new Set(all.met).size} of ${count}`);
   check(all.ringless.length === 0, 'every dock key shows a ring', all.ringless.join(' | '));
+  await page.screenshot({ path: join(SHOTS, 'keys-dock-ring-1280.png') });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(700);
+  await page.screenshot({ path: join(SHOTS, 'keys-dock-ring-1920.png') });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await sleep(700);
   await page.keyboard.press('ArrowLeft');
   check((await onDock(page)) === 'hide arrow', 'LEFT from the first goes round to the last', String(await onDock(page)));
   await page.keyboard.press('ArrowDown');
