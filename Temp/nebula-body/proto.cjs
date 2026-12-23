@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells', 'calm']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -267,6 +267,8 @@ if (parts.includes('one')) edit('nebula/live.ts', [
 ]);
 // The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
+// A CALM HELPER: every look at a whole tick of the age, so all looks within one share one lighting of the block (it was lit afresh for each, a hair older: the helper's largest job).
+if (parts.includes('calm')) edit('nebula/live.ts', [['  let { tick } = now;', '  let tick = Math.round(now.tick);']]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
 if (parts.includes('noleft')) edit('nebula/live.ts', [['const OUTER = 0.98;', 'const OUTER = Infinity;']]);
