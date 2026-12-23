@@ -174,7 +174,7 @@ type Now = Looking & { camera: Camera; /** Half of what the screen takes in, cor
 let helper: Helper | null = null;
 let held: Held | null = null;
 /** What the last picture did (the checks and the timings read it). */
-export const NEBULAE_SEEN = { clouds: 0, drawn: 0, cells: 0, bytes: 0, looks: 0, waited: 0, within: 0 };
+export const NEBULAE_SEEN = { clouds: 0, drawn: 0, cells: 0, bytes: 0, looks: 0, waited: 0, within: 0, /** (Whether the sky round you is up.) */ sky: false };
 
 /** The helper, started the first time it is wanted (its own file is only then fetched); null: on its way; false: none here. */
 let fetching = false;
@@ -537,7 +537,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (drawn > 0) putSheet(pixels, sheet);
   held.dusty = dustyNow(views, round, camera, w, h);
   ask([...clouds.values()], round, thread, now);
-  Object.assign(NEBULAE_SEEN, { clouds: clouds.size, drawn, cells, bytes, within: round.members.length, waited: [...clouds.values()].filter((c) => c.ahead && c.view.here && c.cells > SPECK && c.view.shown === null && !(round.shown?.a.names.includes(c.stood.name) ?? false)).length });
+  Object.assign(NEBULAE_SEEN, { clouds: clouds.size, drawn, cells, bytes, within: round.members.length, sky: round.shown !== null && round.risen > 0.5, waited: [...clouds.values()].filter((c) => c.ahead && c.view.here && c.cells > SPECK && c.view.shown === null && !(round.shown?.a.names.includes(c.stood.name) ?? false)).length });
   tell([...clouds.values()], tick);
   return true;
 }
@@ -678,15 +678,16 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   const all = left.length > 0 && left.length === round.members.length;
   for (const c of clouds) offs.set(c.stood.name, c.off);
   if (rolling(now)) {
-    // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in.)
+    // (But for two things that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in. You will be there when it comes, however slow the machine: the wheel takes you no farther than the star.)
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
-    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => holdsGoal(c) && stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
+    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => holdsGoal(c) && outward(c) === 0)) lookAt(round, true, thread, now, 0);
     return;
   }
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
   for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
-  if (!now.turning) for (const c of held?.firsts ?? []) if (thread.looks() < ASKED && lacks(c) >= 0) lookAt(c.view, false, thread, now, NEAR + lacks(c));
+  // (But the sky round you, where there is none yet, before those.)
+  if (!now.turning && !(round.here && round.shown === null)) for (const c of held?.firsts ?? []) if (thread.looks() < ASKED && lacks(c) >= 0) lookAt(c.view, false, thread, now, NEAR + lacks(c));
   if (!now.turning && thread.looks() === 0 && now.now >= restTill && (!round.here || (round.shown !== null && round.risen >= 1 && round.drift < 2))) {
     const c = [...round.members, ...(held?.few ?? [])].find((q) => (q.view.shown !== null || round.members.includes(q)) && lacks(q) >= 0);
     if (c !== undefined) lookAt(c.view, false, thread, now, NEAR + lacks(c));
