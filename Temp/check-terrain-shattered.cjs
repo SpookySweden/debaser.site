@@ -55,7 +55,7 @@ const PLANTS = [
   { n: 24, red: 'JUMP', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS", to: "w.kind === 'drowned' ? 0 : tS" },
   { n: 25, red: 'CUT', file: 'terrain/shattered.ts', from: 'export const STANDS = 0.52;', to: 'export const STANDS = 2.4;' },
   { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.45 * fp', to: '0.12 * fp' },
-  { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.56;', to: 'const TEAR_FALL = 0.3;' },
+  { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.56;', to: 'const TEAR_FALL = 0.15;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -318,7 +318,7 @@ if (ask('SCARP')) {
 if (ask('QUIET')) {
   let [most, light] = [0, 0];
   for (const m of mine) {
-    const pal = PA.huedPaletteOf(m.w, palette, inkOf(m));
+    const pal = RE.fourInks(m.w, PA.huedPaletteOf(m.w, palette, inkOf(m)), HU.hueOf(m.w), RE.kindsOn(m.w), palette, palette.white);
     for (const b of [B.ROCK, B.BASALT]) for (const half of [0, T.BIOMES]) {
       const c = pal[(b + half) * T.TONES + 2];
       const v = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
@@ -357,7 +357,7 @@ if (ask('LINES')) {
     };
     for (const r of wt.roots) walk(r);
   }
-  claim('LINES', tiles > 2000 && lines <= 9, `${lines} ruler-straight stretches of seam on ${tiles} tiles`);
+  claim('LINES', tiles > 2000 && lines <= 6, `${lines} ruler-straight stretches of seam on ${tiles} tiles`);
 }
 
 /* ------------------------------------------------------------------ ROUGH, SEAMS, DRY, SAME */

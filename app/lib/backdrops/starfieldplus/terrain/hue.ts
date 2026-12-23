@@ -85,7 +85,7 @@ export function hueOf(w: HueWorld): Hue {
     // (An EYE world's living ring is always its natural green, however strong the world's own colour.)
     field = w.kind === 'eye' ? 'eye' : 'angle';
   } else if (w.kind === 'shattered') {
-    // (SHATTERED WORLDS: the low, sunk edges of its plates in its own colour, their high edges bare natural rock.)
+    // (SHATTERED WORLDS: dark rock with a breath of its own colour; read.ts draws it all in that one hue, its bare rock only paler.)
     look = 'graded';
     cause = 'its crust not settled';
     field = 'height';

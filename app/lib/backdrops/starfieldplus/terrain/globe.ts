@@ -1565,8 +1565,10 @@ const CLUMP_OVER = (() => {
 
 /** ...as this frame has it: what grows shows from any height, what only lies on bare ground comes in close to (else a desert from orbit is all specks). */
 const MARKS = new Float32Array(256).fill(9);
-function marksAt(near: number): void {
+function marksAt(near: number, clean: boolean): void {
   for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
+  // (`clean`: a SHATTERED world's dark slabs, lit and shaded with nothing lying on them; the clumps there were laid anew where the close look begins.)
+  if (clean) MARKS[BIOME.BASALT] = MARKS[BIOME.BASALT + BIOMES] = 9;
 }
 /**
  * Per kind of ground, the first kind drawn as it is, by day (the same inks, the same clumps) and in the dark (no more than NIGHT_NEAR of 255 apart, which nobody can see):
@@ -1832,7 +1834,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   }
   if (read) {
-    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0);
+    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered');
     CL.near = viaCam && D - 1 < CLUMP_NEAR;
     likesOf(pal, nightPal, starPal, starIn > 0, now.manmade);
   }

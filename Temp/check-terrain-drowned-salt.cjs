@@ -103,6 +103,9 @@ const TL = load(at('terrain/tiles.ts'));
 const P = load(at('terrain/planet.ts'));
 const HU = load(at('terrain/hue.ts'));
 const PA = load(at('terrain/palette.ts'));
+const RE = load(at('terrain/read.ts'));
+/** The inks as the ground is drawn in them (read.ts). */
+const drawn = (w, pal, palette) => RE.fourInks(w, pal, HU.hueOf(w), RE.kindsOn(w), palette, palette.white);
 const SA = load(at('terrain/salt.ts'));
 const TC = load(at('true-colour.ts'));
 const U = load(at('universe.ts'));
@@ -327,7 +330,7 @@ if (ask('THREE')) {
   for (const { b, sun, w } of got.salt) {
     for (let n = 0; n < N; n += 7) for (const fp of [0.012, 0.0005]) if (!OK.has(groundAt(w, placeAt(n), fp)[0])) other += 1;
     for (const own of ['mint', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'vellum', 'light-blue']) for (const near of [false, true]) {
-      const pal = PA.huedPaletteOf(P.hueWorldOf(b, sun), palette, { world: palette[own], sun: palette[star] }, near);
+      const pal = drawn(w, PA.huedPaletteOf(P.hueWorldOf(b, sun), palette, { world: palette[own], sun: palette[star] }, near), palette);
       for (const g of [B.DUNES, B.RUST]) for (let n = 2; n < T.TONES; n += 1) {
         const c = pal[g * T.TONES + n];
         if (pal[(g + T.BIOMES) * T.TONES + n] !== c || (HU.huesApart(c, pal[g * T.TONES + 2]) > 12 && Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) - Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 12)) turned += 1;
@@ -357,16 +360,17 @@ if (ask('GENTLE')) {
   const light = (c) => (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
   let [least, most, warm, turn] = [1, 0, 0, 0];
   let tones = 0;
-  for (const { b, sun } of got.salt) for (const own of ['mint', 'light-blue', 'salmon', 'tangerine', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue']) {
+  for (const { b, sun, w } of got.salt) for (const own of ['mint', 'light-blue', 'salmon', 'tangerine', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue']) {
     const hw = P.hueWorldOf(b, sun);
     const inks = { world: palette[own], sun: palette[star] };
     const was = PA.paletteOf({ ...hw, kind: 'desert' }, palette, inks)[B.SALT * T.TONES + 2];
     for (const near of [false, true]) {
       const pal = PA.huedPaletteOf(hw, palette, inks, near);
+      const lit = drawn(w, pal, palette); // (As it is drawn, the lip over a step with it.)
       for (let n = 2; n < T.TONES; n += 1) {
         const c = pal[B.SALT * T.TONES + n];
         least = Math.min(least, light(c));
-        most = Math.max(most, light(c));
+        most = Math.max(most, light(c), light(lit[B.SALT * T.TONES + n]), light(lit[B.SAND * T.TONES + n]));
         const cool = (v) => (((v >>> 16) & 255) - (v & 255)) / (255 * light(v));
         if (cool(c) < cool(was) - 0.005) warm += 1;
         turn += cool(c) - cool(was);
@@ -391,7 +395,7 @@ if (ask('GENTLE')) {
       frames += 1;
     }
   }
-  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && turn / tones > 0.04 && seen <= 0.82 && seen > 0.6, `sunlit salt ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, turned ${(turn / tones).toFixed(3)} toward blue from the salt of other worlds (${warm} tones the other way); ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
+  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && turn / tones > 0.04 && seen <= 0.82 && seen > 0.6, `sunlit salt, and the lit lip of a step, ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, turned ${(turn / tones).toFixed(3)} toward blue from the salt of other worlds (${warm} tones the other way); ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
 }
 
 /* ------------------------------------------------------------------ WHOLE */

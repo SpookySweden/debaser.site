@@ -104,6 +104,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their level and lit tones stay where that puts them.)
     if (COLD_ALL.has(kind)) continue;
     out[k + 2] = shade(base, 0.86);
+    // (Nor is any ground of a SALT world, whose pans fill a view: palette.ts SOFT_SALT.)
+    if (w.kind === 'salt') continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
@@ -119,9 +121,13 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
  */
 const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];
 /** A SALT world's sand is this much deeper than a desert's, so its pans are the palest ground there under any sun. */
-const DEEP_SAND = 0.86;
+const DEEP_SAND = 0.8;
 const LIP = 0.5;
 const LIP_TONES = [0.4, 0.7, 1, 1, 1];
+/** ...held where snow is (0.8 of white's light), for the same eyes. */
+const LIP_MOST = 0.8;
+const lightOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+const softly = (c: number, white: number): number => shade(c, Math.min(1, (LIP_MOST * lightOf(white)) / Math.max(1, lightOf(c))));
 /** How much paler a SHATTERED world's bare rock is than its dark one: one hue, so what is seen is the tilt. */
 const BARE = [0.05, 0.1, 0.2, 0.24, 0.28];
 function oldAndYoung(w: World, out: Uint32Array, white: number): void {
@@ -130,7 +136,7 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
     if (w.kind === 'drowned') for (let n = 0; n < TONES; n += 1) out[at(BIOME.SHELF) + n] = mix(out[at(BIOME.SHELF) + n], white, PALE_SHALLOWS[n]);
     if (w.kind === 'salt') {
       for (let n = 0; n < TONES; n += 1) out[at(BIOME.DUNES) + n] = shade(out[at(BIOME.DUNES) + n], DEEP_SAND);
-      for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(mix(out[at(BIOME.DUNES) + 3], white, LIP), LIP_TONES[n]);
+      for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(softly(mix(out[at(BIOME.DUNES) + 3], white, LIP), white), LIP_TONES[n]);
     }
     if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
       out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
