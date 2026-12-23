@@ -354,7 +354,7 @@ export class Teller {
   private seen(e: MindEvent): string {
     const n = (k: string) => Number(e.detail?.[k] ?? 0);
     if (e.detail?.heart === undefined) return '';
-    const sack = [...(n('food') ? [`${n('food')} measures of food`] : []), ...(n('seed') ? [`${n('seed')} of seed`] : [])];
+    const sack = [...(n('food') ? [`${n('food')} measure${n('food') === 1 ? '' : 's'} of food`] : []), ...(n('seed') ? [`${n('seed')} of seed`] : [])];
     const offers = String(e.detail?.offers ?? '').split(', ').filter(Boolean).map((o) => ({ seed: 'the seed', work: 'to work for their keep', outside: 'to live by no store there' })[o] ?? o);
     return ` They carried ${sack.length ? list(sack) : 'nothing'}, and had a heart ${n('heart')}% full.${offers.length ? ` They offered ${list(offers)}.` : ''}`;
   }
@@ -407,7 +407,7 @@ export class Teller {
       this.add('sent-on', who, '', `${e.detail?.name ? nice(String(e.detail.name)) : 'A stranger'} came by${kids ? ` with ${kids === 1 ? 'a child' : `${number(kids)} children`}` : ''} and asked ${this.aged(npc)} if they could stay.${this.seen(e)}${n('alone') >= 50 ? ` ${who} had been alone a long time (${n('alone')}%).` : ''} ${who} sent them on: ${this.letting(e.reason, who, 'them', true)}.`, n('alone') >= 50);
     } else if (e.type === 'set-out') {
       const along = String(e.detail?.with ?? '').split(', ').filter(Boolean).map(nice);
-      const took = [...(n('took') ? [`${n('took')} measures of food`] : []), ...(n('seed') ? [`${n('seed')} of seed`] : [])];
+      const took = [...(n('took') ? [`${n('took')} measure${n('took') === 1 ? '' : 's'} of food`] : []), ...(n('seed') ? [`${n('seed')} of seed`] : [])];
       this.add('set-out', who, '', `${this.aged(npc)} shut the door and set off to look for people${along.length ? `, and ${list(along)} went too` : ''}. ${holding(e.reason, who).replace(/^./, (c) => c.toUpperCase())}. ${along.length ? 'They' : who} took ${took.length ? list(took) : 'nothing, for there was nothing to take'}${n('left') >= 1 ? `, and left ${n('left')} behind` : ''}.${e.detail?.held ? ` What had held them until then: ${holding(String(e.detail.held), who)}.` : ''}`);
     } else if (e.type === 'stays-on') {
       this.add('stays-on', who, '', `${this.aged(npc)} had been alone a long time (${n('alone')}%), and did not leave: ${holding(e.reason, who)}.`);
