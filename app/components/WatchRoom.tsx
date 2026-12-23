@@ -3658,7 +3658,7 @@ function OfficialEmbedStage({
         src={url}
         title={`Player: ${link.title}`}
         referrerPolicy="no-referrer"
-        sandbox={server !== undefined ? playerSandbox(server) : WEB_EMBED_SANDBOX}
+        sandbox={vidsrc ? undefined : server !== undefined ? playerSandbox(server) : WEB_EMBED_SANDBOX}
         // No fullscreen of the player's own where the room's FULL works (`withoutFullscreen`): that one shows the background.
         allow={siteFullscreenWorks() ? withoutFullscreen(allowed) : allowed}
         className="min-h-0 w-full flex-1 bg-paper"
