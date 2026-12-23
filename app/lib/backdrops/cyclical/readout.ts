@@ -220,11 +220,12 @@ export function quietWords(lonely: number | null, nearestLy: number, thirdLy: nu
 export const PLACE_LINE = { alone: 3, felt: 0.3, hard: 0.65 };
 const PULL_WORDS = ['ITS HOLE', 'A HOLE', 'A DWARF', 'A SPIRAL', 'A GIANT'] as const;
 
-/** `IN A KNOT OF 31`, `ON A THREAD OF 12`, `ALONE IN A VOID`, `TAKEN BY ITS HOLE` (here-place 3), or null without both. */
+/** `IN A KNOT OF 31`, `ON A THREAD OF 12`, `ALONE IN A VOID`, `TAKEN BY ITS HOLE` (here-place 3), `TAKEN` (4: by the edge of the dark), or null without both. */
 export function placeWords(place: number | null, count: number | null): string | null {
   if (place === null || count === null) return null;
   const n = Math.round(count);
   if (place === 3) return 'TAKEN BY ITS HOLE';
+  if (place === 4) return 'TAKEN';
   if (place === 0) return n <= PLACE_LINE.alone ? 'ALONE IN A VOID' : `IN A VOID OF ${n}`;
   if (place === 1) return `ON A THREAD OF ${n}`;
   if (place === 2) return `IN A KNOT OF ${n}`;

@@ -1,0 +1,105 @@
+import { ease, STILL_FROM } from './cycle';
+import { WIDTH } from './cosmology';
+import { apart, BY_EDGE, coastWay, drawnIn, shownAt } from './drawing-in';
+import { KIND_IDS, patchIndexOf, placesOf } from './places';
+import { patchRailsOf, type Cycle, type HolePlaces } from './rails';
+
+/**
+ * THE DRAWING IN, how its edge looks (docs/lanes/drawing-in-fates/BRIEF.md, 2; the law: `drawing-in.ts`). The dark has no drawn rim: no ring,
+ * no glow, no line. What the edge is coming for goes before it: a galaxy dims, cools a little, turns along the coast and is drawn out,
+ * and for a moment past its date is a dotted stroke; the dust thins away. A hole the edge has reached goes with its ring, and is not
+ * seen again until the end, when every hole of the cycle is back just as it always was (`BACK`): the crunch and the opening are the same.
+ *
+ * Pure: no clock, no random, nothing drawn. Everything here is nothing at all in a cycle that is not drawn in.
+ */
+
+/** Shares of the cycle: how long before its date a thing begins to go, how long after it a stroke is left; and each kind's lead against that. */
+export const BAND = { lead: 0.06, after: 0.005, kind: { dwarf: 0.75, spiral: 1, giant: 1.25 } };
+/** At its date a galaxy has this much of its light, is this many of the ramp's 32 steps cooler, and this many times as long. */
+export const GOING = { light: 0.25, cooler: 3, long: 3 };
+/** How long a hole's disc and ring take to go once the edge is there, and by when every hole of the cycle is back. */
+export const JOINED = { fade: 0.01, back: 0.854 };
+
+/** A thing's lead: never from before the turn, so nothing dims while the universe still spreads. */
+const leadOf = (date: number, lead: number): number => Math.min(lead, date - WIDTH.turn);
+
+/** When each galaxy the edge takes begins to go, and when nothing of it is left (what a hole takes: Infinity and -Infinity). */
+export type Band = { from: Float32Array; until: Float32Array };
+const BANDS = new WeakMap<Cycle, Band | null>();
+/** The band of a cycle's galaxies at `f`, or null: there is none now. */
+export function bandAt(cycle: Cycle, f: number): Band | null {
+  if (!(f > WIDTH.turn) || f >= STILL_FROM) return null;
+  let band = BANDS.get(cycle);
+  if (band !== undefined) return band;
+  band = null;
+  const { by, swallow, matter } = cycle;
+  if (by.includes(BY_EDGE)) {
+    const { kind } = placesOf(cycle);
+    band = { from: new Float32Array(matter.n).fill(Infinity), until: new Float32Array(matter.n).fill(-Infinity) };
+    for (let i = 0; i < matter.n; i += 1) if (by[i] === BY_EDGE) {
+      band.from[i] = swallow[i] - leadOf(swallow[i], BAND.lead * BAND.kind[KIND_IDS[kind[patchIndexOf(matter.qx[i], matter.qy[i])]]]);
+      band.until[i] = swallow[i] + BAND.after;
+    }
+  }
+  BANDS.set(cycle, band);
+  return band;
+}
+
+/** How a galaxy in the band stands: `shown` 1 to 0 over its lead; `light`, of its own; `left`, of the grains it is drawn with (1 to its date, then down to none). */
+export type Going = { shown: number; light: number; left: number };
+const WHOLE: Going = { shown: 1, light: 1, left: 1 };
+export function goingOf(cycle: Cycle, band: Band | null, i: number, f: number): Going {
+  if (band === null || !(f > band.from[i])) return WHOLE;
+  const date = cycle.swallow[i];
+  const shown = shownAt(date, date - band.from[i], f);
+  const left = shownAt(band.until[i], band.until[i] - date, f);
+  return { shown, light: (GOING.light + (1 - GOING.light) * shown) * left, left };
+}
+
+/** How far a galaxy has turned to the coast and been drawn out, 0 to 1; how many times as long it is; and the coast's lean there (0 to a half turn, as an oval's). */
+export type Stroke = { out: number; long: number; lean: number };
+export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, shown: number): Stroke {
+  const out = ease(1 - shown);
+  const [cx, cy] = coastWay(drawnIn(cycle).coast, x, y);
+  const lean = Math.atan2(cy, cx);
+  return { out, long: 1 + (GOING.long - 1) * out, lean: lean < 0 ? lean + Math.PI : lean };
+}
+
+/** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
+export const dustShown = (cycle: Cycle, i: number, f: number): number =>
+  cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
+
+/** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
+export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;
+
+/**
+ * When each hole of a cycle goes from the picture: as the edge reaches it. Never the heaviest, whose dark it is; nor its twin, a hole that
+ * ends within their two discs of it: that is drawn with it. Null: none goes. (By patches, so the same at every DETAIL: the galaxies are
+ * 15 in 100 of what a hole takes.)
+ */
+const GOES = new WeakMap<Cycle, Float32Array | null>();
+export function goesOf(cycle: Cycle & HolePlaces): Float32Array | null {
+  let goes = GOES.get(cycle);
+  if (goes !== undefined) return goes;
+  goes = null;
+  const { drawn, owner, unit } = patchRailsOf(cycle);
+  if (drawn !== null) {
+    const { coast, heaviest } = drawn;
+    const mass = Float64Array.from(cycle.holes, (hole) => hole.mass0);
+    for (const h of owner) mass[h] += unit / 0.15;
+    goes = drawn.joins.map((at, h) => {
+      const away = apart(coast.x[h], coast.y[h], coast.x[heaviest], coast.y[heaviest]);
+      return away <= discAcross(mass[h]) + discAcross(mass[heaviest]) ? Infinity : at;
+    });
+  }
+  GOES.set(cycle, goes);
+  return goes;
+}
+
+/** How much of hole `k` is drawn at `f`, 1 to 0: all of it until the edge is there, and again from `JOINED.back` on. */
+export function holeThere(cycle: Cycle & HolePlaces, f: number, k: number): number {
+  if (!(f > WIDTH.turn) || f >= JOINED.back) return 1;
+  const goes = goesOf(cycle);
+  if (goes === null || f < goes[k]) return 1;
+  return Math.max(0, 1 - (f - goes[k]) / JOINED.fade, ease((f - STILL_FROM) / (JOINED.back - STILL_FROM)));
+}

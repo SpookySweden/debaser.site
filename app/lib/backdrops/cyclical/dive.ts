@@ -35,7 +35,8 @@ import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
-import { lifePatchOf } from './rails';
+import { LAG, lifePatchOf, webPlaceAt } from './rails';
+import { BY_EDGE } from './drawing-in';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -391,7 +392,12 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 }
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` reads it on). */
-const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n: cosmos.n, hole: cosmos.cycle.holes[cosmos.cycle.owner[lifeDotOf(cosmos, dot)]].id, kind: swallowWords(cosmos, dot).kind });
+const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => {
+  const { cycle, n } = cosmos;
+  const own = lifeDotOf(cosmos, dot);
+  const life: Life = { fate: fateAt(cycle, own, newFate()), n, hole: cycle.holes[cycle.owner[own]].id, kind: swallowWords(cosmos, dot).kind };
+  return cycle.by[own] === BY_EDGE ? { ...life, edge: { x: cycle.matter.qx[own], y: cycle.matter.qy[own] } } : life;
+};
 
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
 export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | null {
@@ -401,16 +407,17 @@ export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | nu
   return phase.life === null && phase.of !== undefined && phase.of !== now.n ? 'turned' : whyGone(phase.life, now);
 }
 
-/** The web's camera over the hole that has that galaxy; over the whole web at the cycle's end and once it has turned. */
+/** The web's camera over the hole that has that galaxy, or over where it stood if the edge of the dark has it; over the whole web at the cycle's end and once it has turned. */
 function overHole(state: OmegaState, life: Life | null, why: Why): void {
   const { cosmos } = state;
   const { root, cycle, rails } = cosmos;
   const h = why !== 'hole' || life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
-  root.camTo = h < 0 ? openCam(spreadAt(rails.f)) : { x: rails.holeX[h], y: rails.holeY[h], z: WAY_OUT.zoom, lift: 0 };
+  const at = why === 'edge' && life?.edge ? webPlaceAt(cycle, life.edge.x, life.edge.y, Math.max(0, rails.t - LAG)) : h < 0 ? null : { x: rails.holeX[h], y: rails.holeY[h] };
+  root.camTo = at === null ? openCam(spreadAt(rails.f)) : { ...at, z: WAY_OUT.zoom, lift: 0 };
   root.cam = { ...root.camTo };
   root.aim = null;
-  root.roamed = h >= 0;
-  state.parked = h < 0 ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
+  root.roamed = at !== null;
+  state.parked = at === null ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
   if (life !== null) holdsNow(cycle, life);
 }
 

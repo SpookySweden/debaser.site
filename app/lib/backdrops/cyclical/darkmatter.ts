@@ -2,6 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
 import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
+import { dustShown } from './rim-look';
 import { SEEING } from '../seeing/layers';
 
 /**
@@ -136,8 +137,10 @@ function* makeField(field: Field, bucket: number, cycle: Cycle, rails: RailState
   let out = 0;
   for (let i = 0; i < n; i += 1) {
     if (rails.gooIn[i] === 1) continue;
-    out += 1;
-    ridge[Math.min(FH - 1, (rails.gooY[i] * FH) / H | 0) * FW + Math.min(FW - 1, (rails.gooX[i] * FW) / W | 0)] += 1;
+    // (What the edge of the dark is coming for counts for less and less: the dust has no cut along it.)
+    const there = dustShown(cycle, i, rails.t);
+    out += there;
+    ridge[Math.min(FH - 1, (rails.gooY[i] * FH) / H | 0) * FW + Math.min(FW - 1, (rails.gooX[i] * FW) / W | 0)] += there;
   }
   yield;
   soften(ridge, tmp, 2);
