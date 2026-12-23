@@ -69,6 +69,8 @@ export type CloudLook = {
   ground: number;
   /** Seconds, for the slow stirring and the stars' twinkle; 0 (reduced motion): both still. */
   clock: number;
+  /** The viewer's own clock, for what comes and goes as they move, if not `clock` (which stands when time does). */
+  own?: number;
   /** Pictures that run on from one another: the gas may be drawn again as it was while what is seen has hardly moved (the site's). */
   keep?: boolean;
   /** The galaxy's radius, and how big the oval it ends as is, in cells: they fade out on the way there. */
@@ -716,9 +718,10 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const size_ = (p: Placed): number => p.wide * (fade && ROOM.has(p.cloud.lobes) ? HOLD : 1);
   placed.sort((a, b) => Number(a.cloud.extra === true) - Number(b.cloud.extra === true) || size_(b) - size_(a));
   // What there is to fade from: the picture just before. None for a still picture, after a gap, or where the camera has jumped.
-  const dt = look.clock - shownAt.clock;
+  const own = look.own ?? look.clock;
+  const dt = own - shownAt.clock;
   const onward = fade && dt > 0 && dt < 0.5 && Math.hypot(camera.x - shownAt.x, camera.y - shownAt.y, camera.z - shownAt.z) < look.radius * 0.05;
-  if (fade) Object.assign(shownAt, { clock: look.clock, x: camera.x, y: camera.y, z: camera.z });
+  if (fade) Object.assign(shownAt, { clock: own, x: camera.x, y: camera.y, z: camera.z });
   const most = MOST_SAMPLES * (look.samples ?? 1);
   let spent = 0;
   let kept = 0;

@@ -131,6 +131,8 @@ export type HeartGasInput = {
   way: 1 | -1;
   /** Seconds since the last frame, and `CARE`'s share (0 to 1: how much of a hole's detail there is time for). */
   dt: number;
+  /** The seconds its streaming goes by, if not `dt`: under 0 it streams back (its light still comes and goes by `dt`). */
+  gas?: number;
   share: number;
   /** The wisps, lit or not (`stepWisps`'s list). */
   list: readonly Wisp[];
@@ -280,13 +282,13 @@ export function stepHeartGas(g: HeartGas, input: HeartGasInput): HeartGas {
       g.size[k] = w.size;
       g.ink[k] = w.ink;
     }
-    const turn = spinAt(g.rho[k], unit) * dt;
+    const turn = spinAt(g.rho[k], unit) * (input.gas ?? dt);
     g.phi[k] += way * turn;
     g.rho[k] -= Math.min(0.5, inward * turn) * g.rho[k];
     if (g.rho[k] <= edge) {
       g.fallen += 1;
       deal(g, k, reach);
-    }
+    } else if (turn < 0 && g.rho[k] > reach) g.rho[k] = edge * 1.02; // (Streamed back past where it began: the one before it, coming up out of the disc.)
     place(g, k, heart.x, heart.y, heart.z, normal, len, way, unit, edge, reach, inward);
     if (g.light[k] > 0) drawn += 1;
   }

@@ -23,7 +23,7 @@ import type { OpenFrame } from './draw-open';
 import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
 import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
-import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
+import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap, holeTime } from './state';
 import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
 
@@ -310,7 +310,7 @@ export function drawBehind(f: OpenFrame) {
     const part = whole * holeLight(hole, own, gcam);
     if (part <= 0) return;
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
-    const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
+    const look = { camera: gcam, clock: still ? 0 : holeTime(state), colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed.is = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
@@ -368,7 +368,7 @@ export function drawBehind(f: OpenFrame) {
       bend: 1 - wave,
       outside: wave,
       heart: grandHole?.r ?? 0,
-      clock: still ? 0 : state.clock,
+      clock: still ? 0 : holeTime(state),
       ground: farGround,
       white,
       inks: grainInks,
@@ -377,7 +377,7 @@ export function drawBehind(f: OpenFrame) {
       care: still ? 1 : state.care.share,
     });
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
-    if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : state.clock, ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }); // (NIGHT SKY: they draw off with their hole, and go when it does.)
+    if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }); // (NIGHT SKY: they draw off with their hole, and go when it does.)
   }
 
   // The far stars: directions only, so they turn with the camera and never come nearer.

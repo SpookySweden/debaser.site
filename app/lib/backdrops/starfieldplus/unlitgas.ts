@@ -156,6 +156,8 @@ export type UnlitInput = {
   share: number;
   /** Seconds since the last frame (0: none moves: motion off, or the first). */
   dt: number;
+  /** The seconds the gas falls by, if not `dt`: under 0 it goes back out. */
+  gas?: number;
 };
 
 /** The gulf round a heart of radius `r` (`cyclical/layout.ts`'s `gulfOf`: kept here so this file imports nothing of CYCLICAL's). */
@@ -176,7 +178,8 @@ function rateFor(phase: UnlitPhase, r: number, reach: number, edge: number): num
 
 /** One frame: the places fall, the streamers stream, the well's ripple runs. Returns `g`. */
 export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
-  const { heart, dt } = input;
+  const { heart } = input;
+  const dt = input.gas ?? input.dt;
   const share = Math.max(0, Math.min(1, Number.isFinite(input.share) ? input.share : 0));
   const gulf = gulfOf(heart.r);
   const reach = HEARTGAS.reach * gulf;
@@ -190,12 +193,13 @@ export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
   g.was = share;
   let sum = 0;
   for (let i = 0; i < UNLIT.places; i += 1) {
-    if (dt > 0) {
+    if (dt !== 0) {
       const v = speedAt(phase, g.rho[i], reach, g.lane[i] >= 0);
       const was = g.rho[i];
       g.rho[i] -= v * dt;
       sum += (was - g.rho[i]) / dt;
       if (g.rho[i] <= edge) deal(g, i, reach, false);
+      else if (dt < 0 && g.rho[i] > reach * UNLIT.outTo) g.rho[i] = edge * 1.02;
     }
     const w = g.list[i];
     w.x = heart.x + g.dx[i] * g.rho[i];
@@ -204,8 +208,8 @@ export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
     w.light = 1;
     w.size = 24;
   }
-  if (dt > 0) g.speed = sum / UNLIT.places;
-  stepHeartGas(g.streams, { heart, gulf, normal: g.normal, way: 1, dt, share: 1, list: g.list, rate: rateFor(phase, heart.r, reach, edge) });
+  if (dt !== 0) g.speed = sum / UNLIT.places;
+  stepHeartGas(g.streams, { heart, gulf, normal: g.normal, way: 1, dt: input.dt, gas: dt, share: 1, list: g.list, rate: rateFor(phase, heart.r, reach, edge) });
   return g;
 }
 
