@@ -368,5 +368,5 @@ const iceScene = (kind, nth, lying, title) => { let got = null; return {
       inks: [{ kind: B.TUNDRA, v: 2.7, up: 0 }, { kind: B.ROCK, v: 2.2, up: 0 }, { kind: B.SNOW, v: 3, up: 0.006 }, { kind: B.ICE, v: 2.6, up: 0, with: [B.SHELF, 3, 0.3] }, { kind: B.BOREAL, v: 2, up: 0.016 }, { kind: B.GRASS, v: 2.5, up: 0 }, { kind: B.COLD_DESERT, v: 2.6, up: 0 }], lines: [],
       water: cold ? { shallow: { kind: B.SEA_ICE, v: 2.6 }, deep: { kind: B.SEA_ICE, v: 1.6 }, step: 0.03 } : { shallow: { kind: B.SHELF, v: 2.7 }, deep: { kind: B.SEA, v: 1.2 }, step: 0.03 }, sheet: 0.13, crag: 0.6, high: 1.3, rake: 0.6, apart: 8, rim: 0.6 };
   } }; };
-scenes.icelands = iceScene('ice', 2, true, 'WHERE THE ICE STILL LIES'); scenes.oldice = iceScene('temperate', 4, false, 'WHERE THE ICE HAS GONE'); scenes.icelands2 = iceScene('ice', 5, true, 'WHERE THE ICE STILL LIES, 2');
+scenes.icelands = iceScene('ice', 2, true, 'WHERE THE ICE STILL LIES'); scenes.oldice = iceScene('temperate', 1, false, 'WHERE THE ICE HAS GONE'); scenes.oldice2 = iceScene('temperate', 5, false, 'WHERE THE ICE HAS GONE, 2'); scenes.icelands2 = iceScene('ice', 5, true, 'WHERE THE ICE STILL LIES, 2');
 module.exports = { scenes, B, map, kinds, slopeOf, fromCoarse, WATER };
