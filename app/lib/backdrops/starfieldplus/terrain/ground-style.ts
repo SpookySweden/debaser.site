@@ -686,6 +686,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
   return P;
 }
 /** Every piece of one ink smaller than `least` cells takes the ink most of its neighbours have: nothing on the ground is too small to point at. */
+const alike = (a: number, b: number): boolean => Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 14;
 function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
   const seen = new Uint8Array(W * H);
   const piece: number[] = [];
@@ -701,7 +702,8 @@ function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
       const x = i % W;
       for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
         if (j < 0 || j >= W * H || Number.isNaN(P.t[j])) continue;
-        if (pixels[j] !== ink) round.set(pixels[j], (round.get(pixels[j]) ?? 0) + 1);
+        // (The light's own slow turning is no edge.)
+        if (!alike(pixels[j], pixels[i])) round.set(pixels[j], (round.get(pixels[j]) ?? 0) + 1);
         else if (seen[j] === 0) {
           seen[j] = 1;
           piece.push(j);
