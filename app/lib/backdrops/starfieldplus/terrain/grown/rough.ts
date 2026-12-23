@@ -5,6 +5,7 @@
  * The world's own functions use a power, a sine and an arc or two, whose last digit may differ between browsers: so whatever is read of them here is
  * rounded to a step far wider than that (`even`), and a river never hangs on it.
  */
+import { smooth } from './grid';
 import { CLIMATE, climateAt } from '../biome';
 import { snoise } from '../noise';
 import { sample, type World } from '../planet';
@@ -25,22 +26,40 @@ export function skyAt(w: World, x: number, y: number, z: number): void {
 
 /** How near the sea's height a place must stand for the world's own coast to be asked for, at each fineness. */
 const COAST = [0, 0.05, 0.07, 0.09];
-/** How high the unevenness is, at each fineness. */
-const ROUGH = [0, 0.0016, 0.003, 0.006];
-/** How long its waves are (samples). */
-const WAVE = 7;
+/** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
+const HILLS = [0, 0.22, 0.17, 0.07];
+const SOON = [0, 0.16, 0.12, 0.04];
+/** Land higher than this has its hills whole. */
+const LOW = 0.12;
+/** How long their waves are (samples), the longest first, and how high each is. */
+const WAVES = [31, 14.5, 6.7];
+const TALL = [1, 0.7, 0.4];
 /** Land is never lower than this where the world has land: no hair of it is lost to a last digit. */
 export const DRY = 1e-4;
 
 /**
  * What is to be added at a place whose parent's land stands at `g` there (and whose world, seen coarsely, at `coarse`; `shore`: the parent has both sea and land hard by): `l` the fineness, `s` and `was` its
- * samples' size and its parent's (radians), `dx` as rain has it.
+ * samples' size and its parent's (radians), `up` how high over its water it stands.
  */
-export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, dx: number, g: number, coarse: number, shore: boolean): number {
+export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number): number {
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  if (near >= COAST[l] && !shore) return ROUGH[l] * Math.sqrt(dx) * snoise(w.hillNoise, x / (s * WAVE), y / (s * WAVE), z / (s * WAVE));
+  const hills = hillsAt(w, x, y, z, l, s, g, up);
+  if (near >= COAST[l] && !shore) return hills;
   const own = ownHeight(w, x, y, z, s);
   const to = g + own - ownHeight(w, x, y, z, was);
-  // (The last word on what is sea and what is land is the world's own.)
-  return (own <= 0 ? Math.min(to, own) : Math.max(to, DRY)) - g;
+  // (The last word on what is sea and what is land is the world's own. Hills only add: they turn no sea to land here, nor land to sea.)
+  return (own <= 0 ? Math.min(to, own) : Math.max(to, DRY) + hills) - g;
+}
+
+/** The hills at a place: creased, so that the ground between two of them is a valley that runs on and joins others. Low land has low ones, a shore none. */
+function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number): number {
+  const most = Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
+  if (most <= 1e-5) return 0;
+  let v = 0;
+  for (let k = 0; k < 3; k += 1) {
+    const f = 1 / (s * WAVES[k]);
+    const n = snoise(w.hillNoise, x * f + k * 17.3, y * f, z * f);
+    v += TALL[k] * (n < 0 ? -n : n);
+  }
+  return most * v;
 }

@@ -10,20 +10,20 @@ import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { DX, DY, calm, clamp, read } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
-import { bedsIn, heldIn } from './beds';
+import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
-import { RAIN, SILT, rainOn } from './rain';
+import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { SKY, ownHeight, roughAt, skyAt } from './rough';
-import { downhill, likesOf, likesRound, makeWay, wayOver, wayRound, type Way } from './way';
+import { downhill, likesOf, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
 const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
 export const isGrown = (w: World): boolean => KINDS.has(w.kind) && w.hasSea;
 
 /** Rounds of rain at each fineness: the big shapes belong to the coarse ones. */
-const ROUNDS = [44, 10, 8, 8];
+const ROUNDS = [44, 8, 6, 6];
 /** The samples the laws' numbers were found at (radians). */
 const FINE = 2.35e-4;
 /** What a round lifts the rock by where the world's own land is of middling height; and how much of it is left to the finer pieces. */
@@ -156,10 +156,10 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
 
 /* ------------------------------------------------------------------ a piece */
 
-type Work = { at: Float64Array; h: Float32Array; g: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
+type Work = { at: Float64Array; h: Float32Array; g: Float32Array; /** The ground before the rain. */ first: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
 const makeWork = (): Work => {
   const f = (): Float32Array => new Float32Array(N * N);
-  return { at: new Float64Array(N * N * 3), h: f(), g: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
+  return { at: new Float64Array(N * N * 3), h: f(), g: f(), first: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
 };
 const HALF = N / 2 + 1;
 const WIDE = N / EVERY + 1;
@@ -200,7 +200,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const parents = parentsOf(name);
   for (const p of parents) if (!kept.has(p)) yield* pieceSteps(land, p);
   const work = land.spare.pop() ?? makeWork();
-  const { at, h, g, old, by, lift, rain, rimUp, half, inflow, out, to, way, lines } = work;
+  const { at, h, g, first, old, by, lift, rain, rimUp, half, inflow, out, to, way, lines } = work;
   const s = SIZE[l];
   const dx = s / FINE;
   const P = new Float64Array(3);
@@ -296,7 +296,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       const [x0, x1] = [Math.max(0, x - HARD_BY), Math.min(N - 1, x + HARD_BY)];
       const wetter = g[c] <= 0;
       const shore = g[y0 + x0] <= 0 !== wetter || g[y0 + x1] <= 0 !== wetter || g[y1 + x0] <= 0 !== wetter || g[y1 + x1] <= 0 !== wetter;
-      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], dx, g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore);
+      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore, rimUp[c]);
     }
     if ((v & 15) === 15) yield;
   }
@@ -312,6 +312,10 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   facePoint(f, a0 + side / 2, b0 + side / 2, P);
   const rim = makeRim();
   const beds = bedsIn(g, here, w, before, dx, P, rim);
+  yield;
+  bankIn(g, beds, here, dx);
+  yield;
+  first.set(g);
   // (The sea is what is sea to the whole world's land. A pool that only the finer coast has is a pond: its river runs on.)
   const { used: sea } = lines;
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) sea[y * N + x] = g[y * N + x] <= 0 && read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 ? 1 : 0;
@@ -319,8 +323,26 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   yield;
   yield* rainOn(g, way, ROUNDS[l], dx, lift, out, rain, inflow, old, () => heldIn(g, beds));
 
+  // (Its shape: what the rain cut is eased, held to so much, and its beds opened into valleys. The old beds have the last word each time.)
+  easeOver(g, N, 2, old);
+  heldTo(g, first, l);
+  heldIn(g, beds);
+  yield;
+  wayOver(way, g, out, rain, inflow);
+  fillUp(way, g, l);
+  downhill(way, g);
+  yield;
+  share(way, rain, inflow);
+  yield;
+  openValleys(g, way, l, old);
+  heldTo(g, first, l);
+  easeOver(g, N, 1, old);
+  heldIn(g, beds, true);
+  yield;
+
   /* 5. its water, and how high each place stands over it */
   wayOver(way, g, out, rain, inflow);
+  fillUp(way, g, l);
   downhill(way, g);
   yield;
   const stream = Math.max(6, (390 / dx / dx) * (l === 1 ? 3 : 1));

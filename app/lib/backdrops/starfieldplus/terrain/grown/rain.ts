@@ -4,25 +4,29 @@
  * touched and no land is cut under the sea's height: a coast stays where it was.
  */
 import { DD, DX, DY } from './grid';
-import { wayOver, type Way } from './way';
+import { share, wayOver, type Way } from './way';
 
 /** How fast water cuts; the land a trickle needs before it cuts a bed; the steepest a side can stand (heights a sample of the finest grid); how soil rounds the tops. */
 export const RAIN = { cut: 0.42, least: 260, lean: 0.0105, creep: 0.35 };
 /** A drowned hollow is filled by this much a round, at the most. */
 export const SILT = 0.01;
 
+/** And nowhere does less than this cut, in our own samples: a slope's own water only softens it. */
+const GATHERS = 9;
+
 /** One round over a piece, its water's way known: `dx` how many of the finest grid's samples one of ours is, `lift` what the rock rises. `old` lent for the work. */
 function cutOnce(h: Float32Array, w: Way, lift: Float32Array, dx: number, old: Float32Array): void {
-  const { n, rec, order, area, filled, count } = w;
+  const { n, rec, order, spread, filled, count } = w;
   const cells = n * n;
   const s = RAIN.lean * dx;
+  const least = Math.max(RAIN.least / dx / dx, GATHERS);
   for (let k = 0; k < count; k += 1) {
     const i = order[k];
     const j = rec[i];
     if (j < 0 || h[i] <= 0) continue;
     const x = i % n;
     const step = j - i;
-    const wet = area[i] * dx * dx - RAIN.least;
+    const wet = (spread[i] - least) * dx * dx;
     const cut = wet <= 0 ? 0 : (RAIN.cut * Math.sqrt(wet)) / ((step === 1 || step === -1 || step === n || step === -n ? 1 : Math.SQRT2) * dx);
     const silt = h[i] + SILT < filled[i] ? h[i] + SILT : filled[i];
     let to = ((h[i] > silt ? h[i] : silt) + lift[i] + cut * (h[j] > 0 ? h[j] : 0)) / (1 + cut);
@@ -54,11 +58,87 @@ function cutOnce(h: Float32Array, w: Way, lift: Float32Array, dx: number, old: F
   }
 }
 
+/** How steeply a bed's own banks rise at each fineness (heights a sample of ours, steeper the farther off), how much water has them, and how far they reach (samples): the little, and a river. */
+const BANKS_RISE = [0, 0.02, 0.0095, 0.0042];
+const HAS_BANKS = 9;
+const NARROW = 4;
+const BROAD = 11;
+/** Every bed opens into a valley: beside it no ground stands higher than its banks may, so a bed is never a scratch one sample wide, and widens as its water grows. */
+export function openValleys(h: Float32Array, w: Way, l: number, old: Float32Array): void {
+  const { n, rec, order, spread, count } = w;
+  const s = BANKS_RISE[l];
+  old.set(h);
+  for (let k = 0; k < count; k += 1) {
+    const i = order[k];
+    if (spread[i] < HAS_BANKS || rec[i] < 0 || old[i] <= 0) continue;
+    // (A spring's valley is a dell: its banks begin where the ground is, and open as the water comes together.)
+    const grown = Math.min(1, Math.sqrt(spread[i] / HAS_BANKS) / 8);
+    const r = Math.floor(NARROW + (BROAD - NARROW) * grown);
+    const x = i % n;
+    const y = (i - x) / n;
+    const rise = s * (1.6 - grown);
+    for (let b = Math.max(0, y - r); b <= Math.min(n - 1, y + r); b += 1) {
+      for (let a = Math.max(0, x - r); a <= Math.min(n - 1, x + r); a += 1) {
+        const j = b * n + a;
+        if (h[j] <= 0) continue;
+        const d2 = (a - x) * (a - x) + (b - y) * (b - y);
+        if (d2 >= r * r) continue;
+        const most = old[i] + (rise * (0.5 * Math.sqrt(d2) + d2 / 7)) / (1 - d2 / (r * r));
+        if (h[j] > most) h[j] = most;
+      }
+    }
+  }
+}
+
+/** The most that rain may change the ground a piece began with, at each fineness (heights): what it began with is the same in its neighbour, what each cuts for itself is not quite. */
+const MOST = [0, 0.07, 0.05, 0.02];
+/** Cuts and fills over half of that count for less and less, and never come to all of it. */
+export function heldTo(h: Float32Array, first: Float32Array, l: number): void {
+  const half = MOST[l] / 2;
+  for (let i = 0; i < h.length; i += 1) {
+    if (h[i] <= 0 || first[i] <= 0) continue;
+    const by = h[i] - first[i];
+    const far = (by < 0 ? -by : by) - half;
+    if (far <= 0) continue;
+    const to = half + (far * half) / (far + half);
+    h[i] = Math.max(1e-4, by < 0 ? first[i] - to : first[i] + to);
+  }
+}
+
+/** A dent on its own is filled to its way out, but by no more than half of what rain may change: a deeper one is cut open (`downhill`). */
+export function fillUp(w: Way, h: Float32Array, l: number): void {
+  const { filled } = w;
+  const most = MOST[l] / 2;
+  for (let i = 0; i < h.length; i += 1) if (h[i] > 0 && filled[i] > h[i] && filled[i] - h[i] < most) h[i] = filled[i];
+}
+
+/** The land's last ease, `times` over: each sample half its own and half its eight neighbours' mean, so that no side shows the grid it was cut on. The sea is left. */
+export function easeOver(h: Float32Array, n: number, times: number, old: Float32Array): void {
+  for (let r = 0; r < times; r += 1) {
+    old.set(h);
+    for (let y = 1; y < n - 1; y += 1) {
+      for (let x = 1; x < n - 1; x += 1) {
+        const i = y * n + x;
+        if (old[i] <= 0) continue;
+        let sum = 0;
+        for (let d = 0; d < 8; d += 1) {
+          const v = old[i + DX[d] + DY[d] * n];
+          if (v > 0) sum += (d & 1) === 0 ? v * 2 : v;
+        }
+        const to = old[i] * 0.25 + sum * 0.0625;
+        h[i] = to > 1e-4 ? to : 1e-4;
+      }
+    }
+  }
+}
+
 /** Some rounds of rain on a piece; the water's way is looked for every second round. A pause after each half of a round; `after` is done at the end of each. */
 export function* rainOn(h: Float32Array, w: Way, rounds: number, dx: number, lift: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array, old: Float32Array, after: () => void): Generator<undefined, void> {
   for (let r = 0; r < rounds; r += 1) {
     if (r % 2 === 0) {
       wayOver(w, h, out, rain, inflow);
+      yield;
+      share(w, rain, inflow);
       yield;
     }
     cutOnce(h, w, lift, dx, old);

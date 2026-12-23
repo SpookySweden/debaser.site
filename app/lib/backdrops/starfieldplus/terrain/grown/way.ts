@@ -19,6 +19,8 @@ export type Way = {
   order: Int32Array;
   count: number;
   area: Float64Array;
+  /** The same rain, but each place's water shared between the two ways its true fall lies between: on an even slope it stays spread out, and only a hollow gathers it. What cuts. (A square piece only.) */
+  spread: Float64Array;
   /** Each place's liking for each of its eight ways, and its own number. */
   like: Float32Array;
   id: Int32Array;
@@ -31,7 +33,7 @@ export type Way = {
 
 export function makeWay(n: number, cells = n * n): Way {
   return {
-    n, filled: new Float32Array(cells), rec: new Int32Array(cells), order: new Int32Array(cells), count: 0, area: new Float64Array(cells), like: new Float32Array(cells * 8),
+    n, filled: new Float32Array(cells), rec: new Int32Array(cells), order: new Int32Array(cells), count: 0, area: new Float64Array(cells), spread: new Float64Array(cells), like: new Float32Array(cells * 8),
     id: new Int32Array(cells), place: new Int32Array(cells), done: new Uint8Array(cells), heap: new Int32Array(cells + 1), key: new Float32Array(cells + 1), size: 0,
   };
 }
@@ -153,6 +155,40 @@ export function wayOver(w: Way, h: Float32Array, out: Uint8Array, rain: Float32A
   for (let k = at - 1; k >= 0; k -= 1) {
     const i = order[k];
     if (rec[i] >= 0) area[rec[i]] += area[i];
+  }
+}
+
+/** After `wayOver`: `spread`. The way of the fall over a sample's four neighbours lies between a straight way and a slanting one; each has its share by how near it lies. */
+export function share(w: Way, rain: Float32Array, inflow: Float64Array): void {
+  const { n, filled, rec, order, count, spread, place } = w;
+  const cells = n * n;
+  for (let i = 0; i < cells; i += 1) spread[i] = rain[i] + inflow[i];
+  for (let k = count - 1; k >= 0; k -= 1) {
+    const i = order[k];
+    if (rec[i] < 0) continue;
+    const x = i % n;
+    if (x === 0 || x === n - 1 || i < n || i >= cells - n) {
+      spread[rec[i]] += spread[i];
+      continue;
+    }
+    const gx = filled[i - 1] - filled[i + 1];
+    const gy = filled[i - n] - filled[i + n];
+    const ax = gx < 0 ? -gx : gx;
+    const ay = gy < 0 ? -gy : gy;
+    const sx = gx < 0 ? -1 : 1;
+    const sy = gy < 0 ? -n : n;
+    const straight = i + (ax > ay ? sx : sy);
+    const slant = i + sx + sy;
+    const can = place[straight] < k;
+    const may = place[slant] < k;
+    // (No fall to speak of, or uphill either way: where the water goes by its way.)
+    if ((!can && !may) || ax + ay < 1e-9) {
+      spread[rec[i]] += spread[i];
+      continue;
+    }
+    const t = !can ? 1 : !may ? 0 : ax > ay ? ay / ax : ax / ay;
+    spread[straight] += spread[i] * (1 - t);
+    spread[slant] += spread[i] * t;
   }
 }
 

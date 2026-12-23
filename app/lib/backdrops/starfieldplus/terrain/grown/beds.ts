@@ -11,7 +11,7 @@ import type { Rim } from './doors';
 import { DRY } from './rough';
 
 /** Rivers with this much water (samples of the coarser land, full rain) keep their bed, at each fineness; how far under the ground beside it (heights a sample of the finest grid). */
-const LEAST = [0, 2, 4, 4];
+const LEAST = [0, 1, 4, 4];
 /** Smaller water than that is let in at the rim, down to this, but has no bed: many trickles make a river. */
 const TRICKLE = 0.6;
 const DIP = 0.003;
@@ -61,6 +61,19 @@ function eased(p: Where, w: World, land: Coarse, c: number): void {
 }
 
 const innerOf = (x: number, y: number): number => Math.min(x, y, N - 1 - x, N - 1 - y);
+
+/** The beds laid in the ground, the greater ones between banks `dip0` high at the least. */
+function laid(g: Float32Array, beds: readonly number[], dip0: number): void {
+  // A river of some size keeps to its bed on low ground too: no hole beside it lies lower. Then the beds themselves, through whatever bank another was given.
+  for (let k = 0; k < beds.length; k += 4) {
+    if (beds[k + 2] === 0) continue;
+    const x = beds[k] % N;
+    const y = Math.floor(beds[k] / N);
+    const bank = beds[k + 1] + dip0;
+    for (let b = Math.max(0, y - BANK); b <= Math.min(N - 1, y + BANK); b += 1) for (let a = Math.max(0, x - BANK); a <= Math.min(N - 1, x + BANK); a += 1) if (g[b * N + a] > 0 && g[b * N + a] < bank) g[b * N + a] = bank;
+  }
+  for (let k = 0; k < beds.length; k += 4) if (g[beds[k]] > beds[k + 1]) g[beds[k]] = beds[k + 1];
+}
 
 /** The coarser rivers' beds drawn into `g`, where each comes in over the rim told to `rim`, and given back: each bed's samples and how high the coarser land has them (`heldIn`). `middle` the piece's own middle on the ball, `dx` as rain has it. */
 export function bedsIn(g: Float32Array, p: Where, w: World, land: Coarse, dx: number, middle: ArrayLike<number>, rim: Rim): number[] {
@@ -114,19 +127,44 @@ export function bedsIn(g: Float32Array, p: Where, w: World, land: Coarse, dx: nu
       was = inner;
     }
   });
-  // A river of some size keeps to its bed on low ground too: no hole beside it lies lower. Then the beds themselves, through whatever bank another was given.
-  for (let k = 0; k < beds.length; k += 4) {
-    if (beds[k + 2] === 0) continue;
-    const x = beds[k] % N;
-    const y = Math.floor(beds[k] / N);
-    const bank = beds[k + 1] + dip0;
-    for (let b = Math.max(0, y - BANK); b <= Math.min(N - 1, y + BANK); b += 1) for (let a = Math.max(0, x - BANK); a <= Math.min(N - 1, x + BANK); a += 1) if (g[b * N + a] > 0 && g[b * N + a] < bank) g[b * N + a] = bank;
-  }
-  for (let k = 0; k < beds.length; k += 4) if (g[beds[k]] > beds[k + 1]) g[beds[k]] = beds[k + 1];
+  laid(g, beds, dip0);
   return beds;
 }
 
-/** After each round of rain: soil that crept into an old bed is carried off again, so that no river stands higher than the coarser land had it, and none is turned aside. */
-export function heldIn(g: Float32Array, beds: readonly number[]): void {
-  for (let k = 0; k < beds.length; k += 4) if (g[beds[k]] > beds[k + 3]) g[beds[k]] = beds[k + 3];
+/** `great`: the greater rivers' only. After each round of rain: soil that crept into an old bed is carried off again, so that no river stands higher than the coarser land had it, and none is turned aside. */
+export function heldIn(g: Float32Array, beds: readonly number[], great = false): void {
+  for (let k = 0; k < beds.length; k += 4) if ((!great || beds[k + 2] === 1) && g[beds[k]] > beds[k + 3]) g[beds[k]] = beds[k + 3];
+}
+
+/** How far an old bed's own valley reaches (samples as wide as at a face's middle) and how its sides rise, at each fineness (heights such a sample, steeper the farther off, without end at its rim: so it has no edge). */
+const VALE = 8;
+const VALE_RISE = [0, 0.018, 0.009, 0.004];
+/** The ground beside an old bed opened into a valley before any rain: it is fixed to the place, so a neighbour has the very same. (By the true way over the ball, not by samples: over a cube's edge the neighbour's lie askew to ours and are of another width.) */
+export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number): void {
+  const rise = VALE_RISE[p.l];
+  let last = -1;
+  for (let k = 0; k < beds.length; k += 4) {
+    if (beds[k] === last) continue;
+    last = beds[k];
+    const x = last % N;
+    const y = (last - x) / N;
+    const u = p.a0 + ((x - PAD) / CORE) * p.side;
+    const v = p.b0 + ((y - PAD) / CORE) * p.side;
+    const m = 1 + u * u + v * v;
+    const [xx, yy, xy] = [(1 + v * v) / (m * m), (1 + u * u) / (m * m), (-2 * u * v) / (m * m)];
+    const ra = Math.ceil(VALE * Math.sqrt(m * (1 + u * u)));
+    const rb = Math.ceil(VALE * Math.sqrt(m * (1 + v * v)));
+    for (let b = Math.max(0, y - rb); b <= Math.min(N - 1, y + rb); b += 1) {
+      for (let a = Math.max(0, x - ra); a <= Math.min(N - 1, x + ra); a += 1) {
+        const j = b * N + a;
+        const [da, db] = [a - x, b - y];
+        const d2 = xx * da * da + yy * db * db + xy * da * db;
+        if (g[j] <= beds[k + 1] || d2 >= VALE * VALE) continue;
+        const most = beds[k + 1] + (rise * (0.6 * Math.sqrt(d2) + d2 / 6)) / (1 - d2 / (VALE * VALE));
+        if (g[j] > most) g[j] = most;
+      }
+    }
+  }
+  // (One river's valley may have reached into another's bank.)
+  laid(g, beds, DIP * dx);
 }

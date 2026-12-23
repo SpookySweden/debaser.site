@@ -6,7 +6,7 @@ import { GROWS as N } from './ball';
 import type { Coarse } from './coarse';
 
 /** The rim is shut this far to either side of a river's door, and of a trickle's. */
-const SHUT = 6;
+const SHUT = 11;
 const SHUT_SMALL = 1;
 /** How far down a river another crossing may be the same water, come out and in again (the coarser land's samples). */
 const SAME = 12;
