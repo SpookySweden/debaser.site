@@ -340,19 +340,19 @@ function makeLand(N, seed) {
   L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 
   /* ---- what the eye is given: heights in unit sheets, water made calm, one kind a place, shade ---- */
-  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n), broad = new Float32Array(n), wallMap = new Uint8Array(n), wetOn = new Uint8Array(n);
+  const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n), broad = new Float32Array(n), wallMap = new Uint8Array(n), wetOn = new Uint8Array(n), rest = new Uint8Array(n);
   const box = (src, r, to) => { const k = 1 / ((2 * r + 1) * (2 * r + 1)); for (let y = 0; y < N; y += 1) { const o = y * N; let s = src[o] * r; for (let x = 0; x < r; x += 1) s += src[o + x]; for (let x = 0; x < N; x += 1) { s += src[o + (x + r < N ? x + r : N - 1)]; row[o + x] = s; s -= src[o + (x - r > 0 ? x - r : 0)]; } } for (let x = 0; x < N; x += 1) { let s = row[x] * r; for (let y = 0; y < r; y += 1) s += row[y * N + x]; for (let y = 0; y < N; y += 1) { s += row[(y + r < N ? y + r : N - 1) * N + x]; to[y * N + x] = s * k; s -= row[(y - r > 0 ? y - r : 0) * N + x]; } } };
   let shows = 0; const wallH = new Float32Array(n), wallS = new Float32Array(n), wallE = new Float32Array(n), wallI = new Float32Array(n);
   let first = true;
   L.steam = steam;
   L.show = (H, W, K, D, F, rim, sun) => {
     const e = first ? 1 : 0.22;
-    for (let i = 0; i < n; i += 1) { calm[i] += (water[i] - calm[i]) * e; calmI[i] += (ice[i] - calmI[i]) * (first ? 1 : 0.1); calmG[i] += (green[i] - calmG[i]) * (first ? 1 : 0.3); H[i] = (G[i] + lava[i] + ice[i]) / U; }
+    for (let i = 0; i < n; i += 1) { const c = calm[i]; calm[i] = c + (water[i] - c) * (c > 300 || water[i] > 600 ? e : e * 0.25); calmI[i] += (ice[i] - calmI[i]) * (first ? 1 : 0.1); calmG[i] += (green[i] - calmG[i]) * (first ? 1 : 0.3); H[i] = (G[i] + lava[i] + ice[i]) / U; }
     first = false;
     for (let y = 0; y < N; y += 1) { const o = y * N; for (let x = 0; x < N; x += 1) { const i = o + x; row[i] = (calm[x > 0 ? i - 1 : i] + 2 * calm[i] + calm[x < N - 1 ? i + 1 : i]) / 4; } }
     for (let i = 0; i < n; i += 1) W[i] = ((i >= N ? row[i - N] : row[i]) + 2 * row[i] + (i < n - N ? row[i + N] : row[i])) / 4 / U;
     // A trickle that is just there or just not does not blink: it comes at one depth and goes at a lesser one.
-    for (let i = 0; i < n; i += 1) { const w = W[i]; if (w > 0.055) wetOn[i] = 1; else if (w < 0.03) wetOn[i] = 0; if (wetOn[i]) { if (w < 0.05) W[i] = 0.05; } else if (w > 0.038) W[i] = 0.038; }
+    for (let i = 0; i < n; i += 1) { const w = W[i]; if (rest[i]) rest[i] -= 1; else if (w > 0.055 ? !wetOn[i] : w < 0.03 && wetOn[i]) { wetOn[i] ^= 1; rest[i] = 60; } if (wetOn[i]) { if (w < 0.05) W[i] = 0.05; } else if (w > 0.038) W[i] = 0.038; }
     // Snow lies in sheets, not in grains: read over the places round it.
     for (let y = 0; y < N; y += 1) { const o = y * N; let s = 0; for (let x = -2; x < N; x += 1) { if (x + 2 < N) s += calmI[o + x + 2]; if (x >= 3) s -= calmI[o + x - 3]; if (x >= 0) row[o + x] = s; } }
     for (let x = 0; x < N; x += 1) { let s = 0; for (let y = -2; y < N; y += 1) { if (y + 2 < N) s += row[(y + 2) * N + x]; if (y >= 3) s -= row[(y - 3) * N + x]; if (y >= 0) soft[y * N + x] = s / 25; } }

@@ -86,13 +86,21 @@ function makeEye(N) {
       const step = Math.max(0.4, Math.min(1, (t * t * 0.9) / (cz * f)));
       from = t; t += step; if (t > end) t = end;
       // An edge is found where it is, not where the step happened to fall: else it jumps to and fro as the view turns.
-      const now = levelAt(t);
-      if (now !== level) { let lo = from, hi = t; for (let k = 0; k < 4; k += 1) { const mid = (lo + hi) / 2; if (levelAt(mid) === level) lo = mid; else hi = mid; } t = hi; level = levelAt(t); }
-      X = E.cx + dx * t; Y = E.cy + dy * t;
-      const i = X | 0, j = Y | 0, a = X - i, b = Y - j, k = j * N + i;
-      const h00 = H[k], h10 = H[k + 1], h01 = H[k + N], h11 = H[k + N + 1];
-      const h = (h00 * (1 - a) + h10 * a) * (1 - b) + (h01 * (1 - a) + h11 * a) * b;
-      const w = (W[k] * (1 - a) + W[k + 1] * a) * (1 - b) + (W[k + N] * (1 - a) + W[k + N + 1] * a) * b;
+      let k = 0, a = 0, b = 0, h = 0, w = 0;
+      for (let go = 0; go < 2; go += 1) {
+        X = E.cx + dx * t; Y = E.cy + dy * t;
+        const i = X | 0, j = Y | 0; a = X - i; b = Y - j; k = j * N + i;
+        h = (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * b;
+        const w0 = W[k], w1 = W[k + 1], w2 = W[k + N], w3 = W[k + N + 1];
+        w = w0 + w1 + w2 + w3 === 0 ? 0 : (w0 * (1 - a) + w1 * a) * (1 - b) + (w2 * (1 - a) + w3 * a) * b;
+        const now = w > THIN ? -9 : Math.ceil(h / SHEET);
+        if (now === level || go === 1) { level = now; break; }
+        let lo = from, hi = t;
+        for (let m = 0; m < 4; m += 1) { const mid = (lo + hi) / 2; if (levelAt(mid) === level) lo = mid; else hi = mid; }
+        // The ground so far is seen right up to its edge.
+        if (want < 0 && drew) { let y1 = Math.floor(yh + ((cz - was * TALL) * f) / lo); if (y1 < 0) y1 = 0; for (let y = y1; y < low; y += 1) px[y * SW + sx] = wasTone; if (y1 < low) low = y1; }
+        t = hi;
+      }
       const near = (b > 0.5 ? k + N : k) + (a > 0.5 ? 1 : 0);
       const wet = w > THIN, lv = wet ? h + w : Math.ceil(h / SHEET) * SHEET;
       const y0f = yh + ((cz - lv * TALL) * f) / t;
