@@ -10,6 +10,7 @@
  *   4. hard times teach the next year's work, once, by the worst of them; an easy winter makes the undreading careless; a shared store
  *      is planned for in common;
  *   5. whoever leaves a store has a claim to the ground they worked, and is given it or refused it by the grudges there are;
+ *   7. whoever has strayed far from home knows the way back to their own store;
  *   6. a land's bushes keep its own calendar, and a mild land's is the one that's written down.
  *
  *   node Temp/check-life-door.cjs             (built first; `npm run checks -- --names check-life-door.cjs` does both)
@@ -50,7 +51,7 @@ const PLANTS = {
   'refused-and-home': [2, 'core/sim/Settlements.js', 'this.hooks.nowhere?.([npc, ...others]);', 'npc.journey = null;'],
   'left-uncounted': [2, FARM, 'this.book.went += sack.grain + sack.seed + sack.dried;', ''],
   'only-a-mouth': [3, FARM, "['TWO HANDS MORE', hands * strong]", "['TWO HANDS MORE', 0]"],
-  'weak-as-strong': [3, FARM, '(c.heart * Math.max(', '(1 * Math.max('],
+  'weak-as-strong': [3, FARM, 'const strong = c.heart *', 'const strong = 1 *'],
   'craft-unseen': [3, FARM, '(this.knows(by) ? 1 : 0.5)', '1'],
   'sack-unseen': [3, FARM, 'food: c.sack.grain + c.sack.dried, seed', 'food: 0, seed'],
   'takes-no-offer': [3, FARM, 'c ? this.offers(by, c) : [[]]', '[[]]'],
@@ -71,6 +72,8 @@ const PLANTS = {
   'anybody-worked-it': [5, FARM, 'this.handsOf(p, goers) > 0.5', 'true'],
   'reaped-twice': [5, FARM, '[p.by, p.gone, p.got] = [own, p.reaped, 0];', 'p.by = own;'],
   'refused-and-forgotten': [5, FARM, "this.hooks.remember(npc, head, 'keptMyGround', ev);", ''],
+  'hands-in-january': [3, FARM, '?.asleep ? clamp01(lasts) : 1', '?.asleep ? 1 : 1'],
+  'lost-from-home': [7, FARM, 'this.near(npc, s) || this.homeAt(npc, s)', 'this.near(npc, s)'],
   'mild-dates': [6, 'village.js', ', (s, share) => this.farming.dateOver(s, share))', ')'],
   'mild-everywhere': [6, FARM, '(by / here) * mild', 'by'],
 };
@@ -369,7 +372,7 @@ claim(3, 'a stranger is a mouth, two hands and what they carry', () => {
   s.grain = 300;
   farm.look();
   const kind = (more = {}) => ({ land: { ...farm.drawn({ next: () => 0.9 }, true), craft: 0, dread: 0.9 }, heart: 1, sack: { grain: 0, seed: 0, dried: 0 }, hands: 1, kids: 0, child: null, ...more });
-  const much = (c, offers = []) => farm.weigh(a, farm.sees(a, c, offers), 1).much;
+  const much = (c, offers = []) => farm.weigh(a, farm.sees(a, c, offers, 1), 1).much;
   assert.ok(much(kind()) > much(kind({ heart: 0.3 })) && much(kind({ heart: 0.3 })) > farm.weigh(a, [], 1).much, 'two hands count, and count less when they are weak');
   const knows = kind();
   knows.land.craft = 200;
@@ -379,6 +382,8 @@ claim(3, 'a stranger is a mouth, two hands and what they carry', () => {
   farm.mind(a).craft = 100;
   assert.ok(believed > doubted && doubted > 0, 'one who knows nothing of the land half believes that they do');
   assert.ok(much(kind(), ['work']) > much(kind()) && much(kind({ sack: { grain: 0, seed: 30, dried: 0 } }), ['seed']) > much(kind()), 'what they offer counts');
+  const idle = (asleep, share) => { land.asleep = asleep; const n = farm.sees(a, knows, ['work'], share).reduce((sum, [, x]) => sum + x, 0); land.asleep = false; return n; };
+  assert.ok(idle(false, 0) > 0.3 && idle(true, 0) === 0 && idle(true, 1) === idle(false, 0), 'in the cold months hands are worth what the bread is: nothing, if it would not last till there is work');
   // What they carry, as bread.
   const lasts = (c) => { s.grain = 300; farm.look(); return farm.admits({ x: a.x, y: a.y }, c).lasts; };
   const saw = { yes: false };
@@ -575,6 +580,32 @@ claim(6, 'a cold land has its own calendar', () => {
   const mildly = growth.factors(spot).season;
   at(1);
   assert.ok(growth.factors(spot).season < mildly * 0.95, 'in April a cold land\'s bushes are behind');
+});
+
+claim(7, 'whoever has strayed knows the way home to their own store', () => {
+  const back = (theirs) => {
+    const { village, farm } = live(6);
+    while (village.clock.hour !== 10) village.step(10);
+    const [a, b] = grown(village);
+    plain(a);
+    const s = farm.storeOf(a);
+    stores(farm);
+    Object.assign(s, { seed: 200, keepers: [theirs ? a : b], x: a.data.x + 20, y: a.data.y });
+    plain(b);
+    Object.assign(farm.mind(a), { hope: 6, dread: 0.1 });
+    a.place(a.data.x + 2000, a.data.y);
+    const { eaten } = farm.book;
+    for (let i = 0; i < 60; i += 1) {
+      for (const f of village.foodSpots) village.setFood(f, false);
+      while (a.pouch.takeFood());
+      for (const n of village.everyone) heart(n, n === a ? 0.06 : 1);
+      if (farm.book.eaten > eaten) return true; // (eaten, not stolen)
+      village.step(1);
+    }
+    return false;
+  };
+  assert.ok(back(true), 'starving two thousand pixels off, they go home to their seed');
+  assert.ok(!back(false), "but not to somebody else's");
 });
 
 console.log('check-life-door: all good');

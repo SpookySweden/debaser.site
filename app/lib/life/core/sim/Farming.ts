@@ -464,12 +464,17 @@ export class Farming implements LandBrain {
     return Math.max(...says.map((n) => this.dreads(n))) > this.daysLeft(s) && !!this.hooks.wild(npc);
   }
 
+  // It lives beside it: however far it has strayed, it knows the way home to its own bread.
+  private homeAt(npc: Npc, s: Store): boolean {
+    return hypot(npc.data.x - s.x, npc.data.y - s.y) <= this.data.store.reach;
+  }
+
   // The nearest store with something in it that it may eat, and would (the seed: touchesSeed).
   private stocked(npc: Npc, child?: Npc): Store | null {
     let best: Store | null = null;
     for (const s of this.stores) {
       // (For a child that belongs there whoever raises it may take some, though they don't eat there themselves.)
-      if (!(this.mayEat(npc, s) || (child && this.mayEat(child, s))) || !this.near(npc, s)) continue;
+      if (!(this.mayEat(npc, s) || (child && this.mayEat(child, s))) || !(this.near(npc, s) || this.homeAt(npc, s))) continue;
       if (s.dried < 1 && s.grain < 1 && !(s.seed >= 1 && this.touchesSeed(npc, child))) continue;
       if (!best || this.far(npc, s) < this.far(npc, best)) best = s;
     }
@@ -581,6 +586,16 @@ export class Farming implements LandBrain {
   toHarvest(s: Store, fresh = false): number {
     const land = this.landOf(s);
     if (!land) return 365;
+    // (A crop not sown yet: the same answer all day, for everybody there.)
+    if (!fresh) return this.daysToHarvest(s, land, false);
+    const key = `${land.place} ${this.hooks.dayOfYear()}`;
+    let days = this.freshIn.get(key);
+    if (days === undefined) this.freshIn.set(key, (days = this.daysToHarvest(s, land, true)));
+    return days;
+  }
+  private readonly freshIn = new Map<string, number>();
+
+  private daysToHarvest(s: Store, land: Land, fresh: boolean): number {
     const standing = fresh ? [] : land.strips.filter((p) => p.by === s && (p.state === 'sown' || p.state === 'ripe'));
     const from = this.hooks.dayOfYear();
     const ripe = this.data.strip.ripeAfter;
@@ -1051,7 +1066,7 @@ export class Farming implements LandBrain {
     for (const offers of c ? this.offers(by, c) : [[]]) {
       const food = c ? { food: c.sack.grain + c.sack.dried, seed: c.sack.seed, outside: offers.includes('outside') } : {};
       const lasts = this.lasts(by, c ? c.hands + c.kids : 1, false, food);
-      said = { by, lasts, offers, alone, ...this.weigh(by, c ? this.sees(by, c, offers) : [], lasts, 1 + (c?.kids ?? 0), this.staysFor(by)) };
+      said = { by, lasts, offers, alone, ...this.weigh(by, c ? this.sees(by, c, offers, lasts) : [], lasts, 1 + (c?.kids ?? 0), this.staysFor(by)) };
       if (said.yes) break;
       for (const o of offers) tried.add(o);
     }
@@ -1073,14 +1088,15 @@ export class Farming implements LandBrain {
   }
 
   // What it makes of them besides one more mouth: two hands, as strong as they look and half taken up by a child; what they know of the
-  // land, which somebody who knows nothing of it can only half believe; and what they offer.
-  private sees(by: Npc, c: Caller, offers: Offer[]): [string, number][] {
-    const { hands } = this.data.join;
-    const strong = (c.heart * Math.max(0.5, c.hands - c.kids / 2));
+  // land, which somebody who knows nothing of it can only half believe; and what they offer. In the cold months there is nothing for two hands
+  // to do: they are worth something only so far as the bread would last until there is.
+  private sees(by: Npc, c: Caller, offers: Offer[], lasts: number): [string, number][] {
+    const hands = this.data.join.hands * (this.landOf(by.data)?.asleep ? clamp01(lasts) : 1);
+    const strong = c.heart * Math.max(0.5, c.hands - c.kids / 2);
     return [
       ['TWO HANDS MORE', hands * strong],
       ['THEY KNOW THE LAND', c.land.craft >= this.data.mind.knowsFrom ? hands * (this.knows(by) ? 1 : 0.5) : 0],
-      ['THEIR SEED', offers.includes('seed') ? hands * this.trust(by) * Math.min(1, c.sack.seed / this.data.strip.seed) : 0],
+      ['THEIR SEED', offers.includes('seed') ? this.data.join.hands * this.trust(by) * Math.min(1, c.sack.seed / this.data.strip.seed) : 0],
       ['THEY WOULD WORK FOR IT', offers.includes('work') ? hands * strong : 0],
     ];
   }
