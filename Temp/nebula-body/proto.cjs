@@ -209,6 +209,15 @@ const WAY_IN = 0.82;
 const RATE = new Map<string, number>();
 /** Whether you will be in it by the time a look could come. */
 const coming = (c: Cloud, took: number): boolean => c.off < 2.6 && (RATE.get(c.stood.name) ?? 0) < -0.05 && c.off + (RATE.get(c.stood.name) as number) * Math.max(0.7, took * 2.5) < IN;
+/** Whether a cloud's own picture is from much farther off than you are now, and you still coming: stretched so far its near side comes apart. */
+const fromAfar = (c: Cloud, shot: Shot): boolean => c.off > IN && (RATE.get(c.stood.name) ?? 0) < -0.05 && Math.max(0.15, c.off - 0.9) < 0.6 * (Math.hypot(shot.x, shot.y, shot.z) - 0.9);
+/** Where you will be when a look at a cloud you are coming to is there: on your way, but no nearer than \`LEAD\` (the cloud's own places). */
+function soonAt({ e, off, stood }: Cloud, took: number): { x: number; y: number; z: number } {
+  if ((RATE.get(stood.name) ?? 0) >= -0.05) return e;
+  const at = (t: number) => ({ x: e.x + (SPEED.x * t) / stood.size, y: e.y + (SPEED.y * t) / stood.size, z: e.z + (SPEED.z * t) / stood.size });
+  for (let t = Math.min(0.6, took); t > 0.03; t *= 0.7) { const p = at(t); if (Math.hypot(p.x, p.y, p.z) >= LEAD) return p; }
+  return e;
+}
 /** Whether you will be out of it again before a look could come. */
 const passing = (c: Cloud): boolean => (RATE.get(c.stood.name) ?? 0) > 0.05 && c.off + (RATE.get(c.stood.name) as number) * 0.6 > IN;
 /** How far on, the way you go, you are \`WAY_IN\` of its size from its middle, or as near as you will come (the galaxy's units). */
@@ -236,12 +245,13 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   const enters = Math.hypot(close.e.x + (soon.x - camera.x) / close.stood.size, close.e.y + (soon.y - camera.y) / close.stood.size, close.e.z + (soon.z - camera.z) / close.stood.size);`],
   ['off: like?.off ?? (all ? nearest.off :', 'off: like?.off ?? (all ? enters :'],
   ['thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt', 'thread.looks() === 0 && now.now >= restTill && !fineReady(inIt, now)) lookAt'],
+  ['const lead = c.off < LEAD ? wayOut(c) : c.e;', 'const lead = c.off < LEAD ? wayOut(c) : soonAt(c, v.took);'],
   // (A fine picture of a cloud is not given up for a rough one as you fly from it: it is moved.)
   // (...nor for one as rough as a flight's: only when it has become too coarse for its size now.)
   ['Math.round(rough ? Math.min(90, all * 0.5)', 'Math.round(rough ? Math.min(180, all * 0.6)'],
   ['* (rough ? 0.4 : 1));', '* (rough ? 0.6 : 1));'],
   ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && (into === undefined || into.off < IN + 0.1),'],
-  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  // (A great one grown too coarse for its size, as the one you are flying into does, waits for no rest: some five looks on the whole way in.)\n  if (!round && v.members[0].cells > 36 && a.dots < dotsFor(v, false, now, false) * 0.4) return [45, 0];\n  if (v.out > OUT.rough) return'],
+  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && !fromAfar(v.members[0], a) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  // (A great one grown too coarse for its size, as the one you are flying into does, waits for no rest: some five looks on the whole way in.)\n  if (!round && v.members[0].cells > 36 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.4)) return [45, 0];\n  if (v.out > OUT.rough) return'],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
