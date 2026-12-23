@@ -37,7 +37,7 @@ function cast() {
     return { ...VIEWS[want], from: lit + VIEWS[want].from, to: lit + VIEWS[want].to, dot, name: want, sun: -1, born: 0, dies: 0 };
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet'].includes(want) ? 'ring' : want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand'].includes(want) ? 'ring' : want === 'handblast' ? 'blast' : want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
@@ -84,6 +84,9 @@ function planOf(c) {
   const wide = want === 'dark' ? 1.45 : 0.9;
   // A whole life from close by: the quiet sun fills a third of the picture, and the camera draws back as it grows.
   if (want === 'life') return { secs: 41, steps: [[0, c.born - 11], [4, c.born + 0.2], [7.5, c.born + 10], [10, c.born + 0.7 * (d - swells - c.born)], [12, d - swells], [27.5, d - 0.3], [29.5, d + 2], [33.5, d + 11], [41, d + 36]], near: [[0, 0.02], [4, 0.0125], [7.5, 0.0075], [9.5, 0.0052], [11.6, 0.0062], [13.6, 0.03], [16.3, 0.2], [20.5, 0.2], [24, 0.5], [27.5, 0.62], [29.5, 0.8], [41, 1.3]] };
+  // Where NEBULAE's cloud takes over from a dead sun's shell: a sun like ours, and a great one.
+  if (want === 'hand') return { secs: 18, steps: [[0, d + 22], [18, d + 58]], near: [[0, 1.25], [18, 1.25]] };
+  if (want === 'handblast') return { secs: 16, steps: [[0, d + 6], [16, d + 38]], near: [[0, 2.8], [16, 2.8]] };
   if (want === 'birth') return { secs: 8, steps: [[0, c.born - 11], [4, c.born + 0.2], [8, c.born + 11]], near: [[0, 0.02], [4, 0.0125], [8, 0.0075]] };
   if (want === 'quiet') return { secs: 12, steps: [[0, c.born + 0.5 * (d - swells - c.born)], [12, d - swells - 2]], near: [[0, 0.0052], [6, 0.0036], [12, 0.0026]] };
   if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 1.5], [7, 0.75]] };
@@ -138,8 +141,8 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'stills') {
     const sharp = require('sharp');
     const whole = planOf(c).secs;
-    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 2, 3.4, 3.9, 4.15, 4.6, 5.6, 7] : want === 'quiet' ? [1, 4, 7, 11] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
-    const cols = c.view !== undefined || want === 'quiet' ? 2 : want === 'birth' ? 4 : 5;
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 2, 3.4, 3.9, 4.15, 4.6, 5.6, 7] : want === 'quiet' ? [1, 4, 7, 11] : want === 'hand' || want === 'handblast' ? [1, 3.5, 5, 6.5, 8, 10, 12.5, 15.5] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const cols = c.view !== undefined || want === 'quiet' ? 2 : ['birth', 'hand', 'handblast'].includes(want) ? 4 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
     for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
     await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
