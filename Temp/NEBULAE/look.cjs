@@ -82,5 +82,10 @@ const round = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)), show
 for (let k = 0; k <= 240; k += 1) { const t = k / 240, e = t * t * (3 - 2 * t); g.visit.zoom = g.visit.shown = shown * (Number(opt.zoom ?? 0.05) / shown) ** e; Object.assign(g.visit, { yaw: a.yaw + round * e, pitch: a.pitch + (b.pitch - a.pitch) * e }); frame(); }
 settle(5);
 still('4-inside');
+// (Once round, slowly, looking a little up and down: `round` seconds.)
+if (opt.round !== undefined) {
+  const at = g.visit.yaw, up = g.visit.pitch, all = Number(opt.round) * 60;
+  for (let k = 0; k <= all; k += 1) { const t = k / all, e = t * t * (3 - 2 * t); g.visit.yaw = at + e * Math.PI * 2; g.visit.pitch = up + 0.35 * Math.sin(e * Math.PI * 2); frame(); if (k > 0 && k % Math.round(all / 4) === 0 && k < all) still(`6-round-${Math.round(4 * t)}`); }
+}
 if (film !== null) { fs.closeSync(film); console.log(`film: ${name}.rgb, ${w}x${h}, 30 pictures a second`); }
 process.exit(0);

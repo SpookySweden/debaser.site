@@ -57,7 +57,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
   const put = (name: string, block: Volume): Kept => {
-    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
+    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.torn.byteLength + 2 * block.bare.byteLength, lit: '' };
     kept.set(name, made);
     let all = 0;
     for (const k of kept.values()) all += k.bytes;

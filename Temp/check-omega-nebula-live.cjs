@@ -105,7 +105,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   // (As fast as it goes at CYCLE 10; the slow one goes by twos: stopped at a tick they share, 216, and between two.)
   const apartAt = (tick) => { const [c, d] = [run(60, 0.05, 13, tick / 512 - 0.4), run(25, 0.4, 13, tick / 512 - 0.4)]; let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); return [n, c.changed]; };
   const [shared, between] = [apartAt(216), apartAt(214.5)];
-  ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.1 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
+  ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.13 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
 }
 { // Motion off.
   const p = on(); p.how.still = true; p.settle(); let [n, frames] = [0, 0]; for (let k = 1; k <= 180; k += 1) { p.f = 0.4 + (k * 3) / 180 / p.Y.TICKS; if (p.draw() > 0) n += 1; frames += 1; p.serve(); } ok(n === 0, `motion off: three steps of its life go by and ${n} of ${frames} pictures differ from the last`);
@@ -138,7 +138,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 }
 { // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come.
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };
-  const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.6 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
+  const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.8 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
 }
 { // The machine sleeps with a look out, and its timer wakes before the answer.
   const p = on(); let ran = null; const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { ran = f; return real(() => {}, 0); }; let got = 0;
