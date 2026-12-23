@@ -11,8 +11,8 @@ export const VEIL = { is: { cols: 0, mask: new Uint8Array(0) } as Veil, of: null
 /** The mask of the picture just before, if that was this sky's. */
 export const veilOf = (of: object, w: number, h: number, clock: number): Veil | null => (VEIL.any && VEIL.of === of && VEIL.w === w && VEIL.h === h && Math.abs(clock - VEIL.at) < 0.1 ? VEIL.is : null);
 
-/** Whether the cell is under it. */
-export const under = (veil: Veil, x: number, y: number): boolean => veil.mask[(y >> 3) * veil.cols + (x >> 3)] === 1;
+/** Whether the cell is under it. (Past the last whole square, where the picture is no multiple of `SIDE` wide, none is.) */
+export const under = (veil: Veil, x: number, y: number): boolean => (x >> 3) < veil.cols && veil.mask[(y >> 3) * veil.cols + (x >> 3)] === 1;
 
 /** The first row of each square copied down over the rest of it. */
 export function fill(veil: Veil, pixels: Uint32Array, w: number): void {
