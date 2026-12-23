@@ -38,7 +38,15 @@ function load({ rev, plants = [] } = {}) {
     }
     // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
     if (f === 'paper.ts' && t.includes('const MEMO_AT')) {
-      t = t.replace(/      pixels\[i\] = c;\n    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
+      t = t.replace(/      pixels\[i\] = c;\n(      if \(standing\) cEdge[^\n]*\n)?    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n$1    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
+      // (...and set down with their sheets, where walls stand: `paperStand` moves the picture's cells, so these go with them.)
+      if (t.includes('export function paperStand')) {
+        const was = t;
+        t = t.replace('      pixels[to * width + x] = c;\n      bottom[x] = to;', '      EDGE[to * width + x] = EDGE[i];\n      SHADED[to * width + x] = SHADED[i];\n      pixels[to * width + x] = c;\n      bottom[x] = to;')
+          .replace('r < end; r += 1, k += width) pixels[k] = c;', 'r < end; r += 1, k += width) { pixels[k] = c; EDGE[k] = EDGE[i]; SHADED[k] = SHADED[i]; }')
+          .replace('      cWall[k] = STOOD;', '      cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
+        if (t.split('EDGE[').length < was.split('EDGE[').length + 4) throw new Error('paper.ts: the walls\' probe');
+      }
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }
     if (f === 'globe.ts') {

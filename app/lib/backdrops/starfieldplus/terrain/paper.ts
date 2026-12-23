@@ -26,10 +26,19 @@ import { kindsOn } from './read';
 import { FAMILIES, PLACES, WATER, sheetOf } from './paper-sheet';
 import { castAt, castSome, CAST_MS, fallOf, shadeBy } from './paper-shadow';
 
+/** STRATA C's own switch: off, every wall is the colour of its sheet. */
+export const STRATA = { on: true };
 /** The one switch. Off, the ground is the readable one, to the bit. (A drawing switch only: no world and no tile differs by it.) */
 export const PAPER = { on: false };
 /** How much taller than the readable ground this one stands up close in (raycast.ts): a land of sheets has to have height. */
 export const PAPER_TALL = 1.6;
+/** How much of that stands up from so high over the world (radii): from much farther up than the readable ground, and little by little, for a wall that grows quickly is a jump. */
+export function paperRise(high: number): number {
+  const t = (RISES_FROM - high) / (RISES_FROM - RISES_FULL);
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+const RISES_FROM = 0.1;
+const RISES_FULL = 0.015;
 /** Nearer the world's middle than this (radii) its samples stand five cells apart on a big screen, not four: its surface runs in a smooth curve between them (from farther out its shapes are too small for that: they flickered more). */
 export const PAPER_WIDE_UNDER = 1.8;
 
@@ -57,6 +66,9 @@ const STANDS_FROM = 1.5;
 const STANDS_WHOLE = 3;
 /** STRATA C (Luke, 2026-12-23: "C"): where the land about lies steeper than this (heights a radian) a wall shows its bed's own colour, by its height and its world. A wall this tall (cells) shows two. */
 const CUT_FROM = 9;
+/** ...and as the walls begin to stand only on the steepest, spreading from them. */
+const CUT_FIRST = 40;
+const CUT = { at: CUT_FROM };
 const BEDS = 7;
 const BED = 1 / 16;
 const TWO_BEDS = 12;
@@ -619,6 +631,8 @@ export function paperHeights(v: PaperView): void {
   cShade.fill(0, 0, GW * GH);
   cTurns.fill(0, 0, GW * GH);
   samplesOf(v);
+  const risen = Math.min(1, Math.max(0, (RISES_FROM - v.high) / 0.05));
+  CUT.at = CUT_FROM + (CUT_FIRST - CUT_FROM) * (1 - risen) * (1 - risen);
   hueFor(v.world);
   const B1 = cB;
   const cloud = v.sCloud;
@@ -834,10 +848,13 @@ const K = { s0: 0, sx: 0, sy: 0, sxy: 0, l0: 0, lx: 0, ly: 0, lxy: 0, c0: 0, cx:
 /** A new edge that is to be a fifth one: heavier by and by as it nears its place. */
 const heavier = (turn: number): number => (turn <= 0.5 ? WIDE : WIDE + (turn - 0.5) * 2 * (WIDE_HEAVY - WIDE));
 
-/** How much of a line an edge turned away from us keeps where its wall would stand so many rows tall. */
-const lineOf = (rows: number): number => (rows <= STANDS_FROM ? 1 : rows >= STANDS_WHOLE ? 0 : (STANDS_WHOLE - rows) / (STANDS_WHOLE - STANDS_FROM));
+/** Whether an edge turned away from us keeps its line (1) or not (0) where its wall would stand so many rows tall. */
+const lineOf = (rows: number): number => (rows < WIDE ? 1 : 0);
+/** Whether a slope is seen in profile: a cell to the side it stands rows higher or lower, and there is no face of it to see. */
+const inProfile = (ax: number, gy: number, stands: number): boolean => ax * stands > PROFILE && ax > 1.5 * (gy < 0 ? -gy : gy);
+const PROFILE = 1.6;
 /** The sheet `cellAt` or `baseOf` found last: how high it lies, and the thinner step there. */
-const BASE = { at: 0, thin: 0 };
+const BASE = { at: 0, thin: 0, aside: false };
 /** How high the sheet lies that ground `h` high is part of, the step there `l`. */
 function baseOf(h: number, l: number): number {
   const whole = Math.floor(l);
@@ -916,7 +933,9 @@ function cellAt(biome: number, h: number, gx: number, gy: number, l: number, sto
   let shaded = 0;
   const heavy = (upper ? (n * 2 + 1) % HEAVY : (n * 2) % HEAVY) === 0 ? (upper ? heavier(turn) : WIDE_HEAVY) : WIDE;
   // (Where walls stand, one turned away from us hides what is behind it and needs no line.)
-  const face = (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * lineOf(stands * thin)) * climb;
+  const aside = inProfile(ax, gy, stands);
+  BASE.aside = aside;
+  const face = aside ? 0 : (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * lineOf(stands * thin)) * climb;
   if (h - base < face) kind = toSun < 0 ? LIT : DARK;
   else if (roof - h < (toSun > 0.9 ? 1.01 : toSun * SHADES) * (roof - base)) shaded = 2;
   if (shade !== 0 && shaded === 0) {
@@ -1061,8 +1080,10 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
           if ((m0 * 2) % HEAVY === 0) heavy = WIDE_HEAVY;
         }
         const climb = ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax;
-        if (from < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * climb) {
-          if (K.cut && K.b0 + K.bx * (x - xs) + K.by * n > CUT_FROM) at = bedAt(over ? low + thin : low) * TINTS * PARTS;
+        const aside = standing && inProfile(gx < 0 ? -gx : gx, gy, stands);
+        if (aside) cEdge[i] = NEVER;
+        else if (from < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * climb) {
+          if (K.cut && K.b0 + K.bx * (x - xs) + K.by * n > CUT.at) at = bedAt(over ? low + thin : low) * TINTS * PARTS;
           at += toSun < 0 ? LIT : DARK;
           if (standing) cEdge[i] = 1;
         }
@@ -1092,6 +1113,8 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
   return true;
 }
 
+/** A sheet's wall with no light of its own on it. */
+const darker = (c: number): number => shade(c, 0.72);
 /** A block with a coast in it or beside it, or the line into night over it, or some of its cells alone: every cell asks what lies round it. */
 function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number, lowSun: boolean): void {
   const { GW, SN, x0, y0, width, height, sMu, pixels } = v;
@@ -1139,13 +1162,13 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
         const gx = (ROW[0] * C[w + 4] + ROW[1] * C[w + 5] + ROW[2] * C[w + 6] + ROW[3] * C[w + 7]) * per;
         const gy = ROW[4] * C[w] + ROW[5] * C[w + 1] + ROW[6] * C[w + 2] + ROW[7] * C[w + 3];
         if (turns) biome = hued(biome, h, 0);
-        at = cellAt(biome, h, gx, gy, l, stood, K.s0 + K.sx * (x - bx) + K.sy * (y - by) + K.sxy * (x - bx) * (y - by), stands, K.cut && K.b0 + K.bx * (x - bx) + K.by * (y - by) > CUT_FROM, shade, K.lx, K.ly);
+        at = cellAt(biome, h, gx, gy, l, stood, K.s0 + K.sx * (x - bx) + K.sy * (y - by) + K.sxy * (x - bx) * (y - by), stands, K.cut && K.b0 + K.bx * (x - bx) + K.by * (y - by) > CUT.at, shade, K.lx, K.ly);
         if (standing) {
           layCell(i, false, h, BASE.at, stands);
           // (The land over a near shore is that shore's wall.)
           const shore = stands * BASE.thin >= STANDS_FROM && ((y + 1 < height && WATER[B[i + width]] === 1) || (y + 2 < height && WATER[B[i + 2 * width]] === 1));
           if (shore && at % 3 === SHEET) {
-            if (K.cut && K.b0 + K.bx * (x - bx) + K.by * (y - by) > CUT_FROM) at = (bedAt(BASE.at) * TINTS) * PARTS + (((at % PARTS) / 3) | 0) * 3;
+            if (K.cut && K.b0 + K.bx * (x - bx) + K.by * (y - by) > CUT.at) at = (bedAt(BASE.at) * TINTS) * PARTS + (((at % PARTS) / 3) | 0) * 3;
             at += K.s0 < 0 ? LIT : DARK;
           }
         }
@@ -1161,13 +1184,21 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
         c = INK[from];
         if (c === 0) c = inkOf(v, from);
         if (dark < 1 && shaded !== 0) c = cool(c, shaded === 1 ? dark * 0.5 : dark);
-        if (mu < v.lowFrom) c = v.lowSun(c, biome, kind === LIT ? 2 : kind === DARK ? 0 : 1, mu, s00, fu, fv) | 0;
+        if (mu < v.lowFrom) {
+          c = v.lowSun(c, biome, kind === LIT ? 2 : kind === DARK ? 0 : 1, mu, s00, fu, fv) | 0;
+          // (The sun down, no wall is lit by it nor stands in its own shade: little by little they are all one tone, a little darker than their sheets.)
+          if (kind !== SHEET && standing && mu < SUN_GOES) {
+            const sheet = (cB[i] * TINTS + 3) * PARTS;
+            const flat = darker(v.lowSun(INK[sheet] === 0 ? inkOf(v, sheet) : INK[sheet], biome, 1, mu, s00, fu, fv));
+            c = mix(c, flat, Math.min(1, (SUN_GOES - mu) / (SUN_GOES + SUN_GONE))) | 0;
+          }
+        }
         if (hazed) c = v.veil(c, sky, part) | 0;
         MEMO_AT[m] = mu < v.lowFrom ? 0 : key;
         MEMO[m] = c;
       }
       pixels[i] = c;
-      if (standing) cEdge[i] = WATER[biome] === 1 ? NEVER : at % 3 === SHEET ? 0 : 1;
+      if (standing) cEdge[i] = WATER[biome] === 1 || BASE.aside ? NEVER : at % 3 === SHEET ? 0 : 1;
     }
   }
 }
@@ -1293,7 +1324,7 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
   K.b0 = sBroad[s00];
   K.bx = (sBroad[s10] - sBroad[s00]) * per;
   K.by = (sBroad[s01] - sBroad[s00]) * per;
-  K.cut = !v.told && v.lift > 0 && Math.max(sBroad[s00], sBroad[s10], sBroad[s01], sBroad[s11]) > CUT_FROM;
+  K.cut = STRATA.on && !v.told && v.lift > 0 && Math.max(sBroad[s00], sBroad[s10], sBroad[s01], sBroad[s11]) > CUT.at;
   K.part = part;
   K.sky = sky;
   K.shade = shade;
@@ -1319,7 +1350,11 @@ let wInk = new Uint32Array(4096);
 let wNext = new Int32Array(4096);
 let cWall = new Int32Array(0);
 /** A piece of wall narrower than this (cells) takes the ink of the wall it is part of. */
-const PIECE = 4;
+const PIECE = 7;
+/** The sun this far under the horizon (the sine), the walls have nothing of it left. */
+const SUN_GONE = 0.06;
+/** ...from here on (it is still up). */
+const SUN_GOES = 0.02;
 /** Two sheets nearer in height than this (heights) are one: the new edge rises a little over the land as the step changes. */
 const SAME = 0.012;
 function moreWalls(): void {
@@ -1332,6 +1367,10 @@ function moreWalls(): void {
   wNext = new Int32Array(n);
 }
 const RUN: number[] = [];
+/** Whether two walls' inks are one but for the light going down along them (and neither is none). */
+const alike = (a: number, b: number): boolean => a === b || (a !== 0 && b !== 0 && Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 24);
+/** A cell a wall is drawn on. */
+const STOOD = -1;
 /** The walls' inks: each goes along its edge from column to column, and a piece of it narrower than PIECE (or with no ink of its own) is of the ink beside it. Then they are drawn. */
 function drawWalls(pixels: Uint32Array, width: number, height: number): void {
   const heads = wNext;
@@ -1357,10 +1396,10 @@ function drawWalls(pixels: Uint32Array, width: number, height: number): void {
     for (let a = 0; a < RUN.length; ) {
       const c = wInk[RUN[a]];
       let b = a + 1;
-      while (b < RUN.length && wInk[RUN[b]] === c) b += 1;
+      while (b < RUN.length && alike(wInk[RUN[b]], wInk[RUN[b - 1]])) b += 1;
       if (c !== 0 && (b - a >= PIECE || ink === 0)) {
         if (ink === 0) for (let q = 0; q < a; q += 1) wInk[RUN[q]] = c;
-        ink = c;
+        ink = wInk[RUN[b - 1]];
       } else if (ink !== 0) for (let q = a; q < b; q += 1) wInk[RUN[q]] = ink;
       a = b;
     }
@@ -1374,10 +1413,25 @@ function drawWalls(pixels: Uint32Array, width: number, height: number): void {
     const ink = wInk[n] === 0 ? shade(pixels[to * width + x], 0.72) : wInk[n];
     const beds = end - to > TWO_BEDS ? (to + end) >> 1 : end;
     const low = beds < end ? shade(ink, 0.86) : ink;
-    for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) pixels[k] = r < beds ? ink : low;
+    for (let r = to + 1, k = r * width + x; r < end; r += 1, k += width) {
+      pixels[k] = r < beds ? ink : low;
+      cWall[k] = STOOD;
+    }
     // (Its edge's own rows over it are of it.)
-    if (cEdge[i] === 1) pixels[to * width + x] = ink;
-    cWall[i] = 0;
+    if (cEdge[i] === 1) {
+      pixels[to * width + x] = ink;
+      cWall[to * width + x] = STOOD;
+    }
+  }
+  // (A sheet's top one row deep between two walls is no sheet to see: it is of the wall over it.)
+  for (let n = 0; n < WALLS; n += 1) {
+    const k = wEnd[n] * width + (wCell[n] % width);
+    if (wEnd[n] + 1 < height && cWall[k] !== STOOD && cWall[k + width] === STOOD) pixels[k] = pixels[k - width];
+  }
+  for (let n = 0; n < WALLS; n += 1) {
+    const x = wCell[n] % width;
+    cWall[wCell[n]] = 0;
+    for (let k = wTop[n] * width + x, e = wEnd[n] * width + x; k < e; k += width) cWall[k] = 0;
   }
 }
 

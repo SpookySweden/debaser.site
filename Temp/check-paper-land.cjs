@@ -13,6 +13,9 @@
 //   SHADE   the shade is the sun's: more of the land lies in it under a low sun than a high one, and none once the sun is down
 //   STAYS   a shadow stays on the land as the camera comes down: how high it stands over a place is the same from both heights
 //   SEA     the sea's sheets go darker with the depth
+//   STANDS  near the ground the walls stand: a sheet's wall is as many rows tall as its height says, and the skyline is cut in steps
+//   STRATA  a wall shows its bed's colour where the land is really cut, and nowhere else
+//   NIGHT   the sun down, no wall is lit by it: every one is darker than its sheet
 //   SEAM    no line where ground comes into view: what the picture's foot shows was asked for before it was seen
 // Run: npm run checks -- --names check-paper-land.cjs   (or: node Temp/check-paper-land.cjs; --plants runs every plant, four at a time)
 const path = require('node:path');
@@ -24,18 +27,21 @@ const { crumbs, thin } = require('./paper-land/crumbs.cjs');
 
 const P = 'paper.ts';
 const PLANTS = [
-  { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? PAPER_TALL : 1)', '(read ? PAPER_TALL : 1)']] },
+  { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? paperRise(h0) * PAPER_TALL : rs)', '(read ? paperRise(h0) * PAPER_TALL : rs)']] },
   { n: 2, red: 'STEADY', what: 'the cells pick their sheet by a dither tied to the screen', at: [[P, 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3;', 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3 + (((x * 7 + y * 13) % 5) - 2) * thin * 0.1;']] },
   { n: 3, red: 'EDGES', what: 'a new edge is there all at once', at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;']] },
   { n: 4, red: 'SPLIT', what: 'the thinner step is a third of the thicker one, not half', at: [[P, '2 ** (n - 20)', '3 ** (n - 20)']] },
   { n: 5, red: 'CRUMBS', what: 'the land is cut as rough as its tiles have it', at: [['paper-sheet.ts', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3 + (((x * 7919 + y * 104729) % 13) - 6) * 0.012;']] },
-  { n: 6, red: 'THIN', what: 'an edge one cell wide', at: [[P, 'const WIDE = 2;', 'const WIDE = 1;'], [P, 'const WIDE_HEAVY = 3;', 'const WIDE_HEAVY = 1;'], [P, 'const WALL_MOST = 7;', 'const WALL_MOST = 1;']] },
+  { n: 6, red: 'THIN', what: 'an edge one cell wide', at: [[P, 'const WIDE = 2;', 'const WIDE = 1;'], [P, 'const WIDE_HEAVY = 3;', 'const WIDE_HEAVY = 1;']] },
   { n: 7, red: 'SHADE', what: 'shadows go on after sunset', at: [['paper-shadow.ts', '(mu <= 0.005 ? 0 : mu >= 0.07 ? 1 : (mu - 0.005) / 0.065)', '(mu <= -9 ? 0 : 1)'], [P, 'const lit = sMu[s] > 0;', 'const lit = sMu[s] > -0.5;'], ['paper-shadow.ts', 'if (mu < -0.02) {', 'if (mu < -9) {']] },
   { n: 8, red: 'SHADE', what: 'the shade is as long at noon as at evening', at: [['paper-shadow.ts', 'const m = mu < LOWEST ? LOWEST : mu;', 'const m = 0.3;']] },
   { n: 9, red: 'STAYS', what: "the shadows go by the camera's height", at: [['paper-shadow.ts', 'const fall = fallOf(mu);\n      const fp', 'const fall = fallOf(mu) * (1 + ((frame * 7) % 5) * 0.2);\n      const fp']] },
-  { n: 10, red: 'SEA', what: 'the deep sea as light as the shallows', at: [[P, 'const SEA_TONES = [1.14, 1.06, 0.95, 0.83, 0.72];', 'const SEA_TONES = [1, 1, 1, 1, 1];']] },
+  { n: 10, red: 'SEA', what: 'the deep sea as light as the shallows', at: [[P, 'const SEA_TONES = [1, 0.95, 0.87, 0.77, 0.67];', 'const SEA_TONES = [1, 1, 1, 1, 1];']] },
   { n: 11, red: 'SEAM', what: 'ground is asked for only when it is seen', at: [[P, 'const AHEAD = [5, 12];', 'const AHEAD: number[] = [];']] },
-  { n: 12, red: 'DOWN', what: 'the step trembles from one picture to the next', at: [[P, '0.5 * Math.log2(least2 + step * step));', '0.5 * Math.log2(least2 + step * step) + (v.frame & 1) * 0.4);']] },
+  { n: 12, red: 'DOWN', what: 'the step trembles from one picture to the next', at: [[P, '0.5 * Math.log2(plain2 + step * step + Math.min(0.02, seen * seen)));', '0.5 * Math.log2(plain2 + step * step + Math.min(0.02, seen * seen)) + (v.frame & 1) * 0.4);']] },
+  { n: 13, red: 'STANDS', what: 'the sheets are painted on the slope and no wall stands', at: [[P, 'if (v.lift <= 0) return;\n  if (xBottom', 'if (v.lift > -1) return;\n  if (xBottom']] },
+  { n: 14, red: 'STRATA', what: 'every wall shows its bed, on gentle land too', at: [[P, 'const CUT_FROM = 9;', 'const CUT_FROM = -1;']] },
+  { n: 15, red: 'NIGHT', what: 'walls stay lit by a sun that has set', at: [[P, 'const SUN_GONE = 0.06;', 'const SUN_GONE = 99;']] },
 ];
 const PLANT = Number(process.env.PAPER_PLANT ?? 0);
 const WORLDS = [['temperate', 0], ['ice', 1], ['desert', 0], ['airless', 0]];
@@ -171,6 +177,59 @@ const CLAIMS = {
     });
     return [light[1] < light[0] * 0.84, `the deep sea has ${(light[1] / light[0]).toFixed(2)} of the shallower sea's light (0.84 at most)`];
   },
+  STANDS(L) {
+    // (Of the edges' cells, how many lie in a run of four or more down the screen: painted lines are two or three.)
+    const tall = [['temperate', 0, 1.006], ['ice', 1, 1.012], ['desert', 4, 1.006]].map(([kind, nth, away]) => {
+      let share = 0;
+      fly(L, { kind, nth, away, path: 'still', frames: 1, clouds: false }, (f) => {
+        const E = L.PAPERS.edgeCells();
+        let all = 0;
+        let high = 0;
+        for (let x = 0; x < f.W; x += 1) for (let y = 0; y < f.H; y += 1) {
+          let n = 0;
+          while (y + n < f.H && E[(y + n) * f.W + x] !== 0) n += 1;
+          all += n;
+          if (n >= 4) high += n;
+          y += n;
+        }
+        share = high / Math.max(1, all);
+      });
+      return share;
+    });
+    return [Math.min(...tall) >= 0.6, `${tall.map((t) => (100 * t).toFixed(0)).join(', ')}% of the walls near the ground of three worlds are four rows tall or more (60 at least)`];
+  },
+  STRATA(L) {
+    // (The same picture with the beds and without: where they are.)
+    const share = (kind, nth, away) => {
+      const [a, b] = [true, false].map((on) => { L.PAPERS.STRATA.on = on; let px = null; fly(L, { kind, nth, away, path: 'still', frames: 1, clouds: false }, (f) => { px = f.px.slice(); }); return px; });
+      let n = 0;
+      for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+      return n / a.length;
+    };
+    const cut = share('temperate', 0, 1.006);
+    const plain = share('desert', 4, 1.006);
+    return [cut > 0.04 && plain < 0.02, `the beds colour ${(100 * cut).toFixed(1)}% of a picture of old mountains (4 at least), ${(100 * plain).toFixed(1)}% of one of gentle sand (2 at most)`];
+  },
+  NIGHT(L) {
+    // (Every wall's cell beside the sheet over it: the first cell up its column that is none.)
+    const lit = (sunHigh) => {
+      let bright = 0;
+      let all = 0;
+      fly(L, { kind: 'temperate', nth: 0, away: 1.01, path: 'still', frames: 1, clouds: false, sunHigh }, (f) => {
+        const E = L.PAPERS.edgeCells();
+        const light = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+        for (let x = 0; x < f.W; x += 1) for (let y = Math.round(f.H / 2); y < f.H; y += 1) {
+          const i = y * f.W + x;
+          if (E[i] === 0 || E[i - f.W] !== 0) continue;
+          all += 1;
+          if (light(f.px[i]) > light(f.px[i - f.W]) + 6) bright += 1;
+        }
+      });
+      return bright / Math.max(1, all);
+    };
+    const [day, night] = [0.62, -0.2].map(lit);
+    return [day > 0.1 && night < 0.05, `${(100 * night).toFixed(1)}% of the walls are brighter than the sheet over them with the sun down (5 at most), ${(100 * day).toFixed(1)}% by day (10 at least)`];
+  },
   SEAM(L) {
     // (Coming down, a tile drawn for the first time that its neighbours were long since: how many tiles in the lowest rows are still coming in.)
     let young = 0;
@@ -212,7 +271,8 @@ if (!isMainThread) {
     c.stdout.on('data', (d) => (out += d));
     c.stderr.on('data', (d) => (out += d));
     c.on('close', () => {
-      const red = out.split('\n').find((l) => l.startsWith(`FAIL ${p.red}`));
+      // (A plant that only breaks the code proves nothing.)
+      const red = out.split('\n').find((l) => l.startsWith(`FAIL ${p.red}`) && !/Error:/.test(l));
       if (red === undefined) bad += 1;
       console.log(`PLANT ${p.n} (${p.what}): ${red !== undefined ? 'red as wanted' : 'NOT RED'}\n    ${(red ?? out.trim().split('\n').pop() ?? '').slice(0, 220)}`);
       done();
