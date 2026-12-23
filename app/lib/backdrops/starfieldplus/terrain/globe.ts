@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
-import { PAPER, paperAhead, paperBlock, paperHeights, type PaperView } from './paper';
+import { PAPER, PAPER_TALL, paperAhead, paperBlock, paperHeights, type PaperView } from './paper';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1689,7 +1689,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
-    rayLift = rs * RELIEF * RELIEF_NEAR;
+    rayLift = rs * RELIEF * RELIEF_NEAR * (read && PAPER.on ? PAPER_TALL : 1);
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;
@@ -3998,8 +3998,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
   const paper: PaperView | null = !read || !PAPER.on ? null : {
-    world: w, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, KINDS, hazeAt, veil,
-    kindsOf: (s00) => kindsOf(s00, GW, SN, -1),
+    world: w, wt, frame, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, lift: rayLift, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, sHued, hazeAt, veil,
     // (By night, with no starlight and no lights of life, a kind of ground is one dark colour whatever lies on it.)
     darkInks: starIn <= 0 && !now.manmade ? nightPal : null,
     lowFrom: DAY_LEAST,

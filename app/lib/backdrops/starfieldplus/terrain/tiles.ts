@@ -18,6 +18,7 @@ import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
+import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
@@ -58,8 +59,8 @@ export type Tile = {
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
-  /** PAPER LAND: its parent's heights at its own samples (paper.ts `overOf`; null until they are asked for). */
-  over: Float32Array | null;
+  /** PAPER LAND: the smooth ground its sheets are cut from (paper-sheet.ts; null until it is asked for). */
+  sheet: Sheet | null;
   /** ...how steep its ground is at each (heights a radian). */
   rise: Float32Array | null;
   /** ...and how high the shadow of the land toward the sun stands at each sample (paper-shadow.ts), the sun it was worked out for, whether some of that land was not there in full yet, when it was first worked out and last. */
@@ -187,7 +188,7 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     kinds: null,
-    over: null,
+    sheet: null,
     rise: null,
     cast: null,
     castSun: null,
@@ -385,7 +386,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   }
   if (fine) streams(t, net);
   t.kinds = null;
-  t.over = null;
+  t.sheet = null;
   t.rise = null;
   t.castSun = null;
   t.born = clock;
