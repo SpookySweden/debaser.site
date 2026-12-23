@@ -107,7 +107,7 @@ export function resetTurning(systems: readonly StarSystem[], k: number): void {
 }
 
 /** A world's axis and the start of its longitudes, in the universe's frame (kept, they change only with an edit). */
-type Axis = { ax: number; ay: number; az: number; ex: number; ey: number; ez: number; spin: number; axis: number; locked: boolean };
+type Axis = { plane: Pick<Planet, 'px' | 'py' | 'pz' | 'qx' | 'qy' | 'qz'>; ax: number; ay: number; az: number; ex: number; ey: number; ez: number; spin: number; axis: number; locked: boolean };
 const axes = new WeakMap<Body, Axis>();
 
 /** Where its axis points: leaned `axis` from its orbit's upright toward a direction of its own round it. */
@@ -129,7 +129,7 @@ function axisOf(body: Body, planet: Planet, k: number, p: number): Axis {
   const length = Math.hypot(ex, ey, ez);
   if (length < 1e-6) [ex, ey, ez] = [qx, qy, qz];
   else [ex, ey, ez] = [ex / length, ey / length, ez / length];
-  const made = { ax, ay, az, ex, ey, ez, spin: body.spin, axis: body.axis, locked };
+  const made = { plane: { px, py, pz, qx, qy, qz }, ax, ay, az, ex, ey, ez, spin: body.spin, axis: body.axis, locked };
   axes.set(body, made);
   return made;
 }
@@ -143,7 +143,9 @@ export function turnedBy(body: Body, planet: Planet, clock: number, orbitTime: n
   if (body.locked !== true) return body.spin * clock;
   placeOnOrbit(planet, orbitTime, onOrbit);
   const { x, y, z } = onOrbit;
-  return Math.atan2(x * planet.qx + y * planet.qy + z * planet.qz, x * planet.px + y * planet.py + z * planet.pz);
+  // (By the plane its axis was laid from: an edit's new rail turns its nearest point round, and the face to its sun must not go with it.)
+  const o = axes.get(body)?.plane ?? planet;
+  return Math.atan2(x * o.qx + y * o.qy + z * o.qz, x * o.px + y * o.py + z * o.pz);
 }
 
 /** The universe's frame seen from a camera: its right, its up and its forward (as `Camera` and the facing frames have them). */

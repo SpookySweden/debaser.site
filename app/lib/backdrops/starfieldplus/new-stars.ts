@@ -1,4 +1,5 @@
 /* OMEGA, A NEW SKY: makes a state (`newStars`), ages its suns, and loads and keeps which systems have been found. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { ownSystems } from './loose';
 import { type AtlasStore, atlasStore } from './atlas';
 import { makeWeather } from './climate';
 import { newCare } from './grand';
@@ -125,6 +126,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
   placeCamera(state);
   loadAtlas(state);
   if (world.age !== undefined) ageStars(state, world.age);
+  // (Its systems may have been another galaxy's, with one off its rails.)
+  ownSystems(state);
   return state;
 }
 

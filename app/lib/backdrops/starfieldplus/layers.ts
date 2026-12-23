@@ -84,6 +84,6 @@ export function railsOf(systems: readonly StarSystem[], k: number, p: number): R
 /** The ringed giant's data-only moons round system k's planet p (`./bodies.ts`): their rails, in world units. */
 export function dataMoonsOf(systems: readonly StarSystem[], k: number, p: number): Orbit[] {
   const out: Orbit[] = [];
-  for (const body of bodiesOf(systems)[k]?.bodies ?? []) if (body.planet === p && !body.drawn && body.orbit !== undefined) out.push(body.orbit);
+  for (const body of bodiesOf(systems)[k]?.bodies ?? []) if (body.planet === p && !body.drawn && body.orbit !== undefined && body.orbit.lost !== true) out.push(body.orbit);
   return out;
 }

@@ -41,6 +41,11 @@ const typed = new WeakMap<Body, string>();
 /** A world's mass as an edit set it (the card's own: made, it is the mass a world of its size holds its moons with). */
 const masses = new WeakMap<Body, number>();
 
+/** Whether a world was made a banded one (its size over 0.36), kept once its size or TYPE can be edited: more MASS must not take its ground. */
+const bands = new WeakMap<Planet, boolean>();
+/** Whether the sky draws a world banded, as a gas giant, and not with ground: as it was made, or as its TYPE was set. */
+export const isBanded = (planet: Planet): boolean => bands.get(planet) ?? planet.radius > 0.36;
+
 /** Bumped by every look edit and every RESET of one: what keeps a number worked out from a look can tell it is stale. */
 export const LOOK = { version: 0 };
 
@@ -63,6 +68,22 @@ const RAIL_FIELDS = ['a', 'e', 'px', 'py', 'pz', 'qx', 'qy', 'qz', 'm0', 'n'] as
 function setRail(systems: readonly StarSystem[], k: number, target: Orbit, rail: Orbit): void {
   keep(systems, k, target, RAIL_FIELDS);
   for (const f of RAIL_FIELDS) target[f] = rail[f];
+}
+
+/** Everything of system `k` an edit can touch kept as made now, before `loose.ts` writes it from bodies off their rails (a thing kept already is not kept again). */
+export function keepMade(systems: readonly StarSystem[], k: number): void {
+  const list = bodiesOf(systems)[k];
+  keep(systems, k, systems[k], ['radius', 'heat', 'mass']);
+  if (list?.suns[0] !== undefined) keep(systems, k, list.suns[0], ['radius', 'heat', 'mass']);
+  for (const planet of systems[k].planets) {
+    keep(systems, k, planet, [...RAIL_FIELDS, 'radius', 'ring']);
+    if (!bands.has(planet)) bands.set(planet, planet.radius > 0.36);
+    for (const moon of planet.moons) keep(systems, k, moon, [...RAIL_FIELDS, 'radius']);
+  }
+  for (const body of list?.bodies ?? []) {
+    keep(systems, k, body, [...BODY_FIELDS, 'starDistance']);
+    if (body.orbit !== undefined) keep(systems, k, body.orbit, RAIL_FIELDS);
+  }
 }
 
 const ID = /^s(\d+)(?:p(\d+)(?:m(\d+))?)?$/;
@@ -105,6 +126,8 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
   const body = list.bodies.find((b) => b.planet === p && b.moon === m) as Body;
   keep(systems, k, body, BODY_FIELDS);
   if (m < 0) {
+    if (!bands.has(planet)) bands.set(planet, planet.radius > 0.36);
+    if (look.kind !== undefined && look.kind !== 'anomaly') bands.set(planet, look.kind === 'gas');
     keep(systems, k, planet, ['radius', 'ring']);
     if (look.radius !== undefined) planet.radius = look.radius;
     if (look.rings !== undefined) planet.ring = look.rings;
@@ -139,6 +162,28 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
   return true;
 }
 
+/**
+ * How every world of system `k` looks now (its air, ring, kind, TYPE, spin and axis), and the way to put that back: what is set
+ * while the system is off its rails is written here too, and goes with a rewind to when it was on them.
+ */
+export function looksNow(systems: readonly StarSystem[], k: number): () => void {
+  const worlds = systems[k].planets.map((planet) => ({ planet, ring: planet.ring, air: airs.get(planet), band: bands.get(planet) }));
+  const all = (bodiesOf(systems)[k]?.bodies ?? []).map((body) => ({ body, typed: typed.get(body), was: { kind: body.kind, air: body.air, rings: body.rings, spin: body.spin, axis: body.axis, locked: body.locked } }));
+  const put = <K extends object, V>(map: WeakMap<K, V>, at: K, value: V | undefined): void => void (value === undefined ? map.delete(at) : map.set(at, value));
+  return () => {
+    for (const w of worlds) {
+      w.planet.ring = w.ring;
+      put(airs, w.planet, w.air);
+      put(bands, w.planet, w.band);
+    }
+    for (const b of all) {
+      Object.assign(b.body, b.was);
+      put(typed, b.body, b.typed);
+    }
+    LOOK.version += 1;
+  };
+}
+
 /** EDIT's `[ RESET ]`: every edit on the rails of system `k` undone (looks, rails, masses), each thing as the universe made it. */
 export function resetLook(systems: readonly StarSystem[], k: number): void {
   const list = made.get(systems)?.get(k);
@@ -148,6 +193,7 @@ export function resetLook(systems: readonly StarSystem[], k: number): void {
   for (const { target, was } of list) {
     Object.assign(target, was);
     airs.delete(target as Planet);
+    bands.delete(target as Planet);
     typed.delete(target as Body);
     masses.delete(target as Body);
   }
@@ -155,7 +201,7 @@ export function resetLook(systems: readonly StarSystem[], k: number): void {
 }
 
 /** The air the sky draws round a world: as an edit set it, else from its size and tone (`closeup.ts`'s `airOf`). */
-export const skyAir = (planet: Planet): number => airs.get(planet) ?? airOf(planet.radius, planet.tone);
+export const skyAir = (planet: Planet): number => airs.get(planet) ?? airOf(!bands.has(planet) ? planet.radius : isBanded(planet) ? Math.max(planet.radius, 0.3601) : Math.min(planet.radius, 0.36), planet.tone);
 
 /** A world's TYPE as the card's word, when a look edit set it (undefined: as the body list has it). */
 export const lookType = (body: Body): string | undefined => typed.get(body);

@@ -1,6 +1,7 @@
 /* OMEGA, THE CAMERA NEAR THE GROUND: the terrain's camera, its hand-over from the orbit's, and a world's day as you come down. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
+import { isBanded } from './edits';
 import { planetFrame, turnBody } from './turns';
 import {
   CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
@@ -72,7 +73,7 @@ export const toPlanet = (m: ArrayLike<number>, x: number, y: number, z: number):
 export function terrainCanFollow(state: StarState, visit: Visit): boolean {
   if (!state.features.terrain || visit.planet < 0 || visit.arrive < 1) return false;
   const planet = state.systems[visit.system].planets[visit.planet];
-  return planet !== undefined && planet.radius <= 0.36 && terrainWorld(state.terrain, state.systems, visit.system, visit.planet) !== null;
+  return planet !== undefined && !isBanded(planet) && terrainWorld(state.terrain, state.systems, visit.system, visit.planet) !== null;
 }
 
 /**
