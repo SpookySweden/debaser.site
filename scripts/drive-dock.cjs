@@ -242,12 +242,16 @@ async function desktop(browser) {
 }
 
 /**
- * Every frame from the first paint for 4 s: where each tile stands while the dock can be seen, and the site window's foot.
- * The slot is measured, not the tile, so nothing here depends on a rise.
+ * Every frame from the first paint until the dock has been in view for 3 s: where each tile stands while it can be seen, and the
+ * site window's foot. The slot is measured, not the tile, so nothing here depends on a rise. It waits for the dock rather than
+ * for a set time (a development server on a slow machine draws it after 4 s and more, which read as "no dock"); a dock not in
+ * view after a minute is one that does not come.
  */
 function recordFrames() {
   window.__dockFrames = [];
+  window.__dockWatched = false;
   const start = performance.now();
+  let first = null;
   const tick = () => {
     const dock = document.querySelector('[data-dock]');
     const site = document.querySelector('[data-site-window="frame"]');
@@ -263,8 +267,10 @@ function recordFrames() {
             .join(' ')
         : null;
       window.__dockFrames.push({ at: Math.round(performance.now() - start), tiles, site: site === null ? null : Math.round(site.getBoundingClientRect().bottom) });
+      if (tiles !== null && first === null) first = performance.now();
     }
-    if (performance.now() - start < 4000) requestAnimationFrame(tick);
+    if ((first === null || performance.now() - first < 3000) && performance.now() - start < 60000) requestAnimationFrame(tick);
+    else window.__dockWatched = true;
   };
   requestAnimationFrame(tick);
 }
@@ -279,7 +285,8 @@ async function steadyLoad(browser) {
     await context.addInitScript(recordFrames);
     const page = await context.newPage();
     await page.goto(`${BASE}/forum`, { waitUntil: 'commit' });
-    await sleep(5000);
+    // Waited for, not timed: past the minute, what was recorded is judged as it stands (a dock never in view fails).
+    await page.waitForFunction(() => window.__dockWatched === true, null, { timeout: 70000 }).catch(() => undefined);
     const frames = await page.evaluate(() => window.__dockFrames);
     const seen = frames.filter((frame) => frame.tiles !== null);
     const layouts = [...new Set(seen.map((frame) => frame.tiles))];
