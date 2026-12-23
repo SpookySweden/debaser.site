@@ -36,7 +36,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
-    visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
+    // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
+    if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {

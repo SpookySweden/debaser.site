@@ -11,11 +11,16 @@
  *   7. a key that flies, a mark's flight or leaving the galaxy takes the mark away, and leaves nothing drawn;
  *   8. the mark stands round the star at every DOT SIZE, in a small window and through each way of seeing, its words whole on the screen;
  *      the star behind you, a small arrow at the edge on its side;
+ *  10. every star a hand can point at (from a dozen systems, in a system, just out of it, between the suns and at GALAXY, 1920 by 1080 and a small window, the big
+ *      card laid on the desk when one opens): what the hover names is what the click marks, and nothing flies (`OMEGA_MARK_WALK=all`: every single one, a long run);
+ *  11. the click that marks opens no big card, a second one on that star does; the view stands still while a star is marked and nothing is rolled;
  *   9. the chosen one's cell is never under 0.85 of its colour, and its cross never longer than it truly has there.
+ *
+ *   5 to 11 stand in four galaxies: a spiral, another, a giant, a dwarf. Run whole, it runs its parts side by side, each a process of its own (`OMEGA_MARK_ONLY`, `OMEGA_MARK_KIND`).
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/omega-mark-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
- *   OMEGA_MARK_PLANT=<name> breaks the code on purpose (`PLANTS`): each must be seen red. `--plants` runs them all, three at a time.
+ *   OMEGA_MARK_PLANT=<name> breaks the code on purpose (`PLANTS`): each must be seen red. `--plants` runs them all, four at a time.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,11 +43,16 @@ const PLANTS = {
   'words off the edge': [8, [/const x0 = [^;]*;/, 'const x0 = right;']],
   'the arrow on the wrong side': [8, [/\[ax \/ l, ay \/ l\]/, '[-ax / l, -ay / l]']],
   'a light left dim': [9, [/Math\.max\(exports\.MARK_LIVE\.light, now\.light\)/, 'now.light * 0.7']],
-  'every click is the mark\'s': [6, [/if \(planet >= 0 \|\| inside\)\s*return false;/, '']],
+  'every click is the mark\'s': [6, [/return visit\.planet < 0 && Math\.min\(visit\.zoom, visit\.shown\) > [^;]*;/, 'return true;']],
+  'the star asked for when he lets go': [10, [/\(pressed !== undefined && [^?]*\? pressed\.hit : null\) \?\? now/, 'now'], [/live\.star === hit\[0\] && [^)]*\)\s*return false;/, 'true) return false;']],
+  'a world of another system flown to': [10, [/if \(visit === null \|\| visit\.spot !== undefined \|\| [^)]*\)\s*return true;/, 'if (planet >= 0) return false; if (visit === null || visit.spot !== undefined || visit.heart !== undefined || k !== visit.system) return true;']],
+  'the big card on the click that marks': [11, [/state\.edit = null;\s*return true;/, 'return false;'], 'still'],
+  'the view turns by itself while one is marked': [11, [/if \(live\.star >= 0\)\s*hold\(live, values, env\);/, ''], 'still'],
+  'held still for ever after': [11, [/free\(live\.held\);\s*live\.held = live\.drift = null;/, ''], 'still'],
 };
 
 /** The part of the run each claim is made in. */
-const PARTS = { 1: 'click', 2: 'ways', 3: 'ways', 4: 'ways', 5: 'letgo', 6: 'today', 7: 'taken', 8: 'mark', 9: 'mark' };
+const PARTS = { 1: 'click', 2: 'ways', 3: 'ways', 4: 'ways', 5: 'letgo', 6: 'today', 7: 'taken', 8: 'mark', 9: 'mark', 10: 'walk', 11: 'still' };
 
 if (process.argv.includes('--plants')) {
   const names = Object.keys(PLANTS);
@@ -63,9 +73,50 @@ if (process.argv.includes('--plants')) {
       });
     });
   };
-  Promise.all([next(), next(), next()]).then(() => {
+  Promise.all([next(), next(), next(), next()]).then(() => {
     console.log(bad === 0 ? 'every plant seen red' : `${bad} plants not seen`);
     process.exit(bad === 0 ? 0 : 1);
+  });
+  return;
+}
+
+if (process.env.OMEGA_MARK_ONLY === undefined) {
+  const { availableParallelism } = require('node:os');
+  const jobs = [['ways'], ['click']];
+  for (const kind of ['spiral', 'another spiral', 'giant', 'dwarf']) for (const name of ['walk', 'hands', 'mark', 'letgo', 'taken', 'today', 'still']) jobs.push([name, kind]);
+  const all = {};
+  const red = [];
+  const lines = [];
+  const next = () => {
+    const job = jobs.shift();
+    if (job === undefined) return Promise.resolve();
+    return new Promise((done) => {
+      let said = '';
+      const [name, kind] = job;
+      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_ONLY: name, ...(kind === undefined ? {} : { OMEGA_MARK_KIND: kind }) } });
+      child.stdout.on('data', (d) => (said += d));
+      child.stderr.on('data', (d) => (said += d));
+      child.on('close', (code) => {
+        const out = said.split('\n');
+        const count = out.find((l) => l.startsWith('TOLD '));
+        for (const [key, n] of Object.entries(count === undefined ? {} : JSON.parse(count.slice(5)))) all[key] = (all[key] ?? 0) + n;
+        const wrong = out.filter((l) => l.startsWith('FAIL '));
+        if (code !== 0 && wrong.length === 0) wrong.push(`FAIL 0. ${job.join(', ')}: ended with ${code}: ${out.slice(-4).join(' ').slice(0, 300)}`);
+        if (code === 0 && count === undefined) wrong.push(`FAIL 0. ${job.join(', ')}: said nothing`);
+        red.push(...wrong);
+        lines.push(...out.filter((l) => / rolls, /.test(l)));
+        done(next());
+      });
+    });
+  };
+  Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, next)).then(() => {
+    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14;
+    if (thin) red.push('FAIL 0. too little of it was tried to say anything');
+    console.log(red.length === 0 ? `11/11 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
+    for (const line of lines) console.log(line);
+    console.log(JSON.stringify(all));
+    for (const line of red.sort()) console.error(line);
+    process.exit(red.length === 0 ? 0 : 1);
   });
   return;
 }
@@ -115,8 +166,9 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0 };
-const bad = (what, first) => {
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0 };
+const bad = (what, said) => {
+  const first = `${hereName}: ${said}`;
   const f = problems.get(what) ?? { n: 0, first };
   f.n += 1;
   problems.set(what, f);
@@ -132,8 +184,8 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour =
   const state = engine.init(env, v);
   const pixels = new Uint32Array(w * h);
   const go = {
-    state, env, v, pixels, w, h,
-    step: (n = 1) => { for (let k = 0; k < n; k += 1) { t += 1000 / 60; engine.step(state, v, env); } },
+    state, env, v, pixels, w, h, pace: 1,
+    step: (n = 1) => { for (let k = 0; k < n; k += 1) { t += (1000 / 60) * go.pace; engine.step(state, v, env); } },
     act: (how) => engine.action(state, how, v, env),
     draw: () => (engine.render(state, v, pixels, {}, env), pixels),
     press: (x, y) => { env.pointer = { x, y, down: true }; engine.press(state, x, y, v, env, false); },
@@ -165,6 +217,14 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour =
   go.step(240);
   return go;
 };
+/** The four galaxies the claims stand in: a spiral, another one that lives long, a giant (the round ones), a dwarf. */
+const FOUR = { spiral: ['spiral'], 'another spiral': ['spiral', { skip: 1 }], giant: ['giant', { hour: 0.45 }], dwarf: ['dwarf'] };
+const four = () => Object.entries(FOUR).filter(([name]) => process.env.OMEGA_MARK_KIND === undefined || process.env.OMEGA_MARK_KIND.split(',').includes(name));
+let here = FOUR.spiral;
+let hereName = 'spiral';
+/** The galaxy the claim stands in now. */
+const inHere = (more = {}) => journey(here[0], { ...here[1], ...more });
+const inFour = (run) => () => { for (const [name, one] of four()) { [here, hereName] = [one, name]; run(); } [here, hereName] = [FOUR.spiral, 'spiral']; };
 /** To a place in it. */
 const to = (go, place) => {
   const { state } = go;
@@ -189,7 +249,19 @@ const stars = (go, edge = 20) => {
     go.step(60);
     found = starsNow(go, edge);
   }
+  // (A dwarf's are few and far: from farther out.)
+  for (let n = 0; n < 20 && found.length === 0 && go.state.galaxy.visit !== null && go.state.galaxy.visit.planet < 0; n += 1) {
+    go.state.galaxy.visit.zoom *= 1.8;
+    go.step(60);
+    found = starsNow(go, edge);
+  }
   return found;
+};
+/** Where a star was drawn in the last picture. */
+const drawnAtNow = ({ k, x, y }) => {
+  for (let n = 0; n < DL.farPick.n; n += 1) if (DL.farPick.k[n] === k) [x, y] = [DL.farPick.sx[n], DL.farPick.sy[n]];
+  for (let n = 0; n < DL.drawnLast.is; n += 1) if (DL.scratch.kind[n] === 0 && DL.scratch.system[n] === k) [x, y] = [DL.scratch.sx[n], DL.scratch.sy[n]];
+  return [x, y];
 };
 const starsNow = (go, edge) => {
   go.draw();
@@ -362,14 +434,48 @@ part('click', () => {
       const out = [];
       const keep = () => out.push([{ ...go.state.galaxy.camera }, (go.draw(), print(under)), go.state.galaxy.visit === null ? '' : `${go.state.galaxy.visit.system}/${go.state.galaxy.visit.planet}/${go.state.galaxy.visit.zoom}`]);
       // (The unclicked: the same press, and nothing made of it. A press held stops a visit's own slow turn, as it always has.)
-      const press = (x, y) => { if (plainly) { go.press(x, y); go.step(2); go.state.galaxy.pending = null; go.lift(); go.step(); } else go.click(x, y); };
+      // (And the view stands still while one is marked: the unclicked sky's slow turn is stopped as long, by hand.)
+      let held = null;
+      const { step } = go;
+      const letTurn = () => {
+        if (held === null) return;
+        const { visit, was } = held;
+        delete visit.aside; delete visit.heading; delete visit.lean;
+        if (was !== null) { Object.assign(visit, { aside: was.aside, eye: was.eye }); if (was.day) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch }); }
+        held = null;
+      };
+      const stop = () => {
+        const { visit } = go.state.galaxy;
+        held = { visit, yaw: visit.yaw, was: visit.planet < 0 ? null : { aside: visit.aside, eye: visit.eye, day: visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch } };
+        if (visit.planet >= 0) { delete visit.aside; delete visit.eye; }
+      };
+      if (plainly) go.step = (n = 1) => {
+        for (let k = 0; k < n; k += 1) {
+          if (held !== null) {
+            const { visit } = held;
+            if (visit.planet < 0) Object.assign(visit, { aside: 0, heading: visit.yaw, lean: visit.pitch });
+            else visit.yaw = held.yaw - (go.env.pointer.down ? 0 : (0.05 + ((O.galaxyValues(go.state, go.v).spin ?? 0) / 100) * 0.3) / 60);
+          }
+          step(1);
+        }
+      };
+      const press = (x, y) => {
+        if (!plainly) return go.click(x, y);
+        go.press(x, y);
+        go.state.edit = null;
+        go.step(2);
+        go.state.galaxy.pending = null;
+        go.lift();
+        if (held === null) stop(); else letTurn();
+        go.step();
+      };
       press(star.x, star.y);
       const marked = go.mark().star;
       if (!plainly && marked !== star.k) bad('1. a click on a star did not mark it', `${place}: ${star.k}, not ${marked}`);
       for (let n = 0; n < 6; n += 1) { go.step(4); keep(); }
       const mark = lit(go);
       const empty = { x: star.x, y: star.y };
-      if (what === 'esc') { if (!plainly) go.act('wide'); go.step(3); }
+      if (what === 'esc') { if (plainly) letTurn(); else go.act('wide'); go.step(3); }
       else if (what === 'sky') {
         for (let n = 0; n < 4000 && ST.bodyUnder(go.state.galaxy, empty.x, empty.y) !== null; n += 1) [empty.x, empty.y] = [20 + ((n * 37) % (go.w - 40)), 20 + ((n * 23) % (go.h - 40))];
         press(empty.x, empty.y);
@@ -394,6 +500,53 @@ part('click', () => {
     }
   }
 });
+
+/* ---- 11: no card on the click that marks, and the view stands still */
+part('still', inFour(() => {
+  for (const place of ['a system', 'the gulf', 'a world', 'the drift', 'the heart']) {
+    if (place === 'the heart' && hereName === 'dwarf') continue;
+    const go = to(inHere(), place);
+    const star = stars(go)[0];
+    if (star === undefined) { told.starless += 1; continue; }
+    go.click(star.x, star.y);
+    if (go.mark().star !== star.k) { bad('1. a click on a star did not mark it', place); continue; }
+    if (go.state.edit) bad('11. the click that marks opened the big card', place);
+    go.step();
+    const way = go.camera();
+    const { visit } = go.state.galaxy;
+    go.step(600);
+    if (go.state.galaxy.visit !== visit) bad('11. marked, and what is followed changed', place);
+    if (turned(way, go.camera()) > 1e-6) bad('11. marked and not rolled, the view turned by itself', `${place}: ${((turned(way, go.camera()) * 180) / Math.PI).toFixed(2)} degrees in ten seconds`);
+    if (place === 'the drift' && off(way, go.camera()) > 1e-6) bad('11. marked and not rolled, the drift went on', place);
+    // A drag turns it, and it is held from there.
+    go.press(200, 100);
+    for (let n = 0; n < 10; n += 1) { go.env.pointer = { x: 200 + n * 3, y: 100, down: true }; go.step(); }
+    go.lift();
+    go.step(2);
+    const dragged = go.camera();
+    if (turned(way, dragged) < 0.01) bad('11. marked, and a drag does not turn the view', place);
+    go.step(200);
+    if (turned(dragged, go.camera()) > 1e-6) bad('11. dragged, then not held from there', `${place}: ${((turned(dragged, go.camera()) * 180) / Math.PI).toFixed(2)} degrees`);
+    // Let go, it turns again (the drift goes on).
+    go.act('wide');
+    go.step(2);
+    const free = go.camera();
+    go.step(300);
+    if (go.mark().star !== -1) bad('5. let go, it was still marked', place);
+    if (place !== 'the heart' && turned(free, go.camera()) < 0.01 && off(free, go.camera()) < 1e-3) bad('11. let go, the view never turned again', place);
+    told.held += 1;
+  }
+  // Looking steeply down on his sun: a press does not tip the view.
+  const go = to(inHere(), 'a system');
+  Object.assign(go.state.galaxy.visit, { pitch: -1.47 });
+  go.step(2);
+  const star = stars(go)[0];
+  const was = go.camera();
+  if (star !== undefined) {
+    go.click(star.x, star.y);
+    if (turned(was, go.camera()) > 0.005) bad('1. a click moved the view', `looking steeply: ${((turned(was, go.camera()) * 180) / Math.PI).toFixed(1)} degrees`);
+  }
+}));
 
 /* ---- 2, 3, 4: there and back */
 const lengths = [];
@@ -466,9 +619,9 @@ part('ways', () => {
 });
 
 /* ---- 5: let go on the way */
-part('letgo', () => {
+part('letgo', inFour(() => {
   for (const at of [0.5, 0.9, 1.6, 4, 6]) for (const how of ['wide', 'drag', 'left']) {
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const all = stars(go);
     const star = all[0];
     go.click(star.x, star.y);
@@ -485,8 +638,8 @@ part('letgo', () => {
     // (The drag's own 4 cells, or the arrow's own turn, are his.)
     const own = how === 'wide' ? 0.002 : 0.35;
     const g = go.state.galaxy;
-    // (Once on its way what is followed is the star: a visit's own slow turn round it is the sky's.)
-    const gap = off(was, now) / (at * turn > 6 ? off(now, sunOf(g, star.k)) : Math.min(...g.systems.map((_, k) => off(now, sunOf(g, k)))));
+    // (Once on its way what is followed is the star, and it is turned round.)
+    const gap = off(was, now) / (how !== 'wide' && g.visit.system === star.k ? off(now, sunOf(g, star.k)) : Math.min(...g.systems.map((_, k) => off(now, sunOf(g, k)))));
     if (turned(was, now) > own || gap > own) bad('5. let go on the way, the view did not stay', `${how} at ${at * turn}: turned ${turned(was, now).toFixed(3)}, moved ${gap.toFixed(3)} of the way to the nearest sun`);
     if ((go.mark().star === -1) !== (how === 'wide')) bad(`5. ${how} ${how === 'wide' ? 'did not let go of' : 'let go of'} the mark`, '');
     go.lift();
@@ -497,13 +650,13 @@ part('letgo', () => {
     let last = go.camera();
     for (let n = 0; n < 120; n += 1) { if (n % 6 === 0) go.act(how === 'wide' ? 'wheel-out' : 'wheel-in'); go.step(); const c = go.camera(); if (turned(last, c) > TURN * 2.2) bad('5. let go on the way, the next roll threw the view', `${how} at ${at * turn}: ${((turned(last, c) * 180) / Math.PI).toFixed(1)} degrees`); last = c; }
   }
-});
+}));
 
 /* ---- 6: what did not change */
-part('today', () => {
+part('today', inFour(() => {
   const run = (on, script) => {
     ML.MARK_LIVE.on = on;
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const out = [];
     script(go, () => { const c = go.state.galaxy?.camera; const visit = go.state.galaxy?.visit; out.push(JSON.stringify([c && [c.x, c.y, c.z, c.fx, c.fy], visit && [visit.system, visit.planet, visit.zoom], (go.draw(), print(go.pixels))])); });
     ML.MARK_LIVE.on = true;
@@ -525,17 +678,17 @@ part('today', () => {
   }
   // Switched off: a click on another star flies there, as it did.
   ML.MARK_LIVE.on = false;
-  const go = to(journey('spiral'), 'a system');
+  const go = to(inHere(), 'a system');
   const star = stars(go)[0];
   go.click(star.x, star.y);
   if (go.state.galaxy.visit.system !== star.k || go.state.galaxy.visit.arrive >= 1) bad('6. switched off, a click does not fly', '');
   ML.MARK_LIVE.on = true;
-});
+}));
 
 /* ---- 7: who takes it away */
-part('taken', () => {
+part('taken', inFour(() => {
   for (const rolled of [0, 3, 8]) for (const how of [TO_HEART, 'follow', 'next', 'the web']) {
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const all = stars(go);
     go.click(all[0].x, all[0].y);
     for (let n = 0; n < rolled * 5; n += 1) { if (n % 5 === 0) go.act('wheel-in'); go.step(); }
@@ -556,9 +709,9 @@ part('taken', () => {
     go.draw();
     if (go.mark().star !== -1 || lit(go) !== 0) bad('7. the mark was left behind', `${how} after ${rolled} rolls: star ${go.mark().star}, ${lit(go)} cells`);
   }
-});
+}));
 
-part('hands', () => {
+part('hands', inFour(() => {
   // Somebody else's camera, whoever it is, ends the mark and is not written over; and the visit it hung on turns by itself again.
   const FATED = q('cyclical/fated-hookup.js');
   const own = FATED.fatedFollowing;
@@ -569,7 +722,7 @@ part('hands', () => {
     'the star gone': (go) => { go.state.galaxy.sb.how[go.mark().star] = q('starfieldplus/powers.js').GONE; },
   };
   for (const rolled of [0, 1, 6]) for (const [how, take] of Object.entries(others)) {
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const { visit } = go.state.galaxy;
     const [star] = stars(go);
     go.click(star.x, star.y);
@@ -582,21 +735,33 @@ part('hands', () => {
   }
   // A sun edited off its rails (BODY EDITOR) is drawn as itself: its card shut (an open one holds the view), it is marked and gone to like any other.
   {
-    const go = to(journey('spiral'), 'a system');
-    const { sb } = go.state.galaxy;
     const { GONE } = q('starfieldplus/powers.js');
+    let go = null;
+    let sb = null;
     let loose = -1;
-    for (const star of stars(go)) {
+    // (Some a tenth as heavy are no sun any more: the first that still is.)
+    for (let n = 0; n < 6 && loose < 0; n += 1) {
+      go = to(inHere(), 'a system');
+      ({ sb } = go.state.galaxy);
+      const all = stars(go);
+      const star = all[n % all.length];
+      if (star === undefined) break;
       go.click(star.x, star.y);
-      if (go.mark().star < 0) continue;
-      go.act(`edit|s${go.mark().star}|mass|0.1`);
+      if (go.mark().star !== star.k) bad('1. a click on a star did not mark it', `star ${star.k}, to be set loose`);
+      // (The second click on it opens its card.)
+      go.draw();
+      const [x, y] = drawnAtNow(star);
+      go.click(x, y);
+      if (go.state.edit?.id !== `s${star.k}`) bad('11. a second click on the marked star opened no card', `star ${star.k}`);
+      go.act(`edit|s${star.k}|mass|${n % 2 === 0 ? 0.1 : 2}`);
       go.step(2);
-      if (sb.loose?.has(star.k)) { loose = star.k; break; }
+      if (sb.loose?.has(star.k)) loose = star.k;
     }
     if (loose < 0 || sb.how[loose] !== GONE) bad('7. no sun was set loose to mark', String(loose));
     else {
       go.act('edit-close');
-      go.act('wide');
+      // (The card held the view, so nothing is marked: ESC would go out.)
+      if (go.mark().star >= 0) go.act('wide');
       go.step(60);
       const at = stars(go).find((one) => one.k === loose);
       if (at === undefined) bad('7. a sun set loose is nowhere to be clicked', `star ${loose}`);
@@ -610,7 +775,7 @@ part('hands', () => {
   }
   // Let go in the turn, then a world of his own system clicked: it is come to in the middle, as from a view never turned.
   for (const rolled of [0, 1, 2]) {
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const { galaxy } = go.state;
     const all = stars(go);
     const star = all.reduce((a, b) => (Math.hypot(b.x - 240, b.y - 135) > Math.hypot(a.x - 240, a.y - 135) ? b : a));
@@ -627,7 +792,7 @@ part('hands', () => {
   }
   // Motion off: each roll is there in its one still picture, to the end.
   {
-    const go = to(journey('spiral'), 'a system');
+    const go = to(inHere(), 'a system');
     const [star] = stars(go);
     go.click(star.x, star.y);
     go.env.still = true;
@@ -642,25 +807,30 @@ part('hands', () => {
     }
     if (!go.mark().arrived) bad('3. motion off, never got there', '');
   }
-});
+}));
 
 /* ---- 8, 9: the mark itself */
-part('mark', () => {
+part('mark', inFour(() => {
   for (const [cell, w, h, layer] of [[3, 640, 360, 'off'], [4, 480, 270, 'off'], [5, 384, 216, 'natural'], [6, 320, 180, 'gases'], [4, 480, 270, 'heat'], [4, 480, 270, 'weight'], [4, 200, 150, 'off']]) {
-    let go = to(journey('spiral', { cell, w, h, more: { layer } }), 'a system');
-    for (let skip = 1; skip < 4 && stars(go, 3).length === 0; skip += 1) go = to(journey('spiral', { cell, w, h, more: { layer }, skip }), 'a system');
+    let go = to(inHere({ cell, w, h, more: { layer } }), 'a system');
+    for (let skip = 1; skip < 4 && stars(go, 3).length === 0; skip += 1) go = to(inHere({ cell, w, h, more: { layer }, skip }), 'a system');
     const name = `DOT ${cell}, ${w} by ${h}, ${layer}`;
     const all = stars(go, 3);
     for (const star of [all[0], all[Math.floor(all.length / 2)], [...all].sort((a, b) => b.x - a.x)[0], [...all].sort((a, b) => a.y - b.y)[0]]) {
       if (star === undefined) { bad('8. no star to mark', name); continue; }
-      go.click(star.x, star.y);
-      if (go.mark().star !== star.k) { go.act('wide'); continue; }
       go.draw();
+      go.click(...drawnAtNow(star));
+      if (go.mark().star !== star.k) { if (go.mark().star >= 0) go.act('wide'); continue; }
+      go.draw();
+      [star.x, star.y] = drawnAtNow(star);
       const put = [];
       for (let i = 0; i < go.pixels.length; i += 1) if (go.pixels[i] !== under[i]) put.push([i % w, Math.floor(i / w)]);
       const at = [Math.round(star.x), Math.round(star.y)];
-      const round = put.filter(([x, y]) => Math.abs(Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) - ML.MARK_LIVE.corner) <= 2);
-      const fits = at[0] > 14 && at[1] > 14 && at[0] < w - 14 && at[1] < h - 14;
+      // (Wider round a star whose system is open already.)
+      const open = go.state.galaxy.stageShown[star.k];
+      const corner = Math.min(Math.max(ML.MARK_LIVE.corner, Number.isFinite(open) ? Math.round(open) + 3 : 0), Math.floor(Math.min(w, h) * 0.4));
+      const round = put.filter(([x, y]) => Math.abs(Math.max(Math.abs(x - at[0]), Math.abs(y - at[1])) - corner) <= 2);
+      const fits = at[0] > corner + 2 && at[1] > corner + 2 && at[0] < w - corner - 2 && at[1] < h - corner - 2;
       if (fits && round.length < 20) bad('8. no corners round the star', `${name}: ${round.length} cells`);
       // Its words, whole: as many cells as the letters have, drawn on a sky with room.
       const count = (text) => [...text].reduce((n, ch) => n + (ch === ',' ? 2 : (q('cyclical/map-words.js').FACE[ch] ?? []).join('').split('1').length - 1), 0);
@@ -696,8 +866,8 @@ part('mark', () => {
     }
   }
   // 9. Its light, all the way.
-  for (const kind of ['spiral', 'giant']) {
-    const go = to(journey(kind), 'a system');
+  for (const kind of [hereName]) {
+    const go = to(inHere(), 'a system');
     const all = stars(go, 40);
     const star = all[all.length - 1];
     go.click(star.x, star.y);
@@ -725,12 +895,9 @@ part('mark', () => {
       for (let x = 1; x < ML.MARK_LIVE.corner - 1; x += 1) for (const j of [i + x, i - x]) if (go.pixels[j] !== under[j] && x > most) bad('9. a cross longer than it has', `${kind}: ${x} cells, it has ${most}`);
     }
   }
-});
+}));
 
 /* ---- 10: every star a hand can point at, from everywhere */
-/** The four galaxies the claims stand in: a spiral, another one that lives long, a giant (the round ones), a dwarf. */
-const FOUR = { spiral: ['spiral'], 'another spiral': ['spiral', { skip: 1 }], giant: ['giant', { hour: 0.45 }], dwarf: ['dwarf'] };
-const four = () => Object.entries(FOUR).filter(([name]) => process.env.OMEGA_MARK_KIND === undefined || process.env.OMEGA_MARK_KIND.split(',').includes(name));
 /** The big card as the page lays it on the desk (`OmegaInspect.tsx`): the bare desk is what it leaves, and the view goes to its middle. */
 const desk = (go) => { go.env.solids = go.state.edit ? go.card : go.bare; };
 const withDesk = (go) => Object.assign(go, { bare: [], card: [{ x0: go.w * 0.7, y0: go.h * 0.1, x1: go.w - 4, y1: go.h * 0.9 }] });
@@ -742,6 +909,8 @@ part('walk', () => {
   for (const [kind, [of, how]] of four()) for (const [w, h] of sizes) {
     const go = withDesk(to(journey(of, { ...how, w, h }), 'a system'));
     const { galaxy } = go.state;
+    // (All of them take longer than some galaxies last: the web's clock goes slower meanwhile.)
+    if (process.env.OMEGA_MARK_WALK === 'all') go.pace = 0.02;
     const values = O.galaxyValues(go.state, go.v);
     const own = galaxy.systems.map((_, k) => k).filter((k) => galaxy.sb.how[k] === 0);
     const froms = Array.from({ length: 12 }, (_, n) => own[Math.floor((n * own.length) / 12)]);
@@ -807,9 +976,6 @@ part('walk', () => {
 for (const line of lengths) console.log(line);
 console.log(`${told.ways} ways there and back, ${told.frames} frames, ${told.handed} hand-overs drawn, ${told.rounds} ways past his own sun, ${told.words} words, ${told.arrows} arrows, ${told.lights} pictures of its light`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} times. The first: ${first}`);
-if (only === undefined && (told.ways < 7 || told.frames < 500 || told.handed < 10 || told.rounds < 2 || told.words < 16 || told.arrows < 6 || told.lights < 20)) {
-  console.error('too little of it was tried to say anything');
-  process.exit(1);
-}
-console.log(problems.size === 0 ? '9/9 checks passed' : `${problems.size} kinds of fault`);
+console.log(`TOLD ${JSON.stringify(told)}`);
+console.log(problems.size === 0 ? 'every claim of this part holds' : `${problems.size} kinds of fault`);
 process.exit(problems.size === 0 ? 0 : 1);

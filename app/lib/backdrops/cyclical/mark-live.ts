@@ -433,7 +433,7 @@ function hold(live: Live, values: Values, env: EngineEnv): void {
   const { galaxy } = live;
   const { visit } = galaxy;
   if (live.held !== visit) {
-    if (live.go?.home !== live.held) free(live.held);
+    free(live.held);
     live.held = null;
   }
   if (!MARK_LIVE.hold || env.still === true) return;
@@ -463,9 +463,16 @@ function hold(live: Live, values: Values, env: EngineEnv): void {
 /** After it: where the step left what is held. */
 function heldTo(live: Live): void {
   const { galaxy, drift, held } = live;
-  if (drift !== null) [drift.to, drift.look] = [galaxy.along, galaxy.gaze];
+  // (Dragged in the step: held from there.)
+  const dragged = galaxy.dragX !== null;
+  if (drift !== null) {
+    [drift.to, drift.look] = [galaxy.along, galaxy.gaze];
+    if (dragged) drift.gaze = galaxy.gaze;
+  }
   const was = held === null ? undefined : WORLDS.get(held);
-  if (held !== null && was !== undefined) was.out = held.yaw;
+  if (held === null || was === undefined) return;
+  if (dragged && held.yaw !== was.yaw) [was.yaw, was.day] = [held.yaw, false];
+  was.out = held.yaw;
 }
 
 /** A visit held still: its own slow turn stopped (`keepDay` turns nothing at a sun), as long as the leg has the camera. */
@@ -517,6 +524,8 @@ function setOff(live: Live, values: Values): boolean {
   plan(galaxy, go, values, star, nearest(galaxy, camera, visit === null || visit.heart !== undefined || visit.spot !== undefined ? -1 : visit.system));
   if (!(go.leg.goRolls > 0)) return false;
   go.round = roundsOf(galaxy, camera, to, star, end, go.home === null || go.home.spot !== undefined ? -1 : go.home.system);
+  // (A world's view keeps its day side again as he goes: held to the stars it would fall behind the world, and the way out of it with it.)
+  if (visit !== null && visit.planet >= 0) free(visit);
   still(visit);
   live.aside = null;
   live.go = go;
@@ -556,6 +565,8 @@ function endGo(live: Live, values: Values): void {
   visit.arrive = 1;
   // (It stands in the middle of the bare desk already. Close by, the road cannot tell: nearer than its near plane it keeps the last cell it asked about.)
   Object.assign(visit, { off: { x: 0, y: 0 }, trail: [] });
+  // (And it stands, until a hand turns it: its slow turn would be round a star far off, and what he has just left would fly past him.)
+  still(visit);
 }
 
 /** The mark let go. The view stays where it is. */
@@ -671,8 +682,6 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
   galaxy.visit = go.far ? go.there : go.home;
   if (!go.far && go.home !== null && go.pose !== null) Object.assign(go.home.from, go.pose);
   live.left = galaxy.visit;
-  // (A world he left goes on round its sun, and the view of it with it; but it turns no more than it did.)
-  if (!go.far && go.home !== null && go.home.planet >= 0) hold(live, values, env);
 }
 
 type Hit = readonly [number, number];
