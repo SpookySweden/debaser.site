@@ -137,6 +137,8 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const globe = smooth(0.16, 0.5, S.out);
   const kind = R.biome;
   AT.slope = slope;
+  // (Loose land is read broad: the small dunes already in its heights would show as teeth through the ones made here.)
+  if (LOOSE.has(kind) && h > 0) h = Math.max(0.001, heightOn(face, a, b, Math.max(fp * 2.8, 1.5e-3)));
   AT.stone = 0;
   // Broken in flat faces the more the steeper (never at a line: a line of it stood slivers up); up high the whole mountain is crags.
   const sharp = (1 - globe) * (COLD.has(kind) ? 1 : GREEN.has(kind) ? smooth(3.6, 6, slope) : smooth(3, 6.5, slope));
@@ -164,7 +166,7 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
     // next finer ones growing into them as we come closer. Never one size for another at a line.
     const want = Math.max(4, Math.min(8.49, -Math.log2(fp * (14 + 24 * smooth(0.01, 0.04, S.out)))));
     const step = Math.floor((want - 4) / 1.5);
-    const finer = smooth(0.35, 1, (want - 4) / 1.5 - step);
+    const finer = smooth(0.66, 1, (want - 4) / 1.5 - step);
     const seen = sharp * (1 - smooth(0, 0.2, wet));
     if (seen > 0) {
       const broken = (k: number): number => {
@@ -281,13 +283,15 @@ function lookOf(name: string, law: string, way: Way): Look {
     law,
     tall: 1.5,
     trueSun: true,
-    tidy: 22,
+    tidy: 30,
     haze: way.air ? 0 : 1,
     shape: (q, fp) => shaped(q, fp, way),
     bend: wander,
     ink: (c) => {
       shaped(c.q, c.fp, way);
       const at = { ...AT };
+      const globe = smooth(0.16, 0.5, S.out);
+      const shady = c.dark > 0 && globe < 0.5;
       const day = smooth(0.05, 0.6, c.mu);
       const dusk = smooth(-0.1, 0.06, c.mu);
       const kind = c.kind;
@@ -300,7 +304,7 @@ function lookOf(name: string, law: string, way: Way): Look {
         else if (face > 0) ink = mix(mix(base, white, 0.2 * face), GOLD, (0.12 + 0.42 * (1 - day)) * face);
         else if (face < 0) ink = mix(shade(base, 1 + 0.42 * face), VIOLET, (0.12 + 0.2 * (1 - day)) * -face);
         else ink = mix(shade(base, 0.82 + 0.18 * day), GOLD, 0.2 * (1 - day));
-        if (c.dark > 0) {
+        if (shady) {
           const strong = smooth(0.004, 0.07, c.mu);
           ink = face > 0 ? mix(shade(base, 0.68), VIOLET, 0.28) : mix(ink, mix(shade(ink, face < 0 ? 0.78 : 0.62), VIOLET, 0.28 + 0.12 * (1 - day)), Math.round(strong * 40) / 40);
         }
@@ -324,6 +328,8 @@ function lookOf(name: string, law: string, way: Way): Look {
       const steepHere = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
       if ((at.wet > 0.5 && steepHere < 0.3) || at.h <= 0) {
         // Shore, shelf, deep: each a band as wide as the water lets it be.
+        // (From orbit two bands only, the deep and a wide pale shelf that draws every coast.)
+        if (globe > 0.5) return aired(lighted(at.h <= 0 && (c.deep > 0.2 || shoreOf(c, 5) > 0.97) ? mix(tone(BIOME.SEA, 1), tone(BIOME.SHELF, 2), c.deep > 0.32 ? 0 : 0.2) : mix(tone(BIOME.SHELF, 3), white, 0.12), 0, true));
         const near = shoreOf(c, 6, 2.2e-4);
         const out = shoreOf(c, 16, 7e-4);
         const shelf = mix(tone(BIOME.SHELF, 3), white, 0.08);
@@ -336,7 +342,6 @@ function lookOf(name: string, law: string, way: Way): Look {
 
       const cellsTall = ((at.top - at.base) * S.tall) / c.fp;
       const lean = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
-      const globe = smooth(0.16, 0.5, S.out);
       const wall = lean > (at.made === SAND ? 0.22 : 0.34) && at.stone === 0 && at.crag < 0.5 && globe < 0.5;
       // (A bank by the water is of the rock beside it.)
       const rockAt = (v: number): number => c.water ? mix(tone(BIOME.ROCK, v), tone(BIOME.SHELF, v), 0.14) : mix(tone(BIOME.ROCK, v), tone(kind, v), GREEN.has(own(kind)) ? 0.16 : loose ? 0.5 : 0.3);
@@ -378,9 +383,9 @@ function lookOf(name: string, law: string, way: Way): Look {
         return aired(lighted(tone(kind, s > 0.1 ? 3.1 : 2), s > 0.1 ? 0.6 : s < -0.1 ? -0.7 : 0));
       }
       /* A sheet: its own ground, paler with height; worn at its rim, damp at its foot. */
-      const high = Math.min(1, Math.max(0, at.top / 1.15));
+      const high = globe > 0.5 ? (at.h > 0.55 ? 0.6 : 0) : Math.min(1, Math.max(0, at.top / 1.15));
       const ragged = 0.62 + 0.76 * noise2(c.q, 330, 6.6);
-      const broad = noise2(c.q, 30, 3.3);
+      const broad = globe > 0.5 ? noiseAt(c.q, 7, 3.3) : noise2(c.q, 30, 3.3);
       let base = tone(kind, 2.35 + 0.5 * high);
       if (GREEN.has(own(kind))) base = mix(base, tone(BIOME.SAVANNA, 3), 0.1 + 0.32 * high);
       const worn = cold ? mix(tone(BIOME.SNOW, 3), white, 0.24) : mix(tone(kind, 3.3), loose ? tone(BIOME.SALT, 3) : tone(BIOME.SAND, 3), loose ? 0.34 : 0.38);
@@ -407,7 +412,7 @@ function lookOf(name: string, law: string, way: Way): Look {
       if (c.fp > 1.2e-4 && at.rimGreat && at.rim < 2.1 * c.fp) return aired(lighted(cold ? white : rockAt(3.2), c.gp[0] * S.sun[0] + c.gp[1] * S.sun[1] + c.gp[2] * S.sun[2] < 0 ? 0.7 : -0.8));
       // By the water: wet ground, then a pale beach.
       // (One band, never several side by side: a wide shore on low land, none at all where a stream has cut its bed.)
-      if (!cold && at.slope < 7) {
+      if (!cold && at.slope < 7 && globe < 0.5) {
         const water = shoreOf(c, 5, 5.5e-4);
         if (water > 0.09) ink = mix(tone(BIOME.SAND, 3), ink, 0.2);
       }
