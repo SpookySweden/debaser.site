@@ -38,15 +38,20 @@ export type Tile = Frame & {
 /** How light becomes ink: the layer it is seen through, the page's own ground, and how bright the light is taken. */
 export type Inks = { eye: Eye; ground: number; expose: number };
 
-/** How many tones an ink has; light under `LEAST` is not drawn: the sky between stays black. */
-const TONES = 10;
+/**
+ * FROM LIGHT TO DOTS. `tones`: how many an ink has. `clear`: how much of the way from one tone to the next is one or the other outright, so a fine shape is a line of dots and only
+ * the rest is two tones by turns. `stretch`: the light of a cloud's heart is some thousand times its faintest veil's, and both are to be seen: so what an ink shows goes by the logarithm of it, as an eye's
+ * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white.
+ */
+export const INK = { tones: 14, clear: 0.45, stretch: 5, full: 5, pale: 3 };
+/** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
 /**
  * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
  * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
  */
-export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2 };
+export const VEILED = { light: 0.8, hides: 0.9, from: 0.98, to: 2 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);
@@ -88,14 +93,16 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     light = light * through + own;
     held = held * through + own * lightAt(off);
   }
-  out.r = red;
-  out.g = green;
-  out.b = blue;
   // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it. Held under a low ceiling the bright goes down with it and the
   // faint only half as much, so a thin veil is still seen and a thick one still has its shape.)
   const ceiling = light <= 0 ? 1 : held / light;
-  const much = (Math.max(red, green, blue) * inks.expose) / Math.sqrt(ceiling);
-  out.most = ceiling * (much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6)));
+  const most = Math.max(red, green, blue);
+  const much = (most * inks.expose) / Math.sqrt(ceiling);
+  out.most = ceiling * Math.min(1, Math.log(1 + INK.stretch * much) / Math.log(1 + INK.stretch * INK.full));
+  const burnt = most <= 0 ? 0 : (0.85 * most * (much * much)) / (much * much + INK.pale * INK.pale);
+  out.r = red + (most - red) * (burnt / (most || 1));
+  out.g = green + (most - green) * (burnt / (most || 1));
+  out.b = blue + (most - blue) * (burnt / (most || 1));
   out.hides = 1 - pass;
   return out;
 }
@@ -108,6 +115,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
   const { ground } = inks;
+  const TONES = INK.tones;
   for (let j = 0, at = 0; j < h; j += 1) {
     const b = f.low + ((j + 0.5) / h) * f.high;
     for (let i = 0; i < w; i += 1, at += 1) {
@@ -129,7 +137,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
       const hue = (0xff000000 | (Math.round((blue / whole) * 255) << 16) | (Math.round((green / whole) * 255) << 8) | Math.round((red / whole) * 255)) >>> 0;
       // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
       const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground) & 0xffffff;
-      under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24);
+      under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - INK.clear / 2) / (1 - INK.clear))) * 255) << 24);
       over[at] = second | (hides << 24);
     }
     if ((j & 3) === 3) yield;

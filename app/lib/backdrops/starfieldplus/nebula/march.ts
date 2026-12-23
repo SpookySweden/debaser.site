@@ -17,7 +17,8 @@
  */
 import { kelvinOf } from '../../cyclical/variety';
 import { nothing, strips, type Stuff } from '../../seeing/matter';
-import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, many, noise, sample, type Volume } from './volume';
+import { foldsAt, foldsTable } from './folds';
+import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, many, sample, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
 export const SLABS = 14;
@@ -31,15 +32,25 @@ export const LOOK = {
   /** How bright torn gas is, the skin being eaten, a blast's sheet, and a dying sun's shell. */
   glow: 4.6,
   skin: 0.3,
+  /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
+  hollow: 0.4,
+  folds: 7,
+  /** How much of a cloud's grain is in its great folds. */
+  great: 0.6,
+  /** Dust that is left in torn gas, against cold. */
+  haze: 0.03,
+  /** How much thicker cold gas is in its threads than between them, in the same way. */
+  threads: 3.6,
   sheet: 0.012,
   shell: 2.4,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
-  light: 600,
+  light: 260,
+  shade: 0.35,
 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.5;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
-const GRAIN = 0.17;
+const GRAIN = 0.2;
 /** A slab is closed when this much dust is in it (magnitudes), so what is behind it is dimmed by it. */
 const CLOSE = 0.6;
 
@@ -47,79 +58,17 @@ const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/* The front's own grain in a cloud: folds and creases at every size (a creased noise laid over itself, each layer 2.17 times finer and 0.6 as
- * strong as the last), a sixth of the block down to a hundredth. It is the same in every cloud, so its three broadest layers are kept in a
- * table, made once, and only the finest are worked out where they are asked for. */
-const FIRST = 6;
-const FINER = 2.17;
-const LESS = 0.6;
-const KEPT = 3;
-const GRAIN_SIDE = 128;
-let broad: Uint8Array | null = null;
-/** The sum of the layers' weights up to `layers`. */
-const WEIGHS = Array.from({ length: 7 }, (_, layers) => (1 - LESS ** layers) / (1 - LESS));
-/** Where each layer from `KEPT` on looks in the noise, from a place in the block: a turn and a step (nine numbers and three a layer), and how strong it is. */
-const deeper = (() => {
-  // (Of a place x: layer 0 looks at 6x + (3, 7, 1); each next at 2.17 T x + t.)
-  let m = [FIRST, 0, 0, 0, FIRST, 0, 0, 0, FIRST];
-  let t = [3, 7, 1];
-  const turn = [0.36, 0.48, -0.8, -0.8, 0.6, 0, 0.48, 0.64, 0.6].map((q) => q * FINER);
-  const step = [7.9, 13.3, 3.1];
-  const made: { m: number[]; t: number[]; weight: number }[] = [];
-  for (let layer = 0; layer < 6; layer += 1) {
-    made.push({ m, t, weight: LESS ** layer });
-    const was = m;
-    const at = t;
-    m = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => turn[r * 3] * was[c] + turn[r * 3 + 1] * was[3 + c] + turn[r * 3 + 2] * was[6 + c]));
-    t = [0, 1, 2].map((r) => turn[r * 3] * at[0] + turn[r * 3 + 1] * at[1] + turn[r * 3 + 2] * at[2] + step[r]);
-  }
-  return made;
-})();
-const layerAt = (n: number, x: number, y: number, z: number): number => {
-  const { m, t, weight } = deeper[n];
-  const v = noise(m[0] * x + m[1] * y + m[2] * z + t[0], m[3] * x + m[4] * y + m[5] * z + t[1], m[6] * x + m[7] * y + m[8] * z + t[2]);
-  return weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
-};
-/** The table made (a tenth of a second, once: the helper makes it before it is needed). */
-export function grainTable(): Uint8Array {
-  if (broad !== null) return broad;
-  const n = GRAIN_SIDE;
-  const made = new Uint8Array(n ** 3);
-  for (let k = 0, at = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
-    const [x, y, z] = [(i / (n - 1)) * 2 - 1, (j / (n - 1)) * 2 - 1, (k / (n - 1)) * 2 - 1];
-    made[at] = Math.round((255 * (layerAt(0, x, y, z) + layerAt(1, x, y, z) + layerAt(2, x, y, z))) / WEIGHS[KEPT]);
-  }
-  return (broad = made);
-}
-const GRAIN_BY = WEIGHS[KEPT] / 255;
-function broadAt(x: number, y: number, z: number): number {
-  const t = broad ?? grainTable();
-  const n = GRAIN_SIDE;
-  const most = n - 1.001;
-  const gx = Math.max(0, Math.min(most, (x + 1) * 0.5 * (n - 1)));
-  const gy = Math.max(0, Math.min(most, (y + 1) * 0.5 * (n - 1)));
-  const gz = Math.max(0, Math.min(most, (z + 1) * 0.5 * (n - 1)));
-  const ix = gx | 0;
-  const iy = gy | 0;
-  const iz = gz | 0;
-  const fx = gx - ix;
-  const fy = gy - iy;
-  const fz = gz - iz;
-  const o = (iz * n + iy) * n + ix;
-  const p = o + n * n;
-  const a = t[o] + (t[o + 1] - t[o]) * fx;
-  const b = t[o + n] + (t[o + n + 1] - t[o + n]) * fx;
-  const c = t[p] + (t[p + 1] - t[p]) * fx;
-  const d = t[p + n] + (t[p + n + 1] - t[p + n]) * fx;
-  const e = a + (b - a) * fy;
-  return (e + (c + (d - c) * fy - e) * fz) * GRAIN_BY;
-}
-/** The grain at a place, `layers` of it. */
-function grainAt(kind: Volume['kind'], x: number, y: number, z: number, layers: number): number {
-  if (kind === 'planetary' || kind === 'remnant') return many(x * 8 + 3, y * 8 + 7, z * 8 + 1, layers) - 0.5;
-  let sum = broadAt(x, y, z);
-  for (let n = KEPT; n < layers; n += 1) sum += layerAt(n, x, y, z);
-  return sum / WEIGHS[layers] - 0.55;
+/* The folds its gas lies in (`folds.ts`), read twice: threads as long as half the cloud, and those a fourth as long, turned, hanging in them. */
+let folded: Uint8Array | null = null;
+/** The folds made (once: the helper makes them before they are needed). */
+export const grainTable = (): Uint8Array => (folded ??= foldsTable());
+/** The gas's own grain at a place, -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none). */
+function grainAt(x: number, y: number, z: number, all: number): number {
+  const t = folded ?? grainTable();
+  const great = foldsAt(t, x * 0.52 + 0.31, y * 0.52 + 0.77, z * 0.52 + 0.13) - 0.5;
+  if (all <= 0) return great * LOOK.great;
+  const small = foldsAt(t, (0.36 * x + 0.48 * y - 0.8 * z) * 2.1, (-0.8 * x + 0.6 * y) * 2.1 + 0.4, (0.48 * x + 0.64 * y + 0.6 * z) * 2.1 + 0.2) - 0.5;
+  return great * LOOK.great + small * (1 - LOOK.great) * all;
 }
 
 /** What of a volume's suns a look asks at every step, worked out once: where each burning one is, and how much gas it strips. */
@@ -181,7 +130,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const from = Math.max(0, -b - half);
   const to = -b + half;
   if (to <= from) return out;
-  const { n, cells, lit, m: side, age, dust, kind, bare, cubes } = v;
+  const { n, cells, lit, m: side, age, dust, kind, bare, cubes, torn } = v;
   const suns = sunnyOf(v, on);
   const sunSide = sunnyIn(v);
   const short = (2 / LOOK.steps) * long;
@@ -218,30 +167,27 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const x = ox + dx * s;
     const y = oy + dy * s;
     const z = oz + dz * s;
-    const g = gasHere(cells, n, x, y, z);
-    if (g < LEAST_GAS) {
-      before = -1;
+    const cx = ((x + 1) * wide) | 0;
+    const cy = ((y + 1) * wide) | 0;
+    const cz = ((z + 1) * wide) | 0;
+    if (cx >= 0 && cy >= 0 && cz >= 0 && cx < cubes && cy < cubes && cz < cubes) {
       // (Nothing here: on, in whole steps, to where there might be something.)
-      const [cx, cy, cz] = [((x + 1) * wide) | 0, ((y + 1) * wide) | 0, ((z + 1) * wide) | 0];
-      if (cx >= 0 && cy >= 0 && cz >= 0 && cx < cubes && cy < cubes && cz < cubes) {
-        const off = bare[(cz * cubes + cy) * cubes + cx];
-        ds = short;
+      const off = bare[(cz * cubes + cy) * cubes + cx];
+      if (off > 0) {
+        before = -1;
         if (off > 1) s += ds * Math.floor((off - 1) * strides);
+        continue;
       }
+    }
+    const g = gasHere(cells, n, x, y, z);
+    const spread = blast || ember ? 0 : one(torn, side, x, y, z);
+    if (g < LEAST_GAS && spread < LEAST_TORN) {
+      before = -1;
       continue;
     }
     counts = (s * s) / (s * s + NEAR * NEAR);
     let f = frontHere;
-    let fine = 0;
-    if (blast || ember) fine = grainAt(kind, x, y, z, 4);
-    else {
-      // (Its finest layer only where the front is near: elsewhere what that layer is on the whole will do.)
-      const three = broadAt(x, y, z);
-      const by = f + GRAIN * (three / WEIGHS[4] - 0.48) - age;
-      // (Far from the front, where little changes from place to place, it goes twice as fast.)
-      ds = by > 0.2 || by < -0.24 ? short * 2 : short;
-      fine = (three + (by < 0.06 && by > -0.09 ? layerAt(KEPT, x, y, z) : LESS ** KEPT * 0.7)) / WEIGHS[4] - 0.55;
-    }
+    const fine = grainAt(x, y, z, 1);
     if (blast) {
       f += 0.16 * (many(x * 5 + 31, y * 5 + 2, z * 5 + 13, 3) - 0.5) + 0.05 * fine;
       if (before >= 0) {
@@ -258,7 +204,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
-    const thick = Math.max(0, g * (1 + 1.9 * fine));
+    const thick = g * Math.exp(LOOK.threads * fine);
+    let haze = 0;
     if (cold < 1) {
       const near = light2(suns, sunSide, x, y, z);
       const hard = second;
@@ -269,7 +216,13 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       } else if (near > 0) {
         const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
         const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
-        glows(LOOK.glow * (1 - cold) * Math.min(1.5, near * 0.33) * (0.06 + 0.94 * stream) * lumps * ds, 0.4 + 0.35 * Math.min(1, hard * 1.2) * (1 - 0.7 * stream) - 0.15 * stream);
+        const there = (1 - cold) * Math.min(1.5, near * 0.33) * ds;
+        // (Eaten a moment ago it still stands off the skin, thick; then it spreads and fills the hollow, till it is blown away.)
+        const hollow = spread * Math.exp(LOOK.folds * fine);
+        const [skins, fills] = [LOOK.glow * stream * lumps * there, LOOK.hollow * hollow * hollow * there];
+        glows(skins, 0.32 + 0.1 * Math.min(1, hard * 1.2));
+        glows(fills, 0.18 + 0.57 * Math.min(1, hard * 1.2));
+        haze = LOOK.haze * hollow * (1 - cold);
       }
     }
     // The skin being eaten: the line goes through it at one place between two steps, worked out.
@@ -286,12 +239,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
     }
     before = f;
-    const stops = (thick * cold * (ember ? 0.05 : dust) * ds * counts) / 0.921;
+    const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     if (stops > 0) {
-      const shine = light2(lit, side, x, y, z);
+      const all = light2(lit, side, x, y, z);
+      // (What little gets deep in counts for less still: an eye set for the bright gas sees shadow as black.)
+      const eyed = (LOOK.light * all) / (all + LOOK.shade);
       sDust += stops;
-      sLit += stops * shine * LOOK.light;
-      sBy += stops * second * LOOK.light;
+      sLit += stops * all * eyed;
+      sBy += stops * second * eyed;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 6) break;
@@ -304,7 +259,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
 /** How bright the skin is at a place on it: by the light that gets there straight, how its bumps face the sun it comes from, and how much of it is on the line. */
 function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
   const { n, cells, straight } = v;
-  const grain = (px: number, py: number, pz: number): number => (gasHere(cells, n, px, py, pz), frontHere) + GRAIN * grainAt(v.kind, px, py, pz, 6);
+  const grain = (px: number, py: number, pz: number): number => (gasHere(cells, n, px, py, pz), frontHere) + GRAIN * grainAt(px, py, pz, 1);
   // Which way it faces, by its own bumps: toward where the front came from.
   const by = 0.007;
   const here = grain(x, y, z);
@@ -353,6 +308,26 @@ function gasHere(cells: Uint16Array, n: number, x: number, y: number, z: number)
   const wh = fx * fy * fz;
   frontHere = (cells[o + 1] * wa + cells[o + 3] * wb + cells[q + 1] * wc + cells[q + 3] * wd + cells[p + 1] * we + cells[p + 3] * wf + cells[r + 1] * wg + cells[r + 3] * wh) * FRONT_BY;
   return (cells[o] * wa + cells[o + 2] * wb + cells[q] * wc + cells[q + 2] * wd + cells[p] * we + cells[p + 2] * wf + cells[r] * wg + cells[r + 2] * wh) * GAS_BY;
+}
+
+/** A field of one number a sample, at a place. */
+function one(field: Float32Array, n: number, x: number, y: number, z: number): number {
+  const gx = Math.max(0, Math.min(n - 1.001, (x + 1) * 0.5 * n - 0.5));
+  const gy = Math.max(0, Math.min(n - 1.001, (y + 1) * 0.5 * n - 0.5));
+  const gz = Math.max(0, Math.min(n - 1.001, (z + 1) * 0.5 * n - 0.5));
+  const ix = gx | 0;
+  const iy = gy | 0;
+  const iz = gz | 0;
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const o = (iz * n + iy) * n + ix;
+  const p = o + n * n;
+  const a = field[o] + (field[o + 1] - field[o]) * fx;
+  const b = field[o + n] + (field[o + n + 1] - field[o + n]) * fx;
+  const c = field[p] + (field[p + 1] - field[p]) * fx;
+  const d = field[p + n] + (field[p + n + 1] - field[p + n]) * fx;
+  const e = a + (b - a) * fy;
+  return e + (c + (d - c) * fy - e) * (gz - iz);
 }
 
 let second = 0;
