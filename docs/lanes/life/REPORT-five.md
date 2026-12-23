@@ -23,7 +23,8 @@ All six are built. Each has a claim in `Temp/check-life-door.cjs` that fails whe
 - **With food of their own, or fruit they could walk to: nobody** in the final count. The first count had six, all with seed of their own in store. They had strayed, and thought only of stores near where they stood. It's an old fault (LIFE FOUR had one such death), and it's mended.
 - **Beside a neighbour's store: 18.** Seventeen were under five. A parent who isn't starving yet doesn't beg, ask or steal for a child. I followed three of them hour by hour and it was so each time; the other fourteen I didn't follow.
   It's a gap in the older laws and wasn't in this brief, so I left it alone. It should come next.
-- The eighteenth was Mira, 49, in village 19. A neighbour had told Mira no, and Mira thought it too wrong to steal.
+- The eighteenth was Mira, 49, in village 19. Mira had been stealing from that store, was refused a place at it, and then kept away from one of its keepers, whom they couldn't stand. They died within two days.
+- (Counted: neighbours' stores with more than 30 measures in all.)
 
 ## Changed after a first count, and why
 - **Hands in January.** Strangers were let in for their hands in months with no work for any. It was wrong as a law. It was mended before the count above.

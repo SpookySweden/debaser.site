@@ -16,10 +16,10 @@ On 25 March Oswin put Petra, their own partner, out of the store they shared. Os
 Oswin when Oswin was hungry. Liesl, who was four, went with Petra. Oswin would give them nothing, and Petra took eleven measures anyway. Six minutes later Petra asked Orin to let them live by
 Orin's store, and Orin said no.
 
-A week later Orin's house was empty. **Nessa starved on 1 April, and Orin the day after.** Liesl lived.
+Within a week Orin's own store was empty. **Nessa starved on 1 April, and Orin the day after.** Liesl lived.
 
 ## The rest of the year: they had learned
-Nobody sowed that year. There was no seed left. But the three grown-ups who had come through March now meant to lay by for half as many days again as before. Oswin planned for 254.
+Nobody sowed that year. In spring there was no seed left. But the three grown-ups who had come through March now meant to lay by for half as many days again as before. Oswin planned for 254.
 By the end of September they had 1,446 measures of dried fruit.
 
 Ten strangers asked to stay that year. **Nine were sent on**, all for the same reason: it wouldn't last. One came on 10 January with a child and 58 measures of food, nearly a full sack, and offered to live by
@@ -27,7 +27,7 @@ no store at all. Sable sent them on.
 
 The tenth was Marn, who came on 26 November with a heart a third full and four measures to their name. Oswin, who lives to share, let them stay. Five days later Marn and Sable were in love.
 
-In December they agreed to eat less. The store had 57 days in it, and Oswin reckoned on 114. Marn and Petra ate more than was said, and Fenn saw them both. Nobody starved that winter.
+In December they agreed to eat less. The store had 57 days in it, and Oswin reckoned on 114. Marn, Sable and Petra ate more than was said. Fenn saw Marn and Petra. Nobody starved that winter.
 
 ## What the year comes to
 Two of seven starved, both in the first five weeks. One came in. No child was born. Six people lived there at the end of it, as many as last time.
@@ -68,8 +68,8 @@ Eight people walked out of there in three years. Ivo, Nils, Yara, Nessa and Pell
 - **Kind people fill a village until it starves.** Oswin let in four, each time because what there is should be shared. Each of the five who came that summer was let in by somebody who reckoned that the bread would last for only four to seven tenths of the next lean months.
 - **The lonely do open the door now.** Last time the last one in a village sent on everybody, 92 of 92. This time 19 asked somebody living there alone, and 14 were let in.
 - **Nobody robs for a child.** Seventeen small children starved while a neighbour still had food. People here beg and steal for their own hunger only. I followed three of the children hour by hour. In village 17 a baby starved beside a neighbour's 700 measures, while whoever raised it had a heart more than half full. This is a gap in the older laws, not a choice they made. It's the first thing I'd mend next.
-- **Mira of village 19 starved for being honest.** They asked to live by a neighbour's store of 931 measures, and were told that it wouldn't last. They felt a guilt of 0.95 out of 1 at the thought of
-  stealing, and never did. They died two days later, with more than 900 measures still in that store.
+- **Mira of village 19 kept away from the food.** They had been stealing from the store of Kestrel, Dagny and Edda for days. Then they asked to live by it, and were told that it wouldn't last. It held 931 measures.
+  That evening and the next morning they kept walking away from Kestrel, whom they couldn't stand. They stole nothing more, and died less than two days after asking, with more than 900 measures still in there.
 - **They still rob a neighbour before they open their own rationed store.** There was more stealing than ever: 4,934 thefts, against 2,120.
 - **Mira and Yara**, in Longroad, thought the world of each other for months. Mira turned Yara down every time, still with Aven, who was dead.
 
