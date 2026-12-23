@@ -3,7 +3,7 @@
  *   1. NO GALAXY GOES DARK BY ITSELF: through the hour every galaxy that is lit and that no hole has taken has colour on the web, the
  *      old ones a warm one (before, most were grey by minute 36); and by POINT B a hole has taken every one;
  *   2. ONE AGE AT EVERY ZOOM, inside too: somebody who stays in a galaxy sees it grow old with its dot on the web, in steps too small to
- *      see, and is told when its hole has taken it; the universe can turn over with them inside, and they can leave;
+ *      see, and is put out on the web when its hole takes it (how: check-omega-way-out);
  *   3. HOME GOES LIKE ANY OTHER, and is one: the same age and end by whichever of the web's dots you come in; the same inside; under the pointer it says its stage and when it is taken, and has its stream (where
  *      streams are drawn);
  *   4. THE LAST BLUE ONES: two galaxies that meet light blue suns from the gas they have left, the same for everyone; they are worked out
@@ -12,6 +12,7 @@
  * STARFIELDPLUS has no age: `Temp/SPLIT-OMEGA/same-sky.cjs` holds it cell for cell. The curve itself: check-cyclical-fate.
  *   node Temp/check-omega-red-glow.cjs [--plants]
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -21,19 +22,20 @@ const PLANTS = {
   'one fall again, exp(-x)': ['cyclical/fate.ts', 'export const leftAt = (x: number): number => onCurve(LEFT, x);', 'export const leftAt = (x: number): number => Math.exp(-Math.max(0, x));'],
   'the age stands still inside': ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
   'it ages once a second at a stroke': ['cyclical/dive.ts', 'export const AGE_EVERY = 15;', 'export const AGE_EVERY = 60;'],
-  'HOME is never taken': ['cyclical/dive.ts', '=> ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()) });', "=> { const fate = fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()); if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return { fate }; };"],
+  'HOME is never taken': ['cyclical/dive.ts', 'fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n:', 'fate: ((fate) => { if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return fate; })(fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate())), n:'],
   'HOME says nothing of its stage': ['cyclical/sim.ts', 'const stage = ` · ${stageWord(', "const stage = home ? '' : ` · ${stageWord("],
   'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(', 'const great = home ? null : greatLine('],
   'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
   'the blue waits for a hover': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);'],
   'with motion off the blue is never worked out': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);\n  if (env.still !== true) greatAhead(state.cycle);'],
-  'HOME as old as the dot you came in by': ['cyclical/sim.ts', '=== HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== HOME_SEED ? dot : dot;'],
-  'the hover goes by the dot pointed at': ['cyclical/sim.ts', 'fateAt(cycle, lifeDotOf(state, dot), newFate())', 'fateAt(cycle, dot, newFate())'],
+  // (Since ONE LIFE all of HOME's patches live one life in `rails.ts`, whichever dot is asked: broken there.)
+  'HOME as old as the dot you came in by': [['cyclical/sim.ts', '=== HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== HOME_SEED ? dot : dot;'], ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for']],
+  'the hover goes by the dot pointed at': [['cyclical/sim.ts', 'fateAt(cycle, lifeDotOf(state, dot), newFate())', 'fateAt(cycle, dot, newFate())'], ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for']],
   'only a last meeting has its burst': ['cyclical/last-blue.ts', '  found.sort(', '  for (let k = found.length - 1, seen = new Set<number>(); k >= 0; k -= 1) if (seen.has(found[k].dot)) found.splice(k, 1); else seen.add(found[k].dot);\n  found.sort('],
   'every universe flashes with the first': ['cyclical/sim.ts', 'if (SPARKLE.of !== state.cycle) setBlue(state.cycle);', ''],
   'the far stars never reach the red glow': ['cyclical/structure.ts', 'age / RED_AGE', 'age'],
   'a held galaxy outlives its cycle': ['cyclical/dive.ts', 'if (state.stand && !dotHeld(', 'if (state.stand && false && !dotHeld('],
-  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(pair[0], m.start), gasOf(pair[1], m.start)) / LAST_BLUE.full)', '1'],
+  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start)) / LAST_BLUE.full)', '1'],
   'every hole grows at every step': ['starfieldplus/new-stars.ts', '(giant || a <= 0 || a >= 1 ? a :', '(true ? a :'],
 };
 const names = Object.keys(PLANTS);
@@ -131,7 +133,7 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     }
     if (process.env.SAY) console.log(who, 'jump', jump);
     ok(last > 0.1 && jump > 0 && jump < 0.008, `${who}: 40 seconds in it at CYCLE 10, it aged to ${last?.toFixed(2)}, never more than ${jump.toFixed(4)} at a stroke`);
-    for (let f = (now - moment(N, 0)) / LENGTH; f < cycle.swallow[dot] + 0.03; f += 0.02) {
+    for (let f = (now - moment(N, 0)) / LENGTH; f < cycle.swallow[dot] - 0.002; f += 0.02) {
       now = moment(N, f);
       go(60);
       const web = D.dotPlace(state.cosmos, dot, values);
@@ -142,19 +144,14 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
       D.omegaEngine.render(state, values, px, palette, env);
     }
     ok(worst < 0.03, `${who}: inside it is as old as its dot on the web (${worst.toFixed(3)} apart at most)`);
-    ok(seen.has('swallowed') && state.rung === 'galaxy', `${who}: its hole takes it at minute ${(cycle.swallow[dot] * 60).toFixed(1)} with somebody inside (${[...seen].join(', ')})`);
-    const words = READ.galaxyLines(D.omegaEngine.meters(state, values, env)).galaxy;
-    ok(words === 'THIS GALAXY · SWALLOWED', `${who}: and the corner says so ("${words}")`);
-    now = moment(N + 1, 0.2);
-    go(120);
-    px.fill(0);
-    D.omegaEngine.render(state, values, px, palette, env);
-    ok(state.rung === 'galaxy' && state.phase.place.stage === 'swallowed', `${who}: the universe turns over with them inside, and it is still taken (${state.phase.place.stage})`);
-    D.climb(state, values, env);
+    ok(who === 'HOME' || seen.has('fading') || seen.has('spent'), `${who}: seen to its old age (${[...seen].join(', ')})`);
+    ok(state.rung === 'galaxy', `${who}: it has been through ${[...seen].join(', ')} with somebody inside`);
+    now = moment(N, cycle.swallow[dot]) + 50;
     go(30);
-    px.fill(0);
-    D.omegaEngine.render(state, values, px, palette, env);
-    ok(state.rung === 'cosmos' && state.cosmos.n === N + 1 && px.some((p) => p !== 0), `${who}: and they can leave, to the new one`);
+    const words = READ.galaxyLines(D.omegaEngine.meters(state, values, env)).galaxy;
+    ok(state.rung === 'galaxy' && words === 'THIS GALAXY · SWALLOWED', `${who}: as its hole takes it, at minute ${(cycle.swallow[dot] * 60).toFixed(1)}, the corner says so ("${words}")`);
+    go(120);
+    ok(state.rung === 'cosmos' && state.cosmos.n === N, `${who}: and they are out on the web`);
   }
   // One HOME, by whichever dot: its own dot's life, inside and under the pointer, also once that dot is taken and others are not.
   {
@@ -177,7 +174,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
         if (cosmos.rails.matterIn[own] === 1 && cosmos.rails.matterIn[i] !== 1) gone += 1;
       }
     }
-    ok(doors.length > 1 && gone > 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} looked at once its own was taken)`);
+    // (`gone`: its own taken and another not. None: one life, one end.)
+    ok(doors.length > 1 && gone === 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} still there once its own was taken)`);
     ok(said === 0, `and the pointer says the same of each (${said} do not)`);
   }
   // HOME's stream: the last minute and a half before its hole has it. (Drawn in the older look, where galaxies are taken in streams.)

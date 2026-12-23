@@ -1,0 +1,81 @@
+{
+  "strip": {
+    "tiles": 2,
+    "reach": 160,
+    "hours": {"breaking":18,"digging":12,"sowing":1,"reaping":13},
+    "weedingPerHour": 0.25,
+    "seed": 30,
+    "seedLeast": 15,
+    "returns": 6,
+    "ripeAfter": 1000,
+    "growsFrom": 5,
+    "growsUpTo": 22,
+    "tiredBy": 0.25,
+    "restedInDays": 365
+  },
+  "hurts": {
+    "dry": {"below":0.45,"perDay":0.03},
+    "wet": {"above":1.15,"perDay":0.015},
+    "weeds": {"perDay":0.008,"growPerDay":0.02},
+    "frost": {"below":0,"perDay":0.15},
+    "standing": {"perDay":0.015}
+  },
+  "sky": {
+    "swing": {"atZero":16,"perDegree":-0.5,"least":2,"most":18},
+    "coldestDay": 20,
+    "warmSpell": 3,
+    "rain": {"base":0.6,"byHumidity":0.8,"spell":0.8,"shower":1.2},
+    "soak": 0.05,
+    "drinks": 1.3,
+    "drains": 0.2
+  },
+  "store": {
+    "item": "bread",
+    "driedItem": "fruit",
+    "sack": 60,
+    "spoilsPerDay": 0.0006,
+    "dampSpoils": 5,
+    "reach": 640,
+    "seedMost": [0.25,0.25]
+  },
+  "wild": {"feature":"grass","perTuft":2,"perHour":3,"months":[8,9]},
+  "drying": {"keeps":0.75,"hours":0.5,"spoilsPerDay":0.0015},
+  "mind": {
+    "farmed": 0.5,
+    "craft": [40,400],
+    "knowsFrom": 40,
+    "masterAt": 200,
+    "hope": [2,6],
+    "sureAt": 5,
+    "leanDays": 180,
+    "dreadPerHungryDay": 0.03,
+    "dreadPerDeath": 0.15,
+    "dreadHalfLifeDays": 730,
+    "seen": 0.5,
+    "heardOf": 0.15,
+    "talk": 0.03,
+    "watching": 0.25,
+    "watchRadius": 48,
+    "winter": [60,150],
+    "reckonsOnDay": 202,
+    "wholeYear": 300
+  },
+  "body": {"spares":0.4,"shivers":0.02},
+  "ration": {"least":0.3,"faith":0.25,"child":0.25,"liking":0.25,"margin":0.1,"keeps":0.5},
+  "work": {"label":"WORK THE LAND","weight":0.6,"spellMs":7200000,"burns":0.6,"child":0.5,"weedFrom":0.25,"far":[[0,1],[160,0.9],[640,0.5]]},
+  "join": {
+    "label": "ASK TO SHARE A STORE",
+    "weight": 0.7,
+    "radius": 320,
+    "near": 12,
+    "giveUpMs": 1800000,
+    "againAfterMs": 432000000,
+    "yesFrom": 0.2,
+    "liking": 0.6,
+    "sharing": 0.4,
+    "life": 0.2,
+    "hands": 0.15,
+    "short": 0.5,
+    "dread": 0.2
+  }
+}

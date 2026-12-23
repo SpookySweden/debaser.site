@@ -17,11 +17,12 @@ const DIR = path.join('app', 'lib', 'backdrops', 'starfieldplus');
 const arg = (name) => (process.argv.includes(name) ? (process.argv[process.argv.indexOf(name) + 1] ?? '') : undefined);
 /** [the bug, file, from, to, the state that must catch it] */
 const PLANTS = [
-  ['a far galaxy as large as it was (Luke\'s picture)', 'nightsky.ts', 'Math.min(SMALL.cells, g.long * focal * look.grow)', '(g.long * 3.2 * focal * look.grow)', 0],
-  ['the old universe\'s galaxies still there after the turn', 'nightsky.ts', '(1 - smooth(0.5, 1, drawnIn))', '(1 - 0.7 * smooth(0.5, 1, drawnIn))', 1],
+  ['far galaxies as large as they were (Luke\'s picture)', 'nightsky.ts', '    pixels[cell] = overPage(look.black, inks[', '    smudge(pixels, w, h, at.x, at.y, 9, 6, 0, inks[0], 0.5, look.black);\n    pixels[cell] = overPage(look.black, inks[', 0], // (one of the map\'s own drawn large: check-omega-sky-map, plant 4)
+  ['the old universe\'s galaxies still there after the turn', 'draw-behind.ts', '(farSky.share ?? hour.galaxies)', '1', 1],
   ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }', ' }', 5],
   ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));', 'farSky.list = web;', 2],
   ['the painted galaxies of a saved scene left at their size', 'draw-behind.ts', 'if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(),', 'if (along > 0 && web !== null) farSky.list = farDrawn(web,', 7],
+  ['a painted galaxy in the ink of the web\'s drawn before it', 'draw-behind.ts', ', ink: list[n].ink }', ' }', 7],
   ['plumes at their full length by a hole drawn far off', 'draw-behind.ts', ', away: holeAway(jetsOf, gcam) }', ' }', 8],
 ];
 if (process.argv.includes('--plants')) {
@@ -55,7 +56,7 @@ const SIM = L.of('starfieldplus/sim.ts');
 const N = L.of('starfieldplus/nightsky.ts'), G = L.of('starfieldplus/galaxy.ts'), J = L.of('starfieldplus/jets.ts'), A = L.of('starfieldplus/faraway.ts');
 P.LAW.on = true;
 /** The most cells across a far galaxy may be, close to a star. */
-const MOST = 8;
+const MOST = 6;
 const put = { far: 0, what: '', plumes: 0, away: 1 };
 let gone = 0;
 /** The longest run across of what a piece put down, one patch at a time. */
@@ -121,10 +122,13 @@ function look(p, where) {
     assert.equal(put.plumes, 0, `${where}: a hole too far to be seen has its plumes still standing (${put.plumes} cells)`);
   }
 }
+// (Since OUT BEFORE THE END, 2026-12-22, nobody is left in a galaxy that is gone: check-omega-way-out. The sky's own law is held here all the same, with
+// somebody kept in it by hand: never put out, and once the cycle turns as the sky was then.)
+L.of('cyclical/way-out.ts').whyGone = () => null;
 let at = 0;
 const clock = (m) => { at = m; S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((m / 60) * 600_000); };
 /** On to minute `m`, a little at a time. */
-const on = (p, m, steps = 12) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); p.skip(2); p.draw(); } p.skip(20); };
+const on = (p, m, steps = 12) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); if (at >= 60) p.st.phase = null; p.skip(2); p.draw(); } p.skip(20); };
 const rim = (p) => P.near(p.sky, 0.97);
 const atWorld = (p, k = rim(p), zoom = 1) => { P.stand(p, k, { planet: P.worldOf(p.sky.systems[k]), zoom }); return k; };
 const enter = (hour, more = {}) => { at = hour; return P.into({ kind: 'spiral', hour, ...more }); };
@@ -133,7 +137,17 @@ const STATES = [
   ['at a world by the galaxy\'s rim, at every hour of the cycle', () => {
     const p = enter(18);
     atWorld(p);
-    for (let m = 18; m < 60; m += 3) { on(p, m, 3); look(p, `minute ${m}`); }
+    for (let m = 18; m < 60; m += 3) {
+      on(p, m, 3);
+      look(p, `minute ${m}`);
+      // (And turned to the nearest galaxy on the map, a little above it, clear of the world.)
+      const near = p.st.sky?.[0];
+      if (near === undefined) continue;
+      Object.assign(p.st.galaxy.visit, { yaw: Math.atan2(near.x, near.z) + 0.35, pitch: Math.atan2(near.y, Math.hypot(near.x, near.z)) });
+      delete p.st.galaxy.visit.aside;
+      p.skip(2);
+      look(p, `minute ${m}, toward the nearest galaxy`);
+    }
   }],
   ['staying on at a world when the universe ends and the next begins: an old galaxy\'s remains, and nothing outside it', () => {
     const p = enter(40);
@@ -166,8 +180,8 @@ const STATES = [
     atWorld(p);
     for (const m of [taken * 60 - 0.5, taken * 60 + 0.5, taken * 60 + 5]) { on(p, m, 5); look(p, `minute ${m.toFixed(1)}, taken at ${(taken * 60).toFixed(1)}`); }
   }],
-  ['in HOME, and in a giant whose hole throws plumes', () => {
-    for (const kind of ['home', 'giant']) {
+  ['in a spiral, and in a giant whose hole throws plumes', () => {
+    for (const kind of ['spiral', 'giant']) {
       const p = enter(26, { kind });
       P.stand(p, rim(p), { zoom: 0.05 });
       look(p, kind);
@@ -207,6 +221,13 @@ STATES.push(['in a galaxy put back from a saved scene', () => {
   const p = enter(26);
   atWorld(p);
   const kept = JSON.parse(JSON.stringify(D.sceneOut(p.st)));
+  // (What the last picture handed the galaxy's drawing: the web's own have the web's inks, the painted ones none.)
+  const F = L.of('starfieldplus/galaxy.ts');
+  const { drawGalaxy } = F;
+  let handed = [];
+  F.drawGalaxy = (...a) => { handed = (F.farSky.list ?? []).map((g) => g.ink); return drawGalaxy(...a); };
+  p.draw();
+  assert.ok(handed.length > 9 && handed.every((ink) => ink !== undefined), `the web's own first, each in its ink (${handed.length})`);
   p.st.sky = null; // (As a page newly opened has it.)
   D.sceneIn(p.st, kept, p.v, p.env);
   p.sky = p.st.galaxy;
@@ -214,6 +235,8 @@ STATES.push(['in a galaxy put back from a saved scene', () => {
   assert.ok(p.st.galaxy.visit?.planet >= 0, 'it is back at its world');
   assert.equal(D.skyShown(p.st), null, 'with no list of the web\'s galaxies');
   look(p, 'put back');
+  F.drawGalaxy = drawGalaxy;
+  assert.ok(handed.length === 9 && handed.every((ink) => ink === undefined), `a painted one wears no ink of the web's, drawn before it (${handed.filter((ink) => ink !== undefined).length} of ${handed.length} do)`);
   on(p, 76.2, 6);
   look(p, 'put back, after the turn');
 }], ['by a star near enough to see the hole: its plumes are drawn off as it is', () => {

@@ -3,20 +3,24 @@ import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
+import { HOME } from './home-switch';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt } from './cosmology';
+import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
-import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { holdsWords } from './way-out';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
+import { distanceShare } from './width-words';
+import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -26,6 +30,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
+import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -53,6 +58,11 @@ export const CYCLICAL_CLOCK = { now: (): number => Date.now(), perf: (): number 
  */
 export type Cam = { x: number; y: number; z: number; lift?: number };
 export const HOME_CAM: Readonly<Cam> = { x: W / 2, y: H / 2, z: 1 };
+/**
+ * Where OMEGA opens, and where ESC goes: with HOME on, the view that rests on it (`HOME_CAM`). With HOME off there is nothing to
+ * rest on, so the whole web, however far its galaxies have spread by now (GL6b: `k`, `spreadAt`; the wheel's own floor, 1/k).
+ */
+export const openCam = (k: number): Cam => ({ ...HOME_CAM, z: HOME.on ? HOME_CAM.z : 1 / k });
 /**
  * The zoom's range and the wheel's step; from where the matter's dots are drawn as small smudges of light (the KNOT rung: a
  * galaxy seen from afar), and how big (cells per zoom); how far the camera eases toward where it is sent each step.
@@ -224,6 +234,8 @@ const GLOW_LEAST = 2.5;
 const RING_WIDTH = GLOW_SPAN * BIGGEST_DISC;
 const RIM_WARM = 4;
 const RIM_DYE = 'tangerine';
+/** ...which comes little by little over this much more of its size, as a hole grows, feeds or is rolled in on. */
+const RIM_COMES = 0.3;
 const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH * lensUnit));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
@@ -362,9 +374,9 @@ export type Root = {
   lag: number;
 };
 
-/** (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is.) */
-export function newRoot(): Root {
-  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
+/** `k`: the spread as it opens (`openCam`). (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is; it sets its own camera.) */
+export function newRoot(k = 1): Root {
+  return { sandbox: CALM, cam: openCam(k), camTo: openCam(k), drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
 }
 
 /**
@@ -549,7 +561,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     buf: state?.buf ?? new Uint32Array(0),
     countKey: '',
     coarse: state?.coarse ?? new Float32Array(0),
-    root: state?.root ?? newRoot(),
+    root: state?.root ?? newRoot(spreadAt(f)),
   };
   traitsOf(cycle);
   liftsOf(cycle);
@@ -744,6 +756,23 @@ export function discOf(mass: number, s: number, h = 0): number {
   if (raw <= top) return raw;
   return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
 }
+
+/**
+ * NOTHING POPS: a hole on the web comes from nothing when it is born, over the first of these shares of the cycle, and grows to its full disc by the
+ * law its words and its galaxy's heart go by (`heartShareAt`: a seed, then grown some minutes later). Everything of a hole's goes by this disc:
+ * its light, its bend, its pull, and what is pointed at. (A galaxy needs none of it: its light climbs by its own burning.)
+ */
+const HOLE_COMES = 0.012;
+const comeOf = (cycle: Pick<Cycle, 'holes'>, f: number, k: number): number => smooth(Math.max(0, Math.min(1, (f - cycle.holes[k].born) / HOLE_COMES)));
+export const grownOf = (cycle: Pick<Cycle, 'holes' | 'n'>, f: number, k: number): number => heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n) * comeOf(cycle, f, k);
+/** The holes there are, the biggest first by what is drawn of them now: one just born takes no other's place among those that bend the sky. */
+function bornBySize(cycle: Cycle, rails: RailState): number[] {
+  const size = Array.from(rails.holeMass, (mass, k) => (mass > 0 ? mass * grownOf(cycle, rails.f, k) : 0));
+  const born: number[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
+  return born.sort((a, b) => size[b] - size[a]);
+}
+const holeDisc = (cycle: Cycle, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
 
 /**
  * The goo's rows `y0` to `y1` (not included) into `layer`, from the counts `density`: smoothed a little (1-2-1 each way),
@@ -1264,13 +1293,11 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   }
 
   // The holes, at every copy: the six biggest bend first, then every disc and its light.
-  const born: number[] = [];
-  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
-  born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
+  const born = bornBySize(cycle, rails);
   if (small.outside > 0 || matterOut) {
     for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
       const k = born[j];
-      const ring = discOf(rails.holeMass[k], ss) * RING;
+      const ring = holeDisc(cycle, rails, k, ss) * RING;
       if (!(ring >= 1)) continue;
       const x0 = fold((rails.holeX[k] - cam.x) * ss + w / 2, pw);
       const y0 = fold((rails.holeY[k] - cam.y) * ss + h / 2, ph);
@@ -1280,8 +1307,8 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
     }
   }
   for (const k of born) {
-    const r = discOf(rails.holeMass[k], ss);
-    const glow = Math.max(1, GLOW_LEAST * sigma, r * GLOW_SPAN);
+    const r = holeDisc(cycle, rails, k, ss);
+    const glow = Math.max(1, GLOW_LEAST * sigma, r * GLOW_SPAN) * comeOf(cycle, rails.f, k);
     const reach = r + glow;
     const r2 = r * r;
     const reach2 = reach * reach;
@@ -1396,11 +1423,13 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  * fading out over a few cells and dithered like the goo, so it reads as light, not a drawn line; it only lights empty sky.
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
-function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false): void {
+function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
   if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
-  const span = ringOf(r);
+  // (`come`: a hole just born has its ring of light little by little, as its disc.)
+  const span = ringOf(r) * come;
   const warm = r > BIGGEST_DISC * lensUnit && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
+  const warmth = 0.6 * smooth(Math.min(1, Math.max(0, r / (BIGGEST_DISC * lensUnit) - 1) / RIM_COMES));
   const out = r + span;
   const x0 = Math.max(0, Math.floor(cx - out));
   const x1 = Math.min(w - 1, Math.ceil(cx + out));
@@ -1424,7 +1453,7 @@ function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: numbe
         if (warm !== 0) {
           // A great disc's rim: a thin warm dithered ring at its edge, four cells deep.
           const near = 1 - (Math.sqrt(d2) - r) / RIM_WARM;
-          if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, 0.6 * near);
+          if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, warmth * near);
         }
       }
     }
@@ -1510,7 +1539,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
       continue;
     }
     const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
   }
   TRAITS.set(cycle, out);
   return out;
@@ -2037,6 +2066,52 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
+/** FOUR WAYS OF SEEING, WEIGHT: the opening's own picture, on the map's scale (`weighLight`), till here (a share of the cycle); then the map comes over it as it thins. */
+const WEIGHS = { from: 0.05, full: 0.08 };
+/** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
+function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
+  const { s, ox, oy, ws, hs, free } = low;
+  pixels.fill(0);
+  Object.assign(state, { countKey: '', countW: w, countH: h });
+  state.gooStale = true;
+  const share = Math.min(1, (rails.f - WEIGHS.from) / (WEIGHS.full - WEIGHS.from));
+  if (share < 1) {
+    drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
+    weighLight(pixels, w, palette, state.ground, 1 - ease(share));
+  }
+  weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
+    const traits = traitsOf(cycle);
+    const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
+    if (openAt(deep.height) > 0) {
+      placeDots(placed, cycle, rails, deep, MARGIN);
+      for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]), false);
+    } else for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (rails.matterIn[i] === 1) continue;
+      const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
+      // (A cell each, and all of them there: its one place, and no list made for each of eighteen thousand.)
+      if (r === 0 && view.free) {
+        const x = fold(rails.matterX[i] * view.s - view.ox, view.ws);
+        const y = fold(rails.matterY[i] * view.s - view.oy, view.hs);
+        if (x < w && y < h) put(x, y, 0, false);
+        continue;
+      }
+      for (const x of copiesOf(rails.matterX[i] * view.s - view.ox, view.ws, w, r * 2, view.free)) for (const y of copiesOf(rails.matterY[i] * view.s - view.oy, view.hs, h, r * 2, view.free)) put(x, y, r, false);
+    }
+    for (let k = 0; k < cycle.holes.length; k += 1) {
+      if (!(rails.holeMass[k] > 0)) continue;
+      const r = holeDisc(cycle, rails, k, s / low.k, h);
+      if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
+      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
+    }
+    // Your own, as they grow and go (POINTER's BLACK HOLE).
+    if (main) for (const poke of state.root.pokes) {
+      const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+      if (!(mass > 0)) continue;
+      const r = discOf(mass, s / low.k, h);
+      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
+    }
+  });
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2055,7 +2130,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const calm = env.still === true || speed > 100;
   if (main) driveSeen(state, cam, sigma);
   if (sigma < 1) {
-    drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
+    // (WEIGHT: what stands shrinks as the universe does; what the last pinch makes of it is on the map's scale too.)
+    const weighs = SEEING.layer === 'weight';
+    if (weighs && rails.f >= STILL_FROM) {
+      const ss = viewOf(w, h).s * sigma * cam.z;
+      weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
+        const traits = traitsOf(cycle);
+        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * sigma, traits[i]) * (cam.z * sigma >= ZOOM.smudgeFrom ? 1 : 0), false);
+        for (let k = 0; k < cycle.holes.length; k += 1) {
+          const r = rails.holeMass[k] > 0 ? holeDisc(cycle, rails, k, ss, h) : 0;
+          if (r > 0) put(rails.holeX[k], rails.holeY[k], r, true);
+        }
+      });
+    } else drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
     // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
     if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm, { s: viewOf(w, h).s * sigma * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) });
@@ -2067,9 +2154,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) < u) pixels[y * w + x] = other[y * w + x];
     }
     state.gooStale = true;
+    if (weighs) weighLight(pixels, w, palette, state.ground);
     return;
   }
 
+  if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
+    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
+    return;
+  }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
   if (DARK.look !== 'goo') {
     Object.assign(state, { countKey: '', countW: w, countH: h });
@@ -2098,7 +2190,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
   // UV3b: the web's threads bend toward a hole that is taking something (web-bend.ts), on the goo alone, before anything else is laid.
   // (GL6b: a hole keeps its size while space spreads, its disc from the size zoom; the frame's callers hand it `s`.)
-  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / low.k, hh), copiesOf };
+  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / low.k, hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
@@ -2123,9 +2215,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
   // take it too": "at POINT B the sky is dark, with only the holes left"). Through a moved camera, at each copy that shows.
-  const born: number[] = [];
-  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
-  born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
+  const born = bornBySize(cycle, rails);
   const lensed = born.slice(0, Math.min(state.lenses, born.length));
   const also = state.lensAlso ?? -1;
   if (also >= 0 && rails.holeMass[also] > 0 && !lensed.includes(also)) lensed.push(also);
@@ -2136,7 +2226,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const look = holeLookOf(cycle, k, rails.t, rails.f);
     if (look.state === 0) continue;
     looks.set(k, look);
-    if (fed < FED_LENSES && !lensed.includes(k) && discOf(rails.holeMass[k], s / low.k, h) <= BIGGEST_DISC * lensUnit) {
+    if (fed < FED_LENSES && !lensed.includes(k) && holeDisc(cycle, rails, k, s / low.k, h) <= BIGGEST_DISC * lensUnit) {
       lensed.push(k);
       fed += 1;
     }
@@ -2145,7 +2235,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
-    const r = discOf(rails.holeMass[k], s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / low.k, h);
     const great = r > BIGGEST_DISC * lensUnit;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
@@ -2164,9 +2254,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const bright = dye(palette, PULSE_DYE);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   for (const k of born) {
-    const r = discOf(rails.holeMass[k], s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / low.k, h);
+    const come = comeOf(cycle, rails.f, k);
     const reach = r + ringOf(r);
-    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
+    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
     const bubble = bubbleOf(cycle, k, rails.t, rails.f);
@@ -2190,6 +2281,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
+  // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
+  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
@@ -2248,7 +2341,7 @@ function knotNumber(cycle: Cycle, patch: number): number {
 /**
  * The readings quiet readout reads from the cosmos (OMEGA-STRUCTURE part 5's `whereLine`; not meters of the window's): `view-ly`
  * the width of the view in light-years; `place` what the view's middle is in (0 VOID, 1 THREAD, 2 KNOT), `knot` its number
- * (knots only); `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
+ * (knots only); and with HOME switched on `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
  * screen at its full size, as the camera is.
  */
 function whereReadings(state: CyclicalState): Reading[] {
@@ -2258,16 +2351,18 @@ function whereReadings(state: CyclicalState): Reading[] {
   const rails = state.rails;
   const places = placesOf(state.cycle);
   const patch = patchIndexOf(cam.x, cam.y);
+  // The screen's shape is the last one counted for (2 to 1 until a picture has been made).
+  const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const out: Reading[] = [
-    { id: 'view-ly', label: 'VIEW', value: UNIVERSE_LY / cam.z, most: UNIVERSE_LY, quiet: true },
+    // (The web fills the screen, so on one narrower than it its sides are cut off: they are not in view.)
+    { id: 'view-ly', label: 'VIEW', value: (UNIVERSE_LY * Math.min(1, aspect / (W / H))) / cam.z, most: UNIVERSE_LY, quiet: true },
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
+  if (!HOME.on) return out;
   const home = homeDotOf(state.cycle);
   const dx = nearOn(rails.matterX[home] - cam.x, W);
   const dy = nearOn(rails.matterY[home] - cam.y, H);
-  // The screen's shape is the last one counted for (2 to 1 until a picture has been made).
-  const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const base = Math.max(aspect / W, 1 / H);
   const k = spreadOf(state);
   const halfW = aspect / (2 * base * cam.z * k);
@@ -2376,7 +2471,9 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  const z = Math.exp(lz + (lt - lz) * ease);
+  // (In OMEGA, `ease` set, no faster than a galaxy at its far end: the hand-over keeps its pace.)
+  const most = root.ease === undefined ? Infinity : ROLL_PACE;
+  const z = Math.exp(lz + Math.max(-most, Math.min(most, (lt - lz) * ease)));
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
   const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
@@ -2544,6 +2641,8 @@ function goStep(state: CyclicalState, env: EngineEnv): void {
     forgetGo(root);
     return;
   }
+  // (The zoom read from that galaxy's own height all the way: read from another's, the map could go by a near one on its way to it.)
+  focusDot(state, go.to);
   const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
   root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
   root.roamed = true;
@@ -2577,7 +2676,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
     stir(root, v, p.x, p.y, real);
   }
-  easeCam(root);
+  if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
+  else easeCam(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
@@ -2683,7 +2783,7 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   const at = cellToUniverse(low, px, py);
   for (let k = 0; k < state.cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
-    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= discOf(rails.holeMass[k], low.s / low.k, env.h)) return true;
+    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= holeDisc(state.cycle, rails, k, low.s / low.k, env.h)) return true;
   }
   return false;
 }
@@ -2768,7 +2868,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
-  state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.camTo = { ...openCam(spreadOf(state)), lift: state.root.cam.lift };
   state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
@@ -2817,10 +2917,10 @@ export function sunsOf(mass: number): string {
 /**
  * The hover label's words for what is under a cell (SPEC-starfield-3, "the hover label"), or null where there is nothing to
  * name: a black hole (`BLACK HOLE · 3.1 MILLION SUNS · SWALLOWING`; yours: `BLACK HOLE · YOURS · ...`), else a knot of the web
- * (`KNOT 41 · FRICTION · 12 SUNS BURNING`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
- * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the phase alone.
+ * (`KNOT 41 · FRICTION · 12 GALAXIES ALIGHT`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
+ * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the act alone.
  */
-export const KNOT = { reach: 5, dense: 2, least: 3, burning: 0.1, near: 0.01 };
+export const KNOT = { reach: 5, dense: 2, least: 3, near: 0.01 };
 
 const PLACE_WORDS: Record<(typeof PLACE_IDS)[number], string> = { void: 'IN A VOID', thread: 'ON A THREAD', knot: 'IN A KNOT' };
 
@@ -2830,6 +2930,22 @@ const PLACE_WORDS: Record<(typeof PLACE_IDS)[number], string> = { void: 'IN A VO
  */
 export function lifeDotOf(state: CyclicalState, dot: number): number {
   return galaxySeed(state.u, state.n, state.cycle.matter, dot) === HOME_SEED ? homeDotOf(state.cycle) : dot;
+}
+
+/** Every black hole of the web as drawn now: its middle and its disc's radius, in cells (`light-way.ts` keeps its words off them). */
+export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y: number; r: number }[] {
+  const { rails, cycle } = state;
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
+  const at = cellToUniverse(low, env.w / 2, env.h / 2);
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    if (!(rails.holeMass[k] > 0)) continue;
+    const r = Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1);
+    const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
+    const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
+    if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
+  }
+  return out;
 }
 
 /** What a galaxy's heart is, in suns, or 0 for none: home's, a seat's (its cosmos hole's own figure), a spiral's or giant's by its seed. */
@@ -2859,7 +2975,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // GALAXY-LIFE GL1: the place with its crowd now (`IN A KNOT OF 31`), and a third line for the nearest galaxy and the pull.
   const here = surroundingsOf(cycle, state.rails.f, patch);
   const place = placeWords(here.gone ? 3 : PLACE_IDS.indexOf(here.place), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
-  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
+  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, lifeDotOf(state, dot), newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
@@ -2868,7 +2984,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
   // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
   const own = lifeDotOf(state, dot);
-  const great = greatLine(state, patchIndexOf(q.qx[own], q.qy[own]), home);
+  const great = greatLine(state, lifePatchOf(patchIndexOf(q.qx[own], q.qy[own])), home);
   return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
 }
 
@@ -2964,25 +3080,30 @@ export function heartSeedOf(state: CyclicalState, dot: number): { id: number; bo
 }
 
 function heartLine(state: CyclicalState, dot: number): string {
-  const heart = heartSunsOf(state, dot);
+  const now = heartNow(state, dot);
+  if (now.stage === 'none') return now.dwarf ? 'NO HEART' : 'NO HEART YET';
+  return now.stage === 'rush' ? `HEAVY SEED ${heartWords(now.suns)}` : now.suns > 0 ? `HEART ${heartWords(now.suns)}` : 'NO HEART';
+}
+
+/** What a galaxy's heart holds at this moment, for the hover above and for the corner inside it (`dive.ts`): one figure in both. */
+export function heartNow(state: CyclicalState, dot: number): { stage: SeedStage; suns: number; dwarf: boolean } {
   const own = heartSeedOf(state, dot);
-  if (own === null) return 'NO HEART';
+  if (own === null) return { stage: 'none', suns: 0, dwarf: true };
   const { id, born } = own;
   const cycle = state.cycle;
   const f = state.rails.f;
   const stage = seedStage(f, born, id, cycle.n);
-  if (stage === 'none') return 'NO HEART YET';
-  const suns = shownSuns(f, born, id, cycle.n, heart);
-  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
-  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
+  if (stage === 'none') return { stage, suns: 0, dwarf: false };
+  return { stage, suns: stage === 'rush' ? seedSuns(id, cycle.n) : shownSuns(f, born, id, cycle.n, heartSunsOf(state, dot)), dwarf: false };
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
   if (panesShown(state) !== 1) return null;
   const rails = state.rails;
   const cycle = state.cycle;
-  const phase = phaseAt(rails.f);
-  if (scaleAt(rails.f) < 1) return phase.word;
+  // The act by the corner's own name for it (`cosmology.ts`), never another.
+  const act = actAt(rails.f).name;
+  if (scaleAt(rails.f) < 1) return act;
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, x, y);
   const real = CYCLICAL_CLOCK.now();
@@ -3002,7 +3123,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
     const d = cells(rails.holeX[k], rails.holeY[k]);
-    if (d <= Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1) + 1.5 && d < bestD) {
+    if (d <= Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1) + 1.5 && d < bestD) {
       best = k;
       bestD = d;
     }
@@ -3030,7 +3151,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
     const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
-    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}`;
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}${holdsWords(cycle, best)}`;
   }
   // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
   for (let k = 0; k < cycle.holes.length; k += 1) {
@@ -3062,11 +3183,17 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   let owner = -1;
   let most = 0;
   for (const [h, count] of owners) if (count > most) [owner, most] = [h, count];
+  // (Each dot is a galaxy, alight from its first light until its hole takes it: none goes dark by itself. Knots light one after
+  // another, so one still dark after the first suns has not gone out.)
   let burning = 0;
-  for (let i = 0; i < cycle.matter.n; i += 1) if (cycle.owner[i] === owner && rails.matterIn[i] !== 1 && rails.friction[i] >= KNOT.burning) burning += 1;
-  const early = phase.id === 'open' || phase.id === 'pbh' || phase.id === 'dark' || rails.t < IGNITE.from;
-  const suns = burning > 0 ? `${burning} ${burning === 1 ? 'SUN' : 'SUNS'} BURNING` : early ? 'NO SUNS YET' : 'ALL SUNS SPENT';
-  return `KNOT ${owner + 1} · ${phase.word} · ${suns}`;
+  let lit = false;
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (cycle.owner[i] !== owner || !(cycle.ignite[i] <= rails.t)) continue;
+    lit = true;
+    if (rails.matterIn[i] !== 1) burning += 1;
+  }
+  const alight = burning > 0 ? `${burning} ${burning === 1 ? 'GALAXY' : 'GALAXIES'} ALIGHT` : lit ? 'NO GALAXIES ALIGHT ANY MORE' : 'NO GALAXIES ALIGHT YET';
+  return `KNOT ${owner + 1} · ${act} · ${alight}`;
 }
 
 /**
@@ -3166,6 +3293,9 @@ export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.c
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+/** The layer (FOUR WAYS OF SEEING) those inks are for; and the inks made for this picture's, where no web is drawn that would (inside a galaxy). */
+export const webSeenIn = (state: CyclicalState): string => state.seenIn ?? 'off';
+export const webColours = (state: CyclicalState, palette: Palette, ground: number): void => colours(state, palette, ground, state.root.cam.z);
 
 /** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {

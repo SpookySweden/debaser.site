@@ -22,6 +22,7 @@
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/probe.ts --outDir Temp/cyclical-sandbox-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -560,8 +561,8 @@ function straight(sim, v = low) {
     }
     return null;
   };
-  assert.match(knot(0.15) ?? 'none', /^KNOT \d+ · DARK MATTER · NO SUNS YET$/, 'a knot in DARK MATTER: no suns yet');
-  assert.match(knot(0.33) ?? 'none', /^KNOT \d+ · FRICTION · \d+ SUNS? BURNING$/, 'a knot in FRICTION: its suns burning');
+  assert.match(knot(0.15) ?? 'none', /^KNOT \d+ · THE DARK AGES · NO GALAXIES ALIGHT YET$/, 'a knot in THE DARK AGES: nothing alight yet');
+  assert.match(knot(0.33) ?? 'none', /^KNOT \d+ · FRICTION · \d+ GALAX(Y|IES) ALIGHT$/, 'a knot in FRICTION: its galaxies alight');
   let void0 = null;
   {
     const { s } = words(0.15, 0, 0);
@@ -581,17 +582,20 @@ function straight(sim, v = low) {
     frame(s, real + 1000);
     assert.match(S.cyclicalEngine.probe(s.state, 100, 70, s.v, s.e), /^BLACK HOLE · YOURS · [\d.,]+ (MILLION |BILLION )?SUNS · GROWING$/, 'your own hole is named yours');
   }
-  // The rest: asked once after half a second still, never while moving; an answer for a place left behind is dropped.
+  // The rest: asked after half a second still and again each second it rests on (the clock runs under it: until 2026-12-22 the label stood
+  // frozen, `NEXT IN 40 SEC` for as long as the hand lay still), never while moving; an answer for a place left behind is dropped.
   const rest = P.makeRest();
   assert.equal(rest.see({ x: 10, y: 10 }, 0), null, 'a pointer arriving asks nothing yet');
   assert.equal(rest.see({ x: 10, y: 10 }, P.PROBE_REST_MS - 1), null, 'nor before half a second');
   assert.equal(rest.see({ x: 10, y: 10 }, P.PROBE_REST_MS), 'ask', 'after half a second still, the background is asked');
   const id = rest.asking;
-  assert.equal(rest.see({ x: 10, y: 10 }, 2000), null, 'once');
-  assert.equal(rest.see({ x: 11, y: 10 }, 2016), 'clear', 'a move clears the label');
+  assert.equal(rest.see({ x: 10, y: 10 }, P.PROBE_REST_MS + P.PROBE_AGAIN_MS - 1), null, 'and not again within a second');
+  assert.equal(rest.see({ x: 10, y: 10 }, P.PROBE_REST_MS + P.PROBE_AGAIN_MS), 'ask', 'then again, so the label keeps up with the clock');
+  assert.ok(rest.fresh(id), 'an answer still on its way for the same place stays good');
+  assert.equal(rest.see({ x: 11, y: 10 }, 1516), 'clear', 'a move clears the label');
   assert.ok(!rest.fresh(id), 'and the answer for where it was is dropped');
   let asked = 0;
-  for (let t = 2032; t < 6000; t += 16) if (rest.see({ x: 11 + (t % 64 < 32 ? 1 : 0), y: 10 }, t) === 'ask') asked += 1;
+  for (let t = 1532; t < 6000; t += 16) if (rest.see({ x: 11 + (t % 64 < 32 ? 1 : 0), y: 10 }, t) === 'ask') asked += 1;
   assert.equal(asked, 0, 'while the pointer moves it is never asked');
   assert.equal(rest.see(null, 6100), 'clear', 'the pointer gone (or held down) clears it');
   rest.see({ x: 5, y: 5 }, 7000);

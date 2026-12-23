@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
-import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
+import { drawClay } from './darkweb-draw';
+import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SEEING } from '../seeing/layers';
 
 /**
@@ -293,18 +294,21 @@ const DISC = 0.66;
 /** The screen, in cells, a vault's ring is measured on for `matterInVault`: the widest view of the usual one (`HOW.area`). */
 const VAULT_SCREEN = { w: 640, h: 360 };
 /**
- * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether matter dot `dot` lies inside a sealed
- * vault now, within its ring as the widest view draws it. Only yes or no leaves this file (`dive.ts`'s `dotInVault`). None
- * in the old grey look, before the dispersal is gone, nor where a vault's hole has woken. (Since COSMOLOGY's C5 no vault is
- * drawn there; the place is still the old hole's.)
+ * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether the galaxy of patch `patch` lit inside a
+ * sealed vault, within its ring as the widest view draws it: read at its first light and kept all its life, so its suns never change
+ * colour, whenever somebody comes and at every DETAIL (no dot is read). Only yes or no leaves this file (`dive.ts`'s `dotInVault`).
+ * None in the old grey look, where a vault's hole has woken, or for a galaxy that never lights. (Since COSMOLOGY's C5 no vault
+ * is drawn there; the place is still the old hole's.)
  */
-export function matterInVault(cycle: Cycle, rails: RailState, dot: number): boolean {
-  if (DARK.look !== 'unseen' || rails.f < OPENING.gone || dot < 0 || dot >= cycle.matter.n) return false;
+export function matterInVault(cycle: Cycle & HolePlaces, patch: number): boolean {
+  const lives = patchRailsOf(cycle);
+  const lit = lives.ignite[patch];
+  if (DARK.look !== 'unseen' || !(lit < Infinity)) return false;
   const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
-  const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
+  const { x, y } = webPlaceAt(cycle, lives.qx[patch], lives.qy[patch], lit - LAG);
   for (const v of vaultsOf(cycle)) {
-    if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
-    const at = vaultAt(v, cycle, rails);
+    if (v.wakes >= 0 && cycle.holes[v.wakes].born <= lit) continue;
+    const at = webPlaceAt(cycle, v.qx, v.qy, lit);
     const dx = x - at.x - W * Math.round((x - at.x) / W);
     const dy = y - at.y - H * Math.round((y - at.y) / H);
     if (dx * dx + dy * dy < reach * reach) return true;
@@ -402,7 +406,8 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   // The opening, calm too (its rings held still): never the bare black of the sealed vaults. Its floor is the gif's nigrosine in
   // every theme (a theme's own ground under the blue made it a flat lavender), going to what lies behind as it thins.
-  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
+  let bare = ground;
+  if (rails.f < OPENING.gone) bare = drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
   else POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);
@@ -437,6 +442,8 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
     if (x > -80 && x < w + 80 && y > -80 && y < h + 80) seen.push({ x, y, e, v, line: view.z >= GLIMPSE.from ? linedUp(offLine(v, x, y, w, h)) : 0 });
   }
   DREW.vaults = seen.length;
+  // The web as clay (`darkweb-draw.ts`), in the dark ages; under the opening's thinning colours only where they have gone.
+  drawClay(pixels, w, h, view, cycle, rails, palette, ground, come * thinned(near, THINS), rails.f < OPENING.gone, bare);
   if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
@@ -559,7 +566,7 @@ function keep(far: Lot, cell: number, ink: number): void {
 function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
   // The specks gone over to the web's newest notch (`TURN`), the rest still by the one before.
   const over = field.was !== null && field.was.bucket < field.bucket ? turned(field.since, f) : 256;
-  let key = `${view.cx} ${view.cy} ${view.s} ${w} ${h} ${inks.ground} ${field.bucket} ${over >> 3} ${light.toFixed(2)}`;
+  let key = `${SEEING.layer} ${view.cx} ${view.cy} ${view.s} ${w} ${h} ${inks.ground} ${field.bucket} ${over >> 3} ${light.toFixed(2)}`;
   for (const one of seen) key += ` ${Math.round(one.x)},${Math.round(one.y)}`;
   if (key !== far.key || inks.palette !== far.palette) {
     Object.assign(far, { key, palette: inks.palette });
@@ -1720,7 +1727,7 @@ export function openingFade(px: number, py: number, w: number, h: number, head: 
   const [hx, hy] = openingKnot(px - w / 2, py - h / 2, w / 2, h / 2, head);
   return openingEdge(Math.min(hx, hy, w - 1 - hx, h - 1 - hy));
 }
-function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): void {
+function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): number {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
   const { places, inks } = placesOf(cycle);
@@ -1907,6 +1914,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         }
       }
     }
-    return;
+    return floor;
   }
-  areas(null);}
+  areas(null);
+  return floor;
+}

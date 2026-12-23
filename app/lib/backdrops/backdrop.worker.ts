@@ -1,4 +1,4 @@
-import { surveyEngine } from './cyclical/survey';
+import { blockEngine } from './cyclical/block';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -55,10 +55,13 @@ export type FromBackdropThread =
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
 
+// The block's helper thread, registered the same way (`./cyclical/block-boot.ts`): started only when its switch is on.
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./cyclical/block-boot').catch(() => {});
+
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: surveyEngine as Engine<unknown>,
+  cyclical: blockEngine as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -110,13 +113,21 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       const was = engine;
       engine = ENGINES[message.engine] ?? null;
       if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
+      const kept = state !== null && engine === was && engine.keeps === true;
+      // The same world on a new grid: sizing the canvas empties it, so the last picture is put back, stretched, until the next step's.
+      const last = kept && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(canvas.width, canvas.height) : null;
+      last?.getContext('2d')?.drawImage(canvas, 0, 0);
       canvas.width = message.w;
       canvas.height = message.h;
+      if (last !== null) {
+        context.imageSmoothingEnabled = false;
+        context.drawImage(last, 0, 0, message.w, message.h);
+      }
       values = message.values;
       palette = message.palette;
       ground = message.ground;
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
-      if (state === null || engine !== was || engine.keeps !== true) state = engine.init(env, values);
+      if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       return;

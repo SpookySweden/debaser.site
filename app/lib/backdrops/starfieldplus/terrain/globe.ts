@@ -31,7 +31,7 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, TONES, huedPaletteOf } from './palette';
+import { GLOWS, SOFT_AT, TONES, huedPaletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
@@ -48,6 +48,8 @@ type Seen = {
   tiles: WorldTiles;
   /** Its palette and air, and what they were made from (remade when the theme or its colours change). */
   pal: Uint32Array;
+  /** SOFT SNOW (palette.ts): the tones at SOFT_AT from orbit, from near the ground, and how much of the near ones `pal` has now. */
+  soft: { far: Uint32Array; near: Uint32Array; at: number };
   nightPal: Uint32Array;
   /** T7 LOOK: the ground by starlight, STARS tones a biome (the first the plain night ground). */
   starPal: Uint32Array;
@@ -74,6 +76,8 @@ export type TerrainState = {
    * browser, where a sky is being watched; the checks and the print script get theirs at once.
    */
   sliced?: boolean;
+  /** Motion off: every picture stands alone, so a world is made, and its tiles and rivers baked, before it is shown (`terrainDraw`). */
+  whole?: boolean;
   /** ...the one being made, and those made whose tiles no frame has drawn yet. */
   making?: { key: string; steps: Generator<undefined, World | null>; at: number };
   made?: Map<string, WorldTiles>;
@@ -116,7 +120,7 @@ export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], s
     if (relooked(ts, key, known, systems, system, planet)) return terrainWorld(ts, systems, system, planet, moon);
     return known === null ? null : turned(ts, key, known, systems, system, planet);
   }
-  if ((ts.sliced ?? IN_BROWSER) && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
+  if ((ts.sliced ?? IN_BROWSER) && ts.whole !== true && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
   // (The sky's own body list, the one EDIT writes on the rails: `layers.ts`, `edits.ts`.)
   if (ts.bodies === null) ts.bodies = bodiesOf(systems);
   const sys = ts.bodies[system];
@@ -295,7 +299,11 @@ export type GlobeView = {
   /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
   airHeight: number;
   palette: Palette;
+  /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
+  inks?: Uint32Array;
   clock: number;
+  /** The clock its clouds drift by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
+  airClock?: number;
   manmade: boolean;
   weather: Weather | null;
   /**
@@ -326,6 +334,8 @@ export type GlobeView = {
 
 /** T7 LOOK: the night ground's tones close in. */
 const STARS = 3;
+/** How much of the day's glow the night ground gives where it is seen by its own warmth (`inks`). */
+const NIGHT_WARM = 0.6;
 /**
  * GRAND part 6: the same lit by a galaxy's heart: how much of the ground's own colour each tone is, how much of the heart's,
  * and how strongly a slope toward it takes the bright one and a slope away the dark.
@@ -388,13 +398,17 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
-  const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
+  const inks = { world: v.colour, sun: v.sun };
+  const pal = v.inks ?? huedPaletteOf(w, v.palette, inks);
+  const palNear = v.inks ?? huedPaletteOf(w, v.palette, inks, true);
+  const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
-  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], v.inks === undefined ? 0.24 : NIGHT_WARM);
   // (Starlight: three tones a biome, from the night ground up: its own colours, dim, leaning to the night sky's blue, or to the
   // light of what else hangs there, `v.nightLight`: a galaxy's heart.)
   const starPal = new Uint32Array(BIOMES * 2 * STARS);
@@ -402,26 +416,38 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   for (let b = 0; b < BIOMES * 2; b += 1) {
     for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b % BIOMES)
         ? nightPal[b]
-        : v.nightLight !== undefined
-          ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
-          : n === 0
-            ? nightPal[b]
-            : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
+        : v.inks !== undefined
+          ? mix(black, pal[b * TONES + n], NIGHT_WARM)
+          : v.nightLight !== undefined
+            ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
+            : n === 0
+              ? nightPal[b]
+              : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
-    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
+    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, soft, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
+    seen.soft = soft;
     seen.nightPal = nightPal;
     seen.starPal = starPal;
     seen.air = air;
     seen.made = made;
   }
   return seen;
+}
+
+/** SOFT SNOW: the snow's tones for a camera `high` radii over the ground, written into the world's palette. */
+function softenSnow(seen: Seen, high: number): void {
+  const { pal, soft } = seen;
+  const at = softNear(high);
+  if (at === soft.at) return;
+  soft.at = at;
+  for (let n = 0; n < SOFT_AT.length; n += 1) pal[SOFT_AT[n]] = at <= 0 ? soft.far[n] : at >= 1 ? soft.near[n] : mix(soft.far[n], soft.near[n], at);
 }
 
 /** The facing frame -> the planet's frame (row-major 3 x 3), for this frame. */
@@ -1037,8 +1063,25 @@ function veil(from: number, sky: number, part: number): number {
   return keepHue >= 1 ? kept : blend(blend(from, sky, part), kept, keepHue);
 }
 
+/** The most times a picture that stands alone is drawn to have its ground whole (a finer tile is asked for only once its parent is there: 14 levels at the most). */
+const WHOLE_MOST = 24;
+
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
+  if (ts.whole !== true || warming) return drawOnce(ts, w, pixels, width, height, now);
+  const behind = pixels.slice();
+  for (let n = 1; ; n += 1) {
+    // (Not a frame of a view at rest or of a fast move, `restStep`: sampled whole and fine.)
+    ts.rest = undefined;
+    const stats = drawOnce(ts, w, pixels, width, height, { ...now, bakeMs: Infinity });
+    const seen = ts.seen.get(w.key) as Seen;
+    const { wanted, stale, rivers } = seen.tiles;
+    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
+    pixels.set(behind);
+  }
+}
+
+function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
   const seen = seenOf(ts, w, now);
@@ -1056,7 +1099,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
   // (TURNS T5: a re-made climate takes its slice of the baking first.)
   const turning = warming ? 0 : turnSome(ts, now.bakeMs ?? BAKE_MS, now.now ?? now0);
-  const baked = warming ? 0 : bakeSome(wt, now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
+  if (ts.whole === true) wt.hand = null;
+  const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const rest = restStep(ts, seen, now, width, height, whose === ts);
   const asked = rest === null ? now : rest.view;
@@ -1086,6 +1131,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
+  softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
     toFacing(cam.rx, cam.ry, cam.rz, CE, 3);
@@ -1229,7 +1275,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
   const weather = closeIn >= 1 ? null : v.weather;
-  const drift = v.clock * 0.004;
+  const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
   const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;

@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
+import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
 import { drawGlow, skyHour } from './nightsky';
@@ -17,11 +18,30 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 
+/**
+ * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
+ * are three dots each, BRACKET cells out; kept with the far stages' cells, so it leaves no AFTERGLOW trail as the view turns.
+ */
+export function drawBracket(f: Pick<DrawBodies, 'bracket' | 'bracketX' | 'bracketY' | 'farGround' | 'white'>, put: (x: number, y: number, ink: number) => void): void {
+  const { bracket, bracketX, bracketY, farGround, white } = f;
+  if (Number.isNaN(bracketX)) return;
+  const cx = Math.round(bracketX - 0.5);
+  const cy = Math.round(bracketY - 0.5);
+  const ink = mix(farGround, white, BRACKET_LIGHT * bracket);
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      put(cx + sx * BRACKET, cy + sy * BRACKET, ink);
+      put(cx + sx * (BRACKET - 2), cy + sy * BRACKET, ink);
+      put(cx + sx * BRACKET, cy + sy * (BRACKET - 2), ink);
+    }
+  }
+}
+
 /** What goes over everything. */
 export function drawLast(f: DrawBodies): void {
   const {
     state, values, pixels, palette, w, h, gcam, chosen, fromSet, sunColour, white, still, farGround, trail, from, holed, count, drawn,
-    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming,
+    systemsInView, bodiesInView, terrainNow, airy, sb, groundNear, groundMs, blooming,
   } = f;
   const s = scratch;
   if (sb.touched) {
@@ -31,25 +51,12 @@ export function drawLast(f: DrawBodies): void {
   // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
   // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
   // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
-  if (!Number.isNaN(bracketX)) {
-    // NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
-    // are three dots each, BRACKET cells out; kept with the far stages' cells, so it leaves no AFTERGLOW trail as the view turns.
-    const cx = Math.round(bracketX - 0.5);
-    const cy = Math.round(bracketY - 0.5);
-    const ink = mix(farGround, white, BRACKET_LIGHT * bracket);
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        farCell(farCells, pixels, w, h, cx + sx * BRACKET, cy + sy * BRACKET, ink);
-        farCell(farCells, pixels, w, h, cx + sx * (BRACKET - 2), cy + sy * BRACKET, ink);
-        farCell(farCells, pixels, w, h, cx + sx * BRACKET, cy + sy * (BRACKET - 2), ink);
-      }
-    }
-  }
+  drawBracket(f, (x, y, ink) => farCell(farCells, pixels, w, h, x, y, ink));
   hideFar(farCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
-  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, farNow.along);
+  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy, farGround);
   showFar(farCells, pixels);
@@ -64,12 +71,14 @@ export function drawLast(f: DrawBodies): void {
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
+  // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
   if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along, hour.first);
+    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along * skyShare(), hour.first);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed.is && !still) careAfter(state.care, CARE.now() - from);
+  // (In OMEGA with DETAIL on AUTO, what this comes to is AUTO's to let through: `cyclical/auto-near.ts` shedNear. A DETAIL picked: as it is.)
   if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
 }

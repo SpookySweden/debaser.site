@@ -84,7 +84,7 @@ const PLANTS = [
   { name: 'ROAD: the galaxy drawn in the middle, not under the pointer', rolls: true, file: DIVE, from: /visit\.off = \{ x: at\.x - [^}]*\};/, to: 'visit.off = { x: 0, y: 0 };' },
   { name: 'ROAD: the web not put where the galaxy was', rolls: true, file: DIVE, from: /root\.cam = \(0, \w+\.camForDot\)\(cosmos, state\.dot, z, at\.x, at\.y, env\);/, to: '' },
   { name: 'ROAD: rolling out never gets to the web', rolls: true, file: DIVE, from: 'return visit.zoom > far * 1.0001 && visit.shown >= far;', to: 'return false;' },
-  { name: 'ROAD: rolling in never gets into a galaxy', rolls: true, file: DIVE, from: /if \(state\.fade > exports\.DIVE\.unseen\)/, to: 'if (false)' },
+  { name: 'ROAD: rolling in never gets into a galaxy', rolls: true, file: DIVE, from: /if \(state\.fade > exports\.DIVE\.unseen && \(/, to: 'if (false && (' },
   { name: 'ROAD: the web drawn over a galaxy', rolls: true, file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: "drawAround(state, values, pixels, palette, env);\n    if (galaxy.outer.p > 0.9) sim_2.cyclicalEngine.render(state.cosmos, values, pixels, palette, env);\n    if (state.aimPath" },
   { name: 'ROAD: your own galaxy drawn twice, as one of those round it', file: DIVE, from: /at\.x, at\.y, env\), state\.dot\);/, to: 'at.x, at.y, env), -1);' },
   { name: 'ROAD: the galaxies round it never drawn', file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: 'if (state.aimPath' },
@@ -213,6 +213,7 @@ const PLANTS = [
   { name: 'GALAXY-VIEW: the grains dealt in blocks, not evenly (the shuffle removed)', file: 'backdrops/cyclical/grains.js', from: 'const u = frac(i * PHI + 0.31);', to: 'const u = i / n;' },
   { name: 'GALAXY-VIEW: the portrait without its tilt', file: STRUCT, from: 'endTilt: (0, universe_1.seeded)((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI', to: 'endTilt: 0' },
   { name: 'GALAXY-VIEW: the portrait\'s end cells doubled', file: STRUCT, from: 'endCells: end.cells', to: 'endCells: end.cells * 2' },
+  { name: 'SPEED: the whole galaxy, arrived, with its gas drawn five times over once nothing is visited', speed: true, file: 'backdrops/starfieldplus/sim.js', from: /const gassed = (\{[^\n]*\});/, to: 'const gassed = $1; if (state.visit === null) for (let n = 0; n < 4; n += 1) (0, draw_gas_1.drawGas)(ready);' }, // (Speed held: only when asked for by name, on a worker alone.)
   // THE DRAG.
   { name: "DRAG: the web moves only on the cosmos's own steps", file: DIVE, from: /else if \(state\.rung === 'cosmos'\)\s*\(0, \w+\.dragCyclical\)\(state\.cosmos, env\);/, to: '' },
   { name: 'DRAG: a press held through a dive drags the web', file: DIVE, from: "state.rung === 'cosmos' ? env : { ...env, pointer: null }", to: 'env' },
@@ -228,7 +229,7 @@ let ran = 0;
 // MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
 const ONLY = process.env.MUTATE_ONLY ?? (process.argv[2]?.startsWith('--') ? undefined : process.argv[2]);
 // (several, split by `|`).
-for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o))).filter((_, i) => PART === null || i % PART[1] === PART[0] - 1)) {
+for (const plant of PLANTS.filter((p) => p.speed !== true || ONLY !== undefined).filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o))).filter((_, i) => PART === null || i % PART[1] === PART[0] - 1)) {
   ran += 1;
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');
@@ -240,7 +241,7 @@ for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').s
   try {
     fs.writeFileSync(file, swap(original, plant.from, plant.to));
     const t0 = Date.now();
-    const run = spawnSync(process.execPath, [plant.rolls === true ? ROLLS : CHECK], { encoding: 'utf8', timeout: 6 * 60_000, env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT, OMEGA_ROLLS_OUT: OUT, OMEGA_ROLLS_SEEDS: '1' } });
+    const run = spawnSync(process.execPath, [plant.rolls === true ? ROLLS : CHECK], { encoding: 'utf8', timeout: 6 * 60_000, env: { ...process.env, CYCLICAL_SPEED: plant.speed === true ? 'arrived' : 'off', CYCLICAL_DIVE_OUT: OUT, OMEGA_ROLLS_OUT: OUT, OMEGA_ROLLS_SEEDS: '1' } });
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     if (run.error !== undefined || run.signal !== null) {
       bad += 1;
@@ -254,7 +255,7 @@ for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').s
     fs.writeFileSync(file, original);
   }
 }
-const clean = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT } });
+const clean = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CYCLICAL_SPEED: PLANTS.some((p) => p.speed === true && ONLY !== undefined && ONLY.split('|').some((o) => p.name.includes(o))) ? 'arrived' : 'off', CYCLICAL_DIVE_OUT: OUT } });
 if (clean.status !== 0) {
   bad += 1;
   console.log(`the unplanted compile fails: ${clean.stderr.slice(0, 300)}`);

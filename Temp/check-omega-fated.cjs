@@ -4,7 +4,8 @@
  *   1. the same seed and cycle give the same list to the bit; another cycle gives another list;
  *   2. 300 seeded galaxies a stage keep the counts (dwarf 7, spiral 16, giant 22 a cycle; twice as many while young) within 3
  *      points, and the kinds' shares (young 90/10, burning 75/25, fading 55 comets) within 3 points; at most 2 falls a galaxy;
- *   3. none outside the lit life (ignite to the sooner of swallow, one burn and the cycle's end); none unlit, spent or swallowed;
+ *   3. none outside the lit life (ignite to the sooner of swallow and the cycle's end); none unlit or swallowed; and, since ONE LIFE
+ *      (2026-12-22), they go on past the first burn time, as the galaxy glows on (until then a galaxy was spent by it, and had none);
  *   4. HOME has all three kinds over 30 cycles, and no fall outside its dot's fading stretch; with no fading stretch, no fall;
  *   5. the targets are right: a ring's planet had a moon and no ring, its moon the innermost; a fall's system had two or more
  *      planets, the innermost not yet taken; no two events on one body within a tenth of a cycle, none on a fallen world;
@@ -24,7 +25,8 @@ const FATED_TS = path.join(OUT, 'cyclical/fated.ts');
 const PLANTS = {
   'young-not-thicker': ['export const YOUNG_THICK = 2;', 'export const YOUNG_THICK = 1;'],
   'cycle-not-in-seed': ['^ Math.imul(n + 1, 40503) ^', '^ Math.imul(0 * n + 1, 40503) ^'],
-  'swallow-ignored': ['const end = Math.min(1, ignite + fate.tau, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);', 'const end = Math.min(1, ignite + fate.tau);'],
+  'swallow-ignored': ['const end = Math.min(1, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);', 'const end = 1;'],
+  'first-burn-only': ['const end = Math.min(1, Number.isNaN(', 'const end = Math.min(1, ignite + fate.tau, Number.isNaN('],
   'home-falls-anywhere': ['(fading !== null && at >= fading[0] && at < fading[1] ? MIX.fading : MIX.burning)', 'MIX.fading'],
   'stopped-not-read': ["if (e.kind === 'comet' || stopped.has(e.id)) continue;", "if (e.kind === 'comet') continue;"],
   'not-apart': ['Math.abs(at - (last.get(key) ?? -Infinity)) >= APART', 'true'],
@@ -137,7 +139,7 @@ for (const stage of ['young', 'burning', 'fading']) {
     const fate = { ignite: random() * 1.2 - 0.3, tau: 0.05 + random() * 1.5, swallow: random() < 0.4 ? random() * 1.2 : Infinity };
     const list = F.fatedOf(5000 + g, 3, 'spiral', systemsOf(g, 'spiral'), fate);
     const from = Math.max(0, fate.ignite);
-    const to = Math.min(1, fate.ignite + fate.tau, fate.swallow);
+    const to = Math.min(1, fate.swallow);
     for (const e of list) {
       ok(e.at >= from && e.at <= to, `3: an event at ${e.at.toFixed(3)} inside the lit life ${from.toFixed(3)} .. ${to.toFixed(3)}`);
       checked += 1;
@@ -146,7 +148,8 @@ for (const stage of ['young', 'burning', 'fading']) {
   ok(checked > 1000, `3: enough events looked at (${checked})`);
   const sys = systemsOf(1, 'giant');
   ok(F.fatedOf(9, 1, 'giant', sys, { ignite: Infinity, tau: 1, swallow: Infinity }).length === 0, '3: an unlit galaxy has none');
-  ok(F.fatedOf(9, 1, 'giant', sys, { ignite: -3, tau: 1, swallow: Infinity }).length === 0, '3: a spent galaxy has none');
+  ok(F.fatedOf(9, 1, 'giant', sys, { ignite: -3, tau: 1, swallow: Infinity }).length > 5, '3: one past its first burn time still has them');
+  ok(F.fatedOf(9, 1, 'giant', sys, { ignite: -3, tau: 1, swallow: 0 }).length === 0, '3: a taken galaxy has none');
   ok(F.fatedOf(9, 1, 'giant', sys, { ignite: 0.5, tau: 1, swallow: 0.2 }).length === 0, '3: a galaxy swallowed before it lit has none');
 }
 
@@ -184,6 +187,8 @@ for (const stage of ['young', 'burning', 'fading']) {
     const taken = new Map();
     const last = new Map();
     for (const e of list) {
+      // (A second sun strikes nothing: no body is touched twice by one going by.)
+      if (e.kind === 'pass' || e.kind === 'caught') continue;
       const s = sys[e.system];
       ok(s !== undefined, '5: the system is the galaxy\'s');
       const key = e.planet < 0 ? `${e.system}:s` : `${e.system}:${e.planet}`;

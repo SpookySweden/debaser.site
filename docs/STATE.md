@@ -192,6 +192,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- BODY EDITOR B6 (LIVE 2026-12-22, 67042401): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
   from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
   (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Signed out, a browser that
@@ -354,6 +355,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
   store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
   settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
+  GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
+  NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
+  The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
+  WEIGHT (2026-12-22, `claude/seeing-4-weight`; Luke: "Yes, WEIGHT (Recommended)"; "Filaments, map as a layer (Recommended)"): the fourth: no light, a
+  chart of where the mass is. On the web a thread is as strong as what weighs about it (`LEADS`, `cyclical/darksheet.ts`), so the knots lead; in the dark ages the
+  solid dark matter's shape is part of the map, there alone (`BODY`, `seeing/weigh-web.ts`). Down on a world it shows what NATURAL does and the corner says why
+  (`onWorld`, `cyclical/dive.ts`). With time running the web costs less than NATURAL's (a cloud machine; the laptop not timed): `Temp/SEEING/web-cost.cjs`.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
@@ -383,6 +391,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down (since
   2b it climbs back); a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
   `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list.
+  HOME IS SWITCHED OFF since 2026-12-22 (Luke: "Home galaxy for now will be switched off. Will be implemented better later"):
+  `cyclical/home-switch.ts`. Every line here on HOME (its rings, panel, exceptions) is as it is with the switch on. Off, the galaxy
+  there is ordinary, OMEGA opens on the whole web and ESC goes back to it, and the corner says how to go into a galaxy. Lost in
+  a void, a dotted line at the edge points to the nearest lit galaxy, named, with its distance (`cyclical/light-way.ts`). Checks
+  `check-omega-home-off`, `check-omega-click-in`, `check-omega-light-way`; the way back: `docs/lanes/home-off/BACK.md`.
   Push 2a (2026-12-07; Luke 23:20Z: OMEGA IS STARFIELDPLUS-2, STARFIELDPLUS frozen at tag `starfieldplus-1`): at the deepest
   zoom, rolling once more over a dot goes into the HOME galaxy (since 2026-12-11 with no fade: THE ROAD, below), which IS
   STARFIELDPLUS (`cyclical/dive.ts` `omegaEngine` wraps the cosmos and one `starfieldplusEngine` state, imported): FIND,
@@ -461,6 +474,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
+  STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
+  ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
+  go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
+  clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
+  dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
+  Check `check-sandbox-faults` (`--plants`), drive `scripts/drive-sandbox-pause.cjs`.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
@@ -496,11 +516,17 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   faint smudge of 7 cells at the most with no arms, at every hour and in every state; none is left once a universe has drawn in, nor for who stays in an old galaxy when the next begins
   (its hour is past its cycle's end); a giant hole's plumes draw off with it. `SMALL` in `nightsky.ts`, `away` in `jets.ts`. Check: `check-omega-near-sky` (9 states, 6 plants); a real
   page through the turn: `Temp/NIGHT-SKY/turn-drive.cjs`.
+  THREE MORE FOR THE SKY (2026-12-22): light only adds, so nothing but a hole, a night side or dust in front of light is darker than the theme's page (`starfieldplus/on-page.ts`,
+  `check-omega-never-darker`, every theme); in a night sky an old galaxy's hole is no larger than when it was young (`holeOff`, `faraway.ts`); and that sky follows the map: its far
+  galaxies are the web's own neighbours, in their places and inks, as many as are alight at that hour, with specks painted in behind (`cyclical/nightmap.ts`, `check-omega-sky-map`).
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
   Not wired, on purpose: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar). Measured by CYCLICAL 2026-12-19 (`Temp/cyclical/g1on/probe-gas.cjs`):
   a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
+  OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
+  it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
+  opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
   (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
   SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is
@@ -508,6 +534,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   into it share one list of crashes, dealt by its own dot (`fated-hookup.ts`). Two galaxies that meet light blue suns from the gas they have left
   (`last-blue.ts`), worked out from the first picture of the web with no hover. Left to CAUSES: the hole seen coming from inside, suns with lives of their own.
   Checks: `check-omega-red-glow` (ten plants), `check-cyclical-fate`; drive: `drive-omega-red-glow`.
+  ONE LIFE (K1, 2026-12-22): a galaxy has one life at LOW, MEDIUM and HIGH, its patch's (`rails.ts` `patchRailsOf`), read by the web's dots, the words and the
+  inside alike, HOME's six patches as one; its age goes in whole steps from its first light (`dive.ts` `steppedAge`), so whoever is in it sees the same suns,
+  whenever they came. Its fated crashes now run its whole life, until a hole takes it (they stopped after its first burn time): the list is longer and its moments
+  are others than before 2026-12-22, and it is the same for everyone. Check: `check-omega-one-life` (eleven plants).
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
@@ -649,6 +679,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
   (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
   ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
+  V4b SECOND SUNS (branch `claude/second-suns`, 2026-12-22; ships on Luke's yes to the two films in `docs/lanes/second-suns/`): a
+  PASS (3 minutes) or a CAUGHT sun (8 to 20; leaves, stays or sinks) is put on its system as one of its `companions` at its
+  moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it
+  pulls nothing; never inside its dealt width. Its brightening, glow and dotted orbit are laid over the picture by `drawFated`
+  (the drawing itself has no way to dim a second sun). Press and hold one to stop it; its mark stays red and on it while it is
+  there, and the flight from it keeps both suns in view. A gas giant is lit by both suns, each over its whole half (`litShare`); a
+  rocky world and the sky from the ground wait for `claude/terrain-readable`. Check: check-omega-second-suns (46 plants); drive-omega-second-suns.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28
@@ -656,7 +693,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   L1 THE BEACONS (GRAND BODY, 7e570c62 live 2026-12-13, SCALE-STRETCH card 4): in OMEGA a world or moon under a cell is one
   cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
   its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
-  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (68 claims, 6 plants).
+  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (76 claims, 6 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
@@ -1690,3 +1727,5 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
   Edge fallback, check-auth-at-once reads the site's own address).
+- LIFE FOUR (`claude/life-four`, 2026-12-22, not merged): the village's people eat less to make a store last, wild bushes feel the weather, shared stores can end, and
+  strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/REPORT-four.md`, `YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.

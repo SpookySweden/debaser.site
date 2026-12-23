@@ -56,5 +56,5 @@ export function inSteps(delta: number, step: (ms: number) => void): void {
 
 // The browser's side of this (a scene's clock and tweens following the world's speed, `applyWorldSpeed`, and running
 // the game flat out without the browser's frame loop, `runFlatOut`) is the screen's, not the rules': it lives in
-// src/scenes/frameLoop.ts, so nothing here touches Phaser (the rules keep their own time: src/sim/Countdowns.ts for
+// src/scenes/frameLoop.ts, so nothing here touches Phaser (the rules keep their own time and
 // their waits, src/engine/Emitter.ts for their events).

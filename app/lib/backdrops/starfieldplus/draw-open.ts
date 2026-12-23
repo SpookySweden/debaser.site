@@ -5,12 +5,14 @@ import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
 import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { trueInk } from './true-colour';
-import { SEEING, looking, sunInk, worldInk } from '../seeing/looking';
+import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
+import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
 import { placeOnOrbit } from './universe';
-import { GONE } from './powers';
+import { isBanded } from './edits';
+import { gone } from './loose';
 import type { ListHoles } from './draw-holes';
 import { at, clumpOf, farCells, farPick, hider, hiderWhere, moonPick, pairPick, scratch } from './draw-lists';
 import { PLANET_DYES, SETS, SUN_HEAT, shareOf } from './draw-marks';
@@ -21,6 +23,7 @@ import { AGE_COOL } from './new-stars';
 import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn, warpOf } from './state';
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
+import { PAGE } from './on-page';
 
 /** The colours, the camera and the sizes of this picture. */
 export function openFrame(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv) {
@@ -57,13 +60,15 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // system's number `k`; without one it is SKY's.
   const skyFor = (k: number | undefined) => bodies === 'sky' && !(picked === 'mix' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]));
   const sunColour = (heat: number, tone: number, k?: number) => (layer !== null ? sunInk(layer, palette, heat * cool) : skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
-  const planetColour = (tone: number, k?: number) => (layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  // (`a`: how far from its sun, where it is known: HEAT goes by it, a moon's by its planet's.)
+  const planetColour = (tone: number, k?: number, a?: number) => (layer === 'heat' && a !== undefined && k !== undefined && k >= 0 && k < state.systems.length ? worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, a)) : layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   // TRUE COLOUR (`./true-colour.ts`): a planet whose land TERRAIN draws close up is its land's hue from afar too.
   const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
+    if (SEEING.layer === 'heat') return worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, planet.a));
     const own = planetColour(planet.tone, k);
-    if (!landed || planet.radius > 0.36 || SEEING.layer === 'gases' || SEEING.layer === 'heat') return own;
+    if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
   };
@@ -106,6 +111,10 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
+  PAGE.on = PAGE.rule && state.features.omega;
+  PAGE.ink = PAGE.on ? farGround : 0;
+  // Where the windows are: no storm's name is written over one.
+  const solids = env?.solids ?? [];
   farCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
   // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
@@ -120,7 +129,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   return {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, camera, black, picked, chosen, fromSet, cool, sunColour, planetColour,
     planetInk, white, size, readable, orbitsShown, glow, twinkle, focal, rush, far, staged, portrait, wave, reach, least, gas, farSys, still,
-    farGround, starless, heartShare, clumpInk, streak, trail,
+    farGround, solids, starless, heartShare, clumpInk, streak, trail,
   };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
@@ -170,7 +179,7 @@ export function openSystems(f: ListHoles) {
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
   hider.r = 0;
-  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && sb.how[state.visit.system] !== GONE) {
+  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && !gone(sb, state.visit.system)) {
     const vs = state.systems[state.visit.system];
     placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
     const k3 = state.visit.system * 3;

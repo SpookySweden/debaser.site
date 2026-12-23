@@ -6,6 +6,7 @@
  *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts app/lib/backdrops/cyclical/galaxies.ts --outDir Temp/omega-suns-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  * Alone (`node Temp/check-omega-suns.cjs <compiled folder> [--mutants]`): with --mutants, every fault below planted in a copy must be caught.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const path = require('node:path');
 const fs = require('node:fs');
 

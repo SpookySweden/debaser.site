@@ -8,7 +8,7 @@
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. rolled in or clicked, it goes to that very place; other galaxies by then (DETAIL, a new cycle) and SANDBOX leave you where you were;
  *  7. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink, older, blank
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -17,6 +17,9 @@ const path = require('node:path');
 const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
+  // Come back to a galaxy of another age; and the way back into it without the picture that was left.
+  older: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.age = (state.galaxy.age ?? 1) * 0.8;\n  if (same'],
+  blank: [/\(survey\.mode === 'out' \|\| state\.rung === 'galaxy'\)\) drawShot/, "survey.mode === 'out') drawShot"],
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
   sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
   jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
@@ -25,8 +28,10 @@ const PLANTS = {
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
   round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
-  seen: [/  seeThrough\(values\);\n  try/, '  try'],
+  seen: [/  seen\(state, values, pixels, env, \(\) => \{/, '  ((_a: unknown, _b: unknown, _c: unknown, _d: unknown, run: () => void) => run())(state, values, pixels, env, () => {'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
+  // (Its last picture grown back out of the chart, its universe gone.)
+  gone: [/survey\.mode !== 'out' && goneNow\(state, values\) !== null/, 'false'],
 };
 /** `--only galaxy`: one part of it (each stands by itself). */
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
@@ -222,14 +227,19 @@ part('crunch', () => {
 });
 
 /* ---------------------------------------------------------------- 3. back is the same place */
-part('galaxy', () => {
+// (Two galaxies. The first there is, as ever: with a heart, whose gas streams on in every picture, so that two pictures a moment apart that never left it differ
+// by up to 23 in 100 cells: measured over 28 of them, Temp/red-glow/survey-back.cjs. And one with none, which holds still: there the picture is held, to 2 in 100.)
+for (const calm of [false, true]) part('galaxy', () => {
   // From inside a galaxy, close to one of its suns.
   const run = sky(0.5);
   const { state, env } = run;
   // (Any galaxy: the first there is that isn't HOME.)
   const { cosmos } = state;
   const home = S.homeDotOf(cosmos.cycle);
-  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1), values, env);
+  const P = e.lib('cyclical/places.ts');
+  const { kind } = P.placesOf(cosmos.cycle);
+  const still = (i) => kind[P.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i])] === 0 && ['burning', 'fading'].includes(O.dotPlace(cosmos, i, values).stage);
+  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1 && (!calm || still(i))), values, env);
   for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) run.step();
   for (let k = 0; k < 14; k += 1) {
     run.act('zoom-in');
@@ -246,6 +256,7 @@ part('galaxy', () => {
   const root = state.cosmos.root;
   const before = run.draw();
   const { system, planet, zoom, shown } = galaxy.visit;
+  const life = { stage: state.phase.place.stage, age: galaxy.age, dead: Array.from(galaxy.sb.how).join('') };
   run.survey();
   ok(V.surveying(state) && state.galaxy === galaxy, 'surveying, the galaxy kept');
   ok(V.surveyEngine.meters(state, values, env).some((m) => m.id === 'survey' && m.value === 1), 'the page is told');
@@ -263,7 +274,9 @@ part('galaxy', () => {
   const v = galaxy.visit;
   ok(v.system === system && v.planet === planet && v.zoom === zoom, 'at the same sun, at the same zoom');
   ok(Math.abs(v.shown / shown - 1) < 0.01, `the picture as near as it was (${shown} to ${v.shown})`);
-  ok(last !== null && same(last, before) / before.length < 0.2, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
+  // (It stood still while you looked at the chart; it may be a step of its age on by the first picture back in it.)
+  ok(state.phase.place.stage === life.stage && Math.abs((galaxy.age ?? 0) - (life.age ?? 0)) <= O.AGE_STEP && (galaxy.age !== life.age || Array.from(galaxy.sb.how).join('') === life.dead), `the galaxy as old as it was left, with the same suns out (${life.stage} ${life.age?.toFixed(3)}, ${state.phase.place.stage} ${galaxy.age?.toFixed(3)})`);
+  if (calm) ok(last !== null && before.filter((p) => p !== 0).length > 1000 && same(last, before) / before.length < 0.02, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
 });
 part('web', () => {
   // From the web, zoomed in, nothing picked: the camera, to the last digit.
@@ -436,18 +449,18 @@ part('turn', () => {
   const { cosmos } = state;
   O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== S.homeDotOf(cosmos.cycle) && cosmos.rails.matterIn[i] !== 1), values, env);
   run.step(80);
-  const { galaxy, seed, phase } = state;
-  const place = JSON.stringify(phase.place);
   const { root } = cosmos;
   run.act('survey');
   run.step(100);
   clock.now = e.moment(N + 1, 0.1);
   run.step(3);
+  // (OUT BEFORE THE END, 2026-12-22: until then its last picture grew back over the screen.)
+  ok(state.rung === 'cosmos', 'the galaxy you were in is left with its universe, before the way back is drawn');
   ok(cosmos.n === N + 1 && V.surveying(state), 'the universe turned over while surveying');
   run.act('survey');
   run.step(200);
-  ok(cosmos.root === root && state.galaxy === galaxy && state.seed === seed && state.rung === 'galaxy', 'back in the same galaxy');
-  ok(state.dot === -1 && JSON.stringify(state.phase.place) === place, 'as it was, not taken for one of the new universe');
+  ok(cosmos.root === root && state.galaxy === null && state.rung === 'cosmos', 'and back is the web: that galaxy is not there to go back into');
+  ok(cosmos.root.cam.x === W / 2 && cosmos.root.cam.z < 1 && Math.abs(cosmos.root.cam.z * spreadAt(cosmos.rails.f) - 1) < 0.05 && !cosmos.root.roamed, 'the whole of the new one');
 });
 part('sandbox', () => {
   const { sandboxAction, CALM } = e.lib('cyclical/sandbox.ts');
@@ -485,10 +498,20 @@ part('calm', () => {
   ok(same(before, chart) > 0, 'the still picture is the chart');
   run.act('survey');
   ok(!V.surveying(run.state) && same(run.draw(), before) === 0, 'and back is the picture it was');
+  // Rolled in from the chart: there in the page's one still picture (`stillSteps`), never one of the way.
+  run.act('survey');
+  run.draw();
+  const { z: chartZ } = run.state.cosmos.root.cam;
+  Object.assign(run.env, { pointer: { x: 120, y: 60, down: false } });
+  run.act('wheel-in');
+  for (let n = 0; n < V.surveyEngine.stillSteps; n += 1) V.surveyEngine.step(run.state, values, run.env);
+  const { z: thereZ } = run.state.cosmos.root.cam;
+  ok(thereZ > chartZ * 1.2, `rolled in from the chart: a roll nearer at once, not part way (${chartZ.toFixed(3)} to ${thereZ.toFixed(3)})`);
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
-ok(/cyclical: surveyEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{surveyEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+// (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
+ok(/cyclical: blockEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /\.\.\.surveyEngine,/.test(read('app/lib/backdrops/cyclical/block.ts')), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{blockEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 

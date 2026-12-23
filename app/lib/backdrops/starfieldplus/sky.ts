@@ -15,6 +15,7 @@
  */
 import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
+import { onPage } from './on-page';
 
 /** The gate: off, nothing here happens (the pinned pictures predate it). */
 export const SKY = { on: true };
@@ -139,7 +140,7 @@ function light(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
   const r = Math.max(was & 255, add & 255);
   const g = Math.max((was >>> 8) & 255, (add >>> 8) & 255);
   const b = Math.max((was >>> 16) & 255, (add >>> 16) & 255);
-  pixels[i] = pixel(r, g, b);
+  pixels[i] = onPage(pixel(r, g, b));
 }
 
 /** A line of light from one cell to another, its light going from `p0` to `p1` along it. */
@@ -153,9 +154,9 @@ function streak(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
 
 /**
  * `skyLights` heard and not drawn (TERRAIN's camera, down in the air, where the terrain view is the sky): `heard` filled
- * exactly as it would be, `pixels` untouched.
+ * exactly as it would be, `pixels` untouched. `down` false: heard from the air sky (a giant's), with no floor under it.
  */
-export function skyHear(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number, heard: Heard): void {
+export function skyHear(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number, heard: Heard, down = true): void {
   quiet = true;
   try {
     skyLights(pixels, w, h, cx, cy, r, d, air, day, clock, seed, manmade, ground, white, heard);
@@ -164,7 +165,7 @@ export function skyHear(pixels: Uint32Array, w: number, h: number, cx: number, c
   }
   // Down here the thinnest air still has a voice (coordinator-1206, 2026-12-07): the air's thickness is heard from a floor
   // up, so thin air sounds thinner but never near silent; full air is heard as the air sky hears it.
-  if (heard.near > 0) heard.near = veil * (HEARD_FLOOR + (1 - HEARD_FLOOR) * clamp01(air / 0.017));
+  if (down && heard.near > 0) heard.near = veil * (HEARD_FLOOR + (1 - HEARD_FLOOR) * clamp01(air / 0.017));
 }
 
 /**

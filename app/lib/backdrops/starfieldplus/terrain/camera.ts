@@ -476,6 +476,19 @@ export function cameraStep(c: TerrainCamera, dt: number, fovHalf: number, steer?
   tangent(c.t, c.g);
 }
 
+/** Motion off: no steps ease the springs between one still picture and the next, so the camera is where they were taking it (ground held stays under the pointer). */
+export function cameraSettle(c: TerrainCamera, fovHalf: number): void {
+  c.fovHalf = fovHalf;
+  [c.lh, c.user, c.lhVel, c.userVel, c.idle] = [c.lhAim, c.userAim, 0, 0, 0];
+  c.gVel.fill(0);
+  c.tVel.fill(0);
+  // (Let go, it stops there: the speed of one step's drag is no hand's, and would throw it half round the world.)
+  c.heldSpin.fill(0);
+  if (c.held !== null) pin(c, c.heldU, c.heldV);
+  c.g.set(c.gAim);
+  c.t.set(c.tAim);
+}
+
 /** The idle drift: the aim slides ahead slowly (a screen height in about 40 seconds) and leans toward the more interesting side. */
 function drift(c: TerrainCamera, dt: number, steer?: (x: number, y: number, z: number) => number): void {
   const away = 1 + Math.exp(c.lhAim);

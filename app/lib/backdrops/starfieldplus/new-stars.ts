@@ -1,4 +1,5 @@
 /* OMEGA, A NEW SKY: makes a state (`newStars`), ages its suns, and loads and keeps which systems have been found. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { ownSystems } from './loose';
 import { type AtlasStore, atlasStore } from './atlas';
 import { makeWeather } from './climate';
 import { newCare } from './grand';
@@ -7,6 +8,7 @@ import { newMoments } from './moments';
 import { newEye } from './zoomfx';
 import { FARSKY, makeSky } from './starsky';
 import { newGovernor } from './skydial';
+import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
@@ -95,7 +97,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     ease: 1,
     heldT: 0,
     heldClock: 0,
+    heldAir: 0,
     weather: makeWeather(),
+    storms: makeStorms(),
     wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),
@@ -122,6 +126,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
   placeCamera(state);
   loadAtlas(state);
   if (world.age !== undefined) ageStars(state, world.age);
+  // (Its systems may have been another galaxy's, with one off its rails.)
+  ownSystems(state);
   return state;
 }
 
@@ -195,7 +201,7 @@ export function ageStars(state: StarState, age: number | undefined): void {
   const was = state.holes;
   state.holes = (a ?? 0) === 0 ? state.holesBorn : state.holesBorn.map((hole, k) => {
     const r = hole.r * (1 + AGE_HOLES * holeAge(a as number, k, hole.giant === true));
-    return was[k]?.r === r ? was[k] : { ...hole, r };
+    return was[k]?.r === r ? was[k] : { ...hole, r, born: hole.r };
   });
 }
 

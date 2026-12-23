@@ -24,6 +24,9 @@ export type WorldEventType =
   | 'expecting' | 'couple' | 'split'
   | 'act' | 'gave-food' | 'refused-food' | 'gift' | 'trade' | 'refused-trade' | 'swap' | 'refused-swap' | 'theft' | 'band'
   | 'insult' | 'deep-talk' | 'gossip' | 'ate' | 'ate-person' | 'claim' | 'heard-of-you' | 'turned-down' | 'woke'
+  | 'sent-on' // a stranger came by, and whoever they asked didn't let them stay (Farming.ts admits)
+  | 'parted' // somebody left a shared store, or was put out of it (Farming.ts)
+  | 'rationed' | 'took-more' | 'winter' // on the land (Farming.ts): a store put on short rations, somebody who ate more than was said, what a winter taught
   | 'intent' // a user's wish, accepted or refused (step 20: World.applyIntent)
   | 'heard' // what a user said, and who heard it (step 41: World.applyIntent; details.channel, text, radius, heard)
   | 'memory' // a memory that traces back to a user (step 25: details.kind, about, worth, reason)
@@ -46,6 +49,15 @@ export type WorldEventType =
   | 'counted-in' // ...asked for food for them too (details.dead)
   | 'let-go' // ...and isn't bound any more (details.days, visits)
   | 'hates' // it came to hate somebody (details.said: the grievance it gives, weighed: the one that weighed most; memory kinds)
+  | 'sowed' // a strip was sown (Farming.ts; details.seed, soil, hope, dread)
+  | 'harvest' // the last of a store's crop is in (details.strips, sown, got, seed, mouths, days, worst, lost)
+  | 'gleaned' // somebody began a store from the seed of wild grass
+  | 'laid-by' // ...or from fruit it dried
+  | 'ate-seed' // ...ate the seed kept back for next year
+  | 'store-empty' // ...took the last of it
+  | 'shared-store' // ...let somebody live by their store too (target; the reason weighed most)
+  | 'turned-away' // ...or wouldn't
+  | 'inherited' // a store passed on, or was found with nobody to keep it (details.from, left)
   | 'growth-moment' // a child's growth moment (step 29: details.tag, value, values, had, by)
   | 'leaf-absorbed' // a newcomer's leaf took a hurt whole (step 51: Newcomers.ts; details.how, left)
   | 'leaf-spent' // ...and has no hurts left

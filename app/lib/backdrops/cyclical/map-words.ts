@@ -2,7 +2,7 @@
  * Words on OMEGA's map, in cells (the map is drawn as cells inside the backdrop's thread, so a page label cannot sit on a
  * galaxy as it moves): a plain 3 by 5 capital face, type only, no drawing (art.md: letters, as the readout's are). First for
  * HOME's word beside its rings (the coordinator, 2026-12-12, from Luke's "why is it kinda showing me here like ive got two
- * home galaxies"); later `HOME · <NAME>` (LIFE-LAYER.md card 1b). Pure: no clock, no Math.random.
+ * home galaxies"), then the way to the light (`light-way.ts`); later `HOME · <NAME>` (LIFE-LAYER.md card 1b). Pure: no clock, no Math.random.
  */
 
 /** Each letter as five rows of three cells, `1` lit. Letters not here are left out (a gap the width of one). */
@@ -45,6 +45,7 @@ export const FACE: Readonly<Record<string, readonly string[]>> = {
   '9': ['111', '101', '111', '001', '110'],
   '·': ['000', '000', '010', '000', '000'],
   '-': ['000', '000', '111', '000', '000'],
+  '.': ['000', '000', '000', '000', '010'],
 };
 /** A letter's width and height in cells, and the gap between letters. */
 export const LETTER = { w: 3, h: 5, gap: 1 };

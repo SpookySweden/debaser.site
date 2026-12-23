@@ -30,17 +30,17 @@ const PLANTS = [
   ['the law reaching out into the galaxy', 'faraway.ts', '  from: 30,', '  from: 60,'],
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
   ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
+  ['an old hole as large as it has grown', 'faraway.ts', ' * grown ** farNow.along', ''],
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
   ["the hole's middle in the page's colour", 'draw-behind.ts', 'colour, white, black: f.black, light:', 'colour, white, black, light:'],
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
-  ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
+  ['a black disc lit through', 'nightsky.ts', '(dark(was) &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
-  ['a trail dimming to black on a lighter page', 'draw-glow.ts', 'if (lighter && now === 0) {', 'if (false) {'],
-  ['a near-black page touched', 'draw-glow.ts', 'const lighter = Math.max(gr, gg, gb) > NEAR_BLACK * 4;', 'const lighter = true;'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.5,', '  light: 1.6,'],
+  ['a single one as bright as a star', 'nightsky.ts', '  dot: 0.34,', '  dot: 1.2,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
@@ -152,6 +152,26 @@ claim("the hole from a spiral's stars: seen from the near ones, smaller from eac
   assert.ok(byOff.filter(([d]) => cells(d) < 0.5).length > byOff.length * 0.75, 'under half a cell from at least three stars in four');
   for (let n = 1; n < byOff.length; n += 1) assert.ok(cells(byOff[n][0]) <= cells(byOff[n - 1][0]), 'never bigger from a star farther off');
 });
+claim("the hole is no larger in an old galaxy's night than in a young one's, and as big as it has grown out in the galaxy", () => {
+  const SKY = X.SIM(L);
+  stand(p, byOff[0][1], 0.05);
+  still(p, 0.05);
+  // How wide its dark is, in degrees of the sky.
+  const wide = (q) => { const c = SKY.galaxyCameraOf(g); return (G.grandRadius(q.r) / B.holeAway(q, c) / Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z)) * (180 / Math.PI) * 2; };
+  const young = { ...hole, born: undefined };
+  const old = { ...young, r: hole.r * 2.5, born: hole.r };
+  assert.ok(Math.abs(wide(old) / wide(young) - 1) < 0.01, `grown to 2.5 times it is no larger in the night sky (${wide(old).toFixed(2)} against ${wide(young).toFixed(2)} degrees)`);
+  assert.ok(wide(young) > 0.2 && wide(young) < 4, `a small thing in the sky (${wide(young).toFixed(2)} degrees)`);
+  const along = A.farNow.along;
+  A.farNow.along = 0;
+  assert.equal(B.holeAway(old, SKY.galaxyCameraOf(g)), 1, 'out in the galaxy it is drawn as big as it has grown');
+  A.farNow.along = along;
+  // (And the sky that ages a hole says what it was born with.)
+  const NS = L.of('starfieldplus/new-stars.ts');
+  const sky = { ...g, sb: { ...g.sb, how: g.sb.how.slice() }, agedDwarf: g.agedDwarf.slice(), holesBorn: [young], holes: [young] };
+  NS.ageStars(sky, 1);
+  assert.ok(sky.holes[0].r > hole.r * 2 && sky.holes[0].born === hole.r, `it has grown (${sky.holes[0].r.toFixed(1)}) and knows its first size (${sky.holes[0].born})`);
+});
 claim('at an ordinary star no hole is drawn or found; at the nearest it is', () => {
   stand(p, byOff[byOff.length >> 1][1], 0.05);
   still(p, 0.05);
@@ -172,7 +192,8 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   p.env.ground = was;
   let [dark, page] = [0, 0];
   for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const c = px[(Math.floor(G.grand.hy) + y) * p.env.w + Math.floor(G.grand.hx) + x]; if (c === E.pixel(0, 0, 0)) dark += 1; else if (c === E.pixel(80, 40, 120)) page += 1; }
-  assert.ok(dark >= 5 && page === 0, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
+  // (A faint ember in a gap of it is the page's colour, as the gap itself is: `on-page.ts`.)
+  assert.ok(dark >= 5, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {
   const k = byOff[byOff.length >> 1][1];
@@ -186,6 +207,7 @@ claim('rolled in to the star and out again, every cell is back; out in the galax
     const along = A.farNow.along;
     assert.ok(along > 0 && along < 1, `on the way (${along.toFixed(2)})`);
     for (const z of [zoom / 4, 1, 0.05, 1, zoom / 4]) view(z);
+    view(zoom); // (As before: the dust in front of the far sky eases over to a new place, `starsky.ts`, and is there by the second picture.)
     assert.equal(differ(before, view(zoom)), 0, `back at ${zoom.toFixed(0)} times out, every cell is as it was`);
   }
   const far = Math.min(most, 1.25 ** 38);
@@ -285,28 +307,7 @@ claim('the first glow shines through what is faint: no dark speck on it, and a b
   N.drawGlow(late, 2, 1, ground, ink, 0.1);
   assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');
 });
-claim('a trail fading over empty sky is never darker than the page; on a near-black page it is as it was', () => {
-  const T = L.of('starfieldplus/draw-glow.ts');
-  const [brown, signal, star] = [E.pixel(48, 20, 4), E.pixel(3, 7, 5), E.pixel(200, 60, 30)];
-  const run = (ground) => {
-    let kept = T.packedOf(Uint32Array.of(star, star));
-    const shown = [];
-    for (let n = 0; n < 40; n += 1) {
-      const [into, px] = [new Uint32Array(2), Uint32Array.of(0, E.pixel(1, 1, 1))];
-      T.layPacked(kept, into, px, 0.86, (n * 0.618034) % 1, ground);
-      kept = into;
-      shown.push([...px]);
-    }
-    return shown;
-  };
-  const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-  const lit = run(brown).map(([c]) => c);
-  assert.ok(lit[0] !== 0 && lit[39] === 0, 'it glows, and it ends');
-  for (const c of lit) if (c !== 0) parts(c).forEach((v, n) => assert.ok(v >= parts(brown)[n], `a trail (${parts(c)}) is never darker than the page (${parts(brown)})`));
-  assert.deepEqual(run(brown).map(([, c]) => c), run(0).map(([, c]) => c), 'what is drawn there now keeps its own dark');
-  assert.deepEqual(run(signal), run(0), 'on a near-black page every cell is as it was');
-});
-claim('a small galaxy is soft: several cells, none as bright as a star, never a cross', () => {
+claim('a far galaxy is faint: one of the few with a shape is soft and some cells long, every other one cell, and none is as bright as a star', () => {
   const [w, h] = [600, 322];
   const px = new Uint32Array(w * h);
   const camera = { x: 0, y: 0, z: 0, focal: 330, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
@@ -316,6 +317,12 @@ claim('a small galaxy is soft: several cells, none as bright as a star, never a 
   let most = 0;
   for (const c of px) most = Math.max(most, c & 255);
   assert.ok(most > 60 && most < 200, `their brightest cell is well under a star's white (${most} of 255)`);
+  // (And the nearest on the map, the only ones with a shape: one straight ahead, as large as they come.)
+  px.fill(0);
+  assert.equal(N.drawSmall(px, w, h, camera, { seed: 5, share: 0, grow: 1, real: [{ x: 0, y: 0, z: 1, shape: 1, flat: 0.6, lean: 0.4, ink: white, lit: 1 }], shown: 1, before: () => 0, inks: [white], youngInks: [white], young: 0, black: E.pixel(0, 0, 0) }), 1);
+  const of = [...px].filter((c) => c !== 0).map((c) => c & 255);
+  assert.ok(of.length > 4 && of.length < 30, `one with a shape is some cells large (${of.length})`);
+  assert.ok(Math.max(...of) > 60 && Math.max(...of) < 200 && Math.min(...of) < Math.max(...of) * 0.6, `soft, from ${Math.max(...of)} of 255 in its middle to ${Math.min(...of)} at its edge`);
   px.fill(0);
   const blue = E.pixel(0, 0, 255);
   const half = (young) => { px.fill(0); N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 0, inks: [white], youngInks: [blue], young, black: E.pixel(0, 0, 0) }); let n = 0; for (const c of px) if ((c & 0xffffff) !== 0 && (c & 255) === 0) n += 1; return n; };

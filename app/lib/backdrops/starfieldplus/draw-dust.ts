@@ -3,11 +3,13 @@ import { type Palette, type Reading, dye, mix, pixel } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import { NEAR_PLANE, type Vec, project } from './universe';
-import { DWARF, GONE } from './powers';
+import { gone } from './loose';
+import { DWARF } from './powers';
 import { came, cameFrom, where } from './draw-lists';
 import { dot } from './draw-marks';
 import { DUST_BOX, MOST_DUST, type StarState, num, wrap } from './state';
 import { middleOf, rulerAt } from './whereabouts';
+import { overPage } from './on-page';
 
 /** DUST LIGHT 100: a sun lights the dust out to this many times its reach (half that at the default 50). */
 const DUST_LIGHT_REACH = 3;
@@ -65,7 +67,7 @@ export function drawDust(state: StarState, values: Values, pixels: Uint32Array, 
   if (light > 0) {
     for (let k = 0; k < systems; k += 1) {
       const how = state.sb.how[k];
-      if (how === GONE || how === DWARF) continue;
+      if (how === DWARF || gone(state.sb, k)) continue;
       const r = state.systems[k].reach * DUST_LIGHT_REACH * light;
       middleOf(state, k, state.rushing, litAt);
       // (G1: in a system's ruler another sun is that many times as far from the followed one, where the camera's numbers are.)
@@ -125,13 +127,13 @@ export function drawDust(state: StarState, values: Values, pixels: Uint32Array, 
         bright = Math.min(1, bright * (1 + most * strength));
       } else tint = white;
     }
-    const colour = mix(black, tint, 0.15 + bright * 0.75);
+    const colour = overPage(black, tint, 0.15 + bright * 0.75);
     if (trail > 0.2 && !cameBack && !Number.isNaN(lastX) && (!state.features.omega || cameFrom(camera, state.lastCamera, camera.x + rx, camera.y + ry, camera.z + rz, w, h, 0, 0))) {
       // (OMEGA: back along the way the camera came, as it faces now, as a sun's streak: the view turning streaks no speck.)
       if (state.features.omega) streakEnd(where.sx, where.sy, came.sx, came.sy, trail, w, h);
       else streakEnd(where.sx, where.sy, lastX, lastY, trail, w, h);
       const [ex, ey] = [streakTo.x, streakTo.y];
-      if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, colour, 0.55));
+      if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, overPage(black, colour, 0.55));
     }
     dot(pixels, w, h, where.sx, where.sy, where.depth < half * 0.25 ? 2 : 1, colour);
   }

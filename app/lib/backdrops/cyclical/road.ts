@@ -1,5 +1,5 @@
 import type { Values } from '../knobs';
-import { GONE } from '../starfieldplus/powers';
+import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
@@ -14,9 +14,11 @@ import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected,
  *   while the pointer rests (`ROAD.hold`, `ROAD.moved`).
  * - Picking never moves the camera: what is picked takes the cell it is seen at (`Visit.off`, `Visit.twist`) and the distance it is at. No
  *   flight, so nothing plays by itself, and a roll made while one does stops it where it is.
+ * - Going to a star with the galaxy's heart nearer than it, a roll goes as far as one at the heart does (`stepOf`): else the
+ *   heart, 800 off, was passed in one picture on the way to a star 2,600 off (SMOOTH ROLLS, 2026-12-22).
  * - One step, in and out (`ROAD.step`); the galaxy's way back to how the web draws it comes back by depth alone (`roadPitch`).
  */
-export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2 };
+export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2, heart: 0.08 };
 
 const seen: Projected = { sx: 0, sy: 0, depth: 0 };
 
@@ -66,6 +68,8 @@ function rayOf(camera: Camera, w: number, h: number, sx: number, sy: number): Ve
 
 /** The turn the road gave each galaxy's camera last (a line and an angle), let go gently when the road ends (a flight begins). */
 const TURNS = new WeakMap<StarState, { x: number; y: number; z: number; angle: number }>();
+/** Motion off: let go at once, for no picture comes between. */
+export const letTurnGo = (galaxy: StarState): void => void TURNS.delete(galaxy);
 const bare = newCamera();
 /**
  * G1: the camera in the galaxy's own numbers (`galaxyCameraOf`), for every measure against a galaxy place (a sun, a spot, the
@@ -149,7 +153,7 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
   let bestGap = reach;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (galaxy.sb.how[k] === GONE) continue;
+    if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     project(camera, at.x, at.y, at.z, w, h, seen);
     if (seen.depth * nearBy(galaxy, k) < 1) continue;
@@ -165,7 +169,7 @@ function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
   let bestD = Infinity;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (galaxy.sb.how[k] === GONE) continue;
+    if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
     if (d < bestD) [best, bestD] = [k, d];
@@ -198,6 +202,34 @@ const awayFrom = (galaxy: StarState, to: Vec): number => {
 const followed = (galaxy: StarState, visit: Visit): Vec => visit.spot ?? (visit.heart !== undefined ? { x: visit.heart.x, y: visit.heart.y, z: visit.heart.z } : sunAt(galaxy, visit.system));
 
 /**
+ * How many times nearer (`way` 1) or farther (-1) one roll goes: `ROAD.step`, but where the galaxy's middle is nearer than what
+ * is followed, as many units as a roll at the middle goes (no less than one `ROAD.heart` of the galaxy's radius off it). A roll out
+ * undoes the roll in that would have come here. Measured
+ * where the rolls so far are going, not where the picture has got to: the same however fast you roll.
+ */
+function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
+  const { portrait } = galaxy;
+  if (portrait === null || visit.heart !== undefined || !(visit.shown > 0)) return ROAD.step;
+  const to = followed(galaxy, visit);
+  const at = galaxyCam(galaxy);
+  const k = visit.zoom / visit.shown;
+  const [x, y, z] = [(at.x - to.x) * k, (at.y - to.y) * k, (at.z - to.z) * k];
+  const away = Math.hypot(x, y, z);
+  if (!(away > 0)) return ROAD.step;
+  /** How far one roll in goes from `e` off what is followed, on the line the camera is on. */
+  const unitsAt = (e: number): number => {
+    const share = e / away;
+    const middle = Math.max(portrait.radius * ROAD.heart, Math.hypot(to.x + x * share, to.y + y * share, to.z + z * share));
+    return (1 - 1 / ROAD.step) * Math.min(e, middle);
+  };
+  if (way > 0) return away / (away - unitsAt(away));
+  // Out: to where a roll in would come back here from, so the two are each other's mirror (each round is five times nearer).
+  let from = away;
+  for (let n = 0; n < 12; n += 1) from = away + unitsAt(from);
+  return from / away;
+}
+
+/**
  * Follows sun `k`, or the spot given (with `k` the sun nearest it), from just where the camera is: it stays at the cell it is
  * drawn at and as far off as it is. False when it is behind the camera, or out of the picture by more than its own width.
  */
@@ -211,7 +243,9 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   const { sx, sy } = seen;
   const [lx, ly, lz] = [to.x - at.x, to.y - at.y, to.z - at.z];
   const away = Math.hypot(lx, ly, lz);
-  const asked = visit.zoom / visit.shown;
+  // (What is still to be rolled is so many units, whatever is followed: a star farther off than the last is not rushed at.)
+  const left = visit.zoom / visit.shown;
+  const asked = left < 1 ? 1 - (1 - left) * Math.min(1, awayFrom(galaxy, followed(galaxy, visit)) / away) : left;
   // What the picks before have moved the cell by as it is seen now; and this one's.
   const off = { x: sx - galaxy.aim.x, y: sy - galaxy.aim.y };
   let trail: NonNullable<Visit['trail']> = [];
@@ -298,7 +332,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
     visit.pick = { x: at.x, y: at.y, at: now };
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
-  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? ROAD.step));
+  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
   return true;
 }
 
@@ -308,7 +342,7 @@ export function roadOut(galaxy: StarState, values: Values, flying = false): bool
   if (visit === null || visit.planet >= 0 || galaxy.rushing || Number.isNaN(galaxy.aim.x)) return false;
   if (!flying) stopFlight(galaxy, visit, values);
   // (At the giant hole, the heart's own notch: `heartStep`.)
-  visit.zoom = Math.min(visit.zoom * (heartStep(galaxy, visit) ?? ROAD.step), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
+  visit.zoom = Math.min(visit.zoom * (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, -1)), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
   return true;
 }
 

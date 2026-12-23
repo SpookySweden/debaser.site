@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
-import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
+import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
+import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
+import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
@@ -12,7 +14,7 @@ import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { makeRoller } from '../../lib/backdrops/wheel';
-import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -28,7 +30,7 @@ import { backdropState, subscribeToBackdrop, type BackdropState } from '../../li
  *
  * Drawn in the browser only, fixed under everything like the aquarium (`.aquarium` in globals.css lays the black down before
  * the first paint), and only while its background is the chosen one. Under `prefers-reduced-motion` it shows one settled frame
- * and runs no loop. In a hidden tab, and while the site window fills the screen, the loop rests.
+ * and runs no loop (OMEGA can still be travelled: the wheel, a click and the keys each bring one settled frame of where they lead). In a hidden tab, and while the site window fills the screen, the loop rests.
  *
  * It draws from `drawnValues`: the reader's settings with the site theme laid over them while the background's `[ THEME ]` is on
  * (`../../lib/backdrops/theme.ts`), which also repaints the dyes in the theme's colours and tints the empty ground toward its desk.
@@ -85,7 +87,8 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
   if (stage) return boxes;
   const root = document.documentElement.style;
   const top = parseFloat(root.getPropertyValue('--top-bar')) || 0;
-  const bottom = parseFloat(root.getPropertyValue('--bottom-bar')) || 0;
+  // (`--block-bar`: the block's strip, while its switch is on: `OmegaBlock.tsx`.)
+  const bottom = Math.max(parseFloat(root.getPropertyValue('--bottom-bar')) || 0, parseFloat(root.getPropertyValue('--block-bar')) || 0);
   if (top > 0) add(0, 0, window.innerWidth, top);
   if (bottom > 0) add(0, window.innerHeight - bottom, window.innerWidth, window.innerHeight);
   return boxes;
@@ -181,7 +184,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     retheme();
     // The cell's size is read from the stored settings, never the live ones: a GRID knob set to sway would otherwise start the
     // world again every time its value crossed a whole pixel.
-    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))));
+    // OMEGA's AUTO, its last step near something (`../../lib/backdrops/cyclical/auto-near.ts`): dots one size bigger while its readings ask for
+    // it. Nothing is written to the settings.
+    let said: readonly Reading[] = [];
+    const readings = (list: readonly Reading[]) => (said = list);
+    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null));
     let cell = cellNow();
     let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
     let state: State | null = null;
@@ -189,6 +196,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let pixels = new Uint32Array(0);
     /** Held down on the bare background: what pouring and stirring ask for. */
     let held = false;
+    // OMEGA with motion off is travelled by still pictures, one after another, with no flight between (SMOOTH ROLLS, 2026-12-22).
+    const stills = still && engine.id === 'cyclical';
     // STARFIELD's PRESS A STAR measures in screen pixels: it is given the grid as it is built, not a swaying GRID's value of
     // the moment. And told when it is on a stage, where two quick presses already mean "leave fullscreen".
     const sized = () => (engine.id === 'starfield' && (stage || values.cell !== cell) ? { ...values, cell, stage } : values);
@@ -234,7 +243,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.scene !== undefined) tellBackdropScene(reply.scene);
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         if (reply.meters !== null && metersOwed !== null) {
-          setBackdropMeters([...reply.meters, { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
+          setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
         }
       };
@@ -264,7 +273,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       element.width = w;
       element.height = h;
-      if (state === null || still || engine.keeps !== true) state = engine.init(env, values);
+      if (state === null || (still && !stills) || engine.keeps !== true) state = engine.init(env, values);
       image = (context as CanvasRenderingContext2D).createImageData(w, h);
       pixels = new Uint32Array(image.data.buffer);
     };
@@ -276,6 +285,34 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // The empty background in the theme's ground rather than the black behind.
       if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
       context.putImageData(image, 0, 0);
+    };
+    /** Told to the page after a picture drawn here: the EDIT card and the scene, when there is something new. */
+    const report = () => {
+      if (state === null) return;
+      const card = engine.card?.(state, sized(), env);
+      if (card !== undefined) setBackdropCard(card);
+      const scene = engine.scene?.(state);
+      if (scene !== undefined) tellBackdropScene(scene);
+    };
+    /** The world let settle out of sight, and one picture of it; OMEGA's own words are of that picture's moment. */
+    const settle = () => {
+      if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
+      for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
+      paint();
+      // The page is told its readings, and its moment for the words. (Not by a stage's copy: the page has its own.)
+      if (!stills || state === null || stage) return;
+      report();
+      setBackdropMeters(engine.meters?.(state, values, env) ?? []);
+      setPictureAt(Date.now());
+    };
+    /** One still picture for all that is asked before the next one is drawn (a flick of the wheel is many rolls). */
+    let asked = 0;
+    const repeats = new Map<string, string>();
+    const settleSoon = () => {
+      if (asked === 0) asked = requestAnimationFrame(() => {
+        asked = 0;
+        settle();
+      });
     };
     build();
 
@@ -316,9 +353,13 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       if (state === null) return;
-      const was = still && action === 'survey' && context !== null ? pictureOf(element) : null;
+      const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
-      if (still) paint();
+      // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
+      const again = /^(home-pick|sandbox) /.test(action) && repeats.get(action.split(' ')[0]) === action;
+      if (stills) repeats.set(action.split(' ')[0], action);
+      if (still && !stills) paint();
+      else if (stills && !again) settleSoon();
       if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);
@@ -336,9 +377,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const roller = makeRoller();
     const wheelOver = (event: WheelEvent) => {
       // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
-      const overMark = onMark(event.target);
+      // (A storm's name, StormTags, the same: through the one roller, or a trackpad's every few pixels would be a notch.)
+      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags]') !== null);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
+      if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
       for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
       unlabel();
     };
@@ -373,13 +416,35 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
 
     if (still) {
-      // WHOLE's key works with motion off too (the camera's others would need motion).
-      window.addEventListener('keydown', wholeKey);
-      // Motion off: the world is let settle out of sight, and one frame of it is shown.
-      const settle = () => {
-        for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
-        paint();
+      // Motion off: one settled frame. In OMEGA the wheel, a click and the keys bring the next; elsewhere they would need motion.
+      const pressStill = (event: PointerEvent) => {
+        if (event.button !== 0 || !onBare(event.target) || state === null) return;
+        env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: true };
+        press(event);
+        engine.step(state, values, env);
       };
+      const releaseStill = (event: PointerEvent) => {
+        if (!held || state === null) return;
+        release();
+        // Moved first, still held (a drag), then let go: at once, for how long a press lasted tells a click from a hold.
+        const at = { x: event.clientX / cell, y: event.clientY / cell };
+        env.pointer = { ...at, down: true };
+        engine.step(state, values, env);
+        env.pointer = { ...at, down: false };
+        engine.step(state, values, env);
+        settleSoon();
+      };
+      const cancelStill = () => {
+        release();
+        if (env.pointer !== null) env.pointer.down = false;
+      };
+      if (stills) {
+        window.addEventListener('wheel', wheelOver, { passive: true });
+        window.addEventListener('keydown', keyDown);
+        document.addEventListener('pointerdown', pressStill);
+        window.addEventListener('pointerup', releaseStill);
+        window.addEventListener('pointercancel', cancelStill);
+      }
       settle();
       // A changed knob, or a new window size, makes a new still frame - a moment after the last change, so a slider being dragged
       // or a window being resized is settled once, not at every pixel.
@@ -388,7 +453,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (waiting !== null) clearTimeout(waiting);
         waiting = setTimeout(() => {
           waiting = null;
+          const was = values;
           values = drawnValues(engine.id);
+          // (Only what it is seen through: the same world looked at another way, never made again.)
+          const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
+          if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
+            paint();
+            return;
+          }
           retheme();
           cell = cellNow();
           build();
@@ -408,8 +480,19 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         stopTheme();
         stopHidden();
         window.removeEventListener('resize', again);
-        window.removeEventListener('keydown', wholeKey);
+        window.removeEventListener('wheel', wheelOver);
+        window.removeEventListener('keydown', keyDown);
+        document.removeEventListener('pointerdown', pressStill);
+        window.removeEventListener('pointerup', releaseStill);
+        window.removeEventListener('pointercancel', cancelStill);
+        document.removeEventListener('selectstart', noSelect);
         stopActions();
+        if (!stills) return;
+        cancelAnimationFrame(asked);
+        if (stage) return;
+        setPictureAt(null);
+        setBackdropMeters([]);
+        setBackdropCard(null);
       };
     }
 
@@ -439,7 +522,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let hand: PointerNow | null = null;
     /**
      * The hover label: any move clears it and drops the question out; once the hand has rested half a second on the bare
-     * background (not held), the background is asked once what is under it.
+     * background (not held), the background is asked what is under it, and again each second while it rests there.
      */
     const probeAt = (at: PointerNow | null, time: number) => {
       const now = rest.see(at === null || held ? null : at, time);
@@ -449,7 +532,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         rest.later();
         return;
       }
-      if (!onBare(document.elementFromPoint(at.x, at.y))) return;
+      // (A window come over the pointer while it rested: the label goes.)
+      if (!onBare(document.elementFromPoint(at.x, at.y))) return setProbe(null);
       if (thread !== null) {
         probeOut = true;
         tell({ type: 'probe', x: at.x / cell, y: at.y / cell, id: rest.asking });
@@ -488,6 +572,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (covered) {
         // Where the pointer went while nothing of the water showed is no stroke: it is let go, not drawn when it shows again.
         takePointerTrail();
+        // Nor does the hover label stand over what covers it.
+        if (engine.probe !== undefined) setProbe(null);
         return;
       }
       // Where the page is solid. It was looked up twice a second, always, and that was the whole of why a dragged window
@@ -547,21 +633,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         env.trail = undefined;
       }
       paint();
-      if (state !== null && engine.card !== undefined) {
-        const card = engine.card(state, sized(), env);
-        if (card !== undefined) setBackdropCard(card);
-      }
+      report();
       if (state !== null && engine.marks !== undefined) {
         const marks = engine.marks(state, sized(), env);
         if (marks !== undefined) setBackdropMarks(marks, cell);
       }
-      if (state !== null && engine.scene !== undefined) {
-        const scene = engine.scene(state);
-        if (scene !== undefined) tellBackdropScene(scene);
-      }
       stepped += steps;
       if (time - reported >= 500 && state !== null) {
-        setBackdropMeters([...(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
+        setBackdropMeters([...readings(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
         stepped = 0;
         reported = time;
       }

@@ -14,6 +14,7 @@
  * sheet of them all. Before the browser, here: the cost of fate in a frame (every FATED call timed, in HOME with its list
  * playing), and the whole frame with fate on and off, side by side. Nothing reaches the live database.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
