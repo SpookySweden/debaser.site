@@ -27,7 +27,7 @@ const RISE = 0.9;
 /** The sun gone this far (radians) since a tile's shadows were worked out, they are worked out again. */
 const SUN_WENT = 0.004;
 /** The most of a picture spent on them (milliseconds). */
-export const CAST_MS = 0.6;
+export const CAST_MS = 0.35;
 /** No shadow: one that stands under any ground there is. (Not a number far off: it is blended with real heights, from one tile's to the next's and from one sample to the next, and a shadow's edge must lie where the land has it.) */
 const NONE = -1;
 
@@ -63,14 +63,17 @@ function heightIn(wt: WorldTiles, near: Tile, face: number, a: number, b: number
 const LAST: { tile: Tile | null } = { tile: null };
 const P = new Float64Array(3);
 
-/** One tile's shadows from the sun at (sx, sy, sz) of the planet's frame. */
-export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: number, family: Uint8Array, frame: number, clock: number): void {
-  const out = t.cast ?? new Float32Array(CASTS * CASTS);
-  let rough = false;
-  let any = false;
+/**
+ * The tile whose shadows are being worked out, row by row, over as many pictures as it takes; its old ones are drawn until the new are whole. (One tile costs more than a picture's whole
+ * share: done at a go, it was the slowest picture in twenty.)
+ */
+type Work = { wt: WorldTiles; t: Tile; born: number; row: number; out: Float32Array; sx: number; sy: number; sz: number; rough: boolean; any: boolean };
+let work: Work | null = null;
+/** One row of it more. */
+function castRow(w: Work, family: Uint8Array, frame: number, clock: number): void {
+  const { wt, t, row: j, out, sx, sy, sz } = w;
   LAST.tile = t;
-  for (let j = 0; j < CASTS; j += 1) {
-    for (let i = 0; i < CASTS; i += 1) {
+  for (let i = 0; i < CASTS; i += 1) {
       const a = t.a0 + (i / SPAN) * t.side;
       const b = t.b0 + (j / SPAN) * t.side;
       facePoint(t.face, a, b, P);
@@ -96,6 +99,8 @@ export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: nu
       let most = NONE;
       for (let d = fp * 0.7; ; d *= LONGER) {
         if (d > far) break;
+        // (Nothing out there can stand higher over here than what is found already.)
+        if (HIGHEST - d * fall <= most) break;
         const px = x + tx * d;
         const py = y + ty * d;
         const pz = z + tz * d;
@@ -104,45 +109,73 @@ export function castTile(wt: WorldTiles, t: Tile, sx: number, sy: number, sz: nu
         const level = t.level - Math.max(0, 30 - Math.clz32((d * 0.6) / fp));
         const want = level < 0 ? 0 : level;
         const h = heightIn(wt, LAST.tile as Tile, FA[0], FA[1], FA[2], want, family, frame, clock);
-        if ((LAST.tile as Tile).level < want) rough = true;
+        if ((LAST.tile as Tile).level < want) w.rough = true;
         const s = (h < 0 ? 0 : h) - d * fall;
         if (s > most) most = s;
       }
       out[k] = most;
-      if (most > here) any = true;
-    }
+      if (most > here) w.any = true;
   }
-  t.cast = out;
-  t.castAny = any;
-  t.castSun = [sx, sy, sz];
-  t.castRough = rough;
+  w.row += 1;
 }
+/** The highest any ground stands (heights; the tallest peaks are near 1). */
+const HIGHEST = 1.6;
 
 const stale = (t: Tile, sx: number, sy: number, sz: number, clock: number): number => {
   const s = t.castSun;
   if (t.cast === null || s === null) return 2;
+  if (t.castRough && t.castTries < 4 && clock - t.castAt > 0.7) return 1;
   const went = Math.abs(s[0] - sx) + Math.abs(s[1] - sy) + Math.abs(s[2] - sz);
-  return went > SUN_WENT ? 1 : t.castRough && t.castTries < 4 && clock - t.castAt > 0.7 ? 1 : 0;
+  if (went <= SUN_WENT) return 0;
+  // (How far that moved a shadow's end, against the places they are kept at: more for a low sun, and less told on a wide tile. Under a quarter of a place is under a cell.)
+  facePoint(t.face, t.a0 + t.side / 2, t.b0 + t.side / 2, P);
+  const mu = Math.max(LOWEST, P[0] * sx + P[1] * sy + P[2] * sz - t.side * 0.5);
+  return went > Math.min(SUN_WENT_MOST, (WORTH * t.side * mu * mu) / SPAN) ? 1 : 0;
 };
+/** ...never more than this, and how much of it a place's width allows. */
+const SUN_WENT_MOST = 0.03;
+const WORTH = 5;
 
 const QUEUE: Tile[] = [];
 /** The tiles in view (and their parents) that want their shadows worked out, as many as `ms` allows: those with none first, the coarsest of them first. */
 export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number, family: Uint8Array, frame: number): void {
+  // (Begun on another world, or on ground baked again since: dropped.)
+  if (work !== null && (work.wt !== wt || work.born !== work.t.born)) work = null;
   QUEUE.length = 0;
   for (const t of seen) if (stale(t, sx, sy, sz, clock) > 0) QUEUE.push(t);
-  if (QUEUE.length === 0) return;
+  if (QUEUE.length === 0 && work === null) return;
   QUEUE.sort((p, q) => (p.cast === null ? 0 : 1) - (q.cast === null ? 0 : 1) || p.level - q.level || p.castAt - q.castAt);
   const from = now();
-  for (const t of QUEUE) {
-    const first = t.cast === null;
-    castTile(wt, t, sx, sy, sz, family, frame, clock);
-    if (first) t.castBorn = clock;
-    t.castAt = clock;
-    t.castTries = t.castRough ? t.castTries + 1 : 0;
+  let next = 0;
+  for (;;) {
+    if (work === null) {
+      while (next < QUEUE.length && stale(QUEUE[next], sx, sy, sz, clock) === 0) next += 1;
+      if (next >= QUEUE.length) break;
+      const t = QUEUE[next];
+      next += 1;
+      work = { wt, t, born: t.born, row: 0, out: spare ?? new Float32Array(CASTS * CASTS), sx, sy, sz, rough: false, any: false };
+      spare = null;
+    }
+    castRow(work, family, frame, clock);
+    if (work.row === CASTS) {
+      const { t, out, rough, any } = work;
+      const first = t.cast === null;
+      spare = t.cast;
+      t.cast = out;
+      t.castAny = any;
+      t.castRough = rough;
+      t.castSun = [work.sx, work.sy, work.sz];
+      if (first) t.castBorn = clock;
+      t.castAt = clock;
+      t.castTries = rough ? t.castTries + 1 : 0;
+      work = null;
+    }
     if (now() - from >= ms) break;
   }
   QUEUE.length = 0;
 }
+/** The old shadows of the last tile done: the next one's are written there. */
+let spare: Float32Array | null = null;
 
 const read = (F: Float32Array, k: number, x: number, y: number): number => (F[k] * (1 - x) + F[k + 1] * x) * (1 - y) + (F[k + CASTS] * (1 - x) + F[k + CASTS + 1] * x) * y;
 function castIn(t: Tile, a: number, b: number): number {

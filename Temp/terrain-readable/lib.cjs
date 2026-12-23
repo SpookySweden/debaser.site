@@ -19,9 +19,9 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
- * in memory (each must be found).
+ * in memory (each must be found). `bare`: without paper.ts's own notes for its checks, which cost it a few tenths of a millisecond (for timing).
  */
-function load({ rev, plants = [] } = {}) {
+function load({ rev, plants = [], bare = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
   for (const f of fs.readdirSync(TERRAIN).filter((n) => n.endsWith('.ts'))) {
@@ -37,7 +37,7 @@ function load({ rev, plants = [] } = {}) {
       t = t.split(from).join(to);
     }
     // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
-    if (f === 'paper.ts' && t.includes('const MEMO_AT')) {
+    if (!bare && f === 'paper.ts' && t.includes('const MEMO_AT')) {
       t = t.replace(/      pixels\[i\] = c;\n(      if \(standing\) cEdge[^\n]*\n)?    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n$1    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
       // (...and set down with their sheets, where walls stand: `paperStand` moves the picture's cells, so these go with them.)
       if (t.includes('export function paperStand')) {

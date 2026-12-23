@@ -17,6 +17,8 @@ const PAD = TILE + 2;
 export type Sheet = {
   height: Float32Array;
   kind: Uint8Array;
+  /** ...and where the four round a place are all of one kind, that one (else 255): what most cells ask. */
+  flat: Uint8Array;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
@@ -145,7 +147,12 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   if (COVER.at !== null) COVER.at(wt.world, t, kind);
   let single = kind[0];
   for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
-  const out: Sheet = { height, kind, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  const flat = was?.flat ?? new Uint8Array(PLACES * PLACES);
+  for (let y = 0; y < PLACES - 1; y += 1) for (let x = 0, k = y * PLACES; x < PLACES - 1; x += 1, k += 1) {
+    const b = kind[k];
+    flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
+  }
+  const out: Sheet = { height, kind, flat, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock };
   t.sheet = out;
   return out;
 }
