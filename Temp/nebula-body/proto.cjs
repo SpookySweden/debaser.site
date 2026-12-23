@@ -277,7 +277,13 @@ if (parts.includes('still')) edit('nebula/live.ts', [
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
 // A CALM HELPER: every look at a whole tick of the age, so all looks within one share one lighting of the block (it was lit afresh for each, a hair older: the helper's largest job).
 if (parts.includes('calm')) edit('nebula/live.ts', [['  let { tick } = now;', '  let tick = Math.round(now.tick);']]);
-// (To name a cause: one of the parts taken out again.)
+// (To name a cause: every look asked for, with what it was asked for, written down; the wisps, the novas' gas, the old gas pass left out.)
+if (parts.includes('tally')) edit('nebula/live.ts', [
+  ['  v.asked = true;\n', '  v.asked = true;\n  const told = { need: needOf(v, all, now)[0], all, rough, dots: like?.dots ?? dots, cells: Math.round(c.cells), off: Math.round(c.off * 100) / 100, side: sideNow(c), flies: now.flies, at: performance.now(), name: c.stood.name, out: Math.round(v.out * 10) / 10 };\n  ((globalThis as Record<string, unknown>).__looks ??= [] as unknown[] as never);\n  ((globalThis as Record<string, unknown>).__looks as unknown[]).push(told);\n'],
+]);
+if (parts.includes('nowisps')) edit('draw-gas.ts', [['    if (portrait.field !== undefined) {\n      const field = portrait.field;\n      const gasNow', '    if (portrait.field !== undefined && !made) {\n      const field = portrait.field;\n      const gasNow']]);
+if (parts.includes('noold')) edit('draw-gas.ts', [['    drawClouds(pixels, w, h, camera, gassed,', '    if (!made) drawClouds(pixels, w, h, camera, gassed,']]);
+// (One of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
 if (parts.includes('noleft')) edit('nebula/live.ts', [['const OUTER = 0.98;', 'const OUTER = Infinity;']]);
 if (parts.includes('nojoin')) edit('nebula/kept.ts', [['  if (tiles.length < 54 ||', '  if (tiles.length < 54) return tiles;\n  if (tiles[0].plane === 0) return tiles.map((t) => ({ ...t, near: knotted(t.near, t.much as Float32Array, t.kw, t.kh, 0) }));\n  if (tiles.length < 54 ||']]);
