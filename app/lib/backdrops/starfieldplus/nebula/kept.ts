@@ -63,13 +63,13 @@ export const LEAST = 0.035;
  * is behind it, so the suns about you and the way out are still seen; more the farther you draw off, and all of it from `to`, where it is a thing before you.
  * (It was a faint veil, 0.3 and 0.5, till 2026-12-23: gas is as bright a patch from inside as from outside, and Luke's pictures want its walls and hollows round you.)
  */
-export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, from: 0.98, to: 2.4 };
+export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, deep: 1.3, from: 0.98, to: 2.4 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);
 };
-/** How far the eye has opened: with the bright gas all round it, it takes less of the light than from outside, where most of what it sees is black. */
-export const eyeAt = (off: number): number => VEILED.eye + (1 - VEILED.eye) * drawnOff(off);
+/** How far the eye has opened: with the bright gas all round it, it takes less of the light than from outside, where most of what it sees is black; and deep in a cloud's hollow, where the gas about it is thin and dark, it opens again, as eyes do in the dark (`deep`). */
+export const eyeAt = (off: number): number => (off < VEILED.from ? VEILED.eye + (VEILED.deep - VEILED.eye) * (1 - Math.min(1, off / 0.8)) ** 2 : VEILED.eye + (1 - VEILED.eye) * drawnOff(off));
 /** How bright a cloud's picture is on the whole from so far off, as both of those have it (a picture made from elsewhere is laid as much dimmer). */
 export const shownAt = (off: number): number => lightAt(off) * (0.4 + 0.6 * eyeAt(off));
 export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light) * drawnOff(off);

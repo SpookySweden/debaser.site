@@ -42,7 +42,7 @@ export const LOOK = {
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
   /** ...and how strong the smallest threads are to one right before them; and how far off (half blocks) they are too small to see. */
-  close: 0.24,
+  close: 0.32,
   far: 0.8,
   /** How far the small eddies push a wall to and fro along the light that ate it (half blocks, for a whole fold): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
   fingers: 0.2,
@@ -59,12 +59,12 @@ export const LOOK = {
   torn: 0.3,
   strands: 2.4,
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
-  faces: 8,
+  faces: 6,
   /** ...and how much of the light a wall has whichever way it faces, thrown about in the cloud. */
-  thrown: 0.42,
+  thrown: 0.52,
   /** How warm the light is that a side in the sun throws back (a share of how hot the sun looks from there), and how much bluer it is in the shade. */
-  warm: 0.3,
-  shade: 0.55,
+  warm: 0.27,
+  shade: 0.48,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 600,
 };
@@ -222,6 +222,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const strides = (CUBE * 2) / n / short;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
+  for (const s of out.slab) s.rich = ember ? 1 : 0;
   let before = -1;
   let deep = 0;
   // The slab being filled: sums, made into shares as it is closed.

@@ -25,6 +25,8 @@ export type Seen = { r: number; g: number; b: number; passR: number; passG: numb
 export const newSeen = (): Seen => ({ r: 0, g: 0, b: 0, passR: 1, passG: 1, passB: 1 });
 
 type Ink = readonly [number, number, number];
+/** Where in the order of heat an old sun's gas glows gold (`matter.ts` `hard`), how wide that band is, and by which of the layer's sun inks (SUNS' ring, `shellnear.ts`, has the same order: blue, blue-green, cream, gold, orange, red). */
+const GOLD = { at: 0.42, wide: 0.24, ink: 2 };
 /** A layer's inks, taken from a palette once. `suns`: from the coolest to the hottest (3,200 to 14,080 kelvin, by equal steps of the logarithm). */
 export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number]; /** Set for a cloud, whose glowing gas is a hundred times brighter than all else, and whose whole line of light is measured once, at the end (`nebula/kept.ts`): so what its dust throws back is told plain, as light, times `natural`; `heat`: how much more of the dust's own warmth is taken. */ readonly dusty?: { readonly natural: number; readonly heat: number } };
 
@@ -137,7 +139,7 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     out.b = b;
     return out;
   }
-  const { dust, glow, hard, lit, shine } = stuff;
+  const { dust, glow, hard, lit, rich, shine } = stuff;
   let passB = 1;
   if (dust > 0) {
     const loss = eye.loss;
@@ -163,7 +165,15 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     if (layer === 'natural') {
       // Hydrogen's deep red, lifted toward coral by the paler lines beside it. Where the light is hardest oxygen's green outshines it: 1.3
       // times in Orion, near 5 in a planetary nebula's middle (measured: `DESIGN.md` 2 and 3; the figures here are NEBULAE's).
-      const left = glow * (1 - 0.8 * hard * hard);
+      // (An old sun's own wind has more in it: between the oxygen by the ember and the hydrogen at the rim it glows gold.)
+      const gold = rich <= 0 ? 0 : rich * Math.max(0, 1 - ((hard - GOLD.at) / GOLD.wide) ** 2);
+      if (gold > 0) {
+        const ink = eye.suns[GOLD.ink];
+        r += ink[0] * gold * glow;
+        g += ink[1] * gold * glow * 0.76;
+        b += ink[2] * gold * glow * 0.3;
+      }
+      const left = glow * (1 - 0.8 * hard * hard) * (1 - 0.85 * gold);
       const coral = eye.suns[0];
       r += coral[0] * 0.2 * left;
       g += coral[1] * 0.2 * left;
