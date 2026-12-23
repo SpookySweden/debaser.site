@@ -36,8 +36,10 @@ function more(source) {
     out = next;
   };
   if (has('stepOmega')) {
+    // (Drawn as the page draws it, by the engine's own `render`: that puts on the way of seeing his COLOURS name. `renderOmega` alone, as it was till
+    // 2026-12-23, drew a TRUE sky with no way of seeing on: white suns, and all of a ground another colour as its galaxy passed half its life.)
     const fns = ['middleCell', 'zoomMost', 'dotAt', 'galaxySeed', 'specOfDot', 'goTo'].map((n) => `${n}: ${named(n)}`).join(', ');
-    put(['*'], 'stepOmega', /(?:\n|\*\/ )function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns} }; if (__l.held && !__l.mine) return; }`);
+    put(['*'], 'stepOmega', /(?:\n|\*\/ )function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: (...a) => omegaEngine.render(...a), act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns} }; if (__l.held && !__l.mine) return; }`);
     if (has('renderOmega')) put(['*'], 'renderOmega', /(?:\n|\*\/ )function renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
     // (What the sky is really handed, whatever the code hands it.)
     put(['moment'], 'the hour the sky is handed', /([\w$]+\["farSky"\]\.hour) = (?!undefined)[^;\n]+;/, (m, at) => `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = ${at};`);

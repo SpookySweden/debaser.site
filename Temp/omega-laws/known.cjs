@@ -14,5 +14,4 @@ module.exports = [
   { cell: '*/young|burning|fading/gulf/still', but: ['0.3|0.72/fading/*/*'], lane: CLOCK, why: 'the gas round the great hole goes on when paused' },
   { cell: '0.3/young/star/still', lane: CLOCK, why: 'the gas of the sky goes on when paused' },
   { cell: '0.3|0.45|0.72/fading/star/still', lane: CLOCK, why: 'the gas of the sky goes on when paused' },
-  { cell: '0.3/burning/out/cut', lane: NOBODY, why: "standing on a world, its whole ground changes colour in one picture and stays so" },
 ];
