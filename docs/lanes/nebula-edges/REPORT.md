@@ -69,11 +69,12 @@ The tearing costs a fifth more on the gas. The walk out from each sun wrote litt
 - Not timed on Luke's laptop.
 
 ## The proof
-On this Linux machine, Node 24, on 0f3631cc (after it only this report changed):
+On this Linux machine, Node 24, on 0f3631cc (after it only this report changed, and `Temp/NEBULAE/drawn.cjs` was added: git ignores `Temp/`, so it had been left out):
 - `npm run verify`: passed. (A fresh clone wants `npx next typegen` first, or the type check misses Next's own page types.)
 - The checks this change can reach, but the six the first session also left out: **120 of 122**. The two red:
   - `check-omega-seeing`: the pulling hand's rings in WEIGHT, and its plant. Red in the same two places on 41890ac7, without this lane's work.
   - `check-starfieldplus`: its speed limits. Run alone it missed a black hole filling the view (8.16 and 8.58 ms, 8 allowed), then DUST LIGHT. On 41890ac7 it is red too, on AFTERGLOW, then on the same DUST LIGHT. So this machine is too slow or too uneven for it: **it wants one run alone at home.**
 - Not run: `check-cyclical-dive`, `check-starfieldplus-grand`, `check-build-trace`, `check-floating-player`, `check-cyclical-true-colour`, `check-starfieldplus-omega`.
+- `check-omega-nebulae` once more in a clean copy of the branch, with nothing but what is committed: green.
 - All 15 plants of `check-omega-nebulae`: red, as they should be. Those of `check-omega-nebula-live` were not run again; the check itself is green.
 - A fresh review, twice. The first look: two must-fix points (the time, and saying the four tenths plainly), both acted on. The second: none left in the code; its points on this report's words are in.
