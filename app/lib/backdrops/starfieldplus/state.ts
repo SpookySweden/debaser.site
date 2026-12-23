@@ -99,7 +99,7 @@ export type StarState = {
   /** OMEGA's road (`cyclical/road.ts`): the camera turned, once this has set it, to hold what is followed where it was pointed at. */
   turn?: (state: StarState) => void;
   /** OMEGA's road: a flight to a sun still playing, stopped where it is, on the road. */
-  halt?: (state: StarState, visit: Visit, values: Values) => void;
+  halt?: (state: StarState, visit: Visit, values: Values, from?: Visit) => void;
   /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
   outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
@@ -382,6 +382,12 @@ export type Visit = {
   behind?: boolean;
   /** M1: the way the flight looked last frame (before the road's own turn on top). */
   looked?: [number, number, number];
+  /** The view changes hands this step (a world's ground lets go of it, a roll out to its sun): it goes on from where it looked, and eases (`road.ts` carryOn). */
+  carry?: boolean;
+  /** ... and is still turning there. */
+  carrying?: boolean;
+  /** Stepped out from a planet the road went to: the zoom that was at, from which on `off` is kept (`keptAt`). */
+  held?: number;
   twist?: number;
   /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
   trail?: { x: number; y: number; away: number }[];

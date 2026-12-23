@@ -20,7 +20,5 @@ module.exports = [
   { cell: '0.3/young/star/still', lane: CLOCK, why: 'the gas of the sky goes on when paused' },
   { cell: '0.3|0.45|0.72/fading/star/still', lane: CLOCK, why: 'the gas of the sky goes on when paused' },
   { cell: '*/*/in/jump', but: ['0.002|0.05|0.15|0.45|0.72/unlit/*/*', '*/young/*/*', '0.72/burning/*/*', '0.45/fading/*/*'], lane: 'claude/smooth-rolls', why: "LOOK AT IT's number 5, what is left of it since SMOOTH ROLLS 2: rolled in past the great hole, the view is thrown back out" },
-  { cell: '0.3/young|burning/out/jump', lane: NOBODY, why: 'on the way out, the view stands all but still and is swung away at full speed in one picture, as it lets go of a world or a little after' },
-  { cell: '0.45/fading/out/jump', lane: NOBODY, why: 'on the way out, the view stands all but still and is swung away at full speed in one picture, as it lets go of a world or a little after' },
   { cell: '0.3/burning/out/cut', lane: NOBODY, why: "standing on a world, its whole ground changes colour in one picture and stays so" },
 ];
