@@ -133,6 +133,11 @@ async function main() {
   const todo = judge && mine.length > 0 ? [...(mine[0] > 0 ? [mine[0] - 2, mine[0] - 1].filter((n) => n >= 0) : []), ...mine] : mine;
   for (const n of todo) {
     clock = 1030 + n / FPS; const p = poses[n]; const sky = skyOf(p); const { img, PP, DC, KC } = draw(p, sky); if (only !== null) { const { judge: see } = require('./judge.cjs'); const said = see({ img, P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL }); console.log('JUDGE', n, opt('name', ''), JSON.stringify(said));
+      if (has('quiz')) {
+        // (The points are chosen once, on the ground as the first way draws it, and handed to the others by a file: --points.)
+        const Q = require('./quiz.cjs'); const file = opt('points', null); const q = file !== null && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))[n] : Q.quiz({ D: DC, P: PP, kind: KC, W, H, seed: 77 + n });
+        fs.writeFileSync(path.join(OUT, 'truth-' + opt('name', 'x') + '-' + n + '.json'), JSON.stringify(q)); jobs.push(Q.draw(img, q, W, H, path.join(OUT, 'quiz-' + opt('name', 'x') + '-' + n + '.png'), rgb));
+      }
       if (has('prove')) {
         // The judge's own proof: pictures of this same ground whose marks are known beforehand.
         const paintBy = (fn) => { const o = Uint32Array.from(img); for (let i = 0; i < o.length; i += 1) if (DC[i] < 1e8 && !Number.isNaN(PP[i * 3])) { const v = Math.max(3, Math.min(250, Math.round(fn(i)))); o[i] = (255 << 24 | v << 16 | v << 8 | v) >>> 0; } return o; };
