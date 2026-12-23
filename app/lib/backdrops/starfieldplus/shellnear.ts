@@ -225,7 +225,9 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
     LIT.set(which * 8 + one, (mine = { lights: new Float32Array(side * side * 3), is: null, name: '' }));
   }
   const { lights } = mine;
-  const name = `${Math.round(moment.lit * 80)}/${Math.round(moment.age * 50)}/${Math.round(much * 60)}/${Math.round(hot * 40)}`;
+  // (How bright all of it is, `gain`, is laid on as it is drawn, so it never goes by steps.)
+  const name = `${Math.round(moment.lit * 240)}/${Math.round(hot * 160)}`;
+  const gain = thin * much;
   const same = mine.is === plate.is && mine.name === name;
   if (!same) [mine.is, mine.name] = [plate.is, name];
   if (!same) lights.fill(0);
@@ -233,7 +235,7 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
     const l = leaves[k];
     // Its light has come this far or not: before that it is only dust in the red of the old sun.
     const on = ring ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
-    const by = l.much * (ring ? 0.3 + 0.7 * on : 1 + 0.7 * hot) * thin * much;
+    const by = l.much * (ring ? 0.3 + 0.7 * on : 1 + 0.7 * hot);
     const red = (l.cold[0] + (l.hot[0] - l.cold[0]) * on) * by;
     const green = (l.cold[1] + (l.hot[1] - l.cold[1]) * on) * by;
     const blue = (l.cold[2] + (l.hot[2] - l.cold[2]) * on) * by;
@@ -248,7 +250,7 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
   if (fill !== null && !same) {
     // (The hot thin gas inside: it is lit first, from the middle out.)
     const come = ring ? smooth(0, 0.42, moment.lit) : 1;
-    const full = fill.much * much * thin * come;
+    const full = fill.much * come;
     const reach = fill.out * (0.3 + 0.7 * come);
     const uneven = fillOf(form.seed);
     if (full > 0) for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
@@ -283,9 +285,9 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
       const a = (j * side + i) * 3;
       const c = a + side * 3;
       const [wa, wb, wc, wd] = [(1 - p1) * (1 - q), p1 * (1 - q), (1 - p1) * q, p1 * q];
-      const red = lights[a] * wa + lights[a + 3] * wb + lights[c] * wc + lights[c + 3] * wd;
-      const green = lights[a + 1] * wa + lights[a + 4] * wb + lights[c + 1] * wc + lights[c + 4] * wd;
-      const blue = lights[a + 2] * wa + lights[a + 5] * wb + lights[c + 2] * wc + lights[c + 5] * wd;
+      const red = gain * (lights[a] * wa + lights[a + 3] * wb + lights[c] * wc + lights[c + 3] * wd);
+      const green = gain * (lights[a + 1] * wa + lights[a + 4] * wb + lights[c + 1] * wc + lights[c + 4] * wd);
+      const blue = gain * (lights[a + 2] * wa + lights[a + 5] * wb + lights[c + 2] * wc + lights[c + 5] * wd);
       const top = (red > green ? (red > blue ? red : blue) : green > blue ? green : blue) / 255;
       if (top < 0.02) continue;
       const shown = (1 - Math.exp(-1.5 * top)) * STEPS;

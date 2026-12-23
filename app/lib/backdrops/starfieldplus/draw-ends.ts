@@ -123,7 +123,7 @@ function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
     const n = Math.floor(steps) + (steps % 1 > BAYER[((cy & 3) << 2) + (cx & 3)] ? 1 : 0);
     if (n <= 0) continue;
     const at = cy * w + cx;
-    pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], white, Math.min(1, n / 12));
+    pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], white, Math.min(1, n / 11));
   }
 }
 

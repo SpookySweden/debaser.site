@@ -165,6 +165,8 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   const left = dies - at;
   const swells = swellsFor(life, great);
   const giant = giantOf(life, great);
+  // (It reddens as far as it truly swells: one that lives a moment has no time for either.)
+  const redden = (by: number): number => smooth((by * 1.7 * Math.log(giant)) / Math.log(SUN_NOW.giant));
   const stands = SUN_NOW.shell * STEPS;
   if (left >= swells) return out;
   const on = clamp(1 - left / swells);
@@ -178,7 +180,7 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   if (left > 0) {
     out.state = 'swelling';
     out.size = giant ** g;
-    out.red = smooth(g * 1.7);
+    out.red = redden(g);
     if (p !== undefined && on > p.from) {
       const turn = ((on - p.from) / (1 - p.from)) * p.times;
       const beat = turn % 1;
@@ -228,7 +230,7 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   const g1 = swollen(end, 1);
   out.state = 'ember';
   out.size = giant ** (g1 * (1 - bared)) * size ** bared;
-  out.red = (1 - bared) * smooth(g1 * 1.7);
+  out.red = (1 - bared) * redden(g1);
   out.bare = bared;
   out.light *= cold + (light - cold) * Math.exp(-since / (cools * STEPS));
   out.shell = since < stands ? since / stands : -1;

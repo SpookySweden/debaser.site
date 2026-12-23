@@ -29,7 +29,7 @@ const along = (points, t) => { let i = 1; while (i < points.length - 1 && points
 /** How long each sun's shot is in the film, and what is left off its beginning (of eighteen seconds). */
 const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark: { secs: 7, cut: 4.6 }, blast: { secs: 14, cut: 1 } };
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
-const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.64], [8, 0.6]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.4], [5, 0.34]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.6], [3, 0.59]], pitch: -0.95 } };
+const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
@@ -78,7 +78,7 @@ function planOf(c) {
   const life = c.dies - c.born, great = c.mass >= 8, swells = want === 'late' ? 16 : NOW.swellsFor(life, great), d = c.dies;
   const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 11], [18, d + 30]];
   const wide = want === 'dark' ? 1.45 : 0.9;
-  if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 4.2], [7, 2.8]] };
+  if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 3], [7, 2]] };
   const near = [[0, 0.62], [6, great ? wide : 0.62], [11.4, great ? wide : 0.62], [13, great ? wide + 0.3 : 0.8], [18, great ? 2.8 : 1.3]]; // (as the zoom of a visit)
   // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
   const cut = SHOTS[want]?.cut ?? 0, secs = SHOTS[want]?.secs ?? 18, by = secs / (18 - cut);
@@ -100,7 +100,7 @@ function shot(c, t0) {
 
   const s = g.systems[c.sun];
   const outTo = (far) => { const stars = W.starsOf(g) / W.sunIn(g); return St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** far * stars; };
-  const hold = (t) => { if (g.visit !== null && on >= 0) { const at = { x: 0, y: 0, z: 0 }, U = K.at('starfieldplus/universe'); U.placeOnOrbit(s.planets[on], K.at('starfieldplus/state').simTime(g), at); const zoom = along(p.near, t); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-at.x, -at.z) + 0.34, pitch: Math.atan2(-at.y, Math.hypot(at.x, at.z)) + 0.06 }); return; } if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.01 * t, pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
+  const hold = (t) => { if (g.visit !== null && on >= 0) { const at = { x: 0, y: 0, z: 0 }, U = K.at('starfieldplus/universe'); U.placeOnOrbit(s.planets[on], K.at('starfieldplus/state').simTime(g), at); const zoom = along(p.near, t); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-at.x, -at.z) + 0.62, pitch: Math.atan2(-at.y, Math.hypot(at.x, at.z)) + 0.06 }); return; } if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
   for (let k = 0; k < 300; k += 1) { hold(t0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error(`the camera is not there yet: ${g.visit?.arrive}`);
   const draw = () => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
