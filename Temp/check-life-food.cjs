@@ -32,7 +32,8 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = 'c9981318011e5e93';
+// (Restated for LIFE FIVE: the bushes keep the land's own calendar, strangers come with a sack and offers, and a hard spring changes what is laid by.)
+const PINNED = 'ce14d7abffe7b285';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {

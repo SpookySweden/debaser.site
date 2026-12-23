@@ -68,5 +68,7 @@ Eight people walked out of there in three years. Ivo, Nils, Yara, Nessa and Pell
 - **Kind people fill a village until it starves.** Oswin let in four, each time because what there is should be shared. Each of the five who came that summer was let in by somebody who reckoned that the bread would last for only four to seven tenths of the next lean months.
 - **The lonely do open the door now.** Last time the last one in a village sent on everybody, 92 of 92. This time 19 asked somebody living there alone, and 14 were let in.
 - **Nobody robs for a child.** Seventeen small children starved while a neighbour still had food. People here beg and steal for their own hunger only. I followed three of the children hour by hour. In village 17 a baby starved beside a neighbour's 700 measures, while whoever raised it had a heart more than half full. This is a gap in the older laws, not a choice they made. It's the first thing I'd mend next.
+- **Mira of village 19 starved for being honest.** They asked to live by a neighbour's store of 931 measures, and were told that it wouldn't last. They felt a guilt of 0.95 out of 1 at the thought of
+  stealing, and never did. They died two days later, with more than 900 measures still in that store.
 - **They still rob a neighbour before they open their own rationed store.** There was more stealing than ever: 4,934 thefts, against 2,120.
 - **Mira and Yara**, in Longroad, thought the world of each other for months. Mira turned Yara down every time, still with Aven, who was dead.
