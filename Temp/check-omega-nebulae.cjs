@@ -12,7 +12,7 @@ const PLANTS = {
   guess: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const most = ALIKE.light;', 'const most = 9;'],
   light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
   shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'each(at, near + (next - near) * fr, r2);', 'each(at, spread ? 0.05 * r2 * Math.sqrt(r2) : near + (next - near) * fr, r2);'],
-  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
+  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: crowd !== undefined ? life.born + lasts : Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
   gas: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED', 'dusty <= 0'],
   rolled: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'x: g.x, y: 0,', 'x: g.x + (own(n, 9) % 90), y: 0,'],
   short: ['app/lib/backdrops/cyclical/sun-lives.ts', 'slowed[k] === 1 ? Math.max(dies, lit + EATEN.lasts * EATEN.most) : dies', 'dies'],
