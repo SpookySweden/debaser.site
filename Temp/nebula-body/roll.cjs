@@ -4,9 +4,17 @@
  */
 const os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
+const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const now = () => Number(process.hrtime.bigint()) / 1e6;
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 const [w, h] = (opt.size ?? '480x270').split('x').map(Number);
-if (opt.one === undefined) {
+if (!isMainThread) {
+  // The helper, as the page's own thread runs it: a little at a time between messages.
+  const helper = require('./world.cjs').loader(workerData.root).of('starfieldplus/nebula/helper.ts').makeHelper((m, t) => parentPort.postMessage(m, t), now);
+  let going = false;
+  const goOn = () => { going = helper.more(); if (!going) return; helper.goOn(); setTimeout(goOn, 8); };
+  parentPort.on('message', (m) => { helper.take(m); if (!going) goOn(); });
+} else if (opt.one === undefined) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
   console.log(`${os.cpus()[0].model.trim()}; ${w} x ${h}; ms a whole picture (one step and one drawing)`);
   const got = { today: [], new: [] };
@@ -16,7 +24,8 @@ if (opt.one === undefined) {
   }
   for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of ['today', 'new']) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}`); }
 } else (async () => {
-  const { home, loader, lookAt, ROOT } = require('./world.cjs'), thread = require('../NEBULAE/thread.cjs');
+  const { home, loader, lookAt, ROOT } = require('./world.cjs');
+  const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => w1.postMessage(m, t), terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
   const on = opt.one === 'new', tree = on ? require('./proto.cjs')() : ROOT, L = loader(tree);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
@@ -25,7 +34,8 @@ if (opt.one === undefined) {
   for (const [m, name] of [[Y, 'drawNebulae'], [N, 'drawClouds']]) { const was = m[name]; m[name] = (...a) => { const t = thread.now(), r = was(...a); ours += thread.now() - t; return r; }; }
   const p = home(L, { w, h, changes: { cell: 4 } }), g = p.sky();
   // The cloud of the slow film, and the star in it.
-  const all = require('../NEBULAE/fly.cjs').clouds(p)(24 / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size }));
+  const lifeOf = L.of('cyclical/fate.ts').fateOf(p.state.phase.life.fate), field = L.of('cyclical/field.ts').fieldFor(g.portrait.field.kind, g.portrait.field.seed, g.portrait.field.radius, 'young'), lives = L.of('cyclical/sun-lives.ts').standInLives(g.systems, field, lifeOf.ignite, lifeOf.tau);
+  const all = L.of('cyclical/nebula-deal.ts').nebulaeAt(g.systems, L.of('cyclical/gas-there.ts').standInGas(field, lives, g.systems.length), g.portrait.field.seed, lives, 24 / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size }));
   const near = (c) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const o = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (o < 0.55 && Math.abs(o + 0.225) < best[0]) best = [Math.abs(o + 0.225), k]; }); return best[1]; };
   const c = all.map((q) => ({ q, k: near(q), heart: Math.hypot(q.x, q.z) / q.r })).filter((q) => q.k >= 0 && q.heart > 4).sort((a, b) => b.q.r - a.q.r)[0];
   let last = thread.now(), held = null, sets = null;
