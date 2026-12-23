@@ -217,6 +217,24 @@ export function lit(c: number, bayer: number): number {
   }
   return sum === 0 ? c : over(c, ink, 1 - dark);
 }
+/** The same evenly, with no steps in it (what the sea mirrors is dithered there): `c` red, green and blue, changed in place. */
+export function litEven(c: Float64Array): void {
+  let [r, g, b, sum, dark] = [0, 0, 0, 0, 1];
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const k = Math.min(1, Math.max(0, HERE[n]));
+    const at = Math.min(STEPS - 1e-6, k * STEPS);
+    const [from, to, t] = [GLOWS[n].ramp[at | 0], GLOWS[n].ramp[(at | 0) + 1], at - (at | 0)];
+    r += k * ((from & 255) * (1 - t) + (to & 255) * t);
+    g += k * (((from >>> 8) & 255) * (1 - t) + ((to >>> 8) & 255) * t);
+    b += k * (((from >>> 16) & 255) * (1 - t) + ((to >>> 16) & 255) * t);
+    sum += k;
+    dark *= 1 - k;
+  }
+  if (sum <= 0) return;
+  c[0] = c[0] * dark + (r / sum) * (1 - dark);
+  c[1] = c[1] * dark + (g / sum) * (1 - dark);
+  c[2] = c[2] * dark + (b / sum) * (1 - dark);
+}
 /** `from` gone `t` of the way to `to` (0 to 1). */
 export function over(from: number, to: number, t: number): number {
   const k = (t * 256) | 0;
