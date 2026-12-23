@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLANET HAND</title>
+<style>
+@font-face { font-family: Plex; font-weight: 600; src: url(data:font/woff2;base64,/*FONT*/) format('woff2'); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0912; color: #fff; font: 600 22px/1.2 Plex, 'Courier New', monospace; font-synthesis: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+button { font: inherit; color: #fff; background: #1a1525; border: 2px solid #fff; padding: 0 16px; min-height: 52px; cursor: pointer; text-align: left; }
+button:hover { background: #fff000; color: #000; border-color: #fff000; }
+button[aria-pressed=true] { background: #fff000; color: #000; border-color: #fff000; }
+button:focus-visible { outline: 3px solid #ff00a0; outline-offset: 2px; }
+.pane { position: fixed; background: #1a1525ee; padding: 12px; }
+#hands { left: 16px; top: 16px; width: 250px; display: grid; gap: 6px; }
+#hands button { font-size: 26px; min-height: 54px; }
+#hands small { float: right; font-size: 18px; line-height: 32px; opacity: .75; }
+#foot { left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; }
+#foot div { display: flex; gap: 6px; align-items: center; }
+#foot button { text-align: center; }
+#foot span { color: #e1ff00; }
+#wide { width: 74px; text-align: center; font-size: 30px; }
+#book { right: 16px; top: 16px; width: 380px; font-size: 20px; }
+#book b { display: block; font-size: 72px; line-height: 1; }
+#book .flav { color: #e1ff00; }
+#book table { border-collapse: collapse; width: 100%; margin: 10px 0 0; }
+#book td, #book th { padding: 3px 0; text-align: right; font-weight: 600; }
+#book td:first-child, #book th:first-child { text-align: left; }
+#say { position: fixed; left: 290px; right: 420px; top: 16px; text-align: center; font-size: 30px; line-height: 1.25; pointer-events: none; }
+#say span { background: #1a1525ee; padding: 6px 14px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media (max-height: 780px) { #hands button { min-height: 44px; font-size: 23px; } #hands small { line-height: 28px; } #book b { font-size: 56px; } button { min-height: 44px; } }
+@media (max-width: 1250px) { #book { width: 290px; font-size: 17px; } #hands { width: 215px; } #say { left: 240px; right: 320px; font-size: 24px; } #foot { gap: 8px 14px; font-size: 19px; } button { padding: 0 11px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hands" class="pane" role="group" aria-label="What the hand gives"></div>
+<div id="say" aria-live="polite"><span>THE RAIN IS CUTTING THE LAND...</span></div>
+<div id="book" class="pane">
+  <b id="ms">-</b><span class="flav">MS A PICTURE</span> <span id="rest"></span>
+  <table><thead><tr class="flav"><th>THE BOOK</th><th>POURED</th><th>THERE</th></tr></thead><tbody id="rows"></tbody></table>
+  <div id="ok" style="margin-top:6px"></div>
+  <div id="met" class="flav" style="margin-top:10px"></div>
+</div>
+<div id="foot" class="pane">
+  <div id="times"><span>TIME</span></div>
+  <div><span>HAND</span><button id="less" aria-label="Narrower hand">-</button><output id="wide">12</output><button id="more" aria-label="Wider hand">+</button></div>
+  <div><button id="give" aria-pressed="false">TAKE BACK</button><button id="back">UNDO</button><button id="new">NEW LAND</button></div>
+  <div><span>LOOK</span><button id="tl">TURN</button><button id="zi">NEAR</button><button id="zo">FAR</button></div>
+</div>
+<script id="land" type="text/plain">/*LAND*/</script>
+<script>
+'use strict';
+/*DRAW*/
+const N = 256, $ = (id) => document.getElementById(id);
+const HANDS = [['rain', 'RAIN'], ['sand', 'SAND'], ['raise', 'RAISE ROCK'], ['lower', 'LOWER'], ['lava', 'LAVA'], ['frost', 'FROST'], ['seeds', 'SEEDS'], ['fire', 'FIRE']];
+const TIMES = [['stop', 'STOP', 0], ['slow', 'SLOW', 14], ['run', 'RUN', 120], ['fast', 'FAST', 600]];
+const TOLD = [
+  [1, 'SOAKED SOIL TURNS TO MUD, AND SLIDES'], [2, 'RUNNING WATER TAKES THE GROUND WITH IT'], [4, 'THE WATER SLOWED, AND LAID ITS MUD DOWN'], [8, 'WATER MET GREAT HEAT: STEAM, AND IT WILL RAIN AGAIN'],
+  [16, 'SAND MET GREAT HEAT: GLASS'], [32, 'THE GREEN CAUGHT FIRE'], [64, 'BURNT GROUND: ASH, AND GREEN COMES BACK FASTER'], [128, 'WATER MET FROST: ICE'],
+  [256, 'ICE MET WARMTH: WATER AGAIN'], [512, 'WATER MET FIRE: OUT'], [1024, 'SEEDS FOUND DAMP GROUND: GREEN'], [2048, 'STONE HELD IN FIRE: LAVA'], [4096, 'LAVA MET FROST: STONE AT ONCE'],
+];
+const CODE = $('land').textContent;
+const query = new URLSearchParams(location.search);
+let seed = Number(query.get('seed')) || 3;
+
+/* ---- the land lives in a helper thread, so that the picture never waits for it ---- */
+const WORK = `${CODE}
+let L, keep = [], held = false, sun = [1, 0.45, 0.5];
+const SAY = (a) => postMessage(a);
+onmessage = (e) => {
+  const m = e.data;
+  if (m.kind === 'new') {
+    L = makeLand(${N}, m.seed); growLand(L, m.seed); keep = [];
+    for (let k = 0; k < m.first; k += 1) L.step();
+    L.met = 0; L.touched.fill(0); L.put = { water: 0, sand: 0, earth: 0 }; L.began = L.totals(); SAY({ kind: 'ready' }); return;
+  }
+  if (m.kind === 'back') { const s = keep.pop(); if (s) L.load(s); return; }
+  if (m.kind === 'tick') {
+    const t0 = performance.now();
+    if (m.down && !held) { keep.push(L.save()); if (keep.length > 12) keep.shift(); }
+    held = m.down; L.steamN = 0;
+    for (const a of m.acts) L.act(a.what, a.x, a.y, a.r, a.take);
+    let done = 0;
+    while (done < m.steps && (done < 2 || performance.now() - t0 < 24)) { L.step(); done += 1; }
+    const t1 = performance.now();
+    L.show(m.H, m.W, m.K, m.D, m.rim, sun);
+    const out = { kind: 'land', H: m.H, W: m.W, K: m.K, D: m.D, rim: m.rim, met: L.met, steam: L.steam.slice(0, L.steamN), done, asked: m.steps, ms: performance.now() - t0, stepMs: done ? (t1 - t0) / done : 0, undo: keep.length, t: L.t };
+    if (m.book) { out.there = L.totals(); out.put = L.put; out.began = L.began; out.sky = L.sky; }
+    if (m.print) out.print = L.fingerprint();
+    postMessage(out, [m.H.buffer, m.W.buffer, m.K.buffer, m.D.buffer, m.rim.buffer]);
+  }
+};`;
+let worker;
+try { worker = new Worker(URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' }))); } catch (e) { $('say').firstElementChild.textContent = 'THIS BROWSER REFUSED THE HELPER THREAD: ' + e.message; throw e; }
+worker.onerror = (e) => { $('say').firstElementChild.textContent = 'THE LAND STOPPED: ' + e.message; };
+const sheetOf = () => ({ H: new Float32Array(N * N), W: new Float32Array(N * N), K: new Uint8Array(N * N), D: new Uint8Array(N * N), rim: new Float32Array(N * 4 * 7) });
+let spare = sheetOf(), shown = sheetOf(), ready = false, waiting = false;
+
+const eye = makeEye(N), canvas = $('c'), pen = canvas.getContext('2d', { alpha: false });
+const S = { hand: 'rain', time: 'run', r: 12, take: false, down: false, mouse: null, acts: [], owe: 0, last: 0, met: 0, spots: [], bits: [], fps: [], land: 0, draw: 0, dot: Number(query.get('dot')) || 4, book: 0, side: null };
+window.HAND = { S, eye, shown: () => shown, TOLD };
+const GROUND = eye.pack(12, 9, 18);
+function size() { const w = Math.ceil(innerWidth / S.dot), h = Math.ceil(innerHeight / S.dot); canvas.width = w; canvas.height = h; eye.size(w, h); }
+addEventListener('resize', size); size();
+
+/* ---- words and keys ---- */
+let hush = 0;
+const say = (words, long = 5200) => { $('say').firstElementChild.textContent = words; $('say').style.visibility = words ? 'visible' : 'hidden'; clearTimeout(hush); if (words && long) hush = setTimeout(() => say(''), long); };
+const press = () => {
+  for (const b of $('hands').children) b.setAttribute('aria-pressed', String(b.dataset.id === S.hand));
+  for (const b of $('times').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === S.time));
+  $('give').setAttribute('aria-pressed', String(S.take)); $('wide').textContent = S.r;
+};
+HANDS.forEach(([id, word], i) => { const b = document.createElement('button'); b.dataset.id = id; b.innerHTML = `${word}<small>${i + 1}</small>`; b.onclick = () => { S.hand = id; press(); }; $('hands').append(b); });
+TIMES.forEach(([id, word]) => { const b = document.createElement('button'); b.dataset.id = id; b.textContent = word; b.onclick = () => { S.time = id; press(); }; $('times').append(b); });
+const wider = (by) => { S.r = Math.max(2, Math.min(48, S.r + by)); press(); };
+const nearer = (k) => { eye.dist = Math.max(130, Math.min(620, eye.dist * k)); };
+const turn = (a) => { S.turnTo = (S.turnTo ?? eye.turn) + a; };
+$('less').onclick = () => wider(-3); $('more').onclick = () => wider(3);
+$('give').onclick = () => { S.take = !S.take; press(); };
+$('back').onclick = () => { worker.postMessage({ kind: 'back' }); say('ONE STROKE TAKEN BACK', 1800); };
+$('new').onclick = () => { seed += 1; begin(); };
+$('tl').onclick = () => turn(Math.PI / 4); $('zi').onclick = () => nearer(0.82); $('zo').onclick = () => nearer(1.22);
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), i = '12345678'.indexOf(k);
+  if (i >= 0) S.hand = HANDS[i][0];
+  else if (k === ' ') { if (S.time === 'stop') S.time = S.wasTime || 'run'; else { S.wasTime = S.time; S.time = 'stop'; } }
+  else if (k === 'z') $('back').click(); else if (k === 't') S.take = !S.take;
+  else if (k === 'arrowleft') turn(-0.26); else if (k === 'arrowright') turn(0.26); else if (k === 'arrowup') nearer(0.9); else if (k === 'arrowdown') nearer(1.1);
+  else if (k === '-') wider(-2); else if (k === '=' || k === '+') wider(2); else return;
+  e.preventDefault(); press();
+});
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); wider(e.deltaY < 0 ? 2 : -2); }, { passive: false });
+const move = (e) => { S.mouse = [e.clientX / S.dot, e.clientY / S.dot]; };
+canvas.addEventListener('pointerdown', (e) => { move(e); canvas.setPointerCapture(e.pointerId); if (e.button === 1) { S.drag = [e.clientX, eye.turn]; e.preventDefault(); return; } S.down = true; S.side = e.button === 2; S.spot = null; });
+canvas.addEventListener('pointermove', (e) => { move(e); if (S.drag) { eye.turn = S.drag[1] + (e.clientX - S.drag[0]) / 260; S.turnTo = undefined; } });
+const up = () => { S.down = false; S.drag = null; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('pointerleave', () => { if (!S.down) S.mouse = null; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* ---- what falls and rises: only drawn, nothing true depends on it ---- */
+const DROP = { rain: [[150, 200, 220], 5, -2.4], sand: [[236, 200, 140], 2, -1.2], raise: [[190, 154, 138], 2, 0.5], lower: [[150, 116, 98], 2, 0.4], lava: [[255, 160, 30], 3, -1.6], frost: [[235, 245, 255], 1, -0.4], seeds: [[190, 220, 90], 1, -0.5], fire: [[255, 190, 40], 2, 0.5] };
+function shed(x, y) {
+  const [c, long, v] = DROP[S.hand], many = Math.min(26, 3 + S.r * 0.6), col = eye.pack(...c);
+  for (let k = 0; k < many && S.bits.length < 1400; k += 1) {
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * S.r, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r;
+    if (X < 0 || Y < 0 || X >= N || Y >= N) continue;
+    const g = eye.topAt(shown, X, Y);
+    S.bits.push({ x: X, y: Y, z: v < -1 ? g + 6 + Math.random() * 16 : g + Math.random() * 3, v: v * (0.7 + Math.random() * 0.6), col, long, life: v > 0 ? 24 : 60 });
+  }
+}
+const PALE = eye.pack(236, 230, 240), EMBER = eye.pack(255, 206, 40);
+function bits(k) {
+  const live = [];
+  for (const b of S.bits) {
+    b.z += b.v * k; b.life -= k;
+    if (b.wander) b.x += (Math.random() - 0.3) * 0.5;
+    if (b.life < 0 || b.x < 0 || b.x >= N || (b.v < 0 && b.z < eye.topAt(shown, b.x, b.y))) continue;
+    const s = eye.at(b.x, b.y, b.z);
+    for (let q = 0; q < b.long; q += 1) eye.dot(s[0], s[1] - q, b.col, b.fat || 1);
+    live.push(b);
+  }
+  S.bits = live;
+}
+
+/* ---- one picture ---- */
+function begin() { ready = false; say('THE RAIN IS CUTTING THE LAND...', 0); worker.postMessage({ kind: 'new', seed, first: 900 }); }
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.kind === 'ready') { ready = true; waiting = false; S.met = 0; say('HOLD THE MOUSE DOWN ON THE LAND', 9000); return; }
+  spare = shown; shown = { H: m.H, W: m.W, K: m.K, D: m.D, rim: m.rim }; waiting = false; S.fresh = true; S.answer = m;
+  S.land += (m.ms - S.land) * 0.1;
+  for (let k = 0; k < m.steam.length && S.bits.length < 1400; k += 2) { const i = m.steam[k], x = i % N, y = (i / N) | 0; S.bits.push({ x, y, z: eye.topAt(shown, x, y), v: 0.24 + Math.random() * 0.2, col: PALE, long: 1, fat: 2, life: 50, wander: true }); }
+  const now = m.met & ~S.met;
+  if (now) { S.met |= now; const t = TOLD.find((q) => now & q[0]); if (t) say(t[1], 6500); }
+  if (m.there) book(m);
+};
+const rows = ['water', 'sand', 'earth'].map((id) => { const r = $('rows').insertRow(); r.insertCell().textContent = { water: 'WATER', sand: 'SAND', earth: 'ROCK' }[id]; return { id, a: r.insertCell(), b: r.insertCell() }; });
+const count = (v) => Math.round(v / 1024).toLocaleString('en-GB');
+function book(m) {
+  let off = 0;
+  for (const r of rows) { r.a.textContent = (m.put[r.id] < 0 ? '' : '+') + count(m.put[r.id]); r.b.textContent = count(m.there[r.id]); off += Math.abs(m.there[r.id] - m.began[r.id] - m.put[r.id]); }
+  S.off = off;
+  $('ok').textContent = off === 0 ? 'NOTHING LOST' : `LOST: ${off} GRAINS`;
+  $('met').textContent = `MEETINGS SEEN: ${TOLD.filter((t) => S.met & t[0]).length} OF ${TOLD.length}`;
+}
+press(); begin();
+function picture(now) {
+  requestAnimationFrame(picture);
+  const gap = Math.min(100, now - S.last); S.last = now;
+  S.fps.push(gap); if (S.fps.length > 90) S.fps.shift();
+  if (S.turnTo !== undefined) { eye.turn += (S.turnTo - eye.turn) * Math.min(1, gap / 130); if (Math.abs(S.turnTo - eye.turn) < 0.002) { eye.turn = S.turnTo; S.turnTo = undefined; } }
+  const t0 = performance.now();
+  if (ready || S.fresh) {
+    // The light stays put while one walks round the land.
+    eye.draw(shown, GROUND);
+    const at = S.mouse ? eye.pick(shown, S.mouse[0], S.mouse[1]) : -1;
+    if (at >= 0) {
+      const x = at % N, y = (at / N) | 0;
+      if (S.down && ready) {
+        const from = S.spot || [x, y], far = Math.hypot(x - from[0], y - from[1]), parts = Math.min(6, 1 + Math.floor(far / Math.max(2, S.r * 0.7)));
+        for (let p = 1; p <= parts; p += 1) S.acts.push({ what: S.hand, x: Math.round(from[0] + ((x - from[0]) * p) / parts), y: Math.round(from[1] + ((y - from[1]) * p) / parts), r: S.r, take: S.take !== !!S.side });
+        S.spot = [x, y]; if (S.take === !!S.side) shed(x, y);
+      }
+      eye.ring(shown, x, y, S.r);
+    }
+    bits(gap / 16.7);
+    pen.putImageData(eye.img, 0, 0);
+  }
+  S.draw += (performance.now() - t0 - S.draw) * 0.08;
+  const rate = TIMES.find((t) => t[0] === S.time)[2];
+  S.owe = Math.min(S.owe + (gap * rate) / 1000, 20);
+  if (ready && !waiting) {
+    const steps = Math.floor(S.owe); S.owe -= steps; waiting = true;
+    // The hand gives as much in a second on a slow machine as on a quick one.
+    S.book += 1;
+    const keep = S.acts.slice(-8); S.acts = [];
+    worker.postMessage({ kind: 'tick', steps, down: S.down, acts: keep, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.rim.buffer]);
+  }
+  if ((S.tick = (S.tick || 0) + 1) % 20 === 0) {
+    const mean = S.fps.reduce((a, b) => a + b, 0) / S.fps.length;
+    $('ms').textContent = S.draw.toFixed(1);
+    $('rest').textContent = `THE LAND ${S.land.toFixed(0)}, ${Math.round(1000 / mean)} A SECOND`;
+    // Dots grow before the picture stutters.
+    if (!query.get('dot') && ready && S.tick % 120 === 0 && S.draw > 11 && S.dot < 6) { S.dot += 1; size(); }
+  }
+}
+requestAnimationFrame(picture);
+</script>
+</body>
+</html>
