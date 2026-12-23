@@ -16,7 +16,7 @@ const PLANTS = {
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
   double: [LIVE, 'const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);', 'const [least, end] = [0, 256];'],
-  blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;', 'v.moved = Math.abs(out - v.out);'],
+  blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) / STALE : v.moved;', 'v.moved = Math.abs(out - v.out) / STALE;'],
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const page = ground & 0xffffff;', 'const page = 0;'],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
@@ -209,7 +209,8 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 }
 { // Paused between two ticks, and flown a step aside: a picture from there is still asked for, once.
   const p = on(); p.settle(); for (let k = 1; k <= 90; k += 1) { p.f = 0.4 + (k * 0.006) / 512 * 3; p.draw(); p.serve(); } for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); }
-  const before = p.Y.NEBULAE_SEEN.looks; p.camera = { ...p.camera, x: 14 }; for (let k = 0; k < 900; k += 1) { p.draw(); p.serve(); } const after = p.Y.NEBULAE_SEEN.looks; for (let k = 0; k < 600; k += 1) { p.draw(); p.serve(); }
+  // (Farther than before NEBULA BODY's way of laying: a small step needs no new picture now.)
+  const before = p.Y.NEBULAE_SEEN.looks; p.camera = { ...p.camera, x: 50 }; for (let k = 0; k < 900; k += 1) { p.draw(); p.serve(); } const after = p.Y.NEBULAE_SEEN.looks; for (let k = 0; k < 600; k += 1) { p.draw(); p.serve(); }
   ok(after > before && after - before <= 4 && p.Y.NEBULAE_SEEN.looks === after, `paused between two ticks and moved aside: ${after - before} new pictures, and then ${p.Y.NEBULAE_SEEN.looks - after}`);
 }
 { // A cloud behind you is let go after a while, and not asked for again and again while your back is to it.

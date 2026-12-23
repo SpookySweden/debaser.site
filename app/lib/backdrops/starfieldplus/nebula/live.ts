@@ -184,16 +184,18 @@ function newCloud(stood: Stood, now: number): Cloud {
 }
 const forget = (v: View): void => void Object.assign(v, { shown: null, old: null, waits: null, swapped: 1, risen: 0 });
 
+/** Laid by its own gas (`kept.ts` `lay`), a picture made elsewhere is only out by what now hides what: so much of how far its gas has moved on the screen. */
+const STALE = 0.35;
 /** How far (cells) a picture made elsewhere is out of place at the most, seen from here. */
 function outOf(shot: Shot, v: View, camera: Camera): number {
   const { focal } = camera;
   if (v.members.length === 0) return 0;
   const c = v.members[0];
-  if (shot.round && c.view === v) return (Math.hypot(c.e.x - shot.x, c.e.y - shot.y, c.e.z - shot.z) / 0.35) * focal * 0.35;
+  if (shot.round && c.view === v) return (Math.hypot(c.e.x - shot.x, c.e.y - shot.y, c.e.z - shot.z) / 0.35) * focal * STALE;
   if (shot.round) {
     // From within, the near walls are about a third of a block off.
     const least = v.members.reduce((s, m) => Math.min(s, m.stood.size), Infinity);
-    return (Math.hypot(camera.x - shot.x, camera.y - shot.y, camera.z - shot.z) / (0.35 * least)) * focal * 0.35;
+    return (Math.hypot(camera.x - shot.x, camera.y - shot.y, camera.z - shot.z) / (0.35 * least)) * focal * STALE;
   }
   const [dx, dy, dz] = [c.e.x - shot.x, c.e.y - shot.y, c.e.z - shot.z];
   const moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -201,7 +203,7 @@ function outOf(shot: Shot, v: View, camera: Camera): number {
   const off = Math.max(c.off, ROUND);
   const was = Math.hypot(shot.x, shot.y, shot.z);
   const turned = Math.sqrt(Math.max(0, moved * moved - (c.off - was) ** 2)) / off;
-  return 0.35 * (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;
+  return STALE * (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;
 }
 
 /** A picture takes the shown one's place (after the one now doing so, if there is one: nothing jumps). */
@@ -235,7 +237,8 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   }
   const out = outOf(v.shown.a, v, now.camera);
   if (dt > 0) v.drift += (Math.max(0, (out - v.out) / dt) - v.drift) * Math.min(1, dt * 3);
-  v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;
+  // (On the screen it has moved by the whole of it: which rows are gone over hangs on that.)
+  v.moved = v.of === v.shown.a ? Math.abs(out - v.out) / STALE : v.moved;
   v.of = v.shown.a;
   v.out = out;
   if (v.old !== null && (v.swapped = Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough)))) >= 1) {
@@ -363,7 +366,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // While what is seen stands still, a quarter of the rows are gone over a picture, or a third when it hardly moves; when it moves a little, half; and when it moves on (as a world you follow goes round its sun),
   // every other one, and the one under it is its double.
   const { was } = held;
-  if (dt > 0) for (const k of ['x', 'y', 'z'] as const) speed[k] += (Math.max(-1e5, Math.min(1e5, (camera[k] - was[k]) / dt)) - speed[k]) * Math.min(1, dt * 8);
+  // (A camera put somewhere else at once has no speed.)
+  const cut = Math.hypot(camera.x - was.x, camera.y - was.y, camera.z - was.z) > 0.6 * (into?.stood.size ?? Infinity);
+  if (dt > 0) for (const k of ['x', 'y', 'z'] as const) speed[k] += ((cut ? 0 : (camera[k] - was[k]) / dt) - speed[k]) * (cut ? 1 : Math.min(1, dt * 8));
   const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v.moved), 0);
   const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;

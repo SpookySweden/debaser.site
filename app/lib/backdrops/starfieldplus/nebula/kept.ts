@@ -63,7 +63,7 @@ export const LEAST = 0.035;
  * is behind it, so the suns about you and the way out are still seen; more the farther you draw off, and all of it from `to`, where it is a thing before you.
  * (It was a faint veil, 0.3 and 0.5, till 2026-12-23: gas is as bright a patch from inside as from outside, and Luke's pictures want its walls and hollows round you.)
  */
-export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, from: 0.98, to: 2 };
+export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, from: 0.98, to: 2.4 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);
@@ -80,7 +80,7 @@ const [told, seen] = [newTold(), newSeen()];
  * A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). From outside (`far`) it is set by the whole of the bright gas, and dust before that is dark; among the walls of a cloud
  * (`natural`) they fill the view, and the light on them is seen.
  */
-export const DUSTY = { natural: 0.0012, far: 0.0008, heat: 3.5 };
+export const DUSTY = { natural: 0.0034, far: 0.0021, heat: 3.5 };
 const sets = new WeakMap<Eye, Eye & { dusty: { natural: number } }>();
 function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
   let mine = sets.get(eye);
@@ -89,7 +89,12 @@ function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
     const [r, g, b] = eye.oxygen;
     const white = 0.6 * Math.min(r, g, b);
     const up = Math.max(r, g, b) / Math.max(1e-6, Math.max(r, g, b) - white);
-    mine = { ...eye, dusty: { ...DUSTY }, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
+    // (Starlight off dust: warm or blue, so much light is so much light. By their dyes a white sun's would be half as much again as an orange one's.)
+    const suns = eye.suns.map(([p, q, s]) => {
+      const even = 0.66 / Math.max(1e-6, 0.3 * p + 0.59 * q + 0.11 * s);
+      return [p * even, q * even, s * even] as const;
+    });
+    mine = { ...eye, suns, dusty: { ...DUSTY }, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
     sets.set(eye, mine);
   }
   return mine;

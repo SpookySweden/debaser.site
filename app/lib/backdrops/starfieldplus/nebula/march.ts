@@ -32,8 +32,8 @@ export const LOOK = {
   /** Steps through a whole block. */
   steps: 96,
   /** How bright torn gas is, the skin being eaten, a blast's sheet, and a dying sun's shell. */
-  glow: 4.6,
-  skin: 0.9,
+  glow: 1.6,
+  skin: 0.42,
   /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
   hollow: 0.2,
   folds: 7,
@@ -47,7 +47,7 @@ export const LOOK = {
   /** How far the small eddies push a wall to and fro along the light that ate it (half blocks, for a whole fold): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
   fingers: 0.2,
   /** Dust that is left in torn gas, against cold. */
-  haze: 0.014,
+  haze: 0.005,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
   threads: 4.2,
   sheet: 0.012,
@@ -359,7 +359,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       sMuch += stops;
       sLit += stops * all * LOOK.light;
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
-      sBy += 0.5 * stops * here[1] * LOOK.light;
+      sBy += 0.38 * stops * here[1] * LOOK.light;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;

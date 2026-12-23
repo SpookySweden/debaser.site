@@ -22,8 +22,8 @@ say(hot.hard > warm.hard + 0.25, `the hottest sun's heart is pale, a warm one's 
 /* a real cloud */
 const lamps = [{ x: 0.1, y: 0.2, z: 0, heat: 0.95, power: 1 }, { x: -0.35, y: -0.1, z: 0.2, heat: 0.85, power: 0.7 }, { x: 0.3, y: -0.2, z: -0.1, heat: 0.8, power: 0.5 }];
 const D = dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))]));
-// (Its light and its brightest colour, the less of the two: a dot that only turns warmer or bluer as a sun goes out has no more light.)
-const lum = (q) => Math.min(Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255), 1.7 * (0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255))) / 255;
+// (Its light, and not its brightest colour: a dot that only turns warmer or bluer as a sun goes out has no more of it.)
+const lum = (q) => (0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255)) / 255;
 const paint = (v, on, layer, dots = 39) => { return [[0, 0.2, -1.9], [1.9, 0.2, 0], [0, 0.2, 1.9], [-1.9, 0.2, 0], [0, 1.9, 0.01], [0, -1.9, 0.01]].flatMap(([x, y, z]) => { const t = V.finish(K.paint([{ v, on, x, y, z }], K.outside(x, y, z, dots), { eye: Y.eyeOf(layer, palette), ground: E.pixel(3, 7, 5), expose: 1 })); return Array.from(t.over, (o, n) => { const s = (t.under[n] >>> 24) / 255; return o === 0 && t.under[n] === 0 ? 0 : lum(t.under[n] & 0xffffff) * (1 - s) + lum(o & 0xffffff) * s; }); }); };
 for (const seed of [21, 8]) {
   const v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, lamps, long: 1.5, thick: 0.5, side: N }));
