@@ -60,6 +60,7 @@ if (!isMainThread && workerData.load !== undefined) {
     process.exit(0);
   }
   const { home, loader, lookAt, ROOT } = require('./world.cjs');
+  let sets = null;
   const told = new Float64Array(new SharedArrayBuffer(32)), silent = opt.one === 'mute' || opt.one in LOADS;
   let garbage = 0;
   new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) garbage += e.duration; }).observe({ entryTypes: ['gc'] });
@@ -77,7 +78,7 @@ if (!isMainThread && workerData.load !== undefined) {
   const all = L.of('cyclical/nebula-deal.ts').nebulaeAt(g.systems, L.of('cyclical/gas-there.ts').standInGas(field, lives, g.systems.length), g.portrait.field.seed, lives, 24 / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size }));
   const near = (c) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const o = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (o < 0.55 && Math.abs(o + 0.225) < best[0]) best = [Math.abs(o + 0.225), k]; }); return best[1]; };
   const c = all.map((q) => ({ q, k: near(q), heart: Math.hypot(q.x, q.z) / q.r })).filter((q) => q.k >= 0 && q.heart > 4).sort((a, b) => b.q.r - a.q.r)[0];
-  let last = thread.now(), held = null, sets = null;
+  let last = thread.now(), held = null;
   const frame = async () => {
     const t = thread.now(), ms = Math.max(1, Math.min(50, t - last));
     last = t;
