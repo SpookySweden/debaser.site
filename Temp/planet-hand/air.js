@@ -37,7 +37,8 @@ function makeAir(world) {
   /** One round: light in, heat out, air carrying warmth from belt to belt. Belts are of equal ground, x = sine of latitude. */
   A.round = (dt) => {
     const T = A.warmth, p = A.press() / 1e5, next = new Float64Array(BELTS);
-    const D = 0.62 * p / (A.turn * A.turn); // thick air and a slow world share warmth
+    const D = Math.min(3, 0.62 * p / (A.turn * A.turn)); // (over 3 the belts are already as one)
+    // thick air and a slow world share warmth
     for (let b = 0; b < BELTS; b += 1) {
       const x = (b + 0.5) / BELTS, light = (A.sun / 4) * (1 - 0.482 * (1.5 * x * x - 0.5));
       const t = T[b], out = (SIGMA * t * t * t * t) / (1 + 0.75 * A.blanket(t));
@@ -46,7 +47,7 @@ function makeAir(world) {
       if (b < BELTS - 1) { const e = (b + 1) / BELTS; share += D * (1 - e * e) * (T[b + 1] - t) * BELTS * BELTS; }
       // Sharing may not overshoot: thick air is taken as "nearly all at once".
       const most = 60; share = share > most ? most : share < -most ? -most : share;
-      next[b] = t + (dt * (light * (1 - A.white(t)) - out + share)) / (1 + 0.02 * D * 72);
+      next[b] = t + (dt * (light * (1 - A.white(t)) - out + share)) / (1 + 0.04 * D * 72);
       if (next[b] < 30) next[b] = 30;
     }
     A.warmth = next;
@@ -76,7 +77,7 @@ function makeAir(world) {
   };
   /** One small stretch of time: warmth finds its level, green eats carbon dioxide and gives oxygen, volcanoes and soil give it back, ash falls out. */
   A.live = (L) => {
-    A.round(0.012);
+    for (let k = 0; k < 5; k += 1) A.round(0.008);
     // (The whole world is taken to do what this land does. 33 million: what a half green land sums to over a whole turn of its rows.)
     A.tick = (A.tick || 0) + 1;
     if (A.tick % 16 === 0) {
