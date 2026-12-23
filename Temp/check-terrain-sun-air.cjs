@@ -16,6 +16,8 @@
 //   EVEN    a sun goes behind the edge of the world with no flash and no step
 //   LAND    a low sun's own colour on the slopes that face it, not on those turned away, and none of it from a high one
 //   NUMBERS what is handed to a ground: the way to each sun, how bright it is, how red, and its colour at any height
+//   NET     (SECOND SUNS 6) the glow read from the net is the glow worked out at every place of it: hardly a cell of an evening's sky is another, and none by much
+//   STANDS  ...and the net stands while the view and the suns do: nothing is worked out again; as soon as one moves it is, and no picture shows what was kept from before
 //   KEPT    a view at rest keeps the world's turn it was begun with, whatever is written after where that turn was read from (the list of bodies drawn: another's comes there as one
 //           more is in view). Until 2026-12-23 the ground was another place's for some pictures, and the sky another hour's.
 // Run: npm run checks -- --names check-terrain-sun-air.cjs   (or: node Temp/check-terrain-sun-air.cjs; --plants runs every plant, four at a time)
@@ -37,7 +39,7 @@ const PLANTS = [
   { n: 10, red: 'DIM', what: 'a dim one glows as a bright one', at: [[A, 'f.within * s.lit * (over', 'f.within * (over']] },
   { n: 11, red: 'THIN', what: 'every air the same', at: [[A, 'const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));', 'const soft = 0.8;']] },
   { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
-  { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = 0.5 + (bayer - 0.47) * SOFT;', 'const off = 0.5 + (((bayer * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;']] },
+  { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = offs[d];', 'const off = 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
   { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;', 'const lean = 0.34;']] },
   { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1)', '1'], [A, 'up <= -0.01 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
@@ -45,6 +47,11 @@ const PLANTS = [
   { n: 19, red: 'THREE', what: 'the glow where the ground’s one second light comes from', at: [[G, 'second.suns?.map((o) => ({ ...o, lit: eyeOf(o.lit) }))', 'undefined']] },
   { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'if (!cloudHere(s00, (1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv, x, y)) pixels', 'pixels']] },
   { n: 21, red: 'KEPT', what: 'the turn read again from where it was', at: [['rest.ts', '...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ', '']] },
+  { n: 22, red: 'NET', what: 'a net far too wide', at: [[G, 'const NET_WIDE = 4;', 'const NET_WIDE = 32;']] },
+  { n: 23, red: 'STANDS', what: 'the net never made anew', at: [[A, '  return same;\n}\nfunction takeSuns', '  return true;\n}\nfunction takeSuns']] },
+  { n: 24, red: 'STANDS', what: 'colours kept from another hour', at: [[A, '    LAID.fill(0);\n', '']] },
+  { n: 25, red: 'STANDS', what: 'the clouds’ fire kept from another hour', at: [[A, '    FIRED.fill(0);\n', '']] },
+  { n: 26, red: 'STANDS', what: 'worked out anew every picture', at: [[G, 'if (!airStands || net.some(', 'if (true || net.some(']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
 ];
 const PLANT = Number(process.env.AIR_PLANT ?? 0);
@@ -140,7 +147,7 @@ if (process.argv.includes('--plants')) {
     const flat = ({ s, p }) => { const side = mean(ring(s, p, 24, 34, lum, (x, y) => Math.abs(y) < 8)); const up = mean(ring(s, p, 24, 34, lum, (x, y) => Math.abs(x) < 8 && y < 0)); return side - up; };
     const own = (h, conf) => { const lit = shot(conf, [h, 0]); const none = shot(conf, [h, 150]); const v = []; lit.sky.forEach((on, i) => { if (on === 1) v.push(lum(lit.px[i]) - lum(none.px[i]) > 25 ? 1 : 0); }); return mean(v); };
     const [low, high] = [own(-0.02, {}), own(0.5, UP)];
-    claim('RED', reds[1] > reds[0] + 0.05 && reds[2] > reds[1] + 0.03 && reds[3] > reds[2] + 0.005 && flat(at[2]) > 12 && Math.abs(flat(at[0])) < 8 && low > high, `red over blue near it ${reds.map((x) => x.toFixed(2)).join(', ')} as it goes down; sideways brighter than upward by ${flat(at[2]).toFixed(0)} low down, ${flat(at[0]).toFixed(0)} high up; ${(100 * low).toFixed(0)}% of the sky in its glow low down, ${(100 * high).toFixed(0)}% high up`);
+    claim('RED', reds[1] > reds[0] + 0.05 && reds[2] > reds[1] + 0.03 && reds[3] > reds[2] + 0.005 && flat(at[2]) > 20 && Math.abs(flat(at[0])) < 8 && low > high, `red over blue near it ${reds.map((x) => x.toFixed(2)).join(', ')} as it goes down; sideways brighter than upward by ${flat(at[2]).toFixed(0)} low down, ${flat(at[0]).toFixed(0)} high up; ${(100 * low).toFixed(0)}% of the sky in its glow low down, ${(100 * high).toFixed(0)}% high up`);
   }
   if (wants('LAYERS')) {
     // The same picture with no layers: where they cut, how much, and that what they cut lies flat.
@@ -266,6 +273,29 @@ if (process.argv.includes('--plants')) {
     const [still, moved] = [run(false), run(true)];
     const off = still.map((px, k) => { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== moved[k][i]) n += 1; return n; });
     claim('KEPT', Math.max(...off) === 0, `one still view, its turn kept in another place from the eleventh picture: at most ${Math.max(...off)} of ${W * H} cells are another colour`);
+  }
+  if (wants('NET')) {
+    const every = load({ plants: [[G, 'const NET_WIDE = 4;', 'const NET_WIDE = 1;']] });
+    const said = []; let ok = true;
+    for (const [a, b] of [[[0.4, 0], [0.12, 25]], [[0.12, -20], [0, 15]], [[-0.02, 0], [-0.06, 20]], [[-0.1, 0], null]]) {
+      const [x, y] = [shot({ clouds: true }, a, b), shot({ clouds: true }, a, b, {}, every)];
+      let [n, most] = [0, 0];
+      x.px.forEach((c, i) => { if (c === y.px[i]) return; n += 1; most = Math.max(most, Math.abs(lum(c) - lum(y.px[i]))); });
+      ok &&= n < 0.02 * W * H && most < 40;
+      said.push(`${((100 * n) / (W * H)).toFixed(2)}% by ${most.toFixed(0)}`);
+    }
+    claim('NET', ok, `cells of a sky other than with every place worked out, and the most their light is off, from two suns up to one long set: ${said.join('; ')} (2%, 40)`);
+  }
+  if (wants('STANDS')) {
+    const count = [A, 'number, z: number, out: Float32Array, at: number): void {', 'number, z: number, out: Float32Array, at: number): void {\n  (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;'];
+    const plant = PLANTS.find((p) => p.n === PLANT)?.at ?? [];
+    const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {']] })];
+    // (The suns stand for sixteen pictures, go down for sixteen, stand again.)
+    const run = (from) => { const [out, asked] = [[], []]; globalThis.NET_ASKED = 0; fly(from, { kind: 'ocean', path: 'still', away: 1.006, frames: 48, W, H, clouds: true, sunInk: WHITE, suns: (n, at) => { const k = Math.min(16, Math.max(0, n - 16)); const [x, y, z] = way(at, [0.05 - k * 0.008, 25]); return { first: way(at, [0.2 - k * 0.012, -15]), second: { x, y, z, lit1: 1, lit2: 1, ink: RED } }; } }, (f) => { out.push(f.px.slice()); asked.push(globalThis.NET_ASKED); globalThis.NET_ASKED = 0; }); return { out, asked }; };
+    const [x, y] = [run(own), run(anew)];
+    const off = x.out.map((px, k) => { let n = 0; px.forEach((c, i) => { if (c !== y.out[k][i]) n += 1; }); return n; });
+    const [still, moving] = [x.asked.slice(8, 16), x.asked.slice(17, 32)].map((v) => Math.max(...v));
+    claim('STANDS', Math.max(...off) === 0 && still === 0 && moving > 100, `places worked out in a picture: ${still} while the suns stand, up to ${moving} as they go down; cells other than with all of it made anew each time: ${Math.max(...off)} at most in 48 pictures`);
   }
   if (wants('NUMBERS')) {
     const [a, b] = [[0.4, -30], [-0.05, 20]];

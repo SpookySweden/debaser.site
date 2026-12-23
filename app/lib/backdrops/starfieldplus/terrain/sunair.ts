@@ -277,10 +277,7 @@ function laidOnce(c: number, key: number): number {
   return LAID[at + 2];
 }
 /** What a cell's dither adds to its steps, by its place in the dither. */
-const OFFS = Float64Array.from(BAYER4, (bayer) => {
-  const off = 0.5 + (bayer - 0.47) * SOFT;
-  return off;
-});
+const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
 /** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**

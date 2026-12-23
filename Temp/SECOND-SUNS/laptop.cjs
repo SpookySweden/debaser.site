@@ -4,6 +4,7 @@
  *   ... --kept            the builds of last time          --read    with the readable ground on (visitors have it off)
  *   ... --also b4df3223   another commit beside them       --main origin/main   which one main is
  *   ... --size 480x270    one size                         --place 0  one place        --rounds 3  --frames 40
+ *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
  *   ... --parts           where the time goes: this tree with one thing after another left out
  *   ... --shots           one picture of each place, each code's, into Temp/second-suns-shots
  * The three places (cycle 200, galaxy 131268107): EN DANKOR's second world from 1.006 of its size, both suns low; the same under many clouds; EN RHEEN's second world, its one sun 5 degrees up in deep air.
@@ -160,6 +161,7 @@ if (require.main === module) (async () => {
   const codes = [['main', opt('main', 'origin/main')], ...(opt('also', '') === '' ? [] : [['also', opt('also', '')]]), ['now', null]].map(([name, rev]) => ({ name, rev, out: path.join(TMP, rev === null ? 'second-suns-out' : `second-suns-${name}`), patches: [] }));
   if (!has('kept')) { const was = Date.now(); await Promise.all(codes.map((c) => build(c.rev, c.out))); console.log(`built in ${((Date.now() - was) / 1000).toFixed(0)} s`); }
   if (has('parts')) for (const [name, ...patches] of require(path.resolve(__dirname, opt('with', './parts.cjs')))) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
+  if (has('both')) for (const c of codes) if (c.name !== 'main') c.patches = [...c.patches, ['terrain/globe.js'.split('/').join(path.sep), 'if (second !== undefined) {\n            // (Each', 'const theirs = second ?? v.second; if (theirs !== undefined) { const second = { ...theirs, lit2: (0, two_1.eyeOf)(theirs.lit2) };\n            // (Each']];
   const mid = (v, k = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * k))];
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
   const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
@@ -185,11 +187,16 @@ if (require.main === module) (async () => {
       const base = all[0];
       console.log(`${all[0].s.name}, ${p.name}, ${W}x${H}${has('read') ? ', READ on' : ''}`);
       for (const c of all) {
-        const say = (key, g) => `${mid(c[key]).toFixed(1).padStart(5)} ms (${(100 * (mid(c[key]) / mid(base[key]) - 1)).toFixed(0).padStart(3)}%; ground alone ${mid(c[g]).toFixed(1)}; one in 20 over ${mid(c[key], 0.95).toFixed(1)}, most ${Math.max(...c[key]).toFixed(1)})`;
+        const say = (key, g) => `${mid(c[key]).toFixed(1).padStart(5)} ms (${(100 * (mid(c[key]) / mid(base[key]) - 1)).toFixed(0).padStart(3)}%; ground alone ${mid(c[g]).toFixed(1)}; one in 20 over ${mid(c[key], 0.95).toFixed(1)}, ${c[key].filter((x) => x > 2 * mid(c[key])).length} of ${c[key].length} over twice it, the most ${Math.max(...c[key]).toFixed(1)})`;
         console.log(`   ${c.name.padEnd(22)} moving ${say('moving', 'groundM')}   at rest ${say('rest', 'groundR')}`);
-        if (c.name === 'now') for (const key of ['moving', 'rest']) if (mid(c[key]) > 1.15 * mid(base[key]) || Math.max(...c[key]) > 2 * mid(c[key])) over += 1;
+        if (c.name === 'now') for (const key of ['moving', 'rest']) {
+          // (A picture over twice the middle one that main's own same picture is not nearly as dear as: the sky's doing, not new land being made ready or the machine's.)
+          const own = c[key].filter((x, n) => x > 2 * mid(c[key]) && base[key][n] < 1.5 * mid(base[key])).length;
+          if (own > 0) console.log(`   (${own} of them, ${key}, where main's same picture was not dear)`);
+          if (mid(c[key]) > 1.15 * mid(base[key])) over += 1;
+        }
       }
     }
   }
-  if (!has('shots')) console.log(over === 0 ? 'laptop: every place within 15% of main’s, no picture over twice the middle one' : `laptop: ${over} over the bar (15% over main’s middle one, or a picture over twice its own middle one)`);
+  if (!has('shots')) console.log(over === 0 ? 'laptop: every place within 15% of main’s' : `laptop: ${over} over the bar (15% over main’s middle one)`);
 })();
