@@ -221,8 +221,8 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   const speed = Math.max(1e-6, Math.hypot(SPEED.x, SPEED.y, SPEED.z));
   const far = all ? Math.max(go, (RATE.get(close.stood.name) ?? 0) < -0.05 ? toWayIn(close) / speed : 0) : 0;
   const soon = { x: camera.x + SPEED.x * far, y: camera.y + SPEED.y * far, z: camera.z + SPEED.z * far };
-  const from = Math.hypot(close.e.x + (soon.x - camera.x) / close.stood.size, close.e.y + (soon.y - camera.y) / close.stood.size, close.e.z + (soon.z - camera.z) / close.stood.size);`],
-  ['off: like?.off ?? (all ? nearest.off :', 'off: like?.off ?? (all ? from :'],
+  const enters = Math.hypot(close.e.x + (soon.x - camera.x) / close.stood.size, close.e.y + (soon.y - camera.y) / close.stood.size, close.e.z + (soon.z - camera.z) / close.stood.size);`],
+  ['off: like?.off ?? (all ? nearest.off :', 'off: like?.off ?? (all ? enters :'],
   ['thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt', 'thread.looks() === 0 && now.now >= restTill && !fineReady(inIt, now)) lookAt'],
   // (A fine picture of a cloud is not given up for a rough one as you fly from it: it is moved.)
   ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && v.out < OUT.rough * 2.5 && standsReady(v.members[0])) return [0, 0];\n  if (v.out > OUT.rough) return'],
