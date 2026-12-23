@@ -69,6 +69,7 @@ const at = (f) => require(path.join(K.OUT, `${f}.js`));
 const { S, C, D, R, P, palette, ground } = K;
 const { farSky } = at('starfieldplus/galaxy');
 const GAL = at('cyclical/galaxies');
+const rimLook = at('cyclical/rim-look');
 const values = { ...at('cyclical/looks').OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore' };
 const LENGTH = 600_000, N = 2520, [w, h] = [240, 136];
 const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground, still: false };
@@ -210,7 +211,10 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     if (k > 2) ok(!said.some((m) => m.id === 'galaxy-stage') && state.cosmos.n === n, `${who}: the numbers are the web's alone, of now`);
   }
   ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
-  ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
+  // (THE BLACK ENDING, 2026-12-23: at minute 54 of a cycle that is drawn in nothing is left to see there.)
+  const black = rimLook.blackAt(state.cosmos.cycle, f);
+  ok(black === (f === 0.9), `${who}: black only where it should be`);
+  ok(state.rung === 'cosmos' && (black ? draw(state) === 0 : draw(state) > 0), `${who}: out on the web`);
   ok(whole(state), `${who}: with the whole web in view`);
 }
 /* 8. The end is seen whole. */
