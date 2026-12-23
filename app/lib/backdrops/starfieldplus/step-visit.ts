@@ -25,6 +25,7 @@ import {
 export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
   const { camera } = state;
+  const drawn = visit.carrying === true ? { ...camera } : null;
   // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
   if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
   // M1: a flight's first frame turns from where the view looked last frame, as every frame after it does (it turned to its
@@ -36,7 +37,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
-    visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
+    // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
+    if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {
@@ -162,7 +164,11 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
   // just where the orbit put it (this frame drawn through it already).
-  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) handOver(state, visit, target, radius, distance);
+  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) {
+    // (Rolled back in while the view still turned upright from the last time: from how it is drawn.)
+    if (drawn !== null) for (const k of ['rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz'] as const) camera[k] = drawn[k];
+    handOver(state, visit, target, radius, distance);
+  }
   // How fast the camera moves, for the dust and the streaks (G1: in the galaxy's numbers, whichever ruler the camera is in).
   state.velocity = (Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60) / state.ruler.g;
 }
@@ -208,12 +214,16 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
 }
 
-/** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
+/**
+ * OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch, and none at a planet: it is
+ * the planet you look at till you step out to its sun, which takes its cell then (LOOSE ENDS, 2026-12-23: the sun was brought to the cell by the
+ * planet's far zoom, so the view swung round to it, by up to 129 degrees in a frame, whenever a flight landed far off or the sun stood behind you).
+ */
 export function keptAt(visit: Visit): number {
-  if (visit.off === undefined || visit.arrive < 1) return 0;
-  // A planet the road went to: centred close in, its sun given back to the road's cell by its far zoom (DIVE.md rule 2).
-  if (visit.planet >= 0) return ease(Math.min(1, Math.log(Math.max(1, visit.shown)) / Math.log(ZOOM_SYSTEM)));
-  return ease(Math.min(1, Math.max(0, Math.log2(visit.shown) / 2)));
+  if (visit.off === undefined || visit.arrive < 1 || visit.planet >= 0) return 0;
+  const kept = ease(Math.min(1, Math.max(0, Math.log2(visit.shown) / 2)));
+  // (Stepped out from its planet, nearer than that: it goes to its cell at once, not to the middle and then there, and lets go of it coming back in.)
+  return visit.held === undefined ? kept : Math.max(kept, ease(Math.min(1, Math.max(0, 1 + Math.log2(visit.shown / visit.held) / 2))));
 }
 
 /**

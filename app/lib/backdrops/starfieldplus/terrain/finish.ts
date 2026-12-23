@@ -20,6 +20,13 @@ import type { World } from './planet';
  */
 export const R8 = { on: true, rescale: true, step: true };
 
+/**
+ * TERRAIN READABLE (read.ts): round eight's ground drawn to be read at a glance and to stay put as the view moves. A world keeps the switch it was
+ * made with (`World.read`), as it keeps round eight's: the checks that judge the look before it make theirs with it off.
+ * OFF for visitors (Luke, 2026-12-23: "features that need work"): true is all it takes; its own check puts it on.
+ */
+export const READ = { on: false as boolean };
+
 /** Round eight's scales over the plates' world (set after its sea level is found, as the judged sheet had them). */
 export function scaleEight(w: World): void {
   if (!R8.rescale) return;

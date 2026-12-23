@@ -104,6 +104,8 @@ const skyLook = new Float32Array(LOOKS + 2);
 const IMAGES = 1024;
 const imageC = new Float32Array(IMAGES + 2);
 const imageS = new Float32Array(IMAGES + 2);
+/** The angle `imageC` and `imageS` are of. */
+const imageA = new Float64Array(IMAGES + 2);
 const twinC = new Float32Array(IMAGES + 2);
 const twinS = new Float32Array(IMAGES + 2);
 
@@ -127,10 +129,21 @@ export type Grand = {
   hx: number;
   hy: number;
   front: boolean;
+  /** The cosine of how far round from straight ahead a thing may truly lie and still be bent into view (`GRAND_BESIDE` more than that, to be sure). */
+  view: number;
 };
-const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false });
+const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false, view: -1 });
+const GRAND_BESIDE = 0.03;
 export const grand: Grand = none();
+/** The angles the tables above are by, the same for every hole: each look's, its sine and its cosine; and each image's. */
+const LOOK_AT = Float64Array.from({ length: (LOOKS + 2) * 3 }, (_, i) => {
+  const angle = 2 * Math.asin(Math.min(1, Math.floor(i / 3) / LOOKS));
+  return i % 3 === 0 ? angle : i % 3 === 1 ? Math.sin(angle) : Math.cos(angle);
+});
+const IMAGE_AT = Float64Array.from({ length: IMAGES + 2 }, (_, n) => 2 * Math.asin(Math.min(1, n / IMAGES)));
 let pathsFor = 0;
+/** How far off the hole was that was passed over since (`passGrand`), its paths not laid as nothing of it is seen; 0: none. */
+let owed = 0;
 /** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
 let epoch = 0;
 
@@ -138,53 +151,80 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
 /** The paths of the light that reaches an eye `far` radii from the hole. */
 function paths(far: number): void {
-  if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 5e-4) return;
+  const last = owed > 0 ? owed : pathsFor;
+  if (last > 0 && Math.abs(far / last - 1) < 5e-4) {
+    if (owed > 0) layPaths(owed);
+    return;
+  }
+  layPaths(far);
+}
+/**
+ * As if `setGrand` had taken a hole that far off (its own radii) and another were taken after: what paths are laid for the next is
+ * the same, but none is laid for this one.
+ */
+export function passGrand(far: number): void {
+  const last = owed > 0 ? owed : pathsFor;
+  if (!(last > 0 && Math.abs(far / last - 1) < 5e-4)) owed = far;
+}
+function layPaths(far: number): void {
+  owed = 0;
+  if (far === pathsFor) return;
   pathsFor = far;
   epoch += 1;
   const lapse = Math.sqrt(1 - 1 / far);
   const rim = Math.asin(Math.min(1, (DARK / far) * lapse));
   const edge = far > 1.5 ? rim : Math.PI - rim;
   const bendy = 1 - clamp01((far - FADE_FROM) / (FADE_TO - FADE_FROM));
-  for (let i = 0; i < PATHS; i += 1) {
-    // Closer together toward the edge, inside it and out.
-    const x = i < INSIDE ? 1 - (i + 0.5) / INSIDE : (i - INSIDE + 0.02) / (OUTSIDE - 1);
-    const angle = i < INSIDE ? edge * (1 - x * x) : Math.min(Math.PI - 1e-4, edge + (Math.PI - edge) * x * x);
-    seen[i] = angle;
-    const b = (far * Math.sin(angle)) / lapse;
-    let u = 1 / far;
-    let v = Math.sqrt(Math.max(0, 1 / (b * b) - u * u * (1 - u))) * (angle < Math.PI / 2 ? 1 : -1);
-    let end = -1;
-    const row = i * (STEPS + 1);
-    along[row] = u;
-    for (let j = 1; j <= STEPS; j += 1) {
-      if (end >= 0 || u > 1.2) {
-        along[row + j] = end >= 0 ? 0 : 9;
-        continue;
-      }
-      // u'' = -u + 1.5 u^2, a step at a time (fourth order).
-      const k1 = -u + 1.5 * u * u;
-      const u2 = u + (STEP / 2) * v, v2 = v + (STEP / 2) * k1;
-      const k2 = -u2 + 1.5 * u2 * u2;
-      const u3 = u + (STEP / 2) * v2, v3 = v + (STEP / 2) * k2;
-      const k3 = -u3 + 1.5 * u3 * u3;
-      const u4 = u + STEP * v3, v4 = v + STEP * k3;
-      const k4 = -u4 + 1.5 * u4 * u4;
-      const was = u;
-      u += (STEP / 6) * (v + 2 * v2 + 2 * v3 + v4);
-      v += (STEP / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
-      if (u <= 0) {
-        end = (j - 1 + was / (was - u)) * STEP;
-        along[row + j] = 0;
-      } else along[row + j] = u;
+  for (let i = 0; i < PATHS; i += 1) layPath(i, far, lapse, edge, bendy);
+  looksLaid = false;
+  layImages();
+}
+/** Whether the tables by where you look are of these paths: laid when first asked for (`skyFrom`, `drawGrand`), which not every picture does. */
+let looksLaid = false;
+/** One path of the light (by itself, as `bloomRow` is and for its reason: made fast once, it stays so). */
+function layPath(i: number, far: number, lapse: number, edge: number, bendy: number): void {
+  // Closer together toward the edge, inside it and out.
+  const x = i < INSIDE ? 1 - (i + 0.5) / INSIDE : (i - INSIDE + 0.02) / (OUTSIDE - 1);
+  const angle = i < INSIDE ? edge * (1 - x * x) : Math.min(Math.PI - 1e-4, edge + (Math.PI - edge) * x * x);
+  seen[i] = angle;
+  const b = (far * Math.sin(angle)) / lapse;
+  let u = 1 / far;
+  let v = Math.sqrt(Math.max(0, 1 / (b * b) - u * u * (1 - u))) * (angle < Math.PI / 2 ? 1 : -1);
+  let end = -1;
+  const row = i * (STEPS + 1);
+  along[row] = u;
+  for (let j = 1; j <= STEPS; j += 1) {
+    if (end >= 0 || u > 1.2) {
+      along[row + j] = end >= 0 ? 0 : 9;
+      continue;
     }
-    // Unbent, a path seen at an angle goes off at it: pi less the way round to where it does.
-    const true_ = end >= 0 ? Math.PI - end : -Math.PI * 1.2;
-    from[i] = i < INSIDE ? Number.NaN : angle + (true_ - angle) * bendy;
+    // u'' = -u + 1.5 u^2, a step at a time (fourth order).
+    const k1 = -u + 1.5 * u * u;
+    const u2 = u + (STEP / 2) * v, v2 = v + (STEP / 2) * k1;
+    const k2 = -u2 + 1.5 * u2 * u2;
+    const u3 = u + (STEP / 2) * v2, v3 = v + (STEP / 2) * k2;
+    const k3 = -u3 + 1.5 * u3 * u3;
+    const u4 = u + STEP * v3, v4 = v + STEP * k3;
+    const k4 = -u4 + 1.5 * u4 * u4;
+    const was = u;
+    u += (STEP / 6) * (v + 2 * v2 + 2 * v3 + v4);
+    v += (STEP / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    if (u <= 0) {
+      end = (j - 1 + was / (was - u)) * STEP;
+      along[row + j] = 0;
+    } else along[row + j] = u;
   }
+  // Unbent, a path seen at an angle goes off at it: pi less the way round to where it does.
+  const true_ = end >= 0 ? Math.PI - end : -Math.PI * 1.2;
+  from[i] = i < INSIDE ? Number.NaN : angle + (true_ - angle) * bendy;
+}
+function layLooks(): void {
+  if (looksLaid) return;
+  looksLaid = true;
   // By where you look.
   let i = 0;
   for (let n = 0; n <= LOOKS + 1; n += 1) {
-    const angle = 2 * Math.asin(Math.min(1, n / LOOKS));
+    const angle = LOOK_AT[n * 3];
     while (i < PATHS - 2 && seen[i + 1] < angle) i += 1;
     const at = i + clamp01((angle - seen[i]) / (seen[i + 1] - seen[i]));
     pathAt[n] = at;
@@ -192,19 +232,22 @@ function paths(far: number): void {
     else {
       const k = Math.min(PATHS - 2, Math.floor(at));
       const a = from[k] + (from[k + 1] - from[k]) * (at - k);
-      const s = Math.sin(angle);
+      const s = LOOK_AT[n * 3 + 1];
       skyLook[n] = s < 1e-4 ? 1 : Math.sin(a) / s;
-      skyHole[n] = Math.cos(a) - skyLook[n] * Math.cos(angle);
+      skyHole[n] = Math.cos(a) - skyLook[n] * LOOK_AT[n * 3 + 2];
     }
   }
+}
+function layImages(): void {
   // By where a thing is: its picture, and its twin's (the paths go from the far side of the sky, through nought, to behind you).
   let one = INSIDE;
   let two = PATHS - 1;
   while (two > INSIDE && from[two] > 0) two -= 1;
   for (let n = 0; n <= IMAGES + 1; n += 1) {
-    const a = 2 * Math.asin(Math.min(1, n / IMAGES));
+    const a = IMAGE_AT[n];
     while (one < PATHS - 2 && from[one + 1] < a) one += 1;
     const p = seen[one] + (seen[one + 1] - seen[one]) * clamp01((a - from[one]) / (from[one + 1] - from[one]));
+    imageA[n] = p;
     imageC[n] = Math.cos(p);
     imageS[n] = Math.sin(p);
     while (two > INSIDE && from[two] > -a) two -= 1;
@@ -234,6 +277,39 @@ export function setGrand(camera: Camera, x: number, y: number, z: number, size: 
   paths(grand.far);
   grand.ring = Math.atan2(imageS[0], imageC[0]);
   grand.inner = Math.atan2(Math.abs(twinS[IMAGES]), twinC[IMAGES]);
+  grand.view = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(w / 2, h / 2) / camera.focal) + grand.ring + GRAND_BESIDE));
+}
+
+/** The cosine of how far from the hole a thing may truly lie and still have a twin (`twinOf`). */
+export const twinWithin = (): number => 1 - (imageS[0] * 2.2 + 0.03) ** 2 / 2 - 1e-6;
+
+/**
+ * Of what lies round the hole `setGrand` took: all that is nearer to it than this many of its own radii is off the screen, by
+ * `spills` cells and more, bent or not (0: none can be said to be). By how far the hole itself is aside, or behind.
+ */
+export function clearWithin(camera: Camera, w: number, h: number, spills: number): number {
+  const off = Math.acos(Math.max(-1, Math.min(1, grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz)));
+  const room = off - Math.atan(Math.hypot(w / 2 + spills, h / 2 + spills) / camera.focal) - grand.ring - 0.02;
+  return room <= 0 ? 0 : grand.far * Math.sin(Math.min(Math.PI / 2, room));
+}
+
+/** Everything there is round a hole, its streams and the suns pulled apart with it (`./around.ts`), lies within so many of its own radii. */
+const ALL_WITHIN = 120;
+/** How many cells past the screen's edge a thing may stand and still draw a cell on it (an arc, a stroke, a small hole's least size). */
+const SPILLS = 80;
+/**
+ * Whether a hole with its dark disc `size` in radius is so far off, and so far aside or behind, that nothing of it or round it
+ * can be on the screen (`far` into its own radii: `passGrand`). 0 where it may be.
+ */
+export function outOfSight(camera: Camera, x: number, y: number, z: number, size: number, w: number, h: number): number {
+  const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+  const distance = Math.hypot(dx, dy, dz);
+  const far = distance / (size / DARK);
+  if (!(far > 2 * ALL_WITHIN)) return 0;
+  // (What is behind it is moved aside by no more than its ring, about the root of 2 / `far`.)
+  const wide = Math.atan(Math.hypot(w / 2 + SPILLS, h / 2 + SPILLS) / camera.focal) + Math.asin(ALL_WITHIN / far) + 2 * Math.sqrt(2 / far);
+  if (wide >= Math.PI) return 0;
+  return dx * camera.fx + dy * camera.fy + dz * camera.fz < Math.cos(wide) * distance ? Math.max(1.06, far) : 0;
 }
 
 /** How far off (world units) is so many of the hole's own radii, for a dark disc `size` in radius. */
@@ -261,7 +337,9 @@ export function imageOf(x: number, y: number, z: number, behind = 1): void {
   if (behind < 1) {
     // As a lens goes: rings as wide as the root of how far behind a thing is, and one well aside moved by as much as that.
     const true_ = 2 * Math.asin(Math.min(1, t));
-    const lens = Math.min(Math.atan2(sin, cos), (true_ + Math.sqrt(true_ * true_ + 4 * grand.ring * grand.ring * behind)) / 2);
+    const bent = (true_ + Math.sqrt(true_ * true_ + 4 * grand.ring * grand.ring * behind)) / 2;
+    // (The angle of what lies between two of the table's is between theirs: worked out only where it may be the lesser.)
+    const lens = bent < Math.min(imageA[k], imageA[k + 1]) - 1e-5 ? bent : Math.min(Math.atan2(sin, cos), bent);
     if (lens > true_) {
       cos = Math.cos(lens);
       sin = Math.sin(lens);
@@ -382,6 +460,7 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
     return;
   }
   LAID.sky += 1;
+  layLooks();
   skyLast.set(key);
   skyKept[0] = 1;
   const one = (gx: number, gy: number, i: number): void => {
@@ -761,6 +840,7 @@ let nodes = new Float32Array(0);
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
   const { camera, colour, white, black } = look;
   const { focal } = camera;
+  layLooks();
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
   const coarse = (look.share ?? 1) < CARE.coarse;
   // (And with still less of it: four cells across share each look at the matter.)
@@ -835,6 +915,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     tapeN = 0;
   }
   tapeAt = 0;
+  // (Behind you or well aside, not a line of sight on the screen comes near its disc: `grandReach`'s measure of it.)
+  if (clearWithin(camera, w, h, 24) > DISC_OUT * 1.12 + 1) return;
   const reach = grandReach(focal);
   const whole = reach === Infinity || !grand.front;
   const x0 = whole ? 0 : Math.max(0, Math.floor(grand.hx - reach));
