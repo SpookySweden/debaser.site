@@ -41,8 +41,8 @@ if (isMainThread) {
     const was = last[last.length - 2];
     const mask = new Uint8Array(W * H);
     const r = was ? compare(was, now, next, mask) : { ground: 0, pop: 0, blink: 0 };
-    const old = last.length >= 16 ? compare(last[last.length - 16], now, null, null) : { ground: 0, pop: 0 };
-    const went = last.length >= 16 ? walked(last[last.length - 16], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
+    const old = last.length >= 16 && (now.n / 2) % 3 === 0 ? compare(last[last.length - 16], now, null, null) : { ground: 0, pop: 0 };
+    const went = last.length >= 16 && (now.n / 2) % 3 === 0 ? walked(last[last.length - 16], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
     all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground, ...drawn(now) });
     if (md !== null) fs.writeSync(md, mask);
   };

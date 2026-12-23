@@ -86,7 +86,7 @@ function slopeIn(t, a, b, part) {
 const up = (t, n) => { let q = t; for (let c = 0; c < n && q.parent !== null; c += 1) q = q.parent; return q; };
 
 /** The dials, to try others by name: `SET=flat:0.4,cap:1`. (rows: a sheet's; flat, cap: how much broader land is read where it is seen flat; faint: a line weaker than this is none; ink: in how many even steps a line's strength goes.) */
-const SET = { rows: 10, flat: 0.4, cap: 1.2, fadeFrom: 0.35, fade: 0.3, faint: 0.3, ink: 2, crowd: 4 };
+const SET = { rows: 10, flat: 0.4, cap: 1.2, fadeFrom: 0.35, fade: 0.3, fine: -1.3, faint: 0.3, ink: 2, crowd: 4 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 /** A line's strength in even steps: few inks, and none too faint to be a line. */
 const strong = (x) => (x < SET.faint ? 0 : Math.min(1, Math.ceil(x * SET.ink) / SET.ink));
@@ -110,7 +110,7 @@ function lookAt(p, x, y, z, Cx, Cy, Cz, nx, ny, nz) {
   const qn = x * f[0] + y * f[1] + z * f[2];
   const a = (p.a = (x * f[3] + y * f[4] + z * f[5]) / qn), b = (p.b = (x * f[6] + y * f[7] + z * f[8]) / qn);
   // WHICH MAP: by how far off and how flat the land is seen, and nothing else. Whole for the most of a doubling, then fading into the next.
-  const fine = Math.log2((2 / STEPS) / (Math.sqrt(1 + a * a + b * b) * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) - 0.5 - clamp(SET.flat * (Math.log2(long / wide) - 1.2), 0, SET.cap);
+  const fine = Math.log2((2 / STEPS) / (Math.sqrt(1 + a * a + b * b) * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine - clamp(SET.flat * (Math.log2(long / wide) - 1.2), 0, SET.cap);
   const l = clamp(fine, 0, 13);
   p.n = Math.floor(l);
   p.m = smooth((l - p.n - SET.fadeFrom) / SET.fade);
@@ -158,7 +158,7 @@ function mapAt(p, n) {
   r.lean = to / O.fallOf(mu);
   r.aspect = -to / Math.max(1e-6, Math.sqrt(SL[0] * SL[0] + SL[1] * SL[1] + SL[2] * SL[2]));
   // ITS STEP: what a sheet and its wall need at the scale this map is made for, seen aslant (its own cell, not the camera's).
-  const cell = (2 / 2 ** n / STEPS) / Math.sqrt(1 + a * a + b * b) / (1.45 * C.READ_APART), s = SET.rows / (1 / Math.max(1e-9, r.broad * cell * 1.6) + (C.lift / cell) * 0.8), fl = FLOOR * relief;
+  const cell = (2 / 2 ** n / STEPS) / Math.sqrt(1 + a * a + b * b) / (2 ** (0.15 - SET.fine) * C.READ_APART), s = SET.rows / (1 / Math.max(1e-9, r.broad * cell * 1.6) + (C.lift / cell) * 0.8), fl = FLOOR * relief;
   r.step = Math.min(-2.01, 0.5 * Math.log2(fl * fl + s * s));
   r.pool = 0;
   if (r.wet > 0.4 && r.h > 0.005) { const w2 = up(t, 2), s2 = O.sheetOf(v.wt, w2, O.FAMILY, v.frame, v.clock); const u = clamp(((a - w2.a0) / w2.side) * SIDE, 0, SIDE - 0.001), w = clamp(((b - w2.b0) / w2.side) * SIDE, 0, SIDE - 0.001), kk = (w | 0) * N + (u | 0), fx = u % 1, fy = w % 1; r.pool = ((s2.pool[kk] * (1 - fx) + s2.pool[kk + 1] * fx) * (1 - fy) + (s2.pool[kk + N] * (1 - fx) + s2.pool[kk + N + 1] * fx) * fy) / 255; }
