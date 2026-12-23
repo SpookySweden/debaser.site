@@ -12,7 +12,8 @@ function noise(x, y, s) {
   return ((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v) * 1.5;
 }
 const fbm = (x, y, s, oct = 4, fall = 0.5) => { let sum = 0, amp = 1, all = 0; for (let o = 0; o < oct; o += 1) { sum += amp * noise(x, y, s + o * 17); all += amp; amp *= fall; x = x * 2.03 + 5.1; y = y * 2.03 - 3.7; } return sum / all; };
-const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+/** 0 at `a`, 1 at `b`, whichever of them is the greater. */
+const smooth = (a, b, x) => { const v = (x - a) / (b - a); const t = v <= 0 ? 0 : v >= 1 ? 1 : v; return t * t * (3 - 2 * t); };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 /** Box blur, `passes` times (three is near enough a bell), edges held. */

@@ -89,6 +89,8 @@ function cameraOf(place, v) {
   const p = g.map((x) => x * (1 + v.up));
   return { basis: { px: p[0], py: p[1], pz: p[2], rx: r[0], ry: r[1], rz: r[2], dx: d[0], dy: d[1], dz: d[2], fx: f[0], fy: f[1], fz: f[2] }, g, t };
 }
+/** The causes' own code, as a short key: a kept piece is only used again while nothing that grew it has changed. */
+const sourceKey = () => { const h = require('node:crypto').createHash('sha1'); for (const f of ['grid', 'causes', 'scenes', 'life', 'provinces']) h.update(fs.readFileSync(path.join(__dirname, `${f}.cjs`))); return h.digest('hex').slice(0, 10); };
 const rgb = (px, s) => { const out = Buffer.alloc(W * s * H * s * 3); for (let y = 0; y < H * s; y += 1) for (let x = 0; x < W * s; x += 1) { const p = px[((y / s) | 0) * W + ((x / s) | 0)]; const o = (y * W * s + x) * 3; out[o] = p & 255; out[o + 1] = (p >>> 8) & 255; out[o + 2] = (p >>> 16) & 255; } return out; };
 
 /** The bench, loaded once: hands back `picture(live, scene, view)`. */
@@ -117,7 +119,30 @@ function bench() {
     fly({ ...L, T }, { ...scene.world, path: 'still', frames: 1, W, H, away: 1 + view.up, clouds, over: { g, t } }, () => {});
     return got;
   };
-  return { L, worldOf, picture };
+  /** Many pictures of one place in one go (the sky and the world outside the piece are baked once). `each[k]()` gives { data, view }. */
+  const reel = (each, scene, place, show) => {
+    const sunOf = scene.sun;
+    const sun = unit(place.c.map((c, m) => c * sunOf[2] + place.e[m] * sunOf[0] * Math.sqrt(1 - sunOf[2] ** 2) + place.n[m] * sunOf[1] * Math.sqrt(1 - sunOf[2] ** 2)));
+    const draw = L.T.terrainDraw;
+    const first = each[0]();
+    const start = cameraOf(place, first.view);
+    const T = { ...L.T, terrainDraw: (ts, w, px, pw, ph, v) => {
+      const nth = Math.round((v.clock - 1030) * 60) - 1;
+      const now = nth >= 0 && nth < each.length ? (nth === 0 ? first : each[nth]()) : null;
+      const mine = { ...v, camera: now === null ? start.basis : cameraOf(place, now.view).basis, lx: sun[0], ly: sun[1], lz: sun[2] };
+      if (now === null) return draw(ts, w, px, pw, ph, mine);
+      live.now = now.data;
+      L.style.STYLE.n = LOOK;
+      px.fill(0);
+      const stats = draw(ts, w, px, pw, ph, mine);
+      L.style.STYLE.n = 0;
+      live.now = null;
+      show(px.slice(), nth);
+      return stats;
+    } };
+    fly({ ...L, T }, { ...scene.world, path: 'still', frames: each.length, W, H, away: 1 + first.view.up, clouds: false, over: { g: start.g, t: start.t } }, () => {});
+  };
+  return { L, worldOf, picture, reel };
 }
 
 async function one(name) {
@@ -131,7 +156,7 @@ async function one(name) {
   const { w } = worldOf(L, scene.world.kind, scene.world.nth);
   const place = placeOf(L, w, scene.place);
   say(`placed (mean ${place.mean.toFixed(2)}, land ${place.land.toFixed(2)}, rough ${place.rough.toFixed(2)})`);
-  const file = path.join(require('node:os').tmpdir(), `living-ground-${name}-${N}.bin`);
+  const file = path.join(require('node:os').tmpdir(), `living-ground-${name}-${N}-${sourceKey()}.bin`);
   let made;
   if (has('keep') && fs.existsSync(file)) made = v8.deserialize(fs.readFileSync(file));
   else {
@@ -144,6 +169,16 @@ async function one(name) {
   const data = liveOf(made, N, place, tools);
   fs.mkdirSync(OUT, { recursive: true });
   const S = Number(opt('scale', 2));
+  // (The maps behind it, side by side: what each cause left, dark little and light much.)
+  if (made.maps !== undefined) {
+    const M = 480, keys = Object.keys(made.maps), out = Buffer.alloc(M * keys.length * M * 3);
+    keys.forEach((key, k) => { const g = made.maps[key]; for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const i = Math.floor(((M - 1 - y) * N) / M) * N + Math.floor((x * N) / M); const v = Math.floor(Math.max(0, Math.min(0.999, g[i])) * 8) / 7; const o = (y * M * keys.length + k * M + x) * 3; const sea = made.wet[i] > 0.5; out[o] = sea ? 24 : 40 + 205 * v; out[o + 1] = sea ? 34 : 34 + 196 * v; out[o + 2] = sea ? 70 : 60 + 110 * v; } });
+    await sharp(out, { raw: { width: M * keys.length, height: M, channels: 3 } }).png().toFile(path.join(OUT, `${name}-maps.png`));
+  }
+  // (`--before`: the same spots as they are today, the world's own land in paper sheets.)
+  if (has('before')) for (const v of ['near', 'high']) {
+    await sharp(rgb(picture(null, scene, scene.views[v], place, v !== 'high'), S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-before-${v}.png`));
+  }
   for (const v of opt('views', 'near,high').split(',')) {
     const px = picture({ ...data, ...(scene.views[v].live ?? {}) }, scene, scene.views[v], place, v !== 'high');
     await sharp(rgb(px, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${v}.png`));

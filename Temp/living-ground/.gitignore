@@ -2,3 +2,6 @@ go.sh
 out/
 fix*.cjs
 dbg.cjs
+go2.sh
+out2/
+out3/

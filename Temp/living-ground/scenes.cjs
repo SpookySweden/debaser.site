@@ -175,7 +175,7 @@ scenes.ice = {
   world: { kind: 'temperate', nth: 12 },
   place: { land: 0.95, mean: [0.25, 0.8], rough: 0.5 },
   sun: [-0.8, 0.2, 0.5],
-  views: { near: { at: [0, -0.5], up: 0.0175, turn: 0, down: 0.46 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
+  views: { near: { at: [0.5, -0.66], up: 0.0175, turn: 0.05, down: 0.46 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
   grow(base, N) {
     let h = map(N, (x, y, i) => Math.max(0.02, base[i] * 0.4 + 0.28 * smooth(0.55, 0.1, Math.abs(x / N - 0.5 + 0.12 * fbm(y / (N * 0.3), 3, 61, 2))) + 0.05 * fbm(x / (N * 0.1), y / (N * 0.1), 62, 3)));
     h = fromCoarse(h, N, (g, n, dx) => C.rain(g, n, { rounds: n === N ? 10 : n === N / 2 ? 24 : 50, lift: 0.027, cut: 0.36, least: 700, lean: 0.0125, creep: 0.3, dx }));
