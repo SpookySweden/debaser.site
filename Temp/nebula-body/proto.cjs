@@ -276,8 +276,10 @@ let nextLook = 0;
 const rolling = (now: Now): boolean => now.now < rollsTill && rollsTill - now.now <= AFTER;
 const FEW = 4;
 let few: readonly Cloud[] = [];
+/** The wheel takes you along the way you look: a cloud that lies on it comes first, however small it still is, then the larger. */
+const weightOf = ({ e, off, cells }: Cloud): number => { const on = -(e.x * e.fx + e.y * e.fy + e.z * e.fz); return cells * (on > 0 && off * off - on * on < 1 ? 1000 : 1); };
 const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
-  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 6).sort((p, q) => q.cells - p.cells).slice(0, FEW);\n'],
+  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 2.5).sort((p, q) => weightOf(q) - weightOf(p)).slice(0, FEW);\n'],
   ['c.side < wantsSide(c) && (!now.flies || heading(c)) &&', 'c.side < wantsSide(c) &&'],
   ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 300 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
   ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
@@ -290,6 +292,7 @@ const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
   // (A cloud you come to is looked at as fine as it will soon be wanted, so one look lasts; the one for the way out is soon small, and needs no more dots than this.)
   ['Math.round(rough ? Math.min(180, all * 0.6)', 'Math.round(rough ? Math.min(240, all)'],
   ['Math.min(MOST.outside, all)));', 'Math.min(c.off < LEAD ? 320 : MOST.outside, all)));'],
+  ['goOn(round, now, dt, shows, into === undefined ? 12 :', 'goOn(round, now, dt, shows, !shows || into === undefined ? 12 :'],
   // (An old sky round you with none of the clouds you are now coming to in it is no sky of this place: it goes, or it would come up as slabs.)
   ['  const shows = round.here &&', '  const { shown: old } = round;\n  if (old !== null && round.risen <= 0 && round.here && !round.members.some((c) => old.a.names.includes(c.stood.name))) forget(round);\n  const shows = round.here &&'],
   ['      restTill = held.at + long *', '      nextLook = held.at + long * 2;\n      restTill = held.at + long *'],

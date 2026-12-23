@@ -28,6 +28,7 @@ if (!isMainThread && workerData.load !== undefined) {
   parentPort.on('message', (m) => { timed(0, () => helper.take(m)); if (!going) goOn(); });
 } else if (opt.one === undefined) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
+  if (process.platform === 'win32' && !/3500U/.test(os.cpus()[0].model)) { console.log('NOT THE LAPTOP: nothing timed'); process.exit(3); }
   console.log(`${os.cpus()[0].model.trim()}; ${w} x ${h}; ms a whole picture (one step and one drawing)`);
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
   const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
