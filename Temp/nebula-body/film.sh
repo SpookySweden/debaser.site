@@ -3,7 +3,7 @@ set -e
 O=Temp/shots/nebula-body; mkdir -p $O
 (sudo apt-get install -y -q ffmpeg fonts-dejavu-core > /dev/null 2>&1) &
 node Temp/nebula-body/film.cjs $O name=before on=0 &
-node Temp/nebula-body/film.cjs $O name=mended on=0 cure=stay,ownhollow &
+node Temp/nebula-body/film.cjs $O name=mended on=0 cure=stay,hollow &
 node Temp/nebula-body/film.cjs $O name=next on=1 tree=proto &
 wait
 F=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf

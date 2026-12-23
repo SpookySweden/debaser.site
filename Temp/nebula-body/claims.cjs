@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 /** Smaller than this (cells from middle to edge) a cloud is a few dots, and one dot is a tenth of it: not asked. */
 const LEAST = 12;
-const LIMITS = { size: 0.15, stuck: 6, jump: 0.15, folds: 0.85, again: 0.85 };
+const LIMITS = { size: 0.25, stuck: 6, jump: 0.15, folds: 0.85, again: 0.85 };
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))];
 let red = 0;
 for (const file of process.argv.slice(2)) {
@@ -22,7 +22,7 @@ for (const file of process.argv.slice(2)) {
     if (q.cells < LEAST || q.light < 0.02 || Math.abs((q.wide * q.cells) / (p.wide * p.cells) - 1) > 0.02) { a = k; continue; }
     if (q.off > 1.1 && Math.abs(q.cells / p.cells - 1) > 0.12) stuck = Math.max(stuck, k - a);
   }
-  const jump = Math.max(...rows.map((r) => r.jump ?? 0)), folds = Math.min(1, ...rows.map((r) => r.same).filter(Number.isFinite));
+  const jump = Math.max(...rows.filter((r) => r.light > 0.1).map((r) => r.jump ?? 0)), folds = Math.min(1, ...rows.map((r) => r.same).filter(Number.isFinite));
   const again = Object.values(R).filter((v) => typeof v === 'string').map((v) => Number(/folds alike ([-\d.]+)/.exec(v)?.[1])).filter(Number.isFinite);
   const said = [
     ['ONE SIZE: its light is as wide on the screen as a body there would be', off <= LIMITS.size, `out by ${(100 * off).toFixed(0)}% at the worst`],

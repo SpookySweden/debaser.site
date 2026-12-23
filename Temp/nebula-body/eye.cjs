@@ -50,7 +50,8 @@ function moved(a, b, cloud, w, h, search = true, DEPTHS_ = DEPTHS) {
   const sb = seenFrom(cloud, b.camera, w, h), reach = cloud.reach ?? cloud.r;
   const nearest = Math.max(near0 * 2, sb.off - reach, reach * 0.06), farthest = Math.max(nearest * 1.01, sb.off + reach);
   const deep = Array.from({ length: DEPTHS_ }, (_, k) => 1 / (1 / nearest + (1 / farthest - 1 / nearest) * (k / (DEPTHS_ - 1))));
-  const P = 16, S = 8, at = { x: 0, y: 0 };
+  // (Asked of every picture, a quarter of the patches, side by side, say as much.)
+  const P = 16, S = DEPTHS_ < DEPTHS ? 16 : 8, at = { x: 0, y: 0 };
   let [odd, all] = [0, 0];
   const slides = [], likes = [];
   let most = 0;

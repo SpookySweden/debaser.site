@@ -69,7 +69,12 @@ edit('nebula/helper.ts', [
 edit('nebula/helper.ts', [['x: number; y: number; z: number };\n/** A galaxy as', 'x: number; y: number; z: number; size?: number };\n/** A galaxy as']]);
 edit('nebula/live.ts', [
   ['import { BALL, hiddenAt, hidesAt, lay, outside,', 'import { BALL, hiddenAt, hidesAt, layDeep as lay, outside,'],
-  ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: round ? (v.members.length > 0 && all ? m.stood.size : 1) : 1 };"],
+  // (The sky round you is told in the galaxy's measure, from where the camera was in the galaxy; a cloud's own picture, from without or within, in the cloud's.)
+  ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };"],
+  ['const { x, y, z } = like ?? (round ? camera : c.e);', 'const { x, y, z } = like ?? (all ? camera : c.e);'],
+  ['const [dx, dy, dz] = round ? [(x - camera.x)', 'const [dx, dy, dz] = all ? [(x - camera.x)'],
+  ['    const from = v === round ? { ...camera, x: 0, y: 0, z: 0 } : v.members[0].e;', '    const from = v === round ? camera : v.members[0].e;'],
+  ['  if (shot.round) {\n', '  if (shot.round && c.view === v) return (Math.hypot(c.e.x - shot.x, c.e.y - shot.y, c.e.z - shot.z) / 0.35) * focal * 0.35;\n  if (shot.round) {\n'],
   // (With every fold in its own place, what is out is only what one fold now hides of another.)
   ['  return (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;', '  return 0.35 * (0.6 * turned + (0.35 * Math.abs(Math.log(off / was))) / off) * c.cells;'],
   ['(0.35 * least)) * focal;', '(0.35 * least)) * focal * 0.35;'],
@@ -89,11 +94,19 @@ function nightAt(off: number): number {
   ["import type { Making } from './makers';", "import type { Making } from './makers';\nimport { farNow } from '../faraway';"],
 ]);
 if (parts.includes('out')) edit('nebula/live.ts', [
-  // The way out: its own picture from outside is asked for while the sky round you still has it, and before all else; it is not let go; and the one goes over into the other quickly.
+  // The way out: a cloud's own picture from outside is asked for while you are still in it and going out (looked at from `LEAD` of its size on your way), before all else;
+  // it stands ready behind the sky round you, and the one goes over into the other in a moment, every fold in its place.
   ['c.off < ROUND && holds(round, name))', 'c.off < LEAVE && holds(round, name))'],
-  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 1.08;'],
-  ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
-  ['into === undefined || into.view.shown === null', 'into === undefined ? 5 : into.view.shown === null'],
+  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 0.72;\nconst LEAD = 1.1;\nconst WAS = new Map<string, number>();'],
+  ['    goOn(v, now, dt, mine);', '    goOn(v, now, dt, mine, round.members.includes(c) ? 30 : 1);'],
+  ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.off > (WAS.get(c.stood.name) ?? c.off) + 1e-6 && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  for (const c of clouds) WAS.set(c.stood.name, c.off);\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
+  ['if (!holds(round, c.stood.name) || c.off >= ROUND) weigh', 'if (c.off >= LEAVE && (!holds(round, c.stood.name) || c.off >= ROUND)) weigh'],
+  ['const round = like?.round ?? (all || c.off < 1.06);', 'const round = like?.round ?? all;\n  const lead = c.off < LEAD ? { x: (c.e.x * LEAD) / c.off, y: (c.e.y * LEAD) / c.off, z: (c.e.z * LEAD) / c.off } : c.e;'],
+  ['(all ? camera : c.e);', '(all ? camera : lead);'],
+  ['off: like?.off ?? nearest.off };', 'off: like?.off ?? (all ? nearest.off : Math.max(LEAD, nearest.off)) };'],
+  ['  if (round || c.off < 1.06) return', '  if (round) return'],
+  ['/ Math.sqrt(c.off * c.off - BALL * BALL);\n  return Math.max(6', '/ Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);\n  return Math.max(6'],
+  ['into === undefined || into.view.shown === null', 'into === undefined ? 12 : into.view.shown === null'],
   ['((up ? quick : -1) * dt) / RISE', '((up ? quick : -quick) * dt) / RISE'],
 ]);
 return root;

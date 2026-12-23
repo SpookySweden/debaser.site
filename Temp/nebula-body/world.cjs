@@ -78,7 +78,9 @@ const MENDS = {
     [N, 'if (blown !== null && (mine !== null || p.bend === 0)) {', 'if (blown !== null && p.bend === 0) {'],
     [N, 'hollow = Math.min(w * (beside ? HOLLOW.most : HOLLOW.least), Math.max(system, great)) / step;', 'hollow = Math.max(0 * system, great) / step;'],
   ],
-  // (Two more suspects, to name the one jump that is left.)
+  /** The heart's bending comes in from nothing, not at a line. */
+  softbend: [[N, 'if (bend < 0.03) bend = 0;', 'bend = Math.max(0, (bend - 0.03) / 0.97);']],
+  // (Two suspects, tried apart: `nobend` was the cause of the one jump left with all the others gone; `onesun` was not. `ownhollow` was tried and is worse than no hollow.)
   nobend: [[N, 'if (bend < 0.03) bend = 0;', 'bend = 0;']],
   onesun: [[N, 'const within = dark ? -1 : sunWithin(cloud, look);', 'const within = -1;']],
 };
