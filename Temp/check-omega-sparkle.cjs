@@ -6,6 +6,7 @@
  *   3. they are not alike: the heavier the bluer, the larger and the sooner gone; each reddens as it swells; a group thins from its greatest down;
  *   4. they come in groups, and by the gas: the thicker, the more of them and the greater the greatest; take one crowd out of the book, and its group is gone and no other changed;
  *      with no gas there are none, and only lone pricks go on, long after;
+ *      and the many small ones born with them: packed to the middle of their crowd, by its gas, still there when its last great one has gone;
  *   5. a death that is a blast is a white prick, where that sun was; one that falls in goes red and out with none; never more than three begin in a second on the screen, at any
  *      CYCLE and any pace of time;
  *   6. nothing flickers: no point's light goes up or down fast, at any pace; motion off, there is no prick;
@@ -27,6 +28,8 @@ const PLANTS = {
   'all-one-blue': ['3', SPARKLE_TS, 'const heat = clamp(', 'const heat = 1 || clamp('],
   'never-reddens': ['3', SPARKLE_TS, 'const red = swells * (1 - bared);', 'const red = 0 * swells * (1 - bared);'],
   'as-many-anywhere': ['4', SPARKLE_TS, 'const rich = gas < RULE.thick / 1000 ? 0 :', 'const rich = 6 || gas < RULE.thick / 1000 ? 6 :'],
+  'small-ones-anywhere': ['4', SPARKLE_TS, 'luck(own, k, j, 22) ** 1.8', 'luck(own, k, j, 22) ** 0.2'],
+  'small-ones-go-first': ['4', SPARKLE_TS, 'stays: [80, 170]', 'stays: [8, 17]'],
   'one-lot-for-all': ['4', SPARKLE_TS, 'const at = (j: number)', 'all.length % 2 === 1 && (all.length = all.length - 1);\n    const at = (j: number)'],
   'dark-ones-prick': ['5', SPARKLE_TS, '.filter(({ k }) => all[k].end !== END.dark)', ''],
   'no-limit-to-pricks': ['5', SPARKLE_TS, 'if (mine === taken) continue;', ''],
@@ -123,9 +126,17 @@ if (on('4')) {
   less.born[k] = -1;
   const without = make(g, { book: less }), rest = (s) => JSON.stringify(s.all.filter((p) => p.of !== k));
   ok(count(k) > 1 && count(k, without) === 0 && rest(without) === rest(g.spark), '4: take a crowd out of the book, and its group is gone and no other changed');
+  // The small ones.
+  const smalls = (k, s = g.spark) => s.small.filter((p) => p.of === k), out = (p) => Math.hypot(p.dx, p.dz), mid = (list) => list.slice().sort((a, b) => a - b)[list.length >> 1];
+  ok(thick.every((k) => smalls(k).length >= 20) && thin.every((k) => smalls(k).length >= 5 && smalls(k).length < 25) && none.every((k) => smalls(k).length === 0), `4: a crowd has many small ones, the more the thicker its gas (${mid(thin.map((k) => smalls(k).length))}, ${mid(thick.map((k) => smalls(k).length))})`);
+  for (const k of thick) { const far = smalls(k).map(out), most = Math.max(...far); ok(mid(far) < 0.45 * most && most < 125, `4: they are packed to its middle (half within ${mid(far).toFixed(0)}, the last at ${most.toFixed(0)})`); }
+  let stay = 0;
+  for (const k of ks) { const great = g.spark.all.filter((p) => p.of === k && !p.late); if (great.length < 3) continue; const last = Math.max(...great.map((p) => p.dies)), there = smalls(k).filter((p) => p.born + p.stays > last + 5).length; stay += 1; ok(there > 0.6 * smalls(k).length, `4: most of them outstay its last great one (${there} of ${smalls(k).length})`); }
+  ok(stay > 5, `4: enough crowds looked at (${stay})`);
+  ok(smalls(k, without).length === 0 && JSON.stringify(without.small.filter((p) => p.of !== k)) === JSON.stringify(g.spark.small.filter((p) => p.of !== k)), '4: and they go with their crowd, and with no other');
   // No gas anywhere: no blue at all, and the lone pricks go on.
   const bare = make(g, { book: { ...g.book, gas: new Int32Array(g.book.gas.length) } });
-  ok(bare.all.length > 20 && bare.all.every((s) => s.late), `4: with no gas there are no great suns, only embers fed too much (${bare.all.length})`);
+  ok(bare.all.length > 20 && bare.all.every((s) => s.late) && bare.small.length === 0, `4: with no gas there are no great suns, only embers fed too much (${bare.all.length})`);
   ok(bare.ends.some((e) => e.at > g.book.from + 400), '4: some of them long after');
 }
 if (on('5')) {

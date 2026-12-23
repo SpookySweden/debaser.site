@@ -28,6 +28,7 @@ const ENDS = 'starfieldplus/draw-ends.ts';
 const PLANTS = {
   'every-sun-a-little-different': ['1', NOW, 'if (left >= swells) return out;', 'if (left >= swells) return Object.assign(out, { size: 1 + 0.01 * out.age });'],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
+  'grey-suns': ['1', NOW, 'heat - 0.22 * smooth', 'heat - 0 * smooth'],
   'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - born / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
   'dies-by-the-old-draw': ['2', NOW, 'const dies = book.dies[k];', 'const dies = born + 40 + ((k * 7919) % 400);'],
   'there-from-the-start': ['2', NOW, 'if (born < 0 || !(at >= born)) return', 'if (born < 0) return'],
@@ -118,6 +119,8 @@ if (on('1')) {
   const [first, late] = [by[0], by[by.length - 1]];
   ok(late[0] - first[0] > 200 && [30, 90, 200].every((on) => Math.abs(at(book, first[1], first[0] + on).old - at(book, late[1], late[0] + on).old) < 1e-9), '1: a sun reddens with its own years');
   ok(N.heatNow(at(book, first[1], first[0] + 1), 0.9, 0.75) > 0.89 && Math.abs(N.heatNow(at(book, first[1], first[0] + 260), 0.9, 0.75) - 0.225) < 0.01, '1: from the heat it was dealt to a quarter of it, as old suns are drawn today');
+  const prime = at(book, first[1], first[0] + 3);
+  ok([0.5, 0.58, 0.66].every((h) => N.heatNow(prime, h, 0) < 0.5 && N.heatNow(prime, h, 0) > 0.28) && [0.05, 0.2, 0.9, 1].every((h) => Math.abs(N.heatNow(prime, h, 0) - h) < 0.002), '1: a sun of our own Sun\'s weight is a warm white; the blue ones and the cool ones keep the colour they were dealt');
   ok(middles > 3000, `1: enough suns looked at (${middles})`);
 }
 if (on('2')) {
