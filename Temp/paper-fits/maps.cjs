@@ -142,10 +142,14 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       for (let k = 0; k < 2; k += 1) { const was = inWall.slice(); for (let y = 1; y < G - 1; y += 1) for (let x = 1; x < G - 1; x += 1) { const c = y * G + x; if (was[c] || isWet(r.kind[c])) continue; let m = 0; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) m += was[c + b * G + a]; if (m >= 5) inWall[c] = 1; } }
       clean(none, inWall, 14, () => false); }
     const base = r.base.slice(), roof = r.roof.slice(); for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) { const c = y * G + x; if (inWall[c] === 0 && r.made[c] === 4) continue; let lo = Infinity, hi = -Infinity; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const z = r.top[c + b * G + a]; if (z < lo) lo = z; if (z > hi) hi = z; } base[c] = lo; roof[c] = hi; }
+    // (A WALL IS ONE STEP: whatever stands half way up it belongs to its foot or to its lip. So its edge is a line on the land, and its beds lie level from end to end.)
+    const top = r.top.slice(), beside = new Uint8Array(G * G); for (let c = 0; c < G * G; c += 1) if (inWall[c] === 1 && r.made[c] !== 2) top[c] = r.top[c] > (base[c] + roof[c]) / 2 ? roof[c] : base[c];
+    for (let y = 2; y < G - 2; y += 1) for (let x = 2; x < G - 2; x += 1) { const c = y * G + x; if (isWet(r.kind[c])) continue; let under = false, over = false; for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; if (top[o] > top[c] + 0.03) under = true; else if (top[o] < top[c] - 0.03) over = true; } beside[c] = under ? 1 : over ? 2 : 0; }
     const form = new Uint8Array(G * G).fill(2), hollow = new Uint8Array(G * G), fall = new Uint8Array(G * G), patch = new Uint8Array(G * G), line = new Uint8Array(G * G);
     if (formOn && nearAt(cell) > 0) shapeOf(r, { form, hollow, fall, patch }, light, n, f, i, j, s, cell);
     if (chartOn && chartAt(cell)) linesOf(r, line, cell);
-    t = { ...r, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
+    for (let c = 0; c < G * G; c += 1) if (beside[c] === 1) { form[c] = 1; hollow[c] = 0; fall[c] = 0; } else if (beside[c] === 2) { form[c] = Math.max(2, form[c]); hollow[c] = 0; fall[c] = 0; }
+    t = { ...r, top, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
   /**
    * NEAR THE GROUND, FORM BEFORE KIND. Five tones by how the ground itself lies to the light, read as fine as three samples; a hollow or a wall's foot is darker, a crest paler; and on a slope strokes that run the way water would.
