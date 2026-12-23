@@ -276,8 +276,12 @@ let nextLook = 0;
 const rolling = (now: Now): boolean => now.now < rollsTill && rollsTill - now.now <= AFTER;
 const FEW = 4;
 let few: readonly Cloud[] = [];
-/** The wheel takes you along the way you look: a cloud that lies on it counts for some times its size (not before all: it may lie far behind the star you are at). */
-const liesOn = ({ e, off }: Cloud): boolean => { const on = -(e.x * e.fx + e.y * e.fy + e.z * e.fz); return on > 0 && off * off - on * on < 1; };
+/** The star you are at or on your way to (the galaxy's own places): the wheel takes you to it and back from it, along the way you look. */
+let goal: { x: number; y: number; z: number } | null = null;
+/** Where that is in a cloud's own places. */
+const goalIn = ({ stood }: Cloud): { x: number; y: number; z: number } | null => goal && { x: (goal.x - stood.x) / stood.size, y: (goal.y - stood.y) / stood.size, z: (goal.z - stood.z) / stood.size };
+/** Whether it is in the cloud: that one counts for some times its size. */
+const liesOn = (c: Cloud): boolean => { const g = goalIn(c); return g !== null && Math.hypot(g.x, g.y, g.z) < 1; };
 const weightOf = (c: Cloud): number => c.cells * (liesOn(c) ? 4 : 1);
 /** The one cloud you most likely head for: its block and its picture for the way in go before all else, and are finished in a roll too. */
 let first: Cloud | null = null;
@@ -290,7 +294,7 @@ const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
   ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
   const { a } = p;
   if (rolling(now)) {
-    if (round) return [v.members.some((c) => !a.names.includes(c.stood.name)) ? 60 : 0, 0];
+    if (round) return [v.members.some((c) => c.off < 0.8 && !a.names.includes(c.stood.name)) ? 60 : 0, 0];
     return [v.members[0].cells > 36 && v.swapped >= 1 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.5) ? 45 : 0, 0];
   }
 `],
@@ -317,6 +321,8 @@ function stays({ e, off, stood }: Cloud): boolean {
 // THE WAY IN HAS ITS PICTURE BEFORE YOU SET OFF (part `near`), as the way out has: of each of the few largest clouds a fine one, seen from `FROM` of its size on the way to you, is made while you stand, and taken as
 // soon as its small one grows too coarse. So a cloud you come to is one picture from far off till you are in it, and no look is needed on the way.
 if (parts.includes('near')) edit('nebula/live.ts', [
+  ['  still: boolean;\n', '  still: boolean;\n  /** The star you are at or on your way to. */\n  to?: { x: number; y: number; z: number };\n'],
+  ['function ask(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {\n', 'function ask(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {\n  goal = now.to ?? null;\n'],
   ['  waits: Shot | null;\n', '  waits: Shot | null;\n  /** The fine one made from close to, for the way in. */\n  ready: Shot | null;\n'],
   ['old: null, waits: null, swapped: 1, risen: 0, asked: false,', 'old: null, waits: null, ready: null, swapped: 1, risen: 0, asked: false,'],
   ['{ shown: null, old: null, waits: null, swapped: 1, risen: 0 });', '{ shown: null, old: null, waits: null, ready: null, swapped: 1, risen: 0 });'],
@@ -327,13 +333,16 @@ const FROM = 1.6;
 const READY_DOTS = 240;
 const READY_OLD = 4;
 const READY_TURN = 0.93;
-/** Where the wheel will have you when you are that near it: on the line you look along, if that goes through it (the way out is on the same line, so both show the same face of it); else straight from it to you. */
+/** Where the wheel will have you when you are that near it: straight back from your star, against the way you look (the way out is on the same line, so both show the same face of it). Reckoned from the star and not from you: from forty of its sizes off, a hair's turn of the head is half a cloud. One your star is only beside is seen from there; any other, straight from it to you. */
 function nearAt(c: Cloud): { x: number; y: number; z: number } {
   const { e, off } = c;
-  if (!liesOn(c)) return { x: (e.x * FROM) / off, y: (e.y * FROM) / off, z: (e.z * FROM) / off };
-  const b = e.x * e.fx + e.y * e.fy + e.z * e.fz;
-  const t = Math.max(0, -b - Math.sqrt(Math.max(0, b * b - off * off + FROM * FROM)));
-  return { x: e.x + e.fx * t, y: e.y + e.fy * t, z: e.z + e.fz * t };
+  const g = goalIn(c);
+  const far = g === null ? Infinity : Math.hypot(g.x, g.y, g.z);
+  if (g === null || far > 3) return { x: (e.x * FROM) / off, y: (e.y * FROM) / off, z: (e.z * FROM) / off };
+  if (far >= FROM) return g;
+  const b = g.x * e.fx + g.y * e.fy + g.z * e.fz;
+  const t = b + Math.sqrt(b * b - far * far + FROM * FROM);
+  return { x: g.x - e.fx * t, y: g.y - e.fy * t, z: g.z - e.fz * t };
 }
 function goodNear(c: Cloud, now: Now): boolean {
   const { ready } = c.view;
@@ -355,6 +364,8 @@ function goodNear(c: Cloud, now: Now): boolean {
   }
   while (thread.looks() < ASKED) {`],
   ['  const lead = c.off < LEAD ? wayOut(c)', '  const lead = why === READY ? nearAt(c) : c.off < LEAD ? wayOut(c)'],
+  // (It lasts till you are in: no other is looked at on the way.)
+  ['v.swapped >= 1 && (fromAfar(', 'v.swapped >= 1 && a !== v.ready && (fromAfar('],
   // (It takes the small one's place unhurried: it is there in good time.)
   ['(dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))', '(dt / SWAP) * (v.shown.a === v.ready ? 0.6 : 1 + Math.min(4, v.drift / OUT.rough))'],
   ['  const rough = !all && c.off < LEAVE ? false', '  const rough = why === READY || (!all && c.off < LEAVE) ? false'],
@@ -362,6 +373,7 @@ function goodNear(c: Cloud, now: Now): boolean {
   ['Math.max(LEAD, nearest.off)) };', 'why === READY ? FROM : Math.max(LEAD, nearest.off)) };'],
   ['    shot.tiles = tiles;\n', '    shot.tiles = tiles;\n    if (why === READY) return void (v.ready = shot);\n'],
 ]);
+if (parts.includes('near')) edit('draw-gas.ts', [['drawNebulae(state, pixels, w, h, camera, {', 'drawNebulae(state, pixels, w, h, camera, { to: state.systems[visiting],']]);
 // (To name a cause only: the dead suns' shells left out. They were wrongly blamed for the grey blobs, which are the wisps, and they stay: the coordinator, 2026-12-23.)
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
 // A CALM HELPER: every look at a whole tick of the age, so all looks within one share one lighting of the block (it was lit afresh for each, a hair older: the helper's largest job).
