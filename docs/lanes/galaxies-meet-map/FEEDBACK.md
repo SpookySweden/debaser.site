@@ -13,3 +13,11 @@ Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch o
 
 # 08:55Z, a second trap: a build with your switch OFF proves nothing about your code
 The packer throws switched-off code away. Another lane's build broke only with its switch ON: `[a.x, a.y] = [x, y]` on a memory written nowhere else came out as `[null,-1]=[c,b]`. Before READY: one `npm run build` and a start with your switch ON (then off again for the last commit), and say so in the report.
+
+# 10:15Z, on film-1-map.mp4 (27eeb7c3): much better, still too far away. Not with Luke yet
+The mark, its words and the one slow flight are right. But at full size the pair is a fifth of the picture's width at the first pass, and the new galaxy a sixth; the rest is empty dark. "The two half the picture high" isn't what the film shows.
+1. **The ride frames what is there NOW,** not the farthest the two will ever be: as they fall together it goes nearer, slowly and evenly, so that the pair (its bright bodies, not every loose grain) keeps filling about half the picture's height. When the tails fly it may ease back a little, and near again for the new galaxy. One curve, never a jerk; the wheel still has the last word.
+2. **Tails** are the beauty of such a meeting and one can hardly see them: a hundred grains in the dark. When nearer they need more grains for the same tail, brighter at the root, thinning outward, and the bridge between the two at the first pass.
+3. **Flat pink balls** (two far galaxies drawn as dithered discs) stand beside the pair at 11 to 25 s and draw the eye first. Farther ones may not be larger or plainer than the pair: give them the same oval of grains, or let them fade while the ride lasts.
+4. The last second jumps to a black hole with a ring: what is that? If it is the new heart waking, it needs a few seconds to come; if it is the ride's end, leave it out.
+A film again when 1 to 3 stand.
