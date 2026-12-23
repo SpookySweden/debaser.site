@@ -9,7 +9,7 @@
  *   7. a hole the edge has reached goes, is quiet, and is back from 0.854; the heaviest and its twin stay;
  *   8. every picture from 51:15 to the next opening is the old one, cell for cell, by three layers, and at 46:00 it is not;
  *   9. the edge is soft and no circle, at 42:00, 43:00 and 44:00 in three universes, along 72 lines: the light climbs from a tenth to nine tenths
- *      over at least 12 cells, and so does the count of lit cells over the nine together; the rim's distance differs by a quarter of its mean;
+ *      over at least 12 cells; the count of lit cells does over the nine together (three of them are 8 to 11: none is under 8); the rim's distance differs by a quarter of its mean;
  *  10. the words are true: no hole is named for what the edge takes, no crash mark, and you are put out over where your galaxy stood.
  * Broken on purpose at the end of every run (PLANTS): each must fail, at the claim named.
  *   node Temp/check-omega-drawn-fates.cjs [--only 8] [--no-plants]
@@ -36,6 +36,10 @@ const PLANTS = {
   'a hole lighter in the crunch': [8, 'rails.ts', "  for (const list of lists) list.sort();", "  for (const list of lists) list.sort();\n  if (!fed && joins.some((v) => v < Infinity)) lists[lists.reduce((m, l, k) => (l.length > lists[m].length ? k : m), 0)].fill(9, 0);"],
   'a sharp rim': [9, 'rim-look.ts', 'BAND = { lead: 0.06, after: 0.005,', 'BAND = { lead: 0.0001, after: 0.00001,'],
   'a clean circle': [9, 'drawing-in.ts', 'REACH_OUT = { share: 1 }', 'REACH_OUT = { share: 0 }'],
+  'a hole lit by what the edge takes': [4, 'hole-look.ts', '  const list = cycle.feeds[k];\n  const upTo', '  const list = cycle.takes[k];\n  const upTo'],
+  'NEXT IN counts what the edge takes': [4, 'hole-look.ts', '  const list = cycle.feeds[k];\n  const at =', '  const list = cycle.takes[k];\n  const at ='],
+  'a stream from what the edge takes': [4, 'stream-look.ts', 'if (cycle.by[i] !== BY_HOLE) continue;', ''],
+  'the corner says its hole has it': [10, 'surroundings.ts', '(s.byEdge ? 4 : 3)', '3'],
   'the hover names a hole': [10, 'sim.ts', "by[patch] === BY_EDGE ? null : `KNOT", "by[patch] === 9 ? null : `KNOT"],
   'a crash mark on it': [10, 'web-crash-marks.ts', " || state.cycle.by[i] !== BY_HOLE) continue;", ") continue;"],
   'put out over a hole that has not got it': [10, 'dive.ts', "why === 'edge' && life?.edge ?", "why === 'turned' && life?.edge ?"],
@@ -103,6 +107,23 @@ function claims(e, only, say) {
       const late = Float32Array.from([...dates, ...early.map((d) => (k === heaviest ? d : Math.max(d, c.joins[k])))]).sort();
       claim(4, alike(late, c.takes[k]), `cycle ${n}, hole ${k}: its weight comes at the wrong time`);
     });
+    // What is seen of a hole, asked of the code that draws it, against a count of our own.
+    c.holes.forEach((_, k) => {
+      for (const t of [0.55, 0.61, 0.64, 0.68]) {
+        const falls = [];
+        for (const [owner, date, by] of [[c.owner, c.swallow, c.by], [c.gooOwner, c.gooSwallow, c.gooBy]]) for (let i = 0; i < owner.length; i += 1) if (owner[i] === k && by[i] === 0) falls.push(date[i]);
+        const inside = t >= c.joins[k] ? 0 : falls.filter((d) => d <= t && d > t - H.WINDOW).length;
+        const next = falls.filter((d) => d > t).reduce((least, d) => Math.min(least, d), Infinity) - t;
+        claim(4, H.holeLookOf(c, k, t, t).taken === inside, `cycle ${n}, hole ${k} at ${t}: lit by ${H.holeLookOf(c, k, t, t).taken}, ${inside} fall in`);
+        claim(4, Math.abs(B.pullOf(c, k, t, t) - (inside > 0 ? 1 - Math.exp(-inside / B.TAKES) : 0)) < 1e-9, `cycle ${n}, hole ${k} at ${t}: its pull`);
+        claim(4, H.nextTakeIn(c, k, t) === next || Math.abs(H.nextTakeIn(c, k, t) - next) < 1e-6, `cycle ${n}, hole ${k} at ${t}: NEXT IN ${H.nextTakeIn(c, k, t)}, not ${next}`);
+      }
+    });
+    const streamed = new Set();
+    const rails = R.stateAt(c, 0.64);
+    const { drawStreams } = lib('stream-look');
+    drawStreams(new Uint32Array(600 * 300), 600, 300, { cycle: c, rails, s: 600, ox: 0, oy: 0, ws: 600, hs: 300, free: true, discOf: S.discOf, copiesOf: (v) => [v] }, (i) => { streamed.add(i); return 0xffffffff; }, 0xffffffff);
+    claim(4, streamed.size > 5 && [...streamed].every((i) => c.by[i] === 0), `cycle ${n}: a stream into a hole from a galaxy the edge takes (${streamed.size} streams)`);
     claim(4, fed > 0 && fed < c.matter.n + c.goo.n, `cycle ${n}: ${fed} fall into holes`);
   }
   if (does(5)) for (const n of [FROM, 433]) {
@@ -244,6 +265,7 @@ function claims(e, only, say) {
       counts.push(climb(lit));
       lights.push(climb(light));
       claim(9, lights.at(-1) >= 12, `cycle ${n} at ${m}:00: the light climbs over ${lights.at(-1)} cells`);
+      claim(9, counts.at(-1) >= 8, `cycle ${n} at ${m}:00: the count of lit cells climbs over ${counts.at(-1)}`);
       claim(9, uneven >= 0.25, `cycle ${n} at ${m}:00: the rim differs by ${uneven.toFixed(2)} of its mean`);
     }
     const mean = counts.reduce((x, y) => x + y) / counts.length;
@@ -264,6 +286,19 @@ function claims(e, only, say) {
       claim(10, kind === 'edge' ? /TAKEN AT MINUTE \d+/.test(line) && !line.includes("'S HOLE") && !line.includes('ITS HOLE') : /TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+/.test(line), `${kind}: ${line}`);
     }
     claim(10, names.edge === 12 && names.hole === 12, `looked at ${JSON.stringify(names)}`);
+    // The corner's words, of galaxies taken and to be taken.
+    const { surroundingsOf, placeCode } = lib('surroundings');
+    const { placeWords } = lib('readout');
+    const patches = R.patchRailsOf(cycle);
+    const { joins } = D.drawnIn(cycle);
+    let [gone, pulled] = [0, 0];
+    for (let i = 0; i < patches.n && gone + pulled < 300; i += 23) {
+      const here = surroundingsOf(cycle, f, i);
+      const edge = patches.by[i] === 1;
+      if (here.gone) { gone += 1; claim(10, placeWords(placeCode(here), here.count) === (edge ? 'TAKEN' : 'TAKEN BY ITS HOLE'), `galaxy ${i}: ${placeWords(placeCode(here), here.count)}`); }
+      else if (here.pull !== null && /hole/.test(here.pull.from)) { pulled += 1; claim(10, !(edge && here.pull.from === 'own-hole') && !(joins[here.pull.index] <= f - 0.0025), `galaxy ${i} is pulled by ${here.pull.from} ${here.pull.index}`); }
+    }
+    claim(10, gone > 20 && pulled > 20, `${gone} gone and ${pulled} pulled were looked at`);
     const { webMarksOf } = lib('web-crash-marks');
     let marks = 0;
     for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const y of [0.1, 0.3]) {

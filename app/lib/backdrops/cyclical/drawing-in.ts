@@ -119,9 +119,18 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
   const { heaviest, spacing } = coast;
   if (heaviest < 0) return Infinity;
   const d = apart(x, y, coast.x[heaviest], coast.y[heaviest]);
+  // (Asked for every grain of dust: `apart`, squared, and one root at the end.)
   let near = Infinity;
-  for (let h = 0; h < coast.x.length; h += 1) if (h !== heaviest) near = Math.min(near, apart(x, y, coast.x[h], coast.y[h]));
-  const pull = (1 - Math.min(1, near / spacing)) ** 2;
+  for (let h = 0; h < coast.x.length; h += 1) {
+    if (h === heaviest) continue;
+    let dx = Math.abs(x - coast.x[h]);
+    let dy = Math.abs(y - coast.y[h]);
+    if (dx > W / 2) dx = W - dx;
+    if (dy > H / 2) dy = H - dy;
+    const off = dx * dx + dy * dy;
+    if (off < near) near = off;
+  }
+  const pull = (1 - Math.min(1, Math.sqrt(near) / spacing)) ** 2;
   return d - Math.min(REACH_OUT.share * spacing * pull, 0.5 * d);
 }
 

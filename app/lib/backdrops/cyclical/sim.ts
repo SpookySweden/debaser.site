@@ -1024,7 +1024,7 @@ function ranksOf(state: CyclicalState): Float32Array {
     if (rails.gooIn[i] === 1) continue;
     const x = Math.floor((((rails.gooX[i] % W) + W) % W) * (w / W)) % w;
     const y = Math.floor((((rails.gooY[i] % H) + H) % H) * (h / H)) % h;
-    RANK_COUNT[y * w + x] += 1;
+    RANK_COUNT[y * w + x] += dustShown(cycle, i, rails.t);
   }
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
