@@ -31,7 +31,7 @@ import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HA
  * By the cycle's share alone, seeded by the cycle: the same moment is the same for everyone. Dots and dyes only.
  */
 export const SOUP = {
-  on: true,
+  on: false,
   from: 0.05,
   fizz: [0.05, 0.0585] as const,
   bubbles: [0.0562, 0.064] as const,
