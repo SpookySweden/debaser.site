@@ -10,7 +10,10 @@
  *   4. the sliders keep LEFT and RIGHT; ENTER and SPACE act; the dots list and ESC; the name's SHIFT + arrows swap;
  *   5. a floating bar: its name moves it with the arrows, its keys are one stop, its edges still resize;
  *   6. the words on screen are for the keyboard only and move nothing; the mouse presses keys as before;
- *   7. a narrow window (900): the one bar is one stop.
+ *   7. a narrow window (900): the one bar is one stop;
+ *   8. THE DOCK is one stop (Luke, 2026-12-23: "Dock as one stop too"): OS first, arrows round every key with a ring, ENTER acts,
+ *      a window opened and shut keeps the place, a clicked key leaves the arrows to the page;
+ *   9. a visitor with no account: the same dock as before to the eye, one stop.
  *      node Temp/run-mock-drive.cjs scripts/drive-keyboard-order.cjs [--shots <dir>]
  */
 const { chromium } = require('playwright-core');
@@ -117,6 +120,9 @@ async function openRoom(page) {
   await page.waitForSelector('[data-dock-window="stream"] video[data-watch-video]', { timeout: 60000 });
   await page.waitForSelector('[data-bars-foot][data-bars="both"]', { timeout: 60000 });
   await sleep(1500);
+  // The room's video is five seconds long: looped, so the room bar keeps its sound and time line for as long as this looks at them.
+  await page.evaluate(() => document.querySelector('[data-bars-foot] [data-room-loop="off"]')?.click());
+  await sleep(500);
 }
 
 /** Where the keyboard is, in words. */
@@ -179,6 +185,128 @@ const stopNames = (page) =>
 async function stopsBecome(page, wanted) {
   await waitFor(async () => (await stopNames(page)) === wanted, 20);
   return stopNames(page);
+}
+
+/** Whether an arrow gets to the page's own listeners untouched. */
+async function arrowReachesPage(page, key) {
+  await page.evaluate(() => {
+    window.__arrow = null;
+    document.addEventListener('keydown', (event) => { window.__arrow = !event.defaultPrevented; }, { once: true });
+  });
+  await page.keyboard.press(key);
+  await sleep(200);
+  return (await page.evaluate(() => window.__arrow)) === true;
+}
+
+/** The dock's keys, as drawn: each one's name, box and classes, to hold it against what stood before. */
+const dockLook = (page) => page.evaluate(() => [...document.querySelectorAll('[data-dock] button')].map((n) => { const r = n.getBoundingClientRect(); return `${(n.getAttribute('aria-label') ?? n.textContent).trim().slice(0, 14)}|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${n.className}`; }).join(' ; '));
+/** What holds a Tab stop in the dock, by which key it is. */
+const dockStops = (page) => page.evaluate(() => [...document.querySelectorAll('[data-dock] :is(button, a[href], input, [tabindex])')].filter((n) => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length > 0).map((n) => n.getAttribute('data-dock-key') ?? (n.hasAttribute('data-dock-hide') ? 'hide arrow' : n.textContent.trim())).join('+'));
+const onDock = (page) => page.evaluate(() => { const a = document.activeElement; return a?.closest('[data-dock]') ? (a.getAttribute('data-dock-key') ?? (a.hasAttribute('data-dock-hide') ? 'hide arrow' : a.textContent.trim())) : null; });
+
+/** Round the dock by RIGHT from where the keyboard is: the keys met, those with no ring, and whether it came back. */
+async function dockRound(page) {
+  const start = await onDock(page);
+  const met = [];
+  const ringless = [];
+  for (let n = 0; n < 40; n += 1) {
+    const at = await onDock(page);
+    met.push(at);
+    const ring = await page.evaluate(() => { const a = document.activeElement; const s = getComputedStyle(a); return a.matches(':focus-visible') && ((s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'); });
+    if (!ring) ringless.push(at);
+    await page.keyboard.press('ArrowRight');
+    if ((await onDock(page)) === start) return { met, ringless, came: true };
+  }
+  return { met, ringless, came: false };
+}
+
+/** The dock's own checks, with the site as drawn at 1280. */
+async function theDock(page) {
+  console.log('8. the dock');
+  // Tall enough that the dock stands whole: at 800 it tucks behind the bars, and a press at its middle is the bar's.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await blur(page);
+  await page.mouse.click(2, 300);
+  await sleep(1200);
+  console.log(`  DOCK-LOOK signed in: ${await dockLook(page)}`);
+  const count = await page.locator('[data-dock] button').count();
+  check((await dockStops(page)) === 'os', 'the dock is one Tab stop, on OS the first time', await dockStops(page));
+  check(await page.evaluate(() => document.querySelector('[data-dock]').getAttribute('role') === 'toolbar' && document.querySelector('[data-dock] nav[aria-label="DOCK"]') !== null), 'it says it is a toolbar and stays the DOCK landmark');
+  const os = page.locator('[data-dock-key="os"]');
+  await page.keyboard.press('Tab');
+  await os.focus();
+  const all = await dockRound(page);
+  check(all.came && new Set(all.met).size === count && count >= 8, 'RIGHT goes round every dock key and back', `${new Set(all.met).size} of ${count}`);
+  check(all.ringless.length === 0, 'every dock key shows a ring', all.ringless.join(' | '));
+  await page.screenshot({ path: join(SHOTS, 'keys-dock-ring-1280.png') });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(700);
+  await page.screenshot({ path: join(SHOTS, 'keys-dock-ring-1920.png') });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await sleep(700);
+  await page.keyboard.press('ArrowLeft');
+  check((await onDock(page)) === 'hide arrow', 'LEFT from the first goes round to the last', String(await onDock(page)));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const kept = await onDock(page);
+  await page.keyboard.press('Tab');
+  check((await onDock(page)) === null, 'one TAB leaves the dock', String(await onDock(page)));
+  await page.keyboard.press('Shift+Tab');
+  check((await onDock(page)) === kept, 'SHIFT+TAB comes back to the key the keyboard left', `${kept} -> ${await onDock(page)}`);
+
+  // A window opened and shut from where the keyboard stands: the place is kept.
+  const media = page.locator('[data-dock-key="media"]');
+  await page.keyboard.press('Tab');
+  await media.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  const opened = await page.waitForSelector('[data-dock-window="media-medium"]', { timeout: 30000 }).then(() => true, () => false);
+  await sleep(800);
+  check(opened && (await onDock(page)) === 'media', 'ENTER opens the MEDIA window and the keyboard stays on MEDIA', String(await onDock(page)));
+  await page.keyboard.press('Escape');
+  await sleep(800);
+  check((await page.locator('[data-dock-window="media-medium"]').count()) === 0 && (await onDock(page)) === 'media' && (await dockStops(page)) === 'media', 'the window shut: still on MEDIA', `${await onDock(page)}, stop ${await dockStops(page)}`);
+  await page.keyboard.press('ArrowRight');
+  check((await onDock(page)) === 'forum', 'and the arrows walk on', String(await onDock(page)));
+
+  // The mouse: a press does its job, and the arrows after it are the page's.
+  await blur(page);
+  const lit = () => os.getAttribute('aria-pressed');
+  const was = await lit();
+  // The key's own click: it hovers first, which unfolds the dock on a short screen, as a person's pointer does.
+  await os.click();
+  await sleep(500);
+  check((await lit()) !== was, 'a click on a dock key does what it did', `${was} -> ${await lit()}`);
+  check(await arrowReachesPage(page, 'ArrowRight') && (await onDock(page)) === 'os', 'an arrow after a click on a dock key is left to the page', String(await onDock(page)));
+  await os.click();
+  await sleep(500);
+}
+
+/** A visitor with no account, in a browser of their own. */
+async function visitorDock(browser) {
+  console.log('9. a visitor with no account');
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(() => {
+    window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+    window.localStorage.setItem('debaser.tour.v2', 'skipped');
+  });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+  await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
+  await sleep(3000);
+  await dismissAsks(page);
+  await sleep(1000);
+  console.log(`  DOCK-LOOK visitor: ${await dockLook(page)}`);
+  const count = await page.locator('[data-dock] button').count();
+  const stops = await dockStops(page);
+  check(count >= 2 && stops !== '' && !stops.includes('+'), 'the visitor\'s dock is one Tab stop', `${stops} of ${count} keys`);
+  await page.keyboard.press('Tab');
+  await page.locator('[data-dock] button').first().focus();
+  const all = await dockRound(page);
+  check(all.came && new Set(all.met).size === count, 'and the arrows reach every one', `${new Set(all.met).size} of ${count}: ${all.met.join(' | ')}`);
+  await context.close();
 }
 
 /** Walks a bar by DOWN from the key that has the keyboard until it comes round: the keys met, and those that showed no ring. */
@@ -247,6 +375,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
       await page.locator(byKey(id)).focus();
       const way = await walkTo(page, press, top);
       console.log(`  -- from ${label}: ${press} ${way.n} presses to the top bar (passes: ${tally(way.passedBy)})`);
+      if (label.startsWith('the personal') && press === 'Tab') check(way.n !== null && way.n <= 25 && way.passedBy.filter((place) => place === 'dock').length === 1, 'TAB from the bar to the top bar: 25 presses at most, the dock one of them', `${way.n} (${tally(way.passedBy)})`);
     }
   }
   const slow = [];
@@ -475,6 +604,9 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   await page.keyboard.press('Shift');
   all = await round(page);
   check(all.came && new Set(all.met).size === narrow.length, 'and the arrows go round every key', `${new Set(all.met).size} of ${narrow.length}`);
+
+  await theDock(page);
+  await visitorDock(browser);
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
   console.log(`\n${passed} passed, ${failed} failed`);
