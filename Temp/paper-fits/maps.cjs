@@ -57,7 +57,7 @@ export const noise2 = (q: any, f: number, o = 0): number => noiseAt(q, f, o) * 0
 
 const CARVED = { great: 0.42, wall: 0.74, carve: 1, stacks: 0.2, air: false };
 /** How much of THINK GROUND's steps stands in the map of a scale: whole near the ground, sunk into the slope's own shade from about 1.05 radii up. */
-const standsAt = (cell, dial) => (dial === 0 ? 0 : 1 - smooth(Math.log2(6e-5), Math.log2(2.4e-4), Math.log2(cell)));
+const standsAt = (cell, dial) => (dial === 0 || cell > 9e-4 ? 0 : 1); // (Every map fine enough knows its walls whole; how much of them STANDS is the picture's to say, by how tall they are in it: film.cjs, `stands`.)
 
 /** How much a scale's map is FORM BEFORE KIND (whole where a cell is under a ten-thousandth, none from three times that), and whether it is the open MAP with its lines of height. */
 const nearAt = (cell) => 1 - smooth(Math.log2(1e-4), Math.log2(3e-4), Math.log2(cell));
@@ -81,7 +81,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
   /** First pass: what lies at each sample and how high; its margin is worked out with it. */
   function raw(n, f, i, j) {
     const id = key(n, f, i, j); let t = RAW.get(id); if (t !== undefined) return t;
-    const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G), bare = new Float32Array(G * G);
+    const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G), bare = new Float32Array(G * G), plain = new Float32Array(G * G);
     for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
       const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
       const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
@@ -95,9 +95,9 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
         // (A river lies in its bed, a bank over it.)
         if (k === K.WATER) z = Math.max(0, z - 0.03 * stand);
       }
-      const th = THICK[k]; bare[c] = z; top[c] = z + th * smooth(1.2, 3, (th * TALL) / cell);
+      const th = THICK[k]; bare[c] = z; plain[c] = Math.max(0, v); top[c] = z + th;
     }
-    t = { n, f, i, j, top, bare, h, kind, made, base, roof }; count.raw += 1;
+    t = { n, f, i, j, top, bare, plain, h, kind, made, base, roof }; count.raw += 1;
     // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
     clean(kind, null, 16, (k) => k === K.WATER); if (stand > 0) clean(made, null, 60, () => false);
     RAW.set(id, t); return t;
