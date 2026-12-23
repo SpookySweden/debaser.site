@@ -129,8 +129,9 @@ const pushed = (was: number, d: number, w: number, w1: number, stills: number): 
 const WAS_X = new Int32Array(SIZE);
 const WAS_Y = new Int32Array(SIZE);
 /** Whether any pipe is another than it was; one that runs in over the rim is its mate's to say. */
-function changed(fx: Int32Array, fy: Int32Array, o: number): boolean {
+function changed(fx: Int32Array, fy: Int32Array, o: number, rows: number): boolean {
   for (let y = 0; y <= 16; y += 1) {
+    if (((rows >> y) & 1) === 0) continue;
     for (let x = 0; x <= 16; x += 1) {
       const k = y * ROW + x;
       const e = fx[o + k];
@@ -155,18 +156,23 @@ function pipes(L: Land, slot: number): void {
   const wet = gather(L, slot, river);
   const near = wet | (wet << 1) | (wet >> 1);
   // (And those that had some the last time: their pipes have to come to rest.)
-  const rows = near | L.rows[slot];
+  const own = near | L.rows[slot];
+  const rows = own | ((own >> 1) & 1);
   L.rows[slot] = near;
   GOES[slot] = rows;
   const { fx, fy } = L;
-  for (let k = 0; k < SIZE; k += 1) {
-    WAS_X[k] = fx[o + k];
-    WAS_Y[k] = fy[o + k];
+  const over = river ? -1 : rows;
+  for (let y = 0; y <= 16; y += 1) {
+    if (((over >> y) & 1) === 0) continue;
+    for (let k = y * ROW, end = k + 17, i = o + k; k < end; k += 1, i += 1) {
+      WAS_X[k] = fx[i];
+      WAS_Y[k] = fy[i];
+    }
   }
   const any = river ? riverPipes(L, o, stills) : dryPipes(FACE, WATER, fx, fy, o, rows, stills);
   const cut = limit(WATER, fx, fy, o, wet);
   // (Where a thin film's pipes are cut to what it has, step after step the same, nothing moves.)
-  if (any !== 0 && (!cut || changed(fx, fy, o))) L.moved[slot] = L.t;
+  if (any !== 0 && (!cut || changed(fx, fy, o, over))) L.moved[slot] = L.t;
   const { all, rimOut } = L;
   for (let k = 0, q = slot * 64; k < 64; k += 1, q += 1) rimOut[q] = Math.imul(all[o + PIPE[k]], PIPE_WAY[k]);
 }

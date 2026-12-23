@@ -2,6 +2,7 @@
  * THE HAND, what slides: loose ground goes where it stands too steep, sand first; soaked soil runs, roots hold; bare rock only breaks off a cliff. Deep snow
  * creeps. Ground that lay steeper than that before any hand is as steep as it ever needs to be: it stays (`bed0`).
  */
+import { iIn, jIn } from './places';
 import { AWAKE as AWAKE_, ROW as ROW_, SLOT as SLOT_, at, borders, canMove, wake, type Land } from './land';
 
 // (An import is looked up anew at every use, and these are used in the innermost loops: once each, here.)
@@ -17,9 +18,14 @@ const MUD = 72;
 const SOIL = 210;
 const ROCK = 460;
 const LEAST = 72;
+/** Neighbours along a row, and across a corner: 1.41 times as far away (of 128), so as much more may lie between them. */
+const BESIDES = 128;
+const ACROSS_IT = 181;
+/** A dry place this much lower than the mean of its four neighbours, and more than it was before any hand, is a ditch, and closes. */
+const DENT = 30;
 
-/** Two places side by side. False: nothing to do there. */
-export function slidePair(L: Land, i: number, j: number, act: boolean): boolean {
+/** Two places side by side, or across a corner (`far`). False: nothing to do there. */
+export function slidePair(L: Land, i: number, j: number, act: boolean, far = BESIDES): boolean {
   const { ground, bed0, sand, soil, water, damp, green } = L;
   let d = ground[i] - ground[j];
   let a = i;
@@ -33,14 +39,16 @@ export function slidePair(L: Land, i: number, j: number, act: boolean): boolean 
   if (d <= stood || d < LEAST) return false;
   let m: number;
   if (sand[a] > 0) {
-    const rest = Math.max(stood, water[a] > 60 ? SAND_WET : damp[a] > 24 ? SAND_DAMP : SAND_DRY);
+    const rest = Math.max(stood, ((water[a] > 60 ? SAND_WET : damp[a] > 24 ? SAND_DAMP : SAND_DRY) * far) >> 7);
     m = Math.min(((d - rest) * 3) >> 3, sand[a]);
     if (m <= 0) return false;
     if (!act) return true;
     sand[a] -= m;
     sand[b] += m;
   } else if (soil[a] > 0) {
-    const rest = Math.max(stood, damp[a] > 40 && green[a] < 300 ? MUD : SOIL + (green[a] >> 2));
+    // (Mud: soaked for as much soil as there is, for thin soil, a river's banks, holds little.)
+    const mud = green[a] < 300 && soil[a] > 40 && damp[a] * 10 > Math.min(64, (soil[a] + sand[a]) >> 4) * 6;
+    const rest = Math.max(stood, ((mud ? MUD : SOIL + (green[a] >> 2)) * far) >> 7);
     m = Math.min((d - rest) >> 2, soil[a]);
     if (m <= 0) return false;
     if (!act) return true;
@@ -48,7 +56,7 @@ export function slidePair(L: Land, i: number, j: number, act: boolean): boolean 
     soil[b] += m;
     if (green[a] > 40) green[a] -= 6;
   } else {
-    m = (d - Math.max(stood, ROCK)) >> 3;
+    m = (d - Math.max(stood, (ROCK * far) >> 7)) >> 3;
     if (m <= 0) return false;
     if (!act) return true;
     soil[b] += m;
@@ -59,11 +67,15 @@ export function slidePair(L: Land, i: number, j: number, act: boolean): boolean 
 }
 
 /** The two places at a rim place of `a` and over the border: `pair(i, j, act)` says whether it does, or would do, anything; one asleep is woken for it, and what may not wake is left. */
-export function overBorder(L: Land, a: number, side: number, b: number, pair: (i: number, j: number, act: boolean) => boolean, digs = false): void {
+export function overBorder(L: Land, a: number, side: number, b: number, pair: (i: number, j: number, act: boolean) => boolean, digs = false, aslant = 0): void {
   let any = false;
-  for (let k = side * 16; k < side * 16 + 16; k += 1) {
+  const from = side * 16;
+  for (let k = from; k < from + 16; k += 1) {
+    // (`aslant`: the place over the border one further along it, or one back.)
+    const to = k + aslant;
+    if (to < from || to >= from + 16) continue;
     const i = a * SLOT + INNER[k];
-    const j = L.rimAt[a * 64 + k];
+    const j = L.rimAt[a * 64 + to];
     if (L.state[b] !== AWAKE) {
       if (!pair(i, j, false)) continue;
       if (!canMove(L, b)) {
@@ -123,7 +135,87 @@ export function slide(L: Land): void {
     borders(L, way, over);
   }
   for (let c = 2; c < 5; c += 1) borders(L, c, over);
-  if ((((L.t / 3) | 0) & 1) === 0) creep(L);
+  const turn = (L.t / 3) | 0;
+  if ((turn & 1) === 1) slideCorners(L, (turn & 2) !== 0);
+  settleDents(L);
+  if ((turn & 1) === 0) creep(L);
+}
+
+/**
+ * The same across the corners, or a poured heap comes out a diamond and banks follow the grid: one slant a time, every second time the rest slides. Over a border too; only the two places that
+ * touch at nothing but a tile's own corner are left to the others (the tile there may not be in the pool).
+ */
+function slideCorners(L: Land, back: boolean): void {
+  const { awake, moved, dug, ground } = L;
+  const by = back ? ROW + 1 : ROW - 1;
+  const most = (LEAST * ACROSS_IT) >> 7;
+  for (let n = 0; n < awake.length; n += 1) {
+    const s = awake[n];
+    if (dug[s] < L.t - 12) continue;
+    let any = false;
+    for (let y = 0; y < 15; y += 1) {
+      for (let i = at(s, back ? 0 : 1, y), end = i + 15; i < end; i += 1) {
+        const d = (ground[i] - ground[i + by] + most) | 0;
+        if (d >>> 0 > most * 2 && slidePair(L, i, i + by, true, ACROSS_IT)) any = true;
+      }
+    }
+    if (any) {
+      moved[s] = L.t;
+      dug[s] = L.t;
+    }
+  }
+  const pair = (i: number, j: number, act: boolean): boolean => slidePair(L, i, j, act, ACROSS_IT);
+  for (const aslant of [-1, 1]) {
+    for (let c = 0; c < 5; c += 1) borders(L, c, (a, side, b) => {
+      if (dug[a] >= L.t - 12 || dug[b] >= L.t - 12) overBorder(L, a, side, b, pair, true, aslant);
+    });
+  }
+}
+
+/**
+ * A ditch whose water has left closes slowly: it is given soil by the highest place beside it. It looks for dents, not for slopes: a rule that moves soil down any
+ * slope would never let a tile sleep. And only for dents deeper than were there before any hand. A tile's turn comes every sixteenth time, never that of two that
+ * lie beside each other on a face, so that it may look over its borders; places along a cube's edge are left out.
+ */
+function settleDents(L: Land): void {
+  const { awake, moved, mate, colour, key, ground, bed0, soil, water, water0, lava, rimAt } = L;
+  const turn = (L.t / 3) | 0;
+  const many = awake.length;
+  for (let n = 0; n < many; n += 1) {
+    const s = awake[n];
+    if (((iIn(key[s]) + jIn(key[s]) * 3 + turn) & 15) !== 0) continue;
+    let lately = moved[s];
+    for (let side = 0; side < 4; side += 1) lately = Math.max(lately, moved[mate[s * 4 + side]]);
+    if (lately < L.t - 60) continue;
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        const i = at(s, x, y);
+        if (water0[i] > 0 || water[i] > 60 || lava[i] > 0) continue;
+        if ((x === 15 && colour[s * 4] > 1) || (x === 0 && colour[s * 4 + 1] > 1) || (y === 15 && colour[s * 4 + 2] > 1) || (y === 0 && colour[s * 4 + 3] > 1)) continue;
+        const e = x < 15 ? i + 1 : rimAt[s * 64 + y];
+        const w = x > 0 ? i - 1 : rimAt[s * 64 + 16 + y];
+        const d = y < 15 ? i + ROW : rimAt[s * 64 + 32 + x];
+        const u = y > 0 ? i - ROW : rimAt[s * 64 + 48 + x];
+        const dent = ((ground[e] + ground[w] + ground[d] + ground[u]) >> 2) - ground[i];
+        if (dent < DENT || dent < DENT + ((bed0[e] + bed0[w] + bed0[d] + bed0[u]) >> 2) - bed0[i]) continue;
+        let a = e;
+        if (ground[w] > ground[a]) a = w;
+        if (ground[d] > ground[a]) a = d;
+        if (ground[u] > ground[a]) a = u;
+        const m = water[a] > 60 ? 0 : Math.min(dent >> 1, soil[a]);
+        const from = (a / SLOT) | 0;
+        if (m <= 0 || (from !== s && !wake(L, from))) continue;
+        soil[a] -= m;
+        soil[i] += m;
+        ground[a] -= m;
+        ground[i] += m;
+        for (const t of [s, from]) {
+          moved[t] = L.t;
+          L.dug[t] = L.t;
+        }
+      }
+    }
+  }
 }
 
 /** Deep snow creeps downhill as ice, and melts where it comes out of the cold. */
