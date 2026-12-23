@@ -280,7 +280,7 @@ export const heatNow = (sun: SunNow, dealt: number, cools: number): number => {
 };
 
 /** SUNS LIVE AND DIE: off, and every sun is as it always was (`cyclical/suns-hookup.ts` gives a sky its book). */
-export const SUNS_LIVE = { on: false as boolean };
+export const SUNS_LIVE = { on: true as boolean };
 const LIVED = new WeakMap<StarState, { readonly book: Book; readonly f: number }>();
 /** The last one asked for: a picture asks for the same sun several times on end. */
 const asked = { lived: null as object | null, k: -1 };

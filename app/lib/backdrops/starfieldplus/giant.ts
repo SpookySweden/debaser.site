@@ -110,8 +110,7 @@ function middles(look: GiantLook, clock: number, out: Float32Array): number {
   return n;
 }
 
-function rowOf(look: GiantLook, at: Float32Array, n: number, row: number, into: Float32Array): void {
-  const { side } = SKIN;
+function rowOf(look: GiantLook, at: Float32Array, n: number, row: number, into: Float32Array, side: number = SKIN.side): void {
   const wide = 2.1 / Math.sqrt(n); // how far a cell reaches, on a ball of radius 1
   const ox = (look.seed % 97) * 0.61;
   for (let i = 0; i < side; i += 1) {
@@ -147,7 +146,18 @@ function rowOf(look: GiantLook, at: Float32Array, n: number, row: number, into: 
   }
 }
 
-/** The skin of sun `which` now; made whole the first time. */
+const FEW = SKIN.side / 4;
+const few = new Float32Array(FEW * FEW);
+/** Its skin at once, from every fourth place each way. */
+function skinCoarse(look: GiantLook, at: Float32Array, n: number, into: Float32Array): void {
+  const { side } = SKIN;
+  for (let row = 0; row < FEW; row += 1) rowOf(look, at, n, row, few, FEW);
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    wayOf(i, j, side, way);
+    into[j * side + i] = atWay(few, FEW, way[0], way[1], way[2]);
+  }
+}
+/** The skin of sun `which` now. */
 function skinOf(look: GiantLook, clock: number, still: boolean): Skin {
   const which = look.seed; // (its own, not its place in a list: the next galaxy's seventh sun is another)
   const { side, rows } = SKIN;
@@ -156,7 +166,8 @@ function skinOf(look: GiantLook, clock: number, still: boolean): Skin {
     if (skins.size > 5) skins.delete(skins.keys().next().value as number);
     skin = { was: new Float32Array(side * side), is: new Float32Array(side * side), next: new Float32Array(side * side), now: new Float32Array(side * side), row: 0, beat: clock, x: new Float32Array(90 * 4) };
     const n = middles(look, clock, skin.x);
-    for (let row = 0; row < side; row += 1) rowOf(look, skin.x, n, row, skin.is);
+    if (still) for (let row = 0; row < side; row += 1) rowOf(look, skin.x, n, row, skin.is);
+    else skinCoarse(look, skin.x, n, skin.is); // (Never whole in one picture: every fourth place now, and the full one dissolves in over the next half second.)
     skin.was.set(skin.is);
     skins.set(which, skin);
     middles(look, clock, skin.x);

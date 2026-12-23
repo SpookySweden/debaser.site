@@ -21,6 +21,8 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
 | `draw-sparkle.ts` | THE SPARKLE: the great suns too many and too short-lived to go to, each its own colour and size, and the white prick of one's end (which, where and when: `cyclical/sparkle.ts`) | the crowds in glowing clouds are here too |
 | `draw-ends.ts` | how a sun ends: swollen (`giant.ts`), its shells (`shellnear.ts`), its blast, and what answers it on the worlds near | NEBULAE takes the wide shells over (`HANDED`) |
+| `quiet.ts` | a sun in its long quiet life, close up: fine restless grain, a dark rim, now and then a spot or a loop; the heavy ones smooth | drawn by `draw-ends.ts` `drawShining` |
+| `cradle.ts` | a sun's birth, close up: a clump glowing from inside, its ring of dust, which the new sun clears | drawn by `draw-ends.ts` `cradleOf` |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
@@ -34,7 +36,7 @@ on its first line, and hands on what later stages need in its last line (`return
 
 ## Suns' lives (2026-12-23)
 
-ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts`: off, every sun is as it always was. On, a galaxy's suns live by its book.
+ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
 
 | File | What it says |
 |---|---|

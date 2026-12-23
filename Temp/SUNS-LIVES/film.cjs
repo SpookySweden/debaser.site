@@ -116,7 +116,7 @@ function shot(c, t0) {
   for (let k = 0; k < 24; k += 1) { hold(t0); go(1); draw(); pump(); }
   Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
   const settle = mode === 'stills';
-  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); pump(); if (settle) { for (let k = 0; k < 6; k += 1) { draw(); pump(); } } return { cells: cut(), ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
+  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); pump(); if (settle) { for (let k = 0; k < 44; k += 1) { draw(); pump(); } } return { cells: cut(), ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
 }
 /** What it is doing, in a word or two. */
 function sayOf(g, k) {
@@ -138,7 +138,7 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'stills') {
     const sharp = require('sharp');
     const whole = planOf(c).secs;
-    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 1.8, 3, 3.9, 4.5, 5.3, 6.2, 7.4] : want === 'quiet' ? [1, 4, 7, 11] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 2, 3.4, 3.9, 4.15, 4.6, 5.6, 7] : want === 'quiet' ? [1, 4, 7, 11] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
     const cols = c.view !== undefined || want === 'quiet' ? 2 : want === 'birth' ? 4 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
     for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }

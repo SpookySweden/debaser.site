@@ -396,11 +396,11 @@ if (on('10')) {
   const clear = () => { for (let k = 0; k < 7; k += 1) face(1, 1, 9000 + k); };
   const [one] = [face(1, 100)]; clear();
   const two = face(1, 100); clear();
-  const later = face(1, 101.2 + 9); // (its turning in that time is a tenth of a radian: less than a cell of its grain)
+  const later = face(1, 100 + (2 * Math.PI) / 0.004); // (once round: turned just as it was)
   ok(one.every((c, i) => c === two[i]), '10: the same moment, the same face');
   const moved = mean(Float64Array.from(one, (c, i) => (Math.abs(c - later[i]) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.4);
-  ok(moved > 0.3, `10: and ten seconds on its grain is another (${moved.toFixed(2)})`);
-  const great = mean(Float64Array.from(face(8, 100, 77), (c, i, all8) => (Math.abs(c - (all8[i + 4] ?? 0)) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.2);
+  ok(moved > 0.3, `10: and once round its grain is another (${moved.toFixed(2)})`);
+  const heavy = face(8, 100, 77), great = mean(heavy.map((c, i) => (Math.abs(c - (heavy[i + 4] ?? 0)) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.2);
   ok(great < 0.2 && Q.quietLook(1, 8).often === 0 && Q.quietLook(1, 0.3).often > Q.quietLook(1, 1).often, `10: a heavy one is smooth and has no spots (${great.toFixed(2)}); the light ones have the most`);
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);

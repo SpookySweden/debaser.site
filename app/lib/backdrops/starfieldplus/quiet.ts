@@ -168,7 +168,7 @@ export function drawQuiet(pixels: Uint32Array, w: number, h: number, cx: number,
   const shows = 0.36 * smooth(from * 0.6, from * 2.6, r);
   const [x0, x1] = [Math.max(0, Math.floor(cx - r)), Math.min(w - 1, Math.ceil(cx + r))];
   const [y0, y1] = [Math.max(0, Math.floor(cy - r)), Math.min(h - 1, Math.ceil(cy + r))];
-  const turn = clock * 0.008 + 6.283 * lot(look.seed, 2, 2);
+  const turn = clock * 0.004 + 6.283 * lot(look.seed, 2, 2);
   const [ct, st] = [Math.cos(turn), Math.sin(turn)];
   const lean = 0.5 * (lot(look.seed, 3, 7) - 0.5);
   const [cl, sl] = [Math.cos(lean), Math.sin(lean)];

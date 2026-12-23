@@ -10,10 +10,10 @@ import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
-import { drawCradle } from './cradle';
+import { CORE, drawCradle } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
-import { drawShell, shellsMayBeMade, type ShellForm, type Ways } from './shellnear';
+import { drawShells, shellSoon, shellsMayBeMade, type Out, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
 import { WHOLE } from './powers';
@@ -67,31 +67,41 @@ export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: num
   if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
 }
 const own = newSunNow();
+const outs: Out[] = [];
+/** What sun `k` will let go of next, made ahead while it swells, a little a picture: known minutes before it is seen. */
+function shellAhead(state: StarState, book: Book, k: number, sun: SunNow, ways: Ways): void {
+  const { shell, burst } = formsOf(state.systems[k], book, k);
+  if (sun.state !== 'swelling' || sun.end === END.dark) return; // (Only what it breathes off, and that is drawn already.)
+  if (sun.end === END.bare && sun.bare === 0) shellSoon(k * 3 + 1, burst, ways);
+  else shellSoon(k * 3, shell, ways);
+}
 /** How many shells the last picture drew (read by the check). */
 export const endsDrawn = { shells: 0, flashes: 0 };
 
 /** The shells and the flashes, the farthest first, under the bodies. `clouded`: NEBULAE's own clouds are drawn, and take a shell over as it widens. */
-export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, clouded: boolean): void {
+export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, clouded: boolean, still: boolean): void {
   endsDrawn.shells = 0;
   endsDrawn.flashes = 0;
   const lived = livedBy(state);
   if (lived === null || seen.length === 0) return;
-  shellsMayBeMade();
+  shellsMayBeMade(seen.reduce((n, s) => n + (s.near ? 0 : 1), 1));
   seen.sort((a, b) => b.depth - a.depth);
   for (const s of seen) {
     const system = state.systems[s.k];
     const sun = sunNow(lived.book, s.k, lived.f, own);
     if (sun.state === 'unborn') {
-      cradleOf(state, pixels, w, h, s.k, sun, s.x, s.y, s.cells * system.radius, ways, ground, 'all');
+      cradleOf(state, pixels, w, h, s.k, sun, s.x, s.y, s.cells * system.radius, ways, ground, 'all', s.near);
       continue;
     }
     const { shell: own1, burst, breath, late } = formsOf(system, lived.book, s.k);
     const again = sun.state === 'gone' && !sun.great;
     const shell = again ? late : own1;
     const begins = Math.min(9, (system.radius * sun.reached) / 52);
+    const lobes = sun.end === END.bare && sun.state !== 'gone';
+    const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
+    outs.length = 0;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
-      const lobes = sun.end === END.bare && sun.state !== 'gone';
       const wide = begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
       const cells = wide * s.cells;
       if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
@@ -100,10 +110,11 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
       const much = p.much * mine * inside * s.share;
       if (much < 0.02) continue;
-      const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
-      drawShell(pixels, w, h, s.x, s.y, cells, s.k * 3 + (lobes ? 1 : before ? 2 : 0), n, lobes ? burst : before ? breath : shell, { lit: p.lit, age: p.run }, much, ways, ground, sun.fresh);
+      outs.push({ wide, lit: p.lit, age: p.run, much });
       endsDrawn.shells += 1;
     }
+    // (All of them at once: they are one plate, laid on in one go.)
+    if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, s.cells, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), lobes ? burst : before ? breath : shell, outs, ways, ground, sun.fresh, still);
     if (s.flash > 0) {
       flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
       endsDrawn.flashes += 1;
@@ -137,9 +148,10 @@ function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
 
 /* ------------------------------------------------------------------ the swollen sun itself */
 /** Draws sun `k` swollen. `toward`: where its near partner is on the picture (radians, NaN: none). */
-export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, toward: number, shows = 1): void {
+export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, toward: number, ways: Ways, shows = 1): void {
   const lived = livedBy(state);
   if (lived === null) return;
+  if (!still) shellAhead(state, lived.book, k, sun, ways);
   const { look } = formsOf(state.systems[k], lived.book, k);
   const drawn = sun.end === END.bared && !Number.isNaN(toward) ? smooth(0.2, 0.7, sun.last) : 0;
   const inks = inksOf(colour, heat, sun.great ? 0.45 * sun.red : 0, ground);
@@ -149,16 +161,20 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
 }
 
 /** Its clump falling together, or what is left of that round a newborn (`half`: behind it, or before it). */
-export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, ways: Ways, ground: number, half: 'back' | 'front' | 'all'): void {
+export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, ways: Ways, ground: number, half: 'back' | 'front' | 'all', near: boolean): void {
   const lived = livedBy(state);
   if (lived === null) return;
   const { shell, look } = formsOf(state.systems[k], lived.book, k);
-  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half);
+  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near);
 }
 /** Draws a sun in its quiet life (or an ember, which has no grain). `weight`: what it was born weighing. `from`: the radius its grain begins to show at. */
 export function drawShining(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean): void {
   const seed = (Math.imul(which + 77, 0x9e3779b1) ^ Math.round(state.systems[0].x * 64)) >>> 0;
-  drawQuiet(pixels, w, h, x, y, r, from, quietLook(seed, sun.state === 'ember' ? 9 : weight), quietInks(colour, heat, ground), gasTime(state), (0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), still);
+  const inks = quietInks(colour, heat, ground);
+  // (Newly lit it is the light its clump had at its core, and takes its own colour from that.)
+  const young = sun.clears ** 3;
+  if (young > 0.01) for (let n = 0; n < inks.length; n += 1) inks[n] = mix(inks[n], CORE, young * 0.92);
+  drawQuiet(pixels, w, h, x, y, r, from, quietLook(seed, sun.state === 'ember' ? 9 : weight), inks, gasTime(state), Math.max(young, 0.55 + 0.45 * sun.light) * (sun.state === 'ember' ? 1 : sun.beat), still);
 }
 
 /* ------------------------------------------------------------------ what answers it */

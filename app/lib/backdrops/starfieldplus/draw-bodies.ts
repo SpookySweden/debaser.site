@@ -263,7 +263,7 @@ export function drawBodies(f: AddBodies) {
     }
   };
   // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
-  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, f.clouded === true);
+  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, f.clouded === true, still);
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
@@ -312,7 +312,7 @@ export function drawBodies(f: AddBodies) {
           if (lived === null) return;
           // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
           const k = s.which[n];
-          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera), swells);
+          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera), camera, swells);
           // (Its light begins well inside its rim, so that it shows wherever that thin gas has come apart.)
           if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * (lived.great ? 0.55 : 0.7), r * (lived.great ? 2.2 : 2.6), (lived.great ? 0.62 : 0.54) * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
         };
@@ -325,7 +325,7 @@ export function drawBodies(f: AddBodies) {
         const mate = s.which[n] < 0 ? (-s.which[n] - 1) >> 2 : -1;
         const shining = mate < 0 ? lived : sunHere(state, mate);
         const cradled = mate < 0 && lived !== null && lived.clears > 0.01;
-        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'back');
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'back', s.which[n] === visiting);
         if (shining !== null && state.features.omega && r >= 2.5) {
           const share = mate < 0 ? 0 : burning.mass / state.systems[mate].mass;
           const heat = heatSeen(state, mate < 0 ? s.which[n] : mate, burning.heat, share) * cool;
@@ -339,7 +339,7 @@ export function drawBodies(f: AddBodies) {
           dot(pixels, w, h, x, y, 1, x >= 0 && x < w && y >= 0 && y < h ? laidOn(pixels[y * w + x], s.colour[n]) : s.colour[n]);
         }
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
-        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'front');
+        if (cradled && lived !== null) cradleOf(state, pixels, w, h, s.which[n], lived, s.sx[n], s.sy[n], r, camera, f.farGround, 'front', s.which[n] === visiting);
         if (swells > 0) swollen();
       };
       const part = entry === null ? 1 : rippleOf(entry, state.clock);

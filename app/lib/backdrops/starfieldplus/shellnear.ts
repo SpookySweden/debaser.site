@@ -22,30 +22,114 @@ export type ShellForm = {
 /** How far its gas is lit, 0 (not yet: only the dead sun's last red light on it) to 1; and how far on it is, 0 fresh to 1 gone thin. */
 export type ShellMoment = { readonly lit: number; readonly age: number };
 
-const SIDE = 88;
-type Leaf = { readonly far: Float32Array; readonly gas: Float32Array; readonly out: number; readonly thick: number; readonly hot: readonly [number, number, number]; readonly cold: readonly [number, number, number]; readonly at: number; readonly much: number };
-type Shell = { readonly name: string; readonly leaves: readonly Leaf[]; readonly fill: { readonly out: number; readonly ink: readonly [number, number, number]; readonly pale: readonly [number, number, number]; readonly much: number; readonly at: number } | null };
-/** So many shells are kept made, the oldest let go of first. */
-const KEEP = 10;
-const KEPT = new Map<number, Shell>();
+/* ------------------------------------------------------------------ what it is made of */
+type Rgb = readonly [number, number, number];
+/** A skin: how far out, how thick, how bright, when its light reaches it (`at`), its colour lit and unlit, how ragged, threads (1) or soft lumps (0), how fine, how holed. */
+type Leaf = { readonly form: ShellForm; readonly salt: number; readonly out: number; readonly thick: number; readonly much: number; readonly at: number; readonly hot: Rgb; readonly cold: Rgb; readonly ragged: number; readonly ridges: number; readonly fine: number; readonly gaps: number };
+type Body = { readonly leaves: readonly Leaf[]; readonly fill: { readonly out: number; readonly ink: Rgb; readonly pale: Rgb; readonly much: number } | null };
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => {
   const t = clamp((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const way = new Float32Array(3);
+const EMBER: Rgb = [150, 62, 34];
+function bodyOf(form: ShellForm): Body {
+  const u = form.uneven;
+  const leaf = (salt: number, out: number, thick: number, much: number, at: number, hot: Rgb, cold: Rgb, ragged: number, ridges: number, fine: number, gaps: number, as: ShellForm = form): Leaf => ({ form: as, salt, out, thick, much, at, hot, cold, ragged, ridges, fine, gaps });
+  // Hottest and bluest nearest the ember, then green, gold and orange, and dull red where its light runs out. (`at`: how far its light has to have come.)
+  if (form.kind === 'ring') return {
+    fill: { out: 0.7, ink: [12, 50, 196], pale: [104, 178, 226], much: 0.66 },
+    leaves: [
+      leaf(1, 0.66, 0.1, 0.55, 0.25, [96, 214, 216], EMBER, 0.1, 0.25, 5, 0),
+      leaf(2, 0.8, 0.09, 0.62, 0.45, [236, 222, 176], EMBER, 0.09, 0.35, 7, 0),
+      leaf(3, 0.93, 0.06, 0.8, 0.62, [255, 158, 58], EMBER, 0.09, 0.3, 6, 0),
+      leaf(4, 1.02, 0.1, 0.5, 0.8, [214, 70, 30], EMBER, 0.24, 0.45, 5, 0.42),
+      leaf(5, 1.3, 0.2, 0.26, 0.9, [150, 34, 30], [90, 34, 26], 0.4, 0.7, 4, 0.5),
+    ],
+  };
+  if (form.kind === 'lobes') return {
+    fill: null,
+    leaves: [
+      leaf(1, 0.92, 0.12, 0.8, 0, [232, 212, 226], EMBER, 0.24, 0.2, 9, 0),
+      leaf(2, 0.98, 0.05, 0.85, 0, [206, 92, 78], EMBER, 0.26, 0.85, 8, 0),
+      leaf(3, 1.35, 0.16, 0.42, 0, [196, 54, 48], EMBER, 0.45, 0.6, 5, 0.52, { ...form, kind: 'torn', waist: 0 }),
+    ],
+  };
+  if (form.kind === 'late') return {
+    fill: { out: 0.5, ink: [120, 200, 170], pale: [170, 214, 190], much: 0.35 },
+    leaves: [
+      leaf(1, 1, 0.04, 1.1, 0, [120, 150, 255], [255, 236, 200], 0.1, 0.9, 5, 0.36),
+      leaf(2, 0.9, 0.09, 0.95, 0, [110, 226, 190], [255, 226, 170], 0.16, 0.25, 7, 0.3),
+      leaf(3, 0.74, 0.14, 0.7, 0, [250, 206, 116], [255, 206, 130], 0.22, 0.3, 6, 0.4),
+    ],
+  };
+  // The gas it ran into: glowing blue-white where the front has just gone through, red where it cools behind that.
+  return {
+    fill: null,
+    leaves: [
+      leaf(1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2 + 0.16 * u, 1, 3.6, 0.46 + 0.08 * u),
+      leaf(2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26 + 0.14 * u, 1, 5.5, 0.44 + 0.08 * u),
+      leaf(3, 0.84, 0.12, 0.85, 0, [236, 52, 66], [255, 140, 70], 0.34, 0.8, 4.6, 0.42 + 0.08 * u),
+      leaf(4, 0.62, 0.2, 0.42, 0, [150, 26, 58], [255, 110, 60], 0.5, 0.85, 5.5, 0.48),
+    ],
+  };
+}
 
-/** A skin: how far out it is and how much gas it has each way. `ridges`: gas in threads (1) or in soft lumps (0). */
-function leaf(form: ShellForm, salt: number, out: number, thick: number, much: number, at: number, hot: readonly [number, number, number], cold: readonly [number, number, number], ragged: number, ridges: number, fine: number, gaps: number): Leaf {
-  const far = new Float32Array(SIDE * SIDE);
-  const gas = new Float32Array(SIDE * SIDE);
+/* ------------------------------------------------------------------ made a little a picture (Luke's laptop has 16 thousandths of a second for a picture, all of it) */
+/**
+ * THREE THINGS ARE KEPT, each worked out some rows a picture and none of them ever whole in one:
+ *   its SKINS   how far out each is and how much gas it has, each way; once for a sun (made while it still pulses: `shellSoon`);
+ *   its VIEW    what a line of sight goes through, over a square plate as wide as the shell, for the way it is looked at from; made again as the camera goes round;
+ *   its SUM     every shell on its way out at once, each at its own width and in its own light, as one plate; made again as they run out, the last one dissolving into the next.
+ * Only the sum is laid on the picture, once. For whoever comes in the middle of it, all three are made coarse at once (`COARSE`), and the full ones dissolve in.
+ */
+export const PLATE = { side: 208, out: 1.75, rows: 9, turned: 0.004 } as const;
+const [SIDE, COARSE_SIDE, COARSE_PLATE, UNEVEN] = [88, 22, 52, 64];
+/** How much a picture, in rows: of the skins, of a view at the most, of the sum. */
+export const A_PICTURE = { skins: 15, view: 24, sum: 14 } as const;
+type Skins = { readonly side: number; readonly far: Float32Array[]; readonly gas: Float32Array[]; readonly reach: number[]; readonly uneven: Float32Array | null; readonly wide: number; k: number; row: number; ready: boolean };
+/** The camera's own ways, as `universe.ts` Camera has them. */
+export type Ways = { readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number; readonly fx: number; readonly fy: number; readonly fz: number };
+type View = { readonly side: number; readonly data: Float32Array; of: Ways; skins: Skins };
+type Kept = { readonly name: string; readonly form: ShellForm; readonly body: Body; skins: Skins; coarse: Skins | null; view: View | null; next: View | null; spare: View | null; row: number };
+/** So many are kept made, the one longest unseen let go of first. */
+const KEEP = 10;
+const KEPT = new Map<number, Kept>();
+const way = new Float32Array(3);
+const waysOf = (w: Ways): Ways => ({ rx: w.rx, ry: w.ry, rz: w.rz, ux: w.ux, uy: w.uy, uz: w.uz, fx: w.fx, fy: w.fy, fz: w.fz });
+const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) + Math.abs(a.fz - b.fz) + Math.abs(a.rx - b.rx) + Math.abs(a.ry - b.ry) + Math.abs(a.rz - b.rz);
+/** How many suns' new shells may be begun in one picture, and the share of a picture's rows each sun has. */
+const made = { left: 1, share: 1 };
+export const shellsMayBeMade = (suns = 1): void => void Object.assign(made, { left: 1, share: Math.max(0.25, 1 / Math.max(1, suns)) });
+
+const newSkins = (body: Body, side: number): Skins => {
+  const wide = side === SIDE ? UNEVEN : UNEVEN / 4;
+  return { side, far: body.leaves.map(() => new Float32Array(side * side)), gas: body.leaves.map(() => new Float32Array(side * side)), reach: body.leaves.map(() => 0), uneven: body.fill === null ? null : new Float32Array(wide * wide), wide, k: 0, row: 0, ready: false };
+};
+/** The next row of a sun's skins. */
+function skinRow(body: Body, skins: Skins): void {
+  const { side } = skins;
+  const j = skins.row;
+  if (skins.k >= body.leaves.length) {
+    // (How uneven the hot thin gas inside is, over the plate.)
+    const { wide, uneven } = skins;
+    if (uneven !== null) for (let i = 0; i < wide; i += 1) uneven[j * wide + i] = 0.75 + 0.5 * noise((((i + 0.5) / wide) * 2 - 1) * PLATE.out * 3 + 5, (((j + 0.5) / wide) * 2 - 1) * PLATE.out * 3 + 9, body.leaves[0].form.seed % 17);
+    skins.row += 1;
+    if (uneven === null || skins.row >= wide) skins.ready = true;
+    return;
+  }
+  const l = body.leaves[skins.k];
+  const { form, salt, ragged, ridges, fine, gaps } = l;
+  const [far, gas] = [skins.far[skins.k], skins.gas[skins.k]];
   const o = lot(form.seed, salt, 1) * 40;
   const [ax, ay, az] = form.axis;
   const [lx, ly, lz] = [lot(form.seed, 9, 2) - 0.5, lot(form.seed, 9, 3) - 0.5, lot(form.seed, 9, 4) - 0.5];
   const ll = 1 / Math.hypot(lx, ly, lz);
-  for (let j = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1) {
-    wayOf(i, j, SIDE, way);
-    const [x, y, z] = way;
+  for (let i = 0; i < side; i += 1) {
+    wayOf(i, j, side, way);
+    const x = way[0];
+    const y = way[1];
+    const z = way[2];
     const c = Math.abs(x * ax + y * ay + z * az);
     const lop = (x * lx + y * ly + z * lz) * ll;
     // Pressed in at the waist it runs out along the way it turned.
@@ -53,113 +137,50 @@ function leaf(form: ShellForm, salt: number, out: number, thick: number, much: n
     const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.03, 0.78, c) ** 0.75 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
     const big = noise(x * 1.7 + o, y * 1.7 + 3, z * 1.7 + 8) - 0.5;
     const rough = many(x * 4 + o, y * 4 + 11, z * 4, 3) - 0.5;
-    far[j * SIDE + i] = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * (form.kind === 'torn' ? 0.34 : 0.16) * lop);
-    const [bx, by, bz] = [x + 0.24 * big, y + 0.24 * rough, z - 0.24 * big];
+    const out = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * (form.kind === 'torn' ? 0.34 : 0.16) * lop);
+    far[j * side + i] = out;
+    if (out * l.out + l.thick > skins.reach[skins.k]) skins.reach[skins.k] = out * l.out + l.thick;
+    const bx = x + 0.24 * big;
+    const by = y + 0.24 * rough;
+    const bz = z - 0.24 * big;
     const lumps = many(bx * fine + o, by * fine, bz * fine + 5, 4);
     const r1 = 1 - Math.abs(2 * many(bx * fine * 0.8 + 17 + o, by * fine * 0.8, bz * fine * 0.8, 3) - 1);
     const thread = r1 ** 6;
-    const body = ridges * thread * 1.5 + (1 - ridges) * smooth(0.3, 0.75, lumps) * 1.15;
+    const body1 = ridges * thread * 1.5 + (1 - ridges) * smooth(0.3, 0.75, lumps) * 1.15;
     const holes = gaps <= 0 ? 1 : smooth(gaps - 0.17, gaps + 0.1, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop);
     // (A ring's gas is thickest round its waist.)
     const belt = form.kind === 'ring' ? 0.55 + 0.75 * (1 - c * c) * (0.4 + w) : 1;
-    gas[j * SIDE + i] = (0.12 * (1 - ridges) + body) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
+    gas[j * side + i] = (0.12 * (1 - ridges) + body1) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
   }
-  return { far, gas, out, thick, hot, cold, at, much };
+  skins.row += 1;
+  if (skins.row >= side) [skins.k, skins.row] = [skins.k + 1, 0];
 }
 
-const nameOf = (form: ShellForm): string => `${form.seed}/${form.kind}/${form.waist}/${form.uneven}/${form.axis}`;
-function shellOf(which: number, form: ShellForm): Shell {
-  const name = nameOf(form);
-  let shell = KEPT.get(which);
-  if (shell !== undefined && shell.name === name) return shell;
-  if (KEPT.size >= KEEP) KEPT.delete(KEPT.keys().next().value as number);
-  const ember = [150, 62, 34] as const;
-  const u = form.uneven;
-  if (form.kind === 'ring') {
-    // Hottest and bluest nearest the ember, then green, gold and orange, and dull red where its light runs out. (`at`: how far its light has to have come.)
-    shell = {
-      name,
-      fill: { out: 0.7, ink: [12, 50, 196], pale: [104, 178, 226], much: 0.66, at: 0.1 },
-      leaves: [
-        leaf(form, 1, 0.66, 0.1, 0.55, 0.25, [96, 214, 216], ember, 0.1, 0.25, 5, 0),
-        leaf(form, 2, 0.8, 0.09, 0.62, 0.45, [236, 222, 176], ember, 0.09, 0.35, 7, 0),
-        leaf(form, 3, 0.93, 0.06, 0.8, 0.62, [255, 158, 58], ember, 0.09, 0.3, 6, 0),
-        leaf(form, 4, 1.02, 0.1, 0.5, 0.8, [214, 70, 30], ember, 0.24, 0.45, 5, 0.42),
-        leaf(form, 5, 1.3, 0.2, 0.26, 0.9, [150, 34, 30], [90, 34, 26], 0.4, 0.7, 4, 0.5),
-      ],
-    };
-  } else if (form.kind === 'lobes') {
-    shell = {
-      name,
-      fill: null,
-      leaves: [
-        leaf(form, 1, 0.92, 0.12, 0.8, 0, [232, 212, 226], ember, 0.24, 0.2, 9, 0),
-        leaf(form, 2, 0.98, 0.05, 0.85, 0, [206, 92, 78], ember, 0.26, 0.85, 8, 0),
-        leaf({ ...form, kind: 'torn', waist: 0 }, 3, 1.35, 0.16, 0.42, 0, [196, 54, 48], ember, 0.45, 0.6, 5, 0.52),
-      ],
-    };
-  } else if (form.kind === 'late') {
-    shell = {
-      name,
-      fill: { out: 0.5, ink: [120, 200, 170], pale: [170, 214, 190], much: 0.35, at: 0 },
-      leaves: [
-        leaf(form, 1, 1, 0.04, 1.1, 0, [120, 150, 255], [255, 236, 200], 0.1, 0.9, 5, 0.36),
-        leaf(form, 2, 0.9, 0.09, 0.95, 0, [110, 226, 190], [255, 226, 170], 0.16, 0.25, 7, 0.3),
-        leaf(form, 3, 0.74, 0.14, 0.7, 0, [250, 206, 116], [255, 206, 130], 0.22, 0.3, 6, 0.4),
-      ],
-    };
-  } else {
-    // The gas it ran into: glowing blue-white where the front has just gone through, red where it cools behind that.
-    shell = {
-      name,
-      fill: null,
-      leaves: [
-        leaf(form, 1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2 + 0.16 * u, 1, 3.6, 0.46 + 0.08 * u),
-        leaf(form, 2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26 + 0.14 * u, 1, 5.5, 0.44 + 0.08 * u),
-        leaf(form, 3, 0.84, 0.12, 0.85, 0, [236, 52, 66], [255, 140, 70], 0.34, 0.8, 4.6, 0.42 + 0.08 * u),
-        leaf(form, 4, 0.62, 0.2, 0.42, 0, [150, 26, 58], [255, 110, 60], 0.5, 0.85, 5.5, 0.48),
-      ],
-    };
-  }
-  KEPT.set(which, shell);
-  return shell;
-}
-
-const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
-const STEPS = 11;
-/** The camera's own ways, as `universe.ts` Camera has them. */
-export type Ways = { readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number; readonly fx: number; readonly fy: number; readonly fz: number };
-
-/* ------------------------------------------------------------------ its plate */
-/**
- * A shell keeps its form as it widens, so what a line of sight goes through is worked out once for the way it is looked at from, on a square plate as wide as the shell
- * (`PLATE.side` places), and only stretched and coloured for each picture. When the camera has gone round it a little the plate is made again, some rows a picture.
- */
-export const PLATE = { side: 208, out: 1.75, rows: 9, turned: 0.004 } as const;
-type Plate = { is: Float32Array; next: Float32Array; of: Ways; to: Ways; row: number };
-const PLATES = new Map<number, { shell: Shell; plate: Plate }>();
-const held = (w: Ways): Ways => ({ rx: w.rx, ry: w.ry, rz: w.rz, ux: w.ux, uy: w.uy, uz: w.uz, fx: w.fx, fy: w.fy, fz: w.fz });
-const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) + Math.abs(a.fz - b.fz) + Math.abs(a.rx - b.rx) + Math.abs(a.ry - b.ry) + Math.abs(a.rz - b.rz);
-function rowOf(shell: Shell, ring: boolean, lobes: boolean, ways: Ways, row: number, into: Float32Array): void {
-  const { side, out: wide } = PLATE;
-  const n = shell.leaves.length;
+/** A row of a view: for each place of the plate, how much of each skin's gas lies on the line of sight there. */
+function viewRow(kept: Kept, view: View, row: number): void {
+  const { out: wide } = PLATE;
+  const { side, data, skins, of: ways } = view;
+  const { leaves } = kept.body;
+  const [ring, lobes] = [kept.form.kind === 'ring', kept.form.kind === 'lobes'];
+  const n = leaves.length;
   const v = ((row + 0.5) / side) * 2 * wide - wide;
   for (let i = 0; i < side; i += 1) {
     const u = ((i + 0.5) / side) * 2 * wide - wide;
     const b2 = u * u + v * v;
     const b = Math.sqrt(b2);
     for (let k = 0; k < n; k += 1) {
-      const l = shell.leaves[k];
+      const l = leaves[k];
       let sum = 0;
-      if (b2 < wide * wide) for (let way1 = -1; way1 <= 1; way1 += 2) {
+      // (Past the farthest it reaches anywhere there is none of it.)
+      if (b2 < wide * wide && b <= skins.reach[k]) for (let way1 = -1; way1 <= 1; way1 += 2) {
         // Where the line meets the skin: guessed as a ball, then mended by how far out it is there.
         let deep = Math.sqrt(Math.max(0, l.out * l.out - b2)) * way1;
         let s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
-        const out = l.out * atWay(l.far, SIDE, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        const out = l.out * atWay(skins.far[k], skins.side, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
         if (b > out + l.thick) continue;
         deep = Math.sqrt(Math.max(0, out * out - b2)) * way1;
         s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
-        const gas = atWay(l.gas, SIDE, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        const gas = atWay(skins.gas[k], skins.side, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
         // How much of the skin the line goes through: most where it runs along it.
         const along = b < out ? l.thick / Math.sqrt(1 - (b / out) ** 2 + l.thick * 0.9) : (l.thick * 1.05 * (1 - (b - out) / l.thick)) / Math.sqrt(l.thick * 0.9);
         // (An outburst's lobes are thick with dust: lit all over, not only along their rims.)
@@ -167,35 +188,64 @@ function rowOf(shell: Shell, ring: boolean, lobes: boolean, ways: Ways, row: num
         const behind = lobes && k < 2 && way1 > 0 && sum > 0.02 ? 0.12 : 1;
         sum += lobes && k < 2 ? behind * gas * (0.5 + 1.5 * along) : gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
       }
-      into[(row * side + i) * n + k] = sum;
+      data[(row * side + i) * n + k] = sum;
     }
   }
 }
-function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; plate: Plate } {
-  const shell = shellOf(which, form);
-  const { side } = PLATE;
-  let kept = PLATES.get(which);
-  const ring = form.kind === 'ring';
-  if (kept === undefined || kept.shell !== shell) {
-    made.left -= 1;
-    const size = side * side * shell.leaves.length;
-    const plate: Plate = { is: new Float32Array(size), next: new Float32Array(size), of: held(ways), to: held(ways), row: -1 };
-    for (let row = 0; row < side; row += 1) rowOf(shell, ring, form.kind === 'lobes', plate.of, row, plate.is);
-    if (PLATES.size >= KEEP) PLATES.delete(PLATES.keys().next().value as number);
-    PLATES.set(which, (kept = { shell, plate }));
-    return kept;
-  }
-  const { plate } = kept;
-  if (plate.row < 0 && apart(plate.of, ways) > PLATE.turned) [plate.row, plate.to] = [0, held(ways)];
-  if (plate.row >= 0) {
-    // (The faster you go round it, the more of it a picture.)
-    const most = Math.min(side, Math.round(PLATE.rows * (1 + 40 * apart(plate.of, ways))));
-    for (let k = 0; k < most && plate.row < side; k += 1, plate.row += 1) rowOf(shell, ring, form.kind === 'lobes', plate.to, plate.row, plate.next);
-    if (plate.row >= side) Object.assign(plate, { is: plate.next, next: plate.is, of: plate.to, row: -1 });
-  }
-  return kept;
+const newView = (kept: Kept, side: number, skins: Skins, ways: Ways): View => ({ side, data: new Float32Array(side * side * kept.body.leaves.length), of: waysOf(ways), skins });
+/** A view made whole at once: the coarse one, or (nothing moves) the full one. */
+function viewAtOnce(kept: Kept, side: number, skins: Skins, ways: Ways): View {
+  const view = newView(kept, side, skins, ways);
+  for (let row = 0; row < side; row += 1) viewRow(kept, view, row);
+  return view;
 }
 
+const nameOf = (form: ShellForm): string => `${form.seed}/${form.kind}/${form.waist}/${form.uneven}/${form.axis}`;
+function keptOf(which: number, form: ShellForm): Kept {
+  const name = nameOf(form);
+  let kept = KEPT.get(which);
+  if (kept === undefined || kept.name !== name) {
+    const body = bodyOf(form);
+    kept = { name, form, body, skins: newSkins(body, SIDE), coarse: null, view: null, next: null, spare: null, row: -1 };
+  }
+  KEPT.delete(which);
+  if (KEPT.size >= KEEP) KEPT.delete(KEPT.keys().next().value as number);
+  KEPT.set(which, kept);
+  return kept;
+}
+/** A picture's share of what is still to be made: the skins first, then the view. */
+function goOn(kept: Kept, ways: Ways): void {
+  const { skins } = kept;
+  if (!skins.ready) {
+    for (let k = Math.max(3, Math.round(A_PICTURE.skins * made.share)); k > 0 && !skins.ready; k -= 1) skinRow(kept.body, skins);
+    // (Meanwhile the coarse one is kept to the way you look: it is small.)
+    if (kept.view !== null && kept.coarse !== null && apart(kept.view.of, ways) > PLATE.turned * 4) kept.view = viewAtOnce(kept, COARSE_PLATE, kept.coarse, ways);
+    return;
+  }
+  kept.coarse = null;
+  const off = kept.view === null ? 0 : apart(kept.view.of, ways);
+  if (kept.next === null && (kept.view === null || kept.view.skins !== skins || kept.view.side !== PLATE.side || off > PLATE.turned)) {
+    kept.next = kept.spare ?? newView(kept, PLATE.side, skins, ways);
+    Object.assign(kept.next, { of: waysOf(ways), skins });
+    [kept.spare, kept.row] = [null, 0];
+  }
+  if (kept.next === null) return;
+  // (The faster you go round it, the more of it a picture, but never more than there is time for.)
+  const most = Math.max(3, Math.round(Math.min(A_PICTURE.view, kept.view === null || kept.view.side !== PLATE.side ? A_PICTURE.view : PLATE.rows * (1 + 40 * off)) * made.share));
+  for (let k = 0; k < most && kept.row < PLATE.side; k += 1, kept.row += 1) viewRow(kept, kept.next, kept.row);
+  if (kept.row >= PLATE.side) [kept.spare, kept.view, kept.next, kept.row] = [kept.view !== null && kept.view.side === PLATE.side ? kept.view : null, kept.next, null, -1];
+}
+/** A shell that is on its way (its sun still pulses): made ahead, a little a picture, so that when it comes nothing has to wait for it. */
+export function shellSoon(which: number, form: ShellForm, ways: Ways): void {
+  const kept = keptOf(which, form);
+  if (kept.view === null || kept.view.side !== PLATE.side) goOn(kept, ways);
+}
+/** (Read by the check.) Whether sun `which`'s shell has been made whole. */
+export const shellMade = (which: number): boolean => KEPT.get(which)?.view?.side === PLATE.side;
+
+const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
+const STEPS = 11;
+const SMALL = 9;
 /**
  * What a blast throws ahead of itself: clumps of the sun's own metal, the most of them to the side it is lopsided to, faster than the shell, each with the streak it leaves. They fade as they thin.
  * (Real ones: Cassiopeia A's knots and its jet.)
@@ -243,10 +293,6 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
     }
   }
 }
-/** How many shells may be made in one picture (each a few thousandths of a second's work, a tenth on a slow machine), and how wide (cells) one must be to be. */
-const made = { left: 1 };
-export const shellsMayBeMade = (): void => void (made.left = 1);
-const SMALL = 9;
 /** A small one: what is hot in its middle, what is cooler round that, by the same colours. */
 function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ground: number, hot: number): void {
   const [core, rim] = form.kind === 'ring' ? [[70, 130, 214], [246, 160, 74]] : form.kind === 'lobes' ? [[226, 200, 220], [190, 80, 70]] : form.kind === 'late' ? [[236, 214, 150], [120, 180, 240]] : [[226, 60, 80], [120, 190, 250]];
@@ -264,126 +310,309 @@ function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: nu
     pixels[y * w + x] = (0xff000000 | (part(2) << 16) | (part(1) << 8) | part(0)) >>> 0;
   }
 }
-/** A shell's colours over its plate, kept till it has changed by enough to see (for each shell drawn: a sun can have several on their way out). */
-type Lit = { lights: Float32Array; is: Float32Array | null; name: string };
-const LIT = new Map<number, Lit>();
-const FILLS = new Map<number, Float32Array>();
-/** How uneven the hot thin gas inside is, over the plate. */
-function fillOf(seed: number): Float32Array {
-  let made = FILLS.get(seed % 17);
-  if (made === undefined) {
-    const { side, out } = PLATE;
-    made = Float32Array.from({ length: side * side }, (_, at) => 0.75 + 0.5 * noise((((at % side) + 0.5) / side) * 6 * out - 3 * out + 5, ((Math.floor(at / side) + 0.5) / side) * 6 * out - 3 * out + 9, seed % 17));
-    FILLS.set(seed % 17, made);
+
+/* ------------------------------------------------------------------ all of a sun's shells as one plate */
+/** One of them now: how wide (in any unit, the same for all of them), its moment, and how bright all of it is. */
+export type Out = { readonly wide: number; readonly lit: number; readonly age: number; readonly much: number };
+type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; ref: number };
+/** (Light on it, red green blue as it is laid, and how much it covers: 0 to 1 for one shell.) `base`: how far the last whole one has dissolved into the newest. */
+type Sum = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array };
+const SUMS = new Map<number, Sum>();
+function sumOf(id: number): Sum {
+  let sum = SUMS.get(id);
+  if (sum === undefined) {
+    const { side } = PLATE;
+    const empty = (): Float32Array => new Float32Array(side * side * 4);
+    sum = { was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side) };
   }
-  return made;
+  SUMS.delete(id);
+  if (SUMS.size >= KEEP) SUMS.delete(SUMS.keys().next().value as number);
+  SUMS.set(id, sum);
+  return sum;
 }
+/** What each skin gives in this light, for one of the shells: its red, green and blue. */
+const inks = new Float32Array(8 * 3);
+const acc = new Float32Array(PLATE.side * 4);
+/** A row of the sum, of `side` places, each shell laid over the wider ones as light is: the brighter, the more it hides. */
+function sumRow(body: Body, form: ShellForm, laid: Laid, side: number, row: number, into: Float32Array, at0: number): void {
+  const { out: wide } = PLATE;
+  const { view, hot, ref } = laid;
+  const { leaves, fill } = body;
+  const [ring, blast] = [form.kind === 'ring', form.kind === 'torn' || form.kind === 'late'];
+  const n = leaves.length;
+  const { side: vs, data } = view;
+  const v = ((row + 0.5) / side) * 2 * wide - wide;
+  acc.fill(0);
+  for (let i = 0; i < side; i += 1) acc[i * 4 + 3] = 1;
+  for (const p of laid.outs) {
+    const gain = (1 - 0.65 * p.age) * p.much;
+    if (gain <= 0 || p.wide <= 0) continue;
+    const more = ref / p.wide;
+    const pv = v * more;
+    const fy = ((pv + wide) * vs) / (2 * wide) - 0.5;
+    if (fy < 0 || fy >= vs - 1) continue;
+    const j = fy | 0;
+    const q = fy - j;
+    for (let k = 0; k < n; k += 1) {
+      const l = leaves[k];
+      // Its light has come this far or not: before that it is only dust in the red of the old sun.
+      const on = ring ? smooth(l.at - 0.14, l.at + 0.1, p.lit) : 1 - hot;
+      const by = l.much * (ring ? 0.3 + 0.7 * on : blast ? (k < 2 ? 1 - 0.86 * hot : 1 + 0.9 * hot) : 1 + 0.7 * hot); // (A blast's clean front is only there once it has swept something up: at first there is only what was thrown.)
+      for (let c = 0; c < 3; c += 1) inks[k * 3 + c] = (l.cold[c] + (l.hot[c] - l.cold[c]) * on) * by;
+    }
+    // (The hot thin gas inside: it is lit first, from the middle out.)
+    const come = fill === null ? 0 : ring ? smooth(0, 0.42, p.lit) : 1;
+    const full = fill === null ? 0 : fill.much * come;
+    const reach = fill === null ? 0 : fill.out * (0.3 + 0.7 * come);
+    const { uneven, wide: us } = view.skins;
+    const uj = Math.max(0, Math.min(us - 1.001, ((pv + wide) * us) / (2 * wide) - 0.5));
+    const from = (j * vs) * n;
+    for (let i = 0; i < side; i += 1) {
+      const pu = (((i + 0.5) / side) * 2 * wide - wide) * more;
+      const fx = ((pu + wide) * vs) / (2 * wide) - 0.5;
+      if (fx < 0 || fx >= vs - 1) continue;
+      const i1 = fx | 0;
+      const x1 = fx - i1;
+      const a = from + i1 * n;
+      const c = a + vs * n;
+      const wa = (1 - x1) * (1 - q);
+      const wb = x1 * (1 - q);
+      const wc = (1 - x1) * q;
+      const wd = x1 * q;
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      for (let k = 0; k < n; k += 1) {
+        const light = data[a + k] * wa + data[a + n + k] * wb + data[c + k] * wc + data[c + n + k] * wd;
+        if (light === 0) continue;
+        red += inks[k * 3] * light;
+        green += inks[k * 3 + 1] * light;
+        blue += inks[k * 3 + 2] * light;
+      }
+      if (full > 0 && fill !== null && uneven !== null) {
+        const d = (pu * pu + pv * pv) / (reach * reach);
+        if (d < 1) {
+          const ui = Math.max(0, Math.min(us - 1.001, ((pu + wide) * us) / (2 * wide) - 0.5));
+          const [u0, v0] = [ui | 0, uj | 0];
+          const [pu1, pv1] = [ui - u0, uj - v0];
+          const lumpy = (uneven[v0 * us + u0] * (1 - pu1) + uneven[v0 * us + u0 + 1] * pu1) * (1 - pv1) + (uneven[(v0 + 1) * us + u0] * (1 - pu1) + uneven[(v0 + 1) * us + u0 + 1] * pu1) * pv1;
+          const l = full * (1 - d) ** (1.4 - 0.9 * come) * lumpy;
+          // (Deepest by the ember, where the light is hardest; paler outward, to meet the green.)
+          const pale = smooth(0.12, 0.95, d);
+          red += (fill.ink[0] + (fill.pale[0] - fill.ink[0]) * pale) * l;
+          green += (fill.ink[1] + (fill.pale[1] - fill.ink[1]) * pale) * l;
+          blue += (fill.ink[2] + (fill.pale[2] - fill.ink[2]) * pale) * l;
+        }
+      }
+      const top = (gain * (red > green ? (red > blue ? red : blue) : green > blue ? green : blue)) / 255;
+      if (top < 0.02) continue;
+      const shown = 1 - Math.exp(-1.5 * top);
+      const under = 1 - 0.75 * shown;
+      const by = (gain * shown) / top;
+      const o = i * 4;
+      acc[o] = acc[o] * under + red * by;
+      acc[o + 1] = acc[o + 1] * under + green * by;
+      acc[o + 2] = acc[o + 2] * under + blue * by;
+      acc[o + 3] *= under;
+    }
+  }
+  for (let i = 0; i < side; i += 1) {
+    into[at0 + i * 4] = acc[i * 4];
+    into[at0 + i * 4 + 1] = acc[i * 4 + 1];
+    into[at0 + i * 4 + 2] = acc[i * 4 + 2];
+    into[at0 + i * 4 + 3] = (1 - acc[i * 4 + 3]) / 0.75;
+  }
+}
+const COARSE_SUM = new Float32Array(COARSE_PLATE * COARSE_PLATE * 4);
+/** The whole sum at once, from every fourth place. */
+function sumCoarse(kept: Kept, laid: Laid, into: Float32Array): void {
+  const [side, few] = [PLATE.side, COARSE_PLATE];
+  for (let row = 0; row < few; row += 1) sumRow(kept.body, kept.form, laid, few, row, COARSE_SUM, row * few * 4);
+  for (let y = 0; y < side; y += 1) {
+    const fy = Math.max(0, Math.min(few - 1.001, ((y + 0.5) * few) / side - 0.5));
+    const j = fy | 0;
+    const q = fy - j;
+    for (let x = 0; x < side; x += 1) {
+      const fx = Math.max(0, Math.min(few - 1.001, ((x + 0.5) * few) / side - 0.5));
+      const i = fx | 0;
+      const p = fx - i;
+      const a = (j * few + i) * 4;
+      const c = a + few * 4;
+      for (let k = 0; k < 4; k += 1) into[(y * side + x) * 4 + k] = (COARSE_SUM[a + k] * (1 - p) + COARSE_SUM[a + 4 + k] * p) * (1 - q) + (COARSE_SUM[c + k] * (1 - p) + COARSE_SUM[c + 4 + k] * p) * q;
+    }
+  }
+}
+/** How far what is to be shown has gone from what a sum was made of: 0 the same, 1 enough to make it again, 2 another thing altogether (a jump in time, or another kind of gas). */
+function changed(of: Laid, outs: readonly Out[], ref: number, hot: number, kept: Kept, view: View): 0 | 1 | 2 {
+  if (of.kept !== kept || Math.abs(of.hot - hot) > 0.4) return 2;
+  let is: 0 | 1 = of.view !== view || of.outs.length !== outs.length || Math.abs(of.hot - hot) > 0.006 ? 1 : 0;
+  const bright = (o: Out): number => o.much * (1 - 0.65 * o.age);
+  // (Each against the one most like it in width: one may have gone and another come since.)
+  const against = (one: Out, by: number, list: readonly Out[], other: number): 0 | 1 | 2 => {
+    let [best, near] = [null as Out | null, 9];
+    for (const o of list) {
+      const d = Math.abs(o.wide / other - one.wide / by);
+      if (d < near) [best, near] = [o, d];
+    }
+    const lit = best === null ? 0 : Math.abs(best.lit - one.lit);
+    const much = best === null || near > 0.12 ? bright(one) : Math.abs(bright(best) - bright(one));
+    if (much > 0.6 || (lit > 0.35 && bright(one) > 0.1)) return 2;
+    return lit > 0.004 || much > 0.008 || near > 0.002 ? 1 : 0;
+  };
+  for (const o of outs) { const far = against(o, ref, of.outs, of.ref); if (far === 2) return 2; if (far === 1) is = 1; }
+  for (const o of of.outs) if (against(o, of.ref, outs, ref) === 2) return 2;
+  return is;
+}
+/** Where each cell of a row of the picture falls on the plate (worked out once a picture). */
+let across = { i: new Int16Array(0), p: new Float32Array(0) };
+const line4 = new Float32Array(PLATE.side * 4);
+const newest: Out[] = [];
+
 /**
- * Lays a shell round (cx, cy), `r` cells to its rim, over what is drawn there already. `much`: how bright all of it is (0 to 1). `hot`: how fresh a blast's gas still
- * is (1: as it burst, gold all through; 0: cooled to blue and red).
+ * Lays all the shells of one sun round (cx, cy) over what is drawn there already, the widest first. `cells`: how many cells one unit of their `wide` is. `id`: this sun's, `which`: its
+ * gas's (one sun can throw off two kinds, one after the other). `hot`: how fresh a blast's gas still is (1: as it burst, gold all through; 0: cooled to blue and red).
+ * `still`: nothing moves, and this picture is the only one there will be: everything is made whole for it.
  */
-export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, one: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
-  if (much <= 0 || r < 1.5) return;
-  if (cx + 1.75 * r < 0 || cx - 1.75 * r > w || cy + 1.75 * r < 0 || cy - 1.75 * r > h) return;
-  // (Small, or one more than can be made for this picture: its colours round its middle, and no more.)
-  if (r < SMALL || (PLATES.get(which)?.shell.name !== nameOf(form) && made.left <= 0)) {
-    drawSmall(pixels, w, h, cx, cy, r, form, moment, much, ground, hot);
+export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, id: number, which: number, form: ShellForm, outs: readonly Out[], ways: Ways, ground: number, hot: number, still: boolean): void {
+  newest.length = 0;
+  let ref = 0;
+  for (const o of outs) if (o.much > 0 && o.wide * cells >= 1.5) {
+    newest.push(o);
+    ref = Math.max(ref, o.wide);
+  }
+  const r = ref * cells;
+  const { side, out: wide } = PLATE;
+  if (newest.length === 0) return;
+  if (cx + wide * r < 0 || cx - wide * r > w || cy + wide * r < 0 || cy - wide * r > h) return;
+  const small = (): void => { for (const o of newest) drawSmall(pixels, w, h, cx, cy, o.wide * cells, form, o, o.much, ground, hot); };
+  const begun = KEPT.get(which);
+  // (Small, or one more than can be begun in this picture: its colours round its middle, and no more.)
+  if (r < SMALL || (!still && (begun === undefined || begun.name !== nameOf(form) || begun.view === null) && made.left <= 0)) {
+    if (r > 0.6 * SMALL) goOn(keptOf(which, form), ways);
+    small();
     return;
   }
-  const { side, out: wide } = PLATE;
-  const { shell, plate } = plateOf(which, form, ways);
-  const { leaves, fill } = shell;
-  const n = leaves.length;
-  const thin = 1 - 0.65 * moment.age;
-  const ring = form.kind === 'ring';
-  const blast = form.kind === 'torn' || form.kind === 'late';
-  // Its colours for this moment, over the whole plate.
-  let mine = LIT.get(which * 8 + one);
-  if (mine === undefined) {
-    if (LIT.size >= 2 * KEEP) LIT.delete(LIT.keys().next().value as number);
-    LIT.set(which * 8 + one, (mine = { lights: new Float32Array(side * side * 3), is: null, name: '' }));
+  const kept = keptOf(which, form);
+  if (still) {
+    while (!kept.skins.ready) skinRow(kept.body, kept.skins);
+    if (kept.view === null || kept.view.skins !== kept.skins || kept.view.side !== side || apart(kept.view.of, ways) > 0) kept.view = viewAtOnce(kept, side, kept.skins, ways);
+  } else {
+    if (kept.view === null) {
+      made.left -= 1;
+      if (!kept.skins.ready && kept.coarse === null) {
+        kept.coarse = newSkins(kept.body, COARSE_SIDE);
+        while (!kept.coarse.ready) skinRow(kept.body, kept.coarse);
+      }
+      kept.view = viewAtOnce(kept, COARSE_PLATE, kept.coarse ?? kept.skins, ways);
+    } else goOn(kept, ways);
   }
-  const { lights } = mine;
-  // (How bright all of it is, `gain`, is laid on as it is drawn, so it never goes by steps.)
-  const name = `${Math.round(moment.lit * 240)}/${Math.round(hot * 160)}`;
-  const gain = thin * much;
-  const same = mine.is === plate.is && mine.name === name;
-  if (!same) [mine.is, mine.name] = [plate.is, name];
-  if (!same) lights.fill(0);
-  if (!same) for (let k = 0; k < n; k += 1) {
-    const l = leaves[k];
-    // Its light has come this far or not: before that it is only dust in the red of the old sun.
-    const on = ring ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
-    const by = l.much * (ring ? 0.3 + 0.7 * on : blast ? (k < 2 ? 1 - 0.86 * hot : 1 + 0.9 * hot) : 1 + 0.7 * hot); // (A blast's clean front is only there once it has swept something up: at first there is only what was thrown.)
-    const red = (l.cold[0] + (l.hot[0] - l.cold[0]) * on) * by;
-    const green = (l.cold[1] + (l.hot[1] - l.cold[1]) * on) * by;
-    const blue = (l.cold[2] + (l.hot[2] - l.cold[2]) * on) * by;
-    for (let at = 0, from = k; at < lights.length; at += 3, from += n) {
-      const light = plate.is[from];
-      if (light === 0) continue;
-      lights[at] += red * light;
-      lights[at + 1] += green * light;
-      lights[at + 2] += blue * light;
+  const view = kept.view as View;
+  const sum = sumOf(id);
+  const laidNow = (): Laid => ({ outs: newest.map((o) => ({ wide: o.wide, lit: o.lit, age: o.age, much: o.much })), hot, kept, view, ref });
+  const jumped = sum.of !== null && changed(sum.of, newest, ref, hot, kept, view) === 2 && (sum.live || sum.of.kept !== kept);
+  // The widest one has gone: what is kept was measured by it, so it stays as wide as that was till the next is whole, which then takes its place at once.
+  if (sum.of !== null && !jumped && sum.live && ref < sum.last * 0.97) [sum.live, sum.row, sum.to] = [false, -1, null];
+  const how = sum.of === null || jumped ? 2 : sum.live ? changed(sum.of, newest, ref, hot, kept, view) : 1;
+  if (still) {
+    sum.of = laidNow();
+    for (let row = 0; row < side; row += 1) sumRow(kept.body, form, sum.of, side, row, sum.is, row * side * 4);
+    Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: false });
+  } else if (how === 2) {
+    // (Nothing kept is like it: a coarse one now, and the full one dissolves in.)
+    sum.of = laidNow();
+    sumCoarse(kept, sum.of, sum.is);
+    Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: true });
+  } else {
+    if (sum.row < 0 && (how === 1 || sum.coarse)) [sum.row, sum.to] = [0, laidNow()];
+    const rows = Math.max(4, Math.round(A_PICTURE.sum * made.share));
+    if (sum.row >= 0 && sum.to !== null) {
+      for (let k = 0; k < rows && sum.row < side; k += 1, sum.row += 1) sumRow(kept.body, form, sum.to, side, sum.row, sum.next, sum.row * side * 4);
+      if (sum.row >= side) {
+        [sum.was, sum.is, sum.next] = [sum.is, sum.next, sum.was];
+        Object.assign(sum, { of: sum.to, to: null, row: -1, base: sum.live ? 0 : 1, live: true, coarse: false, shown: -1, last: ref });
+      }
+    } else sum.base = Math.min(1, sum.base + rows / side);
+  }
+  const unit = sum.live ? ref : sum.last;
+  sum.last = unit;
+  // What is shown: the last whole one dissolving into the newest as the one after it is made.
+  const part = sum.live && sum.row > 0 ? sum.base + (1 - sum.base) * (sum.row / side) : sum.base;
+  const { was, is, now, lo, hi } = sum;
+  if (part !== sum.shown) {
+    sum.shown = part;
+    for (let j = 0; j < side; j += 1) {
+      let first: number = side;
+      let last = -1;
+      for (let i = 0, at = j * side * 4; i < side; i += 1, at += 4) {
+        const cover = was[at + 3] + (is[at + 3] - was[at + 3]) * part;
+        now[at + 3] = cover;
+        if (cover <= 0.004) {
+          now[at] = now[at + 1] = now[at + 2] = 0;
+          continue;
+        }
+        now[at] = was[at] + (is[at] - was[at]) * part;
+        now[at + 1] = was[at + 1] + (is[at + 1] - was[at + 1]) * part;
+        now[at + 2] = was[at + 2] + (is[at + 2] - was[at + 2]) * part;
+        if (i < first) first = i;
+        last = i;
+      }
+      [lo[j], hi[j]] = [first, last];
     }
   }
-  if (fill !== null && !same) {
-    // (The hot thin gas inside: it is lit first, from the middle out.)
-    const come = ring ? smooth(0, 0.42, moment.lit) : 1;
-    const full = fill.much * come;
-    const reach = fill.out * (0.3 + 0.7 * come);
-    const uneven = fillOf(form.seed);
-    if (full > 0) for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
-      const u = ((i + 0.5) / side) * 2 * wide - wide;
-      const v = ((j + 0.5) / side) * 2 * wide - wide;
-      const q = (u * u + v * v) / (reach * reach);
-      if (q >= 1) continue;
-      const l = full * (1 - q) ** (1.4 - 0.9 * come) * uneven[j * side + i];
-      const at = (j * side + i) * 3;
-      // (Deepest by the ember, where the light is hardest; paler outward, to meet the green.)
-      const p = smooth(0.12, 0.95, q);
-      for (let c = 0; c < 3; c += 1) lights[at + c] += (fill.ink[c] + (fill.pale[c] - fill.ink[c]) * p) * l;
-    }
-  }
-  const far = r * wide;
+  const far = unit * cells * wide;
   const x0 = Math.max(0, Math.floor(cx - far));
   const x1 = Math.min(w - 1, Math.ceil(cx + far));
   const y0 = Math.max(0, Math.floor(cy - far));
   const y1 = Math.min(h - 1, Math.ceil(cy + far));
   const scale = side / (2 * far);
+  if (across.i.length < w) across = { i: new Int16Array(w), p: new Float32Array(w) };
+  const { i: atX, p: partX } = across;
+  for (let x = x0; x <= x1; x += 1) {
+    const fx = (x + 0.5 - cx + far) * scale - 0.5;
+    const i = fx < 0 || fx >= side - 1 ? -1 : fx | 0;
+    atX[x] = i;
+    partX[x] = fx - i;
+  }
   for (let y = y0; y <= y1; y += 1) {
     const fy = (y + 0.5 - cy + far) * scale - 0.5;
     if (fy < 0 || fy >= side - 1) continue;
     const j = fy | 0;
     const q = fy - j;
+    const first = Math.max(0, Math.min(lo[j], lo[j + 1]) - 1);
+    const last = Math.min(side - 1, Math.max(hi[j], hi[j + 1]) + 1);
+    if (last <= first) continue;
+    // The plate's own row there, then along it. (Two short steps for each cell, not four.)
+    for (let at = first * 4, a = (j * side + first) * 4, c = a + side * 4, end = last * 4 + 3; at <= end; at += 1, a += 1, c += 1) line4[at] = now[a] + (now[c] - now[a]) * q;
     const line = (y & 3) << 2;
-    for (let x = x0; x <= x1; x += 1) {
-      const fx = (x + 0.5 - cx + far) * scale - 0.5;
-      if (fx < 0 || fx >= side - 1) continue;
-      const i = fx | 0;
-      const p1 = fx - i;
-      const a = (j * side + i) * 3;
-      const c = a + side * 3;
-      const [wa, wb, wc, wd] = [(1 - p1) * (1 - q), p1 * (1 - q), (1 - p1) * q, p1 * q];
-      const red = gain * (lights[a] * wa + lights[a + 3] * wb + lights[c] * wc + lights[c + 3] * wd);
-      const green = gain * (lights[a + 1] * wa + lights[a + 4] * wb + lights[c + 1] * wc + lights[c + 4] * wd);
-      const blue = gain * (lights[a + 2] * wa + lights[a + 5] * wb + lights[c + 2] * wc + lights[c + 5] * wd);
-      const top = (red > green ? (red > blue ? red : blue) : green > blue ? green : blue) / 255;
-      if (top < 0.02) continue;
-      const shown = (1 - Math.exp(-1.5 * top)) * STEPS;
+    const from = Math.max(x0, Math.floor((first + 0.5) / scale + cx - far - 0.5));
+    const to = Math.min(x1, Math.ceil((last + 0.5) / scale + cx - far - 0.5));
+    for (let x = from; x <= to; x += 1) {
+      const i = atX[x];
+      if (i < first || i >= last) continue;
+      const p = partX[x];
+      const a = i * 4;
+      const cover = line4[a + 3] + (line4[a + 7] - line4[a + 3]) * p;
+      if (cover <= 0.003) continue;
+      const shown = cover * STEPS;
       const low = shown | 0;
       const lit = (low + (shown - low > BAYER[line + (x & 3)] ? 1 : 0)) / STEPS;
       if (lit <= 0) continue;
       const at = y * w + x;
-      const was = pixels[at] === 0 ? ground : pixels[at];
+      const under1 = pixels[at];
+      const below = under1 === 0 ? ground : under1;
       // (Bright gas goes toward white, as light does.)
-      const by = lit / top;
-      const pale = lit > 0.72 ? (lit - 0.72) * 110 : 0;
+      const by = lit / cover;
+      const pale = lit > 0.72 ? ((lit > 1 ? 1 : lit) - 0.72) * 110 : 0;
       const under = 1 - 0.75 * lit;
-      const r1 = (was & 255) * under + red * by + pale;
-      const g1 = ((was >>> 8) & 255) * under + green * by + pale;
-      const b1 = ((was >>> 16) & 255) * under + blue * by + pale;
+      const r1 = (below & 255) * under + (line4[a] + (line4[a + 4] - line4[a]) * p) * by + pale;
+      const g1 = ((below >>> 8) & 255) * under + (line4[a + 1] + (line4[a + 5] - line4[a + 1]) * p) * by + pale;
+      const b1 = ((below >>> 16) & 255) * under + (line4[a + 2] + (line4[a + 6] - line4[a + 2]) * p) * by + pale;
       pixels[at] = (0xff000000 | ((b1 > 255 ? 255 : b1) << 16) | ((g1 > 255 ? 255 : g1) << 8) | (r1 > 255 ? 255 : r1)) >>> 0;
     }
   }
-  if (blast) drawClumps(pixels, w, h, cx, cy, r, form, moment, much, ways, ground, hot);
+  if (form.kind === 'torn' || form.kind === 'late') for (const o of newest) drawClumps(pixels, w, h, cx, cy, o.wide * cells, form, o, o.much, ways, ground, hot);
+}
+/** One shell by itself, `r` cells to its rim (the checks and the clocks measure it so). `one`: which of its sun's. */
+export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, one: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0, still = false): void {
+  drawShells(pixels, w, h, cx, cy, r, which * 8 + one, which, form, [{ wide: 1, lit: moment.lit, age: moment.age, much }], ways, ground, hot, still);
 }

@@ -9,15 +9,18 @@ import { mix, pixel } from '../engine';
 import { many, noise } from './nebula/volume';
 import type { Ways } from './shellnear';
 
-/** How far out its ring lies, how wide the clump is at first and at last (in the sun's own radii), and the least such radius it is drawn by (cells). */
+/** How far out its ring lies, how wide the clump is at first and at last (in the sun's own radii), and the least such radius it is drawn by (cells) for the sun you are at. (Another's is as small as it is.) */
 export const CRADLE = { ring: 8.5, wide: 4.6, close: 1.9, least: 2.6 } as const;
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b - a)) ** 2 * (3 - 2 * clamp((x - a) / (b - a)));
 
+/** The light of its core as the sun comes out of it. */
+export const CORE = pixel(255, 222, 160);
 /** `half`: what lies behind the sun, before it, or all (there is no sun yet). `axis`: what its worlds go round, so its ring lies as their orbits do. */
-export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all'): void {
-  const r = Math.max(CRADLE.least, radius);
+export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all', near = true): void {
+  const r = near ? Math.max(CRADLE.least, radius) : radius;
+  if (r * CRADLE.ring < 1.5) return;
   const lit = half === 'all' ? gathers : 1;
   const inks = [mix(ground, pixel(74, 26, 28), 0.7), pixel(92, 32, 30), pixel(134, 46, 34), pixel(184, 72, 40), pixel(230, 116, 58), pixel(255, 176, 96), pixel(255, 226, 168)];
   // The ring's plane, as it is seen: its axis in the picture's frame (right, down, toward you), never quite edge on.
@@ -32,7 +35,7 @@ export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number
   const inner = half === 'all' ? 1.5 : 1.25 + 5.6 * (1 - clears) ** 1.3;
   const outer = CRADLE.ring * (half === 'all' ? 0.55 + 0.45 * gathers : 1);
   const clump = half === 'all' ? CRADLE.wide + (CRADLE.close - CRADLE.wide) * gathers : CRADLE.close + 2.4 * (1 - clears);
-  const wrap = half === 'all' ? 1 : 0.7 * smooth(0.78, 1, clears);
+  const wrap = half === 'all' ? 1 : smooth(0.4, 0.98, clears);
   const far = Math.max(outer, clump * 1.3) * r;
   const [x0, x1] = [Math.max(0, Math.floor(cx - far)), Math.min(w - 1, Math.ceil(cx + far))];
   const [y0, y1] = [Math.max(0, Math.floor(cy - far)), Math.min(h - 1, Math.ceil(cy + far))];
@@ -53,13 +56,13 @@ export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number
         cover = ring * smooth(inner, inner * 1.25 + 0.2, out) * (1 - smooth(outer * 0.55, outer, out)) * (0.25 + 1.25 * lanes) * (0.72 + 0.56 * fine);
         warm = lit * (1.5 / out) ** 0.95 * (0.55 + 0.75 * lanes);
       }
-      // The clump itself: thick in its middle, ragged at its edge, lit from within.
+      // The clump itself: thick in its middle, ragged at its edge, lit from within. (Once the sun has lit it lies behind it, so the sun grows out of its light.)
       const d = Math.sqrt(u * u + v * v);
-      if (wrap > 0 && half !== 'back' && d < clump * 1.3) {
+      if (wrap > 0 && half !== 'front' && d < clump * 1.3) {
         const q = (d / clump) * (0.6 + 0.8 * many(u * 0.55 + own, v * 0.55 + clock * 0.015, 3.3 + clock * 0.01, 4));
         if (q < 1) {
           const thick = wrap * (1 - q) ** 0.8 * 1.5;
-          const inside = half === 'all' ? gathers * (1.3 * (1 - q) ** 1.7 + 0.1) : 0.62 * (1 - q) ** 0.7;
+          const inside = lit * (1.3 * (1 - q) ** 1.7 + 0.1);
           warm = cover > 0 ? Math.max(warm * 0.8, inside) : inside;
           cover = Math.max(cover, thick);
         }
