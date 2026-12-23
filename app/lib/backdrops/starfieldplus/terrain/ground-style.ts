@@ -543,7 +543,8 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       const i = y * W + x;
       if (Number.isNaN(P.t[i])) {
         // (Ground of globe.ts's that this look's own lies lower than: sky, four rows up, so its dots still fit.)
-        if (v.ground(x, y) && y >= 4) pixels[i] = low ? pixels[i - 4 * W] : black;
+        if (S.out > 0.12 && look.clean === true) pixels[i] = black;
+        else if (v.ground(x, y) && y >= 4) pixels[i] = low ? pixels[i - 4 * W] : black;
         continue;
       }
       const c = cell;

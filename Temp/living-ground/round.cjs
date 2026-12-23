@@ -129,7 +129,7 @@ function makeRound(T, w) {
     // Warmth and rain change slowly: asked for every eighth sample.
     const E = 8, M = N / E + 1, ca = new Float32Array(M * M), cb = new Float32Array(M * M), cl = new Float32Array(M * M);
     for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const q = point(f, a0 + ((x * E - PAD) / CORE) * side, b0 + ((y * E - PAD) / CORE) * side); T.climateAt(w, q[0], q[1], q[2], 0); ca[y * M + x] = T.CLIMATE[0]; cb[y * M + x] = T.CLIMATE[1]; cl[y * M + x] = worldAt(world.lift, q); }
-    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; heat0[c] = G.read(ca, M, x / E, y / E); wet[c] = 0.08 + G.read(cb, M, x / E, y / E); lift[c] = 0.5 * G.read(cl, M, x / E, y / E); }
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; heat0[c] = G.read(ca, M, x / E, y / E); wet[c] = 0.08 + G.read(cb, M, x / E, y / E); lift[c] = 0.18 * G.read(cl, M, x / E, y / E); }
     let g = blur(h, N, 2, 1);
     // What the coarser land could not show: near the sea the world's own bays, elsewhere a little roughness, both fixed to the place.
     const rough = [0, 0.0016, 0.003, 0.006][l] * Math.sqrt(dx);
