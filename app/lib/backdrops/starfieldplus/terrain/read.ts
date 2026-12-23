@@ -118,7 +118,9 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
  * orange with one dull red beside it, by day as by night (in the tones of any ground a seam was crumbs of peach, orange and pink).
  */
 const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];
-const LIP = 0.42;
+/** A SALT world's sand is this much deeper than a desert's, so its pans are the palest ground there under any sun. */
+const DEEP_SAND = 0.86;
+const LIP = 0.44;
 const LIP_TONES = [0.4, 0.7, 1, 1, 1];
 /** How much paler a SHATTERED world's bare rock is than its dark one: one hue, so what is seen is the tilt. */
 const BARE = [0.05, 0.1, 0.2, 0.24, 0.28];
@@ -126,7 +128,10 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
   for (const half of [0, BIOMES]) {
     const at = (b: number): number => (b + half) * TONES;
     if (w.kind === 'drowned') for (let n = 0; n < TONES; n += 1) out[at(BIOME.SHELF) + n] = mix(out[at(BIOME.SHELF) + n], white, PALE_SHALLOWS[n]);
-    if (w.kind === 'salt') for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(mix(out[at(BIOME.DUNES) + 2], white, LIP), LIP_TONES[n]);
+    if (w.kind === 'salt') {
+      for (let n = 0; n < TONES; n += 1) out[at(BIOME.DUNES) + n] = shade(out[at(BIOME.DUNES) + n], DEEP_SAND);
+      for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(mix(out[at(BIOME.DUNES) + 3], white, LIP), LIP_TONES[n]);
+    }
     if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
       out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
       out[at(BIOME.ROCK) + n] = mix(out[at(BIOME.BASALT) + n], white, BARE[n]);

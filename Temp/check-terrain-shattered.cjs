@@ -45,7 +45,7 @@ const PLANTS = [
   { n: 12, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * FILLED[0] + FILLED[1] * RIFT[1];', to: 'cx = cx * FILLED[0];' },
   { n: 13, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx += dr * ROUGH[1];', to: '' },
   { n: 14, red: 'SAME', file: 'terrain/planet.ts', from: 'const edge = d1 - d2;', to: 'const edge = d1 - d2; if (torn && fp > 0.005) height += 0.12;' },
-  { n: 15, red: 'AFAR', file: 'true-colour.ts', from: '[BIOME.ROCK, 0.6], [BIOME.BASALT, 0.4]', to: '[BIOME.DEEP, 1]' },
+  { n: 15, red: 'AFAR', file: 'true-colour.ts', from: 'shattered: [[[BIOME.BASALT, 1]]]', to: 'shattered: [[[BIOME.DEEP, 1]]]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "shattered: 'SHATTERED WORLD', ", to: '' },
   { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: b.air || 0.008, starDistance, locked }' },
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
@@ -54,7 +54,7 @@ const PLANTS = [
   { n: 22, red: 'SCARP', file: 'terrain/shattered.ts', from: 'export const TALLER = 4.6;', to: 'export const TALLER = 1;' },
   { n: 24, red: 'JUMP', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS", to: "w.kind === 'drowned' ? 0 : tS" },
   { n: 25, red: 'CUT', file: 'terrain/shattered.ts', from: 'export const STANDS = 0.52;', to: 'export const STANDS = 2.4;' },
-  { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.36 * fp', to: '0.12 * fp' },
+  { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.45 * fp', to: '0.12 * fp' },
   { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.56;', to: 'const TEAR_FALL = 0.3;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
@@ -111,6 +111,7 @@ const P = load(at('terrain/planet.ts'));
 const HU = load(at('terrain/hue.ts'));
 const { SHATTER } = load(at('terrain/shattered.ts'));
 const PA = load(at('terrain/palette.ts'));
+const RE = load(at('terrain/read.ts'));
 const TC = load(at('true-colour.ts'));
 const U = load(at('universe.ts'));
 const L = load(at('layers.ts'));
@@ -504,18 +505,21 @@ if (ask('WHOLE1')) {
 }
 if (ask('AFAR')) {
   const far = [];
+  let grey = 0;
   for (const m of mine) {
     const ink = inkOf(m);
     const dot = TC.faceInk('shattered', palette, ink.world, ink.sun, P.hueWorldOf(m.b, m.sun));
-    // The mean of its land by day.
+    // The mean of its rock by day (its seams aside).
     const sum = [0, 0, 0];
-    const pal = PA.huedPaletteOf(m.w, palette, ink);
-    for (let n = 0; n < COUNT; n += 9) { const p = placeAt(n); const g = ground(m.w, p); if (g.h < 0) continue; const k = HU.shareAt(HU.hueOf(m.w), g.h, 0.5); for (const [half, part] of [[0, 1 - k], [T.BIOMES, k]]) { const c = pal[(g.biome + half) * T.TONES + 2]; sum[0] += (c & 255) * part; sum[1] += ((c >>> 8) & 255) * part; sum[2] += ((c >>> 16) & 255) * part; } }
+    const pal = RE.fourInks(m.w, PA.huedPaletteOf(m.w, palette, ink), HU.hueOf(m.w), RE.kindsOn(m.w), palette, palette.white);
+    for (let n = 0; n < COUNT; n += 9) { const p = placeAt(n); const g = ground(m.w, p); if (g.h < 0 || g.biome === B.LAVA || g.biome === B.RUST) continue; const k = HU.shareAt(HU.hueOf(m.w), g.h, 0.5); for (const [half, part] of [[0, 1 - k], [T.BIOMES, k]]) { const c = pal[(g.biome + half) * T.TONES + 2]; sum[0] += (c & 255) * part; sum[1] += ((c >>> 8) & 255) * part; sum[2] += ((c >>> 16) & 255) * part; } }
     const top = Math.max(...sum);
+    // (Grey rock has no hue to be near: its dot keeps the world's own ink, by true-colour.ts's own rule, GREY_LAND.)
+    if (top - Math.min(...sum) < 0.06 * top) { grey += 1; continue; }
     far.push(HU.huesApart(dot, E.pixel(...sum.map((v) => Math.round((v / top) * 255)))));
   }
   far.sort((a, b) => a - b);
-  claim('AFAR', far[Math.floor(far.length / 2)] < 25 && far[far.length - 1] < 60, `its dot is ${Math.round(far[Math.floor(far.length / 2)])} degrees of hue from its land by day at the middle world, ${Math.round(far[far.length - 1])} at the furthest`);
+  claim('AFAR', far[Math.floor(far.length / 2)] < 25 && far[far.length - 1] < 60 && grey <= 5, `${grey} of them bare grey; on the others its dot is ${Math.round(far[Math.floor(far.length / 2)])} degrees of hue from its land by day at the middle world, ${Math.round(far[far.length - 1])} at the furthest`);
 }
 
 /* ------------------------------------------------------------------ WORDS */

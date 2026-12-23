@@ -275,7 +275,7 @@ export function overGround(edge: number, b: number, near: number, which: Int32Ar
  * the lava is lost between two dots: seen with footprint `fp` a seam is one whole line from orbit. Close to, it is as it is.
  */
 export const seenEdge = (w: World, a: number, b: number, edge: number, fp: number): number =>
-  (edge * SHATTER.lava) / Math.max(SHATTER.lava * (0.65 + (0.9 * hash32(a < b ? a : b, a < b ? b : a, w.seed ^ 0x5ea3)) / 4294967296), 0.36 * fp);
+  (edge * SHATTER.lava) / Math.max(SHATTER.lava * (0.65 + (0.9 * hash32(a < b ? a : b, a < b ? b : a, w.seed ^ 0x5ea3)) / 4294967296), 0.45 * fp);
 
 /** How much of a parting edge's rift is over the last point (0 to 1), and its slope there: planet.ts leaves it, `fillSeam` reads it. */
 export const RIFT = new Float64Array(4);

@@ -322,7 +322,7 @@ if (ask('STEPS')) {
 if (ask('THREE')) {
   // Every place, from orbit and close to, is the pan, the sand or the rock; and none of the three turns to another colour in the light, under any world's or sun's.
   const { palette } = require('./old-draw.cjs');
-  const OK = new Set([B.SALT, B.DUNES, B.RUST]);
+  const OK = new Set([B.SALT, B.DUNES, B.RUST, B.SAND]); // (SAND: the lit lip over a step, a tone of the sand: read.ts; check-terrain-new-worlds.cjs LIP.)
   let [other, turned, specks, land] = [0, 0, 0, 0];
   for (const { b, sun, w } of got.salt) {
     for (let n = 0; n < N; n += 7) for (const fp of [0.012, 0.0005]) if (!OK.has(groundAt(w, placeAt(n), fp)[0])) other += 1;

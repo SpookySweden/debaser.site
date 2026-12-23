@@ -38,8 +38,8 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   eye: [[[BIOME.DUNES, 1]]],
   drowned: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]]],
   salt: [[[BIOME.SALT, 1]]],
-  // (SHATTERED WORLDS: the bare slabs, half of what they show; the sea in their sunk edges is a quarter.)
-  shattered: [[[BIOME.ROCK, 0.6], [BIOME.BASALT, 0.4]]],
+  // (SHATTERED WORLDS: their one rock: its bare slabs are the same, paler: read.ts.)
+  shattered: [[[BIOME.BASALT, 1]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
 /** The land a world with seas shows beside them when the hue rule colours it. */
@@ -95,7 +95,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
     // fully hued, half and half when graded; water is natural in either half.)
     const natural = mix(land[biome * TONES + 2], land[biome * TONES + 3], 0.5);
     const hued = mix(land[(biome + BIOMES) * TONES + 2], land[(biome + BIOMES) * TONES + 3], 0.5);
-    const c = look === 'not' ? natural : look === 'fully' ? hued : mix(natural, hued, 0.5);
+    const c = look === 'not' ? natural : look === 'fully' || kind === 'shattered' ? hued : mix(natural, hued, 0.5);
     r += red(c) * share;
     g += green(c) * share;
     b += blue(c) * share;
