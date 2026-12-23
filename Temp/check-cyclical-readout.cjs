@@ -408,7 +408,9 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', near('0'), 'ALL 1 LIGHT-YEAR IN VIEW · THE SPREAD'], 'the turn: from nothing');
   for (const row of race) assert.match(row[2], /^ALL .* IN VIEW · THE SPREAD$/, `the whole of it (${row[2]})`);
   assert.equal(new Set(race.slice(0, 15).map((row) => row[2])).size, 15, `WIDTH says another figure every second of the flight (${race.map((row) => row[2]).join(' | ')})`);
-  assert.deepEqual([race[15][0], race[15][2]], ['TIME 00:15 · AGE 1 YEAR', 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD'], 'and the flight over, the first year is out');
+  // (With the hot soup the first year is not out till 4:22 of the hour: a millionth of a second is still to come.)
+  const { SOUP } = require(path.join(OUT, 'lib/backdrops/cyclical/soup.js'));
+  assert.deepEqual([race[15][0], race[15][2]], [`TIME 00:15 · AGE ${SOUP.on ? '&lt; 0.000001 SECONDS' : '1 YEAR'}`, 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD'], 'and the flight over, the first year is out');
   assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'what a second is worth, from dawn on');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');
