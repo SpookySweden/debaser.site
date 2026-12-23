@@ -96,9 +96,9 @@ async function one(name) {
       const mine = new Uint32Array(px.length);
       draw(ts, w, mine, pw, ph, v);
       const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
-      const g = (got[n] ??= { ms: [0], onward: [], moved: [], px: mine });
+      const g = (got[n] ??= { ms: [0], onward: [], moved: [], pops: [], px: mine });
       if (first) was.set(n, frame);
-      else g.onward.push(+meter(was.get(n), frame)[0].toFixed(2));
+      else { const m = meter(was.get(n), frame); g.onward.push(+m[0].toFixed(2)); g.pops.push(+m[2].toFixed(2)); }
     }
     STYLE.n = 0;
     return stats();
@@ -118,7 +118,7 @@ async function one(name) {
     if (nth !== 1 && !(has('meter') && (nth === WARM + 1 || nth === WARM + 2 || nth === WARM + 1 + GAP(name)))) return stats;
     if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
     if (has('before')) {
-      (got[0] ??= { ms: [0], onward: [], moved: [], px: px.slice() });
+      (got[0] ??= { ms: [0], onward: [], moved: [], pops: [], px: px.slice() });
       return stats;
     }
     for (const n of looks) {
@@ -130,11 +130,11 @@ async function one(name) {
       // (`--fault`: a pattern fixed to the screen laid over the ground, as the meter's own proof: it must come out far over 5%.)
       if (has('fault')) for (let i = 0; i < mine.length; i += 1) if (!Number.isNaN(P.t[i]) && (Math.imul(i, 2654435761) >>> 13) & 1) mine[i] = 0xff000000;
       if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);
-      const g = (got[n] ??= { ms: [], onward: [], moved: [], px: mine });
+      const g = (got[n] ??= { ms: [], onward: [], moved: [], pops: [], px: mine });
       g.ms.push(ms);
       if (nth === 1) continue;
       const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
-      if (was.has(n)) { const m = meter(was.get(n), frame); if (nth === WARM + 2) g.onward.push(m[0]); else g.moved.push(m[1]); }
+      if (was.has(n)) { const m = meter(was.get(n), frame); if (nth === WARM + 2) { g.onward.push(m[0]); g.pops.push(m[2]); } else g.moved.push(m[1]); }
       if (has('where') && frame.where) g.where = frame.where;
       if (!was.has(n)) was.set(n, frame);
     }
@@ -149,7 +149,7 @@ async function one(name) {
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
     const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
-    const line = has('down') ? JSON.stringify({ view: name, look: n, down: got[n].onward }) : JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].onward), moved: mean(got[n].moved) });
+    const line = has('down') ? JSON.stringify({ view: name, look: n, down: got[n].onward, pop: got[n].pops }) : JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].onward), moved: mean(got[n].moved), pop: mean(got[n].pops) });
     console.log(line);
     if (has('meter') || has('down')) fs.writeFileSync(path.join(OUT, `${name}-${n}.json`), line);
   }
@@ -173,6 +173,9 @@ function meter(a, b) {
   };
   // [0] `next`, STEADY's way: every cell, one picture to the next. [1] `moved`, stricter: across GAP pictures, only ground that has gone by a cell or more
   // (what stands still under the view cannot be seen to flicker).
+  // [2] POP, as Temp/paper-steady/meter.cjs has it: this ink stood nowhere within a cell of where its land was a picture ago (an edge that goes along with the
+  // land by a cell is no fault). Every cell of land counts there, not only those square on a cell.
+  let all = 0, popped = 0;
   let cells = 0, changed = 0, went = 0, wrong = 0;
   b.where = new Uint32Array(b.px.length);
   for (let i = 0; i < b.px.length; i += 1) {
@@ -181,6 +184,12 @@ function meter(a, b) {
     const [ax, ay, ad] = at(a, x, y, z);
     if (!(ad > 0)) continue;
     const cx = Math.round(ax), cy = Math.round(ay);
+    if (cx > 0 && cy > 0 && cx < W - 1 && cy < H - 1) {
+      let seen = false;
+      for (let dy = -1; dy <= 1 && !seen; dy += 1) for (let dx = -1; dx <= 1 && !seen; dx += 1) seen = far(a.px[(cy + dy) * W + cx + dx], b.px[i]) < 4;
+      all += 1;
+      if (!seen) popped += 1;
+    }
     if (Math.abs(ax - cx) > 0.15 || Math.abs(ay - cy) > 0.15 || cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
     const j = cy * W + cx;
     if (Number.isNaN(a.t[j]) || Math.abs(a.t[j] - Math.hypot(x - a.C[0], y - a.C[1], z - a.C[2])) > a.t[j] * 0.03) continue;
@@ -191,7 +200,7 @@ function meter(a, b) {
     if (j !== i) { went += 1; if (by >= 4) wrong += 1; }
   }
   if (process.env.TIMES) console.error('cells compared', went);
-  return [(100 * changed) / Math.max(1, cells), (100 * wrong) / Math.max(1, went)];
+  return [(100 * changed) / Math.max(1, cells), (100 * wrong) / Math.max(1, went), (100 * popped) / Math.max(1, all)];
 }
 module.exports = { VIEWS };
 if (require.main === module) {
