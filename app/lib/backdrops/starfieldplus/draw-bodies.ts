@@ -161,6 +161,24 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   }
 }
 
+/**
+ * What is heard of the air round body `n`, the planet followed, into `state.hear`, nothing drawn: down under the terrain camera; and, where no air sky is
+ * drawn that would be heard (WEIGHT, `../seeing/weigh.ts`: a layer changes how you look, never what you hear), from over a horizon too.
+ */
+export function hearAir(f: AddBodies, n: number): void {
+  const { state, values, pixels, w, h, white, terrainNow, followedAway } = f;
+  const s = scratch;
+  if (!(state.features.skySound && AIR.on && SKY.on && s.air[n] > 0)) return;
+  const down = terrainNow !== null;
+  const d = descentOf(down ? terrainAway(state) ?? followedAway : followedAway);
+  if (!down && d <= 0) return;
+  const planet = (s.which[n] - 1) % 16;
+  const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
+  const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: state.features.omega ? stormAir(state.storms, climate) : climate };
+  skyHear(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], d, s.air[n], dayOf(s.lz[n]), airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard, down);
+  takeHeard(state);
+}
+
 /** The list of bodies, drawn the farthest first. */
 export function drawBodies(f: AddBodies) {
   const {
@@ -418,14 +436,7 @@ export function drawBodies(f: AddBodies) {
     // SKY SOUND under TERRAIN's camera (OMEGA's `features.skySound` only): down in the air the terrain view is the sky, so
     // nothing of the air sky is drawn over it, but its wind, storm and lightning are heard as they would be, as far down as
     // the terrain camera is.
-    if (terraHere && state.features.skySound && AIR.on && SKY.on && s.air[n] > 0) {
-      const d = descentOf(terrainAway(state) ?? followedAway);
-      const planet = (s.which[n] - 1) % 16;
-      const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
-      const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: state.features.omega ? stormAir(state.storms, climate) : climate };
-      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
-      takeHeard(state);
-    }
+    if (terraHere) hearAir(f, n);
   }
   // Holes with nothing in front of them: bent over everything drawn (not the sparks, flashes and dust close by).
   for (; lensNext < lensOrder.length; lensNext += 1) {
