@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
-import { lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
+import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
+import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
@@ -11,6 +13,7 @@ import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeTo
 import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
 import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
+import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -19,6 +22,8 @@ import CyclicalMarks from './CyclicalMarks';
 import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 import HomeArrival from './HomeArrival';
+import ShowView, { useShowing } from './ShowView';
+import WhatIsReal from './WhatIsReal';
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
@@ -51,6 +56,27 @@ const pressNext = (event: MouseEvent<HTMLButtonElement>): void => {
   if (event.detail > 0) event.currentTarget.blur();
 };
 
+/** A press on [ SHOW ], up or down. One made with the pointer gives the page its keys back, as `pressNext` does. */
+const pressShow = (event: MouseEvent<HTMLButtonElement>): void => {
+  const key = event.currentTarget;
+  const up = !showingNow();
+  // (Held first, so the keyboard comes back to the key when SHOW goes.)
+  if (up) key.focus({ preventScroll: true });
+  setShowing(up);
+  if (event.detail > 0) window.setTimeout(() => key.blur(), 0);
+};
+
+/** SHOW VIEW's way out, said for the first six seconds: up only as long as SHOW is, so each showing says it again. */
+const LEAVE_MS = 6_000;
+function LeaveLine() {
+  const [said, setSaid] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSaid(false), LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return said ? <div data-show-leave="">S OR ESC TO LEAVE</div> : null;
+}
+
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
   const id: string = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState).id;
@@ -59,7 +85,13 @@ export default function CyclicalReadout() {
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
   const ours = id === 'cyclical' && values !== null;
-  const shown = ours && values.readout !== 'off';
+  const showing = useShowing();
+  // WHAT IS REAL's card, up or not, and the key it gives the keyboard back to.
+  const [card, setCard] = useState(false);
+  const cardKey = useRef<HTMLButtonElement>(null);
+  const shutCard = useCallback(() => setCard(false), []);
+  // (SHOW VIEW says the corner's words whatever READOUT says.)
+  const shown = ours && (values.readout !== 'off' || showing);
   // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
   // over); the calm background's minute clock once a second.
   const fast = sandbox.on || sandbox.clock.glide !== null;
@@ -122,7 +154,14 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
-  if (!shown || now === null) return extras;
+  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} /></Contained>;
+  if (!shown || now === null)
+    return (
+      <>
+        {extras}
+        {show}
+      </>
+    );
   const asked = Number(values.parallel);
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step', sandbox.clock.own && sandbox.clock.then === true);
@@ -147,8 +186,20 @@ export default function CyclicalReadout() {
   return (
     <>
       {extras}
+      {show}
       <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div aria-hidden="true">
+        {showing ? (
+          <>
+            {showCornerLines(now, minutes, meters).map((line) => (
+              <div key={line.kind + line.text} data-show-line={line.kind}>
+                {line.text}
+              </div>
+            ))}
+            <Contained name="OMEGA's SHOW way out"><LeaveLine /></Contained>
+          </>
+        ) : (
+        <>
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
         {said === undefined ? null : (
@@ -171,17 +222,29 @@ export default function CyclicalReadout() {
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
+        <div data-cyclical-sky="">{skyLine(f)}</div>
         {way === null ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
           {pace}
         </div>
+        </>
+        )}
         </div>
-        {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
-        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
-          {seenIn(values, meters)}
-        </button>
+        {/* The corner's controls. The words say what you look through, a press looks through the next (Luke, 2026-12-22: "switchable layers"); SHOW sets it out for a room. */}
+        <div className="corner-keys">
+          <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+            {seenIn(values, meters)}
+          </button>
+          <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
+            [ SHOW ]
+          </button>
+          <button type="button" className="seen-in" ref={cardKey} onClick={() => setCard((was) => !was)} aria-expanded={card} data-omega-real-key="" {...explain('Says what here is worked out, what was chosen and what is only drawn.', 'Press again, or ESC, to shut it')}>
+            [ WHAT IS REAL ]
+          </button>
+        </div>
       </div>
+      {card && !showing ? <Contained name="OMEGA's WHAT IS REAL card"><WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /></Contained> : null}
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
           {RULER_TICKS.map((at, k) => (

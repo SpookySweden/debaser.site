@@ -489,8 +489,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  WHO LIVES WHERE (on `main` 2026-12-23, SWITCHED OFF till provinces have inks of their own, with PAPER LAND: `GROWN.on`, `starfieldplus/terrain/grown/life.ts`):
+  each place on a living world goes to the kind that lives best there; woods follow rivers. On the laptop a tile takes 0.2 to 0.5 ms more to make (of 2).
+  `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
   THE HOT SOUP (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
+  SHOW AND TRUE (2026-12-23, Luke: yes to the plan; `backdrops/show-view.ts`, `cyclical/show-words.ts`, `sky-temperature.ts`, `real-words.ts`): [ SHOW ] in OMEGA's corner or S sets the sky out for a room (windows out of sight, the act's
+  name very large, the corner's few facts), ESC or S brings all back; the corner says the sky's temperature and, till the first suns, NOT TO SCALE; [ WHAT IS REAL ] says what is computed, chosen and drawn. No switch.
   INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning.
   Check: `check-omega-inside-storm`; ridden on the built page: `Temp/ride-storm.cjs`.
   PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
