@@ -6,7 +6,12 @@ const C = require('./causes.cjs');
 /** The most a kind's ragged edge can add or take (0.12 of a noise that never passes 1.07). */
 const RAGGED = 0.129;
 /** How well a need is met: 1 between `b` and `c`, none under `a` or over `d`. */
-const need = (x, [a, b, c, d]) => smooth(a, b, x) * (1 - smooth(c, d, x));
+const need = (x, n) => {
+  // (Plainly met or plainly not, as it is nearly everywhere: no curve is worked out.)
+  if (x <= n[0] || x >= n[3]) return 0;
+  if (x >= n[1] && x <= n[2]) return 1;
+  return smooth(n[0], n[1], x) * (1 - smooth(n[2], n[3], x));
+};
 /**
  * The kinds. `heat` degrees, `wet` 0 to 1 (rain and what the ground holds), `soil` how deep it must root (0 to 1), `flood` how much standing water it bears.
  * What it does: `holds` soil against rain, `shade` takes the light of the lower ones, `burns`, `drinks` the ground dry, `makes` soil.
@@ -36,6 +41,8 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
   const best = new Float32Array(n);
   const wet = new Float32Array(n), soil = new Float32Array(n);
   let does = { holds: new Float32Array(n), drinks: new Float32Array(n), makes: new Float32Array(n) };
+  const can = new Uint8Array(n);
+  for (let k = 0; k < K0; k += 1) for (let i = 0; i < n; i += 1) if (fixed[k * n + i] > 0) can[i] |= 1 << k;
   for (let r = 0; r < rounds; r += 1) {
     for (let i = 0; i < n; i += 1) {
       // (A part of what falls goes up again: woods make their own rain.)
@@ -47,8 +54,10 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
     for (let i = 0; i < n; i += 1) {
       // Each kind without its ragged edge first. Most places are clearly one kind's: no noise is asked for there.
       let first = 0;
+      const who0 = can[i];
+      if (who0 === 0) { kind[i] = 0; best[i] = 0.16; continue; }
       for (let k = 0; k < K0; k += 1) {
-        let v = fixed[k * n + i];
+        let v = (who0 >> k) & 1 ? fixed[k * n + i] : 0;
         if (v > 0) { const K = KINDS[k]; v *= need(wet[i], K.wet); if (v > 0) v *= need(soil[i], K.soil); if (may !== null && v > 0 && !may(k, i)) v = 0; }
         plain[k] = v;
         if (v > first) first = v;
@@ -71,7 +80,13 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
       kind[i] = who; best[i] = top;
     }
     if (r === rounds - 1) break; // (What they do to each other after the last asking changes nothing.)
-    const of = (f) => blur(Float32Array.from(kind, (k) => (k === 0 ? 0 : KINDS[k - 1][f])), N, 5 / dx, 2);
+    const of = (f) => {
+      const what = new Float32Array(K0 + 1);
+      for (let k = 0; k < K0; k += 1) what[k + 1] = KINDS[k][f];
+      const out = new Float32Array(n);
+      for (let i = 0; i < n; i += 1) out[i] = what[kind[i]];
+      return blur(out, N, 5 / dx, 2);
+    };
     does = { holds: of('holds'), drinks: of('drinks'), makes: of('makes') };
   }
   return { kind, soil, wet, best };
