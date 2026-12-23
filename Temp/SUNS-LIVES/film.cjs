@@ -10,9 +10,15 @@ const { load } = require('../SPARKLE/kit.cjs');
 const { crop, N } = require('../SPARKLE/sky.cjs');
 const [folder, want, mode, a4, a5, a6] = process.argv.slice(2);
 const today = process.argv.includes('today');
-const [PW, PH, FPS, CYCLE] = [Number(process.env.PW || 320), Number(process.env.PH || 240), 30, 10];
+const [PW, PH, FPS, CYCLE] = [Number(process.env.PW || 480), Number(process.env.PH || 270), 30, 10];
 const K = load(undefined, today ? 'today' : 'new');
 const NOW = K.at('starfieldplus/sun-now');
+// NEBULAE as the site has them, but its helper in this same thread, answering between two pictures (so a film never has a rough one for want of time).
+const pump = (() => {
+  const H = K.at('starfieldplus/nebula/helper'), line = []; let it = null, hand = null; const out = [];
+  if (process.env.NEB !== '0') H.nebulaThread.start = () => { hand = H.makeHelper((m) => out.push(m), () => Number(process.hrtime.bigint()) / 1e6); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => line.push(structuredClone(m)), terminate: () => { line.length = 0; it = null; } }); };
+  return () => { while (line.length > 0) hand.take(line.shift()); while (hand !== null && hand.more()) hand.goOn(); while (out.length > 0 && it !== null) it.onmessage?.({ data: out.shift() }); };
+})();
 NOW.SUNS_LIVE.on = !today;
 const { END } = K.at('cyclical/sun-fate');
 const { S, C, D, palette, ground } = K;
@@ -20,9 +26,14 @@ const St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts');
 
 const along = (points, t) => { let i = 1; while (i < points.length - 1 && points[i][0] < t) i += 1; const [[a, va], [b, vb]] = [points[i - 1], points[i]]; const u = Math.max(0, Math.min(1, (t - a) / Math.max(1e-9, b - a))); return va + (vb - va) * u; };
 
+/** How long each sun's shot is in the film, and what is left off its beginning (of eighteen seconds). */
+const SHOTS = { ring: { secs: 18, cut: 0 }, bare: { secs: 14, cut: 1 }, dark: { secs: 8, cut: 4 }, blast: { secs: 14, cut: 1 } };
+/** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
+const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 10, near: [[0, 0.62], [10, 0.56]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 6, near: [[0, 0.4], [6, 0.33]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 4, near: [[0, 0.6], [4, 0.585]], pitch: -0.95 } };
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
-  const file = path.join(folder, `cast-${want}.json`);
+  if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
+  const file = path.join(__dirname, 'cast', `cast-${want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
@@ -63,25 +74,45 @@ function enter({ dot }, step, w = 60, h = 60) {
 }
 /** The shot: [second, the book's step], and [second, how many of the galaxy's units from the sun]. */
 function planOf(c) {
+  if (c.view !== undefined) return { secs: c.secs, steps: [[0, c.from * 20], [c.secs, c.to * 20]], near: c.near };
   const life = c.dies - c.born, great = c.mass >= 8, swells = want === 'late' ? 16 : NOW.swellsFor(life, great), d = c.dies;
   const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 9], [18, d + 24]];
   const near = [[0, 0.62], [6, great ? 0.9 : 0.62], [11.4, great ? 0.9 : 0.62], [13, great ? 1.2 : 0.8], [18, great ? 2.6 : 1.35]]; // (as the zoom of a visit)
-  return { secs: 18, steps, near };
+  // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
+  const cut = SHOTS[want]?.cut ?? 0, secs = SHOTS[want]?.secs ?? 18, by = secs / (18 - cut);
+  const fit = (list) => { const at = (q) => along(list.map(([a, v]) => [a, v]), q); return [[0, at(cut)], ...list.filter(([a]) => a > cut).map(([a, v]) => [(a - cut) * by, v])]; };
+  return { secs, steps: fit(steps), near: fit(near) };
 }
 function shot(c, t0) {
   const p = planOf(c);
   const v = enter(c, along(p.steps, t0) / 20, PW, PH);
   const { state, values, env, go, galaxy: g } = v;
   const pixels = new Uint32Array(PW * PH);
+  if (c.sun < 0) { const R0 = g.portrait.radius, clear = (q) => Math.min(...g.holesBorn.map((o) => Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z) / Math.max(1, o.r))); const score = (q) => Math.abs(Math.hypot(q.x, q.y, q.z) / R0 - (c.view === 'within' ? 0.55 : 0.15)) + Math.max(0, 1 - clear(q) / 60); c.sun = g.systems.slice(0, 200).reduce((b, q, k) => (score(q) < score(g.systems[b]) ? k : b), 0); }
   St.goTo(g, c.sun, D.galaxyValues(state, values));
 
   const s = g.systems[c.sun];
-  const hold = (t) => { if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
+  const outTo = (far) => { const stars = W.starsOf(g) / W.sunIn(g); return St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** far * stars; };
+  const hold = (t) => { if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.01 * t, pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
   for (let k = 0; k < 300; k += 1) { hold(t0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error(`the camera is not there yet: ${g.visit?.arrive}`);
   const draw = () => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
-  for (let k = 0; k < 12; k += 1) { hold(t0); go(1); draw(); }
-  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); return { cells: pixels, ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
+  Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
+  for (let k = 0; k < 24; k += 1) { hold(t0); go(1); draw(); pump(); }
+  Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
+  const settle = mode === 'stills';
+  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); pump(); if (settle) { for (let k = 0; k < 6; k += 1) { draw(); pump(); } } return { cells: pixels, ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
+}
+/** What it is doing, in a word or two. */
+function sayOf(g, k) {
+  const s = NOW.sunHere(g, k), e = NOW.OUTBURST;
+  if (s === null) return '';
+  if (s.state === 'shining') return 'SHINING';
+  if (s.state === 'gone') return s.end === END.dark ? 'GONE DARK' : s.flash > 0 ? 'IT BLOWS UP' : 'ITS TORN SHELL';
+  if (s.state === 'ember') return s.puff[s.puffs - 1]?.lit > 0.3 ? 'ITS SHELLS, LIT BY ITS HEART' : 'LAID BARE';
+  if (s.end === END.ring) return s.last < 0.3 ? 'SWELLING' : s.last < 0.52 ? 'DRAWING BACK' : s.last < 0.74 ? 'SWELLING AGAIN' : 'PULSING, SHEDDING';
+  if (s.end === END.bare && s.last > e) return 'ITS OWN LIGHT BLOWS IT BARE';
+  return s.end === END.dark && s.last > 0.9 ? 'SINKING IN' : 'SWELLING';
 }
 const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0; i < cells.length; i += 1) { const c = cells[i] || ground; buf[i * 3] = c & 255; buf[i * 3 + 1] = (c >>> 8) & 255; buf[i * 3 + 2] = (c >>> 16) & 255; } return buf; };
 (async () => {
@@ -90,16 +121,21 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'cast') { console.log(want, JSON.stringify(c)); return; }
   if (mode === 'stills') {
     const sharp = require('sharp');
-    const at = [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8];
+    const whole = planOf(c).secs;
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const cols = c.view !== undefined ? 2 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
-    for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % 5) * (PW * 2 + 4), top: Math.floor(k / 5) * (PH * 2 + 4) }); }
-    await sharp({ create: { width: 5 * (PW * 2 + 4), height: 2 * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
+    for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
+    await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
     console.log(want, c.name, `born with ${c.mass}, gas ${c.metal}, ${c.years / 1e3} million years, end ${c.end}, marks ${c.marks}; step ${c.born} to ${c.dies}; ms a picture ${ms.join(' ')}`);
     return;
   }
-  const { secs } = planOf(c); const [part, parts] = [Number(a4), Number(a5)]; const all = Math.round(secs * FPS), from = Math.floor((all * part) / parts), to = Math.floor((all * (part + 1)) / parts);
-  const v = shot(c, from / FPS); const out = fs.openSync(path.join(folder, `${want}${today ? '-today' : ''}-${part}.raw`), 'w');
-  for (let k = from; k < to; k += 1) fs.writeSync(out, bytes(v.frame(k / FPS, 2, Math.max(0, (k - 1) / FPS)).cells));
-  fs.closeSync(out);
+  const { secs, steps } = planOf(c); const [part, parts] = [Number(a4), Number(a5)]; const all = Math.round(secs * FPS), from = Math.floor((all * part) / parts), to = Math.floor((all * (part + 1)) / parts);
+  // (Each part begins a second and a half early, unseen, so the parts of a shot lie on each other; its clock is the shot's.)
+  const early = Math.max(0, from - 45), v = shot(c, early / FPS), gz = require('node:zlib').createGzip({ level: 3 }), file = fs.createWriteStream(path.join(folder, `${want}${today ? '-today' : ''}-${part}.gz`));
+  gz.pipe(file); const words = [];
+  for (let k = early; k < to; k += 1) { const f = v.frame(k / FPS, 2, Math.max(0, (k - 1) / FPS)); if (k < from) continue; words.push([k / FPS, along(steps, k / FPS), c.sun >= 0 && c.view === undefined && !today ? sayOf(v.g, c.sun) : '']); if (!gz.write(bytes(f.cells))) await new Promise((q) => gz.once('drain', q)); }
+  gz.end(); await new Promise((q) => file.on('close', q));
+  fs.writeFileSync(path.join(folder, `${want}${today ? '-today' : ''}-${part}.json`), JSON.stringify({ name: c.name, mass: c.mass, words }));
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 void a6;
