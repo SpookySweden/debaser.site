@@ -6,7 +6,7 @@
  * Claims 1, 2 (on its home), 3 and 7 are read on an even SAMPLE of the grains (the printed counts), the homes themselves on every grain.
  *   1. THE JOIN: at `tide.fold` the fold's place IS `tideFated`'s (bit for bit; its light too) and the speed just after equals the speed it was drawn moving
  *      just before (a one-sided second-order difference, e 1e-7 against one at 3e-7; jump under 1e-3 of the outer circle speed a moment).
- *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, 45 degrees
+ *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, FOLD.shell.half (45 degrees until 2026-12-23: they read as brackets on the map)
  *      either side of the hearts' line at the last pass (outer on the visitor's side at 1.8 R, inner opposite at 1.2 R), they widen a tenth a
  *      third of the way through what is left and are home at the end; the swarm has half its grains within 0.3 R, none inside 110 or past
  *      1.4 R; the stream is an arc from its root (1.1 R, inside the edge), back within the remnant's edge by `fEnd`, faint until then; kept grains are at their dealt place, `deep` times as high.
@@ -303,12 +303,12 @@ for (const [name, ctx] of LIST) {
         const dot = (w[0] * axisW[0] + w[2] * axisW[2]) / rr;
         const want = ctx.form === 'short' ? 1.5 : kind === KIND.outer ? 1.8 : 1.2;
         assert.ok(rr <= (want + 1e-6) * R && rr >= 0.6 * (want - F.FOLD.shell.thick - 1e-6) * R, `${name}: shell grain at ${(rr / R).toFixed(3)} R (the ${want} R shell, squashed)`);
-        assert.ok(Math.acos(Math.max(-1, Math.min(1, ctx.form === 'short' || kind === KIND.outer ? dot : -dot))) <= Math.PI / 4 + 1e-6, `${name}: a shell grain lies within 45 degrees of its axis (cos ${dot.toFixed(3)}, kind ${kind})`);
+        assert.ok(Math.acos(Math.max(-1, Math.min(1, ctx.form === 'short' || kind === KIND.outer ? dot : -dot))) <= F.FOLD.shell.half + 1e-6, `${name}: a shell grain lies within its cap round its axis (cos ${dot.toFixed(3)}, kind ${kind})`);
         counts.shell[kind === KIND.outer ? 1 : 0] += 1;
         elev.push(Math.abs(w[1]) / rr);
         const uy = w[1] / F.FOLD.shell.squash;
         const cosT = Math.abs(w[0] * axisW[0] + w[2] * axisW[2]) / Math.hypot(w[0], uy, w[2]);
-        if ((1 - cosT) / (1 - Math.SQRT1_2) > 0.5) outerHalf += 1;
+        if ((1 - cosT) / (1 - Math.cos(F.FOLD.shell.half)) > 0.5) outerHalf += 1;
       }
       if (kind === KIND.swarm) {
         const w = d === 1 ? toWorld(ctx.b, home[0], home[1], home[2]) : toWorld(ctx.a, home[0], home[1], home[2]);

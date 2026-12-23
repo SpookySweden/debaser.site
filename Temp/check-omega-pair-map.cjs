@@ -129,10 +129,10 @@ function claims(which) {
       M.MEET.on = false;
       const me = sky(412);
       me.at(0.44);
-      assert.equal(M.pairsAt(me.c), null, '1 switched off, no meeting is on');
+      assert.ok(M.pairsAt(me.c) === null, '1 switched off, no meeting is on');
       me.draw();
       assert.equal(M.marksShown(me.c).length + (M.riding(me.c) ? 1 : 0), 0, '1 switched off, no mark and no ride');
-      assert.equal(M.markUnder(me.c, 240, 135, me.env), null, '1 switched off, no mark under the pointer');
+      assert.ok(M.markUnder(me.c, 240, 135, me.env) === null, '1 switched off, no mark under the pointer');
       M.MEET.on = true;
       console.log('1 switched off, no meeting, mark or ride is there to ask for');
     },
@@ -231,7 +231,7 @@ function claims(which) {
         me.at(when(meet, 0.02));
         me.look(meet.host, 26);
         // The rails' own motion is the map's: only what the meeting adds is measured, a frame at a time where it is quickest and at the joins.
-        for (const mid of [0, 0.05, 0.12, 0.18, 0.24, 0.26, 0.3, 0.53, 0.55, 0.6, 0.7, 0.79, 0.8, 1, 1.3]) {
+        for (const mid of [0, 0.05, 0.12, 0.125, 0.18, 0.24, 0.26, 0.3, 0.53, 0.55, 0.6, 0.7, 0.79, 0.8, 1, 1.3]) {
           let had = null;
           for (let k = -2; k <= 2; k += 1) {
             now = C.CYCLE_EPOCH + (412 + when(meet, mid)) * HOUR + k * (1000 / 60);
@@ -332,7 +332,7 @@ function claims(which) {
       let most = 0;
       let seen = 0;
       const holes = [];
-      for (const f of [0.36, 0.41, 0.42, 0.46, 0.5]) for (const z of [1, 2.5, 6, 18]) for (const q of [8, 14]) {
+      for (const f of [0.36, 0.41, 0.42, 0.46, 0.5]) for (const z of [0.4, 1, 2.5, 6, 18]) for (const q of [8, 14]) {
         me.at(f);
         me.look(list[q].host, z);
         me.go(40);
@@ -357,7 +357,7 @@ function claims(which) {
         const words = O.omegaEngine.probe(me.state, p.x, p.y, me.v, me.env);
         assert.ok(/MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION/.test(words ?? ''), `8 its mark says what it is (${words})`);
         press(p);
-        assert.equal(M.riding(me.c), meet, '8 a click on the mark rides it');
+        assert.ok(M.riding(me.c) === meet, '8 a click on the mark rides it');
         me.go(90);
         const seen = S.dotZoom(me.c, meet.host);
         assert.ok(seen > 21.9 && seen < 40.1, `8 it comes near enough to see (zoom ${seen.toFixed(1)})`);
@@ -368,13 +368,13 @@ function claims(which) {
         me.at(when(meet, f));
         me.go(20, false);
         for (const who of ['host', 'visitor']) { const p = S.dotAt(me.c, meet[who], me.env); out.push(Math.max(-p.x, p.x - W, -p.y, p.y - H)); }
-        assert.equal(M.riding(me.c), meet, `8 the ride goes on (${f.toFixed(2)})`);
+        assert.ok(M.riding(me.c) === meet, `8 the ride goes on (${f.toFixed(2)})`);
       }
       assert.ok(Math.max(...out) < 0, `8 both stay in the picture to the end (${Math.max(...out).toFixed(0)} cells past its edge)`);
       const was = { ...me.c.root.cam };
       me.at(when(meet, 1.31));
       me.go(5, false);
-      assert.equal(M.riding(me.c), null, '8 the ride ends as the last of the tails is home');
+      assert.ok(M.riding(me.c) === null, '8 the ride ends as the last of the tails is home');
       assert.ok(Math.abs(me.c.root.cam.z / was.z - 1) < 0.05, '8 and the view stays there');
       ride(0.3);
       const z = me.c.root.cam.z;
@@ -388,13 +388,13 @@ function claims(which) {
       for (let k = 1; k < 8; k += 1) { me.env.pointer = { x: c.x + k * 6, y: c.y, down: true }; me.go(1); }
       me.env.pointer = { x: c.x + 42, y: c.y, down: false };
       me.go(10);
-      assert.equal(M.riding(me.c), null, '8 a drag lets go');
+      assert.ok(M.riding(me.c) === null, '8 a drag lets go');
       me.env.pointer = null;
       me.look(meet.host, 47.9);
       for (let k = 0; k < 8 && me.state.rung === 'cosmos'; k += 1) { me.act('zoom-in'); me.go(20); }
       me.go(40);
       assert.ok(me.state.rung === 'galaxy' && M.marksShown(me.c).length === 0, '8 none is marked while a galaxy is entered');
-      console.log(`8 the marks: at most ${most} over 40 views, never round a hole; one says what it is, a click rides it, both in view to the end; ESC and a drag let go`);
+      console.log(`8 the marks: at most ${most} over 50 views, never round a hole; one says what it is, a click rides it, both in view to the end; ESC and a drag let go`);
     },
     9() {
       const me = sky(412);
