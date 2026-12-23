@@ -1,4 +1,5 @@
 import { actAt, type ActId } from './cosmology';
+import { BY_EDGE } from './drawing-in';
 import { KIND_IDS, PLACE_IDS, placesOf, type KindId, type PlaceId } from './places';
 import { H, LATTICES, W, patchesAt, patchRailsOf, type Cycle, type HolePlaces, type PatchPlaces } from './rails';
 
@@ -13,7 +14,7 @@ import { H, LATTICES, W, patchesAt, patchRailsOf, type Cycle, type HolePlaces, t
  *            hour: it rises in a knot as the web gathers and falls in a void as it empties
  *   nearest  up to 8 neighbours: direction and distance (universe units), kind, and whether it is nearing or leaving
  *   pull     the heaviest single pull on it: a neighbour (by kind) or a hole (by its mass now), strength 0 to 1
- *   hole     its own hole: how far, how heavy, and when it takes this galaxy (a share of the cycle)
+ *   hole     its own hole: how far, how heavy, and when it takes this galaxy (a share of the cycle; Infinity: the edge of the dark does, `drawing-in.ts`)
  *   opening  the local expansion: how fast the nearest are leaving (above 0) or nearing (below), per cycle
  *   act      the time in the cycle (`cosmology.ts`)
  */
@@ -43,8 +44,9 @@ export type Surroundings = {
   /** The step the rails stood at (0 to SURROUND.steps), and its share of the cycle. */
   step: number;
   f: number;
-  /** Taken by its hole already: everything else is read where the hole is. */
+  /** Taken already: everything else is read where its hole is, or where it stood if the edge of the dark took it (`byEdge`). */
   gone: boolean;
+  byEdge: boolean;
   place: PlaceId;
   count: number;
   crowd: number;
@@ -135,6 +137,9 @@ export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: numb
   let pull: Pull | null = null;
   let raw = 0;
   const own = rails.owner[patch];
+  const byEdge = rails.by[patch] === BY_EDGE;
+  // (A hole the edge has reached is not there to pull any more.)
+  const joined = (h: number): boolean => rails.drawn !== null && now.f >= rails.drawn.joins[h];
   const consider = (mass: number, dx: number, dy: number, from: PullFrom, index: number): void => {
     const d2 = dx * dx + dy * dy;
     if (!(mass > 0) || d2 <= 0) return;
@@ -147,7 +152,7 @@ export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: numb
   if (!gone) {
     for (const n of nearest) consider(SURROUND.weights[n.kind], n.dx, n.dy, n.kind, n.patch);
     for (let h = 0; h < now.holeMass.length; h += 1) {
-      consider(now.holeMass[h] / rails.unit, nearOn(now.holeX[h] - x, W), nearOn(now.holeY[h] - y, H), h === own ? 'own-hole' : 'hole', h);
+      if (!joined(h)) consider(now.holeMass[h] / rails.unit, nearOn(now.holeX[h] - x, W), nearOn(now.holeY[h] - y, H), h === own && !byEdge ? 'own-hole' : 'hole', h);
     }
   }
   if (pull !== null) (pull as Pull).strength = Math.max(0, Math.min(1, Math.log(raw / SURROUND.lo) / Math.log(SURROUND.hi / SURROUND.lo)));
@@ -159,7 +164,7 @@ export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: numb
           index: own,
           distance: Math.hypot(nearOn(now.holeX[own] - x, W), nearOn(now.holeY[own] - y, H)),
           mass: now.holeMass[own],
-          takenAt: rails.swallow[patch],
+          takenAt: byEdge ? Infinity : rails.swallow[patch],
         };
 
   const out: Surroundings = {
@@ -167,6 +172,7 @@ export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: numb
     step,
     f: momentOfStep(step),
     gone,
+    byEdge,
     place: PLACE_IDS[places.place[patch]],
     count,
     crowd: Math.min(1, Math.log1p(count) / Math.log1p(SURROUND.full)),
@@ -183,13 +189,16 @@ export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: numb
 /** The pull's source as a code for a reading: 0 its own hole, 1 another hole, 2 a dwarf, 3 a spiral, 4 a giant. */
 export const PULL_FROM: readonly PullFrom[] = ['own-hole', 'hole', 'dwarf', 'spiral', 'giant'];
 
+/** Where it is, as a code for a reading: see below. */
+export const placeCode = (s: Pick<Surroundings, 'gone' | 'byEdge' | 'place'>): number => (s.gone ? (s.byEdge ? 4 : 3) : PLACE_IDS.indexOf(s.place));
+
 /**
- * The readings the place line is made from (`readout.ts` `placeLine`): `here-place` 0 VOID, 1 THREAD, 2 KNOT, 3 TAKEN;
+ * The readings the place line is made from (`readout.ts` `placeLine`): `here-place` 0 VOID, 1 THREAD, 2 KNOT, 3 TAKEN by its hole, 4 TAKEN;
  * `here-count` the crowd's count; `near-galaxy-ly` the nearest galaxy in light-years; `pull` 0 to 1 and `pull-from`.
  */
 export function surroundingsReadings(s: Surroundings, lyPerUnit: number): { id: string; label: string; value: number; most: number; quiet: true }[] {
   const out: { id: string; label: string; value: number; most: number; quiet: true }[] = [
-    { id: 'here-place', label: 'PLACE', value: s.gone ? 3 : PLACE_IDS.indexOf(s.place), most: 3, quiet: true },
+    { id: 'here-place', label: 'PLACE', value: placeCode(s), most: placeCode(s) === 4 ? 4 : 3, quiet: true },
     { id: 'here-count', label: 'CROWD', value: s.count, most: Math.max(1, SURROUND.full), quiet: true },
   ];
   if (s.nearest.length > 0) out.push({ id: 'near-galaxy-ly', label: 'NEAREST GALAXY', value: s.nearest[0].distance * lyPerUnit, most: W * lyPerUnit, quiet: true });

@@ -15,3 +15,9 @@ As code: `change(0.0028, 0.7, 0.012)` in `Temp/living-ground/bands.cjs` on `orig
 6. **SAMPLE = LONG / 5,** so from about 0.0006 radians a sample; farther off one middle tone.
 7. **Rivers** (reasoned, not tried): no pattern within one wave (0.0028) of any river that is DRAWN, well fed or not, fading over half a wave. The ribbon itself stays WHO LIVES WHERE's.
 Still wrong in that picture: on a crater's rim the pattern breaks into bits (leave it out where the slope turns within a wave); a few lone dashes far out in the green. Judge 0.0028 against 0.0040 from standing height with your own eyes, and take the calmer one.
+
+## 13:00Z, on the new film (747fad8e): these are bands. Beautiful. One thing before READY, and it is a new law
+LUKE today, on another film of the ground: **"when zooming in a lot of structure changes and pops in"**. So for everything on the ground now: ONE LAND AT EVERY HEIGHT. What is there below is there above, only drawn plainer; it grows in, it never appears.
+1. From orbit and from about 1.1 radii your belt isn't there: a hard border of green and desert; then the bands stand there at once. From high up the belt is a middle tone between the two (green on the wet side thinning to desert, two or three even steps, no dither that crawls); then a soft streaking in the bands' own direction; then the bands. Claim over a fall from 2.2 to 1.003 radii: the share of green in the belt stays the same within a few in a hundred at every height, and no band comes in within less than half a second; plant: today's sudden change.
+2. Round the wood patches of the last pictures the bands bend like a fingerprint: that is right, it is the slope. Leave it.
+Then READY.

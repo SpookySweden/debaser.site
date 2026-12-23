@@ -9,6 +9,7 @@ import { BACKDROP_DEFS, backdropDef } from './registry';
 import { applyThemeToBackdrops, subscribeToApplyTheme } from './theme-pref';
 import { THEME_KEY } from './theme-switch';
 import { seenInNow, subscribeToSeenIn } from './seeing/seen-in';
+import { showingNow, subscribeToShow } from './show-view';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
 /** What OMEGA is seen in, among its values (`withWay`). Up here because the browser's copies are written back while this file is still loading. */
@@ -310,11 +311,13 @@ export function subscribeToBackdropScenes(listener: () => void): () => void {
   const unsubscribe = scenesSlot.subscribe(listener);
   const stopTheme = subscribeToApplyTheme(listener);
   const stopWay = subscribeToSeenIn(listener);
+  const stopShow = subscribeToShow(listener);
   wornSceneListeners.add(listener);
   return () => {
     unsubscribe();
     stopTheme();
     stopWay();
+    stopShow();
     wornSceneListeners.delete(listener);
   };
 }
@@ -338,6 +341,20 @@ function withWay(id: string, values: Values): Values {
   if (kept !== undefined) return kept;
   const next = { ...values, [WAY_KEY]: way };
   cache.set(values, next);
+  return next;
+}
+
+/**
+ * SHOW VIEW (`./show-view.ts`), laid over OMEGA's values while it is up: `showing` (the drawing leaves dropped holes out, and a press drops none) and MAN-MADE off. Never stored: with it
+ * down the same object comes back.
+ */
+const SHOWN = new WeakMap<Values, Values>();
+function withShow(id: string, values: Values): Values {
+  if (id !== 'cyclical' || !showingNow()) return values;
+  const kept = SHOWN.get(values);
+  if (kept !== undefined) return kept;
+  const next = { ...values, showing: true, manmade: false };
+  SHOWN.set(values, next);
   return next;
 }
 
@@ -394,7 +411,7 @@ export const backdropKnobsWorn = (): boolean => wornScene !== null;
 
 /** A background's settings as drawn: worn knobs ahead of eased ones ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
-  return withWay(id, withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {}));
+  return withShow(id, withWay(id, withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {})));
 }
 
 /** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */
