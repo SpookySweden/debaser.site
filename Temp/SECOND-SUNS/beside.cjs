@@ -1,6 +1,6 @@
 /*
  * SECOND SUNS 6: the evening's pictures beside part 5's: 12 moments of it, from two suns well up to both long set, over EN DANKOR's second world; then the same under many clouds, and one sun in deep air.
- *   node Temp/SECOND-SUNS/beside.cjs [--read] [--place 0]      after `laptop.cjs --also b4df3223` has built both
+ *   node Temp/SECOND-SUNS/beside.cjs [--read] [--place 0]      after `laptop.cjs --also part5` has built both
  *   ... --main       where no sun has a glow, main's own picture to the bit: airless worlds, from orbit; and the ground by day beside part 5's (its cells, none of the sky's; main's it is not since part 4: the far haze takes the day's glow)
  * For each: how many cells differ, the largest step in any of their colours and in their light, and how much the pictures differ once nine cells are taken together (what an eye sees of a dither).
  * The worst moment of all goes into Temp/second-suns-shots as beside-*.png: part 5's left, this one right.

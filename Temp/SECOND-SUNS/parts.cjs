@@ -1,4 +1,4 @@
-/* SECOND SUNS 6: the evening sky of part 5 (b4df3223) with one thing after another left out, for `laptop.cjs --also b4df3223 --of also --parts`: what each leaves the picture costing says what it cost. */
+/* SECOND SUNS 6: the evening sky of part 5 with one thing after another left out, for `laptop.cjs --also part5 --of also --parts`: what each leaves the picture costing says what it cost. */
 const [G, A] = ['terrain/globe.js', 'terrain/sunair.js'].map((f) => f.split('/').join(require('node:path').sep));
 module.exports = [
   ['no glow in the sky', [G, 'const glowBlock = (xs, xe, ys, ye, s00) => {', 'const glowBlock = (xs, xe, ys, ye, s00) => {\n return;']],

@@ -2,7 +2,7 @@
  * SECOND SUNS 6: what a picture of the evening sky costs beside main's, in the same run, the two picture by picture in turns, so that a busy machine slows both.
  *   node Temp/SECOND-SUNS/laptop.cjs                      builds main's and this tree's code (12 s), then times the three places at both sizes, moving and at rest (about two minutes; nothing beside it)
  *   ... --kept            the builds of last time          --read    with the readable ground on (visitors have it off)
- *   ... --also b4df3223   another commit beside them       --main origin/main   which one main is
+ *   ... --also part5      part 5's sky beside them, or any commit     --main origin/main   which one main is
  *   ... --size 480x270    one size                         --place 0  one place        --rounds 3  --frames 40
  *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
  *   ... --parts           where the time goes: this tree with one thing after another left out
@@ -18,7 +18,9 @@ const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
 const has = (k) => process.argv.includes(`--${k}`);
 const TMP = path.join(T.ROOT, 'Temp');
 
-/** The engine compiled from a commit (null: this tree) into its own folder. */
+/** Part 5's sky: its files, in this branch's own last commit (its bare commit has an older `main` in it, whose suns were another age). */
+const PART5 = { rev: 'b4df3223', files: ['globe.ts', 'sunair.ts'].map((f) => `app/lib/backdrops/starfieldplus/terrain/${f}`) };
+/** The engine compiled from a commit (null: this tree; `part5`: PART5) into its own folder. */
 function build(rev, out) {
   let cwd = T.ROOT;
   if (rev !== null) {
@@ -26,9 +28,10 @@ function build(rev, out) {
     fs.rmSync(cwd, { recursive: true, force: true });
     fs.mkdirSync(cwd, { recursive: true });
     const tar = path.join(cwd, 'app.tar');
-    execFileSync('git', ['archive', '-o', tar, rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
+    execFileSync('git', ['archive', '-o', tar, rev === 'part5' ? 'HEAD' : rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
     execFileSync('tar', ['-xf', 'app.tar'], { cwd });
     fs.rmSync(tar);
+    if (rev === 'part5') for (const f of PART5.files) fs.writeFileSync(path.join(cwd, f), execFileSync('git', ['show', `${PART5.rev}:${f}`], { cwd: T.ROOT, maxBuffer: 1e8 }));
     fs.symlinkSync(path.join(T.ROOT, 'node_modules'), path.join(cwd, 'node_modules'), 'junction');
   }
   fs.rmSync(out, { recursive: true, force: true });
