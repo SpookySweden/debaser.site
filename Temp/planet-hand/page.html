@@ -100,7 +100,7 @@ onmessage = (e) => {
     }
     if (m.gas.length) A.over(L);
     let done = 0;
-    while (done < m.steps && (done < 2 || performance.now() - t0 < 24)) { L.step(); if (L.t % 3 === 0) { A.live(L); if (L.t % 15 === 0) A.over(L); } done += 1; }
+    while (done < m.steps && (done < 2 || performance.now() - t0 < (m.haste ? 46 : 24))) { L.step(); if (L.t % 3 === 0) { A.live(L); if (L.t % 15 === 0) A.over(L); } done += 1; }
     const t1 = performance.now();
     L.show(m.H, m.W, m.K, m.D, m.F, m.rim, sun);
     const out = { kind: 'land', H: m.H, W: m.W, K: m.K, D: m.D, F: m.F, rim: m.rim, met: L.met, steam: L.steam.slice(0, L.steamN), done, asked: m.steps, ms: performance.now() - t0, stepMs: done ? (t1 - t0) / done : 0, undo: keep.length, t: L.t };
@@ -227,6 +227,7 @@ worker.onmessage = (e) => {
   const now = m.met & ~S.met;
   if (now) { S.met |= now; const t = TOLD.find((q) => now & q[0]); if (t) say(t[1], 6500); }
   if (m.there) { book(m); air(m.air); }
+  if (S.time === 'fast' && !S.down && ready) tick();
 };
 const rows = ['water', 'sand', 'earth'].map((id) => { const r = $('rows').insertRow(); r.insertCell().textContent = { water: 'WATER', sand: 'SAND', earth: 'ROCK' }[id]; return { id, a: r.insertCell(), b: r.insertCell() }; });
 const count = (v) => Math.round(v / 1024).toLocaleString('en-GB');
@@ -238,6 +239,14 @@ function book(m) {
   $('met').textContent = `MEETINGS SEEN: ${TOLD.filter((t) => S.met & t[0]).length} OF ${TOLD.length}`;
 }
 press(); begin();
+/** One turn of the land: the strokes since the last, and as many steps as the clock owes. On FAST it is asked again the moment it answers, without waiting for the screen. */
+function tick() {
+    const haste = S.time === 'fast' && !S.down && !S.push; const steps = haste ? 60 : Math.floor(S.owe); S.owe = haste ? 0 : S.owe - steps; waiting = true;
+    // The hand gives as much in a second on a slow machine as on a quick one.
+    S.book += 1;
+    const keep = S.acts.slice(-8); S.acts = []; if (S.push) S.gas.push({ ...S.push }); const gas = S.gas; S.gas = [];
+    worker.postMessage({ kind: 'tick', haste, steps, down: S.down || gas.length > 0, acts: keep, gas, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.F.buffer, spare.rim.buffer]);
+}
 function picture(now) {
   requestAnimationFrame(picture);
   const gap = Math.min(100, now - S.last); S.last = now;
@@ -265,13 +274,7 @@ function picture(now) {
   const took = performance.now() - t0; if (S.log) S.log.push([took, gap]); S.draw += (took - S.draw) * ((S.first = (S.first || 0) + 1) < 12 ? 0.5 : 0.05);
   const rate = TIMES.find((t) => t[0] === S.time)[2];
   S.owe = Math.min(S.owe + (gap * rate) / 1000, 20);
-  if (ready && !waiting) {
-    const steps = Math.floor(S.owe); S.owe -= steps; waiting = true;
-    // The hand gives as much in a second on a slow machine as on a quick one.
-    S.book += 1;
-    const keep = S.acts.slice(-8); S.acts = []; if (S.push) S.gas.push({ ...S.push }); const gas = S.gas; S.gas = [];
-    worker.postMessage({ kind: 'tick', steps, down: S.down || gas.length > 0, acts: keep, gas, book: S.book % 20 === 0, ...spare }, [spare.H.buffer, spare.W.buffer, spare.K.buffer, spare.D.buffer, spare.F.buffer, spare.rim.buffer]);
-  }
+  if (ready && !waiting) tick();
   if ((S.tick = (S.tick || 0) + 1) % 20 === 0) {
     const mean = S.fps.reduce((a, b) => a + b, 0) / S.fps.length;
     $('ms').textContent = S.draw.toFixed(1);
