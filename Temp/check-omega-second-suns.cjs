@@ -25,6 +25,10 @@
  *      never the one that is dimmed;
  *  16. a gas giant lit by both: the second side brightens from nothing as the sun swells, never in one step, over its whole half, in that sun's own colour, on the bands, on the clouds
  *      over them and low down among them; one sun, and every one of it is as it was.
+ *  17. a system born with two suns that a third passes: the second light on its worlds goes over from the one to the other evenly (its way, its colour, its brightness), and
+ *      with the next one less than half as bright it is the brightest one's to the bit; from the ground each is in the sky as itself (`othersSeen`);
+ *  18. a moon of such a system is lit by both, as its planet is; a giant's ring is lit by the second where the first one's shadow falls, and dark where neither reaches.
+ * (The ground, the sea, the clouds and the sky of a rocky world under two suns: Temp/check-terrain-two-suns.cjs.)
  * Plants (SUNS_PLANT=name, or --plants): each must fail.
  * Run through `npm run checks -- --names check-omega-second-suns.cjs`.
  */
@@ -37,7 +41,7 @@ const ts = require('typescript');
 const OUT = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const at = (f) => path.join(OUT, f);
 const [WANDER, LIVE, HOOK, GO] = ['cyclical/wander-play.ts', 'cyclical/fated-live.ts', 'cyclical/fated-hookup.ts', 'cyclical/crash-go.ts'].map(at);
-const [LISTS, SYSTEMS_TS, BODIES, CLOSE, GIANTS] = ['draw-lists', 'draw-systems', 'draw-bodies', 'closeup', 'giants'].map((f) => at(`starfieldplus/${f}.ts`));
+const [LISTS, SYSTEMS_TS, BODIES, CLOSE, GIANTS, MOONS] = ['draw-lists', 'draw-systems', 'draw-bodies', 'closeup', 'giants', 'draw-moons'].map((f) => at(`starfieldplus/${f}.ts`));
 const PLANTS = {
   // One left on a system counts as a sun it was made with: the next reader's goes another way.
   'left-on-counts-as-made': [LIVE, 'system.companions?.filter((c) => !WANDERERS.has(c))', 'system.companions'],
@@ -85,6 +89,12 @@ const PLANTS = {
   'side-by-its-first-sun-only': [BODIES, 'const second = twoAt(n, (heat) =>', 'const second = undefined && twoAt(n, (heat) =>'],
   'clouds-dark-on-its-side': [CLOSE, 'if (two !== undefined && (day === 0 || two.lit2 > two.lit1)) {', 'if (false) {'],
   'dark-low-down': [GIANTS, 'const other = two !== undefined && ', 'const other = false && '],
+  'second-side-changes-suns-in-one-step': [LISTS, 'const part = near / (1 + near);', 'const part = 0;'],
+  'its-colour-changes-in-one-step': [LISTS, 's.part3[n] > 0 ? mix(', 'false ? mix('],
+  'the-third-one-left-out-of-the-sky': [LISTS, 'if (c < 0 || c >= pair.length) continue;', 'if (c !== 0) continue;'],
+  'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);', ''],
+  'ring-dark-in-the-firsts-shadow': [GIANTS, 'if (two === undefined) continue;', 'continue;'],
+  'ring-lit-where-neither-reaches': [GIANTS, 'if (other < 0 && reach * reach - other * other < 1) continue;', ''],
   'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
 };
 const plant = process.env.SUNS_PLANT;
@@ -944,6 +954,82 @@ function hold(a, from, out, steps, kept) {
   const [dark, lit] = [low(undefined), low(lightOf(1))];
   assert.ok(count(dark, day) === 0 && count(lit, red) > 0.5 * count(lit, () => true), `16: low over its dark side the second sun lights the clouds, in its colour (${count(lit, red)} of ${count(lit, () => true)}; with one sun ${count(dark, day)})`);
   ok(true, `16: a gas giant is lit by both: the second side opens over ${W.SWELL_S} s, never more than ${(100 * Math.max(...opens)).toFixed(1)}% of its light in a quarter of a second, in that sun's colour, on its bands, its clouds and low down`);
+}
+
+// ---- 17. a third sun ----
+{
+  const LI = loadTs(LISTS);
+  const E = loadTs(at('engine.ts'));
+  const fr = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  const inks = (heat) => (heat < 0.5 ? E.pixel(255, 90, 60) : E.pixel(180, 200, 255));
+  const sun = (x, y, heat, shows) => { const c = W.asCompanion(LEAVES.w, { x, y, z: 0, radius: 0.6, light: 1, rail: 1, doing: 'held' }); const made = { ...c, radius: 0.6, heat, orbit: { ...c.orbit } }; if (shows === undefined) delete made.shows; else made.shows = shows; return made; };
+  const world = { x: 10, y: 0, z: 0 };
+  const host = { ...LEAVES.system, companions: [] };
+  const second = (pair) => { LI.scratch.two[0] = 0; LI.twoLight(host, pair, world, 0, 0, fr); return { ...LI.twoAt(0, inks) }; };
+  const born = sun(10, -14, 0.4);
+  let [was, turn, ink, lit, went] = [null, 0, 0, 0, 0];
+  // The passing one comes from far to near, from a side square to the born one's: 400 pictures of it.
+  for (let k = 0; k <= 400; k += 1) {
+    const now = second([born, sun(10 + 40 - 32 * (k / 400), 0, 0.6, 1)]);
+    if (was !== null) {
+      turn = Math.max(turn, Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z));
+      ink = Math.max(ink, ...[0, 8, 16].map((b) => Math.abs(((now.ink >>> b) & 255) - ((was.ink >>> b) & 255))));
+      lit = Math.max(lit, Math.abs(now.lit2 - was.lit2));
+    } else went = now.x;
+    was = now;
+  }
+  assert.ok(went < 0.01 && was.x > 0.99, `17: it goes over from the born one to the passing one (${went.toFixed(2)} to ${was.x.toFixed(2)})`);
+  assert.ok(turn < 0.06 && ink < 8 && lit < 0.02, `17: evenly: its way ${turn.toFixed(3)} at most from one picture to the next, its colour ${ink} of 255, its brightness ${lit.toFixed(3)}`);
+  const far = second([born, sun(10 + 40, 0, 0.6, 1)]);
+  assert.deepEqual({ ...far }, { ...second([born]) }, '17: one less than half as bright changes nothing');
+  // In the sky: both, each its own way and colour.
+  const s = LI.scratch;
+  for (const [n, which, system] of [[0, 5, 5], [1, -(5 * 4 + 1), -1], [2, -(5 * 4 + 2), -1], [3, -(6 * 4 + 1), -1]]) [s.kind[n], s.which[n], s.system[n], s.sx[n], s.sy[n], s.rad[n]] = [0, which, system, n * 10, 7, 1.5];
+  const seen = LI.othersSeen({ ...host, companions: [born, sun(24, 0, 0.6, 0.5)] }, 5, world, 0, fr, 4, inks);
+  assert.ok(seen.length === 2 && seen[0].x === 10 && seen[1].x === 20 && seen[0].dy > 0.99 && seen[1].dx > 0.99 && seen[0].ink === inks(0.4) && seen[1].ink === inks(0.6) && seen[1].shows === 0.5 && seen[1].lit < seen[0].lit && seen[0].shows === 1, `17: from the ground both of them are in the sky, each where it is and as itself (${JSON.stringify(seen)})`);
+  ok(true, `17: a third sun passing a born pair takes the second light over evenly (${turn.toFixed(3)} of its way a picture at most); both are in the sky`);
+}
+
+// ---- 18. moons, and a giant's ring ----
+{
+  const LI = loadTs(LISTS);
+  const GI = loadTs(GIANTS);
+  const E = loadTs(at('engine.ts'));
+  const MO = loadTs(MOONS);
+  const camera = { x: 0, y: 0, z: -40, yaw: 0, pitch: 0, focal: 300, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  const system = LEAVES.system;
+  const planet = system.planets.find((p) => p.moons.length > 0) ?? { ...system.planets[0], moons: [{ a: 1.2, e: 0, px: 1, py: 0, pz: 0, qx: 0, qy: 1, qz: 0, m0: 0, n: 0.1, radius: 0.1, tone: 0.3 }] };
+  const c = W.asCompanion(LEAVES.w, { x: 0, y: 30, z: 0, radius: 0.6, light: 1, rail: 1, doing: 'held' });
+  const state = { features: { omega: true }, t: 0, simT: 0, simRate: 1, gear: [], moonGear: [], systems: [system], sb: { off: new Float64Array(9), far: [], how: [0], grown: [1], moving: [] }, visit: null, ruler: { g: 1 }, drawnSize: 1 };
+  const run = (pair) => {
+    Object.assign(LI.at, { x: 10, y: 0, z: 0 });
+    LI.scratch.two.fill(0);
+    LI.moonPick.n = 0;
+    return MO.drawMoons({ state, w: 320, h: 180, camera, black: E.pixel(0, 0, 0), planetColour: () => E.pixel(150, 150, 150), size: 1, focal: 300, drawn: 0, blooming: false, k: 0, system, bx: 0, by: 0, bz: 0, bentX: 0, bentY: 0, sunCol: E.pixel(255, 255, 255), fade: 1, pair, p: 0, planet, px: 10, py: 0, pz: 0, out: 0 }).drawn;
+  };
+  const drawn = run([c]);
+  const two = Array.from({ length: drawn }, (_, n) => LI.scratch.two[n]);
+  const up = Array.from({ length: drawn }, (_, n) => LI.scratch.l2y[n]);
+  assert.ok(drawn > 0 && two.every((v) => v === 1) && up.every((v) => v < -0.8), `18: every moon has its second sun's light, from where that one is (${drawn} moons, ${two}, ${up.map((v) => v.toFixed(2))})`);
+  run(null);
+  assert.ok(LI.scratch.two[0] === 0, '18: with one sun a moon has one light');
+  // The ring from three radii off: the first sun to the left, so the giant's shadow lies on the ring's right; the second to the right, or to the left too.
+  const INK = E.pixel(255, 60, 40);
+  const [COLOUR, NIGHT, WHITE] = [E.pixel(150, 150, 150), E.pixel(20, 20, 20), E.pixel(250, 250, 250)];
+  // (Leant a little, so its plane is seen.)
+  const [cs, sn] = [Math.cos(0.35), Math.sin(0.35)];
+  const frame = [1, 0, 0, 0, -cs, sn, 0, sn, cs];
+  const ring = (first, second) => {
+    const px = new Uint32Array(320 * 180);
+    GI.ringNear(px, 320, 180, 160, 90, 71, 1, { colour: COLOUR, night: NIGHT, white: WHITE, which: 7, bands: 5, lx: first[0], ly: first[1], lz: first[2], frame, away: 3, focal: 200, air: 0, day: 0, clock: 0, two: second === undefined ? undefined : { cut1: 0, cut2: 0, lit1: 1, lit2: 1, ink: INK, ...second } });
+    return px.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
+  };
+  const left = [-1, 0, 0];
+  const shaded = ring(left);
+  const filled = ring(left, { x: 1, y: 0, z: 0 });
+  const neither = ring(left, { x: -1, y: 0, z: 0 });
+  assert.ok(shaded > 100 && filled > shaded + 100 && neither === shaded, `18: the ring: ${shaded} dots with the giant's shadow on it, ${filled} with a second sun on the shadow's side, ${neither} with both on the other`);
+  ok(true, `18: moons are lit by both suns (${drawn}); the giant's shadow on its ring is lit by the second (${shaded} dots, ${filled}), and dark where neither reaches`);
 }
 
 console.log(`check-omega-second-suns: ok (${claims} held)`);
