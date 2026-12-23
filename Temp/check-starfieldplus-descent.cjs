@@ -1808,6 +1808,10 @@ let soundLine = '';
   draw(s, loud);
   const deafPic = draw(s, loud);
   s.features.skySound = true;
+  // (INSIDE A STORM is OMEGA's alone, and takes the sound over there: this sky has OMEGA's ears and nothing else of it, which no sky on the site has.)
+  const { INSIDE } = require(path.join(OUT, 'starfieldplus/inside.js'));
+  const inside = INSIDE.on;
+  INSIDE.on = false;
   const hearPic = draw(s, loud);
   ok(changed(deafPic, hearPic).length === 0, `SKY SOUND: switching it on draws the same frame (${changed(deafPic, hearPic).length} cells differ)`);
   let heardFrames = 0;
@@ -1843,6 +1847,7 @@ let soundLine = '';
   draw(s, loud);
   const above = s.hear.wind + s.hear.storm;
   ok(noWeather === 0 && backOn > 0 && above === 0, `SKY SOUND: weather off, nothing heard (${noWeather}); back on, heard (${backOn.toFixed(3)}); back up past SKYLINE, nothing (${above})`);
+  INSIDE.on = inside;
   soundLine = `heard in ${heardFrames}/120 frames down in the air (${flashesSeen} flashes), 0 above SKYLINE and with weather off; ${heardFlashes} flashes heard = drawn over 240 slots; pictures ${pictureDiff} cells apart with the knob up`;
 }
 

@@ -1,10 +1,10 @@
 'use client';
 
-import { createContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { siteOfAddress } from '../lib/history/visits/visit-address';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { laterAddress, thingOfItem } from '../lib/watch-later/later';
+import { laterAddress, thingOfItem, type LaterSubject } from '../lib/watch-later/later';
 import { laterState, laterStateOnServer, NO_LATER, openLater, saveLater, subscribeToLater, takeLater, type LaterState } from '../lib/watch-later/store';
 import type { WebItem } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
@@ -35,7 +35,7 @@ export function whyNotSaved(as: 'forgotten' | 'full' | 'failed', address: string
  * IN WATCH LATER, and the same press takes it off. Accounts only, and only a thing with an address to come back to. `link` and
  * `picture` are the card's own checked addresses. `menu`: drawn as a line of the MEDIA window card's menu.
  */
-export default function WatchLaterKey({ item, link, picture, menu = false }: { item: WebItem; link: string | null; picture: string | null | undefined; menu?: boolean }) {
+export default function WatchLaterKey({ item, link, picture, menu = false }: { item: LaterSubject; link: string | null; picture: string | null | undefined; menu?: boolean }) {
   const { me, later } = useWatchLater();
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
@@ -83,22 +83,56 @@ export default function WatchLaterKey({ item, link, picture, menu = false }: { i
   );
 }
 
-/** On the WATCH LATER list: a small × on the card's picture that takes it off. Always there, so a finished thing is one press to clear. */
-export function TakeOutKey({ title, onPress, className = '' }: { title: string; onPress: () => void; className?: string }) {
+/** Set beside it: each card of the list then draws a DONE key too (watched; it moves to the list's DONE part). */
+export const OnLaterDone = createContext<((item: WebItem) => void) | null>(null);
+
+const SMALL_KEY = 'cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring';
+
+/**
+ * On the WATCH LATER list: small keys on the card's picture: × takes it off, and DONE (the check mark) says it was watched, for a
+ * player that cannot say so itself. Always there, so a finished thing is one press to clear. `onDone` is left out where there is none.
+ */
+export function TakeOutKey({ title, onPress, onDone, className = '' }: { title: string; onPress: () => void; onDone?: () => void; className?: string }) {
   return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onPress();
-      }}
-      aria-label={`Take "${title}" out of Watch Later`}
-      title="Take out of Watch Later"
-      className={`cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring ${className}`}
-      data-watch-later-take
-      {...explain('Takes this off your Watch Later.', 'PUT BACK, at the top of the list, undoes it. On YouTube nothing changes.')}
-    >
-      ×
-    </button>
+    <span className={`flex items-center gap-1 ${className}`} data-watch-later-keys>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onPress();
+        }}
+        aria-label={`Take "${title}" out of Watch Later`}
+        title="Take out of Watch Later"
+        className={SMALL_KEY}
+        data-watch-later-take
+        {...explain('Takes this off your Watch Later.', 'PUT BACK, at the top of the list, undoes it. On YouTube nothing changes.')}
+      >
+        ×
+      </button>
+      {onDone !== undefined ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDone();
+          }}
+          aria-label={`Mark "${title}" done`}
+          title="Done: watched"
+          className={SMALL_KEY}
+          data-watch-later-done
+          {...explain('Moves this to the DONE part of your Watch Later.', 'It stays there 30 days, and NOT DONE puts it back. A video watched to nine tenths moves by itself.')}
+        >
+          ✓
+        </button>
+      ) : null}
+    </span>
   );
+}
+
+/** The keys of a MEDIA card on the list: it asks the list (WatchLaterShelf.tsx) what to do with this item. */
+export function CardTakeOutKey({ item, className }: { item: WebItem; className?: string }) {
+  const take = useContext(OnWatchLater);
+  const done = useContext(OnLaterDone);
+  if (take === null) return null;
+  return <TakeOutKey title={item.title} onPress={() => take(item)} {...(done === null ? {} : { onDone: () => done(item) })} {...(className === undefined ? {} : { className })} />;
 }

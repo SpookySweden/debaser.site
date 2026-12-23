@@ -77,7 +77,7 @@ export function addVisits(state: VisitsState, lines: readonly VisitIn[], now: nu
 }
 
 /** A Watch Later line, kept or (once taken away) a marker. The rest is what a save by hand knows (`../../watch-later/later.ts`); a line brought in has none of it. */
-export type LaterRow = { address: string; addedAt: number; removed: boolean; source?: string; kind?: string; title?: string; maker?: string; picture?: string | null; seconds?: number | null; gone?: boolean };
+export type LaterRow = { address: string; addedAt: number; removed: boolean; source?: string; kind?: string; title?: string; maker?: string; picture?: string | null; seconds?: number | null; gone?: boolean; doneAt?: number | null };
 
 /** Watch Later lines in: one per address (a line taken away stays a marker, so it never comes back), none from a forgotten site. */
 export function addLater(rows: readonly LaterRow[], lines: readonly { address: string; addedAt: number }[], rules: readonly SiteRule[]): { rows: LaterRow[]; result: AddResult } {
