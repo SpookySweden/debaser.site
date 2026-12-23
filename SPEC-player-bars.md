@@ -76,7 +76,9 @@ which is which, and I can throw media between them by hand without a menu or a b
   first time), and the next TAB leaves it. The ARROWS walk its keys, round and round; ENTER and SPACE act. A slider keeps LEFT and RIGHT for its
   value, and UP or DOWN walk on from it. On a docked bar's name, SHIFT with LEFT or RIGHT swaps the two (the arrows alone walk). A FLOATING bar's
   name and its two edges are Tab stops of their own, so their arrows still move and resize it. The words for the keys stand above the bar while
-  the keyboard is in it (`app/lib/ui/bar-roving.ts`, mock drive `scripts/drive-keyboard-order.cjs`).
+  the keyboard is in it (`app/lib/ui/bar-roving.ts`, mock drive `scripts/drive-keyboard-order.cjs`). The arrows walk only when TAB brought the
+  keyboard there: after a click they stay the page's, as before (a book's pages). THE DOCK is one stop the same way (Luke, 2026-12-23: "Dock as one stop
+  too"): OS first, then the key last stood on.
 - A `⇄` key on each bar swaps the two without a mouse. Places and sizes are remembered like the other windows'.
 - With every bar floating, the foot's reserve is released and the dock sits where it would with no bar.
 - Never under the top bar, never off-screen after a resize.

@@ -23,6 +23,8 @@ export interface Journey {
   why: string;
   ev: number | null;
   began: number;
+  asks?: string[]; // it shut its door to look for people: it asks at each door it comes to, and these it has been to (or lived at)
+  with?: string; // ...going with this one (an id), who asks for them all
   nextLook: number;
 }
 
@@ -73,6 +75,10 @@ export interface Measured {
 export interface SettlementHooks {
   fighting(npc: Npc): boolean;
   yourHome(): { x: number; y: number };
+  // Those who shut their door ask at another (Farming.ts): are they let in?
+  asks?(npc: Npc, others: Npc[], at: { x: number; y: number }): boolean;
+  fromSack?(npc: Npc): ItemDef | null; // one out of what they carry
+  nowhere?(npcs: Npc[]): void; // every door was shut to them: they go out of this world
   note(text: string, who: string[]): void;
 }
 
@@ -221,6 +227,46 @@ export class Settlements {
     (who ? this.crowdingOf(who) : this.field.crowding).heard(e);
   }
 
+  // They shut the door behind them and set off for the nearest place where people live. False = there's none in this world.
+  // (A baby is carried: no journey of its own.)
+  goToPeople(goers: readonly Npc[], ev: number | null): boolean {
+    const [first] = goers;
+    const from = this.placeOf(first);
+    const been = first.journey?.asks ?? [from.id];
+    const to = this.sited
+      .filter((p) => p.people.length && !been.includes(p.id) && p !== from)
+      .reduce<Place | null>((a, p) => (!a || hypot(p.x - first.x, p.y - first.y) < hypot(a.x - first.x, a.y - first.y) ? p : a), null);
+    if (!to) return false;
+    for (const n of goers) {
+      const ago = n.journey;
+      this.setOff(n, from, to, false, 'TO PEOPLE', ev);
+      if (!n.journey) continue;
+      if (ago) [n.journey.from, n.journey.began] = [ago.from, ago.began];
+      if (n === first) n.journey.asks = been;
+      else n.journey.with = first.id;
+    }
+    return true;
+  }
+
+  // At the door. True = they may live here (or there was nobody left to ask); else they're on their way again.
+  private letIn(npc: Npc, j: Journey): boolean {
+    if (j.with) {
+      // (Whoever they go with speaks for them all: they wait for them. With that one dead on the way, they speak for themselves.)
+      if (this.main.everyone.some((n) => n.id === j.with)) return false;
+      j.with = undefined;
+      j.asks ??= [j.from];
+    }
+    if (!j.asks) return true;
+    const others = this.main.everyone.filter((n) => n.journey?.with === npc.id || (isBaby(n) && n.carer && (n.carer === npc || n.carer.journey?.with === npc.id)));
+    if (this.hooks.asks?.(npc, others, { x: j.x, y: j.y }) ?? true) {
+      for (const n of others) if (n.journey) n.journey.with = undefined;
+      return true;
+    }
+    j.asks = [...j.asks, j.to];
+    if (!this.goToPeople([npc, ...others], j.ev)) this.hooks.nowhere?.([npc, ...others]);
+    return false;
+  }
+
   activity(npc: Npc): 'leave' | null {
     return npc.journey ? 'leave' : this.crowdingOf(npc).activity(npc);
   }
@@ -290,9 +336,9 @@ export class Settlements {
   // when it would: Tiers.ts.)
   travelOn(delta: number): void {
     const main = this.main;
-    for (const npc of main.everyone) {
+    for (const npc of [...main.everyone]) {
       const j = npc.journey;
-      if (!j) continue;
+      if (!j || !main.everyone.includes(npc)) continue; // (turned away with whoever they went with, a moment ago)
       npc.busy = true;
       if (!npc.coarse && (npc.asleep || this.hooks.fighting(npc))) continue;
       if (this.clock.elapsed >= j.nextLook) {
@@ -308,7 +354,10 @@ export class Settlements {
         continue;
       }
       const left = hypot(npc.x - j.x, npc.y - j.y);
-      if (left <= 4) this.arrive(npc, j);
+      if (left <= 4) {
+        if (this.letIn(npc, j)) this.arrive(npc, j);
+        else if (npc.walking) npc.stop();
+      }
       else if (npc.coarse) {
         const share = Math.min(1, (npc.speed * delta) / 1000 / left);
         npc.place(npc.x + (j.x - npc.x) * share, npc.y + (j.y - npc.y) * share);
@@ -319,7 +368,7 @@ export class Settlements {
 
   private roadMeal(npc: Npc): void {
     if (npc.life.value >= npc.life.max * this.survival.hunger.eatBelow) return;
-    const carried = npc.pouch?.takeFood();
+    const carried = npc.pouch?.takeFood() ?? this.hooks.fromSack?.(npc);
     const texture = carried || !can(npc, 'forage') ? null : this.looksFood(npc.x, npc.y, this.data.road.tiles);
     const source = texture ? this.survival.food.sources[texture] : null;
     const item = carried ?? (source ? this.items.get(source.item) : undefined);

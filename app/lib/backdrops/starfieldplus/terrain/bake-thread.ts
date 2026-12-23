@@ -283,6 +283,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         if (d.raw !== null) p.t.raw = d.raw;
         p.t.biome = d.biome;
         p.t.biomeSlope = d.biomeSlope;
+        p.t.kinds = null;
         p.t.born = p.clock;
         p.t.asked = false;
         landed.add(p.t);

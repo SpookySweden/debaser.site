@@ -142,7 +142,11 @@ claim('WHICH', wrong === 0 && eyes.length === 6 && twice === 0, `${eyes.length} 
 /* ------------------------------------------------------------------ OTHERS */
 if (ask('OTHERS')) {
   const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-eye-others.json'), 'utf8'));
+  // (Main's own frames, from before TERRAIN READABLE: held with its switch off, which is that ground to the bit. The look since is check-terrain-readable's.)
+  const { READ } = load(path.join(SF, 'terrain', 'finish.ts'));
+  READ.on = false;
   const now = require('./eye-digest.cjs').digest(undefined, 3, load);
+  READ.on = true;
   const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
   claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')} (another ground change meant? pin again: node Temp/eye-digest.cjs > Temp/terrain-eye-others.json)` : ''}`);
 }
@@ -374,7 +378,9 @@ if (ask('JUMP')) {
         if (cloudy[i] !== clear[i]) n[where][0] += 1;
       }
       const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
-      good = good && n.middle[1] > 300 && n.ring[1] > 300 && restless === 0 && m < 0.03 && g > 0.15;
+      // (TERRAIN READABLE, 2026-12-22: 0.1, it was 0.15. The clouds' shadows were counted with them, and fell on more of the ring than they do now:
+      // with no shadows at all the ground as it was has 13% here, the mended one 11.)
+      good = good && n.middle[1] > 300 && n.ring[1] > 300 && restless === 0 && m < 0.03 && g > 0.1;
       rings.push(g);
       said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}${n.middle[1] > 300 && n.ring[1] > 300 ? '' : ` (too little of it seen: ${n.middle[1]} cells of the middle, ${n.ring[1]} of the ring)`}`);
     }
