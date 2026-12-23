@@ -343,6 +343,19 @@ function install({ epoch, length }) {
       }
     return at;
   };
+  /** Where you stand in the galaxy's own numbers, which way you look, what is followed (null at a world), and every sun's place. */
+  const standing = () => {
+    const g = st().galaxy;
+    const { camera: c, ruler, systems, sb, visit: v } = g;
+    const place = (k) => [systems[k].x + sb.off[k * 3], systems[k].y + sb.off[k * 3 + 1], systems[k].z + sb.off[k * 3 + 2]];
+    let cam = [c.x, c.y, c.z];
+    if (ruler.of >= 0 && ruler.g !== 1) {
+      const f = place(ruler.of).map((x, n) => x + [ruler.ox, ruler.oy, ruler.oz][n]);
+      cam = cam.map((x, n) => f[n] + (x - f[n]) / ruler.g);
+    }
+    const to = v === null || v.planet >= 0 ? null : (v.spot ?? v.heart) !== undefined ? [(v.spot ?? v.heart).x, (v.spot ?? v.heart).y, (v.spot ?? v.heart).z] : place(v.system);
+    return { cam, ahead: [c.fx, c.fy, c.fz], to, place };
+  };
   let shown = null;
   /** One picture of a journey: a step, the picture, and where everything in it is. */
   const frame = () => {
@@ -360,7 +373,7 @@ function install({ epoch, length }) {
     const g = s.galaxy;
     // (Your galaxy's own middle: what the web's picture of it and its own have in common.)
     const mid = inside ? (visit() === null || Number.isNaN(g.aim.x) ? null : { ...fn.middleCell(g) }) : s.dot >= 0 && fn.held(s) ? { ...fn.dotAt(s.cosmos, s.dot, env) } : null;
-    trail.push({ inside, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length });
+    trail.push({ inside, stood: inside ? standing() : null, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length });
   };
   /**
    * The biggest jump of a journey, in cells: how much farther a thing went in one picture than it went itself in any of the seven
@@ -376,6 +389,28 @@ function install({ epoch, length }) {
       const [p, q] = [trail[n - 1]?.at.get(k), trail[n]?.at.get(k)];
       return p === undefined || q === undefined || trail[n - 1].inside !== trail[n].inside || trail[n - 1].ground !== trail[n].ground ? null : Math.min(MOST, Math.hypot(q[0] - p[0], q[1] - p[1]));
     };
+    /**
+     * How much farther off, as a share, picture n shows what you look at than the one before: what is followed, or the middle one of the suns on the
+     * screen, whichever says more. (Not the galaxy's MIDDLE, as it was till 2026-12-23: past it, on the way to a star beyond, the middle falls behind
+     * though nothing on the screen goes back. The five cells that were red by it: docs/lanes/loose-ends/REPORT.md.)
+     */
+    const receded = (n, back = 1) => {
+      const [a, b] = [trail[n - 1], trail[n]];
+      const off = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      const says = [];
+      const { to, place } = b.stood;
+      if (to !== null) says.push((off(to, b.stood.cam) / Math.max(1e-9, off(to, a.stood.cam))) ** back - 1);
+      const grew = [];
+      for (const [k, q] of b.at) {
+        if (!on(q) || !a.at.has(k)) continue;
+        const p = place(k);
+        const deep = ({ cam, ahead }) => (p[0] - cam[0]) * ahead[0] + (p[1] - cam[1]) * ahead[1] + (p[2] - cam[2]) * ahead[2];
+        const [was, is] = [deep(a.stood), deep(b.stood)];
+        if (was > 0 && is > 0) grew.push((is / was) ** back - 1);
+      }
+      if (grew.length >= 5) says.push(grew.sort((x, y) => x - y)[grew.length >> 1]);
+      return Math.max(0, ...says);
+    };
     /** The same of your galaxy as a whole: its middle, and how much it grew at half the screen's height from it. */
     const flow = (n) => {
       const [a, b] = [trail[n - 1], trail[n]];
@@ -384,6 +419,7 @@ function install({ epoch, length }) {
       return slid + Math.abs(b.depth / a.depth - 1) * (env.h / 2);
     };
     const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
+    let thrown = 0;
     for (let n = 2; n < trail.length - 1; n += 1) {
       const [a, b] = [trail[n - 1], trail[n]];
       if (a.inside !== b.inside) {
@@ -394,10 +430,11 @@ function install({ epoch, length }) {
         if (by > worst.hand.cells) worst.hand = told(n, by);
         continue;
       }
-      // The view thrown back the way it came, while the wheel only goes one way (in past a galaxy's heart: through its hole and out again).
+      // The view thrown back the way it came, while the wheel only goes one way.
       if (b.inside && way !== 0 && !a.ground && !b.ground) {
-        const against = (way > 0 ? a.depth / b.depth : b.depth / a.depth) - 1;
-        if (against * (env.h / 2) > worst.in.cells) worst.in = told(n, against * (env.h / 2), 'thrown back against the wheel, ');
+        const against = receded(n, way) * (env.h / 2);
+        thrown = Math.max(thrown, against);
+        if (against > worst.in.cells) worst.in = told(n, against, 'thrown back against the wheel, ');
       }
       // (Down on a world its ground is the picture, and no sun may be in it.)
       if (a.ground || b.ground) {
@@ -435,6 +472,8 @@ function install({ epoch, length }) {
         if (leapt[7] > worst.in.cells) worst.in = told(n, leapt[7]);
       }
     }
+    // (Said too where something else is worse: `plants.cjs` asks this measure by itself.)
+    if (thrown > 15 && worst.in.at !== null) worst.in.at += `, and thrown back ${thrown.toFixed(1)} cells at the most`;
     return worst;
   };
   /** `way`: the wheel's, 1 in and -1 out. */
