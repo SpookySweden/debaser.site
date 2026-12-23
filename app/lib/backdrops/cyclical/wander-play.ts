@@ -59,6 +59,8 @@ export const PAIR_NEAREST = 2;
  * A small, dim sun: 0.1 to 0.4 of the first sun's kind of mass, so 0.59 to 0.72 across (`sunRadiusOf`), and never more than
  * WANDER_OF_HOST of its host. The smallest, coolest stars are by far the commonest, so they are what would wander by; and a
  * small one stays the second sun: the first is still the one that lights the day.
+ * (At a host that has burnt out it is the bigger of the two, and left so: a white dwarf is what is left of a sun's middle, about as big as the
+ * Earth, and the smallest red dwarf is ten times that across. `WANDER_OF_HOST` is of the sun its host WAS.)
  */
 export const WANDER_MASS: readonly [number, number] = [0.1, 0.4];
 export const WANDER_OF_HOST = 0.8;
@@ -240,15 +242,15 @@ export const LOOSE_OVER = 1.25;
 export const LOOSE_S = 90;
 export const LOOSE_SPEED = 0.02;
 
-/** A wanderer on its own way, in this reader's copy only: where it was let go, how fast it goes (units a second), its share of the clock then, how bright and big it was. */
-export type Loose = { from: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; light: number; radius: number };
+/** A wanderer on its own way, in this reader's copy only: how long ago it was let go (seconds of the clock, whichever way that has run since), where, how fast it goes (units a second), how bright and big it was. */
+export type Loose = { age: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; light: number; radius: number };
 
 /** One let loose at `at` with the speed (`vx`, `vy`, `vz`) it had: that speed, but always outwards, so it never comes in among the worlds. */
-export function letLoose(w: Wander, at: Pick<WanderNow, 'x' | 'y' | 'z' | 'light' | 'radius'>, v: Vec, from: number): Loose {
+export function letLoose(w: Wander, at: Pick<WanderNow, 'x' | 'y' | 'z' | 'light' | 'radius'>, v: Vec): Loose {
   const d = Math.hypot(at.x, at.y, at.z) || 1;
   if (d < LOOSE_OVER * w.outer) {
     const up = w.near * LOOSE_SPEED * (dot(at, w.up) < 0 ? -1 : 1);
-    return { from, x: at.x, y: at.y, z: at.z, vx: w.up.x * up, vy: w.up.y * up, vz: w.up.z * up, light: at.light, radius: at.radius };
+    return { age: 0, x: at.x, y: at.y, z: at.z, vx: w.up.x * up, vy: w.up.y * up, vz: w.up.z * up, light: at.light, radius: at.radius };
   }
   const [ux, uy, uz] = [at.x / d, at.y / d, at.z / d];
   const most = w.near * LOOSE_SPEED * 5;
@@ -257,10 +259,10 @@ export function letLoose(w: Wander, at: Pick<WanderNow, 'x' | 'y' | 'z' | 'light
   const [x, y, z] = [v.x * cut, v.y * cut, v.z * cut];
   const outwards = x * ux + y * uy + z * uz;
   const more = Math.max(outwards, w.near * LOOSE_SPEED) - outwards;
-  return { from, x: at.x, y: at.y, z: at.z, vx: x + ux * more, vy: y + uy * more, vz: z + uz * more, light: at.light, radius: at.radius };
+  return { age: 0, x: at.x, y: at.y, z: at.z, vx: x + ux * more, vy: y + uy * more, vz: z + uz * more, light: at.light, radius: at.radius };
 }
 
-/** A loose one `t` seconds after it was let go; null once it is gone (and before it was let go: a clock dragged back does not bring back what was stopped). */
+/** A loose one `t` seconds after it was let go; null once it is gone. */
 export function looseAt(l: Loose, t: number, now: WanderNow = out): WanderNow | null {
   if (!(t >= 0) || t >= LOOSE_S) return null;
   now.x = l.x + l.vx * t;
@@ -284,6 +286,7 @@ export function asCompanion(w: Wander, now: WanderNow, into?: Companion): Compan
   const q = squareTo(p);
   const sun = into ?? { role: 'wide' as const, mass: w.mass, radius: 0, heat: w.heat, apart: 0, orbit: { a: 0, e: 0, px: 0, py: 0, pz: 0, qx: 0, qy: 0, qz: 0, m0: 0, n: 0 }, planets: [] };
   sun.radius = now.radius;
+  sun.shows = now.radius / w.radius;
   sun.apart = a;
   Object.assign(sun.orbit, { a, px: p.x, py: p.y, pz: p.z, qx: q.x, qy: q.y, qz: q.z });
   return sun;

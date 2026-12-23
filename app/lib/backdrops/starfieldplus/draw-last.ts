@@ -18,11 +18,30 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 
+/**
+ * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
+ * are three dots each, BRACKET cells out; kept with the far stages' cells, so it leaves no AFTERGLOW trail as the view turns.
+ */
+export function drawBracket(f: Pick<DrawBodies, 'bracket' | 'bracketX' | 'bracketY' | 'farGround' | 'white'>, put: (x: number, y: number, ink: number) => void): void {
+  const { bracket, bracketX, bracketY, farGround, white } = f;
+  if (Number.isNaN(bracketX)) return;
+  const cx = Math.round(bracketX - 0.5);
+  const cy = Math.round(bracketY - 0.5);
+  const ink = mix(farGround, white, BRACKET_LIGHT * bracket);
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      put(cx + sx * BRACKET, cy + sy * BRACKET, ink);
+      put(cx + sx * (BRACKET - 2), cy + sy * BRACKET, ink);
+      put(cx + sx * BRACKET, cy + sy * (BRACKET - 2), ink);
+    }
+  }
+}
+
 /** What goes over everything. */
 export function drawLast(f: DrawBodies): void {
   const {
     state, values, pixels, palette, w, h, gcam, chosen, fromSet, sunColour, white, still, farGround, trail, from, holed, count, drawn,
-    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming, clouded,
+    systemsInView, bodiesInView, terrainNow, airy, sb, groundNear, groundMs, blooming, clouded,
   } = f;
   const s = scratch;
   if (sb.touched) {
@@ -32,20 +51,7 @@ export function drawLast(f: DrawBodies): void {
   // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
   // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
   // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
-  if (!Number.isNaN(bracketX)) {
-    // NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
-    // are three dots each, BRACKET cells out; kept with the far stages' cells, so it leaves no AFTERGLOW trail as the view turns.
-    const cx = Math.round(bracketX - 0.5);
-    const cy = Math.round(bracketY - 0.5);
-    const ink = mix(farGround, white, BRACKET_LIGHT * bracket);
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        farCell(farCells, pixels, w, h, cx + sx * BRACKET, cy + sy * BRACKET, ink);
-        farCell(farCells, pixels, w, h, cx + sx * (BRACKET - 2), cy + sy * BRACKET, ink);
-        farCell(farCells, pixels, w, h, cx + sx * BRACKET, cy + sy * (BRACKET - 2), ink);
-      }
-    }
-  }
+  drawBracket(f, (x, y, ink) => farCell(farCells, pixels, w, h, x, y, ink));
   hideFar(farCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.

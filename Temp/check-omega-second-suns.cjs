@@ -19,6 +19,12 @@
  *  11. the picture (OMEGA's own, drawn): the second sun's cell brightens step by step and never switches on; with both off, no list has one
  *      and no system is written to;
  *  12. it pulls nothing: a system off its rails goes the very same way with one there as without.
+ *  13. old age is nobody's hand: a sun that goes out by itself pushes no PASS off, and a caught one there can still be stopped; a NOVA's dead sun is not;
+ *  14. a PASS let go of while time runs back goes on its way and fades, and does not vanish;
+ *  15. drawn wherever it is in view: its first sun behind you, off the screen, burnt out (at its own size) or gone; and the sun a system was born with is
+ *      never the one that is dimmed;
+ *  16. a gas giant lit by both: the second side brightens from nothing as the sun swells, never in one step, over its whole half, in that sun's own colour, on the bands, on the clouds
+ *      over them and low down among them; one sun, and every one of it is as it was.
  * Plants (SUNS_PLANT=name, or --plants): each must fail.
  * Run through `npm run checks -- --names check-omega-second-suns.cjs`.
  */
@@ -31,6 +37,7 @@ const ts = require('typescript');
 const OUT = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const at = (f) => path.join(OUT, f);
 const [WANDER, LIVE, HOOK, GO] = ['cyclical/wander-play.ts', 'cyclical/fated-live.ts', 'cyclical/fated-hookup.ts', 'cyclical/crash-go.ts'].map(at);
+const [LISTS, SYSTEMS_TS, BODIES, CLOSE, GIANTS] = ['draw-lists', 'draw-systems', 'draw-bodies', 'closeup', 'giants'].map((f) => at(`starfieldplus/${f}.ts`));
 const PLANTS = {
   // One left on a system counts as a sun it was made with: the next reader's goes another way.
   'left-on-counts-as-made': [LIVE, 'system.companions?.filter((c) => !WANDERERS.has(c))', 'system.companions'],
@@ -48,7 +55,7 @@ const PLANTS = {
   'stopped-comes-back': [LIVE, 'one.now = live.stopped.has(e.id) ? null : wanderAt(one.w, t, kept);', 'one.now = wanderAt(one.w, t, kept);'],
   'stopped-after-a-reload': [LIVE, 'if (!(t > 0) || live.stopped.has(e.id)) continue;\n      const made', 'if (!(t > 0)) continue;\n      live.stopped.delete(e.id);\n      const made'],
   'let-go-inwards': [WANDER, 'const more = Math.max(outwards, w.near * LOOSE_SPEED) - outwards;', 'const more = 0;'],
-  'nova-does-nothing': [LIVE, 'one.how === WHOLE && sky.sb.how[e.system] !== WHOLE', 'false'],
+  'nova-does-nothing': [LIVE, 'one.whole && !untouched(sky, e.system)', 'false'],
   'mark-lost-in-the-crowd': [LIVE, 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);', ';'],
   'camera-fights-the-hand': [LIVE, 'const less = flight ? 1 : 0;', 'const less = 0;'],
   'mark-not-red-while-there': [HOOK, 'soon: on || m.left > 0', 'soon: m.left > 0'],
@@ -62,6 +69,22 @@ const PLANTS = {
   'off-the-top-of-the-picture': [GO, 'export const WANDER_VIEW = 0.3;', 'export const WANDER_VIEW = 0.6;'],
   'flight-loses-it': [GO, "if (key.startsWith(WANDER_KEY)) return WANDER_AT.of?.(sb, key.slice(WANDER_KEY.length)) ?? null;", ''],
   'dark-patch-on-a-tinted-desk': [HOOK, 'const under = pixels[py * w + px] || empty;', 'const under = pixels[py * w + px] || pixel(0, 0, 0);'],
+  'old-age-pushes-it-off': [LIVE, 'one.whole && !untouched(sky, e.system)', 'one.whole && sky.sb.how[e.system] !== WHOLE'],
+  'cannot-be-held-at-an-old-sun': [LIVE, 'one.kept.light < SEEN_FROM || !untouched(sky, k)', 'one.kept.light < SEEN_FROM || sky.sb.how[k] !== WHOLE'],
+  'old-age-not-told': [HOOK, 'aged: (k) => galaxy.agedDwarf[k] === 1,', ''],
+  'held-at-a-blown-sun': [LIVE, 'one.kept.light < SEEN_FROM || !untouched(sky, k)', 'one.kept.light < SEEN_FROM'],
+  'vanishes-as-time-runs-back': [LIVE, 'const dt = Math.abs(s - last) * Math.max(1, minutes) * 60;', 'const dt = (s - last) * Math.max(1, minutes) * 60;\n    if (dt < 0 && one.loose !== null) one.loose.age = Infinity;'],
+  'mark-gone-altogether': [LIVE, 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);', 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);\n  for (const one of live.wanderers.values()) if (one.now === null && chosen.includes(one.w.event)) chosen.splice(chosen.indexOf(one.w.event), 1);'],
+  'gone-with-its-host-off-the-screen': [SYSTEMS_TS, 'depth > NEAR_PLANE && comer === 0 &&', 'depth > NEAR_PLANE &&'],
+  'gone-with-its-host-behind': [SYSTEMS_TS, '-Math.max(system.reach, comer) * sunIn(state)', '-system.reach * sunIn(state)'],
+  'gone-at-a-dead-sun': [SYSTEMS_TS, 'how === DWARF ? comersOf(system) : pair;', 'how === DWARF ? null : pair;'],
+  'gone-with-a-lost-sun': [HOOK, 'const alone = galaxy.sb.how[k] === GONE && sun !== null;', 'const alone = false;'],
+  'the-born-one-dimmed': [HOOK, ' || pairPick.c[i] !== one.suns.length - 1) continue;', ') continue;'],
+  'close-side-in-one-step': [LISTS, 's.lit2[n] = litShare(best / most) * shows;', 's.lit2[n] = 0.4;'],
+  'lit-in-the-first-suns-colour': [CLOSE, 'mix(night, mix(tone, two.ink, TWO_TINT), two.lit2)', 'mix(night, tone, two.lit2)'],
+  'side-by-its-first-sun-only': [BODIES, 'const second = twoAt(n, (heat) =>', 'const second = undefined && twoAt(n, (heat) =>'],
+  'clouds-dark-on-its-side': [CLOSE, 'if (two !== undefined && (day === 0 || two.lit2 > two.lit1)) {', 'if (false) {'],
+  'dark-low-down': [GIANTS, 'const other = two !== undefined && ', 'const other = false && '],
   'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
 };
 const plant = process.env.SUNS_PLANT;
@@ -459,6 +482,61 @@ function hold(a, from, out, steps, kept) {
   ok(h.r.off() && nearest > 0.4, `7: a sinking sun taken hold of and let go leaves over the worlds (never within ${nearest.toFixed(2)} of a world's own distance)`);
 }
 
+// ---- 13. old age ----
+{
+  const old = (a, from) => {
+    const r = reader(a.g, a.e);
+    const aged = new Set();
+    r.sky.aged = (k) => aged.has(k);
+    for (let t = from - 5; t < from; t += 0.25) r.at(t);
+    r.sb.how[a.e.system] = P.DWARF;
+    aged.add(a.e.system);
+    return r;
+  };
+  const r = old(PASS, 70);
+  for (let t = 70; t < 100; t += 0.25) r.at(t);
+  const late = reader(PASS.g, PASS.e);
+  late.at(99.75);
+  assert.ok(!r.live.stopped.has(PASS.e.id) && r.kept.kept.length === 0 && json(r.place()) === json(late.place()), '13: its first sun gone out of old age pushes no PASS off: it goes by for the reader who saw that as for one who comes later');
+  const press = (one) => {
+    const see = lookAt(one, LEAVES, LEAVES.w.near * 6);
+    const cell = see(one.place());
+    return L.fatedPress(one.live, one.sky, cell.x, cell.y, one.camera, 320, 180);
+  };
+  const c = old(LEAVES, 300);
+  c.at(300);
+  assert.ok(press(c), '13: a caught sun at an old dead sun can be taken hold of');
+  const blown = reader(LEAVES.g, LEAVES.e);
+  blown.at(299);
+  P.nova(blown.sb, blown.systems[LEAVES.e.system], LEAVES.e.system, 8, 0, RANDOM);
+  blown.at(300);
+  assert.ok(!press(blown), '13: not one at a sun somebody blew up');
+  ok(true, '13: a first sun gone out of old age pushes nothing off, and a caught sun there can still be stopped');
+}
+
+// ---- 14. let go of while time runs back ----
+{
+  const r = reader(PASS.g, PASS.e);
+  for (let t = 101; t > 100; t -= DT) r.at(t, -DT);
+  const cell = lookAt(r, PASS, PASS.w.near * 6)(r.place());
+  assert.ok(L.fatedPress(r.live, r.sky, cell.x, cell.y, r.camera, 320, 180), '14: taken hold of with time running back');
+  let t = 100;
+  r.pointer = { ...cell, down: true };
+  for (let j = 0; j < 40; j += 1) r.at((t -= DT), -DT);
+  r.pointer = { ...cell, down: false };
+  let was = r.place();
+  let [there, jump, far] = [0, 0, 0];
+  for (let j = 0; j < 95 * 60 && !r.off(); j += 1) {
+    r.at((t -= DT), -DT);
+    if (r.off()) break;
+    const now = r.place();
+    jump = Math.max(jump, Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z) / PASS.w.near);
+    [there, was, far] = [there + DT, now, dist(now) / PASS.w.near];
+  }
+  assert.ok(r.live.stopped.has(PASS.e.id) && there > 80 && there < 91 && jump < 0.03 && far > 1.5, `14: let go while time runs back it is there ${there.toFixed(1)} s more (${jump.toFixed(3)} the most in a picture, ${far.toFixed(2)} out at the end)`);
+  ok(r.off(), `14: a PASS let go of while time runs back goes its own way and fades over ${there.toFixed(0)} s: it does not vanish`);
+}
+
 // ---- 8. put back ----
 {
   for (const a of [PASS, LEAVES, STAYS, SINKS, pick('pass', 'leaves', true)]) {
@@ -554,6 +632,7 @@ function hold(a, from, out, steps, kept) {
   }
   r.at(lastOf(LEAVES.w) + 5);
   const [gone] = L.fatedMarks(r.live, r.sky, r.live.s, MIN, true);
+  assert.ok(gone !== undefined, '10: gone, it still has a mark');
   assert.ok(gone.now === undefined && gone.x === s.x && L.wandererAt(r.live, r.sky, LEAVES.e.id) === null, '10: gone, its mark is on its system');
   assert.ok(W.wanderWords(STAYS.w, 60 * 30).endsWith('IT STAYED') && /PASSING NOW · GONE IN 2/.test(W.wanderWords(PASS.w, 70)) && W.wanderWords(PASS.w, -5) === '', '10: a PASS\'s and a stayer\'s words');
   ok(true, `10: "${words}"; its mark is on it, and the flight from the mark keeps it and its first sun in the picture`);
@@ -592,11 +671,11 @@ function hold(a, from, out, steps, kept) {
   const [CYCLE, DOT] = [200, 3];
   const env = { w: 320, h: 180, pointer: null, solids: [], random: RANDOM, ground: 0 };
   const v = K.parseValues(CYCLICAL_DEF, { ...CYCLICAL_DEF.defaults, twinkle: 0, crowd: 0 });
-  const into = (share) => {
+  const into = (share, dot = DOT) => {
     clock = C.CYCLE_EPOCH + (CYCLE + share) * 3_600_000;
     const state = D.omegaEngine.init(env, v);
     D.omegaEngine.step(state, v, env);
-    D.dive(state, DOT, v, env);
+    D.dive(state, dot, v, env);
     for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
     D.omegaEngine.step(state, v, env);
     return state;
@@ -670,7 +749,135 @@ function hold(a, from, out, steps, kept) {
   assert.ok(own !== null && Math.hypot(held.x - own.x, held.y - own.y, held.z - own.z) < 0.5, '11: the flight holds still while the hand moves it');
   stepAt(state, e.minutes * 60 + 200);
   mark = markOf();
-  assert.ok(mark === undefined || (!mark.soon && !mark.who[0].startsWith(GOES.WANDER_KEY)), '11: gone, its mark is a past one');
+  assert.ok(mark !== undefined && !mark.soon && !mark.who[0].startsWith(GOES.WANDER_KEY), '11: gone, its mark is a past one');
+  // ---- 15. drawn wherever it is in view ----
+  {
+    const g = state.galaxy;
+    const one = () => live.wanderers.get(e.id);
+    const V3 = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
+    const sunAt = () => {
+      const p = L.wandererAt(live, H.fatedSky(g), e.id);
+      H.fatedSky(g).frame?.(p, e.system);
+      return p;
+    };
+    const hostAt = () => {
+      const s = g.systems[e.system];
+      const p = { x: s.x + g.sb.off[e.system * 3], y: s.y + g.sb.off[e.system * 3 + 1], z: s.z + g.sb.off[e.system * 3 + 2] };
+      H.fatedSky(g).frame?.(p, e.system);
+      return p;
+    };
+    // Its cell, and how many round it are lit more than with none there, the camera at `from` and looking at `to`.
+    const LI = loadTs(LISTS);
+    const cells = new Uint32Array(320 * 180);
+    // (`to` null: at the second sun where it is drawn from there: how wide a system is drawn goes by how near you are, so it is aimed at again.)
+    const from = (pos, to) => {
+      const c = g.camera;
+      const given = pos;
+      for (let j = 0; j < 12; j += 1) {
+        if (typeof given === 'function') pos = given(sunAt(), hostAt());
+        const at2 = to ?? sunAt();
+        const d = { x: at2.x - pos.x, y: at2.y - pos.y, z: at2.z - pos.z };
+        Object.assign(c, { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y / Math.hypot(d.x, d.y, d.z)) });
+        U.aimCamera(c);
+        D.omegaEngine.render(state, v, cells, palette, env);
+      }
+      const seenOf = (p) => { const o = { sx: 0, sy: 0, depth: 0 }; U.project(c, p.x, p.y, p.z, 320, 180, o); return o; };
+      const [sun, host] = [seenOf(sunAt()), seenOf(hostAt())];
+      let glow = 0;
+      for (let y = Math.floor(sun.sy) - 6; y <= sun.sy + 6; y += 1) for (let x = Math.floor(sun.sx) - 6; x <= sun.sx + 6; x += 1) if (x >= 0 && y >= 0 && x < 320 && y < 180 && light(cells[y * 320 + x]) > 60) glow += 1;
+      let rad = -1;
+      for (let n = 0; n < LI.drawnLast.is; n += 1) if (LI.scratch.kind[n] === 0 && LI.scratch.which[n] === -(e.system * 4 + g.systems[e.system].companions.length)) rad = LI.scratch.rad[n] * LI.scratch.depth[n];
+      return { cell: light(cells[Math.floor(sun.sy) * 320 + Math.floor(sun.sx)]), glow, rad, sun, host };
+    };
+    stepAt(state, 400);
+    const [W0, H0] = [sunAt(), hostAt()];
+    const span = Math.hypot(W0.x - H0.x, W0.y - H0.y, W0.z - H0.z);
+    const back = V3(W0, H0, 1.4);
+    const plain = from(back, null);
+    assert.ok(plain.host.depth > 0 && plain.cell > 300 && plain.glow > 60, `15: seen past its first sun: its cell ${plain.cell}, ${plain.glow} lit round it`);
+    // (Nearer than that the system is drawn at its true width: farther behind you than its own worlds reach.)
+    const reach = g.systems[e.system].reach * loadTs(at('starfieldplus/stretch.ts')).RATIOS.SUN;
+    const behind = from((sun, host) => V3(sun, host, 0.4), null);
+    assert.ok(behind.host.depth < -reach * 1.05, `15: its first sun farther behind than its worlds reach (${behind.host.depth.toFixed(0)}, ${reach.toFixed(0)})`);
+    assert.ok( behind.cell > 300 && behind.glow > 60, `15: its first sun behind you: its cell ${behind.cell}, ${behind.glow} lit round it`);
+    // In front of you still, but off the picture, past where its own worlds reach: from beside the line between them.
+    const beside = from((sun, host) => {
+      const [x, z] = [sun.x - host.x, sun.z - host.z];
+      return { x: host.x + x * 0.15 + z * 0.55, y: host.y - 0.1 * (sun.y - host.y), z: host.z + z * 0.15 - x * 0.55 };
+    }, null);
+    const past = (reach * g.camera.focal) / beside.host.depth;
+    assert.ok(beside.host.depth > 1 && (beside.host.sx < -past || beside.host.sx > 320 + past), `15: its first sun ahead but off the picture, and its worlds with it (${beside.host.sx.toFixed(0)}, ${beside.host.depth.toFixed(0)} ahead, they reach ${past.toFixed(0)})`);
+    assert.ok(beside.cell > 300 && beside.glow > 60, `15: its first sun off the side of the picture: its cell ${beside.cell}, ${beside.glow} lit round it`);
+    // Its first sun burnt out; and taken away.
+    const how = g.sb.how[e.system];
+    g.sb.how[e.system] = P.DWARF;
+    const dead = from(back, null);
+    assert.ok(dead.cell > 300 && dead.glow > 60 && Math.abs(dead.rad - plain.rad) < 1e-3 * plain.rad, `15: at a burnt-out sun: its cell ${dead.cell}, ${dead.glow} lit round it, as big as it is (${dead.rad.toFixed(3)}, ${plain.rad.toFixed(3)})`);
+    g.sb.how[e.system] = P.GONE;
+    const lost = from(back, null);
+    assert.ok(lost.cell > 300 && lost.glow > 60, `15: its first sun gone: its cell ${lost.cell}, ${lost.glow} lit round it`);
+    g.sb.how[e.system] = how;
+    // A system born with two, the second sun brightening off the picture: the born one keeps its light.
+    const born = { role: 'wide', mass: 0.6, radius: 0.6, heat: 0.5, apart: 0, orbit: { ...one().sun.orbit, a: one().w.outer * 1.2, px: -one().sun.orbit.px, py: -one().sun.orbit.py, pz: -one().sun.orbit.pz, m0: 0, n: 0, e: 0 }, planets: [] };
+    const system = g.systems[e.system];
+    const with2 = [born, one().sun];
+    const shown = (l) => {
+      one().suns = system.companions = with2;
+      one().now.light = l;
+      const at2 = { x: H0.x + (H0.x - W0.x) * 0.3, y: H0.y + (H0.y - W0.y) * 0.3, z: H0.z + (H0.z - W0.z) * 0.3 };
+      from(at2, V3(W0, H0, 2));
+      const it = Array.from({ length: LI.pairPick.n }, (_, i) => i).filter((i) => LI.pairPick.k[i] === e.system);
+      return it.map((i) => light(cells[Math.floor(LI.pairPick.sy[i]) * 320 + Math.floor(LI.pairPick.sx[i])]));
+    };
+    const [half, whole] = [shown(0.2), shown(1)];
+    assert.ok(half.length === 1 && whole.length === 1 && half[0] === whole[0] && whole[0] > 100, `15: the sun a system was born with keeps its light while a second one brightens out of sight (${half}, ${whole})`);
+    system.companions = one().made;
+    one().suns = null;
+    stepAt(state, 401);
+    ok(true, `15: drawn wherever it is in view: its first sun behind you (${behind.cell}), off the picture (${beside.cell}), burnt out (${dead.cell}, its own size) or gone (${lost.cell}); a born one is never dimmed for it`);
+  }
+
+  {
+    const [how, sky] = [state.galaxy.sb.how, H.fatedSky(state.galaxy)];
+    const dead = state.galaxy.systems.map((_, k) => k).filter((k) => how[k] === P.DWARF);
+    assert.ok(dead.length > 0 && dead.every((k) => sky.aged?.(k) === true) && state.galaxy.systems.every((_, k) => how[k] !== P.WHOLE || sky.aged?.(k) !== true), `13: in the galaxy itself, every sun gone out of old age is known as one (${dead.length} of them)`);
+  }
+  // A gas giant there, followed, looked at from the second sun's side: that side is lit in the picture itself, and dark with none there.
+  {
+    // (Dot 55 of the same cycle: a caught sun at 0.477 at a system whose first sun still burns, its outermost world a gas giant.)
+    const other = into(0.477, 55);
+    const g = other.galaxy;
+    const its = H.FATED_OF.get(g);
+    const ev = its.events.find((x) => x.kind === 'caught');
+    const system = g.systems[ev.system];
+    const p = system.planets.length - 1;
+    const giant = system.planets[p];
+    assert.ok(g.sb.how[ev.system] === P.WHOLE && giant.radius > 0.36, '16: a burning sun and a gas giant to look at');
+    const stepTo = (sec) => { clock = C.CYCLE_EPOCH + (CYCLE + ev.at + sec / 3600) * 3_600_000; D.omegaEngine.step(other, v, env); };
+    SP.goTo(g, ev.system, v, p);
+    let sec = 285;
+    for (let j = 0; j < 700; j += 1) stepTo((sec += 1 / 60));
+    const facing = () => {
+      const at2 = U.placeOnOrbit(giant, SP.simTime(g), { x: 0, y: 0, z: 0 });
+      const o = its.wanderers.get(ev.id).now;
+      const d = { x: at2.x - o.x, y: at2.y - o.y, z: at2.z - o.z };
+      Object.assign(g.visit, { yaw: Math.atan2(d.x, d.z), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(d.y / Math.hypot(d.x, d.y, d.z)))) });
+    };
+    g.visit.aside = undefined;
+    for (let j = 0; j < 200; j += 1) { facing(); stepTo(sec); }
+    const shot = () => { const px = new Uint32Array(320 * 180); D.omegaEngine.render(other, v, px, palette, env); return px; };
+    const both = shot();
+    const [cx, cy, cr] = [g.pickX[p], g.pickY[p], g.pickR[p]];
+    const list = system.companions;
+    delete system.companions;
+    const one = shot();
+    system.companions = list;
+    let [ball, lit] = [0, 0];
+    for (let i = 0; i < both.length; i += 1) if (Math.hypot((i % 320) + 0.5 - cx, Math.floor(i / 320) + 0.5 - cy) < cr * 0.95) { ball += 1; if (light(both[i]) > 1.25 * light(one[i])) lit += 1; }
+    assert.ok(cr > 20 && ball > 1000 && lit > 0.15 * ball, `16: a gas giant followed is lit by the second sun in OMEGA's own picture (${lit} of ${ball} cells brighter, ${cr.toFixed(0)} cells across its half)`);
+    ok(true, `16: in OMEGA's own picture a gas giant followed, seen from the second sun's side, has ${lit} of ${ball} cells lit by it that are dark with one sun`);
+  }
+
   // Two readers in the whole galaxy: one from the start, one come in later.
   stepAt(state, 400);
   const late = into(e.at + 395 / 3600);
@@ -678,6 +885,65 @@ function hold(a, from, out, steps, kept) {
   assert.equal(json(late.galaxy.systems[e.system].companions), json(state.galaxy.systems[e.system].companions), '11: two readers in the whole galaxy have the same second sun');
   Object.assign(F.BRIEF, shipped);
   ok(true, `11: drawn in OMEGA's own galaxy: its cell goes from ${mean(early).toFixed(0)} to ${mean(full).toFixed(0)} as it brightens; the same for a reader come late; off, none`);
+}
+
+// ---- 16. a gas giant lit by both ----
+{
+  const LI = loadTs(LISTS);
+  const CL = loadTs(CLOSE);
+  const GI = loadTs(GIANTS);
+  const E = loadTs(at('engine.ts'));
+  const [W2, H2, R] = [220, 220, 90];
+  const fr = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  const a = LEAVES;
+  // The world at `where`, its first sun to its left and the second one to its right, `share` of its disc there.
+  const world = { x: 10, y: 0, z: 0 };
+  const INK = E.pixel(255, 60, 40);
+  const lightOf = (share, own = false) => {
+    const sun = W.asCompanion(a.w, { x: 22, y: 0, z: 0, radius: a.w.radius * share, light: 1, rail: 1, doing: 'held' });
+    LI.scratch.two[0] = 0;
+    LI.twoLight(a.system, [sun], world, 0, 0, fr);
+    return own ? LI.twoAt(0) : LI.twoAt(0, () => INK);
+  };
+  const [COLOUR, NIGHT, WHITE] = [E.pixel(150, 150, 150), E.pixel(20, 20, 20), E.pixel(250, 250, 250)];
+  const frame = [1, 0, 0, 0, -1, 0, 0, 0, 1];
+  const disc = (two) => {
+    const px = new Uint32Array(W2 * H2);
+    CL.bandedDisc(px, W2, H2, W2 / 2, H2 / 2, R, -1, 0, 0, COLOUR, NIGHT, 5, 0, 0, 7, WHITE, 0, Math.PI / 2, frame, two);
+    return px;
+  };
+  const right = (px, test) => { let n = 0; for (let y = 0; y < H2; y += 1) for (let x = W2 / 2 + 20; x < W2; x += 1) if (px[y * W2 + x] !== 0 && test(px[y * W2 + x])) n += 1; return n; };
+  const red = (c) => (c & 255) > ((c >>> 8) & 255) + 15;
+  const day = (c) => (c & 255) > 45;
+  const MK = loadTs(at('starfieldplus/draw-marks.ts'));
+  /** The same world farther off, a flat lit disc. */
+  const small = (two) => { const px = new Uint32Array(W2 * H2); MK.litDisc(px, W2, H2, W2 / 2, H2 / 2, R, -1, 0, 0, COLOUR, NIGHT, two); return px; };
+  const all2 = right(disc(undefined), () => true);
+  const sum = (px) => { let n = 0; right(px, (c) => ((n += c & 255), true)); return n; };
+  // Its swelling as it is played, a quarter of a second at a time: the light of that side, close up and farther off.
+  const opens = [disc, small].map((draw) => {
+    const [none, whole] = [sum(draw(undefined)), sum(draw(lightOf(1)))];
+    let [was, step] = [none, 0];
+    for (let t = W.BRIGHTEN_S; t <= W.BRIGHTEN_S + W.SWELL_S; t += 0.25) {
+      const lit = sum(draw(lightOf(W.wanderAt(a.w, t).radius / a.w.radius)));
+      assert.ok(lit >= was - 0.005 * (whole - none), '16: it only opens');
+      [step, was] = [Math.max(step, (lit - was) / (whole - none)), lit];
+    }
+    assert.ok(whole > 1.1 * none && step < 0.08, `16: the second lit side comes with the sun: at most ${(step * 100).toFixed(1)}% of it in a quarter of a second (${none} to ${whole})`);
+    return step;
+  });
+  const both = disc(lightOf(1));
+  assert.ok(right(both, red) > 0.9 * right(both, day) && right(both, day) > 0.8 * all2, `16: its whole side lit, in that sun's own colour (${right(both, red)} of ${right(both, day)} cells)`);
+  // The clouds over it, and low down among them (looked at from over its own dark side).
+  const cloud = new Float32Array(24 * 48).fill(1);
+  const clouds = (two) => { const px = disc(two); CL.cloudDisc(px, W2, H2, W2 / 2, H2 / 2, R, -1, 0, 0, COLOUR, NIGHT, WHITE, 0, Math.PI / 2, cloud, new Float32Array(24 * 48), 24, 48, 0, frame, two); return px; };
+  const pale = (c) => (c & 255) > 105;
+  assert.ok(right(clouds(lightOf(1)), pale) > 0.1 * all2 && right(clouds(undefined), pale) === 0, '16: its clouds are lit on that side too');
+  const low = (two) => { const px = new Uint32Array(W2 * H2); const over = { x: 0, y: 0, z: -1, cut1: 0, cut2: 0, lit1: 1, lit2: two?.lit2 ?? 0, ink: INK }; GI.cloudTops(px, W2, H2, W2 / 2, 700, 640, 1, { colour: COLOUR, night: NIGHT, white: WHITE, which: 7, bands: 5, lx: 0, ly: 0, lz: 1, frame, away: 1.05, focal: 200, air: 0, day: 0, clock: 0, two: two === undefined ? undefined : over }); return px; };
+  const count = (px, test) => px.reduce((n, c) => n + (c !== 0 && test(c) ? 1 : 0), 0);
+  const [dark, lit] = [low(undefined), low(lightOf(1))];
+  assert.ok(count(dark, day) === 0 && count(lit, red) > 0.5 * count(lit, () => true), `16: low over its dark side the second sun lights the clouds, in its colour (${count(lit, red)} of ${count(lit, () => true)}; with one sun ${count(dark, day)})`);
+  ok(true, `16: a gas giant is lit by both: the second side opens over ${W.SWELL_S} s, never more than ${(100 * Math.max(...opens)).toFixed(1)}% of its light in a quarter of a second, in that sun's colour, on its bands, its clouds and low down`);
 }
 
 console.log(`check-omega-second-suns: ok (${claims} held)`);

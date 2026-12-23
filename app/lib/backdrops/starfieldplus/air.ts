@@ -73,7 +73,11 @@ export function airSky(pixels: Uint32Array, w: number, h: number, cx: number, cy
     for (let x = 0; x < w; x += 1) {
       const dx = x + 0.5 - cx;
       const d2 = dx * dx + dy * dy;
-      if (d2 <= r2) continue;
+      if (d2 <= r2) {
+        // (On the ground: so is every cell as near the middle, over to the other side.)
+        if (dx < 0) x = Math.max(x, Math.min(w, Math.floor(cx - dx - 0.5)) - 1);
+        continue;
+      }
       const e = Math.sqrt(d2) - r;
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       if (e < hazeH) {
