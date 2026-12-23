@@ -10,7 +10,7 @@ const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1
 const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1, sunny: 1.17, shady: 0.68, steeper: 6 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 let O = null, V = null, C = null;
-const COUNT = { cut: 0, tiles: 0, asked: 0, hidden: 0, flat: 0, snipped: 0, pieces: 0, baked: 0, bakeMs: 0 };
+const COUNT = { behind: 0, cut: 0, tiles: 0, asked: 0, hidden: 0, flat: 0, snipped: 0, pieces: 0, baked: 0, bakeMs: 0 };
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const BAKED = new WeakMap();
 /** What a tile keeps for the drawing, worked out once (a helper's work). */
@@ -83,7 +83,7 @@ function netOf(t) {
     const e = (j >> 1) * 4 + (i >> 1);
     if (gTop[g] > bTop[e]) bTop[e] = gTop[g];
   }
-  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, lake, broad, sun, tone, bare, bend, key: new Int32Array(n2).fill(-1), off: new Int32Array(n2), len: new Int32Array(n2), pool: null, fill: 0, level: t.level, t, cast: t.cast };
+  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, lake, broad, sun, tone, bare, bend, key: new Int32Array(n2).fill(-1), off: new Int32Array(n2), len: new Int32Array(n2), pool: null, fill: 0, turn: -1, level: t.level, t, cast: t.cast };
   BAKED.set(s, b);
   COUNT.baked += 1;
   COUNT.bakeMs += performance.now() - from;
@@ -136,10 +136,9 @@ const MEMO = new Int32Array(8192), MEMO1 = new Int32Array(8192), MEMO2 = new Int
 // ---- a piece: a convex bit of the land's net, flat, z high. Its corners' places: PT (x y z each), `count` of them.
 const PT = new Float64Array(3 * 16), XY = new Float64Array(2 * 16);
 function piece(PT1, from0, count, z, ink, wall) {
-  const half = ink === wall ? ink : (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000;
   COUNT.pieces += 1;
   const up = 1 + z * lift, M = CAM;
-  let x0 = 1e9, x1 = -1e9;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9;
   for (let n = 0; n < count; n += 1) {
     const x = PT1[from0 + n * 3] * up - M[0], y = PT1[from0 + n * 3 + 1] * up - M[1], zz = PT1[from0 + n * 3 + 2] * up - M[2];
     let f = x * M[9] + y * M[10] + zz * M[11];
@@ -149,11 +148,14 @@ function piece(PT1, from0, count, z, ink, wall) {
     XY[n * 2] = sx; XY[n * 2 + 1] = sy;
     if (sx < x0) x0 = sx;
     if (sx > x1) x1 = sx;
+    if (sy < y0) y0 = sy;
   }
   let from = Math.ceil(x0), to = Math.ceil(x1) - 1;
   if (from < 0) from = 0;
   if (to >= W) to = W - 1;
   if (from > to) return;
+  // (Behind what is drawn already, all of it: only how high the land lies there is noted.)
+  if (!above) { let hid = true; for (let n = from; n <= to; n += 1) if (rowOf[n] >= y0) { hid = false; break; } if (hid) { COUNT.behind += 1; for (let n = from; n <= to; n += 1) foot[n] = z; return; } }
   for (let n = from; n <= to; n += 1) { TOP[n] = 1e9; LOW[n] = -1e9; }
   let ax = XY[count * 2 - 2], ay = XY[count * 2 - 1];
   for (let n = 0; n < count; n += 1) {
@@ -183,7 +185,7 @@ function piece(PT1, from0, count, z, ink, wall) {
       let e = Math.ceil(LOW[x]);
       if (e < 0) e = 0;
       // (A rise of under a row and a half is no wall to see: its sheet's own ink.)
-      const rows = (z - foot[x]) * ST.tall, c = rows > 2 ? wall : rows > 1.1 ? half : ink;
+      const rows = (z - foot[x]) * ST.tall, c = rows > 2 || ink === wall ? wall : rows > 1.1 ? (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000 : ink;
       for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = z; }
     }
     foot[x] = z;
@@ -331,6 +333,8 @@ function tile(b) {
   const M = CAM, A = b.at, { t, level } = b, r = t.side / S * 0.75;
   const cu = ((STAND[t.face * 2] - t.a0) / t.side) * S, cv = ((STAND[t.face * 2 + 1] - t.b0) / t.side) * S;
   const kx = W / 2 / M[12] + 0.01;
+  // (Far from where the columns run from, all of a tile is looked at from one side.)
+  b.turn = Math.abs(cu - 8) + Math.abs(cv - 8) > 120 ? ((Math.atan2(cv - 8, cu - 8) + 3.2) * 10.18) | 0 : -1;
   /** Whether a square of it (its middle place, half as wide as rr, its highest) can't be seen: aside, under the foot, or behind what is drawn. */
   const gone = (mid, rr, high) => {
     const X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2], fw = x * M[9] + y * M[10] + z * M[11];
@@ -390,7 +394,7 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
       if (wide === 8) return false;
       COUNT.snipped += 1;
       // CUT, unless it is kept as it is wanted: by the map, the step, and from which side we look (its order).
-      const turn = Math.abs(cu) < 6 && Math.abs(cv) < 6 ? (cu | 0) * 13 + (cv | 0) + 200 : ((Math.atan2(cv, cu) + 3.2) * 10.18) | 0, key = mq | (whole + 20) << 5 | turn << 10;
+      const turn = Math.abs(cu) < 6 && Math.abs(cv) < 6 ? (cu | 0) * 13 + (cv | 0) + 200 : (b.turn >= 0 ? b.turn : ((Math.atan2(cv, cu) + 3.2) * 10.18) | 0), key = mq | (whole + 20) << 5 | turn << 10;
       if (b.pool === null) b.pool = new Float32Array(26000);
       if (b.key[p] !== key) {
         COUNT.cut += 1;
@@ -492,7 +496,7 @@ if (require.main === module) {
     if (process.argv[4]) { require('node:fs').mkdirSync(process.argv[4], { recursive: true }); require('node:fs').appendFileSync(process.argv[4] + '/net2.rgba', Buffer.from(lastPx.buffer.slice(0))); }
     const whole = (l) => { const T0 = l.T.terrainDraw, tt = []; l.T = { ...l.T, terrainDraw: (...a) => { const t = performance.now(); const o = T0(...a); tt.push(performance.now() - t); return o; } }; fly(l, conf, () => {}); l.T = { ...l.T, terrainDraw: T0 }; return tt.slice(down ? 20 : -60); };
     const mine = times.slice(down ? 20 : -60), a = whole(old), b = whole(read), per = (k) => Math.round(COUNT[k] / times.length);
-    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), 'cut anew': per('cut'), pieces: per('pieces'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
+    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), 'cut anew': per('cut'), pieces: per('pieces'), behind: per('behind'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
   }
   console.table(rows);
 }
