@@ -192,8 +192,13 @@ function check() {
     for (const [word, make] of steps) {
       setClock(state, make());
       frames(state, 20);
-      // (Each clock here begins at the shared moment again, and the worlds go there with it: their climate caught up first.)
+      // (Each clock here begins at the shared moment again, and the worlds go there with it: their climate caught up first, and with the clock paused:
+      // running, at LIVE x1K, that wait is half an hour, and you are put out of a galaxy its hole has taken meanwhile.)
+      pause(state);
       for (let n = 0; n < 100 && !clear(); n += 1) frames(state, 20);
+      ok(clear() && state.galaxy === galaxy, `${word}: its climate up to the clock, and still in its galaxy`);
+      pause(state);
+      frames(state, 1);
       const a = look();
       frames(state, 1);
       const b = look();
