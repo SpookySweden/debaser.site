@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const CLIPS = {
   green: { kind: 'temperate', nth: 0, seconds: 10, sun: 0.62, at: 0 },
-  sand: { kind: 'desert', nth: 4, seconds: 8, sun: 0.62, at: 10 },
-  evening: { kind: 'temperate', nth: 0, seconds: 7, sun: 0.2, at: 18 },
+  sand: { kind: 'desert', nth: 4, seconds: 7, sun: 0.62, at: 10 },
+  evening: { kind: 'temperate', nth: 0, seconds: 8, sun: 0.2, at: 17 },
 };
 if (isMainThread) {
   const args = process.argv.slice(2);
@@ -23,7 +23,10 @@ if (isMainThread) {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const { keep, compare } = require('./meter.cjs');
   const { clip, plant, out, dump, rev } = workerData;
-  const L = load({ plants: require('./plants.cjs')[plant], ...(rev ? { rev } : {}) });
+  const cured = plant === 'cured' ? require(process.env.CURED ?? './cured.cjs') : null;
+  const L = load({ plants: cured ? cured.plants : require('./plants.cjs')[plant], ...(rev ? { rev } : {}) });
+  if (cured) { cured.draw.PAPERS = L.PAPERS; globalThis.STEADY = cured.draw; }
+  let ms = 0;
   L.FIN.READ.on = true;
   L.PAPER.on = true;
   const c = CLIPS[clip];
@@ -31,7 +34,7 @@ if (isMainThread) {
   const all = [];
   const last = []; // (The last sixteen pictures.)
   let fd = null, md = null;
-  if (dump) { fd = fs.openSync(path.join(out, `${clip}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}.mask`), 'w'); }
+  if (dump) { fd = fs.openSync(path.join(out, `${clip}${plant === 'today' ? '' : '-' + plant}.rgba`), 'w'); md = fs.openSync(path.join(out, `${clip}${plant === 'today' ? '' : '-' + plant}.mask`), 'w'); }
   const judge = (next) => {
     const now = last[last.length - 1];
     const was = last[last.length - 2];
@@ -42,7 +45,8 @@ if (isMainThread) {
     if (md !== null) fs.writeSync(md, mask);
   };
   fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {
-    const k = keep(f);
+    const k = cured ? { n: f.n, px: f.px.slice(), P: cured.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H } : keep(f);
+    if (cured) ms += cured.FRAME.ms;
     if (last.length > 0) judge(k);
     last.push(k);
     if (last.length > 16) last.shift();
@@ -51,5 +55,5 @@ if (isMainThread) {
   judge(null);
   const part = (test) => { const r = all.filter((x) => test(x) && x.ground > 0); const s = (k) => r.reduce((a, x) => a + x[k], 0); const g = Math.max(1, s('ground')); return `${(100 * s('pop') / g).toFixed(2)} / ${(100 * s('blink') / g).toFixed(2)} / ${(100 * s('drift') / Math.max(1, s('driftOf'))).toFixed(1)}`; };
   const slide = (x) => x.n > c.seconds * 30 * 0.44 && x.n < c.seconds * 30 * 0.6;
-  parentPort.postMessage({ clip, plant, all, row: { clip, plant, 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide) } });
+  parentPort.postMessage({ clip, plant, all, row: { clip, plant: plant + (cured ? ` (${(ms / all.length).toFixed(0)} ms)` : ''), 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide) } });
 }
