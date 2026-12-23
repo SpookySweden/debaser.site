@@ -18,8 +18,6 @@ export type Sheet = {
   kind: Uint8Array;
   /** The one kind it is all over, or -1. */
   single: number;
-  /** The parent's surface at the same places (null: none, or not asked for yet). */
-  over: Float32Array | null;
   /** Some of the ground past its edges was not there in full: to be laid again, this many times so far, last at this clock. */
   rough: boolean;
   tries: number;
@@ -123,34 +121,10 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   }
   let single = kind[0];
   for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
-  const out: Sheet = { height, kind, single, over: null, rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  const out: Sheet = { height, kind, single, rough, tries: (was?.tries ?? 0) + 1, at: clock };
   t.sheet = out;
-  // (What was read off this one is read again.)
-  for (const c of t.children) if (c !== null && c.sheet !== null) c.sheet.over = null;
   return out;
 }
 
-/** The parent's surface at a tile's places: its own comes in from it. */
-export function sheetOver(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Float32Array {
-  const own = t.sheet as Sheet;
-  if (own.over !== null) return own.over;
-  const H = sheetOf(wt, t.parent as Tile, family, frame, clock).height;
-  const out = new Float32Array(PLACES * PLACES);
-  const half = (PLACES - 1) / 2;
-  const x0 = (t.i & 1) * half;
-  const y0 = (t.j & 1) * half;
-  for (let y = 0; y < PLACES; y += 1) {
-    const j = Math.min(PLACES - 2, y0 + (y >> 1));
-    const v = y0 + y / 2 - j;
-    for (let x = 0; x < PLACES; x += 1) {
-      const i = Math.min(PLACES - 2, x0 + (x >> 1));
-      const u = x0 + x / 2 - i;
-      const k = j * PLACES + i;
-      out[y * PLACES + x] = (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + PLACES] * (1 - u) + H[k + PLACES + 1] * u) * v;
-    }
-  }
-  own.over = out;
-  return out;
-}
-
+/** Kinds that are water. */
 export const WATER = Uint8Array.from({ length: 256 }, (_, b) => (b < BIOMES * 2 && isSea(b % BIOMES) ? 1 : 0));
