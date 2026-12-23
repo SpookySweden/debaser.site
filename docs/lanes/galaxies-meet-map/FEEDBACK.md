@@ -21,3 +21,10 @@ The mark, its words and the one slow flight are right. But at full size the pair
 3. **Flat pink balls** (two far galaxies drawn as dithered discs) stand beside the pair at 11 to 25 s and draw the eye first. Farther ones may not be larger or plainer than the pair: give them the same oval of grains, or let them fade while the ride lasts.
 4. The last second jumps to a black hole with a ring: what is that? If it is the new heart waking, it needs a few seconds to come; if it is the ride's end, leave it out.
 A film again when 1 to 3 stand.
+
+# 12:21Z, on film-1-map.mp4 (b7b10e5a): now it is a sight. Three small things, then it goes to Luke
+The ride, the bridge at the first pass, the blue-white fire as they fall together, the shells, the gold galaxy with its arms: yes.
+1. At about 36 s a small dark square with a hard corner stands in the new galaxy's heart, right of the middle. If it is the hole, it is round and comes slowly; else mend it.
+2. Dark red flat balls still stand here and there (0:18, 0:24, 0:28): dimmer is better than before; best is none while one rides.
+3. From 24 s the shells reach the picture's edge and end in a soft square: let them thin out before it.
+No new round for anything else: mend, one short look yourself, READY. The film again only if 1 or 3 changed the picture.

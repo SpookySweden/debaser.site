@@ -28,11 +28,13 @@ import { isSongLink, trackForSong } from '../lib/watch/songs';
 import type { WatchLink, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { openWatch } from '../lib/watch/watch-window';
 import { webTrackNow } from '../lib/web/web-track-lookup';
+import { youtubeOf } from '../lib/watch-later/later';
 import { useAuth } from './AuthProvider';
 import { ArrangeShow, BringIn, SiteKeys } from './HistoryBrought';
 import DockWindow from './DockWindow';
 import MediaThumb from './media-card/MediaThumb';
 import { useMusicPlayer, type MusicPlayerValue } from './MusicPlayerProvider';
+import WatchLaterKey from './WatchLaterKey';
 import { NOTE, explain } from '../lib/ui/explain';
 
 /**
@@ -433,6 +435,7 @@ function PlayLine({ play, me, open, onToggle }: { play: Play; me: string | null;
             [ ▶ ]
           </button>
         ) : null}
+        {play.kind === 'video' && liveChannel(play) === null ? <HistoryLaterKey address={play.ref} title={play.title} maker={play.maker} seconds={play.lengthSeconds} picture={play.picture} /> : null}
         <button type="button" onClick={() => void take()} className={PLATE} aria-label={`Take ${play.title || 'this line'} out of your history`} data-history-remove {...explain('Takes this one line out of your log.', 'The rest of your log stays as it is.', NOTE.undo)}>
           [ X ]
         </button>
@@ -491,6 +494,20 @@ function visitPasses(visit: Visit, filter: LogFilter): boolean {
   if (filter === 'music') return visit.source === 'youtube-music';
   if (filter === 'video') return visit.source === 'youtube';
   return false;
+}
+
+/**
+ * WATCH LATER on a line of HISTORY (SPEC-bring-your-history.md, step 2: "a key on every media card, row and bar"): the same key a MEDIA
+ * card has, never a second one. Only a line that can be watched: a YouTube or Vimeo video (a song, a live, a page or one of the site's own
+ * files has nothing to come back to). It reads IN WATCH LATER while the video is on the list, and the same press takes it off.
+ */
+function HistoryLaterKey({ address, title, maker, seconds, picture }: { address: string; title: string; maker: string; seconds: number | null; picture: string | null }) {
+  const video = youtubeOf(address);
+  const platform = video !== null ? 'youtube' : /^https:\/\/(www\.)?vimeo\.com\/[1-9]/.test(address) ? 'vimeo' : null;
+  if (platform === null) return null;
+  const subject = { kind: 'video' as const, platform, title: title === '' ? 'UNTITLED' : title, ...(maker.trim() === '' ? {} : { creator: maker.trim() }), ...(seconds === null || seconds <= 0 ? {} : { durationSeconds: seconds }) };
+  const shown = picture !== null && picture.startsWith('https://') ? picture : video === null || !/^[A-Za-z0-9_-]{11}$/.test(video) ? null : `https://i.ytimg.com/vi/${video}/hqdefault.jpg`;
+  return <WatchLaterKey item={subject} link={address} picture={shown} />;
 }
 
 /** The thing to play for a YouTube line: its link, or null for a page. */
@@ -563,6 +580,7 @@ function VisitRow({ visit, open, onToggle, onSaid }: { visit: Visit; open: boole
             <button type="button" onClick={(event) => toBar(event.currentTarget)} className={PLATE} data-history-visit-bar data-bar-send {...explain('Opens the choice to put this on the player bar.', 'The same key a MEDIA card has.')}>
               [ TO BAR ]
             </button>
+            {music ? null : <HistoryLaterKey address={visit.address} title={visit.title} maker={visit.maker} seconds={null} picture={null} />}
           </>
         ) : (
           <a href={browserHref(visit.address)} className={PLATE} data-history-visit-open {...explain('Opens this page in BROWSER, inside the site.', 'Nothing is fetched until you press GO there.')}>

@@ -46,7 +46,7 @@ export function quietLook(seed: number, weight: number): QuietLook {
 }
 
 /* ------------------------------------------------------------------ its skin */
-type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; row: number };
+type Skin = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; row: number; beat: number; made: number };
 const skins = new Map<number, Skin>();
 const way = new Float32Array(3);
 const stir = (a: number, b: number, c: number, d: number): number => {
@@ -131,7 +131,7 @@ function skinOf(look: QuietLook, clock: number, still: boolean): Skin {
   if (skin === undefined) {
     if (skins.size > 5) skins.delete(skins.keys().next().value as number);
     const made = (): Float32Array => new Float32Array(side * side).fill(0.5);
-    skin = { was: made(), is: made(), next: made(), now: made(), row: 0 };
+    skin = { was: made(), is: made(), next: made(), now: made(), row: 0, beat: clock, made: 0 };
     skins.set(look.seed, skin);
     // (Held still, it is made whole at once; else its grain comes up in half a second, and no picture waits for it.)
     if (still) {
@@ -140,11 +140,14 @@ function skinOf(look: QuietLook, clock: number, still: boolean): Skin {
       skin.was.set(skin.is);
     }
   }
-  if (still) return skin;
+  // (Paused is paused: its clock stands, and so does a grain that has come in.)
+  if (still || (skin.made > 1 && skin.beat === clock)) return skin;
+  skin.beat = clock;
   const spots = spotsOf(look, clock);
   for (let k = 0; k < rows && skin.row < side; k += 1, skin.row += 1) rowOf(look, clock, spots, skin.row, skin.next);
   if (skin.row >= side) {
     [skin.was, skin.is, skin.next] = [skin.is, skin.next, skin.was];
+    skin.made += 1;
     skin.row = 0;
   }
   return skin;
