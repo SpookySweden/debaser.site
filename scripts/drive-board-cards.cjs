@@ -175,7 +175,7 @@ async function pressed(page, id, wants) {
 }
 
 /** A public recommendation, sent the way a person sends one, so its thread is the site's own. Back on the board in the same page load. */
-async function recommend(page) {
+async function recommend(page, only = null) {
   await page.goto(`${BASE}/recommendations`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.getByRole('button', { name: 'MAKE A RECOMMENDATION' }).click();
   await page.getByRole('button', { name: '[ SEARCH ]' }).last().click();
@@ -185,10 +185,11 @@ async function recommend(page) {
   await page.getByRole('button', { name: /BACK TO THE PRE-LIST/ }).click();
   for (const item of FOUND) await page.getByRole('button', { name: `Put "${item.title}" at the end of your queue` }).click();
   await page.getByLabel(/^MESSAGE/).fill('Seven things about concrete');
-  await page.getByLabel(/^PUBLIC/).check();
+  await (only === null ? page.getByLabel(/^PUBLIC/) : page.getByLabel(only)).check();
   await page.getByRole('button', { name: 'SEND', exact: true }).click();
   await page.getByText('SENT.').waitFor();
   await page.keyboard.press('Escape');
+  if (only !== null) return null;
   await page.getByRole('link', { name: 'THREAD' }).first().click();
   await page.waitForURL(/\/forum/, { timeout: 45000, waitUntil: 'commit' });
   await page.locator('#forum-thread-list article').first().waitFor({ timeout: 30000 });
@@ -336,6 +337,54 @@ async function signout(browser) {
   return seen.live;
 }
 
+/** Taken back while the page is open: what could be read a moment ago is not said again when the post is opened again. */
+async function takenBack(browser) {
+  console.log('8b. A document taken back');
+  const { context, page, seen } = await open(browser);
+  await board(page);
+  await toggle(page, 'doc');
+  check(/Nine blocks/.test(await settled(page, 'doc')), 'read while it is public');
+  await toggle(page, 'doc');
+  await card(page, 'doc').waitFor({ state: 'detached' });
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('debaser.docs.mock.v1'));
+    store.docs.find((doc) => doc.id === 'doc-open').access = 'private';
+    localStorage.setItem('debaser.docs.mock.v1', JSON.stringify(store));
+  });
+  await toggle(page, 'doc');
+  const words = await settled(page, 'doc', 'gone');
+  check(words === 'DOC GONE, OR NOT OPEN TO YOU.', 'made private by its owner: opened again, nothing of it', words);
+  await context.close();
+  return seen.live;
+}
+
+/** A recommendation sent to one person, on a thread made by hand: its sender may read it, and nobody once signed out. */
+async function privateRecommendation(browser) {
+  console.log("8c. A recommendation for one person");
+  const { context, page, seen } = await open(browser);
+  // Somebody to send it to, and the thread the site itself never makes for a private one.
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.evaluate((other) => {
+    const change = (key, how) => { const store = JSON.parse(localStorage.getItem(key)); how(store); localStorage.setItem(key, JSON.stringify(store)); };
+    change('debaser.auth.mock.v1', (store) => store.users.push({ ...store.users[0], id: other, email: 'drive-other@debaser.site', displayName: 'MARMALADE', hidden: false }));
+    change('debaser.forum.ugc.v2', (store) => store.threads.unshift({ ...store.threads.find((thread) => thread.id === 'rec-none'), id: 'rec-sent', createdAt: new Date().toISOString(), comments: [], anchor: { kind: 'board', id: 'recommendation:mock-rec-1', label: 'RECOMMENDATION' } }));
+  }, OTHER);
+  await recommend(page, 'MARMALADE');
+  // In the same page load: the mock keeps what was sent only that long.
+  await page.evaluate(() => window.next.router.push('/forum?view=activity'));
+  await page.locator('#thread-rec-sent').waitFor({ timeout: 45000 });
+  await sleep(1000);
+  await toggle(page, 'rec-sent');
+  check(/A night train film/.test(await settled(page, 'rec-sent')), 'its sender sees what is in it', await said(page, 'rec-sent'));
+  await page.locator('[data-dock-key="account"]').click();
+  await page.locator('[data-account-window-sign-out]').click();
+  await page.locator('[data-account-window-who="guest"]').waitFor();
+  const words = await settled(page, 'rec-sent', 'gone');
+  check(words === 'RECOMMENDED GONE, OR NOT OPEN TO YOU.', 'signed out: nothing of it', words);
+  await context.close();
+  return seen.live;
+}
+
 async function slow(browser) {
   console.log('9. A slow answer, and a failed one, move nothing');
   let live = 0;
@@ -401,7 +450,7 @@ async function narrow(browser) {
   try {
     if (SHOTS !== null) return await shots(browser);
     let live = 0;
-    const parts = [closedBoard, kinds, visitor, signout, slow, narrow].filter((part) => opt('--only', null) === null || opt('--only').split(',').includes(part.name));
+    const parts = [closedBoard, kinds, visitor, signout, takenBack, privateRecommendation, slow, narrow].filter((part) => opt('--only', null) === null || opt('--only').split(',').includes(part.name));
     for (const part of parts) {
       live += await part(browser).catch((error) => (check(false, `${part.name} ran to its end`, error.message.split('\n')[0]), 0));
     }

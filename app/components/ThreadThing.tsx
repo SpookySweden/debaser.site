@@ -7,7 +7,7 @@ import { docPath, snippetOf } from '../lib/docs/rules';
 import { THING_WORDS, bookIsListed, threadThing, type HighlightReply, type ThreadThing as Thing } from '../lib/forum/thread-thing';
 import type { ForumThread } from '../lib/forum/types';
 import { KIND_LABELS, cardPicture } from '../lib/letters/things';
-import { getRecommendationsRepository } from '../lib/recommendations/repository';
+import { getRecommendationsRepository, setRecommendationsViewer } from '../lib/recommendations/repository';
 import type { RecommendationItem } from '../lib/recommendations/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
@@ -30,9 +30,10 @@ const kept = new Map<string, Read<unknown>>();
 const asking = new Map<string, Promise<Read<unknown>>>();
 
 /**
- * One thing's answer, asked when its card is first drawn (so never for a closed row) and kept for the visit. Kept under
- * who is reading as well as which thing: somebody who signs out is never shown what the account before them could see. A
- * failed ask is not kept, so opening the post again asks again. `ask` is one of the functions below, never made in a render.
+ * One thing's answer, asked when its card is first drawn (so never for a closed row). Held under who is reading as well as
+ * which thing: somebody who signs out is never shown what the account before them could see. Only a book's answer, the same
+ * for everybody, is kept for the visit: a document or a recommendation can be taken back, so each opening of the post asks
+ * again, as a failed ask does. `ask` is one of the functions below, never made in a render.
  */
 function useKept<T>(name: string, id: string, ask: (id: string, viewer: string | null) => Promise<T | null>): Read<T> {
   const { user, status } = useAuth();
@@ -54,13 +55,13 @@ function useKept<T>(name: string, id: string, ask: (id: string, viewer: string |
     }
     void asked.then((read) => {
       asking.delete(key);
-      if (read.state !== 'failed') kept.set(key, read);
+      if (name === 'book' && read.state !== 'failed') kept.set(key, read);
       if (current) setAnswer({ key, read });
     });
     return () => {
       current = false;
     };
-  }, [ask, id, key, settled, viewer]);
+  }, [ask, id, key, name, settled, viewer]);
 
   if (!settled) return { state: 'reading' };
   return ((kept.get(key) ?? (answer?.key === key ? answer.read : undefined)) as Read<T> | undefined) ?? { state: 'reading' };
@@ -184,6 +185,11 @@ async function askRecommendation(id: string): Promise<RecommendationItem[] | nul
 }
 
 function RecommendationThing({ thing }: { thing: Extract<Thing, { kind: 'recommendation' }> }) {
+  const { user, status } = useAuth();
+  // Before the ask below: the mock store answers whoever it was last told of (the Supabase one asks the session itself).
+  useEffect(() => {
+    if (status !== 'loading') setRecommendationsViewer(user === null ? null : { id: user.id, name: user.displayName });
+  }, [status, user]);
   const read = useKept('recommendation', thing.id, askRecommendation);
   const items = read.state === 'here' ? read.value : [];
   const more = items.length - THINGS_NAMED;
