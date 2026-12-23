@@ -1,6 +1,8 @@
-import { dye, mix, pixel, type Palette } from '../engine';
+import { dye, mix, type Palette } from '../engine';
 import { ease } from './cycle';
+import { drawClearing, makeClearing, type Clearing } from './clearing';
 import { fft2 } from './fft';
+import { along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, patches, quarter, quarterK2, SH, SIZE, SW, TAU, through, wrap } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light
@@ -33,7 +35,9 @@ export const SOUP = {
   bubbles: [0.0562, 0.064] as const,
   elements: [0.0633, 0.0695] as const,
   sound: [0.0677, 0.0787] as const,
-  clear: [0.0785, 0.0827] as const,
+  /** The fog's ridges become the web's own threads. */
+  threads: [0.0755, 0.0785] as const,
+  clear: [0.0775, 0.0827] as const,
   to: 0.0827,
   /** How far sound has come when it stops, in widths of the universe (the real one is about a two-hundredth of it: drawn large, to be seen). */
   reach: 0.085,
@@ -43,25 +47,8 @@ export const SOUP = {
   knots: 30,
 };
 
-const SW = 256;
-const SH = 128;
-const SIZE = SW * SH;
-const TAU = Math.PI * 2;
-const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-/** How far through a stretch, eased. */
-const through = (f: number, [a, b]: readonly [number, number]): number => ease(clamp01((f - a) / (b - a)));
-/** The same, even. */
-const along = (f: number, [a, b]: readonly [number, number]): number => clamp01((f - a) / (b - a));
-const wrap = (v: number, span: number): number => v - span * Math.round(v / span);
-function dealt(a: number, b: number, c: number): number {
-  let v = Math.imul(a ^ 0x51ed270b, 0x9e3779b1) ^ Math.imul(b + 0x2545f491, 0x85ebca6b) ^ Math.imul(c + 0x3ad8025f, 0xc2b2ae35);
-  v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d);
-  v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
-  return ((v ^ (v >>> 15)) >>> 0) / 4294967296;
-}
-
 /** What it reads of the opening: whose colour each square has, how thick the web is there (`w` by `h` squares over the universe). */
-export type SoupFrom = { w: number; h: number; owner: Uint8Array; level: Float32Array; /** Each place's colour, as a turn of the spectrum. */ hue: readonly number[] };
+export type SoupFrom = { w: number; h: number; owner: Uint8Array; level: Float32Array; /** Each place's colour, as a turn of the spectrum. */ hue: readonly number[]; /** The web's threads as they are once the soup is over, on the soup's own grid (`soup-grid.ts`). */ thread: () => Generator<void, Float32Array> };
 
 type Site = { x: number; y: number; born: number; /** Its three others and where the four meet, if it is one of a four. */ four: { x: number; y: number } | null; first: boolean; size: number };
 type Soup = {
@@ -80,6 +67,9 @@ type Soup = {
   turn: Float32Array;
   comes: Float32Array;
   sites: Site[];
+  /** The web's threads at the end of it, about -1 to 1; and how it clears. */
+  thread: Float32Array;
+  clearing: Clearing;
   /** Worked out for the moment. */
   at: number;
   loose: number;
@@ -94,20 +84,6 @@ type Soup = {
 const SOUPS = new WeakMap<object, { made: Soup | null; making: Generator<void, Soup> }>();
 const workRe = new Float64Array(SIZE);
 const workIm = new Float64Array(SIZE);
-
-/** Smooth noise that goes round, `cols` by `rows` patches over the universe, 0 to 1. */
-function patches(cols: number, rows: number, seed: number): (x: number, y: number) => number {
-  const at = Float32Array.from({ length: cols * rows }, (_, i) => dealt(i % cols, Math.floor(i / cols), seed));
-  return (x, y) => {
-    const [gx, gy] = [(x / SW) * cols, (y / SH) * rows];
-    const [ix, iy] = [Math.floor(gx), Math.floor(gy)];
-    const [tx, ty] = [ease(gx - ix), ease(gy - iy)];
-    const get = (a: number, b: number): number => at[((((iy + b) % rows) + rows) % rows) * cols + ((((ix + a) % cols) + cols) % cols)];
-    const a = get(0, 0) + (get(1, 0) - get(0, 0)) * tx;
-    const b = get(0, 1) + (get(1, 1) - get(0, 1)) * tx;
-    return a + (b - a) * ty;
-  };
-}
 
 /** Made once a cycle, a part at a time. */
 function* making(n: number, from: SoupFrom): Generator<void, Soup> {
@@ -239,7 +215,17 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   const [big, mid] = [patches(6, 3, n * 7 + 1), patches(14, 7, n * 7 + 2)];
   const turn = new Float32Array(SIZE);
   for (let y = 0; y < SH; y += 1) for (let x = 0; x < SW; x += 1) turn[y * SW + x] = 1.1 * (big(x, y) - 0.5) + 0.4 * (mid(x, y) - 0.5);
-  return { n, re: longOf(re), im: longOf(im), hueRe: longOf(hueRe), hueIm: longOf(hueIm), knotRe: longOf(knotRe), knotIm: longOf(knotIm), mean, turn, comes, sites, at: NaN, loose: NaN, field: new Float32Array(SIZE), web: new Float32Array(SIZE), gold: new Float32Array(SIZE), beads: new Float32Array(SIZE), arrowX: new Float32Array(SIZE), arrowY: new Float32Array(SIZE), spread: new Float32Array(SIZE) };
+  const waves = { re: longOf(re), im: longOf(im), knotRe: longOf(knotRe), knotIm: longOf(knotIm), mean };
+  const ridge = yield* from.thread();
+  yield;
+  // What sound leaves where it stops: its circles.
+  const [rings, spare] = [new Float32Array(SIZE), new Float32Array(SIZE)];
+  sounded(1);
+  twoFields(waves, waves.knotRe, waves.knotIm, rings, spare);
+  yield;
+  const clearing = yield* makeClearing(n, ridge, rings);
+  const make = (): Float32Array => new Float32Array(SIZE);
+  return { ...waves, n, hueRe: longOf(hueRe), hueIm: longOf(hueIm), turn, comes, sites, thread: ridge.map((v) => held(v * 1.6)), clearing, at: NaN, loose: NaN, field: make(), web: make(), gold: make(), beads: make(), arrowX: make(), arrowY: make(), spread: make() };
 }
 
 /** A cycle's soup, its making moved on by one part (`all`: made now). */
@@ -254,51 +240,8 @@ export function soupOf(cycle: { n: number }, from: SoupFrom, all: boolean): Soup
   return kept.made;
 }
 
-/**
- * The waves are put back together on a grid of half the squares each way (nothing it carries is smaller than two of them, and it is a
- * fifth of the work), then doubled. Two laws by a wave's size, worked out for a quarter of the waves: the rest mirror them.
- */
-const HW = SW / 2;
-const HH = SH / 2;
-const HALF = HW * HH;
-const QW = HW / 2 + 1;
-const QH = HH / 2 + 1;
-const lawA = new Float64Array(QW * QH);
-const lawB = new Float64Array(QW * QH);
-const quarter = Uint16Array.from({ length: HALF }, (_, i) => Math.min(Math.floor(i / HW), HH - Math.floor(i / HW)) * QW + Math.min(i % HW, HW - (i % HW)));
-const quarterK2 = Float64Array.from({ length: QW * QH }, (_, q) => ((TAU * (q % QW)) / SW) ** 2 + ((TAU * Math.floor(q / QW)) / SH) ** 2);
-const halfRe = new Float64Array(HALF);
-const halfIm = new Float64Array(HALF);
-/** The long waves alone of a whole grid's (its values come out as the whole grid's own). */
-function longOf(all: Float64Array): Float64Array {
-  return Float64Array.from({ length: HALF }, (_, i) => {
-    const [x, y] = [i % HW, Math.floor(i / HW)];
-    if (x === HW / 2 || y === HH / 2) return 0;
-    return all[(y < HH / 2 ? y : y + HH) * SW + (x < HW / 2 ? x : x + HW)] / 4;
-  });
-}
-/** A half grid doubled, each square between by the four about it, first along and then down. */
-function doubled(from: Float64Array, by: number, to: Float32Array): void {
-  for (let y = 0; y < HH; y += 1) {
-    const r = y * HW;
-    const out = y * 2 * SW;
-    for (let x = 0; x < HW; x += 1) {
-      const here = from[r + x];
-      to[out + x * 2] = here * by;
-      to[out + x * 2 + 1] = ((here + from[r + ((x + 1) & (HW - 1))]) * 0.5625 - (from[r + ((x - 1) & (HW - 1))] + from[r + ((x + 2) & (HW - 1))]) * 0.0625) * by;
-    }
-  }
-  for (let y = 0; y < HH; y += 1) {
-    const b = y * 2 * SW;
-    const a = ((y * 2 - 2) & (SH - 1)) * SW;
-    const c = ((y * 2 + 2) & (SH - 1)) * SW;
-    const d = ((y * 2 + 4) & (SH - 1)) * SW;
-    const out = b + SW;
-    for (let x = 0; x < SW; x += 1) to[out + x] = (to[b + x] + to[c + x]) * 0.5625 - (to[a + x] + to[d + x]) * 0.0625;
-  }
-}
 /** The waves given times `lawA`, and the web's own times `lawB` beside them (two real fields of the one transform), each against the web's mean, its even part left out. */
-function twoFields(soup: Soup, fromRe: Float64Array, fromIm: Float64Array, one: Float32Array, two: Float32Array): void {
+function twoFields(soup: Pick<Soup, 're' | 'im' | 'mean'>, fromRe: Float64Array, fromIm: Float64Array, one: Float32Array, two: Float32Array): void {
   const { re, im } = soup;
   lawA[0] = lawB[0] = 0;
   for (let i = 0; i < HALF; i += 1) {
@@ -310,6 +253,17 @@ function twoFields(soup: Soup, fromRe: Float64Array, fromIm: Float64Array, one: 
   fft2(halfRe, halfIm, HW, HH, true);
   doubled(halfRe, 1 / soup.mean, one);
   doubled(halfIm, 1 / soup.mean, two);
+}
+/** The laws of sound once it has gone `went` (0 to 1) of its way: one speed; what is smaller than the light has leaked is gone. */
+function sounded(went: number): void {
+  const r = SOUP.reach * SW * went;
+  const leak = 1.35 + 0.95 * went;
+  const shade = 4.5 - 2.9 * went;
+  for (let q = 0; q < quarterK2.length; q += 1) {
+    const k = quarterK2[q];
+    lawA[q] = Math.cos(Math.sqrt(k) * r) * Math.exp((-k * leak * leak) / 2);
+    lawB[q] = Math.exp((-k * shade * shade) / 2);
+  }
 }
 /** Held under 1 either way, gently. */
 const held = (v: number): number => v / Math.sqrt(1 + v * v);
@@ -390,9 +344,6 @@ function heat(palette: Palette, c: number): [number, number, number] {
   return [0, 1, 2].map((n) => mix(stops[k][n], stops[k + 1][n], c - k)) as [number, number, number];
 }
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
-const BLACK = pixel(0, 0, 0);
-const brighter = (a: number, b: number): number => (0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0;
 let wayA = new Int32Array(0);
 let wayB = new Int32Array(0);
 let wayT = new Float32Array(0);
@@ -484,20 +435,15 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     const loose = Math.min(f, SOUP.bubbles[1]);
     if (loosening || (soup.loose !== loose && f < SOUP.sound[0] + 0.0075)) loosen(soup, loose);
     if (sounding) {
-      // Sound at one speed; what is smaller than the light has leaked is gone.
       const went = along(f, SOUP.sound);
-      const r = SOUP.reach * SW * went;
-      const leak = 1.35 + 0.95 * went;
-      const shade = 4.5 - 2.9 * went;
       const loud = swells * (1.7 + 0.5 * went);
-      for (let q = 0; q < quarterK2.length; q += 1) {
-        const k = quarterK2[q];
-        lawA[q] = Math.cos(Math.sqrt(k) * r) * Math.exp((-k * leak * leak) / 2);
-        lawB[q] = Math.exp((-k * shade * shade) / 2);
-      }
+      sounded(went);
       twoFields(soup, soup.knotRe, soup.knotIm, web, soup.spread);
       const gathers = 0.5 * ease(went);
       for (let i = 0; i < SIZE; i += 1) web[i] = 0.57 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
+      // As the push of the light gives out, matter falls to where the weight is: the ridges are the web's own threads, sound's circles faint on them.
+      const falls = through(f, SOUP.threads);
+      if (falls > 0) for (let i = 0; i < SIZE; i += 1) web[i] += falls * (0.42 + 0.5 * soup.thread[i] + 0.3 * (web[i] - 0.5) - web[i]);
     }
     /* The beads: bound in each bubble, drawn in, a quarter of them joined by fours. */
     const formed = along(f, SOUP.elements);
@@ -532,11 +478,14 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
 
   /* The inks of the moment. */
   const cooled = through(f, [0.0708, 0.0733]) + through(f, [0.0726, 0.0749]) + through(f, [0.0743, 0.077]) + through(f, [0.0764, 0.0787]) + along(f, [0.0787, 0.082]);
-  const thins = through(f, SOUP.clear);
   const [hot, cool, honey] = heat(palette, Math.min(5, cooled));
   for (let k = 0; k < TONES; k += 1) {
     const tone = mix(cool, hot, k / (TONES - 1));
-    for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(ground, mix(tone, honey, g * 0.12), 1 - thins);
+    for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(tone, honey, g * 0.12);
+  }
+  if (f > SOUP.clear[0]) {
+    drawClearing(pixels, w, h, view, soup.clearing, web, f, SOUP.clear, hot, cool, palette, ground);
+    return;
   }
   // White is the spectrum mixed: a little of it is still in the shades, less and less.
   const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0075])) * (1 - 0.35 * through(f, SOUP.elements));
@@ -577,7 +526,6 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   }
   const joined = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.005;
   const hued = loosening || opaline > 0;
-  const seen = ease(clamp01(thins * 1.4));
   const fields = [web, loosening ? comes : NONE, loosening ? field : NONE, loosening ? soup.spread : NONE, joined ? gold : NONE];
   const [tones, reached, lights, pales, golds, ways] = rows;
   const arrows = [soup.arrowX, soup.arrowY];
@@ -633,10 +581,6 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         const q = ((pales[a] + (pales[b] - pales[a]) * t) * (PALES - 1) + dots * 0.999) | 0;
         ink = spectrum[(p * LIGHTS + l) * PALES + q];
         if (opens < 1) ink = mix(pixels[row + x], ink, turned);
-      }
-      if (thins > 0) {
-        const was = pixels[row + x];
-        if (was !== 0) ink = brighter(mix(BLACK, was, seen), ink);
       }
       pixels[row + x] = ink;
     }

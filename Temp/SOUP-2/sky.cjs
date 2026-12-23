@@ -12,6 +12,7 @@ function start(on) {
   const e = engine();
   const { SOUP } = e.lib('cyclical/soup.ts');
   SOUP.on = on;
+  if (opt('way') !== null) e.lib('cyclical/clearing.ts').CLEARING.way = Number(opt('way'));
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
   const ground = e.lib('theme.ts').themeGround('signal', true);
   const values = e.values();

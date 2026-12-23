@@ -3,11 +3,13 @@
  * the map alone, at the real pace, large words over it.
  *   node Temp/SOUP-2/film.cjs --sheet out.png --at ... --say "a|b" one large picture under another, with its words
  *   node Temp/SOUP-2/film.cjs --mp4 out.mp4                       needs ffmpeg
+ *        [--span 4:36,5:05 --pace 60,10]                          only that stretch, at an hour's cycle and then again at ten minutes'
+ *        [--way 1|2|3]                                            which way of clearing (`clearing.ts`)
  *   node Temp/SOUP-2/film.cjs --prove                             the frames before and after against the engine with the soup off
  */
 'use strict';
 const { spawn } = require('node:child_process');
-const { opt, CW, CH, FPS, N, start, minuteOf, FROM, TO, SECONDS, luma, png, fs, path } = require('./sky.cjs');
+const { opt, CW, CH, FPS, N, start, minuteOf, FROM, TO, luma, png, fs, path } = require('./sky.cjs');
 /* ---------------------------------------------------------------- the clip: the map three dots a cell, a band of large words over it */
 const BY = 3;
 const BAND = 243;
@@ -15,6 +17,9 @@ const [WIDE, TALL] = [CW * BY, CH * BY + BAND];
 /** `--close`: from inside, beside a star not lit yet (./close.cjs), not the map. */
 const inside = process.argv.includes('--close');
 const scene = () => (inside ? require('./close.cjs').close() : start(true));
+/** Each picture's moment. */
+const [FIRST, LAST] = opt('span') === null ? [FROM, TO] : opt('span').split(',').map(minuteOf);
+const MOMENTS = (opt('pace') ?? '10').split(',').flatMap((minutes) => Array.from({ length: Math.round((LAST - FIRST) * minutes * 60 * FPS) }, (_, k) => FIRST + k / FPS / 60 / minutes));
 /** From (the hour's minute): its name, what goes on, how old the universe is. */
 const SAYS = [
   ['0:00', 'THE RAINBOW', inside ? 'SEEN FROM INSIDE IT' : 'THE OPENING AS IT IS NOW', ''],
@@ -23,7 +28,7 @@ const SAYS = [
   ['3:50', 'THE FIRST ELEMENTS', 'FOUR JOIN: HELIUM. SINGLE: HYDROGEN', '3 MINUTES'],
   ['4:07', 'SOUND', 'A WAVE RUNS OUT FROM EVERY THICK PLACE', 'TO 100 000 YEARS'],
   ['4:27', 'IT COOLS', 'WHITE, CREAM, GOLD, ORANGE', 'TO 380 000 YEARS'],
-  ['4:44', 'FIRST LIGHT', 'IT CLEARS. THE OLDEST LIGHT WE CAN SEE', '380 000 YEARS'],
+  ['4:40', 'IT CLEARS', 'THE LIGHT IT HELD FLIES FREE', '380 000 YEARS'],
   ['4:59', 'THE DARK', inside ? 'NO SUN IS LIT YET' : 'THE WEB WAS THERE ALL ALONG', ''],
 ].map(([at, ...rest]) => [minuteOf(at), ...rest]);
 function painter(run) {
@@ -109,16 +114,16 @@ if (opt('contact') !== null) {
 if (opt('mp4') !== null) {
   const run = scene();
   const paint = painter(run);
-  const total = Math.round(SECONDS * FPS);
+  const total = MOMENTS.length;
   fs.mkdirSync(path.dirname(opt('mp4')), { recursive: true });
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDE}x${TALL}`, '-r', String(FPS), '-i', '-', '-vf', 'format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', opt('crf') ?? '23', '-maxrate', '7000k', '-bufsize', '14000k', '-movflags', '+faststart', opt('mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDE}x${TALL}`, '-r', String(FPS), '-i', '-', '-vf', 'format=yuv420p', '-c:v', 'libx264', '-preset', 'fast', '-b:v', opt('rate') ?? '2600k', '-maxrate', '4800k', '-bufsize', '7000k', '-movflags', '+faststart', opt('mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
   const BLOCK = 30;
   const [bw, bh] = [CW / BLOCK, Math.floor(CH / BLOCK)];
   const lights = [];
   const blocks = [];
   (async () => {
     for (let k = 0; k < total; k += 1) {
-      const f = FROM + k / FPS / 600;
+      const f = MOMENTS[k];
       const p = run.frame(f);
       const own = new Float32Array(bw * bh);
       let sum = 0;
@@ -134,9 +139,9 @@ if (opt('mp4') !== null) {
     }
     ff.stdin.end();
     ff.on('close', (code) => {
-      const sec = (k) => { const s = (FROM + k / FPS / 600) * 3600; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+      const sec = (k) => { const s = MOMENTS[k] * 3600; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
       let most = 0;
-      for (let k = 1; k < total; k += 1) if (Math.abs(lights[k] - lights[k - 1]) > Math.abs(lights[most + 1] - lights[most])) most = k - 1;
+      for (let k = 1; k < total; k += 1) if (MOMENTS[k] > MOMENTS[k - 1] && Math.abs(lights[k] - lights[k - 1]) > Math.abs(lights[most + 1] - lights[most])) most = k - 1;
       const top = lights.indexOf(Math.max(...lights));
       console.log(`${opt('mp4')}: ${total} frames, ${(fs.statSync(opt('mp4')).size / 1e6).toFixed(1)} MB`);
       console.log(`mean light, 1 a flat white: most ${lights[top].toFixed(3)} at ${sec(top)}; most changed from one picture to the next ${Math.abs(lights[most + 1] - lights[most]).toFixed(4)} at ${sec(most)}`);
@@ -144,6 +149,7 @@ if (opt('mp4') !== null) {
       // A flash: a tenth of full light up and a tenth down (or down and up) within a second. The largest share of the picture that does it in any second.
       let worst = [0, 0];
       for (let k = 0; k + FPS < total; k += 3) {
+        if (MOMENTS[k + FPS] < MOMENTS[k]) continue; // (Over the cut from one pace to the next.)
         let n = 0;
         for (let b = 0; b < bw * bh; b += 1) {
           let [low, high, fell, rose, both] = [2, -1, false, false, false];
