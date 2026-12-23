@@ -128,7 +128,9 @@ const whole = (state) => { const c = state.cosmos.root.cam; const z = 1 / at('cy
   }
   ok(out > 100 && out < 150, `out ${(out / 60).toFixed(1)} s after its hole has it: about two seconds`);
   const falls = lights.slice(0, out).map((l, k) => (k === 0 ? before : lights[k - 1]) - l);
-  ok(Math.max(...falls) < before * 0.12, `it goes dark by degrees (at most ${(100 * Math.max(...falls) / before).toFixed(0)}% of its light in one picture)`);
+  // (Of the most light it had on the way: the clock was thrown on to this moment, and the world is still turning into its sun, ONE WORLD CLOCK.)
+  const most = Math.max(before, ...lights.slice(0, out));
+  ok(Math.max(...falls) < most * 0.12, `it goes dark by degrees (at most ${(100 * Math.max(...falls) / most).toFixed(0)}% of its light in one picture)`);
   const dark = lights.filter((l) => l === 0).length / 60;
   ok(dark > 1.4 && dark < 4, `a few seconds of the page's own dark (${dark.toFixed(1)} s)`);
   ok(lights.at(-1) > 5, `then the web (${lights.at(-1).toFixed(0)})`);

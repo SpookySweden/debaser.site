@@ -27,7 +27,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, holeTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { overPage } from './on-page';
@@ -288,7 +288,7 @@ export function drawBodies(f: AddBodies) {
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
       }
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: state.clock, colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
       if (grand.drawn) giveBack(pixels, w, 1 - wave);
       continue;
     }
@@ -296,13 +296,13 @@ export function drawBodies(f: AddBodies) {
       const hole = s.which[n] > 0 ? state.holes[s.which[n] - 1] : undefined;
       const whole = hole === undefined ? 0 : Math.min(1, (s.rad[n] - LOOSE_FROM) / LOOSE_OVER);
       if (hole !== undefined && whole > 0) {
-        if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+        if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
         drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
         continue;
       }
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
       if (holesShown > 0) s.rad[n] = Math.min(s.rad[n], BIGGEST_DISC);
-      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], holeTime(state) * 1.4, s.colour[n]);
       continue;
     }
     const ring = s.ring[n];

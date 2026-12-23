@@ -162,10 +162,10 @@ export function FilePickers() {
       <input
         id="animate-open-file"
         type="file"
-        accept={`${FILE_EXTENSION},.zip`}
+        accept={`${FILE_EXTENSION},.zip,.aseprite,.ase`}
         className="sr-only"
         tabIndex={-1}
-        aria-label="Open a project file"
+        aria-label="Open a project or Aseprite file"
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';

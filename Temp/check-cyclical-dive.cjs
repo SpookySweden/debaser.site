@@ -220,7 +220,10 @@ function inGalaxy(env, values) {
     // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
     const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae, size: SD.size }; // (TRUE BODIES: SIZE has left OMEGA's window while the true sun is on, so STARFIELDPLUS's own value is laid on, as NEBULAE's)
     const state = inGalaxy(env, v);
-    for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
+    // (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+    engine.step(state, v, env);
+    { const { galaxy } = state; const from = state.line.orbit - 1 / 60; galaxy.t -= from; galaxy.simT -= from; galaxy.heldT += from; galaxy.heldClock += from; }
+    for (let n = 1; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
     engine.render(state, v, px, palette, env);
     return hash(px);
@@ -1265,7 +1268,8 @@ const rolledOut = (state, values, env, most = 80) => {
       const day = running(SB.DAY_S, 60);
       ok(Math.abs(day / (O.TIME_MOST * SB.HOUR_S) - 1) < 0.02, `asked 1 DAY/S, RUNNING is ${SB.paceWords(day)}: TIME's top step caps it, and the bar says so`);
       const half = running(SB.HOUR_S, 30);
-      ok(Math.abs(half / (SB.HOUR_S / 2) - 1) < 0.02, `at half the frames a second RUNNING is ${SB.paceWords(half)}: measured, not copied from ASKED`);
+      // (ONE WORLD CLOCK, 2026-12-22: a slow machine's worlds keep up with everybody's; until then they went at half pace here.)
+      ok(Math.abs(half / SB.HOUR_S - 1) < 0.02, `at half the frames a second the worlds keep up: RUNNING is ${SB.paceWords(half)}`);
       // REAL TIME and 1 MINUTE/S: the orbits go at the pace, the spin with them; twinkle and the drift keep their own.
       {
         const galaxy = state.galaxy;
@@ -1273,6 +1277,9 @@ const rolledOut = (state, values, env, most = 80) => {
         const span = () => ({ orbit: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
         const over = (pace) => {
           cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, pace, 60);
+          // (ONE WORLD CLOCK: a clock opened anew begins at the shared moment, and the worlds go there in its first step: measured from then on.)
+          real += 1000 / 60;
+          engine.step(state, v, env);
           const a = span();
           for (let n = 0; n < 600; n += 1) {
             real += 1000 / 60;
@@ -1301,7 +1308,9 @@ const rolledOut = (state, values, env, most = 80) => {
         for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
         ok(ST.simTime(galaxy) === stood, 'paused at REAL TIME the orbits stand');
         const at = ST.simTime(galaxy);
-        cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, SB.HOUR_S, 60);
+        // (By the keys, on the clock that is there: [ > ], then the pace. A clock opened anew would begin at the shared moment.)
+        cosmos.root.sandbox.clock = SB.setPace(SB.togglePause(cosmos.root.sandbox.clock, real), real, SB.HOUR_S, 60);
+        real += 1000 / 60;
         engine.step(state, v, env);
         ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
       }

@@ -106,6 +106,8 @@ engine.action(state, 'wheel-in', values, env);
 for (let i = 0; i < 900 && (state.rung === 'in' || (state.due ?? null) !== null); i += 1) engine.step(state, values, env);
 ok(state.rung === 'galaxy', 'dived into a galaxy');
 const galaxy = state.galaxy;
+// (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+{ const from = state.line.orbit; galaxy.t -= from; galaxy.simT -= from; galaxy.heldT += from; galaxy.heldClock += from; }
 const sys = galaxy.systems;
 // The system the moons are watched in: QUO-55, by name (the universe maker's, the same at every layout), a sun born alone with
 // a giant of two moons. Proved first on 93, the system nearest the middle with a planet of two or more moons; SCALE STRETCH V1
@@ -199,6 +201,7 @@ for (const factor of [1.001, 1.5]) {
   S.centreOnDot(s2.cosmos, dot, S.ZOOM.most);
   engine.action(s2, 'wheel-in', values, env);
   for (let i = 0; i < 900 && (s2.rung === 'in' || (s2.due ?? null) !== null); i += 1) engine.step(s2, values, env);
+  { const from = s2.line.orbit; s2.galaxy.t -= from; s2.galaxy.simT -= from; s2.galaxy.heldT += from; s2.galaxy.heldClock += from; }
   ST.goTo(s2.galaxy, k, O.galaxyValues(s2, values));
   for (let i = 0; i < 467; i += 1) engine.step(s2, values, env);
   engine.render(s2, values, px, palette, env);

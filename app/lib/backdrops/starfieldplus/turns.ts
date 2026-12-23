@@ -83,6 +83,10 @@ export function turnBody(systems: readonly StarSystem[], k: number, p: number): 
   return planetBodies(systems)[k]?.[p];
 }
 
+/** The world time an EDIT is made at (`step.ts`, OMEGA's; nought in STARFIELDPLUS), and how far round an edited world was from its new spin's own count. */
+export const TURNING = { day: 0, orbit: 0 };
+const turnedOn = new WeakMap<Body, number>();
+
 /** Each edited world's turning as the universe made it (for `[ RESET ]`). */
 const made = new WeakMap<Body, Pick<Body, 'spin' | 'axis' | 'locked'>>();
 
@@ -93,6 +97,9 @@ export function setTurning(systems: readonly StarSystem[], k: number, p: number,
   if (!made.has(body)) made.set(body, { spin: body.spin, axis: body.axis, locked: body.locked });
   // (An EYE world set turning is still one: terrain/eye.ts.)
   if (body.locked === true) HELD.add(body);
+  // (ONE WORLD CLOCK: it turns on from where it is. World time is thousands of seconds, so without this each notch of SPIN threw it somewhere else.)
+  const planet = systems[k]?.planets[p];
+  if (planet !== undefined && TURNING.day !== 0) turnedOn.set(body, turnedBy(body, planet, TURNING.day, TURNING.orbit) - spin * TURNING.day);
   body.spin = spin;
   body.axis = axis;
   body.locked = false;
@@ -102,7 +109,10 @@ export function setTurning(systems: readonly StarSystem[], k: number, p: number,
 export function resetTurning(systems: readonly StarSystem[], k: number): void {
   for (const body of planetBodies(systems)[k] ?? []) {
     const was = body === undefined ? undefined : made.get(body);
-    if (body !== undefined && was !== undefined) Object.assign(body, was);
+    if (body !== undefined && was !== undefined) {
+      Object.assign(body, was);
+      turnedOn.delete(body);
+    }
   }
 }
 
@@ -140,7 +150,7 @@ function axisOf(body: Body, planet: Planet, k: number, p: number): Axis {
  */
 const onOrbit = { x: 0, y: 0, z: 0 };
 export function turnedBy(body: Body, planet: Planet, clock: number, orbitTime: number): number {
-  if (body.locked !== true) return body.spin * clock;
+  if (body.locked !== true) return body.spin * clock + (turnedOn.get(body) ?? 0);
   placeOnOrbit(planet, orbitTime, onOrbit);
   const { x, y, z } = onOrbit;
   // (By the plane its axis was laid from: an edit's new rail turns its nearest point round, and the face to its sun must not go with it.)
