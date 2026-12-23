@@ -4,6 +4,9 @@
 
 Your feedback (03:20Z and 04:21Z) is in: section 6, below.
 
+**Read this before showing it:** the new sky (glow, colours, streaks) shows for everyone. What is new on the ground (land after sunset, the sea as a mirror, moonlight) shows only with the readable ground, `READ`, on: `main` has had that
+switched off for visitors since today. The film and the stills have it on.
+
 ## To Luke first
 - `two-sun-evening-2.mp4` (40 s): an evening over the island sea of EN DANKOR's second world. A white sun high and a red one low, each with its own path on the water. The red one goes down, the sky turns orange,
   the white one follows, the sea carries the sky's fire with the islands dark in front of it, and the stars come out.
@@ -34,10 +37,14 @@ ground. EN DANKOR (galaxy 131268107) has a white sun and one of the coolest, red
      level ground's light goes down evenly, not a tone at a time. The film's largest step on the ground, from one picture to the next, was 27 of 255. It is 2.3.
    - **For the paper land:** `LIGHTS_THERE` is every light in that sky, its way, its colour there and its strength, the strongest first.
 
-## Two faults of today's site, each mended in a commit of its own
+## Three faults found on the way, each mended in a commit of its own
 - **The flash at sunset with one sun: `00d3848f`, cut from `main`** (at 4e2abb4e), so it can land by itself. It is on `main` now. The sky brightened by 21 of 255 in a third of a degree; now by 1 at most.
 - **The ground jumps to another place for a few pictures: `814e4650`.** Last time I had seen "one picture in 200" of this and not known why. A view at rest kept its world's turn by pointing into the
   list of bodies being drawn; when a moon came into view the list moved up, and the ground was drawn with another body's turn, and the sky at another hour. One line in `terrain/rest.ts`. It is on `main` now too.
+
+- **The view from a second sun's mark flipped between two places on every picture** (this lane's own, behind the switch; the commit "The view from a second sun's mark stands still"). If you visited a system and then clicked the mark of a
+  sun caught there, the sun jumped by 52 cells of 320 from picture to picture, and could not be taken by hand. The view stood back by how wide the two suns are drawn, and that goes by how far back the view stands. It comes to its
+  distance a little at a time now: 0.003 of a cell. The Windows run before the last merges had missed it; the drive found it because a click on the way in now marks a star (MARK AND GO).
 
 ## Not mended, seen on the way
 - Soft blurred patches on some ground at evening. They were there with my light switched off. Left for the ground's own lane.
@@ -45,28 +52,28 @@ ground. EN DANKOR (galaxy 131268107) has a white sun and one of the coolest, red
 
 ## The browser drive gets into its galaxy
 It lacked two things the newer drive has: the sky's thread has to wait until its clock is moved, and you go in by two clicks, not the wheel. It also asks the page itself for its list, where the sky is drawn there.
-- **On GitHub's Windows computer (run 51243431593), switches on: 1 line BAD of 18.** Everything about the suns is green: the passing one in the picture in 606 of 606 looks, brightening and fading evenly, gone after its
-  three minutes; the caught one taken hold of, pulled out, stopped, and still stopped after a reload. The BAD line: it looked for the caught sun's mark once, on arrival, and not again (it found it itself 4 seconds later).
-- It looks for up to 9 seconds now. **That was run here, on Linux, switches on: all green.** Not again on Windows, since one run was the brief.
-- An earlier run here lost the passing sun from the picture in 40 of 606 looks, with another event. It has not come back since; the drive now says when it happens.
+- **On GitHub's Windows computer (run 51243431593), switches on: 17 lines ok, 1 BAD.** It looked for the caught sun's mark once, on arrival, and not again (it found it itself 4 seconds later). The suns were all green. That run is
+  from before the light that is left, the last merges and the flipping view; one Windows run was the brief, so there is no second.
+- **Here, on Linux, switches on, with all of that in: all green, 18 of 18.** The passing sun is in the picture in 640 of 640 looks; the caught one is taken hold of, pulled out, stopped, and still stopped after a reload.
+  `main` was merged once more after it (STORM INSIDE, off, and NEBULA BODY LIVE).
 
 ## Proof
-- `check-terrain-sun-air` (new): 16 claims, 21 plants, every one seen red.
-- `check-starfield-terrain`: a new claim, SUNSET, red on the old line.
-- `check-terrain-two-suns`: three claims were tuned to the old halo and the old flash. Two are set anew, and its plants 9 and 19 bite again; the halo's part has moved to the new check. 19 plants.
-- A fresh review: two must-fix (hills' light on the clouds over them; with three suns a glow where none stood) and five smaller. All mended; the four that can be seen in a picture have a claim. The mends were not reviewed again.
-- `npm run verify`: lint, tokens, typecheck and build, no errors.
-- `checks:changed`: 154 checks, four at a time (`CYCLICAL_SPEED=off`), 146 green at once. The other eight:
-  - `check-terrain-eye`: five worlds with air are pinned anew. With no sun given to the air their old pins come back exactly, so nothing else moved.
-  - `check-starfield-terrain`: it knew the daytime moon and the stars by their exact colours; now the sun's light lies over them. It asks instead whether they can be seen. Its six plants on this are red as they should be.
-  - `check-omega-laws`: the ground's own known fault is mended and off the list. Two cells are red: see the top.
-  - Red without this work too: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand` (a time limit on this machine), and `check-owed-renders` (red on plain `main`: a film title's words).
-  - `check-starfieldplus`: a time limit, only while others ran beside it. Green alone.
+On the code as it is here, `main` of bb4b4345 in it, unless a line says otherwise.
+- `npm run verify`: green.
+- `checks:changed` (`CYCLICAL_SPEED=off`): 142 of 145. The three red ones are red the same way on plain `main`: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand`.
+- `check-omega-laws`: all 726 cells as listed.
+- Two new checks: `check-terrain-sun-air` (16 claims, 21 plants) and `check-terrain-night-light` (13 claims, 19 plants). `check-terrain-two-suns` 19 plants, `check-omega-second-suns` 54. Every plant was seen red, just before the last merge;
+  that merge did not touch the ground's drawing or the second suns' code.
+- **Limits I moved, so look at them:** `check-terrain-readable`'s LINE from 5 cells to 20 of 1.5 million (nine cells differ by 4 of 255, by rounding; its two plants give 43 and 150). In `check-terrain-two-suns` three claims were tuned to the old halo
+  and flash and are set anew, and one limit is tighter. `check-terrain-eye`: five worlds pinned anew; with no sun given to the air their old pins came back exactly. `check-starfield-terrain` asks whether the daytime moon and stars can be
+  seen, not for their exact colours.
+- Two fresh reviews, seven points and five; all mended. The mends of the second, and the flipping view, were not reviewed again.
+- `check-starfieldplus` (a full rush under 8 ms) and `check-cyclical-nbody` are speed limits and go red here when the machine is busy; the first did on plain `main` too.
 
 ## To time (nobody can judge speed here)
 Cycle 200, DOT SIZE 4, against c25db895, the sky filling half the screen or more: EN DANKOR's second world (galaxy 131268107) from 1.006, both suns low; the same under many clouds; and any one-sun world with deep air at sunset.
-The glow is worked out for each cell of sky, once a sun.
+The glow is worked out for each cell of sky, once a sun. With `READ` on, also the same worlds after sunset, over land and over sea: every cell of ground is gone over once more there.
 
 ## Not proved
 - Speed. A phone. HEAT was read in the code, not looked at.
-- `main` is merged as of 4e2abb4e, `claude/ground-and-clouds` at 7a1def9c (nothing newer on it).
+- `main` is merged as of bb4b4345; `claude/ground-and-clouds` has nothing this branch lacks.
