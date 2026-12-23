@@ -72,7 +72,7 @@ const ok = (yes, what) => { assert.ok(yes, what); claims += 1; };
 const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
 
 /* 1. No galaxy goes dark by itself, at any DETAIL. */
-for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48], 2000], ['medium', [28, 36, 44], 500], ['low', [28, 36, 44], 100]]) {
+for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2000], ['medium', [28, 36, 44], 500], ['low', [28, 36, 44], 100]]) {
   const N = 2520;
   const values = { ...HIGH, detail };
   now = moment(N, 0.3);
@@ -86,6 +86,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     let [lit, grey, cold, first] = [0, 0, 0, ''];
     for (let i = 0; i < cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1 || !(cycle.ignite[i] <= rails.t)) continue;
+      // (One the edge of the dark is coming for goes out before it, THE DRAWING IN: check-omega-drawn-fates; by minute 48 that is all of them.)
+      if (cycle.by[i] === 1 && rails.t > cycle.swallow[i] - 0.075) continue;
       lit += 1;
       const [r, g, b] = rgb(S.webInkOf(cosmos, i));
       const most = Math.max(r, g, b);
@@ -118,7 +120,7 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
       const line = S.galaxyLine(state.cosmos, dot);
       // (HOME by name only while the site has one; without it, it is a galaxy like the rest.)
       ok(/^(HOME · )?GALAXY · SPIRAL · .+ · YOUNG · /.test(line), `under the pointer HOME says its stage (${line.split('\n')[0]})`);
-      ok(/TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+$/.test(line) && (!line.startsWith('HOME') || !/MEETS|MEETING|MET /.test(line)), `and when it is taken (${line.split('\n').at(-1)})`);
+      ok(/TAKEN( BY KNOT \d+'S HOLE)? AT MINUTE \d+$/.test(line) && (!line.startsWith('HOME') || !/MEETS|MEETING|MET /.test(line)), `and when it is taken (${line.split('\n').at(-1)})`);
     }
     D.dive(state, dot, values, env);
     const go = (k) => { for (let j = 0; j < k; j += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); } };
@@ -185,6 +187,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
   const home = S.homeDotOf(cycle);
   now = moment(N, cycle.swallow[home] - 0.02);
   const cosmos = S.cyclicalEngine.init(env, values);
+  // (In this cycle the edge of the dark would take it, with no stream, THE DRAWING IN: given to its hole, as every galaxy a hole takes.)
+  cosmos.cycle.by.fill(0);
   S.cyclicalEngine.step(cosmos, values, env);
   const cam = S.camForDot(cosmos, home, 6, w / 2, h / 2, env);
   Object.assign(cosmos.root.cam, cam);

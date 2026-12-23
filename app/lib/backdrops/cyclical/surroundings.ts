@@ -198,7 +198,7 @@ export const placeCode = (s: Pick<Surroundings, 'gone' | 'byEdge' | 'place'>): n
  */
 export function surroundingsReadings(s: Surroundings, lyPerUnit: number): { id: string; label: string; value: number; most: number; quiet: true }[] {
   const out: { id: string; label: string; value: number; most: number; quiet: true }[] = [
-    { id: 'here-place', label: 'PLACE', value: placeCode(s), most: 4, quiet: true },
+    { id: 'here-place', label: 'PLACE', value: placeCode(s), most: placeCode(s) === 4 ? 4 : 3, quiet: true },
     { id: 'here-count', label: 'CROWD', value: s.count, most: Math.max(1, SURROUND.full), quiet: true },
   ];
   if (s.nearest.length > 0) out.push({ id: 'near-galaxy-ly', label: 'NEAREST GALAXY', value: s.nearest[0].distance * lyPerUnit, most: W * lyPerUnit, quiet: true });
