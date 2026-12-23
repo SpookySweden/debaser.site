@@ -25,10 +25,10 @@ The browser's films were made shortly before two late changes: the wait now move
 3. The view looks at the galaxy, so the nearest colour is often to one side.
 
 ## The claims, and the faults each was seen red with
-`Temp/check-omega-opening-inside.cjs`: 69 of 69 hold and 30 of 30 planted faults are seen red, both from a fresh clone of the pushed branch, `main` merged in.
+`Temp/check-omega-opening-inside.cjs`: 69 of 69 hold, in cycle 40 and in cycle 2660 (which has the black ending), and 31 of 31 planted faults are seen red, all from a fresh clone of the pushed branch, `main` merged in.
 | | Claim | Faults seen red |
 |---|---|---|
-| 1 | Untouched (put out by the hole, by the hour or by the turn): inside, in the galaxy the rule names. A roll, key or press since, or a tab asleep over the turn: the map | mark not cleared by a key; by a press; the last to light; a sleeping tab; only who a hole put out; DETAIL changed after the pick; the place lost with the DETAIL |
+| 1 | Untouched (put out by the hole, by the edge of the dark, by the hour or by the turn): inside, in the galaxy the rule names. A roll, key or press since, or a tab asleep over the turn: the map | mark not cleared by a key; by a press; the last to light; a sleeping tab; only who a hole put out; who the edge took sent to some hole's place; DETAIL changed after the pick; the place lost with the DETAIL |
 | 2 | First picture's brightest cell on the crunch's point, as bright, no flash after | a map picture between; the pale flash kept |
 | 3 | At 0.002 all lit cells of the streaks go outward, each streak drawn by itself | streaks run inward |
 | 4 | Brightest colour within 10 degrees of the nearest area, in ten universes; no white patch | directions dealt by chance; the nearest a white patch |
@@ -45,13 +45,15 @@ Three faults were first NOT seen, because the code had changed under them or gua
 ## The other proofs
 - **`npm run verify`** passes.
 - **The map as `main`, cell for cell, with both switches off:** 8 scenes, 215 pictures (`Temp/OPENING-INSIDE/same-map.cjs`); with OPENING_INSIDE on, the 7 for people on the map by their own hand too. So what moves on the map is momentum alone.
-- **STARFIELDPLUS** (`same-sky.cjs`): 24 of 27 scenes the same. In `sun` and `young` every cell is the same and only the corner's new line differs (switch off: the same). `edit` fails on `main` against itself.
+- **STARFIELDPLUS** (`same-sky.cjs`, before the join): 24 of 27 scenes the same. In `sun` and `young` every cell is the same and only the corner's new line differs (switch off: the same). `edit` fails on `main` against itself.
 - **The laws**, both switches on: 726 cells, 710 hold, 16 red and known already, none not as its list says.
-- **Changed checks:** 148 run. Five failed: two of them described the old state and are mended (`check-cyclical-dive`: the corner's line; `check-omega-darkmatter`: a heart is looked for where it has glided to). `check-floating-player` and `check-starfieldplus-descent` fail on `main` too. `check-starfieldplus-grand` measures time: it fell with four at once and passes alone.
+- **Changed checks** (before the join): 148 run. Five failed: two of them described the old state and are mended (`check-cyclical-dive`: the corner's line; `check-omega-darkmatter`: a heart is looked for where it has glided to). `check-floating-player` and `check-starfieldplus-descent` fail on `main` too. `check-starfieldplus-grand` measures time: it fell with four at once and passes alone.
 
 **Checks of others that I changed**, because they described what Luke has now changed: `check-omega-way-out` (an untouched stay ends inside the next opening), `check-omega-opening-motion` (its cell-for-cell part leaves momentum out; it also claims now that no knot goes back or past its place), `check-omega-laws` (THE END at 0.002 of the next cycle; the corner's new words), and the two above.
 
 **Built with both on**, started, and lived through a galaxy's end and the turn: the rush and the colours are there, no page errors (`Temp/OPENING-INSIDE/built.cjs`; `Temp/switch-on.cjs` runs only on GitHub's computers).
+
+**Joined with the black ending** (it reached `main` first). The first picture still comes out of the crunch's last point: claim 2, in cycles 2660 and 2661. A galaxy that goes by the edge of the dark has no hole, so its place is the one the map puts you over. The changed checks below were run before this join; after it `verify`, the laws, the map comparison and the ten checks nearest to the join were run again (`check-cyclical` measures time: it fell beside others, and passes alone). The films are from before it: the black ending is not in them.
 
 **Two fresh reviews.** Must-fix, all mended: another DETAIL just before the turn put you in the wrong galaxy; planted faults that no longer matched the code; the pour's new pace showed with motion off.
 
@@ -72,4 +74,3 @@ Measured with other work about, so beside each other only: the soup alone at 3:3
 - Luke's laptop: no times from it.
 - **Motion off:** the engine does it right when stepped, but the page draws a new still only on a key, a resize or a setting, and a key is a touch. So with motion off hardly anybody will be taken inside.
 - PARALLEL's panes: by reading only; nobody is taken in there.
-- `claude/drawing-in-fates-2` (the black ending) was not on `main`, so it is not joined. Whoever lands second should run claim 2.
