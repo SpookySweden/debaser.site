@@ -339,14 +339,14 @@ function flashNow(storms: Storms, grid: Climate, view: InsideView, sunX: number,
 export const FAR_SKY = { on: true, again: 40, wait: 12, day: -0.09, open: 0.07 };
 /** A cell of it counts as seen from this many steps of 255 on, and so many of them may be. */
 const FAR_SEEN = { by: 3, cells: 6 };
-/** ...or, where the storm's cloud is all over the sky (it leaves at most this share of it open), a few specks of it, no brighter than this, may go: they were its stars, seen as grains in the cloud. */
-const FAR_SPECKS = { open: 0.34, by: 12, cells: 45 };
+/** ...or, where the storm's cloud is all over the sky (it leaves at most this share of it open), a few specks of it, no brighter than this, may go (a share of the picture's cells): they were its stars, seen as grains in the cloud. */
+const FAR_SPECKS = { open: 0.4, by: 12, share: 0.00035 };
 /** Whether this picture goes without it. Asked once a picture, before any of it is drawn. */
 export function farSkyShut(state: { storms: Storms; clock: number; features: { omega?: boolean } }): boolean {
   if (!INSIDE.on || !state.features.omega) return false;
   const { far } = state.storms.inside;
   // (Only where the picture just before this was looked at through a storm.)
-  if (!(Math.abs(state.clock - far.at) < 0.1)) far.shut = 0;
+  if (!(Math.abs(state.clock - far.at) < 0.1)) [far.shut, far.was] = [0, false];
   far.drawn = far.shut <= 0;
   if (!far.drawn) far.shut -= 1;
   return !far.drawn;
@@ -1102,11 +1102,13 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     farKept = null;
     // (The middles of the soft squares, which are not worked out, are read here too.)
     for (let j = 0; j + 2 < rows; j += 2) for (let i = 0; i + 2 < cols; i += 2) if (softs[0][j * cols + i] === 1) halfWay(0, (j + 1) * cols + i + 1, (j + 1) * cols + i, (j + 1) * cols + i + 2);
-    const shut = (L.sun > FAR_SKY.day || open < FAR_SKY.open) && (farSkyLeft(pixels, w, h, cols, FAR_SEEN.by) <= FAR_SEEN.cells || (open < FAR_SPECKS.open && farSkyLeft(pixels, w, h, cols, FAR_SPECKS.by) <= FAR_SPECKS.cells));
+    const shut = (L.sun > FAR_SKY.day || open < FAR_SKY.open) && (farSkyLeft(pixels, w, h, cols, FAR_SEEN.by) <= FAR_SEEN.cells || (open < FAR_SPECKS.open && farSkyLeft(pixels, w, h, cols, FAR_SPECKS.by) <= FAR_SPECKS.share * w * h * (sky.was ? 2 : 1)));
+    // (Once left out it is let be a little longer: specks that come and go would be worse than either.)
+    sky.was = shut;
     // (This picture too is as those to come: what was looked for does not blink in it.)
     if (shut) for (let o = 0; o < pixels.length; o += 1) if (farWas[o] !== 0 && farWas[o] === pixels[o]) pixels[o] = 0;
     [sky.shut, sky.wait, sky.open] = shut ? [FAR_SKY.again, 0, open] : [0, FAR_SKY.wait, open];
-  } else if (open > sky.open + 0.06) sky.shut = 0;
+  } else if (open > sky.open + 0.06) [sky.shut, sky.was] = [0, false];
   // THE CELLS, read off the grid: what is behind, dimmed; the storm's ink over it, in steps, so a cell changes only as a step is crossed.
   // A square of the grid at a time: one with nothing of the storm at its corners is left as it is.
   for (let j = 0; j < rows - 1; j += 1) {
