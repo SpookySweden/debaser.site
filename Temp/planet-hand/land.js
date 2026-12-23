@@ -11,6 +11,7 @@ function makeLand(N, seed) {
     rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, alt, warm, green, fire, ash, fresh, touched, crag };
   const hash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return h >>> 0; };
   L.hash = hash;
+  L.cure = { mud: 1, diag: 1, creep: 1 }; // (each can be switched off, to be measured: ditch.cjs)
   const MEET = { MUD: 1, CUT: 2, DELTA: 4, STEAM: 8, GLASS: 16, BURN: 32, ASH: 64, ICE: 128, MELT: 256, QUENCH: 512, GROW: 1024, MOLTEN: 2048, STIFF: 4096, SNOW: 8192 };
   L.MEET = MEET;
   const heat = (i) => L.base + warm[i] - ((alt[i] * 22) >> 10); // sixteenths of a degree: 1.4 degrees colder a unit sheet up
@@ -114,26 +115,28 @@ function makeLand(N, seed) {
   }
 
   /* ---- loose ground slides where it stands too steep: sand first, wet soil runs, roots hold ---- */
-  function slidePair(i, j) {
+  /** `far` 128 for neighbours along a row or a column, 181 across a corner: 1.41 times as far away. */
+  function slidePair(i, j, far) {
     let d = G[i] - G[j];
     let a = i, b = j;
     if (d < 0) { d = -d; a = j; b = i; }
     if (d < 230) return;
     if (sand[a] > 0) {
-      const rest = water[a] > 60 ? 260 : damp[a] > 120 ? 520 : 330;
+      const rest = ((water[a] > 60 ? 260 : damp[a] > 120 ? 520 : 330) * far) >> 7;
       if (d <= rest) return;
       let m = ((d - rest) * 3) >> 3; if (m === 0) return; if (m > sand[a]) m = sand[a];
       sand[a] -= m; sand[b] += m; G[a] -= m; G[b] += m;
     } else if (soil[a] > 0) {
-      const mud = damp[a] > 500 && green[a] < 300;
-      const rest = mud ? 230 : 640 + green[a];
+      // Mud: soaked for as much soil as there is. (A fixed amount left thin soil, such as a river's banks, dry for ever: it can't hold that much.)
+      const mud = green[a] < 300 && (L.cure.mud ? soil[a] > 40 && damp[a] * 10 > (Math.min(soil[a] + sand[a], 2000) >> 1) * 6 : damp[a] > 500);
+      const rest = ((mud ? 230 : 640 + green[a]) * far) >> 7;
       if (d <= rest) return;
       let m = (d - rest) >> 2; if (m === 0) return; if (m > soil[a]) m = soil[a];
       if (mud && touched[a] && m > 8) L.met |= MEET.MUD;
       soil[a] -= m; soil[b] += m; G[a] -= m; G[b] += m;
       if (green[a] > 40) green[a] -= 20;
-    } else if (d > 1500) {
-      const m = (d - 1500) >> 4; if (m === 0 || m > rock[a]) return;
+    } else if (d > (1500 * far) >> 7) {
+      const m = (d - ((1500 * far) >> 7)) >> 4; if (m === 0 || m > rock[a]) return;
       rock[a] -= m; soil[b] += m; G[a] -= m; G[b] += m;
     }
   }
@@ -141,12 +144,34 @@ function makeLand(N, seed) {
     // Deep snow creeps downhill as ice, and melts where it comes out of the cold.
     if ((L.t & 3) === 0) { const down = L.t & 4 ? 1 : N; for (let i = 0; i < n - N; i += 1) { if ((ice[i] | ice[i + down]) === 0 || (down === 1 && i % N === N - 1)) continue; const d = G[i] + ice[i] - G[i + down] - ice[i + down], a = d > 0 ? i : i + down, b = d > 0 ? i + down : i, far = d > 0 ? d : -d; if (far < 60 || ice[a] < 240) continue; const m = Math.min((far - 40) >> 3, (ice[a] - 200) >> 2); if (m > 0) { ice[a] -= m; ice[b] += m; } } }
     slideWay(L.t & 3); slideWay((L.t + 1) & 3);
+    if (L.cure.diag && L.t & 1) slideCorners((L.t >> 1) & 3);
+    if (L.cure.creep) settleDents();
+  }
+  /** The same across the corners, or a poured heap comes out as a diamond and banks follow the grid. */
+  function slideCorners(way) {
+    const back = way & 1, step = way & 2 ? N + 1 : N - 1;
+    for (let q = 0; q < N - 1; q += 1) { const o = (back ? N - 2 - q : q) * N, x0 = step === N + 1 ? 0 : 1, x1 = step === N + 1 ? N - 1 : N; for (let x = x0; x < x1; x += 1) { const i = o + (back ? x0 + x1 - 1 - x : x), d = G[i] - G[i + step]; if (d > 324 || d < -324) slidePair(i, i + step, 181); } }
+  }
+  /** A ditch whose water has left closes slowly: a place lower than the mean of its four neighbours is given soil by the highest of them. An even slope is no dent,
+      so it stays as it is and can sleep. One row in 32 a step. */
+  function settleDents() {
+    for (let y = L.t & 31; y < N - 1; y += 32) {
+      if (y === 0) continue;
+      const o = y * N;
+      for (let i = o + 1; i < o + N - 1; i += 1) {
+        const g = G[i], dent = ((G[i - 1] + G[i + 1] + G[i - N] + G[i + N]) >> 2) - g;
+        if (dent < 48 || water[i] > 60 || lava[i]) continue;
+        let a = i - 1; if (G[i + 1] > G[a]) a = i + 1; if (G[i - N] > G[a]) a = i - N; if (G[i + N] > G[a]) a = i + N;
+        const most = water[a] > 60 ? 0 : soil[a]; let m = dent >> 2; if (m > most) m = most;
+        if (m > 0) { soil[a] -= m; soil[i] += m; G[a] -= m; G[i] += m; }
+      }
+    }
   }
   function slideWay(way) {
-    if (way === 0) { for (let y = 0; y < N; y += 1) { const o = y * N; for (let i = o; i < o + N - 1; i += 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
-    else if (way === 1) { for (let i = 0; i < n - N; i += 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N); } }
-    else if (way === 2) { for (let y = N - 1; y >= 0; y -= 1) { const o = y * N; for (let i = o + N - 2; i >= o; i -= 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1); } } }
-    else for (let i = n - N - 1; i >= 0; i -= 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N); }
+    if (way === 0) { for (let y = 0; y < N; y += 1) { const o = y * N; for (let i = o; i < o + N - 1; i += 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1, 128); } } }
+    else if (way === 1) { for (let i = 0; i < n - N; i += 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N, 128); } }
+    else if (way === 2) { for (let y = N - 1; y >= 0; y -= 1) { const o = y * N; for (let i = o + N - 2; i >= o; i -= 1) { const d = G[i] - G[i + 1]; if (d > 229 || d < -229) slidePair(i, i + 1, 128); } } }
+    else for (let i = n - N - 1; i >= 0; i -= 1) { const d = G[i] - G[i + N]; if (d > 229 || d < -229) slidePair(i, i + N, 128); }
   }
 
   /* ---- lava: runs like honey, stiffens to rock, boils water, melts sand to glass, sets fire ---- */
