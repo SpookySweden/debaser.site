@@ -70,9 +70,11 @@ const own = newSunNow();
 const outs: Out[] = [];
 /** What sun `k` will let go of next, made ahead while it swells, a little a picture: known minutes before it is seen. */
 function shellAhead(state: StarState, book: Book, k: number, sun: SunNow, ways: Ways): void {
-  const { shell, burst } = formsOf(state.systems[k], book, k);
-  if (sun.state !== 'swelling' || sun.end === END.dark) return; // (Only what it breathes off, and that is drawn already.)
-  if (sun.end === END.bare && sun.bare === 0) shellSoon(k * 3 + 1, burst, ways);
+  const { shell, burst, breath } = formsOf(state.systems[k], book, k);
+  if (sun.state !== 'swelling') return;
+  // (A great one breathes off dust first; and one that falls in, nothing else.)
+  if (sun.end === END.dark || (sun.end === END.blast && sun.puffs === 0)) shellSoon(k * 3 + 2, breath, ways);
+  else if (sun.end === END.bare && sun.bare === 0) shellSoon(k * 3 + 1, burst, ways);
   else shellSoon(k * 3, shell, ways);
 }
 /** How many shells the last picture drew (read by the check). */

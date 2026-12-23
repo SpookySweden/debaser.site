@@ -5,7 +5,7 @@ const [A, B] = [load(path.resolve(process.argv[2]), 'was').at('starfieldplus/gia
 const [w, h] = [480, 270], inks = Uint32Array.from({ length: A.TONES }, (_, n) => (0xff000000 | (n * 26 + 10) * 0x010101) >>> 0);
 const middle = (l, at = 0.5) => l.slice().sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * at))];
 let bad = 0;
-for (const [say, cells, uneven, dust, r] of [['like ours', 20, 0.2, 0, 60], ['like ours, filling the view', 20, 0.2, 0, 130], ['a great one', 8, 0.85, 0, 130], ['a great one behind its dust', 8, 0.85, 0.9, 130], ['small', 20, 0.2, 0, 14]]) {
+for (const [say, cells, uneven, dust, r] of [['like ours', 20, 0.2, 0, 60], ['like ours, filling the view', 20, 0.2, 0, 130], ['a great one', 8, 0.85, 0, 130], ['a great one behind its dust', 8, 0.85, 0.9, 130], ['a great one, past the edges of the view', 8, 0.85, 0.5, 230], ['small', 20, 0.2, 0, 14]]) {
   const look = { seed: 4242 + cells, cells, uneven, dust, toward: 0, drawn: 0 }, times = [[], []];
   const go = (G, k, n) => { const px = new Uint32Array(w * h); const t = process.hrtime.bigint(); G.drawGiant(px, w, h, 240.4, 135.3, r, look, inks, n / 60, n / 700, 1); times[k].push(Number(process.hrtime.bigint() - t) / 1e6); return px; };
   let [one, two] = [null, null];

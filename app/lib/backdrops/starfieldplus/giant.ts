@@ -197,7 +197,7 @@ function rimAt(vx: number, vy: number, d: number): number {
   const at = k & (WAYS - 1);
   return rim[at] + (rim[at + 1] - rim[at]) * (round - k);
 }
-/** Two lines of what it is like at every other cell: how far out, how hot, how bright. */
+/** Two lines of what it is like some cells apart (how far out, how hot, how bright), and the picture's own line between them. */
 let soften = new Float32Array(0);
 /** Its tones, from the darkest of its limb to the hottest of its middle. */
 export const TONES = 10;
@@ -249,13 +249,13 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
     return atWay(now, side, ct * bx + st * mu, cl * ay - sl * ax, ct * mu - st * bx);
   };
   const dimmed = (vx: number, vy: number): number => 1 - 0.74 * look.dust * (1 - smooth(0.24, 0.78, Math.hypot(vx - dx0, vy - dy0) + 0.5 * (noise(vx * 2.6 + 5 + clock * 0.01, vy * 2.6, look.seed % 31) - 0.5)));
-  // IT IS SOFT ALL THROUGH, so how far out, how hot and how bright it is are worked out at every other cell each way, and drawn between them; its dots, and where its rim
-  // comes apart, are as fine as ever. (Small, it is worked out at each.)
-  const by = r >= 24 ? 2 : 1;
+  // IT IS SOFT ALL THROUGH, so how far out, how hot and how bright it is are worked out some cells apart each way, and drawn between them; its dots, and where its rim
+  // comes apart, are as fine as ever. (Never farther apart than its skin's own places are, as big as it is now. Small, it is worked out at each.)
+  const by = r < 24 ? 1 : Math.max(2, Math.min(5, Math.floor(r / 56)));
+  const less = 1 / by;
   const [gx0, gy0] = [x0 - (x0 % by), y0 - (y0 % by)];
   const wide = Math.floor((x1 - gx0) / by) + 2;
-  const high = Math.floor((y1 - gy0) / by) + 2;
-  if (soften.length < wide * 3 * 2) soften = new Float32Array(wide * 3 * 2);
+  if (soften.length < wide * 3 * 3) soften = new Float32Array(wide * 3 * 3);
   const beyond = (most + soft * 1.4 + (by * 3) / r) ** 2;
   const spot = { q: 0, heat: 0, light: 0 };
   /** What it is like at a place of the picture. */
@@ -276,6 +276,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const d2 = vx * vx + vy * vy;
       if (d2 > beyond) {
         soften[o] = 9;
+        soften[o + 1] = soften[o + 2] = 0;
         continue;
       }
       askAt(vx, vy, d2);
@@ -285,20 +286,23 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
     }
   };
   let [upper, lower] = [0, wide * 3];
-  let have = -1;
+  const own = wide * 6;
+  let have = -9;
   for (let y = y0; y <= y1; y += 1) {
     const vy = (y + 0.5 - cy) / r;
     const line = (y & 3) << 2;
-    const j = Math.floor((y - gy0) / by);
+    const j = Math.floor((y - gy0) * less + 1e-6);
     if (have !== j) {
-      if (have === j - 1 && have >= 0) [upper, lower] = [lower, upper];
+      if (have === j - 1) [upper, lower] = [lower, upper];
       else lineOf(j, upper);
-      if (by === 2 && j + 1 < high) lineOf(j + 1, lower);
-      have = by === 2 ? j : -1;
+      lineOf(j + 1, lower);
+      have = j;
     }
-    const down = by === 2 && ((y - gy0) & 1) === 1;
     const room = outer - vy * vy;
     if (room <= 0) continue;
+    // The picture's own line of them, then along that.
+    const down = (y - gy0 - j * by) * less;
+    for (let o = 0; o < wide * 3; o += 1) soften[own + o] = soften[upper + o] + (soften[lower + o] - soften[upper + o]) * down;
     const half = Math.sqrt(room) * r;
     const from = Math.max(x0, Math.floor(cx - half - 0.5));
     const to = Math.min(x1, Math.ceil(cx + half - 0.5));
@@ -306,33 +310,13 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const dither = BAYER[line + (x & 3)];
       // (Coming up over the sun it was, dot by dot.)
       if (shows < 1 && shows <= dither) continue;
-      const o = by === 2 ? ((x - gx0) >> 1) * 3 : (x - gx0) * 3;
-      let q = soften[upper + o];
-      let heat = soften[upper + o + 1];
-      let light = soften[upper + o + 2];
-      const right = by === 2 && ((x - gx0) & 1) === 1;
-      if (right || down) {
-        const far1 = right ? soften[upper + o + 3] : q;
-        const far2 = down ? soften[lower + o] : q;
-        const far3 = right && down ? soften[lower + o + 3] : right ? far1 : far2;
-        if (q > 8 || far1 > 8 || far2 > 8 || far3 > 8) {
-          // (Beside the last of it there is nothing to draw between.)
-          const vx = (x + 0.5 - cx) / r;
-          askAt(vx, vy, vx * vx + vy * vy);
-          q = spot.q;
-          heat = spot.heat;
-          light = spot.light;
-        } else if (right && down) {
-          q = (q + far1 + far2 + far3) * 0.25;
-          heat = (heat + soften[upper + o + 4] + soften[lower + o + 1] + soften[lower + o + 4]) * 0.25;
-          light = (light + soften[upper + o + 5] + soften[lower + o + 2] + soften[lower + o + 5]) * 0.25;
-        } else {
-          const p = right ? upper + o + 3 : lower + o;
-          q = (q + soften[p]) * 0.5;
-          heat = (heat + soften[p + 1]) * 0.5;
-          light = (light + soften[p + 2]) * 0.5;
-        }
-      }
+      const across = x - gx0;
+      const i = (across * less + 1e-6) | 0;
+      const p = (across - i * by) * less;
+      const o = own + i * 3;
+      const q = soften[o] + (soften[o + 3] - soften[o]) * p;
+      const heat = soften[o + 1] + (soften[o + 4] - soften[o + 1]) * p;
+      const light = soften[o + 2] + (soften[o + 5] - soften[o + 2]) * p;
       if (q > 1 + soft * 1.4) continue;
       let least = 0;
       if (q > breaks) {
