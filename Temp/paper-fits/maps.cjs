@@ -147,7 +147,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     for (let y = 2; y < G - 2; y += 1) for (let x = 2; x < G - 2; x += 1) { const c = y * G + x; if (isWet(r.kind[c])) continue; let under = false, over = false; for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; if (top[o] > top[c] + 0.03) under = true; else if (top[o] < top[c] - 0.03) over = true; } beside[c] = under ? 1 : over ? 2 : 0; }
     const form = new Uint8Array(G * G).fill(2), hollow = new Uint8Array(G * G), fall = new Uint8Array(G * G), patch = new Uint8Array(G * G), line = new Uint8Array(G * G);
     if (formOn && nearAt(cell) > 0) shapeOf(r, { form, hollow, fall, patch }, light, n, f, i, j, s, cell);
-    if (chartOn && chartAt(cell)) linesOf(r, line, cell);
+    if (chartOn && chartAt(cell)) linesOf(r, line, n, f, i, j, s);
     for (let c = 0; c < G * G; c += 1) if (beside[c] === 1) { form[c] = 1; hollow[c] = 0; fall[c] = 0; } else if (beside[c] === 2) { form[c] = Math.max(2, form[c]); hollow[c] = 0; fall[c] = 0; }
     // (WHAT A WALL IS, said once for all of it: its foot, its lip, its matter and its light, from all the wall within four samples; and the ground beside it knows them too, whichever side a picture meets it from.)
     const wBase = new Float32Array(G * G), wRoof = new Float32Array(G * G), wMade = new Uint8Array(G * G).fill(1), wFace = Uint8Array.from(face);
@@ -179,14 +179,21 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     clean(r.kind, o.form, rough ? 70 : 30, () => false, 8); const none = new Uint8Array(G * G); clean(none, o.fall, 26, () => false, 8); clean(none, o.hollow, 10, () => false, 8);
   }
   /** THE OPEN MAP: lines of height on the land, one step for all worlds; every fifth heavy; where lines would stand closer than four samples only the fifths, and none where those would. Round the coast a line in the water. */
-  function linesOf(r, line, cell) {
+  const calm = (h0) => { let H = h0; for (let k = 0; k < 2; k += 1) { const S = new Float64Array((G + 1) * (G + 1)); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) S[(y + 1) * (G + 1) + x + 1] = H[y * G + x] + S[y * (G + 1) + x + 1] + S[(y + 1) * (G + 1) + x] - S[y * (G + 1) + x]; const o = new Float32Array(G * G), w = k === 0 ? 5 : 3; for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { const x0 = Math.max(0, x - w), x1 = Math.min(G - 1, x + w), y0 = Math.max(0, y - w), y1 = Math.min(G - 1, y + w); o[y * G + x] = (S[(y1 + 1) * (G + 1) + x1 + 1] - S[y0 * (G + 1) + x1 + 1] - S[(y1 + 1) * (G + 1) + x0] + S[y0 * (G + 1) + x0]) / ((x1 - x0 + 1) * (y1 - y0 + 1)); } H = o; } return H; };
+  /** ALL THE BAND'S LINES COME FROM ONE MAP (the ninth), whichever scale draws them: so a line is one curve for good, and never moves as one map gives way to the next. */
+  const BAND = 9, BROAD = new Map();
+  function linesOf(r, line, n, f, i, j, s) {
+    const broad = (I, J) => { const id = key(BAND, f, I, J); let o = BROAD.get(id); if (o === undefined) { o = calm(raw(BAND, f, I, J).h); BROAD.set(id, o); } return o; };
+    const N9 = (2 * 2 ** BAND) / CORE; const at9 = (a, b) => { const x = (a + 1) * 2 ** BAND - 0.5, y = (b + 1) * 2 ** BAND - 0.5, X = Math.floor(x), Y = Math.floor(y), I = clamp(Math.floor(X / CORE), 0, N9 - 1), J = clamp(Math.floor(Y / CORE), 0, N9 - 1), o = broad(I, J), c = (Y - J * CORE + M) * G + X - I * CORE + M, u = x - X, v = y - Y; return (o[c] * (1 - u) + o[c + 1] * u) * (1 - v) + (o[c + G] * (1 - u) + o[c + G + 1] * u) * v; };
+    const H = new Float32Array(G * G); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) H[y * G + x] = at9((i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1);
+    const wide = 2 ** (n - BAND);
     // (From the broad land only, twice over a square of eleven samples: a map's line of height goes round a hill, not round each stone on it.)
-    let H = r.h; for (let k = 0; k < 2; k += 1) { const S = new Float64Array((G + 1) * (G + 1)); for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) S[(y + 1) * (G + 1) + x + 1] = H[y * G + x] + S[y * (G + 1) + x + 1] + S[(y + 1) * (G + 1) + x] - S[y * (G + 1) + x]; const o = new Float32Array(G * G), w = k === 0 ? 5 : 3; for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { const x0 = Math.max(0, x - w), x1 = Math.min(G - 1, x + w), y0 = Math.max(0, y - w), y1 = Math.min(G - 1, y + w); o[y * G + x] = (S[(y1 + 1) * (G + 1) + x1 + 1] - S[y0 * (G + 1) + x1 + 1] - S[(y1 + 1) * (G + 1) + x0] + S[y0 * (G + 1) + x0]) / ((x1 - x0 + 1) * (y1 - y0 + 1)); } H = o; }
     for (let y = 3; y < G - 3; y += 1) for (let x = 3; x < G - 3; x += 1) {
       const c = y * G + x; if (isWet(r.kind[c])) { if (r.kind[c] === K.WATER) continue; let d = 9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) if (r.h[c + b * G + a] > 0) d = Math.min(d, Math.max(Math.abs(a), Math.abs(b))); if (d === 3) line[c] = 3; continue; }
       const gx = (H[c + 2] - H[c - 2]) / 4, gy = (H[c + 2 * G] - H[c - 2 * G]) / 4, slope = Math.max(1e-7, Math.hypot(gx, gy)), apart = LINE / slope; if (H[c] < LINE * 0.5) continue; const at = Math.round(H[c] / LINE), off = Math.abs(H[c] - at * LINE) / slope, heavy = at % 5 === 0; if (at < 1) continue;
       // (By how far the place lies from the line, so that it is as wide everywhere: two samples, the heavy one three.)
-      if (heavy ? apart > 1.8 && off < 1.6 : apart > 6.5 && off < 1.15) line[c] = heavy ? 2 : 1;
+      if (apart > 60 * wide) continue; // (Nearly level land has no line: a hair of height would move it far.)
+      if (heavy ? apart > 1.8 * wide && off < 1.6 : apart > 6.5 * wide && off < 1.15) line[c] = heavy ? 2 : 1;
     }
     // (No scraps: a line shorter than nine samples goes.)
     const none = new Uint8Array(G * G); clean(none, line, 40, () => false, 8);

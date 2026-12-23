@@ -43,15 +43,31 @@ async function main() {
   const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]];
   const cur = []; const tileOf = (n, f, X, Y) => { const i = Math.floor(X / CORE), j = Math.floor(Y / CORE); let c = cur[n]; if (c === undefined || c.f !== f || c.i !== i || c.j !== j) c = cur[n] = maps.done(n, f, i, j); return c; };
   /** One map at one place: its top (smooth between samples, but sheer where the land is), the sample it stands on. */
-  const say1 = () => ({ chart: 0,  stuff: 0,  inWall: 0,  form: 2, hollow: 0, fall: 0, patch: 0, line: 0, near: 0, z: 0, kind: 0, light: 1, made: 4, face: 1, base: 0, roof: 0, sheer: false });
+  const say1 = () => ({ t: null, w: new Float64Array(4), c4: new Int32Array(4),  chart: 0,  stuff: 0,  inWall: 0,  form: 2, hollow: 0, fall: 0, patch: 0, line: 0, near: 0, z: 0, kind: 0, light: 1, made: 4, face: 1, base: 0, roof: 0, sheer: false });
   function read(o, n, f, a, b) {
     const s = 2 ** n, x = (a + 1) * s - 0.5, y = (b + 1) * s - 0.5; const N2 = 2 * s; const X = clamp(Math.floor(x), 0, N2 - 1), Y = clamp(Math.floor(y), 0, N2 - 1), u = clamp(x - X, 0, 1), v = clamp(y - Y, 0, 1);
     const t = tileOf(n, f, X, Y); const c = (Y - t.j * CORE + M) * G + X - t.i * CORE + M; const T = t.top; const z0 = T[c], z1 = T[c + 1], z2 = T[c + G], z3 = T[c + G + 1]; const lo = Math.min(z0, z1, z2, z3), hi = Math.max(z0, z1, z2, z3); const near = c + (u > 0.5 ? 1 : 0) + (v > 0.5 ? G : 0);
+    o.t = t; o.w[0] = (1 - u) * (1 - v); o.w[1] = u * (1 - v); o.w[2] = (1 - u) * v; o.w[3] = u * v; o.c4[0] = c; o.c4[1] = c + 1; o.c4[2] = c + G; o.c4[3] = c + G + 1;
     o.sheer = (hi - lo) * TALL > 1.1 * cellOf(n); const mid = (hi + lo) / 2; o.z = o.sheer ? ((T[c] > mid ? 1 - u : 0) * (1 - v) + (T[c + 1] > mid ? u : 0) * (1 - v) + (T[c + G] > mid ? 1 - u : 0) * v + (T[c + G + 1] > mid ? u : 0) * v > 0.5 ? hi : lo) : (z0 * (1 - u) + z1 * u) * (1 - v) + (z2 * (1 - u) + z3 * u) * v;
     // (What lies there: of the four about it, the one with most by nearness.)
     let best = near; const A = t.kind, Li = t.light; const code = (k) => A[k] * 4 + Li[k]; const cs = [code(c), code(c + 1), code(c + G), code(c + G + 1)], ws = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]; if (cs[0] !== cs[1] || cs[0] !== cs[2] || cs[0] !== cs[3]) { let m = -1; for (let p = 0; p < 4; p += 1) { let q = 0; for (let r = 0; r < 4; r += 1) if (cs[r] === cs[p]) q += ws[r]; if (q > m) { m = q; best = c + (p & 1) + (p >> 1) * G; } } }
     o.kind = A[best]; o.stuff = A[near]; o.light = Li[best]; o.form = t.form[near]; o.hollow = t.hollow[near]; o.fall = t.fall[near]; o.patch = t.patch[near]; o.line = t.line[near]; o.near = t.near; o.chart = t.chart; let w4 = near; for (const k of [c, c + 1, c + G, c + G + 1]) if (t.wRoof[k] - t.wBase[k] > t.wRoof[w4] - t.wBase[w4] + 0.004) w4 = k; o.made = t.wMade[w4]; o.face = t.wFace[w4]; o.base = t.wBase[w4]; o.roof = t.wRoof[w4];
   }
+  /**
+   * ONE INK, NEVER TWO PICTURES (PAPER STEADY's law 3): both maps vote with what stands at their samples about the place, each vote as heavy as the sample is near and as its map has say there;
+   * the ink with most has the cell. So a border goes the little way from where one map has it to where the other does, and nothing is ever seen twice.
+   */
+  const VC = new Float64Array(8), VW = new Float64Array(8), VT = new Array(8), VK = new Int32Array(8);
+  const own8 = (t, k) => ((((((t.kind[k] * 3 + t.light[k]) * 5 + t.form[k]) * 4 + t.hollow[k]) * 2 + t.fall[k]) * 3 + t.patch[k]) * 4 + t.line[k]);
+  const last = say1();
+  function vote(mm) {
+    let n = 0; for (const [o, by] of [[A1, 1 - mm], [B1, mm]]) { if (by <= 0) continue; for (let q = 0; q < 4; q += 1) { const w = by * o.w[q]; if (w <= 0) continue; VC[n] = own8(o.t, o.c4[q]); VW[n] = w; VT[n] = o.t; VK[n] = o.c4[q]; n += 1; } }
+    let best = 0, top = -1; for (let i = 0; i < n; i += 1) { let s = 0; for (let j = 0; j < n; j += 1) if (VC[j] === VC[i]) s += VW[j]; if (s > top + 1e-9) { top = s; best = i; } }
+    const t = VT[best], k = VK[best]; last.kind = t.kind[k]; last.stuff = last.kind; last.light = t.light[k]; last.form = t.form[k]; last.hollow = t.hollow[k]; last.fall = t.fall[k]; last.patch = t.patch[k]; last.line = t.line[k];
+    // (How much a place is near ground, or an open map, goes evenly with the maps too.)
+    last.near = A1.near * (1 - mm) + B1.near * mm; last.chart = A1.chart * (1 - mm) + B1.chart * mm; if (mm <= 0) { last.near = A1.near; last.chart = A1.chart; } else if (mm >= 1) { last.near = B1.near; last.chart = B1.chart; } return last;
+  }
+  const A1 = say1(), B1 = say1();
   const CLASS = Object.keys(K); const memo = new Map(); const rgbOf = (c) => (c[0] | (c[1] << 8) | (c[2] << 16)) >>> 0;
   /** The ink of a flat place, or of a wall at a height of it. */
   function inkOf(o, wall, zz, muStep) {
@@ -59,14 +75,14 @@ async function main() {
     let key, make;
     const dark = Math.max(0, Math.min(8, Math.round(8 * smooth(0.05, -0.12, muStep))));
     if (!wall) {
-      const nr = Math.round(o.near * 4); key = nr === 0 ? (o.kind * 2 + (o.chart > 0 ? 1 : 0)) * 16 + o.light * 4 + o.line : 4096 + ((((o.kind * 5 + o.form) * 4 + o.hollow) * 2 + o.fall) * 3 + o.patch) * 5 + nr;
-      make = () => { const how = { sun: muStep, night: dark / 8, wet: isWet(o.kind) }; const far = () => { let c = lit(INKS[CLASS[o.kind]], o.light, how); if (o.chart > 0 && !isWet(o.kind) && dark === 0) { const flat = lit(INKS[CLASS[o.kind]], 1, how); c = mix(inkAt(mix(c, flat, 0.45), light(mix(c, flat, 0.45)) * 1.1 + 0.02), [236, 226, 204], 0.1); } return o.line === 0 ? c : inkAt(c, o.line === 3 ? Math.min(0.8, (light(c) + 0.05) * 1.7 - 0.05) : (light(c) + 0.05) / (o.line === 2 ? 2.3 : 1.75) - 0.05); }; if (nr === 0) return far();
+      const nr = Math.round(o.near * 16), ch = Math.round(o.chart * 16); key = nr === 0 ? (o.kind * 17 + ch) * 16 + o.light * 4 + o.line : 131072 + (((((o.kind * 5 + o.form) * 4 + o.hollow) * 2 + o.fall) * 3 + o.patch) * 3 + o.light) * 17 + nr;
+      make = () => { const how = { sun: muStep, night: dark / 8, wet: isWet(o.kind) }; const far = () => { let c = lit(INKS[CLASS[o.kind]], o.light, how); if (ch > 0 && !isWet(o.kind) && dark === 0) { const flat = lit(INKS[CLASS[o.kind]], 1, how); const was = c, h2 = mix(c, flat, 0.45); c = mix(was, mix(inkAt(h2, light(h2) * 1.1 + 0.02), [236, 226, 204], 0.1), ch / 16); } return o.line === 0 ? c : mix(c, inkAt(c, o.line === 3 ? Math.min(0.8, (light(c) + 0.05) * 1.7 - 0.05) : (light(c) + 0.05) / (o.line === 2 ? 2.3 : 1.75) - 0.05), Math.max(ch, 1) / 16); }; if (nr === 0) return far();
         // Near: what grows there only tints the ground (half its difference in light, two thirds of its colour); how the ground lies sets the light.
         const wet = isWet(o.kind); let c = INKS[CLASS[o.kind]]; if (!wet) { const y = light(c); c = inkAt(mix(c, [128, 136, 96], 0.2), 0.2 * (y / 0.2) ** 0.62); } const step = [0.42, 0.66, 1, 1.36, 1.75][o.form] * [1, 0.8, 0.62, 1.16][wet ? 0 : o.hollow] * (o.fall && !wet ? 0.84 : 1) * [1, 1.09, 0.92][wet ? 0 : o.patch];
-        let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 4 ? near : mix(far(), near, nr / 4); };
+        let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 16 ? near : mix(far(), near, nr / 16); };
     }
     else {
-      const thin = o.roof - o.base < 0.03 || o.made === 4; const u = thin ? 0 : clamp((zz - o.base) / (o.roof - o.base), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; const made = thin ? 7 : o.made === 4 || o.made === 2 ? 1 : o.made; key = 65536 + (((o.stuff * 8 + made) * 4 + part) * 4 + l);
+      const thin = o.roof - o.base < 0.03 || o.made === 4; const u = thin ? 0 : clamp((zz - o.base) / (o.roof - o.base), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; const made = thin ? 7 : o.made === 4 || o.made === 2 ? 1 : o.made; key = 65536 * 8 + (((o.stuff * 8 + made) * 4 + part) * 4 + l);
       make = () => { let c = INKS[CLASS[isWet(o.stuff) ? 0 : o.stuff]]; if (thin) c = c.map((z) => z * 0.72); else if (made === 3) c = part === 3 ? [236, 240, 248] : mix(INKS.ICE, [70, 104, 168], [0.8, 0.5, 0.2][part]); else if (made === 1) c = part === 3 ? c.map((z) => Math.min(255, z * 1.12)) : mix(INKS.ROCK, INKS.SOIL, part === 2 ? 1 : part === 1 ? 0.7 : 0.35); else c = part === 3 ? mix([168, 150, 140], c, 0.15) : part === 2 ? [140, 118, 108] : part === 1 ? [104, 82, 82] : [78, 62, 68]; return lit(c.map(Math.round), l, { sun: muStep, night: dark / 8 }); };
     }
     const id = (key * 64 + Math.round((clamp(muStep, -0.2, 0.36) + 0.2) * 60)) ; let c = memo.get(id); if (c === undefined) { c = make(); memo.set(id, c); } return c;
@@ -78,7 +94,7 @@ async function main() {
     // (The sky's lowest colour, for the air between: the mean of its rows just over the horizon.)
     const hz = [0, 0, 0]; let nn = 0; for (let x = 0; x < W; x += 1) { let y = 0; while (y < H && sky.free[y * W + x]) y += 1; for (let q = Math.max(0, y - 9); q < y - 1; q += 1) { const c = sky.px[q * W + x]; hz[0] += c & 255; hz[1] += (c >>> 8) & 255; hz[2] += (c >>> 16) & 255; nn += 1; } } for (let i = 0; i < 3; i += 1) hz[i] /= Math.max(1, nn);
     const out = Math.hypot(...C) - 1; const skyline = Math.sqrt((1 + out) ** 2 - 1), airy = 1 - smooth(0.08, 0.5, out), nearView = formOn ? 1 - smooth(0.01, 0.03, out) : 0;
-    const A1 = say1(), B1 = say1(); const q = [0, 0, 0];
+    const q = [0, 0, 0];
     for (let x = 0; x < w; x += 1) {
       const u = (((x + 0.5) / SS - W / 2) / r) * k; const ax = [F[0] + u * Rr[0], F[1] + u * Rr[1], F[2] + u * Rr[2]], al = Math.hypot(...ax), e = ax.map((z) => z / al); const n3 = cross(e, D), s = dot(n3, C); if (s * s >= 1 - 1e-9) continue; const rho = Math.sqrt(1 - s * s), m = Math.sqrt(dot(C, C) - s * s); const I = C.map((z, i) => (z - s * n3[i]) / m), J = cross(n3, I); const ka = (al / k) * r * SS, y0 = (H / 2) * SS - 0.5;
       const at = (tau, z, sg) => { const cc = Math.cos(tau) * rho, ss = Math.sin(tau) * rho * sg, up = 1 + z * TALL; const X = up * (s * n3[0] + cc * I[0] + ss * J[0]) - C[0], Y = up * (s * n3[1] + cc * I[1] + ss * J[1]) - C[1], Z = up * (s * n3[2] + cc * I[2] + ss * J[2]) - C[2]; const a = X * e[0] + Y * e[1] + Z * e[2], b = X * D[0] + Y * D[1] + Z * D[2]; return a > 1e-9 ? (b / a) * ka + y0 : b > 0 ? 1e9 : -1e9; };
@@ -98,7 +114,7 @@ async function main() {
           if (far < 0 ? y < seen : y > seen) {
             const mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const step = Math.min(long * 0.45, wide * 5) ; A1.foot = B1.foot = Math.min(was, z); A1.rise = B1.rise = Math.abs(z - was); const steep = was >= 0 && (z - was) * TALL > 1.3 * Math.max(step, wide * 0.5) && facing < 0.995; const yFoot = steep ? at(tau, was, sg) : 0;
             const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.56, 0.62 * Math.max(0, way - 0.07) ** 0.85));
-            const give = (rw) => { if (rw < 0 || rw >= h) return; const wall = steep && (far < 0 ? rw < yFoot : rw > yFoot); const zz = wall ? clamp(was + (z - was) * ((yFoot - rw) / Math.max(1e-6, yFoot - y)), Math.min(was, z), Math.max(was, z)) : z; let c0; if (wall && mm > 0 && mm < 1) { const a1 = A1.roof - A1.base, b1 = B1.roof - B1.base; c0 = inkOf(a1 > 0.03 && b1 > 0.03 ? (mm < 0.5 ? A1 : B1) : a1 > b1 ? A1 : B1, wall, zz, mu); } else if (mm <= 0) c0 = inkOf(A1, wall, zz, mu); else if (mm >= 1) c0 = inkOf(B1, wall, zz, mu); else { const c1 = inkOf(A1, wall, zz, mu), c2 = inkOf(B1, wall, zz, mu); c0 = c1 === c2 ? c1 : [c1[0] + (c2[0] - c1[0]) * mm, c1[1] + (c2[1] - c1[1]) * mm, c1[2] + (c2[2] - c1[2]) * mm]; }
+            let one = null; const give = (rw) => { if (rw < 0 || rw >= h) return; const wall = steep && (far < 0 ? rw < yFoot : rw > yFoot); const zz = wall ? clamp(was + (z - was) * ((yFoot - rw) / Math.max(1e-6, yFoot - y)), Math.min(was, z), Math.max(was, z)) : z; let c0; if (wall && mm > 0 && mm < 1) { const a1 = A1.roof - A1.base, b1 = B1.roof - B1.base; c0 = inkOf(a1 > 0.03 && b1 > 0.03 ? (mm < 0.5 ? A1 : B1) : a1 > b1 ? A1 : B1, wall, zz, mu); } else if (wall) c0 = inkOf(mm <= 0 ? A1 : B1, true, zz, mu); else c0 = inkOf(one ??= vote(mm), false, zz, mu);
               const o = (rw * w + x) * 3; for (let i = 0; i < 3; i += 1) R3[o + i] = c0[i] + (hz[i] - c0[i]) * part;
               DD[rw * w + x] = dist; KK[rw * w + x] = (mm < 0.5 ? A1 : B1).kind;
               if (x % SS === 0 && rw % SS === 0) { const pp = (((rw / SS) | 0) * W + ((x / SS) | 0)) * 3, up = 1 + zz * TALL; PP[pp] = q[0] * up; PP[pp + 1] = q[1] * up; PP[pp + 2] = q[2] * up; } };
@@ -109,8 +125,8 @@ async function main() {
         }
       }
     }
-    // WHAT STANDS BEFORE WHAT: a sheet in front throws a little dark on the one behind it, along its edge. As strong as the way between them is great, so it comes and goes evenly.
-    if (nearView > 0) { const was = Float32Array.from(DD), reach = SS * 3; for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const c = y * w + x, d = was[c]; if (d > 1e8) continue; let front = 0; for (let k2 = 1; k2 <= reach; k2 += 1) { for (const e of [y + k2 < h ? c + k2 * w : -1, x + k2 < w ? c + k2 : -1, x - k2 >= 0 ? c - k2 : -1]) { if (e < 0 || was[e] > 1e8) continue; const jump = (d / was[e] - 1 - 0.05 * k2) * (1 - (k2 - 1) / reach); if (jump > front) front = jump; } } if (front <= 0.05) continue; const by = nearView * Math.min(1, (front - 0.05) / 0.3) * 0.46; for (let i = 0; i < 3; i += 1) R3[c * 3 + i] = R3[c * 3 + i] * (1 - by) + [22, 22, 54][i] * by * 0.55; } }
+    // WHAT STANDS BEFORE WHAT: the last two cells of the NEARER hill are darker, so that the line moves with that hill; as strong as the ratio of the two ways asks, none at 1.15, whole at 1.5 (PAPER STEADY).
+    if (nearView > 0) { const was = Float32Array.from(DD), reach = SS * 3; for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const c = y * w + x, d = was[c]; if (d > 1e8) continue; let front = 0; for (let k2 = 1; k2 <= SS * 2; k2 += 1) { for (const e of [y - k2 >= 0 ? c - k2 * w : -1, x + k2 < w ? c + k2 : -1, x - k2 >= 0 ? c - k2 : -1]) { if (e < 0 || was[e] > 1e8) continue; const jump = was[e] / d; if (jump > front) front = jump; } } if (front <= 1.15) continue; const by = nearView * Math.min(1, (front - 1.15) / 0.35) * 0.5; for (let i = 0; i < 3; i += 1) R3[c * 3 + i] = R3[c * 3 + i] * (1 - by) + [22, 22, 54][i] * by * 0.55; } }
     // Two by two to a cell: the ink that most of the four have (their mean only where all differ), so that an edge stays an edge.
     const img = new Uint32Array(W * H); const S2 = SS * SS, cs = new Array(S2);
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
