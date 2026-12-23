@@ -15,7 +15,7 @@ import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
-import { SKY, STRONG, ownHeight, rangeAt, roughAt, skyAt } from './rough';
+import { SKY, STRONG, isHigh, ownHeight, rangeAt, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
@@ -315,12 +315,28 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     for (let u = 0; u < HALF; u += 1) {
       const x = Math.min(N - 1, u * 2);
       const c = y * N + x;
+      // (High in a range the tiles have the world's own peaks: its broad shape will do here, asked for at every fourth sample.)
+      if (((u | v) & 1) === 1 && u < HALF - 1 && v < HALF - 1 && isHigh(range[c], rimUp[c])) {
+        half[v * HALF + u] = NaN;
+        continue;
+      }
       const [x0, x1] = [Math.max(0, x - HARD_BY), Math.min(N - 1, x + HARD_BY)];
       const wetter = g[c] <= 0;
       const shore = g[y0 + x0] <= 0 !== wetter || g[y0 + x1] <= 0 !== wetter || g[y1 + x0] <= 0 !== wetter || g[y1 + x1] <= 0 !== wetter;
       half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore, rimUp[c]);
     }
     if ((v & 15) === 15) yield;
+  }
+  for (let v = 0; v < HALF - 1; v += 1) {
+    for (let u = 0; u < HALF - 1; u += 1) {
+      const c = v * HALF + u;
+      if (half[c] === half[c]) continue;
+      // (The two, or the four, asked for beside it.)
+      const [a, b] = [u & 1, v & 1];
+      const r = (b === 1 ? HALF : 0) + a;
+      const q = (b === 1 ? HALF : 0) - a;
+      half[c] = a === 1 && b === 1 ? (half[c - r] + half[c + r] + half[c - q] + half[c + q]) / 4 : (half[c - r] + half[c + r]) / 2;
+    }
   }
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) g[y * N + x] += read(half, HALF, x / 2, y / 2);
 

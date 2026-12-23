@@ -13,6 +13,9 @@ import { sample, type World } from '../planet';
 /** A RANGE keeps the height, the peaks and the ridge lines it has: rain cuts valleys into it and does not take it away (coordinator, 2026-12-23, on the first film). How much of one a place is, by the height the world itself has there, seen coarsely: low country none, from `HIGH_LAND` all. */
 const LOW_LAND = 0.16;
 const HIGH_LAND = 0.4;
+const HIGH_UP = 0.2;
+/** All of a range, and high over its water: the world's own land there. */
+export const isHigh = (range: number, up: number): boolean => range > 0.9 && up >= HIGH_UP;
 export const rangeAt = (own: number): number => smooth(LOW_LAND, HIGH_LAND, own);
 
 /** Rounded to a millionth, or so. */
@@ -56,8 +59,10 @@ export function roughAt(w: World, x: number, y: number, z: number, l: number, s:
     if (range <= 0) return hills;
     const its = ownHeight(w, x, y, z, s);
     // (High over its water a range is the world's own land, whatever the coarser pieces wore off it; low over it, the valley that was cut, with the world's own finer rock.)
-    const high = smooth(0.03, 0.2, up);
-    return hills + range * ((its - ownHeight(w, x, y, z, was)) * (1 - high) + (its - g) * high);
+    const high = smooth(0.03, HIGH_UP, up);
+    // (The dearest thing in a piece, so asked once where once will do.)
+    const finer = high >= 1 ? 0 : (its - ownHeight(w, x, y, z, was)) * (1 - high);
+    return hills + range * (finer + (its - g) * high);
   }
   const own = ownHeight(w, x, y, z, s);
   const to = g + own - ownHeight(w, x, y, z, was);

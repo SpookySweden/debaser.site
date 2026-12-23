@@ -150,7 +150,7 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
   // (A range is as rugged as the world's own.)
-  const much = Math.max(shore, UNDER[7], Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  const much = Math.max(shore, UNDER[7], Math.min(0.5, 0.08 + steep / 60)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
   UNDER[0] += (h - less) * much;
   UNDER[1] += (gx - OUT[1]) * much;
   UNDER[2] += (gy - OUT[2]) * much;

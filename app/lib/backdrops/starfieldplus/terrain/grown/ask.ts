@@ -38,7 +38,7 @@ export function levelFor(wide: number): number {
   if (l === 0) return 0;
   if (l === FINEST && wide * FROM < SIZE[FINEST]) return FINEST;
   const from = SIZE[l - 1] / FROM;
-  return l - 1 + smooth(from, from * 0.45, wide);
+  return l - 1 + smooth(from, from * 0.25, wide);
 }
 
 const one = { h: 0, river: 0, water: 0, up: 0, rain: 0, heat: 0 };

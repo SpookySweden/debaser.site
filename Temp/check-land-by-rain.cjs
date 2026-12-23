@@ -19,8 +19,8 @@
  *   DROP      a piece let go half way leaves nothing, says nothing, and grows the same again afterwards
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
  *   WANT      coarse before fine, a child only once its parents are in, never more than one out; what is no longer wanted is let go
- *   FALL      while one looks from orbit REGION and COUNTRY are grown, so that straight down nothing is left to do; in a fall aside one helper alone grows, one piece at a time, with a rest after each, and nothing
- *             it will not see; in the first second on the ground only what lies under him
+ *   FALL      while one looks from orbit REGION and COUNTRY are grown, so that straight down nothing is left to do; in a fall aside one helper alone grows, one piece at a time, with a rest after each, and in the
+ *             last of it nothing it will not see; in the first second on the ground only what lies under him
  *   LIMIT     kept land stays under its limit in number and in bytes, the farthest going first
  *   ASK       a place answers with the finest land that is in, the coarser where it is not, the whole world's always; from one fineness to the next without a jump
  *   OFF       shipped off; off, a drawn world asks for nothing, and the pages' own code holds none of it but the switch
@@ -40,9 +40,9 @@ const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GR
 
 /** World by world: WORLD, then a REGION and a COUNTRY piece at its best spot. */
 const PRINTS = {
-  'temperate 11': ['60cea95f6322', '633d129107e1', '3886b6b3a7b0'],
-  'desert 1': ['6b0ae7c924fd', '626803f7527b', '83314d1c5c24'],
-  'ocean 1': ['9c03c2f1eeb7', '4697bb68bf97', 'a48089f988da'],
+  'temperate 11': ['60cea95f6322', 'fd295967d029', '6324cabcfa15'],
+  'desert 1': ['6b0ae7c924fd', '5e0dd4e0d13a', '229a093a4b58'],
+  'ocean 1': ['9c03c2f1eeb7', '79c90f275a29', '57cc3d7c05b9'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
 /** SIDES: so much the lower side of a valley rises within ten samples, for half the river's length (heights; at the ground's own scale a slope that takes another tone). */
@@ -67,6 +67,7 @@ const PLANTS = [
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
   { red: 'WANT', what: 'a child asked for before its parents', at: [['grown/live.ts', 'for (const name of k.want) {\n      if (k.land', 'for (const name of [...k.want].reverse()) {\n      if (k.land'], ['grown/live.ts', ' || parentsOf(name).some((p) => !k.land.kept.has(p))', '']] },
   { red: 'FALL', what: 'no COUNTRY from orbit', at: [['grown/live.ts', 'export const HIGH = [0, 8, 8];', 'export const HIGH = [0, 8, 0.25];']] },
+  { red: 'FALL', what: 'the ring round it in the last of a fall too', at: [['grown/live.ts', 'const STRICT = 0.15;', 'const STRICT = 0;']] },
   { red: 'FALL', what: 'no rest after a piece', at: [['grown/live.ts', 'if (t < k.rest) return undefined;', '']] },
   { red: 'LIMIT', what: 'nothing ever let go', at: [['grown/live.ts', 'if (over <= 0) break;', 'break;']] },
   { red: 'ASK', what: 'one fineness for another at a stroke', at: [['grown/ask.ts', 'const t = l < want || l === 0 ? 1 : 1 - (l - want);', 'const t = 1;']] },
@@ -237,12 +238,14 @@ async function handed(L, claim) {
     go(0, 3); rest(); const before = sent.filter((n) => n >= 0); const by = [1, 2].map((l) => before.filter((n) => ball.whereIs(n).l === l).length); assert.ok(by[0] >= 4 && by[1] >= 9, `FALL: ${by} grown while one looks from orbit`);
     // Straight down where he looked: nothing is left to grow. Then aside, over land that is not there yet.
     sent.length = 0; let high = 3; while (high > 0.014) { high *= 0.95; go(0, high); for (const h of helpers) answer(h); take(); } assert.equal(sent.length, 0, 'FALL: straight down from where he looked, and yet something is grown in the fall');
-    high = 3; for (let k = 0; k < 3; k += 1) go(1.2, 3); sent.length = 0; let most = 0, done = -Infinity; const inFall = [];
-    while (high > 0.014) { high *= 0.95; const had = sent.length; go(1.2, high); if (sent.length > had) assert.ok(t - done >= live.REST_MS, 'FALL: no rest between two pieces'); most = Math.max(most, out()); assert.ok(most <= 1, `FALL: ${most} pieces out in a fall`); for (const h of helpers) if (h.todo.length > 0) { answer(h); done = t; } take(); assert.equal(out(), 0, 'FALL: no rest between two pieces'); }
-    inFall.push(...sent); const l = Math.hypot(1, 0.1); const seen = new Set(live.wantedAt([Math.cos(1.2) / l, 0.1 / l, Math.sin(1.2) / l], 0.001)); assert.ok(inFall.length > 5 && inFall.every((n) => seen.has(n)), 'FALL: a piece that will not be seen');
+    high = 3; for (let k = 0; k < 3; k += 1) go(1.2, 3); sent.length = 0; let most = 0, done = -Infinity; const inFall = []; let high0 = 0;
+    while (high > 0.014) { high *= 0.95; const had = sent.length; if (high > 0.15) high0 = had; go(1.2, high); if (high > 0.15) high0 = sent.length; if (sent.length > had) assert.ok(t - done >= live.REST_MS, 'FALL: no rest between two pieces'); most = Math.max(most, out()); assert.ok(most <= 1, `FALL: ${most} pieces out in a fall`); for (const h of helpers) if (h.todo.length > 0) { answer(h); done = t; } take(); assert.equal(out(), 0, 'FALL: no rest between two pieces'); }
+    inFall.push(...sent.slice(high0)); const l = Math.hypot(1, 0.1); const seen = new Set(live.wantedAt([Math.cos(1.2) / l, 0.1 / l, Math.sin(1.2) / l], 0.001)); assert.ok(sent.length > 5 && inFall.every((n) => seen.has(n)), 'FALL: a piece that will not be seen');
+    // The last of a fall over land not grown at all: only what he will see.
+    high = 0.16; for (let k = 0; k < 2; k += 1) go(4.2, high); sent.length = 0; while (high > 0.014) { high *= 0.96; go(4.2, high); for (const h of helpers) answer(h); take(); } const end = [Math.cos(4.2) / l, 0.1 / l, Math.sin(4.2) / l]; const will = new Set([...live.wantedAt(end, 0.001), ...live.wantedAt(end, 0.14)]); const lastOnes = sent.length; assert.ok(lastOnes > 5 && sent.every((n) => will.has(n)), `FALL: ${sent.filter((n) => !will.has(n)).length} of ${lastOnes} pieces in the last of a fall will not be seen`);
     // Down at a place not grown at all: the first second only what lies under him.
     go(2.6, 0.03); go(2.6, 0.02); go(2.6, 0.014); go(2.6, 0.014); sent.length = 0; const q = [Math.cos(2.6) / l, 0.1 / l, Math.sin(2.6) / l]; const from = t; while (t - from < 700) { go(2.6, 0.014); for (const h of helpers) answer(h); take(); } for (const n of sent) { const p = ball.whereIs(n), m = Lib.point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); assert.ok(Math.hypot(...m.map((v, i) => v - q[i])) < p.side * 0.5 + 0.031, 'FALL: more than what is under him in the first second down'); }
-    const few = sent.length; rest(); assert.ok(sent.length > few + 5, 'FALL: the rest after that'); say('FALL', `${by[0]} REGION and ${by[1]} COUNTRY from orbit, then nothing on the way straight down; aside, ${inFall.length} pieces in the fall, never more than one out, with a rest after each; ${few} in the first second down, ${sent.length - few} after`); return;
+    const few = sent.length; rest(); assert.ok(sent.length > few + 5, 'FALL: the rest after that'); say('FALL', `${by[0]} REGION and ${by[1]} COUNTRY from orbit, then nothing on the way straight down; aside, ${high0 + inFall.length} pieces in the fall , never more than one out, with a rest after each, and ${lastOnes} in the last of one over new land, all to be seen; ${few} in the first second down, ${sent.length - few} after`); return;
   }
   go(0, 0.014); assert.deepEqual(sent, [-1], 'WANT: the whole world first, by one helper'); rest(); const kept = hand.landOf(w).kept;
   const names = sent.slice(1); const levels = names.map((n) => ball.whereIs(n).l); const by = [1, 2].map((l) => levels.filter((v) => v === l).length); assert.ok(by.every((v) => v > 0)); const want = live.wantedAt([Math.cos(0) / Math.hypot(1, 0.1), 0.1 / Math.hypot(1, 0.1), 0], 0.014); assert.ok(want.every((n) => kept.has(n)), 'WANT: all that was wanted is in');

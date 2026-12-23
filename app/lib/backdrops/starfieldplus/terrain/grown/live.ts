@@ -35,6 +35,8 @@ const OWN_MS = 2.5;
 const WIDER = 1.5;
 /** A camera that loses this share of its height between two looks is falling. The one helper that grows then rests so long after each piece (milliseconds). */
 const FALLS = 0.01;
+/** Under this height (radii over the ground) a fall is in its last part. */
+const STRICT = 0.15;
 export const REST_MS = 40;
 /** Looking from far out the picture is cheap, and a fall may come at any time: a shorter one there. */
 const REST_FAR_MS = 8;
@@ -335,7 +337,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       const known = new Set(first);
       // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
       const wider = wantedAt(k.at, high, WIDER).filter((n) => !known.has(n));
-      k.want = k.falling ? first : [...first, ...wider];
+      // (In the last of a fall only what will be seen; higher up there is time for the ring round it: a camera comes down a little aside of where it looked.)
+      k.want = k.falling && at.high < STRICT ? first : [...first, ...wider];
       // (A piece begun is ended if it lies anywhere near: let go for a camera that moves a little, half its work was for nothing.)
       const wanted = new Set([...first, ...wider]);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
