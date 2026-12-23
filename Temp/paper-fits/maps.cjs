@@ -55,7 +55,7 @@ export const noise2 = (q: any, f: number, o = 0): number => noiseAt(q, f, o) * 0
   return { at: (q, fp) => { st.S.out = Math.min(0.1, fp * 200); return paper.shaped(Float64Array.from(q), fp, way); }, AT: paper.AT };
 }
 
-const CARVED = { great: 0.42, wall: 0.74, carve: 1, stacks: 0.2, air: false };
+const CARVED = { great: 0.42, wall: 0.74, carve: 0.5, stacks: 0, air: false };
 /** How much of THINK GROUND's steps stands in the map of a scale: whole near the ground, sunk into the slope's own shade from about 1.05 radii up. */
 const standsAt = (cell, dial) => (dial === 0 || cell > 9e-4 ? 0 : 1); // (Every map fine enough knows its walls whole; how much of them STANDS is the picture's to say, by how tall they are in it: film.cjs, `stands`.)
 
@@ -90,8 +90,8 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) {
         // THINK GROUND's rule (after film 3, whose long pale walls on a meadow looked built): a sheer wall stands only in bare rock and in ice. In soil a step is a grassed bank, worn round, and
         // as high as the land falls there: it grows and dies along the hill, and light alone shows it.
-        const w = shape.at(q, cell), falls = shape.AT.slope, cold = k === K.SNOW; const rock = k === K.ROCK ? smooth(14, 22, falls) : cold ? smooth(18, 28, falls) : smooth(27, 36, falls);
-        const g = z / 0.42, n0 = Math.floor(g), bank = (n0 + smooth(0.3, 0.7, g - n0)) * 0.42; const soft = z + (bank - z) * 0.9 * smooth(5, 17, falls);
+        const w = shape.at(q, cell), falls = shape.AT.slope, cold = k === K.SNOW; const rock = k === K.ROCK ? 0.8 * smooth(26, 38, falls) : 0; // (Snow lies round as earth does; and a hill one has followed from orbit stays that hill: only bare rock at its steepest is cut.)
+        const g = z / 0.42, n0 = Math.floor(g), bank = (n0 + smooth(0.3, 0.7, g - n0)) * 0.42; const soft = z + (bank - z) * 0.9 * smooth(5, 17, falls) * (cold ? 0.35 : 1);
         z += (soft + (w - soft) * rock - z) * stand; made[c] = rock > 0.5 ? (cold ? 3 : 0) : 1; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand;
         // (A river lies in its bed, a bank over it.)
         if (k === K.WATER) z = Math.max(0, z - 0.03 * stand);
