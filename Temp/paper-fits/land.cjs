@@ -11,6 +11,8 @@ function chain() {
   put('const ROUNDS = [8, TRY.solves, TRY.solves];', 'const ROUNDS = [8, TRY.solves, TRY.solves, 1];');
   put('const WORTH = [6, TRY.worth, TRY.worth]', 'const WORTH = [6, TRY.worth, TRY.worth, TRY.worth * 0.5]');
   put('[0, 0.0055, 0.0075][l]', '[0, 0.0055, 0.0075, 0.006][l]');
+  put('classes: [1, 8]', 'classes: [1, 8, 60]');
+  put('great: r.fields[1],', 'great: r.fields[1], main: r.fields[2],');
   put('([0, 7, 2.5][l] * 1300)', '([0, 7, 2.5, 1][l] * 1300)');
   const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file)); m._compile(t, file); return m.exports.makeRound;
 }
@@ -34,7 +36,7 @@ function landOf(R, own, w, finest = 3) {
   const land = read('h', 'soft', W.h), slope = read('slope', 'slope', steep);
   const F = S[finest]; const noise = (x, y, z) => own.snoise(w.hillNoise, x, y, z);
   const h = (q, wide) => { let v = land(q, wide); if (v <= 0 || wide > F) return v; const k = smooth(F, F * 0.4, wide), st = Math.min(1, slope(q, wide) / 20), s = F * 5; return Math.max(1e-4, v + k * (0.003 + 0.013 * st) * (noise(q[0] / s, q[1] / s, q[2] / s) + 0.4 * noise((q[0] / s) * 2.3 + 7, (q[1] / s) * 2.3, (q[2] / s) * 2.3))); };
-  const line = (name) => (q, wide) => { const [l, t] = level(wide); if (l === 0) return -1; const use = t < 0.5 && l > 1 ? l - 1 : l; let v = 0; for (const [p, x, y, k] of say(use, q)) v += k * G.read(p[use < l ? 'great' : name], N, x, y); return v * S[use] * 0.8; };
+  const line = (name) => (q, wide) => { const [l, t] = level(wide); if (l === 0) return -1; const use = t < 0.5 && l > 1 ? l - 1 : l; let v = 0; for (const [p, x, y, k] of say(use, q)) v += k * G.read(p[use < l ? (name === 'main' ? 'main' : 'great') : name], N, x, y); return v * S[use] * 0.8; };
   const sum = new Float64Array(KINDS); const Q = [0, 0, 0];
   /** The kind with most of the ground about, read as broad as the picture is there; under the last fineness its border wanders by the place's own noise. */
   const kind = (q, wide) => {
@@ -44,6 +46,6 @@ function landOf(R, own, w, finest = 3) {
     for (const [p, x, y, k] of R.sayAt(l, p0)) { const f = shares(p, N)[broad]; for (let i = 0; i < KINDS; i += 1) if (f[i] !== null) sum[i] += k * G.read(f[i], N, x, y); }
     let best = 0; for (let i = 1; i < KINDS; i += 1) if (sum[i] > sum[best]) best = i; return best;
   };
-  return { h, slope, kind, line: line('line'), great: line('great'), S, level };
+  return { h, slope, kind, line: line('line'), great: line('great'), main: line('main'), S, level };
 }
 module.exports = { chain, landOf, KINDS };
