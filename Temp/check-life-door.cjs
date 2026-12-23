@@ -595,6 +595,9 @@ claim(7, 'whoever has strayed knows the way home to their own store', () => {
     Object.assign(farm.mind(a), { hope: 6, dread: 0.1 });
     a.place(a.data.x + 2000, a.data.y);
     const { eaten } = farm.book;
+    for (const f of village.foodSpots) village.setFood(f, false);
+    heart(a, 0.06);
+    assert.equal(farm.larder(a) === s, theirs, `it has its own store in mind from there, and no other (${theirs})`);
     for (let i = 0; i < 60; i += 1) {
       for (const f of village.foodSpots) village.setFood(f, false);
       while (a.pouch.takeFood());
