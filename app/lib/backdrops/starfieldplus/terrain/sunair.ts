@@ -41,6 +41,8 @@ const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 
 /** A sun's colour once its light has come through `mass` of air `depth` deep: as bright as it was, only its colour changed. */
 export function through(ink: number, mass: number, depth: number): number {
   const of = [0, 8, 16].map((k, i) => ((ink >>> k) & 255) * Math.exp(-TAKEN[i] * mass * depth));
+  // (A blue-white sun goes to yellow through white, as the eye has it, never through green.)
+  of[1] = Math.min(of[1], (of[0] + Math.max(of[0], of[2])) / 2);
   const k = 255 / Math.max(1, ...of);
   return pixel(Math.round(of[0] * k), Math.round(of[1] * k), Math.round(of[2] * k));
 }
@@ -125,7 +127,7 @@ export function airFrame(f: AirFrame): void {
     const of = (more: number): number => (f.plain ? s.ink : through(s.ink, mass * more, LOOK.depth));
     const [own, far] = [mix(of(1), f.dusk, (f.dusty ? 0.35 : 0) * low), mix(of(1.7), f.dusk, (f.dusty ? 0.5 : 0.3) * low)];
     // (By day its glow is the air's own colour, whitened by it; low down its light's, redder outwards.)
-    const outer = f.plain ? s.ink : mix(mix(mix(f.sky, f.white, 0.5), mix(own, f.white, 0.45), 0.5), far, low);
+    const outer = f.plain ? s.ink : mix(mix(mix(f.sky, f.white, 0.2), mix(own, f.white, 0.5), 0.2), far, low);
     // (A red sun's middle is orange, never white: how white a sun is, by how much green there is to its red.)
     const cool = 0.3 + 0.7 * smooth((((s.ink >>> 8) & 255) / Math.max(1, s.ink & 255) - 0.3) / 0.45);
     const pale = f.plain ? mix(s.ink, f.white, 0.4) : mix(own, f.white, between(0.72, 0.15) * cool);
@@ -253,11 +255,17 @@ export function warmFrame(within: number): void {
     }
   }
 }
+/** What is bright already (snow) gets no brighter than its light allows, so it keeps its tones: over KNEE only a third of what more there would be. */
+const KNEE = 205;
+const bright = (v: number, was: number): number => {
+  const from = Math.max(KNEE, was & 255);
+  return v <= from ? v : Math.min(255, from + (((v - from) * 85) >> 8));
+};
 /** A drawn colour with `w` (0 to 1) of sun `n`'s low light on it. */
 export function inWarmth(c: number, w: number, n: number): number {
   const k = Math.min(WARMTHS, (w * WARMTHS + 0.5) | 0) * 6;
   if (k === 0) return c;
   const t = WARM[n];
   const [r, g, b] = [(((c & 255) * t[k]) >> 8) + t[k + 3], ((((c >>> 8) & 255) * t[k + 1]) >> 8) + t[k + 4], ((((c >>> 16) & 255) * t[k + 2]) >> 8) + t[k + 5]];
-  return (0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r)) >>> 0;
+  return (0xff000000 | (bright(b, c >>> 16) << 16) | (bright(g, c >>> 8) << 8) | bright(r, c)) >>> 0;
 }

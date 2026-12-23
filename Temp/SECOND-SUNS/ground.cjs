@@ -91,6 +91,12 @@ if (opt('find', '') !== '') {
     const e = unit(cross([0, 1, 0], p));
     const way = Math.round(((Math.atan2(dot(mid, cross(p, e)), dot(mid, e)) / (Math.PI * 2)) * 24 + 24)) % 24;
     const s = spotOf(n, way);
+    // (An evening: both in the picture from well before the first is down until the second is, and both well under a while after.)
+    const [i0, i1] = [Math.min(...down), Math.max(...down)];
+    let kept = 0;
+    let looks = 0;
+    for (let i = i0 - 10; i <= i1; i += 2) for (const o of seen(s, (hours[i] ?? hours[0]).slice(0, 2))) if (o.up > -6) { looks += 1; if (Math.abs(o.right) < 36 && o.up < 24) kept += 1; }
+    if (hours[i1 + 14] === undefined || [0, 1].some((k) => dot(hours[i1 + 14][k], p) > -0.16)) continue;
     let [sea, land, most] = [0, 0, 0];
     for (let r = 1; r <= 8; r += 1) for (const side of [-0.45, -0.15, 0.15, 0.45]) {
       const q = unit(p.map((x, i) => x + (s.t[i] + cross(s.t, s.g)[i] * side) * r * 0.014));
@@ -98,7 +104,7 @@ if (opt('find', '') !== '') {
       if (h < 0) sea += 1; else { land += 1; most = Math.max(most, h); }
     }
     const mix = Math.min(sea, land) / 16;
-    best.push({ score: mix + Math.min(0.5, most) * 0.6 + Math.min(1, gap / 10) * 0.6 + (wide > 10 && wide < 45 ? 0.4 : 0), n, way, gap: ((gap / N) * 360).toFixed(0), wide: wide.toFixed(0), sea, land, most: most.toFixed(2), first: ((down[0] / N) * day).toFixed(2), second: ((down[1] / N) * day).toFixed(2) });
+    best.push({ score: (1.6 * kept) / Math.max(1, looks) + mix + Math.min(0.5, most) * 0.6 + Math.min(1, gap / 10) * 0.6 + (wide > 10 && wide < 45 ? 0.4 : 0), n, way, gap: ((gap / N) * 360).toFixed(0), wide: wide.toFixed(0), sea, land, most: most.toFixed(2), first: ((down[0] / N) * day).toFixed(2), second: ((down[1] / N) * day).toFixed(2) });
   }
   best.sort((a, b) => b.score - a.score);
   console.log(`a day is ${day.toFixed(1)} s; its places with both in one view: ${best.length}`);

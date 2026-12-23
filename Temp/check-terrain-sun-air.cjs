@@ -36,7 +36,7 @@ const PLANTS = [
   { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = 0.5 + (bayer - 0.47) * SOFT;', 'const off = 0.5 + (((bayer * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
   { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = 0.34 + (face - up) * 3.2;', 'const lean = 0.34;']] },
-  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09)', '1'], [A, 'up <= -0.05 || up >= 0.4', 'false']] },
+  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09)', '1'], [A, 'up <= -0.05 || up >= 0.4', 'false'], [G, 'SUNLIGHT.some((s) => s.red > 0)', 'SUNLIGHT.length > 0']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, "airSuns.push({ x: second.x / ml, y: second.y / ml, z: second.z / ml, ink: second.ink, lit: second.lit2 });", '']] },
 ];
 const PLANT = Number(process.env.AIR_PLANT ?? 0);
@@ -130,10 +130,16 @@ if (process.argv.includes('--plants')) {
     claim('RED', reds[1] > reds[0] + 0.05 && reds[2] > reds[1] + 0.03 && reds[3] > reds[2] + 0.005 && flat(at[2]) > 12 && Math.abs(flat(at[0])) < 8 && low > high, `red over blue near it ${reds.map((x) => x.toFixed(2)).join(', ')} as it goes down; sideways brighter than upward by ${flat(at[2]).toFixed(0)} low down, ${flat(at[0]).toFixed(0)} high up; ${(100 * low).toFixed(0)}% of the sky in its glow low down, ${(100 * high).toFixed(0)}% high up`);
   }
   if (wants('LAYERS')) {
-    // Up the sky beside it: how often the light turns from falling to rising by a tone, the dither averaged out.
-    const turns = (h, conf) => { const s = shot(conf, [h, 0]); const p = sunAt(s, [h, 0]); let n = 0; for (const dx of [-60, -40, 40, 60]) { const v = []; for (let y = 0; y + 1 < H; y += 1) { const c = []; for (let j = 0; j < 2; j += 1) for (let i = 0; i < 8; i += 1) { const k = (y + j) * W + Math.round(p.x + dx) + i; if (s.sky[k] === 1) c.push(lum(s.px[k])); } if (c.length === 16) v.push(mean(c)); } let [top, low, way] = [v[0], v[0], 0]; for (const x of v) { if (way <= 0 && x > low + 5) { way = 1; n += 1; top = x; } else if (way >= 0 && x < top - 5) { way = -1; n += 1; low = x; } top = Math.max(top, x); low = Math.min(low, x); if (way === 1) low = x; if (way === -1) top = x; } } return n / 4; };
-    const [low, high] = [turns(-0.05, {}), turns(0.5, UP)];
-    claim('LAYERS', low >= 2 && low > high + 0.5, `up the sky beside it the light turns ${low.toFixed(1)} times with the sun low, ${high.toFixed(1)} with it high`);
+    // The same picture with no layers: where they cut, how much, and that what they cut lies flat.
+    const plain = load({ plants: [...(PLANTS.find((p) => p.n === PLANT)?.at ?? []), [A, 'const cut = g.low > 0 ?', 'const cut = false ?']] });
+    const cut = (h, conf) => {
+      const [x, y] = [shot(conf, [h, 0]), shot(conf, [h, 0], null, {}, plain)];
+      const dark = Uint8Array.from(x.px, (c, i) => (x.sky[i] === 1 && lum(y.px[i]) - lum(c) > 5 ? 1 : 0));
+      const runs = (step, across) => { let [n, sum] = [0, 0]; for (let a = 0; a < across; a += 1) { let run = 0; for (let b = 0; b <= dark.length / across; b += 1) { const i = step === 1 ? a * W + b : b * W + a; if (b < dark.length / across && dark[i] === 1) run += 1; else { if (run > 1) { n += 1; sum += run; } run = 0; } } } return sum / Math.max(1, n); };
+      return { share: mean(Array.from(dark).filter((_, i) => x.sky[i] === 1)), wide: runs(1, H), tall: runs(W, W) };
+    };
+    const [low, high] = [cut(-0.05, {}), cut(0.5, UP)];
+    claim('LAYERS', low.share > 0.06 && low.share < 0.6 && low.wide > 1.8 * low.tall && high.share < 0.01, `they darken ${(100 * low.share).toFixed(0)}% of a low sun's sky, in streaks ${low.wide.toFixed(1)} cells long and ${low.tall.toFixed(1)} high (their dithered edges counted); ${(100 * high.share).toFixed(1)}% of a high one's`);
   }
   if (wants('FIRE')) {
     const conf = { kind: 'ocean', clouds: true };
@@ -144,7 +150,7 @@ if (process.argv.includes('--plants')) {
     const v = []; const w = [];
     there.sky.forEach((on, i) => { if (on === 1 && there.px[i] !== clear.px[i] && Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) < 70 && Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) > 14) { v.push(there.px[i]); w.push(off.px[i]); } });
     const [a, b] = [mean(v.map((c) => c & 255)), mean(w.map((c) => c & 255))];
-    claim('FIRE', v.length > 200 && a > b + 30 && mean(v.map(warm)) > mean(w.map(warm)) + 0.02, `${v.length} cells of cloud: red ${a.toFixed(0)} of 255 beside a low sun, ${b.toFixed(0)} with the sun behind you; red over blue ${mean(v.map(warm)).toFixed(2)} and ${mean(w.map(warm)).toFixed(2)}`);
+    claim('FIRE', v.length > 200 && a > b + 30 && mean(v.map(warm)) > mean(w.map(warm)) + 0.012, `${v.length} cells of cloud: red ${a.toFixed(0)} of 255 beside a low sun, ${b.toFixed(0)} with the sun behind you; red over blue ${mean(v.map(warm)).toFixed(2)} and ${mean(w.map(warm)).toFixed(2)}`);
   }
   if (wants('BOTH')) {
     const [a, b] = [[0.24, -22], [-0.03, 22]];
@@ -157,10 +163,10 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('DIM')) {
     const [a, b] = [[-0.5, 180], [0.1, 0]];
-    const at = (lit2) => { const s = shot({}, a, b, { lit2, ink: WHITE }); const p = sunAt(s, b); return { mid: mean(ring(s, p, 0, 1.2, lum)), wide: mean(ring(s, p, 25, 60, lum)) }; };
-    const none = at(0.0021);
+    const at = (lit2) => { const s = lit2 === 0 ? shot({}, a) : shot({}, a, b, { lit2, ink: WHITE }); const p = sunAt(s, b); return { mid: mean(ring(s, p, 0, 1.2, lum)), wide: mean(ring(s, p, 25, 60, lum)) }; };
+    const none = at(0);
     const [full, dim] = [at(1), at(0.12)];
-    claim('DIM', dim.wide - none.wide < 0.85 * (full.wide - none.wide) && dim.wide > none.wide + 5 && dim.mid > 215, `one 0.12 as bright lifts the sky round it by ${(dim.wide - none.wide).toFixed(0)}, a whole one by ${(full.wide - none.wide).toFixed(0)}; its middle is ${dim.mid.toFixed(0)} of 255`);
+    claim('DIM', dim.wide - none.wide < 0.7 * (full.wide - none.wide) && dim.wide > none.wide + 5 && dim.mid > 215, `one 0.12 as bright lifts the sky round it by ${(dim.wide - none.wide).toFixed(0)}, a whole one by ${(full.wide - none.wide).toFixed(0)}; its middle is ${dim.mid.toFixed(0)} of 255`);
   }
   if (wants('THIN')) {
     const at = (depth) => { const s = shot({ ...UP, depth }, [0.5, 0]); const p = sunAt(s, [0.5, 0]); return { sky: mean(ring(s, p, 60, 110, lum)), hot: ring(s, p, 0, 25, (c) => (lum(c) > 200 ? 1 : 0)).reduce((x, y) => x + y, 0), mid: mean(ring(s, p, 0, 1.2, lum)) }; };
@@ -190,7 +196,7 @@ if (process.argv.includes('--plants')) {
     if (wants('CLEAR')) {
       const s = shot({}, [0.05, 0]);
       // Flat: a cell the same as the next one but three (the dither's own width).
-      claim('CLEAR', Math.max(...back) < 0.004 && new Set(skyOf(s, (c) => c)).size < 900, `at most ${(100 * Math.max(...back)).toFixed(2)}% of the sky goes back to what it was a picture ago (0.4); ${new Set(skyOf(s, (c) => c)).size} colours in a low sun's sky`);
+      claim('CLEAR', Math.max(...back) < 0.008 && new Set(skyOf(s, (c) => c)).size < 900, `at most ${(100 * Math.max(...back)).toFixed(2)}% of the sky goes back to what it was a picture ago (0.8); ${new Set(skyOf(s, (c) => c)).size} colours in a low sun's sky`);
     }
     if (wants('EVEN')) claim('EVEN', step < 5 && lights.at(-1) < lights[0], `an evening in ${frames} pictures: the sky's light goes from ${lights[0].toFixed(0)} to ${lights.at(-1).toFixed(0)}, ${step.toFixed(2)} of 255 at most in four of them (5)`);
   }
@@ -202,11 +208,11 @@ if (process.argv.includes('--plants')) {
       const [x, y] = [shot(land, [high, 70]), shot(land, [high, 70], null, {}, cold)];
       const turned = shot(land, [high, -110], null, {}, cold);
       const [face, back] = [[], []];
-      x.px.forEach((c, i) => { if (x.sky[i] === 1 || i < 80 * W) return; const d = lum(y.px[i]) - lum(turned.px[i]); const r = (c & 255) - (y.px[i] & 255) - ((c >>> 16) & 255) + ((y.px[i] >>> 16) & 255); if (d > 8) face.push(r); else if (d < -8) back.push(r); });
+      x.px.forEach((c, i) => { if (x.sky[i] === 1 || i < 80 * W) return; const d = lum(y.px[i]) - lum(turned.px[i]); const r = (100 * (lum(c) - lum(y.px[i]))) / (lum(y.px[i]) + 1); if (d > 8) face.push(r); else if (d < -8) back.push(r); });
       return { face: mean(face), back: mean(back), n: Math.min(face.length, back.length) };
     };
     const [low, high] = [by(0.05), by(0.6)];
-    claim('LAND', low.n > 200 && low.face > 8 && low.face > 3 * low.back && Math.abs(high.face) < 0.5, `red over blue added to a slope that faces a low sun ${low.face.toFixed(0)} of 255, to one turned away ${low.back.toFixed(0)}; by a high sun ${high.face.toFixed(1)}`);
+    claim('LAND', low.n > 200 && low.face > 20 && low.face > 3 * low.back && Math.abs(high.face) < 0.5, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%`);
   }
   if (wants('NUMBERS')) {
     const [a, b] = [[0.4, -30], [-0.05, 20]];

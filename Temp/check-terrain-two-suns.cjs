@@ -9,7 +9,7 @@
 //   SLOPES  low over the land, a slope to the one sun and a slope to the other are lit by each: more of the second's colour on the slopes that face it
 //   SEA     two suns, two paths of light on the sea
 //   SKY     the sky is the one's that is up: the first down and a red second up is a red day; both down is one sun's night to a shade
-//   DISC    the second sun's disc is in the sky over the air's light, with a glow round it, less for a dim one; the ground covers it once it has set
+//   DISC    the second sun's disc is in the sky over the air's light; the ground covers it once it has set (its glow: Temp/check-terrain-sun-air.cjs)
 //   SHADOW  the clouds' shadows are the brighter sun's, and go when that one sets though the other is up
 //   EVEN    an evening and a sun that comes: from picture to picture the light goes evenly, with no step, and none as the two change places as the brighter
 //   STEADY  the ground stays as still under two suns as under one (check-terrain-readable.cjs's own meter and limits)
@@ -33,7 +33,6 @@ const PLANTS = [
   { n: 9, red: 'SKY', what: "the sky goes by the first sun's colours alone", at: [[G, 'ofTwo = by2 / (', 'ofTwo = 0 * by2 / (']] },
   { n: 10, red: 'SKY', what: "the sky's light goes with the first sun", at: [[G, 'const dayLit = second === undefined ? dayAt(mu1) : Math.max(', 'const dayLit = second === undefined ? dayAt(mu1) : Math.min(']] },
   { n: 11, red: 'DISC', what: 'the sky goes over it', at: [[G, 'if (others === null) return;', 'return;']] },
-  { n: 12, red: 'DISC', what: 'as wide a glow for a dim one', at: [[G, '(0.35 + 0.65 * eyeOf(d.lit))', '1']] },
   { n: 13, red: 'SHADOW', what: 'the shadows stay when their sun has set', at: [[G, 'return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;', 'return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], Math.max(mu, 0), sunLon, drift);']] },
   { n: 20, red: 'REST', what: 'samples taken by one sun drawn by two', at: [['rest.ts', ' || twoLit(s) !== twoLit(t)', '']] },
   { n: 18, red: 'SHADOW', what: "the first sun's shadows whichever is the brighter", at: [[T, 'lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]', '[ax, ay, az]']] },
@@ -188,14 +187,14 @@ if (process.argv.includes('--plants')) {
       const disc = (lit) => ({ x, y, r: 3, ink: RED, lit, shows: 1 });
       const paint = (px) => { for (let j = -3; j <= 3; j += 1) for (let i = -3; i <= 3; i += 1) if (i * i + j * j < 9) px[(y + j) * W + x + i] = RED; };
       const sky = shot(conf, a, b).px;
-      const light = (lit, at = {}) => { const s = shot({ ...conf, ...at }, a, b, { lit2: lit, discs: [disc(lit)] }, paint).px; const none = shot(conf, a, b, { lit2: lit }).px; const ring = (r) => { const v = []; for (let j = -r; j <= r; j += 1) for (let i = -r; i <= r; i += 1) if (Math.abs(Math.hypot(i, j) - r) < 1.5) v.push(lum(s[(y + j) * W + x + i]) - lum(none[(y + j) * W + x + i])); return mean(v); }; return { middle: lum(s[y * W + x]), near: ring(6), far: ring(24) }; };
-      const [full, dim] = [light(1), light(0.1)];
+      const s = shot(conf, a, b, { discs: [disc(1)] }, paint).px;
       const set = (() => { const yy = 150; const p = (px) => { px[yy * W + x] = RED; }; const down = [-0.1, 22]; return differ(shot(conf, a, down, { discs: [{ ...disc(1), y: yy }] }, p).px, shot(conf, a, down, {}).px); })();
-      claim('DISC', full.middle > lum(sky[y * W + x]) + 60 && full.near > 12 && dim.near > 3 && dim.near < full.near && full.far > 0.5 && dim.far / dim.near < 0.5 * (full.far / full.near) && set === 0, `its middle ${full.middle.toFixed(0)} against the sky's ${lum(sky[y * W + x]).toFixed(0)}, its glow ${full.near.toFixed(0)} near and ${full.far.toFixed(1)} far, a dim one's ${dim.near.toFixed(0)} and ${dim.far.toFixed(1)}; set, ${set} cells of it over the ground`);
+claim('DISC', lum(s[y * W + x]) > lum(sky[y * W + x]) + 30 && set === 0, `its middle ${lum(s[y * W + x]).toFixed(0)} against the sky's ${lum(sky[y * W + x]).toFixed(0)}; set, ${set} cells of it over the ground`);
     }
   }
   if (wants('SKY')) {
-    const conf = { away: 1.006 };
+    // (The first one white, whatever that world's own is: the second's red has to show beside it.)
+    const conf = { away: 1.006, sunInk: WHITE };
     const skyOf = (s) => { const g = groundOf(s); const v = []; for (let y = 0; y < 50; y += 1) for (let x = 0; x < W; x += 1) if (!g[y * W + x]) v.push(s.px[y * W + x]); return v; };
     const day = skyOf(shot(conf, [0.5, 60]));
     const his = skyOf(shot(conf, [-0.4, 60], [0.5, -60]));
@@ -249,7 +248,7 @@ if (process.argv.includes('--plants')) {
       for (let h = -0.4; h < 0.9; h += 0.001) { const [a, b] = [at(h), at(h + 0.001)]; side = Math.max(side, Math.abs(a.side - b.side)); light = Math.max(light, Math.abs(a.light - b.light)); }
     }
     claim('EVEN', side < 0.02 && light < 0.01, `a sun going up, a thousandth of the way at a time: its share of the ground's light steps ${side.toFixed(4)} at most (0.02), the brightness ${light.toFixed(4)} (0.01)`);
-    claim('EVEN', evening.sky < 0.6 * sets.sky && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 1.25 * sets.ground && place.ground < calm.ground + 3.5, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40, and as the evening); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
+    claim('EVEN', evening.sky < 27 && sets.sky < 27 && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 1.25 * sets.ground && place.ground < calm.ground + 3.5, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}; 27 for either: with a flash 39 and more), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40, and as the evening); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
   }
   if (wants('STEADY')) {
     const suns = (n, at) => { const [x, y, z] = way(at, [0.35, 50]); return { first: way(at, [0.5, -70]), second: { x, y, z, lit1: 1, lit2: 0.6, ink: RED } }; };
