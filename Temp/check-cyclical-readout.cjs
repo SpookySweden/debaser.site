@@ -46,7 +46,8 @@ const CyclicalReadout = require(path.join(OUT, 'components/backdrops/CyclicalRea
 /** The corner without its key (FOUR WAYS OF SEEING), whose own words and place are kept in `SEEN`: the lines are held to the letter below. */
 const SEEN = { words: null, key: '', hidden: false };
 const withoutKey = (html) => {
-  const key = /<\/div>(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button>/.exec(html);
+  // (The corner's two keys, in one row: what it is seen in, then SHOW.)
+  const key = /<\/div><div class="corner-keys">(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button><button type="button" class="seen-in"[^>]*data-omega-show-key=""[^>]*>\[ SHOW \]<\/button><\/div>/.exec(html);
   if (key === null) return html;
   const opens = '<div aria-hidden="true"><div data-cyclical-title';
   Object.assign(SEEN, { words: key[2], key: key[1], hidden: html.includes(opens) });

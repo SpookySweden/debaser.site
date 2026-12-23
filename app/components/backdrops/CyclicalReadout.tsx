@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
-import { lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
@@ -11,6 +11,7 @@ import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeTo
 import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
 import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
+import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -19,6 +20,7 @@ import CyclicalMarks from './CyclicalMarks';
 import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 import HomeArrival from './HomeArrival';
+import ShowView, { useShowing } from './ShowView';
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
@@ -51,6 +53,16 @@ const pressNext = (event: MouseEvent<HTMLButtonElement>): void => {
   if (event.detail > 0) event.currentTarget.blur();
 };
 
+/** A press on [ SHOW ], up or down. One made with the pointer gives the page its keys back, as `pressNext` does. */
+const pressShow = (event: MouseEvent<HTMLButtonElement>): void => {
+  const key = event.currentTarget;
+  const up = !showingNow();
+  // (Held first, so the keyboard comes back to the key when SHOW goes.)
+  if (up) key.focus({ preventScroll: true });
+  setShowing(up);
+  if (event.detail > 0) window.setTimeout(() => key.blur(), 0);
+};
+
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
   const id: string = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState).id;
@@ -59,7 +71,9 @@ export default function CyclicalReadout() {
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
   const ours = id === 'cyclical' && values !== null;
-  const shown = ours && values.readout !== 'off';
+  const showing = useShowing();
+  // (SHOW VIEW says the corner's words whatever READOUT says.)
+  const shown = ours && (values.readout !== 'off' || showing);
   // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
   // over); the calm background's minute clock once a second.
   const fast = sandbox.on || sandbox.clock.glide !== null;
@@ -122,7 +136,14 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
-  if (!shown || now === null) return extras;
+  const show = <ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} />;
+  if (!shown || now === null)
+    return (
+      <>
+        {extras}
+        {show}
+      </>
+    );
   const asked = Number(values.parallel);
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step', sandbox.clock.own && sandbox.clock.then === true);
@@ -147,6 +168,7 @@ export default function CyclicalReadout() {
   return (
     <>
       {extras}
+      {show}
       <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div aria-hidden="true">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
@@ -177,10 +199,15 @@ export default function CyclicalReadout() {
           {pace}
         </div>
         </div>
-        {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
-        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
-          {seenIn(values, meters)}
-        </button>
+        {/* The corner's controls. The words say what you look through, a press looks through the next (Luke, 2026-12-22: "switchable layers"); SHOW sets it out for a room. */}
+        <div className="corner-keys">
+          <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+            {seenIn(values, meters)}
+          </button>
+          <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
+            [ SHOW ]
+          </button>
+        </div>
       </div>
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>

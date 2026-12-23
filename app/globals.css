@@ -179,6 +179,12 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 
 /* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
    underlined under the pointer or the keyboard. Larger than the words over it, in the ink of a key on black, with room to press. */
+.corner-keys {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 4);
+}
+
 .seen-in {
   display: block;
   min-height: calc(var(--spacing) * 7);
@@ -191,6 +197,52 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 .seen-in:hover,
 .seen-in:focus-visible {
   text-decoration: underline;
+}
+
+/* SHOW VIEW (show-view.ts, ShowView.tsx): OMEGA set out for a room. Everything on the page but the sky and its words is out of
+   sight, not moved or closed, so it comes back as it was; the act's name and line stand very large along the top and the corner's
+   words about three times their size, on the player's black field (white on black, far over 7 to 1 on every theme). */
+html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style),
+html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style) *,
+html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival),
+html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival) *,
+html[data-omega-show] .cyclical-line {
+  visibility: hidden !important;
+}
+
+.omega-show {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  text-align: center;
+  color: var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.omega-show-name {
+  font-size: var(--text-show-name);
+  line-height: 1.15;
+}
+
+.omega-show-line {
+  font-size: var(--text-show-line);
+  line-height: 1.25;
+}
+
+html[data-omega-show] .cyclical-readout-label {
+  top: auto;
+  bottom: calc(var(--spacing) * 3);
+  max-width: calc(100vw - var(--spacing) * 6);
+  font-size: var(--text-show-corner);
+  line-height: 1.3;
+  white-space: pre-wrap;
+}
+
+html[data-omega-show] .cyclical-readout-label .seen-in {
+  font-size: var(--text-show-corner);
 }
 
 /* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,

@@ -1346,7 +1346,10 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
  * or send a great hole through `bendRim` where GRID 4 uses `bendSky`.
  */
 let lensUnit = 1;
+/** SHOW VIEW is up: the holes a reader dropped are not drawn (they are all still there, and drawn again when it goes). Set as each picture begins. */
+let dropsHidden = false;
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, values?: Values): void {
+  dropsHidden = values?.showing === true;
   if (values) lensUnit = 4 / Math.max(1, num(values, 'cell', 4));
   // The realm's pulse is read once for the frame, so it lands on the same frame in every pane. Under reduced motion there is
   // none (coordinator-1206): the one still frame (`env.still`) would otherwise keep a pulse caught in it until the next knob.
@@ -2104,7 +2107,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
       for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
     }
     // Your own, as they grow and go (POINTER's BLACK HOLE).
-    if (main) for (const poke of state.root.pokes) {
+    if (main && !dropsHidden) for (const poke of state.root.pokes) {
       const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
       if (!(mass > 0)) continue;
       const r = discOf(mass, s / low.k, h);
@@ -2270,7 +2273,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
-  if (main) {
+  if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
     for (const poke of state.root.pokes) {
       if (poke.kind !== 'hole') continue;
@@ -2899,6 +2902,7 @@ function pressNow(state: CyclicalState, x: number, y: number, values: Values, en
   const view = viewAt(env.w, env.h, root.cam, spreadOf(state));
   const real = CYCLICAL_CLOCK.now();
   if (mode === 'hole') {
+    if (values.showing === true) return; // (SHOW VIEW: a press drops no hole.)
     const at = cellToUniverse(lowView(env.w, env.h, view), x, y);
     const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };
     addPoke(root, poke);
