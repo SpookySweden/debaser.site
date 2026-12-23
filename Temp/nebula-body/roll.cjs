@@ -74,7 +74,9 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`why=1`: for each picture made ready, what was wrong with the one there was.)
   globalThis.__say = (t) => require('node:fs').writeSync(2, t + '\n');
   const WHY = [['starfieldplus/nebula/live.ts', '  const kept = why >= NEAR ? why - NEAR : -1;\n', "  const kept = why >= NEAR ? why - NEAR : -1;\n  if (kept >= 0) { const o = v.ready[kept]; (globalThis as any).__say(`WHY ${c.stood.name} ${kept} at ${c.off.toFixed(2)} ${rolling(now) ? 'rolling' : 'standing'} star in it ${holdsGoal(c)}: ${o === null ? 'none there' : `word ${o.word === wordOf(v, now)} fine ${o.fine} face ${faces(c, o)} ticks ${Math.abs(o.tick - now.tick).toFixed(1)} ${o.word === wordOf(v, now) ? '' : o.word + ' / ' + wordOf(v, now)}`}`); }\n"]];
-  const L = loader(tree, (opt.why ? WHY : []).concat(opt.one === 'none' ? [['starfieldplus/nebula/live.ts', 'const FIRST_SKY = true;', 'const FIRST_SKY = false;']] : []));
+  // (How far off the cloud your star is in is, for BARE.)
+  const DEEP = [['starfieldplus/nebula/live.ts', '  takeHome(clouds, round, now);\n', '  takeHome(clouds, round, now);\n  (globalThis as any).__deep = Math.min(9, ...clouds.filter(holdsGoal).map((c) => c.off));\n']];
+  const L = loader(tree, (opt.why ? WHY : []).concat(opt.one === 'live' ? [] : DEEP).concat(opt.one === 'none' ? [['starfieldplus/nebula/live.ts', 'const FIRST_SKY = true;', 'const FIRST_SKY = false;']] : []));
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
@@ -97,7 +99,7 @@ if (!isMainThread && workerData.load !== undefined) {
     p.draw();
     const took = thread.now() - t;
     if (sets !== null) { sets.all.push(took); sets.ours.push(ours); }
-    if (on && sets !== null && Y.NEBULAE_SEEN.within > 0 && !Y.NEBULAE_SEEN.sky) bare += 1 / 60;
+    if (on && sets !== null && (globalThis.__deep ?? 9) < 0.85 && !Y.NEBULAE_SEEN.sky) bare += 1 / 60;
     await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done)));
   };
   const said = {};
@@ -116,7 +118,7 @@ if (!isMainThread && workerData.load !== undefined) {
   await part('resting in it', (k) => k >= Number(opt.rest ?? 2) * 60);
   await part('rolling out', (k) => { if (k % every === 0) p.act('wheel-out'); return g.visit.shown >= far() * 0.9; });
   if (globalThis.__looks) { const by = {}; for (const q of globalThis.__looks) { const k = `${q.flies ? 'rolling' : 'standing'} need ${q.need} ${q.all ? 'sky' : 'cloud'} ${q.rough ? 'rough' : 'fine'} side ${q.side}`; (by[k] ??= { n: 0, dots: 0, off: 0, cells: 0, out: 0 }).n += 1; for (const f of ['dots', 'off', 'cells', 'out']) by[k][f] += q[f]; } console.error('TALLY ' + Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, q]) => `${k}: ${q.n} (dots ${Math.round(q.dots / q.n)}, off ${(q.off / q.n).toFixed(1)}, cells ${Math.round(q.cells / q.n)}, out ${Math.round(q.out / q.n)})`).join(' | ')); }
-  require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s in a cloud with no picture from within\n`);
+  require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s well within your star's cloud (0.85) with no picture from within\n`);
   console.log(JSON.stringify(said));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
