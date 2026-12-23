@@ -25,7 +25,7 @@ import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. */
@@ -427,7 +427,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   };
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
-  const gives = views.some((v) => v.gave > 0.04);
+  const gives = views.some((v) => v.gave > 0.12);
   const whole = gives || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
   const turns = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
@@ -447,20 +447,42 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   held.fines = flies ? 4 : whole ? 0 : left - bands;
   const rows = flies ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : [[held.row, turns]];
   for (const [first, every] of rows) for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
-  for (const v of views) {
-    for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
-    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;
-    drawn += 1;
-    const from = v === round ? camera : v.members[0].e;
-    const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);
-    const most = least + (end - least) * v.risen;
-    const between = v.old === null ? most : least + (most - least) * v.swapped;
-    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds) * thereYet(clouds.get(p.a.near)) * nightAt(clouds.get(p.a.near)?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(clouds.get(p.a.near)), ground: now.ground, big: flies ? 1 : 0, full: v === round ? standsIn(round) : v.members[0].off < 1 });
-    for (const [first, every] of rows) {
-      cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
-      if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));
-    }
+  for (const v of views) for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
+  /** One picture laid whole over what is on a sheet. */
+  const put = (to: Int32Array, v: View, p: Pair): void => {
+    const near = clouds.get(p.a.near);
+    const how: Laid = { light: thinned(p.a, clouds) * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near), ground: now.ground, big: flies ? 1 : 0, full: v === round ? standsIn(round) : v.members[0].off < 1 };
+    for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
+  };
+  /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
+  const over = (to: Int32Array, much: number, one: (to: Int32Array) => void, two: (to: Int32Array) => void, deep: number): void => {
+    if (much >= 1) return two(to);
+    if (much <= 0) return one(to);
+    const other = spare(deep, w * h);
+    for (const [first, every] of rows) for (let j = first; j < h; j += every) other.set(to.subarray(j * w, j * w + w), j * w);
+    one(to);
+    two(other);
+    // (Evenly, and not slow at its ends: it would be half as quick again in the middle.)
+    for (const [first, every] of rows) crossOver(to, other, w, h, much, first, every, now.ground);
+  };
+  const seen = views.filter((v) => v !== round && v.shown !== null && v.risen > 0 && v.members[0].ahead);
+  const lone = (to: Int32Array, v: View, deep: number): void =>
+    over(to, v.risen, () => undefined, (sheet_) => over(sheet_, v.old === null ? 1 : v.swapped, (q) => put(q, v, v.old as Pair), (q) => put(q, v, v.shown as Pair), deep + 1), deep);
+  // THE SKY ROUND YOU AND EACH CLOUD'S OWN PICTURE: no cloud is ever there twice. One the sky round you has is drawn by it, and its own picture only in the sky as it was before that came.
+  const names = (p: Pair | null): readonly string[] => p?.a.names ?? [];
+  const has = (p: Pair | null, v: View): boolean => names(p).includes(v.members[0].stood.name);
+  const { shown: roundNow, old: roundWas } = round;
+  const up = roundNow === null ? 0 : round.risen;
+  const inRound = seen.filter((v) => up > 0 && (has(roundNow, v) || has(roundWas, v)));
+  for (const v of seen) if (!inRound.includes(v)) lone(sheet, v, 0);
+  if (up > 0 && roundNow !== null) {
+    const with_ = (p: Pair) => (to: Int32Array): void => {
+      for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
+      put(to, round, p);
+    };
+    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
   }
+  drawn = seen.length + (up > 0 ? 1 : 0);
   if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0) putSheet(pixels, sheet);
   held.dusty = dustyNow(views, round, camera, w, h);
@@ -469,6 +491,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   tell([...clouds.values()], tick);
   return true;
 }
+
+/** Sheets to lay a second picture on while one gives way to another. */
+const SPARES: Int32Array[] = [];
+const spare = (n: number, size: number): Int32Array => (SPARES[n]?.length === size ? SPARES[n] : (SPARES[n] = new Int32Array(size)));
 
 /** The clouds a sun may be behind, listed once a picture. */
 function dustyNow(views: readonly View[], round: View, camera: Camera, w: number, h: number): Dusty[] {
@@ -738,7 +764,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   v.asked = true;
   const mine = held;
   const from = now.now;
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: rough ? 1.4 : round ? 1.4 : 1 }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && !rough ? 1.4 : 1 }, (tiles) => {
     v.asked = false;
     NEBULAE_SEEN.looks += 1;
     if (held !== null && held === mine) {

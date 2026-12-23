@@ -721,6 +721,35 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   return looked;
 }
 
+/**
+ * ONE PICTURE GIVES WAY TO ANOTHER in its brightness: `other` (the same sky with the new one laid) is let into `sheet` (with the old one), `much` of it (0 to 1), on every `every`th row from `first` on. Both keep the
+ * dots they have; only how bright each cell is goes over from one to the other. (Cell by cell, some already the new one's and some still the old's, it was a storm of loose dots.)
+ */
+export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: number, much: number, first: number, every: number, ground: number): void {
+  const t = Math.round(Math.max(0, Math.min(1, much)) * 256);
+  if (t === 0) return;
+  const page = ground & 0xffffff;
+  for (let j = first; j < h; j += every) {
+    const veils = (j & 3) << 2;
+    for (let at = j * w, end = at + w; at < end; at += 1) {
+      const a = sheet[at];
+      const b = other[at];
+      if (a === b) continue;
+      // (Where only one of the two hides what is behind, that goes over dot by dot, always the same ones: a star is there or not.)
+      const veil = (BAYER[(at & 3) + veils] < t ? b : a) & VEIL;
+      const p = a & 0xffffff;
+      const q = b & 0xffffff;
+      if (p === q) {
+        sheet[at] = p | veil;
+        continue;
+      }
+      const x = p === 0 ? page : p;
+      const y = q === 0 ? page : q;
+      sheet[at] = ((((x & 0xff00ff) * (256 - t) + (y & 0xff00ff) * t) >>> 8) & 0xff00ff) | ((((x & 0xff00) * (256 - t) + (y & 0xff00) * t) >>> 8) & 0xff00) | veil;
+    }
+  }
+}
+
 /** The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. */
 export function putSheet(picture: Uint32Array, sheet: Int32Array): void {
   for (let at = 0; at < sheet.length; at += 1) {
