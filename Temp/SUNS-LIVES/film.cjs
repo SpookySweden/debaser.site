@@ -139,9 +139,9 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   }
   const { secs, steps } = planOf(c); const [part, parts] = [Number(a4), Number(a5)]; const all = Math.round(secs * FPS), from = Math.floor((all * part) / parts), to = Math.floor((all * (part + 1)) / parts);
   // (Each part begins a second and a half early, unseen, so the parts of a shot lie on each other; its clock is the shot's.)
-  const early = Math.max(0, from - 45), v = shot(c, early / FPS), gz = require('node:zlib').createGzip({ level: 3 }), file = fs.createWriteStream(path.join(folder, `${want}${today ? '-today' : ''}-${part}.gz`));
+  const early = from - 45, v = shot(c, Math.max(0, early) / FPS), gz = require('node:zlib').createGzip({ level: 3 }), file = fs.createWriteStream(path.join(folder, `${want}${today ? '-today' : ''}-${part}.gz`));
   gz.pipe(file); const words = [];
-  for (let k = early; k < to; k += 1) { const f = v.frame(k / FPS, 2, Math.max(0, (k - 1) / FPS)); if (k < from) continue; words.push([k / FPS, along(steps, k / FPS), c.sun >= 0 && c.view === undefined && !today ? sayOf(v.g, c.sun) : '']); if (!gz.write(bytes(f.cells))) await new Promise((q) => gz.once('drain', q)); }
+  for (let k = early; k < to; k += 1) { const f = v.frame(Math.max(0, k) / FPS, 2, Math.max(0, (k - 1) / FPS)); if (k < from) continue; words.push([k / FPS, along(steps, k / FPS), c.sun >= 0 && c.view === undefined && !today ? sayOf(v.g, c.sun) : '']); if (!gz.write(bytes(f.cells))) await new Promise((q) => gz.once('drain', q)); }
   gz.end(); await new Promise((q) => file.on('close', q));
   fs.writeFileSync(path.join(folder, `${want}${today ? '-today' : ''}-${part}.json`), JSON.stringify({ name: c.name, mass: c.mass, words }));
 })().catch((e) => { console.error(e); process.exitCode = 1; });
