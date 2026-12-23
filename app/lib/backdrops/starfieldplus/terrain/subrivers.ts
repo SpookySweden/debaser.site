@@ -84,7 +84,7 @@ export const SUB_MAIN_T = 0.5;
 /** How far from a cell's centre (in cells) a tree is looked for. */
 const REACH = 2;
 /** A stream starts to show once its real width is over this many footprints (thin lines LINE_W wide till then), whole at twice that. */
-const SHOW = 0.35;
+export const SHOW = 0.35;
 /** A valley is at most this many CARVE_MAX. */
 export const SUB_CARVE = 0.25;
 /** What a query reports. */
@@ -490,6 +490,9 @@ export function streamsNear(net: RiverNet, qx: number, qy: number, qz: number, r
   }
   return nearN;
 }
+
+/** The chords the last `streamsNear` gathered, NEAR_STRIDE numbers each, and how many (FIRE AND TIME's ground, grown/fire-land.ts, finds its water by them). */
+export const nearChords = (): { chords: Float64Array; count: number; stride: number } => ({ chords: near, count: nearN, stride: NEAR_STRIDE });
 
 /** The streams of the last `streamsNear` at the moved point (qx, qy, qz), seen with footprint `fp`; `scale` as `streamGround` has it. */
 export function streamAt(qx: number, qy: number, qz: number, fp: number, scale: number, out: SubOut): void {
