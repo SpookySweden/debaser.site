@@ -63,7 +63,7 @@ const standsAt = (cell, dial) => (dial === 0 ? 0 : 1 - smooth(Math.log2(6e-5), M
 const nearAt = (cell) => 1 - smooth(Math.log2(1e-4), Math.log2(3e-4), Math.log2(cell));
 const chartAt = (cell) => cell > 5e-4 && cell < 2e-3;
 /** The step between two lines of height, the same on every world and at every scale; every fifth is the heavy one. */
-const LINE = 0.12;
+const LINE = 0.18;
 
 function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chartOn = true } = {}) {
   const V = new Float64Array(3);
@@ -181,7 +181,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const c = y * G + x; if (isWet(r.kind[c])) { if (r.kind[c] === K.WATER) continue; let d = 9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) if (r.h[c + b * G + a] > 0) d = Math.min(d, Math.max(Math.abs(a), Math.abs(b))); if (d === 3) line[c] = 3; continue; }
       const gx = (H[c + 2] - H[c - 2]) / 4, gy = (H[c + 2 * G] - H[c - 2 * G]) / 4, slope = Math.max(1e-7, Math.hypot(gx, gy)), apart = LINE / slope; if (H[c] < LINE * 0.5) continue; const at = Math.round(H[c] / LINE), off = Math.abs(H[c] - at * LINE) / slope, heavy = at % 5 === 0; if (at < 1) continue;
       // (By how far the place lies from the line, so that it is as wide everywhere: two samples, the heavy one three.)
-      if (heavy ? apart > 1.6 && off < 1.5 : apart > 6 && off < 0.95) line[c] = heavy ? 2 : 1;
+      if (heavy ? apart > 1.8 && off < 1.6 : apart > 6.5 && off < 1.15) line[c] = heavy ? 2 : 1;
     }
     // (No scraps: a line shorter than nine samples goes.)
     const none = new Uint8Array(G * G); clean(none, line, 40, () => false, 8);
