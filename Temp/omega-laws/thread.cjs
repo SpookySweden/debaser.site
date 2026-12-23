@@ -289,6 +289,8 @@ function install({ epoch, length }) {
       if (stage === 'swallowed' && swallow[i] > f - 5000 / length) continue;
       // (Not one that lights while you are on your way in it.)
       if (stage === 'unlit' && ignite[i] < f + 0.06) continue;
+      // (Nor one that is taken before you are out again, up to 0.063 of a cycle later: then the way out's dark puts you on the web, rightly, and it reads as a jump.)
+      if (stage === 'unlit' && swallow[i] < f + 0.08) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
       const p = fn.dotAt(cosmos, i, env);
