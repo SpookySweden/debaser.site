@@ -64,6 +64,8 @@ export type Volume = {
   readonly ways: Float32Array;
 };
 
+/** How much later than its neighbours, on the whole, a place is eaten at the most (a share of the cloud's gas). */
+const SPECK = 0.02;
 /** How fast the front eats sideways, out of the light, against straight on. */
 export const SIDE = 0.05;
 
@@ -383,6 +385,13 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     for (let b = 0; b < upTo.length; b += 1) upTo[b] = gone += upTo[b];
     // (A number's own bits, taken as a whole number, stand in the same order as the numbers: so no sorting. `>>> 14`: told apart to a five-hundredth.)
     for (let at = 0; at < all; at += 1) front[at] = upTo[by[at] >>> 14] / total;
+    // (A lump no wider than a sample or two is told by too few to have a shape: it stood as a little hard diamond, like a hole cut in the glow. Eaten from every side at once, it goes soon after what is round it.)
+    const was = front.slice();
+    for (let k = 1; k < n - 1; k += 1) for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) {
+      const at = (k * n + j) * n + i;
+      const round = (was[at - 1] + was[at + 1] + was[at - n] + was[at + n] + was[at - far] + was[at + far]) / 6;
+      if (was[at] > round + SPECK) front[at] = round + SPECK;
+    }
   } else front.fill(2);
   // (A rough cloud's light no rougher than this, or its first picture lacks what a finer one's shadows leave lit.)
   const m = Math.max(24, Math.round(n * LIGHT_SIDE));
