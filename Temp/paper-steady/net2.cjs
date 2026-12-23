@@ -94,7 +94,10 @@ const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
 const INK = { kind: 0, tone: 0, bare: 0, mu: 1, part: 0, gi: 0, n: 0 };
 /** lit: 0 plain, 1 sunlit, 2 turned away or in a shadow: one tone, so that they join into one shape. */
 const last = (c, lit) => (lit === 1 ? C.blend(c, V.white, 0.2 * O.shadeBy(INK.mu)) : lit === 2 ? O.cool(c, O.shadeBy(INK.mu)) : c);
-const kindOf = (kind, h, mu) => { const b = O.BEDS_FROM / O.TINTS / O.PARTS / 2; return O.LIKE[kind < b && O.WATER[kind] === 0 && (O.HUE.by ? h + 8 < O.HUE.at === O.HUE.below : O.shareAt(O.hueOf(V.world), h, mu) > 0.5) ? kind + b : kind]; };
+const HUES = new Uint8Array(64 * 64 * 4);
+/** (In steps of a sixteenth of height and an eighth of sun; kept for the picture.) */
+const kindOf = (kind, h, mu) => { const s = (((kind & 63) * 64 + Math.max(0, Math.min(63, ((h + 0.5) * 32) | 0))) << 2) | Math.max(0, Math.min(3, ((mu + 1) * 2) | 0)); if (HUES[s] === 0) HUES[s] = kindFor(kind, h, mu) + 1; return HUES[s] - 1; };
+const kindFor = (kind, h, mu) => { const b = O.BEDS_FROM / O.TINTS / O.PARTS / 2; return O.LIKE[kind < b && O.WATER[kind] === 0 && (O.HUE.by ? h + 8 < O.HUE.at === O.HUE.below : O.shareAt(O.hueOf(V.world), h, mu) > 0.5) ? kind + b : kind]; };
 function finish(c, kind, tone) {
   const { mu, part } = INK, cc = C;
   if (mu < V.lowFrom) {
@@ -110,22 +113,25 @@ const raw = (at) => { const c = O.INK[at]; return c !== 0 ? c : O.inkOf(V, at); 
 const T5 = (sheet, lit, dark, tone) => (tone >= 0 ? C.blend(sheet, lit, tone / 2) : C.blend(sheet, dark, -tone / 2));
 /** what: 0 a sheet, 1 its wall, 2 water; at: a sheet's tint or a water's, or a wall's bed; shaded. */
 function inkFor(what, at, shaded) {
-  const key = ((what << 7) | (at << 2) | shaded) + 1, kp = PATCH_INK;
-  for (let n = 0; n < kp.n; n += 1) if (kp.key[n] === key) return kp.ink[n];
+  // (Kept for the picture: by what it is, the haze in 48 steps, its sixteenth of the sky; the line into night and dusk in steps of a hundredth of the sun.)
+  const hz = (INK.part * 80) | 0, sun = INK.mu >= V.lowFrom && INK.mu >= 0.07 ? 511 : Math.max(0, Math.min(510, ((INK.mu + 1) * 255) | 0));
+  const k1 = ((what << 7) | (at << 2) | shaded) | (INK.kind << 9) | ((INK.tone + 2) << 15) | (((INK.bare * 4) | 0) << 18) | (hz << 21), k2 = (sun << 7) | (INK.gi >> 3) | 1 << 20;
+  const slot = (Math.imul(k1 ^ Math.imul(k2, 0x9e3779b1), 0x85ebca6b) >>> 19);
+  if (MEMO1[slot] === k1 && MEMO2[slot] === k2) return MEMO[slot];
   const { kind, tone, bare } = INK;
   let c;
   if (what === 0 || what === 2) c = raw((kind * O.TINTS + at) * O.PARTS);
   else if (bare > 0) { const b0 = O.BEDS_FROM + at * O.TINTS * O.PARTS; c = T5(raw(b0), raw(b0 + 1), raw(b0 + 2), tone); if (bare < 1) { const b1 = (kind * O.TINTS + 3) * O.PARTS; c = C.blend(T5(raw(b1), raw(b1 + 1), raw(b1 + 2), tone), c, bare); } }
   else { const b0 = (kind * O.TINTS + 3) * O.PARTS; c = T5(raw(b0), raw(b0 + 1), raw(b0 + 2), tone); }
   c = finish(last(c, shaded), kind, what === 1 ? (tone > 0 ? 2 : 0) : 1);
-  if (kp.n < 32) { kp.key[kp.n] = key; kp.ink[kp.n] = c; kp.n += 1; }
+  MEMO1[slot] = k1; MEMO2[slot] = k2; MEMO[slot] = c;
   return c;
 }
-const PATCH_INK = { n: 0, key: new Int32Array(32), ink: new Int32Array(32) };
+const MEMO = new Int32Array(8192), MEMO1 = new Int32Array(8192), MEMO2 = new Int32Array(8192);
 // ---- a piece: a convex bit of the land's net, flat, z high. Its corners' places: PT (x y z each), `count` of them.
 const PT = new Float64Array(3 * 16), XY = new Float64Array(2 * 16);
 function piece(PT1, count, z, ink, wall) {
-  const half = ink === wall ? ink : C.blend(ink, wall, 0.5) | 0;
+  const half = ink === wall ? ink : (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000;
   COUNT.pieces += 1;
   const up = 1 + z * lift, M = CAM;
   let x0 = 1e9, x1 = -1e9;
@@ -200,7 +206,7 @@ function highNear(A, count, field) {
   let mx = 0, my = 0, mz = 0, mh = 0;
   for (let k = 0; k < count; k += 1) { mx += A[k * 7]; my += A[k * 7 + 1]; mz += A[k * 7 + 2]; mh += A[k * 7 + field]; }
   mx /= count; my /= count; mz /= count; mh /= count;
-  const dx = CAM[0] - mx, dy = CAM[1] - my, dz = CAM[2] - mz;
+  const dx = EYE[0] - mx, dy = EYE[1] - my, dz = EYE[2] - mz;
   let s = 0;
   for (let k = 0; k < count; k += 1) s += (A[k * 7 + field] - mh) * ((A[k * 7] - mx) * dx + (A[k * 7 + 1] - my) * dy + (A[k * 7 + 2] - mz) * dz);
   return s > 0;
@@ -294,9 +300,17 @@ function visit(t) {
 }
 /** Where we stand along a face's two axes, as its own places have it (a face turned away: far off on the side that is the nearer). */
 const STAND = new Float64Array(12);
+const EYE = new Float64Array(3);
+/**
+ * The picture's columns all run over the land from ONE place: where a line from the eye straight down the SCREEN meets the land (under us when we look level, behind us when we look down). By that
+ * place goes the order; by the place under us, columns at the sides crossed two patches the wrong way round, and walls had teeth.
+ */
 function standAll() {
+  const M = CAM, b = M[0] * M[6] + M[1] * M[7] + M[2] * M[8], disc = b * b - (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1), t = disc > 0 && b < 0 ? -b - Math.sqrt(disc) : 4;
+  const px1 = M[0] + t * M[6], py1 = M[1] + t * M[7], pz1 = M[2] + t * M[8];
+  EYE[0] = px1; EYE[1] = py1; EYE[2] = pz1;
   for (let n = 0; n < 6; n += 1) {
-    const f = FACES[n], cn = CAM[0] * f[0] + CAM[1] * f[1] + CAM[2] * f[2], cu = CAM[0] * f[3] + CAM[1] * f[4] + CAM[2] * f[5], cv = CAM[0] * f[6] + CAM[1] * f[7] + CAM[2] * f[8];
+    const f = FACES[n], cn = px1 * f[0] + py1 * f[1] + pz1 * f[2], cu = px1 * f[3] + py1 * f[4] + pz1 * f[5], cv = px1 * f[6] + py1 * f[7] + pz1 * f[8];
     STAND[n * 2] = cn > 1e-3 ? cu / cn : cu > 0 ? 1e6 : -1e6;
     STAND[n * 2 + 1] = cn > 1e-3 ? cv / cn : cv > 0 ? 1e6 : -1e6;
   }
@@ -355,7 +369,6 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
       const to = -(lx * (V.Px - mu * X) + ly * (V.Py - mu * Y) + lz * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lx * lx + ly * ly + lz * lz + 1e-12) * 1.7;
       INK.kind = O.WATER[K] === 1 ? K : kindOf(K, (b.low[p] + b.top[p]) / 2, mu); INK.mu = mu; INK.part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.air.light[Math.max(0, Math.min(C.AIR_BINS - 1, Math.round(((mu - C.AIR_LOW) / (1 - C.AIR_LOW)) * (C.AIR_BINS - 1))))]; INK.gi = Math.min(V.GW - 1, Math.max(0, (((rt / Math.max(fw, 1e-7)) * M[12] + M[13]) / V.SN) | 0));
       INK.tone = Math.round(to < -1 ? -2 : to > 1 ? 2 : to * 2) || -1; INK.bare = smooth((b.broad[p] - 7) / 6);
-      PATCH_INK.n = 0;
       const s0 = Math.max(0, Math.floor(low / thin)), s1 = Math.max(0, Math.floor(top / thin));
       ST.shaded = (E & 1) !== 0 || (how !== 1 && (E & 4) !== 0) ? 2 : how !== 1 && (E & 8) !== 0 ? 1 : 0;
       if ((E & 2) === 0 && ((E & 16) === 0 || how === 1) && (how === 1 ? top > 0 || low > -0.07 || top - low < 0.06 : how === 2 && s0 === s1)) {
@@ -380,6 +393,8 @@ function draw(v, c, w, h, out, heights = null) {
   const { CE, M, D } = c;
   for (let o = 0; o < 12; o += 3) { CAM[o] = M[0] * CE[o] + M[1] * CE[o + 1] + M[2] * CE[o + 2]; CAM[o + 1] = M[3] * CE[o] + M[4] * CE[o + 1] + M[5] * CE[o + 2]; CAM[o + 2] = M[6] * CE[o] + M[7] * CE[o + 1] + M[8] * CE[o + 2]; }
   CAM[12] = c.r / c.camK; CAM[13] = c.cx - 0.5; CAM[14] = c.cy - 0.5;
+  MEMO2.fill(0);
+  HUES.fill(0);
   FLOOR2 = (SET.floor * O.reliefOf(v.world)) ** 2;
   near = Math.max(1e-6, D - 1 - 0.6 * lift);
   horizon = Math.sqrt(D * D - 1);
