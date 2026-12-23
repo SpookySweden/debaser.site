@@ -8,7 +8,7 @@
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. rolled in or clicked, it goes to that very place; other galaxies by then (DETAIL, a new cycle) and SANDBOX leave you where you were;
  *  7. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink, older, blank
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink, older, blank, gone, out, early
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -19,6 +19,9 @@ const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   // Come back to a galaxy of another age; and the way back into it without the picture that was left.
   older: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.age = (state.galaxy.age ?? 1) * 0.8;\n  if (same'],
+  // A sun put out on the way back that its book has living; and suns that go on ending while you look at the chart.
+  out: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n  if (same'],
+  early: [/  if \(survey\.mode === 'on'\) \{\n    settle\(survey, cosmos\);/, "  if (survey.mode === 'on') {\n    if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n    settle(survey, cosmos);"],
   blank: [/\(survey\.mode === 'out' \|\| state\.rung === 'galaxy'\)\) drawShot/, "survey.mode === 'out') drawShot"],
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
   sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
@@ -256,12 +259,16 @@ for (const calm of [false, true]) part('galaxy', () => {
   const root = state.cosmos.root;
   const before = run.draw();
   const { system, planet, zoom, shown } = galaxy.visit;
-  const life = { stage: state.phase.place.stage, age: galaxy.age, dead: Array.from(galaxy.sb.how).join('') };
+  const { livedBy } = e.lib('starfieldplus/sun-now.ts');
+  /** The step its suns' book is at (none: its suns go by its age alone). */
+  const stepOf = () => Math.floor((livedBy(galaxy)?.f ?? Number.NaN) * 1200);
+  const life = { stage: state.phase.place.stage, age: galaxy.age, dead: Array.from(galaxy.sb.how), step: stepOf() };
   run.survey();
   ok(V.surveying(state) && state.galaxy === galaxy, 'surveying, the galaxy kept');
   ok(V.surveyEngine.meters(state, values, env).some((m) => m.id === 'survey' && m.value === 1), 'the page is told');
   run.step(600);
   const drawn = galaxy.clock;
+  ok(life.dead.every((how, k) => galaxy.sb.how[k] === how) && Object.is(stepOf(), life.step), 'while you look at the chart it stands still: no sun of it goes out');
   run.act('survey');
   // The last picture of the way back, before the galaxy goes on.
   let last = null;
@@ -275,7 +282,13 @@ for (const calm of [false, true]) part('galaxy', () => {
   ok(v.system === system && v.planet === planet && v.zoom === zoom, 'at the same sun, at the same zoom');
   ok(Math.abs(v.shown / shown - 1) < 0.01, `the picture as near as it was (${shown} to ${v.shown})`);
   // (It stood still while you looked at the chart; it may be a step of its age on by the first picture back in it.)
-  ok(state.phase.place.stage === life.stage && Math.abs((galaxy.age ?? 0) - (life.age ?? 0)) <= O.AGE_STEP && (galaxy.age !== life.age || Array.from(galaxy.sb.how).join('') === life.dead), `the galaxy as old as it was left, with the same suns out (${life.stage} ${life.age?.toFixed(3)}, ${state.phase.place.stage} ${galaxy.age?.toFixed(3)})`);
+  ok(state.phase.place.stage === life.stage && Math.abs((galaxy.age ?? 0) - (life.age ?? 0)) <= O.AGE_STEP, `the galaxy as old as it was left (${life.stage} ${life.age?.toFixed(3)}, ${state.phase.place.stage} ${galaxy.age?.toFixed(3)})`);
+  // (The universe went on. SUNS LIVE AND DIE: a sun ends at its book's own step, for everyone alike, not with a step of its galaxy's age: those that did meanwhile are out, and no other. No book: by its age alone.)
+  const others = life.dead.map((how, k) => k).filter((k) => galaxy.sb.how[k] !== life.dead[k]);
+  const book = livedBy(galaxy)?.book, now = stepOf(), meanwhile = (step) => step > life.step && step <= now;
+  const wrong = book === undefined ? (galaxy.age === life.age ? others : []) : others.filter((k) => !meanwhile(book.dies[k]) && !meanwhile(book.late[k]));
+  const missed = book === undefined ? [] : life.dead.map((_, k) => k).filter((k) => meanwhile(book.dies[k]) && !others.includes(k));
+  ok(wrong.length === 0 && missed.length === 0, `the same suns out, and those that ended meanwhile: step ${life.step} to ${now}, ${others.length} more (${others.map((k) => `sun ${k} at ${book?.dies[k]}`).join(', ')}); not by their book: ${wrong.join(', ') || 'none'}; ended and not out: ${missed.join(', ') || 'none'}`);
   if (calm) ok(last !== null && before.filter((p) => p !== 0).length > 1000 && same(last, before) / before.length < 0.02, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
 });
 part('web', () => {
