@@ -429,26 +429,46 @@ export function alight(c: number, id: number, tone: number, k: Float64Array, at:
   const place = key << 1;
   return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
 }
+/** Each sun's glow at a block's edge, in steps of fire but for the cloud's tone, and how much more by the cell (`fireRun`). */
+const FIRE_FROM = new Float64Array(MOST_SUNS);
+const FIRE_STEP = new Float64Array(MOST_SUNS);
 /**
- * A row of a block's clouds before its sky (`many` cells from cell `x` at `i` on), `alight`: how thick it is at the first, in tones, and how much more by the cell (`thick`, `by`); `far` how much of the
- * horizon's haze is in it; its `inks`, four hazes a tone; the glows at the block's two edges in `k` from `at` on, `per` of the way a cell; `row` the row's place in the dither.
+ * Clouds before their sky, `alight`: a run of blocks `size` cells wide along row `y`, from cell `x` to `xe`. `deck`: how thick they are at the blocks' upper corners, from `up` on, and at the lower ones
+ * from `low` on, `per` tones to one of it; the row lies `part` of the way down. `far`, from `bi` on: how much of the horizon's haze is in each block's; their `inks`, four hazes a tone. `net`: the glows
+ * at the same corners, a number a sun.
  */
-export function fireRow(pixels: Uint32Array, i: number, many: number, x: number, row: number, thick: number, by: number, far: number, inks: Uint32Array, k: Float64Array, at: number, per: number): void {
-  const one = GLOWS.length === 1;
-  const from = k[at];
-  const step = one ? (k[at + 1] - from) * per : 0;
-  for (let j = 0; j < many; j += 1) {
-    const d = ((x + j) & 3) + row;
-    const n = thick + by * j + BAYER4[d];
-    if (n < 1) continue;
-    const tone = n >= TONES ? TONES - 1 : (n | 0) - 1;
-    const id = tone * 4 + ((far + BAYER4[d]) | 0);
-    if (one) {
-      const p = ((from + step * j) * COMES[tone] + OFFS[d]) | 0;
-      const key = id * 9 + (p > 8 ? 8 : p);
+export function fireRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, deck: Float32Array, up: number, low: number, per: number, part: number, far: Float64Array, bi: number, inks: Uint32Array, net: Float32Array): void {
+  const row = (y & 3) << 2;
+  const suns = GLOWS.length;
+  const from = FIRE_FROM;
+  const step = FIRE_STEP;
+  for (let xs = x; xs <= xe; xs += size, up += 1, low += 1, bi += 1) {
+    const left = (deck[up] + (deck[low] - deck[up]) * part) * per;
+    const by = ((deck[up + 1] + (deck[low + 1] - deck[up + 1]) * part) * per - left) / size;
+    for (let n = 0; n < suns; n += 1) {
+      const a = up * suns + n;
+      const b = low * suns + n;
+      const glow = net[a] + (net[b] - net[a]) * part;
+      from[n] = glow;
+      step[n] = (net[a + suns] + (net[b + suns] - net[a + suns]) * part - glow) / size;
+    }
+    const haze = far[bi];
+    const i = y * width + xs;
+    const many = xs + size - 1 <= xe ? size : xe - xs + 1;
+    for (let j = 0; j < many; j += 1) {
+      const d = ((xs + j) & 3) + row;
+      const t = left + by * j + BAYER4[d];
+      if (t < 1) continue;
+      const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
+      const id = tone * 4 + ((haze + BAYER4[d]) | 0);
+      let key = id;
+      for (let n = 0; n < suns; n += 1) {
+        const p = ((from[n] + step[n] * j) * COMES[n * TONES + tone] + OFFS[d]) | 0;
+        key = (key * 9 + (p > 8 ? 8 : p)) | 0;
+      }
       const c = inks[id];
       pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
-    } else pixels[i + j] = alight(inks[id], id, tone, k, at, j * per, d);
+    }
   }
 }
 /** ...worked out: an ink with each sun's fire over it, in turn. */
