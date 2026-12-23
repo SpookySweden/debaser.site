@@ -39,28 +39,53 @@ Down on a world (under 1.15 of its radii from its middle; back above 1.2) WEIGHT
 
 **For the coordinator to time on the laptop:** CYCLICAL OMEGA, WEIGHT, the whole web (zoom 1) at 10:00 of the hour, DOT SIZE 4 and 6. It is the dearest view, with the solid dark matter in it. Then the same at 20:00.
 
+## FEEDBACK.md, line by line
+
+| Point | Done? | Where |
+|---|---|---|
+| 1. The solid dark matter switched on for WEIGHT's picture alone | Yes. On before the picture, off in the `finally` after it | `seen` in `cyclical/dive.ts` |
+| 2. It draws itself, there after about a second; name the view to time | Yes. The view is named under C | `seeing/weigh-web.ts` (`bodyOf`) |
+| 3. It reads with the map, not over it; both looked at, the calmer kept | Yes: its shape in WEIGHT's colours, not its grey picture | `dark-matter-two-ways.jpg` |
+| 4. A claim, seen red first: never in NATURAL, GASES or HEAT, before or after WEIGHT | Yes, with deliberate breaks | `check-omega-seeing`, 14 |
+| Pictures at 5:30, 10:00 and 17:00 beside NATURAL | Yes | `dark-ages-natural-weight.jpg` |
+| A. Strength follows weight more steeply; three strengths shown; one chosen | Yes, MIDDLE | `web-three-strengths.jpg` |
+| B. On a world WEIGHT is NATURAL and the corner says why; orbit as it was | Yes | `ground-natural-weight.jpg` |
+| C. What the frame spends it on; whether the sunk threads need laying | Yes, above. At 10:00 it costs about what NATURAL's web does, not clearly less | C |
+
 ## Proof
-The code proved is `7a155aa5`, with `main` to `ece806cd` in it (STORMS too: its one conflict, in `draw-bodies.ts`, is settled, and its air is heard through `hearAir`). All of it ran on the cloud machine itself.
+The code proved is `53ded66e`, with `main` to `9d1eeef8` (AUTO DETAIL everywhere) in it. Only pictures and this report came after it. All of it ran on the cloud machine itself.
 
 | What | Result |
 |---|---|
-| `check-omega-seeing` | Green: 91 claims, 52 deliberate breaks, each caught |
-| `checks:changed` | 177 of 179. The two reds, `check-floating-player` and `check-starfieldplus-descent`, are red on plain `main` with the same message |
-| Typecheck, lint, build, `check-build-trace` | Green |
-| `same-sky` against `main`, WEIGHT off | All 1,576 pictures the same, in 27 scenes |
-| `drive-seen-in`, `drive-settings-sheet` | Green here, in Chromium. Green on Windows too, three merges earlier (`bf1af425`) |
-| Review by a fresh helper | No fault in the code. It saw the work before the last merges |
+| `npm run verify` (lint, tokens, typecheck, build) | Green |
+| `check-omega-seeing` | Green: 92 claims, 53 deliberate breaks, each caught |
+| `checks:changed`, all 179 | 176 green, 3 red, none of them this lane's (below). The seven that time themselves ran alone, all green |
+| `same-sky` against `main`, WEIGHT off | All 1,576 pictures the same, cell for cell, in 27 scenes |
+| `drive-seen-in` | All held: four ways, V, the press, a reload, motion off |
+| `drive-settings-sheet` | 17 of 17 windows, 7 of 7 RESETs. The four SEEN IN keys looked at, at 1366 x 768: two rows, nothing cut |
+| The drives on Windows | Green on `bf1af425`, several merges ago; not run there again |
 
-- **After that proof** another session pushed to this branch (`c4cb2c6d` to `53ded66e`): AUTO DETAIL and the rest of `main` to `9d1eeef8`, and a newborn hole no bigger on WEIGHT's map than it has grown. This commit is the two joined. Run again on the joined code, all green: `check-omega-seeing` (92 claims, 53 breaks), `same-sky` (1,576 pictures the same), typecheck, lint, `check-omega-clay`, `check-backdrops`, `check-cyclical-readout`, `check-structure`. Not run again on it: the rest of `checks:changed`, the build and the two drives.
-- `check-omega-clay` had one line changed: it asked WEIGHT to draw the clay's own grey picture, and now holds that WEIGHT never does.
-- `check-starfieldplus-grand` sits at its own speed limit on this machine (17 ms): in earlier runs it missed by 0.1 to 0.2 ms, in the last it passed. The old picture is the same cell for cell.
+**The three reds, run on plain `main` (`9d1eeef8`) as well:**
+
+| Check | The same on `main`? |
+|---|---|
+| `check-floating-player` | Yes, the same message |
+| `check-starfieldplus-descent` | Yes, the same message. It stops there, so what follows in it is judged on neither |
+| `check-starfieldplus-grand` | Yes: 1 of 165, its 17 ms speed limit. Worst frame 20.0 ms on both, side by side on a busy machine |
+
+**Mended by this last session:**
+- **A black hole just born was drawn full size in WEIGHT**, while every other way of seeing grows it in. A fresh review found it. It now has the size it has grown to, with a claim and a break of its own. The three sheets with holes in them were made again.
+- Joining AUTO DETAIL left `terrainAway` imported twice in `cyclical/dive.ts`. Git saw no conflict; the typecheck did.
+
+**Two sessions worked on this branch at once.** The second session was still going, and pushed its own SEEING 4 B READY (`362db397`) at 23:34. It is joined here: it changed this report alone. Its times under C are kept.
+
+**`main` has moved since** (`67042401`: BODY EDITOR B6 2, LAWS CHECK 2). It is not in this branch. Tried in a throwaway copy, it joins with no conflict; the typecheck, `check-omega-seeing` (92 claims, 53 breaks) and `same-sky` (1,580 pictures) are green on it. The rest was not run on it.
 
 ## Known, and left
 - With time at x1000 the middle of the map moves in steps; at x10000 it stays coarse. Several universes side by side each lay their own map (read, not timed).
 - `cyclical/darksheet.ts` began as a copy from `claude/dark-web-1222-6fb210` and is now this lane's own (`LEADS`).
 - SPARKLE came to `main` switched off. It is light, so WEIGHT skips it. Nothing checks that yet, since nothing shows it.
 - The check "WEIGHT's wind is NATURAL's" no longer has a deliberate break of its own: on the ground they are now one picture.
-
-- Four throwaway branches of the fleet's are left on GitHub, `fleet/WEIGHT4B-*` and `fleet/WEIGHT4C-*`: this session may not delete branches.
+- Four throwaway branches of the fleet's are left on GitHub, `fleet/WEIGHT4B-*` and `fleet/WEIGHT4C-*`: the second session's; it could not delete branches.
 
 **Not proved:** speed on Luke's laptop; the page as it is live.

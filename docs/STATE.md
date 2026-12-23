@@ -360,7 +360,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WEIGHT (2026-12-22, `claude/seeing-4-weight`; Luke: "Yes, WEIGHT (Recommended)"; "Filaments, map as a layer (Recommended)"): the fourth: no light, a
   chart of where the mass is. On the web a thread is as strong as what weighs about it (`LEADS`, `cyclical/darksheet.ts`), so the knots lead; in the dark ages the
   solid dark matter's shape is part of the map, there alone (`BODY`, `seeing/weigh-web.ts`). Down on a world it shows what NATURAL does and the corner says why
-  (`onWorld`, `cyclical/dive.ts`). With time running the web costs less than NATURAL's (a cloud machine; the laptop not timed): `Temp/SEEING/web-cost.cjs`.
+  (`onWorld`, `cyclical/dive.ts`). With time running the web costs less than NATURAL's, about the same with the solid dark matter in it (a cloud machine; the laptop not timed): `Temp/SEEING/web-cost.cjs`.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
