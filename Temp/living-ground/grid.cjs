@@ -124,7 +124,8 @@ function layLine(fields, N, pts, rank) {
     const b0 = Math.max(0, Math.floor(Math.min(y0, y1) - R)), b1 = Math.min(N - 1, Math.ceil(Math.max(y0, y1) + R));
     for (let y = b0; y <= b1; y += 1) for (let x = a0; x <= a1; x += 1) {
       const t = clamp(((x - x0) * lx + (y - y0) * ly) / ll, 0, 1);
-      const v = w0 + (w1 - w0) * t - Math.hypot(x - x0 - lx * t, y - y0 - ly * t);
+      const ex = x - x0 - lx * t, ey = y - y0 - ly * t;
+      const v = w0 + (w1 - w0) * t - Math.sqrt(ex * ex + ey * ey);
       const i = y * N + x;
       for (let k = 0; k <= rank && k < fields.length; k += 1) if (v > fields[k][i]) fields[k][i] = v;
     }

@@ -87,6 +87,9 @@ function makeRound(T, w) {
 
   /* ---- 1 to 3. pieces */
   const kept = new Map();
+  const parts = {};
+  let mark = 0n;
+  const lap = (name) => { const t = process.hrtime.bigint(); if (name !== null) parts[name] = (parts[name] ?? 0) + Number(t - mark) / 1e6; mark = t; };
   let made = 0, spent = 0;
   const pieceOf = (l, q) => { const [f, a, b] = faceOf(q); const t = ACROSS[l]; return piece(l, f, Math.min(t - 1, Math.floor(((a + 1) / 2) * t)), Math.min(t - 1, Math.floor(((b + 1) / 2) * t))); };
   /** Where a place lies in a piece (samples). */
@@ -120,20 +123,31 @@ function makeRound(T, w) {
     const Q = new Float64Array(N * N * 3);
     const h = new Float32Array(N * N), wet = new Float32Array(N * N), heat0 = new Float32Array(N * N), lift = new Float32Array(N * N), upP = new Float32Array(N * N);
     const mid = 1 + (a0 + side / 2) ** 2 + (b0 + side / 2) ** 2, unit = 1 / Math.sqrt(mid * Math.sqrt(mid));
+    // (Where no joint of the parent's is near, its samples lie in straight rows under ours: read so, without asking who has a say.)
+    const over = l === 1 ? null : pieceOf(l - 1, point(f, a0 + side / 2, b0 + side / 2));
+    const rowAt = (v, o) => ((v - o) / (2 / ACROSS[l - 1])) * CORE + PAD;
+    if (l > 1) for (const [u, v] of [[-PAD, -PAD], [CORE + PAD - 1, -PAD], [-PAD, CORE + PAD - 1], [CORE + PAD - 1, CORE + PAD - 1]]) sayAt(l - 1, point(f, a0 + (u / CORE) * side, b0 + (v / CORE) * side));
+    lap(null);
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       const c = y * N + x; const q = point(f, a0 + ((x - PAD) / CORE) * side, b0 + ((y - PAD) / CORE) * side);
       Q[c * 3] = q[0]; Q[c * 3 + 1] = q[1]; Q[c * 3 + 2] = q[2];
       if (l === 1) { seekWorld(q); let a = 0, b = 0; for (let k = 0; k < 4; k += 1) { a += world.h[four[k]] * share[k]; b += world.up[four[k]] * share[k]; } h[c] = a; upP[c] = b; }
-      else { const say = sayAt(l - 1, q); h[c] = mixed(say, 'h'); upP[c] = mixed(say, 'up'); }
+      else {
+        const u = rowAt(a0 + ((x - PAD) / CORE) * side, over.a0), v = rowAt(b0 + ((y - PAD) / CORE) * side, over.b0);
+        if (u > PAD + BAND && v > PAD + BAND && u < N - PAD - BAND && v < N - PAD - BAND) { h[c] = G.read(over.h, N, u, v); upP[c] = G.read(over.up, N, u, v); continue; }
+        const say = sayAt(l - 1, q); h[c] = mixed(say, 'h'); upP[c] = mixed(say, 'up'); }
     }
+    lap('parent');
     // Warmth and rain change slowly: asked for every eighth sample.
     const E = 8, M = N / E + 1, ca = new Float32Array(M * M), cb = new Float32Array(M * M), cl = new Float32Array(M * M);
     for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const q = point(f, a0 + ((x * E - PAD) / CORE) * side, b0 + ((y * E - PAD) / CORE) * side); T.climateAt(w, q[0], q[1], q[2], 0); ca[y * M + x] = T.CLIMATE[0]; cb[y * M + x] = T.CLIMATE[1]; cl[y * M + x] = worldAt(world.lift, q); }
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const c = y * N + x; heat0[c] = G.read(ca, M, x / E, y / E); wet[c] = 0.08 + G.read(cb, M, x / E, y / E); lift[c] = 0.18 * G.read(cl, M, x / E, y / E); }
+    lap('climate');
     let g = blur(h, N, 2, 1);
     // What the coarser land could not show: near the sea the world's own bays, elsewhere a little roughness, both fixed to the place.
     const rough = [0, 0.0016, 0.003, 0.006][l] * Math.sqrt(dx);
     for (let c = 0; c < N * N; c += 1) { const x = Q[c * 3], y = Q[c * 3 + 1], z = Q[c * 3 + 2]; if (Math.abs(g[c]) < 0.03 + 0.02 * l) g[c] += T.sample(w, x, y, z, s, false) - T.sample(w, x, y, z, SPACING[l - 1], false); else g[c] += rough * T.snoise(w.hillNoise, x / (s * 7), y / (s * 7), z / (s * 7)); }
+    lap('roughness');
     // Every sample's own number, the same in every piece of this face that holds it.
     const id = new Int32Array(N * N); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) id[y * N + x] = Math.imul(i * CORE + x + 4096, 73856093) ^ Math.imul(j * CORE + y + 4096, 19349663) ^ (f * 7 + l);
     // The water that comes in: where the parent's rivers cross the rim inward, each once, at the lowest sample of the crossing.
@@ -156,7 +170,9 @@ function makeRound(T, w) {
     // (Two samples of one river side by side at the rim are one door: the greater.)
     const list = [...doors.values()].sort((a, b) => b.amount - a.amount || a.c - b.c), open = [];
     for (const d of list) { const x = d.c % N, y = (d.c / N) | 0; if (open.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) < 7)) continue; open.push({ x, y, c: d.c, amount: d.amount }); inflow[d.c] = d.amount / cellRad; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const e = clamp(y + b, 0, N - 1) * N + clamp(x + a, 0, N - 1); outlet[e] = 0; } }
+    lap('doors');
     g = C.rain(g, N, { ...RAIN, rounds: ROUNDS[l], lift, dx, outlet, inflow, rain: wet, id });
+    lap('rain');
     // Life.
     const fl = flow(g, N, { sea: 0, outlet, inflow, rain: wet, salt: 3, id });
     const least = ([0, 7, 2.5, 1][l] * 1300) / dx / dx, stream = Math.max(6, (390 / dx / dx) * (l === 1 ? 3 : 1));
@@ -175,19 +191,23 @@ function makeRound(T, w) {
     const heat = new Float32Array(N * N); for (let c = 0; c < N * N; c += 1) heat[c] = heat0[c] - 32 * Math.max(0, calm[c]);
     const reach = 24 / Math.sqrt(dx) + 2;
     const near = blur(away.map((d, c) => smooth(reach, reach * 0.3, d) * fed[c]), N, 2, 1);
+    lap('water');
     const life = L.settle(N, { heat, rain: wet.map((v) => clamp((v - 0.08) * 1.25, 0, 1)), up: blur(up, N, 1, 1), slope: blur(slope, N, 1, 1), h: g, rounds: 3, dx, near, ox: i * CORE, oy: j * CORE });
+    lap('contest');
     const cover = new Uint8Array(N * N);
     for (let c = 0; c < N * N; c += 1) cover[c] = g[c] <= 0 ? 0 : heat[c] < -4 && slope[c] < 0.02 ? 7 : life.kind[c] === 0 ? (slope[c] > 0.009 ? 9 : 0) : life.kind[c];
     tidy(cover, N, 24);
+    lap('tidy');
     const r = rivers(fl, N, { least, width: 0.75, classes: [1, 8], most: l === 3 ? 5 : 2.6, until: g.map((v) => (v <= 0 ? 1 : 0)), smoothBy: 4, ox: i * CORE, oy: j * CORE, bend: 2.2 });
     const area = new Float64Array(N * N); for (let c = 0; c < N * N; c += 1) area[c] = fl.area[c] * cellRad;
     Object.assign(p, { h: g, soft: blur(g, N, 1, 2), up, area, rec: fl.rec, slope: blur(slope.map((v) => v / FINE), N, 2, 2), cover, line: r.fields[0], great: r.fields[1], open: open.length, rad: rs });
+    lap('lines and keeping');
     kept.set(key, p);
     made += 1;
     // (Its own time, without the parents it had to ask for.)
     p.ms = Number(process.hrtime.bigint() - t0) / 1e6 - (spent - before); spent += p.ms;
     return p;
   }
-  return { w, world, piece, pieceOf, inPiece, sayAt, mixed, worldAt, cellAt, point, on, faceOf, kept, count: () => made, SPACING, NAMES, ACROSS, N, PAD, CORE, BAND, FINE };
+  return { w, world, parts, piece, pieceOf, inPiece, sayAt, mixed, worldAt, cellAt, point, on, faceOf, kept, count: () => made, SPACING, NAMES, ACROSS, N, PAD, CORE, BAND, FINE };
 }
 module.exports = { makeRound };

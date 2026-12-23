@@ -3,6 +3,8 @@
 const { fbm, smooth, clamp, blur, flow } = require('./grid.cjs');
 const C = require('./causes.cjs');
 
+/** The most a kind's ragged edge can add or take (0.12 of a noise that never passes 1.07). */
+const RAGGED = 0.129;
 /** How well a need is met: 1 between `b` and `c`, none under `a` or over `d`. */
 const need = (x, [a, b, c, d]) => smooth(a, b, x) * (1 - smooth(c, d, x));
 /**
@@ -26,6 +28,11 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
   const n = N * N;
   const kind = new Uint8Array(n);
   const rag = new Float64Array(n * KINDS.length).fill(NaN);
+  const K0 = KINDS.length;
+  const plain = new Float64Array(K0);
+  // (Warmth, slope and stature: the same every round.)
+  const fixed = new Float32Array(n * K0);
+  for (let k = 0; k < K0; k += 1) { const K = KINDS[k]; for (let i = 0; i < n; i += 1) { const v = need(heat[i], K.heat); fixed[k * n + i] = v <= 0 ? 0 : v * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height); } }
   const best = new Float32Array(n);
   const wet = new Float32Array(n), soil = new Float32Array(n);
   let does = { holds: new Float32Array(n), drinks: new Float32Array(n), makes: new Float32Array(n) };
@@ -38,18 +45,28 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
       wet[i] = clamp(rain[i] * (0.62 + 0.4 * soil[i]) + low - 0.35 * does.drinks[i], 0, 1.6);
     }
     for (let i = 0; i < n; i += 1) {
-      const x = i % N, y = (i / N) | 0;
+      // Each kind without its ragged edge first. Most places are clearly one kind's: no noise is asked for there.
+      let first = 0;
+      for (let k = 0; k < K0; k += 1) {
+        let v = fixed[k * n + i];
+        if (v > 0) { const K = KINDS[k]; v *= need(wet[i], K.wet); if (v > 0) v *= need(soil[i], K.soil); if (may !== null && v > 0 && !may(k, i)) v = 0; }
+        plain[k] = v;
+        if (v > first) first = v;
+      }
       let top = 0.16, who = 0;
-      for (let k = 0; k < KINDS.length; k += 1) {
-        const K = KINDS[k];
-        if (may !== null && !may(k, i)) continue;
-        // (The ragged edge between two kinds: a noise of the kind's own, asked for only where it can still decide, and once: it is the same every round.)
-        const plain = need(heat[i], K.heat) * need(wet[i], K.wet) * need(soil[i], K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height);
-        if (plain * 1.2 <= top) continue;
-        let g = rag[k * n + i];
-        if (g !== g) { g = 0.12 * fbm(((x + ox) * dx) / 26 + k * 7.3, ((y + oy) * dx) / 26, 300 + salt + k, 3); rag[k * n + i] = g; }
-        const v = plain * (1 + g);
-        if (v > top) { top = v; who = k + 1; }
+      const least = Math.max(0.16, first * (1 - RAGGED)) / (1 + RAGGED);
+      let rivals = 0, last = -1;
+      for (let k = 0; k < K0; k += 1) if (plain[k] > least) { rivals += 1; last = k; }
+      if (rivals === 1 && plain[last] * (1 - RAGGED) > 0.16) { who = last + 1; top = plain[last]; }
+      else if (rivals > 0) {
+        const x = i % N, y = (i - x) / N;
+        for (let k = 0; k < K0; k += 1) {
+          if (plain[k] <= least) continue;
+          let g = rag[k * n + i];
+          if (g !== g) { g = 0.12 * fbm(((x + ox) * dx) / 26 + k * 7.3, ((y + oy) * dx) / 26, 300 + salt + k, 3); rag[k * n + i] = g; }
+          const v = plain[k] * (1 + g);
+          if (v > top) { top = v; who = k + 1; }
+        }
       }
       kind[i] = who; best[i] = top;
     }
