@@ -24,7 +24,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const OUT = path.join(process.env.OMEGA_MARK_OUT || path.join(__dirname, 'omega-mark-out'), 'backdrops');
 
 /** Each fault, and the claim that must see it. */
@@ -695,12 +695,23 @@ part('today', inFour(() => {
   };
   const sun = (go, keep) => { go.act('follow'); go.step(400); go.draw(); const s = DL.scratch; for (let n = 0; n < DL.drawnLast.is; n += 1) if (s.kind[n] === 0 && s.system[n] === go.state.galaxy.visit.system) { go.click(s.sx[n], s.sy[n]); break; } for (let n = 0; n < 6; n += 1) { go.step(20); keep(); } };
   const drag = (go, keep) => { go.press(200, 100); for (let n = 0; n < 12; n += 1) { go.env.pointer = { x: 200 + n * 4, y: 100 + n, down: true }; go.step(); } go.lift(); go.step(3); keep(); };
-  for (const [what, script] of Object.entries({ 'the wheel with nothing marked': rolls, 'a click on a world': world, 'a click on his own sun': sun, 'a drag': drag })) {
-    // (Once before, unread: a second sky of one galaxy finds pieces of its gas made already, and draws a few cells of it a picture sooner, switched on or off.)
-    run(false, script);
-    const [a, b] = [run(false, script), run(true, script)];
-    a.forEach((one, n) => { if (one !== b[n]) bad(`6. ${what} is not as it was`, `picture ${n}`); });
+  const scripts = { 'the wheel with nothing marked': rolls, 'a click on a world': world, 'a click on his own sun': sun, 'a drag': drag };
+  // (Switched on and off, each in a process of its own, the same things in the same order: what one sky leaves behind, clouds made, is drawn in the next.)
+  const side = process.env.OMEGA_MARK_SIDE;
+  if (side !== undefined) {
+    console.log(`SIDE ${JSON.stringify(Object.values(scripts).map((script) => run(side === 'on', script)))}`);
+    return;
   }
+  const [off_, on_] = ['off', 'on'].map((which) => {
+    const { stdout } = spawnSync(process.execPath, [__filename], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, OMEGA_MARK_SIDE: which, OMEGA_MARK_ONLY: 'today', OMEGA_MARK_KIND: hereName } });
+    const line = stdout.split('\n').find((l) => l.startsWith('SIDE '));
+    if (line === undefined) throw new Error(`the side switched ${which} said nothing`);
+    return JSON.parse(line.slice(5));
+  });
+  Object.keys(scripts).forEach((what, k) => {
+    if (off_[k].length === 0) bad(`6. ${what}: nothing was looked at`, '');
+    off_[k].forEach((one, n) => { if (one !== on_[k][n]) bad(`6. ${what} is not as it was`, `picture ${n}`); });
+  });
   // Switched off: a click on another star flies there, as it did.
   ML.MARK_LIVE.on = false;
   const go = to(inHere(), 'a system');
