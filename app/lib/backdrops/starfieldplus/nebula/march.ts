@@ -39,6 +39,8 @@ export const LOOK = {
   oxygen: 0.42,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
+  /** How far the small eddies push a wall to and fro along the light that eats it (half blocks, from a fold's middle to its edge): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
+  fingers: 0.1,
   /** Dust that is left in torn gas, against cold. */
   haze: 0.022,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
@@ -148,6 +150,24 @@ function airAt(air: Float32Array, n: number, x: number, y: number, z: number): v
   const wh = fx * fy * fz;
   for (let c = 0; c < AIR; c += 1) here[c] = air[o + c] * wa + air[o + c + AIR] * wb + air[q + c] * wc + air[q + c + AIR] * wd + air[p + c] * we + air[p + c + AIR] * wf + air[r + c] * wg + air[r + c + AIR] * wh;
 }
+/** The way the light that eats the walls goes at a place, into `finger`: where none gets to, the way it would from the strongest sun of the block. */
+const finger = new Float64Array(3);
+function fingerAt(v: Volume, x: number, y: number, z: number): void {
+  wayAt(v, 3, x, y, z);
+  if (way[3] > 1e-3) {
+    finger[0] = way[0];
+    finger[1] = way[1];
+    finger[2] = way[2];
+    return;
+  }
+  let most: Volume['lamps'][number] | null = null;
+  for (let k = 0; k < v.lamps.length; k += 1) if (most === null || v.lamps[k].power > most.power) most = v.lamps[k];
+  const [a, b, c] = most === null ? [0, 1, 0] : [x - most.x, y - most.y, z - most.z];
+  const by = 1 / Math.sqrt(a * a + b * b + c * c + 1e-6);
+  finger[0] = a * by;
+  finger[1] = b * by;
+  finger[2] = c * by;
+}
 /** Two curves asked for at every step, kept in tables: how fast the stream off the skin thins, and how lumps stand out. */
 const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
 const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
@@ -213,14 +233,22 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     if (cx >= 0 && cy >= 0 && cz >= 0 && cx < cubes && cy < cubes && cz < cubes) {
       // (Nothing here: on, in whole steps, to where there might be something.)
       const off = bare[(cz * cubes + cy) * cubes + cx];
-      if (off > 0) {
+      // (Next to gas a finger of it may stand here.)
+      if (off > 1) {
         before = -1;
-        if (off > 1) s += ds * Math.floor((off - 1) * strides);
+        s += ds * Math.floor((off - 2) * strides);
         continue;
       }
     }
-    const g = gasHere(cells, n, x, y, z);
     airAt(air, side, x, y, z);
+    const fine = blast && gasHere(cells, n, x, y, z) < LEAST_GAS ? 0 : grainAt(x, y, z, blast ? threads * 0.25 : threads);
+    let g = 0;
+    if (blast || ember) g = gasHere(cells, n, x, y, z);
+    else {
+      fingerAt(v, x, y, z);
+      const out = LOOK.fingers * fine;
+      g = gasHere(cells, n, x + finger[0] * out, y + finger[1] * out, z + finger[2] * out);
+    }
     const spread = blast || ember ? 0 : here[4];
     if (g < LEAST_GAS && spread < LEAST_TORN) {
       before = -1;
@@ -228,7 +256,6 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     counts = (s * s) / (s * s + NEAR * NEAR);
     let f = there[0];
-    const fine = grainAt(x, y, z, blast ? threads * 0.25 : threads);
     if (blast) {
       f += LOOK.torn * fine;
       if (before >= 0) {
@@ -308,7 +335,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
 /** How bright the skin is at a place on it: the hard light that is left when it gets there, by how squarely its bumps face the way it comes, and how much of it is on the line. */
 function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
   const { n, cells, m } = v;
-  const grain = (px: number, py: number, pz: number): number => (gasHere(cells, n, px, py, pz), there[0]) + GRAIN * grainAt(px, py, pz, 1);
+  fingerAt(v, x, y, z);
+  const [tx, ty, tz] = finger;
+  const grain = (px: number, py: number, pz: number): number => {
+    const fine = grainAt(px, py, pz, 1);
+    const out = v.kind === 'planetary' ? 0 : LOOK.fingers * fine;
+    gasHere(cells, n, px + tx * out, py + ty * out, pz + tz * out);
+    return there[0] + GRAIN * fine;
+  };
   // Which way it faces, by its own bumps: toward where the front came from.
   const by = 0.007;
   const own = grain(x, y, z);
