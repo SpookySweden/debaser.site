@@ -92,7 +92,9 @@ function between(K, how) {
 module.exports = { sky, ride, between, ENV, ROOT };
 if (require.main !== module) return;
 
-const [mode, treeArg, count] = process.argv.slice(2);
+const [mode, treeArg, count, placeArg] = process.argv.slice(2);
+// (`time <old> <pictures> fills`: the place as a word too, where a queue hands on no environment.)
+if (placeArg !== undefined) process.env.PLACE = placeArg;
 /** The folder of a tree: a commit's `app/lib`, file by file through git (a worker's queue sends a step only where it knows every program it starts). */
 function treeOf(name) {
   if (name === undefined || fs.existsSync(path.join(path.resolve(name), 'app', 'lib'))) return name;
