@@ -358,6 +358,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
   NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
   The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
+  WEIGHT (2026-12-22, `claude/seeing-4-weight`; Luke: "Yes, WEIGHT (Recommended)"; "Filaments, map as a layer (Recommended)"): the fourth: no light, a
+  chart of where the mass is. On the web a thread is as strong as what weighs about it (`LEADS`, `cyclical/darksheet.ts`), so the knots lead; in the dark ages the
+  solid dark matter's shape is part of the map, there alone (`BODY`, `seeing/weigh-web.ts`). Down on a world it shows what NATURAL does and the corner says why
+  (`onWorld`, `cyclical/dive.ts`). With time running the web costs less than NATURAL's (a cloud machine; the laptop not timed): `Temp/SEEING/web-cost.cjs`.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
@@ -677,7 +681,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it
   pulls nothing; never inside its dealt width. Its brightening, glow and dotted orbit are laid over the picture by `drawFated`
   (the drawing itself has no way to dim a second sun). Press and hold one to stop it; its mark stays red and on it while it is
-  there, and the flight from it keeps both suns in view. Check: check-omega-second-suns (30 plants); drive-omega-second-suns.
+  there, and the flight from it keeps both suns in view. A gas giant is lit by both suns, each over its whole half (`litShare`); a
+  rocky world and the sky from the ground wait for `claude/terrain-readable`. Check: check-omega-second-suns (46 plants); drive-omega-second-suns.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28

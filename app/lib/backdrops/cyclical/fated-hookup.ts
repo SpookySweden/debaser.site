@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { galaxyCameraOf, goTo, inFrameDrawn, moonDrawn, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
-import { DWARF, GONE, type Free } from '../starfieldplus/powers';
+import { GONE, type Free } from '../starfieldplus/powers';
 import { ARM_MOST, GLARE_CELLS, glareCross, glareOf, ownCrossWeight } from '../starfieldplus/beacons';
 import { drawnBy, drawnLast, hiddenByFollowed, pairPick, scratch } from '../starfieldplus/draw-lists';
 import { BAYER } from '../starfieldplus/draw-marks';
@@ -278,6 +278,8 @@ const HALO_WIDE = 0.45;
 const HALO_CELLS: readonly [number, number] = [18, 48];
 const HALO_LIGHT = 0.5;
 const CROSS_LONG = 1.5;
+/** One whose first sun is gone shows whole once its orbit is this many cells across to its sun. */
+const ALONE_CELLS = 12;
 const seenAt = { sx: 0, sy: 0, depth: 0 };
 
 /** The bodies the last picture drew nearer than `depth` that reach within `far` cells of (`x`, `y`): few, so a glow asks only them. */
@@ -323,17 +325,19 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
   const s = scratch;
   const ground = galaxy.visit?.terrain ?? null;
   for (const one of live.wanderers.values()) {
-    if (one.now === null || one.suns === null || galaxy.sb.how[one.w.event.system] === GONE) continue;
+    if (one.now === null || one.suns === null) continue;
     const k = one.w.event.system;
-    const { light, rail } = one.now;
+    const { rail } = one.now;
     const which = -(k * 4 + one.suns.length);
     let n = 0;
     while (n < drawnLast.is && !(s.kind[n] === 0 && s.which[n] === which)) n += 1;
     const sun = wandererAt(live, sky, one.w.event.id);
     if (sun !== null) sky.frame?.(sun, k);
-    // (An old galaxy's dead suns: the picture gives a dead sun no other, so at one you are at it is put here, a star of its own colour.)
-    const alone = n >= drawnLast.is && sun !== null && galaxy.sb.how[k] === DWARF && galaxy.visit?.system === k;
+    // (Its first sun taken away, swallowed or off its rails on the EDIT card: the picture draws no system there, so it is put here, a star of its
+    // own colour, fading in with how wide its orbit is on the screen: from far off nothing is there.)
+    const alone = galaxy.sb.how[k] === GONE && sun !== null;
     if (alone) project(galaxy.camera, sun.x, sun.y, sun.z, w, h, seenAt);
+    const light = one.now.light * (alone ? Math.min(1, (gearOfSystem(galaxy, k, sunIn(galaxy)) * one.w.near * galaxy.camera.focal) / Math.max(NEAR_PLANE, seenAt.depth) / ALONE_CELLS) : 1);
     if (n < drawnLast.is || (alone && seenAt.depth >= NEAR_PLANE)) {
       const [x, y, r, depth, ink] = alone
         ? [Math.floor(seenAt.sx), Math.floor(seenAt.sy), 0, seenAt.depth, dye(palette, 'salmon')]
@@ -366,9 +370,9 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
         }
       }
     } else if (light < 1) {
-      // Far off a pair is two cells: the second one is this sun's (the last put down for its system).
+      // Far off a pair is two cells: this sun's own is the one put down as its system's last sun (never one that system was born with).
       for (let i = pairPick.n - 1; i >= 0; i -= 1) {
-        if (pairPick.k[i] !== k) continue;
+        if (pairPick.k[i] !== k || pairPick.c[i] !== one.suns.length - 1) continue;
         const [x, y] = [Math.floor(pairPick.sx[i]), Math.floor(pairPick.sy[i])];
         if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = onPage(mix(behind(pixels, w, h, x, y, empty), pixels[y * w + x], light), empty);
         break;

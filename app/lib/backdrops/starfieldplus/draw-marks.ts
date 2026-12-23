@@ -1,7 +1,7 @@
 /* OMEGA's picture, THE SMALL SHAPES: a dot, a far sun's disc, a lit disc, a dotted ring, a small black hole, and their dyes. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { DYES, mix, pixel } from '../engine';
 import type { Values } from '../knobs';
-import type { TwoLight } from './closeup';
+import { TWO_TINT, type TwoLight, onDay } from './closeup';
 import type { Cloud } from './nebulae';
 import { beaconLight, worldTiers } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
@@ -107,6 +107,8 @@ export function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, c
     dot(pixels, w, h, cx - 0.5, cy - 0.5, 1, lz < 0.35 || (two !== undefined && two.z < 0.35 && two.cut2 < DIM_COST / 2) ? colour : night);
     return;
   }
+  const ours = two === undefined || two.lit1 >= 1 ? colour : mix(night, colour, two.lit1);
+  const theirs = two === undefined ? colour : mix(night, mix(colour, two.ink, TWO_TINT), two.lit2);
   const x0 = Math.max(0, Math.floor(cx - r));
   const x1 = Math.min(w - 1, Math.ceil(cx + r));
   const y0 = Math.max(0, Math.floor(cy - r));
@@ -118,8 +120,10 @@ export function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, c
       const d2 = nx * nx + ny * ny;
       if (d2 > 1) continue;
       const one = nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
-      const lit = two === undefined ? one : Math.max(one - two.cut1, nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z - two.cut2);
-      pixels[y * w + x] = lit > 0.12 ? colour : lit > -0.12 && BAYER[(x & 3) + ((y & 3) << 2)] < 0.5 ? colour : night;
+      const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
+      // (TWO SUNS: as the close disc is lit, so nothing changes as the one hands over to the other.)
+      const other = two !== undefined && onDay(nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z, bayer) && (two.lit2 > two.lit1 || !onDay(one, bayer));
+      pixels[y * w + x] = other ? theirs : onDay(one, bayer) ? ours : night;
     }
   }
 }

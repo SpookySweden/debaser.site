@@ -441,7 +441,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   seen(state, values, pixels, env, () => {
     if (survey.mode === 'on') drawChart(state, survey, values, pixels, palette, env);
     else drawWay(state, survey, values, pixels, palette, env);
-  });
+  }, true);
 }
 
 /** What is on the screen as it is left, once. */

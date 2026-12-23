@@ -18,7 +18,7 @@ import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
 import type { DrawGas } from './draw-gas';
 import {
-  BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
+  BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
 import { farNow, ownSun } from './faraway';
@@ -172,13 +172,15 @@ export function drawSystems(f: DrawGas) {
     }
     // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
     const drawnReach = reachOnScreen * (gearHere / sunTrue);
+    // (SECOND SUNS: one that has come to it is out past its worlds: the system is drawn while that one may be in view, though the first sun is not.)
+    const comer = state.features.omega ? comerFar(system) : 0;
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach * out * sunIn(state) || gd > farSys) {
+    if (depth < -Math.max(system.reach * out, comer) * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
     }
-    if (depth > NEAR_PLANE && (where.sx < -reachOnScreen * out || where.sx > w + reachOnScreen * out || where.sy < -reachOnScreen * out || where.sy > h + reachOnScreen * out)) {
+    if (depth > NEAR_PLANE && comer === 0 && (where.sx < -reachOnScreen * out || where.sx > w + reachOnScreen * out || where.sy < -reachOnScreen * out || where.sy > h + reachOnScreen * out)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -210,6 +212,8 @@ export function drawSystems(f: DrawGas) {
     const centre = spark > 0 ? mix(sunCol, signature, spark) : sunCol;
     // TWO SUNS (OMEGA, SCALE STRETCH V2): a pair's or triple's other suns (a dealt galaxy's; HOME has none).
     const pair = state.features.omega && how !== DWARF ? companionsOf(system) : null;
+    // (SECOND SUNS: at a burnt-out sun the one that has come is still drawn, and it alone.)
+    const others = state.features.omega && how === DWARF ? comersOf(system) : pair;
     if (!near) {
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
@@ -218,12 +222,13 @@ export function drawSystems(f: DrawGas) {
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
         // TWO SUNS: far off a pair is two cells of two colours, never one: a companion's cell is where it is on the screen, stepped
         // aside off a cell already used (`two-suns.ts` `sparkCells`'s rule), as bright as its light is to the brightest's.
-        if (pair !== null) {
+        if (others !== null) {
           let most = lightOfSun(system.radius, kelvinOf(system.heat));
-          for (const comp of pair) most = Math.max(most, lightOfSun(comp.radius, kelvinOf(comp.heat)));
+          for (const comp of others) most = Math.max(most, lightOfSun(comp.radius, kelvinOf(comp.heat)));
           let [lastX, lastY] = [0, 0];
-          for (let c = 0; c < pair.length; c += 1) {
-            const comp = pair[c];
+          for (let c = 0; c < others.length; c += 1) {
+            const comp = others[c];
+            if (pair === null && comp.shows === undefined) continue;
             placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
             const ex = ((TWO_AT.x * camera.rx + TWO_AT.y * camera.ry + TWO_AT.z * camera.rz) * focal) / depth;
             const ey = (-(TWO_AT.x * camera.ux + TWO_AT.y * camera.uy + TWO_AT.z * camera.uz) * focal) / depth;
@@ -237,7 +242,7 @@ export function drawSystems(f: DrawGas) {
             [lastX, lastY] = [dx, dy];
             const share = 0.4 + (0.6 * lightOfSun(comp.radius, kelvinOf(comp.heat))) / most;
             farCell(farCells, pixels, w, h, cx + dx, cy + dy, mix(farGround, sunColour(comp.heat, (comp.heat * 7.3) % 1, k), shine * share));
-            pairPicked(k, cx + dx + 0.5, cy + dy + 0.5);
+            pairPicked(k, c, cx + dx + 0.5, cy + dy + 0.5);
           }
         }
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
@@ -330,9 +335,10 @@ export function drawSystems(f: DrawGas) {
     } else state.lastX[k] = Number.NaN;
     // TWO SUNS: near, each other sun is its own disc in its own heat, on its rail round the first (through `seen`, as a planet).
     // Not a system's own sun (`system` -1: no ripple, no discovery ring, never the visit's); `which` -(k x 4 + c + 1) for its burn.
-    if (pair !== null && near) {
-      for (let c = 0; c < pair.length && drawn < MOST_DRAWN; c += 1) {
-        const comp = pair[c];
+    if (others !== null && near) {
+      for (let c = 0; c < others.length && drawn < MOST_DRAWN; c += 1) {
+        const comp = others[c];
+        if (pair === null && comp.shows === undefined) continue;
         placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
         const cp = stretched(state, system, null, bx, by, bz, TWO_AT, NO_MOON, drawnAt);
         project(camera, cp.x, cp.y, cp.z, w, h, where);
@@ -353,7 +359,7 @@ export function drawSystems(f: DrawGas) {
         s.which[drawn] = -(k * 4 + c + 1);
         s.system[drawn] = -1;
         drawn += 1;
-        pairPicked(k, where.sx, where.sy);
+        pairPicked(k, c, where.sx, where.sy);
       }
     }
     if (stageR < WHOLE_FROM || how === DWARF || loud <= 0) continue;
