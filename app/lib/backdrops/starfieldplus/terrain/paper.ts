@@ -970,17 +970,17 @@ function layBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, 
   const l00 = sStep[s00], l10 = sStep[s10], l01 = sStep[s01], l11 = sStep[s11];
   const w00 = sWall[s00], w10 = sWall[s10], w01 = sWall[s01], w11 = sWall[s11];
   const step = Math.floor(l00);
-  if (!crest && cWet[s00] === 1 && h00 < LIFT && h10 < LIFT && h01 < LIFT && h11 < LIFT && step === Math.floor(l10) && step === Math.floor(l01) && step === Math.floor(l11)) {
-    // (Under its own face all over: one level, half a sheet down.)
+  if (!crest && cWet[s00] === 1 && Math.max(h00, h10, h01, h11) < LIFT + 2 * BED && step === Math.floor(l10) && step === Math.floor(l01) && step === Math.floor(l11)) {
+    // (Within two beds of its own face all over (`poolAt`): one level, half a sheet down.)
     const half = 0.5 * POWER[step + 20];
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - by) * per;
       const wl = w00 + (w01 - w00) * fv, wd = (w10 + (w11 - w10) * fv - wl) * per;
-      for (let i = y * width + xs, x = xs - bx, end = i + xe - xs; i <= end; i += 1, x += 1) {
-        cBase[i] = LIFT - half;
-        cDrop[i] = half * (wl + wd * x);
-        cEdge[i] = NEVER;
-      }
+      const hl = h00 + (h01 - h00) * fv - LIFT, hd = (h10 + (h11 - h10) * fv - LIFT - hl) * per;
+      const i = y * width;
+      cBase.fill(LIFT - half, i + xs, i + xe + 1);
+      cEdge.fill(NEVER, i + xs, i + xe + 1);
+      for (let x = xs - bx; x <= xe - bx; x += 1) cDrop[i + bx + x] = (half + Math.max(0, hl + hd * x)) * (wl + wd * x);
     }
     return;
   }
@@ -1423,7 +1423,7 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   const step = Math.floor(K.l0);
   const flat = standing && step === Math.floor(sStep[s00 + 1]) && step === Math.floor(sStep[s00 + GW]) && step === Math.floor(sStep[s00 + GW + 1]);
   const thin1 = POWER[step + 20];
-  const quick = !coast && !standing && shade !== 1 && (cAny[s00] & 4) !== 0;
+  const quick = !coast && (!standing || flat) && shade !== 1 && (cAny[s00] & 4) !== 0;
   const o00 = sOver[s00], o10 = sOver[s00 + 1], o01 = sOver[s00 + GW], o11 = sOver[s00 + GW + 1];
   for (let y = ys; y <= ye; y += 1) {
     const n = y - ys;
@@ -1440,12 +1440,22 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       const n1 = xe - xs;
       const hn = r1 + n1 * (h1 + n1 * (h2 + n1 * h3));
       const slack = (Math.abs(h2) + Math.abs(h3) * n1 * 1.5) * n1 * n1 * 0.25;
-      const deep = deepOf((r1 < hn ? r1 : hn) - slack);
-      if (deep === deepOf((r1 < hn ? hn : r1) + slack)) {
-        const at = (B[i] * TINTS + deep) * PARTS + shade * 3;
+      const deep = level >= 0 ? level : deepOf((r1 < hn ? r1 : hn) - slack);
+      if (level >= 0 || deep === deepOf((r1 < hn ? hn : r1) + slack)) {
+        let at = (B[i] * TINTS + deep) * PARTS + shade * 3;
         const c = MEMO_AT[at & 15] === (mine | at) ? MEMO[at & 15] : landInk(v, at, mine);
-        for (const end = i + n1; i <= end; i += 1) pixels[i] = c;
-        continue;
+        if (standing) {
+          if ((r1 < hn ? hn : r1) + slack >= LIFT + 2 * BED) at = -1;
+          else for (let x = 0; x <= n1; x += 1) {
+            cBase[i + x] = LIFT - 0.5 * thin1;
+            cDrop[i + x] = (Math.max(0, r1 - LIFT + x * (h1 + x * (h2 + x * h3))) + 0.5 * thin1) * (K.w0 + K.wx * x + K.wy * n + K.wxy * x * n);
+            cEdge[i + x] = NEVER;
+          }
+        }
+        if (at >= 0) {
+          for (const end = i + n1; i <= end; i += 1) pixels[i] = c;
+          continue;
+        }
       }
     }
     for (let x = 0; x <= xe - xs; x += 1, i += 1) {
