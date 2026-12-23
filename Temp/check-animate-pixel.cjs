@@ -2,7 +2,7 @@
  * PIXEL MODE's pure rules (SPEC-pixel-mode.md, push 1): lines with no gaps, pixel perfect, brush dabs, shapes, the bucket, whole-step zoom,
  * DRAW FOR A SLOT's sizes against `npm run art`, and a pixel mark surviving a save and a load byte for byte. The real canvas (every laid
  * pixel fully solid or fully clear, undo, a reload) is driven in a browser by `scripts/drive-animate.cjs`.
- *   npx tsc app/lib/animate/pixel.ts app/lib/animate/pixel-export.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/ui/art/slots.ts --rootDir app/lib --outDir Temp/animate-pixel-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/animate/pixel.ts app/lib/animate/pixel-export.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/ui/art/slots.ts app/lib/animate/pixel-effects.ts --rootDir app/lib --outDir Temp/animate-pixel-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -25,6 +25,127 @@ function lCorners(cells) {
     if (side(p, c) && side(c, q) && Math.abs(p[0] - q[0]) === 1 && Math.abs(p[1] - q[1]) === 1) n += 1;
   }
   return n;
+}
+
+/**
+ * The three tools on the real engine, on a stand-in canvas that holds bytes: one undo press takes each back, REPLACE COLOUR over three
+ * frames included.
+ */
+async function effectsOnTheEngine() {
+  class Canvas {
+    constructor(width, height) {
+      this.width = width;
+      this.height = height;
+      this.data = new Uint8ClampedArray(width * height * 4);
+    }
+    getContext() {
+      const canvas = this;
+      const rect = (x, y, w, h, rgba) => {
+        for (let j = Math.max(0, y); j < Math.min(canvas.height, y + h); j += 1)
+          for (let i = Math.max(0, x); i < Math.min(canvas.width, x + w); i += 1) canvas.data.set(rgba, (j * canvas.width + i) * 4);
+      };
+      return (this.ctx ??= {
+        fillStyle: '#000000',
+        save() {},
+        restore() {},
+        setTransform() {},
+        fillRect(x, y, w, h) {
+          rect(x, y, w, h, X.hexToRgba(this.fillStyle));
+        },
+        clearRect(x, y, w, h) {
+          rect(x, y, w, h, [0, 0, 0, 0]);
+        },
+        drawImage(source, dx, dy) {
+          for (let y = 0; y < source.height; y += 1)
+            for (let x = 0; x < source.width; x += 1) {
+              const p = (y * source.width + x) * 4;
+              const tx = x + dx;
+              const ty = y + dy;
+              if (source.data[p + 3] > 0 && tx >= 0 && ty >= 0 && tx < canvas.width && ty < canvas.height) canvas.data.set(source.data.subarray(p, p + 4), (ty * canvas.width + tx) * 4);
+            }
+        },
+        getImageData: () => ({ data: Uint8ClampedArray.from(canvas.data) }),
+      });
+    }
+  }
+  global.OffscreenCanvas = Canvas;
+  global.requestAnimationFrame = () => 0;
+  // Only the view uses it, and there is no view here.
+  global.DOMMatrix = class {
+    constructor() {
+      for (const name of ['translate', 'scale', 'rotate', 'multiply']) this[name] = this[`${name}Self`] = () => this;
+      this.inverse = () => this;
+      this.transformPoint = (p) => p;
+    }
+  };
+  global.DOMPoint = class {
+    constructor(x = 0, y = 0) { Object.assign(this, { x, y }); }
+  };
+  const { getEngine } = require('./animate-pixel-out/animate/engine.js');
+  const { useStudio } = require('./animate-pixel-out/animate/store.js');
+  const Fx = require('./animate-pixel-out/animate/pixel-effects.js');
+  const Tools = require('./animate-pixel-out/animate/pixel-tools.js');
+  const engine = getEngine();
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+
+  let project = P.createPixelProject('p_fx', 'FX', 8, 8);
+  const layer = project.nodes[0].id;
+  for (const frame of [0, 1, 2]) project = P.addDrawing(project, layer, frame, 1).project;
+  engine.swapProject(project);
+  const at = (frame) => {
+    const cel = P.celAt(P.findNode(engine.project, layer), frame);
+    return engine.planes.openNow(`${cel.drawingId}.line`);
+  };
+  const bytes = () => [0, 1, 2].map((f) => Array.from(at(f).data));
+  for (const frame of [0, 1, 2]) {
+    useStudio.setState({ frame });
+    Tools.commitMarks(engine, Tools.targetFor(engine, false), 'PENCIL', [{ colour: '#ff0000', runs: [3, 2, 4] }]);
+  }
+  useStudio.setState({ frame: 0 });
+  const drawn = bytes();
+  const undo = async () => {
+    engine.undo();
+    await settle();
+  };
+
+  Fx.useEffects.setState({ from: '#ff0000', to: '#0000ff', everyFrame: true, swatchToo: false });
+  useStudio.setState({ panel: 'replace' });
+  await Fx.applyReplace();
+  assert.equal(useStudio.getState().notice.text, '9 PIXELS CHANGED ON 3 DRAWINGS');
+  for (const f of [0, 1, 2]) assert.equal(X.pixelHex(at(f).data, 8, 3, 3), '#0000ff', `frame ${f} replaced`);
+  await undo();
+  assert.deepEqual(bytes(), drawn, 'ONE undo takes every frame back');
+  engine.redo();
+  await settle();
+  for (const f of [0, 1, 2]) assert.equal(X.pixelHex(at(f).data, 8, 3, 3), '#0000ff', `redo, frame ${f}`);
+  await undo();
+
+  useStudio.setState({ colour: '#000000', frame: 0 });
+  Fx.outline();
+  assert.equal(X.pixelHex(at(0).data, 8, 1, 3), '#000000', 'the outline was laid');
+  assert.equal(X.pixelHex(at(0).data, 8, 3, 3), '#ff0000', 'and the drawing is still there');
+  await undo();
+  assert.deepEqual(bytes(), drawn, 'one undo takes the outline back');
+
+  Fx.installPixelEffects();
+  Fx.openHue();
+  Fx.setShift({ hue: 120 });
+  assert.equal(X.pixelHex(engine.previewOverrides.values().next().value.data, 8, 3, 3), '#00ff00', 'the preview shows the turned colour');
+  assert.deepEqual(bytes(), drawn, 'and the drawing itself is untouched');
+  useStudio.setState({ panel: 'none' });
+  assert.equal(engine.previewOverrides, null, 'CANCEL drops the preview');
+  assert.deepEqual(bytes(), drawn, 'and every pixel is as it was');
+  Fx.openHue();
+  Fx.setShift({ hue: 120 });
+  Fx.applyShift();
+  assert.equal(X.pixelHex(at(0).data, 8, 3, 3), '#00ff00');
+  await undo();
+  assert.deepEqual(bytes(), drawn, 'one undo takes HUE back');
+
+  engine.tweak((p) => ({ ...p, nodes: p.nodes.map((n) => ({ ...n, locked: true })) }));
+  Fx.outline();
+  assert.equal(useStudio.getState().notice.text, 'LAYER LOCKED');
+  assert.deepEqual(bytes(), drawn, 'a locked layer refuses');
 }
 
 (async () => {
@@ -444,6 +565,88 @@ function lCorners(cells) {
     assert.deepEqual(Array.from(again), Array.from(small.bytes), 'the copy as pixel marks replays byte for byte');
   }
 
+  // ── OUTLINE ──────────────────────────────────────────────────────────────────────────────
+  {
+    const N = 9;
+    const pic = new Uint8ClampedArray(N * N * 4);
+    const put = (x, y, hex = '#000000') => X.paintRunsOnBytes(pic, N, N, [y, x, x], hex, false);
+    // A 5x5 ring (a shape with a hole) from 2,2 to 6,6.
+    for (const [x, y] of X.boxCells(2, 2, 6, 6, false)) put(x, y);
+    const solid = (x, y) => pic[(y * N + x) * 4 + 3] === 255;
+    const open = { inside: false, joined: false, tiled: false };
+    const out = X.outlineCells(pic, N, N, null, open);
+    for (const i of out.indexes) assert.ok(!solid(i % N, Math.floor(i / N)), 'an outline never covers the drawing');
+    assert.equal(out.size, 20 + 8, 'outside, corners open: 20 cells round the ring and 8 round the hole');
+    assert.ok(!out.has(1, 1), 'corners open leaves the corner out');
+    assert.ok(out.has(3, 3), 'the hole is outlined too');
+    const joined = X.outlineCells(pic, N, N, null, { ...open, joined: true });
+    assert.equal(joined.size, 24 + 8, 'corners joined fills the four corners');
+    assert.ok(joined.has(1, 1));
+    const inner = X.outlineCells(pic, N, N, null, { ...open, inside: true });
+    for (const i of inner.indexes) assert.ok(solid(i % N, Math.floor(i / N)), 'inside stays on the drawing');
+    assert.equal(inner.size, 16, 'a 1-pixel ring is all edge');
+    // Symmetrical drawing, symmetrical line.
+    for (const set of [out, joined]) for (const i of set.indexes) {
+      const x = i % N;
+      const y = Math.floor(i / N);
+      assert.ok(set.has(8 - x, y) && set.has(x, 8 - y), `the outline mirrors at ${x},${y}`);
+    }
+    // At the canvas edge it stays inside; TILED wraps it round.
+    const edge = new Uint8ClampedArray(N * N * 4);
+    X.paintRunsOnBytes(edge, N, N, [0, 0, 0], '#000000', false);
+    const kept = X.outlineCells(edge, N, N, null, open);
+    assert.deepEqual([...kept.indexes].sort((a, b) => a - b), [1, 9], 'in the corner: the two cells on the canvas');
+    const round = X.outlineCells(edge, N, N, null, { ...open, tiled: true });
+    assert.deepEqual([...round.indexes].sort((a, b) => a - b), [1, 8, 9, 72], 'TILED: the line comes round the other edges');
+    // Nothing outside a selection changes; a selection of nothing but drawn pixels is outlined round.
+    const left = X.rectCells(0, 0, 4, 8, N, N);
+    for (const i of X.outlineCells(pic, N, N, left, open).indexes) assert.ok(left.indexes.has(i), 'outline stays in the selection');
+    for (const i of X.outlineCells(pic, N, N, left, { ...open, inside: true }).indexes) assert.ok(left.indexes.has(i));
+    const wand = X.bucketCells(pic, N, N, 2, 2, 0, true);
+    assert.equal(wand.size, 16);
+    assert.equal(X.outlineCells(pic, N, N, wand, open).size, 28, 'a wand selection of the shape is outlined round it');
+    assert.equal(X.outlineCells(new Uint8ClampedArray(N * N * 4), N, N, null, open).size, 0, 'nothing drawn, nothing outlined');
+  }
+
+  // ── REPLACE COLOUR and HUE ────────────────────────────────────────────────────────────────
+  {
+    const pic = new Uint8ClampedArray(4 * 2 * 4);
+    const colours = ['#000000', '#ffffff', '#ff0000', '#808080', '#123456', '#ff0000'];
+    colours.forEach((c, i) => X.paintRunsOnBytes(pic, 4, 2, [Math.floor(i / 4), i % 4, i % 4], c, false));
+    const lay = (marks) => {
+      const out = Uint8ClampedArray.from(pic);
+      for (const m of marks) X.paintRunsOnBytes(out, 4, 2, m.runs, m.colour, false);
+      return out;
+    };
+    const rep = X.replaceMarks(pic, 4, 2, null, '#FF0000', '#00ff00');
+    assert.equal(rep.count, 2);
+    assert.equal(X.pixelHex(lay(rep.marks), 4, 2, 0), '#00ff00');
+    assert.equal(X.pixelHex(lay(rep.marks), 4, 0, 0), '#000000', 'other colours stay');
+    const only = X.replaceMarks(pic, 4, 2, X.rectCells(2, 0, 2, 0, 4, 2), '#ff0000', '#00ff00');
+    assert.equal(only.count, 1, 'nothing outside a selection changes');
+    assert.equal(X.pixelHex(lay(only.marks), 4, 1, 1), '#ff0000');
+    // HUE: a full turn gives the same bytes, over many colours; greys stay grey; ends hold.
+    const none = { hue: 0, strength: 0, lightness: 0 };
+    for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
+      const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      for (const hue of [0, 360, -360]) assert.equal(X.shiftColour(hex, { ...none, hue }), hex, `${hex} turned ${hue}`);
+    }
+    assert.deepEqual([...lay(X.shiftMarks(pic, 4, 2, null, { ...none, hue: 360 }).marks)], [...pic], 'hue 360 gives back the same bytes');
+    for (const grey of ['#000000', '#ffffff', '#808080', '#010101', '#fefefe']) for (const hue of [37, 180, -90]) assert.equal(X.shiftColour(grey, { hue, strength: 100, lightness: 0 }), grey, `${grey} stays`);
+    assert.equal(X.shiftColour('#ff0000', { ...none, hue: 120 }), '#00ff00');
+    assert.equal(X.shiftColour('#ff0000', { ...none, hue: -120 }), '#0000ff');
+    assert.equal(X.shiftColour('#ff0000', { ...none, strength: -100 }), '#808080');
+    assert.equal(X.shiftColour('#ff0000', { ...none, lightness: 100 }), '#ffffff');
+    assert.equal(X.shiftColour('#ff0000', { ...none, lightness: -100 }), '#000000');
+    assert.equal(X.shiftColour('#000000', { ...none, lightness: 50 }), '#808080');
+    const turned = X.shiftMarks(pic, 4, 2, X.rectCells(2, 0, 2, 0, 4, 2), { ...none, hue: 120 });
+    assert.equal(turned.count, 1, 'only the selected pixel turns');
+    const empty = new Uint8ClampedArray(4 * 2 * 4);
+    assert.equal(X.shiftMarks(empty, 4, 2, null, { ...none, hue: 90 }).count, 0, 'no new pixels from clear ones');
+  }
+
+  await effectsOnTheEngine();
+
   // ── NEW > PIXEL's form: a square key fills WIDE and TALL and is lit; typing a side unlights it (coordinator-1206) ──
   const squared = X.chooseSquare(32);
   assert.deepEqual(squared, { width: 32, height: 32, square: 32 }, 'pressing [ 32 ] makes WIDE and TALL 32 and lights it');
@@ -451,8 +654,9 @@ function lCorners(cells) {
   assert.deepEqual(typed, { width: 40, height: 32, square: null }, 'typing WIDE keeps TALL and unlights the square key');
   assert.equal(X.typeSide(squared, 'height', 9999).height, X.MAX_PIXEL_SIDE, 'a typed side stays at most 512');
 
-  console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, exact GIF colours, sheet JSON, the switch rule, the hard copy, ${compared} slot sizes against npm run art`);
+  console.log(`PASS check-animate-pixel: lines, pixel perfect, brushes, solid pixels, shapes, bucket, whole-step zoom, save/load bytes, exact GIF colours, sheet JSON, the switch rule, the hard copy, outline, replace colour, hue and lightness (each one undo), ${compared} slot sizes against npm run art`);
 })().catch((error) => {
   console.error(`FAIL check-animate-pixel: ${error.message}`);
+  if (process.env.STACK) console.error(error.stack);
   process.exit(1);
 });

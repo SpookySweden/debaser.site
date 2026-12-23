@@ -1472,9 +1472,11 @@ async function lenses(browser) {
   await mediaKey.click();
   const trayText = await page.locator('[data-seeing-tray]').innerText();
   ok(/Big Buck Bunny/.test(trayText) && /10:35/.test(trayText) && /ONLY HTTPS LINKS/.test(trayText), 'the tray lists what the page plays, and says why the Room can not have one');
-  ok((await page.locator('[data-seeing-tray] [data-split-key]').count()) === 2, "with the Room's own two halves on the rest");
-  ok(/Big Buck Bunny/.test(await page.locator('[data-tray-row="top"]').innerText()) && (await page.locator('[data-tray-row="top"] [data-tray-picture="shown"] img').count()) === 1, 'the top find first and big, with its picture');
-  ok((await page.locator('[data-tray-row="more"] [data-tray-picture="none"] [data-media-mark]').count()) === 2 && (await page.locator('[data-tray-more]').count()) === 0, "a find with no picture has its kind's mark; three need no MORE");
+  // ONE CARD (2026-12-22): every find is MEDIA's own card, all one size, with PLAY and QUEUE on its picture.
+  ok((await page.locator('[data-seeing-tray] li.media-card').count()) === 3 && (await page.locator('[data-seeing-tray] li [data-tray-key="play"]').count()) === 2 && (await page.locator('[data-seeing-tray] li [data-tray-key="queue"]').count()) === 2, "every find is MEDIA's own card, with the Room's own two keys on the rest");
+  ok(/Big Buck Bunny/.test(await page.locator('[data-tray-row="top"]').innerText()) && (await page.locator('[data-seeing-tray] li').first().getAttribute('data-tray-row')) === 'top' && (await page.locator('[data-tray-row="top"][data-tray-picture="shown"] img').count()) === 1, 'the top find first, with its picture');
+  ok(new Set(await page.locator('[data-seeing-tray] li').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))).size === 1, 'and no bigger than the rest');
+  ok((await page.locator('[data-tray-row="more"][data-tray-picture="none"] [data-media-mark]').count()) === 2 && (await page.locator('[data-tray-more]').count()) === 0, "a find with no picture has its kind's mark; three need no MORE");
   // One press, remembered: a press on a picture goes where the place says (+ QUEUE until another is chosen), and the place outlives a reload.
   ok((await page.locator('[data-tray-place]').getAttribute('data-tray-place')) === 'queue', 'a picture press queues to begin with');
   await page.locator('[data-tray-row="top"] [data-tray-picture-press]').click();
@@ -2802,7 +2804,8 @@ async function browsing(browser) {
   // DISCOVER's FOR YOU has it too.
   await opened.page.goto(`${BASE}/discover`);
   await opened.page.locator('[data-for-you-lane="from-your-browsing"]').waitFor({ timeout: 60000 });
-  ok(true, "FOR YOU on DISCOVER has the lane too");
+  const pick = opened.page.locator('[data-for-you-lane="from-your-browsing"] li').first();
+  ok((await pick.getAttribute('data-browsed-card')) === 'video' && (await pick.evaluate((row) => row.matches('.media-card[data-view="grid"]'))) && (await pick.locator('[data-browsed-room]').count()) === 1, "FOR YOU on DISCOVER has the lane too, in MEDIA's own card with its room key");
   await opened.context.close();
 
   // Switched off in HISTORY: nothing.
