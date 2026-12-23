@@ -6,7 +6,7 @@
  * that load late, behave differently in development.
  */
 const { spawn, spawnSync } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { closeSync, mkdirSync, openSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const net = require('node:net');
@@ -54,19 +54,28 @@ function stop(server) {
   const PORT = await freePort();
   const BASE = `http://localhost:${PORT}`;
   console.log(`mock ${BUILT ? 'built site' : 'dev server'} on ${BASE}`);
-  const server = spawn(process.execPath, [NEXT, BUILT ? 'start' : 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
+  // (Its words go to a file, not a pipe: nobody empties a pipe while the drive runs, and a full one would stop the server.)
+  mkdirSync(join(ROOT, 'Temp/shots'), { recursive: true });
+  const words = join(ROOT, 'Temp/shots', `mock-server-${PORT}.log`);
+  const out = openSync(words, 'w');
+  const server = spawn(process.execPath, [NEXT, BUILT ? 'start' : 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: ['ignore', out, out], windowsHide: true });
+  closeSync(out);
   let up = false;
+  let last = 'nothing answered on the port';
   for (let attempt = 0; attempt < 120 && !up; attempt += 1) {
     try {
-      up = (await fetch(`${BASE}/forum`)).ok;
-    } catch {
-      /* not up yet */
+      const answer = await fetch(`${BASE}/forum`);
+      up = answer.ok;
+      last = `it answered ${answer.status}`;
+    } catch (error) {
+      last = String(error.cause?.code ?? error.message);
     }
     if (!up) await sleep(2000);
   }
   if (!up) {
     stop(server);
-    console.error(`the mock dev server never answered on ${BASE}`);
+    console.error(`the mock dev server never answered on ${BASE} (at the last try: ${last}; the server ${server.exitCode === null && server.signalCode === null ? 'was still running' : `had ended with ${server.exitCode ?? server.signalCode}`}). Its last words:`);
+    console.error(readFileSync(words, 'utf8').trimEnd().split('\n').slice(-40).join('\n') || '(none)');
     process.exit(1);
   }
   const run = spawnSync(process.execPath, [join(ROOT, drive), '--base', BASE, ...rest], { cwd: ROOT, stdio: 'inherit' });
