@@ -25,6 +25,8 @@ export const smooth = (a: number, b: number, x: number): number => {
 type Need = readonly [a: number, b: number, c: number, d: number];
 const need = (x: number, n: Need): number => (x <= n[0] || x >= n[3] ? 0 : smooth(n[0], n[1], x) * (1 - smooth(n[2], n[3], x)));
 
+/** The slope reed can stand on: water stands on no steeper. */
+const FLAT = 0.001;
 /**
  * (Moved from the first numbers: grass, wood and reed bear ten degrees more, as these worlds' means run to 50 where the first ground's stayed under 34 and rainforest
  * came out bare; and reed asks for flatter ground, as this land is gentler than that was.)
@@ -35,11 +37,11 @@ export const KINDS: readonly { readonly name: string; readonly heat: Need; reado
   { name: 'GRASS', heat: [-2, 5, 40, 52], wet: [0.12, 0.26, 0.6, 1], soil: [0.05, 0.2, 2, 3], steep: 0.016, height: 0.45 },
   { name: 'NEEDLE WOOD', heat: [-6, -1, 11, 17], wet: [0.24, 0.38, 1, 1.4], soil: [0.02, 0.16, 2, 3], steep: 0.021, height: 0.9 },
   { name: 'BROADLEAF WOOD', heat: [6, 11, 44, 54], wet: [0.4, 0.58, 1.1, 1.5], soil: [0.2, 0.42, 2, 3], steep: 0.0175, height: 1 },
-  { name: 'REED AND PEAT', heat: [-3, 4, 42, 52], wet: [0.72, 0.98, 3, 4], soil: [0.1, 0.3, 2, 3], steep: 0.003, height: 0.7 },
+  { name: 'REED AND PEAT', heat: [-3, 4, 42, 52], wet: [0.72, 0.98, 3, 4], soil: [0.1, 0.3, 2, 3], steep: FLAT, height: 0.7 },
 ];
 /** A place where none lives better than this is bare. */
 const BARE = 0.16;
-/** `biomeAt`'s slope (radii a radian) in the measure the kinds' numbers were found in (heights a step of 2.35e-4 radians; a height is 0.0012 radii). */
+/** `biomeAt`'s slope (radii a radian) in the measure the kinds' numbers were found in (heights a step of 2.35e-4 radians; a height is 0.0012 radii). Round eight hands it three times as steep as the ground is, for its rock's sake: that is taken off again, or woods left every wet hillside bare. */
 const SLOPE = 2.35e-4 / 0.0012;
 /** `climateAt`'s wetness as the kinds count rain. */
 const RAIN = 1.25;
@@ -77,7 +79,10 @@ export function groundOf(rain: number, slope: number, water: Water): { wet: numb
   const soil = deep < 0 ? 0 : deep > 1 ? 1 : deep;
   const own = Math.min(1, rain) * (0.62 + 0.4 * soil);
   const banks = Math.max(own, Math.min(BANK_WET, own + low * water.stream));
-  return { wet: Math.min(1.6, Math.max(banks, own + low * still)), soil };
+  // (Only flat ground keeps more than it can drink: on any slope the rest runs off, or a wet shore too steep for reed would drown its woods and lie bare.)
+  const shore = own + low * still;
+  const kept = shore <= 1 ? shore : 1 + (shore - 1) * (1 - smooth(FLAT * 0.75, FLAT * 1.25, slope));
+  return { wet: Math.min(1.6, Math.max(banks, kept)), soil };
 }
 
 /**
@@ -86,7 +91,7 @@ export function groundOf(rain: number, slope: number, water: Water): { wet: numb
  */
 export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' {
   const at = water ?? UNKNOWN;
-  const s = slope * SLOPE;
+  const s = (slope * SLOPE) / (w.eight ? 3 : 1);
   const { wet, soil } = groundOf(rain * RAIN, s, at);
   let top = BARE;
   let who = 0;

@@ -12,6 +12,7 @@
 //   REED    reed lies low by its water, on flat ground, and there is some
 //   CRUMBS  patches of life under 4 samples (which can nowhere be two samples wide both ways): 1% of the land at most from orbit, 0.4% nearer
 //   STAYS   seas on every world, and airless, volcanic and metal worlds, are what they were with the switch off
+//   WET     a hillside where it rains is not bare: over 5 degrees and short of rock's own steepness 3% at most (ocean worlds, whose hills are the steepest)
 //   SEAM    two tiles side by side, over the edge of a face too, agree on every sample they share
 //   THREAD  a tile baked by a helper thread, its net come by message, is the page's to the bit
 //   THAW    no lake or river is ice where the ground is over 2 degrees
@@ -31,13 +32,15 @@ const PLANTS = [
   { n: 5, red: 'FED', what: 'every river as well fed', at: [[WATER, 'smooth(FED_NONE, FED_FULL, flow[c] / land[c])', '1']] },
   { n: 6, red: 'RANGE', what: 'the same rain everywhere', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0], 0.4, slope, water']] },
   { n: 7, red: 'TREES', what: 'warmth taken at the height of the sea', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0] + LAPSE * h, CLIMATE[1], slope, water']] },
-  { n: 8, red: 'REED', what: 'reed stands on any slope, by any water', at: [[LIFE, 'steep: 0.003,', 'steep: 0.3,'], [LIFE, 'const BANK_WET = 0.7;', 'const BANK_WET = 2;']] },
+  { n: 8, red: 'REED', what: 'reed stands on any slope, by any water', at: [[LIFE, 'steep: FLAT,', 'steep: 0.3,'], [LIFE, 'const BANK_WET = 0.7;', 'const BANK_WET = 2;']] },
   { n: 9, red: 'CRUMBS', what: 'crumbs left lying', at: [['tiles.ts', 'if (w.grown) tidy(t.biome, TILE, LIVING);', '']] },
   { n: 10, red: 'STAYS', what: 'life asked before the volcanoes', at: [['biome.ts', "  if (w.kind === 'volcanic') {", "  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];\n  if (w.kind === 'volcanic') {"]] },
   { n: 11, red: 'SEAM', what: "crumbs on a tile's edge swept too", at: [[LIFE, 'if (!edge && size < CRUMB', 'if (size < CRUMB']] },
   { n: 12, red: 'THREAD', what: "a helper's net comes without its rain", at: [['bake-thread.ts', 'delete data.noise;\n      const transfer', 'delete data.noise;\n      delete data.fed;\n      const transfer']] },
   { n: 13, red: 'THAW', what: 'water on moss always ice', at: [['biome.ts', "if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA)", 'if (b >= 0)']] },
   { n: 14, red: 'OFF', what: 'a world grown whatever the switch says', at: [['planet.ts', 'grown: GROWN.on,', 'grown: true,']] },
+  { n: 16, red: 'WET', what: 'a wet shore drowns the woods on its slopes', at: [[LIFE, 'const kept = shore <= 1 ?', 'const kept = shore <= 9 ?']] },
+  { n: 15, red: 'WET', what: 'slopes taken three times as steep', at: [[LIFE, '/ (w.eight ? 3 : 1);', ';']] },
 ];
 const PLANT = Number(process.env.WHERE_PLANT ?? 0);
 
@@ -243,6 +246,22 @@ if (process.argv.includes('--plants')) {
     }
     if (wants('TREES')) claim('TREES', warm[0] > 500 && cold[0] > 100 && warm[1] / warm[0] >= 0.9 && cold[1] / cold[0] <= 0.02, `where it rains, of ${warm[0]} places over 2 degrees ${pct(warm[1], warm[0])} are woods or reed, of ${cold[0]} under 5 of frost ${pct(cold[1], cold[0])} woods`);
     if (wants('REED')) claim('REED', reed[0] > 40 && reed[1] / reed[0] >= 0.9, `of ${reed[0]} places of reed ${pct(reed[1], reed[0])} lie low and flat by still water`);
+  }
+  if (wants('WET')) {
+    const n = [0, 0];
+    for (const [kind, nth] of [['ocean', 0], ['ocean', 1], ['temperate', 1]]) {
+      const { w, net } = grown(kind, nth);
+      for (let k = 0; k < 20000; k += 1) {
+        const p = at(k);
+        if (L.T.sample(w, ...p, 0.02, false) < 0) continue;
+        const y = kindOf(w, net, p);
+        const [t, rain] = climate(w, p, y.h);
+        if (y.h < 0.004 || rain < 0.5 || t < 5 || t > 40 || y.slope < 0.06 || y.slope > 0.24) continue;
+        n[0] += 1;
+        if (y.kind === B.COLD_DESERT || y.kind === B.HOT_DESERT) n[1] += 1;
+      }
+    }
+    claim('WET', n[0] > 100 && n[1] / n[0] <= 0.03, `of ${n[0]} rainy hillsides ${pct(n[1], n[0])} bare`);
   }
   if (wants('CRUMBS')) {
     let ok = true;
