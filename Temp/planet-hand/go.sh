@@ -10,7 +10,7 @@ git commit -qm "Planet hand bench: $words
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"; git push -q 2>&1 | grep -v warning
 T="node Temp/planet-hand/test-land.cjs"; J=()
 for j in "$@"; do case $j in
-  laws) J+=("$T totals" "$T same" "$T laws" "$T time" "! $T totals --plant leak" "! $T same --plant dice" "! $T laws --plant slack");;
+  laws) J+=("$T totals" "$T same" "$T laws" "$T time" "! $T totals --plant leak" "! $T same --plant dice" "! $T laws --plant slack" "! $T laws --plant corners" "! $T laws --plant open");;
   ditch) for c in none mud diag creep all; do J+=("node Temp/planet-hand/ditch.cjs $c"); done;;
   time) J+=("$T time");; prof) J+=("node Temp/planet-hand/prof.cjs");; ages) J+=("$T old" "$T air" "$T air-mars" "$T air-venus");;
   air) J+=("node Temp/planet-hand/test-air.cjs" "! node Temp/planet-hand/test-air.cjs --plant noblanket");;
