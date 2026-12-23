@@ -2994,8 +2994,8 @@ const MUTATIONS = [
   { name: 'the sun on the sea a solid disc again', file: 'globe.js', from: /const turned = [(]now < was/, to: 'const turned = true ? 0 : (now < was', red: ['GLINT'] },
   { name: 'the glint all of one thickness', file: 'globe.js', from: /\) - 1\) \* GLINT_THIN\)/, to: ') - 1) * GLINT_THIN) > 0.1 ? 0.3 : 0', red: ['GLINT'] },
   { name: 'the glint drawn over clouds', file: 'globe.js', from: /if \(cl && \(cvL/, to: 'if (false && (cvL', red: ['GLINT'] },
-  { name: 'the glint flickering', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 8', red: ['GLINT'] },
-  { name: 'the glint never moving', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 0', red: ['GLINT'] },
+  { name: 'the glint flickering', file: 'globe.js', from: /\(now\.airClock \?\? now\.clock\) \* RIPPLE_SLOW/, to: 'now.clock * 8', red: ['GLINT'] },
+  { name: 'the glint never moving', file: 'globe.js', from: /\(now\.airClock \?\? now\.clock\) \* RIPPLE_SLOW/, to: 'now.clock * 0', red: ['GLINT'] },
   { name: "the whole sea alight", file: 'globe.js', from: /let gl = 0;/, to: 'let gl = 0.5;', red: ['GLINT'] },
   // T6 TOWNS: the lights of life close in.
   { name: 'a town close in still one great slab of light', file: 'globe.js', from: /if \(!\(halvings > 0\)\)/, to: 'if (true)', red: ['TOWNS'] },

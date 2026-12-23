@@ -1275,8 +1275,9 @@ const rolledOut = (state, values, env, most = 80) => {
         const galaxy = state.galaxy;
         running(SB.HOUR_S, 60);
         const span = () => ({ orbit: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
+        // (The pace changed on the clock there is, as the strip does it: a clock opened anew stands at the shared moment, and the worlds go there.)
         const over = (pace) => {
-          cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, pace, 60);
+          cosmos.root.sandbox.clock = SB.setPace(cosmos.root.sandbox.clock, real, pace, 60);
           const a = span();
           for (let n = 0; n < 600; n += 1) {
             real += 1000 / 60;
@@ -1305,7 +1306,7 @@ const rolledOut = (state, values, env, most = 80) => {
         for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
         ok(ST.simTime(galaxy) === stood, 'paused at REAL TIME the orbits stand');
         const at = ST.simTime(galaxy);
-        cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, SB.HOUR_S, 60);
+        cosmos.root.sandbox.clock = SB.setPace({ ...cosmos.root.sandbox.clock, paused: false, anchorReal: real, anchorSim: SB.simNow(cosmos.root.sandbox.clock, real) }, real, SB.HOUR_S, 60);
         real += 1000 / 60;
         engine.step(state, v, env);
         ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
