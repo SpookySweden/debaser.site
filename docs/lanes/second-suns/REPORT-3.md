@@ -38,8 +38,11 @@ I have not seen it at the film's pace, and have not looked for the cause.
   to other lanes' changes and are aimed again.
 - STEADY holds under two suns, by the ground's own meter and limits: 1.4% and 1.2% of it changes a picture (1.6 at most).
 - A fresh review found one must-fix (the ground could flash black for a few pictures as a passing sun first shines) and three smaller ones (no shadows under near-twin suns; two suns on
-  opposite sides put each other out; a needless cost in the ring). All four mended; 0 must-fix left.
-@PROOF@
+  opposite sides put each other out; a needless cost in the ring). All four mended, each but the last with a claim; the mends themselves were not reviewed again.
+- `npm run verify` green. `checks:changed`: 152 checks, run four at a time (`CYCLICAL_SPEED=off`). Every `check-terrain-*` green again on the final code. Two are red, and red on `claude/ground-and-clouds` on the same
+  machine too: `check-floating-player` and `check-starfieldplus-descent`. Two were red only while others ran beside them, and are green alone: `check-starfieldplus` (a time limit) and
+  `check-starfieldplus-grand`. One was this change's: four plants of `check-starfield-terrain` had lost their lines; aimed again, all four seen red, the check green.
+@DRIVE@
 
 ## To time (nobody can judge speed here)
 Both in cycle 200, DOT SIZE 4, against a world of one sun from the same height:
