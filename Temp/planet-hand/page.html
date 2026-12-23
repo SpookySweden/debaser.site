@@ -150,7 +150,7 @@ let was = '';
 function air(a) {
   const [n2, o2, co2, ch4, sulphur, cap, sun] = a.g, kilo = (g) => { const v = g / 1000; return (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 1 ? v.toFixed(1) : v.toFixed(2)) + ' KG'; };
   amounts.n2.textContent = kilo(n2); amounts.o2.textContent = kilo(o2); amounts.co2.textContent = kilo(co2); amounts.ch4.textContent = kilo(ch4); amounts.sulphur.textContent = kilo(sulphur); amounts.sun.textContent = Math.round(sun / 13.61) + ' OF 100';
-  const p = a.press / 101325, fire = a.burns === 0 ? 'NEVER' : a.burns < 150 ? 'HARDLY' : a.burns < 400 ? 'AS AT HOME' : 'FIERCE', green = a.feeds === 0 ? 'STARVES' : a.feeds < 180 ? 'HUNGRY' : 'FED';
+  const p = a.press / 101325, fire = a.burns === 0 ? 'NEVER' : a.burns < 150 ? 'HARDLY' : a.burns < 400 ? 'AS AT HOME' : 'FIERCE', green = a.feeds === 0 ? 'STARVES' : a.here < 0 ? 'FROZEN' : a.here > 45 ? 'TOO HOT' : a.feeds < 180 ? 'HUNGRY' : 'GROWS';
   const boil = a.boil ? cent(a.boil) : 'AT ONCE';
   [(p >= 10 ? Math.round(p) : p >= 0.1 ? p.toFixed(1) : p.toFixed(3)) + ' OF OURS', Math.round(a.here) + ' C', cent(a.belts[0]), cent(a.belts[5]), boil, fire, green, a.breathe].forEach((v, i) => { SIGNS[i].textContent = v; });
   sky = a.colour;
