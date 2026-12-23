@@ -12,7 +12,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const ts = require('typescript');
-const ROOT = path.join(__dirname, '..', '..');
+// (`TREE`: another folder than this one as the new.)
+const ROOT = process.env.TREE ? path.resolve(process.env.TREE) : path.join(__dirname, '..', '..');
 const SIZE = Number(process.env.SIZE ?? 4);
 const ENV = { w: Math.ceil(2400 / SIZE), h: Math.ceil(1290 / SIZE), pointer: null, solids: [], random: () => 0.5 };
 
