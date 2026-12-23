@@ -4,7 +4,7 @@ The rule: the same for everyone; stopped is stopped; backwards is the same pictu
 
 ## The two ways to take it
 - With the word `REPLAY`: the branch as it is.
-- Without it: revert `21613b4e`, `f50d832c` and `9a84f737`, in that order (tried in a copy at `47ae2ae2`: all three come out clean and nothing of ours breaks its types; the readout's check was not run on it). `replay/web/back/marked` then goes back into `Temp/omega-laws/known.cjs`, as the F bar is no longer marked. The two pictures of the corner go too.
+- Without it: revert `21613b4e`, `f50d832c` and `9a84f737`, in that order (tried in a copy at `012ebfbe`: all three come out clean, and the readout's check holds). `replay/web/back/marked` then goes back into `Temp/omega-laws/known.cjs`, as the F bar is no longer marked. The two pictures of the corner go too.
 - **The word waits for Luke.** `REPLAY` stands where `BACKWARDS` stood, and F's bar says `THEN` while the strip is dragged back: `replay-corner.png`, `replay-page.png`.
 
 ## What two people now see alike
@@ -12,6 +12,8 @@ Every world's place, its lit side, its clouds and their drift, the hour of its l
 `two-pages.png` (two pages opened 30 s apart), `day-forwards-and-back.mp4` (15 s).
 
 ## What they still don't
+- **The storms' names.** The clouds under them are the same to the last bit, but STORMS names a storm by the moment you first saw it (`starfieldplus/storms.ts` `nameFor`), so two people who came at different moments read other names: it shows in `two-pages.png`. Not mended: how a storm is followed would have to start from the shared weather, not from your arrival. STORMS' to take up.
+- The way each is facing: your heading is your own.
 - Near a planet's ground time runs slow for whoever is there; up again, their worlds catch up at three times the pace at most.
 - With TIME off 1, BACKWARDS or SANDBOX, until they have caught up.
 - With another SIZE, moons stand elsewhere; changing SIZE puts them aside at once.
@@ -24,4 +26,19 @@ Arriving at a system with four worlds with air, DOT SIZE 4, just before a multip
 ## Not proved
 - Speed on Luke's machines, and any browser on Windows.
 - That two makes of browser work out the same weather to the last bit: their sums may differ, and weather is chaotic.
-- The pictures and the film were made before STORMS and OUT BEFORE THE END were merged in.
+- The film and the two pictures of the corner were made before STORMS and OUT BEFORE THE END were merged in; `two-pages.png` after.
+
+## The proof, on this machine (Linux, no graphics card)
+| What | Result |
+|---|---|
+| `npm run verify` | passes, on `a104d8a9` (after it only documents changed) |
+| `check-omega-world-clock` | holds; all 37 plants seen red, on `a104d8a9` |
+| `check-omega-laws` (all 726 cells) | 697 hold, 29 red, every one on the known list, on `00bf59bd` and again on `93faf53b`. FEEDBACK's 19 cells are green and off it |
+| `checks:changed` (210 checks) | on `00bf59bd`, `93faf53b` and `a104d8a9` together (the machine restarted half way): all pass but the five below |
+| STARFIELDPLUS against `main` | 579 pictures in 8 scenes, all the same to the cell |
+
+Red, and red on plain `main` here too: `check-floating-player`; `check-starfieldplus-descent` (a print pinned on another machine); `check-starfieldplus` and `check-starfieldplus-grand` (their speed limits: 8 and 17 ms a frame, `main` takes 9.6 and 22).
+Red in the full run and green when run alone, here and on `main`: `check-cyclical-prefetch` (memory grown over a million calls; the machine was busy).
+
+Found by the laws' check on the way, and not this lane's: `0.3/burning/in|out/cut`, a world's whole ground changing colour in one picture (LOOSE ENDS has it).
+Three reviews by helpers who had not seen the reasoning, all their faults mended; what came after the third (the air's own hand, the camera's wake, the glitter, the merges) has the checks alone.
