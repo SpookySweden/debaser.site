@@ -12,9 +12,9 @@
 ### Proof (joined with `main` at fa569f38, ONE WORLD CLOCK in it, and `claude/ground-and-clouds` at 7a1def9c)
 | What | Result |
 |---|---|
-| `check-omega-mark-live`, claims 5 to 11 in four galaxies | 11/11; 19 plants, each seen red |
-| `drive-omega-mark` in a real browser | here 38 of 38 clicks marked, star 4 from 26 among them; Windows on GitHub 36 of 36 (before the last join) |
-| `check-omega-laws`, rolling in and out | before the last join 33 cells: 25 hold, 8 red and known, none new; after it: see the last commit |
+| `check-omega-mark-live`, claims 5 to 11 in four galaxies | 11/11 on the join; 19 plants, each seen red just before it |
+| `drive-omega-mark` in a real browser | here 38 of 38 clicks marked on the join, and 38 of 38 before it, star 4 from 26 among those; Windows on GitHub 36 of 36 (before the last join) |
+| `check-omega-laws`, rolling in and out | on the join, with NO CUT, 61 cells: 50 hold, 10 red and known, **1 red and not in the list: `0.45/young/out/cut`**, a giant, 45.2 % of the picture changes at once on a world as you roll out (at most 40). The same 45.2 % with this piece taken out, so it is `main` with the new ground and clouds: theirs to look at, and left out of the list |
 | `same-sky` against 8a2fff20 (before the last join) | 26 of 27 scenes cell for cell; the 27th marks a star out in the drift, where the view now stands still |
 | checks the change can reach | 146 of 151. Red on 8a2fff20 too: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand` (its speed limit). `check-starfieldplus`: its speed limit under load, green alone. `check-build-trace`: not judged |
 | after the join: `rolls`, `dive` (speed off), `map-go`, `markgo`, `storms`, `one-story`, `world-clock`, types, lint, build | green |
