@@ -241,7 +241,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const heat = atWay(now, side, px, by, pz);
       const dither = BAYER[line + (x & 3)];
       let least = 0;
-      if (q > 1 - soft * 1.2) {
+      if (q > 1 - soft * 1.55) {
         // Coming apart: the hotter the gas under it the farther it stands out.
         const thin = (1 + soft * (0.35 + 1.1 * heat) - q) / (soft * 1.9);
         if (thin < dither) continue;
