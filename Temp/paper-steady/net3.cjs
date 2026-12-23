@@ -97,6 +97,7 @@ function netOf(t) {
   return b;
 }
 // ---- the picture's numbers
+let lb = null; // (What lies in each cell, for kept.cjs: a kind of ground, 100 water, 200 a wall.)
 let W = 0, HH = 0, px = null, zb = null, lift = 0, above = false, near = 0, tk = 0, dMost = 0, horizon = 0, FLOOR2 = 0;
 const CAM = new Float64Array(16), HERE = [0, 0, 0];
 let rowOf = new Int32Array(0), foot = new Float32Array(0), TOP = new Float64Array(0), LOW = new Float64Array(0);
@@ -184,7 +185,7 @@ function piece(PT1, from0, count, stands, ink, wall) {
       let y = Math.ceil(TOP[x] - 0.5), e = Math.ceil(LOW[x] + 0.5) - 1; // (Half a cell over either way: two sheets a step apart leave a gap between them, seen from above.)
       if (y < 0) y = 0;
       if (e >= HH) e = HH - 1;
-      for (let i = y * W + x; y <= e; y += 1, i += W) { px[i] = ink; if (zb !== null) zb[i] = z; }
+      for (let i = y * W + x; y <= e; y += 1, i += W) { px[i] = ink; if (zb !== null) { zb[i] = z; lb[i] = ST.label; } }
     }
     return;
   }
@@ -196,12 +197,12 @@ function piece(PT1, from0, count, stands, ink, wall) {
       // (A rise of under a row and a half is no wall to see: its sheet's own ink.)
       // (A gap of under a row is only two patches cut a little otherwise; and one the land's own rise doesn't account for is a column some nearer patch missed: the piece's own ink, or grass had posts on it.)
       const gap = r + 1 - LOW[x], under = foot[x], from1 = r, rows = (z - under) * ST.tall > 0.5 * gap ? gap : 0, c = rows > 2 || ink === wall ? wall : rows > 1.1 ? (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000 : ink;
-      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (zb !== null) zb[i] = rows > 0 ? under + ((z - under) * (from1 - r + 0.5)) / Math.max(1, gap) : z; } // (Where on the wall this row lies: the meter follows it.)
+      for (; r >= e; r -= 1, i -= W) { px[i] = c; if (lb !== null) lb[i] = rows > 2 ? 200 : ST.label; if (zb !== null) zb[i] = rows > 0 ? under + ((z - under) * (from1 - r + 0.5)) / Math.max(1, gap) : z; } // (Where on the wall this row lies: the meter follows it.)
     }
     foot[x] = z;
     let e = Math.ceil(TOP[x]);
     if (e < 0) e = 0;
-    for (; r >= e; r -= 1, i -= W) { px[i] = ink; if (zb !== null) zb[i] = z; }
+    for (; r >= e; r -= 1, i -= W) { px[i] = ink; if (zb !== null) { zb[i] = z; lb[i] = ST.label; } }
     rowOf[x] = r;
   }
 }
@@ -234,7 +235,7 @@ function give(A, count, what, which) {
   REC.at = o;
 }
 const SEA_AT = [0.07, 0.18, 0.36, 0.62];
-const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0, lake: 0, level: false };
+const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0, lake: 0, level: false, label: 0 };
 /** A piece by its shadow and its light: up to three tones, the nearer first. `next` draws each. */
 const CUTS = [0, 1, 2, 3].map(() => new Float64Array(8 * 16));
 function toned(A, count, next, deep) {
@@ -381,7 +382,7 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
       ST.thin = thin;
       ST.rise = smooth((0.9 - (L - whole)) * 1.25);
       const how = b.how[p], K = b.kind[p] & 127, E = b.edges[p];
-      ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p]; ST.lake = b.lake[p] - 0.02; ST.level = b.fall[p] < 0.02;
+      ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p]; ST.lake = b.lake[p] - 0.02; ST.level = b.fall[p] < 0.02; ST.label = how === 1 ? 100 : K;
       // THE PATCH'S OWN INKS: its kind, its sun, its haze; the light on its walls by how squarely the land lies to the sun, in five tones.
       const mu = b.sun[p];
       INK.kind = O.WATER[K] === 1 ? K : kindOf(K, (b.low[p] + b.top[p]) / 2, mu); INK.mu = mu; INK.part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.air.light[Math.max(0, Math.min(C.AIR_BINS - 1, Math.round(((mu - C.AIR_LOW) / (1 - C.AIR_LOW)) * (C.AIR_BINS - 1))))]; INK.gi = Math.min(V.GW - 1, Math.max(0, (((rt / Math.max(fw, 1e-7)) * M[12] + M[13]) / V.SN) | 0));
@@ -416,7 +417,8 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
       const P = b.pool;
       for (let o = b.off[p], end = o + b.len[p]; o < end;) {
         const count = P[o], which = P[o + 2], lit = P[o + 3];
-        if (P[o + 1] === 2) { const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, which, lit); INK.kind = own; piece(P, o + 4, count, 0, c, c); } else {
+        if (P[o + 1] === 2) { const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, which, lit); INK.kind = own; ST.label = 100; piece(P, o + 4, count, 0, c, c); ST.label = K; } else {
+          ST.label = K;
           const zz = which * SET.step;
           piece(P, o + 4, count, stands, inkFor(0, 3, lit), inkFor(1, INK.bare > 0 ? bedOf(zz) : 0, lit));
         }
@@ -461,6 +463,7 @@ function draw(v, c, w, h, out, heights = null) {
 const FRAME = { P: null, ms: 0 };
 function plant(v, c) {
   O = plant.PAPERS.OPEN;
+  lb = FRAME.labels = new Uint8Array(v.width * v.height).fill(255);
   const z = new Float32Array(v.width * v.height).fill(NaN), b = COUNT.bakeMs, t = performance.now();
   draw(v, c, v.width, v.height, v.pixels, z);
   FRAME.ms = performance.now() - t - (COUNT.bakeMs - b);
