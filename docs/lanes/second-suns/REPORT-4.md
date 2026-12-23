@@ -58,7 +58,8 @@ It lacked two things the newer drive has: the sky's thread has to wait until its
   `main` was merged once more after it (STORM INSIDE, off, and NEBULA BODY LIVE).
 
 ## Proof
-On the code as it is here, `main` of bb4b4345 in it, unless a line says otherwise.
+On the code with `main` of bb4b4345 in it, unless a line says otherwise. `main` of ffb06b16 (SOUP FAST, off) was joined last: `verify`, and the six checks nearest to this lane, green again; not the whole list nor the drive.
+(`main` has new packages, `better-sqlite3` and two more: `npm install` before a typecheck.)
 - `npm run verify`: green.
 - `checks:changed` (`CYCLICAL_SPEED=off`): 142 of 145. The three red ones are red the same way on plain `main`: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand`.
 - `check-omega-laws`: all 726 cells as listed.
@@ -76,4 +77,4 @@ The glow is worked out for each cell of sky, once a sun. With `READ` on, also th
 
 ## Not proved
 - Speed. A phone. HEAT was read in the code, not looked at.
-- `main` is merged as of bb4b4345; `claude/ground-and-clouds` has nothing this branch lacks.
+- `main` is merged as of ffb06b16; `claude/ground-and-clouds` has nothing this branch lacks.
