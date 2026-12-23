@@ -276,11 +276,16 @@ let nextLook = 0;
 const rolling = (now: Now): boolean => now.now < rollsTill && rollsTill - now.now <= AFTER;
 const FEW = 4;
 let few: readonly Cloud[] = [];
-/** The wheel takes you along the way you look: a cloud that lies on it comes first, however small it still is, then the larger. */
-const weightOf = ({ e, off, cells }: Cloud): number => { const on = -(e.x * e.fx + e.y * e.fy + e.z * e.fz); return cells * (on > 0 && off * off - on * on < 1 ? 1000 : 1); };
+/** The wheel takes you along the way you look: a cloud that lies on it counts for some times its size (not before all: it may lie far behind the star you are at). */
+const liesOn = ({ e, off }: Cloud): boolean => { const on = -(e.x * e.fx + e.y * e.fy + e.z * e.fz); return on > 0 && off * off - on * on < 1; };
+const weightOf = (c: Cloud): number => c.cells * (liesOn(c) ? 4 : 1);
+/** The one cloud you most likely head for: its block and its picture for the way in go before all else, and are finished in a roll too. */
+let first: Cloud | null = null;
+const unmade = (c: Cloud | null): c is Cloud => c !== null && c.view.here && c.off > 1.6 && c.side < 96;
 const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
-  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 2.5).sort((p, q) => weightOf(q) - weightOf(p)).slice(0, FEW);\n'],
-  ['c.side < wantsSide(c) && (!now.flies || heading(c)) &&', 'c.side < wantsSide(c) &&'],
+  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 2.5).sort((p, q) => weightOf(q) - weightOf(p)).slice(0, FEW);\n  if (!quiet) first = few[0] ?? null;\n  const wakes = quiet && !unmade(first);\n'],
+  ['  if (quiet !== hushed) thread.hush((hushed = quiet));\n  if (thread.makes() === 0 && !quiet) {', '  if (wakes !== hushed) thread.hush((hushed = wakes));\n  if (thread.makes() === 0 && !wakes) {'],
+  ['c.side < wantsSide(c) && (!now.flies || heading(c)) && (best === null || c.cells > best.cells)) best = c;', 'c.side < wantsSide(c) && (!quiet || c === first) && (best === null || (best !== first && (c === first || c.cells > best.cells)))) best = c;'],
   ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 300 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
   ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
   const { a } = p;
@@ -321,8 +326,10 @@ function goodNear(c: Cloud, now: Now): boolean {
     if (v.ready === null || v.shown === null || v.shown.a === v.ready || v.swapped < 1 || c.off <= IN || round.members.includes(c)) continue;
     if (quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7 && goodNear(c, now)) newer(v, v.ready);
   }
+  const lacks = (c: Cloud): boolean => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && (quiet || Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
+  if (first !== null && first.view.here && thread.looks() < ASKED && first.view.shown !== null && lacks(first)) lookAt(first.view, false, thread, now, READY);
   if (!quiet && !now.turning && thread.looks() === 0 && now.now >= restTill && few.every((c) => c.view.shown !== null || round.members.includes(c))) {
-    const next = few.find((c) => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
+    const next = few.find(lacks);
     if (next !== undefined) lookAt(next.view, false, thread, now, READY);
   }
   while (thread.looks() < ASKED) {`],
