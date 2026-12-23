@@ -583,11 +583,12 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const i = y * w + x;
       // (A light dot with a dark one at its foot: it reads on the night side and on the brightest cloud, dithered or not.)
+      // (The brighter what lies there the less it is darkened: on white cloud, where the light ones are lost, it is a dark shade of the cloud and no black speck.)
       // (The dark one on the planet only, never on the sky past its edge: no speck there darker than the page, `on-page.ts`.)
       pixels[i] = laidOn(pixels[i], mix(pixels[i], white, 0.9 * s.light));
       const foot = i + w + 1;
       const onPlanet = view.camera !== null || Math.hypot(x + 1.5 - view.cx, y + 1.5 - view.cy) <= view.r - 1;
-      if (x + 1 < w && y + 1 < h && onPlanet && pixels[foot] !== 0) pixels[foot] = mix(pixels[foot], black, 0.9 * s.light);
+      if (x + 1 < w && y + 1 < h && onPlanet && pixels[foot] !== 0) pixels[foot] = mix(pixels[foot], black, (0.9 - (0.27 * Math.max(pixels[foot] & 255, (pixels[foot] >>> 8) & 255, (pixels[foot] >>> 16) & 255)) / 255) * s.light);
       marked.push(i, pixels[i]);
     }
     storms.marked.set(s.name, marked);
