@@ -102,11 +102,11 @@ async function one(name) {
       // (`--fault`: a pattern fixed to the screen laid over the ground, as the meter's own proof: it must come out far over 5%.)
       if (has('fault')) for (let i = 0; i < mine.length; i += 1) if (!Number.isNaN(P.t[i]) && (Math.imul(i, 2654435761) >>> 13) & 1) mine[i] = 0xff000000;
       if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);
-      const g = (got[n] ??= { ms: [], next: [], moved: [], px: mine });
+      const g = (got[n] ??= { ms: [], onward: [], moved: [], px: mine });
       g.ms.push(ms);
       if (nth === 1) continue;
       const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
-      if (was.has(n)) { const m = meter(was.get(n), frame); if (nth === WARM + 2) g.next.push(m[0]); else g.moved.push(m[1]); }
+      if (was.has(n)) { const m = meter(was.get(n), frame); if (nth === WARM + 2) g.onward.push(m[0]); else g.moved.push(m[1]); }
       if (has('where') && frame.where) g.where = frame.where;
       if (!was.has(n)) was.set(n, frame);
     }
@@ -121,7 +121,7 @@ async function one(name) {
     await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
     if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
     const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
-    const line = JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].next), moved: mean(got[n].moved) });
+    const line = JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), next: mean(got[n].onward), moved: mean(got[n].moved) });
     console.log(line);
     if (has('meter')) fs.writeFileSync(path.join(OUT, `${name}-${n}.json`), line);
   }
