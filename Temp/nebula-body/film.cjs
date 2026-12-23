@@ -81,6 +81,8 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   wait(0.5);
   held = null;
 }
+// (`parts=...,tally`: what each picture of the greatest cloud was made from.)
+if (globalThis.__looks) { const L0 = globalThis.__looks, by = {}; for (const q of L0) by[q.name] = Math.max(by[q.name] ?? 0, q.all ? 0 : q.cells * (q.off < 1.7 ? 10 : 1)); const names = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 2).map((q) => q[0]); for (const q of L0) if (names.includes(q.name) || q.all) { const n = q.from ? Math.hypot(...q.from) : 1, e = Math.hypot(...q.eye); console.log(`LOOK ${names.indexOf(q.name)}${q.all ? ' sky' : ''} t ${q.t.toFixed(1)} off ${q.off} ${q.why === 2 ? 'READY' : q.why === 1 ? 'next' : 'need ' + q.need} dots ${q.dots} side ${q.side} on ${q.on} age ${q.age.toFixed(4)} from ${q.from ? n.toFixed(2) + ' way ' + q.from.map((v) => (v / n).toFixed(2)).join(',') : '-'} you way ${q.eye.map((v) => (v / e).toFixed(2)).join(',')} look ${q.looks.map((v) => v.toFixed(2)).join(',')}`); } }
 fs.closeSync(film);
 fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
 console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
