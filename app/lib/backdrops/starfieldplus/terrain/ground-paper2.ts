@@ -283,7 +283,7 @@ function lookOf(name: string, law: string, way: Way): Look {
     law,
     tall: 1.5,
     trueSun: true,
-    tidy: 30,
+    tidy: 14,
     haze: way.air ? 0 : 1,
     shape: (q, fp) => shaped(q, fp, way),
     bend: wander,
@@ -400,7 +400,7 @@ function lookOf(name: string, law: string, way: Way): Look {
       if (told(footWide) && at.foot < footWide) ink = mix(base, damp, at.foot < footWide * 0.42 ? 0.95 : 0.55);
       if (told(rimWide) && at.rim < rimWide && at.wet < 0.02) ink = mix(base, at.rim < rimWide * 0.34 ? mix(worn, rockAt(3), cold ? 0 : 0.3) : worn, at.rim < rimWide * 0.34 ? 0.92 : 0.5);
       // Where wall and sheet meet it is always dark: what gives a wall its weight.
-      if (at.foot < 2.6 * c.fp && at.footGreat) ink = shade(mix(ink, VIOLET, 0.16), 0.74);
+      if (globe < 0.5 && at.foot < 2.6 * c.fp && at.footGreat) ink = shade(mix(ink, VIOLET, 0.16), 0.74);
       if (globe > 0.5) {
         // The land's own lie to the light, read broad, in three flat tones: ranges and great valleys, no rings.
         const lie = -(at.sx * S.sun[0] + at.sy * S.sun[1] + at.sz * S.sun[2]);
