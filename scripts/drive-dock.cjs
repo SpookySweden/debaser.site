@@ -242,12 +242,18 @@ async function desktop(browser) {
 }
 
 /**
- * Every frame from the first paint for 4 s: where each tile stands while the dock can be seen, and the site window's foot.
- * The slot is measured, not the tile, so nothing here depends on a rise.
+ * Every frame from the first paint until 3 s after the dock is both in view and woken: where each tile stands while it can be seen,
+ * and the site window's foot. The slot is measured, not the tile, so nothing here depends on a rise. It waits for the dock rather than
+ * for a set time (a development server on a slow machine draws it after 4 s and more, which read as "no dock"); a dock not in
+ * view after a minute is one that does not come.
  */
 function recordFrames() {
   window.__dockFrames = [];
+  window.__dockWatched = false;
   const start = performance.now();
+  let first = null;
+  // When React has taken the dock over, so the reader's own set is drawn: a dock shown early is watched past that moment too.
+  let woken = null;
   const tick = () => {
     const dock = document.querySelector('[data-dock]');
     const site = document.querySelector('[data-site-window="frame"]');
@@ -263,8 +269,12 @@ function recordFrames() {
             .join(' ')
         : null;
       window.__dockFrames.push({ at: Math.round(performance.now() - start), tiles, site: site === null ? null : Math.round(site.getBoundingClientRect().bottom) });
+      if (tiles !== null && first === null) first = performance.now();
+      if (woken === null && Object.keys(dock).some((key) => key.startsWith('__react'))) woken = performance.now();
     }
-    if (performance.now() - start < 4000) requestAnimationFrame(tick);
+    const stood = first !== null && woken !== null && performance.now() - Math.max(first, woken) >= 3000;
+    if (!stood && performance.now() - start < 60000) requestAnimationFrame(tick);
+    else window.__dockWatched = true;
   };
   requestAnimationFrame(tick);
 }
@@ -279,7 +289,8 @@ async function steadyLoad(browser) {
     await context.addInitScript(recordFrames);
     const page = await context.newPage();
     await page.goto(`${BASE}/forum`, { waitUntil: 'commit' });
-    await sleep(5000);
+    // Waited for, not timed: past the minute, what was recorded is judged as it stands (a dock never in view fails).
+    await page.waitForFunction(() => window.__dockWatched === true, null, { timeout: 70000 }).catch(() => undefined);
     const frames = await page.evaluate(() => window.__dockFrames);
     const seen = frames.filter((frame) => frame.tiles !== null);
     const layouts = [...new Set(seen.map((frame) => frame.tiles))];
@@ -357,7 +368,11 @@ async function shortScreen(browser) {
       check(!(await measure(page)).mediaShows, 'pointer gone, it tucks away again');
       // The keyboard reaches it too.
       await page.evaluate(() => document.querySelector('[data-dock-key="os"]').focus({ focusVisible: true }));
+      // The dock is one Tab stop (2026-12-23): the next key is an arrow away.
+      // Away and back by TAB: the arrows walk only where TAB brought the keyboard.
+      await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowRight');
       await sleep(600);
       const keyed = await measure(page);
       const focus = await page.evaluate(() => document.activeElement?.getAttribute('data-dock-key') ?? null);

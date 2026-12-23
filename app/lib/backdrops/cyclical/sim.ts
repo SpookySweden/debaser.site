@@ -30,6 +30,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
+import { webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -2208,9 +2209,9 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
-  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high' }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
-  if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle));
+  if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
 
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes

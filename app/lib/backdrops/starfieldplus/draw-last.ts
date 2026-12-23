@@ -4,7 +4,7 @@ import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
-import { drawGlow, skyHour } from './nightsky';
+import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
@@ -17,6 +17,7 @@ import { BLOOM_DOTS, farCells, scratch } from './draw-lists';
 import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
+import { flashing } from './inside';
 
 /**
  * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
@@ -37,6 +38,7 @@ export function drawBracket(f: Pick<DrawBodies, 'bracket' | 'bracketX' | 'bracke
   }
 }
 
+let soupLit = new Uint32Array(0);
 /** What goes over everything. */
 export function drawLast(f: DrawBodies): void {
   const {
@@ -56,7 +58,8 @@ export function drawLast(f: DrawBodies): void {
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
-  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
+  // (A flash of lightning is over before an eye can follow it: `inside.ts`.)
+  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, flashing(state) ? state.eye.seen : lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy, farGround);
   showFar(farCells, pixels);
@@ -73,7 +76,14 @@ export function drawLast(f: DrawBodies): void {
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
-  if (farNow.along > 0) {
+  // (While the universe is a hot soup it is all round you wherever you are, and is all the sky's light.)
+  if (farSky.soup !== undefined) {
+    const hour = skyHour(farSky.hour);
+    if (soupLit.length !== pixels.length) soupLit = new Uint32Array(pixels.length);
+    fillGlow(soupLit, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare());
+    if (farSky.soup(soupLit, w, h, gcam)) laySky(pixels, soupLit, w, h, farGround);
+    else drawGlow(pixels, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare(), hour.first);
+  } else if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
     drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along * skyShare(), hour.first);
   }
