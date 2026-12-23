@@ -113,7 +113,12 @@ edit('nebula/helper.ts', [
 ]);
 edit('nebula/helper.ts', [['x: number; y: number; z: number };\n/** A galaxy as', 'x: number; y: number; z: number; size?: number };\n/** A galaxy as']]);
 edit('nebula/live.ts', [
-  ['import { BALL, hiddenAt, hidesAt, lay, outside,', 'import { BALL, hiddenAt, hidesAt, layDeep as lay, outside,'],
+  ['import { BALL, hiddenAt, hidesAt, lay, outside,', 'import { BALL, hiddenAt, hidesAt, lay as layFlat, layDeep, outside,'],
+  // (Where nothing of a picture is a cell out of its place, the cheap way lays the very same: every far cloud, and all of it while you stand still.)
+  ['function layPair(sheet: Int32Array,', '/** The most a picture may be out (cells) and still be laid the cheap way, all of it as if in one plane. */\nconst PLAIN = 0.8;\nfunction layPair(lay: typeof layDeep, sheet: Int32Array,'],
+  ['cells += layPair(sheet, w, h, from, v.shown,', 'cells += layPair(plain(v.shown.a, v) ? layFlat : layDeep, sheet, w, h, from, v.shown,'],
+  ['cells += layPair(sheet, w, h, from, v.old,', 'cells += layPair(plain(v.old.a, v) ? layFlat : layDeep, sheet, w, h, from, v.old,'],
+  ['    const how = (p: Pair): Laid =>', '    const plain = (shot: Shot, of: View): boolean => outOf(shot, of, camera) / 0.35 < PLAIN;\n    const how = (p: Pair): Laid =>'],
   // (The sky round you is told in the galaxy's measure, from where the camera was in the galaxy; a cloud's own picture, from without or within, in the cloud's.)
   ["y: m.e.y + dy, z: m.e.z + dz };", "y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };"],
   ['const { x, y, z } = like ?? (round ? camera : c.e);', 'const { x, y, z } = like ?? (all ? camera : c.e);'],
@@ -230,7 +235,7 @@ const fineReady = (c: Cloud, now: Now): boolean => standsReady(c) && (c.view.sho
   ['Math.round(rough ? Math.min(90, all * 0.5)', 'Math.round(rough ? Math.min(180, all * 0.6)'],
   ['* (rough ? 0.4 : 1));', '* (rough ? 0.6 : 1));'],
   ['const how = (p: Pair): Laid => ({', 'const how = (p: Pair): Laid => ({ within: v === round && into !== undefined && into.off < IN,'],
-  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  if (v.out > OUT.rough) return'],
+  ['  if (v.out > OUT.rough) return', '  if (!round && now.flies && standsReady(v.members[0]) && a.dots >= dotsFor(v, false, now, false) * 0.5) return [0, 0];\n  // (A great one grown too coarse for its size, as the one you are flying into does, waits for no rest: some five looks on the whole way in.)\n  if (!round && v.members[0].cells > 36 && a.dots < dotsFor(v, false, now, false) * 0.4) return [45, 0];\n  if (v.out > OUT.rough) return'],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);

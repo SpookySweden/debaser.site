@@ -109,7 +109,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   }
 }
 /** The places at every `RUN`th cell of two rows `BAND` apart; a row between them goes evenly from the one to the other. */
-const BAND = 8;
+const BAND = 16;
 let netK = new Int32Array(0);
 let netX = new Float64Array(0);
 let netY = new Float64Array(0);
