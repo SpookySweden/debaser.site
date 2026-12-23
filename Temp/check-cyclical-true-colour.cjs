@@ -71,6 +71,13 @@ if (TU !== null && typeof TU.planetFrame === 'function') {
 
 const MEASURE = process.argv.includes('--measure');
 const MOST_TURN = 48;
+/**
+ * Bodies with a limit of their own, by the name this check prints; anybody else over MOST_TURN is red (the coordinator, 2026-12-22). One: a temperate world whose
+ * ground TERRAIN READABLE draws in the colours Luke has films of; on one of its four sides it goes from violet far off to a pinker violet close up, 48 degrees and a
+ * fraction. A name that no body has any more is red too, so a line is taken out when it has had its day.
+ */
+const OWN_TURN = new Map([['NIGROSINE (RAINBOW), giant, planet 1.0 (temperate), turned 180 more', 49]]);
+const owned = new Set();
 const GREY = 0.07;
 /**
  * A planet close up or met from orbit shows its sea, its land and its clouds together, and their blend is nearly grey: its hue
@@ -321,9 +328,12 @@ for (const more of TU !== null && typeof TU.planetFrame === 'function' ? EXTRAS 
         bodies += 1;
         reads += stages.length;
         counts[what][0] += 1;
-        counts[what][1] += worst.turn > MOST_TURN ? 1 : 0;
+        const whole = `${look.name}, ${galaxy.name}, ${name}${turned}`;
+        if (OWN_TURN.has(whole)) owned.add(whole);
+        const most = OWN_TURN.get(whole) ?? MOST_TURN;
+        counts[what][1] += worst.turn > most ? 1 : 0;
         counts[what][2] = Math.max(counts[what][2], worst.turn);
-        if (worst.turn > MOST_TURN) breaks.push({ what, name: `${look.name}, ${galaxy.name}, ${name}${turned}`, ...worst });
+        if (worst.turn > most) breaks.push({ what, name: whole, ...worst });
       };
       const sky = O.galaxyOf(galaxy.seed, e, galaxy.age);
       const some = sky.systems.map((_, k) => k).filter((k) => sky.systems[k].planets.length > 0 && sky.sb.how[k] === 0).slice(0, look.colours === 'rainbow' ? 8 : 5);
@@ -355,6 +365,7 @@ for (const s of planets.slice(0, MEASURE ? 60 : 12))
   console.log(`    ${(s.share * 100).toFixed(0)}% of ${s.name}${s.sides > 1 ? ` all round (${s.sides} sides; least ${(s.least.share * 100).toFixed(0)}%${s.least.turned})` : ''} at ${s.least.stage} is its colour from afar (${Math.round((s.least.ink.h + 360) % 360)})`);
 if (!MEASURE) {
   assert.equal(breaks.length, 0, 'every sun and planet keeps its colour at every distance');
+  assert.deepEqual([...OWN_TURN.keys()].filter((name) => !owned.has(name)), [], 'every body with a limit of its own (OWN_TURN) is still there');
   assert.ok(planets.length > 40 && planets[0].share >= LEAST_SHARE, 'what a planet is from afar is a fair share of what it is close up');
 }
 
