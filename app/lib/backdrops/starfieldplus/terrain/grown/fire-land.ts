@@ -1,18 +1,18 @@
 /**
  * FIRE AND TIME, its ground: a grown world (`life.ts`, `water.ts`) as the cells a fire runs on (`fire.ts` `Page`), read a block of 16 x 16 at a time and only
  * where a fire comes. Baking the tiles for it would take five seconds a country; this takes a few hundredths.
- *   kinds, damp, heights   every fourth cell, by the very functions a tile is baked with (its samples lie on the same places), and between them by whole numbers;
- *                          where burnable ground meets bare ground, every second cell
+ *   kinds, damp, heights   every eighth cell, by the very functions a tile is baked with (its samples lie on the same places), and between them by whole numbers;
+ *                          where burnable ground meets bare ground, every fourth cell
  *   the sea                each cell for itself where the ground is near the sea's height
  *   rivers and brooks      by how far each cell lies from their lines, all that a level 11 tile draws: a cell the drawn water runs through is water, however narrow it is
  * What comes out is whole numbers; what goes in are the ground's own.
  */
 import { BIOME, CLIMATE, MEAN_LAT, biomeAt, climateAt, isSea, meansOf } from '../biome';
 import { OUT, RELIEF, sample, type World } from '../planet';
-import { LINE_HALF, LINE_SHOW, LINE_W, MEANDER_BEND, MEANDER_CELLS, MEANDER_FINE, MEANDER_FRAY, MEANDER_STEP, MX, MY, MZ, RIVER_SHOW, RIVER_WIDTH, cellAt as netCellAt, makeRiverOut, riverAt, type RiverNet } from '../rivers';
+import { LINE_HALF, LINE_SHOW, LINE_W, MEANDER_BEND, MEANDER_CELLS, MEANDER_FINE, MEANDER_FRAY, MEANDER_STEP, MX, MY, MZ, RIVER_SHOW, RIVER_WIDTH, cellAt as netCellAt, makeRiverOut, nbrOf, riverAt, type RiverNet } from '../rivers';
 import { SHOW, SUB_G, nearChords, streamGround, streamsNear } from '../subrivers';
 import { snoise } from '../noise';
-import { facePoint, footprintAt } from '../tiles';
+import { FA, facePoint, footprintAt } from '../tiles';
 import { BLOCK, BLOCKS, CELLS, HEIGHT, KIND, SIDE, takeOf, type Land, type Page } from './fire';
 import type { Skies } from './fire-past';
 import { waterAt } from './water';
@@ -36,21 +36,24 @@ function kindsOf(): Uint8Array {
 export const canBurn = (w: World, net: RiverNet): boolean => w.grown && w.thick > 0 && net.active;
 
 /** Cells from one point of the ground's net to the next, and points to a country's side. */
-const GAP = 4;
+const GAP = 8;
 const POINTS = SIDE / GAP + 1;
 /** The level its places are of, and the last level whose own slope the kinds are read by (tiles.ts: a finer tile reads its parents'). */
 const LEVEL = 11;
 const SLOPE_LEVEL = 4;
 /** Between two of that level's samples: 64 cells. */
 const SLOPE_GAP = CELLS / 128;
-/** How near the sea's height each cell is asked for itself. */
-const SHORE = 0.01;
+/** Between these heights the sea's edge may run between two points, and each cell is asked for itself (land is bent low by the sea, planet.ts LAND_BEND: so the two differ). */
+const SHORE = 0.004;
+const SHOAL = -0.04;
 /** A cell is water if a line's edge comes this near its middle (cells). */
-const TOUCH = 0.45;
+const TOUCH = 0.6;
 /** The first bends of the meander worked out for each cell; the longer ones every second cell. And the most the fine ones move a place (cells). */
 const FINE_FROM = 5;
+const FINE_THEN = 7;
 const FINE_TO = 9;
 const FINE_MOST = 4;
+const THEN_MOST = 0.9;
 
 const P = new Float64Array(3);
 const D = new Float64Array(3);
@@ -156,7 +159,7 @@ class GrownPage implements Page {
     if (dry) this.water(bx, by);
   }
 
-  /** The 4 x 4 cells between four points. Whether anything in them could burn. */
+  /** The 8 x 8 cells between four points. Whether anything in them could burn. */
   private square(x0: number, y0: number): boolean {
     const c = [this.know(x0 / GAP, y0 / GAP), this.know(x0 / GAP + 1, y0 / GAP), this.know(x0 / GAP, y0 / GAP + 1), this.know(x0 / GAP + 1, y0 / GAP + 1)];
     const kind = c.map((k) => this.kinds[k]);
@@ -164,19 +167,21 @@ class GrownPage implements Page {
     const height = c.map((k) => this.heights[k]);
     const burns = kind.map((k) => k >= KIND.GRASS);
     const mixed = burns.includes(true) && burns.includes(false);
-    const shore = this.w.hasSea && Math.min(...height) < SHORE * HEIGHT && Math.max(...height) > -SHORE * HEIGHT;
-    const half = mixed ? [this.ask(x0 + 1, y0 + 1), this.ask(x0 + 3, y0 + 1), this.ask(x0 + 1, y0 + 3), this.ask(x0 + 3, y0 + 3)] : kind;
+    const near = this.w.hasSea && Math.min(...height) < SHORE * HEIGHT && Math.max(...height) > SHOAL * HEIGHT;
+    const half = mixed || near ? [this.ask(x0 + 2, y0 + 2), this.ask(x0 + 6, y0 + 2), this.ask(x0 + 2, y0 + 6), this.ask(x0 + 6, y0 + 6)] : kind;
+    // (The strip by the sea is sand, and sand doesn't burn: only where life comes down to it are its cells asked for one by one.)
+    const shore = near && (burns.includes(true) || half.some((k) => k >= KIND.GRASS));
     let any = false;
     for (let v = 0; v < GAP; v += 1) for (let u = 0; u < GAP; u += 1) {
       const k = (y0 + v) * SIDE + x0 + u;
       const [e, w] = [2 * u + 1, 2 * v + 1];
-      const between = (n: readonly number[]): number => ((n[0] * (8 - e) + n[1] * e) * (8 - w) + (n[2] * (8 - e) + n[3] * e) * w) >> 6;
+      const between = (n: readonly number[]): number => ((n[0] * (16 - e) + n[1] * e) * (16 - w) + (n[2] * (16 - e) + n[3] * e) * w) >> 8;
       this.height[k] = between(height);
-      let own = half[(u >> 1) + (v >> 1) * 2];
+      let own = half[(u >> 2) + (v >> 2) * 2];
       if (shore) {
         const fp = this.point(x0 + u + 0.5, y0 + v + 0.5, LEVEL);
-        if (sample(this.w, P[0], P[1], P[2], fp, false) < 0) own = KIND.WATER;
-        else if (own === KIND.WATER) own = KIND.BARE;
+        // (A cell already bare may stay so, sea or sand: neither burns.)
+        if (own >= KIND.GRASS && sample(this.w, P[0], P[1], P[2], fp, false) < 0) own = KIND.WATER;
       }
       this.kind[k] = own;
       this.take[k] = takeOf(own, between(damp));
@@ -227,32 +232,56 @@ class GrownPage implements Page {
     const lakes = this.lines(qx, qy, qz, radius, fp);
     if (lineN === 0 && !lakes) return;
     const again = (FINE_MOST + TOUCH) * cell;
-    for (let v = 0; v < BLOCK; v += 1) for (let u = 0; u < BLOCK; u += 1) {
-      const k = (by + v) * SIDE + bx + u;
-      if (this.take[k] === 0) continue;
-      const own = this.point(bx + u + 0.5, by + v + 0.5, LEVEL);
-      if (lakes) {
-        RO.now ??= makeRiverOut();
-        riverAt(net, P[0], P[1], P[2], own, RO.now);
-        if (RO.now.lake > 0.5 && this.height[k] < RO.now.level * HEIGHT) {
-          this.drown(k);
-          continue;
-        }
+    for (let sv = 0; sv < BLOCK; sv += 4) for (let su = 0; su < BLOCK; su += 4) {
+      // (Of the block's lines, those that may reach these 4 x 4 cells.)
+      const mid = this.moved(bx, by, su >> 1, sv >> 1, 1, 1, N);
+      const [mx, my, mz] = mid;
+      let wide = 0;
+      for (let n = 0; n < 9; n += 1) {
+        const [x, y, z] = this.moved(bx, by, su >> 1, sv >> 1, n % 3, (n / 3) | 0, N);
+        wide = Math.max(wide, (x - mx) * (x - mx) + (y - my) * (y - my) + (z - mz) * (z - mz));
       }
-      if (lineN === 0) continue;
-      // Where the long bends move it; and the fine ones only if a line may be that near.
-      const i = u >> 1;
-      const j = v >> 1;
-      const a = (u & 1) === 0 ? 0.25 : 0.75;
-      const b = (v & 1) === 0 ? 0.25 : 0.75;
-      const o = (j * N + i) * 3;
-      for (let n = 0; n < 3; n += 1) D[n] = (LONG[o + n] * (1 - a) + LONG[o + 3 + n] * a) * (1 - b) + (LONG[o + N * 3 + n] * (1 - a) + LONG[o + N * 3 + 3 + n] * a) * b;
-      if (!touches(again)) continue;
-      bends(net, P[0], P[1], P[2], FINE_FROM, FINE_TO);
-      if (!touches(TOUCH * cell)) continue;
-      if (lineKind === 1 && streamGround(net, P[0], P[1], P[2], own) * lineShown <= 0.5) continue;
-      this.drown(k);
+      // (A little over: between the nine places the long bends are a little more bent.)
+      choose(mx, my, mz, Math.sqrt(wide) * 1.1 + again);
+      if (nearN === 0 && !lakes) continue;
+      for (let v = sv; v < sv + 4; v += 1) for (let u = su; u < su + 4; u += 1) this.wetCell(bx, by, u, v, N, lakes, again, TOUCH * cell);
     }
+  }
+
+  /** A place of the long bends' own net, moved by them (its square's corner `i`, `j`, then `a`, `b` on). */
+  private moved(bx: number, by: number, i: number, j: number, a: number, b: number, N: number): [number, number, number] {
+    this.point(bx + (i + a) * 2, by + (j + b) * 2, LEVEL);
+    const o = ((j + b) * N + i + a) * 3;
+    const out = LONG[o] * P[0] + LONG[o + 1] * P[1] + LONG[o + 2] * P[2];
+    return [P[0] + LONG[o] - out * P[0], P[1] + LONG[o + 1] - out * P[1], P[2] + LONG[o + 2] - out * P[2]];
+  }
+
+  /** One cell: under a lake, or run through by a river or a brook? */
+  private wetCell(bx: number, by: number, u: number, v: number, N: number, lakes: boolean, again: number, touch: number): void {
+    const { net } = this;
+    const k = (by + v) * SIDE + bx + u;
+    if (this.take[k] === 0) return;
+    const own = this.point(bx + u + 0.5, by + v + 0.5, LEVEL);
+    if (lakes) {
+      const level = lakeLevel(net, own);
+      if (this.height[k] < level * HEIGHT) {
+        this.drown(k);
+        return;
+      }
+    }
+    if (nearN === 0) return;
+    // Where the long bends move it; and the fine ones only if a line may be that near.
+    const a = (u & 1) === 0 ? 0.25 : 0.75;
+    const b = (v & 1) === 0 ? 0.25 : 0.75;
+    const o = ((v >> 1) * N + (u >> 1)) * 3;
+    for (let n = 0; n < 3; n += 1) D[n] = (LONG[o + n] * (1 - a) + LONG[o + 3 + n] * a) * (1 - b) + (LONG[o + N * 3 + n] * (1 - a) + LONG[o + N * 3 + 3 + n] * a) * b;
+    if (!touches(again)) return;
+    bends(net, P[0], P[1], P[2], FINE_FROM, FINE_THEN);
+    if (!touches(touch + (THEN_MOST / FINE_MOST) * (again - touch))) return;
+    bends(net, P[0], P[1], P[2], FINE_THEN, FINE_TO);
+    if (!touches(touch)) return;
+    if (lineKind === 1 && streamGround(net, P[0], P[1], P[2], own) * lineShown <= 0.5) return;
+    this.drown(k);
   }
 
   /** Every line of water that may come within `radius` of a moved place, into LINES. Whether a lake lies about. */
@@ -291,6 +320,22 @@ class GrownPage implements Page {
   }
 }
 
+/** The level of the lake over P, or none (-1). (rivers.ts `riverAt` says where its shore runs; right inside a lake, or away from any, its four cells say enough.) */
+function lakeLevel(net: RiverNet, fp: number): number {
+  const c = netCellAt(net, P[0], P[1], P[2]);
+  const step = 2 / net.n;
+  const sx = (FA[1] + 1) / step - ((c % net.n) + 0.5) < 0 ? -1 : 1;
+  const sy = (FA[2] + 1) / step - ((((c / net.n) | 0) % net.n) + 0.5) < 0 ? -1 : 1;
+  const own = net.lake[c];
+  let lakes = own;
+  for (const n of [nbrOf(net, c, sx, 0), nbrOf(net, c, 0, sy), nbrOf(net, c, sx, sy)]) lakes += n < 0 ? own : net.lake[n];
+  if (lakes === 0) return -1;
+  if (lakes === 4) return net.filled[c];
+  RO.now ??= makeRiverOut();
+  riverAt(net, P[0], P[1], P[2], fp, RO.now);
+  return RO.now.lake > 0.5 ? RO.now.level : -1;
+}
+
 const LONG = new Float64Array((BLOCK / 2 + 1) * (BLOCK / 2 + 1) * 3);
 const ring: number[] = [];
 /** A line: its start, its way, 1 / its length squared, where it ends (0 to 1), two numbers of its flow, 0 a river or 1 a brook, how far a brook is there. */
@@ -322,6 +367,31 @@ function add(ax: number, ay: number, az: number, ex: number, ey: number, ez: num
   lineN += 1;
 }
 
+/** Of LINES, those that may come within `radius` of a moved place, into NEARS. */
+let NEARS = new Int32Array(256);
+let nearN = 0;
+function choose(qx: number, qy: number, qz: number, radius: number): void {
+  nearN = 0;
+  if (NEARS.length < lineN) NEARS = new Int32Array(lineN * 2);
+  const N = LINES;
+  for (let o = 0, last = lineN * LINE; o < last; o += LINE) {
+    const rx = qx - N[o];
+    const ry = qy - N[o + 1];
+    const rz = qz - N[o + 2];
+    let t = (rx * N[o + 3] + ry * N[o + 4] + rz * N[o + 5]) * N[o + 6];
+    t = t < 0 ? 0 : t > N[o + 7] ? N[o + 7] : t;
+    const dx = rx - t * N[o + 3];
+    const dy = ry - t * N[o + 4];
+    const dz = rz - t * N[o + 5];
+    const up = dx * qx + dy * qy + dz * qz;
+    const most = N[o + 10] === 0 ? Math.max(N[o + 8], N[o + 9]) : N[o + 8];
+    const wide = radius + Math.max(RIVER_WIDTH * Math.sqrt(most), LINE_W * lineFp) * 0.5;
+    if (dx * dx + dy * dy + dz * dz - up * up > wide * wide) continue;
+    NEARS[nearN] = o;
+    nearN += 1;
+  }
+}
+
 /** Whether a line that shows comes within `near` of P moved by D (its edge, at the width it is drawn). */
 function touches(near: number): boolean {
   const out = D[0] * P[0] + D[1] * P[1] + D[2] * P[2];
@@ -329,7 +399,8 @@ function touches(near: number): boolean {
   const y = P[1] + D[1] - out * P[1];
   const z = P[2] + D[2] - out * P[2];
   const N = LINES;
-  for (let o = 0, last = lineN * LINE; o < last; o += LINE) {
+  for (let n = 0; n < nearN; n += 1) {
+    const o = NEARS[n];
     const rx = x - N[o];
     const ry = y - N[o + 1];
     const rz = z - N[o + 2];

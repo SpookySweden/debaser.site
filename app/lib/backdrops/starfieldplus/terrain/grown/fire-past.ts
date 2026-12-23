@@ -20,8 +20,8 @@ import { BACK, LONGEST, NEVER, about, atOnce, cellAt, countryOf, lay, lightFire,
 /** Lightning is looked for twice in each so long (steps: 30 world seconds). */
 const SLOT = ticks(30);
 const STROKES = 2;
-/** How many strokes of a thousand light something at 1024 dry (as dry times dry). */
-export const SPARKS = { of1024: 430 };
+/** How many strokes of 1024 fall at 1024 dry (more by dry times dry). More of them make the woods younger and the sums dearer: at 90 two thirds to nine tenths of a wood stand old. */
+export const SPARKS = { of1024: 90 };
 /** Steps until a scar no longer tells, its fire's own length with it. */
 export const TELLS = BACK.young + LONGEST;
 /** How wide a dry spell reaches: 8 x 8 countries share one. Its two lengths (steps). */
