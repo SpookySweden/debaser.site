@@ -7,7 +7,7 @@
  *   5 the same moment is the same picture: paused, back in time, and for somebody who came another way
  *   6 three pairs at once, each in its grains, and never more
  *   7 LOW, MEDIUM and HIGH: a meeting begins at the same minute, and from the first pass on stands at the same place
- *   8 the marks: at most two, never round a black hole, none in a galaxy; its words; a click rides it to the end with both in view; ESC and a drag let go where you are
+ *   8 the marks: at most two, never round a black hole, none in a galaxy; its words; a click rides it, one slow flight, near enough that the two fill half the picture, to the end with both in view; ESC and a drag let go where you are
  *   9 making: no slice over 3 ms, and what is left of a pair that is over is its one stamp
  *  10 a meeting's grains are drawn: tails and all, more cells than the two ovals, and the one that is left is not the old host's oval
  * Run: node Temp/check-omega-pair-map.cjs [--only 3,8]    the claims (in three processes side by side)
@@ -33,6 +33,8 @@ const PLANTS = {
   own: [MAP, 'const part = (1 - now.still) * ease(', 'const part = 0 * ease(', '7'],
   crowd: [MAP, '  most: 2,\n  least', '  most: 5,\n  least', '8'],
   deaf: [MAP, '  ride.on = meet;\n', '  ride.on = null;\n', '8'],
+  far: [MAP, '  share: 0.5,\n', '  share: 0.12,\n', '8'],
+  jolt: [MAP, '  steps: 170,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
   never: [MAP, '!holds.has(meet) && !over.has(meet) &&', '!holds.has(meet) &&', '9'],
@@ -363,7 +365,7 @@ function claims(which) {
         assert.ok(/MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION/.test(words ?? ''), `8 its mark says what it is (${words})`);
         press(p);
         assert.ok(M.riding(me.c) === meet, '8 a click on the mark rides it');
-        me.go(90);
+        me.go(180);
         const seen = S.dotZoom(me.c, meet.host);
         assert.ok(seen > 21.9 && seen < 40.1, `8 it comes near enough to see (zoom ${seen.toFixed(1)})`);
       };
@@ -376,6 +378,40 @@ function claims(which) {
         assert.ok(M.riding(me.c) === meet, `8 the ride goes on (${f.toFixed(2)})`);
       }
       assert.ok(Math.max(...out) < 0, `8 both stay in the picture to the end (${Math.max(...out).toFixed(0)} cells past its edge)`);
+      // One slow flight, then as near as the two need.
+      M.rideEnd(me.c.root);
+      me.go(200, false);
+      assert.equal(M.lensOf(me.c), 1, '8 the ride over, its lens is gone');
+      me.at(when(meet, 0.2));
+      me.look(meet.host, 1, 300, 90);
+      M.rideArm(me.c, meet);
+      M.rideTake(me.c, true, me.env);
+      let had = null;
+      let quick = 0;
+      let back = 0;
+      for (let k = 0; k < 200; k += 1) {
+        me.go(1, false);
+        const near = Math.log(me.c.root.cam.z * M.lensOf(me.c));
+        if (had !== null) { quick = Math.max(quick, Math.abs(near - had)); if (k < 165) back = Math.max(back, had - near); }
+        had = near;
+      }
+      assert.ok(quick < 0.06 && back < 1e-3, `8 the ride goes there in one slow movement (${quick.toFixed(3)} a step, back ${back.toFixed(3)})`);
+      const tall = (f) => {
+        me.at(when(meet, f));
+        me.go(160, false);
+        const ends = ['host', 'visitor'].map((who) => ({ ...S.dotAt(me.c, meet[who], me.env), half: S.webOvalOf(me.c, meet[who], S.dotZoom(me.c, meet[who])).half }));
+        return Math.max(...ends.map((p) => p.y + p.half), ...ends.map((p) => p.x + p.half) .map((x) => x - W / 2 + H / 2)) - Math.min(...ends.map((p) => p.y - p.half), ...ends.map((p) => p.x - p.half).map((x) => x - W / 2 + H / 2));
+      };
+      const [close, wide] = [tall(0.255), tall(0.4)];
+      assert.ok(close > 0.4 * H && close < 0.75 * H, `8 riding, the two fill about half the picture's height at their closest (${(close / H).toFixed(2)})`);
+      assert.ok(wide > close, '8 and more as they go apart');
+      const lens = M.lensOf(me.c);
+      me.act('wheel-in');
+      me.act('wheel-in');
+      me.go(120, false);
+      assert.ok(M.riding(me.c) === meet && M.lensOf(me.c) > lens * 1.15, '8 the wheel is yours on the ride');
+      me.at(when(meet, 1.27));
+      me.go(120, false);
       const was = { ...me.c.root.cam };
       me.at(when(meet, 1.31));
       me.go(5, false);

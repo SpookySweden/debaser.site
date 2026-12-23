@@ -3,7 +3,7 @@
  * GALAXIES MEET ON THE MAP, for Luke's eyes (docs/lanes/galaxies-meet-map/BRIEF.md): films from the site's own engine (the omega engine the page
  * runs: its steps, its clicks, its picture), with the switch on. Window 1920 x 1080, DOT SIZE 4, DETAIL HIGH. Nothing is put in by hand but the clock's pace.
  *   node scripts/omega-meet-film.cjs map [out.mp4]    40 s: a real meeting on the map, its mark, the click, the ride to its end
- *   node scripts/omega-meet-film.cjs near [out.mp4]   20 s: the same from near
+ *   node scripts/omega-meet-film.cjs near [out.mp4]   20 s: the same ride, begun on the two and a roll nearer
  *   --hour N --pick N   which meeting     --stills   a sheet of twelve frames (JPG) instead
  */
 const path = require('node:path');
@@ -44,7 +44,7 @@ async function main() {
   const state = O.omegaEngine.init(env, values);
   const c = state.cosmos;
   O.omegaEngine.step(state, values, env);
-  const meet = M.pairsAt(c).list[Number(opt('pick', 8))];
+  const meet = M.pairsAt(c).list[Number(opt('pick', 20))];
   const at = (f) => start + (meet.m.start + f * meet.m.len) * HOUR;
   const moments = meet.plan.swing.moments;
   /** The meeting's moment at second `s`: the map at rest, then the event about 13 times too fast. */
@@ -54,10 +54,12 @@ async function main() {
   const px = new Uint32Array(W * H);
   now = at(momentOf(0));
   O.omegaEngine.step(state, values, env);
-  if (mode === 'near') { const cam = S.camForDot(c, meet.host, 40, W / 2, H / 2, env); c.root.cam = { ...cam }; c.root.camTo = { ...cam }; }
+  if (mode === 'near') { M.rideArm(c, meet); M.rideTake(c, true, env); env.still = true; O.omegaEngine.step(state, values, env); env.still = false; M.RIDE.say = 0; M.rideRoll(c, true); }
+  // (The map as somebody has it who dragged it there: the meeting right of the middle.)
+  if (mode === 'map') { const cam = S.camForDot(c, meet.host, 1, W * 0.62, H * 0.4, env); c.root.cam = { ...cam }; c.root.camTo = { ...cam }; c.root.roamed = true; }
   // The hand: it comes over to the mark, waits on it, clicks.
   const click = 6.5;
-  const from = { x: W * 0.72, y: H * 0.8 };
+  const from = { x: W * 0.3, y: H * 0.8 };
   let to = null;
   const [cols, rows] = [3, 4];
   const sheet = stills ? new Uint32Array(W * cols * H * rows) : null;
@@ -82,7 +84,6 @@ async function main() {
       }
       O.omegaEngine.step(state, values, env);
     }
-    if (mode === 'near') { const cam = S.camForDot(c, meet.host, 40, W / 2, H / 2, env); const [h] = meet.now.rails; Object.assign(cam, { x: h.x, y: h.y }); c.root.cam = { ...cam }; c.root.camTo = { ...cam }; }
     if (M.riding(c)) ridden += 1;
     O.omegaEngine.render(state, values, px, palette, env);
     const pic = px.slice();

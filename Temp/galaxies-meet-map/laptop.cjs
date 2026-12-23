@@ -3,7 +3,7 @@
  * GALAXIES MEET ON THE MAP: what it costs, for the laptop to say (docs/lanes/galaxies-meet-map/BRIEF.md). In pure Node (a browser adds its own drawing).
  *   node Temp/galaxies-meet-map/laptop.cjs                    this tree with the switch on, against `main` (its app/lib/backdrops taken out of git; origin/main)
  *       --against <commit or folder>    --sizes 4,5    --screen 1920x1080    --frames 240    --only one-near,three-far
- * The map with one pair near and far, with three near and far, and near while a pair's grains are being made (`making`). Old and new take turns, 30 pictures each,
+ * The map with one pair near and far, with three near and far, ridden (`ride`), and near while a pair's grains are being made (`making`). Old and new take turns, 30 pictures each,
  * each picture one minute-by-minute second of the page (two steps, one picture). Says the middle picture and the slow one (1 in 20 is slower), ms. It judges nothing.
  */
 const fs = require('node:fs');
@@ -20,6 +20,8 @@ const PLACES = {
   'one-far': [412, 0.4353, 8, 4],
   'three-near': [387, 0.49, 7, 17],
   'three-far': [387, 0.49, 7, 5],
+  // Ridden, as near as the ride goes, as the two fall together; `main` looks at the same place from its own nearest.
+  ride: [412, 0.55, 20, 30],
   making: [412, 0.4353, 8, 38],
 };
 const [sw, sh] = opt('--screen', '1920x1080').split('x').map(Number);
@@ -63,6 +65,7 @@ function side(root, on, place, size) {
     host: () => { const was = now; now = start + 0.85 * 3_600_000; O.omegaEngine.step(state, v, env); const m = M.pairsAt(c).list[pick]; now = was; O.omegaEngine.step(state, v, env); return m; },
     look: (cam) => { c.root.cam = { ...cam }; c.root.camTo = { ...cam }; },
     camera: (dot) => S.camForDot(c, dot, zoom, w / 2, h / 2, env),
+    ride: (meet) => { M.rideArm(c, meet); M.rideTake(c, true, env); for (let q = 0; q < 200; q += 1) { now += 1000 / 120; O.omegaEngine.step(state, v, env); } },
     picture: () => { const t = performance.now(); for (let q = 0; q < 2; q += 1) { now += 1000 / 120; O.omegaEngine.step(state, v, env); } O.omegaEngine.render(state, v, px, palette, env); return performance.now() - t; },
   };
   return me;
@@ -75,8 +78,9 @@ function one(place, size, main) {
   const cam = fresh.camera(meet.host);
   fresh.look(cam);
   old.look(cam);
+  if (place === 'ride') fresh.ride(meet);
   const ready = () => fresh.M.pairsAt(fresh.c).list.filter((m) => m.come === 1).length;
-  if (place !== 'making') for (let k = 0; k < 900 && ready() < (place === 'three-near' ? 3 : place === 'one-near' ? 1 : 0); k += 1) fresh.picture();
+  if (place !== 'making') for (let k = 0; k < 900 && ready() < (place === 'three-near' ? 3 : place === 'one-near' || place === 'ride' ? 1 : 0); k += 1) fresh.picture();
   for (let k = 0; k < 60; k += 1) { if (place !== 'making') fresh.picture(); old.picture(); }
   const took = { fresh: [], old: [] };
   while (took.fresh.length < frames) {

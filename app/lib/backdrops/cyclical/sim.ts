@@ -32,7 +32,7 @@ import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
-import { burstInk, drawPairs, inMeeting, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideStep, rideTake } from './pair-map';
+import { burstInk, drawPairs, inMeeting, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -414,7 +414,8 @@ export function viewAt(w: number, h: number, cam: Cam, k = 1): View {
 }
 
 /** GL6b: how much further apart the galaxies are drawn now (`spreadAt`); 1 outside OUT AND BACK. */
-const spreadOf = (state: CyclicalState): number => spreadAt(state.rails.f);
+/** (And, riding a meeting, how much its lens draws everything apart and big: `lensOf`, pair-map.ts; 1 but there.) */
+export const spreadOf = (state: CyclicalState): number => spreadAt(state.rails.f) * lensOf(state);
 
 /** The same view of what lies lowest of all, behind every galaxy: the web's haze and its black holes (`lift.ts`). */
 function lowView(w: number, h: number, view: View): View {
@@ -2021,10 +2022,11 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   crowd.moving = pannedFast(pixels, true, view.height, view.x, view.y, baseOf(w, h) * view.seen * (view.k ?? 1));
   crowd.stood = -1;
   crowd.left = state.standIn?.left;
-  placeDots(placed, state.cycle, state.rails, view, MARGIN);
+  const lens = lensOf(state);
+  placeDots(placed, state.cycle, state.rails, view, MARGIN * lens);
   // GALAXIES MEET: the two of a meeting where the pass has them; those with their grains are drawn after the crowd.
   const jobs = MEET.on ? pairJobs(state, view, skip, still) : [];
-  if (MEET.on) pairsInto(placed, state, view, MARGIN, 0, new Set(jobs.map((job) => job.meet)));
+  if (MEET.on) pairsInto(placed, state, view, MARGIN * lens, 0, new Set(jobs.map((job) => job.meet)));
   const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
@@ -2034,7 +2036,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     if (zoom < ZOOM.smudgeFrom && (x < 0 || x >= w || y < 0 || y >= h)) continue;
     // (Of no colour, it is not drawn, but has its share of the crowd's cells: the rest look the same without it.)
     if (i === skip) {
-      crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]), 0, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
+      crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]) * lens, 0, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
       continue;
     }
     const light = placed.light[n];
@@ -2045,7 +2047,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       pixels[Math.floor(y) * w + Math.floor(x)] = colour;
       continue;
     }
-    const r = smudgeRadius(zoom, traits[i]);
+    const r = smudgeRadius(zoom, traits[i]) * lens;
     if (i === state.standIn?.dot) crowd.stood = crowd.n;
     if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom, i, light);
     else smudgeAt(pixels, w, h, x, y, r, colour);
@@ -2102,7 +2104,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     if (openAt(deep.height) > 0) {
       placeDots(placed, cycle, rails, deep, MARGIN);
       if (MEET.on) pairsInto(placed, state, deep, MARGIN);
-      for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]), false);
+      for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]) * lensOf(state), false);
     } else for (let i = 0; i < cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
       const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
@@ -2117,7 +2119,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     }
     for (let k = 0; k < cycle.holes.length; k += 1) {
       if (!(rails.holeMass[k] > 0)) continue;
-      const r = holeDisc(cycle, rails, k, s / low.k, h);
+      const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
       if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
       for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
     }
@@ -2125,7 +2127,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     if (main) for (const poke of state.root.pokes) {
       const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
       if (!(mass > 0)) continue;
-      const r = discOf(mass, s / low.k, h);
+      const r = discOf(mass, s / (low.k / lensOf(state)), h);
       for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
     }
   });
@@ -2208,7 +2210,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
   // UV3b: the web's threads bend toward a hole that is taking something (web-bend.ts), on the goo alone, before anything else is laid.
   // (GL6b: a hole keeps its size while space spreads, its disc from the size zoom; the frame's callers hand it `s`.)
-  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / low.k, hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
+  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / (low.k / lensOf(state)), hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
@@ -2216,13 +2218,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const web = webOf(cycle);
     const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
     readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
-    drawDeepField(pixels, w, h, view, web, state.ground);
+    // (Seen through a ride's lens there are as many of them as ever: the sky behind is not left bare.)
+    drawDeepField(pixels, w, h, lensOf(state) === 1 ? view : { ...view, z: view.z * lensOf(state) }, web, state.ground, skyBehind(state));
     // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
     if (view.z > COMPANIONS.from / 2) {
       const traits = traitsOf(cycle);
       placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k));
       if (MEET.on) pairsInto(farPlaced, state, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k), COMPANIONS.margin, COMPANIONS.from);
-      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
+      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensOf(state), brightest, state.ground);
     }
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
@@ -2245,7 +2248,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const look = holeLookOf(cycle, k, rails.t, rails.f);
     if (look.state === 0) continue;
     looks.set(k, look);
-    if (fed < FED_LENSES && !lensed.includes(k) && holeDisc(cycle, rails, k, s / low.k, h) <= BIGGEST_DISC * lensUnit) {
+    if (fed < FED_LENSES && !lensed.includes(k) && holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h) <= BIGGEST_DISC * lensUnit) {
       lensed.push(k);
       fed += 1;
     }
@@ -2254,7 +2257,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
-    const r = holeDisc(cycle, rails, k, s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
     const great = r > BIGGEST_DISC * lensUnit;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
@@ -2273,7 +2276,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const bright = dye(palette, PULSE_DYE);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   for (const k of born) {
-    const r = holeDisc(cycle, rails, k, s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
     const come = comeOf(cycle, rails.f, k);
     const reach = r + ringOf(r);
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM, come);
@@ -2295,7 +2298,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       if (poke.kind !== 'hole') continue;
       const mass = pokeMass(real - poke.at);
       if (!(mass > 0)) continue;
-      const r = discOf(mass, s / low.k, h);
+      const r = discOf(mass, s / (low.k / lensOf(state)), h);
       const reach = r + ringOf(r);
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
@@ -2819,7 +2822,7 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   const at = cellToUniverse(low, px, py);
   for (let k = 0; k < state.cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
-    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= holeDisc(state.cycle, rails, k, low.s / low.k, env.h)) return true;
+    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= holeDisc(state.cycle, rails, k, low.s / (low.k / lensOf(state)), env.h)) return true;
   }
   return false;
 }
@@ -2885,6 +2888,9 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     const k = spreadOf(state);
     root.camTo = { x: fold(t.x + (dx * env.w) / (base * t.z * k), W), y: fold(t.y + (dy * env.h) / (base * t.z * k), H), z: t.z, lift: t.lift };
   };
+  // (Riding a meeting, the wheel goes nearer or farther about the two.)
+  const roll = action === 'wheel-in' || action === 'zoom-in' ? 1 : action === 'wheel-out' || action === 'zoom-out' ? -1 : 0;
+  if (MEET.on && roll !== 0 && rideRoll(state, roll > 0)) return;
   if (action === 'wheel-in' || action === 'wheel-out') {
     const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
     zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'), ZOOM.most, spreadOf(state));
@@ -2915,7 +2921,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
-  state.root.camTo = { ...openCam(spreadOf(state)), lift: state.root.cam.lift };
+  state.root.camTo = { ...openCam(spreadAt(state.rails.f)), lift: state.root.cam.lift };
   state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
@@ -2993,7 +2999,7 @@ export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y
   const out: { x: number; y: number; r: number }[] = [];
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
-    const r = Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1);
+    const r = Math.max(holeDisc(cycle, rails, k, low.s / (low.k / lensOf(state)), env.h), 1);
     const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
     const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
     if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
@@ -3178,14 +3184,14 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const age = real - poke.at;
     const mass = pokeMass(age);
     if (!(mass > 0)) continue;
-    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / low.k, env.h), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
+    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
   }
   let best = -1;
   let bestD = Infinity;
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
     const d = cells(rails.holeX[k], rails.holeY[k]);
-    if (d <= Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1) + 1.5 && d < bestD) {
+    if (d <= Math.max(holeDisc(cycle, rails, k, low.s / (low.k / lensOf(state)), env.h), 1) + 1.5 && d < bestD) {
       best = k;
       bestD = d;
     }
@@ -3273,7 +3279,7 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
     const traits = traitsOf(state.cycle);
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
     if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
-    return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) : undefined);
+    return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensOf(state) : undefined);
   }
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, x, y);
@@ -3372,7 +3378,7 @@ export const webColours = (state: CyclicalState, palette: Palette, ground: numbe
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
   const z = Math.min(zoom, ZOOM.most);
   const trait = traitsOf(state.cycle)[i];
-  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1) * lensOf(state);
   // Only a spiral is long and flat; a giant and a dwarf are round.
   const long = (trait & 3) === 1 ? longOf(z) : 1;
   return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
@@ -3382,7 +3388,7 @@ export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half
 export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
   const trait = traitsOf(state.cycle)[i];
   const long = (z: number): number => smudgeRadius(z, trait) * longOf(z);
-  return zoom >= ZOOM.most ? zoom / ZOOM.most : long(zoom) / long(ZOOM.most);
+  return (zoom >= ZOOM.most ? zoom / ZOOM.most : long(zoom) / long(ZOOM.most)) * lensOf(state);
 }
 
 /** The cell dot `i` is drawn at now, through the camera as drawn. */
