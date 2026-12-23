@@ -77,12 +77,12 @@ let seed = Number(query.get('seed')) || 3;
 
 /* ---- the land lives in a helper thread, so that the picture never waits for it ---- */
 const WORK = `${CODE}
-let L, A, keep = [], held = false, sun = [1, 0.45, 0.2];
+let L, A, home, keep = [], held = false, sun = [1, 0.45, 0.2];
 const SAY = (a) => postMessage(a);
 onmessage = (e) => {
   const m = e.data;
   if (m.kind === 'new') {
-    L = makeLand(${N}, m.seed); growLand(L, m.seed); keep = []; A = makeAir(AIRS.EARTH); A.settle(1500, 0.06); A.over(L);
+    L = makeLand(${N}, m.seed); growLand(L, m.seed); keep = []; A = makeAir(AIRS.EARTH); A.settle(1500, 0.06); A.over(L); home = Array.from(A.warmth);
     for (let k = 0; k < m.first; k += 1) L.step();
     L.met = 0; L.touched.fill(0); L.put = { water: 0, sand: 0, earth: 0 }; L.began = L.totals(); L.greens = 0; L.gas = 0; SAY({ kind: 'ready' }); return;
   }
@@ -93,7 +93,7 @@ onmessage = (e) => {
     held = m.down; L.steamN = 0;
     for (const a of m.acts) L.act(a.what, a.x, a.y, a.r, a.take);
     for (const g of m.gas) {
-      if (g.lend) { const from = AIRS[g.lend]; for (const k of ['n2', 'o2', 'co2', 'ch4']) A[k] = Math.round(from[k] * from.pull / A.pull); A.sulphur = from.sulphur || 0; A.capCo2 = 0; A.sun = 1361; }
+      if (g.lend) { const from = AIRS[g.lend]; for (const k of ['n2', 'o2', 'co2', 'ch4']) A[k] = Math.round(from[k] * from.pull / A.pull); A.sulphur = from.sulphur || 0; A.capCo2 = 0; A.sun = 1361; if (g.lend === 'EARTH') A.warmth = Float64Array.from(home); }
       else if (g.what === 'sun') A.sun = Math.max(100, Math.min(4000, A.sun * (1 + 0.006 * g.by)));
       else { const least = { n2: 40000, o2: 12000, co2: 60, ch4: 20, sulphur: 12 }[g.what]; A[g.what] = Math.max(0, Math.min(2000000000, Math.round(A[g.what] + g.by * Math.max(least, A[g.what] * 0.025)))); }
     }
