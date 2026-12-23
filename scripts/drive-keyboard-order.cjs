@@ -227,6 +227,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   let held = await stops(page);
   check(held.personal.length === 1, 'the one bar is one Tab stop', `${held.personal.length}: ${held.personal.slice(0, 5).join(' | ')}`);
   // Round from PLAY and back to it, so PLAY is the key this bar remembers below.
+  await page.keyboard.press('Tab');
   await page.locator('[data-bar-slot="personal"] [data-bar-body] [data-bar-key="play"]').focus();
   let all = await round(page);
   check(all.came && new Set(all.met).size === keys.length, 'the arrows go round every key and come back', `${new Set(all.met).size} of ${keys.length}`);
@@ -257,6 +258,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
     if (at.bar === k.bar) slow.push(`${k.bar}:${k.name} -> ${at.name}`);
   }
   check(slow.length === 0, 'from every bar key, ONE Tab leaves that bar', slow.slice(0, 5).join(' | '));
+  await page.keyboard.press('Tab');
   await page.locator(byKey(mine[0].id)).focus();
   const out = await walkTo(page, 'Tab', (at) => at.bar === null);
   check(out.n !== null && out.n <= 2, 'from the personal bar, two Tabs are past both bars', String(out.n));
@@ -265,6 +267,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   held = await stops(page);
   check(held.personal.length === 1 && held.room.length === 1, 'one Tab stop in each bar', `personal ${held.personal.length}, room ${held.room.length}`);
   check(await page.evaluate(() => ['personal', 'room'].every((bar) => document.querySelector(`[data-bar-slot="${bar}"] [data-bar-body]`).getAttribute('role') === 'toolbar')), 'each bar says it is a toolbar');
+  await page.keyboard.press('Tab');
   for (const [name, set] of [['personal', mine], ['room', theirs]]) {
     await page.locator(byKey(set[0].id)).focus();
     await page.keyboard.press('Shift');
@@ -295,6 +298,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   const returned = await stopIn();
   check(meanwhile !== kept && meanwhile !== '' && returned === kept, 'a remembered key greyed for a while gets the stop back', `${kept} -> ${meanwhile} -> ${returned}`);
 
+  await page.keyboard.press('Tab');
   console.log('4. sliders, ENTER and SPACE, the dots, the swap');
   const sliders = keys.filter((k) => k.slider);
   check(sliders.length >= 1, 'there is a slider in a bar to try', sliders.map((k) => `${k.bar}:${k.name}`).join(' | '));
@@ -357,6 +361,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   await sleep(500);
   check((await order()) === o0, 'and SHIFT + LEFT swaps them back', String(await order()));
 
+  await page.keyboard.press('Tab');
   console.log('5. a floating bar');
   await grip.focus();
   await page.keyboard.press('Enter');
@@ -400,6 +405,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   check((await words(page)) === '', 'no words while the keyboard is elsewhere', await words(page));
   const back = keys.find((k) => k.bar === 'room' && /queue/i.test(k.name)) ?? keys.find((k) => k.bar === 'room');
   const trace = () => page.evaluate(() => { const a = document.activeElement; return `${a.getAttribute('data-drive-key')} "${(a.getAttribute('aria-label') ?? a.textContent).trim().slice(0, 20)}" ring=${a.matches(':focus-visible')} words=${document.querySelector('[data-bar-key-hint]') !== null}`; });
+  await page.keyboard.press('Tab');
   await page.locator(byKey(back.id)).focus();
   console.log(`  -- after a click elsewhere, put on a key by the page: ${await trace()}`);
   await page.keyboard.press('ArrowDown');
@@ -418,12 +424,14 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   keys = await markKeys(page, SLOTS);
   const volume = keys.find((k) => k.slider && /volume/i.test(k.name));
   const playKey = keys.find((k) => k.bar === 'personal' && /^(Play|Pause)$/.test(k.name));
+  await page.keyboard.press('Tab');
   await page.locator(byKey(playKey.id)).focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowUp');
   await sleep(200);
   await page.screenshot({ path: join(SHOTS, 'keys-ring-words-1920.png') });
   if (volume) {
+  await page.keyboard.press('Tab');
     await page.locator(byKey(volume.id)).focus();
     await page.keyboard.press('Shift');
     await sleep(200);
@@ -438,15 +446,15 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   await sleep(500);
   check((await label()) !== l0, 'a press with the mouse still works', `${l0} -> ${await label()}`);
   check((await words(page)) === '', 'and brings no words', await words(page));
-  // A key clicked, then an arrow: the keyboard walks on and shows where it is.
-  const loopAt = await page.locator(byKey(keys.find((k) => k.bar === 'personal' && /loop/i.test(k.name)).id)).boundingBox();
+  // A key clicked, then an arrow: the arrow is the page's, and the keyboard stays where the mouse left it (drive-bar-arrows too).
+  const loopId = keys.find((k) => k.bar === 'personal' && /loop/i.test(k.name)).id;
+  const loopAt = await page.locator(byKey(loopId)).boundingBox();
   await page.mouse.click(loopAt.x + loopAt.width / 2, loopAt.y + loopAt.height / 2);
   await page.mouse.click(loopAt.x + loopAt.width / 2, loopAt.y + loopAt.height / 2);
   await sleep(300);
   await page.keyboard.press('ArrowDown');
   await sleep(300);
-  const walked = await page.evaluate(() => { const a = document.activeElement; const s = getComputedStyle(a); return { ring: a.matches(':focus-visible') && ((s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'), name: (a.getAttribute('aria-label') ?? a.textContent).trim().slice(0, 20) }; });
-  check(walked.ring && /ARROWS|UP OR DOWN/.test(await words(page)), 'an arrow after a click walks on, with the ring and the words', `${walked.name} ring=${walked.ring} "${await words(page)}"`);
+  check((await onKey(page)) === loopId, 'an arrow after a click on a bar key walks nowhere', String(await onKey(page)));
   await blur(page);
   if (volume) {
     const slider = await page.locator(byKey(volume.id)).boundingBox();
@@ -462,6 +470,7 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   const narrow = await markKeys(page, [['only', '[data-bar-drop="music"], [data-stream-bar]']]);
   const narrowStops = await page.evaluate(() => [...document.querySelector('[data-bar-drop="music"], [data-stream-bar]').querySelectorAll('button, a[href], input, select, [tabindex]')].filter((n) => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length > 0).length);
   check((await page.locator('[data-bars-foot]').count()) === 0 && narrow.length > 4 && narrowStops === 1, 'under 1000 wide the one bar is one Tab stop', `${narrowStops} stop(s), ${narrow.length} keys`);
+  await page.keyboard.press('Tab');
   await page.locator(byKey(narrow[0].id)).focus();
   await page.keyboard.press('Shift');
   all = await round(page);
