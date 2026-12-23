@@ -7,7 +7,8 @@
  *   4. points come where the gas is pushed: take one crowd's push out of the book and it goes quiet beside it;
  *   5. never more than three pricks begin in a second on the screen, at any CYCLE and any pace of time; and how many there are follows the births;
  *   6. nothing flickers: no point's light goes up or down fast, at any pace; motion off, all is steady and there is no prick;
- *   7. switched off, every dot of the picture is what it was; on, no point stands on a sun you can go to, and none of those is dimmed.
+ *   7. switched off, every dot of the picture is what it was; on, no point stands on a sun you can go to, and none of those is dimmed; a cloud
+ *      before a point hides it, as it hides a sun (NEBULAE).
  * Plants (SPARKLE_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-sparkle.cjs [--plants]
  */
@@ -31,6 +32,7 @@ const PLANTS = {
   'motion-off-never-made': ['7', 'cyclical/sparkle-hookup.ts', 'while (whole || CARE.now() < until)', 'while (CARE.now() < until && whole === null)'],
   'motion-off-never-asked': ['7', 'cyclical/dive.ts', 'if (env.still === true) sparkleNow(state, galaxy, values, true);', ''],
   'motion-off-ignored': ['6', SPARKLE_TS, 'if (still) {', 'if (still && s.crowds === null) {'],
+  'shines-through-clouds': ['7', 'starfieldplus/draw-sparkle.ts', 'clouded ? light * throughNebulae(', 'clouded && all < 0 ? light * throughNebulae('],
   'points-on-suns': ['7', SPARKLE_TS, 'clear: 22,', 'clear: 0,'],
 };
 if (process.argv.includes('--plants')) {
@@ -231,13 +233,31 @@ if (on('7')) {
   const lit = K.at('starfieldplus/draw-sparkle').sparkleSeen.points;
   Sp.SPARKLE.on = false;
   const off = see(K, dot);
+  const none = K.at('starfieldplus/draw-sparkle').sparkleSeen.points;
   Sp.SPARKLE.on = true;
+  // Behind a cloud that lets nothing by there is no point; behind one that lets all by, as without it. (Laid three times over the very same picture.)
+  {
+    const [clouds, drawn] = [K.at('starfieldplus/nebula/live'), K.at('starfieldplus/draw-sparkle')];
+    const [through, draw] = [clouds.throughNebulae, drawn.drawSparkle];
+    const apart = (p, q) => p.reduce((n, c, i) => n + (c === q[i] ? 0 : 1), 0);
+    let told = null;
+    drawn.drawSparkle = (f) => {
+      const [hidden, clear, bare] = [[true, 0], [true, 1], [false, 1]].map(([clouded, share]) => { clouds.throughNebulae = () => share; const pixels = Uint32Array.from(f.pixels); draw({ ...f, clouded, pixels }); return pixels; });
+      clouds.throughNebulae = through;
+      told = [apart(hidden, f.pixels), apart(clear, bare), apart(bare, f.pixels)];
+      draw(f);
+    };
+    see(K, dot);
+    drawn.drawSparkle = draw;
+    ok(told !== null && told[2] > 30 && told[0] === 0, `7: a cloud before a point hides it (${told?.[0]} of ${told?.[2]} dots shine through)`);
+    ok(told[1] === 0, `7: and a clear one does not (${told[1]} dots differ)`);
+  }
   const U = K.at('starfieldplus/universe');
   const camera = K.at('starfieldplus/sim').galaxyCameraOf(lights.v.g);
   let [changed, dimmed] = [0, 0];
   for (let i = 0; i < w * h; i += 1) if (lights.p[i] !== off.p[i]) changed += 1;
   ok(lit > 10 && changed > 30, `7: the sparkle is in the picture (${lit} points, ${changed} dots of it)`);
-  ok(K.at('starfieldplus/draw-sparkle').sparkleSeen.points === 0, '7: switched off, none is drawn');
+  ok(none === 0, '7: switched off, none is drawn');
   // Every sun you can go to that is seen in the picture without it is the same dot in the picture with it.
   // (Far off, a point may shine in front of one, as any brighter sun does: seldom, and it never takes light from it.)
   let [suns, darker] = [0, 0];

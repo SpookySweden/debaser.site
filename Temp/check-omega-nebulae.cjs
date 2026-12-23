@@ -1,0 +1,141 @@
+/*
+ * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed]    each plant must turn it red
+ */
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
+let ROOT = path.join(__dirname, '..');
+const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
+const PLANTS = {
+  light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
+  shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'each(at, near + (next - near) * fr, r2);', 'each(at, spread ? 0.05 * r2 * Math.sqrt(r2) : near + (next - near) * fr, r2);'],
+  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
+  gas: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED', 'dusty <= 0'],
+  rolled: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'x: g.x, y: 0,', 'x: g.x + (own(n, 9) % 90), y: 0,'],
+  short: ['app/lib/backdrops/cyclical/sun-lives.ts', 'slowed[k] === 1 ? Math.max(dies, lit + EATEN.lasts * EATEN.most) : dies', 'dies'],
+  flood: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'VEILED.light + (1 - VEILED.light) * drawnOff(off)', '1'],
+  smother: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'VEILED.hides + (1 - VEILED.hides) * drawnOff(off)', '1'],
+  near: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'counts = (s * s) / (s * s + NEAR * NEAR);', 'counts = 1;'],
+  mixed: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'const rays = spread ? new Float32Array(room) : lightRays;', 'if (lightRays.length < room) lightRays = new Float32Array(room);\n  const rays = lightRays;'],
+  page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
+  early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
+};
+if (plant !== null) {
+  const [file, from, to] = PLANTS[plant];
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'nebulae-plant-'));
+  fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(copy, 'app', 'lib'), { recursive: true });
+  const s = fs.readFileSync(path.join(copy, file), 'utf8').replace(/\r\n/g, '\n');
+  if (s.split(from).length !== 2) throw new Error('the plant finds no place: ' + plant);
+  fs.writeFileSync(path.join(copy, file), s.replace(from, () => to));
+  ROOT = copy;
+  process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true }));
+}
+const L = loader(ROOT);
+const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/march.ts');
+const N = L.of('cyclical/nebula-deal.ts'), S = L.of('cyclical/structure.ts'), P = L.of('cyclical/places.ts');
+let bad = 0;
+const ok = (good, said) => { if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${said}`); };
+const told = K.newTold();
+const sumOf = (what) => told.slab.slice(0, told.n).reduce((q, s) => q + what(s), 0);
+/** All the light a nebula sends to an eye standing off it. */
+const lightOf = (v, on) => { let sum = 0; for (let j = -12; j <= 12; j += 1) for (let i = -12; i <= 12; i += 1) { const l = Math.hypot(i / 14, j / 14, 1.7); K.look(v, on, 0, 0, -1.7, i / 14 / l, j / 14 / l, 1.7 / l, 0.5, told); sum += sumOf((s) => s.glow + s.dust * s.lit * 0.001); } return sum; };
+const lamp = (x, y, z, heat) => ({ x, y, z, heat, power: 1 });
+const side = 48;
+for (const [kind, seed, heat] of [['birth', 3, 0.95], ['birth', 8, 0.8], ['reflection', 5, 0.6], ['planetary', 5, 1]]) {
+  const v = V.finish(M.makeNebula({ kind, seed, along: 0.5, lamps: [lamp(kind === 'planetary' ? 0 : 0.12, kind === 'planetary' ? 0 : 0.2, 0, heat)], waist: 4, side }));
+  V.finish(V.lightVolume(v, 0.5));
+  const lit = lightOf(v, [true]);
+  V.finish(V.lightVolume(v, 0.5, () => false));
+  const dark = lightOf(v, [false]);
+  ok(lit > 5 && dark === 0, `${kind} ${seed}: ${lit.toFixed(1)} of light with its sun on, ${dark.toFixed(3)} with it out`);
+}
+{ const v = V.finish(M.makeNebula({ kind: 'dark', seed: 4, along: 0.5, lamps: [], side })); V.finish(V.lightVolume(v, 0.5)); const l = lightOf(v, []); let hid = 0; K.look(v, [], 0, 0, -1.7, 0, 0, 1, 0.5, told); hid = 1 - Math.exp(-0.921 * sumOf((s) => s.dust)); ok(l === 0 && hid > 0.5, `dark 4: ${l} of light, and its middle hides ${(hid * 100).toFixed(0)}% of what is behind it`); }
+// Pillars: cold gas that has open gas beside it goes on away from the sun more than it goes on sideways; wherever the sun is put.
+for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
+  let [along, across, count] = [0, 0, 0];
+  for (const seed of [3, 8, 21]) {
+    const v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, lamps: [lamp(x, y, z, 0.95)], side }));
+    const [there, front] = [V.plainly(v, false), V.plainly(v, true)];
+    const cold = (a, b, c) => Number(V.sample(there, side, a, b, c) > 0.004 && V.coldOf(V.sample(front, side, a, b, c), 0.5) > 0.5);
+    for (let n = 0; n < 40000; n += 1) {
+      const [a, b, c] = [V.noise(n * 1.7, 1.3, 9.1) * 2 - 1, V.noise(3.3, n * 1.3, 2.2) * 2 - 1, V.noise(5.5, 7.7, n * 1.9) * 2 - 1].map((q) => q * 0.75);
+      const d = [a - x, b - y, c - z], r = Math.hypot(...d);
+      if (r < 0.2 || r > 0.7 || cold(a, b, c) === 0) continue;
+      const u = d.map((q) => q / r), h = Math.abs(u[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0];
+      const s = [u[1] * h[2] - u[2] * h[1], u[2] * h[0] - u[0] * h[2], u[0] * h[1] - u[1] * h[0]], l = Math.hypot(...s), w = 0.14;
+      const [p, q] = [cold(a + (s[0] / l) * w, b + (s[1] / l) * w, c + (s[2] / l) * w), cold(a - (s[0] / l) * w, b - (s[1] / l) * w, c - (s[2] / l) * w)];
+      if (p + q === 2) continue;
+      count += 1; across += (p + q) / 2; along += cold(a + u[0] * w, b + u[1] * w, c + u[2] * w);
+    }
+  }
+  ok(count > 200 && along > across * 1.5, `sun at ${x}, ${y}, ${z}: cold gas with open gas beside it goes on away from the sun ${((100 * along) / count).toFixed(0)}% of the time, sideways ${((100 * across) / count).toFixed(0)}% (${count} places)`);
+}
+// A sun too cool to strip gas makes none glow; its dust is lit all the same.
+{ const v = V.finish(M.makeNebula({ kind: 'reflection', seed: 5, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.6)], side })); V.finish(V.lightVolume(v, 0.5)); let [glow, lit] = [0, 0]; for (let i = -10; i <= 10; i += 1) { const l = Math.hypot(i / 14, 1.7); K.look(v, [true], 0, 0, -1.7, i / 14 / l, 0, 1.7 / l, 0.5, told); glow += sumOf((s) => s.glow); lit += sumOf((s) => s.lit); } ok(glow === 0 && lit > 100, `beside a cooler sun: ${glow} of glow, its dust lit ${lit.toFixed(0)}`); }
+{ // THE LAW OF DEPTH: in a cloud you are in a thin veil; from outside it is bright; and nothing jumps on the way.
+  const KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), palette = Object.fromEntries(E.DYES.map((name) => [name, 0xffffffff])), seen = KP.newSight();
+  let [most, hides, far, jump] = [0, 0, 1, 0];
+  for (const layer of ['natural', 'gases', 'heat']) for (const [seed, age] of [[3, 0.12], [8, 0.4], [21, 0.7]]) {
+    const inks = { eye: LY.eyeOf(layer, palette), ground: 0, expose: 1 }, v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.95), lamp(-0.4, 0, 0.3, 0.8)], side }));
+    V.finish(V.lightVolume(v, age));
+    const at = (x, y, z, dx, dy, dz) => KP.sight([{ v, on: [true, true], x, y, z }], dx, dy, dz, 0.5, inks, 1, seen);
+    // Standing in it, at five places, every way.
+    for (const [x, y, z] of [[0, 0, 0], [0.4, 0, 0], [0, 0.3, -0.6], [-0.9, 0, 0.2], [0.1, 0.18, 0.05]]) for (let n = 0; n < 1500; n += 1) { const b = ((n + 0.5) / 1500) * 2 - 1, r = Math.sqrt(1 - b * b), t = n * 2.399963; at(x, y, z, r * Math.cos(t), b, r * Math.sin(t)); most = Math.max(most, seen.most); hides = Math.max(hides, seen.hides); }
+    // Flown into, straight on, from three and a half of its sizes off to its middle: what one look at it takes in on the whole.
+    const whole = []; let top = 0;
+    for (let s = 0; s <= 70; s += 1) { const off = 3.5 - s * 0.05; let sum = 0; for (let j = -12; j <= 12; j += 1) for (let i = -20; i <= 20; i += 1) { const l = Math.hypot(i / 30, j / 30, 1); at(0, 0, -off, i / 30 / l, j / 30 / l, 1 / l); sum += seen.most / 1025; if (s === 0) top = Math.max(top, seen.most); } whole.push(sum); }
+    far = Math.min(far, layer === 'gases' ? 1 : top);
+    const best = Math.max(...whole);
+    for (let s = 1; s < whole.length; s += 1) jump = Math.max(jump, Math.abs(whole[s] - whole[s - 1]) / best);
+  }
+  ok(most > 0.03 && most <= 0.3001, `standing in a cloud, whichever way you look, in every layer: never more than ${(most * 100).toFixed(0)}% of a full ink (30 allowed)`);
+  ok(hides <= 0.5001, `and never more than ${(hides * 100).toFixed(0)}% of what is behind it hidden (50 allowed)`);
+  ok(far > 0.6, `from three and a half of its sizes off its brightest edge is at least ${(far * 100).toFixed(0)}% of a full ink`);
+  ok(jump < 0.12, `flown into from there to its middle, a twentieth of its size at a time: what you see never changes by more than ${(jump * 100).toFixed(1)}% of the most`);
+  // The gas close by counts for little: the same lamp-lit gas a hair from the eye and far from it.
+  const thin = V.finish(M.makeNebula({ kind: 'birth', seed: 3, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.95)], side })); V.finish(V.lightVolume(thin, 0.4));
+  const dustOver = (z) => { let sum = 0; for (let i = -10; i <= 10; i += 1) for (let j = -10; j <= 10; j += 1) { K.look(thin, [true], i / 14, j / 14, z, 0, 0, 1, 0.5, told); sum += sumOf((s) => s.dust); } return sum; };
+  const [close, away] = [dustOver(-1), dustOver(-6)]; ok(close < away * 0.93 && close > away * 0.2, `the same lines through it, begun at its skin and six sizes off: the first count ${((100 * close) / away).toFixed(0)}% of the second`);
+}
+const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), GT = L.of('cyclical/gas-there.ts'), gas = GT.standInGas(field, lives, home.systems.length), at = (h, l = lives, g = gas, seed = 1998) => N.nebulaeAt(home.systems, g, seed, l, h / 60);
+ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');
+ok(at(24).length > 10 && at(51).length === 0, `${at(24).length} at minute 24, ${at(51).length} at minute 51, when all is still`);
+ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from && l.dies > l.born)), 'every life has its birth before its death');
+{ // Every star-birth cloud HOME ever has, watched to its end: its sun is there till the last of it.
+  const last = new Map(); for (let h = 15; h < 60; h += 0.05) for (const n of at(h)) if (n.kind === 'birth') last.set(n.seed, n.age);
+  const ends = [...last.values()], cut = ends.filter((a) => a < 0.95);
+  ok(ends.length > 10 && cut.length === 0, `${ends.length} star-birth clouds watched to their end: ${cut.length} lose their sun before it (${cut.slice(0, 4).map((a) => a.toFixed(2)).join(', ')})`); }
+{ // Lives of another's making: one hot sun in gas lives twice, all the rest are never born and never die.
+  const k = at(24).find((n) => n.kind === 'birth').sun, never = [], own = { from: 0.25, to: 0.67, of: (q) => (q === k ? [{ born: 0.3, dies: 0.45 }, { born: 0.55, dies: Infinity }] : never) };
+  const said = (h) => at(h, own).filter((n) => n.kind !== 'dark').map((n) => (n.sun === k ? n.kind : 'ANOTHER SUN')).join(' ') || 'none', dying = home.systems[k].mass >= N.HEAVY ? 'remnant' : 'planetary';
+  const got = [16, 20, 27.5, 31, 35].map(said), want = ['none', 'birth', dying, 'none', 'birth'];
+  ok(got.join('|') === want.join('|'), `handed other lives, the nebulae follow them: ${got.join(', ')}`);
+  const [first, second] = [20, 35].map((h) => at(h, own).find((n) => n.kind === 'birth')?.seed); ok(first !== undefined && second !== undefined && first !== second, 'a second sun at the same place has a cloud of its own'); }
+{ // Gas of another's making.
+  const dark = at(24).filter((n) => n.kind === 'dark'), d = dark[0], near = (n) => Math.hypot(n.x - d.x, n.z - d.z) < 60;
+  const emptied = { ...gas, cold: (x, y, z, f) => (f > 0.38 && Math.hypot(x - d.x, z - d.z) < 200 ? 0 : gas.cold(x, y, z, f)) };
+  ok(dark.some(near) && at(20, SL.standInLives(home.systems, field, 0.25, 0.42), emptied).some((n) => n.kind === 'dark' && near(n)) && !at(24, SL.standInLives(home.systems, field, 0.25, 0.42), emptied).some((n) => n.kind === 'dark' && near(n)), 'take the gas away from a dark cloud and it is gone');
+  const [bx, bz] = [2100, 1900], heaped = { ...gas, cold: (x, y, z, f) => Math.max(gas.cold(x, y, z, f), 0.6 * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 110 ** 2)) };
+  const there = (l) => l.some((n) => n.kind === 'dark' && Math.hypot(n.x - bx, n.z - bz) < 30);
+  ok(!there(at(24)) && there(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), heaped)), 'heap gas up somewhere else and a dark cloud is there');
+  ok(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), { ...gas, dusty: () => 0 }).every((n) => n.kind !== 'dark' && n.kind !== 'reflection'), 'with no dust yet: no dark ones and no blue ones'); }
+{ const tops = [35, 50, 65].map((every) => { GT.LOOK.every = every; return GT.gatherings(gas, 0.25, 0.12); }); GT.LOOK.every = 50; const same = tops.every((t) => t.length === tops[0].length && t.every((g) => tops[0].some((q) => Math.hypot(q.x - g.x, q.z - g.z) < 25)));
+  ok(tops[0].length > 5 && same, `where gas has gathered is the gas's own answer: ${tops.map((t) => t.length).join(', ')} places, however finely it is looked for`); }
+{ const told = (l) => JSON.stringify(l.map(({ seed: _, ...rest }) => rest)); ok(told(at(24)) === told(at(24, lives, gas, 77)), 'another seed changes no place, no size, no count, no shape: only the turbulence inside'); }
+ok(JSON.stringify(at(24)) === JSON.stringify(at(24)), 'the same for everyone at the same moment');
+ok(at(24).filter((n) => n.kind === 'birth').every((n) => home.systems[n.sun].heat >= M.HOT), 'every star-birth cloud has a sun hot enough');
+ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].map((f) => fs.readFileSync(path.join(ROOT, `app/lib/backdrops/starfieldplus/nebula/${f}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('')), 'what makes a nebula and what is told of it choose no colour and ask for no layer');
+{ // Made a piece at a time, with another made whole between two pieces, as when a first look comes while a finer cloud is in hand.
+  const make = (seed, side) => M.makeNebula({ kind: 'birth', seed, along: 0.5, long: 1.5, thick: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.95)], side }), steps = (g, at) => { let [n, r] = [0, null]; for (;;) { r = g.next(); if (r.done) return [r.value, n]; n += 1; if (at.has(n)) V.finish(make(8, 24)); } };
+  const [clean, all] = steps(make(3, 32), new Set()), [mixed] = steps(make(3, 32), new Set(Array.from({ length: all }, (_, n) => n + 1).filter((n) => n > all * 0.2 && n % 5 === 0)));
+  let others = 0; for (let n = 0; n < clean.cells.length; n += 1) others += Number(clean.cells[n] !== mixed.cells[n]);
+  ok(others === 0, `a cloud made in ${all} pieces with others made between them is the same cloud: ${others} of its ${clean.cells.length} numbers differ`); }
+{ // The page's own colour, on every theme and in every layer: a cloud's light adds to it (`on-page.ts`).
+  const T = L.of('theme.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const themes = [...fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/theme.ts'), 'utf8').matchAll(/^\s+'?([a-z-]+)'?: \{ inks/gm)].map((m) => m[1]), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));
+  const v = V.finish(M.makeNebula({ kind: 'birth', seed: 3, along: 0.5, long: 1.5, thick: 0.5, lamps: [lamp(0.1, 0.25, 0, 0.95)], side: 32 })); V.finish(V.lightVolume(v, 0.4));
+  let [under, inks] = [0, 0];
+  for (const name of themes) for (const layer of ['natural', 'gases', 'heat']) { const ground = T.themeGround(name, true), page = parts(ground), it = KP.paint([{ v, on: [true], x: 0, y: 0, z: -2.5 }], KP.outside(0, 0, -2.5, 40), { eye: LY.eyeOf(layer, palette), ground, expose: 1 }); let r; do r = it.next(); while (!r.done); for (const l of [r.value.under, r.value.over]) for (const q of l) if ((q & 0xffffff) !== 0) { inks += 1; under = Math.max(under, ...parts(q & 0xffffff).map((c, n) => page[n] - c)); } }
+  ok(themes.length > 15 && inks > 10000 && under <= 0, `no ink of a cloud is under the page in any colour (by ${under} at the most), on ${themes.length} themes, in NATURAL, GASES and HEAT`); }
+console.log(bad === 0 ? 'nebulae: all held' : `nebulae: ${bad} FAILED`);
+process.exit(bad === 0 ? 0 : 1);
