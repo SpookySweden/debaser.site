@@ -24,7 +24,7 @@ const frames = off > 1.06 ? [K.outside(...eye, dots)] : K.within((x, y, z) => (f
 const pieces = frames.flatMap((t, n) => { if (off <= 1.06 && t.w === 6) return []; const cuts = off > 1.06 ? 16 : 1; return Array.from({ length: cuts }, (_, k) => { const [a, b] = [Math.floor((t.h * k) / cuts), Math.floor((t.h * (k + 1)) / cuts)]; return { n, a, f: { ...t, low: t.low + (a / t.h) * t.high, high: ((b - a) / t.h) * t.high, h: b - a } }; }); });
 if (!isMainThread) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts');
-  const t0 = Date.now(), making = { kind: opt.kind ?? 'birth', seed: Number(opt.seed ?? 3), along: Number(opt.along ?? 0.5), lamps, waist: Number(opt.waist ?? 0), axis: norm(nums(opt.axis ?? '0.3,1,0.2')), long: Number(opt.stretch ?? 1.5), thick: Number(opt.thick ?? 0.5), side: Number(opt.side ?? 96) };
+  const t0 = Date.now(), making = { kind: opt.kind ?? 'birth', seed: Number(opt.seed ?? 3), along: Number(opt.along ?? 0.5), lamps, waist: Number(opt.waist ?? 0), axis: norm(nums(opt.axis ?? '0.3,1,0.2')), long: Number(opt.stretch ?? 1.5), thick: Number(opt.thick ?? 0.5), dusty: Number(opt.dusty ?? 1), side: Number(opt.side ?? 96) };
   const v0 = V.finish(M.makeNebula(making)), v = opt.dust === undefined ? v0 : { ...v0, dust: Number(opt.dust) }, on = lamps.map(() => opt.off !== '1');
   V.finish(V.lightVolume(v, Number(opt.age ?? 0.5), (k) => on[k]));
   const inks = { eye: Y.eyeOf(opt.layer ?? 'natural', palette), ground, expose: Number(opt.expose ?? 1) };
