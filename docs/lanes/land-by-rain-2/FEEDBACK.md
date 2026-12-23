@@ -38,3 +38,4 @@ Decided:
 2. **The joints:** the limit that counts is what is seen: after the blend no step across a joint steeper than the steepest in open ground beside it, over ten worlds. Before the blend the mean stays under 0.02; the worst place may be up to 0.15. Lower doors first (the parent's water let in from 16 samples up), a wider blend on steep ground second.
 3. The last straight dotted lines on even slopes: leave out what is not joined over six samples.
 If you are deep in something else, finish that step first; if your session ends before this is in, say so in the report and it becomes part 3.
+(One line to decision 1, from the one who wrote the page: two thirds of the RELIEF is meant, measured on the grown land, not two thirds of the number `left`. Find the number by measuring.)
