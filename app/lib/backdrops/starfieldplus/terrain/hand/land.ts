@@ -48,6 +48,8 @@ export type Land = Fields & {
   moved: Int32Array;
   /** ...and the last its ground did. */
   dug: Int32Array;
+  /** ...and when it was woken. */
+  woke: Int32Array;
   wet: Uint8Array;
   hot: Uint8Array;
   burns: Uint8Array;
@@ -115,7 +117,7 @@ export function makeLand(grounds: Grounds, salt: number): Land {
   names.forEach((name, k) => (fields[name] = all.subarray(k * SIZE)));
   return {
     ...fields, t: 0, salt, grounds,
-    state: new Uint8Array(SLOTS), key: new Int32Array(SLOTS), moved: new Int32Array(SLOTS), dug: new Int32Array(SLOTS), wet: new Uint8Array(SLOTS), hot: new Uint8Array(SLOTS), burns: new Uint8Array(SLOTS),
+    state: new Uint8Array(SLOTS), key: new Int32Array(SLOTS), moved: new Int32Array(SLOTS), dug: new Int32Array(SLOTS), woke: new Int32Array(SLOTS), wet: new Uint8Array(SLOTS), hot: new Uint8Array(SLOTS), burns: new Uint8Array(SLOTS),
     warmed: new Uint8Array(SLOTS), soaked: new Uint8Array(SLOTS), iced: new Uint8Array(SLOTS), river: new Uint8Array(SLOTS),
     mate: new Int32Array(SLOTS * 4).fill(-1), colour: new Uint8Array(SLOTS * 4), rimAt: new Int32Array(SLOTS * 64).fill(-1), rimIn: new Int32Array(SLOTS * 64).fill(-1),
     all, listed: new Int32Array(SLOTS).fill(-1), rows: new Int32Array(SLOTS), silty: new Uint8Array(SLOTS), rimFace: new Int32Array(SLOTS * 64), rimWater: new Int32Array(SLOTS * 64), rimCrest: new Int32Array(SLOTS * 64), rimOut: new Int32Array(SLOTS * 64), overS: new Int32Array(SLOTS * 64), overE: new Int32Array(SLOTS * 64),
@@ -306,7 +308,8 @@ export function wake(L: Land, slot: number): boolean {
   }
   L.state[slot] = AWAKE;
   L.awake.push(slot);
-  L.moved[slot] = L.t;
+  // (Woken is not moved: what the laws ask of a tile's past must be the same of one that was awake all along.)
+  L.woke[slot] = L.t;
   for (let side = 0; side < 4; side += 1) {
     if (L.mate[slot * 4 + side] >= 0) continue;
     beside(L.key[slot], side);
@@ -353,7 +356,7 @@ export function sleep(L: Land): void {
   if (L.sleepless) return;
   const was = L.awake.length;
   L.awake = L.awake.filter((s) => {
-    if (L.t - L.moved[s] <= REST) return true;
+    if (L.t - Math.max(L.moved[s], L.woke[s]) <= REST) return true;
     L.state[s] = WATCHES;
     return false;
   });

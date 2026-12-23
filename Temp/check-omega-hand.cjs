@@ -37,6 +37,8 @@ const PLANTS = {
   'no-tree': ['seen'],
   'restless': ['still', ['hand/look.ts', '      rises[n] = r;', '      rises[n] = r + ((L.t >> 3) & 1 ? 90 : 0);']],
   'slack': ['laws', ['hand/slides.ts', 'export const SAND_DRY = 110;', 'export const SAND_DRY = 900;']],
+  'first-comer': ['order', ['hand/slides.ts', 'turned || L.key[a] < L.key[b] ? aslant : -aslant', 'turned ? aslant : aslant']],
+  'asks-its-neighbour': ['sleep', ['hand/slides.ts', 'if (moved[s] < L.t - 60) continue;', 'if (Math.max(moved[s], moved[L.mate[s * 4]], moved[L.mate[s * 4 + 1]]) < L.t - 60) continue;']],
   'no-corners': ['laws', ['hand/slides.ts', 'if ((turn & 1) === 1) slideCorners(', 'if (turn < 0) slideCorners(']],
   'open-ditch': ['laws', ['hand/slides.ts', '  settleDents(L);', '']],
   'by-slot': ['order', ['hand/hands.ts', 'chance(id, L.t, 51 + L.salt)', 'chance(slot, L.t, 51 + L.salt)']],
@@ -87,6 +89,11 @@ const CLAIMS = {
     b.sleepless = true; for (const key of all) H.land.wake(b, H.land.slotFor(b, key));
     for (const L of [a, b]) { mess(L, 280); run(L, 6000); }
     is(H.land.fingerprint(a) === H.land.fingerprint(b) && a.left.size > 0 && b.awake.length === all.length, `asleep till woken, and asleep again, or all kept awake by force, the same land after 6,280 steps: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} (${a.awake.length} tiles awake at the end and ${a.left.size} left to sleep, against ${b.awake.length} awake)`);
+    // A bank raised along the border of a tile that sleeps.
+    const bank = [170, 180, 205].map((high) => [false, true].map((force) => {
+      const L = make(flat(4096, { soil: 1500 })), key = middle(H), next = H.places.keyOf(0, 1025, 1024); for (const t of H.places.around(key, 2)) L.near.add(t.key); if (force) L.sleepless = true; H.land.wake(L, H.land.slotFor(L, key)); if (force) H.land.wake(L, H.land.slotFor(L, next));
+      const s = L.slotOf.get(key); for (let y = 0; y < 16; y += 1) { const i = H.land.at(s, 15, y); L.ground[i] += high; L.soil[i] += high; } L.moved[s] = 0; L.dug[s] = 0; run(L, 1500); return H.land.fingerprint(L);
+    })); is(bank.every(([x, y]) => x === y), `and a bank beside a sleeping tile is the same bank beside one awake: ${bank.map((v) => v.join(' and ')).join(', ')}`);
   },
   river() {
     const L = make(country());
@@ -144,6 +151,11 @@ const CLAIMS = {
     for (const t of [...H.places.around(middle(H), 3)].reverse()) { b.near.add(t.key); H.land.wake(b, H.land.slotFor(b, t.key)); }
     mess(a, 700); mess(b, 700);
     is(H.land.fingerprint(a) === H.land.fingerprint(b), `the same land whichever tiles woke first and wherever they lie: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} on ${process.platform}`);
+    // A heap at a border, its two tiles woken either way round.
+    const heap = [0, 1, 2].map((n) => [false, true].map((turn) => {
+      const L = make(flat(4096, { soil: 0 })), key = [middle(H), H.places.keyOf(0, 1023, 1024), H.places.keyOf(0, 2047, 900)][n]; H.places.beside(key, 0); const pair = [key, H.places.BESIDE[0]]; for (const t of H.places.around(key, 3)) L.near.add(t.key); L.sleepless = true; for (const k of turn ? [...pair].reverse() : pair) H.land.wake(L, H.land.slotFor(L, k));
+      const s = L.slotOf.get(key), i = H.land.at(s, 15, 8); L.ground[i] += 900; L.sand[i] += 900; L.moved[s] = 0; L.dug[s] = 0; run(L, 900); return H.land.fingerprint(L);
+    })); is(heap.every(([x, y]) => x === y), `and a heap on a border, whichever side woke first: ${heap.map((v) => v.join(' and ')).join(', ')}`);
   },
   border() {
     const key = middle(H), beside = H.places.keyOf(0, 1025, 1024); let worst = 0, over = 0;

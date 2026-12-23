@@ -167,7 +167,10 @@ function slideCorners(L: Land, back: boolean): void {
   const pair = (i: number, j: number, act: boolean): boolean => slidePair(L, i, j, act, ACROSS_IT);
   for (const aslant of [-1, 1]) {
     for (let c = 0; c < 5; c += 1) borders(L, c, (a, side, b) => {
-      if (dug[a] >= L.t - 12 || dug[b] >= L.t - 12) overBorder(L, a, side, b, pair, true, aslant);
+      if (dug[a] < L.t - 12 && dug[b] < L.t - 12) return;
+      // (Which slant goes first is the border's own affair, not that of whoever looks over it: one step along it for the one is a step back for the other, but where it runs the other way.)
+      const turned = (L.rimIn[a * 64 + side * 16] & 15) === 15;
+      overBorder(L, a, side, b, pair, true, turned || L.key[a] < L.key[b] ? aslant : -aslant);
     });
   }
 }
@@ -178,15 +181,14 @@ function slideCorners(L: Land, back: boolean): void {
  * lie beside each other on a face, so that it may look over its borders; places along a cube's edge are left out.
  */
 function settleDents(L: Land): void {
-  const { awake, moved, mate, colour, key, ground, bed0, soil, water, water0, lava, rimAt } = L;
+  const { awake, moved, colour, key, ground, bed0, soil, water, water0, lava, rimAt } = L;
   const turn = (L.t / 3) | 0;
   const many = awake.length;
   for (let n = 0; n < many; n += 1) {
     const s = awake[n];
     if (((iIn(key[s]) + jIn(key[s]) * 3 + turn) & 15) !== 0) continue;
-    let lately = moved[s];
-    for (let side = 0; side < 4; side += 1) lately = Math.max(lately, moved[mate[s * 4 + side]]);
-    if (lately < L.t - 60) continue;
+    // (Its own past alone says whether it is looked at: a neighbour's would be asked by a tile awake and by none that sleeps.)
+    if (moved[s] < L.t - 60) continue;
     for (let y = 0; y < 16; y += 1) {
       for (let x = 0; x < 16; x += 1) {
         const i = at(s, x, y);
