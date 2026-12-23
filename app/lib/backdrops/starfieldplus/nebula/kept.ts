@@ -50,7 +50,8 @@ export const LEAST = 0.035;
 
 /**
  * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
- * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
+ * is behind it, so the suns about you and the way out are still seen; more the farther you draw off, and all of it from `to`, where it is a thing before you.
+ * (It was a faint veil, 0.3 and 0.5, till 2026-12-23: gas is as bright a patch from inside as from outside, and Luke's pictures want its walls and hollows round you.)
  */
 export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, from: 0.98, to: 2 };
 const drawnOff = (off: number): number => {
@@ -59,12 +60,14 @@ const drawnOff = (off: number): number => {
 };
 /** How far the eye has opened: with the bright gas all round it, it takes less of the light than from outside, where most of what it sees is black. */
 export const eyeAt = (off: number): number => VEILED.eye + (1 - VEILED.eye) * drawnOff(off);
+/** How bright a cloud's picture is on the whole from so far off, as both of those have it (a picture made from elsewhere is laid as much dimmer). */
+export const shownAt = (off: number): number => lightAt(off) * (0.4 + 0.6 * eyeAt(off));
 export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light) * drawnOff(off);
 export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
 /** A layer's eye set for a cloud: how much more it takes of starlight on dust, which is far fainter than gas that glows. */
-export const BACK = { much: 5.5 };
+export const BACK = { much: 7 };
 const sets = new WeakMap<Eye, Eye>();
 function setFor(eye: Eye): Eye {
   let mine = sets.get(eye);

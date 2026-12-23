@@ -18,7 +18,7 @@ export const BORN_IN = { hot: 0.08, bright: 0.2 };
 export const EATEN = { lasts: 0.11, most: 1.8 };
 
 /** How much dust stops, by kind (see `Volume.dust`). */
-const DUST: Record<NebulaKind, number> = { birth: 11, dark: 16, reflection: 3.5, planetary: 0.4, remnant: 0 };
+const DUST: Record<NebulaKind, number> = { birth: 7, dark: 16, reflection: 3.5, planetary: 0.4, remnant: 0 };
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));

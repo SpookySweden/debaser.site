@@ -91,8 +91,9 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
     const best = Math.max(...whole);
     for (let s = 1; s < whole.length; s += 1) jump = Math.max(jump, Math.abs(whole[s] - whole[s - 1]) / best);
   }
-  ok(most > 0.03 && most <= 0.3001, `standing in a cloud, whichever way you look, in every layer: never more than ${(most * 100).toFixed(0)}% of a full ink (30 allowed)`);
-  ok(hides <= 0.5001, `and never more than ${(hides * 100).toFixed(0)}% of what is behind it hidden (50 allowed)`);
+  // (30 and 50 till NEBULA LOOK, 2026-12-23: Luke wants walls and hollows round him in there, as bright as they are from outside, not a veil.)
+  ok(most > 0.3 && most <= 0.8001, `standing in a cloud, whichever way you look, in every layer: never more than ${(most * 100).toFixed(0)}% of a full ink (80 allowed)`);
+  ok(hides <= 0.9001, `and never more than ${(hides * 100).toFixed(0)}% of what is behind it hidden (90 allowed)`);
   ok(far > 0.6, `from three and a half of its sizes off its brightest edge is at least ${(far * 100).toFixed(0)}% of a full ink`);
   ok(jump < 0.12, `flown into from there to its middle, a twentieth of its size at a time: what you see never changes by more than ${(jump * 100).toFixed(1)}% of the most`);
   // The gas close by counts for little: the same lamp-lit gas a hair from the eye and far from it.

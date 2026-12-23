@@ -10,7 +10,8 @@
  *    2010, arXiv:0912.1499: shadowing alone makes the pillars.)
  *    `front` keeps, for each place, WHEN it is reached, as the share of the cloud's gas gone by then. One block is a whole life.
  * 3. LIGHT is then carried from each sun through what is left at one age (`lightVolume`), dimmed by the dust on its way: `lit`.
- *    A sun that is off sends none, and there is no other light in the block.
+ *    A sun that is off sends none, and there is no other light in the block. What the front has torn apart by then has spread into the
+ *    hollows, and glows there (`torn`; Luke, 2026-12-23: "it isnt quiete close enough to the referance pictures": till then nine tenths of it was gone at once).
  *
  * `march.ts` looks at it. PURE: seeded, no clock, no browser, no Math.random; both makers are generators, so the work can be spread
  * over frames or done by a helper thread.

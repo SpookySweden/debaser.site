@@ -24,7 +24,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, hiddenAt, hidesAt, lay, lightAt, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. */
@@ -241,7 +241,7 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
 }
 
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
-function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>, by = lightAt): number {
+function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>, by = shownAt): number {
   const c = clouds.get(shot.near);
   return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));
 }

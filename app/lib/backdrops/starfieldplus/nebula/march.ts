@@ -5,10 +5,12 @@
  * everything through").
  *
  * What is told, and why it is there:
- * - `glow`: gas the front has torn apart, joining up again; as the square of how thick it is, so its lumps and threads stand out,
- *   and thickest where it streams off the skin; only with a sun near that strips gas, or in a blast's sheet;
+ * - `glow`: gas the front has torn apart, joining up again; as the square of how thick it is, so its lumps and threads stand out:
+ *   thickest where it streams off the skin, and all through the hollow it has spread into (`volume.ts` `torn`), till a sun's wind has
+ *   blown it away; only with a sun near that strips gas, or in a blast's sheet;
  * - `hard`: which gas shows: oxygen near a very hot sun (round a dying one it outshines hydrogen, in a star-birth cloud hardly ever) or at the front of a blast, hydrogen further off, sulphur at the skin;
- * - `dust`: what is still cold; `lit` and `by`: the starlight that reaches it through the dust before it, and from how hot a sun;
+ * - `dust`: what is still cold, and a little in the torn gas; `lit` and `by`: the starlight that reaches it through the dust before it
+ *   (its threads bright on the side that faces the sun), and how hot it looks by then: dust takes the blue out;
  * - `hot`: inside a young blast.
  *
  * NEAR GAS IS THIN (`NEAR`; Luke's rule: what would a person truly see from that spot): a cloud's light and its dust add up along the line of
