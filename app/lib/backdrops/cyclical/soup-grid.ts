@@ -343,7 +343,7 @@ export function rowRound(net: number, slot: number, y: number, out: Float32Array
     }
   }
 }
-/** One net's read made part of the way to another field's on a net alike it (or not: then each cell must do it). */
+/** Whether two nets have their knots in the same cells; then what was read first on one can be made part of the way to the other's there, not cell by cell. */
 export const alike = (a: number, b: number): boolean => nets[a]?.step === nets[b]?.step;
 export function meld(net: number, other: number, part: number): void {
   const [a, b] = [(nets[net] as Net).reads[0], (nets[other] as Net).reads[0]];

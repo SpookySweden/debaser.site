@@ -275,7 +275,6 @@ const held = (v: number): number => v / Math.sqrt(1 + v * v);
 /** A soft round light put on the grid. */
 function bead(on: Float32Array, x: number, y: number, r: number, light: number): void {
   const reach = Math.ceil(r);
-  const cx = Math.floor(x);
   const cy = Math.floor(y);
   const each = 1 / (r * r);
   for (let dy = -reach; dy <= reach; dy += 1) {
