@@ -184,6 +184,17 @@ async function stopsBecome(page, wanted) {
   return stopNames(page);
 }
 
+/** Whether an arrow gets to the page's own listeners untouched. */
+async function arrowReachesPage(page, key) {
+  await page.evaluate(() => {
+    window.__arrow = null;
+    document.addEventListener('keydown', (event) => { window.__arrow = !event.defaultPrevented; }, { once: true });
+  });
+  await page.keyboard.press(key);
+  await sleep(200);
+  return (await page.evaluate(() => window.__arrow)) === true;
+}
+
 /** The dock's keys, as drawn: each one's name, box and classes, to hold it against what stood before. */
 const dockLook = (page) => page.evaluate(() => [...document.querySelectorAll('[data-dock] button')].map((n) => { const r = n.getBoundingClientRect(); return `${(n.getAttribute('aria-label') ?? n.textContent).trim().slice(0, 14)}|${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}|${n.className}`; }).join(' ; '));
 /** What holds a Tab stop in the dock, by which key it is. */
@@ -254,12 +265,12 @@ async function theDock(page) {
   await blur(page);
   const lit = () => os.getAttribute('aria-pressed');
   const was = await lit();
-  const osAt = await os.boundingBox();
-  await page.mouse.click(osAt.x + osAt.width / 2, osAt.y + osAt.height / 2);
+  // The key's own click: it hovers first, which unfolds the dock on a short screen, as a person's pointer does.
+  await os.click();
   await sleep(500);
   check((await lit()) !== was, 'a click on a dock key does what it did', `${was} -> ${await lit()}`);
   check(await arrowReachesPage(page, 'ArrowRight') && (await onDock(page)) === 'os', 'an arrow after a click on a dock key is left to the page', String(await onDock(page)));
-  await page.mouse.click(osAt.x + osAt.width / 2, osAt.y + osAt.height / 2);
+  await os.click();
   await sleep(500);
 }
 
@@ -282,7 +293,7 @@ async function visitorDock(browser) {
   const stops = await dockStops(page);
   check(count >= 2 && stops !== '' && !stops.includes('+'), 'the visitor\'s dock is one Tab stop', `${stops} of ${count} keys`);
   await page.keyboard.press('Tab');
-  await page.locator('[data-dock] button[tabindex="0"]').focus();
+  await page.locator('[data-dock] button').first().focus();
   const all = await dockRound(page);
   check(all.came && new Set(all.met).size === count, 'and the arrows reach every one', `${new Set(all.met).size} of ${count}: ${all.met.join(' | ')}`);
   await context.close();
