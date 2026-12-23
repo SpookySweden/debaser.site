@@ -8,6 +8,7 @@ import { drawGlow, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
+import { heatSeen } from './sun-now';
 import { farCell, hideFar, showFar } from './stages';
 import { drawFlashes, drawSparks } from './draw-added';
 import type { DrawBodies } from './draw-bodies';

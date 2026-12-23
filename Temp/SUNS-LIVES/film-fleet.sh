@@ -4,4 +4,4 @@ command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install 
 mkdir -p Temp/SUNS-LIVES/out Temp/SUNS-LIVES/parts
 node Temp/SUNS-LIVES/film-all.cjs Temp/SUNS-LIVES/parts 4 "$2"
 node Temp/SUNS-LIVES/film-join.cjs Temp/SUNS-LIVES/parts "Temp/SUNS-LIVES/out/$1.mp4" "$2"
-ffmpeg -y -v error -i "Temp/SUNS-LIVES/out/$1.mp4" -vf "fps=1/3,scale=640:-1:flags=neighbor,tile=4x6" -frames:v 1 "Temp/SUNS-LIVES/out/$1-sheet.png"
+ffmpeg -y -v error -i "Temp/SUNS-LIVES/out/$1.mp4" -vf "fps=1/3,scale=640:-1:flags=neighbor,tile=4x5" -frames:v 1 "Temp/SUNS-LIVES/out/$1-sheet.png"
