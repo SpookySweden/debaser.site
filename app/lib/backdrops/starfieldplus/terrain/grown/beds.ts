@@ -33,24 +33,24 @@ const onOurs = (p: Where, x: number, y: number, z: number, h: number): void => {
   AT[1] = ((ON[1] - p.b0) / p.side) * CORE + PAD;
   AT[2] = h;
 };
-/** The course eased at one of its places: a quarter of it, a half of the next, a quarter of the one after; and a bend. Its mouth stays where it is. */
+/** The course eased at one of its places: half of it, a third or so of the next, the rest the one after; and a bend. Its mouth stays where it is. */
 function eased(p: Where, w: World, land: Coarse, c: number): void {
   land.at(c, Q);
   if (land.sea(c)) return onOurs(p, Q[0], Q[1], Q[2], 0);
   const d = land.down(c);
   const next = d < 0 ? c : d;
   const e = land.down(next);
-  let x = Q[0] * 0.25;
-  let y = Q[1] * 0.25;
-  let z = Q[2] * 0.25;
+  let x = Q[0] * 0.5;
+  let y = Q[1] * 0.5;
+  let z = Q[2] * 0.5;
   land.at(next, Q);
-  x += Q[0] * 0.5;
-  y += Q[1] * 0.5;
-  z += Q[2] * 0.5;
+  x += Q[0] * 0.35;
+  y += Q[1] * 0.35;
+  z += Q[2] * 0.35;
   land.at(e < 0 ? next : e, Q);
-  x += Q[0] * 0.25;
-  y += Q[1] * 0.25;
-  z += Q[2] * 0.25;
+  x += Q[0] * 0.15;
+  y += Q[1] * 0.15;
+  z += Q[2] * 0.15;
   const s = sizeBefore(p);
   const wave = 1 / (s * LONG);
   const [a, b, g] = [x * wave, y * wave, z * wave];

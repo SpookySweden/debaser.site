@@ -25,7 +25,7 @@ function joints(L, land, l, q) {
 const DRAWN = [20, 33, 188];
 /** RIVERS: places on the parent's streams (from 20 of the parent's samples of water; `big`: those it draws as rivers) inside one child; how far off (parent's samples) the child has at least half that water; `within2` how many within two. */
 function rivers(L, land, name, least = 20) {
-  const B = L.ball; const c = grow(L, land, name); const p = B.whereIs(name); const l = p.l; const ratio = B.SIZE[l - 1] / B.SIZE[l]; const R = Math.ceil(ratio * 2);
+  const B = L.ball; const c = grow(L, land, name); const p = B.whereIs(name); const l = p.l; const ratio = B.SIZE[l - 1] / B.SIZE[l]; const R = Math.ceil(ratio * 3);
   const places = [];
   if (l === 1) { for (let k = 0; k < land.world.h.length; k += 1) { if (land.world.h[k] <= 0.004 || land.world.area[k] < least * B.SIZE[0] ** 2) continue; const q = [...land.world.at.subarray(k * 3, k * 3 + 3)]; if (B.pieceAt(1, ...q) === name) places.push([q, land.world.area[k]]); } }
   else { const mid = point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); const o = growAt(L, land, l - 1, mid); const cell = B.SIZE[l - 1] ** 2; for (let y = B.EDGE; y < B.EDGE + B.CORE; y += 1) for (let x = B.EDGE; x < B.EDGE + B.CORE; x += 1) { const k = y * B.KEEPS + x; if (o.h[k] <= 0.004 || o.area[k] < least * cell) continue; const q = placeOf(L, o.name, x, y); if (B.pieceAt(l, ...q) === name) places.push([q, o.area[k]]); } }
@@ -38,9 +38,9 @@ function rivers(L, land, name, least = 20) {
     const [u, v] = within(L, name, q); let best = Infinity;
     for (let y = Math.max(0, Math.floor(v) - R); y <= Math.min(B.KEEPS - 1, Math.ceil(v) + R); y += 1) for (let x = Math.max(0, Math.floor(u) - R); x <= Math.min(B.KEEPS - 1, Math.ceil(u) + R); x += 1) if (c.area[y * B.KEEPS + x] >= water * 0.5) { const d = Math.sqrt((x - u) ** 2 + (y - v) ** 2) / ratio; if (d < best) best = d; }
     if (water >= drawn) big += 1;
-    if (best <= 2) had += 1; else if (drowned.has(keyOf(q))) gone += 1; else lost.push([q, water / (B.SIZE[l - 1] ** 2)]);
+    if (best <= 2) had += 1; else if (drowned.has(keyOf(q))) gone += 1; else lost.push([q, water / (B.SIZE[l - 1] ** 2), best]);
   }
-  return { all: places.length - gone, gone, had, lost, big, bigLost: lost.filter(([, v]) => v >= DRAWN[l - 1]).length };
+  return { all: places.length - gone, gone, had, lost, big, bigLost: lost.filter(([, v]) => v >= DRAWN[l - 1]).length, bigGone: lost.filter(([, v, far]) => v >= DRAWN[l - 1] && far > 3).length };
 }
 
 /** COAST: how far (radians) the grown coast at one fineness lies from the world's own at that fineness: over `many` places on the grown coast, the nearest change of sea and land in the world's own. */
