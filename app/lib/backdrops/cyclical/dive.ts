@@ -989,7 +989,7 @@ function backOnRoad(cosmos: CyclicalState, galaxy: StarState, dot: number, value
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   const asked = typeof values.systems === 'number' ? values.systems : galaxy.systems.length;
   const own = sunOf(cosmos.cycle.matter, dot, seed, Math.max(1, Math.min(galaxy.systems.length, Math.round(asked))));
-  const k = galaxy.sb.how[own] === GONE ? galaxy.systems.findIndex((_, n) => galaxy.sb.how[n] !== GONE) : own;
+  const k = gone(galaxy.sb, own) ? galaxy.systems.findIndex((_, n) => !gone(galaxy.sb, n)) : own;
   if (k < 0) return;
   const found = galaxy.atlas[k];
   galaxy.atlas[k] = 1;

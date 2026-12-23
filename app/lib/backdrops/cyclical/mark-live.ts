@@ -7,7 +7,7 @@ import { bendPoint, grand, grandRadius, spot } from '../starfieldplus/grand';
 import { CLICK, notInFront } from '../starfieldplus/hands-picks';
 import { laidOn } from '../starfieldplus/on-page';
 import { BAYER } from '../starfieldplus/draw-marks';
-import { GONE } from '../starfieldplus/powers';
+import { gone } from '../starfieldplus/loose';
 import { bodyUnder, galaxyCameraOf, goTo, inFrameOf, outOf, planetPlace, rushMode, setGalaxyCamera, syncRuler, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { clampPitch, poseOf, starsOf, sunIn } from '../starfieldplus/whereabouts';
@@ -254,7 +254,7 @@ function roundsOf(galaxy: StarState, from: Vec, to: Vec, star: number, end: numb
   };
   for (const hole of galaxy.holes) round(hole, () => MARK_LIVE.hole * grandRadius(hole.r));
   galaxy.systems.forEach((system, k) => {
-    if (k === star || galaxy.sb.how[k] === GONE) return;
+    if (k === star || gone(galaxy.sb, k)) return;
     // (Its orbits, as wide as they are drawn, in the galaxy's numbers; of his own system, which he is in, its sun alone.)
     const disc = (MARK_LIVE.clear * system.radius) / g;
     round(sunAt(galaxy, k), (near) => Math.max(disc, k === home ? near * 0.3 : (MARK_LIVE.wide * system.reach * sunIn(galaxy)) / g));
@@ -265,7 +265,7 @@ function roundsOf(galaxy: StarState, from: Vec, to: Vec, star: number, end: numb
 function nearest(galaxy: StarState, at: Vec, k: number): number {
   let least = Infinity;
   for (const hole of galaxy.holes) least = Math.min(least, far(at, hole));
-  for (let n = 0; n < galaxy.systems.length; n += 1) if (galaxy.sb.how[n] !== GONE) least = Math.min(least, far(at, sunAt(galaxy, n)));
+  for (let n = 0; n < galaxy.systems.length; n += 1) if (!gone(galaxy.sb, n)) least = Math.min(least, far(at, sunAt(galaxy, n)));
   if (k >= 0) for (const world of worldsOf(galaxy, k)) least = Math.min(least, far(at, world));
   return least;
 }
@@ -336,9 +336,9 @@ function poseOn(galaxy: StarState, go: Go, t: number, out: Camera): Camera {
   const near = Math.log(Math.max(1.0001, Math.min(8, leg.distance / leg.standOff)));
   const d = lerpTurn(away, side, 1 - smooth(Math.log(Math.max(1, left / leg.standOff)) / near));
   [out.x, out.y, out.z] = [to.x + d.x * left, to.y + d.y * left, to.z + d.z * left];
-  const gone = leg.distance - left;
+  const past = leg.distance - left;
   for (const r of go.round) {
-    const u = gone < r.at ? (r.at - gone) / Math.max(1e-12, r.before) : (gone - r.at) / Math.max(1e-12, r.after);
+    const u = past < r.at ? (r.at - past) / Math.max(1e-12, r.before) : (past - r.at) / Math.max(1e-12, r.after);
     if (u >= 1) continue;
     const by = r.by * (1 - u * u) ** 2;
     [out.x, out.y, out.z] = [out.x + r.x * by, out.y + r.y * by, out.z + r.z * by];
@@ -383,7 +383,7 @@ function stepGo(galaxy: StarState, go: Go, star: number): number {
   const suns: Vec[] = [];
   const worlds: Vec[] = [];
   if (going) {
-    for (let k = 0; k < galaxy.systems.length; k += 1) if (galaxy.sb.how[k] !== GONE) {
+    for (let k = 0; k < galaxy.systems.length; k += 1) if (!gone(galaxy.sb, k)) {
       const { off } = galaxy.sb;
       const s = galaxy.systems[k];
       if (Math.abs(s.x + off[k * 3] - a.x) < reach && Math.abs(s.z + off[k * 3 + 2] - a.z) < reach) suns.push(sunAt(galaxy, k));
@@ -521,7 +521,7 @@ export function markAct(state: Omega & object, action: string, valuesNow: () => 
       go.there.zoom = 1;
       return true;
     }
-    if (go.home !== null && galaxy.sb.how[go.home.system] === GONE) {
+    if (go.home !== null && gone(galaxy.sb, go.home.system)) {
       letGo(live, valuesNow());
       return false;
     }
@@ -570,7 +570,7 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
   if (state.rung !== 'galaxy') return;
   SOLIDS.is = env.solids;
   const taken = state.go !== undefined || (state.held ?? null) !== null || (state.edit?.hold ?? null) !== null || fatedFollowing(galaxy) || galaxy.rushing || rushMode(values);
-  if (live !== undefined && (taken || (live.go !== null && galaxy.visit !== live.left) || (live.star >= 0 && galaxy.sb.how[live.star] === GONE))) {
+  if (live !== undefined && (taken || (live.go !== null && galaxy.visit !== live.left) || (live.star >= 0 && gone(galaxy.sb, live.star)))) {
     // Somebody else has the camera (or the star is no more).
     if (live.go !== null && galaxy.visit === live.left && !taken) letGo(live, values);
     if (live.go !== null) {

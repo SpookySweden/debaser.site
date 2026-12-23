@@ -33,6 +33,7 @@ const PLANTS = {
   'the way goes through a sun': [3, [/go\.round = roundsOf\([^;]*;/, 'go.round = [];']],
   'let go, it goes back by itself': [5, [/if \(live\.back\)/, 'if (true)']],
   'a turn left on the next flight': [7, [/if \(live\.aside !== null && galaxy\.visit !== live\.left\)/, 'if (false)'], 'hands'],
+  'a loose sun taken for a lost one': [7, [/\(0, loose_1\.gone\)\(galaxy\.sb, live\.star\)/, 'galaxy.sb.how[live.star] === 1'], 'hands'],
   'a comet overwritten': [7, [/\(0, fated_hookup_1\.fatedFollowing\)\(galaxy\) \|\| /, ''], 'hands'],
   'words off the edge': [8, [/const x0 = [^;]*;/, 'const x0 = right;']],
   'the arrow on the wrong side': [8, [/\[ax \/ l, ay \/ l\]/, '[-ax / l, -ay / l]']],
@@ -576,6 +577,34 @@ part('hands', () => {
     if (go.mark().star !== -1 || go.mark().rolls !== 0) bad('7. somebody else has the camera, and the mark still had it', `${how} after ${rolled} rolls`);
     if (visit.aside !== undefined || visit.heading !== undefined) bad('7. the visit it hung on was left held still', `${how} after ${rolled} rolls`);
     FATED.fatedFollowing = own;
+  }
+  // A sun edited off its rails (BODY EDITOR) is drawn as itself: its card shut (an open one holds the view), it is marked and gone to like any other.
+  {
+    const go = to(journey('spiral'), 'a system');
+    const { sb } = go.state.galaxy;
+    const { GONE } = q('starfieldplus/powers.js');
+    let loose = -1;
+    for (const star of stars(go)) {
+      go.click(star.x, star.y);
+      if (go.mark().star < 0) continue;
+      go.act(`edit|s${go.mark().star}|mass|0.1`);
+      go.step(2);
+      if (sb.loose?.has(star.k)) { loose = star.k; break; }
+    }
+    if (loose < 0 || sb.how[loose] !== GONE) bad('7. no sun was set loose to mark', String(loose));
+    else {
+      go.act('edit-close');
+      go.act('wide');
+      go.step(60);
+      const at = stars(go).find((one) => one.k === loose);
+      if (at === undefined) bad('7. a sun set loose is nowhere to be clicked', `star ${loose}`);
+      else go.click(at.x, at.y);
+      go.step(60);
+      if (go.mark().star !== loose) bad('7. a sun set loose and drawn as itself lost its mark', `star ${loose}`);
+      for (let n = 0; n < 150 && !go.mark().arrived; n += 1) { if (n % 6 === 0) go.act('wheel-in'); go.step(); }
+      go.step(200);
+      if (!go.mark().arrived || go.state.galaxy.visit?.system !== loose) bad('7. the way to a sun set loose does not end there', JSON.stringify(go.mark()));
+    }
   }
   // Let go in the turn, then a world of his own system clicked: it is come to in the middle, as from a view never turned.
   for (const rolled of [0, 1, 2]) {
