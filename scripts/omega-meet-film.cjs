@@ -91,7 +91,7 @@ async function main() {
       const said = words === null ? null : words.split('\n').find((line) => /COLLISION/.test(line))?.split(' · ').slice(0, 2) ?? null;
       // (The page's own hover words and arrow are its own, over the sky: said here in plain letters, a cross for the arrow.)
       for (let q = -3; q <= 3; q += 1) for (const [x, y] of [[env.pointer.x + q, env.pointer.y], [env.pointer.x, env.pointer.y + q]]) if (x >= 0 && x < W && y >= 0 && y < H) pic[y * W + x] = palette.white;
-      said?.forEach((line, n) => { const x0 = env.pointer.x + 8; const y0 = env.pointer.y + 6 + n * 14; for (let y = y0 - 2; y < y0 + 12; y += 1) for (let x = x0 - 3; x < x0 + line.length * 8 + 2; x += 1) if (x < W && y < H) pic[y * W + x] = palette.nigrosine; K.text(pic, W, H, line, x0, y0, palette['moon-ink'], 2); });
+      said?.forEach((line, n) => { const wide = Math.max(...said.map((one) => one.length)) * 8; const x0 = env.pointer.x + 12 + wide < W ? env.pointer.x + 8 : env.pointer.x - 8 - wide; const y0 = (env.pointer.y + 34 < H ? env.pointer.y + 6 : env.pointer.y - 32) + n * 14; for (let y = y0 - 2; y < y0 + 12; y += 1) for (let x = x0 - 3; x < x0 + line.length * 8 + 2; x += 1) if (x < W && y < H) pic[y * W + x] = palette.nigrosine; K.text(pic, W, H, line, x0, y0, palette['moon-ink'], 2); });
     }
     if (stills) {
       const q = (i / frames) * 12;

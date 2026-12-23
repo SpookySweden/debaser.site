@@ -54,7 +54,7 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
-import { drawMeetMarks, inMeeting, MEET, railsSeen } from './pair-map';
+import { drawMeetMarks, inMeeting, MEET, railsSeen, riding } from './pair-map';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
@@ -971,6 +971,8 @@ function standWanted(state: OmegaState, env: EngineEnv): number {
   const { matterIn } = cosmos.rails;
   if (env.still === true || panesShown(cosmos) !== 1 || scaleAt(cosmos.rails.f) < 1) return -1;
   const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > STAND.made;
+  // (Riding a meeting, the two are seen in it, however near one goes by, till you roll in.)
+  if (MEET.on && riding(cosmos) !== null && cam.z < STAND_MET.from) return -1;
   if (aim !== null && aim.dot >= 0 && near(aim.dot)) return aim.dot;
   const had = state.stand ?? null;
   if (had !== null && dotHeld({ cosmos, dot: had.dot, seed: had.seed }) && near(had.dot)) return had.dot;
