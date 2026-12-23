@@ -20,7 +20,7 @@ if (isMainThread) {
       const [kind, nth, away, way = 'still', sun = '0.62', skip = '0'] = view.split(':');
       let px = null;
       fly(L, { kind, nth: Number(nth), away: Number(away), path: way, frames: 1, skip: Number(skip), clouds: flags.includes('--clouds'), sunHigh: Number(sun) }, (f) => { px = f.px.slice(); });
-      await sharp(rgb(px, 480, 270, 3), { raw: { width: 1440, height: 810, channels: 3 } }).png().toFile(path.join(dir, `${view.replaceAll(':', '_')}${flags.includes('--off') ? '-off' : ''}.png`));
+      await sharp(rgb(px, 480, 270, 4), { raw: { width: 1920, height: 1080, channels: 3 } }).png().toFile(path.join(dir, `${view.replaceAll(':', '_')}${flags.includes('--off') ? '-off' : ''}.png`));
     }
   })();
 }

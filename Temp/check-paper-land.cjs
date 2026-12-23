@@ -3,7 +3,8 @@
 // Temp/terrain-readable/lib.cjs and flicker.cjs, and Temp/paper-land/crumbs.cjs.
 //   AIMED   every plant's text is still in its file
 //   OFF     the switch off, the ground is the readable one's, to the bit: as it is without paper.ts at all
-//   STEADY  dragged slowly at four heights over four worlds at most 3% of the ground changes from one picture to the next; standing still nothing does
+//   STEADY  dragged so that the ground crosses whole cells, at most 5.5% of it changes from one picture to the next, over four worlds, and 8% on none (the readable
+//           ground: 4 to 9%); standing still nothing does
 //   DOWN    coming down (in 4 seconds: three times as fast as the films) no picture changes more than 30% of the ground, and the middling one no more than 8.5%
 //   EDGES   coming down as fast as the films, no edge jumps: of an edge's cells, 97% had an edge within a cell of the same place on the land in the picture before
 //   SPLIT   the step halves without a break: at a whole step the thinner sheets' edges are the thicker ones', and a new edge starts from the old one
@@ -24,7 +25,7 @@ const { crumbs, thin } = require('./paper-land/crumbs.cjs');
 const P = 'paper.ts';
 const PLANTS = [
   { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? PAPER_TALL : 1)', '(read ? PAPER_TALL : 1)']] },
-  { n: 2, red: 'STEADY', what: "a pattern of the picture's own samples in the ground's height", at: [[P, 'sHigh[s] = high + LIFT;', 'sHigh[s] = high + LIFT + ((gi & 2) - 1) * 0.02;']] },
+  { n: 2, red: 'STEADY', what: 'the cells pick their sheet by a dither tied to the screen', at: [[P, 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3;', 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3 + (((x * 7 + y * 13) % 5) - 2) * thin * 0.1;']] },
   { n: 3, red: 'EDGES', what: 'a new edge is there all at once', at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;']] },
   { n: 4, red: 'SPLIT', what: 'the thinner step is a third of the thicker one, not half', at: [[P, '2 ** (n - 20)', '3 ** (n - 20)']] },
   { n: 5, red: 'CRUMBS', what: 'the land is cut as rough as its tiles have it', at: [['paper-sheet.ts', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3 + (((x * 7919 + y * 104729) % 13) - 6) * 0.012;']] },
@@ -54,14 +55,18 @@ const CLAIMS = {
     return [other === 0, `with the switch off ${other} cells of ${views} views are other than before paper.ts`];
   },
   STEADY(L) {
+    // (Fast enough for the ground to cross whole cells: slower, the meter follows only ground that has not left its cell, and a pattern tied to the screen scores nothing.)
     let worst = 0;
     let at = '';
-    for (const [kind, nth] of WORLDS) for (const away of [1.012, 1.05, 1.5, 2.2]) {
-      const m = measure(L, { kind, nth, path: 'drag', away, frames: 5, skip: 40, clouds: false });
+    let sum = 0;
+    const views = [['temperate', 0, 1.012], ['ice', 1, 1.05], ['airless', 0, 1.5], ['desert', 0, 2.2], ['desert', 4, 1.012]];
+    for (const [kind, nth, away] of views) {
+      const m = measure(L, { kind, nth, path: 'drag', away, frames: 6, skip: 40, clouds: false, pace: 4 });
+      sum += m.change / views.length;
       if (m.change > worst) { worst = m.change; at = `${kind} ${away}`; }
     }
     const still = measure(L, { kind: 'temperate', nth: 0, path: 'still', away: 1.05, frames: 4, skip: 10, clouds: false }).change;
-    return [worst <= 3 && still === 0, `a slow drag changes at most ${worst}% of the ground a picture (${at}; 3 at most), standing still ${still}%`];
+    return [worst <= 8 && sum <= 5.5 && still === 0, `dragged across whole cells, ${sum.toFixed(1)}% of the ground changes a picture (5.5 at most), ${worst}% at the most (${at}; 8); standing still ${still}%`];
   },
   DOWN(L) {
     let ok = true;
