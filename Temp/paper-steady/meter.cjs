@@ -75,4 +75,37 @@ function drawn({ px, P, W, H }) {
   for (let i = 0; i < W * (H - 1); i += 1) { if (Number.isNaN(P[i * 3]) || Number.isNaN(P[i * 3 + 3]) || Number.isNaN(P[(i + W) * 3])) continue; n += 1; if (far(px[i], px[i + 1]) >= SEEN || far(px[i], px[i + W]) >= SEEN) e += 1; }
   return { edge: e, of: n };
 }
-module.exports = { drawn, keep, compare, whereIn, near, far, seenIn, OUT };
+/**
+ * WALKING told from COMING IN, over half a second. An edge that walks over the land leaves its old place empty and stands at another: edges gone AND edges new. One that comes in where it belongs, as one comes
+ * nearer, leaves all the old ones standing: new ones, none gone (going up: gone, none new). So what walked is the lesser of the two shares; the greater, less that, is detail coming or going as it should.
+ */
+const edgesOf = ({ px, P, W, H }) => {
+  const e = new Uint8Array(W * H);
+  for (let i = 0; i < W * (H - 1); i += 1) if (!Number.isNaN(P[i * 3]) && !Number.isNaN(P[i * 3 + 3]) && !Number.isNaN(P[(i + W) * 3]) && (far(px[i], px[i + 1]) >= 20 || far(px[i], px[i + W]) >= 20)) e[i] = 1;
+  return e;
+};
+const by = (e, W, H, r) => { const o = new Uint8Array(W * H); for (let y = r; y < H - r; y += 1) for (let x = r; x < W - r; x += 1) if (e[y * W + x]) for (let b = -r; b <= r; b += 1) for (let a = -r; a <= r; a += 1) o[(y + b) * W + x + a] = 1; return o; };
+function walked(was, now) {
+  const { W, H } = now;
+  const e0 = edgesOf(was), e1 = edgesOf(now), d0 = by(e0, W, H, 2), d1 = by(e1, W, H, 2);
+  let gone = 0, of0 = 0, come = 0, of1 = 0;
+  for (let i = 0; i < W * H; i += 1) {
+    if (e0[i]) { const j = whereIn(now, was, i); if (j >= 0) { of0 += 1; if (!d1[j]) gone += 1; } }
+    if (e1[i]) { const j = whereIn(was, now, i); if (j >= 0) { of1 += 1; if (!d0[j]) come += 1; } }
+  }
+  return { gone, of0, come, of1 };
+}
+/** The meter's own proof: the land painted with rings of its own. 'still': fixed to the world; 'walk': going over it, a ring's width in two seconds; 'come': every second ring comes in as one comes nearer. */
+function painted(f, how) {
+  const { px, P, C } = f;
+  for (let i = 0; i < px.length; i += 1) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    if (Number.isNaN(x)) continue;
+    const high = Math.sqrt(C[0] * C[0] + C[1] * C[1] + C[2] * C[2]) - 1;
+    const s = (x * 0.8 + y * 0.36 + z * 0.48) * 80 + (how === 'walk' ? (f.n / 2) / 60 : 0);
+    const q = s - Math.floor(s);
+    const on = q < 0.12 || (how === 'come' && high < 0.35 && Math.abs(q - 0.5) < 0.06);
+    px[i] = on ? 0xffffffff : 0xff404040;
+  }
+}
+module.exports = { walked, painted, drawn, keep, compare, whereIn, near, far, seenIn, OUT };

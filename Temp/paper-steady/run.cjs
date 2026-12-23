@@ -21,10 +21,11 @@ if (isMainThread) {
   for (let n = 0; n < 4; n += 1) go();
 } else {
   const { load, fly } = require('../terrain-readable/lib.cjs');
-  const { keep, compare, drawn } = require('./meter.cjs');
+  const { keep, compare, drawn, walked, painted } = require('./meter.cjs');
   const { clip, plant, out, dump, rev } = workerData;
-  const cured = plant === 'cured' ? require(process.env.CURED ?? './cured.cjs') : null;
-  const L = load({ plants: cured ? cured.plants : require('./plants.cjs')[plant], ...(rev ? { rev } : {}) });
+  const paint = plant.startsWith('paint ') ? plant.slice(6) : null;
+  const cured = plant === 'cured' || plant === 'maps' ? require(`./${plant}.cjs`) : null;
+  const L = load({ plants: cured ? cured.plants : require('./plants.cjs')[paint ? 'today' : plant], ...(rev ? { rev } : {}) });
   if (cured) { cured.draw.PAPERS = L.PAPERS; globalThis.STEADY = cured.draw; }
   let ms = 0;
   L.FIN.READ.on = true;
@@ -41,11 +42,13 @@ if (isMainThread) {
     const mask = new Uint8Array(W * H);
     const r = was ? compare(was, now, next, mask) : { ground: 0, pop: 0, blink: 0 };
     const old = last.length >= 16 ? compare(last[last.length - 16], now, null, null) : { ground: 0, pop: 0 };
-    all.push({ n: now.n / 2, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground, ...drawn(now) });
+    const went = last.length >= 16 ? walked(last[last.length - 16], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
+    all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground, ...drawn(now) });
     if (md !== null) fs.writeSync(md, mask);
   };
   fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {
     const k = cured ? { n: f.n, px: f.px.slice(), P: cured.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H } : keep(f);
+    if (paint) painted(k, paint);
     if (cured) ms += cured.FRAME.ms;
     if (last.length > 0) judge(k);
     last.push(k);
@@ -54,6 +57,7 @@ if (isMainThread) {
   });
   judge(null);
   const part = (test) => { const r = all.filter((x) => test(x) && x.ground > 0); const s = (k) => r.reduce((a, x) => a + x[k], 0); const g = Math.max(1, s('ground')); return `${(100 * s('pop') / g).toFixed(2)} / ${(100 * s('blink') / g).toFixed(2)} / ${(100 * s('drift') / Math.max(1, s('driftOf'))).toFixed(1)} / ${(100 * s('edge') / Math.max(1, s('of'))).toFixed(1)}`; };
+  const walk = (test) => { const r = all.filter((x) => test(x) && x.of0 > 200 && x.of1 > 200); let a = 0, b = 0; for (const x of r) { const g = x.gone / x.of0, c = x.come / x.of1; a += Math.min(g, c); b += Math.max(g, c) - Math.min(g, c); } return r.length === 0 ? '-' : `${((100 * a) / r.length).toFixed(1)} (+${((100 * b) / r.length).toFixed(1)})`; };
   const slide = (x) => x.n > c.seconds * 30 * 0.44 && x.n < c.seconds * 30 * 0.6;
-  parentPort.postMessage({ clip, plant, all, row: { clip, plant: plant + (cured ? ` (${(ms / all.length).toFixed(0)} ms)` : ''), 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide) } });
+  parentPort.postMessage({ clip, plant, all, row: { clip, plant: plant + (cured ? ` (${(ms / all.length).toFixed(0)} ms)` : ''), 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, moving down or up': part((x) => x.high <= 0.05 && !slide(x)), 'slide low down': part(slide), 'walked: >0.3': walk((x) => x.high > 0.3), '0.3-0.05': walk((x) => x.high <= 0.3 && x.high > 0.05), '<0.05': walk((x) => x.high <= 0.05 && !slide(x)), 'slide': walk(slide) } });
 }
