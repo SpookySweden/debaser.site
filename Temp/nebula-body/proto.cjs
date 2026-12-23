@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells', 'calm']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells', 'calm', 'nowisps', 'spare']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -265,13 +265,29 @@ if (parts.includes('one')) edit('nebula/live.ts', [
   ['      const side = sideFor(c.cells);\n      const { made }', '      const side = wantsSide(c);\n      const { made }'],
   ['    thread.hush(held.flies);\n', ''],
 ]);
-// THE HELPER IS STILL WHILE YOU ROLL (at work it slows every other part of the picture: laptop, 16.2 ms a picture against 10.0): it is asked only for what would else be missing, till `AFTER` seconds after you stop.
-// What a roll will want is made while you stand: the finest block of the few largest clouds before you.
-if (parts.includes('still')) edit('nebula/live.ts', [
-  ['const wantsSide = (c: Cloud): number => (heading(c) ? 96 :', 'const AFTER = 0.35;\nlet stillTill = 0;\nconst FEW = 4;\nlet few: readonly Cloud[] = [];\nconst wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :'],
-  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) stillTill = now.now + AFTER;\n  const quiet = now.now < stillTill && stillTill - now.now <= AFTER;\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 6).sort((p, q) => q.cells - p.cells).slice(0, FEW);\n'],
+// A SPARING HELPER (part `spare`): with a second thread busy the laptop does everything else slower (a picture 16 ms against 10; not memory: a thread that only sums does the same). So in a roll it does only
+// what you would see missing: the sky round you when other clouds are in it than were, and a great cloud grown too coarse, one at a time with a rest as long as the work between. What a roll will want is made while
+// you stand: the finest block of the few largest clouds before you. (Wholly silent was tried: coarse clouds on the way in, and slabs of an old sky on the way out.)
+if (parts.includes('spare')) edit('nebula/live.ts', [
+  ['const wantsSide = (c: Cloud): number => (heading(c) ? 96 :', `/** How long after you stop it is all asked for again (seconds); till when that is; and when the next look in a roll may be asked for. */
+const AFTER = 0.35;
+let rollsTill = 0;
+let nextLook = 0;
+const rolling = (now: Now): boolean => now.now < rollsTill && rollsTill - now.now <= AFTER;
+const FEW = 4;
+let few: readonly Cloud[] = [];
+const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
+  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 6).sort((p, q) => q.cells - p.cells).slice(0, FEW);\n'],
   ['c.side < wantsSide(c) && (!now.flies || heading(c)) &&', 'c.side < wantsSide(c) &&'],
-  ['  const left = clouds.find(', '  if (quiet && !(round.here && round.shown === null) && !clouds.some((c) => c.view.here && c.ahead && c.cells > SPECK && c.view.shown === null && !holds(round, c.stood.name))) {\n    for (const c of clouds) WAS.set(c.stood.name, c.off);\n    return;\n  }\n  const left = clouds.find('],
+  ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 60 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
+  ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
+  const { a } = p;
+  if (rolling(now)) {
+    if (round) return [v.members.some((c) => !a.names.includes(c.stood.name)) ? 60 : 0, 0];
+    return [v.members[0].cells > 36 && v.swapped >= 1 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.4) ? 45 : 0, 0];
+  }
+`],
+  ['      restTill = held.at + long *', '      nextLook = held.at + long;\n      restTill = held.at + long *'],
 ]);
 // The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
