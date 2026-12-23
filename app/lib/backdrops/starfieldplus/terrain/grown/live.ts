@@ -36,6 +36,9 @@ const WIDER = 1.5;
 /** A camera that loses this share of its height between two looks is falling. The one helper that grows then rests so long after each piece (milliseconds). */
 const FALLS = 0.01;
 export const REST_MS = 40;
+/** Looking from far out the picture is cheap, and a fall may come at any time: a shorter one there. */
+const REST_FAR_MS = 8;
+const FAR = 1;
 /** The coming place and height are where the camera would be in so long (seconds) if it went on as it does. */
 const AHEAD = 1.4;
 /** A place is wanted again only so often (milliseconds): the helpers' answers ask on by themselves. */
@@ -253,7 +256,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     }
     came(k, msg.type === 'land-world' ? -1 : msg.piece.name);
     limit(k);
-    k.rest = now() + REST_MS;
+    k.rest = now() + (!k.falling && (k.was?.high ?? 0) > FAR ? REST_FAR_MS : REST_MS);
     give(k);
   };
 
@@ -331,8 +334,10 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       const first = wantedAt(k.at, high);
       const known = new Set(first);
       // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
-      k.want = k.falling ? first : [...first, ...wantedAt(k.at, high, WIDER).filter((n) => !known.has(n))];
-      const wanted = new Set(k.want);
+      const wider = wantedAt(k.at, high, WIDER).filter((n) => !known.has(n));
+      k.want = k.falling ? first : [...first, ...wider];
+      // (A piece begun is ended if it lies anywhere near: let go for a camera that moves a little, half its work was for nothing.)
+      const wanted = new Set([...first, ...wider]);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
       const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n));
       // (The tiles' pool is asked, as a tile would ask it: it starts the helpers, tells them the world, and does not stop them while land is wanted.)

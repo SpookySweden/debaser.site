@@ -65,12 +65,13 @@ export type Tile = {
   used: number;
   /** Asked for and not yet baked. */
   asked: boolean;
-  /** LAND GROWN BY RAIN: being baked again for land that came (its answer waits in `next` till all of its batch are in), and its own old ground giving way to the new. */
+  /** LAND GROWN BY RAIN: being baked again for land that came (its answer waits here till all of its batch are in); and its own old ground giving way to the new, which goes on meanwhile. */
+  again?: { got: Baked | null } | null;
   turn?: Turn | null;
 };
 /** What a bake gives. */
 export type Baked = { height: Float32Array; slope: Float32Array; raw: Float32Array; biome: Uint8Array; biomeSlope: Float32Array };
-export type Turn = { next: Baked | null; from: Baked | null; since: number; /** How many of its samples have changed their kind. */ kinds: number };
+export type Turn = { next: Baked; from: Baked; since: number; /** How many of its samples have changed their kind. */ kinds: number };
 
 export type WorldTiles = {
   world: World;
@@ -664,6 +665,8 @@ export function sendMore(wt: WorldTiles, clock: number, frame: number): void {
 export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => number, frame: number): number {
   // BAKE2: with helper threads ready, they bake the world's rivers (in one go), then the wanted tiles and the stale ones
   // (coarsest first), and the page's thread only puts the answers in. Tiles wait for the rivers rather than being baked dry.
+  // (Land that came is taken in first: the tiles it makes stale are the helpers' work, who are not asked where nothing is wanted.)
+  if (landUnder.read !== null) turnLand(wt, clock, frame);
   const hand = handOf(wt);
   const helped = hand !== null && hand.ready(wt);
   let baked = 0;
@@ -677,7 +680,6 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
     ms /= 2;
     if (bakeRiversSome(wt.rivers, ms)) bakeAgain(wt);
   }
-  if (landUnder.read !== null) turnLand(wt, clock, frame);
   if (wt.wanted.length === 0 && wt.stale.length === 0) return baked;
   // Coarsest first (a coarse tile covers more of the screen), then the most recently used.
   wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
@@ -701,7 +703,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
     while (wt.stale.length > 0 && (baked === 0 || now() - start < ms)) {
       const t = wt.stale.shift() as Tile;
       if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
-      if (t.turn != null) {
+      if (t.again != null) {
         const again = makeTile(t.face, t.level, t.i, t.j, t.parent, wt.world.eight);
         bakeTile(wt.world, again, t.born, wt.rivers);
         putIn(wt, t, { height: again.height, slope: again.slope, raw: again.raw, biome: again.biome, biomeSlope: again.biomeSlope }, t.born, wt.tick ?? 0);
@@ -728,38 +730,40 @@ export function landCame(wt: WorldTiles, touches: (t: Tile) => boolean): void {
   (wt.came ??= []).push({ tick: wt.tick, touches });
   if (wt.came.length > CAME_MOST) wt.came.shift();
 }
-/** A tile's answer: put in at once, or kept until its batch is whole. `tick`: what land had come when it was sent. */
-export function putIn(wt: WorldTiles, t: Tile, got: Baked, clock: number, tick: number): void {
-  if (t.turn != null && !t.asked && wt.batch?.includes(t) === true) t.turn.next = got;
+/** A tile's answer: put in at once, or kept until its batch is whole; false where it is to be asked for again. `tick`: what land had come when it was sent. */
+export function putIn(wt: WorldTiles, t: Tile, got: Baked, clock: number, tick: number): boolean {
+  // (Land that came while it was out: a new tile is asked for once more, not shown with the ground of before; one there already is in the next batch.)
+  const old = wt.came?.some((c) => c.tick > tick && c.touches(t)) === true;
+  if (old && t.asked) return false;
+  if (t.again != null && !t.asked) t.again.got = got;
   else {
     Object.assign(t, got);
     t.kinds = null;
     t.born = clock;
     t.asked = false;
     t.turn = null;
+    t.again = null;
   }
-  // (Land that came while it was out, and that no batch took it in for.)
-  if (wt.came?.some((c) => c.tick > tick && c.touches(t)) === true) (wt.late ??= new Set()).add(t);
+  if (old) (wt.late ??= new Set()).add(t);
+  return true;
 }
 /** One picture's share of it: a new batch begun once the one before is in, a whole batch set easing, and what eases taken on. */
 function turnLand(wt: WorldTiles, clock: number, frame: number): void {
   if (wt.batch !== undefined && wt.batch.length > 0) {
     const batch = wt.batch.filter((t) => t.parent === null || t.parent.children.includes(t));
     // (Those not looked at any more are not waited for.)
-    if (batch.every((t) => t.turn?.next != null || t.used < frame - STALE_FRAMES)) {
+    if (batch.every((t) => t.again?.got != null || (t.parent !== null && t.used < frame - STALE_FRAMES))) {
       wt.easing ??= [];
       for (const t of batch) {
-        const turn = t.turn;
-        if (turn == null || turn.next === null) continue;
-        turn.from = { height: t.height.slice(), slope: t.slope.slice(), raw: t.raw.slice(), biome: t.biome.slice(), biomeSlope: t.biomeSlope };
-        turn.since = clock;
-        turn.kinds = 0;
-        t.biomeSlope = turn.next.biomeSlope;
+        const next = t.again?.got;
+        if (next == null) continue;
+        t.turn = { next, from: { height: t.height.slice(), slope: t.slope.slice(), raw: t.raw.slice(), biome: t.biome.slice(), biomeSlope: t.biomeSlope }, since: clock, kinds: 0 };
+        t.biomeSlope = next.biomeSlope;
         if (!wt.easing.includes(t)) wt.easing.push(t);
       }
-      wt.batch = batch.filter((t) => t.turn?.next == null);
       // (What was not waited for goes: it is asked for anew when it is seen again.)
-      for (const t of wt.batch) drop(wt, t);
+      for (const t of batch) if (t.again?.got == null) drop(wt, t);
+      for (const t of batch) t.again = null;
       wt.batch = [];
     } else wt.batch = batch;
   }
@@ -783,11 +787,9 @@ function turnLand(wt: WorldTiles, clock: number, frame: number): void {
     wt.late?.clear();
     batch.sort((p, q) => p.level - q.level);
     for (const t of batch) {
-      t.turn = { next: null, from: t.turn?.from ?? null, since: t.turn?.since ?? 0, kinds: 0 };
+      t.again = { got: null };
       if (!wt.stale.includes(t)) wt.stale.push(t);
     }
-    // (What was easing stands where it had come to, until the new ground is there.)
-    if (wt.easing !== undefined) wt.easing = wt.easing.filter((t) => !batch.includes(t));
     wt.batch = batch;
   }
   if (wt.easing === undefined || wt.easing.length === 0) return;
@@ -811,10 +813,13 @@ function drop(wt: WorldTiles, t: Tile): void {
 }
 /** Whether land that came is not all in the tiles yet. */
 export const landTurns = (wt: WorldTiles): boolean => (wt.tick ?? 0) > (wt.taken ?? 0) || (wt.batch?.length ?? 0) > 0 || (wt.easing?.length ?? 0) > 0 || (wt.late?.size ?? 0) > 0;
+const between = (a: Float32Array, b: Float32Array, to: Float32Array, k: number): void => {
+  for (let i = 0; i < to.length; i += 1) to[i] = a[i] + (b[i] - a[i]) * k;
+};
 /** One tile's ground on its way at `clock`; false once it is there. Its samples on an edge go as its neighbour's do. */
 function ease(t: Tile, clock: number): boolean {
   const turn = t.turn;
-  if (turn == null || turn.next === null || turn.from === null) return false;
+  if (turn == null) return false;
   const { from, next } = turn;
   // (No time to speak of, as for a picture that stands alone: there at once.)
   const done = !(clock - turn.since < TURNS && clock >= turn.since);
@@ -826,11 +831,11 @@ function ease(t: Tile, clock: number): boolean {
   }
   const s = (clock - turn.since) / TURNS;
   const k = s * s * (3 - 2 * s);
-  for (const name of ['height', 'slope', 'raw'] as const) {
-    const [a, b, to] = [from[name], next[name], t[name]];
-    for (let i = 0; i < to.length; i += 1) to[i] = a[i] + (b[i] - a[i]) * k;
-  }
-  const step = Math.floor(s * KIND_STEPS) + 1;
+  between(from.height, next.height, t.height, k);
+  between(from.slope, next.slope, t.slope, k);
+  between(from.raw, next.raw, t.raw, k);
+  // (Not all tiles in the same picture.)
+  const step = Math.floor(s * KIND_STEPS + ((t.i * 5 + t.j * 3) & 7) / 8) + 1;
   if (step === turn.kinds) return true;
   turn.kinds = step;
   let other = false;
@@ -839,7 +844,7 @@ function ease(t: Tile, clock: number): boolean {
     // (Which goes when, by where it lies on the ground: a sample two tiles share goes in both.)
     const x = t.i * STEPS + (i % TILE);
     const y = t.j * STEPS + Math.floor(i / TILE);
-    const to = (hash32(x, y, t.level) >>> 0) / 4294967296 < step / (KIND_STEPS + 1) ? next.biome[i] : from.biome[i];
+    const to = (hash32(x, y, t.level) >>> 0) / 4294967296 < step / (KIND_STEPS + 2) ? next.biome[i] : from.biome[i];
     if (t.biome[i] !== to) {
       t.biome[i] = to;
       other = true;

@@ -240,6 +240,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     let all = 0;
     for (let k = 0; k < n; k += 1) if (kept.has(WHO.name[k])) all += WHO.k[k];
     let river = -1e9;
+    let agree = 0;
     let half = 0;
     const far = wide > SIZE[l] * 1.3;
     for (let k = 0; k < n; k += 1) {
@@ -249,8 +250,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
       // (A river is where any of those who have a say has it: two that lie a sample apart are one there, not a thinner one between.)
       const inside = lineAt(far ? p.great : p.line, WHO.x[k], WHO.y[k]) / LINES;
       const broad = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
-      // (Nor is a neighbour's river drawn where this land has none near: it would stand there alone.)
-      if (k > 0 && river < -AGREE) continue;
+      if (inside > -AGREE) agree += WHO.k[k] / all;
       if ((inside > river && broad > 0) || river < -1e8) {
         river = inside;
         half = broad;
@@ -261,7 +261,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     if (t >= 0.5) {
       drawn = l;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
-      UNDER[5] = half <= 0.15 ? 0 : half * PER[l];
+      // (Nor is a river drawn that most of the say here knows nothing of: it would stand in their land alone.)
+      UNDER[5] = half <= 0.15 || agree < 0.49 ? 0 : half * PER[l];
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);

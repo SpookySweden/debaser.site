@@ -278,8 +278,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         if (p === undefined) continue;
         pending.delete(d.id);
         outNow.delete(p.t);
-        putIn(wt, p.t, { height: d.height, slope: d.slope, raw: d.raw ?? p.t.raw, biome: d.biome, biomeSlope: d.biomeSlope }, p.clock, p.tick);
-        landed.add(p.t);
+        if (putIn(wt, p.t, { height: d.height, slope: d.slope, raw: d.raw ?? p.t.raw, biome: d.biome, biomeSlope: d.biomeSlope }, p.clock, p.tick)) landed.add(p.t);
       }
       if (landed.size > 0) {
         let to = 0;
