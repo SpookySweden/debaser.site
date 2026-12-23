@@ -33,3 +33,11 @@ All six are built. Each has a claim in `Temp/check-life-door.cjs` that fails whe
   to live on alone was counted as the village's; and a sentence about an easy winter could say the opposite.
 
 ## The proof
+Only documents changed after these ran.
+- `npm run verify` passes.
+- `npm run checks:changed`: 92 picked, 90 pass. **The two reds are not this lane's**: `check-floating-player` and `check-starfieldplus-descent` fail the same way on `main` alone, at the commit this branch was cut from (b6cf0f09).
+- `Temp/check-life-door.cjs` passes, and all 50 ways of breaking it are caught. So are all 131 in `check-life-core`, `-food` and `-store`. The pinned days in `check-life-food` were restated: the laws they follow have changed.
+- The counting tool gives LIFE FOUR's own table back exactly. With all six laws and the way home switched off, four villages (1, 2, 10 and 17) come out with LIFE FOUR's yearly figures.
+- A second reviewer read the code (nothing to fix) and the story against the events. The story was wrong about Mira of village 19, and is put right.
+- `checks:changed` also says a full run is due, because this machine has never had one. The whole suite was not run.
+- `main` has moved on since the branch was cut. The newest of it isn't merged in.
