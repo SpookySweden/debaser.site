@@ -100,12 +100,11 @@ const LIFELESS: typeof NATURAL = {
   [BIOME.BLOOM]: ['moon-ink', 'mint', 0.4, 'deep-green', 0.24],
 };
 /** Whether a world is drawn with the dried sea's inks. */
-export const isDried = (w: Pick<World, 'kind' | 'dry'>): boolean => w.kind === 'salt' && (w.dry !== undefined || GROWN.dry);
+export const isDried = (w: Pick<World, 'kind' | 'dry'>): boolean => w.dry !== undefined || (w.kind === 'salt' && GROWN.dry);
 /** What a kind of ground is made of on this world. (A world known only by its first facts is asked for its colour from afar, which has no rim in it.) */
 const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
-  if (w.kind !== 'salt') return NATURAL[b];
-  // (A SALT world's one rock, RUST there, is bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
-  if (b === BIOME.RUST) return NATURAL[BIOME.ROCK];
+  // (A SALT world's one rock, RUST there, and a crack in dried mud are bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
+  if (b === BIOME.RUST && (w.kind === 'salt' || isDried(w))) return NATURAL[BIOME.ROCK];
   if (!isDried(w)) return NATURAL[b];
   if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
   return BRINE[b] ?? NATURAL[b];
@@ -244,7 +243,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
     const crust = b === BIOME.CRUST;
-    const salt = w.kind === 'salt' && (b === BIOME.SALT || crust);
+    const salt = (w.kind === 'salt' || isDried(w)) && (b === BIOME.SALT || crust);
     const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));

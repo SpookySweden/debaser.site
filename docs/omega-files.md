@@ -87,6 +87,15 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 | `inside.ts` | INSIDE A STORM (`INSIDE.on`: its one switch): what you see through a storm's cloud, its decks, rain and lightning, over the planet just drawn; from orbit its flashes by night. Reads `storms.ts` and TERRAIN's last rays, changes neither (`docs/lanes/storm-inside/REPORT.md`) | how a storm looks |
 
+## Worlds grown old and young, and what a dried sea left
+
+DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).
+
+| File | What it does | Whose next work is here |
+|---|---|---|
+| `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
+| `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
