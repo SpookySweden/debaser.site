@@ -141,9 +141,9 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   // The way out: a cloud's own picture from outside is asked for while you are still in it and going out (looked at from `LEAD` of its size on your way), before all else;
   // it stands ready behind the sky round you, and the one goes over into the other in a moment, every fold in its place.
   ['c.off < ROUND && holds(round, name))', 'c.off < LEAVE && holds(round, name))'],
-  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 0.72;\nconst LEAD = 1.1;\nconst OUTER = 0.98;\nconst BACK_IN = 0.08;\nconst WAS = new Map<string, number>();\nconst LEFT = new Map<string, number>();\n/** How fast the camera goes (units a second), evened out. */\nconst SPEED = { x: 0, y: 0, z: 0 };\n/** On the way out of the nearest cloud: its picture from outside is what is wanted, not another of the sky round you. */\nconst leaving = (v: View): boolean => {\n  const c = v.members[v.members.length - 1];\n  return c !== undefined && c.off > LEAVE && c.view.shown === null && OUTWARD.has(c.stood.name);\n};\nconst OUTWARD = new Set<string>();'],
+  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 0.72;\nconst LEAD = 1.1;\nconst OUTER = 0.98;\nconst BACK_IN = 0.08;\nconst WAS = new Map<string, number>();\nconst LEFT = new Map<string, number>();\n/** How fast the camera goes (units a second), evened out. */\nconst SPEED = { x: 0, y: 0, z: 0 };'],
   ['    goOn(v, now, dt, mine);', '    goOn(v, now, dt, mine, round.members.includes(c) ? 30 : 1);'],
-  ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.off > (WAS.get(c.stood.name) ?? c.off) + 1e-6 && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  for (const c of clouds) {\n    if (c.off > (WAS.get(c.stood.name) ?? c.off) + 1e-6) OUTWARD.add(c.stood.name);\n    else OUTWARD.delete(c.stood.name);\n    WAS.set(c.stood.name, c.off);\n  }\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
+  ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.off > (WAS.get(c.stood.name) ?? c.off) + 1e-6 && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  for (const c of clouds) WAS.set(c.stood.name, c.off);\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
   ['if (!holds(round, c.stood.name) || c.off >= ROUND) weigh', 'if (c.off >= LEAVE && (!holds(round, c.stood.name) || c.off >= ROUND)) weigh'],
   ['const round = like?.round ?? (all || c.off < 1.06);', 'const round = like?.round ?? all;\n  const lead = c.off < LEAD ? { x: (c.e.x * LEAD) / c.off, y: (c.e.y * LEAD) / c.off, z: (c.e.z * LEAD) / c.off } : c.e;'],
   ['(all ? camera : c.e);', '(all ? soon : lead);'],
@@ -152,7 +152,7 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   ['/ Math.sqrt(c.off * c.off - BALL * BALL);\n  return Math.max(6', '/ Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);\n  return Math.max(6'],
   // The way in: the first sky round you never waits in line, in flight or not, nor does one far out of place; and it is looked at from where you will be when it comes.
   ['[ahead ? (now.flies ? 39 : round ? 300 : 1e5)', '[ahead ? (round ? 300 : now.flies ? 39 : 1e5)'],
-  ['return [v.drift > OUT.rough || now.flies ? 35 : 60, 0];', 'return [(v.drift > OUT.rough || now.flies) && !(round && !leaving(v) && v.out > OUT.rough * 3) ? 35 : 60, 0];'],
+  ['return [v.drift > OUT.rough || now.flies ? 35 : 60, 0];', 'return [(v.drift > OUT.rough || now.flies) && !(round && v.out > OUT.rough * 3) ? 35 : 60, 0];'],
   ['  const { was } = held;\n', '  const { was } = held;\n  if (dt > 0) for (const k of [\'x\', \'y\', \'z\'] as const) SPEED[k] += (Math.max(-1e5, Math.min(1e5, (camera[k] - was[k]) / dt)) - SPEED[k]) * Math.min(1, dt * 8);\n'],
   ['  const lead = c.off < LEAD', '  const least = v.members.reduce((m, q) => Math.min(m, q.stood.size), Infinity);\n  const go = Math.min(v.took, (0.5 * least) / Math.max(1e-6, Math.hypot(SPEED.x, SPEED.y, SPEED.z)));\n  const soon = { x: camera.x + SPEED.x * go, y: camera.y + SPEED.y * go, z: camera.z + SPEED.z * go };\n  const lead = c.off < LEAD'],
   ['  const inIt = (c: Cloud): boolean => c.view.here && (', `  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from \`OUTER\` of its size: what was behind you comes before you there, and only that one has it. Turned back by \`BACK_IN\`, it is taken in again.)
@@ -167,5 +167,10 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   ['into === undefined || into.view.shown === null', 'into === undefined ? 12 : into.view.shown === null'],
   ['((up ? quick : -1) * dt) / RISE', '((up ? quick : -quick) * dt) / RISE'],
 ]);
+// (To name a cause: one of the parts taken out again.)
+if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
+if (parts.includes('noleft')) edit('nebula/live.ts', [['const OUTER = 0.98;', 'const OUTER = Infinity;']]);
+if (parts.includes('nojoin')) edit('nebula/kept.ts', [['  if (tiles.length < 54 ||', '  if (tiles.length < 54) return tiles;\n  if (tiles[0].plane === 0) return tiles.map((t) => ({ ...t, near: knotted(t.near, t.much as Float32Array, t.kw, t.kh, 0) }));\n  if (tiles.length < 54 ||']]);
+if (parts.includes('norush')) edit('nebula/live.ts', [['[ahead ? (round ? 300 : now.flies ? 39 : 1e5)', '[ahead ? (now.flies ? 39 : round ? 300 : 1e5)'], ['!(round && v.out > OUT.rough * 3) ? 35 : 60', 'true ? 35 : 60']]);
 return root;
 };
