@@ -11,6 +11,7 @@
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/places.ts --outDir Temp/cyclical-depth-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -116,7 +117,7 @@ for (let i = 0; i < m.n && line === null; i += 7) {
   if (state.rails.matterIn[i] === 1) continue;
   line = S.galaxyLine(state, i);
 }
-ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?(\n((MEETS|MEETING|MET) A (DWARF|SPIRAL|GIANT) (AT|SINCE) MINUTE \d+ · A (GREAT COLLISION|QUIET JOIN)( · TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+)?|TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+))?$/.test(line), `hover words: ${line}`);
+ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|RED GLOW|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?(\n((MEETS|MEETING|MET) A (DWARF|SPIRAL|GIANT) (AT|SINCE) MINUTE \d+ · A (GREAT COLLISION|QUIET JOIN)( · TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+)?|TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+))?$/.test(line), `hover words: ${line}`);
 
 // 7. the cap on behaviour: a tight cap, a view crowded enough, and no more shaped cells than the cap lets
 {

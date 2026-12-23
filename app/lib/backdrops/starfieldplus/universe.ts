@@ -41,6 +41,10 @@ export type Orbit = {
   /** Where on the ellipse it starts (mean anomaly), and how fast round it goes (radians a second). */
   m0: number;
   n: number;
+  /** BODY EDITOR B6 (`loose.ts`): off its rails, where it is now, from what it goes round (`placeOnOrbit` answers this); `a`: how far out its rail was, which the camera stands off by, so that it does not sway. */
+  loose?: Vec & { a: number };
+  /** ...and it is not drawn as itself any more: swallowed, or lit or fallen in and drawn as the free body it is. */
+  lost?: true;
 };
 
 export type Moon = Orbit & { radius: number; tone: number };
@@ -207,7 +211,7 @@ export function* universeSteps(seed = UNIVERSE_SEED): Generator<void, StarSystem
  * (R1207-02, for CYCLICAL OMEGA's galaxies; none of THE universe's): a galaxy's supermassive heart, drawn from anywhere in it
  * (`heart.ts`).
  */
-export type Hole = { x: number; y: number; z: number; r: number; giant?: true };
+export type Hole = { x: number; y: number; z: number; r: number; giant?: true; /** What `r` was before its galaxy aged (`ageStars`); none: it has not. */ born?: number };
 /** BLACK HOLES at 100 has this many; 50, half; 0, none. */
 export const MOST_HOLES = 12;
 
@@ -244,6 +248,12 @@ export function makeHoles(systems: StarSystem[], seed = UNIVERSE_SEED + 7): Hole
  * round. Written into `out`.
  */
 export function placeOnOrbit(orbit: Orbit, time: number, out: Vec): Vec {
+  if (orbit.loose !== undefined) {
+    out.x = orbit.loose.x;
+    out.y = orbit.loose.y;
+    out.z = orbit.loose.z;
+    return out;
+  }
   // Kept within one turn either side of nothing: a page open for days still solves as exactly as at the start.
   const turn = Math.PI * 2;
   const m = (((orbit.m0 + orbit.n * time) % turn) + turn * 1.5) % turn - Math.PI;

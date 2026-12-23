@@ -147,6 +147,13 @@
   --dye-editorial-coral: #d8654f;
   --dye-editorial-buff: #ead59f;
   --dye-editorial-straw: #f3e4ba;
+  --dye-observatory-desk: #04070f;
+  --dye-observatory-paper: #0b1224;
+  --dye-observatory-panel: #111a33;
+  --dye-observatory-pointed: #1c2a55;
+  --dye-observatory-bar: #2e3f73;
+  --dye-observatory-line: #6379bd;
+  --dye-observatory-quiet: #9ab8ff;
 }
 
 /* The colours by job, as the fallback theme (tigerbread-crumb) sets them. The theme switcher writes the
@@ -315,6 +322,8 @@
      ----------------------------------------------------------------------------------------------------- */
   /* The AQUARIUM background: under the page itself, over nothing but the canvas. */
   --z-index-backdrop: -1;
+  /* The storms' names on CYCLICAL OMEGA's planets: over the sky and the page's own ground, under every menu, window and corner word. */
+  --z-index-sky-name: 60;
   --z-index-menu: 70;
   /* The side panel out of its spot (PANEL-1): stuck to the window's edge, just over it; floating or carried, under every window
      (the docked windows start at 90), the cues drawn while it is carried between the two. */

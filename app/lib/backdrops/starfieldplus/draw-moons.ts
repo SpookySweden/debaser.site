@@ -1,5 +1,6 @@
 /* OMEGA's picture, 5c, THE MOONS of one world, their rails and their halo. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { mix } from '../engine';
+import { nightShare } from '../seeing/looking';
 import type { Values } from '../knobs';
 import { GLINT_LIGHT, LAYERS, RING_LIGHT, dataMoonsOf, railsOf } from './layers';
 import { HALO_LIGHT, ORBIT_FADE, farCell } from './stages';
@@ -14,6 +15,7 @@ import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, stretched } from './whereabouts';
+import { overPage } from './on-page';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({
@@ -27,7 +29,7 @@ export function drawRails({
   h: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   white: number;
   size: number;
   readable: boolean;
@@ -59,10 +61,11 @@ export function drawRails({
     // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
     if (moons) {
       for (const moon of planet.moons) {
+        if (moon.lost === true) continue;
         if (readable) {
           onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
           onRing.e = moon.e;
-          onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k);
+          onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
           onRing.disc = (moon.radius * size * focal) / where.depth;
         }
@@ -84,7 +87,7 @@ export function drawRails({
         // B9: behind the followed planet's sphere, not seen.
         if (hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) continue;
         glintAt.push(gy * w + gx);
-        glintCol.push(mix(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
+        glintCol.push(overPage(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
         glintDepth.push(layerWhere.depth);
         glintOver.push(-1);
       }
@@ -96,6 +99,7 @@ export function drawRails({
     const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * moonScale * focal) / where.depth, k * 16 + p + 1);
     if (shown > 0.02) {
       for (const moon of planet.moons) {
+        if (moon.lost === true) continue;
         placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
@@ -111,7 +115,7 @@ export function drawRails({
         if (gap < 1e-6) continue;
         if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
         const [mhx, mhy] = [Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy)];
-        let moonCell = mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown);
+        let moonCell = mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k, planet.a), HALO_LIGHT * fade * shown);
         if (readable && mhx >= 0 && mhx < w && mhy >= 0 && mhy < h) {
           // (RT2 rule 3: a cell of its own over whatever brighter gas lies there, laid on as its round opens, so nothing switches.)
           const under = pixels[mhy * w + mhx];
@@ -136,7 +140,7 @@ export function drawMoons({
   h: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   size: number;
   focal: number;
   drawn: number;
@@ -161,6 +165,7 @@ export function drawMoons({
   let moonNo = -1;
   for (const moon of planet.moons) {
     moonNo += 1;
+    if (moon.lost === true) continue;
     if (drawn >= MOST_DRAWN) break;
     // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
     placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
@@ -175,7 +180,7 @@ export function drawMoons({
     }
     where.sx += bentX;
     where.sy += bentY;
-    const mcol = planetColour(moon.tone * 0.3 + 0.55, k);
+    const mcol = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
     const mx = -(at.x + moonAt.x), my = -(at.y + moonAt.y), mz = -(at.z + moonAt.z);
     const ml = Math.hypot(mx, my, mz) || 1;
     s.kind[drawn] = 2;
@@ -184,8 +189,8 @@ export function drawMoons({
     // B9: a moon whose middle is behind the followed planet's sphere goes down before it (the planet covers what it hides).
     s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
     s.rad[drawn] = (moon.radius * size * focal) / where.depth;
-    s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
-    s.night[drawn] = mix(black, mcol, 0.18 * fade);
+    s.colour[drawn] = overPage(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
+    s.night[drawn] = mix(black, mcol, nightShare(0.18) * fade);
     if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);
     s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
     s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;

@@ -8,12 +8,15 @@ import type { Npc } from '../world/Npc';
 import type { Causes } from './Causes';
 import type { Influence } from './Influence';
 import type { DayClock } from './DayClock';
-import { chemistry as chemistryOf, fillLabel, HEARD_BAD, HEARD_GOOD, MindsData, YOU, type MemoryNames } from './Memories';
+import { chemistry as chemistryOf, fillLabel, HEARD_BAD, HEARD_GOOD, MindsData, YOU, type Memory, type MemoryNames } from './Memories';
 import { tickOf, type MindLog } from './MindLog';
 import { worldRandom } from './worldRandom';
 import { beliefChance, findClaim, findName, findPhrase, persuaded, retold, type Claim, type Phrase } from './talkMath';
 import { childValues, judged, startValues, type Act, type ActsData, type ValueName, type Values } from './Values';
 import { pick } from './maths';
+import { can, holds, isSmall } from './ages';
+import type { Mourning } from './Mourning';
+import { given } from './reasons';
 
 // Shape of /public/data/social.json.
 export interface SocialData {
@@ -27,10 +30,12 @@ export interface SocialData {
   max: number;
   loveAt: number;
   hateAt: number;
+  turnedDown?: number; // what being turned down for a dead partner's sake is worth to a suitor (-2 if left out)
   overHateAt: number; // a change of heart is noted again only once it has got over it (its opinion back up to this)
   avoidRadius: number;
   fleeDistance: number;
   sayChance: number;
+  stores: Record<string, number>; // what being let live by a store, or not, is worth
   witness: { radius: number; below: number; change: number };
   trade: { below: number; radius: number; seekRadius: number; cooldownMs: number; base: number; perImpression: number; perSharing?: number; offer?: { from: number; chance: number; radius: number }; thanks: number; given: number; refused: number };
   barter: { radius: number; chance: number; base: number; perImpression: number; agreed: number; refused: number };
@@ -128,6 +133,8 @@ export class Social extends Emitter {
   // and how set in its ways each one is (talkMath.firmness: by its age, heart and mood).
   random: () => number = worldRandom;
   firmness: (npc: Npc, value?: ValueName) => number = () => 0.6; // (value: one it has a tag on is held firmer)
+  petty: (npc: Npc) => number = () => 0; // how far from the truth of a grudge it keeps now (reasons.ts pettiness)
+  mourning: Mourning | null = null; // the dead the living are still bound to
   // Growing up (Upbringing.ts; set by the HUD): learning from what it sees and what's done to it, and how much more
   // strongly its tags make it judge an act.
   upbringing: { learn(npc: Npc, act: Act, sign: 1 | -1): void; likes(opinion: number): boolean; judgeBy(npc: Npc, act: Act): number } | null = null;
@@ -230,7 +237,7 @@ export class Social extends Emitter {
     let ev: number | null | undefined; // (the meal, in the event log, once someone minds it)
     for (const npc of this.main.others) {
       if (npc === eater || dist(npc, eater) > w.radius) continue;
-      if (npc.life.value >= npc.life.max * w.below || npc.pouch?.hasFood) continue;
+      if (npc.life.value >= npc.life.max * w.below || npc.pouch?.hasFood || !can(npc, 'resent') || !can(eater, 'answer')) continue;
       ev ??= this.causes?.event('ate', eater.id, 'ATE IN FRONT OF THE HUNGRY') ?? null;
       this.remember(npc, eater, 'ateInFront', w.change, {}, ev);
       this.record('witness', npc, eater);
@@ -255,7 +262,8 @@ export class Social extends Emitter {
     const everyone = [...this.main.others];
     // (A child born this step is family before it first asks for food: the tidy-up below comes after the moments.)
     for (const npc of everyone) this.familyTies(npc);
-    const free = everyone.filter((n) => !this.busy(n));
+    // (A baby spends no moments with anyone, and one under five answers for nothing: it's neither asked nor asks. ages.ts)
+    const free = everyone.filter((n) => !this.busy(n) && can(n, 'talk'));
     const d = this.data;
 
     // Moments together.
@@ -303,22 +311,23 @@ export class Social extends Emitter {
 
     // Spare food is bartered: one that has food it doesn't love swaps it for its favourite.
     const b = d.barter;
-    for (const a of free) {
+    const askable = free.filter((n) => can(n, 'answer'));
+    for (const a of askable) {
       if (!a.favourite || !a.pouch?.hasFood || a.pouch.has(a.favourite) || worldRandom() >= b.chance) continue;
       const want = a.favourite;
       const offer = a.pouch.items.find((item) => item.id !== want);
-      const other = offer && free.find((o) => o !== a && dist(a, o) <= b.radius && o.pouch?.has(want) && !o.pouch.has(offer.id) && this.willAsk(a, o) > 0);
+      const other = offer && askable.find((o) => o !== a && dist(a, o) <= b.radius && o.pouch?.has(want) && !o.pouch.has(offer.id) && this.willAsk(a, o) > 0);
       if (other) this.barter(a, other, offer.id);
     }
 
     // The generous don't wait to be asked.
-    this.offerFood(free);
+    this.offerFood(askable, [...free, ...everyone.filter((n) => !can(n, 'talk') && !n.pouch?.hasFood)]);
 
     // The hungry ask for food.
     const t = d.trade;
-    for (const asker of free) {
+    for (const asker of askable) {
       if (asker.pouch?.hasFood || asker.life.value >= asker.life.max * t.below) continue;
-      const withFood = everyone.filter((o) => o !== asker && o.pouch?.hasFood && this.willAsk(asker, o) > 0);
+      const withFood = everyone.filter((o) => o !== asker && can(o, 'answer') && o.pouch?.hasFood && this.willAsk(asker, o) > 0);
       const near = withFood.filter((o) => dist(asker, o) <= t.radius).sort((x, y) => this.willAsk(asker, y) - this.willAsk(asker, x))[0];
       if (near) {
         if ((this.askedAt.get(asker) ?? -Infinity) + t.cooldownMs > this.clock.elapsed) continue;
@@ -347,16 +356,18 @@ export class Social extends Emitter {
     const before = a.impressionOf(b);
     const good = worldRandom() < d.goodChance + d.goodPerImpression * before + this.minds.chemistry.goodChance * this.chemistry(a, b);
     const worth = d.momentWorth ?? 1;
-    const cameToHate = this.remember(a, b, 'chats', good ? worth : -worth);
+    // (A small child is only ever liked for a moment together, and likes: a poor one passes it by. ages.ts)
+    const passes = !good && (!can(a, 'resent') || !can(b, 'answer'));
+    const cameToHate = !passes && this.remember(a, b, 'chats', good ? worth : -worth);
     this.emit('moment', a, b); // (neither is lonely now: Brain.moment)
-    this.record(good ? 'good' : 'bad', a, b);
+    if (!passes) this.record(good ? 'good' : 'bad', a, b);
     if (worldRandom() < d.sayChance) this.say(a, good ? d.lines.good : d.lines.bad, b.data.name);
     const now = a.impressionOf(b);
     if (cameToHate) {
       this.say(a, d.lines.hate, b.data.name);
       this.record('hate', a, b);
     }
-    if (!a.partner && !b.partner && now >= d.loveAt && b.impressionOf(a) >= d.loveAt && (this.mayLove?.(a, b) ?? true)) {
+    if (!a.partner && !b.partner && now >= d.loveAt && b.impressionOf(a) >= d.loveAt && (this.mayLove?.(a, b) ?? true) && !this.turnedDown(a, b)) {
       a.partner = b;
       b.partner = a;
       this.say(a, d.lines.love, b.data.name);
@@ -365,19 +376,41 @@ export class Social extends Emitter {
     }
   }
 
+  // Would one of these two, about to fall in love, not have it for a dead partner's sake? The one turned down remembers it.
+  private turnedDown(a: Npc, b: Npc): boolean {
+    const m = this.mourning;
+    if (!m) return false;
+    const faith = [a, b].map((n) => m.keepsFaithWith(n));
+    if (!faith[0] && !faith[1]) return false;
+    if (faith[0] && faith[1]) return true; // (both still with their dead: neither asks)
+    const [npc, suitor, dead] = faith[0] ? [a, b, faith[0]] : [b, a, faith[1]!];
+    if (suitor.memories.has(npc, ['turnedDown'])) return true; // (not asked again so soon)
+    m.stats.turnedDown++;
+    const ev = this.causes?.event('turned-down', npc.id, `STILL WITH ${dead.name}`, { target: suitor.id, detail: { dead: dead.name, days: m.daysDead(dead) } }) ?? null;
+    this.remember(suitor, npc, 'turnedDown', this.data.turnedDown ?? -2, {}, ev);
+    return true;
+  }
+
+  // What `npc` has against `other`: the reason it gives, and the one that weighs most (kinds of memory; reasons.ts).
+  // Null = nothing.
+  grudge(npc: Npc, other: Npc): { said: string; weighed: string } | null {
+    const g = given(npc.memories.reasons(other, this.clock.elapsed), (r) => r.n, this.petty(npc));
+    return g && { said: g.said.kind, weighed: g.weighed.kind };
+  }
+
   // ---------- talking: insults, deep talks, gossip, persuasion (MINDS.md 4.4, minds.json talk) ----------
 
   // One more thing `a` and `b` may do in a moment together, at most one: an insult (feuds grow by themselves), a deep
   // talk (good chemistry), gossip (one tells the other about someone else) or persuasion (a strong value rubs off).
   private talkTogether(a: Npc, b: Npc): void {
     const t = this.minds.talk;
-    if (!t?.enabled) return;
+    if (!t?.enabled || !can(a, 'choose') || !can(b, 'choose')) return;
     const r = this.random;
     const [x, y] = r() < 0.5 ? [a, b] : [b, a]; // who starts
     const chem = this.chemistry(x, y);
     // The one who dislikes the other more may insult it.
     const [hater, other] = x.impressionOf(y) <= y.impressionOf(x) ? [x, y] : [y, x];
-    if (hater.impressionOf(other) <= t.insult.dislikeFrom && r() < t.insult.chance * (1 + Math.max(0, -chem))) {
+    if (hater.impressionOf(other) <= t.insult.dislikeFrom && r() < t.insult.chance * (1 + Math.max(0, -chem)) * (2 - hater.life.value / Math.max(1, hater.life.max))) { // (the hungry have a short temper)
       const ev = this.causes?.event('insult', hater.id, 'INSULTED', { target: other.id }) ?? null;
       this.remember(other, hater, 'insulted', t.insult.value, {}, ev);
       this.talked.insults++;
@@ -385,7 +418,8 @@ export class Social extends Emitter {
       if (r() < this.data.sayChance) this.say(hater, t.lines.insult, other.data.name);
       return;
     }
-    if (chem >= t.deep.chemistryFrom && x.impressionOf(y) >= t.deep.likeFrom && y.impressionOf(x) >= t.deep.likeFrom && r() < t.deep.chance) {
+    const grown = can(x, 'confide') && can(y, 'confide');
+    if (grown && chem >= t.deep.chemistryFrom && x.impressionOf(y) >= t.deep.likeFrom && y.impressionOf(x) >= t.deep.likeFrom && r() < t.deep.chance) {
       const ev = this.causes?.event('deep-talk', x.id, 'A DEEP TALK', { target: y.id }) ?? null;
       this.remember(x, y, 'deepTalk', t.deep.value, {}, ev);
       this.remember(y, x, 'deepTalk', t.deep.value, {}, ev);
@@ -395,7 +429,7 @@ export class Social extends Emitter {
       return;
     }
     if (r() < t.gossip.chance && this.gossip(x, y)) return;
-    if (r() < t.persuade.chance) this.persuade(x, y);
+    if (grown && r() < t.persuade.chance) this.persuade(x, y);
   }
 
   // `teller` tells `listener` the strongest thing it remembers about someone else (not about the listener), from the
@@ -406,9 +440,20 @@ export class Social extends Emitter {
     const g = this.minds.talk.gossip;
     const now = this.clock.elapsed;
     const here = this.main.others;
-    const found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || (about !== YOU && !here.includes(about)));
-    if (!found) return false;
-    const { about, memory: m, worth } = found;
+    // (Against somebody, what's passed on is the reason it gives, told with all the weight of what it feels: reasons.ts. When
+    // that's nothing one can tell, like never having got on, it keeps the rest to itself, and tells of somebody else.)
+    const kept = new Set<Npc | typeof YOU>();
+    let found: ReturnType<typeof teller.memories.tellable>;
+    let m: Memory | undefined;
+    do {
+      found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || kept.has(about) || (about !== YOU && !here.includes(about)));
+      if (!found) return false;
+      const { about, worth, memory } = found;
+      const why = worth < 0 && about !== YOU ? this.grudge(teller, about)?.said : null;
+      m = why ? teller.memories.grievances(about, now, now - g.recentMs).filter((x) => x.kind === why).sort((a, b) => b.at - a.at)[0] : memory;
+      if (!m) kept.add(about);
+    } while (!m);
+    const { about, worth } = found;
     const k = this.minds.kinds[m.kind];
     const story = m.from && m.story ? m.story : fillLabel(k.told ?? k.label, m, teller.data.name);
     if (listener.memories.heard(about, teller.data.name, story)) return false; // nothing new to them
@@ -470,14 +515,14 @@ export class Social extends Emitter {
   // offers one to the hungriest with none, close by, without being asked: the higher its SHARING, the more readily. So
   // what it values shows in what it does, not only in what it says yes to. Never to someone it hates, and one of yours
   // only as you told it to treat them (Dealings).
-  private offerFood(free: Npc[]): void {
+  private offerFood(givers: Npc[], takers: Npc[]): void {
     const t = this.data.trade;
     if (!t.offer) return;
-    for (const giver of free) {
+    for (const giver of givers) {
       if (!giver.pouch?.hasFood || giver.life.value < giver.life.max * t.below) continue;
       const keen = (this.valuesOf(giver).SHARING - t.offer.from) / 100;
       if (keen <= 0) continue;
-      const hungry = free
+      const hungry = takers
         .filter((o) => o !== giver && !o.pouch?.hasFood && o.life.value < o.life.max * t.below && dist(giver, o) <= t.offer!.radius && giver.impressionOf(o) > this.data.hateAt)
         .sort((a, b) => a.life.value / a.life.max - b.life.value / b.life.max)[0];
       if (!hungry || worldRandom() >= t.offer.chance * keen * this.shareChance(giver, hungry, 1)) continue;
@@ -498,6 +543,8 @@ export class Social extends Emitter {
   // it got some.
   askFor(asker: Npc, giver: Npc, usual: number): boolean {
     this.say(asker, this.data.lines.ask, giver.data.name);
+    // (One still bound to its dead asks for them too.)
+    for (const d of this.mourning?.countedIn(asker) ?? []) this.causes?.event('counted-in', asker.id, `ASKED FOR ${d.name} TOO`, { target: giver.id, detail: { dead: d.name, days: this.mourning!.daysDead(d) } });
     // A user's creator character puts it to its user (step 27: Control.ts), unless it's set to decide by itself: then
     // it has decided already (true = it gives some).
     const asked = giver.owner ? this.question?.(giver, asker) : undefined;
@@ -581,6 +628,11 @@ export class Social extends Emitter {
     return saw;
   }
 
+  // `about` let `npc` live by its store, or wouldn't, or ate more of it than was said... (Farming.ts; social.json stores).
+  ofStores(npc: Npc, about: Npc, kind: string, ev: number | null): void {
+    this.remember(npc, about, kind, this.data.stores[kind], {}, ev);
+  }
+
   // `a` and `b` banded together in hard times: they think better of each other (minds.json bandMate).
   bandMates(a: Npc, b: Npc, by: number): void {
     const ev = this.causes?.event('band', a.id, 'BANDED TOGETHER', { target: b.id }) ?? null;
@@ -636,7 +688,8 @@ export class Social extends Emitter {
     this.remember(to, giver, repaid ? 'repaidMe' : 'fedMe', t.thanks + bonus, { item: item.name.toUpperCase() }, ev);
     this.remember(giver, to, 'iFedThem', t.given, { item: item.name.toUpperCase() }, ev);
     this.record('give', giver, to, item.name.toUpperCase());
-    this.act(giver, 'give_food', to.data.name, giver, [to], ev);
+    // (Feeding a small child of one's own is no act of sharing for the others to judge.)
+    if (!isSmall(to) || (to.carer !== giver && !to.parents.includes(giver.data.name))) this.act(giver, 'give_food', to.data.name, giver, [to], ev);
   }
 
   // ---------- gifts that aren't food (a coin, a potion...: Things.ts) ----------
@@ -774,7 +827,7 @@ export class Social extends Emitter {
     }
     // ...and those on the wrong end of it (the one refused, the eaten one's partner) turn against it. (Not acts that
     // do them good: food given, a fight on their behalf.)
-    if (this.upbringing && approvalSign(a) < 0) for (const v of skip) if (v !== doer && this.main.others.includes(v)) this.upbringing.learn(v, a, -1);
+    if (this.upbringing && approvalSign(a) < 0) for (const v of skip) if (v !== doer && this.main.others.includes(v) && can(v, 'resent')) this.upbringing.learn(v, a, -1);
     this.acted[id] = (this.acted[id] ?? 0) + 1;
     this.judgedBy += judges.length;
     if (doer === YOU) this.ownAct?.(id);
@@ -796,7 +849,7 @@ export class Social extends Emitter {
     const a = this.acts?.enabled ? this.acts.acts[id] : undefined;
     if (!a) return [];
     const radius = a.seenRadius * (1 - this.acts!.darkSight * Math.min(1, Math.max(0, this.darkness())));
-    return this.main.others.filter((n) => !skip.includes(n) && !n.asleep && distTo(n, at) <= radius);
+    return this.main.others.filter((n) => can(n, 'witness') && !skip.includes(n) && !n.asleep && distTo(n, at) <= radius);
   }
 
   // ---------- what you say in the chat: claims (gossip, lies) and persuasion (MINDS.md 4.4, minds.json chat) ----------
@@ -979,6 +1032,8 @@ export class Social extends Emitter {
   // `cause` = the event in the log that made the memory (what was done: food given, a theft, gossip...).
   private remember(npc: Npc, about: Npc | typeof YOU, kind: string, by: number, names: MemoryNames = {}, cause: number | null = null): boolean {
     const k = this.minds.kinds[kind];
+    // What a child is too small to hold against anybody, or anybody against it (ages.ts), is never remembered.
+    if (!holds(npc, by) || (by < 0 && about !== YOU && !can(about, 'answer'))) return false;
     const now = this.clock.elapsed;
     const before = about === YOU ? 0 : npc.impressionOf(about);
     const ev =
@@ -1005,6 +1060,8 @@ export class Social extends Emitter {
     if (!noted) this.hating.set(npc, (noted = new Set()));
     noted.add(about);
     this.talked.hates++;
+    const why = this.grudge(npc, about);
+    if (why) this.causes?.event('hates', npc.id, 'CAME TO HATE THEM', { target: about.id, causedBy: ev ?? null, detail: why });
     if (this.data.text.hate) this.chat.note(this.data.text.hate.replace('{a}', npc.data.name).replace('{b}', about.data.name), [npc.data.name, about.data.name], false);
     return true;
   }

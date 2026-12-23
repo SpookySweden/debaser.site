@@ -74,6 +74,7 @@ export interface Eater {
   pickFailed?(): void; // told to pick some food, but someone got there first
   stash?(): { x: number; y: number } | null; // where it stands to take food from your stash, if it may now (Dealings.ts)
   fromStash?(): ItemDef | null; // it's at the stash: takes some food out to eat (null = none left, or not there)
+  burns?(): number; // what its body burns now, against a full one's (1): Farming.burns
   starving?(): void; // told the moment hunger takes it below the starving line (hunger.starvingBelow): where starving to death begins (Causes.ts)
 }
 
@@ -106,6 +107,7 @@ export class Needs {
   private waitUntil = 0; // nothing to eat anywhere: don't look again until then
   private feasting = false; // started eating: keeps going until full
   autonomous = true; // goes looking for food by itself when hungry (false while the player's orders keep it busy)
+  fedByHand = false; // too small to fetch its own food (ages.ts): it eats what it's given, whenever it's given, and no more
   private ordered = false; // what it's doing was an order (EAT, PICK, a hunt), not its own idea
   private paused = false; // busy with something more urgent (a fight): it only gets hungrier
   private owed = 0; // hunger not taken yet: a fraction of a heart pixel (taken once it adds up to a whole one)
@@ -159,6 +161,11 @@ export class Needs {
   // a time, before it gets any hungrier (`pixels` of heart it doesn't lose to hunger).
   store(pixels: number): void {
     if (pixels > 0) this.owed -= pixels;
+  }
+
+  // Hard work makes hungry: `share` of a full heart, on top of what goes anyway.
+  burn(share: number): void {
+    if (share > 0) this.owed += share * this.eater.life.max;
   }
 
   // Busy getting itself food, on its own (not because it was told to): orders wait until it's done.
@@ -261,6 +268,9 @@ export class Needs {
       const spot = e.findFood();
       if (spot) this.goTo(spot);
       else if (!e.walking) this.doing = { kind: 'nothing' };
+    } else if (this.fedByHand) {
+      const given = this.hungry ? e.bag?.takeFood() : null;
+      if (given) this.startEating(given);
     } else if (!e.asleep && this.hungry && now >= this.waitUntil && (this.autonomous || this.starving)) {
       // Busy with orders, it doesn't go off for food by itself, unless it's starving: then food comes first.
       this.ordered = false;
@@ -407,7 +417,7 @@ export class Needs {
     const life = this.eater.life;
     if (life.value <= 0) return;
     const of = this.data.hunger.drainOf === 'left' ? life.value : life.max;
-    this.owed += of * this.data.hunger.drain;
+    this.owed += of * this.data.hunger.drain * (this.eater.burns?.() ?? 1);
     const whole = Math.floor(this.owed);
     if (whole <= 0) return;
     this.owed -= whole;

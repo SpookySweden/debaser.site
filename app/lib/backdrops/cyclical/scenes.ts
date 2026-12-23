@@ -1,8 +1,8 @@
 import type { BodyInit } from './nbody';
 
 /** An added body as a scene keeps it: `nbody.ts`'s, with how it is drawn (its tone and heat). */
-/** `held` and `moonOf` (MOON HOLD, `scene-live.ts`): the system a taken body is of, and a held moon's planet's place in the list. */
-export type SavedBody = BodyInit & { tone?: number; heat?: number; held?: number; moonOf?: number };
+/** `held` and `moonOf` (MOON HOLD, `scene-live.ts`): the system a taken body is of, and a held moon's planet's place in the list; `part` (BODY EDITOR B6): which body of it. */
+export type SavedBody = BodyInit & { tone?: number; heat?: number; held?: number; moonOf?: number; part?: number };
 
 /**
  * PORTABLE: SCENES (SPEC-starfield-3, "Saving", push 7). A sandbox setup (knob values, the clock, the bodies the visitor added,
@@ -98,7 +98,7 @@ function copyValue(x: unknown, depth: number): unknown {
 }
 
 const BODY_REQUIRED = ['x', 'y', 'z', 'm'] as const;
-const BODY_OPTIONAL = ['kind', 'vx', 'vy', 'vz', 'r', 'tag', 'tone', 'heat', 'held', 'moonOf'] as const;
+const BODY_OPTIONAL = ['kind', 'vx', 'vy', 'vz', 'r', 'tag', 'tone', 'heat', 'held', 'moonOf', 'part'] as const;
 
 function copyBody(b: unknown): SavedBody | null {
   if (!isPlain(b)) return null;

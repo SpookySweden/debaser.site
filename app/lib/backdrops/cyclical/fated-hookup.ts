@@ -1,17 +1,25 @@
-import { dye, mix, type EngineEnv, type Palette } from '../engine';
+import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { galaxyCameraOf, goTo, inFrameDrawn, moonDrawn, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
-import type { Free } from '../starfieldplus/powers';
+import { GONE, type Free } from '../starfieldplus/powers';
+import { ARM_MOST, GLARE_CELLS, glareCross, glareOf, ownCrossWeight } from '../starfieldplus/beacons';
+import { drawnBy, drawnLast, hiddenByFollowed, pairPick, scratch } from '../starfieldplus/draw-lists';
+import { BAYER } from '../starfieldplus/draw-marks';
+import { onPage } from '../starfieldplus/on-page';
+import { gearOfSystem, sunIn } from '../starfieldplus/whereabouts';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
+import { AFTER_S, WANDER_AT, WANDER_KEY } from './crash-go';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, targetWords, whatWords } from './fated';
-import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, spikeMoonsOf, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
+import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, spikeMoonsOf, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, wandererAt, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { spikeWords } from './spike-play';
 import { STRUCTURE_OF } from './structure';
+import { kelvinOf } from './variety';
+import { wanderPlace } from './wander-play';
 
 /**
  * FATED CRASHES' hook-up into OMEGA's galaxies (`dive.ts` calls these, one line each, marked FATED): each galaxy's list made
@@ -21,6 +29,14 @@ import { STRUCTURE_OF } from './structure';
 
 export const FATED_OF = new WeakMap<StarState, FatedLive>();
 const SKIES = new WeakMap<StarState, FatedSky>();
+/** V4b: the galaxy a sandbox is of (a mark's flight asks where a second sun is by its sandbox), the ORBITS and GLOW knobs its picture is drawn with, and the ground the page shows where it draws nothing. */
+const GALAXY_OF = new WeakMap<object, StarState>();
+const KNOBS = new WeakMap<StarState, { orbits: number; glow: number; ground: number }>();
+WANDER_AT.of = (sb, id) => {
+  const galaxy = GALAXY_OF.get(sb);
+  const live = galaxy === undefined ? undefined : FATED_OF.get(galaxy);
+  return galaxy === undefined || live === undefined ? null : wandererAt(live, fatedSky(galaxy), id, true);
+};
 /** The fate last written onto a set of systems (one HOME's universe is every HOME's). */
 const WRITTEN = new WeakMap<object, FatedLive>();
 
@@ -36,6 +52,7 @@ export function fatedSky(galaxy: StarState): FatedSky {
       // (SECTION 24: through the gear too, where the picture draws the world: `inFrameDrawn`.)
       frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); },
       moon: (world, moon, k, p) => { moonDrawn(galaxy, world, moon, k, p, moon); },
+      aged: (k) => galaxy.agedDwarf[k] === 1,
       geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,
     };
     SKIES.set(galaxy, sky);
@@ -49,7 +66,8 @@ export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(g
 
 /**
  * One step of a galaxy's fate: `seed` and `n` its galaxy and cycle, `fate` its dot's (null: a galaxy put in by hand, which has
- * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME.
+ * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME. (HOME's `fate` is
+ * its own dot's whichever of the web's dots you came in by, `lifeDotOf`, so its list is the same for everyone and at any moment.)
  */
 export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
   if (fate === null) return;
@@ -64,10 +82,12 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     const kind = STRUCTURE_OF.get(galaxy)?.kind ?? 'spiral';
     const events = fatedOf(seed, n, kind, galaxy.systems, fate, home);
     // (No fate this cycle, or FATED off: no store is opened.)
-    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null);
+    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null, [fate.ignite, Number.isNaN(fate.swallow) ? Infinity : fate.swallow]);
     FATED_OF.set(galaxy, live);
     WRITTEN.set(galaxy.systems, live);
   }
+  GALAXY_OF.set(galaxy.sb, galaxy);
+  KNOBS.set(galaxy, { orbits: Number(values.orbits) / 100, glow: Number(values.glow) / 100, ground: env.ground ?? pixel(0, 0, 0) });
   const near = CROWD_OF.get(galaxy)?.near;
   // `going`: the key of the mark X3's flight is on. A FATED mark's flight shows its system, though CROWD looks before the
   // flight puts the camera there: that system is near (Luke's (b), 2026-12-12).
@@ -209,22 +229,31 @@ export function fatedCandidates(galaxy: StarState, now: number, rate: number, re
   for (const m of [...marks.filter((x) => x.left <= 0), ...marks.filter((x) => x.left > 0).reverse()]) {
     const e = m.event;
     const key = `fated:${e.id}`;
-    WORDS.set(key, { what: whatWords(e, sky.systems, m.left <= 0), left: m.left, stopped: m.stopped });
+    // (V4b: a second sun there now says what it is doing: `CAUGHT 6 MIN AGO · LEAVES IN 9`.)
+    WORDS.set(key, { what: m.now === undefined ? whatWords(e, sky.systems, m.left <= 0) : `${targetWords(e, sky.systems)} · ${m.now.words}`, left: m.left, stopped: m.stopped });
     // A comet flying on its path is named by its loose body's key, twice, so X3's flight follows the comet itself in, held
     // still on the screen (Luke's (b), 2026-12-12; midway to its sun it swung round the screen as it came).
     const comet = fatedCometKey(live, e.id);
-    out.push({ key, soon: m.left > 0, weight: fatedMarkWeight(e, m.left > 0), x: m.x, y: m.y, z: m.z, system: e.system, who: comet === null ? [key, systemKey(e.system)] : [comet, comet], made: [], t: now + m.left * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
+    // V4b: a second sun that is there is still going on: its mark stays red till it goes, and the flight to it keeps both suns in view till then (or till it has been let go of: a moment more, then the camera glides back).
+    const on = m.now !== undefined;
+    const until = on ? Math.min(STAYS_S, Math.max(0, m.now!.ends - AFTER_S)) : m.left;
+    out.push({ key, soon: on || m.left > 0, weight: fatedMarkWeight(e, on || m.left > 0), x: m.x, y: m.y, z: m.z, system: e.system, who: m.there ? [WANDER_KEY + e.id, systemKey(e.system)] : comet === null ? [key, systemKey(e.system)] : [comet, comet], made: [], t: now + until * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
   }
   return out;
 }
 
+/** (One that stays has no end of its own: a day, longer than any cycle.) */
+const STAYS_S = 86_400;
+
 /** A shown mark's FATED words (undefined: not a FATED mark). */
 export const fatedOut = (key: string): FatedWords | undefined => WORDS.get(key);
 
-/** The orbit a held body started from, dotted. */
+/** The orbit a held body started from, dotted; and V4b's second suns, what the picture itself cannot say of them. */
 export function drawFated(galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
   const live = FATED_OF.get(galaxy);
-  if (live === undefined || live.hold === null) return;
+  if (live === undefined) return;
+  if (live.wanderers.size > 0) drawSuns(galaxy, live, pixels, palette, w, h);
+  if (live.hold === null) return;
   const white = dye(palette, 'white');
   const where = { sx: 0, sy: 0, depth: 0 };
   // (G1: the rail where the picture has its body, whichever ruler the camera is in: `heldRail`'s own framing.)
@@ -234,5 +263,134 @@ export function drawFated(galaxy: StarState, pixels: Uint32Array, palette: Palet
     const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
     if (x < 0 || x >= w || y < 0 || y >= h) continue;
     pixels[y * w + x] = mix(pixels[y * w + x], white, 0.75);
+  }
+}
+
+/** How many dots the wide orbit of a caught sun is, and how strong they are at ORBITS 100. */
+const RAIL_DOTS = 180;
+const RAIL_LIGHT = 0.8;
+/**
+ * The glow round a second sun, dithered as the first sun's: as wide on the screen as HALO_WIDE of its system's outermost orbit is
+ * there, never under or over HALO_CELLS (a sun has to be told from the stars behind it, whose crosses are as big as its own),
+ * and how strong it is beside it. Its cross is CROSS_LONG times what a sun of its light has in its own system.
+ */
+const HALO_WIDE = 0.45;
+const HALO_CELLS: readonly [number, number] = [18, 48];
+const HALO_LIGHT = 0.5;
+const CROSS_LONG = 1.5;
+/** One whose first sun is gone shows whole once its orbit is this many cells across to its sun. */
+const ALONE_CELLS = 12;
+const seenAt = { sx: 0, sy: 0, depth: 0 };
+
+/** The bodies the last picture drew nearer than `depth` that reach within `far` cells of (`x`, `y`): few, so a glow asks only them. */
+const nearer: number[] = [];
+function findNearer(x: number, y: number, far: number, depth: number): void {
+  const s = scratch;
+  nearer.length = 0;
+  for (let n = 0; n < drawnLast.is; n += 1) if (s.depth[n] < depth * (1 - 1e-6) && Math.abs(x - s.sx[n]) <= far + s.rad[n] + 1 && Math.abs(y - s.sy[n]) <= far + s.rad[n] + 1) nearer.push(n);
+}
+/** Whether one of them, nearer than `depth`, covers cell (`x`, `y`). */
+function covered(x: number, y: number, depth: number): boolean {
+  const s = scratch;
+  for (const n of nearer) {
+    const [dx, dy, r] = [x + 0.5 - s.sx[n], y + 0.5 - s.sy[n], Math.max(0.71, s.rad[n])];
+    if (s.depth[n] < depth * (1 - 1e-6) && dx * dx + dy * dy <= r * r) return true;
+  }
+  return false;
+}
+
+/** The darkest of the four cells round (`x`, `y`), an empty one as the ground: what is behind a star that is one cell. */
+function behind(pixels: Uint32Array, w: number, h: number, x: number, y: number, empty: number): number {
+  let [best, least] = [pixels[y * w + x], Infinity];
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue;
+    const c = pixels[(y + dy) * w + x + dx] || empty;
+    const light = (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+    if (light < least) [best, least] = [c, light];
+  }
+  return best;
+}
+
+/**
+ * V4b: over the picture, for each second sun there: how BRIGHT it is (the picture draws a sun of any size as a whole cell of its
+ * colour; one still brightening shows its share of that over what is behind it), its cross and its glow (as the first sun has;
+ * a second sun's own disc is under a cell from most places), and the dotted orbit a caught one is on. Nothing is laid over a
+ * body that is in front of it.
+ */
+function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
+  if (drawnBy.is !== galaxy) return;
+  // (`empty`: a cell nothing is drawn in is 0, and the page's own ground shows there: light is laid over that, never over black.)
+  const { orbits, glow, ground: empty } = KNOBS.get(galaxy) ?? { orbits: 1, glow: 1, ground: pixel(0, 0, 0) };
+  const sky = fatedSky(galaxy);
+  const s = scratch;
+  const ground = galaxy.visit?.terrain ?? null;
+  for (const one of live.wanderers.values()) {
+    if (one.now === null || one.suns === null) continue;
+    const k = one.w.event.system;
+    const { rail } = one.now;
+    const which = -(k * 4 + one.suns.length);
+    let n = 0;
+    while (n < drawnLast.is && !(s.kind[n] === 0 && s.which[n] === which)) n += 1;
+    const sun = wandererAt(live, sky, one.w.event.id);
+    if (sun !== null) sky.frame?.(sun, k);
+    // (Its first sun taken away, swallowed or off its rails on the EDIT card: the picture draws no system there, so it is put here, a star of its
+    // own colour, fading in with how wide its orbit is on the screen: from far off nothing is there.)
+    const alone = galaxy.sb.how[k] === GONE && sun !== null;
+    if (alone) project(galaxy.camera, sun.x, sun.y, sun.z, w, h, seenAt);
+    const light = one.now.light * (alone ? Math.min(1, (gearOfSystem(galaxy, k, sunIn(galaxy)) * one.w.near * galaxy.camera.focal) / Math.max(NEAR_PLANE, seenAt.depth) / ALONE_CELLS) : 1);
+    if (n < drawnLast.is || (alone && seenAt.depth >= NEAR_PLANE)) {
+      const [x, y, r, depth, ink] = alone
+        ? [Math.floor(seenAt.sx), Math.floor(seenAt.sy), 0, seenAt.depth, dye(palette, 'salmon')]
+        : [Math.floor(s.sx[n]), Math.floor(s.sy[n]), s.rad[n], s.depth[n], s.colour[n]];
+      findNearer(x, y, HALO_CELLS[1], depth);
+      // (From the ground of a world, whose land the picture lays over what is behind it: seen where its own cell still is, a star and no glow.)
+      const hidden = ground !== null ? x < 0 || x >= w || y < 0 || y >= h || pixels[y * w + x] !== ink : covered(x, y, depth) || (sun !== null && hiddenByFollowed(galaxy.camera, sun.x, sun.y, sun.z));
+      if (!hidden) {
+        if ((light < 1 || alone) && r < 0.9 && x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);
+        const shown = ground !== null ? 0 : light * ownCrossWeight(r) * Math.min(1, glow * 1.8);
+        if (shown > 0) {
+          const over = (px: number, py: number, part: number): void => {
+            if (px < 0 || px >= w || py < 0 || py >= h || covered(px, py, depth)) return;
+            if (part <= 0) return;
+            // (NEVER DARKER: over a brighter star it takes nothing from it.)
+            const under = pixels[py * w + px] || empty;
+            pixels[py * w + px] = onPage(mix(under, ink, part), under);
+          };
+          const wide = gearOfSystem(galaxy, k, sunIn(galaxy)) * one.w.outer * HALO_WIDE * galaxy.camera.focal;
+          const halo = Math.min(HALO_CELLS[1], Math.max(HALO_CELLS[0], wide / depth));
+          const out = Math.ceil(halo);
+          for (let dy = -out; dy <= out; dy += 1) for (let dx = -out; dx <= out; dx += 1) {
+            const part = shown * HALO_LIGHT * Math.max(0, 1 - Math.hypot(dx, dy) / halo) ** 2;
+            // (In steps of the 4 x 4 dither: no ring shows where it ends.)
+            if (part > 0 && (dx !== 0 || dy !== 0)) over(x + dx, y + dy, Math.floor(part * 16 + BAYER[((x + dx) & 3) + (((y + dy) & 3) << 2)]) / 16);
+          }
+          const glare = glareOf(one.w.radius, kelvinOf(one.w.heat), 1);
+          const cells = glareCross(GLARE_CELLS, Math.min(ARM_MOST, glare.arm * CROSS_LONG) * light, shown);
+          for (let c = 0; c < cells; c += 1) over(x + GLARE_CELLS.dx[c], y + GLARE_CELLS.dy[c], GLARE_CELLS.w[c]);
+        }
+      }
+    } else if (light < 1) {
+      // Far off a pair is two cells: this sun's own is the one put down as its system's last sun (never one that system was born with).
+      for (let i = pairPick.n - 1; i >= 0; i -= 1) {
+        if (pairPick.k[i] !== k || pairPick.c[i] !== one.suns.length - 1) continue;
+        const [x, y] = [Math.floor(pairPick.sx[i]), Math.floor(pairPick.sy[i])];
+        if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = onPage(mix(behind(pixels, w, h, x, y, empty), pixels[y * w + x], light), empty);
+        break;
+      }
+    }
+    if (rail <= 0 || orbits <= 0 || ground !== null || n >= drawnLast.is && galaxy.visit?.system !== k) continue;
+    findNearer(w / 2, h / 2, w, Infinity);
+    const ink = dye(palette, 'white');
+    const system = one.system;
+    const off = galaxy.sb.off;
+    for (let i = 0; i < RAIL_DOTS; i += 1) {
+      const p = wanderPlace(one.w, one.w.near, (i / RAIL_DOTS) * Math.PI * 2);
+      [p.x, p.y, p.z] = [p.x + system.x + off[k * 3], p.y + system.y + off[k * 3 + 1], p.z + system.z + off[k * 3 + 2]];
+      sky.frame?.(p, k);
+      project(galaxy.camera, p.x, p.y, p.z, w, h, seenAt);
+      const [x, y] = [Math.floor(seenAt.sx), Math.floor(seenAt.sy)];
+      if (seenAt.depth < NEAR_PLANE || x < 0 || x >= w || y < 0 || y >= h || covered(x, y, seenAt.depth)) continue;
+      pixels[y * w + x] = onPage(mix(pixels[y * w + x] || empty, ink, RAIL_LIGHT * rail * Math.min(1, orbits)), empty);
+    }
   }
 }

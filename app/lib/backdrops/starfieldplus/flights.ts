@@ -1,10 +1,11 @@
 /* OMEGA, GOING SOMEWHERE: flying to a system, a planet or the heart, leaving, and coming back. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import type { Values } from '../knobs';
-import { equatorOf } from './turns';
+import { equatorOf, turnBody } from './turns';
+import { isEyeBody } from './terrain';
 import { ringside } from './giants';
-import { type Vec, aimCamera, placeOnOrbit } from './universe';
+import { type StarSystem, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { RATIOS } from './stretch';
-import { GONE } from './powers';
+import { gone } from './loose';
 import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
 import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
@@ -155,7 +156,7 @@ export function swallowed(state: StarState, k: number, n: number, values: Values
   const planet = system.planets[n];
   return planet.a * (1 - planet.e) < system.radius * size * room;
 }
-/** What FOLLOW takes a sun's size to be when it skips the worlds skimming it: the default SIZE's 3 (at true size the sun is drawn 3 times smaller, but the innermost worlds go round faster than the day side can be held, `DAY_TURN`). */
+/** What FOLLOW takes a sun's size to be when it skips the worlds skimming it: the default SIZE's 3 (at true size the sun is drawn 3 times smaller, but the innermost worlds go round faster than the day side can be held, `DAY_TURN`). An EYE world is never skipped so: `keepEye` keeps up with it. */
 export const FOLLOW_SKIM_SIZE = 3;
 
 /** The way round from one heading to another, the short way. */
@@ -166,9 +167,12 @@ const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a)
  * no faster than `DAY_TURN`, so the sky does not whirl round an inner planet. LOOK AROUND lets it be meanwhile.
  * Over once it has been turned by hand. Wheeled in, it goes on (and `keepOver` after it, down to the ground).
  */
-export function keepDay(state: StarState, visit: Visit): void {
+export function keepDay(state: StarState, visit: Visit, values: Values): void {
   const planet = state.systems[visit.system].planets[visit.planet];
   if (planet === undefined) return;
+  if (isEyeBody(turnBody(state.systems, visit.system, visit.planet))) return keepEye(state, visit, planet, values);
+  // (One EDIT has set turning is any planet again.)
+  visit.eye = undefined;
   placeOnOrbit(planet, simTime(state), sunward);
   const line = Math.atan2(sunward.x, sunward.z);
   visit.ringside = ringside(state.systems, visit.system, visit.planet, visit.deck, line, sunward, equatorOf(state.systems, visit.system, visit.planet), visit.ringside ?? null);
@@ -178,6 +182,63 @@ export function keepDay(state: StarState, visit: Visit): void {
   const tip = (visit.ringside?.pitch ?? dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z)))) - visit.pitch;
   visit.pitch += visit.arrive < 1 ? tip : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, tip));
   visit.lean = visit.pitch;
+}
+
+/**
+ * FOLLOW AN EYE WORLD (Luke, 2026-12-22, of two films: the view goes round with the world, the stars turning behind, the eye staying in sight).
+ * Its one face is always to its sun, so the day side kept is the eye kept; it goes round in 7 to 13 seconds, faster than DAY_TURN. The view may turn
+ * EYE_OVER times as fast as the world goes round on average: on a stretched orbit it lets the world get ahead where it rushes past its sun and has
+ * caught up after (30 seconds on each of 18 EYE worlds: the eye within 60 degrees of the middle of what is seen 97% of the time, out of sight 1% or less;
+ * worked out over 236 of them, turning faster than this wins nothing).
+ * With TIME so high that a world goes round faster than EYE_MOST the old limit holds, or the sky would whirl. Its speed never jumps: EYE_EASE.
+ */
+const EYE_OVER = 1.5;
+/** The fastest a world may go round (radians a second, on average) and still be kept up with. */
+const EYE_MOST = 1;
+/** How fast the view's turning may itself change (radians a second, a second), and how hard it closes a gap (of the gap, a second). */
+const EYE_EASE = 2;
+const EYE_CLOSE = 3;
+/** `rate` toward `want`, no more than `most`, by no more than EYE_EASE allows a frame. */
+const eased = (rate: number, want: number, most: number): number => rate + Math.max(-EYE_EASE / 60, Math.min(EYE_EASE / 60, Math.max(-most, Math.min(most, want)) - rate));
+
+/** `keepDay` for an EYE world, on the flight there too (so arriving is no change of speed). */
+function keepEye(state: StarState, visit: Visit, planet: StarSystem['planets'][number], values: Values): void {
+  // (How much of the orbits' time goes by a second, signed: `stepStars`.)
+  const flow = (values.backwards === true ? -1 : 1) * (state.simRate ?? num(values, 'time')) * state.ease;
+  const heading = (time: number): [number, number] => {
+    placeOnOrbit(planet, time, sunward);
+    return [Math.atan2(sunward.x, sunward.z), dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z)))];
+  };
+  const [line, tip] = heading(simTime(state));
+  const [lineNext, tipNext] = heading(simTime(state) + flow / 60);
+  const [goes, tips] = [turnBetween(line, lineNext) * 60, (tipNext - tip) * 60];
+  const round = Math.abs(planet.n * flow);
+  // (Too fast to be kept up with: arrived at on its day side all the same, as every planet is.)
+  if (visit.arrive < 1 && round > EYE_MOST) {
+    visit.heading = visit.yaw = line + (visit.aside ?? 0);
+    visit.lean = visit.pitch = tip;
+    visit.eye = undefined;
+    return;
+  }
+  const most = round <= EYE_MOST ? Math.max(DAY_TURN, round * EYE_OVER) : DAY_TURN;
+  // (Begun at the world's own speed: a view that sets off with it, or comes back up from its ground, turns with it already.)
+  const was = visit.eye ?? { turn: Math.max(-most, Math.min(most, goes)), tip: Math.max(-most, Math.min(most, tips)) };
+  visit.eye = {
+    turn: eased(was.turn, goes + turnBetween(visit.yaw, line + (visit.aside ?? 0)) * EYE_CLOSE, most),
+    tip: eased(was.tip, tips + (tip - visit.pitch) * EYE_CLOSE, most),
+  };
+  visit.heading = visit.yaw += visit.eye.turn / 60;
+  visit.lean = visit.pitch = clampPitch(visit.pitch + visit.eye.tip / 60);
+}
+
+/** The view of an EYE world taken in hand: the turning it was kept up with runs down, it does not stop dead. A press that turns nothing lets it go on after. */
+export function letEyeGo(visit: Visit): void {
+  if (visit.eye === undefined) return;
+  const kept = visit.heading === visit.yaw && visit.lean === visit.pitch;
+  visit.eye = { turn: eased(visit.eye.turn, 0, 0), tip: eased(visit.eye.tip, 0, 0) };
+  visit.yaw += visit.eye.turn / 60;
+  visit.pitch = clampPitch(visit.pitch + visit.eye.tip / 60);
+  if (kept) [visit.heading, visit.lean] = [visit.yaw, visit.pitch];
 }
 
 /**
@@ -232,7 +293,7 @@ export function nearestTo(state: StarState, values: Values, x: number, y: number
   let bestScore = Infinity;
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
-    if (skip.includes(k) || state.sb.how[k] === GONE || !test(k)) continue;
+    if (skip.includes(k) || gone(state.sb, k) || !test(k)) continue;
     middleOf(state, k, rush, visitAt);
     const dx = visitAt.x - x;
     const dy = visitAt.y - y;

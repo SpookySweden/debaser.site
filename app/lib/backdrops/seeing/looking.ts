@@ -5,23 +5,25 @@
  */
 import { mix, pixel, type Palette } from '../engine';
 import type { Values } from '../knobs';
+import { BIOME, BIOMES } from '../starfieldplus/terrain/biome';
+import { TONES } from '../starfieldplus/terrain/palette';
 import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type Seen } from './layers';
 import { fades, nothing, strips } from './matter';
 
 export { SEEING };
 
-/** The layers that can be switched on so far (WEIGHT, a map of its own, comes last). */
-const READY: readonly unknown[] = ['natural', 'gases', 'heat'];
+/** The layers asked for by name (NATURAL goes by its COLOURS: `seeThrough`). */
+const READY: readonly unknown[] = ['gases', 'heat', 'weight'];
 /** The layer the picture is seen through; null: none, the picture as it always was. */
 export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
 /**
- * Sets it for the picture about to be drawn, from OMEGA's settings: COLOURS TRUE is NATURAL, any other COLOURS the free colours it always
- * had (no layer); a `layer` by name goes before both. No settings: none.
+ * Sets it for the picture about to be drawn, from OMEGA's settings: GASES, HEAT and WEIGHT by name; else NATURAL in COLOURS TRUE, and in any other
+ * COLOURS the free colours OMEGA always had (no layer). No settings: none.
  */
 export function seeThrough(values: Values | null): void {
-  const wanted = READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off';
-  SEEING.layer = wanted as LayerId | 'off';
+  SEEING.layer = layerOfValues(values);
 }
+export const layerOfValues = (values: Values | null): LayerId | 'off' => (READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off') as LayerId | 'off';
 
 /** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
 const kelvinOf = (heat: number): number => 3200 * 4.4 ** Math.max(0, Math.min(1, heat));
@@ -80,7 +82,12 @@ function grainInk(eye: Eye, heat: number, outside: number): number {
   const seen = see(stuff, eye, out);
   return inked([seen.r, seen.g, seen.b], 1);
 }
-/** A world by its sun's light, thrown back: GASES sees a pale scrap of it; HEAT sees its own warmth (`tone`: which world, till its real warmth is handed in). */
+/** A world in HEAT, by its own real warmth. */
+export function worldWarm(palette: Palette, kelvin: number): number {
+  // (From a frozen world at 60 kelvin, deep red, to one at 1,200 beside its sun, pale.)
+  return inked(along(eyeOf('heat', palette).scale, Math.max(0.12, Math.min(1, Math.log(Math.max(1, kelvin) / 60) / Math.log(20)))), 0.95);
+}
+/** A world whose own warmth nobody handed in (a moon, a loose one). */
 export function worldInk(layer: LayerId, palette: Palette, tone: number): number {
   const eye = eyeOf(layer, palette);
   if (layer === 'heat') return inked(along(eye.scale, 0.25 + 0.6 * ((tone * 7.7) % 1)), 0.95);
@@ -101,6 +108,77 @@ export function hotInk(layer: LayerId, palette: Palette): number {
   if (layer === 'gases') return inked(eyeOf(layer, palette).suns[0], 0.34);
   return palette[layer === 'heat' ? 'vellum' : 'tangerine'] ?? 0xffffffff;
 }
+/**
+ * What land is drawn from, close up: TERRAIN mixes every ground, sea and cloud out of the site's dyes, so a layer hands it dyes of its own.
+ * GASES: the scrap of sunlight three narrow filters let by, grey. HEAT: how warm each stands: sand and bare rock hot, forest milder, sea cooler,
+ * snow and cloud tops cold, lava the hottest there is; and the night, which gives back the day's warmth, dim red and never black.
+ */
+const WARMTH: Readonly<Record<string, number>> = { black: 0, white: 0.16, vellum: 0.16, 'moon-ink': 0.2, 'light-blue': 0.2, 'royal-blue': 0.3, nigrosine: 0.12, 'deep-green': 0.42, emerald: 0.46, lime: 0.55, 'sepia-ink': 0.62, 'sepia-paper': 0.74, flavine: 0.84, daffodil: 0.84, tangerine: 0.8, 'deep-red': 0.66, 'light-red': 0.78, rose: 1 };
+const lands = new WeakMap<Palette, Partial<Record<LayerId, Palette>>>();
+export function landPalette(palette: Palette): Palette {
+  const layer = looking();
+  if (layer !== 'gases' && layer !== 'heat') return palette;
+  let of = lands.get(palette);
+  if (of === undefined) lands.set(palette, (of = {}));
+  const eye = eyeOf(layer, palette);
+  // (The built page hands over no `white`, `#fff` being no six figures: TERRAIN would take black for it, and full white for its clouds.)
+  return (of[layer] ??= Object.fromEntries(
+    Object.entries({ white: 0xffffffff, ...palette }).map(([name, c]) => {
+      if (name === 'black') return [name, c];
+      if (layer === 'heat') {
+        const warm = WARMTH[name] ?? 0.5;
+        return [name, inked(along(eye.scale, warm), 0.45 + 0.55 * warm)];
+      }
+      const bright = (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
+      return [name, inked(eye.suns[0], 0.1 + 0.5 * bright)];
+    }),
+  ));
+}
+/**
+ * HEAT's ground, each kind by how warm it stands (0 the coldest ice, 1 rock under an EYE world's sun, or lava), in TERRAIN's own table (its kinds by
+ * five tones, twice). Not mixed from dyes as the others are: there a lit slope leans to white and to its sun, and in HEAT white is snow, the coldest.
+ */
+const GROUND: Readonly<Record<keyof typeof BIOME, number>> = {
+  DEEP: 0.26, SEA: 0.3, SHELF: 0.36, SEA_ICE: 0.12, SAND: 0.66, GRASS: 0.54, SAVANNA: 0.62, HOT_DESERT: 0.8, COLD_DESERT: 0.22, FOREST: 0.46, BOREAL: 0.36, JUNGLE: 0.5, WETLAND: 0.42,
+  TUNDRA: 0.28, ICE: 0.1, SNOW: 0.12, ROCK: 0.5, BASALT: 0.94, LAVA: 1, ASH: 0.7, METAL: 0.6, MIRROR: 0.4, RUST: 0.66, REGOLITH: 0.56, MARE: 0.68, DUNES: 0.78, SALT: 0.86,
+};
+/** What a slope's light makes of it, from deep shadow to full sun. */
+const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];
+const grounds = new WeakMap<Palette, Uint32Array>();
+export function groundInks(palette: Palette): Uint32Array | undefined {
+  if (SEEING.layer !== 'heat') return undefined;
+  let inks = grounds.get(palette);
+  if (inks === undefined) {
+    grounds.set(palette, (inks = new Uint32Array(BIOMES * TONES * 2)));
+    const { scale } = eyeOf('heat', palette);
+    for (const [name, b] of Object.entries(BIOME)) {
+      const warm = GROUND[name as keyof typeof BIOME];
+      for (let n = 0; n < TONES; n += 1) inks[b * TONES + n] = inks[(b + BIOMES) * TONES + n] = inked(along(scale, warm * (0.85 + 0.15 * SLOPES[n])), (0.45 + 0.55 * warm) * SLOPES[n]);
+    }
+  }
+  return inks;
+}
+/** A sun's light on land and air: through GASES' filters grey, not the gold of its own glowing skin. */
+export const landSun = (palette: Palette, sun: number): number => (SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.6) : sun);
+/** What is white on a world, its clouds and its ice: `white` itself but in GASES (dim grey) and HEAT (cold). */
+export const worldWhite = (palette: Palette, white: number): number => (SEEING.layer === 'gases' || SEEING.layer === 'heat' ? landPalette(palette).white : white);
+/** How much of its day's light a world's night side gives: HEAT's glow by their own warmth. */
+export const nightShare = (dark: number): number => (SEEING.layer === 'heat' ? 0.6 : dark);
+/**
+ * A small far galaxy in the night sky (`own`: its dye in NATURAL, `n`: which of them). GASES: next to nothing, its light is in no one gas's line. HEAT: they
+ * come forward, their light stretched red by the way it has come.
+ */
+export function farInk(palette: Palette, own: number, n: number): number {
+  const layer = looking();
+  if (layer === 'gases') return inked(eyeOf(layer, palette).suns[0], 0.45);
+  if (layer !== 'heat') return own;
+  const { scale } = eyeOf(layer, palette);
+  return inked(along(scale, 0.35 + 0.6 * ((n * 0.37) % 1)), 1);
+}
+/** The gas of a galaxy before its first suns (`own`: its dye in NATURAL): nothing strips it, so in GASES it hardly shows; in HEAT it is barely warm, deep red. */
+export const coldGas = (palette: Palette, own: number): number => (SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.2) : SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own);
+/** The empty sky's own light (NIGHT SKY's, by the universe's hour): three narrow filters let little of it by; HEAT sees it best. */
+export const skyShare = (): number => (SEEING.layer === 'gases' ? 0.3 : SEEING.layer === 'heat' ? 1.6 : 1);
 /** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */
 export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
   const kelvin = 3300 * 3.6 ** left;

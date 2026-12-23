@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HOME_SEED } from '../../lib/backdrops/cyclical/galaxies';
+import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { loadedClock, sandboxNow, setSandbox, simNow, speedNow } from '../../lib/backdrops/cyclical/sandbox';
 import type { ScenePart } from '../../lib/backdrops/cyclical/scene-live';
 import { SCENE_SAVE, sceneAction } from '../../lib/backdrops/cyclical/scene-words';
@@ -21,9 +23,12 @@ const isPart = (raw: unknown): raw is ScenePart => typeof raw === 'object' && ra
 function sceneOf(name: string, part: ScenePart): Scene {
   const { clock } = sandboxNow();
   const real = Date.now();
+  // (Without the way of seeing: that is how the reader looks, no part of the moment.)
+  const knobs = { ...backdropValues('cyclical') };
+  delete knobs.layer;
   // (A pace clock keeps its pace too: its speed against LIVE alone would come back as x1.)
   const pace = clock.own && clock.pace > 0 ? { pace: clock.pace } : {};
-  return { v: 1, name, savedAt: real, knobs: { ...backdropValues('cyclical') }, clock: { t: simNow(clock, real), rate: speedNow(clock, real), ...pace }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
+  return { v: 1, name, savedAt: real, knobs, clock: { t: simNow(clock, real), rate: speedNow(clock, real), ...pace }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
 }
 
 /** SANDBOX's clock put on a scene's moment. */
@@ -80,7 +85,8 @@ export default function SceneShelf() {
     setBackdropValues('cyclical', { ...backdropValues('cyclical'), ...(scene.knobs as ReturnType<typeof backdropValues>) });
     toMoment(scene.clock);
     fireBackdropAction('cyclical', sceneAction({ galaxy: scene.galaxy, bodies: scene.bodies, sky: scene.sky as ScenePart['sky'] }));
-    setWord(`LOADED ${which}`);
+    // (One saved inside HOME, while HOME is switched off, opens on the whole web: `dive.ts`'s `sceneIn`.)
+    setWord(scene.galaxy === HOME_SEED && !HOME.on ? `LOADED ${which}: ITS GALAXY IS AWAY FOR NOW, SO HERE IS THE WHOLE WEB` : `LOADED ${which}`);
   };
 
   const remove = async (which: string) => {

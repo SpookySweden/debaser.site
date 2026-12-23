@@ -9,8 +9,10 @@ import { terrainWorld, timeEase } from './terrain';
 import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
-import { DWARF, GONE, stepSandbox } from './powers';
-import { endFlight, flyBack, leaveVisit } from './flights';
+import { canVisit, looseBody, settleLoose } from './loose';
+import { DWARF, stepSandbox } from './powers';
+import { endFlight, flyBack, goTo, leaveVisit } from './flights';
+import { stepStorms } from './storms';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
@@ -70,6 +72,7 @@ function breathe(state: StarState, values: Values): void {
   state.swell = state.breath * knob;
 }
 
+const visitedAt: Vec = { x: 0, y: 0, z: 0 };
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
@@ -86,8 +89,14 @@ function easeNow(state: StarState): number {
  */
 export function stepStars(state: StarState, values: Values, env: EngineEnv): void {
   driveSeen(state);
+  // OMEGA, the same screen in dots of another size (AUTO's last step, or DOT SIZE turned): what is followed keeps its place on it. It is kept
+  // in cells, and eased, so the view swung round by 14 degrees and came slowly back.
+  const by = env.w / Math.max(1, state.w);
+  if (state.features.omega === true && by !== 1 && Math.abs(env.h / Math.max(1, state.h) / by - 1) < 0.02) for (const key of ['x', 'y', 'r'] as const) state.aim[key] *= by;
   state.w = env.w;
   state.h = env.h;
+  // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
+  if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
   const slow = state.features.omega ? easeNow(state) : 1;
@@ -103,10 +112,14 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
+  // (The air keeps the sim's rate too, the ground's slowing left out: paused, a flash stands as it is.)
+  if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
-  state.heldClock += (1 - slow) / 60;
+  // (OMEGA's turning and weather keep TIME's pace, and go back with BACKWARDS, R1205-19; STARFIELDPLUS's never did.)
+  state.heldClock += state.features.omega ? 1 / 60 - sandboxStep : (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;
@@ -114,7 +127,12 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.lastCamera.z = state.camera.z;
   breathe(state, values);
   const sb = state.sb;
-  if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);
+  settleLoose(state);
+  // BODY EDITOR B6: a world off its rails is visited on; one swallowed, its sun is; one that has lit or fallen in is left (the card holds the camera on it).
+  if (state.visit !== null && !canVisit(sb, state.visit.system, state.visit.planet)) {
+    if (sb.loose?.has(state.visit.system) === true && looseBody(sb, state.visit.system, state.visit.planet) === undefined) goTo(state, state.visit.system, values, -1);
+    else leaveVisit(state);
+  }
   if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
   const [dx, dy] = dragStep(state, env);
   if (state.pending !== null && (env.pointer === null || !env.pointer.down)) {
@@ -139,6 +157,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
+    if (env.still === true && state.features.omega) state.back = 0;
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);
@@ -153,5 +172,15 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  // BODY EDITOR B6: what is visited off its rails moves now, after the camera was put by it: the camera goes with it.
+  const on = state.visit !== null && sb.loose?.has(state.visit.system) === true ? visitTarget(state, state.visit, visitedAt) : null;
   stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random, rate !== undefined && rate < 1 ? dt : sandboxStep);
+  settleLoose(state);
+  if (on !== null && state.visit !== null && canVisit(sb, state.visit.system, state.visit.planet)) {
+    const { x, y, z } = on;
+    visitTarget(state, state.visit, visitedAt);
+    state.camera.x += visitedAt.x - x;
+    state.camera.y += visitedAt.y - y;
+    state.camera.z += visitedAt.z - z;
+  }
 }

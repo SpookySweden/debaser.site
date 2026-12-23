@@ -4,11 +4,14 @@ import { MOST_SYSTEMS } from './universe';
 import { freeCap } from './powers';
 import { addBodies } from './draw-added';
 import { drawBehind } from './draw-behind';
-import { drawBodies } from './draw-bodies';
+import { drawBodies, hearAir } from './draw-bodies';
+import { scratch } from './draw-lists';
+import { drawWell } from './draw-added';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
 import { listHoles } from './draw-holes';
-import { drawLast } from './draw-last';
+import { drawBracket, drawLast } from './draw-last';
+import { drawSparkle } from './draw-sparkle';
 import { openFrame, openSystems } from './draw-open';
 import { drawSystems } from './draw-systems';
 import { pressSky } from './hands-picks';
@@ -17,6 +20,8 @@ import { newStars } from './new-stars';
 import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
+import { SEEING } from '../seeing/layers';
+import { weighGalaxy } from '../seeing/weigh';
 
 /**
  * STARFIELDPLUS (SPEC-backgrounds.md, "STARFIELDPLUS"): a universe (Luke, 2026-11-29: "instead of things rushing past make it
@@ -72,8 +77,22 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const holed = { ...behind, ...listHoles(behind) };
   const ready = { ...holed, ...openSystems(holed) };
   const gassed = { ...ready, ...drawGas(ready) };
+  // (Light, and marked as such: none of it in WEIGHT.)
+  if (SEEING.layer !== 'weight') drawSparkle(gassed);
   const listed = { ...gassed, ...drawSystems(gassed) };
   const all = { ...listed, ...addBodies(listed) };
+  // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
+  if (SEEING.layer === 'weight') {
+    // (As the bodies are drawn: the picture's own camera, not the galaxy's, for whatever asks the state for it.)
+    state.camera = all.realCamera;
+    weighGalaxy(all);
+    // (Marks, not light: the bracket round the sun you follow, and the rings of a hand that pulls.)
+    const { w, h } = state;
+    drawBracket(all, (x, y, ink) => { if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = ink; });
+    if (all.sb.touched) drawWell(state, pixels, all.white);
+    for (let n = 0; n < all.drawn; n += 1) if (scratch.kind[n] === 1 && scratch.system[n] === all.visiting && scratch.which[n] === all.visiting * 16 + all.followedPlanet + 1) hearAir(all, n);
+    return;
+  }
   const drawn = { ...all, ...drawBodies(all) };
   drawLast(drawn);
 }

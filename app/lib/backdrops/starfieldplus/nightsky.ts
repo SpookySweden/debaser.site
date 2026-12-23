@@ -2,7 +2,8 @@
  * NIGHT SKY, THE PLACE'S OWN SKY (Luke, 2026-12-22: "it should look more like a night sky by the time we get that close, with some
  * exceptions for nebulas"): what comes up as everything far draws away (`./faraway.ts`).
  *
- * - THE FAR GALAXIES (`drawSmall`): small soft tilted smudges, never a hard point, so they are not taken for stars; only where
+ * - THE FAR GALAXIES (`drawSmall`): in all the sky at most four with a shape, a faint soft smudge up to six cells long, the map's nearest; every other one faint cell. Never one you can make out
+ *   the arms of (Luke, 2026-12-22, at a planet: "the outer universe shouldnt be so visible or look so close"), at any hour; only where
  *   the galaxy's own suns and dust do not stand in front of them, so there are few along its disc and many over it, at its rim, in a small galaxy.
  * - HOW DARK IT IS (`skyHour`), by the universe's own hour: a glow all over before the sky clears, black through the long middle, a faint ember
  *   warmth everywhere as the universe draws in, and black again once it stands still.
@@ -11,7 +12,9 @@
  */
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
+import type { NightGalaxy } from '../cyclical/nightmap';
 import { seeded, type Camera } from './universe';
+import { overPage } from './on-page';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const smooth = (a: number, b: number, x: number): number => {
@@ -43,8 +46,9 @@ export function skyHour(hour: number | undefined): SkyHour {
   return {
     glow: first ? HOURS.first * (1 - smooth(0.02, HOURS.cleared, at)) : HOURS.warm * drawnIn * (1 - smooth(HOURS.cooling, HOURS.still, at)),
     first,
-    galaxies: smooth(HOURS.suns, HOURS.lit, at) * (1 - 0.7 * smooth(0.5, 1, drawnIn)),
-    grow: 1 + 0.9 * drawnIn,
+    // (None left by the time all is drawn in: nor for one who stays on in an old galaxy when the next universe begins, whose hour is past the end.)
+    galaxies: smooth(HOURS.suns, HOURS.lit, at) * (1 - smooth(0.5, 1, drawnIn)),
+    grow: 1 + 0.25 * drawnIn,
     young: 1 - smooth(HOURS.suns, 0.5, at),
   };
 }
@@ -61,20 +65,28 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   const low = mix(ground, ink, Math.floor(level) * STEP);
   const high = mix(ground, ink, (Math.floor(level) + 1) * STEP);
   const part = level - Math.floor(level);
-  const black = (x: number, y: number): number => {
-    const c = x < 0 || y < 0 || x >= w || y >= h ? 0 : pixels[y * w + x];
-    return c !== 0 && brighter(c, ground) === ground ? 1 : 0;
-  };
+  const [red, green, blue] = [ground & 0xff, ground & 0xff00, ground & 0xff0000];
+  const solid = ground >>> 24 === 255;
+  const dark = (c: number): boolean => solid && c !== 0 && (c & 0xff) <= red && (c & 0xff00) <= green && (c & 0xff0000) <= blue;
+  const black = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : dark(pixels[y * w + x]) ? 1 : 0);
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
       const was = pixels[row + x];
-      if (was !== 0 && (!through || (black(x, y) === 1 && black(x - 1, y) + black(x + 1, y) + black(x, y - 1) + black(x, y + 1) >= 2))) continue;
+      if (was !== 0 && (!through || (dark(was) && black(x - 1, y) + black(x + 1, y) + black(x, y - 1) + black(x, y + 1) >= 2))) continue;
       const light = BAYER[(x & 3) + ((y & 3) << 2)] < part ? high : low;
       pixels[row + x] = was === 0 ? light : brighter(was, light);
     }
   }
 }
+
+/**
+ * AUTO's step (`cyclical/auto-near.ts`), the faint field's: the first `keep` of a list dealt in no order, so what goes is
+ * thinned evenly all over and the loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking
+ * comes and goes softly. All kept: 1. (The far galaxies are never thinned: few as they are, three in four of them gone saved 0.1 to 0.2 ms.)
+ */
+const keptOf = (n: number, keep = 1): number => Math.ceil(n * Math.max(0, Math.min(1, keep)));
+const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : Math.min(1, (kept - k) / (0.04 * n)));
 
 /* ------------------------------------------------------------------ the faint field */
 
@@ -103,14 +115,15 @@ function fieldOf(seed: number): FieldStars {
 }
 /** `sky`: a number that changes whenever `through` would answer differently (while you stand still it does not, and each star keeps its answer).
  * `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
-export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
+export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; keep?: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
   if (look.share <= 0) return;
   const stars = fieldOf(look.seed);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const { way, rank, behind, asked } = stars;
   // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
   const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
-  for (let k = 0; k < FIELD.count; k += 1) {
+  const kept = keptOf(FIELD.count, look.keep);
+  for (let k = 0; k < kept; k += 1) {
     const x = way[k * 3];
     const y = way[k * 3 + 1];
     const z = way[k * 3 + 2];
@@ -124,22 +137,24 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
       behind[k] = look.through(x, y, z);
       asked[k] = look.sky;
     }
-    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
-    if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]) * edgeOf(k, kept, FIELD.count);
+    if (lit > 0) pixels[sy * w + sx] = overPage(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
 
 /* ------------------------------------------------------------------ the far galaxies */
 
 export const SMALL = {
-  /** How many there are all round, and the least and the most of a half length (radians). */
+  /** How many are painted in all round, behind the map's own. */
   count: 3400,
-  least: 0.0045,
-  most: 0.026,
-  /** How bright the brightest is at its middle. */
-  light: 0.72,
+  /** The half length of one near enough to have a shape, the least and the most, in cells (the map's nearest few alone: `nightmap.ts` `shapes`). Every other is one cell. */
+  least: 1.2,
+  cells: 3,
+  /** How bright the brightest is at its middle, and how bright a single one: a faint star's light. */
+  light: 0.5,
+  dot: 0.34,
 };
-type Small = { x: number; y: number; z: number; long: number; flat: number; lean: number; rank: number; ink: number };
+type Small = { x: number; y: number; z: number; rank: number; ink: number };
 let small: { seed: number; list: Small[] } | null = null;
 function smallOf(seed: number): Small[] {
   if (small?.seed === seed) return small.list;
@@ -148,8 +163,7 @@ function smallOf(seed: number): Small[] {
     const y = random() * 2 - 1;
     const turn = random() * Math.PI * 2;
     const r = Math.sqrt(1 - y * y);
-    // (Most are small: a big one is one in dozens.)
-    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), long: SMALL.least + (SMALL.most - SMALL.least) * random() ** 7, flat: 0.14 + 0.82 * random() ** 1.3, lean: random() * Math.PI, rank: random(), ink: random() };
+    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), rank: random(), ink: random() };
   });
   small = { seed, list };
   return list;
@@ -167,48 +181,65 @@ export type SmallLook = {
   youngInks: readonly number[];
   young: number;
   black: number;
+  /** The map's own galaxies alight round this one, each where the web has it, and how much of them shows (1: close to a star). Drawn first; the rest are painted in behind them. */
+  real?: readonly NightGalaxy[];
+  shown?: number;
 };
-/** Draws them on the empty cells; says how many. */
+/** Draws them on the empty cells, the map's own first; says how many. */
 export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Camera, look: SmallLook): number {
-  if (look.share <= 0) return 0;
   let drawn = 0;
   const { focal } = camera;
-  for (const g of smallOf(look.seed)) {
+  /** Where one is on the screen: its cell's number (-1: off it, or behind), and its middle in `at`. */
+  const at = { x: 0, y: 0 };
+  const cellOf = (g: { x: number; y: number; z: number }): number => {
     const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
-    if (depth < 0.2) continue;
-    const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
-    const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
-    if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-    const clear = look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z)));
-    const lit = smooth(0, 0.15, clear - g.rank);
+    if (depth < 0.2) return -1;
+    at.x = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
+    at.y = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
+    return at.x < 0 || at.x >= w || at.y < 0 || at.y >= h ? -1 : Math.floor(at.y) * w + Math.floor(at.x);
+  };
+  for (const g of look.real ?? []) {
+    const cell = cellOf(g);
+    if (cell < 0) continue;
+    const lit = g.lit * (look.shown ?? 1) * smooth(0, 0.5, 1 - Math.min(1, look.before(g.x, g.y, g.z)));
+    if (lit <= 0.02) continue;
+    drawn += 1;
+    if (g.shape > 0) {
+      const long = Math.min(SMALL.cells, (SMALL.least + (SMALL.cells - SMALL.least) * g.shape) * look.grow);
+      smudge(pixels, w, h, at.x, at.y, long, Math.max(0.75, long * g.flat), g.lean, g.ink, SMALL.light * lit, look.black);
+    } else if (pixels[cell] === 0) pixels[cell] = overPage(look.black, g.ink, SMALL.dot * lit);
+  }
+  if (look.share <= 0) return drawn;
+  for (const g of smallOf(look.seed)) {
+    if (g.rank >= look.share) continue;
+    const cell = cellOf(g);
+    if (cell < 0 || pixels[cell] !== 0) continue;
+    const lit = smooth(0, 0.05, look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z))) - g.rank);
     if (lit <= 0) continue;
     drawn += 1;
-    const long = Math.max(1.5, g.long * focal * look.grow);
-    const short = Math.max(0.75, long * g.flat);
-    const [c, s] = [Math.cos(g.lean), Math.sin(g.lean)];
     // (Each goes over to its later colour in its own time.)
     const inks = look.young > (g.ink * 7.31) % 1 ? look.youngInks : look.inks;
-    const ink = inks[Math.floor(g.ink * inks.length)];
-    const light = SMALL.light * lit * (0.45 + 0.55 * smooth(1, 4, long));
-    const reach = Math.ceil(long);
-    // (Big enough, and turned to face us: two arms wound round its middle.)
-    const arms = long > 4 && g.flat > 0.5 ? Math.min(1, (long - 4) / 2) : 0;
-    for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
-      for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
-        const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
-        const u = (dx * c + dy * s) / long;
-        const v = (dy * c - dx * s) / short;
-        const q = u * u + v * v;
-        if (q >= 1) continue;
-        const i = y * w + x;
-        if (pixels[i] !== 0) continue;
-        const wound = arms > 0 && q > 0.05 ? 1 - arms * 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.atan2(v, u) + 5.2 * Math.log(q) * (g.rank < 0.5 ? 1 : -1))) : 1;
-        const k = light * (1 - Math.sqrt(q)) ** (arms > 0 ? 0.55 : 0.8) * wound;
-        // (Its edge goes in dots, its middle whole: soft, with no hard point.)
-        if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
-        pixels[i] = mix(look.black, ink, Math.max(0.12, k));
-      }
-    }
+    pixels[cell] = overPage(look.black, inks[Math.floor(g.ink * inks.length)], SMALL.dot * lit * (0.5 + 0.5 * ((g.ink * 3.7) % 1)));
   }
   return drawn;
+}
+/** One of them: a soft tilted oval on the empty cells, its half lengths in cells. */
+function smudge(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, long: number, short: number, lean: number, ink: number, light: number, black: number): void {
+  const [c, s] = [Math.cos(lean), Math.sin(lean)];
+  const reach = Math.ceil(long);
+  for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
+    for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
+      const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
+      const u = (dx * c + dy * s) / long;
+      const v = (dy * c - dx * s) / short;
+      const q = u * u + v * v;
+      if (q >= 1) continue;
+      const i = y * w + x;
+      if (pixels[i] !== 0) continue;
+      const k = light * (1 - Math.sqrt(q)) ** 0.8;
+      // (Its edge goes in dots, its middle whole: soft, with no hard point.)
+      if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
+      pixels[i] = overPage(black, ink, Math.max(0.12, k));
+    }
+  }
 }

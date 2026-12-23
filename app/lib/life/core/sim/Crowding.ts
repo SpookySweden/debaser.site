@@ -8,6 +8,7 @@ import { DAY_MS, type DayClock } from './DayClock';
 import type { FoodGrowth } from './FoodGrowth';
 import type { Spot, SurvivalData } from './Needs';
 import type { Population } from './Population';
+import { can } from './ages';
 import type { SocialEvent } from './Social';
 import type { Place, Settlements } from './Settlements';
 import { worldRandom } from './worldRandom';
@@ -78,6 +79,10 @@ export interface CrowdingHooks {
   roomIn(stage: string): boolean; // has that stage room for more people (from its own count, saved with it)?
   stashFor(npc: Npc): boolean; // may it eat from your stash now (it's hungry, there's food in it, it's near enough, it may: Dealings.ts)?
   mayUseStash(npc: Npc | null): boolean; // may it ever eat from your stash (null = your main character: Dealings.mayTake)?
+  kept?(place: { x: number; y: number }): number; // heart pixels a day the stores here can give until the next harvest (Farming.ts)
+  // The bread people know of (Farming.ts). With it nobody asks the sum over the ground any more whether there's enough: a stranger is let in,
+  // a child had and the village left by what each of them knows of its stores.
+  bread?: { short(npc: Npc): boolean; wouldRaise(a: Npc, b: Npc, extra: number): boolean };
   // Has it still some hope here, starving (hard times: it's trying something, or has something worth trying:
   // HardTimes.hope)? Then it doesn't set off to find food yet. (Nobody watching: hard times aren't tried, so no.)
   hope(npc: Npc): boolean;
@@ -342,7 +347,9 @@ export class Crowding {
     // Food in your stash feeds only those who may eat from it (your characters that use it, and those they trust).
     const stashShare = this.stashShare;
     const stored = stashShare * (this.hooks.stash()?.items ?? []).reduce((a, t) => a + (this.hooks.items.get(t.id)?.food ? heal(t.id) : 0), 0);
-    const fed = (growsBack * d.food.growsBackShare + (onGround + carried + stored) / Math.max(0.01, d.food.stockDays)) / need;
+    // (What's in the village's own stores counts by the days it has to last, for the share who may eat from them.)
+    const kept = this.keptHere(others);
+    const fed = (kept + growsBack * d.food.growsBackShare + (onGround + carried + stored) / Math.max(0.01, d.food.stockDays)) / need;
 
     // What's been built.
     const built = d.infrastructure.map((b) => ({ ...b, count: BUILT[b.id]?.(this.hooks, this) ?? 0 }));
@@ -394,8 +401,15 @@ export class Crowding {
     spots.forEach((s, i) => {
       if (this.inReach(s.x, x)) grows += this.yieldOf(s.texture) * chances[i] * this.growth.perDay;
     });
+    grows += this.hooks.kept?.(this.place) ?? 0;
     const sharing = this.place.people.filter((n) => this.inReach(n.data.x, x)).length + (this.place.body && this.inReach(this.hooks.yourHome().x, x) ? 1 : 0);
     return grows / (1 + sharing);
+  }
+
+  // What the stores here give a day, for the share of the people who may eat from one.
+  private keptHere(people: readonly Npc[]): number {
+    const kept = this.hooks.kept?.(this.place) ?? 0;
+    return kept > 0 ? (kept * people.filter((n) => this.hooks.mayUseStash(n)).length) / Math.max(1, people.length) : 0;
   }
 
   // Heart pixels one pick of this kind of food heals (berries: 2 berries of 2 each).
@@ -509,9 +523,11 @@ export class Crowding {
   // can support one more. Counted with the child (and `extra`: the children already born this generation): as usual
   // up to births.fullUntil, fewer and fewer up to births.noneFrom, none from there. None while anyone living here is
   // starving with nothing in reach: hard times mean no babies. The old rule: as usual.
-  birthChance(extra = 0): number {
+  // (Where people know what bread there is, it's theirs to say: `couple`.)
+  birthChance(extra = 0, couple?: [Npc, Npc]): number {
     if (this.oldRule || !this.lastCount) return 1;
     if (this.hungry.length) return 0;
+    if (this.hooks.bread) return !couple || this.hooks.bread.wouldRaise(...couple, extra) ? 1 : 0;
     const b = this.data.effects.births;
     const l = this.withMore(1 + extra);
     if (l <= b.fullUntil) return 1;
@@ -532,6 +548,7 @@ export class Crowding {
     if (this.oldRule) return true;
     const { lookedAfter, foodToSpare } = this.data.effects.births;
     if (this.support(a).total < lookedAfter || this.support(b).total < lookedAfter) return false;
+    if (this.hooks.bread) return true;
     return Math.max(this.spareAt(a.data.x), this.spareAt(b.data.x)) >= foodToSpare;
   }
 
@@ -540,6 +557,7 @@ export class Crowding {
   // to where people are going hungry), and only if there's a place to settle with food to spare (Population.settleSpot:
   // see spareAt) of at least arrivals.foodToSpare of what one eats a day. The old rule: yes.
   get welcomes(): boolean {
+    if (this.hooks.bread && !this.oldRule && this.place.people.length) return !!this.lastCount && !this.hungry.length;
     return this.oldRule || (!!this.lastCount && this.withMore(1) < this.data.effects.arrivals.stopFrom && !this.hungry.length);
   }
 
@@ -586,6 +604,13 @@ export class Crowding {
     const e = this.data.effects;
     const level = this.level;
     const ranked = this.atRisk.filter((r) => !this.leavers.has(r.npc) && !this.population?.cared(r.npc));
+    // (Where there are stores to look at, nobody dies of a sum: the hungry starve or go. And whoever nobody looks after sets off once
+    // the lean months are on and they don't think the bread will last them, one at a time.)
+    if (this.hooks.bread) {
+      const goes = ranked.find((r) => r.support.total < e.leave.below && can(r.npc, 'leave') && this.hooks.bread!.short(r.npc));
+      if (goes) this.leave(goes.npc, 'crowded');
+      return [];
+    }
     // (Nobody dies of it where nothing grows at all, like the Hellfire Realm: they leave, or starve.)
     const dying = level >= e.die.from && Number.isFinite(level) ? ranked.filter((r) => r.support.total < e.die.below && worldRandom() < e.die.chance) : [];
     // (in the event log: dying of crowding, with the crowding and how looked after it was: Causes.ts)
@@ -596,7 +621,7 @@ export class Crowding {
     if (level > e.leave.from) {
       const people = this.lastCount.people;
       const n = Math.min(e.leave.most, Math.ceil((Math.min(level, 10) - e.leave.from) * people * e.leave.share));
-      for (const r of ranked.filter((r) => !dying.some((d) => d.npc === r.npc) && r.support.total < e.leave.below).slice(0, n)) this.leave(r.npc, 'crowded');
+      for (const r of ranked.filter((r) => !dying.some((d) => d.npc === r.npc) && r.support.total < e.leave.below && can(r.npc, 'leave')).slice(0, n)) this.leave(r.npc, 'crowded');
     }
     return dying.map((r) => r.npc);
   }
@@ -612,15 +637,15 @@ export class Crowding {
     const most = this.data.effects.leave.most;
     const ranked = this.atRisk.filter((r) => !this.leavers.has(r.npc) && !this.population?.cared(r.npc));
     // (Leaving is the last resort: not while it has something it could still try here: hard times, HardTimes.ts.)
-    for (const r of ranked.filter((r) => this.starving(r.npc) && !this.hooks.hope(r.npc)).slice(0, most)) this.leave(r.npc, 'starving');
+    for (const r of ranked.filter((r) => can(r.npc, 'leave') && this.starving(r.npc) && !this.hooks.hope(r.npc)).slice(0, most)) this.leave(r.npc, 'starving');
     // A young child starving with nothing in reach: a parent here takes it away to find food (the whole young family
-    // goes: see leave). With no parent who can go (yours, or on a quest), it goes on its own.
+    // goes: see leave). With no parent who can go (yours, or on a quest), it goes on its own if it's old enough to.
     const starvingYoung = this.place.people.filter((n) => !n.yours && !n.quest && !n.sent && !n.journey && !this.leavers.has(n) && this.population?.cared(n) && this.starving(n));
     for (const child of starvingYoung.slice(0, most)) {
       if (this.leavers.has(child) || child.journey) continue; // (going already, with a parent who set off just now)
       const parent = this.population!.parentsHere(child).find((p) => !p.yours && !p.quest && !p.journey && !this.leavers.has(p));
       if (parent) this.leave(parent, { for: child.data.name });
-      else this.leave(child, 'starving');
+      else if (can(child, 'leave')) this.leave(child, 'starving');
     }
   }
 
@@ -684,7 +709,7 @@ export class Crowding {
     const hungry = why === 'starving' || (typeof why === 'object' && 'for' in why);
     const to = s.destination(this.place, hungry);
     if (!to) return;
-    const word = why === 'starving' ? 'STARVING' : why === 'crowded' ? 'TOO CROWDED' : 'for' in why ? 'CHILD STARVING' : 'WITH PARENT';
+    const word = why === 'starving' ? 'STARVING' : why === 'crowded' ? (this.hooks.bread ? 'TOO LITTLE BREAD' : 'TOO CROWDED') : 'for' in why ? 'CHILD STARVING' : 'WITH PARENT';
     const level = this.level;
     const ev = this.causes?.event('leaving', npc.id, word, {
       causedBy: why === 'starving' ? this.causes.causeOf(npc, 'starved') : null,

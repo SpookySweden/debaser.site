@@ -56,7 +56,7 @@ function player(L, engine, def, changes, wide) {
     act: (a) => engine.action(p.state, a, v, env),
     run: (n, every = 5) => { for (let k = 1; k <= n; k += 1) { L.tick(16); engine.step(p.state, v, env); engine.render(p.state, v, pixels, palette, env); if (k % every === 0) p.keep(); } },
     skip: (n) => { for (let k = 0; k < n; k += 1) { L.tick(16); engine.step(p.state, v, env); } },
-    keep: () => { const s = p.sky(); const c = s.camera; const said = JSON.stringify([c && [c.x, c.y, c.z, c.yaw, c.pitch, c.fx, c.fy], s.visit && [s.visit.system, s.visit.planet, s.visit.zoom], s.systemsInView, s.bodiesInView, engine.meters?.(p.state, v, env), engine.probe?.(p.state, w >> 1, h >> 1, v, env), engine.probe?.(p.state, w >> 2, h >> 1, v, env), S.farStarsDrawn().slice(0, 40), S.pairDrawn(), S.moonsDrawn().slice(0, 40), engine.cell(v), engine.rate(v), globalThis.__debaserDriveSeen]);
+    keep: () => { const s = p.sky(); const c = s.camera; const said = JSON.stringify([c && [c.x, c.y, c.z, c.yaw, c.pitch, c.fx, c.fy], s.visit && [s.visit.system, s.visit.planet, s.visit.zoom], s.systemsInView, s.bodiesInView, engine.meters?.(p.state, v, env)?.filter((r) => r.id !== 'frame-ms') /* (how long a frame took is not what it shows) */, engine.probe?.(p.state, w >> 1, h >> 1, v, env), engine.probe?.(p.state, w >> 2, h >> 1, v, env), S.farStarsDrawn().slice(0, 40), S.pairDrawn(), S.moonsDrawn().slice(0, 40), engine.cell(v), engine.rate(v), globalThis.__debaserDriveSeen]);
       let lit = 0; for (const c2 of pixels) if ((c2 & 0xffffff) !== 0) lit += 1;
       prints.push([createHash('sha1').update(new Uint8Array(pixels.buffer)).digest('hex').slice(0, 16), createHash('sha1').update(said).digest('hex').slice(0, 8), lit]); },
     press: (x, y, move) => engine.press(p.state, x, y, v, env, move) };
@@ -73,7 +73,8 @@ function omega(L, changes, { into = true, nth = 0, wide } = {}) {
   const { at, ...knobs } = changes; void at;
   const p = player(L, O.omegaEngine, L.of('cyclical/def.ts').CYCLICAL_DEF, knobs, wide);
   if (!into) return p;
-  p.skip(1);
+  // (Drawn once, as the page always has it before anybody goes in: the galaxies about you have their colours from the web, and none from one never drawn.)
+  p.run(1, 99);
   const m = p.state.cosmos.cycle.matter;
   let left = nth;
   let dot = -1;

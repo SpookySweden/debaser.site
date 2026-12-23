@@ -9,6 +9,7 @@ import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
 import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, zoomLeast, zoomMost } from './framing';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
+import { stormUnder } from './storms';
 import { starsOf, sunIn } from './whereabouts';
 
 /** A warp jump. */
@@ -77,6 +78,14 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
     // OMEGA: what is behind a black hole's disc is not there to point at, through it or beside it.
     if (gap < reach && state.features.omega && (behindHole(x, y, s.depth[n]) || behindHole(s.sx[n], s.sy[n], s.depth[n]))) continue;
     if (gap < reach && (gap < bestGap || (gap === bestGap && best >= 0 && s.depth[n] < s.depth[best]))) [best, bestGap] = [n, gap];
+  }
+  // OMEGA (BODY EDITOR B6): what the pointer is ON covers what is behind it: over a world's face, a sun behind that world was
+  // the nearer middle, so its name was read there and its card opened.
+  if (state.features.omega && best >= 0) {
+    for (let n = 0; n < drawnLast.is; n += 1) {
+      if (s.kind[n] !== 1 || s.system[n] < 0 || s.depth[n] >= s.depth[best] || !(Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n])) continue;
+      best = n;
+    }
   }
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
@@ -252,6 +261,8 @@ export function clickSky(state: StarState, x: number, y: number, values: Values)
   const visit = state.visit;
   if (visit !== null) {
     const best = pickedInVisit(state, visit, x, y);
+    // STORMS: a click in one's ring on the planet followed rides it.
+    if (state.features.omega && best >= 0 && best === visit.planet && stormUnder(state.storms, x, y)) return;
     if (best > -2 && (best !== visit.planet || visit.heart !== undefined)) goTo(state, visit.system, values, best);
     else if (best === -2) {
       // A STAR TO CLICK (R1201-14 step 2): another star clicked, near or far, is flown to and followed; the star followed,

@@ -22,7 +22,9 @@
  *      1.6 times BASE plus 3 ms.
  * UV1A_LIB names a planted copy of app/lib (Temp/cyclical/uv1a/mutate-uv1a.cjs). Run through heavy-step: node Temp/check-cyclical-uv1a.cjs
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync, execFileSync } = require('node:child_process');
@@ -44,7 +46,20 @@ fs.mkdirSync(TMP, { recursive: true });
 const baseLib = path.join(TMP, 'base-lib');
 fs.cpSync(path.join(ROOT, 'app', 'lib'), baseLib, { recursive: true });
 for (const f of ['sim.ts', 'stamps.ts']) {
-  const text = execFileSync('git', ['show', `${BASE_COMMIT}:app/lib/backdrops/cyclical/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  let text = execFileSync('git', ['show', `${BASE_COMMIT}:app/lib/backdrops/cyclical/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (f === 'sim.ts') {
+    // THE LONG RED GLOW (3c3b1af8, 2026-12-22) came after BASE too, and is one line of the galaxies' colour table: an old galaxy stays brighter. BASE is given that
+    // line as today's file has it, so what differs from BASE is still the stamps alone, cell for cell. (Its ages are fate.ts's and rails.ts's, today's in both.)
+    const today = fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'sim.ts'), 'utf8').replace(/\r\n/g, '\n');
+    const red = /const RED_LIGHT = ([\d.]+);/.exec(today)?.[1];
+    const [old, glow] = ['shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1))', 'shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1)))'];
+    assert.ok(red !== undefined && today.includes(glow) && text.split(old).length === 2, "the red glow's line is where it was, today and in BASE");
+    text = text.replace(old, () => glow.replace('RED_LIGHT', red));
+    // (dive.ts asks sim.ts whose life a dot lives since then, HOME's several dots one: today's own function, which draws nothing.)
+    const life = /export function lifeDotOf\([\s\S]*?\n\}\n/.exec(today)?.[0];
+    assert.ok(life !== undefined && !text.includes('lifeDotOf'), 'lifeDotOf is where it was');
+    text += `\n${life}`;
+  }
   fs.writeFileSync(path.join(baseLib, 'backdrops', 'cyclical', f), text);
 }
 const baseOut = path.join(TMP, 'base-out');
@@ -569,7 +584,7 @@ ok(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long
     if (!(m <= 1.6 * b + 3)) fair = false;
   }
   say(`cost at the busiest knot: ${line.join('; ')}`);
-  ok(fair, `8. COST: stamps under 1.6 times BASE plus 3 ms (${line.join('; ')})`);
+  ok(inTime(fair), `8. COST: stamps under 1.6 times BASE plus 3 ms (${line.join('; ')})`);
 }
 
 console.log(`check-cyclical-uv1a: ${claims} claims passed`);

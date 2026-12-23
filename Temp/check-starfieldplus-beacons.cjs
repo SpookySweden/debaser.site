@@ -200,32 +200,38 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
   console.log(`5. the MOON HALO: none inside the beacon, all once open, worst step ${jump.toFixed(4)}`);
 }
 
-// 6. The sky draws them (`sim.ts`, BEACONS on against off, one OMEGA sky rolled out from a system with moons until its worlds
-// are under a cell): a small world's speck is its own ink, never its dim night side; moons show as cells round a world too small
-// to draw them; STARFIELDPLUS's own sky (not OMEGA) is untouched. Plants: unwired (the BEACON not drawn), nohalo.
+// 6. The sky draws them, WHERE THE WORLDS AND MOONS ARE (the drawing's own list of bodies says where: `scratch`, `moonPick`): every small world with its
+// night side to you is one cell in its own ink, never its dim night side; every moon of a world too small to draw them is a cell round it; nothing is
+// dimmer but the far arcs of orbits; STARFIELDPLUS's own sky (not OMEGA) is untouched. Plants: unwired (the BEACON not drawn), nohalo.
+// (Restated 2026-12-22. It compared the sky with BEACONS on and off and counted brighter and newly lit cells anywhere; since READABLE AT TRUE SIZE,
+// 2026-12-19, that switch turns on the orbits' wakes and near arcs too, and those dots alone passed it with no BEACON and no MOON HALO drawn; at its zoom
+// 8 there was no world or moon in the picture at all. So each is now taken out ALONE, by its own weight, and what goes must be at the worlds' and moons' places.)
 {
   const ST = load(path.join(APP, 'sim.ts'));
   const D = load(path.join(APP, 'def.ts'));
   const E = load(path.join(APP, '..', 'engine.ts'));
   const K = load(path.join(APP, '..', 'knobs.ts'));
-  // With the STARS gear on (G1; SCALE-STRETCH 17.1: systems drawn 211 times smaller in the same galaxy, in the frame only the followed system keeps today's
-  // size and every other is spread far) far fewer small worlds sit under a cell in these two views, so the claim then asks for 3 specks, not 20. The beacon
-  // unwired still lights none, so its plant (BEACONS_PLANT=unwired) stays red under the gear (0 brighter at zoom 8). STARFIELD, 2026-12-18: "Also yours: beacons
-  // claim 6 ... I'm leaving it to you unless you say it's mine."
-  const GEAR = load(path.join(APP, 'stretch.ts')).RATIOS.STARS > 1;
+  const DL = load(path.join(APP, 'draw-lists.ts'));
   const [W, H] = [320, 180];
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const V = K.parseValues(D.STARFIELD_PLUS_DEF, { ...D.STARFIELD_PLUS_OLD_DEFAULTS, spin: 0, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 0, systems: 160, detail: 'low', twinkle: 0 });
   const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
   const L = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
-  const sky = (on, omega, zoom) => {
+  const sky = (on, omega, zoom, planet = -1) => {
     B.BEACONS.on = on;
     const engine = ST.starfieldplusEngine;
     const state = omega ? ST.newStars(W, H, { atlas: null }) : ST.newStars(W, H);
     engine.step(state, V, env, 1 / 60);
     const k = state.systems.findIndex((s, i) => i < V.systems && s.planets.length >= 4 && s.planets.some((p) => p.moons.length >= 3));
     ST.goTo(state, k, V, -1);
-    for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
+    const arrive = () => {
+      for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
+    };
+    arrive();
+    if (planet >= 0) {
+      ST.goTo(state, k, V, planet);
+      arrive();
+    }
     for (let n = 0; n < 30; n += 1) {
       state.visit.zoom = zoom;
       state.visit.shown = zoom;
@@ -235,25 +241,90 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
     engine.render(state, V, px, palette, env);
     return px;
   };
+  /** The same sky with one of the beacons' weights always `none`: that thing alone is not drawn. */
+  const without = (name, none, draw) => {
+    const own = B[name];
+    B[name] = () => none;
+    try {
+      return draw();
+    } finally {
+      B[name] = own;
+    }
+  };
+  const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+  /** The share of `ink` a cell is (least squares over black), and how far off that ink's line it is. */
+  const shareOf = (cell, ink) => {
+    const [a, b] = [rgb(cell), rgb(ink)];
+    const f = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (b[0] ** 2 + b[1] ** 2 + b[2] ** 2);
+    return [f, Math.max(...a.map((v, i) => Math.abs(v - b[i] * f)))];
+  };
+  const cellAt = (x, y) => (x >= 0 && x < W && y >= 0 && y < H ? y * W + x : -1);
+  /** The cells that differ between two skies. */
+  const changed = (a, b) => [...a.keys()].filter((i) => a[i] !== b[i]);
   const said = [];
+  // THE BEACONS, round a sun.
+  for (const zoom of [1, 3]) {
+    const bare = without('worldTiers', { beacon: 0, disc: 1 }, () => sky(true, true, zoom));
+    const full = sky(true, true, zoom);
+    const s = DL.scratch;
+    const places = new Set();
+    let [dark, wrong, least] = [0, '', Infinity];
+    for (let n = 0; n < DL.drawnLast.is; n += 1) {
+      if (s.kind[n] !== 1 || B.worldTiers(s.rad[n], s.which[n]).beacon < 1) continue;
+      const i = cellAt(Math.round(s.sx[n] - 0.5), Math.round(s.sy[n] - 0.5));
+      if (i < 0) continue;
+      places.add(i);
+      const [share, off] = shareOf(full[i], s.colour[n]);
+      least = Math.min(least, share);
+      // (Lit or dark side to you, its cell is its own ink; the dark ones are what the BEACON is for.)
+      if (share < B.BEACON_FLOOR - 0.01 || off > 3) wrong += ` world ${s.which[n]} ${share.toFixed(2)} of its ink, ${off.toFixed(0)} off it;`;
+      if (s.lz[n] < 0.35) continue;
+      dark += 1;
+      if (L(full[i]) < 2 * L(bare[i])) wrong += ` world ${s.which[n]}'s night side ${L(bare[i])} -> ${L(full[i])};`;
+    }
+    const strays = changed(bare, full).filter((i) => !places.has(i)).length;
+    ok(dark >= 4, `6. at ${zoom}: at least 4 small worlds with their night side to you are in the picture (${dark})`);
+    ok(wrong === '', `6. at ${zoom}: every small world's cell is its own ink, never under ${B.BEACON_FLOOR} of it, at least twice its night side's light:${wrong}`);
+    ok(strays === 0, `6. at ${zoom}: the BEACON lights no cell but the worlds' own (${strays})`);
+    said.push(`at ${zoom}: ${places.size} small worlds, ${dark} dark side on, each lit in its own ink (least ${least.toFixed(2)})`);
+  }
+  // THE MOON HALO, a world followed and rolled out from: its neighbour's moons (8), its own (60).
+  let moonCells = 0;
+  for (const zoom of [8, 60]) {
+    const bare = without('moonHaloWeight', 0, () => sky(true, true, zoom, 3));
+    const full = sky(true, true, zoom, 3);
+    const s = DL.scratch;
+    const places = new Set();
+    let [moons, unlit] = [0, 0];
+    for (let m = 0; m < DL.moonPick.n; m += 1) {
+      const [k, p, , x, y] = DL.moonPick.at.subarray(m * 6, m * 6 + 6);
+      const n = Array.from({ length: DL.drawnLast.is }, (_, q) => q).find((q) => s.kind[q] === 1 && s.which[q] === k * 16 + p + 1);
+      if (n === undefined || s.rad[n] >= 0.6) continue; // (Open enough for its moons to be drawn as bodies.)
+      // Its place: where it is, or a cell out from its world if it is nearer than that.
+      let [dx, dy] = [x - s.sx[n], y - s.sy[n]];
+      const gap = Math.hypot(dx, dy);
+      if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
+      const i = cellAt(Math.round(s.sx[n] - 0.5 + dx), Math.round(s.sy[n] - 0.5 + dy));
+      if (i < 0) continue;
+      moons += 1;
+      places.add(i);
+      if (L(full[i]) === 0 || L(full[i]) < 2 * L(bare[i])) unlit += 1;
+    }
+    const lit = changed(bare, full);
+    const strays = lit.filter((i) => !places.has(i)).length;
+    moonCells += lit.length - strays;
+    ok(moons >= 3 && unlit === 0, `6. rolled out ${zoom} from a world: every moon of a world too small to draw them is a lit cell (${moons} moons, ${unlit} not lit)`);
+    ok(strays === 0, `6. rolled out ${zoom} from a world: the MOON HALO lights no cell but the moons' own (${strays})`);
+    said.push(`rolled out ${zoom} from a world: ${moons} moons in ${places.size} cells`);
+  }
+  ok(moonCells >= 5, `6. moons shown as cells round worlds too small to draw them (${moonCells} cells)`);
   for (const zoom of [3, 8]) {
     const [a, b] = [sky(false, true, zoom), sky(true, true, zoom)];
-    let brighter = 0, dimmer = 0, newly = 0, la = 0, lb = 0;
-    for (let i = 0; i < a.length; i += 1) {
-      if (L(b[i]) > L(a[i])) {
-        brighter += 1;
-        la += L(a[i]);
-        lb += L(b[i]);
-        if (L(a[i]) === 0) newly += 1;
-      } else if (L(b[i]) < L(a[i])) dimmer += 1;
-    }
-    const was = la / Math.max(1, brighter), now = lb / Math.max(1, brighter);
-    ok(brighter - newly >= (GEAR ? 3 : 20) && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
+    const dimmer = [...a.keys()].filter((i) => L(b[i]) < L(a[i])).length;
     // (2026-12-19, RT2 rule 5: with the beacons on, the FAR half of a dotted orbit is lit at half the light of the near half (`arcLight`): those dots, a few tens of cells on the orbits in view, are dimmer
     // by design; a cell that is not on an orbit dimmer would still show as more than this.)
     ok(dimmer <= 24, `6. rolled out ${zoom}: nothing dimmer with the beacons but the far arcs of orbits (${dimmer} of at most 24)`);
-    if (zoom === 8) ok(newly >= 5, `6. rolled out ${zoom}: moons shown as cells round worlds too small to draw them (${newly} newly lit)`);
-    said.push(`rolled out ${zoom}: ${brighter - newly} specks brighter (light ${was.toFixed(0)} -> ${now.toFixed(0)}), ${newly} moon cells, ${dimmer} dimmer`);
+    said.push(`rolled out ${zoom}: ${dimmer} dimmer`);
   }
   const [fa, fb] = [sky(false, false, 8), sky(true, false, 8)];
   ok(fa.every((p, i) => p === fb[i]), '6. STARFIELDPLUS\'s own sky is untouched by the beacons');
