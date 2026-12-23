@@ -327,10 +327,19 @@ const FROM = 1.6;
 const READY_DOTS = 240;
 const READY_OLD = 4;
 const READY_TURN = 0.93;
+/** Where the wheel will have you when you are that near it: on the line you look along, if that goes through it (the way out is on the same line, so both show the same face of it); else straight from it to you. */
+function nearAt(c: Cloud): { x: number; y: number; z: number } {
+  const { e, off } = c;
+  if (!liesOn(c)) return { x: (e.x * FROM) / off, y: (e.y * FROM) / off, z: (e.z * FROM) / off };
+  const b = e.x * e.fx + e.y * e.fy + e.z * e.fz;
+  const t = Math.max(0, -b - Math.sqrt(Math.max(0, b * b - off * off + FROM * FROM)));
+  return { x: e.x + e.fx * t, y: e.y + e.fy * t, z: e.z + e.fz * t };
+}
 function goodNear(c: Cloud, now: Now): boolean {
   const { ready } = c.view;
   if (ready === null || ready.word !== wordOf(c.view, now) || ready.fine < fineOf(c.view)) return false;
-  return (ready.x * c.e.x + ready.y * c.e.y + ready.z * c.e.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, c.off)) > READY_TURN;
+  const at = c.off > FROM ? nearAt(c) : c.e;
+  return (ready.x * at.x + ready.y * at.y + ready.z * at.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, Math.hypot(at.x, at.y, at.z))) > READY_TURN;
 }
 `],
   ['  while (thread.looks() < ASKED) {', `  for (const c of clouds) {
@@ -345,7 +354,9 @@ function goodNear(c: Cloud, now: Now): boolean {
     if (next !== undefined) lookAt(next.view, false, thread, now, READY);
   }
   while (thread.looks() < ASKED) {`],
-  ['  const lead = c.off < LEAD ? wayOut(c)', '  const lead = why === READY ? { x: (c.e.x * FROM) / c.off, y: (c.e.y * FROM) / c.off, z: (c.e.z * FROM) / c.off } : c.off < LEAD ? wayOut(c)'],
+  ['  const lead = c.off < LEAD ? wayOut(c)', '  const lead = why === READY ? nearAt(c) : c.off < LEAD ? wayOut(c)'],
+  // (It takes the small one's place unhurried: it is there in good time.)
+  ['(dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))', '(dt / SWAP) * (v.shown.a === v.ready ? 0.6 : 1 + Math.min(4, v.drift / OUT.rough))'],
   ['  const rough = !all && c.off < LEAVE ? false', '  const rough = why === READY || (!all && c.off < LEAVE) ? false'],
   ['  const dots = like?.dots ?? dotsFor(v, all, now, rough);', '  const dots = why === READY ? READY_DOTS : like?.dots ?? dotsFor(v, all, now, rough);'],
   ['Math.max(LEAD, nearest.off)) };', 'why === READY ? FROM : Math.max(LEAD, nearest.off)) };'],

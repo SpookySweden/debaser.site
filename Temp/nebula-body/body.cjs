@@ -91,8 +91,8 @@ console.log(`${word}: ${w} x ${h}, cloud at ${[focus.x, focus.y, focus.z].map(Ma
 
 const goTo = (k) => { p.P.goTo(g, k, p.gv()); for (let n = 0; n < 1500 && !(g.visit?.arrive >= 1); n += 1) frame(); };
 const wait = (s) => { for (let k = 0; k < s * 60; k += 1) frame(); };
-// (`speed=stand`: a notch, then three seconds still, and only the settled picture kept: the body itself with no hurry in it, so what ONE SHAPE can be at the best where you pass from outside to within.)
-const stand = opt.speed === 'stand', every = stand ? 180 : opt.speed === 'fast' ? 3 : 14;
+// (`speed=stand`: a notch, then a second and a half still, and only the settled picture kept: the body itself with no hurry in it, so what ONE SHAPE can be at the best where you pass from outside to within.)
+const stand = opt.speed === 'stand', every = stand ? 90 : opt.speed === 'fast' ? 3 : 14;
 
 /** Flies it, keeping each picture; then what each is to the one before, to one a tenth of a second before, and to the last that was a third smaller or bigger. */
 const REPORT = {};
