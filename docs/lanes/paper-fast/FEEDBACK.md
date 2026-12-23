@@ -19,3 +19,6 @@ The ground alone, DETAIL HIGH, ms a picture: middle / one in twenty is slower. T
 It costs as much from orbit as low down: begin with what every view pays.
 **And a tidy that must be in:** `ground-looks.ts` and `ground-style.ts` (about 1,500 lines, the bench) lie in the site's own code, so every visitor would load them. Out of `app/`: what paper needs goes into paper's own files, the rest into `Temp/`. Measure the page's download before and after.
 Paper lands on main only with your branch, so there is no older version to keep in step with.
+
+# 08:47Z, a trap: `.gitignore` leaves out everything NEW under Temp/
+Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch only with `git add -f`. Another lane's check couldn't run anywhere but on its own machine for that. Before READY: a fresh clone of your pushed branch, and your checks run THERE.

@@ -4,7 +4,7 @@ import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
-import { drawGlow, skyHour } from './nightsky';
+import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
@@ -39,6 +39,7 @@ export function drawBracket(f: Pick<DrawBodies, 'bracket' | 'bracketX' | 'bracke
   }
 }
 
+let soupLit = new Uint32Array(0);
 /** What goes over everything. */
 export function drawLast(f: DrawBodies): void {
   const {
@@ -76,7 +77,14 @@ export function drawLast(f: DrawBodies): void {
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
-  if (farNow.along > 0) {
+  // (While the universe is a hot soup it is all round you wherever you are, and is all the sky's light.)
+  if (farSky.soup !== undefined) {
+    const hour = skyHour(farSky.hour);
+    if (soupLit.length !== pixels.length) soupLit = new Uint32Array(pixels.length);
+    fillGlow(soupLit, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare());
+    if (farSky.soup(soupLit, w, h, gcam)) laySky(pixels, soupLit, w, h, farGround);
+    else drawGlow(pixels, w, h, farGround, dye(palette, 'tangerine'), hour.glow * farNow.along * skyShare(), hour.first);
+  } else if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
     drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along * skyShare(), hour.first);
   }
