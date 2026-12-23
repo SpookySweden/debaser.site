@@ -1,0 +1,138 @@
+/**
+ * SECOND SUNS, from the ground (Luke, 2026-12-12: "imagine tattoine with two suns"): the light of a world's other sun on its land, its sea,
+ * its clouds and its air, for `globe.ts`. (A world of one sun asks nothing here.)
+ *
+ * What `globe.ts` draws goes by one height of the sun. With two that is the height of whichever is higher (`bothHigh`), a slope is lit by each from where it
+ * stands (`bothLit`), and what the second gives in colour, and what is lost where only the dimmer one shines, is laid over the drawn ground after
+ * (`side`, `level`, `light` a sample, then `TWO_INK` a cell): few steps, of the ground's own samples, so it lies as still on the land as the land does.
+ */
+import { pixel } from '../../engine';
+import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_TO, RELIEF_SHADE, TELL, TELL_SNOW } from './globe';
+
+/** One of the other suns where it stands on the screen and the way to it (as SecondSun's), its own colour, and how bright its light is (`litShare`, and as much of it as has come: `shows`). */
+export type OtherSun = { x: number; y: number; r: number; dx: number; dy: number; dz: number; ink: number; lit: number; shows: number };
+/** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; and every other sun's disc in the picture. */
+export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[] };
+
+/** How much of a sun's own colour its light gives what it falls on: ground, and sky. */
+const GROUND_TINT = 0.75;
+const SKY_TINT = 0.6;
+/** Steps of colour from the first sun's light to the second's, and of brightness. */
+export const SIDES = 6;
+export const LIGHTS = 24;
+/** Under this brightness a sun's day comes up out of the night, not at once. */
+const WHOLE_LIT = 0.25;
+const UNDER = -0.4;
+
+let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0; // toward each, in the planet's frame
+let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0; // and in the facing one
+let lit1 = 1, lit2 = 0;
+let groundTint = GROUND_TINT;
+/** The second sun's light against the first's, in red, green and blue: as bright, another colour. */
+const HUE = new Float64Array(3);
+/** Of 256, in red, green and blue: a drawn cell's colour in the light of a side (0 the first sun's to SIDES the second's) and a brightness (0 to LIGHTS). */
+export const TWO_INK = new Uint16Array((SIDES + 1) * (LIGHTS + 1) * 3);
+
+const luma = (r: number, g: number, b: number): number => 0.3 * r + 0.59 * g + 0.11 * b;
+
+/** The frame's two suns: `M` the facing frame to the planet's, `ink1` the first's colour, `tint` false where colours are not light (HEAT). */
+export function twoFrame(M: ArrayLike<number>, l1: readonly [number, number, number], s: SecondSun, ink1: number, tint: boolean): void {
+  [lx, ly, lz] = l1;
+  const n = Math.hypot(s.x, s.y, s.z) || 1;
+  [mx, my, mz] = [s.x / n, s.y / n, s.z / n];
+  [ax, ay, az] = [M[0] * lx + M[1] * ly + M[2] * lz, M[3] * lx + M[4] * ly + M[5] * lz, M[6] * lx + M[7] * ly + M[8] * lz];
+  [bx, by, bz] = [M[0] * mx + M[1] * my + M[2] * mz, M[3] * mx + M[4] * my + M[5] * mz, M[6] * mx + M[7] * my + M[8] * mz];
+  [lit1, lit2] = [s.lit1, s.lit2];
+  groundTint = tint ? GROUND_TINT : 0;
+  const of = (c: number, k: number): number => ((c >>> k) & 255) + 40;
+  const [r, g, b] = [of(s.ink, 0) / of(ink1, 0), of(s.ink, 8) / of(ink1, 8), of(s.ink, 16) / of(ink1, 16)];
+  const k = tint ? 1 / luma(r, g, b) : 0;
+  for (let i = 0; i < 3; i += 1) HUE[i] = tint ? Math.min(1.6, Math.max(0.35, [r, g, b][i] * k)) : 1;
+  for (let side = 0; side <= SIDES; side += 1) for (let l = 0; l <= LIGHTS; l += 1) for (let i = 0; i < 3; i += 1) {
+    TWO_INK[(side * (LIGHTS + 1) + l) * 3 + i] = Math.round(256 * (l / LIGHTS) * (1 + (HUE[i] - 1) * groundTint * (side / SIDES)));
+  }
+}
+/** `c` in the second sun's light, `k` of it. */
+export function inTwo(c: number, k: number, light = 1): number {
+  const at = (v: number, i: number): number => Math.min(255, Math.round((v & 255) * light * (1 + (HUE[i] - 1) * k)));
+  return pixel(at(c, 0), at(c >>> 8, 1), at(c >>> 16, 2));
+}
+export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT);
+
+/** A sun's height as the drawing takes it: its own, and lower the less of a dim one's light there is. */
+const upOf = (mu: number, lit: number): number => (lit >= WHOLE_LIT || mu <= UNDER ? mu : UNDER + ((mu - UNDER) * lit) / WHOLE_LIT);
+const higher = (m1: number, m2: number): number => {
+  const a = upOf(m1, lit1);
+  const b = upOf(m2, lit2);
+  return a > b ? a : b;
+};
+/** Each sun's height over the way (x, y, z) in the facing frame, and the height the drawing goes by. */
+export const firstHigh = (x: number, y: number, z: number): number => x * lx + y * ly + z * lz;
+export const secondHigh = (x: number, y: number, z: number): number => x * mx + y * my + z * mz;
+export const bothHigh = (x: number, y: number, z: number): number => higher(firstHigh(x, y, z), secondHigh(x, y, z));
+
+const dayOf = (mu: number): number => (mu > DAY_FROM ? 1 : mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO));
+/** How much of a sun's light has come over the edge of the world: slower than the ground's own day, so its colour comes and goes with no line. */
+const comeOf = (mu: number): number => {
+  const t = (mu - NIGHT_TO) / 0.2;
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+};
+/** `globe.ts`'s own light on a slope (a sun `mu` high, `lit` how squarely the slope faces it), once for each sun. */
+const slope = (mu: number, lit: number, cold: boolean): number =>
+  mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (cold ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (cold ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
+
+/** What the last ground asked about has: how much of its colour is the second sun's light (its slope's, and level ground's there), and how bright it is. */
+export const LIT = { side: 0, level: 0, light: 1 };
+const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
+  const a = g1 * (0.12 + 0.88 * (f1 > 0 ? f1 : 0));
+  const b = g2 * (0.12 + 0.88 * (f2 > 0 ? f2 : 0));
+  return b / (a + b + 0.02);
+};
+/** The light on level ground at the way (x, y, z) of the facing frame, into LIT; the height the drawing goes by. */
+export function levelLit(x: number, y: number, z: number): number {
+  const m1 = firstHigh(x, y, z);
+  const m2 = secondHigh(x, y, z);
+  const c1 = comeOf(m1);
+  const c2 = comeOf(m2);
+  const most = c1 > c2 ? c1 : c2;
+  const g1 = c1 * lit1;
+  const g2 = c2 * lit2;
+  LIT.level = LIT.side = sideOf(g1, g2, m1, m2);
+  // (Where only the dimmer one shines it is a dimmer day; none of it by night, which is as dark as it was.)
+  LIT.light = most <= 0 ? 1 : 1 - most + (g1 > g2 ? g1 : g2);
+  return higher(m1, m2);
+}
+/**
+ * The light on a slope (its normal n, in the planet's frame) at the ground (q): as `globe.ts` has it for one sun, over the day `day` there; LIT.side its colour.
+ * (`levelLit` of the same place first.)
+ */
+export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: number, qz: number, cold: boolean, day: number): number {
+  const m1 = qx * ax + qy * ay + qz * az;
+  const m2 = qx * bx + qy * by + qz * bz;
+  const f1 = nx * ax + ny * ay + nz * az;
+  const f2 = nx * bx + ny * by + nz * bz;
+  LIT.side = sideOf(comeOf(m1) * lit1, comeOf(m2) * lit2, f1, f2);
+  if (day <= 0) return slope(m1, f1, cold);
+  const u1 = upOf(m1, lit1);
+  const u2 = upOf(m2, lit2);
+  const s1 = slope(u1, u1 + f1 - m1, cold);
+  const s2 = slope(u2, u2 + f2 - m2, cold);
+  // (Each against the brightness laid over the ground after, LIT.light: so a dim sun's day has the same tones, only dimmer.)
+  const a = (s1 > 0 ? s1 : 0) * dayOf(u1) * Math.min(1, lit1 / LIT.light);
+  const b = (s2 > 0 ? s2 : 0) * dayOf(u2) * Math.min(1, lit2 / LIT.light);
+  if (a <= 0 && b <= 0) return s1 > s2 ? s1 : s2;
+  // (Not their sum: two suns either side would leave no slope darker than another.)
+  return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
+}
+/** The sky toward (x, y, z), a way in the facing frame, as `globe.ts` reads one sun's glow: how near it is to whichever sun is low (`T1`, `T2`: each one's twilight). */
+export function glowWay(x: number, y: number, z: number, T1: number, T2: number): number {
+  const a = firstHigh(x, y, z);
+  const b = secondHigh(x, y, z);
+  const most = T1 > T2 ? T1 : T2;
+  if (most <= 0) return a;
+  const k = ((a > 0 ? a * a : 0) * T1 + (b > 0 ? b * b : 0) * T2) / most;
+  return k >= 1 ? 1 : Math.sqrt(k);
+}
+/** Which way the brighter sun is, for the clouds' shadows; how much of one it throws (`mu` its height): none as the two change places, so none jumps. */
+export const mainSun = (): readonly [number, number, number] => (lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]);
+export const mainShare = (): number => Math.min(1, Math.abs(lit1 - lit2) / 0.02);
