@@ -55,13 +55,14 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   const most = Math.max(l1, best);
   const near = Math.max(0, (next / best) * 2 - 1);
   const part = near / (1 + near);
-  let whole = 1;
   if (part > 0) {
-    [bx, by, bz] = [bx + (nx - bx) * part, by + (ny - by) * part, bz + (nz - bz) * part];
-    // (Far apart, their light is not one side's: as much dimmer as the two pull apart.)
-    whole = Math.hypot(bx, by, bz);
-    const d = whole || 1;
-    [bx, by, bz] = [bx / d, by / d, bz / d];
+    // (Round from the one to the other, never through the middle: two on opposite sides would put each other out.)
+    const angle = Math.acos(Math.max(-1, Math.min(1, bx * nx + by * ny + bz * nz)));
+    const sin = Math.sin(angle);
+    if (sin > 1e-3) {
+      const [p, q] = [Math.sin(angle * (1 - part)) / sin, Math.sin(angle * part) / sin];
+      [bx, by, bz] = [bx * p + nx * q, by * p + ny * q, bz * p + nz * q];
+    }
   }
   const s = scratch;
   s.two[n] = 1;
@@ -72,7 +73,7 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   s.cut2[n] = (1 - best / most) * DIM_COST;
   s.lit1[n] = litShare(l1 / most);
   // (`best` has how much of it has come in it, to the fourth: the fourth root litShare takes gives `shows` back.)
-  s.lit2[n] = litShare(best / most) * whole;
+  s.lit2[n] = litShare(best / most);
   s.heat2[n] = heat;
   s.heat3[n] = nextHeat;
   s.part3[n] = part;

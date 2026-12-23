@@ -55,6 +55,8 @@ function load({ rev, plants = [] } = {}) {
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
+  // (The light of two suns; not in the ground as it was before them.)
+  if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();

@@ -38,7 +38,7 @@ import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
-import { restStep, type Rest } from './rest';
+import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -1764,7 +1764,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
   // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
-  const second = read && v.second !== undefined && v.second.lit2 > 0.002 ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  const second = read && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.

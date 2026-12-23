@@ -149,6 +149,6 @@ export function glowWay(x: number, y: number, z: number, T1: number, T2: number)
   const k = ((a > 0 ? a * a : 0) * T1 + (b > 0 ? b * b : 0) * T2) / most;
   return k >= 1 ? 1 : Math.sqrt(k);
 }
-/** Which way the brighter sun is, for the clouds' shadows; how much of one it throws (`mu` its height): none as the two change places, so none jumps. */
+/** Which way the brighter sun is, for the clouds' shadows; how much of one it throws (`mu` its height): none as the two change places, so none jumps (within some 6% of each other's light: `lit1` and `lit2` are what the eye makes of it). */
 export const mainSun = (): readonly [number, number, number] => (lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]);
-export const mainShare = (): number => Math.min(1, Math.abs(lit1 - lit2) / 0.04);
+export const mainShare = (): number => Math.min(1, Math.abs(lit1 - lit2) / 0.005);

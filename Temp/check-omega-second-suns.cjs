@@ -84,12 +84,13 @@ const PLANTS = {
   'gone-at-a-dead-sun': [SYSTEMS_TS, 'how === DWARF ? comersOf(system) : pair;', 'how === DWARF ? null : pair;'],
   'gone-with-a-lost-sun': [HOOK, 'const alone = galaxy.sb.how[k] === GONE && sun !== null;', 'const alone = false;'],
   'the-born-one-dimmed': [HOOK, ' || pairPick.c[i] !== one.suns.length - 1) continue;', ') continue;'],
-  'close-side-in-one-step': [LISTS, 's.lit2[n] = litShare(best / most) * whole;', 's.lit2[n] = 0.4;'],
+  'close-side-in-one-step': [LISTS, 's.lit2[n] = litShare(best / most);', 's.lit2[n] = 0.4;'],
   'lit-in-the-first-suns-colour': [CLOSE, 'mix(night, mix(tone, two.ink, TWO_TINT), two.lit2)', 'mix(night, tone, two.lit2)'],
   'side-by-its-first-sun-only': [BODIES, 'const second = twoAt(n, (heat) =>', 'const second = undefined && twoAt(n, (heat) =>'],
   'clouds-dark-on-its-side': [CLOSE, 'if (two !== undefined && (day === 0 || two.lit2 > two.lit1)) {', 'if (false) {'],
   'dark-low-down': [GIANTS, 'const other = two !== undefined && ', 'const other = false && '],
   'second-side-changes-suns-in-one-step': [LISTS, 'const part = near / (1 + near);', 'const part = 0;'],
+  'opposite-ones-put-each-other-out': [LISTS, 's.lit2[n] = litShare(best / most);', 's.lit2[n] = litShare(best / most) * (1 - part);'],
   'its-colour-changes-in-one-step': [LISTS, 's.part3[n] > 0 ? mix(', 'false ? mix('],
   'the-third-one-left-out-of-the-sky': [LISTS, 'if (c < 0 || c >= pair.length) continue;', 'if (c !== 0) continue;'],
   'moons-by-the-first-sun': [MOONS, 'twoLight(system, pair, MOON_FROM, simTime(state), drawn, camera);', ''],
@@ -982,6 +983,9 @@ function hold(a, from, out, steps, kept) {
   assert.ok(turn < 0.06 && ink < 8 && lit < 0.02, `17: evenly: its way ${turn.toFixed(3)} at most from one picture to the next, its colour ${ink} of 255, its brightness ${lit.toFixed(3)}`);
   const far = second([born, sun(10 + 40, 0, 0.6, 1)]);
   assert.deepEqual({ ...far }, { ...second([born]) }, '17: one less than half as bright changes nothing');
+  // On opposite sides of the world and as bright: still a second side, as bright as either's.
+  const opposite = second([sun(10, -14, 0.4), sun(10.5, 14, 0.4, 1)]);
+  assert.ok(opposite.lit2 > 0.95 * second([born]).lit2 && Math.abs(Math.hypot(opposite.x, opposite.y, opposite.z) - 1) < 1e-3, `17: two of them on opposite sides do not put each other out (${opposite.lit2.toFixed(2)})`);
   // In the sky: both, each its own way and colour.
   const s = LI.scratch;
   for (const [n, which, system] of [[0, 5, 5], [1, -(5 * 4 + 1), -1], [2, -(5 * 4 + 2), -1], [3, -(6 * 4 + 1), -1]]) [s.kind[n], s.which[n], s.system[n], s.sx[n], s.sy[n], s.rad[n]] = [0, which, system, n * 10, 7, 1.5];

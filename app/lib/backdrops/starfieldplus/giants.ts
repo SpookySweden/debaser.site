@@ -470,12 +470,14 @@ export function ringNear(pixels: Uint32Array, w: number, h: number, cx: number, 
       if (reach <= RING_INNER || reach >= RING_OUTER || (reach > RING_GAP[0] && reach < RING_GAP[1])) continue;
       // In the giant's shadow: behind it as its sun sees it, and no farther off that line than its edge.
       const toward = px * sun[0] + pz * sun[2];
-      let [lit, inks] = [1, tones];
+      let lit = 1;
+      let inks = tones;
       if (toward < 0 && reach * reach - toward * toward < 1) {
         if (two === undefined) continue;
         const other = px * sun2[0] + pz * sun2[2];
         if (other < 0 && reach * reach - other * other < 1) continue;
-        [lit, inks] = [two.lit2, theirs];
+        lit = two.lit2;
+        inks = theirs;
       }
       const n = (((reach - RING_INNER) / (RING_OUTER - RING_INNER)) * RINGLETS) | 0;
       const turn = Math.atan2(px, pz) + (RING_ORBIT * look.clock) / (reach * Math.sqrt(reach));

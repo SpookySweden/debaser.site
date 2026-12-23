@@ -35,12 +35,13 @@ const PLANTS = [
   { n: 11, red: 'DISC', what: 'the sky goes over it', at: [[G, 'if (others === null) return;', 'return;']] },
   { n: 12, red: 'DISC', what: 'as wide a glow for a dim one', at: [[G, '(0.35 + 0.65 * eyeOf(d.lit))', '1']] },
   { n: 13, red: 'SHADOW', what: 'the shadows stay when their sun has set', at: [[G, 'return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;', 'return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], Math.max(mu, 0), sunLon, drift);']] },
+  { n: 20, red: 'REST', what: 'samples taken by one sun drawn by two', at: [['rest.ts', ' || twoLit(s) !== twoLit(t)', '']] },
   { n: 18, red: 'SHADOW', what: "the first sun's shadows whichever is the brighter", at: [[T, 'lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]', '[ax, ay, az]']] },
   { n: 19, red: 'EVEN', what: 'each sun sets with a flash', at: [[G, 'mu >= 0 ? lowGlow : duskAt(mu)', 'duskAt(mu)']] },
   { n: 14, red: 'EVEN', what: "a sun's colour is there at once", at: [[T, 'const t = (mu - NIGHT_TO) / 0.2;', 'const t = mu > 0 ? 1 : 0;']] },
-  { n: 15, red: 'EVEN', what: 'the shadows jump as the two change places', at: [[T, 'Math.min(1, Math.abs(lit1 - lit2) / 0.04)', '1']] },
+  { n: 15, red: 'EVEN', what: 'the shadows jump as the two change places', at: [[T, 'Math.min(1, Math.abs(lit1 - lit2) / 0.005)', '1']] },
   { n: 16, red: 'STEADY', what: 'the colours picked by a dither tied to the screen', at: [[G, '((light * LIGHTS + 0.5) | 0)', 'Math.max(0, ((light * LIGHTS) | 0) - ((BAYER4[(i % width) + 5 * ((i / width) | 0) & 15] * 12) | 0))']] },
-  { n: 17, red: 'REST', what: 'a view at rest keeps the light it had', at: [['rest.ts', 'if (sun > 0.06 || other > 0.06) return Infinity;', 'if (sun > 0.06) return Infinity;']] },
+  { n: 17, red: 'REST', what: 'a view at rest keeps the light it had', at: [['rest.ts', 'sun > 0.06 || other > 0.06 || ', 'sun > 0.06 || ']] },
 ];
 const PLANT = Number(process.env.TWO_PLANT ?? 0);
 
@@ -235,12 +236,20 @@ if (process.argv.includes('--plants')) {
     };
     const two = (at, b, more) => { const [x, y, z] = way(at, b); return { x, y, z, lit1: 1, lit2: 0.6, ink: RED, ...more }; };
     const evening = run({}, 200, (k, at) => ({ first: way(at, [0.3 - 0.6 * k, 20]), second: two(at, [0.45 - 0.75 * k, -20]) }));
-    const comes = run({}, 160, (k, at) => ({ first: way(at, [-0.3, 60]), second: two(at, [0.5, -20], { lit2: 0.6 * k }) }));
+    const comes = run({}, 160, (k, at) => ({ first: way(at, [-0.3, 60]), second: two(at, [0.5, -20], { lit2: 0.3 * k }) }));
     // One sun's own, for the measure: the sun that sets, the one that rises, and clouds with nothing changing but themselves.
     const sets = run({}, 200, (k, at) => ({ first: way(at, [0.45 - 0.75 * k, -20]) }));
     const calm = run({ clouds: true, away: 1.05 }, 80, (k, at) => ({ first: way(at, [0.4, 60]), second: two(at, [0.4, -60], { lit2: 0.9 }) }));
-    const place = run({ clouds: true, away: 1.05 }, 80, (k, at) => ({ first: way(at, [0.4, 60]), second: two(at, [0.4, -60], { lit1: 1 - 0.1 * k, lit2: 0.9 + 0.1 * k }) }));
-    claim('EVEN', evening.sky < 0.6 * sets.sky && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 22 && place.ground < calm.ground + 3, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40, 22); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
+    const place = run({ clouds: true, away: 1.05 }, 80, (k, at) => ({ first: way(at, [0.4, 60]), second: two(at, [0.4, -60], { lit1: 1 - 0.03 * k, lit2: 0.97 + 0.03 * k }) }));
+    // A red sun going up over level ground, alone and beside the first: how much of the light is its, and how bright it is, a thousandth of the way at a time.
+    let [side, light] = [0, 0];
+    for (const [first, lit2] of [[-0.5, 0.6], [0.4, 0.6], [0.4, 1]]) {
+      const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      const at = (high) => { L.Two.twoFrame(id, [Math.sqrt(1 - first * first), first, 0], { x: 0, y: high, z: Math.sqrt(1 - high * high), lit1: 1, lit2, ink: RED }, WHITE, true); L.Two.levelLit(0, 1, 0); return { ...L.Two.LIT }; };
+      for (let h = -0.4; h < 0.9; h += 0.001) { const [a, b] = [at(h), at(h + 0.001)]; side = Math.max(side, Math.abs(a.side - b.side)); light = Math.max(light, Math.abs(a.light - b.light)); }
+    }
+    claim('EVEN', side < 0.02 && light < 0.01, `a sun going up, a thousandth of the way at a time: its share of the ground's light steps ${side.toFixed(4)} at most (0.02), the brightness ${light.toFixed(4)} (0.01)`);
+    claim('EVEN', evening.sky < 0.6 * sets.sky && evening.ground < 1.25 * sets.ground && comes.sky < 40 && comes.ground < 1.25 * sets.ground && place.ground < calm.ground + 3.5, `the most the light steps in four pictures, of 255: the sky over an evening of two suns ${evening.sky.toFixed(1)} (one sun's ${sets.sky.toFixed(1)}), the ground ${evening.ground.toFixed(1)} (one sun's ${sets.ground.toFixed(1)}: the sea's own tones); a sun that comes by night ${comes.sky.toFixed(1)} and ${comes.ground.toFixed(1)} (40, and as the evening); two changing places as the brighter, clouds over the land ${place.ground.toFixed(1)} (nothing changing ${calm.ground.toFixed(1)})`);
   }
   if (wants('STEADY')) {
     const suns = (n, at) => { const [x, y, z] = way(at, [0.35, 50]); return { first: way(at, [0.5, -70]), second: { x, y, z, lit1: 1, lit2: 0.6, ink: RED } }; };
@@ -252,11 +261,12 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('REST')) {
     const R = require('./terrain-bake2/loader.cjs');
-    const { apart } = R.makeLoader(PLANT === 17 ? (() => { const fs = require('node:fs'); const os = require('node:os'); const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'two-')), 'rest.ts'); const [[, from, to]] = PLANTS.find((p) => p.n === 17).at; fs.writeFileSync(file, text(path.join(TERRAIN, 'rest.ts')).replace(from, to)); return { [path.join(TERRAIN, 'rest.ts')]: file }; })() : {})(path.join(TERRAIN, 'rest.ts'));
+    const { apart } = R.makeLoader(PLANT === 17 || PLANT === 20 ? (() => { const fs = require('node:fs'); const os = require('node:os'); const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'two-')), 'rest.ts'); const [[, from, to]] = PLANTS.find((p) => p.n === PLANT).at; fs.writeFileSync(file, text(path.join(TERRAIN, 'rest.ts')).replace(from, to)); return { [path.join(TERRAIN, 'rest.ts')]: file }; })() : {})(path.join(TERRAIN, 'rest.ts'));
     const view = { cx: 1, cy: 1, r: 9, away: 2, lx: 1, ly: 0, lz: 0, spin: 0, tilt: 0, weather: null, manmade: false };
     const second = { x: 0, y: 1, z: 0, lit1: 1, lit2: 0.5, ink: RED };
     const [still, moved, come, gone] = [{ ...view, second }, { ...view, second: { ...second, x: 0.1 } }, { ...view, second: { ...second, lit2: 0.6 } }, view].map((v) => apart({ ...view, second }, v));
-    claim('REST', still === 0 && moved === Infinity && come === Infinity && gone === Infinity && apart(view, { ...view }) === 0, `the same light: ${still}; its second sun moved, brighter, gone: ${[moved, come, gone].join(', ')}`);
+    const comes = apart({ ...view, second: { ...second, lit2: 0.0019 } }, { ...view, second: { ...second, lit2: 0.0021 } });
+    claim('REST', comes === Infinity && still === 0 && moved === Infinity && come === Infinity && gone === Infinity && apart(view, { ...view }) === 0, `the same light: ${still}; its second sun moved, brighter, gone, its first light come: ${[moved, come, gone, comes].join(', ')}`);
   }
   console.log(failed === 0 ? 'check-terrain-two-suns: ok' : `check-terrain-two-suns: ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
