@@ -4,7 +4,7 @@ module.exports = (parts = ['place', 'deep', 'out']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
-const edit = (name, pairs) => { const f = path.join(dir, name); let s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (s.split(a).length !== 2) throw new Error(`${name}: ${s.split(a).length - 1} times: ${a.slice(0, 70)}`); s = s.replace(a, () => b); } fs.writeFileSync(f, s); };
+const edit = (name, pairs) => { const f = path.join(dir, name); let s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (a instanceof RegExp) { const all = [...s.matchAll(new RegExp(a.source, 'g'))]; if (all.length !== 1) throw new Error(`${name}: ${all.length} times: ${a.source.slice(0, 70)}`); s = s.replace(a, b); continue; } if (s.split(a).length !== 2) throw new Error(`${name}: ${s.split(a).length - 1} times: ${a.slice(0, 70)}`); s = s.replace(a, () => b); } fs.writeFileSync(f, s); };
 
 if (parts.includes('deep')) {
 edit('nebula/march.ts', [
@@ -29,11 +29,12 @@ edit('nebula/kept.ts', [
 export const KNOT = 4;`],
   ['export type Sight = { r: number; g: number; b: number; most: number; hides: number };', 'export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };'],
   ['({ r: 0, g: 0, b: 0, most: 0, hides: 0 })', '({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0 })'],
-  ['  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];', '  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];\n  let [nears, much_] = [0, 0];'],
+  [/  let \[red, green, blue, pass, light, held[^\n]*\n/, (m) => `${m}  let [nears, much_] = [0, 0];\n`],
+  [/export const hidesAt = [^\n]*\n/, (m) => (fs.readFileSync(path.join(dir, 'nebula/kept.ts'), 'utf8').includes('export const shownAt') ? m : `${m}export const shownAt = lightAt;\n`)],
   ['      pr *= seen.passR;', '      const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);\n      nears = nears * seen.passG + there / Math.max(0.02, told.at[q] * (c.size ?? 1));\n      much_ = much_ * seen.passG + there;\n      pr *= seen.passR;'],
   ['  out.hides = 1 - pass;\n  return out;', '  out.hides = 1 - pass;\n  out.near = much_ > 0 ? nears / much_ : 0;\n  out.seen = much_;\n  return out;'],
   ['readonly x: number; readonly y: number; readonly z: number };\n/** How unlike', 'readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };\n/** How unlike'],
-  ['  PAINTED.dots += w * h;\n', '  PAINTED.dots += w * h;\n  const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
+  ['  const dots = new Float32Array(w * h * 4);\n', '  const dots = new Float32Array(w * h * 4);\n  const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];\n  const [sums, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];\n'],
   ['aside, inks, long, sighted);\n    const by = most', `aside, inks, long, sighted);
     if (sighted.seen > 0.01) {
       const k = Math.round((j + 0.5) / KNOT) * kw + Math.round((i + 0.5) / KNOT), weigh = Math.min(1, sighted.seen);
@@ -97,7 +98,7 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   // The way out: a cloud's own picture from outside is asked for while you are still in it and going out (looked at from `LEAD` of its size on your way), before all else;
   // it stands ready behind the sky round you, and the one goes over into the other in a moment, every fold in its place.
   ['c.off < ROUND && holds(round, name))', 'c.off < LEAVE && holds(round, name))'],
-  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 0.72;\nconst LEAD = 1.1;\nconst WAS = new Map<string, number>();'],
+  ['const LET_GO = 1.42;', 'const LET_GO = 1.42;\nconst LEAVE = 0.72;\nconst LEAD = 1.1;\nconst OUTER = 0.98;\nconst BACK_IN = 0.08;\nconst WAS = new Map<string, number>();\nconst LEFT = new Map<string, number>();'],
   ['    goOn(v, now, dt, mine);', '    goOn(v, now, dt, mine, round.members.includes(c) ? 30 : 1);'],
   ['  while (thread.looks() < ASKED) {', '  const left = clouds.find((c) => c.view.here && c.off >= LEAVE && c.off > (WAS.get(c.stood.name) ?? c.off) + 1e-6 && c.view.shown === null && !c.view.asked && round.members.includes(c) && c.view.waits === null);\n  for (const c of clouds) WAS.set(c.stood.name, c.off);\n  if (left !== undefined && thread.looks() < ASKED) lookAt(left.view, false, thread, now, 0);\n  while (thread.looks() < ASKED) {'],
   ['if (!holds(round, c.stood.name) || c.off >= ROUND) weigh', 'if (c.off >= LEAVE && (!holds(round, c.stood.name) || c.off >= ROUND)) weigh'],
@@ -106,6 +107,15 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   ['off: like?.off ?? nearest.off };', 'off: like?.off ?? (all ? nearest.off : Math.max(LEAD, nearest.off)) };'],
   ['  if (round || c.off < 1.06) return', '  if (round) return'],
   ['/ Math.sqrt(c.off * c.off - BALL * BALL);\n  return Math.max(6', '/ Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);\n  return Math.max(6'],
+  ['  const inIt = (c: Cloud): boolean => c.view.here && (', `  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from \`OUTER\` of its size: what was behind you comes before you there, and only that one has it. Turned back by \`BACK_IN\`, it is taken in again.)
+  for (const [name, c] of clouds) {
+    const most = LEFT.get(name);
+    if (most !== undefined) {
+      if (c.off < most - BACK_IN || c.view.shown === null) LEFT.delete(name);
+      else LEFT.set(name, Math.max(most, c.off));
+    } else if (c.off >= OUTER && c.off > (WAS.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) LEFT.set(name, c.off);
+  }
+  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (`],
   ['into === undefined || into.view.shown === null', 'into === undefined ? 12 : into.view.shown === null'],
   ['((up ? quick : -1) * dt) / RISE', '((up ? quick : -quick) * dt) / RISE'],
 ]);
