@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall|crumbs]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -25,6 +25,7 @@ const PLANTS = {
   stones: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', '    const by = 1.6 * EDDY.finer;', '    const noise = (..._: number[]): number => 0.5;\n    const by = 1.6 * EDDY.finer;'],
   wall: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'smooth(0.55, 0.95, off)', 'smooth(0.72, 0.98, off)'],
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
+  crumbs: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'jitter: 0 }', 'jitter: 0.4 }'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
 if (plant !== null) {
@@ -122,6 +123,33 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
   ok(bright > cells * 0.25, `the gas glows through and through, not its skin alone: ${((100 * bright) / cells).toFixed(0)}% of what is seen of three clouds is gas that glows (25 asked)`);
   ok(two < inked * 0.3, `clear steps of tone: ${((100 * two) / inked).toFixed(0)}% of their dots are two tones by turns (30 allowed)`);
   ok(off < dots * 0.02 && looked < dots * 0.6, `${((100 * looked) / dots).toFixed(0)}% of the dots are looked at (60 allowed), and ${((100 * off) / dots).toFixed(1)}% are an eighth of a full ink off what a look would have shown (2 allowed)`);
+}
+{ // THE SMOKE ROUND YOU IS WHOLE (NEBULA LOOK, 2026-12-23): standing in two of the page's own clouds, the fine picture of what is before you has no crumbs: a dot unlike the most of those round it, where they are alike.
+  const KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))])), inks = { eye: LY.eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 };
+  // (Its steps are as long as the page has them for the fine sky round you.)
+  const long = Number(/round && !rough \? ([\d.]+) : 1/.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus/nebula/live.ts'), 'utf8'))?.[1] ?? 1), said = [];
+  const at = (q) => q.split(',').map(Number), lampsOf = (all) => all.split(';').map((one) => { const [x, y, z, heat, power] = at(one); return { x, y, z, heat, power }; });
+  for (const [making, age, eye, way] of [
+    [{ kind: 'birth', seed: 3329552733, along: Math.PI / 4, long: 2.6, thick: 0.7, dusty: 0.75, lamps: lampsOf('-0.2643,0.0117,-0.2968,1,0.916;-0.5078,0.7212,-0.0731,0.5118,0.1506;-0.0267,-0.2397,0.4017,0.9235,0.7282;0.2218,-0.6122,-0.1607,0.6019,0.2249;-0.2175,0.169,0.8582,0.3513,0.0704') }, 0.586, [-0.27, 0.01, -0.3], [0.27, -0.01, 0.3]],
+    [{ kind: 'birth', seed: 1821553769, along: (Math.PI * 3) / 4, long: 2.08, thick: 0.815, dusty: 0.625, lamps: lampsOf('-0.3526,0.0161,0.1857,1,0.916;0.7961,0.3004,-0.2926,0.1125,0.0334;0.2458,-0.2263,-0.0716,0.0667,0.0324;-0.5043,0.5272,0.5771,0.062,0.0324') }, 0.627, [0.26, -0.24, -0.08], [-0.26, 0.54, 1.08]],
+  ]) {
+    const v = V.finish(M.makeNebula({ ...making, side: 96 })), on = making.lamps.map(() => true), far = Math.hypot(...way); V.finish(V.lightVolume(v, age));
+    let [crumbs, inked] = [0, 0];
+    for (const f of KP.within(() => 150)) {
+      const [a, b] = [f.left + f.wide / 2, f.low + f.high / 2], unit = Math.hypot(1, a, b) * far;
+      if (((f.nx + f.rx * a + f.ux * b) * way[0] + (f.ny + f.ry * a + f.uy * b) * way[1] + (f.nz + f.rz * a + f.uz * b) * way[2]) / unit < 0.86) continue;
+      const t = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], f, inks, long)), lit = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+      // (How bright a dot is on the whole: its two tones by how much it has of each.)
+      const l = Float32Array.from(t.under, (c, k) => { const second = (c >>> 24) / 255; return lit(c) * (1 - second) + lit(t.over[k]) * second; });
+      for (let y = 2; y < f.h - 2; y += 1) for (let x = 2; x < f.w - 2; x += 1) {
+        const ring = []; for (let q = -2; q <= 2; q += 1) for (let p = -2; p <= 2; p += 1) if (Math.max(Math.abs(p), Math.abs(q)) === 2) ring.push(l[(y + q) * f.w + x + p]);
+        ring.sort((m, n) => m - n); const middle = ring[8]; if (middle < 24) continue;
+        inked += 1; if (ring[12] - ring[4] < middle * 0.35 && Math.abs(l[y * f.w + x] - middle) > middle * 0.18) crumbs += 1;
+      }
+    }
+    said.push(crumbs / inked);
+  }
+  ok(said.every((share) => share < 0.06), `in two of the page's own clouds the smoke before you is whole: ${said.map((share) => (share * 100).toFixed(1) + '%').join(' and ')} of its dots are crumbs (6 allowed; 9 and 12 with every line begun a little elsewhere)`);
 }
 const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), GT = L.of('cyclical/gas-there.ts'), gas = GT.standInGas(field, lives, home.systems.length), at = (h, l = lives, g = gas, seed = 1998) => N.nebulaeAt(home.systems, g, seed, l, h / 60);
 ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');
