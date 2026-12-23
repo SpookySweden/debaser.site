@@ -591,7 +591,18 @@ const far = (d: number): number => {
 };
 const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
 /** How far a patch at that distance has gone from its parent's map (0) to its own (1), in eighths: an edge moves by a quarter of a cell at a time. */
-const glide = (n: number, level: number): number => (8 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;
+const glide = (n: number, level: number): number => {
+  const m = smooth((tL[n] - level - 0.2) / 0.6);
+  return (8 * (m > tOwn[n] ? m : tOwn[n]) + 0.5) | 0;
+};
+/**
+ * SAND NEAR THE GROUND. It is so flat that a hair's difference between two maps carries an edge far over the land: while one went over into the other whole lines wandered (4.3% of the edges in a third of a doubling,
+ * the brief's limit is 2). So there each piece keeps to its own map (`tOwn`, from this far off to nearer), and the maps are a little coarser, so that they change hands less often: half the pieces, and as much drawn as paper had.
+ */
+let sandy = false;
+const SAND_OWN = 0.13;
+const SAND_FINE = -0.7;
+const tOwn = new Float32Array(TAB + 2);
 
 /* ------------------------------------------------------------------ inks */
 
@@ -1766,6 +1777,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   MEMO2.fill(0);
   LAKE.by = smooth((0.1 - (D - 1)) / 0.07);
   floor2 = (SET.floor * reliefOf(v.world)) ** 2;
+  sandy = v.world.kind === 'desert';
   near = Math.max(1e-6, D - 1 - 0.6 * lift);
   horizon = Math.sqrt(D * D - 1);
   dMost = horizon + Math.sqrt(2 * TALLEST * lift);
@@ -1775,8 +1787,9 @@ export function netDraw(v: PaperView, c: NetView): void {
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + (sandy ? SAND_FINE + (SET.finer - SAND_FINE) * smooth((d - 0.02) / 0.2) : SET.finer * smooth((d - 0.02) / 0.2)) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long;
+    tOwn[n] = sandy ? smooth((SAND_OWN - d) / 0.05) : 0;
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
     let part = 0;
     if (c.thick > 0) {
