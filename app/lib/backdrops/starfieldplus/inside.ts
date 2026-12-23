@@ -26,7 +26,7 @@ import { makeRayGrid } from './terrain/raycast';
 import { SIDE, VEIL, type Veil } from './veil';
 
 /** The one switch, `on`. Off, nothing here happens and every picture is what it was. (`falls` and `flashes`: for the check alone, which measures how steady the rest is.) */
-export const INSIDE = { on: false, falls: true, flashes: true };
+export const INSIDE = { on: true, falls: true, flashes: true };
 
 /** The work done since it was last set to nothing (for the check: looks along a line of sight, those that found cloud and were worked out whole, reads of the noise, cells inked, places of the ground looked at by lightning). */
 export const WORK = { looks: 0, whole: 0, noise: 0, cells: 0, struck: 0 };

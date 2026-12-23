@@ -491,7 +491,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
   THE HOT SOUP (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
-  INSIDE A STORM (on `main` 2026-12-23, SWITCHED OFF: `INSIDE.on`, `starfieldplus/inside.ts`): dark and close in it, its eye, its lightning. On it
+  INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning. On it
   doubles a picture's time on the laptop (15.5 to 29.2 ms), so `claude/storm-fast` comes first, then Luke's yes. Check: `check-omega-inside-storm`.
   PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
   `starfieldplus/state.ts`); a hand still moves it, and free flight goes on. Check: `check-omega-pause-view`. Still moving: two near wisps (known law).
