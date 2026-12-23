@@ -26,7 +26,7 @@ const PLANTS = [
   ['flashes on the day side', 'orbit', 'inside', 'const dark = 1 - smooth(-0.12, 0.02, sun);', 'const dark = 1;'],
   ['no flash from orbit', 'orbit', 'inside', 'if (light > 0.02 && under < 1)', 'if (false)'],
   ['storms that hop with the weather', 'steady:2', 'inside', 'Math.abs(gone) < 1 ? 1 - Math.exp(-GLIDES * Math.abs(gone)) : 1', '1'],
-  ['cells off an earlier picture', 'law:1', 'inside', 'if (y < foot + STEP)', 'if (y < skyline[i] - STEP)'],
+  ['cells off an earlier picture', 'law:1', 'inside', 'if (y < foot + STEP * spare)', 'if (y < skyline[i] - STEP)', /upToSkyline\(cols, rows\);/, ''],
   ['the rings under the cloud', 'glow', 'draw-bodies', /if \(!inside_1\.INSIDE\.on \|\| !overAir\)\s*rings\(\);/, 'rings();const rings2 = rings;', /inside\(\);\s*rings\(\);/, 'inside();'],
   ['a flash by the slow clock', 'paused', 'inside', 'Math.max(0, view.real - inside.real)', 'Math.abs(gone)'],
   // STORM FAST's savings taken out, one by one.
@@ -36,7 +36,11 @@ const PLANTS = [
   ['the sky far behind always drawn', 'work:0', 'inside', 'return !far.drawn;', 'far.drawn = true; return false;'],
   ['the sky far behind left out where it is seen', 'work:1', 'inside', 'far.shut = 0;', '0;', /if \(!\(Math\.abs\(state\.clock - far\.at\) < 0\.1\)\)/, 'if (false)'],
   ['the flash lost on a giant between places', 'work:1', 'inside', 'if (k === 1 && Number.isNaN(fars[g]))', 'if (false)'],
-  ['a clear sky looked over whole', 'work:0', 'inside', 'inside.none = seenAny ? 0 : 1;', 'inside.none = 0;'],
+  ['a net made whole for every picture', 'work:1', 'inside', 'const parts = !same ? 1', 'const parts = true ? 1'],
+  ['the shadows all looked for at once', 'work:0', 'inside', 'strikes && from < 3 ? 3 : from', 'from < 3 ? 3 : from'],
+  ['a row in eight where the giant is seen', 'work:1', 'inside', 'left: 0.12 }', 'left: 9 }'],
+  ['what is kept shown for another sky', 'law:1', 'inside', 'const same = KEPT.of === inside', 'const same = KEPT.of !== null'],
+  ['a clear sky looked over whole', 'work:0', 'inside', 'inside.none = some ? 0 : 1;', 'inside.none = 0;'],
   ['the cloud by a clock that never stops', 'paused', 'draw-bodies', /clock: \(0, state_1\.airClock\)\(state\), real/, 'clock: state.clock, real'],
 ];
 const only = process.argv[2] ?? '';
