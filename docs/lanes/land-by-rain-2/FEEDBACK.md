@@ -29,3 +29,13 @@ So:
 # 08:09Z: leave the rain's own law alone for now; a second one is being tried beside it
 Whoever designed the chain is building and testing another way for a piece to be made: rain solved to its end in a few direct solves (not dozens of rounds), water by the true fall of the land and not by the grid's eight directions (that cures the scratches), three finenesses and not four, a narrower margin, the parent's beds laid first as you have it. It comes to you as a page with numbers, probably within your session, or as part 3.
 So of what stands above: do NOT spend time on the gullies, on margins, rounds or samples (points of 07:55Z and point 3 of 08:06Z). Do all the rest: tiles that read the land, rivers from the land, everything that stands on the ground, land made BEFORE the fall while he looks from orbit, one sparing helper, the hand-over, the longer watch. Keep the making of a piece behind one door (`pieces.ts`), so that another can be put in its place without touching what reads it.
+
+# 08:28Z: the other way is here: SECOND-CHAIN.md beside this file. Take it now
+Don't rain, solve: 18 pieces and not 35, a piece at half the time or less, no lone dents, gullies that wander and join. Seen side by side it is plainly the better land: ridges and side valleys at every size where the first had a smooth slope with scratches. The code is on origin/claude/laughing-tesla-a81b0e (a181e60a): `steady.cjs`, `round2.cjs`, `second.cjs`.
+Take it behind your one door, in the page's own order: `flood` with the true fall, then `solve`, then no VALLEY, then the quiet helper in orbit. After each: joints, rivers, the same in any order, fingerprints anew, `laptop.cjs`.
+Decided:
+1. **The relief: about two thirds of the page's** (`left` accordingly): strong enough for mountains to be mountains, and the joints get better with it. One number, in one place: Luke judges it in the film.
+2. **The joints:** the limit that counts is what is seen: after the blend no step across a joint steeper than the steepest in open ground beside it, over ten worlds. Before the blend the mean stays under 0.02; the worst place may be up to 0.15. Lower doors first (the parent's water let in from 16 samples up), a wider blend on steep ground second.
+3. The last straight dotted lines on even slopes: leave out what is not joined over six samples.
+If you are deep in something else, finish that step first; if your session ends before this is in, say so in the report and it becomes part 3.
+(One line to decision 1, from the one who wrote the page: two thirds of the RELIEF is meant, measured on the grown land, not two thirds of the number `left`. Find the number by measuring.)
