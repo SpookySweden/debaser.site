@@ -14,9 +14,8 @@ const W = 480, H = 270, LOOK = 14;
 (async () => {
   const t0 = Date.now(); fs.mkdirSync(OUT, { recursive: true });
   const { terrain } = require('./round-world.cjs');
-  const own = terrain(); const w = own.worldOf(); const R = makeRound(own, w);
-  const way = follow(R); const spot = way[3].q;
-  const live = L.looks[LOOK - 1].live; const data = roundLive(R, scenes.provinces.land.INK, { finest: Number(opt('finest', 3)) });
+  const own = terrain(); const w = own.worldOf(); const two = opt('chain', '1') === '2'; const first = makeRound(own, w); const way = follow(first); const spot = way[3].q; const R = two ? require('./round2.cjs').makeRound(own, w) : first;
+  const live = L.looks[LOOK - 1].live; const data = roundLive(R, scenes.provinces.land.INK, two ? { finest: 2, fine: (x, y, z) => own.snoise(w.hillNoise, x, y, z) } : { finest: 3 });
   // Looking up the river: toward the highest land about.
   const el = Math.hypot(spot[2], spot[0]); const E = [spot[2] / el, 0, -spot[0] / el], U = [spot[1] * E[2], spot[2] * E[0] - spot[0] * E[2], -spot[1] * E[0]];
   let ahead = E, top = -1; for (let k = 0; k < 24; k += 1) { const a = (k * Math.PI) / 12; const d = E.map((e, i) => e * Math.cos(a) + U[i] * Math.sin(a)); let s = 0; for (const r of [0.04, 0.07, 0.1]) { const q = spot.map((v, i) => v + d[i] * r); const n = Math.hypot(...q); s += R.worldAt(R.world.h, q.map((v) => v / n)); } if (s > top) { top = s; ahead = d; } }

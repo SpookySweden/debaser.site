@@ -11,7 +11,7 @@ const { smooth, clamp, blur, flow, tidy, rivers } = G;
 /** The world's coarse net, a face's side; a piece's samples, its margin; how much of the margin is blended. */
 const { flood, solve, settleMean, beds } = require('./steady.cjs');
 /** What is tried (the settings a run asks for): margin, solves, lift left to the finer pieces, how many old rounds a solve is worth, how wide the land is let down. */
-const TRY = { pad: 32, solves: 2, left: 0.35, worth: 9, wide: 6, ...(process.env.V ? JSON.parse(process.env.V) : {}) };
+const TRY = { pad: 24, solves: 2, left: 0.4, worth: 9, wide: 5, ...(process.env.V ? JSON.parse(process.env.V) : {}) };
 const WN = 96, CORE = 128, PAD = TRY.pad, N = CORE + 2 * PAD, BAND = 10;
 /** Pieces along a face's side at each fineness (0 is the whole world's net). */
 const ACROSS = [1, 4, 16];
