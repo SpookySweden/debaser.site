@@ -1864,10 +1864,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) * deepNight + 0.05 * aurIn : 0.2;
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
-  const duskAt = (mu: number): number => (!covered || mu >= 0 ? 0 : mu <= -duskEnd ? 0 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
-  // (SECOND SUNS: under two the glow a sun leaves is there before it has set as well as after, or each would set with a flash; coming in as the second does.)
-  const lowGlow = second === undefined || !covered ? 0 : 0.5 * Math.min(1, second.lit2 * 2);
-  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), mu >= 0 ? lowGlow : duskAt(mu));
+  const duskAt = (mu: number): number => (!covered || mu <= -duskEnd ? 0 : mu >= 0 ? 0.5 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
+  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), duskAt(mu));
   const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   const twi1 = thick * Math.max(0, 1 - Math.abs(mu1) / 0.3) * (second === undefined ? 1 : second.lit1);
