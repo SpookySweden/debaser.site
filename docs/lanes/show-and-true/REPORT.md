@@ -27,7 +27,7 @@ Branch `claude/show-and-true`. Not on `main`, so nothing shows on the site yet. 
 - A reviewer who had not seen my reasoning found two real gaps (ESC reaching hidden cards under SHOW; a hole droppable inside a galaxy) and two loose sentences on the card. All mended.
 
 - Newest `main` (to 347ba053) merged into the branch; one clash, in a check file, joined.
-- From a fresh clone of the pushed branch: the new checks and every check that reads the stylesheet or the sizes.
+- From a fresh clone of the pushed branch: 76 checks (the new ones, and every check that reads the stylesheet, the sizes, the cosmology or the corner), all pass.
 
 ## Not checked
 - The whole suite was not run (`checks:changed` says one is due: this machine never had one).
