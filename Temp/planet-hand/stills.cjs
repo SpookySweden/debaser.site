@@ -10,7 +10,7 @@ require('node:child_process').execFileSync(process.execPath, [join(__dirname, 'b
   const browser = await chromium.launch({ channel, headless: true });
   const page = await browser.newPage({ viewport: { width, height } });
   const wrong = []; page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
-  await page.goto('file://' + join(__dirname, 'out/planet-hand.html').replace(/\\/g, '/'));
+  await page.goto('file://' + join(__dirname, 'out/planet-hand.html').replace(/\\/g, '/') + (scene.startsWith('motion-') ? '?dot=4' : ''));
   await page.waitForFunction(() => document.getElementById('say').textContent.includes('HOLD THE MOUSE'), null, { timeout: 60000 });
   const wait = (ms) => page.waitForTimeout(ms);
   const shot = async (name) => { await page.screenshot({ path: join(OUT, `${tag}-${name}.png`) }); };
