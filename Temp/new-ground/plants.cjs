@@ -16,7 +16,7 @@ module.exports = {
     [N, '  const key = mq |', '  (globalThis as any).RISES = 0.02 + 0.98 * (1 - (L - whole));\n  if (wide === 2) b.key[p] = -1;\n  const key = mq |'],
   ],
   // One map in the other's place at once.
-  'maps swapped at once': [[N, '(8 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;', '(tL[n] - level > 0.5 ? 8 : 0);']],
+  'maps swapped at once': [[N, 'const m = smooth((tL[n] - level - 0.2) / 0.6);', 'const m = tL[n] - level > 0.5 ? 1 : 0;']],
   // The night by a switch.
   'night by a switch': [[N, 'const dark = starIn > 0 ? blend(nightPal[kind], starPal[kind * stars + (tone < stars ? tone : stars - 1)], starIn) : nightPal[kind];', 'const dark = starIn > 0 ? starPal[kind * stars + (tone < stars ? tone : stars - 1)] : nightPal[kind];']],
 };
