@@ -401,7 +401,7 @@ function blocks(pixels, w = W, h = H) {
     // (The knob's value laid straight on: OMEGA's window has no NEBULAE now, LIVING SKY part 2, so a reader's is never read in.)
     const values = { ...kit.VALUES({}), nebulae };
     const { state, e } = kit.stateAt(of, W, H, values, 40, p, { still });
-    if (clock !== null) state.heldT = clock;
+    if (clock !== null) state.t = clock; // (ONE WORLD CLOCK: the gas goes by world time.)
     // (Each worked out afresh: not the last one's, kept.)
     N.drawClouds(new Uint32Array(64), 8, 8, cam(), [moved(LIT[0], 0, 0, 900)], look());
     N.drawClouds(new Uint32Array(64), 8, 8, cam(), [], look());

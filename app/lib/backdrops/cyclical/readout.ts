@@ -34,6 +34,8 @@ export type ReadoutLines = {
   age: string;
   /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`; with `NO SCALE` before the strips from ONE HORIZON to the turn. */
   status: string;
+  /** The end of `status` that is of a moment gone by (`F ■■■··`: the page greys it), or null: it is all of now. */
+  then: string | null;
   /**
    * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · COSMIC DAWN`, first pane first. The first pane is the main
    * timeline, which the label's title already names, so the page draws panes 2 to 4 only, in the sky at their corners.
@@ -61,6 +63,7 @@ function clockOf(ms: number): string {
 /**
  * The readout at this real time for a cycle of `minutes`, from the meters the sky last published (`null` before any). The
  * cycle and its phase come from the real clock, as the sky's own do, so the words never wait on the thread. `panes` and
+ * `then`: the moment shown is not now, but one gone by on a clock of your own (SANDBOX's strip dragged back): F is marked as that moment's.
  * `inStep`: PARALLEL and SPREAD, placing each pane where the sky does (pane i is i/panes of a cycle ahead, unless in step).
  */
 export function readoutAt(
@@ -69,6 +72,7 @@ export function readoutAt(
   meters: readonly { id: string; value: number }[] | null,
   panes = 1,
   inStep = false,
+  then = false,
 ): ReadoutLines {
   const { n, f } = cycleAt(nowMs, minutes);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
@@ -79,17 +83,22 @@ export function readoutAt(
   // Stayed inside a galaxy over the turn, the sky's three numbers are the last universe's still (`dive.ts` `rephase`): not given as this one's.
   const of = meters?.find((m) => m.id === 'cycle')?.value;
   const other = of !== undefined && of !== n;
+  // (Its worlds running back, or the moment shown one gone by on a clock of your own: `then`.)
+  const back = then || (meters?.find((m) => m.id === 'galaxy-rate')?.value ?? 0) < 0;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
     return { id, label, short, bar: other ? NO_MEASURE : strip(value), value };
   });
+  const bars = strips.map((s) => `${s.short} ${s.bar}`);
+  const last = bars[bars.length - 1];
   return {
     title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
     clock,
     age,
     strips,
-    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${bars.join(' ')}${back && BACK_WORDS.on ? ` ${THEN}` : ''}`,
+    then: back && !BACK_WORDS.on ? last : null,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
@@ -142,6 +151,14 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
 }
 
 /**
+ * ONE WORLD CLOCK: what the corner says while a galaxy's worlds run back (the settings' switch keeps its name, TIME BACKWARDS), and what F says then: it is
+ * that moment's. THE TWO WORDS ARE LUKE'S TO CHOOSE: off until he has, the corner says BACKWARDS as it did, and F is grey while it is of a moment gone by.
+ */
+export const BACK_WORDS = { on: false as boolean };
+export const REPLAY = 'REPLAY';
+export const THEN = 'THEN';
+
+/**
  * The time scale's line: what a second is worth, and of what. On the web the universe's own pace alone (`1 S = 28 MILLION YEARS`).
  * Inside a galaxy there are two, each named: `ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS` (`worlds`: the galaxy's
  * own rate, null when it is not sent). Where the age stops, once: the minutes left have no years in them.
@@ -152,7 +169,7 @@ export function paceLine(f: number, inside: boolean, worlds: number | null, univ
   const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
   if (!inside) return said;
   if (worlds === null) return `THE UNIVERSE ${said}`;
-  const own = scaleWords(worlds);
+  const own = BACK_WORDS.on ? scaleWords(worlds, REPLAY) : scaleWords(worlds);
   return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }
 

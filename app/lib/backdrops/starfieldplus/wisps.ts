@@ -277,6 +277,8 @@ export type StepInput = {
   camera: Camera;
   /** Seconds since the last step (the first call snaps everything). */
   dt: number;
+  /** The seconds the drift goes by, if not `dt`: under 0 they drift back (what your flight stirs, and their light, still go by `dt`). */
+  drift?: number;
   /** The screen, in cells (the cost is counted against it). */
   width: number;
   height: number;
@@ -348,6 +350,7 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
   const first = w.last === null;
   const step = first || !(dt > 0) ? 0 : Math.min(dt, 0.5);
   const moving = motion && step > 0;
+  const drift = input.drift === undefined ? step : Math.max(-0.5, Math.min(0.5, input.drift));
   // The camera's path this step: the segment from where it was to where it is, and how fast it went.
   const px = w.last === null ? camera.x : w.last.x;
   const py = w.last === null ? camera.y : w.last.y;
@@ -379,9 +382,9 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
         vy *= WISPS.drift / v;
         vz *= WISPS.drift / v;
       }
-      w.drift[i * 3] += vx * step;
-      w.drift[i * 3 + 1] += vy * step;
-      w.drift[i * 3 + 2] += vz * step;
+      w.drift[i * 3] += vx * drift;
+      w.drift[i * 3 + 1] += vy * drift;
+      w.drift[i * 3 + 2] += vz * drift;
       // The stir: away from the nearest point of the camera's path, falling with distance.
       const qx = camera.x + wrap(w.home[i * 3] + w.drift[i * 3] + w.stir[i * 3] - camera.x, WISPS.box);
       const qy = camera.y + wrap(w.home[i * 3 + 1] + w.drift[i * 3 + 1] + w.stir[i * 3 + 1] - camera.y, WISPS.boxUp);

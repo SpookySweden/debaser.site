@@ -37,7 +37,7 @@ const at = (f) => (f === 'home-arrival.ts' ? HOME : f === 'edit-model.ts' ? CARD
 const PLANTS = [
   { n: 1, red: 'WHICH', file: 'terrain/planet.ts', from: "if (body.locked === true || HELD.has(body)) return 'eye';", to: "if (body.locked === true && roll < 0.5) return 'eye';" },
   { n: 2, red: 'OTHERS', file: 'terrain/planet.ts', from: "const eye = w.kind === 'eye';", to: "const eye = w.kind === 'eye' || w.kind === 'temperate';" },
-  { n: 3, red: 'SUN', file: 'turns.ts', from: 'if (body.locked !== true) return body.spin * clock;', to: 'return body.spin * clock;' },
+  { n: 3, red: 'SUN', file: 'turns.ts', from: "if (body.locked !== true) return body.spin * clock + (turnedOn.get(body) ?? 0);", to: "return body.spin * clock;" },
   { n: 4, red: 'RINGS', file: 'terrain/eye.ts', from: 'export const eyeMu = (x: number): number => -x;', to: 'export const eyeMu = (x: number): number => x;' },
   { n: 5, red: 'RIVERS', file: 'terrain/tiles.ts', from: "if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {", to: 'if (false) {' },
   { n: 6, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * DRY[0] - DRY[1];', to: 'cx = cx * DRY[0];' },

@@ -19,7 +19,7 @@
  * The weather keeps the sky's clock (as the ground's turn does), in fixed steps (`CLIMATE_DT`): the same universe at the same
  * clock has the same weather, it moves as the clock runs, and with the day and the year never falling in step it does not
  * repeat as a fixed loop. A grid is warmed up `WARM` steps from the conditions rule before it is shown, long enough to forget
- * where it started, so a visit begun at another moment shows the same weather at the same clock.
+ * where it started, so a visit begun at another moment shows the same weather at the same clock (most worlds: OMEGA's way, `stepSharedWeather`, all).
  * It goes at TIME's pace and, BACKWARDS, unwinds (R1205-19): no rule runs the weather back, so the steps already taken are
  * played again in the other order (`Past`), and the same clock gives the same weather whichever way it was come to.
  * Full grids for every planet of the system visited (the planet followed and its neighbours); any other planet drawn close
@@ -444,8 +444,11 @@ const KEPT = 28;
 /** Going back, the steps a planet may take in a frame beyond what it needs now (the block before, the run from further back). */
 const AHEAD = 4;
 
-/** The grids kept: by system and planet (`system * 16 + planet`), for the system visited only, and each one's weather gone by. */
-export type Weather = { system: number; grids: Map<number, Climate>; past: Map<number, Past> };
+/**
+ * The grids kept: by system and planet (`system * 16 + planet`), for the system visited only, and each one's weather gone by. OMEGA's come from
+ * `runs` (below); `held`: nothing is stepped (the warm-up's sky, which only wants the code run once).
+ */
+export type Weather = { system: number; grids: Map<number, Climate>; past: Map<number, Past>; runs?: Map<number, Run[]>; held?: boolean };
 
 export const makeWeather = (): Weather => ({ system: -1, grids: new Map(), past: new Map() });
 
@@ -583,4 +586,158 @@ export function stepWeather(weather: Weather, systems: readonly StarSystem[], sy
 }
 
 /** Shown yet: a grid that has caught up with the clock (until then the planet shows the rule). */
-export const ready = (grid: Climate | undefined, time: number, planet: number): grid is Climate => grid !== undefined && grid.tick >= tickAt(time, offsetOf(planet)) - 1;
+export const ready = (grid: Climate | undefined, time: number, planet: number): grid is Climate => {
+  if (grid === undefined) return false;
+  const ahead = grid.tick - tickAt(time, offsetOf(planet));
+  return ahead >= -1 && ahead <= STALE;
+};
+
+/*
+ * ONE WORLD CLOCK (OMEGA; docs/lanes/one-world-clock): the same clouds for everybody at the same world time, forwards and back.
+ * Some worlds' weather never forgets where it started (measured: 1 world in 10 still differs after 600 steps, a few after 3,000), so
+ * a grid begun when you came could never agree with one begun before. World time is cut into stretches of RUN.serves steps and each
+ * has ONE run of the weather, begun from the conditions rule at a fixed mark RUN.warm steps before it; in a stretch's last RUN.mix
+ * steps the next one's run comes in over it. So the clouds at a step are a plain function of the step, and no turn from one run to
+ * the next is a jump. A run keeps a copy of itself every RUN.mark steps; time run back works out the few steps after the mark
+ * before, a block at a time, and never the whole warm-up again.
+ */
+export const RUN = { serves: 1000, warm: 500, mix: 100, mark: 20, before: 300 };
+/** A grid ahead of the clock by no more than this is still shown (time running back, its earlier clouds being worked out). */
+const STALE = 200;
+
+/** One run: which stretch it serves, how far it has got, its marks, and the blocks worked out again from them (the last two asked for). */
+export type Run = { n: number; head: Climate; c: Conditions; spin: number; axis: number; marks: Map<number, Climate>; blocks: { at: number; steps: Climate[] }[] };
+
+const copyOf = (g: Climate): Climate => ({ tick: g.tick, heat: g.heat.slice(), east: g.east.slice(), north: g.north.slice(), wet: g.wet.slice(), cloud: g.cloud.slice(), storm: g.storm.slice(), sunAt: g.sunAt, sunNorth: g.sunNorth });
+
+function newRun(c: Conditions, n: number, offset: number): Run {
+  const from = n * RUN.serves - RUN.warm;
+  const head = ruleGrid(c, from * CLIMATE_DT - offset);
+  head.tick = from;
+  return { n, head, c, spin: c.spin, axis: c.axis, marks: new Map([[from, copyOf(head)]]), blocks: [] };
+}
+
+/** The run's grid at step `tick`, if it is there to be had. */
+function gridAt(run: Run, tick: number): Climate | undefined {
+  if (run.head.tick === tick) return run.head;
+  const at = Math.floor(tick / RUN.mark) * RUN.mark;
+  return run.marks.get(tick) ?? run.blocks.find((block) => block.at === at)?.steps[tick - at];
+}
+
+/** One step of work toward having step `tick`; false: it is there already. */
+function workToward(run: Run, tick: number, offset: number): boolean {
+  if (gridAt(run, tick) !== undefined) return false;
+  const { head, c } = run;
+  if (tick > head.tick) {
+    stepClimate(head, c, offset);
+    if (head.tick % RUN.mark === 0) run.marks.set(head.tick, copyOf(head));
+    return true;
+  }
+  const at = Math.floor(tick / RUN.mark) * RUN.mark;
+  let block = run.blocks.find((each) => each.at === at);
+  if (block === undefined) {
+    // (An EDIT took its past: `runOf` begins it again when time is there.)
+    const mark = run.marks.get(at);
+    if (mark === undefined) return false;
+    block = { at, steps: [mark] };
+    run.blocks.push(block);
+    if (run.blocks.length > 2) run.blocks.shift();
+  }
+  const next = copyOf(block.steps[block.steps.length - 1]);
+  stepClimate(next, c, offset);
+  block.steps.push(next);
+  return true;
+}
+
+/** Run `n` of a planet, made if need be. One whose world an EDIT has changed goes on from where it is, under the new conditions, its past gone. */
+function runOf(runs: Run[], c: Conditions, n: number, tick: number, offset: number): Run {
+  let run = runs.find((each) => each.n === n);
+  if (run !== undefined && (run.c !== c || run.spin !== c.spin || run.axis !== c.axis)) {
+    Object.assign(run, { c, spin: c.spin, axis: c.axis, blocks: [] });
+    run.marks.clear();
+  }
+  // (Asked for a step from before what it still knows: from its mark again.)
+  if (run !== undefined && tick < run.head.tick && gridAt(run, tick) === undefined && !run.marks.has(Math.floor(tick / RUN.mark) * RUN.mark)) {
+    runs.splice(runs.indexOf(run), 1);
+    run = undefined;
+  }
+  if (run === undefined) runs.push((run = newRun(c, n, offset)));
+  return run;
+}
+
+/** Two runs' grids at one step, `u` of the way from `a` to `b`. */
+function mixed(a: Climate, b: Climate, u: number, into: Climate): Climate {
+  for (const key of ['heat', 'east', 'north', 'wet', 'cloud', 'storm'] as const) {
+    const [x, y, to] = [a[key], b[key], into[key]];
+    for (let k = 0; k < CELLS; k += 1) to[k] = x[k] + (y[k] - x[k]) * u;
+  }
+  [into.tick, into.sunAt, into.sunNorth] = [a.tick, a.sunAt, a.sunNorth];
+  return into;
+}
+
+/** OMEGA's `stepWeather`: at most `most` steps in all, the planet followed first; `back`: world time runs back, so the stretch before is got ready. */
+export function stepSharedWeather(weather: Weather, systems: readonly StarSystem[], system: number, followed: number, time: number, most: number, back: boolean): void {
+  if (weather.held === true) return;
+  const all = (weather.runs ??= new Map());
+  if (system !== weather.system) {
+    weather.grids.clear();
+    all.clear();
+    weather.system = system;
+  }
+  if (system < 0) return;
+  const planets = systems[system]?.planets.length ?? 0;
+  let budget = most;
+  const work = (run: Run, tick: number, offset: number): boolean => {
+    while (budget > 0 && workToward(run, tick, offset)) budget -= 1;
+    return gridAt(run, tick) !== undefined;
+  };
+  const later: [Run, number, number][] = [];
+  const order = Array.from({ length: planets }, (_, p) => p).sort((a, b) => Number(b === followed) - Number(a === followed));
+  for (const p of order) {
+    const key = system * 16 + p;
+    const c = conditionsOf(systems, system, p);
+    if (c === null) {
+      weather.grids.delete(key);
+      all.delete(key);
+      continue;
+    }
+    const offset = offsetOf(p);
+    const due = tickAt(time, offset);
+    const n = Math.floor(due / RUN.serves);
+    let runs = all.get(key);
+    if (runs === undefined) all.set(key, (runs = []));
+    // (Kept: this stretch's run, the next's once it is on its way, and the one before's while time may yet go back into it.)
+    for (let i = runs.length - 1; i >= 0; i -= 1) if (runs[i].n > n + 1 || runs[i].n < n - 1 || (runs[i].n === n - 1 && !back && due - n * RUN.serves > RUN.before)) runs.splice(i, 1);
+    const run = runOf(runs, c, n, due, offset);
+    const u = (due - (n + 1) * RUN.serves + RUN.mix) / RUN.mix;
+    let there = work(run, due, offset);
+    if (u > 0) {
+      const next = runOf(runs, c, n + 1, due, offset);
+      there = work(next, due, offset) && there;
+      if (there) {
+        const kept = weather.grids.get(key);
+        weather.grids.set(key, mixed(gridAt(run, due) as Climate, gridAt(next, due) as Climate, u * u * (3 - 2 * u), kept !== undefined && MIXED.has(kept) ? kept : mixing()));
+      } // (Not there yet: clouds already shown go on as they are, one run's alone; come in the middle of a mix, there are none until both are.)
+    } else {
+      if (there) weather.grids.set(key, gridAt(run, due) as Climate);
+      if (!back && due > (n + 1) * RUN.serves - RUN.warm) later.push([runOf(runs, c, n + 1, due, offset), due, offset]);
+    }
+    if (back) {
+      // The block below this one, and once the stretch's start is near, the whole of the run before it.
+      const below = Math.floor(due / RUN.mark) * RUN.mark - 1;
+      if (below >= n * RUN.serves) later.push([run, below, offset]);
+      if (due - n * RUN.serves < RUN.before) {
+        const before = runOf(runs, c, n - 1, Math.min(below, n * RUN.serves - 1), offset);
+        later.push([before, n * RUN.serves - 1, offset]);
+      }
+    }
+  }
+  for (const [run, tick, offset] of later) work(run, tick, offset);
+}
+/** The grids that are two runs mixed (written over from step to step; a run's own grid never is). */
+const MIXED = new WeakSet<Climate>();
+function mixing(): Climate {
+  const grid = blank();
+  MIXED.add(grid);
+  return grid;
+}
