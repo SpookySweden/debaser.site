@@ -54,7 +54,7 @@ const PLANTS = [
   { n: 22, red: 'SCARP', file: 'terrain/shattered.ts', from: 'export const TALLER = 4.6;', to: 'export const TALLER = 1;' },
   { n: 24, red: 'JUMP', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS", to: "w.kind === 'drowned' ? 0 : tS" },
   { n: 25, red: 'CUT', file: 'terrain/shattered.ts', from: 'export const STANDS = 0.52;', to: 'export const STANDS = 2.4;' },
-  { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.55 * fp', to: '0.12 * fp' },
+  { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.36 * fp', to: '0.12 * fp' },
   { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.56;', to: 'const TEAR_FALL = 0.3;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');

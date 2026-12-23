@@ -1020,7 +1020,7 @@ export function strataBetween(u: number, v: number, steep: number, part: number)
 }
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
-const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
+const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' || kind === 'shattered' ? BIOME.BASALT : BIOME.ROCK);
 
 /** A plain block's tones, hazed (scratch). */
 const TONE_INK = new Uint32Array(TONES);

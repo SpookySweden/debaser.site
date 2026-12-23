@@ -70,15 +70,15 @@ function paletteOf(L, white = true) {
   return p;
 }
 
-/** The nth world of a kind with its system and planet, round its own sun, as the sky makes it. */
-function worldOf(L, kind, nth = 0) {
-  let left = nth;
+/** The nth world of a kind (or the body called `id`) with its system and planet, round its own sun, as the sky makes it. */
+function worldOf(L, kind, nth = 0, id = null) {
+  let left = id === null ? nth : 0;
   const all = L.Bo.makeBodies(L.systems);
   for (let k = 0; k < all.length; k += 1) {
     for (const b of all[k].bodies) {
-      if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0) continue;
+      if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0 || (id !== null && b.id !== id)) continue;
       const w = L.T.makeWorld(b, all[k].suns[0]);
-      if (w.kind !== kind || left-- > 0) continue;
+      if ((id === null && w.kind !== kind) || left-- > 0) continue;
       return { w, body: b, system: k, planet: b.planet, sun: all[k].suns[0] };
     }
   }
@@ -121,8 +121,8 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null }, each) {
-  const { w: made, system, planet, body } = worldOf(L, kind, nth);
+function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null }, each) {
+  const { w: made, system, planet, body } = worldOf(L, kind, nth, id);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
   let shown = -1;

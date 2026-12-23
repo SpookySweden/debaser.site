@@ -42,6 +42,8 @@ const SEEN = 1.7;
 const RISER_MOST = 0.42;
 /** The rock laid bare on a step is a line of one width: on ground that hardly rises it was a dark blot, on the quickest a broken thread (this many times as wide there at most). */
 const LINE_MOST = 1.8;
+/** The lip over a step, in widths of the step: lit whichever way it faces (read.ts), so a step reads as higher and lower. */
+const LIP = 0.8;
 /** The pan's floor under its edge, and how soon it is level (radians). */
 const PAN_DEEP = 0.03;
 const PAN_LEVEL = 0.05;
@@ -133,9 +135,9 @@ function outward(w: World, x: number, y: number, z: number, fp: number, slope: b
 
 /** One stair's climb at `t` (0 to 1 over its tread, then its step up): RISE[0] how far up (0 to 1), RISE[1] its slope. `tiers`: how many sizes of lesser shore may still share its tread. */
 const RISE = new Float64Array(2);
-/** Whether the last place read lies on a step up (great, lesser or finer): 1, else 0. */
+/** Whether the last place read lies on a step up (great, lesser or finer): 1; on the lip over one, the outer edge of the tread it climbs to: 2; else 0. */
 export const ON_STEP = new Float64Array(1);
-function stair(t: number, wide: number, fp: number, tiers: number): void {
+function stair(t: number, wide: number, fp: number, tiers: number, over: boolean): void {
   const share = Math.min(RISER_MOST, Math.max(RISER, (SEEN * fp) / wide));
   const from = 1 - share;
   // (The lesser shores rise out of the tread as a sample grows small enough to hold them.)
@@ -145,11 +147,12 @@ function stair(t: number, wide: number, fp: number, tiers: number): void {
   let by = t < from ? 1 / from : 0;
   // (A step seen whole is bare all over.)
   if (1 - t < share * OUTWARD[4] || (t >= from && share === RISER)) ON_STEP[0] = 1;
+  else if (over && t < share * LIP * OUTWARD[4]) ON_STEP[0] = 2;
   if (t < from && seen > 0) {
     const s = up * LESSER;
     const n = Math.min(LESSER - 1, Math.floor(s));
     const was = ON_STEP[0];
-    stair(s - n, less, fp, tiers - 1);
+    stair(s - n, less, fp, tiers - 1, over || n > 0);
     if (seen < 0.5) ON_STEP[0] = was;
     up += seen * ((n + RISE[0]) / LESSER - up);
     by += seen * (RISE[1] - 1) * by;
@@ -174,7 +177,7 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
   } else if (out < last) {
     const s = out / APART;
     const n = Math.min(SHORES - 1, Math.floor(s));
-    stair(s - n, APART, fp, 3);
+    stair(s - n, APART, fp, 3, n > 0);
     h = TALL * (n + RISE[0]);
     by = (TALL * RISE[1]) / APART;
   } else {
@@ -182,6 +185,7 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
     h = TALL * SHORES + k * lin;
     by = HILLS * smoothSlope(0, HILLS_FULL, out - last) * lin;
     SHAPE[0] = k;
+    if (out - last < APART * Math.max(RISER, Math.min(RISER_MOST, (SEEN * fp) / APART)) * LIP * OUTWARD[4]) ON_STEP[0] = 2;
   }
   SHAPE[1] = by * OUTWARD[1];
   SHAPE[2] = by * OUTWARD[2];
@@ -192,5 +196,6 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
 /** What the land is made of where `saltAt` last was (call it straight after): the pan, the sand of the treads, and the rock of the steps and the uplands. */
 export function saltGround(): keyof typeof BIOME {
   if (OUTWARD[0] < 0) return 'SALT';
+  if (ON_STEP[0] === 2) return 'SAND';
   return ON_STEP[0] === 1 || OUTWARD[0] >= SHORES * APART ? 'RUST' : 'DUNES';
 }

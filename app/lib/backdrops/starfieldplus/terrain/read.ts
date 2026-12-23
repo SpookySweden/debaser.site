@@ -74,7 +74,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
       for (let n = 0; n < TONES; n += 1) out[to * TONES + n] = pal[from * TONES + n];
     };
     for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold]] as const) {
-      if (own < 0) continue;
+      // (A SALT world's pan and its sand are two of its three colours, both dry.)
+      if (own < 0 || (w.kind === 'salt' && family === DRY)) continue;
       for (const b of family) {
         take(b, own);
         take(b + BIOMES, hue.look === 'graded' ? (family === COLD ? own : low + BIOMES) : own + BIOMES);
@@ -106,7 +107,32 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
+  oldAndYoung(w, out, white);
   return out;
+}
+
+/**
+ * The three kinds that come of a world's years, in the same few inks. DROWNED (drowned.ts): its shallows paler than another sea's, so a lone rock stands in
+ * a pale ring from orbit as from low down. SALT (salt.ts): SAND there is the lip along the top of an old shore, the sand's own colour in full light
+ * whichever way it faces: each step has one lit edge over its dark face. SHATTERED (shattered.ts): one dark rock, paler where it is bare, and a seam of one
+ * orange with one dull red beside it, by day as by night (in the tones of any ground a seam was crumbs of peach, orange and pink).
+ */
+const PALE_SHALLOWS = [0.12, 0.2, 0.3, 0.34, 0.38];
+const LIP = 0.42;
+const LIP_TONES = [0.4, 0.7, 1, 1, 1];
+/** How much paler a SHATTERED world's bare rock is than its dark one: one hue, so what is seen is the tilt. */
+const BARE = [0.05, 0.1, 0.2, 0.24, 0.28];
+function oldAndYoung(w: World, out: Uint32Array, white: number): void {
+  for (const half of [0, BIOMES]) {
+    const at = (b: number): number => (b + half) * TONES;
+    if (w.kind === 'drowned') for (let n = 0; n < TONES; n += 1) out[at(BIOME.SHELF) + n] = mix(out[at(BIOME.SHELF) + n], white, PALE_SHALLOWS[n]);
+    if (w.kind === 'salt') for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(mix(out[at(BIOME.DUNES) + 2], white, LIP), LIP_TONES[n]);
+    if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
+      out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
+      out[at(BIOME.ROCK) + n] = mix(out[at(BIOME.BASALT) + n], white, BARE[n]);
+      if (n > 0) for (const b of [BIOME.LAVA, BIOME.RUST]) out[at(b) + n] = out[at(b) + 2];
+    }
+  }
 }
 
 /** The shadow under a cloud: how much of the light it takes (half of that at its rim), and the cloud toward the sun (cover, as globe.ts `cloudAt` has it) it begins at and is whole from. */
