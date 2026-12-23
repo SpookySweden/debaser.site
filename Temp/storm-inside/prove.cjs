@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '../..');
 const FROM = path.join(ROOT, 'Temp/storm-inside/out/tree');
 const G = 'backdrops/starfieldplus/';
 const PLANTS = [
-  ['shipped switched on', 'steady:2', 'inside', 'exports.INSIDE = { on: false', 'exports.INSIDE = { on: true'],
+  ['shipped switched off', 'steady:2', 'inside', 'exports.INSIDE = { on: true', 'exports.INSIDE = { on: false'],
   ['the light not dimmed, the cloud not there', 'law:1', 'inside', 'const LEAST = 0.02;', 'const LEAST = 9;'],
   ['no colour of its own: grey through water', 'law:0', 'inside', 'return [0.33, 0.39, 0.375];', 'return [0.33, 0.39, 0.8];'],
   ['as thick near as far', 'law:0', 'inside', 'let left = Math.exp(-deep * thickness);', 'let left = 0.3;'],
