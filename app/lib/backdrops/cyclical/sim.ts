@@ -26,7 +26,7 @@ import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patc
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
-import { behindLight, DARK, drawEnding, drawUnseen, ENDING, shownScale as scaleAt } from './darkmatter';
+import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, riseOf, shownScale as scaleAt, type Rise } from './darkmatter';
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
@@ -325,6 +325,8 @@ export type CyclicalState = {
   small: Small;
   /** The same for the next cycle, while it shows through the zoom's last frames; and its picture, before it is let through. */
   smallNext: Small;
+  /** THE BLACK ENDING: the crunch's lights as they come up out of the black, gathered once, and what they were gathered for (`renderPane`). */
+  rise?: { of: readonly unknown[]; lights: Rise };
   other: Uint32Array;
   /** Which universe this pane shows, how far ahead of the main timeline (cycles), its share of the dots, PBH SPREAD, its lenses. */
   u: number;
@@ -2168,6 +2170,21 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     }
   });
 }
+/**
+ * THE BLACK ENDING (`rim-look.ts`), where it stands: `black`, nothing is left to see; `rises`, the crunch's lights come up out of it, where
+ * they will stand as it begins; `laid`, the share of the cycle by which the universe is laid on the screen: the crunch's first, all through
+ * the rise. When it is calm there is no rise: black until the small universe's still picture.
+ */
+export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean; rises: boolean; laid: number; calm: boolean; speed: number } {
+  const { f } = state.rails;
+  // DARK MATTER's ending and opening: not in reduced motion, nor at SANDBOX's speeds where each turn would be a flash.
+  const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
+  const calm = env.still === true || speed > 100;
+  const comes = f >= ENDS.rise && f < ENDING.from && goesOf(state.cycle) !== null;
+  const rises = comes && !calm;
+  const black = DARK.look !== 'goo' && (blackAt(state.cycle, f) || (comes && calm && f < ENDS.still));
+  return { black, rises, laid: rises ? ENDING.from : f, calm, speed };
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2181,16 +2198,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // Smaller than full size: the zoom into the next cycle (and, through its last frames, the next cycle showing through the
   // dust square by square), or the new cycle spreading back out.
   const sigma = scaleAt(rails.f);
-  // DARK MATTER's ending and opening: not in reduced motion, nor at SANDBOX's speeds where each turn would be a flash.
-  const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
-  const calm = env.still === true || speed > 100;
+  // THE BLACK ENDING: from POINT B nothing is left to see; then the crunch's lights come up. (The next opening is still made meanwhile, inside `drawEnding`.)
+  const { black, rises, laid, calm, speed } = endingAt(state, env);
   if (main) driveSeen(state, cam, sigma);
-  // THE BLACK ENDING (`rim-look.ts`): from POINT B nothing is left to see; then the crunch's lights come up where they will stand as it
-  // begins, so the small universe is laid at its size of that moment. (The next opening is still made meanwhile, inside `drawEnding`.)
-  const black = DARK.look !== 'goo' && blackAt(cycle, rails.f);
-  const rises = !calm && rails.f >= ENDS.rise && rails.f < ENDING.from && goesOf(cycle) !== null;
-  const small = rises ? scaleAt(ENDING.from) : sigma;
-  const ending = (): void => drawEnding(pixels, w, h, rails.f, palette, state.ground, state.next?.cycle ?? null, calm, { s: viewOf(w, h).s * small * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) }, rises);
+  const small = scaleAt(laid);
+  const smallView = { s: viewOf(w, h).s * small * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) };
+  const ending = (): void => drawEnding(pixels, w, h, rails.f, palette, state.ground, state.next?.cycle ?? null, calm, smallView);
   if (black) {
     pixels.fill(0);
     if (sigma < 1) ending();
@@ -2200,7 +2213,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (sigma < 1) {
     // (WEIGHT: what stands shrinks as the universe does; what the last pinch makes of it is on the map's scale too.)
     const weighs = SEEING.layer === 'weight';
-    if (weighs && rails.f >= STILL_FROM) {
+    // (The rise lasts minutes, over a universe that stands still: its lights are gathered once, and again only when what they are made of has
+    // changed: the cycle, the next one, the colours, the screen, the place looked at.)
+    const riseFor = rises ? [cycle, state.next?.cycle, state.palette, state.ground, state.haze, state.seenIn, w, h, smallView.s, cam.x, cam.y, state.lenses] : null;
+    const kept = riseFor !== null && state.rise !== undefined && riseFor.every((v, k) => v === state.rise?.of[k]);
+    if (riseFor === null) state.rise = undefined;
+    if (kept) {
+      // (Nothing of the zoom's picture is needed.)
+    } else if (weighs && rails.f >= STILL_FROM) {
       const ss = viewOf(w, h).s * small * cam.z;
       weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
         const traits = traitsOf(cycle);
@@ -2213,8 +2233,13 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     } else drawSmall(state, state.small, cycle, rails, small, pixels, w, h, cam);
     const next = state.next;
     // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
-    if (DARK.look !== 'goo') ending();
-    else if (rails.f >= DISSOLVE_FROM && next !== null) {
+    if (DARK.look !== 'goo') {
+      ending();
+      if (riseFor !== null) {
+        if (!kept) state.rise = { of: riseFor, lights: riseOf(pixels, w, h, palette, state.ground, state.next?.cycle ?? null, smallView) };
+        if (state.rise !== undefined) drawRise(pixels, state.rise.lights, rails.f, state.ground);
+      }
+    } else if (rails.f >= DISSOLVE_FROM && next !== null) {
       if (state.other.length !== w * h) state.other = new Uint32Array(w * h);
       const other = state.other;
       drawSmall(state, state.smallNext, next.cycle, next.rails, sigma, other, w, h, cam);

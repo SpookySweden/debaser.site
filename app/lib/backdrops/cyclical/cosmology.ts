@@ -67,8 +67,8 @@ export const ACTS: readonly Act[] = [
   { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES' },
 ];
 
-/** POINT B of a cycle that is drawn in, where the holes have gone too (THE BLACK ENDING; interim words, until Luke gives his own). */
-const BLACK_LINE = 'POINT B: NOTHING IS LEFT TO SEE. NOTHING LEAKS';
+/** POINT B of a cycle that is drawn in, where the holes have gone too (THE BLACK ENDING; Luke, 2026-12-23: "actually one horizon"). */
+const BLACK_LINE = 'POINT B: ONE HORIZON HOLDS EVERYTHING';
 /** What is said as `act` begins in cycle `n`. */
 export const lineOf = (act: Act, n: number): string => (act.id === 'point-b' && drawnFrom(n) ? BLACK_LINE : act.line);
 

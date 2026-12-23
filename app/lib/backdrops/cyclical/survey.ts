@@ -14,7 +14,7 @@ import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -366,7 +366,8 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
   const { cosmos } = state;
   const { w, h } = env;
   const { x0, y0, bw, bh } = boxOf(env);
-  const f = cosmos.rails.f;
+  // (THE BLACK ENDING: its lights come up as the crunch is laid, so they are fitted as the crunch is.)
+  const { black, laid: f } = endingAt(cosmos, env);
   const scale = shownScale(f);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   // (`shown`: on the way it comes with the fitting, so that a picture that fills the screen has none of it.)
@@ -396,7 +397,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
   if (edge <= 0) return;
   const light = 1 - edge * (1 - (STRIPS_SHOW.is === 'round' ? SURVEY.dim : 0));
   // (THE BLACK ENDING: its line goes with the last of what it is round.)
-  const left = leftAt(cosmos.cycle, f);
+  const left = black ? 0 : leftAt(cosmos.cycle, f);
   const line = mix(floor, dye(palette, 'moon-ink'), SURVEY.line * edge * left);
   for (let y = 0; y < h; y += 1) {
     const off = y < y0 || y >= y0 + bh;
@@ -485,13 +486,14 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     const fitted = share >= 1 ? 1 : Math.min(1, Math.log(size) / Math.log(share));
     drawChart(state, survey, values, chart, palette, env, fitted);
     // (In the crunch it may fill the screen already, all of it: then there is nothing left to grow.)
-    const scale = shownScale(cosmos.rails.f);
+    const { laid } = endingAt(cosmos, env);
+    const scale = shownScale(laid);
     const by = (scale < 1 ? shrinkZoom(share, scale) : share) ** (1 - fitted);
     const { y0, bh } = boxOf(env);
     const { about } = survey;
     // (Its middle goes from the screen's to the chart's; rolled in at a cell, that cell stays where it is.)
     // (In the crunch the chart is drawn round the screen's own middle: `drawChart`.)
-    const middle = about?.y ?? h / 2 + (y0 + bh / 2 - h / 2) * (scale < 1 ? edgeAt(cosmos.rails.f, share) : 1);
+    const middle = about?.y ?? h / 2 + (y0 + bh / 2 - h / 2) * (scale < 1 ? edgeAt(laid, share) : 1);
     const from = about?.y ?? h / 2 + (middle - h / 2) * fitted;
     const across = about?.x ?? w / 2;
     for (let y = 0; y < h; y += 1) {

@@ -32,7 +32,7 @@ const PLANTS = {
   'a joined hole stays on the map': [7, 'rim-look.ts', '  return f < goes[k] ? left', '  return f < 1 ? left'],
   'a joined hole still flares': [7, 'hole-look.ts', '|| f >= cycle.joins[k]) return QUIET_LOOK;', ') return QUIET_LOOK;'],
   'the twin goes': [7, 'rim-look.ts', 'discAcross(mass[h]) + discAcross(mass[heaviest]) ?', '-1 ?'],
-  'the holes back late': [8, 'rim-look.ts', 'rise: 0.968 }', 'rise: 0.9795 }'],
+  'the holes back late': [8, 'rim-look.ts', 'rise: 0.93,', 'rise: 0.9795,'],
   'a hole lighter in the crunch': [8, 'rails.ts', "  for (const list of lists) list.sort();", "  for (const list of lists) list.sort();\n  if (!fed && joins.some((v) => v < Infinity)) lists[lists.reduce((m, l, k) => (l.length > lists[m].length ? k : m), 0)].fill(9, 0);"],
   'a sharp rim': [9, 'rim-look.ts', 'BAND = { lead: 0.06, after: 0.005,', 'BAND = { lead: 0.0001, after: 0.00001,'],
   'a clean circle': [9, 'drawing-in.ts', 'REACH_OUT = { share: 1 }', 'REACH_OUT = { share: 0 }'],
@@ -181,8 +181,8 @@ function claims(e, only, say) {
       const mass = R.stateAt(c, 0.85).holeMass;
       const near = D.apart(coast.x[k], coast.y[k], coast.x[heaviest], coast.y[heaviest]) - (S.discOf(mass[k], 1) + S.discOf(mass[heaviest], 1));
       if (Math.abs(near) > 1e-3) claim(7, (near < 0) === (goes[k] === Infinity), `cycle ${n}: hole ${k} is ${near} from being the heaviest one's twin`);
-      const there = [joins[k] - 1e-4, joins[k] + 0.005, Math.min(0.85, joins[k] + 0.0101), 0.8521, 0.95, 0.968].map((f) => L.holeThere(c, f, k));
-      if (goes[k] === Infinity) claim(7, [0.61, 0.7, 0.8, 0.845, 0.968].every((f) => L.holeThere(c, f, k) === 1) && [0.85, 0.9, 0.967].every((f) => L.holeThere(c, f, k) === 0), `cycle ${n}: hole ${k} goes`);
+      const there = [joins[k] - 1e-4, joins[k] + 0.005, Math.min(0.85, joins[k] + 0.0101), 0.8521, 0.92, 0.93].map((f) => L.holeThere(c, f, k));
+      if (goes[k] === Infinity) claim(7, [0.61, 0.7, 0.8, 0.845, 0.93].every((f) => L.holeThere(c, f, k) === 1) && [0.85, 0.9, 0.929].every((f) => L.holeThere(c, f, k) === 0), `cycle ${n}: hole ${k} goes`);
       else claim(7, there[0] === 1 && Math.abs(there[1] - 0.5) < 0.02 && there[2] < 0.05 && there[3] === 0 && there[4] === 0 && there[5] === 1, `cycle ${n}: hole ${k} is there: ${there}`);
       claim(7, k === heaviest || joins[k] > 0.69 || S.grownOf(c, 0.7, k) === (goes[k] === Infinity ? S.grownOf(c, 0.6, k) : 0), `cycle ${n}: hole ${k}'s disc at 42:00`);
     });
