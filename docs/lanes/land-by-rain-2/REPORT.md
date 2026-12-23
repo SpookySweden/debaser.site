@@ -4,6 +4,9 @@
 
 **What he will see:** today's ranges as they are, peaks, rock and snow, with river valleys cut through them; below them rivers that join and come to the sea, in valleys with a lit and a shaded side. From orbit to the ground, always the same place.
 
+## Read first: LAND BY RAIN 3 does the same rework
+Lane 3 was cut from this branch's first READY (49ef162f) at 10:22Z to put the mountains back. This branch did the same after the feedback of 10:15Z, and saw lane 3 only at the end. **Take one, not both:** they change the same places and collide in nine files (`pieces.ts`, `rain.ts`, `rough.ts`, `doors.ts`, `ground.ts`, `ask.ts`, `tiles.ts`, the check, the film tool). My advice: lane 3, whose stills the coordinator has already accepted (11:24Z). What may be worth carrying over from here: COUNTRY whole before the ground in a fall (`live.ts`, ab52ce9d), and the numbers below to hold lane 3's against. I did not compare the two pictures, nor touch its branch.
+
 ## After the feedback of 10:15Z
 1. **Ranges stand at their own height:** 0.92 to 0.99 of it, their peaks 0.99 (before: 0.45 and 0.43). High over its water a range is the world's own land, and the tiles read its peaks as finely as today. It goes over evenly to the low country between heights of 0.16 and 0.4. Claim RANGES, with a plant.
 2. **Valleys with two sides:** the lower side of a river's valley rises 0.040 within ten samples for half the rivers' length (before: 0.015). Claim SIDES, with a plant. The stills are at 1.008 radii.
@@ -32,9 +35,9 @@ After the blend no step across a joint is steeper than the steepest in open grou
 - `node Temp/check-land-by-rain.cjs`: 19 claims, half a minute; `--plants`: 21 faults, all red. New fingerprints are in it. CHOICE now asks only of slopes: over a drowned hollow the flood's order decides, the same on every machine.
 - `node Temp/check-land-in-the-picture.cjs`: 9 claims, 50 s; `--plants`: 9 faults, all red. Off is `main`'s tiles number for number; the same tiles by three roads, on two pages, with helpers and without; no height moves by more than 0.006 from picture to picture (a fifth of a sheet is 0.02); coasts within one WORLD cell; no river begins and ends in nothing.
 - `node Temp/land-by-rain/flicker.cjs`: a fall of 4 s and a slow drag on three worlds, the limit a tenth over today's or half a cell in a hundred; `--plant` red.
-- `same-sky.cjs` against `main`: 1604 pictures, all the same. The laws: 726 cells, none otherwise than listed. All 13 terrain and ground-word checks; `npm run verify`.
+- `same-sky.cjs` against `main` (37daf8a6): 26 of its 27 scenes the same, picture by picture. **The 27th, `edit`, cannot be judged: it fails on `main` by itself** ("no card opened"; `main` against `main` is red too), since one of the merges between 09:55Z and 11:00Z. Before that all 27 were the same. Not this lane's; somebody should look. The laws, run again on the final code: 726 cells, 710 hold, 16 red and already listed as known, none otherwise than listed. All 13 terrain and ground-word checks; `npm run verify`.
 - **In a fresh clone of the pushed branch:** both checks, all 30 faults, `npm run verify`.
-- **Switch ON (in that clone; the branch has it off):** `next build` passes, `next start` serves a page, and the packed helper gives the source's own land (9 pieces) and tiles (5), bit for bit. In Chromium (development server): 14 pieces, those compared are Node's. **Not done:** the packed site itself driven in a browser with the switch on.
+- **Switch ON (in that clone; the branch has it off):** `next build` passes and the packed helper gives the source's own land (9 pieces) and tiles (5), bit for bit. In Chromium (development server): 14 pieces, those compared are Node's. `next start` served a page (200) on the build before the mountains were put back; not asked again on the last one. **Not done:** the packed site itself driven in a browser with the switch on.
 
 ## Time: NOT on the laptop
 `laptop.cjs` on this cloud machine (4 cores), one fall of each, so a pointer only. Orbit 4 s, then down.
