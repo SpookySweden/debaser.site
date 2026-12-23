@@ -39,8 +39,8 @@ export function paperRise(high: number): number {
 }
 const RISES_FROM = 0.1;
 const RISES_FULL = 0.015;
-/** How far apart its samples stand on a big screen (cells; a whole share of 60: CURVE): its surface runs in a smooth curve between them. Where walls stand, nearer: the peaks along the skyline are small. */
-export const paperStride = (high: number): number => (high < RISES_FROM ? 6 : 6);
+/** How far apart its samples stand on the screen (cells; a whole share of 60: CURVE): its surface runs in a smooth curve between them. */
+export const PAPER_STRIDE = 6;
 
 const STEPS = TILE - 1;
 /** How wide a sheet is on the screen where the land lies as it does about there (cells). */
@@ -58,7 +58,8 @@ const WIDE_HEAVY = 3;
 /** Near the ground (whole at NEAR_WHOLE radii over it, gone by NEAR_FROM) a sheet is at least this thick (heights), and its wall about this tall on the screen (cells). */
 const SHEET_NEAR = 0.05;
 const NEAR_WHOLE = 0.03;
-const NEAR_FROM = 0.2;
+// (Not before the land begins to stand up, RISES_FROM: from 0.2 it came in all in one picture there, and half the edges went at once.)
+const NEAR_FROM = RISES_FROM;
 const WALL_LEAST = 2.6;
 const WALL_ENOUGH = 3.5;
 /** A wall stands (`paperStand`) from this tall up, whole from the second on (cells); under it its edge is a painted one. */
@@ -361,8 +362,8 @@ function kindIn(B: Uint8Array, k: number, x: number, y: number): number {
   return wc >= w11 ? c : d;
 }
 
-/** How many levels over the sheets' own ground (from high up; one fewer where walls stand) the way it lies to the sun is read: a wall's light is its hillside's, one tone along it, not each small bend's. */
-const LEAN_UP = 2;
+/** How many levels over the sheets' own ground (from high up; one fewer where walls stand, for there the small bends are what one sees) the way it lies to the sun is read: a wall's light is its hillside's, one tone along it, not each small bend's. */
+const LEAN_UP = 3;
 /** The thickest step there is (heights). */
 const STEP_MOST = 2 ** -2.01;
 /** How the smooth ground of tile t climbs along (x, y, z) from the place (qx, qy, qz) of the world, at (a, b) of its face: over three of its places (heights a radian). */
