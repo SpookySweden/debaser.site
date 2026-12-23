@@ -121,7 +121,6 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
     await sleep(900);
   }
   if (found === null) { wrong.push(`${name}: no star to mark was found`); await context.close(); return; }
-  await picks(page, seen, [WIDE, TALL], name, wrong);
   const from = await seen();
   // (The view turns slowly by itself, so the star is followed as a hand follows it: read twice, and pressed where it will be. The steadiest of those aside.)
   const at0 = Date.now();
@@ -171,6 +170,7 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   if (let_go.mark.star !== -1) wrong.push(`${name}: ESC did not let it go`);
   if (let_go.visit !== from.visit || let_go.title !== home.title) wrong.push(`${name}: ESC did more than let it go: ${home.title} to ${let_go.title}`);
   console.log(`${name}: star ${k} from ${from.visit}, there in ${rolls} rolls (${there.title.split(' · ').pop()}), back in ${back}, ${card ? 'one ESC put the card away, the next' : 'ESC'} ${let_go.mark.star === -1 ? 'let it go' : 'did not'}`);
+  await picks(page, seen, [WIDE, TALL], name, wrong);
   await context.close();
 }
 
