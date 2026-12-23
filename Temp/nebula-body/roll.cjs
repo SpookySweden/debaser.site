@@ -17,16 +17,17 @@ if (!isMainThread) {
 } else if (opt.one === undefined) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
   console.log(`${os.cpus()[0].model.trim()}; ${w} x ${h}; ms a whole picture (one step and one drawing)`);
-  const got = { today: [], new: [] };
-  for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? ['new', 'today'] : ['today', 'new']) {
+  // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
+  const got = { today: [], new: [], mute: [] };
+  for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? ['mute', 'new', 'today'] : ['today', 'new', 'mute']) {
     const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     try { got[which].push(JSON.parse(p.stdout.trim().split('\n').pop())); } catch { console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => /rror/.test(l)).slice(0, 2).join(' ') || 'nothing said'})`); }
   }
-  for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of ['today', 'new']) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}`); }
+  for (const part of ['rolling in', 'resting in it', 'rolling out']) for (const which of ['today', 'new', 'mute']) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}`); }
 } else (async () => {
   const { home, loader, lookAt, ROOT } = require('./world.cjs');
-  const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => w1.postMessage(m, t), terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
-  const on = opt.one === 'new', tree = on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
+  const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (opt.one === 'mute' && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
+  const on = opt.one !== 'today', tree = on ? require('./proto.cjs')(opt.parts?.split(',')) : ROOT, L = loader(tree);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
@@ -51,7 +52,7 @@ if (!isMainThread) {
     await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done)));
   };
   const said = {};
-  const part = async (name, enough) => { sets = { all: [], ours: [] }; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95) }; sets = null; };
+  const part = async (name, enough) => { sets = { all: [], ours: [], rolls: name !== 'resting in it' }; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95) }; sets = null; };
   p.P.goTo(g, c.k, p.gv());
   while (!(g.visit?.arrive >= 1)) await frame();
   const far = () => Z.zoomMost(g, g.visit, p.gv()) ** 0.8, every = Number(opt.every ?? 14);
