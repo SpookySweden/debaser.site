@@ -19,6 +19,8 @@ export type Sheet = {
   kind: Uint8Array;
   /** ...and where the four round a place are all of one kind, that one (else 255): what most cells ask. */
   flat: Uint8Array;
+  /** How much of the ground about each place is water (0 to 255): how far out from the shore it lies. */
+  pool: Uint8Array;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
@@ -101,6 +103,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   }
   for (let j = 1; j <= TILE; j += 1) for (let i = 1; i <= TILE; i += 1) kinds[j * PAD + i] = lone[j * PAD + i];
   const height = was?.height ?? new Float32Array(PLACES * PLACES);
+  const pool = was?.pool ?? new Uint8Array(PLACES * PLACES);
   const kind = was?.kind ?? new Uint8Array(PLACES * PLACES);
   // (A sheet of water lies level: its height is the water's, not the shore's with it. Along the rows first, then down.)
   for (let j = 0; j < PAD; j += 1) {
@@ -132,16 +135,19 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       for (let r = 0; r < 4 && one; r += 1) for (let s = 0; s < 4; s += 1) if (kinds[n + r * PAD + s] !== first) { one = false; break; }
       if (one) {
         kind[at] = first;
+        pool[at] = WATER[first] * 255;
         continue;
       }
       let best = first;
       let most = 0;
+      let wet = 0;
       for (let r = 0; r < 4; r += 1) {
         const wr = r === 0 ? w0 : r === 1 ? w1 : r === 2 ? w2 : w3;
         for (let s = 0; s < 4; s += 1) {
           const ws = f === FINE ? (s === 0 ? 0 : s === 2 ? 4 / 6 : 1 / 6) : WEIGHTS[f * 4 + s];
           const b = kinds[n + r * PAD + s];
           const sum = (votes[b] += wr * ws);
+          wet += WATER[b] * wr * ws;
           if (sum > most) {
             most = sum;
             best = b;
@@ -150,6 +156,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       }
       for (let r = 0; r < 4; r += 1) for (let s = 0; s < 4; s += 1) votes[kinds[n + r * PAD + s]] = 0;
       kind[at] = best;
+      pool[at] = Math.min(255, Math.round(wet * 255));
     }
   }
   if (COVER.at !== null) COVER.at(wt.world, t, kind);
@@ -160,7 +167,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     const b = kind[k];
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
-  const out: Sheet = { height, kind, flat, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
+  const out: Sheet = { height, kind, flat, pool, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
   t.sheet = out;
   return out;
 }

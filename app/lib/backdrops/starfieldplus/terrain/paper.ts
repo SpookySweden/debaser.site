@@ -156,6 +156,8 @@ let sCast = new Float32Array(0);
 let sOver = new Float32Array(0);
 /** ...how steep the land lies about there (heights a radian). */
 let sBroad = new Float32Array(0);
+/** ...how much of the ground about there is water, where a lake can lie (0: none, or from high up). */
+let sPool = new Float32Array(0);
 /** Each cell's own sheet, how high it lies (LIFT up; 0: no ground), and how many rows under the smooth ground it is seen there: what `paperStand` goes by; and which cells are painted as an edge. */
 let cBase = new Float32Array(0);
 let cDrop = new Float32Array(0);
@@ -268,7 +270,7 @@ function inkOf(v: PaperView, at: number): number {
   if (WATER[b] === 1) {
     // (The sea is sheets too, each darker than the one over it; the coast's line darker than them all.)
     // (Ice on it is one tone, and under white: as the snow is.)
-    let c = b % BIOMES === BIOME.SEA_ICE ? shade(base, 0.96) : shade(base, SEA_TONES[tint < SEA_TONES.length ? tint : SEA_TONES.length - 1]);
+    let c = b % BIOMES === BIOME.SEA_ICE ? shade(base, 0.96) : shade(base, tint < LAKE_TINT ? SEA_TONES[tint] : 1 - (1 - LAKE_TONES[Math.min(1, tint - LAKE_TINT)]) * LAKE.by);
     if (part === DARK) c = cool(shade(base, 0.66), 1);
     if (shaded > 0) c = cool(c, shaded === 1 ? 0.5 : 1);
     INK[at] = c;
@@ -387,6 +389,24 @@ function climbIn(v: PaperView, t: Tile, a: number, b: number, qx: number, qy: nu
 
 /** How many levels coarser the ground is read for each doubling of how much longer than wide the ground under a cell is. */
 const FLAT_COARSER = 0.8;
+/** How much of the ground about a place is water: broadly, off tiles so many levels up (a small lake is shallow all over). */
+const POOL_UP = 2;
+function poolIn(v: PaperView, sheet: Tile, a: number, b: number, own: number): number {
+  let t = sheet;
+  for (let n = 0; n < POOL_UP && t.parent !== null; n += 1) t = t.parent;
+  const mine = readPool(sheetOf(v.wt, t, FAMILY, v.frame, v.clock).pool, t, a, b);
+  return own >= 1 || t.parent === null ? mine : readPool(sheetOf(v.wt, t.parent, FAMILY, v.frame, v.clock).pool, t.parent, a, b) * (1 - own) + mine * own;
+}
+function readPool(F: Uint8Array, t: Tile, a: number, b: number): number {
+  const u = Math.min(SIDE, Math.max(0, ((a - t.a0) / t.side) * SIDE));
+  const w = Math.min(SIDE, Math.max(0, ((b - t.b0) / t.side) * SIDE));
+  const i = u >= SIDE ? SIDE - 1 : u | 0;
+  const j = w >= SIDE ? SIDE - 1 : w | 0;
+  const k = j * PLACES + i;
+  const x = u - i;
+  const y = w - j;
+  return ((F[k] * (1 - x) + F[k + 1] * x) * (1 - y) + (F[k + PLACES] * (1 - x) + F[k + PLACES + 1] * x) * y) / 255;
+}
 /** What the sheets go by at each sample. */
 function samplesOf(v: PaperView): void {
   const { GW, GH, SN, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu } = v;
@@ -396,6 +416,7 @@ function samplesOf(v: PaperView): void {
   const nearly = (NEAR_FROM - v.high) / (NEAR_FROM - NEAR_WHOLE);
   const near = v.lift <= 0 || nearly <= 0 ? 0 : nearly >= 1 ? 1 : nearly * nearly * (3 - 2 * nearly);
   const across = SHEET_CELLS + (SHEET_CELLS_NEAR - SHEET_CELLS) * near;
+  LAKE.by = near;
   const plain2 = Math.max(least2, (SHEET_NEAR * near) ** 2);
   for (let gj = 0; gj < GH; gj += 1) {
     for (let gi = 0; gi < GW; gi += 1) {
@@ -435,6 +456,7 @@ function samplesOf(v: PaperView): void {
       }
       sHigh[s] = high + LIFT;
       sKind[s] = oneAt(v, sheet, s);
+      sPool[s] = near <= 0 || high < 0.01 || (sKind[s] >= 0 && WATER[sKind[s]] === 0) ? 0 : poolIn(v, sheet, sA[s], sB[s], own);
       sCast[s] = cast;
       sOver[s] = cast - Math.max(0, high);
       // (The rest at every other sample each way: it changes slowly over the ground.)
@@ -698,6 +720,7 @@ export function paperHeights(v: PaperView): void {
     sCast = new Float32Array(n);
     sOver = new Float32Array(n);
     sBroad = new Float32Array(n);
+    sPool = new Float32Array(n);
     sApart = new Float32Array(n);
   }
   INK.fill(0);
@@ -907,7 +930,15 @@ function cool(c: number, by: number): number {
 /** The sea's sheets: the depths where one gives way to the next (heights under its face, as on a chart), and how light each is. */
 const SEA_AT = [0.07, 0.18, 0.36, 0.62];
 const SEA_TONES = [1, 0.95, 0.87, 0.77, 0.67];
-/** Which of them a place `h` high (LIFT up) lies on. */
+/** A lake's are two more, by how far out from its shore they lie (the share of water in the ground about: `Sheet.pool`), for its water stands level and has no depth of its own. Told apart little by little as one comes down (`LAKE`). */
+const LAKE_AT = [0.72, 0.95];
+const LAKE_TONES = [0.93, 0.85];
+const LAKE_TINT = SEA_TONES.length;
+/** How strongly this picture has them. */
+const LAKE = { by: 0 };
+/** Which sheet of water a place `h` high lies on, `pool` of the ground about it water. */
+const deepAt = (h: number, pool: number): number => (h < LIFT + 0.01 || pool < LAKE_AT[0] ? deepOf(h) : pool < LAKE_AT[1] ? LAKE_TINT : LAKE_TINT + 1);
+/** Which of the sea's a place `h` high (LIFT up) lies on. */
 const deepOf = (h: number): number => {
   const d = LIFT - h;
   return d < SEA_AT[1] ? (d < SEA_AT[0] ? 0 : 1) : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4;
@@ -1423,7 +1454,10 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   const step = Math.floor(K.l0);
   const flat = standing && step === Math.floor(sStep[s00 + 1]) && step === Math.floor(sStep[s00 + GW]) && step === Math.floor(sStep[s00 + GW + 1]);
   const thin1 = POWER[step + 20];
-  const quick = !coast && (!standing || flat) && shade !== 1 && (cAny[s00] & 4) !== 0;
+  // (A lake's sheets by the water about, straight between the samples.)
+  const p0 = sPool[s00], px = (sPool[s00 + 1] - p0) * per, py = (sPool[s00 + GW] - p0) * per, pxy = (sPool[s00 + GW + 1] - sPool[s00 + 1] - sPool[s00 + GW] + p0) * per * per;
+  const lake = Math.max(p0, sPool[s00 + 1], sPool[s00 + GW], sPool[s00 + GW + 1]) >= LAKE_AT[0];
+  const quick = !coast && (level >= 0 || !lake) && (!standing || flat) && shade !== 1 && (cAny[s00] & 4) !== 0;
   const o00 = sOver[s00], o10 = sOver[s00 + 1], o01 = sOver[s00 + GW], o11 = sOver[s00 + GW + 1];
   for (let y = ys; y <= ye; y += 1) {
     const n = y - ys;
@@ -1462,7 +1496,7 @@ function waterBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       const kind = B[i];
       if (WATER[kind] === 0) continue;
       const h = r1 + x * (h1 + x * (h2 + x * h3));
-      let at = (kind * TINTS + (level >= 0 ? level : deepOf(h))) * PARTS;
+      let at = (kind * TINTS + (level >= 0 ? level : lake ? deepAt(h, p0 + px * x + py * n + pxy * x * n) : deepOf(h))) * PARTS;
       let line = coast;
       if (standing) {
         const stands = K.w0 + K.wx * x + K.wy * n + K.wxy * x * n;
@@ -1536,7 +1570,7 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       const stands = standing ? K.w0 + K.wx * (x - bx) + K.wy * (y - by) + K.wxy * (x - bx) * (y - by) : 0;
       let at: number;
       if (WATER[biome] === 1) {
-        at = (biome * TINTS + deepOf(h)) * PARTS;
+        at = (biome * TINTS + deepAt(h, inBlock(sPool, s00, GW, fu, fv))) * PARTS;
         // THE COAST: the heaviest line of all, two cells of it, drawn on the water's side.
         // (None where walls stand: there the shore is one.)
         if (standing) layCell(i, true, h, baseOf(poolAt(h), l), stands);
@@ -1606,8 +1640,8 @@ function crestBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
     const wet = WATER[biome] === 1;
     const thick = 2 * POWER[Math.floor(sStep[s]) + 20];
     const low = ((h / thick) | 0) * thick;
-    let c = INK[(biome * TINTS + (wet ? deepOf(h) : tintOf(low))) * PARTS];
-    if (c === 0) c = inkOf(v, (biome * TINTS + (wet ? deepOf(h) : tintOf(low))) * PARTS);
+    let c = INK[(biome * TINTS + (wet ? deepAt(h, sPool[s]) : tintOf(low))) * PARTS];
+    if (c === 0) c = inkOf(v, (biome * TINTS + (wet ? deepAt(h, sPool[s]) : tintOf(low))) * PARTS);
     const fu = (x - bx) / SN;
     const fv = (y - by) / SN;
     if ((CREST[0] * (1 - fu) + CREST[1] * fu) * (1 - fv) + (CREST[2] * (1 - fu) + CREST[3] * fu) * fv > 0) c = cool(c, dark);
@@ -1675,8 +1709,8 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
   const day = !lowSun && xe > xs;
   const quick = day && dark >= 1;
   const night = m00 < -0.05 && m10 < -0.05 && m01 < -0.05 && m11 < -0.05;
-  const deep = (cWet[s00] & 1) === 1 ? deepOf(sHigh[s00]) : 0;
-  const level = deep === deepOf(sHigh[s10]) && deep === deepOf(sHigh[s01]) && deep === deepOf(sHigh[s11]);
+  const deep = (cWet[s00] & 1) === 1 ? deepAt(sHigh[s00], sPool[s00]) : 0;
+  const level = deep === deepAt(sHigh[s10], sPool[s10]) && deep === deepAt(sHigh[s01], sPool[s01]) && deep === deepAt(sHigh[s11], sPool[s11]);
   if (wet && level && xe > xs && ((quick && shade !== 1) || night) && !coastBy(xs, xe, ys, ye, s00, GW, width, height)) {
     // (Open water, no coast beside it.)
     const b = B[ys * width + xs];
@@ -1766,6 +1800,8 @@ let wLed = new Uint8Array(4096);
 let wLean = new Float32Array(4096);
 let wOver = new Float32Array(4096);
 let wSteep = new Float32Array(4096);
+/** ...and what it is made of: its place in INK, in the sun and without a tone. */
+let wOf = new Int32Array(4096);
 let cWall = new Int32Array(0);
 /** A wall's light is that of so many columns of it either side: the land's, not one cell's. */
 const ALONG = 5;
@@ -1785,6 +1821,7 @@ function moreWalls(): void {
   wLean = more(wLean, new Float32Array(n));
   wOver = more(wOver, new Float32Array(n));
   wSteep = more(wSteep, new Float32Array(n));
+  wOf = new Int32Array(n);
   wNext = new Int32Array(n);
   wLed = new Uint8Array(n);
 }
@@ -1810,8 +1847,19 @@ function wallAt(v: PaperView, n: number, base: number): void {
   wOver[n] = inBlock(sCast, s, GW, fu, fv) + LIFT - base - POWER[stepOf(s, GW) + 20];
   wSteep[n] = inBlock(sBroad, s, GW, fu, fv);
 }
-/** Wall n's ink, by the light its run has there. */
-function wallInk(v: PaperView, n: number, lean: number, over: number, steep: number): number {
+/** What wall n is made of, the land lying so steep about there: a bed of its own, or its sheet. */
+function wallOf(v: PaperView, n: number, steep: number): number {
+  const { GW, SN, x0, y0, width } = v;
+  const i = wCell[n];
+  const s = ((((i / width) | 0) - y0) / SN | 0) * GW + ((((i % width) - x0) / SN) | 0);
+  const base = cBase[i];
+  const thin = POWER[stepOf(s, GW) + 20];
+  const low = ((base / (2 * thin)) | 0) * 2 * thin;
+  if (STRATA.on && !v.told && steep > CUT.at) return bedAt(base - low > thin * 0.05 ? low + thin : low) * TINTS * PARTS;
+  return ((cTurns[s] === 1 ? hued(cB[i], base, 0) : cB[i]) * TINTS + tintOf(low)) * PARTS;
+}
+/** Wall n's ink, by what it is made of and the light its run has there. */
+function wallInk(v: PaperView, n: number, lean: number, over: number): number {
   const { GW, SN, x0, y0, width, sMu, sPart } = v;
   const i = wCell[n];
   const x = (i % width) - x0;
@@ -1822,19 +1870,29 @@ function wallInk(v: PaperView, n: number, lean: number, over: number, steep: num
   const mu = inBlock(sMu, s, GW, fu, fv);
   // (By night the ground is one dark tone a kind, and a wall a little darker.)
   if (mu < -0.05) return darker(v.pixels[wTop[n] * width + x + x0]);
-  const base = cBase[i];
-  const thin = POWER[stepOf(s, GW) + 20];
-  const low = ((base / (2 * thin)) | 0) * 2 * thin;
-  const kind = cTurns[s] === 1 ? hued(cB[i], base, 0) : cB[i];
   const tone = lean < 0 ? LIT : DARK;
-  const at = (STRATA.on && !v.told && steep > CUT.at ? bedAt(base - low > thin * 0.05 ? low + thin : low) * TINTS : kind * TINTS + tintOf(low)) * PARTS + tone;
+  const at = wOf[n] + tone;
   let c = INK[at];
   if (c === 0) c = inkOf(v, at);
   const middle = (sMu[s] + sMu[s + 1] + sMu[s + GW] + sMu[s + GW + 1]) * 0.25;
   if (over > 0) c = cool(c, shadeBy(middle));
-  if (mu < v.lowFrom) c = lowWall(v, c, kind, tone, mu, s, fu, fv, kind);
+  if (mu < v.lowFrom) c = lowWall(v, c, cB[i], tone, mu, s, fu, fv, cB[i]);
   const part = (sPart[s] + sPart[s + 1] + sPart[s + GW] + sPart[s + GW + 1]) * 0.25;
   return part >= 0.04 ? v.veil(c, v.hazeAt(s, middle, part), part) | 0 : c;
+}
+const SORTED = new Int32Array(ALONG * 2 + 1);
+/** The wall of the run from place `from` up to `to` whose edge lies in the middle of them by height: where two edges meet the columns have now one, now the other, and the wall was striped. */
+function middleOf(from: number, to: number): number {
+  let n = 0;
+  for (let q = from; q < to; q += 1) {
+    const w = RUN[q];
+    const high = cBase[wCell[w]];
+    let k = n;
+    for (; k > 0 && cBase[wCell[SORTED[k - 1]]] > high; k -= 1) SORTED[k] = SORTED[k - 1];
+    SORTED[k] = w;
+    n += 1;
+  }
+  return SORTED[n >> 1];
 }
 /** The walls' inks, each decided along its run from what the land is there and nothing the view changes; then they are drawn. */
 function drawWalls(v: PaperView): void {
@@ -1859,15 +1917,22 @@ function drawWalls(v: PaperView): void {
     RUN.length = 0;
     for (let k = n + 1; k > 0; k = wNext[k - 1]) RUN.push(k - 1);
     // (What each column's share of the run comes to, as the window goes along it.)
-    let lean = 0;
-    let over = 0;
     let steep = 0;
     let from = 0;
     let to = 0;
     for (let a = 0; a < RUN.length; a += 1) {
-      for (; to < RUN.length && to <= a + ALONG; to += 1) { lean += wLean[RUN[to]]; over += wOver[RUN[to]]; steep += wSteep[RUN[to]]; }
-      for (; from < a - ALONG; from += 1) { lean -= wLean[RUN[from]]; over -= wOver[RUN[from]]; steep -= wSteep[RUN[from]]; }
-      drawWall(v, RUN[a], wallInk(v, RUN[a], lean, over, steep / (to - from)));
+      for (; to < RUN.length && to <= a + ALONG; to += 1) steep += wSteep[RUN[to]];
+      for (; from < a - ALONG; from += 1) steep -= wSteep[RUN[from]];
+      wOf[RUN[a]] = wallOf(v, middleOf(from, to), steep / (to - from));
+    }
+    let lean = 0;
+    let over = 0;
+    from = 0;
+    to = 0;
+    for (let a = 0; a < RUN.length; a += 1) {
+      for (; to < RUN.length && to <= a + ALONG; to += 1) { lean += wLean[RUN[to]]; over += wOver[RUN[to]]; }
+      for (; from < a - ALONG; from += 1) { lean -= wLean[RUN[from]]; over -= wOver[RUN[from]]; }
+      drawWall(v, RUN[a], wallInk(v, RUN[a], lean, over));
     }
   }
   // (A sheet's top one row deep between two walls is no sheet to see: it is of the wall over it.)
