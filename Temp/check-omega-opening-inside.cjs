@@ -13,7 +13,7 @@ const [DIVE, IN, MAP] = ['cyclical/dive.ts', 'cyclical/opening-inside.ts', 'cycl
 const PLANTS = {
   'the mark not cleared by a touch': [1, DIVE, 'readSandboxAction(action) === null) state.parked = state.stay = null;', 'readSandboxAction(action) === null) state.parked = null;'],
   'a press is no touch': [1, DIVE, '    state.due = null;\n    state.parked = state.stay = null;', '    state.due = null;\n    state.parked = null;'],
-  'the last to light, not the first': [1, IN, 'lights > first) continue;', 'false) continue;'],
+  'the last to light, not the first': [1, IN, 'lights > first || rails', 'rails'],
   'a tab asleep taken in too': [1, DIVE, 'real - stay.at < STAY_ASLEEP', 'true'],
   'the galaxy picked for another DETAIL': [1, DIVE, 'stay.of !== next.cycle', 'stay.of === null', DIVE, 'stay.of === cycle && stay.dot >= 0 ? stay.dot', 'stay.dot >= 0 ? stay.dot'],
   'the place lost with the DETAIL': [1, DIVE, '  if (kept !== undefined) return kept;\n', ''],
