@@ -48,6 +48,13 @@ const places = which === 'gas' ? [[3, 0, 1], [3, 0, 2], [3, 0, 3], [1, 0, 1], [1
       break;
     }
     await page.waitForTimeout(1500); await page.screenshot({ path: `Temp/shots/ride-${which}-${String(k).padStart(2, '0')}.png` }); }
+  // SHOW VIEW while you ride: S sets it out, its ESC leaves SHOW alone, and the next ESC leaves the storm.
+  const said = async (what, want) => { const is = await page.evaluate(() => ({ show: document.documentElement.hasAttribute('data-omega-show'), riding: document.querySelector('[data-storm-riding]') !== null })); const yes = is.show === want.show && is.riding === want.riding; console.log(`${yes ? 'ok' : 'RED'} ${what}: SHOW ${is.show}, riding ${is.riding}`); if (!yes) errors.push(what); };
+  if ((await page.$('[data-storm-riding]')) !== null) {
+    await page.keyboard.press('s'); await page.waitForTimeout(1200); await page.screenshot({ path: `Temp/shots/ride-${which}-show.png` }); await said('S on a ride', { show: true, riding: true });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(700); await said('ESC under SHOW', { show: false, riding: true });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(700); await said('ESC again', { show: false, riding: false });
+  } else console.log('RED not riding, so SHOW was not tried');
   console.log(`RODE ${rides} storms, the last ${name}: ${await page.evaluate(() => window.__drawn)} pictures drawn, still riding ${(await page.$('[data-storm-riding]')) !== null}, ${errors.length} errors ${errors.slice(0, 3).join(' | ').slice(0, 300)}`);
   await browser.close(); process.exit(errors.length ? 1 : 0);
 })().catch((e) => { console.log('RED ' + e.stack); process.exit(1); });
