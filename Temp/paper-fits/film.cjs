@@ -50,7 +50,7 @@ async function main() {
     o.sheer = (hi - lo) * TALL > 1.1 * cellOf(n); const mid = (hi + lo) / 2; o.z = o.sheer ? ((T[c] > mid ? 1 - u : 0) * (1 - v) + (T[c + 1] > mid ? u : 0) * (1 - v) + (T[c + G] > mid ? 1 - u : 0) * v + (T[c + G + 1] > mid ? u : 0) * v > 0.5 ? hi : lo) : (z0 * (1 - u) + z1 * u) * (1 - v) + (z2 * (1 - u) + z3 * u) * v;
     // (What lies there: of the four about it, the one with most by nearness.)
     let best = near; const A = t.kind, Li = t.light; const code = (k) => A[k] * 4 + Li[k]; const cs = [code(c), code(c + 1), code(c + G), code(c + G + 1)], ws = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]; if (cs[0] !== cs[1] || cs[0] !== cs[2] || cs[0] !== cs[3]) { let m = -1; for (let p = 0; p < 4; p += 1) { let q = 0; for (let r = 0; r < 4; r += 1) if (cs[r] === cs[p]) q += ws[r]; if (q > m) { m = q; best = c + (p & 1) + (p >> 1) * G; } } }
-    o.kind = A[best]; o.stuff = A[near]; o.light = Li[best]; o.form = t.form[near]; o.hollow = t.hollow[near]; o.fall = t.fall[near]; o.patch = t.patch[near]; o.line = t.line[near]; o.near = t.near; o.chart = t.chart; o.made = t.made[near]; o.face = t.face[near]; o.inWall = t.inWall[near]; o.base = t.base[near]; o.roof = t.roof[near];
+    o.kind = A[best]; o.stuff = A[near]; o.light = Li[best]; o.form = t.form[near]; o.hollow = t.hollow[near]; o.fall = t.fall[near]; o.patch = t.patch[near]; o.line = t.line[near]; o.near = t.near; o.chart = t.chart; o.made = t.wMade[near]; o.face = t.wFace[near]; o.base = t.wBase[near]; o.roof = t.wRoof[near];
   }
   const CLASS = Object.keys(K); const memo = new Map(); const rgbOf = (c) => (c[0] | (c[1] << 8) | (c[2] << 16)) >>> 0;
   /** The ink of a flat place, or of a wall at a height of it. */
@@ -66,7 +66,7 @@ async function main() {
         let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 4 ? near : mix(far(), near, nr / 4); };
     }
     else {
-      const thin = o.rise < 0.055; const u = thin ? 0 : clamp((zz - o.foot) / Math.max(1e-6, o.rise), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; const made = thin ? 7 : o.made === 4 || o.made === 2 ? 1 : o.made; key = 65536 + (((o.stuff * 8 + made) * 4 + part) * 4 + l);
+      const thin = o.roof - o.base < 0.06; const u = thin ? 0 : clamp((zz - o.base) / (o.roof - o.base), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; const made = thin ? 7 : o.made === 4 || o.made === 2 ? 1 : o.made; key = 65536 + (((o.stuff * 8 + made) * 4 + part) * 4 + l);
       make = () => { let c = INKS[CLASS[isWet(o.stuff) ? 0 : o.stuff]]; if (thin) c = c.map((z) => z * 0.72); else if (made === 3) c = part === 3 ? [236, 240, 248] : mix(INKS.ICE, [70, 104, 168], [0.8, 0.5, 0.2][part]); else if (made === 1) c = part === 3 ? c.map((z) => Math.min(255, z * 1.12)) : mix(INKS.ROCK, INKS.SOIL, part === 2 ? 1 : part === 1 ? 0.7 : 0.35); else c = part === 3 ? mix([168, 150, 140], c, 0.15) : part === 2 ? [140, 118, 108] : part === 1 ? [104, 82, 82] : [78, 62, 68]; return lit(c.map(Math.round), l, { sun: muStep, night: dark / 8 }); };
     }
     const id = (key * 64 + Math.round((clamp(muStep, -0.2, 0.36) + 0.2) * 60)) ; let c = memo.get(id); if (c === undefined) { c = make(); memo.set(id, c); } return c;

@@ -149,7 +149,11 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     if (formOn && nearAt(cell) > 0) shapeOf(r, { form, hollow, fall, patch }, light, n, f, i, j, s, cell);
     if (chartOn && chartAt(cell)) linesOf(r, line, cell);
     for (let c = 0; c < G * G; c += 1) if (beside[c] === 1) { form[c] = 1; hollow[c] = 0; fall[c] = 0; } else if (beside[c] === 2) { form[c] = Math.max(2, form[c]); hollow[c] = 0; fall[c] = 0; }
-    t = { ...r, top, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
+    // (WHAT A WALL IS, said once for all of it: its foot, its lip, its matter and its light, from all the wall within four samples; and the ground beside it knows them too, whichever side a picture meets it from.)
+    const wBase = new Float32Array(G * G), wRoof = new Float32Array(G * G), wMade = new Uint8Array(G * G).fill(1), wFace = Uint8Array.from(face);
+    for (let y = 4; y < G - 4; y += 1) for (let x = 4; x < G - 4; x += 1) { const c = y * G + x; if (inWall[c] !== 1 && beside[c] === 0) continue; let n1 = 0, lo = 0, hi = 0; const m4 = [0, 0, 0, 0, 0], f4 = [0, 0, 0, 0]; for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; n1 += 1; lo += base[o]; hi += roof[o]; m4[r.made[o]] += 1; f4[face[o]] += 1; } if (n1 === 0) continue; wBase[c] = lo / n1; wRoof[c] = hi / n1; m4[4] = 0; m4[2] = 0; wMade[c] = m4[3] > 0 && m4[3] >= m4[0] && m4[3] >= m4[1] ? 3 : m4[0] > m4[1] ? 0 : 1; let q = 0; for (let k = 1; k < 4; k += 1) if (f4[k] > f4[q]) q = k; wFace[c] = q; }
+    { const none = new Uint8Array(G * G); clean(none, wMade, 90, () => false); clean(none, wFace, 60, () => false); }
+    t = { ...r, wBase, wRoof, wMade, wFace, top, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
   /**
    * NEAR THE GROUND, FORM BEFORE KIND. Five tones by how the ground itself lies to the light, read as fine as three samples; a hollow or a wall's foot is darker, a crest paler; and on a slope strokes that run the way water would.
