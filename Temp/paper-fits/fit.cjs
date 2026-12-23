@@ -38,7 +38,7 @@ function draw(v, px, sky) {
     const wide = fp * 1.3, over = wide * slant ** 0.8; let y = land.h(q, wide); P.h = y; P.bed = -1; P.rise = 0;
     if (y <= 0) { P.kind = y > -0.03 ? id.SHALLOW : y > -0.24 ? id.SEA : id.DEEP; P.top = 0; return; }
     const river = fp > 0.002 ? land.main(q, wide) : fp > 0.0004 ? land.great(q, wide) : land.line(q, wide);
-    if (MARK !== null && MARK.NAME.pool !== null) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k === id.WATER) { P.kind = k; P.top = MARK.NAME.pool[2] + 0.05; return; } }
+    if (MARK !== null && MARK.NAME.dam !== undefined) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k === id.WATER) { P.kind = k; P.top = MARK.NAME.level; return; } }
     if (river > -Math.max(0, (fp > 0.002 ? 0.6 : 0.95) * fp * slant)) { P.kind = id.WATER; P.top = y - (near ? 0.004 : 0); return; }
     let m = land.kind(q, over); const st = land.slope(q, Math.max(wide * 2, 8e-4));
     if (m !== id.ROCK && m !== id.SNOW && st > (near ? 23 : 30)) m = id.ROCK;
@@ -115,7 +115,9 @@ function draw(v, px, sky) {
       }
     }
   }
-  return { kind, shadeOf, far, w, h, mu0, night, near };
+  // (Lamps: a warm square of two cells each, by night; from far one speck for the village.)
+  const lamps = []; if (MARK !== null && night > 0.5) for (const p of MARK.lamps) { const y = land.h(p, 1e-4); const X = p.map((c, i) => c * (1 + y * TALL) - C[i]); const z = dot(X, f); lamps.push([Math.round((dot(X, r) / z / k) * v.r + v.cx), Math.round((dot(X, d) / z / k) * v.r + v.cy)]); }
+  return { kind, shadeOf, far, w, h, mu0, night, near, lamps };
 }
 const P0 = { h: 0 };
 /** Two by two to a cell, the most of them; then pieces too small to be anything take what lies round them. */
@@ -157,6 +159,7 @@ function paint(o, px, sky) {
     }
     out[i] = c;
   }
+  for (const [x, y] of o.lamps) for (let b = 0; b < 2; b += 1) for (let a = 0; a < 2; a += 1) if (x + a >= 0 && x + a < W && y + b >= 0 && y + b < H) out[(y + b) * W + x + a] = (255 << 24 | INKS.LAMP[2] << 16 | INKS.LAMP[1] << 8 | INKS.LAMP[0]) >>> 0;
   return out;
 }
 /** Today's paper on the same grown land: its tiles read the land and what lives on it from here. */
