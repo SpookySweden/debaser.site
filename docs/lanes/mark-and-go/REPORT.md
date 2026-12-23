@@ -9,6 +9,19 @@
 - **Your two choices,** a line each in `MARK_LIVE`: `quiet` (no big card on the click that marks; a second click opens it; another body's open card is put away by it) and `hold` (the view stands still while a star is marked and nothing is rolled).
 - **Known and left:** a click on empty sky at GALAXY with nothing marked still leaves the visit, as before, so a click well beside a star does. A click on a crash mark's x is the crash's, star or no star under it. No world of another system could be hovered anywhere in the walk; the rule that it marks its sun is there but was never tried.
 
+### Proof (joined with `main` at fa569f38, ONE WORLD CLOCK in it, and `claude/ground-and-clouds` at 7a1def9c)
+| What | Result |
+|---|---|
+| `check-omega-mark-live`, claims 5 to 11 in four galaxies | 11/11; 19 plants, each seen red |
+| `drive-omega-mark` in a real browser | here 38 of 38 clicks marked, star 4 from 26 among them; Windows on GitHub 36 of 36 (before the last join) |
+| `check-omega-laws`, rolling in and out | before the last join 33 cells: 25 hold, 8 red and known, none new; after it: see the last commit |
+| `same-sky` against 8a2fff20 (before the last join) | 26 of 27 scenes cell for cell; the 27th marks a star out in the drift, where the view now stands still |
+| checks the change can reach | 146 of 151. Red on 8a2fff20 too: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand` (its speed limit). `check-starfieldplus`: its speed limit under load, green alone. `check-build-trace`: not judged |
+| after the join: `rolls`, `dive` (speed off), `map-go`, `markgo`, `storms`, `one-story`, `world-clock`, types, lint, build | green |
+
+Not proved: speed (see "To time"). The whole walk of 37,200 was before the last join; after it the check's own 3,201 clicks.
+The join had two conflicts, in `draw-gas.ts` (the clouds' `soft` and the clock's times, both kept) and in the laws' list. One commit (bd2bdc96) holds the conflict marks; the next one mends it.
+
 **Luke sees first:** `mark-and-go.mp4` (30 s, 7 MB) and `light.png` (the marked star's own light beside the lifted one). It ships on his yes. One switch: `MARK_LIVE.on` in `cyclical/mark-live.ts`.
 The mend of `fromDot` stands in a commit of its own, first on the branch, and can land before the rest.
 
