@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -166,6 +166,30 @@ if (parts.includes('out')) edit('nebula/live.ts', [
   const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (`],
   ['into === undefined || into.view.shown === null', 'into === undefined ? 12 : into.view.shown === null'],
   ['((up ? quick : -1) * dt) / RISE', '((up ? quick : -quick) * dt) / RISE'],
+]);
+// THE WAY OUT STANDS READY: the picture you came in by is kept while you are in the cloud, and at rest one is made from where rolling out will bring you, if you have turned since.
+if (parts.includes('ready')) edit('nebula/live.ts', [
+  ['|| !mine) && v.risen <= 0) forget(v);', '|| (!mine && !round.members.includes(c))) && v.risen <= 0) forget(v);'],
+  ['const LEFT = new Map<string, number>();', `const LEFT = new Map<string, number>();
+/** Where rolling out will bring you: straight back from where you look, at \`LEAD\` of its size (the cloud's own places). */
+function wayOut({ off, e }: Cloud): { x: number; y: number; z: number } {
+  const back = -(e.x * e.fx + e.y * e.fy + e.z * e.fz);
+  const t = Math.max(0, -back + Math.sqrt(Math.max(0, back * back - off * off + LEAD * LEAD)));
+  return { x: e.x - e.fx * t, y: e.y - e.fy * t, z: e.z - e.fz * t };
+}
+/** Whether a cloud's own picture is one seen from about there (within some 35 degrees). */
+function standsReady(c: Cloud): boolean {
+  const shot = c.view.shown?.a;
+  if (shot === undefined || shot.round) return false;
+  const to = wayOut(c);
+  return (shot.x * to.x + shot.y * to.y + shot.z * to.z) / (Math.hypot(shot.x, shot.y, shot.z) * Math.hypot(to.x, to.y, to.z)) > 0.82;
+}`],
+  [/const lead = c\.off < LEAD \? \{[^\n]*\} : c\.e;/, () => 'const lead = c.off < LEAD ? wayOut(c) : c.e;'],
+  ['c.view.shown === null && !c.view.asked && round.members.includes(c)', '!standsReady(c) && !c.view.asked && round.members.includes(c)'],
+  ['  while (thread.looks() < ASKED) {', `  const inIt = round.members[round.members.length - 1];
+  if (inIt !== undefined && inIt.off < LEAVE && !now.flies && !now.turning && round.shown !== null && round.risen >= 1 && round.drift < 2 && !inIt.view.asked && inIt.view.waits === null && thread.looks() === 0 && now.now >= restTill && !standsReady(inIt)) lookAt(inIt.view, false, thread, now, 0);
+  while (thread.looks() < ASKED) {`],
+  ['const rough = v.shown === null ?', 'const rough = !all && c.off < LEAVE ? false : v.shown === null ?'],
 ]);
 // (To name a cause: one of the parts taken out again.)
 if (parts.includes('nosoon')) edit('nebula/live.ts', [['(all ? soon : lead);', '(all ? camera : lead);']]);
