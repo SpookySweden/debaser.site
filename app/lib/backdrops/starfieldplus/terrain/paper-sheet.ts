@@ -16,6 +16,8 @@ const PAD = TILE + 2;
 export type Sheet = {
   height: Float32Array;
   kind: Uint8Array;
+  /** The one kind it is all over, or -1. */
+  single: number;
   /** The parent's surface at the same places (null: none, or not asked for yet). */
   over: Float32Array | null;
   /** Some of the ground past its edges was not there in full: to be laid again, this many times so far, last at this clock. */
@@ -119,8 +121,9 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       kind[at] = best;
     }
   }
-  // (Land and water by all the water's weight against all the land's would tell a narrow river from its banks no better: a river a sample wide keeps its cells.)
-  const out: Sheet = { height, kind, over: null, rough, tries: (was?.tries ?? 0) + 1, at: clock };
+  let single = kind[0];
+  for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
+  const out: Sheet = { height, kind, single, over: null, rough, tries: (was?.tries ?? 0) + 1, at: clock };
   t.sheet = out;
   // (What was read off this one is read again.)
   for (const c of t.children) if (c !== null && c.sheet !== null) c.sheet.over = null;
