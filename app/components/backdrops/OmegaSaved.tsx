@@ -56,7 +56,7 @@ export default function OmegaSaved({ panel, watch }: { panel: OmegaPanel; watch:
       }
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
       event.stopPropagation();
       setOpen(false);
       setEditing(null);
