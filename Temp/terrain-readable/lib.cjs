@@ -21,7 +21,7 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
  * in memory (each must be found).
  */
-function load({ rev, plants = [] } = {}) {
+function load({ rev, plants = [], more } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
   // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
@@ -61,6 +61,8 @@ function load({ rev, plants = [] } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
+  // (`more`: whoever wants another file of this same copy is handed what reads them.)
+  more?.(get);
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();

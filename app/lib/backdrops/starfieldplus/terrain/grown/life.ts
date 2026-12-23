@@ -9,7 +9,7 @@ import { snoise } from '../noise';
 import type { World } from '../planet';
 
 /** The one switch. A world keeps what it was made with (`World.grown`), so a helper thread's copy settles as the page's does. OFF: Luke sees a film first. */
-export const GROWN = { on: false as boolean };
+export const GROWN = { on: false as boolean, dunes: false as boolean }; // (`dunes`: dunes.ts, by itself.)
 
 /** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `fp`: how fine it is looked at. */
 export type Water = { stream: number; lake: number; sea: number; up: number; fp: number };

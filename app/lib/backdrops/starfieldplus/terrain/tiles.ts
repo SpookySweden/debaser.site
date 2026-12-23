@@ -14,6 +14,7 @@
  */
 import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { combedAt, groundUnder } from './grown/dunes';
 import { tidy } from './grown/life';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
@@ -116,12 +117,12 @@ const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 
 /** How steep (heights a radian) is too steep for a frozen stream to show on. */
 const FROZEN_STEEP = 80;
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
-const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
+const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND]);
 
 /** The kinds of ground grown/life.ts settles. */
 const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
-const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
+const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT || biome >= BIOME.BARE);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -223,8 +224,8 @@ const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.B
 const BARE = new Set<number>([BIOME.ROCK]);
 const BARE_COLD = new Set<number>([BIOME.SNOW, BIOME.ICE]);
 /** EYE WORLDS (eye.ts): the scorched middle's ground, whose lakes are dry white pans; no river reaches its burnt rock or its pans. */
-const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT]);
-const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT]);
+const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND]);
+const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT, BIOME.SALT_SAND]);
 const noWater = (w: World, biome: number): boolean => (w.kind === 'eye' && BURNT.has(biome)) || BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -322,7 +323,11 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
       const sand = sandOf(w, h, bs);
       if (sand > 0) {
-        dunesAt(w, P[0], P[1], P[2], fp, sand);
+        if (w.dunes) {
+          // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)
+          combedAt(w, P[0], P[1], P[2], fp, sand);
+          biome = groundUnder(w, biome, h, sand);
+        } else dunesAt(w, P[0], P[1], P[2], fp, sand);
         t.height[k] = h + DUNE[0];
         t.slope[k * 3] += DUNE[1];
         t.slope[k * 3 + 1] += DUNE[2];

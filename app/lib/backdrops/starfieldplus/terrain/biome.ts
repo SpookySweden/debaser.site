@@ -54,8 +54,13 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
+  // (GROWN.dunes, grown/dunes.ts: a desert's bare ground between its dunes; the tints it has from too high to see them; sand on a white pan.)
+  BARE: 27,
+  THIN_SAND: 28,
+  HALF_SAND: 29,
+  SALT_SAND: 30,
 } as const;
-export const BIOMES = 27;
+export const BIOMES = 31;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
@@ -139,6 +144,10 @@ function sunshine(s: number, axis: number): number {
   return 1 - k * 0.5 * (3 * s * s - 1);
 }
 
+/** How many belts of wind a world has from its equator to a pole, and which way the nth from the equator blows (1 east, -1 west). The rain here and the dunes (grown/dunes.ts) both ask. */
+export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.round(3 * Math.sqrt(Math.max(0.01, spin) / 0.08))));
+export const beltWind = (n: number): number => (n % 2 === 0 ? -1 : 1);
+
 /** The grid's footprint when its heights are measured (the grid is about 4 degrees a cell). */
 const MEANS_FOOTPRINT = 0.05;
 
@@ -164,7 +173,7 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
   const global = (eyed ? twilightOf(w) : Math.min(most, Math.max(least, physics))) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0);
   const spread = POLE_SPREAD * (1 + 0.3 * (1 - air));
   // Wind belts per hemisphere: three at a middling spin, more the faster it turns.
-  const belts = Math.max(1, Math.min(6, Math.round(3 * Math.sqrt(Math.max(0.01, w.spin) / 0.08))));
+  const belts = beltsOf(w.spin);
   const belt = 90 / belts;
   const sea = new Uint8Array(cells);
 
@@ -175,7 +184,7 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
     const c = Math.cos((lat * Math.PI) / 180);
     const t = heatAt(w, global, spread, s);
     // The belt nearest the equator blows west (trade winds), the next east, and so on.
-    wind[j] = Math.floor(Math.abs(lat) / belt) % 2 === 0 ? -1 : 1;
+    wind[j] = beltWind(Math.floor(Math.abs(lat) / belt));
     for (let i = 0; i < MEAN_LON; i += 1) {
       const lon = ((i + 0.5) / MEAN_LON) * Math.PI * 2;
       const k = j * MEAN_LON + i;
