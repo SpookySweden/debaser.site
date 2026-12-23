@@ -125,8 +125,8 @@ if (asked(1)) {
     go(s, N + 1, 0.0005);
     ok(s.rung === 'cosmos', `${what} on the map since: still on the map`);
   }
-  const slept = b.stay();
-  clock.now = moment(N + 1, 0.0035) + 4000;
+  const slept = b.stay(N, 0.99);
+  clock.now = moment(N + 1, 0.002);
   step(slept, 5);
   ok(slept.rung === 'cosmos', 'a tab asleep over the turn: the map');
   // By nobody's hand, whatever the map is drawn with.
@@ -169,40 +169,35 @@ if (asked(2)) {
   ok(worst < 6, `nor does any after it flash (at most ${worst.toFixed(1)} of 255 lighter all over, in one picture)`);
 }
 if (asked(3)) {
-  const state = carried(0.002);
-  const [px, now] = [pointOn(state, 0.002), draw(state)];
-  // (A twentieth of a second apart: from one picture to the next most go less than a cell, and which cell is a rounding.)
-  step(state, 3);
-  const then = draw(state);
-  let [away, all] = [0, 0];
-  // By the streaks' pale heads (a plain line slid along itself is the same line): each head's cells, and the nearest head of the same ink three pictures on.
-  const { cycle } = state.cosmos;
-  const pale = new Set([...b.D.openingRamp(b.D.placesOf(cycle).inks, b.palette, b.palette.nigrosine)].filter((_, i) => i % 5 === 4));
-  const heads = (px) => {
-    const [seen, out] = [new Uint8Array(px.length), []];
-    for (let i = 0; i < px.length; i += 1) {
-      if (seen[i] === 1 || !pale.has(px[i])) continue;
-      const cells = [i];
-      seen[i] = 1;
-      for (let k = 0; k < cells.length; k += 1) for (let v = -1; v <= 1; v += 1) for (let u = -1; u <= 1; u += 1) {
-        const [x, y] = [(cells[k] % w) + u, Math.floor(cells[k] / w) + v];
-        if (x < 0 || y < 0 || x >= w || y >= h || seen[y * w + x] === 1 || px[y * w + x] !== px[i]) continue;
-        seen[y * w + x] = 1;
-        cells.push(y * w + x);
-      }
-      out.push({ ink: px[i], n: cells.length, x: cells.reduce((t, c) => t + (c % w) + 0.5, 0) / cells.length, y: cells.reduce((t, c) => t + Math.floor(c / w) + 0.5, 0) / cells.length });
-    }
-    return out;
+  // Each streak drawn by itself, by the picture's own code, and its cells followed: whole pictures of them cross and hide each other.
+  const state = carried(0.00192);
+  const place = O.placeInSoup(state.cosmos.cycle, state.dot);
+  const way = O.TO_MIDDLE.get(state.galaxy);
+  const near = I.nearOf(state.cosmos.cycle, place.x, place.y, way);
+  const every = near.streaks.slice();
+  const [cx, cy] = pointOn(state, 0.002);
+  let tick = 0;
+  const cellsOf = (f) => {
+    const sky = new Uint32Array(w * h);
+    I.openingSky(sky, w, h, { ...state.galaxy.camera }, state.cosmos.cycle, f, place.x, place.y, b.palette, b.ground, (tick += 1), false, way);
+    const lit = litOf(sky);
+    let [n, sum] = [0, 0];
+    // (The point itself, five cells, is in both.)
+    const [ox, oy] = pointOn(state, f);
+    for (let i = 0; i < lit.length; i += 1) if (lit[i] === 1 && Math.hypot((i % w) + 0.5 - ox, Math.floor(i / w) + 0.5 - oy) > 2.5) { n += 1; sum += Math.hypot((i % w) + 0.5 - cx, Math.floor(i / w) + 0.5 - cy); }
+    return { n, off: n === 0 ? 0 : sum / n };
   };
-  const after = heads(then);
-  for (const one of heads(now)) {
-    const [to] = after.filter((c) => c.ink === one.ink && c.n < one.n * 2 && one.n < c.n * 2).map((c) => ({ ...c, off: Math.hypot(c.x - one.x, c.y - one.y) })).sort((c, d) => c.off - d.off);
-    // (Those by the point itself lie in each other's way.)
-    if (to === undefined || to.off > 9 || to.off < 0.3 || Math.hypot(one.x - px[0], one.y - px[1]) < 10) continue;
-    all += one.n;
-    if ((to.x - one.x) * (one.x - px[0]) + (to.y - one.y) * (one.y - px[1]) > 0) away += one.n;
+  let [away, all, seen] = [0, 0, 0];
+  for (const one of every) {
+    near.streaks.splice(0, near.streaks.length, one);
+    const [was, is] = [cellsOf(0.00196), cellsOf(0.002)];
+    if (was.n < 3 || is.n < 3) continue;
+    seen += 1;
+    all += is.n;
+    if (is.off > was.off) away += is.n;
   }
-  ok(all > 200 && away / all >= 0.9, `the rush goes outward: ${away} of the ${all} cells of the streaks' heads went away from the point`);
+  near.streaks.splice(0, near.streaks.length, ...every);
+  ok(all > 200 && away / all >= 0.9, `the rush goes outward: ${away} of the ${all} lit cells of ${seen} streaks went away from the point`);
 }
 if (asked(4)) {
   const state = carried(0.03);

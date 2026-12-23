@@ -55,11 +55,11 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
     while (clock.now < to - 1e-6) { const by = Math.min(dt, to - clock.now); step(state, 1, by); }
   };
   /** Lived through to just before the turn, untouched. */
-  const stay = (n = N) => {
+  const stay = (n = N, to = 0.9995) => {
     const state = inside(0.8, 0.835, n);
     go(state, n, 0.84);
     step(state, 400);
-    go(state, n, 0.9995);
+    go(state, n, to);
     // (On the page the crunch's own pictures make it, a little each.)
     D.pourOf(state.cosmos.next.cycle, Infinity);
     return state;
