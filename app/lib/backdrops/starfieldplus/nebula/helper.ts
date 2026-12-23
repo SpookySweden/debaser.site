@@ -64,34 +64,53 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
   const patient: { id: number; work: Generator<void, Tile[], void> }[] = [];
-  const put = (name: string, block: Volume): Kept => {
+  let word = now();
+  /** A word now and then, or the page would take so long a silence for a helper that has failed, for good. */
+  const still = (): void => {
+    if (now() - word <= BUSY_MS) return;
+    word = now();
+    say({ type: 'busy' }, []);
+  };
+  /** (`wanted`: what the look in hand needs. Those are never let go, or many fine clouds in one look would each be made anew every time.) */
+  const put = (name: string, block: Volume, wanted?: ReadonlySet<string>): Kept => {
     const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.torn.byteLength + 2 * block.bare.byteLength + block.hard.byteLength + block.falls.byteLength + block.ways.byteLength + AIR * 4 * block.m ** 3, lit: '' };
     kept.set(name, made);
     let all = 0;
     for (const k of kept.values()) all += k.bytes;
     for (const [old, k] of kept) {
       if (all <= KEEP || old === name) break;
+      if (wanted?.has(old) === true) continue;
       kept.delete(old);
       all -= k.bytes;
     }
     return made;
+  };
+  /** A piece of work to its end, with a word now and then. */
+  const toEnd = <T>(work: Generator<void, T, void>): T => {
+    for (;;) {
+      const step = work.next();
+      if (step.done === true) return step.value;
+      still();
+    }
   };
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
   const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
   /** The blocks of a look, there and lit. (In one go: two lightings would write over each other.) */
   const readyFor = (msg: Extract<ToHelper, { type: 'look' }>): Seen[] => {
     grainTable();
+    const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     return msg.parts.map(({ block, age, on, x, y, z, size }) => {
       const name = nameOf(block);
-      const mine = kept.get(name) ?? put(name, finish(making(block)));
+      const mine = kept.get(name) ?? put(name, toEnd(making(block)), wanted);
       // (Asked for: to the end of the line of those that may go.)
       kept.delete(name);
       kept.set(name, mine);
       const lit = `${age}/${on.map(Number).join('')}`;
       if (mine.lit !== lit) {
-        finish(lightVolume(mine.block, age, (k) => on[k]));
+        toEnd(lightVolume(mine.block, age, (k) => on[k]));
         mine.lit = lit;
       }
+      still();
       return { v: mine.block, on, x, y, z, size };
     });
   };
@@ -110,6 +129,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
           break;
         }
         yield;
+        still();
         if (lookedLast !== mine) {
           parts = readyFor(msg);
           mine = lookedLast;
@@ -178,14 +198,9 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       const parts = readyFor(msg);
       lookedLast = msg.id;
       const began = now();
-      let word = now();
       const tiles = joined(msg.frames.map((f) => {
         const tile = finish(paint(parts, f, msg.inks, msg.long));
-        // (A word now and then, or the page would take so long a silence for a helper that has failed, for good.)
-        if (now() - word > BUSY_MS) {
-          word = now();
-          say({ type: 'busy' }, []);
-        }
+        still();
         return tile;
       }));
       answer(msg.id, tiles);
