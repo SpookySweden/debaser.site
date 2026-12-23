@@ -54,6 +54,8 @@ function load({ rev, plants = [] } = {}) {
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
+    style: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-style.ts')) ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
+    looks: rev === undefined && fs.existsSync(path.join(TERRAIN, 'ground-looks.ts')) ? get(path.join(TERRAIN, 'ground-looks.ts')).LOOKS : null,
   };
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;

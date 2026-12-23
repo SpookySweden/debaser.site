@@ -1,0 +1,151 @@
+// GROUND STYLES: draws looks. One process a view: the ground is baked once, then every look asked for is drawn over it.
+//   node Temp/ground-styles/draw.cjs --looks 1,2 [--views green-low,sand-orbit] [--out folder] [--most 4] [--meter] [--scale 2]
+// Pictures: <out>/<view>-<look>.png at 480 x 270 cells (`--scale` cells to dots). `--meter`: also a slow drag, the share of the ground that changes.
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { load, fly } = require('../terrain-readable/lib.cjs');
+const { far } = require('../terrain-readable/flicker.cjs');
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
+const has = (n) => args.includes('--' + n);
+const [W, H] = [480, 270];
+const VIEWS = {
+  'green-orbit': { kind: 'temperate', nth: 0, away: 2.2, pace: 2 },
+  'green-high': { kind: 'temperate', nth: 0, away: 1.05 },
+  'green-low': { kind: 'temperate', nth: 0, away: 1.006 },
+  'sand-orbit': { kind: 'desert', nth: 4, away: 2.2, pace: 2 },
+  'sand-high': { kind: 'desert', nth: 4, away: 1.05 },
+  'sand-low': { kind: 'desert', nth: 4, away: 1.006 },
+};
+/** A view's baked ground, kept from run to run (it is the dear part, and no look changes it). */
+const KEEP = path.join(require('node:os').tmpdir(), 'ground-styles-tiles');
+const every = (wt) => { const all = []; const walk = (t) => { all.push(t); t.children.forEach((c) => c && !c.asked && walk(c)); }; wt.roots.forEach(walk); return all; };
+function restore(L, w, wt, file) {
+  if (!fs.existsSync(file)) return;
+  const at = new Map(wt.roots.map((t) => [`${t.face}:0:0:0`, t]));
+  for (const s of require('node:v8').deserialize(fs.readFileSync(file))) {
+    const key = `${s.face}:${s.level}:${s.i}:${s.j}`;
+    if (at.has(key)) continue;
+    const parent = at.get(`${s.face}:${s.level - 1}:${s.i >> 1}:${s.j >> 1}`);
+    if (!parent) continue;
+    const t = L.TL.makeTile(s.face, s.level, s.i, s.j, parent, w.eight);
+    for (const f of ['height', 'slope', 'raw', 'biome', 'biomeSlope']) t[f] = s[f];
+    t.born = 0;
+    parent.children[(s.i & 1) + (s.j & 1) * 2] = t;
+    wt.count += 1;
+    at.set(key, t);
+  }
+}
+function save(wt, file) {
+  fs.mkdirSync(KEEP, { recursive: true });
+  const all = every(wt).map(({ face, level, i, j, height, slope, raw, biome, biomeSlope }) => ({ face, level, i, j, height, slope, raw, biome, biomeSlope }));
+  fs.writeFileSync(file + '.part', require('node:v8').serialize(all));
+  fs.renameSync(file + '.part', file);
+}
+const OUT = path.resolve(opt('out', 'Temp/ground-styles/out'));
+const looks = String(opt('looks', '1')).split(',').map(Number);
+
+async function one(name) {
+  const sharp = require('sharp');
+  const { rgb } = require('../terrain-readable/film.cjs');
+  const started = Date.now();
+  const L = load({ plants: [['tiles.ts', 'const MOST_TILES = 900;', 'const MOST_TILES = 9000;']] });
+  const { STYLE, P } = L.style;
+  const S = Number(opt('scale', 2));
+  const draw = L.T.terrainDraw;
+  const got = {};
+  const was = new Map();
+  const file = path.join(KEEP, `${name}.bin`);
+  let mine0 = null;
+  // (Every picture is drawn by the same call the sky makes; for each that counts, not the ones that bake the ground, it is drawn again in every look.)
+  const T = { ...L.T, terrainDraw: (ts, w, px, pw, ph, v) => {
+    if (mine0 === null) {
+      draw(ts, w, px, pw, ph, v);
+      mine0 = ts.seen.get(w.key).tiles;
+      restore(L, w, mine0, file);
+    }
+    const stats = draw(ts, w, px, pw, ph, v);
+    if (!(v.clock > 1030)) return stats;
+    if (process.env.TIMES) console.error(name, 'baked', Date.now() - started, 'tiles', mine0.count);
+    for (const n of looks) {
+      STYLE.n = n;
+      const at = Date.now();
+      const mine = new Uint32Array(px.length);
+      draw(ts, w, mine, pw, ph, v);
+      const ms = Date.now() - at;
+      if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);
+      const g = (got[n] ??= { ms: [], change: [], jump: [], px: mine });
+      g.ms.push(ms);
+      if (!has('meter')) continue;
+      const frame = { px: mine, t: P.t.slice(), C: P.C.slice(), cam: { ...v.camera }, k: Math.tan(v.fovHalf), r: v.r, cx: v.cx, cy: v.cy };
+      if (was.has(n)) { const m = meter(was.get(n), frame); g.change.push(m[0]); g.jump.push(m[1]); }
+      if (has('where') && frame.where) g.where = frame.where;
+      was.set(n, frame);
+    }
+    STYLE.n = 0;
+    return stats;
+  } };
+  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 4 : 1, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
+  save(mine0, file);
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const n of looks) {
+    if (!got[n]) continue;
+    await sharp(rgb(got[n].px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}.png`));
+    if (got[n].where) await sharp(rgb(got[n].where, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(OUT, `${name}-${n}-where.png`));
+    const mean = (a) => (a.length === 0 ? null : +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2));
+    console.log(JSON.stringify({ view: name, look: n, ms: Math.round(mean(got[n].ms)), change: mean(got[n].change), jump: mean(got[n].jump) }));
+  }
+  console.error(`${name}: ${((Date.now() - started) / 1000).toFixed(0)} s`);
+}
+/** STEADY, as flicker.cjs has it, for the looks' own rays: of the cells whose ground stood square on a cell a picture ago, how many are another colour. */
+function meter(a, b) {
+  const at = (f, x, y, z) => {
+    const c = f.cam;
+    const dx = x - f.C[0], dy = y - f.C[1], dz = z - f.C[2];
+    const d = dx * c.fx + dy * c.fy + dz * c.fz;
+    return [((dx * c.rx + dy * c.ry + dz * c.rz) / d / f.k) * f.r + f.cx - 0.5, ((dx * c.dx + dy * c.dy + dz * c.dz) / d / f.k) * f.r + f.cy - 0.5, d];
+  };
+  // (A cell's place is where its own ray met the ground: on a sheer face the height under it is not the height it was met at.)
+  const place = (f, i) => {
+    const c = f.cam;
+    const u = (((i % W) + 0.5 - f.cx) / f.r) * f.k, v = ((((i / W) | 0) + 0.5 - f.cy) / f.r) * f.k;
+    const d = [c.fx + u * c.rx + v * c.dx, c.fy + u * c.ry + v * c.dy, c.fz + u * c.rz + v * c.dz];
+    const n = f.t[i] / Math.hypot(...d);
+    return [f.C[0] + d[0] * n, f.C[1] + d[1] * n, f.C[2] + d[2] * n];
+  };
+  let cells = 0, changed = 0, jump = 0;
+  b.where = new Uint32Array(b.px.length);
+  for (let i = 0; i < b.px.length; i += 1) {
+    if (Number.isNaN(b.t[i])) continue;
+    const [x, y, z] = place(b, i);
+    const [ax, ay, ad] = at(a, x, y, z);
+    if (!(ad > 0)) continue;
+    const cx = Math.round(ax), cy = Math.round(ay);
+    if (Math.abs(ax - cx) > 0.15 || Math.abs(ay - cy) > 0.15 || cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
+    const j = cy * W + cx;
+    if (Number.isNaN(a.t[j]) || Math.abs(a.t[j] - Math.hypot(x - a.C[0], y - a.C[1], z - a.C[2])) > a.t[j] * 0.03) continue;
+    cells += 1;
+    const by = far(a.px[j], b.px[i]);
+    jump += by;
+    b.where[i] = by >= 4 ? 0xff0000ff : 0xff505050;
+    if (by >= 4) changed += 1;
+  }
+  return [(100 * changed) / Math.max(1, cells), jump / Math.max(1, cells)];
+}
+module.exports = { VIEWS };
+if (require.main === module) {
+  if (opt('one')) one(opt('one')).catch((e) => { console.error(e); process.exit(1); });
+  else {
+    const views = opt('views', Object.keys(VIEWS).join(',')).split(',');
+    let next = 0;
+    let bad = 0;
+    const run = () => new Promise((done) => {
+      if (next >= views.length) return done();
+      const v = views[next++];
+      const p = spawn(process.execPath, [__filename, ...args, '--one', v], { stdio: 'inherit' });
+      p.on('close', (code) => { if (code !== 0) bad += 1; run().then(done); });
+    });
+    Promise.all(Array.from({ length: Number(opt('most', 4)) }, run)).then(() => process.exit(bad));
+  }
+}
