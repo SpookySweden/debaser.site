@@ -29,8 +29,38 @@ const lies = (b: number): number =>
   b === BIOME.BOREAL ? INK.needle : b === BIOME.FOREST || b === BIOME.JUNGLE ? INK.wood : b === BIOME.WETLAND ? INK.marsh : b === BIOME.TUNDRA ? INK.moss : b === BIOME.GRASS ? INK.grass : b === BIOME.SAVANNA ? INK.straw : b === BIOME.COLD_DESERT ? INK.crust : b === BIOME.ICE || b === BIOME.SEA_ICE ? INK.ice : b === BIOME.SNOW ? INK.snow : b === BIOME.SALT ? INK.salt : LOOSE.has(b) ? INK.sand : INK.rock;
 
 const GREAT = 0.36;
+/**
+ * THE ROCK'S BEDS, by the world's seed, as THINK LIVING GROUND found them (`bedsOf` in Temp/living-ground/canyon.cjs): never one like the next. A great
+ * hard bed after much soft rock, then a low one after little, by turns. A stand-in until CANYONS' `bedAt` lands; its colour shows in a cliff alone.
+ */
+type Bed = { soft: number; whole: number; ink: number };
+const BEDS: Bed[] = [];
+let bedsFor = -1;
+function hardBed(h: number, q: Float64Array, least: number): number {
+  const seed = S.w.seed & 65535;
+  if (bedsFor !== seed) {
+    bedsFor = seed;
+    BEDS.length = 0;
+    for (let k = 0; k < 6; k += 1) {
+      const great = k % 2 === 0;
+      const soft = great ? 0.1 + 0.06 * hash(seed, k, 21) : 0.05 + 0.04 * hash(seed, k, 21);
+      BEDS.push({ soft, whole: soft + (great ? 0.034 + 0.016 * hash(seed, k, 22) : 0.008 + 0.006 * hash(seed, k, 22)), ink: Math.floor(4 * hash(seed, k, 24)) });
+    }
+  }
+  let all = 0;
+  for (const b of BEDS) all += b.whole;
+  // (All beds tilt together, very slowly over the ground.)
+  const z = h + 0.06 + 0.1 * (noiseAt(q, 1.6, 3.1) - 0.5);
+  let r = z - all * Math.floor(z / all);
+  for (const b of BEDS) {
+    // (One too thin to be drawn two cells tall is left out.)
+    if (r < b.whole) return r >= b.soft && b.whole - b.soft > least ? b.ink : -1;
+    r -= b.whole;
+  }
+  return -1;
+}
 /** What the last point was found to be. */
-const AT = { h: 0, slope: 0, sx: 0, sy: 0, sz: 0, wet: 0, falls: 0, crag: 0, hard: 0, wood: 0, dune: 0, rim: 9, foot: 9, base: 0, top: 0, bed: 0 };
+const AT = { h: 0, slope: 0, sx: 0, sy: 0, sz: 0, wet: 0, falls: 0, crag: 0, hard: 0, wood: 0, dune: 0, rim: 9, foot: 9, base: 0, top: 0 };
 const on = (v: number): number => (v > 0.99999 ? 0.99999 : v < -0.99999 ? -0.99999 : v);
 const B = new Float64Array(3);
 const wander = (q: Float64Array): void => {
@@ -175,7 +205,6 @@ function landed(q: Float64Array, fp: number): number {
   AT.foot = ((under + 1 - sheer - g) * GREAT) / slope;
   AT.base = (n + (g > 0.5 || g > 0.25 ? ledge : 0)) * GREAT;
   AT.top = (n + 1 - ledge) * GREAT;
-  AT.bed = Math.floor(whole / 0.045 + 0.8 * noiseAt(B, 5.5, 2.2));
   // Sand is heaped by the wind.
   if (loose && wet < 0.05) {
     const size = 0.0052;
@@ -278,9 +307,9 @@ export const NEAR_GROUND: Look = {
       const lip = (1 - u) * tall < 2.3;
       let ink: number;
       if (at.hard > 0.45) {
-        // Rock and ice: hard and soft beds, seen only in the cliff (a plain answer until CANYONS' `bedAt` lands).
-        const bed = tall > 9 ? hash(Math.floor(c.met / 0.045 + 0.8 * noiseAt(c.q, 5.5, 2.2)), 7, S.w.seed & 255) : 0.5;
-        ink = cold ? mix(INK.ice, INK.fresh, u > 0.62 ? 0.05 : u > 0.3 ? 0.24 : 0.42) : bed > 0.66 ? mix(stone, INK.sand, 0.26) : bed < 0.3 ? shade(stone, 0.8) : stone;
+        // Rock and ice: hard and soft beds, seen only in the cliff.
+        const bed = tall > 9 ? hardBed(c.met, c.q, (2 * c.fp) / S.tall) : -1;
+        ink = cold ? mix(INK.ice, INK.fresh, u > 0.62 ? 0.05 : u > 0.3 ? 0.24 : 0.42) : bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.3) : shade(stone, 0.78);
         if (lip) ink = mix(cold ? INK.snow : mix(stone, INK.sand, 0.5), white, 0.12);
       } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : lip ? mix(INK.grass, INK.straw, 0.3) : INK.soil;
       if (u < 0.2 && tall > 10) ink = shade(ink, 0.8);
@@ -321,4 +350,5 @@ export const NEAR_GROUND: Look = {
     return done(lit(base, face));
   },
 };
-void on;
+/** The same, and where one hill hides another the nearer one's edge is darker (THINK PAPER STEADY's and FITS' idea). */
+export const NEAR_GROUND_EDGED: Look = { ...NEAR_GROUND, name: 'THE NEAR GROUND, EDGED', edged: 0.3 };

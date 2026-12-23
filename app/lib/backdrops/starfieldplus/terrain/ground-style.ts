@@ -59,6 +59,8 @@ export type Look = {
   bend?: (q: Float64Array) => void;
   /** Crumbs smaller than this many cells take the ink round them. */
   tidy?: number;
+  /** How much darker the last two cells of a thing are where it hides something farther off: by how much farther that is, whole at half as far again. */
+  edged?: number;
   /** How much the far ground goes off into the air (1 as the bench has it). */
   haze?: number;
 };
@@ -714,7 +716,26 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
     return restyle(look, v, pixels, W, H, again + 1);
   }
   if (look.tidy !== undefined) tidy(pixels, W, H, look.tidy);
+  if (look.edged !== undefined) edge(pixels, W, H, look.edged);
   return P;
+}
+/** Where one hill hides another, the last two cells of the nearer one are darker. */
+function edge(pixels: Uint32Array, W: number, H: number, by: number): void {
+  for (let y = 2; y < H - 2; y += 1) {
+    for (let x = 1; x < W - 1; x += 1) {
+      const i = y * W + x;
+      const t = P.t[i];
+      if (Number.isNaN(t)) continue;
+      let far = 1;
+      // (Flat ground going off to the skyline gets farther row by row too: a jump counts only if it is far more than the step before it.)
+      for (const go of [-W, -2 * W, -1, 1]) {
+        const jump = P.t[i + go] / t;
+        if (jump > far && jump - 1 > 3 * Math.abs(t / P.t[i - go] - 1)) far = jump;
+      }
+      const part = smooth(1.15, 1.5, far);
+      if (part > 0) pixels[i] = shade(pixels[i], 1 - by * part);
+    }
+  }
 }
 /** Every piece of one ink smaller than `least` cells takes the ink most of its neighbours have: nothing on the ground is too small to point at. */
 const alike = (a: number, b: number): boolean => Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) < 14;
