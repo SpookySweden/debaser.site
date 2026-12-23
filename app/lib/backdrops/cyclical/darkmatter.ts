@@ -497,7 +497,8 @@ let under = new Uint32Array(0);
 /** The dark matter as it shows on the frame; and while the soup lasts, the soup, last of all of it. */
 export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
   const within = soupOn() && view.fast !== true && rails.f > SOUP.from && rails.f < SOUP.to;
-  if (within && (view.tick ?? 0) <= 1 && !sameAsLast(cycle)) soupFor(cycle, rails.f, palette, true);
+  // (With motion off there is one picture, not many: all of it now too.)
+  if (within && (still || (view.tick ?? 0) <= 1) && !sameAsLast(cycle)) soupFor(cycle, rails.f, palette, true);
   drawWeb(pixels, w, h, view, cycle, rails, palette, groundGiven, clock, still, sparkInk);
   if (!within) {
     // (After a stretch too fast for it, it comes up a dot at a time too.)
@@ -529,9 +530,9 @@ function laySoup(pixels: Uint32Array, w: number, h: number, view: SoupView, cycl
  * The same soup from inside a galaxy's place (`x`, `y` of the map) at share `f`, the way `eye` looks: laid on `sky`, which holds what the empty sky
  * has of its own then. Says whether there is any; before it, while the opening pours, its making goes on.
  */
-export function soupSky(sky: Uint32Array, w: number, h: number, eye: RoundView['eye'], rough: boolean, cycle: Cycle & HolePlaces, f: number, x: number, y: number, palette: Palette, groundGiven: number): boolean {
+export function soupSky(sky: Uint32Array, w: number, h: number, eye: RoundView['eye'], rough: boolean, still: boolean, cycle: Cycle & HolePlaces, f: number, x: number, y: number, palette: Palette, groundGiven: number): boolean {
   if (!soupOn() || f < OPENING.pour || f >= SOUP.to) return false;
-  const soup = soupStill(cycle, soupFor(cycle, f, palette, false, f < SOUP.from ? OPENING.spare : OPENING.late));
+  const soup = soupStill(cycle, soupFor(cycle, f, palette, still && f > SOUP.from, f < SOUP.from ? OPENING.spare : OPENING.late));
   if (f <= SOUP.from) return false;
   if (soup === null) {
     RISING.set(cycle, { tick: NaN, now: 0 });

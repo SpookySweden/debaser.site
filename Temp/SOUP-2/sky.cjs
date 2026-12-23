@@ -12,6 +12,7 @@ const N = Number(opt('cycle') ?? 40);
 const PLANTS = {
   still: ['return soup === null && sameAsLast', 'return false && sameAsLast'],
   rise: ['now: 0 });\n  else laySoup', 'now: 1 });\n  else laySoup'],
+  motion: ['(still || (view.tick', '((view.tick'],
   fast: ['view.fast !== true', 'true'],
   weight: ["&& SEEING.layer !== 'weight'", ''],
   thread: ['0.5 * soup.thread[i]', '0 * soup.thread[i]'],
@@ -35,7 +36,7 @@ function start(on, over = {}) {
   const env = { w: CW, h: CH, pointer: null, solids: [], random: random(7), ground };
   const state = e.O.omegaEngine.init(env, values);
   e.D.pourOf(state.cosmos.cycle, 60_000);
-  return { e, state, values, SOUP, frame: (f) => {
+  return { e, state, values, env, SOUP, frame: (f) => {
     const pixels = new Uint32Array(CW * CH);
     const was = e.clock.now;
     e.clock.now = e.moment(N, f);

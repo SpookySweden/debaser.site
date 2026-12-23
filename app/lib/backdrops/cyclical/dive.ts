@@ -1273,7 +1273,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // (The hot soup, from where this galaxy will be on the map.)
   const { cycle, rails } = state.cosmos;
   const [f, dot] = [farSky.hour, Math.max(0, state.dot)];
-  farSky.soup = SOUP.on && f < SOUP.to && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
+  farSky.soup = SOUP.on && f < SOUP.to && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) <= 100 ? (sky, w, h, camera) => soupSky(sky, w, h, camera, state.cosmos.detail !== 'high', env.still === true, cycle, f, rails.matterX[dot], rails.matterY[dot], palette, env.ground ?? 0) : undefined;
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {

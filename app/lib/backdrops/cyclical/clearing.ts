@@ -93,7 +93,7 @@ export function* makeClearing(n: number, thread: Float32Array, rings: Float32Arr
 }
 
 /** How far through the clearing it is at share `f`, as `when` counts (under 0: none yet; over 1: all). */
-const reached = (went: number): number => -0.04 + 1.12 * (0.55 * went + 0.45 * went * went * (3 - 2 * went));
+const reached = (went: number): number => -0.1 + 1.18 * (0.55 * went + 0.45 * went * went * (3 - 2 * went));
 /** How much of the web is seen in what is clear: out of true dark, whole as the last of the fog goes. */
 export const webAt = (went: number): number => ease(clamp01((went - 0.3) / 0.7));
 /** `went` at which `reached` comes to `p`. */
@@ -112,8 +112,12 @@ function work(c: Clearing, f: number, went: number): void {
   c.at = f;
   const p = reached(went);
   const { edge, when, apart } = c;
+  // (Whatever is left at the very end goes too, so that the picture after it is no jump.)
+  const all = 4 * ease(clamp01((went - 0.88) / 0.12));
   for (let i = 0; i < SIZE; i += 1) {
-    const e = (p - when[i]) * apart[i];
+    // (How far off the edge is, by the slope here; none is near what clears much later, however steep it is there: no lip before there is an edge.)
+    const later = when[i] - p;
+    const e = -later * apart[i] + all - (later > 0.05 ? (later - 0.05) * 70 : 0);
     edge[i] = e < -12 ? -12 : e > 12 ? 12 : e;
   }
 }

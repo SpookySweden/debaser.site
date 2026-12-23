@@ -61,6 +61,14 @@ comes('jumped to 4:46 from 9:00', '9:00', '4:46');
   ok(most < 0.06, `DETAIL from HIGH to LOW at 4:12: the most one picture changes is ${most.toFixed(3)}`);
 }
 {
+  // Motion off: many steps and then one picture. It has the soup.
+  const one = run();
+  one.env.still = true;
+  one.e.clock.now = one.e.moment(40, 0.07);
+  for (let k = 0; k < 60; k += 1) one.e.O.omegaEngine.step(one.state, one.values, one.env);
+  ok(Math.abs(bright(one.frame(0.07)) - fresh('4:12')) < 0.02, 'with motion off, the one picture at 4:12 is the soup');
+}
+{
   const one = run({ layer: 'weight' });
   const off = start(false, { layer: 'weight' });
   let n = 0;
