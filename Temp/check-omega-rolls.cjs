@@ -116,8 +116,11 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
       const step = Math.abs(Math.log(d / was.d));
       const crossed = inside !== was.inside;
       // (Inside, a flight to a planet or a system you asked for goes as fast as it goes.)
-      if (crossed ? step > 0.45 : !inside && step > 1.3) fail(`1. how far in you are jumped ${crossed ? (inside ? 'going in' : 'coming out') : 'on the web'}`);
-      if (crossed) {
+      // (Put out because its hole has the galaxy, or the cycle's end has come, in the dark: OUT BEFORE THE END, check-omega-way-out's.)
+      const putOut = crossed && !inside && Boolean(state.dark);
+      if (putOut) ;
+      else if (crossed ? step > 0.45 : !inside && step > 1.3) fail(`1. how far in you are jumped ${crossed ? (inside ? 'going in' : 'coming out') : 'on the web'}`);
+      if (crossed && !putOut) {
         const at = inside ? (Number.isNaN(g.aim.x) ? null : R.middleCell(g)) : state.cosmos.rails.matterIn[state.dot] === 1 ? null : S.dotAt(state.cosmos, state.dot, env);
         const gap = at === null || was.at === null ? 0 : Math.hypot(at.x - was.at.x, at.y - was.at.y);
         // A jump is what the hand-over adds to how it was moving already: rolled fast, far from the pointer, it goes 6 cells a
@@ -163,7 +166,8 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
       if (inside) return;
       // (The third frame of a dive shows the second's again: it is the web's, a frame old.)
       if (state.rung === 'in' && state.stand?.steps === 3) return;
-      if (share > 0) return;
+      // (Dark, or its light coming back: the same.)
+      if (share > 0 || state.dark) return;
       S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
       let notWeb = 0;
       for (let i = 0; i < seen.length; i += 1) if (seen[i] !== web[i]) notWeb += 1;

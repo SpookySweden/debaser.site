@@ -130,6 +130,8 @@ function check() {
   /** A fresh OMEGA in cycle 24 at share `f`, its web made. */
   const open = (f) => {
     real = at(f);
+    // (On the shared clock: a new sky's SANDBOX is one object with the last part's, whose own clock stood at its hour.)
+    need('cyclical/sandbox.js').CALM.clock = B.SHARED;
     const state = engine.init(env, values);
     engine.step(state, values, env);
     return state;
@@ -155,7 +157,8 @@ function check() {
   const multiple = (speed) => B.setSpeed(B.openSlow(B.SHARED, real, MINUTES), real, speed);
   const dotOf = (state, stages, from = 0) => {
     for (let i = from; i < state.cosmos.cycle.matter.n; i += 1) {
-      if (state.cosmos.rails.matterIn[i] === 1) continue;
+      // (One that lasts the part out: you are put out of a galaxy as its hole takes it, `way-out.ts`.)
+      if (state.cosmos.rails.matterIn[i] === 1 || state.cosmos.cycle.swallow[i] < state.cosmos.rails.f + 0.1) continue;
       if (stages.includes(O.dotPlace(state.cosmos, i, values).stage)) return i;
     }
     return -1;
@@ -189,8 +192,12 @@ function check() {
     for (const [word, make] of steps) {
       setClock(state, make());
       frames(state, 20);
-      // (Each clock here begins at the shared moment again, and the worlds go there with it: their climate caught up first.)
+      // (Each clock here begins at the shared moment again, and the worlds go there with it: their climate caught up first, time paused
+      // meanwhile, or at LIVE x1K the galaxy would be over and you out of it.)
+      pause(state);
       for (let n = 0; n < 100 && !clear(); n += 1) frames(state, 20);
+      pause(state);
+      frames(state, 1);
       const a = look();
       frames(state, 1);
       const b = look();

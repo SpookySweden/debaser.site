@@ -2,7 +2,8 @@
  * A place in OMEGA with a storm to ride, chosen with the sky's own code and no browser: a galaxy (its seed), a sun and a planet
  * where a storm named within ten seconds is still blowing a minute on (on a rocky world, whose storms are shorter: twenty seconds). Nothing in it is chance: a saved scene
  * (`scene-load|`, `cyclical/scene-live.ts`) starts the galaxy's clock at nought, so the same place has the same storms by the same
- * step on every machine and at any hour. For drive-storms.cjs (which hands the scene to the page's sky) and check-cyclical-storms.cjs.
+ * step on every machine and at any hour (the cosmos round it stands a third into its cycle: from minute 51 of its hour nobody is inside a
+ * galaxy, `cyclical/way-out.ts`, and a scene of one opens on the web). For drive-storms.cjs (which hands the scene to the page's sky) and check-cyclical-storms.cjs.
  *
  *   const { stormyPlace } = require('./weather/place.cjs'); stormyPlace(OUT)   (OUT: a compiled copy's `backdrops` folder)
  */
@@ -12,10 +13,11 @@ const path = require('node:path');
 const LUKES = { detail: 'high', minutes: 60 };
 const ENV = { w: 600, h: 323, pointer: null, solids: [], random: () => 0.5 };
 
-/** (ONE WORLD CLOCK: the worlds follow the real clock, so it ticks here with each step, however fast they are played.) */
-let real = Date.UTC(2026, 11, 22, 8, 20);
+/** OMEGA's clock, a third into a cycle. (ONE WORLD CLOCK: the worlds follow the real clock, so it ticks here with each step, however fast they are played.) */
+let real = 0;
 function sky(OUT, changes = {}) {
   const { omegaEngine } = require(path.join(OUT, 'cyclical/dive.js'));
+  if (real === 0) real = require(path.join(OUT, 'cyclical/cycle.js')).CYCLE_EPOCH + 24 * 3_600_000 + 20 * 60_000;
   require(path.join(OUT, 'cyclical/sim.js')).CYCLICAL_CLOCK.now = () => real;
   const engine = { ...omegaEngine, step: (...of) => { real += 1000 / 60; return omegaEngine.step(...of); } };
   const K = require(path.join(OUT, 'knobs.js'));

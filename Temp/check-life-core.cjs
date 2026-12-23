@@ -563,15 +563,15 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   const all = events.map((e) => JSON.parse(e));
   const low = (n) => n.charAt(0) + n.slice(1).toLowerCase();
   const name = new Map([first, ...village.everyone].map((n) => [n.id, low(n.data.name)]));
-  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead', sowed: 'sowed', harvest: 'harvest', seed: 'ate-seed', store: 'shared-store', empty: 'store-empty', kept: 'inherited' };
+  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead', sowed: 'sowed', harvest: 'harvest', seed: 'ate-seed', store: 'shared-store', empty: 'store-empty', kept: 'inherited', rations: 'rationed', more: 'took-more', winter: 'winter', parted: 'parted', 'sent-on': 'sent-on' };
   const ALSO = { 'taken-in': ['left-alone'], dead: ['counted-in', 'let-go'], store: ['turned-away'], kept: ['gleaned', 'laid-by'] };
   const NOTE = { love: /^(.+) and (.+) fell in love$/, hate: /^(.+) NOW HATES (.+)$/, theft: /^(.+) STOLE \w+ FROM (.+?)(?:'S STORE)? \(/ };
   const kinds = new Set();
   for (const m of teller.moments) {
     kinds.add(m.kind);
-    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead', 'sowed', 'harvest', 'seed', 'empty', 'kept'].includes(m.kind);
+    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead', 'sowed', 'harvest', 'seed', 'empty', 'kept', 'rations', 'winter', 'sent-on'].includes(m.kind);
     const found = EVENT[m.kind]
-      ? all.some((e) => (e.type === EVENT[m.kind] || ALSO[m.kind]?.includes(e.type)) && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && (!pair || name.get(e.target) === m.to))
+      ? all.some((e) => (e.type === EVENT[m.kind] || ALSO[m.kind]?.includes(e.type)) && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && (!pair || (name.get(e.target) ?? '') === m.to))
       : village.notes.some((n) => {
           const who = NOTE[m.kind]?.exec(n.text);
           return who && n.day === m.day && low(who[1]) === m.who && low(who[2]) === m.to;

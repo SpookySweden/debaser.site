@@ -96,13 +96,19 @@ const JOURNEYS = {
           await sleep(Math.min(3000, Math.max(50, (f - hour) * sky.length)));
         }
       };
-      for (const f of [0.7, 0.78, 0.84, 0.9, 0.95]) {
-        if ((await sky.hour()) > f) continue;
-        await wait(f);
-        await stop(`${Math.round(f * 60)} MIN OF THE HOUR`);
-      }
+      const stops = async (list) => {
+        for (const f of list) {
+          if ((await sky.hour()) > f) continue;
+          await wait(f);
+          await stop(`${Math.round(f * 60)} MIN OF THE HOUR`);
+        }
+      };
+      // (`--film-from` earlier than minute 57: the stops after it are in the film.)
+      const all = [0.7, 0.78, 0.84, 0.9, 0.95];
+      await stops(all.filter((f) => f <= from));
       await wait(from);
       await reel('turn', async () => {
+        await stops(all.filter((f) => f > from));
         await wait(0.997);
         await stop('JUST BEFORE THE TURN');
         await sleep(0.006 * sky.length);
@@ -242,7 +248,9 @@ const JOURNEYS = {
       const odd = arg('--odd', 'unlit');
       const hour = await sky.hour();
       let dot = -1;
-      if (odd === 'meeting') {
+      // (`--dot`: that very galaxy.)
+      if (arg('--dot', null) !== null) sky.galaxy = { i: (dot = Number(arg('--dot'))) };
+      else if (odd === 'meeting') {
         const live = (await sky.meetings()).filter((m) => m.start < hour - 0.005 && m.start + m.len > hour + 0.05);
         const seen = new Map((await sky.galaxies({})).map((g) => [g.i, g]));
         console.log(`  ${live.length} meetings under way`);
