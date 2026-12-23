@@ -41,6 +41,10 @@ export type Orbit = {
   /** Where on the ellipse it starts (mean anomaly), and how fast round it goes (radians a second). */
   m0: number;
   n: number;
+  /** BODY EDITOR B6 (`loose.ts`): off its rails, where it is now, from what it goes round (`placeOnOrbit` answers this); `a`: how far out its rail was, which the camera stands off by, so that it does not sway. */
+  loose?: Vec & { a: number };
+  /** ...and it is not drawn as itself any more: swallowed, or lit or fallen in and drawn as the free body it is. */
+  lost?: true;
 };
 
 /** `railMade`: how wide its rail was made, while fate shrinks it (`a`): what its pace is told from (`slowed`, whereabouts.ts). */
@@ -245,6 +249,12 @@ export function makeHoles(systems: StarSystem[], seed = UNIVERSE_SEED + 7): Hole
  * round. Written into `out`.
  */
 export function placeOnOrbit(orbit: Orbit, time: number, out: Vec): Vec {
+  if (orbit.loose !== undefined) {
+    out.x = orbit.loose.x;
+    out.y = orbit.loose.y;
+    out.z = orbit.loose.z;
+    return out;
+  }
   // Kept within one turn either side of nothing: a page open for days still solves as exactly as at the start.
   const turn = Math.PI * 2;
   const m = (((orbit.m0 + orbit.n * time) % turn) + turn * 1.5) % turn - Math.PI;

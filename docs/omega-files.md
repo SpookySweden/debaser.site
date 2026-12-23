@@ -42,6 +42,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
+| `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
 | `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |

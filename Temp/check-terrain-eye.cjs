@@ -45,7 +45,7 @@ const PLANTS = [
   { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
   { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: "locked !== isEyed(made) ? { ...made, locked } : made", to: 'false ? { ...made, locked } : made' },
   { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
-  { n: 12, red: 'WORDS', file: 'edit-model.ts', from: "eyeOpen(b) ? 'EYE WORLD' : TYPE_WORDS[b.type]", to: 'TYPE_WORDS[b.type]' },
+  { n: 12, red: 'WORDS', file: 'edit-model.ts', from: ", eye: 'EYE WORLD' };", to: ' };' },
   { n: 13, red: 'JUMP', file: 'draw-bodies.ts', from: 'if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;', to: 'if (climate === null || !isEyeBody(undefined)) return climate;' },
   { n: 15, red: 'GREEN', file: 'terrain/palette.ts', from: "H.field !== 'eye' || huesApart", to: 'true || huesApart' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: 'b.spin = (number * 2 * Math.PI) / 60;\n      delete b.eye;', to: 'b.spin = (number * 2 * Math.PI) / 60;' },

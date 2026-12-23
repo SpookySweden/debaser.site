@@ -13,7 +13,8 @@ import { veilAt } from './nebulae';
 import { bloomInk, looking } from '../seeing/looking';
 import { MOST_SYSTEMS, NEAR_PLANE, placeOnOrbit, project } from './universe';
 import { RATIOS, SUN_ROLLS, gearOf } from './stretch';
-import { DWARF, GONE, WHOLE, sunRadiusOf } from './powers';
+import { farthest, gone } from './loose';
+import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
 import type { DrawGas } from './draw-gas';
 import {
@@ -44,7 +45,7 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   const up = Math.ceil((RUSH_FAR + REPEAT_UP / 2) / REPEAT_UP) - 1;
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
-    if (sb.how[k] === GONE) continue;
+    if (gone(sb, k)) continue;
     const system = state.systems[k];
     // The nearest repeat, from the camera.
     const nx = wrap(system.x + sb.off[k * 3] - camera.x, REPEAT);
@@ -101,7 +102,7 @@ export function drawSystems(f: DrawGas) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];
     const how = sb.how[k];
-    if (how === GONE) {
+    if (gone(sb, k)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -120,7 +121,7 @@ export function drawSystems(f: DrawGas) {
     const depth = where.depth;
     // Its true distance in the galaxy, whichever ruler the camera is in.
     const gd = depth / gearG;
-    if (starless && how === WHOLE && !sb.moving.includes(k)) {
+    if (starless && how !== DWARF && !sb.moving.includes(k)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       if (depth > NEAR_PLANE && gd <= farSys) {
@@ -159,23 +160,25 @@ export function drawSystems(f: DrawGas) {
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
+    // (BODY EDITOR B6: off its rails a world may be farther out than the system reached (`loose.ts`): drawn, and at its full width, out to there, so the camera with it does not lose it.)
+    const out = farthest(sb, k, system.reach) / system.reach;
     const sunTrue = sunIn(state);
     let gearHere = sunTrue;
     if (sunTrue !== 1) {
       // (By the sun's true DISTANCE, not its depth, so it does not change as the camera turns, and a system behind the camera has its own.)
       const away = Math.max(1e-6, Math.hypot(bx - camera.x, by - camera.y, bz - camera.z));
-      gearHere = gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
+      gearHere = gearOf(Math.log((away * arrivalHalf(out === 1 ? system : { ...system, reach: system.reach * out }, sunTrue, state.drawnSize, gearRoom)) / (system.reach * out * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
       state.gear[k] = gearHere;
     }
     // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
     const drawnReach = reachOnScreen * (gearHere / sunTrue);
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach * sunIn(state) || gd > farSys) {
+    if (depth < -system.reach * out * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
     }
-    if (depth > NEAR_PLANE && (where.sx < -reachOnScreen || where.sx > w + reachOnScreen || where.sy < -reachOnScreen || where.sy > h + reachOnScreen)) {
+    if (depth > NEAR_PLANE && (where.sx < -reachOnScreen * out || where.sx > w + reachOnScreen * out || where.sy < -reachOnScreen * out || where.sy > h + reachOnScreen * out)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -284,6 +287,7 @@ export function drawSystems(f: DrawGas) {
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
         const planet = system.planets[p];
+        if (planet.lost === true) continue;
         placeOnOrbit(planet, simTime(state), at);
         const hp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
         project(camera, hp.x, hp.y, hp.z, w, h, haloAt);

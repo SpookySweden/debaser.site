@@ -34,7 +34,8 @@
  *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
  *  13. push 5, EDIT: a press on a body opens its card; a row set takes its system off its rails into the live sandbox (the sun as
  *      heavy as the card says, its planets still going round); a planet made a hole is one; RESET; an added body's own card.
- *      BODY EDITOR F1 and F4 (13 and 13b): the camera held on the planet the visit was on through a mass edit (600 steps, the
+ *      BODY EDITOR F1, F4 and B6's feedback (13 and 13b): a system off its rails is visited on, its sun or world where the visit
+ *      looks (600 steps); before B6 the camera was held on the planet the visit was on through a mass edit (the
  *      same to a hair, still on the screen), falling back to the sun when that planet merges; FOLLOW offered off the rails and
  *      moving the camera onto the card's body; the card reading mass back from the sky (a sun that swallowed or grew).
  *      BODY EDITOR B1 (13c): RINGS, AIR and SIZE on a gas world and a sun's SURFACE and SIZE keep the system WHOLE and visited
@@ -1857,9 +1858,10 @@ const rolledOut = (state, values, env, most = 80) => {
   const kept = planets.filter((f) => f.alive).length;
   const planetsGone = planets.reduce((sum, f) => (f.alive ? sum : sum + otherM[others.indexOf(f)]), 0);
   ok(kept >= 1 && worst < 3 && sun.m - sunM1 <= merged + 1e-9 * sun.m && sun.m - sunM1 >= planetsGone - 1e-9 * sun.m, `three seconds on, its planets still go round the heavier sun (${kept} of ${planets.length}, farthest ${worst.toFixed(2)} x where it started; the rest merged into it: the sun ${sunM1.toFixed(4)} -> ${sun.m.toFixed(4)})`);
-  const cam = galaxy.camera;
-  const held = Math.hypot(cam.x - sun.x - live.hold.dx, cam.y - sun.y - live.hold.dy, cam.z - sun.z - live.hold.dz);
-  ok(galaxy.visit === null && held < 1e-9 && live.hold.id === `s${k}`, 'the visit is left (the system GONE) but the camera stays with the sun, the system in view');
+  // (BODY EDITOR B6, feedback B: off its rails the system is drawn as itself, `starfieldplus/loose.ts`, so its sun is visited on.)
+  engine.render(state, v, px, palette, env);
+  ok(galaxy.visit?.system === k && galaxy.visit.planet === -1 && live.hold == null, 'off its rails the system is visited on, no camera held');
+  ok(Math.hypot(sun.sx - galaxy.aim.x, sun.sy - galaxy.aim.y) < 2, `and its sun is drawn where the visit looks (${sun.sx.toFixed(1)}, ${sun.sy.toFixed(1)})`);
   // BODY EDITOR F4: the card reads the sky back. A planet (not the one pressed below) put inside the sun merges into it; the
   // sun's card then reads the sky's mass, and a heat edit leaves that mass as it is (it put the card's old mass back).
   const cardNow = () => {
@@ -1897,34 +1899,31 @@ const rolledOut = (state, values, env, most = 80) => {
   const pid = `s${k}p${planetAt.p}`;
   engine.render(state, v, px, palette, env);
   const pf = live.bound.get(pid);
-  ok(pf !== undefined && pf.alive && !Number.isNaN(pf.sx), `the planet ${pid} is drawn as a free body`);
+  ok(pf !== undefined && pf.alive && !Number.isNaN(pf.sx), `the planet ${pid} is drawn`);
   engine.press(state, pf.sx, pf.sy, v, env, false);
-  ok(state.edit === live && live.id === pid, 'a press on a free body of the system taken: the same card, at that body');
-  // BODY EDITOR F1: [ FOLLOW ] off the rails moves the camera onto the card's body (from the sun to the planet), looking at it.
-  const sunHold = { ...live.hold };
+  ok(state.edit === live && live.id === pid, 'a press on a body of the system taken: the same card, at that body');
+  // BODY EDITOR F1: [ FOLLOW ] off the rails flies to the card's body, as on them, and stays with it as it moves.
   engine.action(state, EW.EDIT_FOLLOW, v, env);
-  {
-    const cam = galaxy.camera;
-    // (TRUE BODIES, 2026-12-19: the camera is held on where the world is DRAWN, which the widened orbits move from where it is: `freePlace`.)
-    const shown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
-    const to = { x: shown.x - cam.x, y: shown.y - cam.y, z: shown.z - cam.z };
-    const d = Math.hypot(to.x, to.y, to.z);
-    const ahead = (Math.sin(cam.yaw) * Math.cos(cam.pitch) * to.x + Math.sin(cam.pitch) * to.y + Math.cos(cam.yaw) * Math.cos(cam.pitch) * to.z) / d;
-    // As far off as a visit to the planet stands (sim.ts visitDistance: 3.5 of its radii and a little, to fit the screen).
-    const away = ((pf.r * 3.5 + 0.3) * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
-    ok(live.hold.id === pid && ahead > 1 - 1e-9 && Math.abs(d - away) < 1e-9 * away, `F1: FOLLOW holds the camera on ${pid}, ${d.toFixed(2)} off (a visit's stand), looking straight at it`);
-    for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
-    const kept = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
-    const off = Math.hypot(cam.x - kept.x - live.hold.dx, cam.y - kept.y - live.hold.dy, cam.z - kept.z - live.hold.dz);
-    ok(pf.alive && off < 1e-9, 'F1: and keeps it there as it moves (60 steps)');
-    // (The camera put back on the sun's hold, where the rest of this section expects it.)
-    live.hold = sunHold;
-    engine.step(state, v, env);
-    engine.render(state, v, px, palette, env);
+  for (let n = 0; n < 900 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
+  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+  engine.render(state, v, px, palette, env);
+  engine.render(state, v, px, palette, env);
+  if (pf.alive) {
+    ok(galaxy.visit.system === k && galaxy.visit.planet === planetAt.p && live.hold == null, `F1: FOLLOW visits ${pid}, off its rails`);
+    ok(Math.hypot(pf.sx - galaxy.aim.x, pf.sy - galaxy.aim.y) < 2, `F1: and it is where the visit looks (${pf.sx.toFixed(1)}, ${pf.sy.toFixed(1)})`);
   }
   engine.action(state, EW.editAction(pid, 'type', 'hole'), v, env);
   const madeHole = live.bound.get(pid);
   ok(madeHole !== undefined && madeHole.kind === PW.HOLE, `a planet made a hole is a hole in the sky (${pid})`);
+  {
+    // BODY EDITOR F1: no ground and no visit left there: the camera is held on it, where it is DRAWN, as it moves.
+    engine.step(state, v, env);
+    ok(galaxy.visit === null && live.hold?.id === pid, `F1: the world visited made a hole: the camera is held on it (on ${live.hold?.id})`);
+    for (let n = 0; n < 30; n += 1) engine.step(state, v, env);
+    const cam = galaxy.camera;
+    const shown = ST.seenPlace(galaxy, madeHole, { x: 0, y: 0, z: 0 });
+    ok(!madeHole.alive || Math.hypot(cam.x - shown.x - live.hold.dx, cam.y - shown.y - live.hold.dy, cam.z - shown.z - live.hold.dz) < 1e-6 * Math.hypot(live.hold.dx, live.hold.dy, live.hold.dz), 'F1: and kept there as it moves (30 steps)');
+  }
   // RESET: the free bodies taken away and the system back on its rails.
   const bound = [...live.bound.values()];
   engine.action(state, EW.EDIT_RESET, v, env);
@@ -1932,8 +1931,12 @@ const rolledOut = (state, values, env, most = 80) => {
   const reset = engine.card(state, v, env);
   ok(reset !== null && reset !== undefined && reset.follow === true && reset.card.loose === false, 'RESET: the card on its rails again, FOLLOW back');
   engine.step(state, v, env);
-  ok(galaxy.visit !== null && galaxy.visit.system === k && live.hold === null, 'RESET: the system visited again, the camera its own');
+  ok(galaxy.visit !== null && galaxy.visit.system === k && live.hold == null, 'RESET: the system visited again, the camera its own');
   // A body POWERS added, on its own card.
+  // (From its sun: RESET leaves you at the world you were at, BODY EDITOR B6.)
+  ok(galaxy.visit.planet === planetAt.p, 'RESET: at the world visited before it was a hole');
+  ST.goTo(galaxy, k, O.galaxyValues(state, v));
+  for (let n = 0; n < 900 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
   const added = PW.addFree(sb, PW.PLANET, { x: sys[k].x + sb.off[k * 3] + 3, y: sys[k].y + sb.off[k * 3 + 1], z: sys[k].z + sb.off[k * 3 + 2] }, { x: 0.5, y: 0, z: 0 }, 0.2, 0.4, 0.3, 0);
   sb.touched = true;
   engine.step(state, v, env);
@@ -2029,38 +2032,29 @@ const rolledOut = (state, values, env, most = 80) => {
   const speedRow = engine.card(state, v, env).card.rows.find((r) => r.key === 'speed');
   ok(speedRow.value * 2.5 <= speedRow.max, `B2: two and a half times its speed is inside the SPEED row (${speedRow.value.toFixed(1)} KM/S)`);
   engine.action(state, EW.editAction(pid, 'speed', speedRow.value * 2.5), v, env);
-  ok(live.taken && live.hold?.id === pid, `F1: the edit that sets it loose holds the camera on ${pid}, the planet the visit was on (held on ${live.hold?.id})`);
+  ok(live.taken && live.hold == null && galaxy.visit?.system === k && galaxy.visit.planet === p, `F1: set loose, ${pid} is visited on (BODY EDITOR B6, feedback A)`);
   const sun = live.bound.get(`s${k}`);
   ok(Math.abs(sun.m - madeSun.mass * 1.5) < 1e-9 * madeSun.mass, 'F4: and its sun goes into the sky as heavy as it was drawn');
   const pf = live.bound.get(pid);
-  const cam = galaxy.camera;
-  const shownAt = () => ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
-  const rel = { x: cam.x - shownAt().x, y: cam.y - shownAt().y, z: cam.z - shownAt().z, yaw: cam.yaw, pitch: cam.pitch };
   const sunFrom = { x: sun.x, y: sun.y, z: sun.z };
   for (let n = 0; n < 600; n += 1) engine.step(state, v, env);
-  const nowShown = shownAt();
-  const off = Math.hypot(cam.x - nowShown.x - rel.x, cam.y - nowShown.y - rel.y, cam.z - nowShown.z - rel.z);
   const sunMoved = Math.hypot(sun.x - sunFrom.x, sun.y - sunFrom.y, sun.z - sunFrom.z);
   engine.render(state, v, px, palette, env);
-  ok(pf.alive && off < 1e-9 && cam.yaw === rel.yaw && cam.pitch === rel.pitch, `F1: 600 steps on, ${pid}'s place against the camera is the same to a hair (off ${off.toExponential(1)}; the sun moved ${sunMoved.toFixed(3)}; held on ${live.hold?.id})`);
-  ok(!Number.isNaN(pf.sx) && pf.sx >= 0 && pf.sx < w && pf.sy >= 0 && pf.sy < h, `F1: and it is drawn on the screen (${pf.sx?.toFixed(1)}, ${pf.sy?.toFixed(1)})`);
-  // F1: the held planet merged into its sun (put at the sun's edge, moving with it): held on the sun, from where the camera
-  // stood against the planet's last place.
+  engine.render(state, v, px, palette, env);
+  ok(pf.alive && Math.hypot(pf.sx - galaxy.aim.x, pf.sy - galaxy.aim.y) < 2, `F1: 600 steps on, ${pid} is still drawn where the visit looks (${pf.sx?.toFixed(1)}, ${pf.sy?.toFixed(1)}, looking at ${galaxy.aim.x.toFixed(1)}, ${galaxy.aim.y.toFixed(1)}, ${JSON.stringify({ ...galaxy.visit, from: 0, trail: 0 })}; the sun moved ${sunMoved.toFixed(3)})`);
+  // F1: the visited planet merged into its sun (put at the sun's edge, moving with it): the visit goes on at the sun, flown to.
   pf.x = sun.x + (sun.r + pf.r) * 0.8;
   pf.y = sun.y;
   pf.z = sun.z;
   pf.vx = sun.vx;
   pf.vy = sun.vy;
   pf.vz = sun.vz;
-  const lastShown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
-  const camWas = { x: lastShown.x + live.hold.dx, y: lastShown.y + live.hold.dy, z: lastShown.z + live.hold.dz };
   for (let n = 0; n < 10 && pf.alive; n += 1) engine.step(state, v, env);
-  const jump = Math.hypot(cam.x - camWas.x, cam.y - camWas.y, cam.z - camWas.z);
-  const far = Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z);
-  ok(!pf.alive && live.hold?.id === `s${k}` && jump < 0.01 * far, `F1: the planet merged, the camera is held on the sun without a jump (moved ${jump.toFixed(4)}, ${far.toFixed(2)} off the sun)`);
-  const toSun = { x: cam.x - sun.x, y: cam.y - sun.y, z: cam.z - sun.z };
-  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
-  ok(Math.hypot(cam.x - sun.x - toSun.x, cam.y - sun.y - toSun.y, cam.z - sun.z - toSun.z) < 1e-9, 'F1: and kept with the sun as it moves');
+  engine.step(state, v, env);
+  ok(!pf.alive && galaxy.visit?.system === k && galaxy.visit.planet === -1, 'F1: the planet merged, the visit is on its sun');
+  for (let n = 0; n < 900 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
+  engine.render(state, v, px, palette, env);
+  ok(Math.hypot(sun.sx - galaxy.aim.x, sun.sy - galaxy.aim.y) < 2, `F1: and gets there (${sun.sx.toFixed(1)}, ${sun.sy.toFixed(1)})`);
   // (Put back as made before it is closed, as section 13 does: the galaxy is kept, and 13c reads its system's made values from
   // the sky. Since SCALE STRETCH V1 and GALAXY MEANING M2, 13c's pick can be this same world: s85p3, its size grown by this
   // section's MASS x1.3, was read as made, 2026-12-13.)
@@ -2136,6 +2130,8 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(size0 * 2 <= 30, `B1: twice its size is inside the SIZE row (${size0.toFixed(2)} EARTHS)`);
   engine.action(state, EW.editAction(pid, 'rings', made.ring ? 'off' : 'on'), v, env);
   engine.action(state, EW.editAction(pid, 'air', 5), v, env);
+  // (BODY EDITOR B6: a SIZE alone is a look with MASS held; else the mass moves with it, and what goes round it.)
+  engine.action(state, EW.editAction(pid, 'hold', 'mass'), v, env);
   engine.action(state, EW.editAction(pid, 'radius', size0 * 2), v, env);
   engine.render(state, v, px, palette, env);
   const drawnAfter = galaxy.pickR[at.p];
@@ -2164,6 +2160,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const sunCard = engine.card(state, v, env);
   const sunR = sunCard.card.rows.find((r) => r.key === 'radius');
   engine.action(state, EW.editAction(`s${k}`, 'kelvin', 9000), v, env);
+  engine.action(state, EW.editAction(`s${k}`, 'hold', 'mass'), v, env);
   engine.action(state, EW.editAction(`s${k}`, 'radius', sunR.value * 1.5), v, env);
   ok(sb.how[k] === PW.WHOLE && !live.taken && sb.free.length === freeBefore, 'B1: a sun\'s SURFACE and SIZE: still WHOLE, nothing loose');
   const heat9000 = Math.min(1, Math.log(9000 / 3200) / Math.log(4.4));
@@ -2450,7 +2447,7 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.render(lost, v, px1, palette, env);
   ok(lost.rung === 'galaxy' && lost.dot === -1 && lost.phase.place.stage === 'unlit', 'a galaxy whose dot is not in this cycle keeps the stage it was saved in');
 
-  // An edited system: the camera stays on its sun, until a touch.
+  // An edited system: visited on off its rails (BODY EDITOR B6, feedback A), and loaded so.
   const ed = into(dot);
   ST.goTo(ed.galaxy, k, O.galaxyValues(ed, v));
   for (let n = 0; n < 900 && (n < 400 || ed.galaxy.visit.arrive < 1); n += 1) engine.step(ed, v, env);
@@ -2465,19 +2462,33 @@ const rolledOut = (state, values, env, most = 80) => {
   // only with B10.)
   engine.action(ed, EW.editAction(`s${k}`, 'type', 'dwarf'), v, env);
   run(ed, 60);
+  ok(ed.edit.taken && ed.galaxy.visit?.system === k && ed.edit.hold == null, 'an edited system is visited on off its rails');
   const edPart = saved(ed);
   const cam = (state) => [state.galaxy.camera.x, state.galaxy.camera.y, state.galaxy.camera.z, state.galaxy.camera.yaw, state.galaxy.camera.pitch];
-  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < 1e-6);
+  const off = (state) => Math.hypot(...[0, 1, 2].map((i) => cam(state)[i] - cam(ed)[i])) / Math.hypot(cam(ed)[0] - ed.galaxy.systems[k].x, cam(ed)[1] - ed.galaxy.systems[k].y, cam(ed)[2] - ed.galaxy.systems[k].z);
   const ed2 = fresh();
   load(ed2, edPart);
-  ok(ed2.galaxy.sb.how[k] === PW.GONE && near(cam(ed2), cam(ed)), 'an edited system loads off its rails, seen from where it was');
   run(ed, 30);
   run(ed2, 30);
-  ok(near(cam(ed2), cam(ed)), 'the camera stays with it, as its card kept it');
-  const again = saved(ed2);
-  ok(JSON.stringify(again.sky.galaxy.hold) === JSON.stringify(edPart.sky.galaxy.hold), 'saved again: the same view');
-  engine.action(ed2, 'turn-left', v, env);
-  ok(ed2.held === null && ed2.galaxy.back > 0, 'a touch lets the camera go: it glides back');
+  ok(ed2.galaxy.sb.how[k] === PW.GONE && ed2.galaxy.sb.loose?.has(k) === true, 'an edited system loads off its rails, drawn as itself');
+  ok(viewOf(ed2) === viewOf(ed) && off(ed2) < 1e-3, `at the same visit, seen from where it was (${off(ed2).toExponential(1)} of the way off)`);
+  const edSys = JSON.stringify(ed.galaxy.systems[k].planets.map((p) => p.loose));
+  ok(edSys.length > 40 && JSON.stringify(ed2.galaxy.systems[k].planets.map((p) => p.loose)) === edSys, 'every world of it where it was, bit for bit');
+
+  // One seen by a held camera (its sun made a hole: nothing to visit): held as its card held it, until a touch.
+  engine.action(ed, EW.editAction(`s${k}`, 'type', 'hole'), v, env);
+  engine.action(ed, EW.EDIT_FOLLOW, v, env);
+  run(ed, 60);
+  ok(ed.galaxy.visit === null && ed.edit.hold?.id === `s${k}`, 'its sun made a hole, the camera is held on that');
+  const holePart = saved(ed);
+  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < 1e-6);
+  const ed3 = fresh();
+  load(ed3, holePart);
+  ok(ed3.galaxy.sb.how[k] === PW.GONE && near(cam(ed3), cam(ed)), 'loaded: seen from where it was');
+  const again = saved(ed3);
+  ok(JSON.stringify(again.sky.galaxy.hold) === JSON.stringify(holePart.sky.galaxy.hold), 'saved again: the same view');
+  engine.action(ed3, 'turn-left', v, env);
+  ok(ed3.held === null && ed3.galaxy.back > 0, 'a touch lets the camera go: it glides back');
 
   // The web alone; HOME; junk.
   const web = fresh();

@@ -1,11 +1,14 @@
-import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
+import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, plainScale, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import type { BodyKind } from '../starfieldplus/bodies';
 import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
-import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
-import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
+import { addFree, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
+import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, seenPlace, simTime, type StarState } from '../starfieldplus/sim';
 import { RATIOS } from '../starfieldplus/stretch';
+import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfieldplus/loose';
+import { leaveVisit } from '../starfieldplus/flights';
+import type { Visit } from '../starfieldplus/state';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
@@ -49,10 +52,17 @@ export type EditLive = {
    * BODY EDITOR F1: the body (`id`) is the planet the visit was on, else the sun, so a planet's mass edit keeps that planet
    * where it was on the screen; `[ FOLLOW ]` moves it to the card's body. Gone (swallowed), it falls back to the sun.
    */
-  hold?: { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number } | null;
+  hold?: Hold | null;
+  /** BODY EDITOR B6: the visit the camera was taken from (the world it was on has lit or fallen in, or its sun is no sun): gone on with once it is itself again, and by `[ RESET ]`. */
+  visit?: Visit | null;
+  /** ...and the visit as it was at the last step: one the sky has just ended because its system's sun is gone. */
+  seen?: Visit | null;
   /** How its sun was when the system was taken, for `[ RESET ]`: WHOLE or a DWARF (`aged`: by its galaxy's age), and what it had grown by swallowing. */
   sun?: { how: number; aged: boolean; grown: number };
 };
+
+/** `wide` (BODY EDITOR B6): `[ FOLLOW ]` on a loose sun, its whole system in sight: held on where the sun is among its worlds. */
+export type Hold = { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number; wide?: true };
 
 /** Steps between cards sent while the bodies move freely (their numbers change every step; ten a second is plenty). */
 export const LIVE_EVERY = 6;
@@ -67,10 +77,10 @@ const planetPull = (b: EditBody): number => (b.m * (0.04 + 0.1 * b.r)) / (MASS_P
  * three seconds); without it a moon is always lighter than its planet while its card mass is (0.1 r < 0.04 + 0.1 R for r < R).
  */
 const MOON_PULL = 0.1 / MASS_PER_RADIUS;
-const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET ? b.m : b.role === 'moon' ? b.m * MOON_PULL : planetPull(b));
+const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET || plainScale(b) ? b.m : b.role === 'moon' ? b.m * MOON_PULL : planetPull(b));
 const alive = (sb: Sandbox, f: Free | undefined): f is Free => f !== undefined && f.alive && sb.free.includes(f);
-/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight). */
-const cardMassOf = (f: Free, moon = false): number => (f.kind !== PLANET ? f.m : moon ? f.m / MOON_PULL : (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r));
+/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight; a sun gone dark weighs plainly, `plain`). */
+const cardMassOf = (f: Free, moon = false, plain = false): number => (f.kind !== PLANET || plain ? f.m : moon ? f.m / MOON_PULL : holdingMass(f));
 
 /**
  * A planet holds its own moons (the coordinator, 2026-12-12, option 1: "A planet holds its own moons with its moon-holding mass
@@ -177,12 +187,80 @@ export function openEdit(galaxy: StarState, x: number, y: number, open: EditLive
   if ('free' in picked) {
     // A free body of a system already taken: that system's card, at that body.
     if (open !== null) for (const [id, f] of open.bound) if (f === picked.free) return at(open, id);
+    // (BODY EDITOR B6: ...or one whose card was shut: the same card, with what was set on it.)
+    const part = picked.free.part;
+    const shut = part === undefined ? null : standing(galaxy, part.k);
+    if (shut !== null) for (const [id, f] of shut.bound) if (f === picked.free) return at(shut, id);
     return lone(picked.free);
   }
-  if (open !== null && open.k === picked.k && !open.taken) return at(open, picked.id);
+  if (open !== null) backOnRails(open, galaxy);
+  if (open !== null && open.k === picked.k) return !open.taken || open.bound.has(picked.id) ? at(open, picked.id) : open;
+  const shut = standing(galaxy, picked.k);
+  if (shut !== null) return shut.bound.has(picked.id) ? at(shut, picked.id) : open;
   const es = skyState(galaxy, picked.k);
   if (cardOf(es, picked.id) === null) return open;
   return { k: picked.k, id: picked.id, es, taken: false, bound: new Map(), was: null, version: 1, sent: 0, since: 0 };
+}
+
+/** Each system off its rails, by its galaxy: its card, kept while it is shut. */
+const standings = new WeakMap<Sandbox, Map<number, EditLive>>();
+/** The card system `k` was set loose by, its bodies found again (a rewind puts copies in their place); null: it is on its rails, or none of it is left. */
+function standing(galaxy: StarState, k: number): EditLive | null {
+  const kept = standings.get(galaxy.sb);
+  const live = kept?.get(k);
+  if (live === undefined) return fromParts(galaxy, k);
+  if (galaxy.sb.how[k] === GONE && live.taken) {
+    refresh(live, galaxy);
+    // (Where its camera was when it was shut is no matter now.)
+    live.hold = live.visit = live.seen = null;
+    if (live.bound.size > 0) return live;
+  }
+  kept?.delete(k);
+  return null;
+}
+
+/** A system off its rails with no card (a saved scene loaded): one made for it, each body found by which it is (`Free.part`). Null: it is drawn as no system. */
+function fromParts(galaxy: StarState, k: number): EditLive | null {
+  const { sb } = galaxy;
+  if (sb.loose?.has(k) !== true) return null;
+  // (Read as it is on its rails, so that its made numbers are.)
+  dropLoose(galaxy, k);
+  const es = skyState(galaxy, k);
+  settleLoose(galaxy);
+  const bound = new Map<string, Free>();
+  const added: EditBody[] = [];
+  for (const f of sb.free) {
+    if (!f.alive || f.part?.k !== k) continue;
+    const { p, m } = f.part;
+    const id = p < 0 ? `s${k}${m < 0 ? '' : 'b'}` : `s${k}p${p}${m < 0 ? '' : m < ADDED ? `m${m}` : `+${m - ADDED}`}`;
+    bound.set(id, f);
+    const world = es.bodies.find((b) => b.id === `s${k}p${p}`);
+    if (m < ADDED || world === undefined) continue;
+    const mass = cardMassOf(f, true);
+    added.push({ ...world, id, name: `${world.name}-${m - ADDED}`, role: 'moon', type: 'rock', parent: world.id, m: mass, r: f.r, made: { type: 'rock', m: mass, r: f.r }, heat: 0, air: 0, rings: false, orbit: null, loose: true, soil: undefined, eye: undefined });
+  }
+  const live: EditLive = { k, id: `s${k}`, es: { ...es, bodies: [...es.bodies, ...added], added: added.reduce((most, b) => Math.max(most, Number(b.id.split('+')[1])), 0) }, taken: true, bound, was: null, version: 1, sent: 0, since: 0, sun: { how: WHOLE, aged: false, grown: sb.grown[k] } };
+  const kept = standings.get(sb) ?? new Map<number, EditLive>();
+  standings.set(sb, kept.set(k, live));
+  refresh(live, galaxy);
+  return live;
+}
+
+/** A rewind or CLEAR has put the system of `live` back on its rails: its card reads them again. */
+function backOnRails(live: EditLive, galaxy: StarState): void {
+  if (!live.taken || live.k < 0 || galaxy.sb.how[live.k] === GONE) return;
+  settleLoose(galaxy);
+  standings.get(galaxy.sb)?.delete(live.k);
+  live.taken = false;
+  live.bound.clear();
+  live.hold = live.seen = null;
+  if (live.visit && galaxy.visit === null) {
+    galaxy.visit = live.visit;
+    galaxy.back = 0;
+  }
+  live.visit = null;
+  live.es = skyState(galaxy, live.k);
+  live.version += 1;
 }
 
 /** The open card moved to another body of its system. */
@@ -233,18 +311,33 @@ function frame(live: EditLive, galaxy: StarState): boolean {
   return true;
 }
 
+/** Body `b` with the kind the sky has it as (BODY EDITOR B6: a lone body put back by `[ RESET ]`, a hole made by a merge). */
+function asInSky(b: EditBody, f: Free): EditBody {
+  if (kindOf(b) === f.kind) return b;
+  if (f.kind === PLANET) return { ...b, type: b.made !== undefined && KIND_OF[b.made.type] === undefined ? b.made.type : 'gas' };
+  return { ...b, type: f.kind === HOLE ? 'hole' : 'star' };
+}
+
 /**
  * The card's bodies brought up to where their free bodies are now (those swallowed or gone dropped): loose, as they are, and
  * (BODY EDITOR F4) as heavy, as big and as hot as the sky has them, so a sun that swallowed a planet reads heavier and the
  * next edit starts from there rather than putting back the mass the card had.
  */
 function refresh(live: EditLive, galaxy: StarState): void {
+  backOnRails(live, galaxy);
   if (!live.taken) return;
   const sb = galaxy.sb;
+  // (A rewind's copies of its bodies, by their number.)
+  for (const [id, f] of live.bound) {
+    if (sb.free.includes(f) || f.id === undefined) continue;
+    const copy = sb.free.find((g) => g.alive && g.id === f.id);
+    if (copy !== undefined) live.bound.set(id, copy);
+  }
   const there = frame(live, galaxy);
   const bodies: EditBody[] = [];
-  for (const b of live.es.bodies) {
-    const f = live.bound.get(b.id);
+  for (const was of live.es.bodies) {
+    const f = live.bound.get(was.id);
+    const b = f === undefined ? was : asInSky(was, f);
     if (!alive(sb, f)) {
       live.bound.delete(b.id);
       continue;
@@ -255,7 +348,7 @@ function refresh(live: EditLive, galaxy: StarState): void {
     }
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
-    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon'), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
   live.es = { ...live.es, bodies };
 }
@@ -293,13 +386,74 @@ function take(live: EditLive, galaxy: StarState): void {
     if (f !== undefined && planet !== undefined) linkMoon(sb, f, { planet, system: bodies, k });
   }
   live.taken = true;
-  // G1: the camera held on the system in its ruler (taken, the system is GONE and the visit ends; the hold goes on in the
-  // system's own numbers, as the visit was).
-  attendTo(galaxy, k);
-  // BODY EDITOR F1: the camera held on the planet the visit was on (it was drawn up close), else on the sun.
-  const visit = galaxy.visit;
-  const on = visit !== null && visit.system === k && visit.planet >= 0 && live.bound.has(`s${k}p${visit.planet}`) ? `s${k}p${visit.planet}` : `s${k}`;
-  live.hold = holdOn(galaxy, on, live.bound.get(on));
+  const kept = standings.get(sb) ?? new Map<number, EditLive>();
+  standings.set(sb, kept.set(k, live));
+}
+
+/**
+ * BODY EDITOR B6, feedback A and B: the camera after an edit of a system off its rails. What was visited is visited on, its world
+ * or sun drawn as itself (`loose.ts`): nothing to do. Else (the world has lit or fallen in, the sun is a hole or dark, or nothing was
+ * visited) the camera is held against the body, as F1 has it; and once it is itself again its visit goes on where it was left.
+ */
+function keepView(live: EditLive, galaxy: StarState, changed: boolean, visit: Visit | null = galaxy.visit): void {
+  const { k } = live;
+  settleLoose(galaxy);
+  if (live.visit && galaxy.visit === null && canVisit(galaxy.sb, k, live.visit.planet)) {
+    galaxy.visit = live.visit;
+    live.visit = live.hold = null;
+    galaxy.back = 0;
+    return;
+  }
+  if (!live.hold) {
+    if (visit !== null && visit.system === k && canVisit(galaxy.sb, k, visit.planet)) return;
+    // G1: the camera held on the system in its ruler (the hold goes on in the system's own numbers, as the visit was).
+    attendTo(galaxy, k);
+    // BODY EDITOR F1: on the planet the visit was on (it was drawn up close), else on the sun.
+    const on = visit !== null && visit.system === k && live.bound.has(`s${k}p${visit.planet}`) ? `s${k}p${visit.planet}` : `s${k}`;
+    const f = live.bound.get(on);
+    live.hold = holdOn(galaxy, on, alive(galaxy.sb, f) ? f : undefined);
+    galaxy.back = 0;
+    if (visit !== null && visit.system === k && visit.heart === undefined && visit.spot === undefined) {
+      // (Not down by the ground there: gone on with, it is from its orbit.)
+      live.visit = { ...visit, terrain: null, arrive: 1 };
+      leaveVisit(galaxy);
+    }
+  }
+  comeIn(live, galaxy, changed);
+}
+
+/**
+ * Where a held body is DRAWN (TRUE BODIES). A loose world: `freePlace`. A sun, a hole or a sun gone dark (BODY EDITOR B6): by the
+ * very sum the picture uses, since its own small way from where its system stood is drawn up to 52 times as far: held where it is,
+ * the camera kept watch over an empty place while the sun slid out of sight.
+ */
+const drawnAt = (galaxy: StarState, body: Vec, wide?: boolean): Vec =>
+  wide !== true && 'kind' in body && !((body as Free).kind === PLANET && (body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) : freePlace(galaxy, body);
+
+/** How far off a visit to a world stands: 3.5 of its radii and a little, to fit the screen. */
+const worldStand = (galaxy: StarState, r: number): number => ((r * 3.5 + 0.3) * galaxy.camera.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
+
+/**
+ * BODY EDITOR B6: a loose sun or hole is drawn at its true size, under a cell from where a visit stands (on its rails it has its
+ * cross to be seen by), so the one just edited went out of sight. The camera, looking the way it looked, is set in front of it
+ * where its radius is this share of the screen; one that shows bigger already stays as it is, so what an edit does to its size
+ * is seen. A body that has just changed kind (`changed`) is on another scale (a gas world is drawn nine times as wide as the
+ * star it lights as) and is stood off afresh, a world as a visit to it stands. A view `[ FOLLOW ]` stood back for is left.
+ */
+const SEEN_SHARE = 1 / 24;
+function comeIn(live: EditLive, galaxy: StarState, changed: boolean): void {
+  const hold = live.hold;
+  const f = live.bound.get(live.id);
+  if (!hold || hold.id !== live.id || hold.wide === true || !alive(galaxy.sb, f)) return;
+  const world = f.kind === PLANET && f.of !== undefined;
+  const want = world ? worldStand(galaxy, f.r) : (f.r * galaxy.drawnSize * galaxy.camera.focal) / (Math.min(galaxy.w, galaxy.h) * SEEN_SHARE);
+  const flat = Math.cos(hold.pitch);
+  const [ax, ay, az] = [Math.sin(hold.yaw) * flat, Math.sin(hold.pitch), Math.cos(hold.yaw) * flat];
+  const away = Math.hypot(hold.dx, hold.dy, hold.dz);
+  // (Out of the middle: a world let loose is drawn some way from where its rail was, so its visit's camera looked past it.)
+  const lost = -(hold.dx * ax + hold.dy * ay + hold.dz * az) < away * 0.95;
+  if (!changed && !lost && (world || away <= want)) return;
+  live.hold = { id: hold.id, dx: -ax * want, dy: -ay * want, dz: -az * want, yaw: hold.yaw, pitch: hold.pitch };
 }
 
 /** The camera's place and look against free body `f` (named `id`) as it stands now, or null with no body. */
@@ -307,7 +461,7 @@ function holdOn(galaxy: StarState, id: string, f: Free | undefined): EditLive['h
   const cam = galaxy.camera;
   if (f === undefined) return null;
   // (TRUE BODIES: against where the body is DRAWN, which the widened orbits move from where it is.)
-  const at = freePlace(galaxy, f);
+  const at = drawnAt(galaxy, f);
   return { id, dx: cam.x - at.x, dy: cam.y - at.y, dz: cam.z - at.z, yaw: cam.yaw, pitch: cam.pitch };
 }
 
@@ -323,6 +477,10 @@ export function heldBody(live: EditLive, galaxy: StarState): Free | null {
  * not jump.
  */
 export function holdCamera(live: EditLive, galaxy: StarState): void {
+  const { seen } = live;
+  live.seen = galaxy.visit !== null && galaxy.visit.system === live.k ? galaxy.visit : null;
+  // BODY EDITOR B6: what was visited can't be any more, by no hand of the reader's (its sun fell into it, or into a hole): held on, before the sky's flight off has begun.
+  if (seen && galaxy.visit === null && !live.hold && live.taken && !canVisit(galaxy.sb, live.k, seen.planet)) keepView(live, galaxy, true, seen);
   const hold = live.hold;
   if (hold === null || hold === undefined || !live.taken || live.k < 0) {
     // (No hold: the system's ruler let go, if it was this one's.)
@@ -337,9 +495,9 @@ export function holdCamera(live: EditLive, galaxy: StarState): void {
       // against the sun.
       const gone = live.bound.get(hold.id);
       const cam = galaxy.camera;
-      const was = gone === undefined ? null : freePlace(galaxy, gone);
+      const was = gone === undefined ? null : { ...drawnAt(galaxy, gone, hold.wide) };
       const at = was === null ? cam : { x: was.x + hold.dx, y: was.y + hold.dy, z: was.z + hold.dz };
-      live.hold = { id: `s${live.k}`, dx: at.x - sun.x, dy: at.y - sun.y, dz: at.z - sun.z, yaw: hold.yaw, pitch: hold.pitch };
+      live.hold = { id: `s${live.k}`, dx: at.x - sun.x, dy: at.y - sun.y, dz: at.z - sun.z, yaw: hold.yaw, pitch: hold.pitch, wide: true };
       on = sun;
     }
   }
@@ -362,15 +520,17 @@ export function followLive(live: EditLive, galaxy: StarState): void {
   const extent = /p\d+/.test(live.id) ? f.r * 3.5 + 0.3 : system.reach * (galaxy.features.omega === true ? RATIOS.SUN : 1) * 1.1 + f.r * 2; // (TRUE BODIES: its orbits as wide as they are drawn)
   const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
   const ahead = { x: Math.sin(cam.yaw) * Math.cos(cam.pitch), y: Math.sin(cam.pitch), z: Math.cos(cam.yaw) * Math.cos(cam.pitch) };
-  live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch };
+  // (A sun's: round where it is among its worlds, since the picture draws its own way from there far wider than theirs.)
+  const wide = f.kind === PLANET && f.of !== undefined ? {} : { wide: true as const };
+  live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch, ...wide };
   standFrom(galaxy, f, live.hold);
 }
 
 /** The camera put `hold` away from `at`, looking its way. */
-export function standFrom(galaxy: StarState, body: Vec, hold: { dx: number; dy: number; dz: number; yaw: number; pitch: number }): void {
+export function standFrom(galaxy: StarState, body: Vec, hold: Omit<Hold, 'id'>): void {
   const cam = galaxy.camera;
   // (TRUE BODIES: from where a loose world is drawn: `freePlace`; a sun or anything else, its own place.)
-  const at = freePlace(galaxy, body);
+  const at = drawnAt(galaxy, body, hold.wide);
   cam.x = at.x + hold.dx;
   cam.y = at.y + hold.dy;
   cam.z = at.z + hold.dz;
@@ -399,10 +559,19 @@ export function glideBack(galaxy: StarState): void {
   galaxy.back = GLIDE_BACK;
 }
 
+/** Body `id` of system `k` as a free body carries it: `s17` (-1, -1), its second sun `s17b` (-1, 1), `s17p2` (2, -1), `s17p2m0` (2, 0), a moon added `s17p2+3` (2, ADDED + 3). */
+function partOf(k: number, id: string): { k: number; p: number; m: number } {
+  const [, second, p, m, more] = /^s\d+(b)?(?:p(\d+))?(?:m(\d+))?(?:\+(\d+))?$/.exec(id) ?? [];
+  if (p === undefined) return { k, p: -1, m: second === undefined ? -1 : 1 };
+  return { k, p: Number(p), m: more !== undefined ? ADDED + Number(more) : m === undefined ? -1 : Number(m) };
+}
+
 function put(live: EditLive, galaxy: StarState, b: EditBody, at: Vec, v: Vec): void {
   const f = addFree(galaxy.sb, kindOf(b), at, v, pullOfBody(b), b.r, toneOf(galaxy, live.k, b), b.heat);
   const p = /^s\d+p(\d+)$/.exec(b.id);
   if (p !== null && live.k >= 0) f.of = live.k * 16 + Number(p[1]);
+  // BODY EDITOR B6: which body of its system it is, so that its system goes on being drawn as itself (`loose.ts`). A dead sun's draws none of its worlds: as before.
+  if (live.k >= 0 && live.sun?.how !== DWARF) f.part = partOf(live.k, b.id);
   live.bound.set(b.id, f);
 }
 
@@ -453,6 +622,41 @@ function railEdits(galaxy: StarState, k: number, before: EditState, next: EditSt
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
 const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year', 'round']);
 
+/** What an edit off the rails changed of how a world looks (AIR, RINGS, SPIN, AXIS, TYPE), set on its system as on its rails: that is what draws it. */
+function looks(live: EditLive, galaxy: StarState, before: EditState): void {
+  const { k, id } = live;
+  const now = live.es.bodies.find((b) => b.id === id);
+  const was = before.bodies.find((b) => b.id === id);
+  if (k < 0 || now === undefined || was === undefined || now.role !== 'planet' || kindOf(now) !== PLANET) return;
+  const look = lookOf(galaxy, k, was, now);
+  for (const moved of ['radius', 'heat', 'mass', 'rail'] as const) delete look[moved];
+  const f = live.bound.get(id);
+  // (On its free body, which `loose.ts` writes the system from: so a rewind takes it back too.)
+  if (f !== undefined && Object.keys(look).length > 0) f.look = { ...f.look, ...look };
+}
+
+/** The sky's kind of body `id` in `state`. */
+function typeIn(state: EditState, id: string): number | undefined {
+  const b = state.bodies.find((one) => one.id === id);
+  return b === undefined ? undefined : kindOf(b);
+}
+
+/** BODY EDITOR B6: each body's last flash of its own, so one dragged over the line and back is not a pile of them. */
+const lit = new WeakMap<Free, Flash>();
+/** The one flash of a gas world that has just become a star by itself. */
+function lightUp(live: EditLive, galaxy: StarState, before: EditState, key: RowKey): void {
+  if (key === 'type') return;
+  const now = live.es.bodies.find((b) => b.id === live.id);
+  const f = live.bound.get(live.id);
+  if (now?.type !== 'star' || before.bodies.find((b) => b.id === live.id)?.type !== 'gas' || !alive(galaxy.sb, f)) return;
+  const last = lit.get(f);
+  if (last !== undefined && galaxy.sb.flashes.includes(last)) return;
+  flash(galaxy.sb, f, LIT_FLASH, f.heat);
+  lit.set(f, galaxy.sb.flashes[galaxy.sb.flashes.length - 1]);
+}
+/** How wide it grows (a sun swallowed by a hole: 10; a nova of a free sun: 14). */
+const LIT_FLASH = 6;
+
 /**
  * Row `key` of the open body set to `value` (the card's own words; `applyEdit` refuses a value the row hasn't got). The first
  * change takes the system off its rails; after that the body's numbers go onto its free body.
@@ -480,6 +684,9 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
   live.version += 1;
   if (!live.taken) {
     take(live, galaxy);
+    looks(live, galaxy, before);
+    keepView(live, galaxy, typeIn(next, live.id) !== typeIn(before, live.id));
+    lightUp(live, galaxy, before, key);
     return;
   }
   const sb = galaxy.sb;
@@ -506,7 +713,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     f.m = pullOfBody(b);
     f.r = b.r;
     f.heat = b.heat;
-    if (!MOVES.has(key) || b.id !== live.id) continue;
+      if (!MOVES.has(key) || b.id !== live.id) continue;
     if (live.k < 0) {
       f.vx = b.vx;
       f.vy = b.vy;
@@ -520,6 +727,13 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
       f.vz = pf.vz + b.vz - parent.vz;
     }
   }
+  looks(live, galaxy, before);
+  if (live.k >= 0) {
+    const changed = typeIn(next, live.id) !== typeIn(before, live.id);
+    if (changed) keepView(live, galaxy, true);
+    else settleLoose(galaxy);
+  }
+  lightUp(live, galaxy, before, key);
   if (!alive(sb, live.bound.get(live.id)) && live.k >= 0) live.es = { ...live.es, bodies: live.es.bodies.filter((b) => b.id !== live.id) };
 }
 
@@ -541,9 +755,18 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
     refresh(live, galaxy);
     return;
   }
+  dropLoose(galaxy, live.k, true);
+  standings.get(sb)?.delete(live.k);
   for (const f of live.bound.values()) f.alive = false;
+  // (And every other body of it: a rewind puts copies in the place of those the card had.)
+  for (const f of sb.free) if (f.part?.k === live.k) f.alive = false;
   live.bound.clear();
   live.hold = null;
+  if (live.visit && galaxy.visit === null) {
+    galaxy.visit = live.visit;
+    galaxy.back = 0;
+  }
+  live.visit = null;
   if (galaxy.ruler.attend === live.k) attendTo(galaxy, -1);
   // The sun as it was taken: a white dwarf a dwarf again (it came back a whole sun, 1/0.6 as heavy: 0.226 SUNS read 0.376),
   // (one its galaxy's age made: as its age is now); and what it had swallowed before, no more.
