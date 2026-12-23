@@ -18,6 +18,7 @@ import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
+import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
@@ -58,6 +59,18 @@ export type Tile = {
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
+  /** PAPER LAND: the smooth ground its sheets are cut from (paper-sheet.ts; null until it is asked for). */
+  sheet: Sheet | null;
+  /** ...how steep its ground is at each (heights a radian). */
+  rise: Float32Array | null;
+  /** ...and how high the shadow of the land toward the sun stands at each sample (paper-shadow.ts), the sun it was worked out for, whether some of that land was not there in full yet, when it was first worked out and last. */
+  cast: Float32Array | null;
+  castSun: number[] | null;
+  castRough: boolean;
+  castAny: boolean;
+  castTries: number;
+  castBorn: number;
+  castAt: number;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -81,6 +94,8 @@ export type WorldTiles = {
    */
   rivers: RiverNet;
   stale: Tile[];
+  /** How many times all of it has been put down to be baked again (`bakeAgain`). */
+  again?: number;
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
   hand?: BakeHand | null;
 };
@@ -176,6 +191,15 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     kinds: null,
+    sheet: null,
+    rise: null,
+    cast: null,
+    castSun: null,
+    castRough: false,
+    castAny: false,
+    castTries: 0,
+    castBorn: 0,
+    castAt: 0,
     parent,
     children: [null, null, null, null],
     born: -Infinity,
@@ -366,6 +390,10 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   }
   if (fine) streams(t, net);
   t.kinds = null;
+  t.sheet = null;
+  t.rise = null;
+  t.castSun = null;
+  t.castTries = 0;
   t.born = clock;
   t.asked = false;
 }
@@ -501,6 +529,7 @@ export function bakeAgain(wt: WorldTiles): void {
   for (const r of wt.roots) walk(r);
   all.sort((p, q) => p.level - q.level);
   wt.stale = all;
+  wt.again = (wt.again ?? 0) + 1;
 }
 
 /** The helpers for this world, asked for the first time a tile is wanted once its rivers are baked (null: none, or one has failed). */

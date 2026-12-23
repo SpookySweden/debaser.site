@@ -29,7 +29,7 @@ function makeLoader(overrides = envOverrides()) {
     const req = (spec) => {
       if (!spec.startsWith('.')) return require(spec);
       const base = path.resolve(dir, spec);
-      for (const candidate of [base + '.ts', path.join(base, 'index.ts')]) if (fs.existsSync(candidate)) return load(candidate);
+      for (const candidate of [base + '.ts', path.join(base, 'index.ts')]) if (overrides[candidate] !== undefined || fs.existsSync(candidate)) return load(candidate);
       throw new Error(`cannot find ${spec} from ${file}`);
     };
     new Function('module', 'exports', 'require', js)(mod, mod.exports, req);

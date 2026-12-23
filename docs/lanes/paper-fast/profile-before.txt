@@ -1,0 +1,96 @@
+temperate:0:1.5 paper:  14.77 ms a picture
+    2.23  landBlock
+    1.75  mixedBlock
+    1.23  sampleRow
+    1.09  samplesOf
+    1.04  kindsOf
+    0.75  post
+    0.74  paperBlock
+    0.49  paperHeights
+    0.49  camRay
+    0.43  castTile
+    0.41  cellAt
+    0.40  smoothAt
+    0.35  (garbage collector)
+    0.33  blockRow
+    0.29  cloudOver
+    0.29  landRound
+    0.25  glintBlock
+    0.24  rimCell
+    0.23  faceOf
+    0.21  patchOf
+    0.20  sheetOf
+    0.19  readSheet
+  with all they call: drawOnce 14.37, sampleRow 2.05, blockRow 6.98, paperAhead 0.87, castSome 0.76, castTile 0.72, paperHeights 3.67, samplesOf 2.00, smoothAt 0.44, castAt 0.09, oneAt 0.02, riseAbout 0.05, kindsOf 1.11, paperBlock 5.87, landBlock 2.37, mixedBlock 2.32, patchOf 0.21, sheetOf 0.20, faceOf 0.23
+ice:1:1.5 paper:  15.29 ms a picture
+    2.63  landBlock
+    1.91  mixedBlock
+    1.19  sampleRow
+    1.16  samplesOf
+    1.07  kindsOf
+    0.86  cellAt
+    0.75  post
+    0.67  paperBlock
+    0.45  paperHeights
+    0.42  (garbage collector)
+    0.41  cloudRow
+    0.40  camRay
+    0.36  cloudOver
+    0.31  blockRow
+    0.31  castTile
+    0.30  smoothAt
+    0.22  heightIn
+    0.21  faceOf
+    0.20  rimCell
+    0.18  patchOf
+    0.17  detailRead
+    0.15  landRound
+  with all they call: drawOnce 14.80, sampleRow 2.04, blockRow 7.62, paperAhead 0.81, castSome 0.72, castTile 0.67, paperHeights 3.54, samplesOf 1.91, smoothAt 0.35, castAt 0.16, oneAt 0.06, riseAbout 0.07, kindsOf 1.15, paperBlock 6.65, landBlock 2.76, mixedBlock 2.93, patchOf 0.18, sheetOf 0.15, faceOf 0.21
+temperate:0:1.012 paper:  17.02 ms a picture
+    2.98  landBlock
+    1.26  paperStand
+    1.07  sampleRow
+    0.84  samplesOf
+    0.69  post
+    0.62  kindsOf
+    0.54  paperBlock
+    0.54  mixedBlock
+    0.46  paperHeights
+    0.44  castTile
+    0.44  layBlock
+    0.43  patchOf
+    0.42  drawWalls
+    0.42  past
+    0.41  veil
+    0.40  skyPlain
+    0.37  blockRow
+    0.33  (garbage collector)
+    0.33  smoothAt
+    0.32  rimCell
+    0.30  crestBlock
+    0.30  camRay
+  with all they call: drawOnce 16.59, sampleRow 1.65, blockRow 8.50, paperAhead 0.66, castSome 0.56, castTile 0.53, paperHeights 2.77, samplesOf 1.61, smoothAt 0.34, castAt 0.20, oneAt 0.06, riseAbout 0.07, kindsOf 0.68, paperBlock 6.95, landBlock 3.30, mixedBlock 0.67, crestBlock 0.52, layBlock 0.44, patchOf 1.23, paperStand 1.68, drawWalls 0.42, sheetOf 0.12, faceOf 0.08
+temperate:0:2.2 paper:  11.59 ms a picture
+    1.38  mixedBlock
+    1.07  landBlock
+    1.04  sampleRow
+    0.82  samplesOf
+    0.78  post
+    0.66  kindsOf
+    0.58  paperBlock
+    0.58  cloudOver
+    0.51  camRay
+    0.43  castTile
+    0.39  paperHeights
+    0.35  blockRow
+    0.29  (garbage collector)
+    0.28  cellAt
+    0.27  rimCell
+    0.25  landRound
+    0.21  smoothAt
+    0.20  detailRead
+    0.20  faceOf
+    0.17  cloudRow
+    0.17  patchOf
+    0.15  general
+  with all they call: drawOnce 11.25, sampleRow 2.16, blockRow 5.15, paperAhead 0.78, castSome 0.71, castTile 0.68, paperHeights 2.54, samplesOf 1.40, smoothAt 0.24, castAt 0.08, oneAt 0.01, riseAbout 0.06, kindsOf 0.72, paperBlock 3.91, landBlock 1.15, mixedBlock 1.89, patchOf 0.17, sheetOf 0.11, faceOf 0.20

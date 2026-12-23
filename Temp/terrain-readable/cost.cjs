@@ -18,6 +18,9 @@ const SIDES = {
   nocast: [[G, 'const cast = read && cloudy ? v.weather : null;', 'const cast: Weather | null = null as Weather | null;']],
   coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
   noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
+  // (PAPER FAST: paper's samples so far apart, from everywhere. A side whose name begins with `paper` has the paper finish on.)
+  paperrays: [[G, ' && D < 1.02 ? 1 : RAYCAST_COLS', ' ? 1 : RAYCAST_COLS']],
+  paper5: [['paper.ts', 'PAPER_STRIDE = 6', 'PAPER_STRIDE = 5']],
   none: [],
 };
 if (isMainThread) {
@@ -44,8 +47,9 @@ if (isMainThread) {
   const { side, n, of, turn, views } = workerData;
   const { load, fly, BEFORE } = require('./lib.cjs');
   const BAKE = 'const baked = warming ? 0 : bakeSome(';
-  const L = load({ rev: side === 'was' ? '14559f84' : side === 'main' ? BEFORE : undefined, plants: [...(SIDES[side] ?? []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'let warming = false;', 'export const BAKED = { ms: 0 };\nlet warming = false;']] });
-  if (side === 'off') L.FIN.READ.on = false;
+  const L = load({ bare: true, rev: side === 'before' ? 'e260ae7e' : side === 'was' ? '14559f84' : side === 'main' ? BEFORE : undefined, plants: [...(SIDES[side] ?? []), ...(side.startsWith('paper') || side === 'before' ? [[G, '(now.bakeMs ?? 1), now.now ?? now0)', '(now.bakeMs ?? 1), now0)']] : []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'let warming = false;', 'export const BAKED = { ms: 0 };\nlet warming = false;']] });
+  L.FIN.READ.on = side !== 'off';
+  if (side.startsWith('paper') || side === 'before') L.PAPER.on = true; // (PAPER LAND, paper.ts; its shadows' share a picture is measured by a real clock, as on the site.)
   const draw = L.T.terrainDraw;
   let all = [];
   let count = 0;
