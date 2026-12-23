@@ -484,11 +484,11 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   state.wait = { galaxy, left: 1, over: false };
   Object.assign(galaxy, { waits: true, turns: 0 });
   // There at once, its middle in the middle of the screen, where the crunch's last point is.
-  if (env.still !== true) for (let n = 0; n < 2; n += 1) {
+  if (env.still !== true) for (let n = 0; n < 3; n += 1) {
     const laid = galaxyValues(state, values);
     fromDot(cosmos, galaxy, dot, laid, env, true);
     holdFar(galaxy, laid);
-    standNear(galaxy, env);
+    if (n === 2) standNear(galaxy, env); // (By how large it is from the far end, where the two steps before have put it.)
     if (galaxy.visit !== null && !Number.isNaN(galaxy.aim.x)) galaxy.visit.off = { x: env.w / 2 - galaxy.aim.x, y: env.h / 2 - galaxy.aim.y };
     starfieldplusEngine.step(galaxy, laid, { ...env, pointer: null });
   }
@@ -502,8 +502,7 @@ function standNear(galaxy: StarState, env: EngineEnv): void {
   const { visit, portrait } = galaxy;
   if (visit === null || portrait === null) return;
   const c = galaxyCameraOf(galaxy);
-  // (How far off it stands goes as its zoom does.)
-  const tall = (2 * c.focal * portrait.radius * visit.shown) / Math.max(1, Math.hypot(c.x, c.y, c.z)) / visit.zoom;
+  const tall = (2 * c.focal * portrait.radius) / Math.max(1, Math.hypot(c.x, c.y, c.z));
   const nearer = Math.max(1, Math.min(6, (env.h * WAIT_TALL) / Math.max(1, tall)));
   visit.zoom /= nearer;
   visit.shown = visit.zoom;

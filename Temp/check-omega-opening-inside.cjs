@@ -1,14 +1,14 @@
 /**
  * OPENING FROM INSIDE (Luke, 2026-12-23: "It rushes out past you, and you stay inside to watch the first galaxy near you light."), on OMEGA's own
  * code with its switch on, one stay lived through a galaxy's end and the turn (`Temp/OPENING-INSIDE/bench.cjs`). The claims are the brief's ten
- * (docs/lanes/opening-inside/BRIEF.md), each with the fault that must turn it red.
+ * (docs/lanes/opening-inside/BRIEF.md), each with the fault that must turn it red; and an eleventh, MOMENTUM (Luke: "they just stop, i think they should carry a little more momentum").
  *   node Temp/check-omega-opening-inside.cjs [--only 3,4] [--cycle 41] [--plants]
  */
 'use strict';
 const { spawn } = require('node:child_process');
 const os = require('node:os');
 const { bench } = require('./OPENING-INSIDE/bench.cjs');
-const [DIVE, IN] = ['cyclical/dive.ts', 'cyclical/opening-inside.ts'];
+const [DIVE, IN, MAP] = ['cyclical/dive.ts', 'cyclical/opening-inside.ts', 'cyclical/darkmatter.ts'];
 /** What is broken: which claim must see it, the file, the line, the line instead (and again, where two lines guard it). */
 const PLANTS = {
   'the mark not cleared by a touch': [1, DIVE, 'readSandboxAction(action) === null) state.parked = state.stay = null;', 'readSandboxAction(action) === null) state.parked = null;'],
@@ -24,6 +24,7 @@ const PLANTS = {
   'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 4,', 'const [atX, atY] = [(x / W) * PW + PW * (4 + dealt(Math.round(x * 1e6), 1, 1)),'],
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
+  'seen from the far end': [6, DIVE, '    if (n === 2) standNear(galaxy, env);', '    '],
   'the galaxy shows through the opening': [6, DIVE, 'openingOver(pixels, opened, f);', 'void 0;'],
   'WEIGHT without it': [6, DIVE, '  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
@@ -31,6 +32,11 @@ const PLANTS = {
   'its cells dealt afresh every picture': [9, IN, '  let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);', '  let since = OPENING.handover * (0.5 + 0.4 * Math.random());'],
   'a rush with motion off': [9, IN, 'const flight = calm ? 1 :', 'const flight = calm ? clamp01(f / OPENING.flight) :'],
   'aimed every picture': [10, IN, '  if (aimed.key === key) return aimed.at;\n', ''],
+  'the dead stop there was': [11, MAP, 'return (1 + m) ** -3 *', 'return Math.max(0, 1 - m) ** 3 *'],
+  'the areas stand still while their knots coast': [11, MAP, 'const turned = coastF < 1 ? coastSquares(view, w, h, f) : null;', 'const turned = null;'],
+  'the pour stops before the soup': [11, MAP, 'COAST.on ? (1 - t) ** 2.6 :', 'false ? 0 :'],
+  'what is handed on moved': [11, MAP, '  if (f >= COAST.out[1]) return 0;\n  const m', '  const m', MAP, ' * (1 - ease((f - COAST.out[0]) / (COAST.out[1] - COAST.out[0])));', ';', IN, '(COASTS * coastLeft(f, 0))', '(COASTS * coastLeft(f, 0) + 0.02)'],
+  'it coasts with motion off': [11, MAP, 'COAST.on && !calm ? f : 1;', 'COAST.on ? f : 1;'],
   'the view turns by itself': [10, DIVE, '  Object.assign(galaxy, { waits: true, turns: 0 });\n', ''],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
@@ -320,17 +326,25 @@ if (asked(6)) {
     step(state, 61);
     const px = draw(state);
     let [gas, beyond] = [0, 0];
-    for (let i = 0; i < px.length; i += 1) if (px[i] !== 0 && luma(px[i]) > luma(b.ground) + 12) { if (Math.hypot(i % w - w / 2, Math.floor(i / w) - h / 2) < 36) gas += 1; else beyond += 1; }
-    return { gas, beyond, suns: state.galaxy.systemsInView };
+    for (let i = 0; i < px.length; i += 1) if (px[i] !== 0 && luma(px[i]) > luma(b.ground) + 12) { if (Math.hypot(i % w - w / 2, Math.floor(i / w) - h / 2) < h * 0.32) gas += 1; else beyond += 1; }
+    return { gas, beyond, px };
   };
   const seen = [0.1, 0.2, lights - 0.004].map(dark);
   ok(seen.every((s) => s.gas > 20 && s.beyond === 0), `until it lights at ${lights.toFixed(4)}: its own gas and nothing beyond it (${seen.map((s) => `${s.gas}, ${s.beyond}`).join('; ')} cells)`);
   ok(state.rung === 'galaxy' && state.phase.place.stage === 'unlit' && state.wait?.left === 1, 'you are there still, waiting');
+  {
+    const px = draw(state);
+    const rows = Array.from({ length: h }, (_, y) => { let n = 0; for (let x = 0; x < w; x += 1) if (luma(px[y * w + x]) > luma(b.ground) + 12) n += 1; return n; });
+    const tall = (rows.findLastIndex((n) => n > 1) - rows.findIndex((n) => n > 1)) / h;
+    ok(tall > 0.22 && tall < 0.5, `with the whole cloud in sight, about a third of the picture's height (${(100 * tall).toFixed(0)} in a hundred)`);
+  }
   step(state, 0);
   go(state, N + 1, lights + 0.002);
   step(state, 100);
   const lit = dark(lights + 0.02);
-  ok(state.phase.place.stage === 'young' && lit.gas + lit.beyond > 1.5 * seen[2].gas && !state.wait, `then it lights round you (${state.phase.place.stage}: ${lit.gas + lit.beyond} cells)`);
+  // (Blue gas, then warm suns.)
+  const warm = (px) => { let [red, all] = [0, 0]; for (const c of px) if (luma(c) > luma(b.ground) + 12) { all += 1; if ((c & 255) > ((c >>> 16) & 255)) red += 1; } return red / Math.max(1, all); };
+  ok(state.phase.place.stage === 'young' && warm(seen[2].px) < 0.1 && warm(lit.px) > 0.5 && !state.wait, `then it lights round you (${state.phase.place.stage}: ${(100 * warm(seen[2].px)).toFixed(0)} in a hundred of its cells warm before, ${(100 * warm(lit.px)).toFixed(0)} after)`);
 }
 if (asked(7)) {
   const state = carried(0.0295);
@@ -353,7 +367,10 @@ if (asked(8)) {
     E.action(state, key, values, env);
     // (ESC lets go of what is followed first, as in any galaxy: the second is the way out.)
     if (key === 'wide') { step(state, 2); E.action(state, key, values, env); depth = O.depthOf(state, O.galaxyValues(state, values)); }
+    let rolls = 1;
     for (; n < 400 && (state.rung !== 'cosmos' || n < 60); n += 1) {
+      // (It stands some three rolls in from the galaxy's far end: rolled on out.)
+      if (key === 'wheel-out' && state.rung !== 'cosmos' && n % 12 === 11) { E.action(state, key, values, env); rolls += 1; }
       step(state);
       draw(state);
       const is = O.depthOf(state, state.rung === 'cosmos' ? values : O.galaxyValues(state, values));
@@ -361,7 +378,7 @@ if (asked(8)) {
       depth = is;
       if (state.rung === 'cosmos' && depth > 8) { const p = S.dotAt(state.cosmos, dot, env); slide = Math.max(slide, Math.hypot(p.x - mid[0], p.y - mid[1])); }
     }
-    ok(state.rung === 'cosmos' && jump <= 1.26 && slide < 12, `${key} at ${at}: out on the map at that dot, nothing by more than a roll (${jump.toFixed(2)} times at most in one picture, the dot ${slide.toFixed(1)} cells off the middle)`);
+    ok(state.rung === 'cosmos' && jump <= 1.26 && slide < 12, `${key} at ${at}: out on the map at that dot${key === 'wheel-out' ? ` in ${rolls} rolls` : ''}, nothing by more than a roll (${jump.toFixed(2)} times at most in one picture, the dot ${slide.toFixed(1)} cells off the middle)`);
     ok(Math.abs(state.cosmos.rails.f - at) < 0.02 && state.cosmos.n === N + 1 && !state.stay && !state.wait, 'and it is the same moment there');
   }
 }
@@ -408,6 +425,71 @@ if (asked(10)) {
   Object.assign(W, { aimed: 0, inked: 0, streaks: 0 });
   for (let k = 0; k < 3; k += 1) { E.step(state, values, env); draw(state); }
   ok(W.aimed + W.inked + W.streaks === 0, 'time stopped: nothing at all');
+}
+if (asked(11)) {
+  const [near, FALLS] = [(d, size) => d - size * Math.round(d / size), 0.05];
+  const { COAST, coastLeft, coastKnot, openingFront, placesOf } = b.D;
+  const state = carried(0.0001);
+  const { cycle } = state.cosmos;
+  const { places } = placesOf(cycle);
+  const [mx, my, s] = [w / 2, h / 2, Math.max(w, h * 2)];
+  const spots = places.map((p) => [near(p.x - 0.5, 1) * s, near(p.y - 0.25, 0.5) * s]).filter(([x, y]) => Math.abs(x) < mx - 12 && Math.abs(y) < my - 12 && Math.hypot(x, y) > 20);
+  const lead = ([x, y]) => Math.min(1, Math.hypot(x, y) / mx);
+  const on = (spot, f) => coastKnot(...spot, mx, my, coastLeft(f, lead(spot)));
+  /** The most of its speed anything loses from one picture to the next, once it moves at all (a hundredth of a cell a picture). */
+  const brakes = (at) => {
+    let [worst, was, last] = [0, null, at(0.0009)];
+    for (let f = 0.0009 + FRAME; f < 0.03; f += FRAME) {
+      const is = at(f);
+      const speed = Math.hypot(...is.map((v, k) => v - last[k]));
+      if (was !== null && was > 0.01) worst = Math.max(worst, 1 - speed / was);
+      [was, last] = [speed, is];
+    }
+    return worst;
+  };
+  const map = Math.max(...spots.map((spot) => brakes((f) => on(spot, f))));
+  ok(spots.length > 5 && map < FALLS, `on the map nothing stops dead: of its speed no knot loses more than ${(100 * map).toFixed(1)} in a hundred from one picture to the next (${spots.length} followed)`);
+  const way = O.TO_MIDDLE.get(state.galaxy);
+  const place = O.placeInSoup(cycle, state.dot);
+  const ways = places.flatMap((p) => I.waysTo(p.x - place.x, p.y - place.y));
+  const inside = Math.max(...ways.map((d) => brakes((f) => { const c = I.comingTo(d, way, 0.9 * coastLeft(f, 0)); return [c.x * 180, c.y * 180, c.z * 180]; })));
+  ok(inside < FALLS, `nor from inside does an area (${(100 * inside).toFixed(1)} in a hundred, ${ways.length} followed)`);
+  // And the picture does it: each area's own heart found on the map, at 0:15 and as the pour begins.
+  const hand = bench({ plant, w, h, N, on: false });
+  const web = hand.stay();
+  const heart = (px, [x, y]) => {
+    let [sum, ax, ay] = [0, 0, 0];
+    for (let v = Math.max(0, Math.round(y) - 9); v <= Math.min(h - 1, Math.round(y) + 9); v += 1) for (let u = Math.max(0, Math.round(x) - 9); u <= Math.min(w - 1, Math.round(x) + 9); u += 1) { const l = Math.max(0, luma(px[v * w + u]) - 90) ** 2; sum += l; ax += l * (u + 0.5); ay += l * (v + 0.5); }
+    return sum === 0 ? null : [ax / sum, ay / sum];
+  };
+  hand.go(web, N + 1, 0.0041);
+  const [early, alone] = [hand.draw(web), spots.filter((a) => spots.every((c) => c === a || Math.hypot(a[0] - c[0], a[1] - c[1]) > 24))];
+  hand.go(web, N + 1, 0.0195);
+  const late = hand.draw(web);
+  const goes = alone.map((spot) => { const [a, z] = [heart(early, on(spot, 0.0041)), heart(late, on(spot, 0.0195))]; const [p, q] = [on(spot, 0.0041), on(spot, 0.0195)]; return a === null || z === null ? null : { went: Math.hypot(a[0] - z[0], a[1] - z[1]), should: Math.hypot(p[0] - q[0], p[1] - q[1]) }; }).filter(Boolean);
+  const mid = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
+  ok(goes.length > 2 && mid(goes.map((g) => Math.abs(g.went - g.should))) < 1.5 && mid(goes.map((g) => g.went)) > 3, `and the areas are seen to: from 0:15 to 1:10 they go on ${mid(goes.map((g) => g.went)).toFixed(1)} cells (their law says ${mid(goes.map((g) => g.should)).toFixed(1)}; ${goes.length} by themselves)`);
+  let creeps = true;
+  for (let t = 0.02; t < 0.97; t += 0.01) creeps &&= openingFront(t + 0.01) > openingFront(t);
+  ok(creeps, 'the pour creeps on until the soup');
+  // What it hands on is what it always was; and none of it with motion off.
+  const plain = bench({ plant, w, h, N, on: false, coast: false });
+  const then = plain.stay();
+  let [other, first] = [0, 0];
+  for (const f of [0.0045, 0.0499999, 0.0501, 0.06]) {
+    hand.clock.now = plain.clock.now = moment(N + 1, f);
+    if (f > 0.05) { hand.makeSoup(web); plain.makeSoup(then); }
+    for (const [e, one] of [[hand, web], [plain, then]]) e.E.step(one, e.values, e.env);
+    const cells = differ(hand.draw(web), plain.draw(then));
+    if (f < 0.01) first = cells; else other += cells;
+  }
+  ok(first > 100 && other === 0, `at 3:00 and after not a cell of the map is moved by it (${other}; at 0:16 ${first} are)`);
+  const eye = { ...state.galaxy.camera };
+  const from3 = [true, false].map((yes) => { COAST.on = yes; const sky = new Uint32Array(w * h); b.D.pourOf(cycle, Infinity); I.openingSky(sky, w, h, eye, cycle, 0.05, place.x, place.y, b.palette, b.ground, yes ? 7 : 7.0001, false, way); return sky; });
+  COAST.on = true;
+  ok(differ(...from3) === 0, `nor of the sky from inside (${differ(...from3)})`);
+  const quiet = [true, false].map((yes) => { const one = bench({ plant, w, h, N, on: false, coast: yes, still: true }); one.clock.now = moment(N + 1, 0.0045); const t = one.E.init(one.env, one.values); one.D.OPENING.late = Infinity; one.E.step(t, one.values, one.env); return one.draw(t); });
+  ok(differ(...quiet) === 0 && litOf(quiet[0]).some((c) => c === 1), 'motion off: as it was');
 }
 console.log(`OPENING FROM INSIDE: ${claims - bad} of ${claims} claims hold`);
 process.exitCode = bad > 0 ? 1 : 0;

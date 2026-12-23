@@ -7,7 +7,7 @@
 const path = require('node:path');
 const { engine, png, random } = require('../SOUP-2/load.cjs');
 
-function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40, theme = true, still = false, over = {}, minutes = 10 } = {}) {
+function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40, theme = true, still = false, over = {}, minutes = 10, coast = true } = {}) {
   const plants = plant === null ? [] : Array.isArray(plant[0]) ? plant : [plant];
   const put = new Set();
   const e = engine(plants.length === 0 ? null : (file, source) => {
@@ -27,6 +27,7 @@ function bench({ plant = null, soup = true, on = true, w = 480, h = 270, N = 40,
   const Places = e.lib('cyclical/places.ts');
   I.OPENING_INSIDE.on = on;
   Soup.SOUP.on = soup;
+  D.COAST.on = coast;
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
   const ground = theme ? e.lib('theme.ts').themeGround('signal', true) : 0;
   const values = { ...e.values({ minutes }), ...over };
