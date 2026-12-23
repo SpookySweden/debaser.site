@@ -116,7 +116,8 @@ export function airFrame(f: AirFrame): boolean {
   MADE_OF = of;
   takeSuns(f);
   if (!same) {
-    LAID_KEY.fill(0);
+    cloudFrame();
+    LAID.fill(0);
     FIRE_KNOWN.fill(0);
   }
   return same;
@@ -185,6 +186,9 @@ export function coresNear(u: number, v: number, more: number): number {
   return which;
 }
 
+/** Whether any does anywhere along that row of it. */
+export const coreAcross = (v: number, more: number): boolean => GLOWS.some((g) => Math.abs(v - g.sy) < g.reach + more);
+
 /** How strong the core of sun `n` alone is at (u, v) on the screen. */
 export function coreAt(u: number, v: number, n: number): number {
   const g = GLOWS[n];
@@ -236,8 +240,6 @@ export function glowsAt(x: number, y: number, z: number, out: Float32Array, at: 
 
 /** How strong each sun's glow is on the cell being drawn: put here, then `lit`. */
 export const HERE = new Float64Array(MOST_SUNS);
-/** ...and how much more of it the next cell to the right has (`litRow`). */
-export const HERE_STEP = new Float64Array(MOST_SUNS);
 /** Colour `c` in the glows' steps `key`: four bits a sun. Each sun's colour by how much of the light is its. */
 function laid(c: number, key: number): number {
   let [ink, sum, dark] = [0, 0, 1];
@@ -258,42 +260,88 @@ export function lit(c: number, bayer: number): number {
   for (let n = 0; n < GLOWS.length; n += 1) key |= Math.min(STEPS, (HERE[n] * STEPS + off) | 0) << (n * 4);
   return laid(c, key);
 }
-/** For each place of the dither the last cell drawn there: its colour, its glows' steps, and what came of the two. The cells round it are nearly all the same again. */
-const LAID_FROM = new Uint32Array(16);
-const LAID_KEY = new Int32Array(16);
-const LAID = new Uint32Array(16);
+/** Colours laid already, by colour and steps (a place each, the last to come there), four numbers a place: its glows' steps (0: none yet), what it was, and what came of the two. A sky has few of them, over and over. */
+const LAID = new Int32Array(512 * 4);
+const placeOf = (c: number, key: number): number => (Math.imul(c ^ (key << 19) ^ key, 0x9e3779b1) >>> 23) << 2;
+/** `laid`, from there. */
+function laidOnce(c: number, key: number): number {
+  const at = placeOf(c, key);
+  if (LAID[at] !== key || LAID[at + 1] !== (c | 0)) {
+    LAID[at] = key;
+    LAID[at + 1] = c;
+    LAID[at + 2] = laid(c >>> 0, key);
+  }
+  return LAID[at + 2];
+}
+/** What a cell's dither adds to its steps, by its place in the dither. */
+const OFFS = Float64Array.from(BAYER4, (bayer) => {
+  const off = 0.5 + (bayer - 0.47) * SOFT;
+  return off;
+});
 /**
- * `many` cells of sky already drawn, from cell (x, y) at `i` on, in the glows HERE (going by HERE_STEP a cell; left as they were). `cores`: the suns whose core may be here (`coresNear`): it is asked for
- * every cell, by the cell's own place on the screen, `u` and `v`, `du` from one to the next.
+ * Cells of sky already drawn, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `k`: the glows at each block's edge, one number a sun, from `at`
+ * on, and evenly between two edges. No sun's core is near (`litNear`).
  */
-export function litRow(pixels: Uint32Array, i: number, many: number, x: number, y: number, cores: number, u: number, v: number, du: number): void {
+export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, k: Float64Array, at: number): void {
   const row = (y & 3) << 2;
   const suns = GLOWS.length;
-  for (let j = 0; j < many; j += 1, i += 1) {
-    const d = ((x + j) & 3) + row;
-    const bayer = BAYER4[d];
-    const off = 0.5 + (bayer - 0.47) * SOFT;
-    let key = 0;
-    for (let n = 0; n < suns; n += 1) {
-      let k = HERE[n] + HERE_STEP[n] * j;
-      if ((cores >>> n) & 1) k = 1 - (1 - k) * (1 - coreToward(GLOWS[n], u + du * j, v));
-      const p = (k * STEPS + off) | 0;
-      key |= (p > STEPS ? STEPS : p) << (n * 4);
+  const per = STEPS / size;
+  const offs = OFFS;
+  const known = LAID;
+  let i = y * width + x;
+  for (let xs = x; xs <= xe; xs += size, at += suns) {
+    const end = xs + size - 1 < xe ? xs + size - 1 : xe;
+    // (The first two suns' steps as numbers of their own: a third is rare.)
+    let a = k[at] * STEPS;
+    const da = (k[at + suns] - k[at]) * per;
+    let b = 0;
+    let db = 0;
+    if (suns > 1) {
+      b = k[at + 1] * STEPS;
+      db = (k[at + suns + 1] - k[at + 1]) * per;
     }
-    if (key === 0) continue;
-    const c = pixels[i];
-    if (LAID_KEY[d] !== key || LAID_FROM[d] !== c) {
-      LAID_KEY[d] = key;
-      LAID_FROM[d] = c;
-      LAID[d] = laid(c, key);
+    for (let q = xs; q <= end; q += 1) {
+      const off = offs[(q & 3) + row];
+      let key = (a + off) | 0;
+      if (key > STEPS) key = STEPS;
+      a += da;
+      if (suns > 1) {
+        const p = (b + off) | 0;
+        key |= (p > STEPS ? STEPS : p) << 4;
+        b += db;
+        if (suns > 2) key |= Math.min(STEPS, ((k[at + 2] + ((k[at + 5] - k[at + 2]) * (q - xs)) / size) * STEPS + off) | 0) << 8;
+      }
+      if (key !== 0) {
+        const c = pixels[i] | 0;
+        const place = placeOf(c, key);
+        pixels[i] = known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+      }
+      i += 1;
     }
-    pixels[i] = LAID[d];
   }
+}
+/**
+ * One cell of sky, its colour `c` and its place in the dither `d`: in the glows `t` of the way from `k`'s numbers at `at` to the next ones there, and the core of each of `cores` (`coresNear`) as it is at
+ * the cell's own place on the screen (`u`, `v`).
+ */
+export function litNear(c: number, d: number, k: Float64Array, at: number, t: number, cores: number, u: number, v: number): number {
+  const suns = GLOWS.length;
+  let key = 0;
+  for (let n = 0; n < suns; n += 1) {
+    const from = k[at + n];
+    let glow = from + (k[at + suns + n] - from) * t;
+    if ((cores >>> n) & 1) glow = 1 - (1 - glow) * (1 - coreToward(GLOWS[n], u, v));
+    const p = (glow * STEPS + OFFS[d]) | 0;
+    key |= (p > STEPS ? STEPS : p) << (n * 4);
+  }
+  return key === 0 ? c : laidOnce(c, key);
 }
 /** A sun's core toward the place (u, v) of the screen: by how far round the sky that is from it. */
 function coreToward(g: Glow, u: number, v: number): number {
-  const round = Math.max(0, 2 - (2 * (g.ahead + u * g.right + v * g.down)) / Math.sqrt(1 + (u * u + v * v) * LOOK.wide));
-  return round < 0.02 ? g.litCore * g.core * Math.exp(-round / (g.coreBy * g.coreBy)) : 0;
+  const round = 2 - (2 * (g.ahead + u * g.right + v * g.down)) / Math.sqrt(1 + (u * u + v * v) * LOOK.wide);
+  // (Three of its widths off and more there is nothing of it: a five-hundredth of a step.)
+  const out = round / (g.coreBy * g.coreBy);
+  return out < 9 ? g.litCore * g.core * Math.exp(-out) : 0;
 }
 /** The same evenly, with no steps in it (what the sea mirrors is dithered there): `c` red, green and blue, changed in place. */
 export function litEven(c: Float64Array): void {
@@ -321,31 +369,37 @@ export function over(from: number, to: number, t: number): number {
   const b = ((from >>> 16) & 255) + ((((to >>> 16) & 255) - ((from >>> 16) & 255)) * k >> 8);
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
-/** A cloud's colour before the glow `k` (no core) of sun `n`: its underside alight by a low one, its edge by a high one; `thick` 0 to 1 how much of it there is to come through. */
-export function alight(c: number, k: number, n: number, thick: number, bayer: number): number {
-  const p = fires(k, n, thick, bayer);
-  return p === 0 ? c : over(c, GLOWS[n].fire, p / 8);
-}
-/** ...in steps, none to 8. */
-function fires(k: number, n: number, thick: number, bayer: number): number {
-  const g = GLOWS[n];
-  const t = k * (0.45 + 0.55 * g.low) * (1 - (0.6 - 0.35 * g.low) * thick);
-  return Math.min(8, (t * 8 + 0.5 + (bayer - 0.47) * SOFT) | 0);
-}
 /** The clouds' inks (`id`, under FIRE_INKS), each by the steps of the fire on it (nine a sun): the ink it was, what came of it, and whether it is known yet. */
 const FIRE_INKS = 16;
 const FIRE_KNOWN = new Uint8Array(FIRE_INKS * 9 ** MOST_SUNS);
 const FIRE_FROM = new Uint32Array(FIRE_INKS * 9 ** MOST_SUNS);
 const FIRED = new Uint32Array(FIRE_INKS * 9 ** MOST_SUNS);
-/** `alight` by every sun in turn, their glows HERE and `j` cells on: for the cloud ink `c`, the `id`th of them. */
-export function alightAll(c: number, id: number, j: number, thick: number, bayer: number): number {
+/** How many tones a cloud has (globe.ts DECK_TONES), and for each sun and tone how much of its glow comes through as steps of fire: a low one sets its underside alight, a high one its edge. */
+const TONES = 4;
+const COMES = new Float64Array(MOST_SUNS * TONES);
+function cloudFrame(): void {
+  GLOWS.forEach((g, n) => {
+    for (let tone = 0; tone < TONES; tone += 1) COMES[n * TONES + tone] = 8 * (0.45 + 0.55 * g.low) * (1 - ((0.6 - 0.35 * g.low) * tone) / TONES);
+  });
+}
+/** A cloud's ink `c`, the `id`th of them, of tone `tone`, before its suns' glows (no core): between `k` from `at` on and the next place there, `t` of the way; `d` the cell's place in the dither. */
+export function alight(c: number, id: number, tone: number, k: Float64Array, at: number, t: number, d: number): number {
+  const suns = GLOWS.length;
   let key = id;
-  for (let n = 0; n < GLOWS.length; n += 1) key = key * 9 + fires(HERE[n] + HERE_STEP[n] * j, n, thick, bayer);
+  for (let n = 0; n < suns; n += 1) {
+    const from = k[at + n];
+    const p = ((from + (k[at + suns + n] - from) * t) * COMES[n * TONES + tone] + OFFS[d]) | 0;
+    key = key * 9 + (p > 8 ? 8 : p);
+  }
   if (FIRE_KNOWN[key] === 0 || FIRE_FROM[key] !== c) {
-    FIRE_FROM[key] = c;
-    for (let n = 0; n < GLOWS.length; n += 1) c = alight(c, HERE[n] + HERE_STEP[n] * j, n, thick, bayer);
     FIRE_KNOWN[key] = 1;
-    FIRED[key] = c;
+    FIRE_FROM[key] = c;
+    let ink = c;
+    for (let n = 0; n < suns; n += 1) {
+      const p = Math.floor(key / 9 ** (suns - 1 - n)) % 9;
+      if (p > 0) ink = over(ink, GLOWS[n].fire, p / 8);
+    }
+    FIRED[key] = ink;
   }
   return FIRED[key];
 }

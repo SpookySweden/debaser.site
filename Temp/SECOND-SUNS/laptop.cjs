@@ -1,5 +1,5 @@
 /*
- * SECOND SUNS 6: what a picture of the evening sky costs beside main's, in the same run, the two in turns so that a busy machine slows both.
+ * SECOND SUNS 6: what a picture of the evening sky costs beside main's, in the same run, the two picture by picture in turns, so that a busy machine slows both.
  *   node Temp/SECOND-SUNS/laptop.cjs                      builds main's and this tree's code (12 s), then times the three places at both sizes, moving and at rest (about two minutes; nothing beside it)
  *   ... --kept            the builds of last time          --read    with the readable ground on (visitors have it off)
  *   ... --also b4df3223   another commit beside them       --main origin/main   which one main is
@@ -132,11 +132,11 @@ function stand(M, p, W, H, read) {
   };
   M.G1.terrainDraw.own = own;
   const mine = M.G1.terrainDraw;
-  const frame = (n, moving, sec = p.sec + n / 600) => {
+  const frame = (n, moving, sec = p.sec + n / 600, went = n) => {
     M.G1.terrainDraw = mine;
     M.FIN.READ.on = read;
     const k = moving ? n : 0;
-    hour(sec, n / 60); pose(k); step(); pose(k); hour(sec, n / 60);
+    hour(sec, went / 60); pose(k); step(); pose(k); hour(sec, went / 60);
     ground = 0;
     const was = performance.now();
     M.D.omegaEngine.render(state, v, pixels, palette, env);
@@ -157,10 +157,10 @@ module.exports = { build, open, stand, PLACES, TMP };
 if (require.main === module) (async () => {
   const codes = [['main', opt('main', 'origin/main')], ...(opt('also', '') === '' ? [] : [['also', opt('also', '')]]), ['now', null]].map(([name, rev]) => ({ name, rev, out: path.join(TMP, rev === null ? 'second-suns-out' : `second-suns-${name}`), patches: [] }));
   if (!has('kept')) { const was = Date.now(); await Promise.all(codes.map((c) => build(c.rev, c.out))); console.log(`built in ${((Date.now() - was) / 1000).toFixed(0)} s`); }
-  if (has('parts')) for (const [name, ...patches] of require('./parts.cjs')) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
+  if (has('parts')) for (const [name, ...patches] of require(path.resolve(__dirname, opt('with', './parts.cjs')))) codes.push({ name, out: codes.find((c) => c.name === (opt('of', 'now'))).out, patches });
   const mid = (v, k = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * k))];
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
-  const [rounds, frames] = [Number(opt('rounds', '3')), Number(opt('frames', '40'))];
+  const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
   let over = 0;
   for (const c of codes) c.M = open(c.out, c.patches);
   for (const [i, p] of PLACES.entries()) {
@@ -173,13 +173,12 @@ if (require.main === module) (async () => {
         console.log(i, all[0].s.name, all[0].s.words());
         continue;
       }
-      let [m, n] = [0, 0];
-      for (let round = 0; round <= rounds; round += 1) {
-        for (const c of round % 2 === 0 ? all : [...all].reverse()) {
-          for (let k = 0; k < frames; k += 1) { const t = c.s.frame(m + k, true); if (round > 0 && k > 2) { c.moving.push(t[0]); c.groundM.push(t[1]); } }
-          for (let k = 0; k < frames; k += 1) { const t = c.s.frame(n + k, false); if (round > 0 && k > 7) { c.rest.push(t[0]); c.groundR.push(t[1]); } }
-        }
-        m = (m + frames) % 200; n += frames;
+      // (Picture by picture in turns: whatever else the machine does slows them all alike.)
+      for (const moving of [true, false]) for (let n = 0; n < rounds * frames + 30; n += 1) for (const c of n % 2 === 0 ? all : [...all].reverse()) {
+        const t = c.s.frame(n % 240, moving, undefined, n);
+        if (n < 30) continue;
+        c[moving ? 'moving' : 'rest'].push(t[0]);
+        c[moving ? 'groundM' : 'groundR'].push(t[1]);
       }
       const base = all[0];
       console.log(`${all[0].s.name}, ${p.name}, ${W}x${H}${has('read') ? ', READ on' : ''}`);
