@@ -3,7 +3,7 @@ import { GROUND, kmSaid, type Ground } from './readout';
 import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
 import { OUT } from '../starfieldplus/terrain/planet';
-import { RIVER_LEAST, UNDER, landUnder } from '../starfieldplus/terrain/tiles';
+import { RIVER_LEAST, UNDER, grownUnder } from '../starfieldplus/terrain/tiles';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
 
 /**
@@ -42,15 +42,15 @@ const { SEA, LAKE, SHORE, RIVER, BEACH, PLAIN, HILLS, MOUNTAINS, ICE, DESERT, FO
 
 type Point = readonly [x: number, y: number, z: number];
 
-/** The ground at a place as the tiles have it: where a world's land is grown (`tiles.ts` `landUnder`), that; else the world's own. Its slope is left where `sample` leaves it. */
+/** The ground at a place as the tiles have it: where a world's land is grown (`tiles.ts` `grownUnder`), that; else the world's own. Its slope is left where `sample` leaves it. */
 function ground(w: World, x: number, y: number, z: number, fp: number, slope: boolean): number {
-  if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return sample(w, x, y, z, fp, slope);
+  if (!grownUnder(w, x, y, z, fp)) return sample(w, x, y, z, fp, slope);
   if (slope) for (let n = 1; n < 4; n += 1) OUT[n] = UNDER[n];
   return UNDER[0];
 }
 /** Whether a grown river runs at a place, as wide as the tiles have it; undefined where the land is not grown. */
 function grownRiver(w: World, [x, y, z]: Point, fp: number): boolean | undefined {
-  if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return undefined;
+  if (!grownUnder(w, x, y, z, fp)) return undefined;
   return UNDER[5] > 0 && UNDER[4] < Math.max(UNDER[5], fp * RIVER_LEAST);
 }
 
@@ -67,7 +67,7 @@ const wet = (net: RiverNet | null): net is RiverNet => net !== null && net.activ
 function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, biome: number): boolean {
   if (!wet(net) || h < 0) return false;
   // (Grown land has its still water under the sea's height, and nowhere else.)
-  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return false;
+  if (grownUnder(w, x, y, z, FP)) return false;
   // (Asked only where the coarse grid has one in the cell or beside it: nearly nowhere.)
   faceOf(x, y, z);
   const n = net.n;

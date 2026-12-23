@@ -127,8 +127,10 @@ export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } =
  * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
 export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); how much of a range it lies in (0 to 1). */
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); how much of a range's high ground it is (0 to 1; a valley floor is none). */
 export const UNDER = new Float64Array(8);
+/** From this much of a range (`UNDER[7]`) on, a tile reads the world's own peaks. */
+const PEAK_LEAST = 0.02;
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -156,11 +158,27 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   BRUSH_ROCK[0] = rock;
 }
 
+/** The high ground of a range is the world's own, as finely as this tile is baked: the pieces, whose samples are far apart, would leave a dome of a peak. It goes over to the grown valley beside it. */
+function peakOver(w: World, x: number, y: number, z: number, fp: number): void {
+  const k = UNDER[7];
+  const h = sample(w, x, y, z, fp, true);
+  UNDER[0] += (h - UNDER[0]) * k;
+  for (let n = 1; n < 4; n += 1) UNDER[n] += (OUT[n] - UNDER[n]) * k;
+}
+
+/** The grown land at a place as a tile of this fineness has it, its fine noise and its peaks with it, into `UNDER`: what stands on the ground asks this, as the tiles do. False: today's ground there. */
+export function grownUnder(w: World, x: number, y: number, z: number, fp: number): boolean {
+  if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return false;
+  if (fp < GROWN_FINE && UNDER[7] < 0.98) fineOver(w, x, y, z, fp);
+  if (UNDER[7] > PEAK_LEAST) peakOver(w, x, y, z, fp);
+  return true;
+}
+
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `BIOME_FOOTPRINT` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
   if (fp >= BIOME_FOOTPRINT || landUnder.read === null) return own;
   const [off, half] = [UNDER[4], UNDER[5]];
-  landUnder.read(w, P[0], P[1], P[2], BIOME_FOOTPRINT);
+  grownUnder(w, P[0], P[1], P[2], BIOME_FOOTPRINT);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
@@ -354,10 +372,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       facePoint(t.face, a, b, P);
       const fp = footprintAt(t.level, a, b);
       const k = sj * TILE + si;
-      const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      const grown = grownUnder(w, P[0], P[1], P[2], fp);
       let h: number;
       if (grown) {
-        if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);

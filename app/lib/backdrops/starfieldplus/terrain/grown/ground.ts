@@ -10,7 +10,7 @@ import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet
 import { levelFor } from './ask';
 import { smooth } from './grid';
 import { rangeAt } from './rough';
-import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
+import { BROADS, LINES, UPS, type Land, type Piece, type WorldLand } from './pieces';
 
 /** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
 const FADE_FROM = 3;
@@ -203,8 +203,8 @@ function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: num
 /** Two pieces' rivers are one where they lie within so many samples. And a line's middle, read between samples, is too low by up to this much: given back, or a thin river has gaps. */
 const AGREE = 1.2;
 const BLUNT = 0.35;
-/** A line field read between its samples. */
-const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
+/** A field read between its samples. */
+const lineAt = (g: Int8Array | Uint8Array | Uint16Array, u: number, v: number): number => {
   const i = u | 0;
   const j = v | 0;
   const s = u - i;
@@ -229,7 +229,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
   UNDER[5] = 0;
   UNDER[6] = 0;
   netAt(x, y, z);
-  UNDER[7] = rangeAt(onNet(world.own));
+  const range = rangeAt(onNet(world.own));
+  let up = onNet(world.up);
   const want = levelFor(wide);
   let drawn = 0;
   for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
@@ -244,6 +245,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     for (let k = 0; k < n; k += 1) if (kept.has(WHO.name[k])) all += WHO.k[k];
     let river = -1e9;
     let agree = 0;
+    let above = 0;
     let half = 0;
     const far = wide > SIZE[l] * 1.3;
     for (let k = 0; k < n; k += 1) {
@@ -251,6 +253,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
       if (p === undefined) continue;
       curve(p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
       // (A river is where any of those who have a say has it: two that lie a sample apart are one there, not a thinner one between.)
+      above += (lineAt(p.up, WHO.x[k], WHO.y[k]) / UPS) * (WHO.k[k] / all);
       const inside = lineAt(far ? p.great : p.line, WHO.x[k], WHO.y[k]) / LINES;
       const broad = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
       if (inside > -AGREE) agree += WHO.k[k] / all;
@@ -261,6 +264,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
+    up += (above - up) * t;
     if (t >= 0.5) {
       drawn = l;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
@@ -268,6 +272,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
       UNDER[5] = half <= 0.15 || agree < 0.49 ? 0 : half * PER[l];
     }
   }
+  UNDER[7] = range * smooth(0.04, 0.22, up);
   if (drawn === 0) greatRiver(ready, x, y, z, wide);
   return true;
 }
