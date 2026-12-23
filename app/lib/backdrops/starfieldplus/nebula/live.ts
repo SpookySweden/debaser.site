@@ -706,7 +706,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const has = round.shown !== null && round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name));
   const ready = homeReady(now);
   // (At rest by your star, the one you stand in is that one, for when you come again.)
-  if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && (ready === null || round.shown.a.dots > ready.dots)) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
+  if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && ready === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
   else if (!has && ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) newer(round, ready);
 }
 /** The looks wanted most, asked for. */
@@ -739,7 +739,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   // (And the sky round your star: a rough one, made a piece at a time so it keeps no other waiting; then, with nothing else to do, a good one.)
   if (held !== null && !round.here && !now.turning && !held.home.asked && held.home.members.length > 0 && held.firsts.some(holdsGoal)) {
     const ready = homeReady(now);
-    if (ready === null ? thread.looks() <= ASKED : thread.looks() === 0 && now.now >= restTill && ready.dots < dotsFor(held.home, true, now, false) * 0.6) lookAt(held.home, true, thread, now, 0);
+    if (ready === null ? thread.looks() <= ASKED : thread.looks() === 0 && now.now >= restTill && ready.dots < dotsFor(held.home, true, now, false) * 0.5) lookAt(held.home, true, thread, now, 0);
   }
   if (!now.turning && thread.looks() === 0 && now.now >= restTill && (!round.here || (round.shown !== null && round.risen >= 1 && round.drift < 2))) {
     const c = [...round.members, ...(held?.few ?? [])].find((q) => (q.view.shown !== null || round.members.includes(q)) && lacks(q) >= 0);
@@ -862,9 +862,9 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   return [0, 0];
 }
 /** A rough sky round you, that has to come soon, has so much of the dots each way of a fine one; and behind you next to none. */
-const ROUGH = 0.34;
-/** ...as fine as that all over the screen and so far beside it (radians): where a finer part of it met a coarser one on the screen there was a straight seam. */
-const EVEN = 0.3;
+const ROUGH = 0.42;
+/** The one round your star, made before you are there: as fine all round, for nobody knows which way you will look there. (Fine where you looked as it was asked, its finest part and its coarsest met on the screen in straight seams.) The rough one, and the good one: about as many dots in all as one that is fine only where you look. */
+const ALL_ROUND = { rough: 0.25, good: 0.56 };
 /** Whether any of a tile round you is on the screen. */
 function facing(t: Frame, now: Now): boolean {
   const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];
@@ -911,11 +911,11 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     const first = now.pace < 0 ? (Math.ceil(tick / ahead) - 1) * ahead : (Math.floor(tick / ahead) + 1) * ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
-  const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1)) : like?.dots ?? dotsFor(v, all, now, rough);
+  const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1)) : like?.dots ?? (end !== null ? Math.round(dotsFor(v, true, now, false) * (rough ? ALL_ROUND.rough : ALL_ROUND.good)) : dotsFor(v, all, now, rough));
   // (A rough one, that has to come soon, is whole only where you look, half as fine round about: on a small machine it is a second's work, and four with all of it whole.)
   // (Looked at from a place before you, what is at the edge of your screen now lies farther round from there: more of the sky is wanted fine, or it ends at a straight edge.)
   const inTime = all ? Math.min(0.7, (1.5 * Math.hypot(x - camera.x, y - camera.y, z - camera.z)) / least) : 0;
-  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now, rough ? EVEN : inTime) ? dots : Math.max(6, Math.round(dots * (!rough ? 0.25 : seenWay(dx, dy, dz, now, inTime) ? 0.5 : 0.15))))) : [outside(x, y, z, dots)]);
+  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (end !== null || seenWay(dx, dy, dz, now, rough ? 0 : inTime) ? dots : Math.max(6, Math.round(dots * (!rough ? 0.25 : seenWay(dx, dy, dz, now, inTime) ? 0.5 : 0.15))))) : [outside(x, y, z, dots)]);
   // (The one round your star of the blocks you will stand among, however few dots the clouds are from here: from coarser ones it was another cloud's inside.)
   const sideOf = (m: Cloud): number => (kept >= 0 ? Math.max(FIRST, m.side) : v === held?.home ? Math.max(INSIDE, m.side) : sideNow(m, all));
   const nearest = v.members[v.members.length - 1];
