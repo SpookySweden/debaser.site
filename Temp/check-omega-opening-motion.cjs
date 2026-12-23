@@ -268,7 +268,10 @@ if (!fs.existsSync(path.join(TODAY, 'cyclical', 'darkmatter.js'))) {
     for (let i = 1; i <= 12; i += 1) stops.push(FLIGHT + (D.OPENING.pour - FLIGHT) * (i / 12));
     for (let i = 1; i <= 24; i += 1) stops.push(D.OPENING.pour + (D.OPENING.gone - D.OPENING.pour) * (i / 24));
     let same = 0;
+    // (With the hot soup its colours do not thin: from 3:00 of the hour they turn into it, Temp/SOUP-2's to hold.)
+    const { SOUP } = require(path.join(OUT, 'cyclical/soup.js'));
     for (const g of stops) {
+      if (SOUP.on && g > SOUP.from - 1e-6) continue;
       mine.draw(g);
       theirs.draw(g);
       let diff = 0;

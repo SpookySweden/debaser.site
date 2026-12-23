@@ -102,6 +102,8 @@ const RO = require(path.join(OUT, 'cyclical/readout.js'));
 // OMEGA-STRUCTURE part 8: HOME gets islands and a heart by default. The older sections (1 to 6, 8 to 15) hold the HOME galaxy as
 // STARFIELDPLUS's own, dot for dot: that is the proof kept behind the switch, so they run with HOME_ISLANDS off; section 7 turns it on.
 ST_STRUCT.HOME_ISLANDS.on = false;
+// (SUNS LIVE AND DIE: which suns there are is their own lives' to say then, not the phase layer's; what is asked here is the dive, and that layer. The lives: check-omega-suns-live.)
+require(path.join(OUT, 'starfieldplus/sun-now.js')).SUNS_LIVE.on = false;
 // FATED CRASHES (F1-F4) move a galaxy's moons and worlds on the cycle's own clock: these sections hold the skies as made, so
 // fate is off here; check-omega-fated.cjs and check-omega-fated-live.cjs hold it.
 require(path.join(OUT, 'cyclical/fated.js')).FATED.on = false;

@@ -169,6 +169,9 @@ claim('a dead sun\'s shell before a bright cloud (NEBULAE) dims it evenly and ne
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts');
   const [drawn, was, laid] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds];
   const cloud = E.pixel(230, 60, 110), light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+  // (The older shells, `deadshells.ts`: a galaxy whose suns live by its book has its own, `shellnear.ts`, and none of these.)
+  const LIVES = L.of('starfieldplus/sun-now.ts').SUNS_LIVE, lived = LIVES.on;
+  LIVES.on = false;
   const p = P.into({ kind: 'spiral', hour: 30 });
   let [bare, shaded, shells] = [0, 0, 0];
   N.drawClouds = (px, w, h, camera, near, look) => {
@@ -189,6 +192,7 @@ claim('a dead sun\'s shell before a bright cloud (NEBULAE) dims it evenly and ne
     Y.drawNebulae = drawn;
     N.drawClouds = laid;
     Y.NEBULAE.on = was;
+    LIVES.on = lived;
   }
   console.log(`      (${shells} shells, ${shaded} cells shaded or lit, ${bare} bare)`);
   assert.ok(bare === 0, `${bare} bare cells in the bright cloud`);
