@@ -63,7 +63,7 @@ The trains stand in a grid of space, not one on each of the cube's six faces: so
 - **Switch off:** `main`, sample for sample (416,160 on eight worlds: kinds, heights, slopes). With it on no height moves.
 - **`same-sky.cjs` against `main`:** all 1604 pictures in 27 scenes the same, STARFIELDPLUS among them.
 - **Who lives where's own check with this on** (`THIRST=1`) and `check-terrain-readable` with both on (`GROWN=1 THIRST=1`): all claims hold.
-- **A fresh clone of the pushed branch:** both checks and the 13 plants, green and red as they should be.
+- **A fresh clone of the pushed branch** (188502cf, all but this line): both checks and the 13 plants, green and red as they should be.
 - **A build with both switches on,** in that clone and by hand, as `switch-on.cjs` runs only on GitHub: it builds, all 865 built files read as JavaScript, the page starts and draws its sky, no error. The switches were never put on in this branch.
 - **The laws check, in real browsers:** switches off, 726 cells: 710 hold, 16 red and all on the known list. The 114 ground cells with both on: 107 hold, 7 red and known, nothing new.
 - `npm run verify` passes (a fresh clone wants `npx next typegen` first).
