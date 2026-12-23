@@ -486,6 +486,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  WHO LIVES WHERE (on `main` 2026-12-23, SWITCHED OFF till provinces have inks of their own, with PAPER LAND: `GROWN.on`, `starfieldplus/terrain/grown/life.ts`):
+  each place on a living world goes to the kind that lives best there; woods follow rivers. On the laptop a tile takes 0.2 to 0.5 ms more to make (of 2).
+  `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
   THE HOT SOUP (on `main` 2026-12-23, SWITCHED OFF till Luke's yes: `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
   INSIDE A STORM (on `main` 2026-12-23, SWITCHED OFF: `INSIDE.on`, `starfieldplus/inside.ts`): dark and close in it, its eye, its lightning. On it
