@@ -12,7 +12,7 @@ if (isMainThread) {
   const sharp = require('sharp');
   const { rgb } = require('../terrain-readable/film.cjs');
   const { dir, flags, views } = workerData;
-  const L = load();
+  const L = load(process.env.REV ? { rev: process.env.REV } : {});
   L.FIN.READ.on = true;
   L.PAPER.on = !flags.includes('--off');
   (async () => {

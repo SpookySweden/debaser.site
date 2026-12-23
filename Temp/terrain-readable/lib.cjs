@@ -50,8 +50,15 @@ function load({ rev, plants = [], bare = false } = {}) {
         const was = t;
         t = t.replace('      pixels[to * width + x] = c;\n      bottom[x] = to;', '      EDGE[to * width + x] = EDGE[i];\n      SHADED[to * width + x] = SHADED[i];\n      pixels[to * width + x] = c;\n      bottom[x] = to;')
           .replace('r < end; r += 1, k += width) pixels[k] = c;', 'r < end; r += 1, k += width) { pixels[k] = c; EDGE[k] = EDGE[i]; SHADED[k] = SHADED[i]; }')
-          .replace('      cWall[k] = STOOD;', '      cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
+          .replace(/( +)cWall\[k\] = STOOD;/, '$1cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
         if (t.split('EDGE[').length < was.split('EDGE[').length + 5) throw new Error('paper.ts: the walls\' probe');
+      }
+      // (PAPER FAST: each wall as it is drawn: the cell its edge lies on, its ink, its rows.)
+      if (t.includes('export function paperStand')) {
+        const own = '  const low = beds < end ? shade(ink, 0.86) : ink;\n';
+        const at = t.includes(own) ? [own] : t.match(/\n    const ink = wInk\[n\] === 0 \?[^\n]*\n/);
+        if (at === null) throw new Error('paper.ts: the walls\' inks');
+        t = t.replace(at[0], () => `${at[0]}    DRAWN_WALLS.push(i, ink, to, end);\n`).replace('  WALLS = 0;\n', '  WALLS = 0;\n  DRAWN_WALLS.length = 0;\n') + '\nconst DRAWN_WALLS: number[] = [];\nexport const drawnWalls = (): number[] => DRAWN_WALLS;\n';
       }
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }
