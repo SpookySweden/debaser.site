@@ -14,7 +14,7 @@ import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
-import { LEAVES, UNLEAFED, leafBy, leafFloor, leafOf } from './grown/leaf';
+import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafBy, leafFloor, leafOf, waterFromLeaf } from './grown/leaf';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -224,6 +224,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
+  if (sunHeat !== undefined && sunHeat < LEAF_WATER_UNDER) waterFromLeaf(out, BIOME.SHELF * TONES, BIOME.GRASS * TONES, BIOME.SEA * TONES, white);
   return out;
 }
 

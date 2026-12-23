@@ -14,7 +14,7 @@ import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
 import { sample, type World } from './planet';
-import { LEAVES, UNLEAFED, leafFromSea, leafSteps } from './grown/leaf';
+import { LEAF_WATER_UNDER, LEAVES, UNLEAFED, leafFromSea, leafSteps, waterFromLeaf } from './grown/leaf';
 
 /** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
@@ -75,6 +75,10 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     if (b === BIOME.TUNDRA && w.kind !== 'eye' && dry !== BIOME.TUNDRA) continue;
     for (const k of [b * TONES, (b + BIOMES) * TONES]) out.set(grown.subarray(k, k + TONES), k);
   }
+  // (Then fresh water's ink, after the leaf's: the green there is most of.)
+  const green = commonest(GREEN, count);
+  const living = green >= 0 ? green : count[BIOME.SAVANNA] > 0 ? BIOME.SAVANNA : -1;
+  if (living >= 0 && (w.sunHeat ?? LEAF_WATER_UNDER) < LEAF_WATER_UNDER) for (const half of [0, BIOMES]) waterFromLeaf(out, (BIOME.SHELF + half) * TONES, living * TONES, BIOME.SEA * TONES, white);
   return out;
 }
 

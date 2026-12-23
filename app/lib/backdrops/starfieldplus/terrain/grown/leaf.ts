@@ -21,6 +21,9 @@ export const LEAVES: ReadonlyMap<number, number> = new Map([
 
 /** Level ground's least light, of white's (his eyes). */
 export const LEAF_FLOOR = 0.13;
+/** Leaves stop darkening here (a redder sun gives what this one does), or grass and woods become one black. */
+export const LEAF_REDDEST = 0.05;
+const heatOf = (heat: number): number => Math.min(1, Math.max(LEAF_REDDEST, heat));
 /** How far apart a leaf's shaded, level and lit tones stay, in lightness. */
 export const LEAF_STEP = 1.35;
 
@@ -50,7 +53,7 @@ const rowOf = (heat: number): number => {
 /** How far a leaf under a sun of `heat` moves from the colour it has under ours: 0, and nothing changes. */
 export function leafBy(heat: number | undefined): number {
   if (!GROWN.leaf.on || heat === undefined) return 0;
-  const h = Math.min(1, Math.max(0, heat));
+  const h = heatOf(heat);
   const n = rowOf(h);
   const [a, , from] = TABLE[n - 1];
   const [b, , to] = TABLE[n];
@@ -63,7 +66,7 @@ const light = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) 
 export function leafOf(natural: number, sunHeat: number | undefined, palette: Palette, share = 1): number {
   const by = leafBy(sunHeat) * share;
   if (by <= 0) return natural;
-  const h = Math.min(1, Math.max(0, sunHeat ?? 0.3));
+  const h = heatOf(sunHeat ?? 0.3);
   const n = rowOf(h);
   const [a, from] = TABLE[n - 1];
   const [b, to] = TABLE[n];
@@ -116,6 +119,30 @@ export function leafSteps(out: Uint32Array, k: number, white: number): void {
     const have = light(out[k + n]);
     if (have < want) out[k + n] = mix(out[k + n], white, (want - have) / Math.max(1, light(white) - have));
   }
+}
+
+/** How far apart in lightness fresh water and living green stand under an orange or red sun: the border that matters most. */
+export const LEAF_WATER = 1.6;
+/** Suns redder than this: the water's ink is chosen after the leaf's (under ours and hotter ones water is as it was). */
+export const LEAF_WATER_UNDER = 0.3;
+
+/**
+ * Fresh water's tones (`out` from `water`: the shallows, rivers and lakes) for the leaf whose tones begin at `leaf`: moved, all
+ * alike, to 1.6 from its level ground where they are nearer. Darker only if they were already darker, still show (the floor) and
+ * stay over the open sea (`sea`), so the two waters stay two; else lighter.
+ */
+export function waterFromLeaf(out: Uint32Array, water: number, leaf: number, sea: number, white: number): void {
+  const land = light(out[leaf + 2]);
+  const have = light(out[water + 2]);
+  const want = LEAF_WATER + 0.02;
+  if (Math.max(land, have) >= want * Math.min(land, have)) return;
+  const darker = land / want;
+  if (have < land && darker >= Math.max(LEAF_FLOOR * light(white), 1.15 * light(out[sea + 2]))) {
+    for (let n = 0; n < 5; n += 1) out[water + n] = shade(out[water + n], darker / have);
+    return;
+  }
+  const by = (Math.min(light(white), land * want) - have) / Math.max(1, light(white) - have);
+  for (let n = 0; n < 5; n += 1) out[water + n] = mix(out[water + n], white, by);
 }
 
 /** The palette a world with leaves changed would have had without (read.ts needs both: sand beside a savanna keeps its ink). */
