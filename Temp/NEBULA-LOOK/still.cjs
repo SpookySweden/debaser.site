@@ -29,7 +29,7 @@ if (!isMainThread) {
   parentPort.on('message', (k) => { if (k < 0) process.exit(0); const p = pieces[k], began = process.hrtime.bigint(), t = V.finish(K.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], p.f, inks, Number(opt.long ?? 1))); parentPort.postMessage({ k, under: t.under, over: t.over, looked: K.PAINTED === undefined ? 1 : K.PAINTED.looked / K.PAINTED.dots, ms: Number(process.hrtime.bigint() - began) / 1e6 }); });
   parentPort.postMessage({ k: -1 });
 } else {
-  const hands = Number(opt.hands ?? 4), tiles = frames.map((t) => ({ ...t, under: new Int32Array(t.w * t.h), over: new Int32Array(t.w * t.h) }));
+  const hands = Number(opt.hands ?? 4), tiles = frames.map((t) => ({ ...t, near: new Float32Array(4), kw: 2, kh: 2, under: new Int32Array(t.w * t.h), over: new Int32Array(t.w * t.h) }));
   let next = 0, left = pieces.length, ms = 0, share = 1;
   const all = Array.from({ length: Math.min(hands, pieces.length) }, () => { const w = new Worker(__filename, { workerData: { args: process.argv.slice(3) } }); w.on('error', (e) => { console.error(e); process.exit(1); }); w.on('message', (m) => { if (m.k >= 0) { const p = pieces[m.k], t = tiles[p.n]; t.under.set(m.under, p.a * t.w); t.over.set(m.over, p.a * t.w); ms += m.ms; share = m.looked; left -= 1; if (left === 0) done(); } if (next < pieces.length) w.postMessage(next++); else if (left > 0) w.postMessage(-1); }); return w; });
   const done = () => {

@@ -25,8 +25,8 @@ import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } fr
 /** The most slabs a line is told in. */
 export const SLABS = 14;
 /** What a line goes through: `n` slabs, the nearest first. */
-export type Told = { n: number; slab: Stuff[] };
-export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing) });
+export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array };
+export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS) });
 
 export const LOOK = {
   /** Steps through a whole block. */
@@ -219,6 +219,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   let deep = 0;
   // The slab being filled: sums, made into shares as it is closed.
   let [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
+  let [sAt, sMuch, now] = [0, 0, 0];
   const close = (): void => {
     if (sDust < 0.004 && sGlow < 0.0008) return;
     const s = out.slab[Math.min(out.n, SLABS - 1)];
@@ -230,15 +231,20 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     s.lit = sDust > 0 ? sLit / sDust : 0;
     s.by = sLit > 0 ? sBy / sLit : 0;
     s.hot = sHot;
+    out.at[out.n - 1] = sMuch > 0 ? sAt / sMuch : now;
+    sAt = sMuch = 0;
     [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   };
   /** How much the gas at this step counts for, by how far off it is (`NEAR`). */
   let counts = 1;
   const glows = (much: number, hard: number): void => {
     sGlow += much * counts;
+    sAt += much * counts * now;
+    sMuch += much * counts;
     sHard += much * counts * hard;
   };
   for (let s = from + aside * ds; s < to; s += ds) {
+    now = s;
     const x = ox + dx * s;
     const y = oy + dy * s;
     const z = oz + dz * s;
@@ -349,6 +355,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         all = Math.max(0.03 * all, Math.min(all, 0.55 * all + LOOK.faces * less * way[3]));
       }
       sDust += stops;
+      sAt += stops * s;
+      sMuch += stops;
       sLit += stops * all * LOOK.light;
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       sBy += 0.5 * stops * here[1] * LOOK.light;

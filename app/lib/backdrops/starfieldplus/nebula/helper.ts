@@ -19,12 +19,12 @@ import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainTable } from './march';
 import { finish, lightVolume, type NebulaKind, type Volume } from './volume';
-import { paint, type Frame, type Inks, type Tile } from './kept';
+import { joined, paint, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number };
 export type ToHelper =
@@ -109,7 +109,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return;
       }
       grainTable();
-      const parts = msg.parts.map(({ block, age, on, x, y, z }) => {
+      const parts = msg.parts.map(({ block, age, on, x, y, z, size }) => {
         const name = nameOf(block);
         const mine = kept.get(name) ?? put(name, finish(making(block)));
         // (Asked for: to the end of the line of those that may go.)
@@ -120,11 +120,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
           finish(lightVolume(mine.block, age, (k) => on[k]));
           mine.lit = lit;
         }
-        return { v: mine.block, on, x, y, z };
+        return { v: mine.block, on, x, y, z, size };
       });
       const began = now();
       let word = now();
-      const tiles = msg.frames.map((f) => {
+      const tiles = joined(msg.frames.map((f) => {
         const tile = finish(paint(parts, f, msg.inks, msg.long));
         // (A word now and then, or the page would take so long a silence for a helper that has failed, for good.)
         if (now() - word > BUSY_MS) {
@@ -132,8 +132,8 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
           say({ type: 'busy' }, []);
         }
         return tile;
-      });
-      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
+      }));
+      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
       goOn(Math.min(400, (now() - began) * 0.5));
     },

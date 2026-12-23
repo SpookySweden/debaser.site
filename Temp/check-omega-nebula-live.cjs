@@ -32,7 +32,7 @@ const PLANTS = {
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
-  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
+  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'focal: c.focal });\n  const flat = tiles[0].plane === 0;', 'focal: c.focal, Dx: 0, Dy: 0, Dz: 0 });\n  const flat = tiles[0].plane === 0;'],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -189,18 +189,18 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   let [behind, front, edge] = [1, 1, 1]; for (let y = 10; y < H - 10; y += 2) for (let x = 20; x < W - 20; x += 2) { behind = Math.min(behind, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900)); front = Math.min(front, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 100)); edge = Math.min(edge, p.Y.throughNebulae(p.sky, W, H, 1, y + 0.5, 900)); }
   ok(behind < 0.2 && front === 1 && edge === 1, `a sun behind a dark cloud keeps ${(behind * 100).toFixed(0)}% of its light at the least, one before it ${front * 100}%, one beside it ${edge * 100}%`);
   // From within, the one sky round you: asked of it is what is drawn from it.
-  p.camera = { ...p.camera, z: -60 }; let [asked, drawn2, n] = [0, 0, 0]; const T = p.L.of('starfieldplus/nebula/kept.ts'), c = p.camera, frames = T.within(() => 60).map((f, k) => ({ ...f, over: new Int32Array(3600).fill(((k * 4 + 7) << 24) | 1), under: new Int32Array(3600) })), sheet = new Int32Array(W * H);
-  const own = frames.map((f, k) => ({ ...f, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
+  p.camera = { ...p.camera, z: -60 }; let [asked, drawn2, n] = [0, 0, 0]; const T = p.L.of('starfieldplus/nebula/kept.ts'), c = p.camera, frames = T.within(() => 60).map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(3600).fill(((k * 4 + 7) << 24) | 1), under: new Int32Array(3600) })), sheet = new Int32Array(W * H);
+  const own = frames.map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
   for (let y = 3; y < H; y += 7) for (let x = 3; x < W; x += 7) { const k = (sheet[y * W + x] & 0xffffff) - 1; if (k < 0) continue; n += 1; asked += Number(Math.abs(T.hiddenAt(W, H, cam, frames, 0, 0, 0, x + 0.5, y + 0.5) * 255 - (k * 4 + 7)) < 0.01); drawn2 += 1; }
   ok(n > 100 && asked / drawn2 > 0.97, `from within, what is asked for a sun is the tile it is seen through: ${asked} of ${drawn2} places`);
 }
 { // Thin dust before a bright cloud: it dims it, and leaves no black specks in it.
-  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
   const light = (hides) => { sheet.fill(0); T.lay(sheet, W, H, cam, [put(0x6040c0, 0x6040c0)], 0, 0, -3, 0, 256); T.lay(sheet, W, H, cam, [put(0, hides << 24)], 0, 0, -3, 0, 256); const lit = Array.from(sheet, (c) => c & 255).filter((_, n) => Math.abs((n % W) - W / 2) < 18 && Math.abs(Math.floor(n / W) - H / 2) < 18); return [Math.min(...lit), Math.max(...lit)]; };
   const [[a, b], [c, d]] = [light(26), light(200)]; ok(a === b && c === d && a > 160 && a < 192 && c < 60 && c > 20, `dust that hides a tenth leaves a bright cloud behind it at ${a} to ${b} of 192 everywhere, dust that hides most at ${c} to ${d}`);
 }
 { // The same on a page with a colour of its own: what is seen through the dust is never darker than the page, in any of its colours.
-  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), page = 0x201410, cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), over: new Int32Array(1600).fill(over) }), how = { light: 1, hides: 1, ground: page, big: 0 };
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), page = 0x201410, cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(1600).fill(over) }), how = { light: 1, hides: 1, ground: page, big: 0 };
   let [under, cells] = [0, 0]; const px = new Uint32Array(W * H);
   for (const hides of [30, 120, 180, 250]) for (const [low, high] of [[0, 0], [0, 0x241816], [0x241816, 0x4a2830]]) { const sheet = new Int32Array(W * H); for (const tile of [put(0x2a1a18, 0x2a1a18), put(low | (128 << 24), high | (hides << 24))]) T.lay(sheet, W, H, cam, [tile], 0, 0, -3, 0, 256, 0, 1, how); px.fill(0); T.putSheet(px, sheet); for (const c of px) if ((c & 0xffffff) !== 0) { cells += 1; if ([0, 8, 16].some((s) => ((c >>> s) & 255) < ((page >>> s) & 255))) under += 1; } }
   // (The theme just changed: both pictures still a black page's.)
