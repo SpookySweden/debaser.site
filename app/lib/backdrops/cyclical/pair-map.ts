@@ -591,9 +591,11 @@ export function lensFor(state: CyclicalState, i: number): number {
   return lens === 1 || inMeeting(state, i) ? lens : 1 + (lens - 1) * RIDE.others.lens;
 }
 /** What is left of another galaxy's light beside a ride. */
-export function besideRide(state: CyclicalState, i: number): number {
+export function besideRide(state: CyclicalState, i: number, zoom = Infinity): number {
   const lens = lensOf(state);
-  return lens <= 1 || inMeeting(state, i) ? 1 : 1 - (1 - RIDE.others.light) * Math.min(1, (lens - 1) / 0.8);
+  // (A dwarf, and one so far off that it has no shape yet, go out altogether: they would stand there as flat balls.)
+  const least = (traitsOf(state.cycle)[i] & 3) === 0 || zoom < SMUDGE.shapeFrom ? 0 : RIDE.others.light;
+  return lens <= 1 || inMeeting(state, i) ? 1 : 1 - (1 - least) * Math.min(1, (lens - 1) / 0.5);
 }
 
 /** The meeting the view is riding, or null. */

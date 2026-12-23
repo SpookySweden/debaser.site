@@ -41,7 +41,7 @@ export const LOOK = {
    * Seen near (a ride: `PairNow.near`), a grain thrown out of its galaxy is a little cloud of them: up to so many beside it, within `spread` of the host's
    * radius, each at `dust` of its light; and a faint one is lifted further (`strong`). The tails and the bridge are the same, with more suns in them.
    */
-  near: { most: 5, spread: 0.14, dust: 0.85, strong: 0.36 },
+  near: { most: 5, spread: 0.14, dust: 0.85, strong: 0.36, edge: [0.62, 1] as readonly number[] },
   /** Two grains in one cell: how much nearer (in the host's radius) one must be to have the most of its colour. */
   front: 0.12,
 };
@@ -244,6 +244,12 @@ export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, 
           lights = ease((push * Math.max(close, both) - ((seeds.luck[i] * 157 + 83) & 255) / 255) / 0.15);
         }
         if (now.strong === true) light = Math.pow(light, power);
+        if (near > 0) {
+          // (Seen near, what is thrown far thins out before the picture's edge, which would else cut it square.)
+          const out = Math.hypot((cx - w / 2) / (w / 2), (cy - h / 2) / (h / 2));
+          if (out > LOOK.near.edge[0]) light *= 1 - near * ease((out - LOOK.near.edge[0]) / (LOOK.near.edge[1] - LOOK.near.edge[0])) * ease((Math.sqrt(mine) / cells - 1) / 0.5);
+          if (light <= 0.02) continue;
+        }
         const deep = d === 0 ? sz : sz - oz;
         const shift = seeds.shift[i] < 0 && ((seeds.luck[i] * 91 + 17) & 255) >= young ? 0 : seeds.shift[i];
         // (Thrown out of its own galaxy and seen near, it has others about it.)

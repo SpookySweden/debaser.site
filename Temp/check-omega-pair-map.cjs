@@ -430,7 +430,7 @@ function claims(which) {
           if (me.c.rails.matterIn[i] === 1 || i === meet.host || i === meet.visitor) continue;
           const zoom = S.dotZoom(me.c, i);
           if (zoom < 60) assert.ok(S.webOvalOf(me.c, i, Math.min(30, zoom)).half <= bodies[0].half, '8 no other galaxy is larger than the pair ridden');
-          assert.ok(M.besideRide(me.c, i) < 0.75, '8 the others are dimmer while it lasts');
+          assert.ok(M.besideRide(me.c, i) < ((S.traitsOf(me.c.cycle)[i] & 3) === 0 ? 0.3 : 0.75), '8 the others are dimmer while it lasts, the dwarfs all but gone');
         }
         const span = (q, r) => Math.max(...bodies.map((b) => b[q] + b[r])) - Math.min(...bodies.map((b) => b[q] - b[r]));
         return Math.max(span('y', 'y2') / H, (span('x', 'x2') / W) * (0.5 / 0.46));

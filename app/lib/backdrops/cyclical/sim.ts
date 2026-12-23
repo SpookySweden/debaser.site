@@ -2039,7 +2039,8 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]) * lens, 0, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
       continue;
     }
-    const light = placed.light[n] * (lens === 1 ? 1 : besideRide(state, i));
+    const light = placed.light[n] * (lens === 1 ? 1 : besideRide(state, i, zoom));
+    if (light <= 0.02 && lens !== 1) continue;
     const ink = MEET.on ? burstInk(state, i, inkOf(state, i, heat, 0, dwarfs)) : inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));

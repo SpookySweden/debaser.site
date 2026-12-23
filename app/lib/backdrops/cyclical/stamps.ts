@@ -163,12 +163,14 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
     const j = Math.round(half + dy);
     if (j < 0 || j >= n) continue;
     for (let x = x0; x <= x1; x += 1) {
-      const i = Math.round(half + (x + 0.5 - cx) * scale);
-      if (i < 0 || i >= n) continue;
-      const at = j * n + i;
+      // (`loose`, drawn larger than its map: each cell reads the map up to half a step aside, so that no step of it shows as a square.)
+      const i = Math.round(half + (x + 0.5 - cx) * scale + (loose ? grainOf(x - gx, y - gy, seed + 21) - 0.5 : 0));
+      const row2 = loose ? Math.round(half + dy + grainOf(x - gx, y - gy, seed + 22) - 0.5) : j;
+      if (i < 0 || i >= n || row2 < 0 || row2 >= n) continue;
+      const at = row2 * n + i;
       const d = dens[at];
       if (d === 0 || d / 255 <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
-      if (part < 1 && grainOf(i, j, seed + 3) >= part) continue;
+      if (part < 1 && (loose ? grainOf(x - gx, y - gy, seed + 3) : grainOf(i, j, seed + 3)) >= part) continue;
       let s = shift[at];
       if (s < 0 && grainOf(i, j, seed) >= young) s = 0;
       pixels[y * w + x] = ink(d >= 180 ? 3 : d >= 90 ? 2 : 1, s);
