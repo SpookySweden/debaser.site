@@ -182,6 +182,13 @@ function riseAbout(t: Tile, a: number, b: number, own: number): number {
   return q.parent === null || t.level - q.level < ABOUT ? mine : riseIn(q.parent, a, b) * (1 - own) + mine * own;
 }
 
+/**
+ * WHAT COVERS THE GROUND goes in here, and nowhere else (Luke, 2026-12-23: "i want a way of terrain gen that accounts for natural structures and biology and ecosytems"; another
+ * piece works that map out). `COVER.at(world, tile, kinds)`, when one is set, may put other kinds into a tile's smooth ground (`kinds`: PLACES by PLACES, paper-sheet.ts) before it is
+ * drawn from: a kind of its own has its own tone (`inkOf`) and its own edge, smooth and fixed to the land like every other. Null: the kinds of the land itself.
+ */
+export { COVER } from './paper-sheet';
+
 /** The inks of this picture: per kind, by height (TINTS steps), a sheet, its edge toward the sun, its edge from it. Mixed when first asked for. */
 const TINTS = 10;
 /** ...and each of those in the sun, at a shadow's soft edge and in the shade (by day: `dark` 1). */
@@ -198,6 +205,15 @@ function inkOf(v: PaperView, at: number): number {
   const tint = ((at / PARTS) | 0) % TINTS;
   const b = (at / PARTS / TINTS) | 0;
   const base = v.pal[b * TONES + 2];
+  if (WATER[b] === 1) {
+    // (The sea is sheets too, each darker than the one over it; the coast's line darker than them all.)
+    // (Ice on it is one tone, and under white: as the snow is.)
+    let c = b % BIOMES === BIOME.SEA_ICE ? shade(base, 0.96) : shade(base, SEA_TONES[tint < SEA_TONES.length ? tint : SEA_TONES.length - 1]);
+    if (part === DARK) c = cool(shade(base, 0.66), 1);
+    if (shaded > 0) c = cool(c, shaded === 1 ? 0.5 : 1);
+    INK[at] = c;
+    return c | 0;
+  }
   // (Higher is paler, as on a map: a tone of its own to a sheet, close to its neighbours'.)
   // (On pale ground, snow and ice, the steps are smaller: it is kept under white for his eyes, palette.ts SOFT.)
   const pale = 0.3 * (base & 255) + 0.59 * ((base >>> 8) & 255) + 0.11 * ((base >>> 16) & 255) > PALE;
@@ -702,6 +718,15 @@ function cool(c: number, by: number): number {
   return 0xff000000 | (((((c >>> 16) & 255) * b) >>> 8) << 16) | (((((c >>> 8) & 255) * g) >>> 8) << 8) | (((c & 255) * r) >>> 8);
 }
 
+/** The sea's sheets: the depths where one gives way to the next (heights under its face, as on a chart), and how light each is. */
+const SEA_AT = [0.07, 0.18, 0.36, 0.62];
+const SEA_TONES = [1.14, 1.06, 0.95, 0.83, 0.72];
+/** Which of them a place `h` high (LIFT up) lies on. */
+const deepOf = (h: number): number => {
+  const d = LIFT - h;
+  return d < SEA_AT[1] ? (d < SEA_AT[0] ? 0 : 1) : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4;
+};
+
 /**
  * A sheet's tint, by how high it lies: in broad bands of BAND, whose edges are edges of the sheets themselves at every step there is (each is a whole number of the
  * thickest). So a sheet is one tone all over, and no tone changes but at an edge.
@@ -951,7 +976,7 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
       const stood = K.c0 + K.cx * (x - bx) + K.cy * (y - by) + K.cxy * (x - bx) * (y - by);
       let at: number;
       if (WATER[biome] === 1) {
-        at = biome * TINTS * PARTS;
+        at = (biome * TINTS + deepOf(h)) * PARTS;
         // THE COAST: the heaviest line of all, two cells of it, drawn on the water's side.
         if ((x > 0 && LAND[B[i - 1]] === 1) || (x + 1 < width && LAND[B[i + 1]] === 1) || (y > 0 && LAND[B[i - width]] === 1) || (y + 1 < height && LAND[B[i + width]] === 1) || (x > 1 && LAND[B[i - 2]] === 1) || (x + 2 < width && LAND[B[i + 2]] === 1) || (y > 1 && LAND[B[i - 2 * width]] === 1) || (y + 2 < height && LAND[B[i + 2 * width]] === 1)) at += DARK;
         else if (shade !== 0) {
@@ -1007,8 +1032,8 @@ function crestBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
     const wet = WATER[biome] === 1;
     const thick = 2 * POWER[Math.floor(sStep[s]) + 20];
     const low = ((h / thick) | 0) * thick;
-    let c = INK[(biome * TINTS + (wet ? 0 : tintOf(low))) * PARTS];
-    if (c === 0) c = inkOf(v, (biome * TINTS + (wet ? 0 : tintOf(low))) * PARTS);
+    let c = INK[(biome * TINTS + (wet ? deepOf(h) : tintOf(low))) * PARTS];
+    if (c === 0) c = inkOf(v, (biome * TINTS + (wet ? deepOf(h) : tintOf(low))) * PARTS);
     const fu = (x - bx) / SN;
     const fv = (y - by) / SN;
     if ((CREST[0] * (1 - fu) + CREST[1] * fu) * (1 - fv) + (CREST[2] * (1 - fu) + CREST[3] * fu) * fv > 0) c = cool(c, dark);
@@ -1058,10 +1083,12 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
   const day = !lowSun && xe > xs;
   const quick = day && dark >= 1;
   const night = m00 < -0.05 && m10 < -0.05 && m01 < -0.05 && m11 < -0.05;
-  if (wet && xe > xs && ((quick && shade !== 1) || night) && landRound(xs, xe, ys, ye, width, height) + landRound(xs - 1, xe + 1, ys - 1, ye + 1, width, height) === 0) {
+  const deep = wet ? deepOf(sHigh[s00]) : 0;
+  const level = deep === deepOf(sHigh[s10]) && deep === deepOf(sHigh[s01]) && deep === deepOf(sHigh[s11]);
+  if (wet && level && xe > xs && ((quick && shade !== 1) || night) && landRound(xs, xe, ys, ye, width, height) + landRound(xs - 1, xe + 1, ys - 1, ye + 1, width, height) === 0) {
     // (Open water, no coast beside it.)
     const b = B[ys * width + xs];
-    const at = b * TINTS * PARTS + (night ? 0 : shade * 3);
+    const at = (b * TINTS + (night ? 0 : deep)) * PARTS + (night ? 0 : shade * 3);
     let c = INK[at] !== 0 ? INK[at] : inkOf(v, at);
     if (night) c = v.lowSun(c, b, 1, middle, s00, 0, 0) | 0;
     if (hazed) c = v.veil(c, sky, part) | 0;

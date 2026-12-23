@@ -5,6 +5,7 @@
  * say there by the same weights: shores wander, small crumbs of another kind are gone.
  */
 import { BIOMES, isSea } from './biome';
+import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
@@ -40,6 +41,9 @@ const votes = new Float64Array(256);
 
 /** The sum of the kinds as they are drawn now (paper.ts `familiesOf`). */
 export const FAMILIES = { id: 0 };
+
+/** The one place for a map of what covers the ground (paper.ts says how). */
+export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void) | null } = { at: null };
 
 /** The surface over tile `t`; `family`: each kind of ground's, as it is drawn. */
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
@@ -124,6 +128,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       kind[at] = best;
     }
   }
+  if (COVER.at !== null) COVER.at(wt.world, t, kind);
   let single = kind[0];
   for (let k = 1; k < kind.length && single >= 0; k += 1) if (kind[k] !== single) single = -1;
   const out: Sheet = { height, kind, single, of: FAMILIES.id, rough, tries: (was?.tries ?? 0) + 1, at: clock };
