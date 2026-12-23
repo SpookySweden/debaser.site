@@ -29,12 +29,13 @@ export type Veils = {
   wisps: Wisps | null;
   gas: HeartGas | null;
   at: number;
+  gasAt: number;
   hush: Hush;
   /** The last picture's: streamers put down, cells put (read by the check). */
   seen: { streams: number; cells: number };
 };
 
-export const newVeils = (): Veils => ({ wisps: null, gas: null, at: 0, hush: { x: 0, y: 0, z: 0, to: 0, from: 0 }, seen: { streams: 0, cells: 0 } });
+export const newVeils = (): Veils => ({ wisps: null, gas: null, at: 0, gasAt: 0, hush: { x: 0, y: 0, z: 0, to: 0, from: 0 }, seen: { streams: 0, cells: 0 } });
 
 export type VeilStep = {
   /** The galaxy's heart: its place and radius (the hole's own, not the drawn disc's). */
@@ -46,6 +47,8 @@ export type VeilStep = {
   /** The hot disc's plane (`grand.ts` GRAND_PLANE), which way its matter goes round: about this, by the right hand. */
   normal: readonly [number, number, number];
   clock: number;
+  /** The gas's own time (`gasTime`), if not `clock`. */
+  gas?: number;
   still: boolean;
   /** `CARE`'s share. */
   share: number;
@@ -58,10 +61,11 @@ export function stepVeils(v: Veils, input: VeilStep): HeartGas {
   const reach = HEARTGAS.reach * gulf;
   const fresh = v.gas === null || v.wisps !== wisps || v.hush.x !== heart.x || v.hush.y !== heart.y || v.hush.z !== heart.z;
   const dt = still || fresh ? 0 : Math.max(0, Math.min(0.25, clock - v.at));
-  const frame: HeartGasInput = { heart, gulf, normal: input.normal, way: 1, dt, share: input.share, list: wisps.list };
+  const frame: HeartGasInput = { heart, gulf, normal: input.normal, way: 1, dt, share: input.share, list: wisps.list, ...(input.gas === undefined ? {} : { gas: dt === 0 ? 0 : Math.max(-0.25, Math.min(0.25, input.gas - v.gasAt)) }) };
   v.gas = fresh ? seedHeart(input.seed, frame) : stepHeartGas(v.gas as HeartGas, frame);
   v.wisps = wisps;
   v.at = clock;
+  v.gasAt = input.gas ?? clock;
   v.hush.x = heart.x;
   v.hush.y = heart.y;
   v.hush.z = heart.z;
