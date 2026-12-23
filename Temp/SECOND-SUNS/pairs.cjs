@@ -11,7 +11,8 @@ const share = Number(process.argv[4] ?? 0.3);
 const deg = (r) => (r * 180) / Math.PI;
 for (const { dot, seed } of M.dots(200, share).slice(Number(process.argv[2]), Number(process.argv[3]))) {
   const g = M.into(200, share, dot);
-  if (g === null) continue;
+  // (Only where the suns burn then: a galaxy's suns have a life.)
+  if (g === null || !(g.live.lives[0] < share && g.live.lives[1] > share + 0.02)) continue;
   const now = M.SP.simTime(g.galaxy);
   g.galaxy.systems.forEach((s, k) => {
     if (!s.companions?.length || g.galaxy.sb.how[k] !== 0) return;
@@ -27,7 +28,7 @@ for (const { dot, seed } of M.dots(200, share).slice(Number(process.argv[2]), Nu
         const l2 = BE.lightOfSun(c.radius, V.kelvinOf(c.heat)) / far ** 2;
         const angle = deg(Math.acos((-a.x * d[0] - a.y * d[1] - a.z * d[2]) / Math.hypot(a.x, a.y, a.z) / far));
         const dim = CL.litShare(Math.min(l1, l2) / Math.max(l1, l2));
-        const score = Math.abs(s.heat - c.heat) * Math.min(1, dim / 0.5) * (angle > 8 && angle < 60 ? 1 : 0.3);
+        const score = Math.abs(s.heat - c.heat) * Math.min(1, dim / 0.5) * (angle > 8 && angle < 60 ? 1 : 0.3) * (w.kind === 'ice' ? 0.5 : 1);
         console.log(`${score.toFixed(3)} dot ${dot} seed ${seed} sys ${k} ${s.name} world ${i} ${w.kind} heats ${s.heat.toFixed(2)} ${c.heat.toFixed(2)} ${c.role} dim ${dim.toFixed(2)} apart ${angle.toFixed(0)} depth ${SC.airDepth(w).toFixed(2)} suns ${s.companions.length + 1}`);
       }
     });

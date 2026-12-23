@@ -57,6 +57,8 @@ function load({ rev, plants = [] } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
+  // (What air does to a sun, the same.)
+  if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
@@ -123,7 +125,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, user = 0, sunInk = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -135,6 +137,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const top = 2.35;
   const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
   cam.idle = -1e9;
+  // (`user`: the view tilted up by so much, as a hand on it does.)
+  cam.user = cam.userAim = user;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
   const flat = Math.sqrt(1 - sunHigh * sunHigh);
@@ -164,7 +168,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
       ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }),
-      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
+      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: sunInk ?? pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
       weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
     };

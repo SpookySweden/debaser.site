@@ -28,7 +28,7 @@ export const STEPS = 14;
 /** How much of a step is dithered into the next: the rest is flat. */
 const SOFT = 0.6;
 /** What each colour loses by each airmass, in deep air: red least, blue most. */
-const TAKEN = [0.004, 0.022, 0.06];
+const TAKEN = [0.004, 0.028, 0.065];
 /** The least air a sun's light comes through is 1; on the horizon some forty times that. */
 const airmass = (up: number): number => 1 / (Math.max(0, up) + 0.025);
 /** From this height (the sine of it) down a sun is a low one, and wholly so on the horizon. */
@@ -123,12 +123,11 @@ export function airFrame(f: AirFrame): void {
     const core = 0.98 * smooth((over + 0.012) / 0.016);
     const mass = airmass(over);
     const of = (more: number): number => (f.plain ? s.ink : through(s.ink, mass * more, LOOK.depth));
-    const [own, far] = [f.dusty ? mix(of(1), f.dusk, 0.35 * low) : of(1), f.dusty ? mix(of(1.7), f.dusk, 0.5 * low) : of(1.7)];
+    const [own, far] = [mix(of(1), f.dusk, (f.dusty ? 0.35 : 0) * low), mix(of(1.7), f.dusk, (f.dusty ? 0.5 : 0.3) * low)];
     // (By day its glow is the air's own colour, whitened by it; low down its light's, redder outwards.)
     const outer = f.plain ? s.ink : mix(mix(mix(f.sky, f.white, 0.5), mix(own, f.white, 0.45), 0.5), far, low);
-    // (A red sun's middle is orange, never white: how white a sun is, by its own colour.)
-    const [most, least] = [Math.max(s.ink & 255, (s.ink >>> 8) & 255, (s.ink >>> 16) & 255), Math.min(s.ink & 255, (s.ink >>> 8) & 255, (s.ink >>> 16) & 255)];
-    const cool = 0.3 + 0.7 * Math.min(1, least / Math.max(1, most) / 0.6);
+    // (A red sun's middle is orange, never white: how white a sun is, by how much green there is to its red.)
+    const cool = 0.3 + 0.7 * smooth((((s.ink >>> 8) & 255) / Math.max(1, s.ink & 255) - 0.3) / 0.45);
     const pale = f.plain ? mix(s.ink, f.white, 0.4) : mix(own, f.white, between(0.72, 0.15) * cool);
     const hot = mix(own, f.white, between(0.96, 0.8) * cool);
     const ramp = new Uint32Array(STEPS + 1);
@@ -141,7 +140,7 @@ export function airFrame(f: AirFrame): void {
       lift: between(0.04 + 0.26 * soft, 0.05 * soft), wide: between(0.08 + 0.42 * soft, 0.2 + 0.55 * soft), wideBy: between(0.16 + 0.26 * soft, 0.13 + 0.13 * soft),
       mid: between(0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: between(0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
       sx: ahead > 0.05 ? (s.x * f.cam[3] + s.y * f.cam[4] + s.z * f.cam[5]) / ahead / f.camK : Infinity, sy: ahead > 0.05 ? (s.x * f.cam[6] + s.y * f.cam[7] + s.z * f.cam[8]) / ahead / f.camK : Infinity, reach: (coreBy * 3 + 0.01) / f.camK,
-      ramp, fire: mix(own, f.white, between(0.6, 0.12) * cool),
+      ramp, fire: mix(own, f.white, between(0.6, 0.04) * cool),
     });
   }
 }
@@ -185,7 +184,7 @@ export function glowAt(n: number, x: number, y: number, z: number, core = true):
     wide += (across * a * a + rise * rise * b * b - wide) * g.low;
     near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
   }
-  const cut = g.low > 0 ? 1 - 0.5 * g.low * LOOK.soft * layers(x, y, z, v - LOOK.dip) : 1;
+  const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * layers(x, y, z, v - LOOK.dip) : 1;
   const rest = (1 - g.lit * g.lift) * (1 - g.lit * g.wide * Math.exp(-Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * Math.exp(-Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
   return 1 - rest * (core && round < 0.02 ? 1 - g.litCore * g.core * Math.exp(-round / (g.coreBy * g.coreBy)) : 1);
 }
@@ -213,7 +212,7 @@ export function over(from: number, to: number, t: number): number {
 /** A cloud's colour before the glow `k` (no core) of sun `n`: its underside alight by a low one, its edge by a high one; `thick` 0 to 1 how much of it there is to come through. */
 export function alight(c: number, k: number, n: number, thick: number, bayer: number): number {
   const g = GLOWS[n];
-  const t = k * (0.45 + 0.45 * g.low) * (1 - (0.6 - 0.25 * g.low) * thick);
+  const t = k * (0.45 + 0.55 * g.low) * (1 - (0.6 - 0.35 * g.low) * thick);
   const p = Math.min(8, (t * 8 + 0.5 + (bayer - 0.47) * SOFT) | 0);
   return p === 0 ? c : over(c, g.fire, p / 8);
 }
