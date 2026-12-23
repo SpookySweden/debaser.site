@@ -119,7 +119,7 @@ const FROZEN_STEEP = 80;
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
 
 /** The kinds of ground grown/life.ts settles. */
-const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
+const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA, BIOME.BELT_3, BIOME.BELT_2, BIOME.BELT_1, BIOME.BELT_HOT_3, BIOME.BELT_HOT_2, BIOME.BELT_HOT_1]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
 const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
 

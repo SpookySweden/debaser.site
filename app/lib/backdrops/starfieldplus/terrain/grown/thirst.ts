@@ -30,8 +30,14 @@ const ONE_WAY = 0.7;
 const ONE_WAY_FULL = 0.92;
 /** The fineness the broad slope is read at, over several bands (coarser than `biome.ts` BIOME_FOOTPRINT): trains side by side then agree on the way, and bands run on. */
 const BROAD = 0.012;
-/** A wave is drawn from five samples on: tiles this deep have that everywhere, those above it nowhere (there the belt is one even kind, whichever has more of it). */
-const SAMPLE = LONG / 5;
+/**
+ * ONE LAND AT EVERY HEIGHT (Luke, 2026-12-23: "when zooming in a lot of structure changes and pops in"). How plainly the bands show, by how far apart a tile's samples are: from two and
+ * a half a wave a soft streaking, from five bands half made, from ten whole. By the tile's depth, not the place on it. Farther off the belt is a middle tone (`life.ts` `lives`).
+ */
+export const PLAIN: readonly (readonly [apart: number, plain: number])[] = [[LONG / 10, 1], [LONG / 5, 0.65], [LONG / 2.5, 0.4]];
+/** From farther off only the slope at the place itself is asked, not the trains round it: this steep it has no bands, and this steep it has all. */
+const ALONE_NONE = 0.0021;
+const ALONE_FULL = 0.0032;
 
 /** The trains of waves: where each stands (x y z), its waves a radian uphill (x y z), its phase (turns), how steep it is there (0 to 1). */
 type Trains = Float64Array;
@@ -70,17 +76,26 @@ function trainOf(w: World, key: number): Trains | null {
   return t;
 }
 
-const KEEP = new Float64Array(OUT.length + 4);
-/** Every train that may reach into a cell of space, one after another. (The ground is read for them in the middle of another place's own reading: what that left behind is put back.) */
+/** The ground is read here in the middle of another place's own reading: what that left behind is kept, and put back. */
+const KEEP = new Float64Array(12);
+function keep(): void {
+  KEEP.set(OUT);
+  KEEP.set(RAW, 8);
+  KEEP[11] = BRUSH_ROCK[0];
+}
+function putBack(): void {
+  for (let n = 0; n < OUT.length; n += 1) OUT[n] = KEEP[n];
+  for (let n = 0; n < 3; n += 1) RAW[n] = KEEP[8 + n];
+  BRUSH_ROCK[0] = KEEP[11];
+}
+/** Every train that may reach into a cell of space, one after another. */
 function trainsBy(w: World, i: number, j: number, k: number): Trains {
   const key = (k * MANY + j) * MANY + i;
   const had = ROUNDS.get(key);
   if (had !== undefined) return had;
   if (ONES.size > 8 * MOST) ONES.clear();
   if (ROUNDS.size > MOST) ROUNDS.clear();
-  KEEP.set(OUT);
-  KEEP.set(RAW, OUT.length);
-  KEEP[OUT.length + 3] = BRUSH_ROCK[0];
+  keep();
   const found: number[] = [];
   const far = Math.ceil(REACH / APART);
   for (let c = -far; c <= far; c += 1) for (let b = -far; b <= far; b += 1) for (let a = -far; a <= far; a += 1) {
@@ -100,9 +115,7 @@ function trainsBy(w: World, i: number, j: number, k: number): Trains {
     for (let n = 0; n < EACH; n += 1) found.push(t[n]);
   }
   const all = Float64Array.from(found);
-  OUT.set(KEEP.subarray(0, OUT.length));
-  RAW.set(KEEP.subarray(OUT.length, OUT.length + 3));
-  BRUSH_ROCK[0] = KEEP[OUT.length + 3];
+  putBack();
   ROUNDS.set(key, all);
   return all;
 }
@@ -113,13 +126,19 @@ const wave = (turns: number): number => {
   return t * (1.5 - 0.5 * t * t);
 };
 
-/** Whether the pattern can be seen at all from as far as this (`fp`: how fine a place is looked at). By the tile's depth, not the place on it: it comes in a tile at a time, once. */
-const seen = (x: number, y: number, z: number, fp: number): boolean => fp <= SAMPLE * Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
-
 /** The pattern at a place: 1 in the middle of a band, -1 midway between two, 0 where there is none (too flat, a crest, seen from too far). */
 export function bandsAt(w: World, x: number, y: number, z: number, fp: number): number {
+  const apart = fp / Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+  WHOLE[1] = 0;
+  for (const [most, plain] of PLAIN) if (apart <= most && plain > WHOLE[1]) WHOLE[1] = plain;
+  if (WHOLE[1] === 0) {
+    keep();
+    sample(w, x, y, z, BROAD, true);
+    WHOLE[0] = smooth(ALONE_NONE, ALONE_FULL, Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF);
+    putBack();
+    return 0;
+  }
   WHOLE[0] = 0;
-  if (!seen(x, y, z, fp)) return 0;
   if (of !== w) {
     ONES.clear();
     ROUNDS.clear();

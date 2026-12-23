@@ -11,7 +11,7 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BIOME, BIOMES } from './biome';
+import { BELTS, BIOME, BIOMES } from './biome';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
@@ -83,6 +83,13 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
 };
+
+/** (THIRST's in-between kinds have no hue of their own: `mixBelts`.) */
+const MIXED: ReadonlySet<number> = new Set(BELTS.map(([kind]) => kind));
+/** Each in-between kind's tones in a half of a palette that begins at `from`: its green's and its bare ground's, by how much of it is green. */
+export function mixBelts(pal: Uint32Array, from = 0): void {
+  for (const [kind, green, bare, share] of BELTS) for (let n = 0; n < TONES; n += 1) pal[from + kind * TONES + n] = mix(pal[from + bare * TONES + n], pal[from + green * TONES + n], share);
+}
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
@@ -175,6 +182,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
+    if (MIXED.has(b)) continue;
     const [first, second, part, third, part3] = NATURAL[b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
@@ -215,6 +223,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
+  mixBelts(out);
   return out;
 }
 
@@ -285,6 +294,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  mixBelts(b);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);

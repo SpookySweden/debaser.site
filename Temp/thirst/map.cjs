@@ -1,7 +1,7 @@
 // The ground from straight above, kind by kind, off the site's own tiles: `n` samples a side at a tile's depth, round a place. Off beside on.
 //   node Temp/thirst/map.cjs <out.png> [level] [kind:nth ...]
 const { load, worldOf } = require('../terrain-readable/lib.cjs'); const { grower } = require('../who-lives-where/measure.cjs'); const sharp = require('sharp');
-const INK = { GRASS: [96, 140, 70], SAVANNA: [150, 158, 74], HOT_DESERT: [214, 176, 120], COLD_DESERT: [198, 184, 156], FOREST: [44, 92, 50], BOREAL: [40, 80, 70], JUNGLE: [24, 84, 40], WETLAND: [70, 120, 110], TUNDRA: [150, 150, 130], ROCK: [110, 104, 100], SAND: [236, 214, 150], SNOW: [245, 245, 250], ICE: [220, 235, 245], DUNES: [230, 190, 110], SALT: [250, 245, 235] };
+const INK = { GRASS: [96, 140, 70], SAVANNA: [150, 158, 74], HOT_DESERT: [214, 176, 120], COLD_DESERT: [198, 184, 156], FOREST: [44, 92, 50], BOREAL: [40, 80, 70], JUNGLE: [24, 84, 40], WETLAND: [70, 120, 110], TUNDRA: [150, 150, 130], ROCK: [110, 104, 100], SAND: [236, 214, 150], SNOW: [245, 245, 250], ICE: [220, 235, 245], DUNES: [230, 190, 110], SALT: [250, 245, 235], BELT_3: [122, 151, 92], BELT_2: [147, 162, 113], BELT_1: [173, 173, 135], BELT_HOT_3: [166, 163, 86], BELT_HOT_2: [182, 167, 97], BELT_HOT_1: [198, 172, 109] };
 const inkOf = (L, b, lit) => { if (L.T.isSea(b)) return [60, 100, 170]; const c = INK[L.T.BIOME_NAMES[b]] ?? [200, 0, 200]; return c.map((v) => Math.max(0, Math.min(255, v * lit))); };
 /** Places in the belt, by the two kinds within a wave of each other from afar and slope; apart from one another. */
 function belts(L, w, { least = 0.003, most = 0.02, many = 4, apart = 0.25, slope = null } = {}) {

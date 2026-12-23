@@ -55,9 +55,25 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
+  // THIRST (grown/thirst.ts): grass and bare ground by turns, too fine to tell apart from here: three quarters, half and a quarter green, on cool ground and on hot.
+  BELT_3: 27,
+  BELT_2: 28,
+  BELT_1: 29,
+  BELT_HOT_3: 30,
+  BELT_HOT_2: 31,
+  BELT_HOT_1: 32,
 } as const;
-export const BIOMES = 27;
+export const BIOMES = 33;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
+/** Those in-between kinds: each one's green, its bare ground, and how much of it is green. Their inks are mixed of the two's (palette.ts, read.ts). */
+export const BELTS: readonly (readonly [kind: number, green: number, bare: number, share: number])[] = [
+  [BIOME.BELT_3, BIOME.GRASS, BIOME.COLD_DESERT, 0.75],
+  [BIOME.BELT_2, BIOME.GRASS, BIOME.COLD_DESERT, 0.5],
+  [BIOME.BELT_1, BIOME.GRASS, BIOME.COLD_DESERT, 0.25],
+  [BIOME.BELT_HOT_3, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75],
+  [BIOME.BELT_HOT_2, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5],
+  [BIOME.BELT_HOT_1, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25],
+];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
 /** Under the sea (any of these). */
@@ -399,7 +415,7 @@ export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h
 
 /** Where life's lights may be (MAN-MADE): coasts, rivers and plains; never ice, high rock, open desert or sea. */
 export function lightsCanBe(b: number): boolean {
-  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL;
+  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL || b === BIOME.BELT_3 || b === BIOME.BELT_2 || b === BIOME.BELT_HOT_3 || b === BIOME.BELT_HOT_2;
 }
 
 /** Slope in radii per radian from `sample`'s OUT (its slope parts are heights per radian). */
