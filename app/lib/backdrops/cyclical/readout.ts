@@ -1,5 +1,5 @@
 import { HOME } from './home-switch';
-import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
+import { actAt, ACTS, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { STAGES, stageWord, wordsOf } from './fate';
 import { heartWords } from './places';
@@ -328,8 +328,13 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
   if (scale !== 0) return null;
   const { f } = cycleAt(nowMs, minutes);
   const view = meters.find((meter) => meter.id === 'view-ly')?.value;
-  return view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
+  const line = view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
+  return toScale(f) ? line : `${line} · ${NOT_TO_SCALE}`;
 }
+
+/** From the opening until the first suns the widths are a race to be read, not a measurement, and the line says so. */
+export const NOT_TO_SCALE = 'NOT TO SCALE';
+const toScale = (f: number): boolean => f >= (ACTS.find((act) => act.id === 'dawn')?.from ?? 0);
 
 /** The way in, said on the web: by hand (`click-go.ts`: a click flies to a galaxy, a second goes in), and where a click does something else or nothing, by the wheel. */
 export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO GO IN', wheel: 'ROLL THE WHEEL OVER A GALAXY TO GO IN' };

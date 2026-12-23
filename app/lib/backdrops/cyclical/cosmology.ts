@@ -97,6 +97,8 @@ export const HOT_AGES: typeof AGES = [
   ...AGES.slice(4),
 ];
 const ages = (): typeof AGES => (SOUP.on ? HOT_AGES : AGES);
+/** The ages the clock is really anchored to, as it runs now (the hot soup's when it is on), without the start and the race before its first claim (WHAT IS REAL's card). */
+export const anchoredAges = (): readonly (readonly [number, number])[] => ages().filter(([, years]) => years > 0 && (!SOUP.on || years * YEAR_S >= 0.99e-6));
 const DAWN = AGES[AGES.length - 1];
 /** Where the age starts (0 years): with the flight out, at the cycle's start. Were it later, the clock would have no years to count before it, as from POINT B on. */
 export const AGE_FROM = AGES[0][0];
@@ -254,12 +256,14 @@ const FIRST_YEAR: readonly (readonly [number, string])[] = [
   [1, 'SECOND'],
 ];
 
-/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
+/** One decimal, but from 10 up a whole number says no `.0`: `9.8`, `20.2`, `10`, `100`. */
+export const tenths = (n: number): string => n.toFixed(1).replace(/^(\d\d+)\.0$/, '$1');
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);
-  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500_000) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
+  if (y >= 999_500_000) return `${tenths(y / 1e9)} BILLION YEARS`;
+  if (y >= 999_500) return `${tenths(y / 1e6)} MILLION YEARS`;
   if (y >= 1e3) {
     const step = 10 ** (Math.floor(Math.log10(y)) - 2);
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;

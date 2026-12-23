@@ -179,11 +179,12 @@ function placeOf(out: Place, ignite0: number, tau0: number, swallow0: number, f:
   return out;
 }
 
-/** `2.1 BILLION YEARS`, `340.0 MILLION YEARS`, `12,000 YEARS`: the site's own style (as `sunsOf`). */
+/** `2.1 BILLION YEARS`, `340 MILLION YEARS`, `12,000 YEARS`: one decimal, and from 10 up a whole number says no `.0` (as `cosmology.ts`'s `tenths`, which reads this file). */
 export function yearsOf(years: number): string {
   const y = years !== years || years < 0 ? 0 : Math.min(YEARS_MOST, years);
-  if (y >= 999.95e6) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 1e6) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
+  const tenths = (n: number): string => n.toFixed(1).replace(/^(\d\d+)\.0$/, '$1');
+  if (y >= 999.95e6) return `${tenths(y / 1e9)} BILLION YEARS`;
+  if (y >= 1e6) return `${tenths(y / 1e6)} MILLION YEARS`;
   return `${(Math.round(y / 1000) * 1000).toLocaleString('en-US')} YEARS`;
 }
 
