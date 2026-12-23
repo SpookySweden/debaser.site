@@ -57,4 +57,12 @@ fall home. At CYCLE 10: 20 s to the first pass, 22 s to the second, 24 s until t
 
 The making adds about 2.5 ms a picture for some four seconds; the picture in which it is done took 18 ms once. (All but the ridden rows were measured before the ride came near; the map's own drawing hasn't changed since.)
 
-CHECKS_HERE
+## Checks (on commit 4ee06e04d with the newest `main` in it; the last commit changes only this report)
+- **From a fresh clone of the pushed branch:** `check-omega-pair-map` 11 claims, all 23 planted faults seen red; `check-omega-pair-draw` 12 claims, all 13 red; `check-cyclical-fold` ok.
+- **Switch off:** `same-sky` against `main`: 1,604 pictures in 27 scenes, the same cell for cell. `npm run verify` passes.
+- **Switch on:** the site built and served here (`Temp/galaxies-meet-map/built.cjs`): the mark, its words, the click, the ride, ESC, no error. The laws: 726 cells, 710 hold, 16 red and already known, 0 new.
+- **`checks:changed`: 153 of 157.** The four that are red are red on `main` here too:
+  - `check-floating-player` and `check-starfieldplus-descent`: the same failure on both.
+  - `check-starfieldplus`: a time limit. Red on both, though not always at the same limit (here 8.8 ms against 8; `main` at DUST LIGHT).
+  - `check-starfieldplus-grand`: a 17 ms limit. By turns, four times each: here red 4 of 4 (16.8 ms on average), `main` red 3 of 4 (16.4 ms). Too close to tell apart on this machine; worth one run alone at home.
+- **Not proved:** the speed on Luke's own machines, and whether it is calm enough for Luke's eye.
