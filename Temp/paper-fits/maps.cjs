@@ -86,8 +86,16 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
       const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
       let z = Math.max(0, v); made[c] = 4;
-      if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) { const w = shape.at(q, cell); z += (w - z) * stand; made[c] = shape.AT.made; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand; }
-      const th = THICK[k]; bare[c] = z; top[c] = z + th * smooth(0.5, 1.5, (th * TALL) / cell);
+      if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) {
+        // THINK GROUND's rule (after film 3, whose long pale walls on a meadow looked built): a sheer wall stands only in bare rock and in ice. In soil a step is a grassed bank, worn round, and
+        // as high as the land falls there: it grows and dies along the hill, and light alone shows it.
+        const w = shape.at(q, cell), falls = shape.AT.slope, cold = k === K.SNOW; const rock = k === K.ROCK ? smooth(14, 22, falls) : cold ? smooth(18, 28, falls) : smooth(27, 36, falls);
+        const g = z / 0.42, n0 = Math.floor(g), bank = (n0 + smooth(0.3, 0.7, g - n0)) * 0.42; const soft = z + (bank - z) * 0.8 * smooth(8, 26, falls);
+        z += (soft + (w - soft) * rock - z) * stand; made[c] = rock > 0.5 ? (cold ? 3 : 0) : 1; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand;
+        // (A river lies in its bed, a bank over it.)
+        if (k === K.WATER) z = Math.max(0, z - 0.03 * stand);
+      }
+      const th = THICK[k]; bare[c] = z; top[c] = z + th * smooth(1.2, 3, (th * TALL) / cell);
     }
     t = { n, f, i, j, top, bare, h, kind, made, base, roof }; count.raw += 1;
     // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
@@ -152,7 +160,9 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     // (WHAT A WALL IS, said once for all of it: its foot, its lip, its matter and its light, from all the wall within four samples; and the ground beside it knows them too, whichever side a picture meets it from.)
     const wBase = new Float32Array(G * G), wRoof = new Float32Array(G * G), wMade = new Uint8Array(G * G).fill(1), wFace = Uint8Array.from(face);
     for (let y = 4; y < G - 4; y += 1) for (let x = 4; x < G - 4; x += 1) { const c = y * G + x; if (inWall[c] !== 1 && beside[c] === 0) continue; let n1 = 0, lo = 0, hi = 0, up = -9, dn = 9; const m4 = [0, 0, 0, 0, 0], f4 = [0, 0, 0, 0]; for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) { const o = c + b * G + a; if (inWall[o] !== 1) continue; n1 += 1; if (r.bare[o] > up) up = r.bare[o]; if (r.bare[o] < dn) dn = r.bare[o]; lo += base[o]; hi += roof[o]; m4[r.made[o]] += 1; f4[face[o]] += 1; } if (n1 === 0) continue; wBase[c] = lo / n1; wRoof[c] = hi / n1; m4[4] = 0; m4[2] = 0; // (Where the land itself doesn't step there, it is only the edge of a wood lying on it.)
-      const cover = up - dn < 0.022; wMade[c] = cover ? 4 : m4[3] > 0 && m4[3] >= m4[0] && m4[3] >= m4[1] ? 3 : m4[0] > m4[1] ? 0 : 1; let q = 0; for (let k = 1; k < 4; k += 1) if (f4[k] > f4[q]) q = k; wFace[c] = q; }
+      // (Bare earth only where water cuts at the bank's foot: on the outer side of a bend, where the river curves away and less of the round about is water.)
+      let near = false, wetN = 0, all = 0; for (let b = -9; b <= 9; b += 1) for (let a = -9; a <= 9; a += 1) { if (a * a + b * b > 81) continue; const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; all += 1; if (r.kind[Y * G + X] === K.WATER) { wetN += 1; if (a * a + b * b < 17) near = true; } }
+      const cuts = near && wetN / all < 0.33; const cover = up - dn < 0.022 || (m4[1] >= m4[0] && m4[1] >= m4[3] && !cuts); wMade[c] = cover ? 4 : m4[3] > 0 && m4[3] >= m4[0] && m4[3] >= m4[1] ? 3 : m4[0] > m4[1] ? 0 : 1; let q = 0; for (let k = 1; k < 4; k += 1) if (f4[k] > f4[q]) q = k; wFace[c] = q; }
     { const none = new Uint8Array(G * G); clean(none, wMade, 90, () => false); clean(none, wFace, 60, () => false); }
     t = { ...r, wBase, wRoof, wMade, wFace, top, base, roof, light, face, inWall, form, hollow, fall, patch, line, near: formOn ? nearAt(cell) : 0, chart: chartOn && chartAt(cell) ? 1 : 0 }; count.done += 1; DONE.set(id, t); return t;
   }
@@ -172,7 +182,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const g = Math.hypot(gu[c], gv[c]), toward = (gu[c] * su + gv[c] * sv) / sl, l = (m - toward * fl) / Math.sqrt(1 + g * g) / m; let tone = l < 0.42 ? 0 : l < 0.78 ? 1 : l < 1.14 ? 2 : l < 1.4 ? 3 : 4; if (light[c] === 0 && tone > 1) tone = 1; o.form[c] = tone;
       const low = ((about[c] - T[c]) * TALL) / cell; o.hollow[c] = low > 2.4 ? 2 : low > 1.1 ? 1 : low < -1.6 ? 3 : 0;
       // (The strokes: the ground's grain drawn out along the way it falls, so that each runs down the slope; the steeper the more.)
-      if (g > 0.3 && cell < 6e-5) { let sum = 0, k = 0; for (const way of [1, -1]) { let X = x, Y = y; for (let st = 0; st < 9; st += 1) { const cc = Math.round(Y) * G + Math.round(X); if (X < 1 || Y < 1 || X > G - 2 || Y > G - 2) break; sum += grain[cc]; k += 1; const gg = Math.hypot(gu[cc], gv[cc]) || 1; X -= (way * gu[cc]) / gg; Y -= (way * gv[cc]) / gg; } } o.fall[c] = sum / Math.max(1, k) < 0.5 - 0.15 + 0.06 * smooth(0.3, 1, g) ? 1 : 0; }
+      if (g > 0.3 && cell < 6e-5) { let sum = 0, k = 0; for (const way of [1, -1]) { let X = x, Y = y; for (let st = 0; st < 9; st += 1) { const cc = Math.round(Y) * G + Math.round(X); if (X < 1 || Y < 1 || X > G - 2 || Y > G - 2) break; sum += grain[cc]; k += 1; const gg = Math.hypot(gu[cc], gv[cc]) || 1; X -= (way * gu[cc]) / gg; Y -= (way * gv[cc]) / gg; } } void sum; void k; /* (No strokes: three lights and the bank's own shape are enough.) */ }
       // (Two quiet patches of a set size on the land, so that the ground grows smaller with distance.)
       const X = i * CORE + x - M, Y = j * CORE + y - M; let p = 0; for (const size of [2 ** -10.5, 2 ** -13]) { if (size / s < 9 || size / s > 90) continue; const a = (X * s) / size, b = (Y * s) / size, x0 = Math.floor(a), y0 = Math.floor(b), fx = a - x0, fy = b - y0, w = (t) => t * t * (3 - 2 * t); const z = (noise(x0, y0 * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, y0 * 7 + 1) * w(fx)) * (1 - w(fy)) + (noise(x0, (y0 + 1) * 7 + 1) * (1 - w(fx)) + noise(x0 + 1, (y0 + 1) * 7 + 1) * w(fx)) * w(fy); if (z > 0.68) p = 1; else if (z < 0.3) p = 2; } o.patch[c] = p;
     }
