@@ -1732,12 +1732,12 @@ function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: numbe
   const own = 1 - smooth((1 - going.shown) * 4);
   const shown = Math.min(part, left);
   if (part < 1) smudgeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], Math.max(part, 1 - going.left), c.trait[j]);
-  const stroke = strokeOf(cycle, rails.matterX[c.dot[j]], rails.matterY[c.dot[j]], going.shown);
+  const stroke = strokeOf(cycle, rails.matterX[c.dot[j]], rails.matterY[c.dot[j]], going);
   shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, long, Math.min(shown, going.left * (going.shown > 0 ? 1 : 0.5)), true, stroke);
   const stamp = own > 0 && stamped ? stampFor(c, j, ink, spare) : null;
   if (stamp !== null) {
     stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, Math.min(shown, own));
-    coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own));
+    coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
   }
   return shapeCells(c.r[j], c.trait[j], long);
 }
@@ -1780,7 +1780,7 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const y1 = Math.min(h - 1, Math.ceil(cy + reach));
   const strength = kind === 0 ? SMUDGE.faint : 1;
   const edge = colour;
-  const middle = mix(colour, CORE, SMUDGE.middle);
+  const middle = shade(mix(colour, CORE, SMUDGE.middle), stroke?.light ?? 1);
   const h2 = halo * halo;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
@@ -1816,22 +1816,23 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = q < SMUDGE.middleTo ? middle : edge;
     }
   }
-  if (body) coreAt(pixels, w, h, cx, cy, colour, trait, zoom, a, part);
+  if (body) coreAt(pixels, w, h, cx, cy, colour, trait, zoom, a, part, stroke?.light);
 }
 
 /** A shaped galaxy's bright core (two or three cells, two tones above what is behind it) and its heart: the last of `shapeAt`, and drawn over a stamp. */
-function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number): void {
+function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number, light = 1): void {
   const kind = trait & 3;
   if (kind === 0 || a < 2 || part < 0.5) return;
   // The core: two or three cells across, bright, and always two tones above what is behind it.
   const across = a >= 7 ? 3 : a >= 3.5 ? 2 : 1;
   const ix = Math.floor(cx) - ((across - 1) >> 1);
   const iy = Math.floor(cy) - ((across - 1) >> 1);
-  const core = mix(colour, CORE, SMUDGE.core);
+  // (`light`, THE DRAWING IN: a core goes out with the rest of it.)
+  const core = shade(mix(colour, CORE, SMUDGE.core), light);
   for (let y = iy; y < iy + across; y += 1) {
     for (let x = ix; x < ix + across; x += 1) {
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
-      pixels[y * w + x] = luma(core) >= luma(pixels[y * w + x]) + 2 * TONE_STEP ? core : CORE;
+      pixels[y * w + x] = light < 1 || luma(core) >= luma(pixels[y * w + x]) + 2 * TONE_STEP ? core : CORE;
     }
   }
   const hx = Math.floor(cx);
@@ -2015,11 +2016,12 @@ function stampFor(c: Crowd, j: number, source: InkSource, left: number): Stamp |
   const { state, heat, floor } = source;
   const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt);
   const light = c.light[j];
+  const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
     const base = litOf(inkOf(state, i, heat, s), light, floor);
     STAMP_NOW.tones[(s + 1) * 3] = base;
-    STAMP_NOW.tones[(s + 1) * 3 + 1] = mix(base, CORE, SMUDGE.middle);
-    STAMP_NOW.tones[(s + 1) * 3 + 2] = mix(base, CORE, STAMP_LOOK.bright);
+    STAMP_NOW.tones[(s + 1) * 3 + 1] = shade(mix(base, CORE, SMUDGE.middle), going);
+    STAMP_NOW.tones[(s + 1) * 3 + 2] = shade(mix(base, CORE, STAMP_LOOK.bright), going);
   }
   // Young grains on its arms while it has fuel and burns.
   const m = Math.min(1, Math.sqrt(state.rails.friction[i] * BURN_FULL));

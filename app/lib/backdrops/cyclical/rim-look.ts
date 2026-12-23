@@ -56,13 +56,13 @@ export function goingOf(cycle: Cycle, band: Band | null, i: number, f: number): 
   return { shown, light: (GOING.light + (1 - GOING.light) * shown) * left, left };
 }
 
-/** How far a galaxy has turned to the coast and been drawn out, 0 to 1; how many times as long it is; and the coast's lean there (0 to a half turn, as an oval's). */
-export type Stroke = { out: number; long: number; lean: number };
-export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, shown: number): Stroke {
+/** How far a galaxy has turned to the coast and been drawn out, 0 to 1; how many times as long it is; the coast's lean there (0 to a half turn, as an oval's); and its light, for what is mixed with white. */
+export type Stroke = { out: number; long: number; lean: number; light: number };
+export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, { shown, light }: Going): Stroke {
   const out = ease(1 - shown);
   const [cx, cy] = coastWay(drawnIn(cycle).coast, x, y);
   const lean = Math.atan2(cy, cx);
-  return { out, long: 1 + (GOING.long - 1) * out, lean: lean < 0 ? lean + Math.PI : lean };
+  return { out, long: 1 + (GOING.long - 1) * out, lean: lean < 0 ? lean + Math.PI : lean, light };
 }
 
 /** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
