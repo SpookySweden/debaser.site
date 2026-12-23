@@ -86,7 +86,7 @@ async function one(name) {
     STYLE.n = 0;
     return stats;
   } };
-  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 4 : 1, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
+  fly({ ...L, T }, { ...VIEWS[name], path: 'drag', frames: has('meter') ? 3 : 1, W, H, clouds: !has('no-clouds') && name.endsWith('low'), sunHigh: Number(opt('sun', 0.62)) }, () => {});
   save(mine0, file);
   fs.mkdirSync(OUT, { recursive: true });
   for (const n of looks) {
