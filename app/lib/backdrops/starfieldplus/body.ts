@@ -13,6 +13,7 @@
 import { mix, pixel } from '../engine';
 import { arc, CARE, drawnOut, grand, imageOf, spot, twinOf } from './grand';
 import type { Portrait, PortraitGrains } from './portrait';
+import { seenGrains } from './in-view';
 import type { Camera, Vec } from './universe';
 
 /** Grains with what CYCLICAL's own may hold too (`cyclical/grains.ts`): dust that hides what is behind it, and the sun nearest each grain. */
@@ -512,7 +513,10 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   const hazy = haze >= 0.03;
   // (Few of them, and every one makes some.)
   const hazeOf = count > 6000 ? HAZE_OF : 1;
-  for (let n = 0; n < count; n += 1) {
+  // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
+  const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins });
+  for (let word = 0; word << 5 < count; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
+    const n = (word << 5) + 31 - Math.clz32(bits & -bits);
     if (far !== undefined && far[n] === 0 && Math.imul(n + 3, 0x9e3779b1) >>> 24 < gone) continue;
     let dx = x[n] - cx;
     let dy = y[n] - cy;

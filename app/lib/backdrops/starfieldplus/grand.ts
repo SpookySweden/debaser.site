@@ -127,10 +127,15 @@ export type Grand = {
   hx: number;
   hy: number;
   front: boolean;
+  /** The cosine of how far round from straight ahead a thing may truly lie and still be bent into view (`GRAND_BESIDE` more than that, to be sure). */
+  view: number;
 };
-const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false });
+const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false, view: -1 });
+const GRAND_BESIDE = 0.03;
 export const grand: Grand = none();
 let pathsFor = 0;
+/** How far off the hole was that was passed over since (`passGrand`), its paths not laid as nothing of it is seen; 0: none. */
+let owed = 0;
 /** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
 let epoch = 0;
 
@@ -138,7 +143,24 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
 /** The paths of the light that reaches an eye `far` radii from the hole. */
 function paths(far: number): void {
-  if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 5e-4) return;
+  const last = owed > 0 ? owed : pathsFor;
+  if (last > 0 && Math.abs(far / last - 1) < 5e-4) {
+    if (owed > 0) layPaths(owed);
+    return;
+  }
+  layPaths(far);
+}
+/**
+ * As if `setGrand` had taken a hole that far off (its own radii) and another were taken after: what paths are laid for the next is
+ * the same, but none is laid for this one.
+ */
+export function passGrand(far: number): void {
+  const last = owed > 0 ? owed : pathsFor;
+  if (!(last > 0 && Math.abs(far / last - 1) < 5e-4)) owed = far;
+}
+function layPaths(far: number): void {
+  owed = 0;
+  if (far === pathsFor) return;
   pathsFor = far;
   epoch += 1;
   const lapse = Math.sqrt(1 - 1 / far);
@@ -234,6 +256,29 @@ export function setGrand(camera: Camera, x: number, y: number, z: number, size: 
   paths(grand.far);
   grand.ring = Math.atan2(imageS[0], imageC[0]);
   grand.inner = Math.atan2(Math.abs(twinS[IMAGES]), twinC[IMAGES]);
+  grand.view = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(w / 2, h / 2) / camera.focal) + grand.ring + GRAND_BESIDE));
+}
+
+/** The cosine of how far from the hole a thing may truly lie and still have a twin (`twinOf`). */
+export const twinWithin = (): number => 1 - (imageS[0] * 2.2 + 0.03) ** 2 / 2 - 1e-6;
+
+/** Everything there is round a hole, its streams and the suns pulled apart with it (`./around.ts`), lies within so many of its own radii. */
+const ALL_WITHIN = 120;
+/** How many cells past the screen's edge a thing may stand and still draw a cell on it (an arc, a stroke, a small hole's least size). */
+const SPILLS = 80;
+/**
+ * Whether a hole with its dark disc `size` in radius is so far off, and so far aside or behind, that nothing of it or round it
+ * can be on the screen (`far` into its own radii: `passGrand`). 0 where it may be.
+ */
+export function outOfSight(camera: Camera, x: number, y: number, z: number, size: number, w: number, h: number): number {
+  const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+  const distance = Math.hypot(dx, dy, dz);
+  const far = distance / (size / DARK);
+  if (!(far > 2 * ALL_WITHIN)) return 0;
+  // (What is behind it is moved aside by no more than its ring, about the root of 2 / `far`.)
+  const wide = Math.atan(Math.hypot(w / 2 + SPILLS, h / 2 + SPILLS) / camera.focal) + Math.asin(ALL_WITHIN / far) + 2 * Math.sqrt(2 / far);
+  if (wide >= Math.PI) return 0;
+  return dx * camera.fx + dy * camera.fy + dz * camera.fz < Math.cos(wide) * distance ? Math.max(1.06, far) : 0;
 }
 
 /** How far off (world units) is so many of the hole's own radii, for a dark disc `size` in radius. */

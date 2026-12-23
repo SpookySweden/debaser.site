@@ -5,7 +5,7 @@ import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhit
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
 import { drawJets } from './jets';
 import {
-  CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf,
+  CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
@@ -26,6 +26,7 @@ import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
 import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
+import { seenWays, waysOf } from './in-view';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -309,10 +310,22 @@ export function drawBehind(f: OpenFrame) {
     const dark = own / holeAway(hole, gcam);
     const part = whole * holeLight(hole, own, gcam);
     if (part <= 0) return;
+    const ink = laterAt.length > 0 ? heartInk : undefined;
+    // (One out between the suns, behind you or far aside: nothing of it is worked out. Not where its colours are asked for.)
+    const past = hole !== mainHole && ink === undefined ? outOfSight(gcam, hole.x, hole.y, hole.z, dark, w, h) : 0;
+    if (past > 0) {
+      holed.is = true;
+      passGrand(past);
+      if (mainHole !== null) {
+        const { on } = grand;
+        setGrand(gcam, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
+        grand.on = on;
+      }
+      return;
+    }
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
     const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed.is = true;
-    const ink = laterAt.length > 0 ? heartInk : undefined;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
     // their places as it draws away, and are worked out once.)
     setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own, 1));
@@ -400,7 +413,12 @@ export function drawBehind(f: OpenFrame) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     const seen = looking();
     if (seen !== null) starInks(seen, palette, heatDyes);
-    for (let n = 0; n < starCount; n += 1) {
+    // (Only those that lie where they can be seen, or where they have a twin.)
+    const ways = waysOf(state.stars, starCount);
+    if (grand.on) seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, grand.view, grand.ex, grand.ey, grand.ez, twinWithin());
+    else seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, Math.cos(Math.atan(Math.hypot(w / 2, h / 2) / focal) + 0.001), 0, 0, 0, 2);
+    for (let word = 0; word < ways.seen.length; word += 1) for (let bits = ways.seen[word]; bits !== 0; bits &= bits - 1) {
+      const n = (word << 5) + 31 - Math.clz32(bits & -bits);
       const lit = skyOn ? lightOf(sky, n) : 1;
       if (lit <= 0) continue;
       let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
