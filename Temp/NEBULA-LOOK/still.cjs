@@ -14,7 +14,7 @@ const f = norm(at.map((q, i) => q - eye[i])), r = norm([f[2], 0, -f[0]]), u = [f
 const focal = Number(opt.focal ?? 0.9) * H, off = Math.hypot(...eye);
 const L = loader(opt.tree ?? path.join(__dirname, '..', '..')), K = L.of('starfieldplus/nebula/kept.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
 const D = dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))])), ground = E.pixel(3, 7, 5);
-const knobs = { ...(opt.tree === undefined ? { ink: K.INK, alike: K.ALIKE, back: K.BACK } : {}), look: L.of('starfieldplus/nebula/march.ts').LOOK, wind: L.of('starfieldplus/nebula/volume.ts').WIND ?? {} };
+const knobs = { ...(opt.tree === undefined ? { ink: K.INK, alike: K.ALIKE, dusty: K.DUSTY } : {}), look: L.of('starfieldplus/nebula/march.ts').LOOK, wind: L.of('starfieldplus/nebula/volume.ts').WIND ?? {} };
 for (const one of (opt.set ?? '').split(',').filter(Boolean)) { const [, set, name, to] = /^(\w+)\.(\w+):(.+)$/.exec(one); if (knobs[set][name] === undefined) throw new Error(one); knobs[set][name] = Number(to); }
 /** The picture as the page would ask for it: one tile from outside, those in front of you from within. */
 const dots = off > 1.06 ? Math.min(Number(opt.most ?? 640), Math.round((2 * K.BALL * focal) / Math.sqrt(off * off - K.BALL ** 2))) : Number(opt.dots ?? Math.round(focal * 0.62));

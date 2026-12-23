@@ -35,13 +35,16 @@ export const LOOK = {
   glow: 4.6,
   skin: 0.3,
   /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
-  hollow: 0.13,
+  hollow: 0.2,
   folds: 7,
   /** How far from a hot sun its light is still hard enough to strip oxygen (a square, half blocks), and how hard it is beside it. */
   hard: 0.18,
   oxygen: 0.85,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
+  /** ...and how strong the smallest threads are to one right before them; and how far off (half blocks) they are too small to see. */
+  close: 0.24,
+  far: 0.8,
   /** Dust that is left in torn gas, against cold. */
   haze: 0.022,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
@@ -55,8 +58,7 @@ export const LOOK = {
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
   faces: 18,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
-  light: 70,
-  shade: 1.4,
+  light: 600,
 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.5;
@@ -73,13 +75,15 @@ const smooth = (a: number, b: number, x: number): number => {
 let folded: Uint8Array | null = null;
 /** The folds made (once: the helper makes them before they are needed). */
 export const grainTable = (): Uint8Array => (folded ??= foldsTable());
-/** The gas's own grain at a place, -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none). */
-function grainAt(x: number, y: number, z: number, all: number): number {
+/** The gas's own grain at a place, about -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none); `close`: and with the smallest, a fourth of those again, which only one near by sees (0 to 1). */
+function grainAt(x: number, y: number, z: number, all: number, close = 0): number {
   const t = folded ?? grainTable();
   const great = foldsAt(t, x * 0.52 + 0.31, y * 0.52 + 0.77, z * 0.52 + 0.13) - 0.5;
   if (all <= 0) return great * LOOK.great;
   const small = foldsAt(t, (0.36 * x + 0.48 * y - 0.8 * z) * 2.1, (-0.8 * x + 0.6 * y) * 2.1 + 0.4, (0.48 * x + 0.64 * y + 0.6 * z) * 2.1 + 0.2) - 0.5;
-  return great * LOOK.great + small * (1 - LOOK.great) * all;
+  if (close <= 0) return great * LOOK.great + small * (1 - LOOK.great) * all;
+  const least = foldsAt(t, (0.6 * x + 0.8 * z) * 7.7 + 0.5, y * 7.7 + 0.1, (0.6 * z - 0.8 * x) * 7.7 + 0.8) - 0.5;
+  return great * LOOK.great + small * (1 - LOOK.great) * all + least * LOOK.close * close;
 }
 
 /** What of a volume's suns a look asks at every step, worked out once: where each burning one is, and how much gas it strips. */
@@ -258,7 +262,10 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
-    const thick = g * Math.exp(LOOK.threads * fine);
+    // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
+    const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
+    const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;
+    const thick = g * Math.exp(LOOK.threads * walled);
     if (ds > short * 0.35 && thick * cold * ds * counts * dust > 0.35 && !ember) {
       // (Into a wall it goes by short steps, from the last place that was clear: all that is seen of it is its skin, and one long step would come down in it now here, now there: grain.)
       s -= ds;
@@ -308,15 +315,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (sun !== null && cold > 0.3 && all > 0.02) {
         // (The side of a thread that faces the sun has the light, and its back is in its own shade: less gas a little way toward the sun is more light here.)
         const [tx, ty, tz] = [sun.x - x, sun.y - y, sun.z - z];
-        const by = 0.025 / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-6);
-        const less = fine - grainAt(x + tx * by, y + ty * by, z + tz * by, threads);
+        const by = (0.025 - 0.014 * beside) / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-6);
+        const less = walled - grainAt(x + tx * by, y + ty * by, z + tz * by, threads, beside);
         all *= Math.max(0.12, Math.min(3, 1 + LOOK.faces * less));
       }
-      // (What little gets deep in counts for less still: an eye set for the bright gas sees shadow as black.)
-      const eyed = (LOOK.light * all) / (all + LOOK.shade);
       sDust += stops;
-      sLit += stops * all * eyed;
-      sBy += stops * here[1] * eyed;
+      sLit += stops * all * LOOK.light;
+      // (What gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most: so the side in the sun is warm and the shade is blue, as on the ground.)
+      sBy += stops * here[1] * LOOK.light;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;

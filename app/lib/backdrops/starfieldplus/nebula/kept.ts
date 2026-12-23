@@ -66,8 +66,8 @@ export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light
 export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
-/** A layer's eye set for a cloud: how much more it takes of starlight on dust, which is far fainter than gas that glows. */
-export const BACK = { much: 7 };
+/** A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). */
+export const DUSTY = { natural: 6.5, heat: 3.5, shadow: 840 };
 const sets = new WeakMap<Eye, Eye>();
 function setFor(eye: Eye): Eye {
   let mine = sets.get(eye);
@@ -76,7 +76,7 @@ function setFor(eye: Eye): Eye {
     const [r, g, b] = eye.oxygen;
     const white = 0.6 * Math.min(r, g, b);
     const up = Math.max(r, g, b) / Math.max(1e-6, Math.max(r, g, b) - white);
-    mine = { ...eye, back: BACK.much, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
+    mine = { ...eye, dusty: DUSTY, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
     sets.set(eye, mine);
   }
   return mine;

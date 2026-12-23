@@ -26,7 +26,7 @@ export const newSeen = (): Seen => ({ r: 0, g: 0, b: 0, passR: 1, passG: 1, pass
 
 type Ink = readonly [number, number, number];
 /** A layer's inks, taken from a palette once. `suns`: from the coolest to the hottest (3,200 to 14,080 kelvin, by equal steps of the logarithm). */
-export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number]; /** How bright it takes starlight thrown back by dust (1 where nothing is said): a cloud is shown over a far longer range of light than all else, and there it needs more. */ readonly back?: number };
+export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number]; /** Set for a cloud, whose glowing gas is a hundred times brighter than all else: how much more it takes of what dust sends, thrown back (`natural`) or its own warmth (`heat`), and the starlight under which a place is in shadow, and black to it. */ readonly dusty?: { readonly natural: number; readonly heat: number; readonly shadow: number } };
 
 /** A dye, or two mixed half and half (`daffodil+tangerine`: gold). */
 const inkOf = (palette: Palette, name: string): Ink => {
@@ -186,8 +186,9 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   if (lit > 0 && dust > 0) {
     // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (and a little steeper than that, or a wall in shadow would be half as bright as one in full light).
     if (layer === 'natural') {
-      const falls = Math.min(1, Math.log(1 + lit) * PER_FALL);
-      const much = 0.5 * (eye.back ?? 1) * falls * Math.sqrt(falls) * (1 - passB) * through(dust, 0.3);
+      const { dusty } = eye;
+      const falls = Math.min(1, Math.log(1 + (dusty === undefined ? lit : (0.12 * lit * lit) / (lit + dusty.shadow))) * PER_FALL);
+      const much = 0.5 * (dusty === undefined ? 1 : dusty.natural) * falls * Math.sqrt(falls) * (1 - passB) * through(dust, 0.3);
       const ink = litInk(eye, stuff.by);
       r += ink[0] * much;
       g += ink[1] * much;
@@ -196,7 +197,7 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
       const k = Math.min(1, Math.max(0, (dustKelvin(lit) - 20) / 85));
       if (k > 0) {
-        const much = (0.22 + 0.62 * k) * (1 - through(dust, 0.45));
+        const much = (0.22 + 0.62 * k) * (1 - through(dust, 0.45)) * (eye.dusty === undefined ? 1 : eye.dusty.heat);
         const ink = along(eye.scale, k);
         r += ink[0] * much;
         g += ink[1] * much;
