@@ -128,9 +128,33 @@ const frame = (sec) => { hour(sec); pose(); step(); pose(); hour(sec); };
 const pixels = new Uint32Array(W * H);
 const palette = T.inks(M.E);
 const picture = () => { M.D.omegaEngine.render(state, v, pixels, palette, env); return T.rgb(pixels, W, H, CELL); };
+/** What lights its night, as the ground is handed it. */
+let handed = null;
+{ const G = at('terrain/globe'); const own = G.terrainDraw; if (Object.getOwnPropertyDescriptor(G, 'terrainDraw')?.writable) G.terrainDraw = (...a) => { handed = a[5]; return own(...a); }; }
+const nights = () => (handed?.nightLights ?? []).map((l) => { const c = handed.camera; const M0 = handed.frame; const p = [0, 1, 2].map((r) => M0[r * 3] * l.x + M0[r * 3 + 1] * l.y + M0[r * 3 + 2] * l.z); const s = seen(spot, [p])[0]; return `${l.strength.toFixed(2)} at ${s.up.toFixed(0)} up ${s.right.toFixed(0)} right`; }).join('; ');
 const words = () => seen(spot, suns()).map((s) => `${s.up.toFixed(1)} up ${s.right.toFixed(0)} right`).join(', ');
 /** The ground baked and the weather come round to an hour. */
 const settle = (sec, most = 90) => { for (let k = 0; k < most; k += 1) { frame(sec); M.D.omegaEngine.render(state, v, pixels, palette, env); } };
+
+if (opt('moons', '') !== '') {
+  // `--moons 5 --from 0 --to 400`: when a moon stands full over the place with its suns well down, the brightest first.
+  settle(0, 2);
+  const G = at('draw-bodies');
+  void G;
+  const found = [];
+  for (let sec = num('from', 0); sec < num('to', 400); sec += 0.5) {
+    hour(sec);
+    if (seen(spot, suns()).some((s) => s.up > -14)) continue;
+    frame(sec);
+    M.D.omegaEngine.render(state, v, pixels, palette, env);
+    const c = handed;
+    const M0 = c.frame;
+    for (const l of c.nightLights) { const s = seen(spot, [[0, 1, 2].map((r) => M0[r * 3] * l.x + M0[r * 3 + 1] * l.y + M0[r * 3 + 2] * l.z)])[0]; if (s.up > 12 && s.up < 60) found.push({ sec, strength: +l.strength.toFixed(2), up: +s.up.toFixed(0), right: +s.right.toFixed(0) }); }
+  }
+  found.sort((a, b) => b.strength - a.strength);
+  for (const f of found.slice(0, num('moons', 5))) console.log(JSON.stringify(f));
+  process.exit(0);
+}
 
 (async () => {
   const film = opt('film', '');
@@ -141,7 +165,7 @@ const settle = (sec, most = 90) => { for (let k = 0; k < most; k += 1) { frame(s
       settle(sec, i === 0 ? 90 : 24);
       const file = path.join(dir, `${opt('name', 'ground')}-${i}.png`);
       T.png(file, picture(), W * CELL, H * CELL);
-      console.log(file, `${sec} s:`, words());
+      console.log(file, `${sec} s:`, words(), '| night:', nights());
     }
     return;
   }

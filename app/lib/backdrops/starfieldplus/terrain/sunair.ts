@@ -57,7 +57,7 @@ export function through(ink: number, mass: number, depth: number): number {
 export function sunlightAt(sun: SunLight, up: number, out: { ink: number; strength: number; red: number }): void {
   out.red = 1 - smooth(up / LOW_FROM);
   out.ink = sun.plain ? sun.ink : through(sun.ink, airmass(up), sun.depth);
-  out.strength = sun.lit * smooth((up + 0.045) / 0.1);
+  out.strength = sun.lit * smooth((up + 0.01) / 0.1);
 }
 
 /** One sun's glow this frame. */
@@ -245,9 +245,9 @@ export function burning(c: number, k: number, n: number, thick: number, bayer: n
  */
 export function warmth(n: number, up: number, face: number): number {
   const s = SUNS[n];
-  if (s === undefined || up <= -0.05 || up >= 0.4) return 0;
+  if (s === undefined || up <= -0.01 || up >= 0.4) return 0;
   const lean = 0.34 + (face - up) * 3.2;
-  return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09) * (lean <= 0 ? 0 : lean >= 1 ? 1 : lean);
+  return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1) * (lean <= 0 ? 0 : lean >= 1 ? 1 : lean);
 }
 /** Steps of it: clear ones, each side of a rise a flat colour. */
 export const WARMTHS = 6;

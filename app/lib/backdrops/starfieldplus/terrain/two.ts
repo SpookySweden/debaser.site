@@ -142,6 +142,13 @@ export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: numb
   // (Not their sum: two suns either side would leave no slope darker than another.)
   return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
 }
+/** `bothLit` of level ground at (q), leaving LIT as it is. */
+export function levelTone(qx: number, qy: number, qz: number, cold: boolean, day: number): number {
+  const side = LIT.side;
+  const lit = bothLit(qx, qy, qz, qx, qy, qz, cold, day);
+  LIT.side = side;
+  return lit;
+}
 /** The sky toward (x, y, z), a way in the facing frame, as `globe.ts` reads one sun's glow: how near it is to whichever sun is low (`T1`, `T2`: each one's twilight). */
 export function glowWay(x: number, y: number, z: number, T1: number, T2: number): number {
   const a = firstHigh(x, y, z);

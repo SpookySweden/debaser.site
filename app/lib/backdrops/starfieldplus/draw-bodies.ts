@@ -31,6 +31,8 @@ import { PLANET_SPIN, type StarState, airClock, holeTime, simTime, worldClock } 
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
+import { type NightLight, moonlight } from './terrain/nightlight';
+import { moonsOut, slowed } from './whereabouts';
 
 /** Where the world whose ground is drawn is, from its first sun. */
 const HERE: Vec = { x: 0, y: 0, z: 0 };
@@ -137,6 +139,48 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
   }
   return {};
 }
+
+/**
+ * SECOND SUNS 4: what lights the night of planet `p` of system `k`: each of its moons as it hangs there (where `drawMoons` puts it, as wide, by how much of its lit side is seen), the other worlds
+ * of its system big enough in that sky, and its galaxy's heart. The ways are in `face`, as its sun's is; which of them are up the ground asks for itself.
+ */
+function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
+  const system = state.systems[k];
+  const planet = system.planets[p];
+  const time = simTime(state);
+  const lights: NightLight[] = [];
+  placeOnOrbit(planet, time, NIGHT_AT);
+  const { x: ax, y: ay, z: az } = NIGHT_AT;
+  /** A body (x, y, z) from this world, `r` wide by half: as bright as it is wide there and as its first sun's light on it is turned this way. */
+  const put = (x: number, y: number, z: number, r: number, ink: number): void => {
+    const far = Math.hypot(x, y, z) || 1;
+    const [sx, sy, sz] = [-(ax + x), -(ay + y), -(az + z)];
+    const full = (1 - (sx * x + sy * y + sz * z) / (far * (Math.hypot(sx, sy, sz) || 1))) / 2;
+    const strength = moonlight(r / far, full);
+    if (strength > 0.03) lights.push({ x: (x * face.rx + y * face.ry + z * face.rz) / far, y: -(x * face.ux + y * face.uy + z * face.uz) / far, z: (x * face.fx + y * face.fy + z * face.fz) / far, ink, strength });
+  };
+  const cool = pixel(168, 192, 240);
+  const out = state.features.omega ? moonsOut(planet, size) : 0;
+  for (const moon of planet.moons) {
+    if (moon.lost === true) continue;
+    placeOnOrbit(moon, out > 0 ? time * slowed(moon, out) : time, NIGHT_AT);
+    const wide = out > 0 ? 1 + out / moon.a : 1;
+    put(NIGHT_AT.x * wide, NIGHT_AT.y * wide, NIGHT_AT.z * wide, moon.radius * size, mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
+  }
+  system.planets.forEach((other, n) => {
+    if (n === p) return;
+    placeOnOrbit(other, time, NIGHT_AT);
+    const [x, y, z] = [NIGHT_AT.x - ax, NIGHT_AT.y - ay, NIGHT_AT.z - az];
+    // (As wide as it is: only one that is truly a disc in that sky counts.)
+    if (other.radius * size > 0.012 * Math.hypot(x, y, z)) put(x, y, z, other.radius * size, mix(cool, tones(other.tone, k, other.a), 0.5));
+  });
+  if (heart.nightLight !== undefined && heart.nightFrom !== undefined) {
+    const l = Math.hypot(heart.nightFrom.x, heart.nightFrom.y, heart.nightFrom.z) || 1;
+    lights.push({ x: heart.nightFrom.x / l, y: heart.nightFrom.y / l, z: heart.nightFrom.z / l, ink: mix(heart.nightLight, pixel(255, 214, 150), 0.6), strength: 0.8 });
+  }
+  return lights;
+}
+const NIGHT_AT: Vec = { x: 0, y: 0, z: 0 };
 
 /** A planet's ring, dotted, in the plane of its orbit: the half behind it (`behind`) before the planet, the half in front after. */
 function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, size: number, behind: boolean, close: boolean): void {
@@ -358,6 +402,10 @@ export function drawBodies(f: AddBodies) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         const groundFrom = CARE.now();
+        const nightsOf = (face: Parameters<typeof nightLightOf>[3]) => {
+          const heart = nightLightOf(state, system, landPalette(palette), face);
+          return { ...heart, nightLights: nightLightsOf(state, s.system[n], (s.which[n] - 1) % 16, size, planetColour, heart, face) };
+        };
         const groundDrawn = terrainDraw(state.terrain, world, pixels, w, h, {
           crispStep: state.gov.ground,
           cx: terraHere ? w / 2 : s.sx[n],
@@ -372,7 +420,7 @@ export function drawBodies(f: AddBodies) {
           tilt: s.tilt[n],
           frame,
           colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
-          ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
+          ...(terraHere && terrainNow !== null ? nightsOf(terrainNow.face) : {}),
           sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
