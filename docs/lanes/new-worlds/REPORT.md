@@ -28,11 +28,26 @@ Pressing NEXT (it goes to the nearest sun not seen yet), counted from every sun 
 That is being at the right sun. The visitor still has to look at the right planet there; its card names it. No button was added.
 
 ## It moves
-METER_TABLE
+How much of the ground is another colour in the next picture, in per cent, by the new ground's own meter (`node Temp/new-worlds/meter.cjs`):
+
+| | slow drag, 1.012 | 1.05 | 1.5 | 2.2 | coming down | standing still |
+|---|---|---|---|---|---|---|
+| **DROWNED** | 1.35 | 0.66 | 21.2 | 3.66 | 12.4 | 0.75 |
+| **SALT** | 0.10 | 0.99 | 6.9 | 0.98 | 9.2 | 0.25 |
+| **SHATTERED** | 0.67 | 1.33 | 8.2 | 4.47 | 7.7 | 0.10 |
+| ocean | 0.69 | 1.38 | 11.0 | 3.01 | 10.2 | 0.12 |
+| desert | 1.03 | 2.78 | 10.9 | 3.86 | 14.4 | 1.08 |
+| temperate | 1.38 | 0.97 | 23.3 | 2.73 | 19.1 | 0.95 |
+| ice | 1.14 | 1.87 | 15.7 | 4.71 | 12.1 | 0.16 |
+| volcanic | 0.61 | 2.68 | 6.6 | 2.20 | 6.3 | 0.49 |
+
+All three lie within what the older kinds do. DROWNED moves more than a plain ocean on most paths.
+On the 15 second way down, clouds off, the single worst picture changes 3.8% of DROWNED's ground, 5.9% of SALT's and 11.2% of SHATTERED's (at the very end; its tenth worst is 7.3%).
+I looked at stills from the film, eight a second over part of SALT's and SHATTERED's way down and one a second over the rest: no jump seen.
 
 **One jump found and mended, on these three only.** On the new ground the close look should come in gently from 0.045 radii up, but what it reads is only filled in from 0.03, so all of it
-arrives in one picture there. On SHATTERED 14% of the picture changed at once; now 3%. **Every older kind still has it** (about 15% on the temperate and the desert world measured): they had to stay as
-they are to the bit. The mend is one line in `globe.ts` (`closeIn = 1e-6`); dropping its list of kinds gives it to all. That is for whoever holds the ground.
+arrives in one picture there. On SHATTERED 14% of the picture changed at once; now 3%. **The older kinds still have it** (15% in one picture on the temperate and the desert world measured, where 5 to 9% is usual there): they had
+to stay as they are to the bit. The mend is one line in `globe.ts` (`closeIn = 1e-6`); dropping its list of kinds gives it to all. That is for whoever holds the ground.
 
 ## The join
 - Which kind wins is one rule in one place, `kindOf` in `terrain/planet.ts`: what the body is made of, then whether it has air, then EYE, then its years. The years only change a kind
@@ -46,7 +61,19 @@ they are to the bit. The mend is one line in `globe.ts` (`closeIn = 1e-6`); drop
 The colours of all three are together in one function in `read.ts` (`oldAndYoung`).
 
 ## Proof
-PROOF
+- `npm run verify` (lint, tokens, typecheck, build): passed. After it only checks and this file changed.
+- STARFIELDPLUS and the rest of the sky against `claude/ground-and-clouds`: 1,580 pictures in 27 scenes, cell for cell the same.
+- `checks:changed`: 151 of 157 passed. Of the six red, run again alone:
+  - `check-cyclical-prefetch`, `check-starfieldplus` and `check-starfieldplus-grand` pass: it was load.
+  - `check-cyclical-edit` was this lane's: it kept its own list of the card's words. The three new ones added, it passes.
+  - `check-floating-player` and `check-starfieldplus-descent` (a pinned print) stay red. They fail with the same words on `claude/ground-and-clouds` without this work.
+- The tool also says a run of the whole suite (702 checks) is due. It was not run: the brief asks for the changed ones.
+- Every `check-terrain-*` passes. The planted faults of the four that touch these worlds (new worlds, SHATTERED, DROWNED and SALT, EYE) were all seen red.
+- `check-terrain-new-worlds.cjs` is new: the card against the ground, one kind a world, SALT's lit edges, DROWNED's pale shallows, SHATTERED's seams, no jump, and the meter.
+- Two older claims now ask for something else, because the look changed: SHATTERED's colour from afar is compared with its rock as it is drawn, leaving out worlds whose rock is plain grey; and SALT may have a
+  fourth kind of ground, the lit edge.
+- A review by a helper that had not seen the reasoning found two must-fixes: the jump above had partly moved to 0.045, and SALT was drawn brighter than its check said. Both mended; it looked
+  again and found none left.
 
 ## Not proved
 - **Speed**, on Luke's laptop. Views to time: `s199p0` (DROWNED), `s203p0` (SALT) and `s12p0` (SHATTERED), each from orbit and at 1.12, 1.02 and 1.006 radii, beside a young ocean, a desert

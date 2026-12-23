@@ -46,6 +46,7 @@ const PLANTS = [
   { n: 19, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const soft = salt ? SOFT_SALT :', to: 'const soft = salt ? undefined :' },
   { n: 20, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];', to: 'const SOFT_SALT: readonly number[] = [0.5, 0.55, 0.6];' },
   { n: 23, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SALT_COOL = 0.14;', to: 'const SALT_COOL = 0;' },
+  { n: 24, red: 'GENTLE', file: 'terrain/read.ts', from: "if (w.kind === 'salt') continue;", to: '' },
   { n: 21, red: 'LAND', file: 'terrain/drowned.ts', from: 'const GREAT_MORE = 0.05;', to: 'const GREAT_MORE = 0.16;' },
   { n: 22, red: 'THREE', file: 'terrain/salt.ts', from: 'const WANDER_FALL = 0.3;', to: 'const WANDER_FALL = 0.62;' },
 ];
