@@ -54,6 +54,8 @@ async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = nu
   const by = clockBy(f);
   await context.addInitScript(shiftClock, by);
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  // (Pictures: the development server's own badge is not the site's.)
+  if (PICTURES !== null) await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: 'nextjs-portal { display: none !important }' }))));
   const page = await context.newPage();
   const errors = [];
   page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
