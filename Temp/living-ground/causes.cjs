@@ -6,9 +6,9 @@ const { rng, hash, fbm, smooth, clamp, blur, read, resize, flow, stepOf, DX, DY,
  * round, `cut` how fast water cuts, `least` the land a trickle needs before it cuts a bed, `lean` the steepest a side can stand (heights a sample),
  * `creep` how soil rounds the tops. `hard(h, i)`: how hard the rock at that height is (1 plain, less = harder). Run coarse to fine.
  */
-function rain(h, N, { rounds, lift = 0, cut = 0.5, least = 60, lean = 0.02, creep = 0.1, dx = 1, sea = -Infinity, hard = null, lean2 = null, outlet = null, inflow = null, hold = null, salt = 3, each = null }) {
+function rain(h, N, { rounds, lift = 0, cut = 0.5, least = 60, lean = 0.02, creep = 0.1, dx = 1, sea = -Infinity, hard = null, lean2 = null, outlet = null, inflow = null, hold = null, salt = 3, each = null, rain: wets = null, id = null }) {
   for (let r = 0; r < rounds; r += 1) {
-    const f = flow(h, N, { sea, outlet, inflow, salt: salt + r });
+    const f = flow(h, N, { sea, outlet, inflow, salt: id === null ? salt + r : salt, rain: wets, id });
     const { rec, order, area, filled } = f;
     for (let k = 0; k < order.length; k += 1) {
       const i = order[k];

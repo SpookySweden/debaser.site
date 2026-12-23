@@ -22,7 +22,7 @@ const KINDS = [
  * Who lives where. `heat(i)`, `rain(i)` as the place has them; `up` how high it stands over the water it drains to; `slope` heights a sample. `rounds` times
  * the kinds are asked, and what they did is felt. Returns the kind (0 bare, else 1 + its number), and the soil and the wetness they left.
  */
-function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null, dx = 1, near = null }) {
+function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null, dx = 1, near = null, ox = 0, oy = 0 }) {
   const n = N * N;
   const kind = new Uint8Array(n);
   const rag = new Float64Array(n * KINDS.length).fill(NaN);
@@ -47,7 +47,7 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
         const plain = need(heat[i], K.heat) * need(wet[i], K.wet) * need(soil[i], K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height);
         if (plain * 1.2 <= top) continue;
         let g = rag[k * n + i];
-        if (g !== g) { g = 0.12 * fbm((x * dx) / 26 + k * 7.3, (y * dx) / 26, 300 + salt + k, 3); rag[k * n + i] = g; }
+        if (g !== g) { g = 0.12 * fbm(((x + ox) * dx) / 26 + k * 7.3, ((y + oy) * dx) / 26, 300 + salt + k, 3); rag[k * n + i] = g; }
         const v = plain * (1 + g);
         if (v > top) { top = v; who = k + 1; }
       }

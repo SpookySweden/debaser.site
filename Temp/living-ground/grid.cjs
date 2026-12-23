@@ -39,7 +39,7 @@ const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1], DD = [
  * WHERE WATER GOES: from every outlet (the sea, the piece's rim, or `outlet` of your own) uphill, lowest first, so no hollow keeps it (Barnes's priority
  * flood). `filled` the water's own surface, `rec` the cell each drains to (-1 an outlet), `order` lowest first, `area` how much land drains through.
  */
-function flow(h, N, { outlet = null, sea = -Infinity, rain = null, wander = 0.35, salt = 1, inflow = null } = {}) {
+function flow(h, N, { outlet = null, sea = -Infinity, rain = null, wander = 0.35, salt = 1, inflow = null, id = null } = {}) {
   const n = N * N;
   const filled = new Float32Array(n), rec = new Int32Array(n).fill(-1), order = new Int32Array(n), done = new Uint8Array(n), area = new Float32Array(n);
   const heap = new Int32Array(n + 1), key = new Float32Array(n + 1);
@@ -80,7 +80,7 @@ function flow(h, N, { outlet = null, sea = -Infinity, rain = null, wander = 0.35
       if (a < 0 || b < 0 || a >= N || b >= N) continue;
       const j = b * N + a;
       if (place[j] >= k) continue;
-      const s = ((filled[i] - filled[j]) / DD[d]) * (1 + wander * (hash(i, d, salt) - 0.5));
+      const s = ((filled[i] - filled[j]) / DD[d]) * (1 + wander * (hash(id === null ? i : id[i], d, salt) - 0.5));
       if (s > best) { best = s; rec[i] = j; }
     }
   }
@@ -131,7 +131,7 @@ function layLine(fields, N, pts, rank) {
   }
 }
 /** Every river of a flow whose land is over `least`: from its spring to where it joins or ends, smoothed, as wide as its water asks. */
-function rivers(f, N, { least, width, classes = [1, 4, 16, 64], most = 6, until = null, power = 0.4, smoothBy = 5 }) {
+function rivers(f, N, { least, width, classes = [1, 4, 16, 64], most = 6, until = null, power = 0.4, smoothBy = 5, ox = 0, oy = 0, bend = 3 }) {
   const { rec, area, order } = f;
   const fed = new Uint8Array(N * N), used = new Uint8Array(N * N);
   for (const i of order) if (rec[i] >= 0 && area[i] >= least) fed[rec[i]] = 1;
@@ -158,7 +158,7 @@ function rivers(f, N, { least, width, classes = [1, 4, 16, 64], most = 6, until 
   for (const run of paths) {
     const pts = run.map((i) => [i % N, (i / N) | 0, Math.min(most, width * (area[i] / least) ** power)]);
     // (No jump in width where another joins.)
-    const calm = pts.map((_, n) => { let x = 0, y = 0, w = 0, c = 0; const r = Math.min(smoothBy, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { const p = pts[n + m]; x += p[0]; y += p[1]; w += p[2]; c += 1; } const e = smooth(0, 14, Math.min(n, pts.length - 1 - n)) * 3; return [x / c + e * fbm(x / c / 21, y / c / 21, 201, 2), y / c + e * fbm(x / c / 21, y / c / 21, 202, 2), w / c]; });
+    const calm = pts.map((_, n) => { let x = 0, y = 0, w = 0, c = 0; const r = Math.min(smoothBy, n, pts.length - 1 - n); for (let m = -r; m <= r; m += 1) { const p = pts[n + m]; x += p[0]; y += p[1]; w += p[2]; c += 1; } const e = smooth(0, 14, Math.min(n, pts.length - 1 - n)) * bend; return [x / c + e * fbm((x / c + ox) / 21, (y / c + oy) / 21, 201, 2), y / c + e * fbm((x / c + ox) / 21, (y / c + oy) / 21, 202, 2), w / c]; });
     // (A spring is a point: the line grows out of nothing, it does not begin with a square end.)
     for (let n = 0; n < Math.min(12, calm.length); n += 1) calm[n][2] = -3 + (calm[n][2] + 3) * ((n + 1) / 12);
     const thin = calm.filter((_, n) => n % 3 === 0 || n === calm.length - 1);
