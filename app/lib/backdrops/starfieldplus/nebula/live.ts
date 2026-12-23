@@ -75,6 +75,8 @@ const SPECK = 1.6;
 /** From within (this many of its sizes from its middle) it is seen all round; and it is let go again so much farther out. */
 const ROUND = 1.32;
 const LET_GO = 1.42;
+/** ...or, while its own picture is not up yet, no farther than this: from there on the sky as it was within it is cut off at straight edges and full of holes, and no cloud at all is less wrong till its own comes. (Nor for one behind you.) */
+const HOLDS_ON = 1.5;
 /** THE WAY OUT: from `LEAVE` of a cloud's size its own picture from outside is asked for before all else, looked at from `LEAD` of it on your way; the sky round you lets the cloud go once that stands ready, from `OUTER` on; turned back by `BACK_IN`, it is taken in again. */
 const LEAVE = 0.72;
 const LEAD = 1.1;
@@ -424,7 +426,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const fast = Math.hypot(speed.x, speed.y, speed.z);
   const among = [...clouds.values()].filter((c) => c.view.here && c.off < ROUND && !gone.has(c.stood.name)).length > 0;
   const next = (c: Cloud): boolean => among && c.off < NEXT_TO && fast > 1e-3 && inside(c, fast) > 0 && inside(c, fast) < TOGETHER;
-  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || next(c) || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
+  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || next(c) || (round.members.includes(c) && (c.off < LET_GO || (c.ahead && c.off < HOLDS_ON && (c.view.risen < 1 || c.view.shown === null)))));
   round.members = [...clouds.values()].filter(inIt).sort((p, q) => q.off * q.stood.size - p.off * p.stood.size);
   round.here = round.members.length > 0;
   const views: View[] = [];
@@ -694,7 +696,9 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   }
   // (The sky round you, where there is none, or only another place's, before all else, and not behind what was asked for already.)
   const none = round.shown === null || round.out > OUT.rough * 3 || round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name) !== true);
-  if (!all && round.here && none && !round.asked && thread.looks() <= ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
+  // (The good one after a rough one as early: it is made a piece at a time, so it keeps nothing else waiting.)
+  const coarse = round.shown !== null && round.waits === null && round.swapped >= 1 && round.drift < 2 && round.shown.a.dots < dotsFor(round, true, now, false) * 0.6;
+  if (!all && round.here && (none || (coarse && !now.turning)) && !round.asked && thread.looks() <= ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
   for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
