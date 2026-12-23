@@ -200,7 +200,12 @@ async function differ(a, b) {
     const second = await visitor(browser, chosen, 'the second page, opened 30 s after');
     const first = await coming;
     console.log(`       (both there ${((Date.now() - opened) / 1000).toFixed(0)} s after the first was opened)`);
+    const drawn = () => Promise.all([first, second].map(({ page }) => page.evaluate(() => window.__drawn)));
+    const before = await drawn();
     await sleep(25_000);
+    // (Under four pictures a second a world can't keep up, `world-clock.ts` CATCH: two pages on such a machine say nothing of each other.)
+    const rate = (await drawn()).map((n, k) => (n - before[k]) / 25);
+    console.log(`       (pictures a second: ${rate.map((n) => n.toFixed(1)).join(' and ')})`);
     const [a, b] = await Promise.all([first, second].map(({ page }) => page.screenshot()));
     await sleep(20_000);
     const later = await first.page.screenshot();
