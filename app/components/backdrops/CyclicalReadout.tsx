@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
-import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { actOf, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { skyLine } from '../../lib/backdrops/cyclical/sky-temperature';
 import { showCornerLines } from '../../lib/backdrops/cyclical/show-words';
-import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, webWords, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
@@ -118,7 +118,7 @@ export default function CyclicalReadout() {
       const line = lineAt(seen.current, moment);
       seen.current = moment;
       if (line !== null) setSaid({ line, at });
-      else setSaid((was) => (was !== undefined && !lineStands(was, at, moment.f) ? undefined : was));
+      else setSaid((was) => (was !== undefined && !lineStands(was, at, moment) ? undefined : was));
     };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);
@@ -154,7 +154,7 @@ export default function CyclicalReadout() {
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
-  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actAt(cycleAt(now, minutes).f) : null} /></Contained>;
+  const show = <Contained name="OMEGA's SHOW view"><ShowView act={shown && now !== null ? actOf(cycleAt(now, minutes)) : null} /></Contained>;
   if (!shown || now === null)
     return (
       <>
@@ -171,10 +171,8 @@ export default function CyclicalReadout() {
   const inside = galaxyLines(meters, moment);
   // NO SCALE: which measurements there are to give at this moment (the same rule as SANDBOX's strip and HOME's panel).
   const measured = measuresAt(f);
-  // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
-  const where = whereLine(meters, f);
-  // HOME switched off: how to go into a galaxy, while on the web.
-  const way = wayIn(meters, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+  // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come). And HOME switched off: how to go into a galaxy, while on the web.
+  const { where, way } = webWords(meters, moment, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.

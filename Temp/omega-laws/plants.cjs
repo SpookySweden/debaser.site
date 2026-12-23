@@ -9,7 +9,7 @@ const swap = (find, put) => (source) => {
 };
 const PLANTS = [
   { law: 'near', what: "far galaxies as large as they were (Luke's picture)", on: '0.45/burning/world/near', put: swap(/const long = Math\.min\(SMALL\.cells, /, 'const long = 3.2 * Math.min(SMALL.cells, ') },
-  { law: 'before', what: 'a galaxy still there when every one is gone', on: '0.88/web/web/before', put: swap(/const LAST_SWALLOW = [\d.]+;/, 'const LAST_SWALLOW = 0.95;') },
+  { law: 'before', what: 'a galaxy still there when every one is gone', on: '0.88/web/web/before', put: swap(/(state\.matterIn\[i\] = )1;/, '$1i % 9 === 0 ? 0 : 1;') }, // (Not by a later LAST_SWALLOW: THE DRAWING IN's clock stands from POINT B on.)
   { law: 'before', what: 'far galaxies in the sky before any is lit', on: '0.05/unlit/star/before', says: /far galaxies, and the map has none lit/, put: swap(/[\w$]+\["farSky"\]\.share \?\? hour\.galaxies/, '1') },
   { law: 'moment', what: 'the sky handed an hour of its own', on: '0.45/burning/star/moment', put: swap(/(\["farSky"\]\.hour) = shareNow\(state\.cosmos, values\);/, '$1 = shareNow(state.cosmos, values) + 0.1;') },
   { law: 'moment', what: 'the suns of a galaxy that never ages', on: '0.45/taken/star/moment', says: /its suns are drawn at age/, put: swap(/(phase\.age = age;\s*)\(0, [\w$]+\["ageStars"\]\)\(galaxy, age\);/, '$1') },
