@@ -489,10 +489,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  WHO LIVES WHERE (on `main` 2026-12-23, SWITCHED OFF till provinces have inks of their own, with PAPER LAND: `GROWN.on`, `starfieldplus/terrain/grown/life.ts`):
+  each place on a living world goes to the kind that lives best there; woods follow rivers. On the laptop a tile takes 0.2 to 0.5 ms more to make (of 2).
+  `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
   THE HOT SOUP (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
-  INSIDE A STORM (on `main` 2026-12-23, SWITCHED OFF: `INSIDE.on`, `starfieldplus/inside.ts`): dark and close in it, its eye, its lightning. On it
-  doubles a picture's time on the laptop (15.5 to 29.2 ms), so `claude/storm-fast` comes first, then Luke's yes. Check: `check-omega-inside-storm`.
+  INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning.
+  Check: `check-omega-inside-storm`; ridden on the built page: `Temp/ride-storm.cjs`.
   PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
   `starfieldplus/state.ts`); a hand still moves it, and free flight goes on. Check: `check-omega-pause-view`. Still moving: two near wisps (known law).
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own

@@ -5,3 +5,7 @@ In picture 1 I'd rather stay in NEW: the peak, snow above green, side valleys ru
 2. **Picture 4, lower right:** a row of single dark dots in a straight line, small pale crumbs in the sand, and thin straight dashes. These are the first things a person with weak eyes sees as a fault. Dots that stand in a line are a scratch in the land: find the cause.
 3. **Picture 1, the green foot of the range:** the edge of green against snow is a level line drawn across all valleys. In nature it reaches higher in a sheltered valley and lower on a ridge. Not yours (WHO LIVES WHERE); only if it comes for free.
 Then the film and READY.
+
+## 11:39Z, why the great lake vanished (found by the one who designed the land; read and tried on 40 worlds)
+Your rain step cuts EVERY closed hollow open again, on all 40 worlds looked at. A lake that is paid has to be to the rain what the sea is: **a level nothing cuts under, with a lip that holds.** Paid = the rain on the land that drains to it and on itself is more than the sun takes from its surface; what is too much runs over the lip and is the river below.
+If it fits into this session: a few large lakes by that law, with a claim (a paid hollow keeps its level; plant: the lip is cut) and one still of the range with its lake. If not: write `LAKES: not built` into the report and go on to the end. The next lane, SEAS THAT SHRINK, has it as a step of its own and takes over whatever you have.
