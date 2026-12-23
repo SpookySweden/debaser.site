@@ -170,7 +170,7 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
 const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
 const SALT_COOL = 0.14;
 /** The ridges on the salt of a dried sea (grown/dry.ts): its palest, whichever way they face, and no paler than any snow. */
-const SOFT_CRUST: readonly number[] = [0.79, 0.8, 0.8];
+const SOFT_CRUST: readonly number[] = [0.78, 0.79, 0.8];
 /** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
 const SOFT_COOL = 0.6;
 const SOFT_COOL_OWN = 0.45;

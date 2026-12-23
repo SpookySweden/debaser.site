@@ -40,7 +40,7 @@ const PLANTS = [
   { n: 11, red: 'WHOLE', at: [DRY, 'lineBy = (-4 * k * s) / wide;', 'lineBy = (-2 * k * s) / wide;'] },
   { n: 12, red: 'WHOLE', at: [DRY, 'PAN[1] = byOut * ox + byR', 'PAN[1] = byOut * ox + 2 * byR'] },
   { n: 13, red: 'LIFE', at: ['palette.ts', '!brineLives(w.thick, meansOf(w).global)', 'false'] },
-  { n: 14, red: 'LIFE', at: ['palette.ts', 'const SOFT_CRUST: readonly number[] = [0.79, 0.8, 0.8];', 'const SOFT_CRUST: readonly number[] = [0.95, 0.97, 0.98];'] },
+  { n: 14, red: 'LIFE', at: ['palette.ts', 'const SOFT_CRUST: readonly number[] = [0.78, 0.79, 0.8];', 'const SOFT_CRUST: readonly number[] = [0.95, 0.97, 0.98];'] },
   { n: 15, red: 'FALL', at: [DRY, 'const bowl = inn / (inn + BOWL);', 'const bowl = (inn / (inn + BOWL)) * (1 + 3 * fp / (fp + 0.002));'] },
 ];
 const NAMES = [...new Set(PLANTS.map((p) => p.red))];
