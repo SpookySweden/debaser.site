@@ -106,7 +106,7 @@ assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the win
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
-assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
+assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div><div data-cyclical-sky="">${esc(require(path.join(OUT, 'lib/backdrops/cyclical/sky-temperature.js')).skyLine(C.cycleAt(NOW, 60).f))}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
 assert.match(lines.age, /^AGE 8\.\d BILLION YEARS$/, `a third of the way round, the universe is 8 billion years old on the slow clock (${lines.age})`);
 assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, the age, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
@@ -426,10 +426,10 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   for (const share of [0.98, 0.999]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
   // The next cycle opens with every measurement back, racing with the flight out, all of it in view at each second.
   const race = Array.from({ length: 16 }, (_, s) => rows(1 + s / 3600));
-  assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', near('0'), 'ALL 1 LIGHT-YEAR IN VIEW · THE SPREAD'], 'the turn: from nothing');
-  for (const row of race) assert.match(row[2], /^ALL .* IN VIEW · THE SPREAD$/, `the whole of it (${row[2]})`);
+  assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', near('0'), 'ALL 1 LIGHT-YEAR IN VIEW · THE SPREAD · NOT TO SCALE'], 'the turn: from nothing');
+  for (const row of race) assert.match(row[2], /^ALL .* IN VIEW · THE SPREAD · NOT TO SCALE$/, `the whole of it (${row[2]})`);
   assert.equal(new Set(race.slice(0, 15).map((row) => row[2])).size, 15, `WIDTH says another figure every second of the flight (${race.map((row) => row[2]).join(' | ')})`);
-  assert.deepEqual([race[15][0], race[15][2]], ['TIME 00:15 · AGE 1 YEAR', 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD'], 'and the flight over, the first year is out');
+  assert.deepEqual([race[15][0], race[15][2]], ['TIME 00:15 · AGE 1 YEAR', 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD · NOT TO SCALE'], 'and the flight over, the first year is out');
   assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'what a second is worth, from dawn on');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');
