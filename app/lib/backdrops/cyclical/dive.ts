@@ -235,7 +235,7 @@ export type OmegaState = {
   /** OPENING FROM INSIDE (`opening-inside.ts`): put on the map by the way out, for any reason, and not touched since: in this cycle, that hole (by `Hole.id`), or this place; the galaxy to be taken into at the turn; when it was last seen to (real ms). */
   stay?: { n: number; hole: number; x: number; y: number; dot: number; of: CyclicalState['cycle'] | null; at: number } | null;
   /** Taken in so: the galaxy waited in, how much of the waiting is left (1 all of it, until its own first light or a roll: the view stands still, and no other galaxy shows), and whether it is over. */
-  wait?: { galaxy: StarState; left: number; over: boolean } | null;
+  wait?: { galaxy: StarState; left: number; over: boolean; /** Stood nearer to it, as it first shows. */ near: boolean } | null;
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -481,14 +481,13 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   dive(state, dot, values, env);
   const { galaxy } = state;
   if (galaxy === null) return;
-  state.wait = { galaxy, left: 1, over: false };
+  state.wait = { galaxy, left: 1, over: false, near: false };
   Object.assign(galaxy, { waits: true, turns: 0 });
   // There at once, its middle in the middle of the screen, where the crunch's last point is.
-  if (env.still !== true) for (let n = 0; n < 3; n += 1) {
+  if (env.still !== true) for (let n = 0; n < 2; n += 1) {
     const laid = galaxyValues(state, values);
     fromDot(cosmos, galaxy, dot, laid, env, true);
     holdFar(galaxy, laid);
-    if (n === 2) standNear(galaxy, env); // (By how large it is from the far end, where the two steps before have put it.)
     if (galaxy.visit !== null && !Number.isNaN(galaxy.aim.x)) galaxy.visit.off = { x: env.w / 2 - galaxy.aim.x, y: env.h / 2 - galaxy.aim.y };
     starfieldplusEngine.step(galaxy, laid, { ...env, pointer: null });
   }
@@ -513,11 +512,16 @@ export const TO_MIDDLE = new WeakMap<StarState, Vec>();
 /** How long (steps) the waiting takes to pass, once over. */
 const WAIT_PASSES = 90;
 /** While you wait for its first light nothing but your hand moves the view, and no other galaxy shows; then, or as you roll, both come back by degrees. */
-function waitStep(state: OmegaState, values: Values): void {
+function waitStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const wait = state.wait ?? null;
   if (wait === null) return;
   const life = state.phase?.life ?? null;
   if (state.galaxy === wait.galaxy && life !== null && shareNow(state.cosmos, values) >= life.fate[IGNITE_AT]) wait.over = true;
+  // (At its far end while the opening hides it, so that one roll is the way out; nearer the moment it begins to show, unseen.)
+  if (!wait.near && shareNow(state.cosmos, values) >= OPENING_INSIDE.shows[0]) {
+    wait.near = true;
+    if (!wait.over && atFarEnd(state, values)) standNear(wait.galaxy, env);
+  }
   if (wait.over) wait.left = Math.max(0, wait.left - 1 / WAIT_PASSES);
   if (wait.left <= 0 || state.galaxy !== wait.galaxy) {
     wait.galaxy.waits = false;
@@ -1415,7 +1419,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   }
   drawOut(state);
   stayStep(state, values, env);
-  waitStep(state, values);
+  waitStep(state, values, env);
   const out = wayOut(state, values, env);
   if (state.rung === 'galaxy' && (out !== null || pastFarEnd(state, values))) climb(state, values, env);
   else if (state.rung === 'in') {

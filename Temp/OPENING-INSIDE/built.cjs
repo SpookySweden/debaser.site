@@ -32,8 +32,15 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   await sleep(4000);
   await to(0.45);
   await sleep(1500);
-  await page.mouse.move(700, 380);
-  for (let n = 0; n < 60 && (await words()) === null; n += 1) { await page.mouse.wheel(0, -100); await sleep(120); }
+  // (Where there is no galaxy to go into: all the way out, and in again somewhere else.)
+  for (const [x, y] of [[700, 380], [500, 300], [860, 420], [420, 460], [760, 240]]) {
+    await page.mouse.move(x, y);
+    for (let n = 0; n < 45 && (await words()) === null; n += 1) { await page.mouse.wheel(0, -100); await sleep(120); }
+    if ((await words()) !== null) break;
+    for (let n = 0; n < 45; n += 1) { await page.mouse.wheel(0, 100); await sleep(30); }
+    await sleep(1500);
+  }
+  if ((await words()) === null) throw new Error('no galaxy found to go into');
   console.log('in:', await words());
   await to(0.853);
   await sleep(6500);

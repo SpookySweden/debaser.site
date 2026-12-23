@@ -25,10 +25,11 @@ const PLANTS = {
   'the nearest a white patch': [4, IN, '0.85 : 1.6', '-5 : 1.6'],
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
-  'seen from the far end': [6, DIVE, '    if (n === 2) standNear(galaxy, env);', '    '],
+  'seen from the far end': [6, DIVE, 'standNear(wait.galaxy, env);', 'void 0;'],
   'the galaxy shows through the opening': [6, DIVE, 'openingOver(pixels, opened, f);', 'void 0;'],
   'WEIGHT without it': [6, DIVE, '  else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));\n', ''],
   'a clock of its own': [7, DIVE, 'momentOf(state.cosmos) / Math.max(1, speed), env.still', 'momentOf(state.cosmos) / Math.max(1, speed) + (state.liveS ?? 0) * 1000, env.still'],
+  'rolls that show nothing': [8, DIVE, 'shareNow(state.cosmos, values) >= OPENING_INSIDE.shows[0]', 'true'],
   'the camera left at the hole': [8, DIVE, '      root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);\n      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);\n', ''],
   'its cells dealt afresh every picture': [9, IN, '  let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);', '  let since = OPENING.handover * (0.5 + 0.4 * Math.random());'],
   'a rush with motion off': [9, IN, 'const flight = calm ? 1 :', 'const flight = calm ? clamp01(f / OPENING.flight) :'],
@@ -382,7 +383,7 @@ if (asked(8)) {
       depth = is;
       if (state.rung === 'cosmos' && depth > 8) { const p = S.dotAt(state.cosmos, dot, env); slide = Math.max(slide, Math.hypot(p.x - mid[0], p.y - mid[1])); }
     }
-    ok(state.rung === 'cosmos' && jump <= 1.26 && slide < 12, `${key} at ${at}: out on the map at that dot${key === 'wheel-out' ? ` in ${rolls} rolls` : ''}, nothing by more than a roll (${jump.toFixed(2)} times at most in one picture, the dot ${slide.toFixed(1)} cells off the middle)`);
+    ok(state.rung === 'cosmos' && jump <= 1.26 && slide < 12 && (at > 0.05 || rolls === 1), `${key} at ${at}: out on the map at that dot${key === 'wheel-out' ? ` in ${rolls} rolls` : ''}, nothing by more than a roll${at < 0.05 && key === 'wheel-out' && rolls > 1 ? ' BUT IN MORE THAN ONE' : ''} (${jump.toFixed(2)} times at most in one picture, the dot ${slide.toFixed(1)} cells off the middle)`);
     ok(Math.abs(state.cosmos.rails.f - at) < 0.02 && state.cosmos.n === N + 1 && !state.stay && !state.wait, 'and it is the same moment there');
   }
 }

@@ -76,8 +76,10 @@ const big = `scale=1920:1080:flags=neighbor`;
     } else {
       b.D.pourOf(state.cosmos.next.cycle, Infinity);
       shot(state, 'inside, in the rush', 1.002);
-      b.E.action(state, 'wheel-out', b.values, b.env);
-      for (const [label, n] of [['one roll: 1/10 s', 6], ['3/10 s', 12], ['1/2 s', 12], ['1 s', 30], ['2 s', 60]]) { b.step(state, n); shot(state, `${label}, ${state.rung === 'cosmos' ? 'the map' : 'inside'}`); }
+      for (const [label, rolls, n] of [['one roll, 1/3 s', 1, 8], ['1/2 s', 0, 10], ['1 s', 0, 30], ['2 s', 0, 60], ['4 s', 0, 120]]) {
+        for (let k = 0; k < rolls; k += 1) { b.E.action(state, 'wheel-out', b.values, b.env); b.step(state, 12); }
+        b.step(state, n); shot(state, `${label}, ${state.rung === 'cosmos' ? 'the map' : 'inside'}`);
+      }
     }
     execFileSync('python3', [path.join(__dirname, 'sheet.py'), path.join(out, part === 'sheet' ? 'sheet-twelve-moments.png' : 'sheet-wheel-out.png'), '3', '960', ...items]);
     fs.rmSync(dir, { recursive: true });

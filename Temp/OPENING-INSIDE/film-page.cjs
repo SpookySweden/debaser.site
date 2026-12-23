@@ -17,7 +17,7 @@ fs.mkdirSync(out, { recursive: true });
   const till = async (f, turned) => { for (;;) { const h = await sky.hour(); if (turned ? h >= f && h < 0.6 : h >= f || h < 0.5) return; await sleep(50); } };
   try {
     const list = (await sky.galaxies({ stage: 'burning', takenBy: 0.845 })).concat(await sky.galaxies({}));
-    await sky.into(list[0].i);
+    for (const one of list.slice(0, 5)) { try { await sky.into(one.i); break; } catch { for (let k = 0; k < 30; k += 1) await sky.act('wheel-out'); await sleep(1500); } }
     await sky.setHour(0.853);
     for (let n = 0; n < 60 && (await see()).rung !== 'cosmos'; n += 1) await sleep(500);
     await sleep(3500);
