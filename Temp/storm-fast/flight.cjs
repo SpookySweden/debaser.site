@@ -1,0 +1,74 @@
+/*
+ * STORM FAST's flights: the two of `docs/lanes/storm-inside/` (water 40 s, gas 20 s), at the laptop's grid (480 x 270), by the sky's own code, no browser.
+ *   node Temp/storm-fast/flight.cjs <water|gas> [--copy tree] [--off]            how long a picture takes, second by second (median; the storm's own part of it)
+ *   ... --still <folder>    the picture at eight moments, as raw cells, with a clock that ticks the same every time (so two trees can be laid side by side: stills.cjs), and one every half second in one long file
+ *   ... --json <file>       the numbers
+ * Compile first: `node -e "require('./Temp/storm-inside/bench.cjs').compile('tree')"`.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { ENV } = require('../weather/place.cjs');
+const argv = process.argv.slice(2);
+const flag = (n, or = null) => { const i = argv.indexOf(`--${n}`); return i < 0 ? or : argv[i + 1]; };
+const which = argv[0];
+const still = flag('still');
+Object.assign(ENV, { w: Number(flag('w', 480)), h: Number(flag('h', 270)) });
+const real = () => Number(process.hrtime.bigint()) / 1e6;
+if (still) { let t = 1000; performance.now = () => (t += 0.001); let seed = 7; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296); }
+const B = require('../storm-inside/bench.cjs');
+const FILMS = {
+  water: { place: [23, 1, 4], wait: 880, name: 'NEREL', seconds: 40, before: [[360, 'ride']], at: [[24, 'storm:'], [24.1, 'up*3'], [25.5, 'up*3'], [27, 'up*3'], [29, 'up*3'], [31, 'up*3'], [33, 'up*3'], [35, 'up*3'], [37, 'up*3']] },
+  gas: { place: [3, 0, 1], wait: 600, name: '-', seconds: 20, before: [[290, 'ride']], at: [] },
+};
+/** The eight moments looked at (seconds in), and between them a flash's own pictures come by themselves. */
+const MOMENTS = { water: [0, 3, 6, 10, 15, 20, 26, 33], gas: [0, 2, 4, 6.5, 9, 12, 15, 19] };
+const F = FILMS[which];
+const OUT = path.join(B.ROOT, 'Temp/storm-inside/out', flag('copy', 'tree'), 'backdrops');
+const need = (f) => require(path.join(OUT, `${f}.js`));
+const I = need('starfieldplus/inside');
+I.INSIDE.on = !argv.includes('--off');
+// (The keeper of time in the code stands: neither run sheds any of its work.)
+need('starfieldplus/grand').CARE.now = () => 0;
+const spent = {};
+const wrap = (file, name) => { const m = need(file); const was = m[name]; spent[name] = 0; m[name] = (...a) => { const t = real(); try { return was(...a); } finally { spent[name] += real() - t; } }; };
+if (!still) for (const [f, n] of [['starfieldplus/inside', 'drawInside'], ['starfieldplus/inside', 'groundSeen'], ['starfieldplus/terrain/index', 'terrainDraw'], ['starfieldplus/giants', 'cloudTops'], ['starfieldplus/air', 'airSky'], ['starfieldplus/bloom', 'bloomDraw']]) { try { wrap(f, n); } catch { delete spent[n]; } }
+if (still) { fs.mkdirSync(still, { recursive: true }); fs.rmSync(path.join(still, `${which}.strip`), { force: true }); }
+const k = B.open(OUT, F.place);
+k.run(F.wait);
+const storms = () => k.s.galaxy.storms;
+let { name } = F;
+const press = (key) => {
+  const [what, times] = key.split('*');
+  if (what === 'ride') { if (name === '-') name = storms().list.filter((o) => !o.over && o.light >= 1).sort((a, b) => b.top - a.top)[0].name; k.act(`storm:${name}`); }
+  else for (let n = 0; n < Number(times ?? 1); n += 1) k.act(what);
+};
+for (const [steps, key] of F.before) { press(key); for (let n = 0; n < steps; n += 1) { k.run(1); if (n % 6 === 0) k.draw(); } }
+const todo = [...F.at];
+const mid = (l, q = 0.5) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
+const rows = [];
+let row = [];
+const want = MOMENTS[which].map((s) => Math.round(s * 30));
+for (let n = 0; n < F.seconds * 30; n += 1) {
+  while (todo.length > 0 && n / 30 >= todo[0][0]) press(todo.shift()[1]);
+  k.run(2);
+  for (const key of Object.keys(spent)) spent[key] = 0;
+  const t = real();
+  k.draw();
+  row.push({ ms: real() - t, ...spent });
+  if (still) {
+    if (want.includes(n)) fs.writeFileSync(path.join(still, `${which}-${(n / 30).toFixed(1).padStart(4, '0')}.cells`), Buffer.from(k.pixels.buffer.slice(0)));
+    if (n % 15 === 0) fs.appendFileSync(path.join(still, `${which}.strip`), Buffer.from(k.pixels.buffer.slice(0)));
+  } else if (row.length === 30) {
+    const one = { second: (n / 30) | 0, round: I.FELT.round, ms: mid(row.map((r) => r.ms)) };
+    for (const key of Object.keys(spent)) one[key] = mid(row.map((r) => r[key]));
+    one.worst = mid(row.map((r) => (r.drawInside ?? 0) + (r.groundSeen ?? 0)), 0.95);
+    rows.push({ ...one, all: row });
+    row = [];
+  }
+}
+if (!still) {
+  const all = rows.flatMap((r) => r.all.map((a) => a.ms));
+  if (argv.includes('--table')) for (const { all: _, ...r } of rows) console.log(Object.entries(r).map(([a, v]) => `${a} ${a === 'second' ? v : v.toFixed(2)}`).join('  '));
+  console.log(`${which} ${I.INSIDE.on ? 'on ' : 'off'}: the middle second ${mid(rows.map((r) => r.ms)).toFixed(1)} ms, 1 in 20 over ${mid(all, 0.95).toFixed(1)}, the worst second ${Math.max(...rows.map((r) => r.ms)).toFixed(1)}`);
+  if (flag('json')) fs.writeFileSync(flag('json'), JSON.stringify(rows.map(({ all: _, ...r }) => r)));
+}
