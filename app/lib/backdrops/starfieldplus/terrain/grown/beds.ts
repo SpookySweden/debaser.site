@@ -140,14 +140,18 @@ export function heldIn(g: Float32Array, beds: readonly number[], great = false):
 const VALE = 8;
 const VALE_RISE = [0, 0.018, 0.009];
 /** The ground beside an old bed opened into a valley before any rain: it is fixed to the place, so a neighbour has the very same. (By the true way over the ball, not by samples: over a cube's edge the neighbour's lie askew to ours and are of another width.) */
-export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number): void {
+export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number, range: Float32Array, fall: Float32Array): void {
   const rise = VALE_RISE[p.l];
   let last = -1;
   for (let k = 0; k < beds.length; k += 4) {
     if (beds[k] === last) continue;
+    const before = last < 0 ? beds[k] : last;
     last = beds[k];
     const x = last % N;
     const y = (last - x) / N;
+    // (A bed that falls fast has sides that climb with it.)
+    const near = Math.abs(x - (before % N)) <= 1 && Math.abs(y - Math.floor(before / N)) <= 1;
+    const climb = near && k >= 4 ? Math.abs(beds[k - 3] - beds[k + 1]) : 0;
     const u = p.a0 + ((x - PAD) / CORE) * p.side;
     const v = p.b0 + ((y - PAD) / CORE) * p.side;
     const m = 1 + u * u + v * v;
@@ -160,7 +164,9 @@ export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: n
         const [da, db] = [a - x, b - y];
         const d2 = xx * da * da + yy * db * db + xy * da * db;
         if (g[j] <= beds[k + 1] || d2 >= VALE * VALE) continue;
-        const most = beds[k + 1] + (rise * (0.6 * Math.sqrt(d2) + d2 / 6)) / (1 - d2 / (VALE * VALE));
+        const d = Math.sqrt(d2);
+        const wall = range[j] * fall[j];
+        const most = beds[k + 1] + (climb > wall ? climb : wall) * d + (rise * (0.6 * d + d2 / 6)) / (1 - d2 / (VALE * VALE));
         if (g[j] > most) g[j] = most;
       }
     }

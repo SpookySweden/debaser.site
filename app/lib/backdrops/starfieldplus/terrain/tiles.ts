@@ -155,11 +155,14 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   BRUSH_ROCK[0] = rock;
 }
 
-/** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `BIOME_FOOTPRINT` sees it. `UNDER`'s river is kept. */
+/** Its ribs and gullies are finer than `BIOME_FOOTPRINT`: rock on the one and scree or snow in the other are told by the slope seen so finely (radians). */
+const GROWN_KINDS = 0.0014;
+
+/** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
-  if (fp >= BIOME_FOOTPRINT || landUnder.read === null) return own;
+  if (fp >= GROWN_KINDS || landUnder.read === null) return own;
   const [off, half] = [UNDER[4], UNDER[5]];
-  landUnder.read(w, P[0], P[1], P[2], BIOME_FOOTPRINT);
+  landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;

@@ -18,7 +18,7 @@ function places(L, land, what, many = 1) {
       for (let a = 0; a < 16; a += 1) { const t = e.map((v, i) => v * Math.cos((a * Math.PI) / 8) + n[i] * Math.sin((a * Math.PI) / 8)); const o = e.map((v, i) => -v * Math.sin((a * Math.PI) / 8) + n[i] * Math.cos((a * Math.PI) / 8)); let sum = 0; for (const d of [0.06, 0.085, 0.11]) for (const s of [-0.045, -0.02, 0, 0.02, 0.045]) sum += Math.min(1.2, ownAt(step(step(q, t, d), o, s))); if (best === null || sum > best.mark) best = { g: q, t, mark: sum }; }
       list.push(best);
     } else {
-      if (rec[c] < 0 || area[c] < (what === 'side' ? 3e-3 : 6e-4)) continue; let sum = 0; for (let a = 0; a < 12; a += 1) for (const d of [0.03, 0.05]) { const p = step(q, e.map((v, i) => v * Math.cos((a * Math.PI) / 6) + n[i] * Math.sin((a * Math.PI) / 6)), d); sum += Math.min(0.8, Math.max(0, ownAt(p) - h[c])); }
+      if (rec[c] < 0 || area[c] < (what === 'side' ? 3e-3 : 5e-4) || (what === 'valley' && own[c] < 0.12)) continue; let sum = 0; for (let a = 0; a < 12; a += 1) for (const d of [0.02, 0.035]) { const p = step(q, e.map((v, i) => v * Math.cos((a * Math.PI) / 6) + n[i] * Math.sin((a * Math.PI) / 6)), d); sum += Math.min(0.8, Math.max(0, ownAt(p) - h[c])); }
       const up = feeds[c]; if (up < 0) continue; list.push({ g: q, t: flatTo(q, at3(up)), mark: sum });
     }
   }
