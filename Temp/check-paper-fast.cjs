@@ -20,7 +20,7 @@ const PLANTS = [
   { n: 2, red: 'WORK', what: 'a slope worked out however far the edge', at: [[P, 'const climb1 = 0.6 * Math.max(ax1, ay1) + 0.4 * (ax1 + ay1) + 1e-9;', 'const climb1 = 99;']] },
   { n: 3, red: 'WORK', what: 'the samples as near as the readable ground has them', at: [[P, 'PAPER_STRIDE = 6', 'PAPER_STRIDE = 4']] },
   { n: 4, red: 'SUN', what: 'the shadows done again for every small way the sun goes', at: [['paper-shadow.ts', 'return went > Math.min(SUN_WENT_MOST, (WORTH * t.side * mu * mu) / SPAN) ? 1 : 0;', 'return 1;']] },
-  { n: 5, red: 'TONE', what: "a wall's light goes by the screen's columns", at: [[P, 'const tone = lean < 0 ? LIT : DARK;', 'const tone = (i % width) % 24 < 12 ? LIT : DARK;']] },
+  { n: 5, red: 'TONE', what: "a wall's light goes by its place in the picture's own list", at: [[P, 'const tone = lean < 0 ? LIT : DARK;', 'const tone = n % 24 < 12 ? LIT : DARK;']] },
   { n: 6, red: 'SLIVER', what: 'a wall one cell wide is left standing', at: [[P, 'if (cWall[k] === STOOD && cWall[k - 1] !== STOOD && cWall[k + 1] !== STOOD)', 'if (cWall[k] === 7)']] },
   { n: 7, red: 'RISES', what: 'the near ground\'s thick sheets come in all in one picture', at: [[P, 'const NEAR_FROM = RISES_FROM;', 'const NEAR_FROM = 0.2;'], [P, 'Math.min(0.02 * near, seen * seen)', 'Math.min(0.02, seen * seen)']] },
   { n: 8, red: 'LAKE', what: 'a lake is one flat tone', at: [[P, 'const LAKE_TONES = [0.93, 0.85];', 'const LAKE_TONES = [1, 1];']] },
