@@ -1319,7 +1319,7 @@ export type SmallView = { s: number; cx: number; cy: number; clock: number };
 /** The motes, at most (COSMOLOGY.md C3 said 4800; 1600 keeps the pinch inside its budget): beyond it, every second copy of a hole, or third... */
 const MOTES = 1600;
 /** How many colour bands the pinch's knot shows at most, and how fast the held point steps through the colours (ms a step). */
-const KNOT = { bands: 7, step: 500 };
+export const KNOT = { bands: 7, step: 500 };
 /**
  * THE COLLAPSE'S COLOUR (Luke, 2026-12-12: "the moment it collapses is now multi coloured unlike blue in the gif, can it vary
  * and also sometimes be yellow or orange"): the pinch, its knot and the held point take one colour a cycle, dealt by the cycle
@@ -1351,6 +1351,15 @@ function collapseRamp(palette: Palette, tint: Exclude<Collapse, 'many'>): Uint32
   rampKept = { palette, tint, ramp };
   return ramp;
 }
+/**
+ * The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its shades), or every
+ * old hole's own (`ramp` null). `full`: each old hole's ink in it, which the held point steps through, one every `KNOT.step` ms.
+ */
+export function collapseInks(next: Cycle & HolePlaces, palette: Palette): { ramp: Uint32Array | null; full: number[] } {
+  const tint = collapseOf(next);
+  const ramp = tint === 'many' ? null : collapseRamp(palette, tint);
+  return { ramp, full: placesOf(next).inks.map((k, i) => (ramp === null ? dye(palette, INTENTS[k][0]) : ramp[[150, 200, 250][i % 3]])) };
+}
 let rampKept: { palette: Palette | null; tint: Collapse; ramp: Uint32Array } = { palette: null, tint: 'many', ramp: new Uint32Array(0) };
 /**
  * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
@@ -1365,11 +1374,7 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
   if (still) return;
   if (f < ENDING.from) return;
   const holes = next === null ? null : placesOf(next);
-  // The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its
-  // shades), or every old hole's own.
-  const tint = next === null ? 'many' : collapseOf(next);
-  const ramp = tint === 'many' ? null : collapseRamp(palette, tint);
-  const full = holes === null ? [] : holes.inks.map((k, i) => (ramp === null ? dye(palette, INTENTS[k][0]) : ramp[[150, 200, 250][i % 3]]));
+  const { ramp, full } = next === null ? { ramp: null, full: [] } : collapseInks(next, palette);
   const white = dye(palette, 'white');
   const [mx, my] = [w / 2, h / 2];
   const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
@@ -1491,10 +1496,10 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
  * give way to it once made (`HANDOVER`: frames, not the clock, so a page paused or scrubbed there still finishes it).
  */
 export const OPENING = { flight: 0.004, pour: 0.02, full: 0.05, gone: 0.08, dust: 0.05, comes: 0.03, web: 0.5, rings: 2750, spare: 1.5, late: 10, handover: 36 };
-const PW = 768;
-const PH = 384;
+export const PW = 768;
+export const PH = 384;
 /** Where the light comes from, whose colours each has, which place each square's light is from, how far along it comes (in squares), how bright the web is there. */
-type Pour = { places: { x: number; y: number }[]; inks: number[]; owner: Uint8Array; other: Uint8Array; blend: Uint8Array; far: Float32Array; level: Float32Array };
+export type Pour = { places: { x: number; y: number }[]; inks: number[]; owner: Uint8Array; other: Uint8Array; blend: Uint8Array; far: Float32Array; level: Float32Array };
 const POURS = new WeakMap<object, { pour: Pour | null; making: Generator<void, Pour> }>();
 type DyeName = Parameters<typeof dye>[1];
 /** Each vault's own colours, full, bright, palest: no two alike near each other. Their dark is all one deep blue, so together they are one sky. */
@@ -1825,6 +1830,39 @@ export function openingFade(px: number, py: number, w: number, h: number, head: 
   const [hx, hy] = openingKnot(px - w / 2, py - h / 2, w / 2, h / 2, head);
   return openingEdge(Math.min(hx, hy, w - 1 - hx, h - 1 - hy));
 }
+/** Each place's inks: none, then its four, the palest its heart. */
+export function openingRamp(inks: readonly number[], palette: Palette, ground: number): Uint32Array {
+  const deep = dye(palette, 'royal-blue');
+  const ramp = new Uint32Array(inks.length * 5);
+  for (let k = 0; k < inks.length; k += 1) {
+    const [fullInk, bright, pale] = INTENTS[inks[k]];
+    const own = dye(palette, fullInk);
+    ramp[k * 5 + 1] = mix(ground, mix(deep, own, 0.3), 0.5);
+    ramp[k * 5 + 2] = mix(deep, own, 0.62);
+    ramp[k * 5 + 3] = mix(own, dye(palette, bright), 0.45);
+    ramp[k * 5 + 4] = mix(dye(palette, bright), dye(palette, pale), 0.6);
+  }
+  return ramp;
+}
+/** How bright an area is by the squares from its middle: its own light and rings (`lit`), what the pour adds along the threads (`lift`), the pour's bright front by the squares behind it (`rims`). */
+export function openingLight(infant: number, t: number, thin: number, flow: number, reach: number): { lit: Float32Array; lift: Float32Array; rims: Float32Array } {
+  const spread = openingSwell(infant);
+  const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
+  const heart = (1 + 0.25 * Math.sin(flow * 5)) * (1 - ease(t / 0.6)) * (1 - thin);
+  const lit = new Float32Array(reach);
+  const lift = new Float32Array(reach);
+  const rims = new Float32Array(reach);
+  const power = ease(t / 0.3) * (1 - 0.25 * thin);
+  for (let d = 0; d < reach; d += 1) {
+    lit[d] = heat * Math.exp(-d / spread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
+    const wave = Math.sin(d * 0.085 - flow);
+    lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - thin));
+    rims[d] = Math.exp(-d / 12) * (1 - ease(t / 0.9));
+  }
+  return { lit, lift, rims };
+}
+/** How far the pour has run out along the threads, in squares. */
+export const openingFront = (t: number): number => 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
 function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): number {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
@@ -1839,16 +1877,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
   const dusk = mix(ground, deep, 0.35);
   const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, openingFlash(flight)); // calm: flight 1, so no wash
-  // Each place's inks: none, then its four, the palest its heart.
-  const ramp = new Uint32Array(places.length * 5);
-  for (let k = 0; k < places.length; k += 1) {
-    const [fullInk, bright, pale] = INTENTS[inks[k]];
-    const own = dye(palette, fullInk);
-    ramp[k * 5 + 1] = mix(ground, mix(deep, own, 0.3), 0.5);
-    ramp[k * 5 + 2] = mix(deep, own, 0.62);
-    ramp[k * 5 + 3] = mix(own, dye(palette, bright), 0.45);
-    ramp[k * 5 + 4] = mix(dye(palette, bright), dye(palette, pale), 0.6);
-  }
+  const ramp = openingRamp(inks, palette, ground);
   if (luckOf.length !== w * h) {
     luckOf = new Uint32Array(w * h);
     ditherOf = new Float32Array(w * h);
@@ -1871,18 +1900,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     // squares), its heart the palest ink while it lasts; the heat going as it pours.
     const reach = 512;
     const spread = openingSwell(infant);
-    const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
     const heart = (1 + 0.25 * beat) * (1 - ease(t / 0.6)) * (1 - thin);
-    const lit = new Float32Array(reach);
-    const lift = new Float32Array(reach);
-    const rims = new Float32Array(reach);
-    const power = ease(t / 0.3) * (1 - 0.25 * thin);
-    for (let d = 0; d < reach; d += 1) {
-      lit[d] = heat * Math.exp(-d / spread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
-      const wave = Math.sin(d * 0.085 - flow);
-      lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - thin));
-      rims[d] = Math.exp(-d / 12) * (1 - ease(t / 0.9));
-    }
+    const { lit, lift, rims } = openingLight(infant, t, thin, flow, reach);
     // The bloom's own light: it keeps its colour, widening, while the pour would be pouring, and thins with it (the strip, 2026-12-12:
     // on the pour's falling heat a page scrubbed to 02:30 showed the bloom all but gone).
     const bloomSpread = spread + 9 * ease(t);
@@ -1925,7 +1944,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     // SEAMS.blur (for Luke to choose, off as it was): the borders between places scattered over about three cells either side.
     const blurred = SEAMS.blur;
     const jitter = Math.max(0.5, PW / (view.s * W));
-    const front = 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
+    const front = openingFront(t);
     for (let y = 0; y < h; y += 1) {
       const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;
       const row = across * PW;
