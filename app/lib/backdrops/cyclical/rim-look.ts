@@ -20,8 +20,15 @@ export const BAND = { lead: 0.06, after: 0.005, kind: { dwarf: 0.75, spiral: 1, 
 export const GOING = { light: 0.25, cooler: 3, long: 3 };
 /** How long a hole's disc and ring take to go once the edge is there. */
 export const JOINED = { fade: 0.01 };
-/** THE BLACK ENDING: where the crunch's lights start to come up out of the black (58:05 of the hour). Earlier: less black, but the holes read as small rings. Not under 0.96 without a film. */
-export const ENDS = { rise: 0.968 };
+/**
+ * THE BLACK ENDING: `rise`, where the crunch's lights start to come up out of the black (55:48 of the hour; Luke, 2026-12-23: "the lights should
+ * start earlier at the start"). They stand as the universe is laid when the crunch begins, so none is a ring of the shrink. `slow`: how slowly
+ * they begin (the power of how far the rise has come: a fifth of them by its middle). `still`: where the small universe's still picture is
+ * back when it is calm (reduced motion, SANDBOX's fast time), which has no rise: before it the holes would be small rings.
+ */
+export const ENDS = { rise: 0.93, slow: 2.32, still: 0.968 };
+/** The share of the crunch's lights that is up at `f`, 0 to 1, when the crunch begins at `full`. */
+export const risenAt = (f: number, full: number): number => Math.min(1, Math.max(0, (f - ENDS.rise) / (full - ENDS.rise))) ** ENDS.slow;
 
 /** A thing's lead: never from before the turn, so nothing dims while the universe still spreads. */
 const leadOf = (date: number, lead: number): number => Math.min(lead, date - WIDTH.turn);

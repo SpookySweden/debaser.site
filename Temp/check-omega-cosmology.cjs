@@ -124,12 +124,12 @@ const ANCHORS = HOT
     const { DRAWN } = require(path.join(OUT, 'cyclical/drawing-in.js'));
     assert.ok(DRAWN.on, 'THE DRAWING IN is on');
     for (const act of K.ACTS) {
-      const now = act.id === 'point-b' ? 'POINT B: NOTHING IS LEFT TO SEE. NOTHING LEAKS' : act.line;
+      const now = act.id === 'point-b' ? 'POINT B: ONE HORIZON HOLDS EVERYTHING' : act.line;
       assert.equal(K.lineOf(act, DRAWN.from - 1), act.line, `${act.id}, the cycle before it`);
       assert.equal(K.lineOf(act, DRAWN.from), now, `${act.id}, the first cycle that is drawn in`);
       assert.ok(now.length <= 64 && now.startsWith(act.name), `${act.id}'s new line is short and its own`);
     }
-    assert.equal(K.lineAt({ n: DRAWN.from, f: 0.8499 }, { n: DRAWN.from, f: 0.8501 }), 'POINT B: NOTHING IS LEFT TO SEE. NOTHING LEAKS', 'said once as it begins');
+    assert.equal(K.lineAt({ n: DRAWN.from, f: 0.8499 }, { n: DRAWN.from, f: 0.8501 }), 'POINT B: ONE HORIZON HOLDS EVERYTHING', 'said once as it begins');
     assert.equal(K.lineAt({ n: DRAWN.from, f: 0.8501 }, { n: DRAWN.from, f: 0.8503 }), null, 'and not again');
   }
   assert.equal(K.actAt(0.01).id, 'infant');

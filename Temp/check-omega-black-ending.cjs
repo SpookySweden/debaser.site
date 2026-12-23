@@ -1,13 +1,15 @@
 /**
- * THE BLACK ENDING (docs/lanes/drawing-in-fates-2/BRIEF.md), by the site's own code: in a cycle that is drawn in, the holes stay gone and the crunch comes out of the black.
+ * THE BLACK ENDING (docs/lanes/drawing-in-fates-2/BRIEF.md, and -3's), by the site's own code: in a cycle that is drawn in, the holes stay gone and the crunch comes out of the black.
  *   1. every picture from f 0.978 to the end of the flight out is the old one, cell for cell: 3 universes, 2 sizes, WHOLE and the resting view, each asked for afresh and
  *      come to by running on through the black and the rise;
  *   2. from POINT B to ENDS.rise not one cell is lit, at 20 moments in each of 3 universes, both views, and no hole stands;
  *   3. between the last galaxy's end and POINT B the heaviest's disc only shrinks, to nothing, and no hole pops out at any time from the turn on;
- *   4. in the rise the lit cells of each picture are among the next one's, each in the ink it has as the crunch begins; none is lit at ENDS.rise, all at 0.978;
+ *   4. in the rise the lit cells of each picture are among the next one's, each in the ink it has as the crunch begins; none is lit at ENDS.rise, about a fifth by the
+ *      middle, most in the last third, all at 0.978; in WHOLE between tall bars too, where the shrink would move them;
  *   5. a cycle before DRAWN.from is the old one from 0.8 to the turn; and its POINT B says the old line, a drawn-in one's the new;
- *   6. calm (reduced motion, or time faster than 100): black to ENDS.rise, then the small universe's still picture, as ever; WEIGHT goes black and rises too;
- *   7. the next opening is made while the screen is black: ready before the crunch.
+ *   6. calm (reduced motion, or time faster than 100): black to ENDS.still, then the small universe's still picture, as ever; WEIGHT goes black and rises too;
+ *   7. the next opening is made while the screen is black: ready before the lights rise;
+ *   8. the rise's lights are gathered once and kept, and gathered anew when the place looked at or the screen's ground changes: then as a sky that comes to it afresh has them.
  * Broken on purpose at the end of every run (PLANTS): each must fail, at the claim named.
  *   node Temp/check-omega-black-ending.cjs [--only 1] [--no-plants] [--against <a checkout of main>] (then the old pictures are that checkout's own)
  */
@@ -20,13 +22,18 @@ const PLANTS = {
   'no hole comes back': [1, 'rim-look.ts', '!(f > WIDTH.turn) || f >= ENDS.rise) return 1;', '!(f > WIDTH.turn)) return 1;\n  if (f >= ENDS.rise) return goesOf(cycle) === null ? 1 : 0;'],
   'the heaviest left drawn': [2, 'rim-look.ts', '1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW))', '1'],
   'the heaviest goes at a stroke': [3, 'rim-look.ts', '1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW))', 'f < STILL_FROM ? 1 : 0'],
-  'a turn that changes with the hour': [4, 'darkmatter.ts', 'if (falling.rank[lastCells[k]] < risen)', 'if ((falling.rank[lastCells[k]] + f * 997) % 1 < risen)'],
-  'the rise in colours of its own': [4, 'darkmatter.ts', '< risen) pixels[lastCells[k]] = lastInks[k];', '< risen) pixels[lastCells[k]] = white;'],
-  'the lights move as they come': [4, 'sim.ts', 'const small = rises ? scaleAt(ENDING.from) : sigma;', 'const small = sigma;'],
+  'a turn that changes with the hour': [4, 'darkmatter.ts', 'if (turns[k] < risen)', 'if ((turns[k] + f * 997) % 1 < risen)'],
+  'the rise in colours of its own': [4, 'darkmatter.ts', '< risen) pixels[cells[k]] = inks[k];', '< risen) pixels[cells[k]] = 0xffffffff;'],
+  'the lights move as they come': [4, 'sim.ts', 'laid: rises ? ENDING.from : f,', 'laid: f,'],
+  'the map fitted as the shrink is': [4, 'survey.ts', 'const { black, laid: f } = endingAt(cosmos, env);', 'const { black } = endingAt(cosmos, env);\n  const f = cosmos.rails.f;'],
+  'the lights come evenly': [4, 'rim-look.ts', 'slow: 2.32', 'slow: 1'],
   'the new line in an old cycle': [5, 'cosmology.ts', "act.id === 'point-b' && drawnFrom(n)", "act.id === 'point-b'"],
   'the black in an old cycle': [5, 'rim-look.ts', '|| goesOf(cycle) === null) return 1;\n  return 1 - ease', ') return 1;\n  return 1 - ease'],
-  'the lights rise when it is calm': [6, 'sim.ts', 'const rises = !calm && ', 'const rises = '],
+  'the lights rise when it is calm': [6, 'sim.ts', 'const rises = comes && !calm;', 'const rises = comes;'],
   'the opening not made in the black': [7, 'sim.ts', '    if (sigma < 1) ending();\n', ''],
+  'the still picture back with the rise': [6, 'rim-look.ts', 'still: 0.968', 'still: 0.93'],
+  'gathered for every picture': [8, 'sim.ts', 'const kept = riseFor !== null &&', 'const kept = false && riseFor !== null &&'],
+  'kept when the view has moved': [8, 'sim.ts', 'smallView.s, cam.x, cam.y, state.lenses]', 'smallView.s, state.lenses]'],
 };
 
 // (The opening's making is given so many ms a frame by the machine's own clock: counted here, so that a busy machine doesn't decide how far it has got.)
@@ -35,7 +42,8 @@ performance.now = () => (ticks += 0.25);
 
 const NS = [420, 431, 9];
 const SIZES = [[300, 160], [440, 248]];
-const RISE = 0.968;
+const RISE = 0.93;
+const STILL = 0.968;
 const FALL = 0.978;
 
 function claims(e, old, only, say) {
@@ -47,18 +55,18 @@ function claims(e, old, only, say) {
   const count = (px) => px.reduce((k, p) => k + (lit(p) ? 1 : 0), 0);
   const apart = (a, b) => a.reduce((k, p, i) => k + (p !== b[i] ? 1 : 0), 0);
   /** A sky on the page's own engine, brought to share after share of cycle `n`: `at(f)` its picture there, after `frames` steps. */
-  const sky = (g, on, n, [w, h], view, { from = 0, over = {}, still = false, layer = 'off', first = 0.8 } = {}) => {
+  const sky = (g, on, n, [w, h], view, { from = 0, over = {}, still = false, layer = 'off', first = 0.8, bars = [9, 11] } = {}) => {
     const law = () => { const D = g.lib('cyclical/drawing-in.ts'); if (D.DRAWN) Object.assign(D.DRAWN, { on, from }); g.lib('seeing/layers.ts').SEEING.layer = layer; };
     law();
     const V = g.V.surveyEngine;
     const values = g.values({ minutes: 60, detail: 'high', ...over });
-    const env = { w, h, pointer: null, solids: [{ x0: 0, x1: w, y0: 0, y1: 9 }, { x0: 0, x1: w, y0: h - 11, y1: h }], random: random(7), ground: GROUND, ...(still ? { still: true } : {}) };
+    const env = { w, h, pointer: null, solids: [{ x0: 0, x1: w, y0: 0, y1: bars[0] }, { x0: 0, x1: w, y0: h - bars[1], y1: h }], random: random(7), ground: GROUND, ...(still ? { still: true } : {}) };
     g.clock.now = g.moment(n, first, 60);
     const state = V.init(env, values);
     const px = new Uint32Array(w * h);
     const run = (k) => { for (let j = 0; j < k; j += 1) { g.clock.now += 1000 / 60; V.step(state, values, env); px.fill(0); V.render(state, values, px, g.palette, env); } };
     if (view === 'whole') { V.action(state, 'survey', values, env); run(90); }
-    return { state, at: (f, frames = 3) => { law(); g.clock.now = g.moment(n, f, 60) - (frames * 1000) / 60; run(frames); return px.slice(); } };
+    return { state, env, at: (f, frames = 3) => { law(); g.clock.now = g.moment(n, f, 60) - (frames * 1000) / 60; run(frames); return px.slice(); } };
   };
   const views = ['whole', 'rest'];
   const does = (n) => only === null || only === n;
@@ -111,8 +119,8 @@ function claims(e, old, only, say) {
   }
   if (does(4)) {
     const seen = [];
-    for (const n of NS) for (const view of views) {
-      const b = sky(e, true, n, SIZES[1], view);
+    for (const [n, view, bars] of [...NS.flatMap((n) => views.map((view) => [n, view])), [420, 'whole', [44, 60]]]) {
+      const b = sky(e, true, n, SIZES[1], view, { bars });
       const full = b.at(FALL, 1);
       const dark = b.at(RISE, 1);
       claim(4, count(dark) === 0, `cycle ${n}, ${view}: ${count(dark)} lit at ENDS.rise`);
@@ -127,6 +135,8 @@ function claims(e, old, only, say) {
         was = px;
       }
       claim(4, lots[0] < lots[9] && lots[9] < lots[19] && lots[19] >= count(full) * 0.999 && lots[19] > 100, `cycle ${n}, ${view}: ${lots} of ${count(full)}`);
+      const [middle, last] = [lots[9] / count(full), 1 - lots[12] / count(full)];
+      claim(4, middle > 0.15 && middle < 0.25 && last > 0.5, `cycle ${n}, ${view}: ${middle.toFixed(2)} of them by the middle, ${last.toFixed(2)} in the last third`);
       seen.push(`${lots[4]}, ${lots[9]}, ${lots[14]} of ${count(full)}`);
     }
     say(`lit at a quarter, half and three quarters: ${seen.join('; ')}`);
@@ -142,30 +152,49 @@ function claims(e, old, only, say) {
     const K = lib('cosmology');
     Object.assign(lib('drawing-in').DRAWN, { on: true, from: 456 });
     const said = (n) => K.lineAt({ n, f: 0.8499 }, { n, f: 0.8501 });
-    claim(5, said(455) === 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' && said(456) === 'POINT B: NOTHING IS LEFT TO SEE. NOTHING LEAKS', `said: ${said(455)} / ${said(456)}`);
+    claim(5, said(455) === 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' && said(456) === 'POINT B: ONE HORIZON HOLDS EVERYTHING', `said: ${said(455)} / ${said(456)}`);
     claim(5, K.lineStands({ line: said(456), at: 0 }, 9000, { n: 456, f: 0.851 }) && !K.lineStands({ line: said(456), at: 0 }, 9000, { n: 455, f: 0.851 }), 'the new line does not stand its twelve seconds');
   }
   if (does(6)) {
     for (const n of [420, 431]) {
       const [a, b] = [sky(old, false, n, SIZES[0], 'rest', { still: true }), sky(e, true, n, SIZES[0], 'rest', { still: true })];
-      for (const f of [0.851, 0.9, 0.95, 0.9679]) claim(6, count(b.at(f)) === 0, `still, cycle ${n} at ${f}: not black`);
-      for (const f of [0.9681, 0.973, 0.98, 0.995]) { const [p, q] = [a.at(f), b.at(f)]; claim(6, count(p) > 0 && apart(p, q) === 0, `still, cycle ${n} at ${f}: ${apart(p, q)} cells differ`); }
+      for (const f of [0.851, 0.9, 0.931, 0.95, STILL - 1e-4]) claim(6, count(b.at(f)) === 0, `still, cycle ${n} at ${f}: not black`);
+      for (const f of [STILL + 1e-4, 0.973, 0.98, 0.995]) { const [p, q] = [a.at(f), b.at(f)]; claim(6, count(p) > 0 && apart(p, q) === 0, `still, cycle ${n} at ${f}: ${apart(p, q)} cells differ`); }
     }
     const w = sky(e, true, 420, SIZES[0], 'rest', { layer: 'weight' });
     const o = sky(old, false, 420, SIZES[0], 'rest', { layer: 'weight' });
-    for (const f of [0.86, 0.95]) claim(6, count(w.at(f)) === 0, `WEIGHT at ${f}: ${count(w.at(f))} cells lit`);
+    for (const f of [0.86, 0.929]) claim(6, count(w.at(f)) === 0, `WEIGHT at ${f}: ${count(w.at(f))} cells lit`);
     const half = count(w.at(0.973));
     claim(6, half > 20 && half < count(w.at(0.9779)), `WEIGHT in the rise: ${half} lit`);
     for (const f of [0.979, 0.99]) claim(6, apart(o.at(f), w.at(f)) === 0, `WEIGHT at ${f}: not the old picture`);
   }
   if (does(7)) {
     const b = sky(e, true, 420, SIZES[0], 'rest');
-    b.at(0.93, 1);
+    b.at(0.921, 1);
     const next = b.state.cosmos.next?.cycle;
-    claim(7, next !== undefined, 'no next cycle is under way at 0.93');
+    claim(7, next !== undefined, 'no next cycle is under way at 0.921');
     // (Its making is given 1.5 ms a frame by the counted clock; asked for with none to spare, a made one is handed over and an unmade one is not.)
-    b.at(0.95, 900);
+    b.at(0.9285, 900);
     if (next !== undefined) claim(7, lib('darkmatter').pourOf(b.state.cosmos.next.cycle, 0) !== null, 'after 15 seconds of black the opening is not made');
+  }
+  if (does(8)) {
+    const b = sky(e, true, 420, SIZES[0], 'rest');
+    b.at(0.94);
+    const first = b.state.cosmos.rise?.lights;
+    claim(8, first !== undefined && first.cells.length > 100, 'no lights are gathered at 0.94');
+    for (const f of [0.95, 0.96, 0.97]) { b.at(f); claim(8, b.state.cosmos.rise?.lights === first, `gathered again by ${f}, with nothing changed`); }
+    // (Looked at from a little to the side, and on another ground: the kept ones will not do.)
+    const { root } = b.state.cosmos;
+    const c = sky(e, true, 420, SIZES[0], 'rest', { first: 0.96 });
+    for (const s of [root, c.state.cosmos.root]) { s.cam = { ...s.cam, x: 0.31 }; s.camTo = { ...s.cam }; s.roamed = true; }
+    const [p, q] = [b.at(0.972), c.at(0.972)];
+    claim(8, b.state.cosmos.rise?.lights !== first && count(p) > 100 && apart(p, q) === 0, `after a move: ${apart(p, q)} cells differ from a fresh sky's`);
+    const moved = b.state.cosmos.rise?.lights;
+    b.env.ground = GROUND ^ 0x010101;
+    b.at(0.973);
+    claim(8, b.state.cosmos.rise?.lights !== moved, 'the ground changed and the lights were not gathered again');
+    b.at(0.979);
+    claim(8, b.state.cosmos.rise === undefined, 'the lights are still kept in the crunch');
   }
   return wrong;
 }
@@ -198,7 +227,7 @@ async function main() {
     process.exit(wrong.length > 0 ? 3 : 0);
   }
   let bad = 0;
-  const jobs = Array.from({ length: 7 }, (_, k) => [`claim ${k + 1}`, ['--only', String(k + 1)], 0]);
+  const jobs = Array.from({ length: 8 }, (_, k) => [`claim ${k + 1}`, ['--only', String(k + 1)], 0]);
   if (!process.argv.includes('--no-plants')) for (const name of Object.keys(PLANTS)) jobs.push([name, ['--plant', name], 3]);
   await Promise.all([0, 1, 2, 3].map(async () => {
     for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
@@ -211,6 +240,6 @@ async function main() {
     }
   }));
   if (bad > 0) process.exit(1);
-  console.log(`ok: 7 claims, ${Object.keys(PLANTS).length} breaks caught`);
+  console.log(`ok: 8 claims, ${Object.keys(PLANTS).length} breaks caught`);
 }
 main().catch((err) => { console.error(err); process.exit(1); });

@@ -1,5 +1,6 @@
 /*
  * THE BLACK ENDING: how long a step and a picture take in the black and in the rise, against the branch before (a pointer only: the laptop is the judge).
+ * TO TIME 57:30 IN WHOLE ON A LAPTOP: this same line there; read its row 57.5 (WHOLE, a 60-minute cycle; "first" is the one picture that gathers the lights).
  *   node Temp/black-ending/speed.cjs <a checkout of the branch before>
  */
 'use strict';
@@ -31,7 +32,7 @@ const skies = dirs.map((dir) => {
     return times;
   };
 });
-for (const m of [50, 53, 56, 58.33, 58.6, 58.75]) {
+for (const m of [53, 55.9, 57.5, 58.4, 58.75]) {
   const sums = [[], []];
   for (let turn = 0; turn < 2; turn += 1) skies.forEach((sky, j) => sums[j].push(...sky(m)));
   console.log(`${m}: before ${middle(sums[0])} ms, now ${middle(sums[1])} ms`);

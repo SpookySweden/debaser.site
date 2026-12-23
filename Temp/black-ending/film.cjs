@@ -1,7 +1,7 @@
 /*
  * THE BLACK ENDING, filmed for Luke by the site's own engine (no browser): 49:00 to the end of the opening, the branch as it was on the left, this one on the right,
  * the minute in yellow. The cells are the page's own at GRID 4 on a 1920 by 1080 screen, drawn two dots wide.
- *   node Temp/black-ending/film.cjs <a checkout of the branch before> <out.mp4> --n 420 --minutes 10 --fast 1 --view whole|rest [--stills folder]
+ *   node Temp/black-ending/film.cjs <a checkout of the branch before> <out.mp4> --n 420 --minutes 10 --fast 1 --view whole|rest [--to 60, the last minute counted from 0:00] [--stills folder] [--at 56,56.75] [--name NOW]
  * Says how long the right side is black, and leaves each picture's count of lit cells beside the film (out.mp4.json).
  */
 'use strict';
@@ -12,7 +12,7 @@ const arg = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[pro
 const [WAS, OUT] = process.argv.slice(2);
 const [N, MINUTES, FAST, VIEW, FPS] = [Number(arg('n')), Number(arg('minutes')), Number(arg('fast', 1)), arg('view', 'whole'), 15];
 const [w, h, HEAD, GAP] = [478, 270, 100, 4];
-const [FROM, TO] = [49 / 60, 1.08];
+const [FROM, TO] = [49 / 60, Number(arg('to', 64.8)) / 60];
 
 const sides = [path.resolve(WAS), path.join(__dirname, '..', '..')].map((dir) => {
   const { engine, random, png } = require(path.join(dir, 'Temp/THE-VIEW/load.cjs'));
@@ -62,7 +62,7 @@ const say = (style, k, text) => {
   const child = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${2 * w + GAP}x${h}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', raw], { stdio: ['pipe', 'inherit', 'inherit'] });
   const row = 2 * w + GAP;
   const counts = [];
-  const stills = arg('stills', '') === '' ? [] : [49.5, 50.85, 53, 58.2, 58.4, 58.6, 58.7, 59.3];
+  const stills = arg('stills', '') === '' ? [] : arg('at', '49.5,50.85,53,58.2,58.4,58.6,58.7,59.3').split(',').map(Number);
   for (let k = 0; k < total; k += 1) {
     const f = FROM + ((TO - FROM) * k) / total;
     const said = sides.map((side) => side.at(f, k / FPS));
@@ -77,7 +77,7 @@ const say = (style, k, text) => {
     counts.push([+(f * 60).toFixed(3), said[0].lit, said[1].lit]);
     say('Minute', k, clock(f));
     say('Left', k, `BEFORE\\N{\\fs22\\b0}${said[0].said}`);
-    say('Right', k, `NOW\\N{\\fs22\\b0}${said[1].said}`);
+    say('Right', k, `${arg('name', 'NOW')}\\N{\\fs22\\b0}${said[1].said}`);
     if (!child.stdin.write(out)) await new Promise((done) => child.stdin.once('drain', done));
     if (k % 600 === 0) console.log(OUT, k, 'of', total);
   }
