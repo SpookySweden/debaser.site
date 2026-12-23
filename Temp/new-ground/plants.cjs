@@ -1,8 +1,18 @@
-// THE NEW GROUND: the faults planted in the net, each in memory only (Temp/terrain-readable/lib.cjs `load`): every one must be seen red by the meter (motion.cjs).
+// THE NEW GROUND: the faults planted in the net, each in memory only (Temp/terrain-readable/lib.cjs `load`): every one must be seen red (Temp/check-new-ground.cjs).
 const N = 'ground-net.ts';
-module.exports = {};
-void N;
-// (For trying numbers.)
-const now = 'fine: 0.1, finer: -0.2 }';
-const try1 = (name, to, more = []) => { module.exports[name] = [[N, now, to], ...more]; };
-for (const n of [3, 5]) try1('about ' + n, now, [[N, 'const ABOUT = 4', 'const ABOUT = ' + n]]);
+module.exports = {
+  // The patches in order from the place under the camera, not from where the picture's columns run from.
+  'order from under us': [[N, 'const x = M[0] + t * M[6], y = M[1] + t * M[7], z = M[2] + t * M[8];', 'const x = M[0] + t * 0, y = M[1], z = M[2];']],
+  // A wall's light by where it stands on the screen.
+  'light by the screen': [[N, 'PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);', 'PATCH.tone = ((((((x * M[3] + y * M[4] + z * M[5]) / (x * M[9] + y * M[10] + z * M[11])) * M[12] + M[13]) / 24) | 0) & 1) * 16 - 8;']],
+  // A new edge leaves an old one and walks to its place (paper's `split`).
+  'split back': [
+    [N, 'snip(B, n, HEIGHT, s * thin, 1, ROOM[deep])', 'snip(B, n, HEIGHT, (s - (s & 1) * (1 - (globalThis as any).RISES)) * thin, 1, ROOM[deep])'],
+    [N, 'snip(B, n, HEIGHT, (s + 1) * thin, 0, ROOM[deep + 1])', 'snip(B, n, HEIGHT, (s + 1 - ((s + 1) & 1) * (1 - (globalThis as any).RISES)) * thin, 0, ROOM[deep + 1])'],
+    [N, '  const key = mq |', '  (globalThis as any).RISES = 0.02 + 0.98 * (1 - (L - whole));\n  if (wide === 2) b.key[p] = -1;\n  const key = mq |'],
+  ],
+  // One map in the other's place at once.
+  'maps swapped at once': [[N, '(8 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;', '(tL[n] - level > 0.5 ? 8 : 0);']],
+  // The night by a switch.
+  'night by a switch': [[N, 'const dark = starIn > 0 ? blend(nightPal[kind], starPal[kind * stars + (tone < stars ? tone : stars - 1)], starIn) : nightPal[kind];', 'const dark = starIn > 0 ? starPal[kind * stars + (tone < stars ? tone : stars - 1)] : nightPal[kind];']],
+};

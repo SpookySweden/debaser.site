@@ -64,7 +64,7 @@ export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void
 const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
 
 /** Whether the ground past a tile's edges is there in full by now (asked for, where it isn't: a level a time): only then is its surface worth laying again. (Laid again without, it cost a slow drag most of its time.) */
-function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet, clock: number): boolean {
+export function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet | null, clock: number): boolean {
   let all = true;
   for (let n = 0; n < 4 * (STEPS + 2); n += 2) {
     const side = (n / (STEPS + 2)) | 0;
@@ -74,7 +74,7 @@ function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet, clock: numb
     faceOf(P[0], P[1], P[2]);
     if (finest(wt, FA[0], FA[1], FA[2], t.level, frame).level < t.level) all = false;
   }
-  if (!all) was.at = clock;
+  if (!all && was !== null) was.at = clock;
   return all;
 }
 

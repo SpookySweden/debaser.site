@@ -53,7 +53,7 @@ if (isMainThread) {
     let back = 1;
     while (back < 15 && back + 1 < last.length && Math.abs(Math.log2(up(last[last.length - 1 - back]) / up(now))) < 0.33) back += 1;
     const went = last.length >= 16 && (now.n / 2) % 3 === 0 ? walked(last[last.length - 1 - back], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
-    all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground, ...drawn(now) });
+    all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, missed: cured ? L.NET.COUNT.missed : 0, drift: old.pop, driftOf: old.ground, ...drawn(now) });
     if (md !== null) fs.writeSync(md, mask);
   };
   fly(L, { kind: c.kind, nth: c.nth, path: 'trip', away: 1.006, frames: c.seconds * 60, every: 2, W, H, sunHigh: c.sun, clouds: false, pace: 3 }, (f) => {

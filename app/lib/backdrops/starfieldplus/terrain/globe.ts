@@ -40,8 +40,8 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
-import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperRise, paperStand, type PaperView } from './paper';
-import { GROUND, papered } from './ground-on';
+import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperStand, type PaperView } from './paper';
+import { GROUND, landRise, papered } from './ground-on';
 import { HOLE, LAID, NET_BUDGET, netAhead, netDraw, placeOf, type NetView } from './ground-net';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -1737,7 +1737,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
     // (THE NEW GROUND, piece A: as tall from everywhere, so nothing grows as one comes down.)
-    rayLift = (read && papered() ? (netted ? 1 : paperRise(h0)) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
+    rayLift = (read && papered() ? landRise(h0) * PAPER_TALL : rs) * RELIEF * RELIEF_NEAR;
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;

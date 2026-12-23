@@ -17,7 +17,7 @@
 import { BIOMES, BIOME } from './biome';
 import { FA, MOST_LEVEL, TILE, faceOf, finest, type Tile, type WorldTiles } from './tiles';
 import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, reliefOf, risesOf, type PaperView } from './paper';
-import { FINE, PLACES, STAMP, WATER, sheetOf, type Sheet } from './paper-sheet';
+import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { hueOf, shareAt } from './hue';
 
@@ -32,11 +32,11 @@ const EVERY = (PLACES - 1) / (N - 1);
 const CASTS = (TILE - 1) * 2 + 1;
 
 /** `rows`: how tall a sheet's step is on the screen, about. `floor`: the least step (heights). `flat`, `cap`: how much coarser the land is read where it is seen flat, in levels. `fine`: how fine the patches are, in levels; `finer`: by how much finer far off, where few are cut and an edge that moves is seen at once. */
-export const SET = { rows: 10, floor: 0.04, flat: 0.25, cap: 1.6, straight: 0.25, fine: 0.1, finer: -0.2 };
+export const SET = { rows: 8, floor: 0.04, flat: 0.25, cap: 1.6, straight: 0.25, fine: -0.5, finer: 0.7 };
 /** The most of a picture spent on cutting new tiles' nets (milliseconds): what is late is drawn from its parent, whose land it lies on. */
 const NET_MS = 1.5;
 /** So many tiles keep their nets; past it those longest unseen let theirs go. */
-const MOST_NETS = 320;
+const MOST_NETS = 400;
 /** The tallest any ground stands (heights). */
 const TALLEST = 1.35;
 /** A shadow has to stand so far over a place to shade it (heights), or a sheet's own slope crumbles into it. */
@@ -150,8 +150,8 @@ export type Net = {
   used: number;
 };
 
-/** What the last picture did (for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
-export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0, ms: 0 };
+/** What the last picture did (`missed`: columns some nearer patch should have filled and didn't; for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
+export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, missed: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0, ms: 0 };
 /** For the checks and for what is laid over the ground: what lies in each cell (a kind; 100 water, 200 a wall, 255 no ground) and how high (heights). Filled only where asked for. */
 export const LAID: { on: boolean; what: Uint8Array; high: Float32Array } = { on: false, what: new Uint8Array(0), high: new Float32Array(0) };
 
@@ -178,6 +178,7 @@ let cBehind = 0;
 let cFlat = 0;
 let cSnipped = 0;
 let cCut = 0;
+let cMissed = 0;
 let laid = false;
 let laidWhat: Uint8Array = new Uint8Array(0);
 let laidHigh: Float32Array = new Float32Array(0);
@@ -295,6 +296,7 @@ function netOf(t: Tile): Net {
   let pond = false;
   // THE LAKES first: how high each patch's lies, on both maps; then the land about it comes to it (`toWater`).
   let lakes = false;
+  LAKE_IN.fill(NaN);
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
     let wh = -1, wettest = -1, lk = 0;
     const c0 = j * 2 * N + i * 2;
@@ -305,12 +307,18 @@ function netOf(t: Tile): Net {
       if (wet[k] > wettest) { wettest = wet[k]; lk = h[k]; }
     }
     if (wh < WET) continue;
-    const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side;
+    // (One answer for the four patches together.)
+    const g = (j >> 1) * 8 + (i >> 1);
+    if (LAKE_IN[g] === LAKE_IN[g]) { lake[p] = LAKE_IN[g]; upLake[p] = LAKE_UP[g]; lakes ||= lake[p] > 0; continue; }
+    const a = t.a0 + ((i | 1) / S) * t.side, c = t.b0 + ((j | 1) / S) * t.side;
     lk = levelAt(t, a, c, lk);
+    LAKE_IN[g] = LAKE_UP[g] = 0;
     if (lk <= 0.005) continue;
     // (Which of its two a patch of water is, a lake or the sea, is one answer for both maps.)
     lake[p] = lk;
     upLake[p] = o === null ? lk : Math.max(0.005, levelAt(o, a, c, lk));
+    LAKE_IN[g] = lake[p];
+    LAKE_UP[g] = upLake[p];
     lakes = true;
   }
   if (lakes) {
@@ -397,6 +405,8 @@ function asDrawn(A: Float32Array): Float32Array {
 /** What the engine leaves where there is ground, before the net is laid over it. */
 export const HOLE = 0x00010203;
 const BITS = new Uint8Array(256);
+const LAKE_IN = new Float32Array(64);
+const LAKE_UP = new Float32Array(64);
 /** The share of water round a place from which it is water. */
 const WET = 127.5;
 
@@ -651,7 +661,10 @@ const tintAt = (z: number): number => {
   return t < 0 ? 0 : t >= TINTS ? TINTS - 1 : t;
 };
 /** The kind a sheet so high is drawn as: in the ground's common colour, or in its world's own. */
-const drawnAs = (kind: number, z: number, own: number): number => LIKE[kind < BIOMES && WATER[kind] === 0 && (HUE.by ? z + LIFT < HUE.at === HUE.below : own === 1) ? kind + BIOMES : kind];
+const drawnAs = (kind: number, z: number, own: number): number => DRAWN_AS[(kind << 1) | (hueByHeight ? (z + LIFT < HUE.at === HUE.below ? 1 : 0) : own)];
+/** ...by the kind and whether it is in its world's own, worked out once a picture. */
+const DRAWN_AS = new Uint8Array(512);
+let hueByHeight = false;
 
 /* ------------------------------------------------------------------ a piece of paper */
 
@@ -831,6 +844,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       const c = tall >= WALL_WHOLE ? wall : tall <= WALL_FROM ? ink : C.blend(ink, wall, (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
       const miss = what !== 2 && tall === 0 && gap > MISSED;
+      if (miss) cMissed += 1;
       for (; r >= e; r -= 1, i -= W) {
         out[i] = miss ? beside(x, r, i, ink) : c;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
@@ -903,6 +917,7 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), (tall - WALL_FROM) / (WALL_WHOLE - WALL_FROM));
       if (tall > WALL_FROM && r >= e) noteWall(x, e, r, ink);
       const miss = what !== 2 && tall === 0 && gap > MISSED;
+      if (miss) cMissed += 1;
       for (; r >= e; r -= 1, i -= W) {
         px[i] = miss ? beside(x, r, i, ink) : c1;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
@@ -1217,7 +1232,12 @@ function visit(t: Tile): void {
     else finest(V.wt, t.face, t.a0 + (((q & 1) + 0.5) * t.side) / 2, t.b0 + (((q >> 1) + 0.5) * t.side) / 2, t.level + 1, V.frame);
   }
   if (want < 1) {
-    for (const k of t.children) if (k !== null && !k.asked && !has(k) && offOf(k) >= 0) SOON.push(k);
+    for (const k of t.children) {
+      if (k === null || k.asked) continue;
+      // (Cut already, and soon to be drawn: kept.)
+      if (has(k)) (k.sheet as Sheet).net!.used = V.frame;
+      else if (offOf(k) >= 0) SOON.push(k);
+    }
     DRAWN.push(t);
     tile(netOf(t), -1);
     return;
@@ -1495,6 +1515,8 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
     }
     hueUp = one;
   }
+  hueByHeight = HUE.by;
+  for (let k = 0; k < 256; k += 1) { DRAWN_AS[k << 1] = LIKE[k]; DRAWN_AS[(k << 1) | 1] = LIKE[k < BIOMES && WATER[k] === 0 ? k + BIOMES : k]; }
   if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
     const seen = new Set<Tile>();
     for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
@@ -1512,7 +1534,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   px = v.pixels;
   lift = c.lift;
   const began = c.now();
-  cPieces = cBehind = cFlat = cSnipped = cCut = 0;
+  cPieces = cBehind = cFlat = cSnipped = cCut = cMissed = 0;
   COUNT.tiles = COUNT.baked = COUNT.bakeMs = COUNT.late = 0;
   if (rowOf.length < W) {
     rowOf = new Int32Array(W);
@@ -1553,7 +1575,7 @@ export function netDraw(v: PaperView, c: NetView): void {
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.12) / 0.4) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long;
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
     let part = 0;
@@ -1594,9 +1616,13 @@ export function netDraw(v: PaperView, c: NetView): void {
     if (LAID.on) { laidWhat[i] = LAID.what[k]; laidHigh[i] = LAID.high[k]; }
   }
   // (What will be wanted next, with what is left of the time.)
-  for (const t of SOON) { if (!timeLeft()) break; netOf(t); }
+  // (Only once the ground round it is there too: cut before, it had to be cut again.)
+  for (const t of SOON) {
+    if (!timeLeft()) break;
+    if (roundIn(v.wt, t, v.frame, null, v.clock)) netOf(t);
+  }
   askAhead();
-  Object.assign(COUNT, { pieces: cPieces, behind: cBehind, flat: cFlat, snipped: cSnipped, cut: cCut });
+  Object.assign(COUNT, { pieces: cPieces, behind: cBehind, flat: cFlat, snipped: cSnipped, cut: cCut, missed: cMissed });
   COUNT.ms = c.now() - began - COUNT.bakeMs;
 }
 export const NET_BUDGET = NET_MS;
