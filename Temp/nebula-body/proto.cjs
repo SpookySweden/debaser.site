@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'noshells', 'calm', 'nowisps', 'spare']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'calm', 'nowisps', 'spare']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -294,11 +294,11 @@ const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
   ['  const shows = round.here &&', '  const { shown: old } = round;\n  if (old !== null && round.risen <= 0 && round.here && !round.members.some((c) => old.a.names.includes(c.stood.name))) forget(round);\n  const shows = round.here &&'],
   ['      restTill = held.at + long *', '      nextLook = held.at + long * 2;\n      restTill = held.at + long *'],
 ]);
-// The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
+// (To name a cause only: the dead suns' shells left out. They were wrongly blamed for the grey blobs, which are the wisps, and they stay: the coordinator, 2026-12-23.)
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
 // A CALM HELPER: every look at a whole tick of the age, so all looks within one share one lighting of the block (it was lit afresh for each, a hair older: the helper's largest job).
 if (parts.includes('calm')) edit('nebula/live.ts', [['  let { tick } = now;', '  let tick = Math.round(now.tick);']]);
-// (To name a cause: every look asked for, with what it was asked for, written down; the wisps, the novas' gas, the old gas pass left out.)
+// `nowisps`: the near wisps are left out while the new clouds are on (the coordinator, 2026-12-23): seen from outside they are grey discs. (To name a cause: `tally`, every look asked for written down; `noold`, the old gas pass left out.)
 if (parts.includes('tally')) edit('nebula/live.ts', [
   ['  v.asked = true;\n', '  v.asked = true;\n  const told = { need: needOf(v, all, now)[0], all, rough, dots: like?.dots ?? dots, cells: Math.round(c.cells), off: Math.round(c.off * 100) / 100, side: sideNow(c), flies: now.flies, at: performance.now(), name: c.stood.name, out: Math.round(v.out * 10) / 10 };\n  ((globalThis as Record<string, unknown>).__looks ??= [] as unknown[] as never);\n  ((globalThis as Record<string, unknown>).__looks as unknown[]).push(told);\n'],
 ]);
