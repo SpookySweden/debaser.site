@@ -2,9 +2,9 @@
 set -e
 O=Temp/shots/nebula-slow; mkdir -p $O
 (sudo apt-get install -y -q ffmpeg fonts-dejavu-core > /dev/null 2>&1) &
-A="pick=new stars=${2:-in} every=14 nth=${1:-0}"
+A="pick=new stars=${2:-in} every=14 nth=${1:-0}"; P="${3:+parts=$3}"
 node Temp/nebula-body/film.cjs $O name=before on=0 $A &
-node Temp/nebula-body/film.cjs $O name=next on=1 tree=proto $A &
+node Temp/nebula-body/film.cjs $O name=next on=1 tree=proto $A $P &
 wait
 F=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 IN="-f rawvideo -pix_fmt rgb24 -s 480x270 -r 30"

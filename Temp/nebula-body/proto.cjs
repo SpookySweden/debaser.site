@@ -265,6 +265,14 @@ if (parts.includes('one')) edit('nebula/live.ts', [
   ['      const side = sideFor(c.cells);\n      const { made }', '      const side = wantsSide(c);\n      const { made }'],
   ['    thread.hush(held.flies);\n', ''],
 ]);
+// THE HELPER IS STILL WHILE YOU ROLL (at work it slows every other part of the picture: laptop, 16.2 ms a picture against 10.0): it is asked only for what would else be missing, till `AFTER` seconds after you stop.
+// What a roll will want is made while you stand: the finest block of the few largest clouds before you.
+if (parts.includes('still')) edit('nebula/live.ts', [
+  ['const wantsSide = (c: Cloud): number => (heading(c) ? 96 :', 'const AFTER = 0.35;\nlet stillTill = 0;\nconst FEW = 4;\nlet few: readonly Cloud[] = [];\nconst wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :'],
+  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) stillTill = now.now + AFTER;\n  const quiet = now.now < stillTill && stillTill - now.now <= AFTER;\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 6).sort((p, q) => q.cells - p.cells).slice(0, FEW);\n'],
+  ['c.side < wantsSide(c) && (!now.flies || heading(c)) &&', 'c.side < wantsSide(c) &&'],
+  ['  const left = clouds.find(', '  if (quiet && !(round.here && round.shown === null) && !clouds.some((c) => c.view.here && c.ahead && c.cells > SPECK && c.view.shown === null && !holds(round, c.stood.name))) {\n    for (const c of clouds) WAS.set(c.stood.name, c.off);\n    return;\n  }\n  const left = clouds.find('],
+]);
 // The old gas's shells of dead suns are left out while the new clouds are on (the coordinator, 2026-12-23); the old clouds, where they are drawn, keep theirs.
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
 // A CALM HELPER: every look at a whole tick of the age, so all looks within one share one lighting of the block (it was lit afresh for each, a hair older: the helper's largest job).
