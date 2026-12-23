@@ -52,3 +52,8 @@ No round heaps, no clumps that look like bushes. A separate piece works out what
 - Water is not read broad, or a stream becomes an estuary.
 - Light at dusk changes evenly, not in steps: steps laid straight bands over the land.
 - Shadow colour by the hour: at noon the sheet's own tone, darker; late, bluer; just before sunset violet, and what the sun still reaches turns warm.
+
+# 05:20Z, LUKE has picked: **STRATA C** ("C"), colour only where the land is really cut
+Its numbers and those of the walls, the shadows and the thinning are in docs/lanes/paper-land/NUMBERS.md, with the branch to read the code from.
+In short: where the BROAD slope is over 9, a wall takes its bed's colour (from the world's own rock, sand and iron, by the sheet's number and the world's seed); two beds to a wall over 12 cells tall; a lit wall is whitened 30% and not 56%, or the colour is lost. Everything else stays plain paper.
+Order unchanged: the artifacts, then walls and shadows, then C. FILM 2 with all three, clean.
