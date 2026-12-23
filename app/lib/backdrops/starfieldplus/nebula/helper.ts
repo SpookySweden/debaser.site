@@ -18,7 +18,7 @@ import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainTable } from './march';
-import { finish, lightVolume, type NebulaKind, type Volume } from './volume';
+import { lightVolume, type NebulaKind, type Volume } from './volume';
 import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
@@ -199,7 +199,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       lookedLast = msg.id;
       const began = now();
       const tiles = joined(msg.frames.map((f) => {
-        const tile = finish(paint(parts, f, msg.inks, msg.long));
+        const tile = toEnd(paint(parts, f, msg.inks, msg.long));
         still();
         return tile;
       }));
