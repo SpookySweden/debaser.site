@@ -71,7 +71,11 @@ export function spotsOf(look: QuietLook, clock: number): Spot[] {
     const lat = (lot(look.seed, j, which * 8 + 62) < 0.5 ? -1 : 1) * (0.12 + 0.42 * lot(look.seed, j, which * 8 + 63));
     const lon = 6.283 * lot(look.seed, j, which * 8 + 64);
     const wide = look.large * (0.06 + 0.075 * lot(look.seed, j, which * 8 + 65));
-    for (const [off, size] of [[0, 1], [wide * 2.4, 0.55]]) spots.push({ x: Math.cos(lat) * Math.cos(lon + off), y: Math.sin(lat + off * 0.12), z: Math.cos(lat) * Math.sin(lon + off), wide: wide * size, dark });
+    // (And a smaller one beside it.)
+    for (let n = 0; n < 2; n += 1) {
+      const off = n * wide * 2.4;
+      spots.push({ x: Math.cos(lat) * Math.cos(lon + off), y: Math.sin(lat + off * 0.12), z: Math.cos(lat) * Math.sin(lon + off), wide: n === 0 ? wide : wide * 0.55, dark });
+    }
   }
   return spots;
 }

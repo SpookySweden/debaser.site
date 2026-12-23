@@ -195,7 +195,8 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   const g = swollen(end, on);
   // What it has reached: its fullest till now, not how big it is.
   let most = along(SWELLS[end], on);
-  for (const [t, v] of SWELLS[end]) if (t <= on) most = Math.max(most, v);
+  const track = SWELLS[end];
+  for (let n = 0; n < track.length; n += 1) if (track[n][0] <= on) most = Math.max(most, track[n][1]);
   out.reached = giant ** most;
   const p = PULSES[end];
   if (left > 0) {
@@ -295,7 +296,9 @@ export function sunHere(state: StarState, k: number): SunNow | null {
   const lived = LIVED.get(state);
   if (lived === undefined || (state.sb.how[k] !== WHOLE && state.agedDwarf[k] !== 1)) return null;
   if (asked.lived === lived && asked.k === k) return here;
-  [asked.lived, asked.k] = [lived, k];
+  // (One by one: written as a pair, the site's packer took them for never changing, and put null where the name stands.)
+  asked.lived = lived;
+  asked.k = k;
   return sunNow(lived.book, k, lived.f, here);
 }
 /** The book a sky's suns are read from, and its moment (what stands round the dead ones reads it too). */
