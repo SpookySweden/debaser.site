@@ -11,8 +11,8 @@ import { many, noise } from './nebula/volume';
 
 export type ShellForm = {
   readonly seed: number;
-  /** `ring`: puffs lit by an ember; `lobes`: a great sun's outburst; `torn`: a blast's. */
-  readonly kind: 'ring' | 'lobes' | 'torn';
+  /** `ring`: puffs lit by an ember; `lobes`: a great sun's outburst; `torn`: a blast's; `late`: an ember's that was fed too much: nothing but what suns make, so no red gas in it, and rounder. */
+  readonly kind: 'ring' | 'lobes' | 'torn' | 'late';
   /** The way it was turned, and how far what went round it (or its own spin) has pressed it in at the waist: 0 round, 1 two lobes. */
   readonly axis: readonly [number, number, number];
   readonly waist: number;
@@ -48,7 +48,7 @@ function leaf(form: ShellForm, salt: number, out: number, thick: number, much: n
     const lop = (x * lx + y * ly + z * lz) * ll;
     // Pressed in at the waist it runs out along the way it turned.
     const w = form.waist;
-    const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.02, 0.8, c) ** 0.8 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
+    const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.03, 0.78, c) ** 0.75 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
     const big = noise(x * 1.7 + o, y * 1.7 + 3, z * 1.7 + 8) - 0.5;
     const rough = many(x * 4 + o, y * 4 + 11, z * 4, 3) - 0.5;
     far[j * SIDE + i] = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * 0.16 * lop);
@@ -95,14 +95,24 @@ function shellOf(which: number, form: ShellForm): Shell {
         leaf({ ...form, kind: 'torn', waist: 0 }, 3, 1.35, 0.16, 0.42, 0, [196, 54, 48], ember, 0.45, 0.6, 5, 0.52),
       ],
     };
+  } else if (form.kind === 'late') {
+    shell = {
+      name,
+      fill: { out: 0.5, ink: [120, 200, 170], much: 0.35, at: 0 },
+      leaves: [
+        leaf(form, 1, 1, 0.04, 1.1, 0, [120, 150, 255], [255, 236, 200], 0.1, 0.9, 5, 0.36),
+        leaf(form, 2, 0.9, 0.09, 0.95, 0, [110, 226, 190], [255, 226, 170], 0.16, 0.25, 7, 0.3),
+        leaf(form, 3, 0.74, 0.14, 0.7, 0, [250, 206, 116], [255, 206, 130], 0.22, 0.3, 6, 0.4),
+      ],
+    };
   } else {
     // The gas it ran into: glowing blue-white where the front has just gone through, red where it cools behind that.
     shell = {
       name,
       fill: null,
       leaves: [
-        leaf(form, 1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2, 1, 3.6, 0.46 + 0.08 * u),
-        leaf(form, 2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26, 1, 5.5, 0.44 + 0.08 * u),
+        leaf(form, 1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2 + 0.16 * u, 1, 3.6, 0.46 + 0.08 * u),
+        leaf(form, 2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26 + 0.14 * u, 1, 5.5, 0.44 + 0.08 * u),
         leaf(form, 3, 0.84, 0.12, 0.85, 0, [236, 52, 66], [255, 140, 70], 0.34, 0.8, 4.6, 0.42 + 0.08 * u),
         leaf(form, 4, 0.62, 0.2, 0.42, 0, [150, 26, 58], [255, 110, 60], 0.5, 0.85, 5.5, 0.48),
       ],
@@ -117,75 +127,140 @@ const STEPS = 11;
 /** The camera's own ways, as `universe.ts` Camera has them. */
 export type Ways = { readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number; readonly fx: number; readonly fy: number; readonly fz: number };
 
+/* ------------------------------------------------------------------ its plate */
+/**
+ * A shell keeps its form as it widens, so what a line of sight goes through is worked out once for the way it is looked at from, on a square plate as wide as the shell
+ * (`PLATE.side` places), and only stretched and coloured for each picture. When the camera has gone round it a little the plate is made again, some rows a picture.
+ */
+export const PLATE = { side: 208, out: 1.75, rows: 9, turned: 0.004 } as const;
+type Plate = { is: Float32Array; next: Float32Array; of: Ways; to: Ways; row: number };
+const PLATES = new Map<number, { shell: Shell; plate: Plate }>();
+const held = (w: Ways): Ways => ({ rx: w.rx, ry: w.ry, rz: w.rz, ux: w.ux, uy: w.uy, uz: w.uz, fx: w.fx, fy: w.fy, fz: w.fz });
+const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) + Math.abs(a.fz - b.fz) + Math.abs(a.rx - b.rx) + Math.abs(a.ry - b.ry) + Math.abs(a.rz - b.rz);
+function rowOf(shell: Shell, ring: boolean, ways: Ways, row: number, into: Float32Array): void {
+  const { side, out: wide } = PLATE;
+  const n = shell.leaves.length;
+  const v = ((row + 0.5) / side) * 2 * wide - wide;
+  for (let i = 0; i < side; i += 1) {
+    const u = ((i + 0.5) / side) * 2 * wide - wide;
+    const b2 = u * u + v * v;
+    const b = Math.sqrt(b2);
+    for (let k = 0; k < n; k += 1) {
+      const l = shell.leaves[k];
+      let sum = 0;
+      if (b2 < wide * wide) for (let way1 = -1; way1 <= 1; way1 += 2) {
+        // Where the line meets the skin: guessed as a ball, then mended by how far out it is there.
+        let deep = Math.sqrt(Math.max(0, l.out * l.out - b2)) * way1;
+        let s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
+        const out = l.out * atWay(l.far, SIDE, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        if (b > out + l.thick) continue;
+        deep = Math.sqrt(Math.max(0, out * out - b2)) * way1;
+        s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
+        const gas = atWay(l.gas, SIDE, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        // How much of the skin the line goes through: most where it runs along it.
+        const along = b < out ? l.thick / Math.sqrt(1 - (b / out) ** 2 + l.thick * 0.9) : (l.thick * 1.05 * (1 - (b - out) / l.thick)) / Math.sqrt(l.thick * 0.9);
+        sum += gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
+      }
+      into[(row * side + i) * n + k] = sum;
+    }
+  }
+}
+function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; plate: Plate } {
+  const shell = shellOf(which, form);
+  const { side } = PLATE;
+  let kept = PLATES.get(which);
+  const ring = form.kind === 'ring';
+  if (kept === undefined || kept.shell !== shell) {
+    const size = side * side * shell.leaves.length;
+    const plate: Plate = { is: new Float32Array(size), next: new Float32Array(size), of: held(ways), to: held(ways), row: -1 };
+    for (let row = 0; row < side; row += 1) rowOf(shell, ring, plate.of, row, plate.is);
+    if (PLATES.size > 5) PLATES.clear();
+    PLATES.set(which, (kept = { shell, plate }));
+    return kept;
+  }
+  const { plate } = kept;
+  if (plate.row < 0 && apart(plate.of, ways) > PLATE.turned) [plate.row, plate.to] = [0, held(ways)];
+  if (plate.row >= 0) {
+    // (The faster you go round it, the more of it a picture.)
+    const most = Math.min(side, Math.round(PLATE.rows * (1 + 40 * apart(plate.of, ways))));
+    for (let k = 0; k < most && plate.row < side; k += 1, plate.row += 1) rowOf(shell, ring, plate.to, plate.row, plate.next);
+    if (plate.row >= side) Object.assign(plate, { is: plate.next, next: plate.is, of: plate.to, row: -1 });
+  }
+  return kept;
+}
+
+const lights = new Float32Array(PLATE.side * PLATE.side * 3);
 /**
  * Lays a shell round (cx, cy), `r` cells to its rim, over what is drawn there already. `much`: how bright all of it is (0 to 1). `hot`: how fresh a blast's gas still
  * is (1: as it burst, gold all through; 0: cooled to blue and red).
  */
 export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, which: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot = 0): void {
   if (much <= 0 || r < 1.5) return;
-  const shell = shellOf(which, form);
-  const far = r * 1.75;
+  const { side, out: wide } = PLATE;
+  const { shell, plate } = plateOf(which, form, ways);
+  const { leaves, fill } = shell;
+  const n = leaves.length;
+  const thin = 1 - 0.65 * moment.age;
+  const ring = form.kind === 'ring';
+  // Its colours for this moment, over the whole plate.
+  lights.fill(0);
+  for (let k = 0; k < n; k += 1) {
+    const l = leaves[k];
+    // Its light has come this far or not: before that it is only dust in the red of the old sun.
+    const on = ring ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
+    const by = l.much * (ring ? 0.3 + 0.7 * on : 1 + 0.7 * hot) * thin * much;
+    const red = (l.cold[0] + (l.hot[0] - l.cold[0]) * on) * by;
+    const green = (l.cold[1] + (l.hot[1] - l.cold[1]) * on) * by;
+    const blue = (l.cold[2] + (l.hot[2] - l.cold[2]) * on) * by;
+    for (let at = 0, from = k; at < lights.length; at += 3, from += n) {
+      const light = plate.is[from];
+      if (light === 0) continue;
+      lights[at] += red * light;
+      lights[at + 1] += green * light;
+      lights[at + 2] += blue * light;
+    }
+  }
+  if (fill !== null) {
+    // (The hot thin gas inside: it is lit first, from the middle out.)
+    const come = ring ? smooth(0, 0.42, moment.lit) : 1;
+    const full = fill.much * much * thin * come;
+    const reach = fill.out * (0.3 + 0.7 * come);
+    if (full > 0) for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+      const u = ((i + 0.5) / side) * 2 * wide - wide;
+      const v = ((j + 0.5) / side) * 2 * wide - wide;
+      const q = (u * u + v * v) / (reach * reach);
+      if (q >= 1) continue;
+      const l = full * (1 - q) ** (1.4 - 0.9 * come) * (0.75 + 0.5 * noise(u * 3 + 5, v * 3 + 9, form.seed % 17));
+      const at = (j * side + i) * 3;
+      lights[at] += fill.ink[0] * l;
+      lights[at + 1] += fill.ink[1] * l;
+      lights[at + 2] += fill.ink[2] * l;
+    }
+  }
+  const far = r * wide;
   const x0 = Math.max(0, Math.floor(cx - far));
   const x1 = Math.min(w - 1, Math.ceil(cx + far));
   const y0 = Math.max(0, Math.floor(cy - far));
   const y1 = Math.min(h - 1, Math.ceil(cy + far));
-  const thin = 1 - 0.65 * moment.age;
-  const { leaves, fill } = shell;
-  const n = leaves.length;
-  const reds = new Float32Array(n);
-  const greens = new Float32Array(n);
-  const blues = new Float32Array(n);
-  for (let k = 0; k < n; k += 1) {
-    const l = leaves[k];
-    // Its light has come this far or not: before that it is only dust in the red of the old sun.
-    const on = form.kind === 'ring' ? smooth(l.at - 0.14, l.at + 0.1, moment.lit) : 1 - hot;
-    const by = l.much * (form.kind === 'ring' ? 0.3 + 0.7 * on : 1 + 0.7 * hot) * thin * much;
-    reds[k] = (l.cold[0] + (l.hot[0] - l.cold[0]) * on) * by;
-    greens[k] = (l.cold[1] + (l.hot[1] - l.cold[1]) * on) * by;
-    blues[k] = (l.cold[2] + (l.hot[2] - l.cold[2]) * on) * by;
-  }
-  const full = fill === null ? 0 : fill.much * much * thin * (form.kind === 'ring' ? smooth(0, fill.at + 0.12, moment.lit) : 1);
+  const scale = side / (2 * far);
   for (let y = y0; y <= y1; y += 1) {
-    const v = (y + 0.5 - cy) / r;
+    const fy = (y + 0.5 - cy + far) * scale - 0.5;
+    if (fy < 0 || fy >= side - 1) continue;
+    const j = fy | 0;
+    const q = fy - j;
     const line = (y & 3) << 2;
     for (let x = x0; x <= x1; x += 1) {
-      const u = (x + 0.5 - cx) / r;
-      const b2 = u * u + v * v;
-      if (b2 > 3.06) continue;
-      let red = 0;
-      let green = 0;
-      let blue = 0;
-      for (let k = 0; k < n; k += 1) {
-        const l = leaves[k];
-        for (let side = -1; side <= 1; side += 2) {
-          // Where the line meets the skin: guessed as a ball, then mended twice by how far out it is there.
-          let out = l.out;
-          let gas = 0;
-          let deep = 0;
-          for (let turn = 0; turn < 3; turn += 1) {
-            deep = Math.sqrt(Math.max(0, out * out - b2)) * side;
-            const s = 1 / Math.sqrt(b2 + deep * deep || 1e-6);
-            const [px, py, pz] = [(u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s];
-            out = l.out * atWay(l.far, SIDE, px, py, pz);
-            if (turn === 2) gas = atWay(l.gas, SIDE, px, py, pz);
-          }
-          const b = Math.sqrt(b2);
-          if (b > out + l.thick) continue;
-          // How much of the skin the line goes through: most where it runs along it.
-          const along = b < out ? l.thick / Math.sqrt(1 - (b / out) ** 2 + l.thick * 0.9) : l.thick * 1.05 * (1 - (b - out) / l.thick) / Math.sqrt(l.thick * 0.9);
-          const light = gas * along * (form.kind === 'ring' ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
-          red += reds[k] * light;
-          green += greens[k] * light;
-          blue += blues[k] * light;
-        }
-      }
-      if (fill !== null && full > 0 && b2 < fill.out * fill.out) {
-        const l = full * Math.sqrt(1 - b2 / (fill.out * fill.out)) * (0.75 + 0.5 * noise(u * 3 + 5, v * 3 + 9, form.seed % 17));
-        red += fill.ink[0] * l;
-        green += fill.ink[1] * l;
-        blue += fill.ink[2] * l;
-      }
-      const top = Math.max(red, green, blue) / 255;
+      const fx = (x + 0.5 - cx + far) * scale - 0.5;
+      if (fx < 0 || fx >= side - 1) continue;
+      const i = fx | 0;
+      const p1 = fx - i;
+      const a = (j * side + i) * 3;
+      const c = a + side * 3;
+      const [wa, wb, wc, wd] = [(1 - p1) * (1 - q), p1 * (1 - q), (1 - p1) * q, p1 * q];
+      const red = lights[a] * wa + lights[a + 3] * wb + lights[c] * wc + lights[c + 3] * wd;
+      const green = lights[a + 1] * wa + lights[a + 4] * wb + lights[c + 1] * wc + lights[c + 4] * wd;
+      const blue = lights[a + 2] * wa + lights[a + 5] * wb + lights[c + 2] * wc + lights[c + 5] * wd;
+      const top = (red > green ? (red > blue ? red : blue) : green > blue ? green : blue) / 255;
       if (top < 0.02) continue;
       const shown = (1 - Math.exp(-1.5 * top)) * STEPS;
       const low = shown | 0;
@@ -194,10 +269,13 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
       const at = y * w + x;
       const was = pixels[at] === 0 ? ground : pixels[at];
       // (Bright gas goes toward white, as light does.)
-      const by = (lit * 255) / (top * 255);
-      const pale = Math.max(0, lit - 0.72) * 110;
-      const put = (add: number, under: number): number => Math.min(255, Math.round(under * (1 - 0.75 * lit) + add * by + pale));
-      pixels[at] = (0xff000000 | (put(blue, (was >>> 16) & 255) << 16) | (put(green, (was >>> 8) & 255) << 8) | put(red, was & 255)) >>> 0;
+      const by = lit / top;
+      const pale = lit > 0.72 ? (lit - 0.72) * 110 : 0;
+      const under = 1 - 0.75 * lit;
+      const r1 = (was & 255) * under + red * by + pale;
+      const g1 = ((was >>> 8) & 255) * under + green * by + pale;
+      const b1 = ((was >>> 16) & 255) * under + blue * by + pale;
+      pixels[at] = (0xff000000 | ((b1 > 255 ? 255 : b1) << 16) | ((g1 > 255 ? 255 : g1) << 8) | (r1 > 255 ? 255 : r1)) >>> 0;
     }
   }
 }

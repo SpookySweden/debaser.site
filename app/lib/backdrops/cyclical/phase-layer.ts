@@ -172,7 +172,7 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
     const o = ownOf(base, key);
     const up = Math.max(o, r.min + (r.max - r.min) * LIFT[key]);
     const ash = r.min + (o - r.min) * (swallowed ? END[key] : ASH[key]);
-    values[key] = laid(key, o + (up - o) * lift + (ash - o) * fall);
+    values[key] = key === KEY_SYSTEMS ? o : laid(key, o + (up - o) * lift + (ash - o) * fall);
   }
   const h = ownOf(base, KEY_HOLES);
   const born = RANGES.holes.min + (h - RANGES.holes.min) * YOUNG_HOLES;

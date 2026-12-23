@@ -1,0 +1,168 @@
+/**
+ * HOW A SUN ENDS, DRAWN (Luke, 2026-12-23: the first film of it "needs lots of work"): `sun-now.ts` says what it is doing; here it is laid in the picture.
+ *   - swollen: `giant.ts`, its boiling skin, drawn out toward a partner that takes it;
+ *   - what it lets go of: `shellnear.ts`, one shell for each puff, for as long as NEBULAE has not taken it over (`handed`);
+ *   - its blast: a light that spills over everything, and is seen on the worlds of the suns round it (`blastOn`).
+ * Nothing here runs for a sky that has no book (`SUNS_LIVE`).
+ */
+import { mix } from '../engine';
+import { waistOf, type DealSun } from '../cyclical/nebula-deal';
+import { STEPS, type Book } from '../cyclical/book';
+import { END, type End } from '../cyclical/sun-fate';
+import { farCells } from './draw-lists';
+import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
+import { drawShell, type ShellForm, type Ways } from './shellnear';
+import { farCell } from './stages';
+import type { StarState } from './state';
+import { SUN_NOW, livedBy, newSunNow, sunNow, type SunNow } from './sun-now';
+import type { StarSystem } from './universe';
+
+/** How wide what it let go of runs, in the galaxy's units, by how it ended (`nebula-deal.ts` allOf has the same for its clouds). */
+const RUNS: Readonly<Record<End, number>> = { [END.outlives]: 0, [END.fades]: 18, [END.ring]: 30, [END.bared]: 30, [END.blast]: 72, [END.bare]: 78, [END.dark]: 24 };
+/** An outburst's lobes run so far. */
+const LOBES = 26;
+/** NEBULAE's own cloud takes over from here to here (the galaxy's units a shell is wide). */
+const HANDED = [8, 14] as const;
+
+const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
+const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b - a)) ** 2 * (3 - 2 * clamp((x - a) / (b - a)));
+
+/* ------------------------------------------------------------------ what its shells are like: from what went round it, how it spun, how heavy it was */
+const FORMS = new WeakMap<StarSystem, { readonly end: End; readonly shell: ShellForm; readonly burst: ShellForm; readonly breath: ShellForm; readonly late: ShellForm; readonly look: Omit<GiantLook, 'toward' | 'drawn' | 'dust'> }>();
+export function formsOf(system: StarSystem, book: Book, k: number): { readonly shell: ShellForm; readonly burst: ShellForm; readonly breath: ShellForm; readonly late: ShellForm; readonly look: Omit<GiantLook, 'toward' | 'drawn' | 'dust'> } {
+  const end = book.end[k] as End;
+  const known = FORMS.get(system);
+  if (known !== undefined && known.end === end) return known;
+  const seed = (Math.imul(k + 1, 0x9e3779b1) ^ Math.round(system.x * 64)) >>> 0;
+  const pressed = waistOf(system as DealSun);
+  const l = Math.hypot(...pressed.axis) || 1;
+  const axis = [pressed.axis[0] / l, pressed.axis[1] / l, pressed.axis[2] / l] as const;
+  const great = end === END.blast || end === END.bare || end === END.dark;
+  const waist = Math.min(1, pressed.waist / 9);
+  const torn: ShellForm = { seed, kind: 'torn', axis, waist: 0, uneven: 0.55 + 0.45 * ((seed >>> 5) % 97) / 97 };
+  const made = {
+    end,
+    shell: end === END.blast || end === END.bare ? torn : ({ seed, kind: 'ring', axis, waist: end === END.bared ? Math.max(0.75, waist) : waist, uneven: end === END.bared ? 0.6 : 0.2 } as const),
+    burst: { seed: seed ^ 5, kind: 'lobes', axis, waist: 1, uneven: 0.5 } as const,
+    // What it breathes off before its end, while there is nothing hot to light it: dust, in the red of its own light.
+    breath: { seed: seed ^ 9, kind: 'ring', axis, waist: 0, uneven: 0.6 } as const,
+    late: { seed: seed ^ 17, kind: 'late', axis, waist: 0, uneven: 0.25 } as const,
+    // (The greater the sun against its own weight, the fewer the cells its skin has room for: Schwarzschild 1975.)
+    look: { seed, cells: great ? 9 : end === END.fades ? 56 : 34, uneven: great ? 0.85 : 0.2 },
+  };
+  FORMS.set(system, made);
+  return made;
+}
+
+/* ------------------------------------------------------------------ the shells of a picture */
+type Seen = { k: number; depth: number; x: number; y: number; cells: number; share: number; flash: number; near: boolean };
+const seen: Seen[] = [];
+/** Before a picture's suns. */
+export const noEnds = (): void => void (seen.length = 0);
+/** A sun with something round it, or in its flash: where it is on the picture, and how many cells one of the galaxy's units is there. */
+export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean): void {
+  if (sun.puffs > 0 || sun.flash > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
+}
+const own = newSunNow();
+/** How many shells the last picture drew (read by the check). */
+export const endsDrawn = { shells: 0, flashes: 0 };
+
+/** The shells and the flashes, the farthest first, under the bodies. `clouded`: NEBULAE's own clouds are drawn, and take a shell over as it widens. */
+export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, clouded: boolean): void {
+  endsDrawn.shells = 0;
+  endsDrawn.flashes = 0;
+  const lived = livedBy(state);
+  if (lived === null || seen.length === 0) return;
+  seen.sort((a, b) => b.depth - a.depth);
+  for (const s of seen) {
+    const system = state.systems[s.k];
+    const sun = sunNow(lived.book, s.k, lived.f, own);
+    const { shell: own1, burst, breath, late } = formsOf(system, lived.book, s.k);
+    const again = sun.state === 'gone' && !sun.great;
+    const shell = again ? late : own1;
+    const begins = Math.min(9, (system.radius * sun.reached) / 52);
+    for (let n = 0; n < sun.puffs; n += 1) {
+      const p = sun.puff[n];
+      const lobes = sun.end === END.bare && sun.state !== 'gone';
+      const wide = begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
+      const cells = wide * s.cells;
+      if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
+      const mine = clouded ? 1 - smooth(HANDED[0], HANDED[1], wide) : 1;
+      // (Once you are deep inside it there is only its far side, faint, all round.)
+      const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
+      const much = p.much * mine * inside * s.share;
+      if (much < 0.02) continue;
+      const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
+      drawShell(pixels, w, h, s.x, s.y, cells, s.k * 3 + (lobes ? 1 : before ? 2 : 0), lobes ? burst : before ? breath : shell, { lit: p.lit, age: p.run }, much, ways, ground, sun.fresh);
+      endsDrawn.shells += 1;
+    }
+    if (s.flash > 0) {
+      flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
+      endsDrawn.flashes += 1;
+    }
+  }
+}
+
+const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
+/** A blast's light: white at its middle, spilling out in one soft fall; the nearer you are the more of the picture it takes. */
+function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, much: number, near: boolean, ground: number, white: number): void {
+  const reach = (near ? 0.75 : 0.06) * Math.max(w, h) * (0.35 + 0.65 * much);
+  if (!near && reach < 3) {
+    farCell(farCells, pixels, w, h, Math.floor(x), Math.floor(y), white);
+    return;
+  }
+  const x0 = Math.max(0, Math.floor(x - reach));
+  const x1 = Math.min(w - 1, Math.ceil(x + reach));
+  const y0 = Math.max(0, Math.floor(y - reach));
+  const y1 = Math.min(h - 1, Math.ceil(y + reach));
+  for (let cy = y0; cy <= y1; cy += 1) for (let cx = x0; cx <= x1; cx += 1) {
+    const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / reach;
+    if (d >= 1) continue;
+    const light = Math.min(1, 2.4 * much) * Math.min(1, (0.6 + 1.4 * much) * (1 - d) ** 2.2);
+    const steps = light * 12;
+    const n = Math.floor(steps) + (steps % 1 > BAYER[((cy & 3) << 2) + (cx & 3)] ? 1 : 0);
+    if (n <= 0) continue;
+    const at = cy * w + cx;
+    pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], white, Math.min(1, n / 12));
+  }
+}
+
+/* ------------------------------------------------------------------ the swollen sun itself */
+/** Draws sun `k` swollen. `toward`: where its near partner is on the picture (radians, NaN: none). */
+export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean, toward: number): void {
+  const lived = livedBy(state);
+  if (lived === null) return;
+  const { look } = formsOf(state.systems[k], lived.book, k);
+  const drawn = sun.end === END.bared && !Number.isNaN(toward) ? smooth(0.2, 0.7, sun.last) : 0;
+  const inks = inksOf(colour, heat, sun.great ? 0.45 * sun.red : 0, ground);
+  // (Laid bare it goes white-blue all over: the red is only the skin's.)
+  if (sun.bare > 0) for (let n = 0; n < TONES; n += 1) inks[n] = mix(inks[n], mix(colour(1), 0xffffffff, n / TONES), sun.bare);
+  drawGiant(pixels, w, h, x, y, r, k, { ...look, uneven: look.uneven * (0.5 + 0.5 * sun.last), dust: sun.dust, toward: Number.isNaN(toward) ? 0 : toward, drawn }, inks, state.clock * 0.5, state.clock * 0.012, sun.beat * (sun.great && sun.bare === 0 ? 0.84 : 1), still);
+}
+
+/* ------------------------------------------------------------------ what answers it */
+const other = newSunNow();
+/** How much a blast near by lights the worlds of sun `k` now, 0 to 1: by how far off it is, and how long ago (its light fades over about a minute). */
+export function blastOn(state: StarState, k: number): number {
+  const lived = livedBy(state);
+  if (lived === null) return 0;
+  const { book, f } = lived;
+  const here = state.systems[k];
+  let most = 0;
+  for (let j = 0; j < book.born.length; j += 1) {
+    if (j === k) continue;
+    const since = f * STEPS - Math.min(book.dies[j], book.late[j]);
+    if (!(since >= 0) || since > 24) continue;
+    const s = state.systems[j];
+    const near = 220 / Math.max(150, Math.hypot(s.x - here.x, s.y - here.y, s.z - here.z));
+    if (near < 0.2) continue;
+    if (sunNow(book, j, f, other).state !== 'gone' || other.end === END.dark) continue;
+    most = Math.max(most, Math.min(1, near ** 2) * Math.exp(-since / 9));
+  }
+  return most;
+}
+/** How hot the swollen sun makes a world that far out glow, 0 to 1 (1: its skin reaches it). `reach`: how far out that skin is. */
+export const scorched = (reach: number, away: number): number => smooth(0.28, 0.95, reach / Math.max(1e-6, away));
+/** How far out sun `k`'s skin is now, as its worlds' orbits are measured. */
+export const skinOut = (system: StarSystem, sun: SunNow, full: number): number => (system.radius * sun.size) / full;
+export { SUN_NOW };

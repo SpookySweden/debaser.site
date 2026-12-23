@@ -12,6 +12,7 @@ import { type Vec, placeOnOrbit } from './universe';
 import { canVisit, looseBody, settleLoose } from './loose';
 import { DWARF, stepSandbox } from './powers';
 import { endFlight, flyBack, goTo, leaveVisit } from './flights';
+import { SUNS_LIVE } from './sun-now';
 import { stepStorms } from './storms';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
@@ -129,11 +130,13 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const sb = state.sb;
   settleLoose(state);
   // BODY EDITOR B6: a world off its rails is visited on; one swallowed, its sun is; one that has lit or fallen in is left (the card holds the camera on it).
-  if (state.visit !== null && !canVisit(sb, state.visit.system, state.visit.planet)) {
+  // (SUNS LIVE AND DIE: who is at a sun that ends by itself stays there and sees it; one a hand destroyed lets go, as it always did.)
+  const byItself = SUNS_LIVE.on && state.visit !== null && state.agedDwarf[state.visit.system] === 1;
+  if (state.visit !== null && !byItself && !canVisit(sb, state.visit.system, state.visit.planet)) {
     if (sb.loose?.has(state.visit.system) === true && looseBody(sb, state.visit.system, state.visit.planet) === undefined) goTo(state, state.visit.system, values, -1);
     else leaveVisit(state);
   }
-  if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
+  if (state.visit !== null && sb.how[state.visit.system] === DWARF && !byItself) state.visit.planet = -1;
   const [dx, dy] = dragStep(state, env);
   if (state.pending !== null && (env.pointer === null || !env.pointer.down)) {
     // Let go: where it was pressed (a click) it follows what is under it; a drag has already panned.

@@ -15,8 +15,12 @@ import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, ringNear } from '.
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
-import { type Camera, NEAR_PLANE, type StarSystem, project } from './universe';
+import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
+import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
+import { drawEnds, drawSwollen } from './draw-ends';
+import { SUNS_LIVE, heatNow, sunHere } from './sun-now';
+import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
 import {
   LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
@@ -27,7 +31,7 @@ import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
 import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
-import { PLANET_SPIN, type StarState, airClock, worldClock } from './state';
+import { PLANET_SPIN, type StarState, airClock, simTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
@@ -179,6 +183,16 @@ export function hearAir(f: AddBodies, n: number): void {
   takeHeard(state);
 }
 
+const PARTNER = { x: 0, y: 0, z: 0 };
+/** Where sun `k`'s near partner is from it on the picture (radians; NaN: it has none). */
+function towardPartner(state: StarState, k: number, camera: Camera): number {
+  const close = companionsOf(state.systems[k])?.find((c) => c.role === 'close');
+  if (close === undefined) return Number.NaN;
+  placeOnOrbit(close.orbit, simTime(state), PARTNER);
+  const { x, y, z } = PARTNER;
+  return Math.atan2(-(x * camera.ux + y * camera.uy + z * camera.uz), x * camera.rx + y * camera.ry + z * camera.rz);
+}
+
 /** The list of bodies, drawn the farthest first. */
 export function drawBodies(f: AddBodies) {
   const {
@@ -227,6 +241,7 @@ export function drawBodies(f: AddBodies) {
     }
   };
   // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
+  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, f.clouded === true);
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
@@ -268,8 +283,16 @@ export function drawBodies(f: AddBodies) {
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
+        const lived = s.which[n] >= 0 ? sunHere(state, s.which[n]) : null;
+        if (lived !== null && lived.size > 1.5 && r >= 2.5) {
+          // SUNS LIVE AND DIE: swollen, it is another kind of thing: soft, huge, boiling, dim at its rim (`giant.ts`).
+          const k = s.which[n];
+          drawSwollen(state, pixels, w, h, k, lived, s.sx[n], s.sy[n], r, heatNow(lived, state.systems[k].heat, AGE_COOL), (heat) => sunColour(heat / cool, 0, k), f.farGround, still, towardPartner(state, k, camera));
+          if (glow > 0) bloomHalo(k, s.sx[n], s.sy[n], r * 0.78, r * (lived.great ? 2.2 : 2.6), 0.5 * Math.min(1, glow * 1.8) * lived.beat, 0, 2.1, sunColour(heatNow(lived, state.systems[k].heat, AGE_COOL) / cool, 0, k), 0, 0, 0, 1, 0);
+          return;
+        }
         const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
+        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], lived === null ? burning.heat * cool : heatNow(lived, burning.heat, AGE_COOL), burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) {
           // (Smaller than a cell it hides nothing: it adds its light to what shines behind it.)
@@ -282,7 +305,7 @@ export function drawBodies(f: AddBodies) {
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
       else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
-      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24 && !((sunHere(state, s.system[n])?.size ?? 1) > 1.5)) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 4) {

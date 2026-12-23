@@ -11,6 +11,7 @@ import { newGovernor } from './skydial';
 import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
+import { SUNS_LIVE } from './sun-now';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
@@ -187,7 +188,7 @@ export function ageStars(state: StarState, age: number | undefined): void {
   state.age = a;
   const share = (a ?? 0) * AGE_DWARFS;
   const how = state.sb.how;
-  const count = Math.min(state.systems.length, MOST_SYSTEMS);
+  const count = SUNS_LIVE.on && state.features.omega === true ? 0 : Math.min(state.systems.length, MOST_SYSTEMS);
   for (let k = 0; k < count; k += 1) {
     const dwarf = ageDraw(k) < share;
     if (dwarf && how[k] === WHOLE) {

@@ -18,7 +18,7 @@ export const SKIN = {
   /** Places along a side of the ball unfolded. */
   side: 112,
   /** Rows made a picture, of the skin that comes in while the last one goes out. */
-  rows: 6,
+  rows: 4,
 } as const;
 
 /** What a swollen sun is like now. */
@@ -189,7 +189,9 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
   const u = look.uneven;
   let most = 1;
   for (let k = 0; k <= WAYS; k += 1) {
-    const a = (k / WAYS) * Math.PI * 2;
+    const quarter = (k * 4) / WAYS;
+    const [side4, on4] = [Math.floor(quarter) & 3, quarter % 1];
+    const a = side4 === 0 ? Math.atan2(on4, 1 - on4) : side4 === 1 ? Math.atan2(1 - on4, -on4) : side4 === 2 ? Math.atan2(-on4, on4 - 1) : Math.atan2(on4 - 1, on4);
     let out = 1;
     for (let m = 1; m <= 5; m += 1) out += ((0.05 * u) / (0.5 + 0.5 * m)) * Math.sin(m * a + 6.28 * lot(look.seed, m, 91) + clock * (0.05 + 0.03 * lot(look.seed, m, 92)) * (m % 2 === 0 ? 1 : -1));
     if (look.drawn > 0) out += look.drawn * 0.42 * Math.max(0, Math.cos(a - look.toward)) ** 5;
@@ -216,9 +218,11 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       const d2 = vx * vx + vy * vy;
       if (d2 > (most + soft * 1.4) ** 2) continue;
       const d = Math.sqrt(d2);
-      const round = (Math.atan2(vy, vx) / (Math.PI * 2) + 1) * WAYS;
+      // (Which way round, without an arctangent: a quarter of the table for a quarter of the way.)
+      const part4 = d < 1e-6 ? 0 : vy / (Math.abs(vx) + Math.abs(vy));
+      const round = ((vx >= 0 ? (vy >= 0 ? part4 : 4 + part4) : 2 - part4) * WAYS) / 4;
       const k = round | 0;
-      const edge = rim[k % WAYS] + (rim[(k % WAYS) + 1] - rim[k % WAYS]) * (round - k);
+      const edge = rim[k & (WAYS - 1)] + (rim[(k & (WAYS - 1)) + 1] - rim[k & (WAYS - 1)]) * (round - k);
       const q = d / edge;
       if (q > 1 + soft * 1.4) continue;
       const mu = q < 1 ? Math.sqrt(1 - q * q) : 0;
@@ -237,7 +241,7 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
         const thin = (1 + soft * (0.35 + 1.1 * heat) - q) / (soft * 1.9);
         if (thin < dither) continue;
         // (That thin gas glows: were it darker than the light round it, it would be an outline.)
-        least = 2;
+        least = Math.round(2 * Math.min(1, bright));
       }
       let light = (0.05 + 0.95 * mu ** 0.72) * (0.34 + 0.98 * heat);
       if (look.dust > 0) {

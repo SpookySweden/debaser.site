@@ -19,7 +19,7 @@ import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
 import type { DrawGas } from './draw-gas';
 import {
-  BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
+  BLOOM_DOTS, CLUMP_X, CLUMP_Y, clumpOf, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
 import { farNow, ownSun } from './faraway';
@@ -27,6 +27,9 @@ import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, 
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
+import { endSeen, noEnds } from './draw-ends';
+import { SUNS_LIVE, heatNow as heatOf, sunHere } from './sun-now';
+import { AGE_COOL } from './new-stars';
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -84,7 +87,7 @@ const SUN_ABOUT = 0.05;
 export function drawSystems(f: DrawGas) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
-    twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, streak, trail, count, most,
+    twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, cool, streak, trail, count, most,
     moons, visiting, followedPlanet, terrainNow, airy, bracket, stageDt, stageWatching, halfDiagonal, gearRoom, gearFrameMoons, sb, quiet,
     blooming, clouded,
   } = f;
@@ -99,11 +102,21 @@ export function drawSystems(f: DrawGas) {
   const L = state.lastCamera;
   const lastCam = rf === null || rulerSun >= 0 ? L : { ...L, x: rf.x + (L.x - rf.x) * gearG, y: rf.y + (L.y - rf.y) * gearG, z: rf.z + (L.z - rf.z) * gearG };
   IN_FRAME.on = true;
+  if (SUNS_LIVE.on) noEnds();
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];
     const how = sb.how[k];
-    if (gone(sb, k)) {
+    // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
+    const sun = sunHere(state, k);
+    const heatNow = sun === null ? system.heat : Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool);
+    const shineNow = sun === null ? 1 : sun.light;
+    const wideNow = sun === null ? 1 : sun.state === 'ember' ? 0.7 : Math.min(5, sun.size);
+    const radiusNow = sun === null ? sunRadiusOf(sb, system, k) : (sun.state === 'ember' ? system.radius : sunRadiusOf(sb, system, k)) * sun.size;
+    // (Burnt out by itself it is a sun still, small and hot: only one a hand put out is the plain white one.)
+    const dead = how === DWARF && sun === null;
+    const left = sun !== null && (sun.puffs > 0 || sun.flash > 0);
+    if (gone(sb, k) && !left) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -122,12 +135,12 @@ export function drawSystems(f: DrawGas) {
     const depth = where.depth;
     // Its true distance in the galaxy, whichever ruler the camera is in.
     const gd = depth / gearG;
-    if (starless && how !== DWARF && !sb.moving.includes(k)) {
+    if ((starless || sun?.state === 'unborn') && how !== DWARF && !sb.moving.includes(k)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       if (depth > NEAR_PLANE && gd <= farSys) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], clumpInk);
+        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], starless ? clumpInk : clumpOf(farGround));
       }
       continue;
     }
@@ -136,7 +149,14 @@ export function drawSystems(f: DrawGas) {
     if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(gcam, gbx, gby, gbz, w, h)) {
       [bentX, bentY] = [bent.x - where.sx, bent.y - where.sy];
       [where.sx, where.sy] = [bent.x, bent.y];
-      if (how !== DWARF) sunArcs(pixels, w, h, gcam, gbx, gby, gbz, bent.x, bent.y, bent.spread, sunColour(system.heat, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
+      if (!dead) sunArcs(pixels, w, h, gcam, gbx, gby, gbz, bent.x, bent.y, bent.spread, sunColour(heatNow, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
+    }
+    if (left && sun !== null) {
+      if (depth > NEAR_PLANE && gd <= farSys) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting);
+      if (gone(sb, k)) {
+        state.lastX[k] = Number.NaN;
+        continue;
+      }
     }
     // THE BLOOM: its sun's colour, as the glow of its whole system, whether or not the sun itself is in view (and where a hole bends it to).
     const [aside, above] = [(bentX * depth) / focal, (-bentY * depth) / focal];
@@ -160,7 +180,7 @@ export function drawSystems(f: DrawGas) {
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
     const discBy = off + (1 - off) * own;
     const dimBy = 1 - (0.92 - 0.72 * own) * farNow.along;
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * glowBy * discBy, how === DWARF ? white : bloomInk(palette, sunColour(system.heat, (system.heat * 7.3) % 1, k)), veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
@@ -198,26 +218,26 @@ export function drawSystems(f: DrawGas) {
     const near = gd <= far;
     if (near && sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
     // A sun that went nova is a small white dead one, with nothing left going round it.
-    const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k);
+    const sunCol = dead ? white : sunColour(heatNow, (system.heat * 7.3) % 1, k);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
+    const lit = shineNow * veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];
-    const halo = how === DWARF || !sunInFront || !staged ? 0 : loud * haloWeight(stageR, k);
+    const halo = dead || !sunInFront || !staged ? 0 : loud * haloWeight(stageR, k);
     const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;
     let signature = sunCol;
     // (OMEGA: TRUE COLOUR, a sun is its own colour from afar.)
-    if (spark > 0 && how !== DWARF && !state.features.omega) {
+    if (spark > 0 && !dead && !state.features.omega) {
       let biggest = -1;
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
       signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
     }
     const centre = spark > 0 ? mix(sunCol, signature, spark) : sunCol;
     // TWO SUNS (OMEGA, SCALE STRETCH V2): a pair's or triple's other suns (a dealt galaxy's; HOME has none).
-    const pair = state.features.omega && how !== DWARF ? companionsOf(system) : null;
+    const pair = state.features.omega && !dead ? companionsOf(system) : null;
     // (SECOND SUNS: at a burnt-out sun the one that has come is still drawn, and it alone.)
-    const others = state.features.omega && how === DWARF ? comersOf(system) : pair;
+    const others = state.features.omega && dead ? comersOf(system) : pair;
     if (!near) {
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
@@ -276,17 +296,17 @@ export function drawSystems(f: DrawGas) {
     // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and
     // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn
     // gearG times farther in the frame (`spread`: the gear on, not the followed sun); gear off, nothing here runs.
-    if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {
-      const cells = glareFor(stageR, k, gearG, state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);
+    if (BEACONS.on && state.features.omega && spread && sunInFront && !dead) {
+      const cells = glareFor(stageR, k, gearG, (state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(sun === null ? system.heat : heatNow * cool), GLARE_CELLS);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
-    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {
+    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && !dead) {
       // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross
       // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.
       // (And out of its system it fades to a SPARK as any sun does: from the far end of its galaxy no cross stands over it.)
-      const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;
+      const disc = (radiusNow * size * focal) / depth;
       const shown = 1 - sunTiers(stageR, k, gearG).spark;
-      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);
+      const cells = ownCrossFor((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(sun === null ? system.heat : heatNow * cool), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
       const keep = ownCrossWeight(disc) * shown;
       if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
@@ -317,7 +337,7 @@ export function drawSystems(f: DrawGas) {
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
       s.depth[drawn] = terrainNow === null ? depth : depthBehind(camera, bx, by, bz, depth);
-      s.rad[drawn] = (sunRadiusOf(sb, system, k) * size * focal) / depth;
+      s.rad[drawn] = (radiusNow * size * focal) / depth;
       s.colour[drawn] = fade < 1 ? overPage(black, centre, fade) : centre;
       s.night[drawn] = mix(centre, white, 0.6);
       s.ring[drawn] = -1;
@@ -366,7 +386,7 @@ export function drawSystems(f: DrawGas) {
         pairPicked(k, c, where.sx, where.sy);
       }
     }
-    if (stageR < WHOLE_FROM || how === DWARF || loud <= 0) continue;
+    if (stageR < WHOLE_FROM || dead || loud <= 0) continue;
 
     ({ drawn, bodiesInView, followedAway } = drawWorlds({
       state, values, pixels, w, h, gearG, camera, black, planetColour, planetInk, white, size, readable, orbitsShown, focal, staged, farSys,
