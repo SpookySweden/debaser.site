@@ -85,17 +85,18 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
       const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
       const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
-      let z = Math.max(0, v); made[c] = 4;
+      // (SOIL LIES SMOOTH: near the ground a hill of earth and grass is one body, read broad; its small lumps, lit one by one, were camouflage. Bare rock keeps its own.)
+      let z = Math.max(0, v), body = z; if (cell < 5e-4 && v > 0) { const m = land.h(q, 1e-3); body = Math.max(1e-4, m); z = body; } made[c] = 4;
       if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) {
         // THINK GROUND's rule (after film 3, whose long pale walls on a meadow looked built): a sheer wall stands only in bare rock and in ice. In soil a step is a grassed bank, worn round, and
         // as high as the land falls there: it grows and dies along the hill, and light alone shows it.
         const w = shape.at(q, cell), falls = shape.AT.slope, cold = k === K.SNOW; const rock = k === K.ROCK ? smooth(14, 22, falls) : cold ? smooth(18, 28, falls) : smooth(27, 36, falls);
-        const g = z / 0.42, n0 = Math.floor(g), bank = (n0 + smooth(0.3, 0.7, g - n0)) * 0.42; const soft = z + (bank - z) * 0.8 * smooth(8, 26, falls);
+        const g = z / 0.42, n0 = Math.floor(g), bank = (n0 + smooth(0.3, 0.7, g - n0)) * 0.42; const soft = z + (bank - z) * 0.9 * smooth(5, 17, falls);
         z += (soft + (w - soft) * rock - z) * stand; made[c] = rock > 0.5 ? (cold ? 3 : 0) : 1; base[c] = v + (shape.AT.base - v) * stand; roof[c] = v + (shape.AT.top - v) * stand;
         // (A river lies in its bed, a bank over it.)
         if (k === K.WATER) z = Math.max(0, z - 0.03 * stand);
       }
-      const th = THICK[k]; bare[c] = z; plain[c] = Math.max(0, v); top[c] = z + th;
+      const th = THICK[k]; bare[c] = z; plain[c] = body; top[c] = z + th; h[c] = v > 0 ? body : v;
     }
     t = { n, f, i, j, top, bare, plain, h, kind, made, base, roof }; count.raw += 1;
     // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
