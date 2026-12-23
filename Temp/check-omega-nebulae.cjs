@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|wall]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -18,6 +18,7 @@ const PLANTS = {
   near: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'counts = (s * s) / (s * s + NEAR * NEAR);', 'counts = 1;'],
   mixed: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'const rays = spread ? new Float32Array(room) : lightRays;', 'if (lightRays.length < room) lightRays = new Float32Array(room);\n  const rays = lightRays;'],
   smeared: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', '  let sum = noise(cx, cy, cz);', '  [x, y, z] = [cx, cy, cz];\n  let sum = noise(cx, cy, cz);'],
+  wall: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'smooth(0.55, 0.95, off)', 'smooth(0.72, 0.98, off)'],
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
@@ -131,9 +132,9 @@ ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].
   const [clean, all] = steps(make(3, 32), new Set()), [mixed] = steps(make(3, 32), new Set(Array.from({ length: all }, (_, n) => n + 1).filter((n) => n > all * 0.2 && n % 5 === 0)));
   let others = 0; for (let n = 0; n < clean.cells.length; n += 1) others += Number(clean.cells[n] !== mixed.cells[n]);
   ok(others === 0, `a cloud made in ${all} pieces with others made between them is the same cloud: ${others} of its ${clean.cells.length} numbers differ`); }
-{ // No cloud ends in a cut: ninety real star-birth clouds (`NEBULAE/births.json`: sixteen galaxies' own), from three sides, by their dust and by their light. A few ragged ones have a straight edge by chance.
-  const { cuts } = require('./NEBULAE/straight.cjs'), clouds = JSON.parse(fs.readFileSync(path.join(__dirname, 'NEBULAE', 'births.json'), 'utf8')), shares = cuts(L, clouds), over = (much) => shares.filter((s) => s > much).length;
-  ok(over(1.5) <= 30, `no cloud ends in a cut: ${over(1.5)} of ${shares.length} star-birth clouds have an edge that runs straight for more than one and a half times its own lump's width (30 allowed; 38 before the mend, 16 with no great eddies at all), ${over(2)} for more than twice`); }
+{ // Cuts: ninety real star-birth clouds (`NEBULAE/deal.cjs` wrote them down), from three sides, by their dust and by their light. Ragged gas has a straight edge now and then by chance.
+  const { cuts, deal } = require('./NEBULAE/straight.cjs'), shares = cuts(L, deal().filter((c) => c.kind === 'birth')), over = (much) => shares.filter((s) => s > much).length;
+  ok(over(1.5) <= 20, `clouds end in a cut no oftener than ragged gas does by chance: ${over(1.5)} of ${shares.length} star-birth clouds have an edge that runs straight for more than one and a half times its own lump's width (20 allowed; 38 before the mends, 16 with no great eddies), ${over(2)} for more than twice`); }
 { // The page's own colour, on every theme and in every layer: a cloud's light adds to it (`on-page.ts`).
   const T = L.of('theme.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
   const themes = [...fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/theme.ts'), 'utf8').matchAll(/^\s+'?([a-z-]+)'?: \{ inks/gm)].map((m) => m[1]), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));

@@ -50,7 +50,8 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
       body += Math.exp(-d2 / (h.r * h.r));
     }
     if (body < 0.01) return 0;
-    const edge = 1 - smooth(0.72, 0.98, off);
+    // (Gone before the block is: its lumps are many times thicker than the gas between, so a thinning begun late left them standing, sliced off at the wall.)
+    const edge = 1 - smooth(0.55, 0.95, off);
     const px = ql * 2.6 + wx + ox;
     const py = qu * 2.6 + wy + oy;
     const pz = qs * 2.6 + wz + oz;
