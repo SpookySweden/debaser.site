@@ -64,6 +64,7 @@ function ask(r, t, a, b, lit) {
   r.h = h00 * w00 + h10 * w10 + h01 * w01 + h11 * w11;
   r.wet = (F[k] * w00 + F[k + 1] * w10 + F[k + N] * w01 + F[k + N + 1] * w11) / 255;
   const per = SIDE / t.side;
+  r.steepWet = (Math.hypot((F[k + 1] - F[k]) * (1 - y) + (F[k + N + 1] - F[k + N]) * y, (F[k + N] - F[k]) * (1 - x) + (F[k + N + 1] - F[k + 1]) * x) / 255) * per;
   r.ga = ((h10 - h00) * (1 - y) + (h11 - h01) * y) * per;
   r.gb = ((h01 - h00) * (1 - x) + (h11 - h10) * x) * per;
   // (Its kinds: that with most of the four places round it.)
@@ -86,7 +87,7 @@ function slopeIn(t, a, b, part) {
 const up = (t, n) => { let q = t; for (let c = 0; c < n && q.parent !== null; c += 1) q = q.parent; return q; };
 
 /** The dials, to try others by name: `SET=flat:0.4,cap:1`. (rows: a sheet's; flat, cap: how much broader land is read where it is seen flat; faint: a line weaker than this is none; ink: in how many even steps a line's strength goes.) */
-const SET = { rows: 10, flat: 0.4, cap: 1.2, fadeFrom: 0.35, fade: 0.3, fine: -1.3, faint: 0.3, ink: 2, crowd: 4 };
+const SET = { rows: 10, flat: 0.4, cap: 1.2, fadeFrom: 0.1, fade: 0.8, fine: -1.3, glide: 2, faint: 0.3, ink: 2, crowd: 4 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 /** A line's strength in even steps: few inks, and none too faint to be a line. */
 const strong = (x) => (x < SET.faint ? 0 : Math.min(1, Math.ceil(x * SET.ink) / SET.ink));
@@ -159,6 +160,7 @@ function mapAt(p, n) {
   r.aspect = -to / Math.max(1e-6, Math.sqrt(SL[0] * SL[0] + SL[1] * SL[1] + SL[2] * SL[2]));
   // ITS STEP: what a sheet and its wall need at the scale this map is made for, seen aslant (its own cell, not the camera's).
   const cell = (2 / 2 ** n / STEPS) / Math.sqrt(1 + a * a + b * b) / (2 ** (0.15 - SET.fine) * C.READ_APART), s = SET.rows / (1 / Math.max(1e-9, r.broad * cell * 1.6) + (C.lift / cell) * 0.8), fl = FLOOR * relief;
+  r.cell = cell;
   r.step = Math.min(-2.01, 0.5 * Math.log2(fl * fl + s * s));
   r.pool = 0;
   if (r.wet > 0.4 && r.h > 0.005) { const w2 = up(t, 2), s2 = O.sheetOf(v.wt, w2, O.FAMILY, v.frame, v.clock); const u = clamp(((a - w2.a0) / w2.side) * SIDE, 0, SIDE - 0.001), w = clamp(((b - w2.b0) / w2.side) * SIDE, 0, SIDE - 0.001), kk = (w | 0) * N + (u | 0), fx = u % 1, fy = w % 1; r.pool = ((s2.pool[kk] * (1 - fx) + s2.pool[kk + 1] * fx) * (1 - fy) + (s2.pool[kk + N] * (1 - fx) + s2.pool[kk + N + 1] * fx) * fy) / 255; }
@@ -167,6 +169,19 @@ function mapAt(p, n) {
 /** Where on a map's ladder of sheets a place stands, going from one spot to the next. */
 const side1 = () => ({ a: null, b: null, thin: 1, r: 0, id: 0, wet: false, by: 0 });
 const ON = [side1(), side1()];
+const TWIN = [map(), map(), map(), map()];
+/**
+ * TWO MAPS OF ONE PLACE. Where their edges lie within a couple of cells of each other they are one edge, and it glides that little way as the one gives way to the other; where they lie farther apart
+ * they are two, each stays where it is, and the one fades out as the other fades in. (By the maps' own cell and slope: nothing of the camera.)
+ */
+function twins(p, n, m, at) {
+  const lo = Object.assign(TWIN[at], mapAt(p, n)), hi = Object.assign(TWIN[at + 1], mapAt(p, n + 1));
+  const slope = Math.max(Math.hypot(lo.gl, lo.gr), Math.hypot(hi.gl, hi.gr)) * hi.cell + 1e-9, dh = hi.h - lo.h;
+  const one = 1 - smooth((Math.abs(dh) / slope - SET.glide) / SET.glide);
+  lo.h += dh * m * one; hi.h -= dh * (1 - m) * one;
+  const dw = hi.wet - lo.wet, wetOne = 1 - smooth((Math.abs(dw) / (Math.max(lo.steepWet, hi.steepWet) * hi.cell + 1e-6) - SET.glide) / SET.glide);
+  lo.wet += dw * m * wetOne; hi.wet -= dw * (1 - m) * wetOne;
+}
 
 /** A sheet by its number (of the thinner step): how high it lies; `r`: how far the sheets between have risen. */
 const zOf = (n, thin, r) => ((n & 1) === 0 ? n * thin : (n - 1 + r) * thin) - LIFT;
@@ -266,9 +281,10 @@ function column(x) {
       place(B, next, sg);
       const m = B.m, many = m > 0 && m < 1 ? 2 : 1;
       EV.length = 0;
+      if (many === 2) { twins(A, B.n, m, 0); twins(B, B.n, m, 2); }
       for (let w = 0; w < many; w += 1) {
         const o = ON[w], level = many === 2 ? B.n + w : m >= 1 ? B.n + 1 : B.n;
-        o.a = mapAt(A, level); o.b = mapAt(B, level);
+        o.a = many === 2 ? TWIN[w] : mapAt(A, level); o.b = many === 2 ? TWIN[2 + w] : mapAt(B, level);
         o.by = many === 1 ? 1 : w === 1 ? m : 1 - m;
         const whole = Math.floor(o.b.step);
         o.thin = 2 ** whole; o.r = riseOf(o.b.step, whole);

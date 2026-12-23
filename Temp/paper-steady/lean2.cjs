@@ -191,10 +191,8 @@ function draw(v, c, w, h, out) {
   }
   CUR.fill(null);
   // The nadir's row: from it up, and (seen from above) from it down.
-  const down = -(bD / bF), nadir = bF < -1e-9 ? (down - v0) / vk : 1e9;
-  const under = nadir < HH + 400 && nadir > -1;
-  let from = Math.min(HH - 1 + 160, Math.floor(nadir));
-  if (under && nadir < HH - 1) from = Math.floor(nadir);
+  const down = bD / bF, nadir = bF < -1e-9 ? (down - v0) / vk : 1e9;
+  let from = Math.max(-1, Math.min(HH - 1 + 160, Math.floor(nadir)));
   // (Land nearer than the picture's foot that stands up into it: as far down as the highest near sheet needs.)
   rowOf.fill(Math.min(HH - 1, from), 0, W);
   footOf.fill(-1, 0, W);
@@ -215,14 +213,15 @@ if (require.main === module) {
   O = L.PAPERS.OPEN;
   const mid = (a, at = 0.5) => { const s = a.slice().sort((p, q) => p - q); return +s[Math.floor(s.length * at)].toFixed(2); };
   const rows = [];
+  const only = process.env.VIEWS ? process.env.VIEWS.split(',').map(Number) : [0, 1, 2, 3, 4, 5];
   const w0 = W, h0 = HH;
-  for (const [kind, nth, away, way] of [['temperate', 0, 1.012, 'drag'], ['temperate', 0, 1.05, 'drag'], ['temperate', 0, 2.2, 'drag'], ['desert', 4, 1.012, 'drag'], ['desert', 4, 1.5, 'drag'], ['temperate', 0, 1.006, 'down']]) {
+  for (const [kind, nth, away, way] of [['temperate', 0, 1.012, 'drag'], ['temperate', 0, 1.05, 'drag'], ['temperate', 0, 2.2, 'drag'], ['desert', 4, 1.012, 'drag'], ['desert', 4, 1.5, 'drag'], ['temperate', 0, 1.006, 'down']].filter((_, n) => only.includes(n))) {
     const conf = { kind, nth, away, path: way, frames: way === 'down' ? 150 : 90, skip: way === 'down' ? 0 : 40, W: w0, H: h0, clouds: false };
     const times = [];
     let sum = 0;
     const out = new Uint32Array(w0 * h0);
     bakes = 0; bakeMs = 0;
-    globalThis.STEADY = (v, c) => { asks = 0; const b = bakeMs; c.relief = O.reliefOf(v.world); if (times.length === 0) for (let n = 0; n < INKS.length; n += 1) { const haze = n & 31, k = n >> 5, wet = O.WATER[(k >> 2) / INK_TINTS | 0]; let q = v.pal[((k >> 2) / INK_TINTS | 0) * 4 + 2] ?? 0; q = O.cool(q, k & 2 ? 1 : wet ? 0 : 0.1 * ((k >> 2) & 1)); INKS[n] = c.blend(q, 0xffd8a8a0, haze / 45) | 0; } out.fill(0xff806050); const t = performance.now(); draw(v, c, w0, h0, out); times.push(performance.now() - t - (bakeMs - b)); sum += asks; };
+    globalThis.STEADY = (v, c) => { asks = 0; const b = bakeMs; c.relief = O.reliefOf(v.world); if (times.length === 0) for (let n = 0; n < INKS.length; n += 1) { const haze = n & 31, k = n >> 5, wet = O.WATER[(k >> 2) / INK_TINTS | 0]; let q = v.pal[((k >> 2) / INK_TINTS | 0) * 4 + 2] ?? 0; q = O.cool(q, k & 2 ? 1 : wet ? 0 : 0.1 * ((k >> 2) & 1)); INKS[n] = c.blend(q, 0xffd8a8a0, haze / 45) | 0; } out.fill(0xff806050); const t = performance.now(); draw(v, c, w0, h0, out); times.push(performance.now() - t - (bakeMs - b)); sum += asks; if (performance.now() - t > 5000) throw new Error('a picture took 5 s'); };
     fly(L, conf, () => {});
     globalThis.STEADY = undefined;
     if (process.argv[4]) { require('node:fs').mkdirSync(process.argv[4], { recursive: true }); require('node:fs').appendFileSync(process.argv[4] + '/lean2.rgba', Buffer.from(out.buffer)); }
