@@ -283,13 +283,13 @@ const goalIn = ({ stood }: Cloud): { x: number; y: number; z: number } | null =>
 /** Whether it is in the cloud: that one counts for some times its size. */
 const liesOn = (c: Cloud): boolean => { const g = goalIn(c); return g !== null && Math.hypot(g.x, g.y, g.z) < 1; };
 const weightOf = (c: Cloud): number => c.cells * (liesOn(c) ? 4 : 1);
-/** The one cloud you most likely head for: its block and its picture for the way in go before all else, and are finished in a roll too. */
-let first: Cloud | null = null;
-const unmade = (c: Cloud | null): c is Cloud => c !== null && c.view.here && c.off > 1.6 && c.side < 96;
+/** The clouds you head for: every one your star is in (two may lie through each other: one of them late, and it comes up before your eyes as you enter), or else the one most likely. Their blocks and their pictures for the way in go before all else, and are finished in a roll too. */
+let firsts: readonly Cloud[] = [];
+const unmade = (): boolean => firsts.some((c) => c.view.here && c.off > 1.6 && c.side < 96);
 const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
-  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 2.5).sort((p, q) => weightOf(q) - weightOf(p)).slice(0, FEW);\n  if (!quiet) first = few[0] ?? null;\n  const wakes = quiet && !unmade(first);\n'],
+  ['  const quiet = now.flies && !clouds.some((c) => c.view.here && heading(c) && c.side < 96);\n', '  if (now.flies) rollsTill = now.now + AFTER;\n  const quiet = rolling(now);\n  if (!quiet) few = clouds.filter((c) => c.view.here && c.ahead && c.cells > 2.5).sort((p, q) => weightOf(q) - weightOf(p)).slice(0, FEW);\n  if (!quiet) firsts = few.some(liesOn) ? few.filter(liesOn) : few.slice(0, 1);\n  const wakes = quiet && !unmade();\n'],
   ['  if (quiet !== hushed) thread.hush((hushed = quiet));\n  if (thread.makes() === 0 && !quiet) {', '  if (wakes !== hushed) thread.hush((hushed = wakes));\n  if (thread.makes() === 0 && !wakes) {'],
-  ['c.side < wantsSide(c) && (!now.flies || heading(c)) && (best === null || c.cells > best.cells)) best = c;', 'c.side < wantsSide(c) && (!quiet || c === first) && (best === null || (best !== first && (c === first || c.cells > best.cells)))) best = c;'],
+  ['c.side < wantsSide(c) && (!now.flies || heading(c)) && (best === null || c.cells > best.cells)) best = c;', 'c.side < wantsSide(c) && (!quiet || firsts.includes(c)) && (best === null || (firsts.includes(c) === firsts.includes(best) ? c.cells > best.cells : firsts.includes(c)))) best = c;'],
   ['    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;', '    if (quiet ? need < 300 && (thread.looks() > 0 || now.now < nextLook) : need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;'],
   ['  if (!ahead) return [0, 0];\n  const { a } = p;\n', `  if (!ahead) return [0, 0];
   const { a } = p;
@@ -357,7 +357,7 @@ function goodNear(c: Cloud, now: Now): boolean {
     if (quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7 && goodNear(c, now)) newer(v, v.ready);
   }
   const lacks = (c: Cloud): boolean => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && (quiet || Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
-  if (first !== null && first.view.here && thread.looks() < ASKED && first.view.shown !== null && lacks(first)) lookAt(first.view, false, thread, now, READY);
+  for (const c of firsts) if (c.view.here && thread.looks() < ASKED && c.view.shown !== null && lacks(c)) lookAt(c.view, false, thread, now, READY);
   if (!quiet && !now.turning && thread.looks() === 0 && now.now >= restTill && few.every((c) => c.view.shown !== null || round.members.includes(c))) {
     const next = few.find(lacks);
     if (next !== undefined) lookAt(next.view, false, thread, now, READY);
