@@ -2,6 +2,7 @@
 // Files it reads and plants on (named in full so checks:changed picks it up): app/lib/backdrops/starfieldplus/terrain/grown/life.ts, grown/water.ts, biome.ts,
 // tiles.ts, rivers.ts, planet.ts, bake-thread.ts. All of it with the switch on, but for OFF.
 //   AIMED   every plant's target text is still in its file
+//   LOADS   whichever of the terrain's files a page asks for first, none reads another's name before it is made (a browser stops dead there: the whole page went)
 //   OFF     the switch is off as it ships, and a world made so holds nothing of this
 //   SAME    the same place is the same kind from orbit (tiles 3 deep) to the ground (8 deep), but for a border's width (the one kind is there within a sample of orbit's, or the other is): 95% of the land at least, 85% in the very sample
 //   RIVER   along a river from wet hills through dry warm land 75% of the banks at least are green; ten widths away (and past any stream's reach) 6% at most
@@ -40,6 +41,7 @@ const PLANTS = [
   { n: 13, red: 'THAW', what: 'water on moss always ice', at: [['biome.ts', "if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA)", 'if (b >= 0)']] },
   { n: 14, red: 'OFF', what: 'a world grown whatever the switch says', at: [['planet.ts', 'grown: GROWN.on,', 'grown: true,']] },
   { n: 16, red: 'WET', what: 'a wet shore drowns the woods on its slopes', at: [[LIFE, 'const kept = shore <= 1 ?', 'const kept = shore <= 9 ?']] },
+  { n: 17, red: 'LOADS', what: 'a number of rivers.ts read as the files load', at: [[WATER, 'const FED_NONE = 0.02;', 'const FED_NONE = 0.02 + 0 * RIVER_SHOW;']] },
   { n: 15, red: 'WET', what: 'slopes taken three times as steep', at: [[LIFE, '/ (w.eight ? 3 : 1);', ';']] },
 ];
 const PLANT = Number(process.env.WHERE_PLANT ?? 0);
@@ -71,6 +73,40 @@ if (process.argv.includes('--plants')) {
   const wants = (name) => only === undefined || only === name;
   for (const p of PLANTS) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
   if (failed === 0) claim('AIMED', true, `${PLANTS.length} plants, each text in its file`);
+  if (wants('LOADS')) {
+    const plants = PLANTS.find((p) => p.n === PLANT)?.at ?? [];
+    const ts = require('typescript');
+    const fs = require('node:fs');
+    const js = new Map();
+    const early = new Set();
+    /** The files as a browser runs them: a name asked of a file still loading, not made yet, is a stop. */
+    const enter = (first) => {
+      const cache = new Map();
+      const run = (file) => {
+        const had = cache.get(file);
+        if (had !== undefined) return had.seen;
+        if (!js.has(file)) {
+          let source = text(file);
+          for (const [f, from, to] of plants) if (file === path.join(TERRAIN, f)) source = source.split(from).join(to);
+          js.set(file, ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText);
+        }
+        const mod = { exports: {} };
+        const one = { loading: true, seen: null };
+        one.seen = new Proxy(mod.exports, { get: (o, k) => { if (one.loading && typeof k === 'string' && k !== '__esModule' && o[k] === undefined) early.add(`${path.basename(file)} ${k}, coming in by ${path.basename(first)}`); return o[k]; } });
+        cache.set(file, one);
+        new Function('module', 'exports', 'require', js.get(file))(mod, mod.exports, (spec) => {
+          const base = path.resolve(path.dirname(file), spec);
+          return run([`${base}.ts`, path.join(base, 'index.ts')].find((f) => fs.existsSync(f)));
+        });
+        one.loading = false;
+        return one.seen;
+      };
+      run(first);
+    };
+    const all = ['', 'grown'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((f) => f.endsWith('.ts') && !/boot|worker/.test(f)).map((f) => path.join(TERRAIN, d, f)));
+    for (const file of all) { try { enter(file); } catch (e) { early.add(`${path.basename(file)}: ${e.message}`); } }
+    claim('LOADS', all.length > 20 && early.size === 0, early.size === 0 ? `each of ${all.length} files first, nothing read too early` : [...early].slice(0, 3).join('; '));
+  }
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
   const B = L.T.BIOME;
   const GREEN = new Set([B.GRASS, B.SAVANNA, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND]);

@@ -2,15 +2,14 @@
  * WHO LIVES WHERE, its water: how high a place stands over the water near it, and how well that water feeds it. The river net (`rivers.ts`) says, once
  * for each of its cells (`waterNet`, at the end of its bake), how high the cell stands over the water it drains to, how many cells away the nearest
  * water is, and how much rain fed it. Its cells are 0.02 radians wide, so a ribbon of green is never read off them: how far a stream is comes from its
- * own bent line, as `riverAt` draws it (`waterAt`).
+ * own bent line, as `riverAt` draws it (`waterAt`). A stream waters its banks from half of RIVER_SHOW's flow, wholly from it.
+ * (`rivers.ts`, `tiles.ts` and this file import each other: nothing of theirs may be read while the files load, only inside a function.)
  */
 import type { World } from '../planet';
 import { DISP, RIVER_SHOW, RIVER_WIDTH, cellAt, meander, nbrOf, type RiverNet } from '../rivers';
 import { FA } from '../tiles';
 import { smooth, type Water } from './life';
 
-/** A stream waters its banks from half this flow, wholly from this. */
-const STREAM = RIVER_SHOW;
 /** How much rain a piece of its land must have had (cells of full rain, the mean of all it drains) for its water to feed anything, and to feed all it can: a river from wet hills is a river still in the desert. */
 const FED_NONE = 0.02;
 const FED_FULL = 0.2;
@@ -35,7 +34,7 @@ export function waterNet(net: RiverNet): void {
   let edge: number[] = [];
   for (let n = 0; n < net.orderN; n += 1) {
     const c = order[n];
-    const water = height[c] < 0 || lake[c] === 1 || flow[c] >= STREAM / 2;
+    const water = height[c] < 0 || lake[c] === 1 || flow[c] >= RIVER_SHOW / 2;
     level[c] = height[c] < 0 ? 0 : water || down[c] < 0 ? filled[c] : level[down[c]];
     over[c] = Math.max(0, height[c]) - level[c];
     fed[c] = height[c] < 0 ? 0 : water ? smooth(FED_NONE, FED_FULL, flow[c] / land[c]) : down[c] < 0 ? 0 : fed[down[c]];
@@ -105,7 +104,7 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     const s = k === 0 ? c : net.nbr[c * 8 + k - 1];
     if (s < 0) continue;
     const d = net.down[s];
-    if (d < 0 || net.height[s] < 0 || net.fed[s] <= HERE.stream || net.flow[d] < STREAM / 2) continue;
+    if (d < 0 || net.height[s] < 0 || net.fed[s] <= HERE.stream || net.flow[d] < RIVER_SHOW / 2) continue;
     const ax = net.P[s * 3];
     const ay = net.P[s * 3 + 1];
     const az = net.P[s * 3 + 2];
@@ -115,7 +114,7 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     let t = ((qx - ax) * ex + (qy - ay) * ey + (qz - az) * ez) / (ex * ex + ey * ey + ez * ez);
     t = t < 0 ? 0 : t > net.tEnd[s] ? net.tEnd[s] : t;
     const f = net.flow[s] + (net.flow[d] - net.flow[s]) * t * t;
-    if (f < STREAM / 2) continue;
+    if (f < RIVER_SHOW / 2) continue;
     const rx = qx - ax - t * ex;
     const ry = qy - ay - t * ey;
     const rz = qz - az - t * ez;
@@ -123,7 +122,7 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     const dist = Math.sqrt(rx * rx + ry * ry + rz * rz);
     if (dist >= reach) continue;
     // (A ribbon narrower than two samples would be a line of dots: it is left out from so far.)
-    const near = net.fed[s] * smooth(STREAM / 2, STREAM, f) * (1 - smooth(reach * 0.3, reach, dist)) * (1 - smooth(reach * 0.65, reach * 1.3, fp));
+    const near = net.fed[s] * smooth(RIVER_SHOW / 2, RIVER_SHOW, f) * (1 - smooth(reach * 0.3, reach, dist)) * (1 - smooth(reach * 0.65, reach * 1.3, fp));
     if (near > HERE.stream) HERE.stream = near;
   }
   return HERE;
