@@ -1,0 +1,27 @@
+# FEEDBACK for LAND GROWN BY RAIN, part 2 (coordinator)
+# 07:55Z, on part 1's country.png, before you begin
+Splendid work underneath. One thing in the land itself has to be cured before it is drawn, for Luke's eye goes there first: **the small gullies are scratches.** They run dead straight, along the grid's own directions (level, upright, 45 degrees), one sample wide, some as rows of separate dents, and they begin and end in the open slope. Real ones wander, join like twigs, widen toward the river and fade out uphill.
+- Water that chooses between eight neighbours leaves such lines on an even slope: share it between the two lowest neighbours by the true direction of the fall, or let the slope's own fine roughness turn it, before the cutting.
+- What drains less than a named amount doesn't cut at all, but softens the slope.
+- A dent that isn't joined to the next one is filled.
+Measure: the share of cut samples whose way runs within 5 degrees of the grid's eight directions, over three samples on; and single dents. Red on part 1's code first. The fingerprints change with it: write the new ones down.
+And valleys: between two rivers there is mostly a bare smooth slope here. The nine lands Luke liked ("RAIN CUTS A TREE", `Temp/living-ground/scenes.cjs` on claude/laughing-tesla-a81b0e) have ridges and side valleys at every size. Compare a COUNTRY piece with that one, side by side, and bring them together.
+
+# 08:05Z, part 1 on Luke's laptop in the real engine: far from the design's sum. This decides whether it can go on
+ms a picture, land (main in brackets), alone on the laptop, helpers at work:
+
+| | middle | one in twenty slower | slowest |
+|---|---|---|---|
+| down in 2 s, coming down | 11.7 (8.5) | 39.7 (30.6) | 92 (55) |
+| ... on the ground, first 2 s | **22.8 (11.9)** | 31.9 (18.1) | 48 (30) |
+| down in 3 s, coming down | 11.3 (8.5) | 30.3 (25.8) | 104 (62) |
+| ... on the ground, first 2 s | **18.7 (12.2)** | 29.5 (17.4) | 32 (25) |
+
+When the land is there, from touching the ground: in 2 s REGION +1.10 s, COUNTRY and VALLEY not within 2 s after; in 3 s REGION -0.33, COUNTRY +1.32, VALLEY not. WORLD in after 4 s. A piece takes 266 to 384 ms there, against about 150 measured alone: the page, the tiles and two helpers share few cores.
+So:
+1. **Before the fall.** In orbit he looks at a world for seconds with a cheap picture: WORLD, REGION and the COUNTRY pieces under the middle of the view are made THEN, one helper, quietly; the fall only sharpens. Turning the globe moves the wish.
+2. **One helper in the fall, none in the first second on the ground** but for what is still missing right under him; VALLEY pieces one at a time after.
+3. **A piece must cost half:** profile it on a loaded machine (two busy threads beside it), not alone. Smaller margins where the parent already holds the shape, fewer rounds at VALLEY, 96 instead of 128 samples: your judgement, the joints and rivers proofs decide.
+4. A land piece handed over costs one picture up to 49 ms: cut the hand-over.
+5. `laptop.cjs` watches 10 s after landing, so one sees when it settles.
+**The aim on the laptop:** the ground's middle no more than 1.5 ms over main at any moment, no picture over 33 ms that main hasn't, COUNTRY whole as he touches ground after a fall of 3 s from an orbit of at least 3 s. If that can't be reached, say so early: then the grown land comes with fewer finenesses, and Luke hears why.

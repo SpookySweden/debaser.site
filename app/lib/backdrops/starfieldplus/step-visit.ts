@@ -43,7 +43,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
-    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
+    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
     letEyeGo(visit);
   }
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.

@@ -482,6 +482,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STORMS (LIVE 2026-12-22, 2a316fa2, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
   ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
   go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
+  INSIDE A STORM (on `main` 2026-12-23, SWITCHED OFF: `INSIDE.on`, `starfieldplus/inside.ts`): dark and close in it, its eye, its lightning. On it
+  doubles a picture's time on the laptop (15.5 to 29.2 ms), so `claude/storm-fast` comes first, then Luke's yes. Check: `check-omega-inside-storm`.
+  PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
+  `starfieldplus/state.ts`); a hand still moves it, and free flight goes on. Check: `check-omega-pause-view`. Still moving: two near wisps (known law).
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
   clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
   dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
@@ -511,6 +515,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
+  A cloud stays where it is and keeps its size and shape as you roll in to a star (NEBULA BODY LIVE, 2026-12-23): it fades evenly by night
+  (`NIGHT_KEEPS`), with no hollow and no ring round the star. Check: `check-omega-cloud-stays`. Paused, two near wisps still move (`wisps.ts`).
   One SKY dial (SPARSE to RICH) thins or thickens clouds, wisps, suns and far stars; no FAR STARS or STAR SYSTEMS setting (saved values kept, unused).
   Clouds and wisps fade in and out, none pop (live 04b2243, 2026-12-13; `scripts/drive-omega-sky.cjs` flies and counts it).
   THE NIGHT SKY (Luke, 2026-12-22: "Yes, put it live (Recommended)"): as you roll in on a star or a world everything far is drawn farther off the same way, the more the
