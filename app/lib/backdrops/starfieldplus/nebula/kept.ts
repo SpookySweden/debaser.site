@@ -437,6 +437,37 @@ function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): voi
   putX = (((dx * t.rx + dy * t.ry + dz * t.rz) / on - t.left) / t.wide) * t.w;
   putY = (((dx * t.ux + dy * t.uy + dz * t.uz) / on - t.low) / t.high) * t.h;
 }
+/**
+ * The same for one who stands in the cloud: there is gas whichever way you look, so every way has an answer, and two ways side by side have two that lie side by side. (Three steps, each a smooth one: where
+ * the way meets a ball as large as the gas was off that way. With a rule for what is near and another for what is gone by, the picture cracked along the line between them as it grew old.)
+ */
+function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
+  const { Dx, Dy, Dz } = flight;
+  const by = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const [ux, uy, uz] = [dx * by, dy * by, dz * by];
+  const on = Dx * ux + Dy * uy + Dz * uz;
+  const aside = Dx * Dx + Dy * Dy + Dz * Dz - on * on;
+  let [x, y, z] = [ux, uy, uz];
+  for (let turn = 0; ; turn += 1) {
+    const k = tileAt(tiles, x, y, z);
+    const t = tiles[k];
+    const ahead = x * t.nx + y * t.ny + z * t.nz;
+    const u = (((x * t.rx + y * t.ry + z * t.rz) / ahead - t.left) / t.wide) * t.w;
+    const v = (((x * t.ux + y * t.uy + z * t.uz) / ahead - t.low) / t.high) * t.h;
+    const near = turn < 3 ? nearAt(t, u, v) : 0;
+    if (near <= 0) {
+      putK = k;
+      putX = u;
+      putY = v;
+      return;
+    }
+    const far = Math.sqrt(x * x + y * y + z * z) / (ahead * near);
+    const s = Math.max(PASSED * far, Math.sqrt(Math.max(0, far * far - aside)) - on);
+    x = Dx + ux * s;
+    y = Dy + uy * s;
+    z = Dz + uz * s;
+  }
+}
 function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   const { Dx, Dy, Dz, focal } = flight;
   const dx = c.fx * focal + c.rx * a + c.ux * b;
@@ -447,6 +478,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   let z = dz;
   putK = -1;
   const flat = tiles[0].plane === 0;
+  if (flat && flight.full) return placedWithin(tiles, dx, dy, dz);
   // (Hardly moved since: every way is a good one.)
   const still = Dx * Dx + Dy * Dy + Dz * Dz;
   if (!flat) {
@@ -485,11 +517,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
       }
     }
     // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
-    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) {
-      // (But stand in a cloud, and there is gas whichever way you look: what was seen that way, and never a hole.)
-      if (flat && flight.full) asSeen(tiles, dx, dy, dz);
-      return;
-    }
+    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
     putK = k;
     putX = u;
     putY = v;

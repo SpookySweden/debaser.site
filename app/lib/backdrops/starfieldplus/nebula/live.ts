@@ -628,7 +628,7 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   return [0, 0];
 }
 /** A rough sky round you, that has to come soon, has so much of the dots each way of a fine one; and behind you next to none. */
-const ROUGH = 0.3;
+const ROUGH = 0.36;
 /** Whether any of a tile round you is on the screen. */
 function facing(t: Frame, now: Now): boolean {
   const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];

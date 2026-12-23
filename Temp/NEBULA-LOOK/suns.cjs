@@ -8,7 +8,7 @@ for (const which of (opt.which ?? '0,1,2,3').split(',').map(Number)) {
   const inside = (c) => g.systems.map((s, k) => [Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.size, k]).filter(([o]) => o < 0.55).map(([, k]) => k);
   const rows = all.map((c) => ({ c, heart: Math.hypot(c.x, c.z) / c.size, stars: inside(c) })).sort((a, b) => b.c.size - a.c.size);
   console.log(`galaxy ${which}: ${rows.length} birth clouds`);
-  if (which === 0 && rows[0]) console.log(JSON.stringify(rows[0].c).slice(0, 500));
-  for (const { c, heart, stars } of rows.slice(0, 12)) console.log(`  ${c.seed} size ${c.size.toFixed(0)} heart ${heart.toFixed(1)} stars in ${stars.slice(0, 5).join('/')} lamps ${JSON.stringify(c.lamps ?? c.making?.lamps ?? null)?.slice(0, 260)}`);
+  const lit = (c) => c.suns.map((k) => [g.systems[k].heat, Math.hypot(g.systems[k].x - c.x, g.systems[k].y - c.y, g.systems[k].z - c.z) / c.size, k]).sort((a, b) => b[0] - a[0]);
+  for (const { c, heart, stars } of rows.slice(0, 13)) console.log(`  ${c.seed} size ${c.size.toFixed(0)} age ${c.age.toFixed(2)} heart ${heart.toFixed(1)} stars in ${stars.slice(0, 5).join('/')} lit by ${lit(c).map(([h, o, k]) => `${k}:${h.toFixed(2)}@${o.toFixed(2)}`).join(' ')}`);
 }
 process.exit(0);
