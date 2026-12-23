@@ -20,6 +20,10 @@ import { LY_PER_UNIT } from './layout';
  *   off as the target (so none of what you are going towards) comes nearer on screen by more than 1.2x (section 7's cap, which
  *   wins over section 18's "1.25"). It ends `standOff` short of the target. A whole leg is at most 17 rolls, turn included, and
  *   a go of any size is at least 9. (A body between you and the target is the "line that passes a sun goes round it" rule.)
+ * - LEAVING (`leave`, 2026-12-22, wired by `mark-live.ts`): begun from close to something (the system you are in, thousands of times
+ *   nearer than the star), a step that takes a sixth of the way at once would drop it in one frame. With `leave`, how near the nearest
+ *   thing is, the go draws away from it by the same share a frame as it draws near the target: (gone + leave) / left grows by one factor
+ *   a roll. Far out it is the go above; without `leave` it is that exactly.
  * - Nothing flies: there is no clock in this file; t changes only through `rollT` (given the rolls) and `stepT` (given the frame).
  *
  * Pure: no DOM, no engine, no clock, no random. Inputs are never changed (frozen ones are fine); results are fresh objects.
@@ -36,6 +40,9 @@ export const MARKGO = {
   goMin: 9,
   goMax: 12,
   goPerFold: 2.5,
+  /** With `leave`: e-folds to a roll, and the most rolls. */
+  leaveFolds: 1.6,
+  leaveMost: 13,
   /** How far short of the target (units) the go part ends, at least. */
   standOff: 2,
   /** And at least this many times the target's own radius (the "clear at least 4R" rule). */
@@ -71,6 +78,8 @@ export type Leg = {
   readonly goRolls: number;
   /** What the distance left is divided by in one roll of the go part (1 when there is no go). */
   readonly rate: number;
+  /** How near the nearest thing was at the start (units), when the go draws away from it as gently as it comes near; Infinity: it does not. */
+  readonly leave: number;
   /** The whole leg, in rolls: `turnRolls + goRolls`. */
   readonly rolls: number;
 };
@@ -128,10 +137,10 @@ const copyOf = (c: Readonly<MarkCamera>): MarkCamera => ({ x: c.x, y: c.y, z: c.
  * The leg from `camera` to `target`. Never throws and never gives NaN: a target at the camera, or any input that is not a finite
  * number, gives a leg of no length (every pose is the camera as it was).
  */
-export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarget>, opts: { standOff?: number } = {}): Leg {
+export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarget>, opts: { standOff?: number; leave?: number; turn?: number } = {}): Leg {
   const from = copyOf(camera);
   const to = { x: target.x, y: target.y, z: target.z, radius: target.radius };
-  const none = (): Leg => ({ from, target: to, angle: 0, axis: [0, 1, 0], turnRolls: 0, distance: 0, line: [camera.fx, camera.fy, camera.fz], standOff: 0, goRolls: 0, rate: 1, rolls: 0 });
+  const none = (): Leg => ({ from, target: to, angle: 0, axis: [0, 1, 0], turnRolls: 0, distance: 0, line: [camera.fx, camera.fy, camera.fz], standOff: 0, goRolls: 0, rate: 1, leave: Infinity, rolls: 0 });
   const frame = [camera.x, camera.y, camera.z, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, target.x, target.y, target.z];
   if (!finite(...frame)) return none();
   const dx = target.x - camera.x;
@@ -147,7 +156,8 @@ export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarge
   const cz = camera.fx * line[1] - camera.fy * line[0];
   const sine = Math.hypot(cx, cy, cz);
   const cosine = camera.fx * line[0] + camera.fy * line[1] + camera.fz * line[2];
-  const angle = Math.atan2(sine, cosine);
+  // (`turn`: the caller's own, when it turns the whole frame, its roll too.)
+  const angle = opts.turn ?? Math.atan2(sine, cosine);
   let axis: [number, number, number] = [0, 1, 0];
   let turnRolls = 0;
   if (angle > 1e-9) {
@@ -159,9 +169,24 @@ export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarge
   const named = Number.isFinite(opts.standOff) && (opts.standOff as number) > 0 ? (opts.standOff as number) : MARKGO.standOff;
   const standOff = Math.min(distance, Math.max(named, MARKGO.clearRadii * radius));
   const folds = distance > standOff ? Math.log(distance / standOff) : 0;
+  const leave = (opts.leave as number) > 0 ? Math.min(distance, opts.leave as number) : Infinity;
+  if (leave < Infinity && folds > 0) {
+    const all = Math.log((distance - standOff + leave) / standOff) - Math.log(leave / distance);
+    const goRolls = Math.min(MARKGO.leaveMost, Math.max(MARKGO.goMin, Math.ceil(all / MARKGO.leaveFolds)));
+    return { from, target: to, angle, axis, turnRolls, distance, line, standOff, goRolls, rate: Math.exp(all / goRolls), leave, rolls: turnRolls + goRolls };
+  }
   const goRolls = folds > 0 ? Math.min(MARKGO.goMax, Math.max(MARKGO.goMin, Math.ceil(folds * MARKGO.goPerFold))) : 0;
   const rate = goRolls > 0 ? Math.exp(folds / goRolls) : 1;
-  return { from, target: to, angle, axis, turnRolls, distance, line, standOff, goRolls, rate, rolls: turnRolls + goRolls };
+  return { from, target: to, angle, axis, turnRolls, distance, line, standOff, goRolls, rate, leave: Infinity, rolls: turnRolls + goRolls };
+}
+
+/** How far the target still is after `t` rolls: the whole way through the turn, `standOff` at the end. */
+export function leftAt(leg: Leg, t: number): number {
+  const gone = t - leg.turnRolls;
+  if (!(gone > 0) || leg.goRolls === 0) return leg.distance;
+  if (gone >= leg.goRolls) return leg.standOff;
+  if (leg.leave === Infinity) return leg.distance / Math.pow(leg.rate, gone);
+  return (leg.distance + leg.leave) / (1 + (leg.leave / leg.distance) * Math.pow(leg.rate, gone));
 }
 
 /** The camera after `t` rolls along the leg: 0 is as it was, `leg.rolls` is the end. Pure in (leg, t); t outside the leg is held to its ends. */
@@ -176,9 +201,8 @@ export function poseAt(leg: Leg, t: number): MarkCamera {
   let [x, y, z] = [base.x, base.y, base.z];
   const gone = at - leg.turnRolls;
   if (gone > 0) {
-    // The distance left is the first distance over `leg.rate` a roll; it ends at the stand-off exactly.
-    const left = gone >= leg.goRolls ? leg.standOff : leg.distance / Math.pow(leg.rate, gone);
-    const gap = leg.distance - left;
+    // (The distance left is the first distance over `leg.rate` a roll; it ends at the stand-off exactly.)
+    const gap = leg.distance - leftAt(leg, at);
     [x, y, z] = [base.x + leg.line[0] * gap, base.y + leg.line[1] * gap, base.z + leg.line[2] * gap];
   }
   return { x, y, z, fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal: base.focal };

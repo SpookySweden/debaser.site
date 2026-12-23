@@ -1225,8 +1225,9 @@ test('WebMediaRow: KinoRow, TMDB\'s details and its link, its real seasons only,
   const html = draw(el(KinoRow, { item: KINO, titleId: 'kino-title' }));
   const words = visible(html);
   // Updated on purpose 2026-11-14 (Luke's list M8): the TMDB link is the small ↗ in the poster's corner.
-  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'S1: 8 EP', 'NO SERVER HAS THIS.', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
-  assert.ok(!words.includes('S0:'), 'the specials are not a season here');
+  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'SEASON 1', 'EPISODE 8', 'NO SERVER HAS THIS.', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
+  // (Its seasons are a picker since VIDSRC, 2026-12-23, no longer a line of words.)
+  for (const word of ['SEASON 0', 'EPISODE 9']) assert.ok(!words.includes(word), word + ': the specials are not a season here, and a season has no more episodes than TMDB says');
   assert.match(html, /<a href="https:\/\/www\.themoviedb\.org\/movie\/603"[^>]*aria-label="&quot;A Film Nobody Holds&quot; on TMDB \(opens a new tab\)"[^>]*data-thumb-open/);
   assert.equal(isKinoRow(KINO), true);
   assert.equal(isMediaRow(KINO), false);
