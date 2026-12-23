@@ -6,6 +6,7 @@
  * ripples do not hide a cut. Nothing round is ever straight so: of a small ball's edge under half its width, of a great one's a fifth. A lump's WIDTH: the mean length of the lines through it, pi x area / outline
  * (Cauchy). Pieces that point at a sun are left out: the edge of a shadow is straight in truth.
  */
+const { runs } = require('./drawn.cjs');
 const OFF = 0.035;
 const DOT = 0.55;
 /** How much the picture changes across it, two and a half dots either side (of the most there is). */
@@ -57,14 +58,14 @@ function straightest(field, n, level, suns = []) {
   }
   return worst;
 }
-/** Each cloud's straightest edge, over its lump's width, from three sides. `clouds`: as `deal` gives them; `L`: a loader. */
-function cuts(L, clouds, side = 48, n = 110) {
+/** Each cloud from three sides: its straightest edge over its lump's width (`share`), and how drawn out its light is (`runs`, `drawn.cjs`: the mean of the three). `clouds`: as `deal` gives them; `L`: a loader. */
+function measured(L, clouds, side = 48, n = 110) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts');
   const inks = { eye: LY.eyeOf('natural', Object.fromEntries(E.DYES.map((name) => [name, 0xffffffff]))), ground: 0, expose: 1 }, seen = KP.newSight();
   return clouds.map(({ suns, ...making }, c) => {
     const lamps = suns.map(([x, y, z, heat, power]) => ({ x, y, z, heat, power })), on = lamps.map(() => true), v = V.finish(M.makeNebula({ ...making, lamps, side }));
     V.finish(V.lightVolume(v, 0.2 + (c % 4) * 0.2));
-    let share = 0;
+    let [share, drawn] = [0, 0];
     for (const [yaw, up] of [[0.5, 0.1], [2.1, -0.1], [3.9, 0.4]]) {
       const [x, y, z] = [3 * Math.cos(up) * Math.sin(yaw), 3 * Math.sin(up), 3 * Math.cos(up) * Math.cos(yaw)], f = KP.outside(x, y, z, n), dust = new Float32Array(n * n), light = new Float32Array(n * n);
       for (let j = 0, at = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
@@ -75,18 +76,19 @@ function cuts(L, clouds, side = 48, n = 110) {
       }
       const seenAt = lamps.map((s) => { const [p, q, r] = [s.x - x, s.y - y, s.z - z], ahead = p * f.nx + q * f.ny + r * f.nz; return [(((p * f.rx + r * f.rz) / ahead - f.left) / f.wide) * n - 0.5, (((p * f.ux + q * f.uy + r * f.uz) / ahead - f.low) / f.high) * n - 0.5]; });
       share = Math.max(share, straightest(dust, n, 0.5, seenAt).share, straightest(light, n, 0.3, seenAt).share);
+      drawn += runs(light, n) / 3;
     }
-    return share;
+    return { share, runs: drawn };
   });
 }
 /** The clouds asked: 240 of sixteen galaxies' own, of every kind (`deal.cjs` wrote them down). */
 const deal = () => JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'clouds.json'), 'utf8'));
-module.exports = { outlines, straightest, cuts, deal };
-/* By itself: how many of the 240, by kind: node Temp/NEBULAE/straight.cjs [tree=<a folder with app/lib>] [kinds=birth,dark,...] [side=48] [dots=110] */
+module.exports = { outlines, straightest, measured, deal };
+/* By itself: how many of the 240, by kind, and how drawn out: node Temp/NEBULAE/straight.cjs [tree=<a folder with app/lib>] [kinds=birth,dark,...] [side=48] [dots=110] */
 if (require.main === module) {
   const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))), L = require('./loader.cjs').loader(opt.tree ?? require('node:path').join(__dirname, '..', '..')), all = deal();
   for (const kind of (opt.kinds ?? 'birth,dark,reflection,planetary,remnant').split(',')) {
-    const clouds = all.filter((c) => c.kind === kind), shares = cuts(L, clouds, Number(opt.side ?? 48), Number(opt.dots ?? 110));
-    console.log(`${kind}, ${clouds.length}: ${[1, 1.5, 2, 2.5].map((m) => `${shares.filter((s) => s > m).length} over ${m}`).join(', ')}; the straightest ${shares.map((s, k) => [s, clouds[k].seed]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([s, seed]) => `${seed} (${s.toFixed(1)})`).join(', ')}`);
+    const clouds = all.filter((c) => c.kind === kind), found = measured(L, clouds, Number(opt.side ?? 48), Number(opt.dots ?? 110)), shares = found.map((f) => f.share);
+    console.log(`${kind}, ${clouds.length}: ${[1, 1.5, 2, 2.5].map((m) => `${shares.filter((s) => s > m).length} over ${m}`).join(', ')}; the straightest ${shares.map((s, k) => [s, clouds[k].seed]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([s, seed]) => `${seed} (${s.toFixed(1)})`).join(', ')}; drawn out ${(found.reduce((a, f) => a + f.runs, 0) / found.length).toFixed(3)}`);
   }
 }
