@@ -888,7 +888,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const patient = round && !rolling(now);
   const mine = held;
   const from = now.now;
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round ? 1.4 : 1, patient }, (tiles) => {
+  // (Long steps only for the rough one: in a fine one they missed thin veils of dust at one dot and caught them at the next, and smooth smoke broke into dark crumbs.)
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient }, (tiles) => {
     v.asked = false;
     if (tiles === null) return;
     NEBULAE_SEEN.looks += 1;
