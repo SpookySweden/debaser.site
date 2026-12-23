@@ -25,6 +25,7 @@ import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
 import { saltGround } from './salt';
+import { SCARP, isBare, seamAt } from './shattered';
 
 /** The biomes, as numbers (one byte a sample in the tiles). */
 export const BIOME = {
@@ -111,6 +112,7 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   eye: [10, 22],
   drowned: [20, 28],
   salt: [22, 40],
+  shattered: [27, 36],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -334,6 +336,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (h < -0.15 + 0.05 * j) return BIOME.MIRROR;
     if (steep || h > 0.55 + 0.1 * j) return BIOME.RUST;
     return h < 0.05 ? BIOME.MIRROR : BIOME.METAL;
+  }
+
+  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, its cooling crust and burnt rock beside it; black rock on the plates, paler where they are raised: a young world, dark, with a glow, and no snow.
+  if (w.kind === 'shattered') {
+    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
+    if (seam === 3 || (seam > 0 && h >= 0)) return seam === 3 ? BIOME.LAVA : seam === 2 ? BIOME.RUST : BIOME.BASALT;
+    if (h >= 0) return slope > SCARP || isBare(w, x, y, z, h, OUT[6], jitter) ? BIOME.ROCK : BIOME.BASALT;
   }
 
   if (w.hasSea && h < 0) {

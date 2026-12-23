@@ -270,6 +270,9 @@ export function keepLight(hued: number, natural: number): number {
 /** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
 export const FROM_RING = 90;
 
+/** How light a SHATTERED world's rock is beside the same rock elsewhere. */
+const YOUNG_ROCK = 0.68;
+
 /** The palette's places that differ between a world seen from orbit and from near the ground (SOFT), in both its halves. */
 export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b + BIOMES].flatMap((h) => [2, 3, 4].map((n) => h * TONES + n)));
 
@@ -291,6 +294,12 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (SHATTERED WORLDS: dark rock with a breath of the world's own colour, so the scarps and the seams are the loudest things; lava and its crust in their own.)
+  if (w.kind === 'shattered') for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) {
+    const glow = Math.floor(k / TONES) === BIOME.LAVA || Math.floor(k / TONES) === BIOME.RUST;
+    b[k] = glow ? a[k] : shade(mix(a[k], b[k], 0.3), YOUNG_ROCK);
+    if (!glow) a[k] = shade(a[k], YOUNG_ROCK);
+  }
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);

@@ -73,7 +73,7 @@ export function hueOf(w: HueWorld): Hue {
   const sorted = ease(0.15, 0.5, thick) * (0.1 + 0.9 * ease(0.15, 0.4, age));
   const sky = thick * sunTintOf(w.sunHeat ?? 0.3);
   const dust = age * thick * (1 - water);
-  const hue = 1 - sorted * (1 - Math.max(sky, dust));
+  const hue = w.kind === 'shattered' ? 0.35 : 1 - sorted * (1 - Math.max(sky, dust));
   let look: HueLook = hue >= FULLY ? 'fully' : hue >= GRADED ? 'graded' : 'not';
   let cause: string;
   let field: Hue['field'] = null;
@@ -84,6 +84,11 @@ export function hueOf(w: HueWorld): Hue {
     cause = 'locked to its sun';
     // (An EYE world's living ring is always its natural green, however strong the world's own colour.)
     field = w.kind === 'eye' ? 'eye' : 'angle';
+  } else if (w.kind === 'shattered') {
+    // (SHATTERED WORLDS: the low, sunk edges of its plates in its own colour, their high edges bare natural rock.)
+    look = 'graded';
+    cause = 'its crust not settled';
+    field = 'height';
   } else if (look === 'graded') {
     if (sky >= dust) {
       cause = 'thick air under a coloured sun';

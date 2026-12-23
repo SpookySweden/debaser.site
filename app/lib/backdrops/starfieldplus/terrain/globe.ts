@@ -34,6 +34,7 @@ import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, SOFT_AT, TONES, huedPaletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
+import { STANDS } from './shattered';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
@@ -1685,7 +1686,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
-    rayLift = rs * RELIEF * RELIEF_NEAR;
+    rayLift = rs * RELIEF * RELIEF_NEAR * (w.kind === 'shattered' ? STANDS : 1);
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;
@@ -1886,7 +1887,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
     const groundOf = (x: number, y: number, z: number, fp: number): number =>
       heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
-    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
+    raycastGrid(CE, camK, us, vs, groundOf, RG, (w.kind === 'shattered' ? RAYCAST_MOST * 5 : RAYCAST_MOST) * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
     RAY_CAM.set(CE);
     RAY_LAST.k = camK;
     RAY_LAST.cols = RC;

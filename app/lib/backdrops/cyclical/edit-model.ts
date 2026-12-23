@@ -1099,7 +1099,7 @@ export function groundOf(b: EditBody): WorldKind | undefined {
   return worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }, { heat }).kind;
 }
 /** The card's words for a ground. */
-const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', eye: 'EYE WORLD' };
+const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', shattered: 'SHATTERED WORLD', eye: 'EYE WORLD' };
 
 const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF', hole: 'BLACK HOLE', rock: 'ROCKY', ice: 'ICE', gas: 'GAS GIANT', metal: 'METAL WORLD', anomaly: 'ANOMALY' };
 

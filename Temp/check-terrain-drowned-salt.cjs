@@ -5,7 +5,7 @@
 // app/lib/backdrops/cyclical/edit-model.ts.
 //   AIMED   every plant's target text is still in its file, once
 //   WHICH   ten DROWNED and ten SALT worlds, those of the brief, the same from afar as on the ground, and the same made twice; no EYE among them
-//   OTHERS  every other world as main has it (Temp/terrain-eye-others.json, pinned from main's source by Temp/eye-digest.cjs)
+//   OTHERS  every other world as main has it (Temp/terrain-others.json, pinned from main's source by Temp/eye-digest.cjs)
 //   LAND    on every DROWNED world the land is small, in many pieces, none large, and no ice on its sea; both stacks and lagoons are there
 //   DRY     no sea, river or lake anywhere on a SALT world, in its places or its baked tiles; its pans are wide
 //   STEPS   out from a pan the ground climbs by level treads and short steps, and the first great shore's line of rock runs unbroken round every pan (the lesser ones are not asked)
@@ -37,9 +37,9 @@ const PLANTS = [
   { n: 10, red: 'SAME', file: 'terrain/drowned.ts', from: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed));', to: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed + (fp < 0.001 ? 1 : 0)));' },
   { n: 11, red: 'FAR', file: 'true-colour.ts', from: 'salt: [[[BIOME.SALT, 1]]]', to: 'salt: [[[BIOME.JUNGLE, 1]]]' },
   { n: 12, red: 'THREE', file: 'terrain/hue.ts', from: "if (w.kind === 'salt') look = 'not';", to: '' },
-  { n: 13, red: 'WORDS', file: 'edit-model.ts', from: 'parts[0] = oldWords(state, b) ?? parts[0];', to: '' },
-  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }, sun)", to: "kind: 'rocky', air: 0.008, starDistance: b.orbit.a }, sun)" },
-  { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' ? 0 :", to: '' },
+  { n: 13, red: 'WORDS', file: 'edit-model.ts', from: "drowned: 'DROWNED WORLD', salt: 'SALT WORLD', ", to: '' },
+  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: 0.008, starDistance, locked }' },
+  { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 :", to: "w.kind === 'shattered' ? 0 :" },
   { n: 16, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'salt' ? 0 : 1;", to: '1;' },
   { n: 17, red: 'STEPS', file: 'terrain/salt.ts', from: 'const SEEN = 1.7;', to: 'const SEEN = 0;' },
   { n: 18, red: 'THREE', file: 'terrain/palette.ts', from: "SUN_AS_VALUE.has(b) || w.kind === 'salt' ?", to: 'SUN_AS_VALUE.has(b) ?' },
@@ -158,7 +158,7 @@ for (const k of ['drowned', 'salt']) for (const o of got[k]) o.w = T.makeWorld(o
 
 /* ------------------------------------------------------------------ OTHERS */
 if (ask('OTHERS')) {
-  const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-eye-others.json'), 'utf8'));
+  const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-others.json'), 'utf8'));
   const now = require('./eye-digest.cjs').digest(undefined, 3, load);
   const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
   claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')}` : ''}`);
@@ -503,7 +503,7 @@ if (ask('WORDS')) {
     // (Its air taken away, on its rails: a look's edit. Then given back; then RESET.)
     const rails = (v) => ({ ...s, bodies: s.bodies.map((b) => (b.id === id ? { ...b, air: v / 100 } : b)) });
     const metal = { ...s, bodies: s.bodies.map((b) => (b.id === id ? { ...b, type: 'metal' } : b)) };
-    const far = { ...s, bodies: s.bodies.map((b) => (b.id === id ? { ...b, orbit: { ...b.orbit, a: b.orbit.a * 6 } } : b)) };
+    const far = EM.applyEdit(s, id, 'distance', EM.rowsOf(s, id).find((row) => row.key === 'distance').value * 6);
     turns.push([says(s, id), says(rails(0), id), says(rails(air), id), says(metal, id), says(far, id), says(EM.reset(metal), id)]);
   }
   const ok = turns.every(([made, bare, back, metal, far, reset]) => /DROWNED|SALT/.test(made) && !/DROWNED|SALT/.test(bare) && back === made && !/DROWNED|SALT/.test(metal) && !/DROWNED|SALT/.test(far) && reset === made);

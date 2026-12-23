@@ -38,6 +38,8 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   eye: [[[BIOME.DUNES, 1]]],
   drowned: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]]],
   salt: [[[BIOME.SALT, 1]]],
+  // (SHATTERED WORLDS: the bare slabs, half of what they show; the sea in their sunk edges is a quarter.)
+  shattered: [[[BIOME.ROCK, 0.6], [BIOME.BASALT, 0.4]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
 /** The land a world with seas shows beside them when the hue rule colours it. */
