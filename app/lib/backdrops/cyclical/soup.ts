@@ -476,7 +476,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   /* The field of the moment: worked out so many times a cycle (what moves goes a quarter of a cell between two), not every picture. */
   const g = Math.floor(f * MOMENTS + 1e-6) / MOMENTS;
   const loosening = bubbling < 1;
-  const sounding = f >= SOUP.sound[0];
+  const sounding = g >= SOUP.sound[0];
   if (soup.at !== g) {
     soup.at = g;
     const swells = through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
@@ -539,8 +539,10 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   // (What sound does stands closer together until it has all been stretched to where the web is, `clearing.ts`; the colours and the beads have no such place to come to.)
   const closer: SoupView = 'eye' in view || !sounding ? view : { ...view, s: view.s * stretchAt(0) };
   const fading = sounding && bubbling > 0 ? 1 - through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]) : 0;
-  look(1);
-  aim(closer, w, h);
+  if (closer !== view) {
+    look(1);
+    aim(closer, w, h);
+  }
   look(0);
   aim(view, w, h);
   const [bound, coloured] = [!loosening && !joined, opaline > 0];
@@ -548,8 +550,10 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     if (view.rough !== true || (y & 1) === 0) {
       aimRow(view, y);
       if (bubbling > 0) {
-        look(1);
-        aimRow(closer, y);
+        if (closer !== view) {
+          look(1);
+          aimRow(closer, y);
+        }
         rowOf(web, tones);
         look(0);
       }

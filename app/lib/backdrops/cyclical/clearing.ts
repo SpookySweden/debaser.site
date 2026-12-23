@@ -130,9 +130,10 @@ function wentAt(p: number): number {
   return a;
 }
 
-function work(c: Clearing, f: number, went: number): void {
-  if (c.at === f) return;
-  c.at = f;
+/** (Kept by `went`, not the hour: from inside it is another at the same moment.) */
+function work(c: Clearing, went: number): void {
+  if (c.at === went) return;
+  c.at = went;
   const p = reached(went);
   const { edge, when, apart } = c;
   // (Whatever is left at the very end goes too, so that the picture after it is no jump.)
@@ -184,7 +185,7 @@ export function drawClearing(pixels: Uint32Array, w: number, h: number, view: So
   const all = along(f, span);
   // (From inside the near fog is gone by the middle of it: what goes on is the wall behind.)
   const went = inside ? Math.min(1, all * 1.6) : all;
-  work(c, f, went);
+  work(c, went);
   const pale = mix(dye(palette, 'daffodil'), dye(palette, 'vellum'), 0.62);
   // (The last of the fog is a red skin.)
   const skin = reddened(0.36, palette, ground);
@@ -202,6 +203,7 @@ export function drawClearing(pixels: Uint32Array, w: number, h: number, view: So
   const moved = !inside && all < 1;
   if (moved) under = under.length === pixels.length ? under : new Uint32Array(pixels.length);
   if (moved) under.set(pixels);
+  const below = moved ? under : pixels;
   // (All of it closer together: `seenBy`.)
   const seenBy: SoupView = 'eye' in view ? view : { ...view, s: view.s * near };
   const [wide, tall] = inside ? [w, h] : [Math.round((view as FlatView).s), Math.round((view as FlatView).s / 2)];
@@ -214,6 +216,7 @@ export function drawClearing(pixels: Uint32Array, w: number, h: number, view: So
   if (inside) for (let k = 0; k < FOGS; k += 1) wall[k] = seenAs(reddened((0.63 + (0.29 * k) / (FOGS - 1)) * run, palette, ground), palette, ground);
   look(0);
   aim(seenBy, w, h);
+  const [skinned, ringed, goes] = [1 - reds * 0.6, 0.02 * (1 - ease(all)), (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1)];
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
       if (inside) {
@@ -236,46 +239,54 @@ export function drawClearing(pixels: Uint32Array, w: number, h: number, view: So
       const dots = BAYER[by | (x & 3)];
       const e = edges[x];
       const i = y * w + x;
+      if (e < -7.6) {
+        // (Whole fog, far from any edge: its own ink.)
+        const tone = thicks[x] * (FOGS - 1) + dots;
+        pixels[i] = fogs[(tone < 0 ? 0 : tone >= FOGS ? FOGS - 1 : tone | 0) * LIPS];
+        continue;
+      }
       // How thin the fog is here: thin fog goes out softly, over a wide edge. `clear`: how much of it has gone.
       const thin = 1 - bulk[x];
       const soft = 1.5 + 5 * thin;
       const clear = e / soft + 0.5;
       const part = clear <= 0 ? 0 : clear >= 1 ? 1 : clear + (dots - 0.5) * 0.5 * Math.min(1, 4 * Math.min(clear, 1 - clear));
-      let fog = 0;
+      let fog = 0; // (Which ink, not the ink: one held in a number of its own on its way costs more than the rest of its cell.)
       if (part < 1) {
         const reach = 1.6 + 6 * thin;
         const near = e > -reach ? (e < 0 ? (1 + e / reach) ** 2 : 1) : 0;
         const lip = near * (0.1 + 0.9 * thin) * clamp01(0.3 + 2.2 * (faces[x] - 0.1));
-        fog = fogs[Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS + Math.min(LIPS - 1, (lip * (LIPS - 1) + dots) | 0)];
+        fog = Math.max(0, Math.min(FOGS - 1, (thicks[x] * (FOGS - 1) + dots) | 0)) * LIPS + Math.min(LIPS - 1, (lip * (LIPS - 1) + dots) | 0);
         if (part <= 0) {
-          pixels[i] = fog;
+          pixels[i] = fogs[fog];
           continue;
         }
       }
       if (inside) {
         // Behind the near fog, the wall; and what it has run past comes into sight as its light goes.
         const at = Math.max(0, Math.min(FOGS - 1, (walls[x] * (FOGS - 1) + dots) | 0));
-        const behind = run <= 0.02 ? pixels[i] : pixels[i] === 0 ? wall[at] : mix(pixels[i], wall[at], Math.min(1, run * 1.6));
-        pixels[i] = part < 1 ? mix(fog, behind || ground, part) : behind;
+        if (run > 0.02) pixels[i] = pixels[i] === 0 ? wall[at] : mix(pixels[i], wall[at], Math.min(1, run * 1.6));
+        if (part < 1) pixels[i] = mix(fogs[fog], pixels[i] || ground, part);
         continue;
       }
       // Clear: the warm light on its way through it, longest in the great holes, the last of the skin, and the web coming out of the dark.
       const skins = (0.45 * thin + 0.12) / (1 + e * e * 0.12);
-      const glow = Math.max(skins * (1 - reds * 0.6), warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + 0.02 * Math.max(0, rings[x]) * (1 - ease(all));
-      const g = Math.min(GLOWS - 1, (glow * (1 - ease(clamp01((all - 0.86) / 0.14))) * (GLOWS - 1) + dots * 0.999) | 0);
-      let was = pixels[i];
-      if (moved) {
-        let [px, py] = [w / 2 + (x + 0.5 - w / 2) / near, h / 2 + (y + 0.5 - h / 2) / near];
-        if (off > 0.4) [px, py] = [px + slopes[x] * off, py + falls[x] * off];
-        // (Past the edge of the map it goes round; past the edge of a nearer view there is nothing to show yet.)
-        let [ix, iy] = [Math.floor(px), Math.floor(py)];
+      const glow = Math.max(skins * skinned, warm * (0.7 + 0.3 * thin) * clamp01(0.8 + e / 30)) + ringed * Math.max(0, rings[x]);
+      const g = Math.min(GLOWS - 1, (glow * goes + dots * 0.999) | 0);
+      let from = i;
+      if (moved && web > 0) {
+        let ix = Math.floor(w / 2 + (x + 0.5 - w / 2) / near + (off > 0.4 ? slopes[x] * off : 0));
+        let iy = Math.floor(h / 2 + (y + 0.5 - h / 2) / near + (off > 0.4 ? falls[x] * off : 0));
+        // (Past the edge of the map it goes round. Past the edge of a nearer view what there is was never drawn: as much of what is just inside it stands in, so that no empty frame closes in on the picture.)
         if (wide <= w) ix = ((ix % wide) + wide) % wide;
+        else ix = ix < 0 ? -1 - ix : ix >= w ? 2 * w - 1 - ix : ix;
         if (tall <= h) iy = ((iy % tall) + tall) % tall;
-        was = ix < 0 || iy < 0 || ix >= w || iy >= h ? 0 : under[iy * w + ix];
+        else iy = iy < 0 ? -1 - iy : iy >= h ? 2 * h - 1 - iy : iy;
+        from = ix < 0 || iy < 0 || ix >= w || iy >= h ? -1 : iy * w + ix;
       }
       const seen = web * clamp01(e / 3);
-      const lit = was !== 0 ? (g > 0 ? mix(glows[g], was, seen * 0.5) : mix(ground, was, seen)) : g > 0 ? glows[g] : 0;
-      pixels[i] = part < 1 ? mix(fog, lit || ground, part) : lit;
+      if (from >= 0 && web > 0 && below[from] !== 0) pixels[i] = g > 0 ? mix(glows[g], below[from], seen * 0.5) : mix(ground, below[from], seen);
+      else pixels[i] = g > 0 ? glows[g] : 0;
+      if (part < 1) pixels[i] = mix(fogs[fog], pixels[i] || ground, part);
     }
   }
   if (!inside) flights(pixels, seenBy, c, went);
