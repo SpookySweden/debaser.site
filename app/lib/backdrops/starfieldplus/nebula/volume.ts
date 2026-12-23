@@ -254,10 +254,22 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
       for (let i = 0; i < side; i += 1, at += 1) {
         const dx = placeOf(i, side) - from.x;
         const ax = Math.abs(dx);
-        let [face, a, b, most] = [0, 0, 0, ax];
-        if (ax >= ay && ax >= az) [face, a, b] = [dx >= 0 ? 0 : 1, dy, dz];
-        else if (ay >= az) [face, a, b, most] = [dy >= 0 ? 2 : 3, dx, dz, ay];
-        else [face, a, b, most] = [dz >= 0 ? 4 : 5, dx, dy, az];
+        // (Plain numbers, no little lists: this is asked of every sample.)
+        let face = dx >= 0 ? 0 : 1;
+        let a = dy;
+        let b = dz;
+        let most = ax;
+        if (ax < ay || ax < az) {
+          a = dx;
+          if (ay >= az) {
+            face = dy >= 0 ? 2 : 3;
+            most = ay;
+          } else {
+            face = dz >= 0 ? 4 : 5;
+            b = dy;
+            most = az;
+          }
+        }
         const r2 = dx * dx + dy * dy + dz * dz;
         if (most < 1e-9) {
           each(at, 0, r2);
@@ -266,8 +278,12 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
         const gp = Math.min(wide - 1.001, (a / most + 1) * half);
         const gq = Math.min(wide - 1.001, (b / most + 1) * half);
         const gr = Math.min(deep - 1.001, Math.sqrt(r2) / step);
-        const [ip, iq, ir] = [gp | 0, gq | 0, gr | 0];
-        const [fp, fq, fr] = [gp - ip, gq - iq, gr - ir];
+        const ip = gp | 0;
+        const iq = gq | 0;
+        const ir = gr | 0;
+        const fp = gp - ip;
+        const fq = gq - iq;
+        const fr = gr - ir;
         const o = ((face * wide + iq) * wide + ip) * deep + ir;
         const down = wide * deep;
         const near = (rays[o] * (1 - fp) + rays[o + deep] * fp) * (1 - fq) + (rays[o + down] * (1 - fp) + rays[o + down + deep] * fp) * fq;

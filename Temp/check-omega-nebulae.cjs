@@ -17,8 +17,8 @@ const PLANTS = {
   smother: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'VEILED.hides + (1 - VEILED.hides) * drawnOff(off)', '1'],
   near: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'counts = (s * s) / (s * s + NEAR * NEAR);', 'counts = 1;'],
   mixed: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'const rays = spread ? new Float32Array(room) : lightRays;', 'if (lightRays.length < room) lightRays = new Float32Array(room);\n  const rays = lightRays;'],
-  smeared: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'const fresh = 1 - smooth(TORN.all, TORN.from, narrowAt(x, y, z));', 'const fresh = 0;'],
-  lumps: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'const fresh = 1 - smooth(TORN.all, TORN.from, narrowAt(x, y, z));', 'const fresh = 1;'],
+  smeared: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'const fresh = 1 - smooth(', 'const fresh = 0 * smooth('],
+  lumps: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'const fresh = 1 - smooth(', 'const fresh = 1 - 0 * smooth('],
   wall: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'smooth(0.55, 0.95, off)', 'smooth(0.72, 0.98, off)'],
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
@@ -53,7 +53,7 @@ for (const [kind, seed, heat] of [['birth', 3, 0.95], ['birth', 8, 0.8], ['refle
   ok(lit > 5 && dark === 0, `${kind} ${seed}: ${lit.toFixed(1)} of light with its sun on, ${dark.toFixed(3)} with it out`);
 }
 { const v = V.finish(M.makeNebula({ kind: 'dark', seed: 4, along: 0.5, lamps: [], side })); V.finish(V.lightVolume(v, 0.5)); const l = lightOf(v, []); let hid = 0; K.look(v, [], 0, 0, -1.7, 0, 0, 1, 0.5, told); hid = 1 - Math.exp(-0.921 * sumOf((s) => s.dust)); ok(l === 0 && hid > 0.5, `dark 4: ${l} of light, and its middle hides ${(hid * 100).toFixed(0)}% of what is behind it`); }
-// Pillars: cold gas that has open gas beside it goes on away from the sun more than it goes on sideways; wherever the sun is put. (Of 24 clouds: of three, as it was, one group in fifteen fell under 1.5 by chance, whatever the gas.)
+// Pillars: cold gas that has open gas beside it goes on away from the sun more than it goes on sideways; wherever the sun is put. (Of 24 clouds: of three, as it was, up to one group in fifteen fell under 1.5 by chance with the clouds as they were before the mends.)
 for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
   let [along, across, count] = [0, 0, 0];
   for (let seed = 1; seed <= 24; seed += 1) {
@@ -137,7 +137,7 @@ ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].
   const { measured, deal } = require('./NEBULAE/straight.cjs'), found = measured(L, deal().filter((c) => c.kind === 'birth')), shares = found.map((f) => f.share), over = (much) => shares.filter((s) => s > much).length;
   ok(over(1.5) <= 20, `few clouds end in a cut: ${over(1.5)} of ${shares.length} star-birth clouds have an edge that runs straight for more than one and a half times its own lump's width (20 allowed; 38 before the mends), ${over(2)} for more than twice`);
   const drawn = found.reduce((a, f) => a + f.runs, 0) / found.length;
-  ok(drawn >= 0.373, `and they are still drawn out into sheets and threads, not lumps side by side: ${drawn.toFixed(3)} (\`NEBULAE/drawn.cjs\`; 0.373 asked, nine tenths of what it was before the mends, 0.414; with no great eddies at all 0.359)`); }
+  ok(drawn >= 0.373, `and they are still drawn out into sheets and threads, not lumps side by side: ${drawn.toFixed(3)} (\`NEBULAE/drawn.cjs\`; 0.373 asked, nine tenths of what it was before the mends, 0.414; with no great eddies at all 0.359, so this keeps ${Math.round((100 * (drawn - 0.359)) / 0.055)}% of what those had drawn)`); }
 { // The page's own colour, on every theme and in every layer: a cloud's light adds to it (`on-page.ts`).
   const T = L.of('theme.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
   const themes = [...fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/theme.ts'), 'utf8').matchAll(/^\s+'?([a-z-]+)'?: \{ inks/gm)].map((m) => m[1]), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));
