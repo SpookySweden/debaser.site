@@ -1081,9 +1081,32 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
       }
     }
   }
+  const mine = nextBlock();
+  // Its sheets, the lowest first (nearly always a handful): then a cell only asks whether it is still on the last one's (`sheetsBlock`).
+  if (!turns) {
+    const bends = bent(P) * 0.25;
+    let count = 0;
+    for (let n = Math.max(0, Math.floor((least - bends) * per1) - 1); count < SHEETS_MOST - 2 && n * thick <= highest + bends; n += 1) {
+      FOOT[count] = n * thick;
+      FORKED[count] = 0;
+      NUMBER[count] = n * 2;
+      count += 1;
+      if (!forks) continue;
+      FOOT[count] = n * thick;
+      FORKED[count] = 1;
+      NUMBER[count] = n * 2 + 1;
+      count += 1;
+    }
+    if (count > 0 && count < SHEETS_MOST - 2) {
+      // (And the foot of the one over them all.)
+      FOOT[count] = ((NUMBER[count - 1] >> 1) + 1) * thick;
+      FORKED[count] = 0;
+      sheetsBlock(v, xs, xe, ys, ye, mine, count, thin, t00, (t10 - t00) * per, (t01 - t00) * per, (t11 - t10 - t01 + t00) * per * per, climb1, line, shoreToo);
+      return true;
+    }
+  }
   const keys = MEMO_AT;
   const memo = MEMO;
-  const mine = nextBlock();
   const tx = (t10 - t00) * per;
   const ty = (t01 - t00) * per;
   const txy = (t11 - t10 - t01 + t00) * per * per;
@@ -1216,6 +1239,121 @@ function landBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number,
     }
   }
   return true;
+}
+/** A block's sheets: how high each one's foot lies, whether that is a new edge's (1: so much and the gap), its number; and its cells' colours: the sheet, its lit face, its dark one, each in the sun, at a shadow's soft edge, in the shade. */
+const SHEETS_MOST = 24;
+const FOOT = new Float64Array(SHEETS_MOST);
+const FORKED = new Uint8Array(SHEETS_MOST);
+const NUMBER = new Int32Array(SHEETS_MOST);
+const SHEET_INK = new Int32Array(SHEETS_MOST * PARTS);
+/**
+ * A block of land by its sheets (FOOT, FORKED, NUMBER: `count` of them, the foot of one more over them). A new edge is `g0` over its sheet's foot at the block's first cell, and so much more a
+ * cell right, down and both. The same as the cells of `landBlock` one by one, but that nothing is asked twice.
+ */
+function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, mine: number, count: number, thin: number, g0: number, gx1: number, gy1: number, gxy: number, climb1: number, line: number, shoreToo: boolean): void {
+  const { SN, width, pixels } = v;
+  const B = cB;
+  const C = CURVE;
+  const R = ROW;
+  const ink = SHEET_INK;
+  const per = 1 / SN;
+  const { shade, cut } = K;
+  const standing = v.lift > 0;
+  const soft = SOFT * thin;
+  const slantX = gx1 + gxy * 0.5 * SN;
+  const slantY = gy1 + gxy * 0.5 * SN;
+  const unit = Math.round(60 * per);
+  let last = -1;
+  // (The sheet the last cell lay on.)
+  let j = 0;
+  let foot0 = FOOT[0];
+  let footG = FORKED[0];
+  let top0 = FOOT[1];
+  let topG = FORKED[1];
+  let heavyOne = NUMBER[0] % HEAVY === 0;
+  let reach = climb1 * (heavyOne ? WIDE_HEAVY : WIDE);
+  for (let y = ys; y <= ye; y += 1) {
+    const m = y - ys;
+    rowOf(PATCH, m * unit, per);
+    const r0 = R[0], r1 = R[1], r2 = R[2], r3 = R[3];
+    const h1 = (r2 - r0) * 0.5 * per;
+    const h2 = (2 * r0 - 5 * r1 + 4 * r2 - r3) * 0.5 * per * per;
+    const h3 = (3 * (r1 - r2) + r3 - r0) * 0.5 * per * per * per;
+    const gap0 = g0 + gy1 * m;
+    const gd = gx1 + gxy * m;
+    const sun0 = K.s0 + K.sy * m;
+    const sd = K.sx + K.sxy * m;
+    const stood0 = K.c0 + K.cy * m;
+    const cd = K.cx + K.cxy * m;
+    const stands0 = K.w0 + K.wy * m;
+    const wd = K.wx + K.wxy * m;
+    const row = y * width + xs;
+    for (let x = 0; x <= xe - xs; x += 1) {
+      const i = row + x;
+      const kind = B[i];
+      if (kind !== last) {
+        if (shoreToo && WATER[kind] === 1) continue;
+        last = kind;
+        ink.fill(0, 0, count * PARTS);
+      }
+      const h = r1 + x * (h1 + x * (h2 + x * h3));
+      const gap = gap0 + gd * x;
+      let foot = foot0 + footG * gap;
+      let top = top0 + topG * gap;
+      if (h < foot || h >= top) {
+        while (j > 0 && h < FOOT[j] + FORKED[j] * gap) j -= 1;
+        while (j < count - 1 && h >= FOOT[j + 1] + FORKED[j + 1] * gap) j += 1;
+        foot0 = FOOT[j];
+        footG = FORKED[j];
+        top0 = FOOT[j + 1];
+        topG = FORKED[j + 1];
+        foot = foot0 + footG * gap;
+        top = top0 + topG * gap;
+        heavyOne = NUMBER[j] % HEAVY === 0;
+        reach = climb1 * (heavyOne ? WIDE_HEAVY : WIDE);
+      }
+      const d = h - foot;
+      if (standing) {
+        cBase[i] = foot;
+        cDrop[i] = d * (stands0 + wd * x);
+        cEdge[i] = 0;
+      }
+      let k = SHEET;
+      const toSun = sun0 + sd * x;
+      if (d < reach) {
+        const gx = h1 + x * (2 * h2 + x * 3 * h3);
+        const w = x * unit * 8;
+        const gy = R[4] * C[w] + R[5] * C[w + 1] + R[6] * C[w + 2] + R[7] * C[w + 3];
+        const stands = stands0 + wd * x;
+        if (standing && inProfile(Math.abs(gx), gy, stands)) cEdge[i] = NEVER;
+        else {
+          const ax = Math.abs(gx - slantX * footG);
+          const ay = Math.abs(gy - slantY * footG);
+          const heavy = !heavyOne ? WIDE : footG === 1 ? heavier(gap / thin) : WIDE_HEAVY;
+          if (d < (gy < 0 ? (stands > 0 ? WIDE : heavy) : heavy * line) * (ax > ay ? ax + 0.4 * ay : ay + 0.4 * ax)) {
+            k = toSun < 0 ? LIT : DARK;
+            if (standing) cEdge[i] = 1;
+          }
+        }
+      }
+      let shaded = 0;
+      if (k === SHEET && toSun > 0 && top - h < (toSun > 0.9 ? 1.01 : toSun * SHADES) * (top - foot)) shaded = 2;
+      else if (shade !== 0) {
+        const above = stood0 + cd * x - top;
+        if (above > 0) shaded = above < soft ? 1 : 2;
+      }
+      if (cut && k !== SHEET && K.b0 + K.bx * x + K.by * m > CUT.at) {
+        const bed = bedAt(foot0 + (footG === 1 ? thin : 0)) * TINTS * PARTS + k + shaded * 3;
+        if (standing) cEdge[i] = BEDDED;
+        pixels[i] = MEMO_AT[bed & 15] === (mine | bed) ? MEMO[bed & 15] : landInk(v, bed, mine);
+        continue;
+      }
+      k += j * PARTS + shaded * 3;
+      let c = ink[k];
+      if (c === 0) ink[k] = c = landInk(v, (kind * TINTS + tintOf(foot0)) * PARTS + (k % PARTS), mine);
+      pixels[i] = c;
+    }
+  }
 }
 /** A cell of land's colour, hazed and shaded, kept for the rest of its block. */
 function landInk(v: PaperView, at: number, mine: number): number {
