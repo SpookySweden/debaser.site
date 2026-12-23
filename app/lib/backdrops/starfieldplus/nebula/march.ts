@@ -15,10 +15,9 @@
  * sight, and what lies close before your eye counts for little. So from outside all of it counts, and in it you see its far walls, faintly,
  * through next to nothing. One law of how far off each bit of gas is: no switch as you fly in.
  */
-import { kelvinOf } from '../../cyclical/variety';
-import { nothing, strips, type Stuff } from '../../seeing/matter';
+import { nothing, type Stuff } from '../../seeing/matter';
 import { foldsAt, foldsTable } from './folds';
-import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, sample, type Volume } from './volume';
+import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
 export const SLABS = 14;
@@ -31,13 +30,13 @@ export const LOOK = {
   steps: 96,
   /** How bright torn gas is, the skin being eaten, a blast's sheet, and a dying sun's shell. */
   glow: 4.6,
-  skin: 0.3,
+  skin: 0.9,
   /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
   hollow: 0.13,
   folds: 7,
   /** How far from a hot sun its light is still hard enough to strip oxygen (a square, half blocks), and how hard it is beside it. */
   hard: 0.18,
-  oxygen: 0.85,
+  oxygen: 0.42,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
   /** Dust that is left in torn gas, against cold. */
@@ -51,7 +50,7 @@ export const LOOK = {
   torn: 0.3,
   strands: 2.4,
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
-  faces: 9,
+  faces: 5,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 450,
   shade: 0.35,
@@ -80,53 +79,44 @@ function grainAt(x: number, y: number, z: number, all: number): number {
   return great * LOOK.great + small * (1 - LOOK.great) * all;
 }
 
-/** What of a volume's suns a look asks at every step, worked out once: where each burning one is, and how much gas it strips. */
-type Burning = { x: number; y: number; z: number; much: number; hard: number };
-let burning: Burning[] = [];
-let burnt: { v: Volume | null; on: readonly boolean[] | null } = { v: null, on: null };
-function burningOf(v: Volume, on: readonly boolean[]): Burning[] {
-  if (burnt.v === v && burnt.on === on) return burning;
-  burnt = { v, on };
-  burning = [];
-  v.lamps.forEach((m, k) => {
-    const strip = on[k] ? strips(v.kind === 'planetary' ? 14080 : kelvinOf(m.heat) + 700) : 0;
-    if (strip > 0) burning.push({ x: m.x, y: m.y, z: m.z, much: m.power * strip, hard: m.power * strip * strip });
-  });
-  return burning;
-}
-
 /**
  * What the light and the torn gas are at each place of a block, side by side, for a look asks for them together (`AIR` numbers a place, `m` places a side): the starlight that arrives, and
- * that times its suns' heat (`lightVolume`); what strips gas there, how much and how hard; how much torn gas has spread there. Put together once for a cloud, an age and the suns that burn.
+ * that times its suns' heat; how much of the gas hard light keeps stripped, and of its oxygen; how much torn gas has spread there; how much hard light falls there. All carried from each sun (`lightVolume`).
  */
-const AIR = 5;
+const AIR = 6;
 const airs = new WeakMap<Volume, { word: string; air: Float32Array }>();
 function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   const word = `${v.age}/${on.join()}`;
   const known = airs.get(v);
   if (known !== undefined && known.word === word) return known.air;
-  const { m, lit, torn } = v;
+  const { m, lit, torn, hard } = v;
   const air = known?.air ?? new Float32Array(m ** 3 * AIR);
-  const suns = burningOf(v, on);
-  for (let k = 0, at = 0, from = 0; k < m; k += 1) for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1, at += AIR, from += 1) {
-    const x = ((i + 0.5) / m) * 2 - 1;
-    const y = ((j + 0.5) / m) * 2 - 1;
-    const z = ((k + 0.5) / m) * 2 - 1;
-    let near = 0;
-    let hard = 0;
-    for (const sun of suns) {
-      const r2 = (x - sun.x) ** 2 + (y - sun.y) ** 2 + (z - sun.z) ** 2;
-      near += sun.much / (r2 + 0.05);
-      hard += sun.hard * Math.exp(-r2 / LOOK.hard);
-    }
+  for (let at = 0, from = 0; from < m ** 3; from += 1, at += AIR) {
     air[at] = lit[from * 2];
     air[at + 1] = lit[from * 2 + 1];
-    air[at + 2] = near;
-    air[at + 3] = hard;
+    air[at + 2] = hard[from * 3];
+    air[at + 3] = hard[from * 3 + 1];
     air[at + 4] = torn[from];
+    air[at + 5] = hard[from * 3 + 2];
   }
   airs.set(v, { word, air });
   return air;
+}
+/** The way light falls at a place (`of` 0: hard light, 3: starlight), into `way`: a unit way from the sun, and how much of one mind the suns are there (0: from every side alike). */
+const way = new Float64Array(4);
+function wayAt(v: Volume, of: 0 | 3, x: number, y: number, z: number): void {
+  const { m, ways } = v;
+  const i = Math.max(0, Math.min(m - 1, ((x + 1) * 0.5 * m) | 0));
+  const j = Math.max(0, Math.min(m - 1, ((y + 1) * 0.5 * m) | 0));
+  const k = Math.max(0, Math.min(m - 1, ((z + 1) * 0.5 * m) | 0));
+  const o = ((k * m + j) * m + i) * 6 + of;
+  const [a, b, c] = [ways[o], ways[o + 1], ways[o + 2]];
+  const long = Math.sqrt(a * a + b * b + c * c);
+  way[3] = long;
+  const by = long > 1e-9 ? 1 / long : 0;
+  way[0] = a * by;
+  way[1] = b * by;
+  way[2] = c * by;
 }
 /** What `airAt` last read: its `AIR` numbers, in their order. (An array and not names of their own: those would be made anew at every step.) */
 const here = new Float64Array(AIR);
@@ -180,7 +170,6 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   if (to <= from) return out;
   const { n, cells, m: side, age, dust, kind, bare, cubes } = v;
   const air = airOf(v, on);
-  const sun = burningOf(v, on)[0] ?? null;
   // (A cloud made from so few numbers is far off: its small threads would be finer than a dot.)
   const threads = n > 40 ? 1 : 0;
   // (A blast's sheet is thin: it takes shorter steps not to be stepped over.)
@@ -260,27 +249,28 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     let haze = 0;
     if (cold < 1) {
       const near = here[2];
-      const hard = here[3];
+      const pale = here[3];
       if (near > 0 && ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)
         const way = f / age;
-        glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * Math.min(1, near * 4) * Math.min(2.2, 0.25 + near * 0.16) * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 1 - 0.62 * smooth(0.58, 0.88, way) - 0.3 * smooth(0.9, 1, way));
+        glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * near * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 0.4 + 0.6 * pale - 0.3 * smooth(0.9, 1, way));
       } else if (near > 0) {
         const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
         const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
-        const share = (1 - cold) * Math.min(1.5, near * 0.33) * ds;
+        const share = (1 - cold) * ds;
         // (Eaten a moment ago it still stands off the skin, thick; then it spreads and fills the hollow, till it is blown away.)
         const hollow = spread * Math.exp(LOOK.folds * fine);
-        const [skins, fills] = [LOOK.glow * stream * lumps * share, LOOK.hollow * hollow * hollow * share];
-        glows(skins, 0.32 + 0.1 * Math.min(1, hard * 1.2));
-        glows(fills, 0.08 + LOOK.oxygen * Math.min(1, hard));
+        // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
+        const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5], LOOK.hollow * hollow * hollow * share * near];
+        glows(skins, 0.32 + 0.1 * pale);
+        glows(fills, 0.38 + LOOK.oxygen * pale);
         haze = LOOK.haze * hollow * (1 - cold);
       }
     }
     // The skin being eaten: the line goes through it at one place between two steps, worked out.
     if (before >= 0 && before > age !== f > age) {
       const back = ds * (1 - (age - before) / (f - before));
-      const skin = LOOK.skin * (ember ? 0.3 : 1) * skinAt(v, on, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz);
+      const skin = LOOK.skin * (ember ? 0.3 : 1) * skinAt(v, air, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz);
       // (Seen from the open side the skin is before the dust, from behind after it.)
       if (f > age) {
         glows(skin, 0.16);
@@ -296,18 +286,16 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     if (stops > 0) {
       let all = here[0];
-      if (sun !== null && cold > 0.3 && all > 0.02) {
+      if (cold > 0.3 && all > 0.004) {
         // (The side of a thread that faces the sun has the light, and its back is in its own shade: less gas a little way toward the sun is more light here.)
-        const [tx, ty, tz] = [sun.x - x, sun.y - y, sun.z - z];
-        const by = 0.025 / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-6);
-        const less = fine - grainAt(x + tx * by, y + ty * by, z + tz * by, threads);
-        all *= Math.max(0.12, Math.min(3, 1 + LOOK.faces * less));
+        wayAt(v, 3, x, y, z);
+        const less = fine - grainAt(x - way[0] * 0.025, y - way[1] * 0.025, z - way[2] * 0.025, threads);
+        // (By how much of it comes from that way, and not by the way alone: so each sun lights its own side, and one put out takes only its own with it.)
+        all = Math.max(0.03 * all, Math.min(all, 0.55 * all + LOOK.faces * less * way[3]));
       }
-      // (What little gets deep in counts for less still: an eye set for the bright gas sees shadow as black.)
-      const eyed = (LOOK.light * all) / (all + LOOK.shade);
       sDust += stops;
-      sLit += stops * all * eyed;
-      sBy += stops * here[1] * eyed;
+      sLit += stops * all * LOOK.light;
+      sBy += here[0] > 0 ? (stops * all * LOOK.light * here[1]) / here[0] : 0;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 6) break;
@@ -317,26 +305,25 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   return out;
 }
 
-/** How bright the skin is at a place on it: by the light that gets there straight, how its bumps face the sun it comes from, and how much of it is on the line. */
-function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
-  const { n, cells, straight } = v;
+/** How bright the skin is at a place on it: the hard light that is left when it gets there, by how squarely its bumps face the way it comes, and how much of it is on the line. */
+function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
+  const { n, cells, m } = v;
   const grain = (px: number, py: number, pz: number): number => (gasHere(cells, n, px, py, pz), there[0]) + GRAIN * grainAt(px, py, pz, 1);
   // Which way it faces, by its own bumps: toward where the front came from.
   const by = 0.007;
-  const here = grain(x, y, z);
-  let [ax, ay, az] = [here - grain(x + by, y, z), here - grain(x, y + by, z), here - grain(x, y, z + by)];
+  const own = grain(x, y, z);
+  let [ax, ay, az] = [own - grain(x + by, y, z), own - grain(x, y + by, z), own - grain(x, y, z + by)];
   const long = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
   [ax, ay, az] = [ax / long, ay / long, az / long];
-  let sum = 0;
-  for (const m of burningOf(v, on)) {
-    const [tx, ty, tz] = [m.x - x, m.y - y, m.z - z];
-    const r2 = tx * tx + ty * ty + tz * tz;
-    const faces = Math.max(0, (ax * tx + ay * ty + az * tz) / Math.sqrt(r2 + 1e-9));
-    sum += (0.03 + 1.2 * faces * faces) * Math.min(1.7, (0.3 * m.much) / (r2 + 0.05));
-  }
+  // (The light is asked for a little before the wall, where none of it is spent yet.)
+  const off = 0.045;
+  airAt(air, m, x + ax * off, y + ay * off, z + az * off);
+  if (here[5] <= 0) return 0;
+  wayAt(v, 0, x + ax * off, y + ay * off, z + az * off);
+  const falls = Math.max(0, -(ax * way[0] + ay * way[1] + az * way[2])) * Math.min(way[3], here[5]);
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
-  const edge = Math.min(4, 0.4 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.06));
-  return sum * edge * smooth(0.45, 0.95, sample(straight, n, x, y, z) / 255) * smooth(0, 0.35, g);
+  const edge = Math.min(6, 1 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.1));
+  return falls * edge * smooth(0, 0.35, g);
 }
 
 /** The gas at a place, and (`there`) when the front reaches it: the two lie side by side, so they are read as one. */

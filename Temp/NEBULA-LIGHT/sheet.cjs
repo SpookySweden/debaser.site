@@ -1,0 +1,2 @@
+/* Sheets with sharp: node sheet.cjs <out> <cols> <pics...> */
+const sharp = require('sharp'); (async () => { const [out, cols, ...pics] = process.argv.slice(2); const m = await sharp(pics[0]).metadata(); const c = Number(cols), r = Math.ceil(pics.length / c), g = 8; await sharp({ create: { width: c * m.width + (c - 1) * g, height: r * m.height + (r - 1) * g, channels: 3, background: '#777' } }).composite(pics.map((input, n) => ({ input, left: (n % c) * (m.width + g), top: Math.floor(n / c) * (m.height + g) }))).png().toFile(out); })();
