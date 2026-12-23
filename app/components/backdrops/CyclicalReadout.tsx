@@ -156,7 +156,18 @@ export default function CyclicalReadout() {
             {said.line}
           </div>
         )}
-        <div data-cyclical-clock="">{lines.status}</div>
+        <div data-cyclical-clock="">
+          {lines.then === null ? (
+            lines.status
+          ) : (
+            <>
+              {lines.status.slice(0, -lines.then.length)}
+              <span className="time-scale" data-cyclical-then="">
+                {lines.then}
+              </span>
+            </>
+          )}
+        </div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
