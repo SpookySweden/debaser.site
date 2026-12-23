@@ -202,19 +202,23 @@ async function drive(browser, kind) {
   if (kind === 'pass') {
     say(view.since() < 0, `the mark was there before it came (${(-view.since()).toFixed(0)} s)`);
     let [last, step, kept, looks] = [0, 0, 0, 0];
+    const missed = [];
     const at2 = [15, 40, 90, 140, 170];
     while (view.since() < 176) {
       const sun = await sunOf(view);
       if (sun !== null) {
         step = Math.max(step, Math.abs(sun.light - last));
         last = sun.light;
-        if (view.since() > 12) [looks, kept] = [looks + 1, kept + (inView(sun, view) ? 1 : 0)];
+        if (view.since() > 12) {
+          [looks, kept] = [looks + 1, kept + (inView(sun, view) ? 1 : 0)];
+          if (!inView(sun, view)) missed.push(`${view.since().toFixed(0)}s ${sun.at === null ? 'behind' : `${sun.at.x.toFixed(0)},${sun.at.y.toFixed(0)}`} light ${sun.light.toFixed(2)}`);
+        }
       }
       if (at2.length > 0 && view.since() > at2[0]) await shot(view, `at-${at2.shift()}`);
       await sleep(250);
     }
     say(step > 0 && step < 0.12, `it brightens and fades, never switched on (${step.toFixed(3)} at most between two looks)`);
-    say(looks > 50 && kept >= looks * 0.98, `the view from its mark keeps it in the picture through the whole of it (${kept} of ${looks} looks)`);
+    say(looks > 50 && kept >= looks * 0.98, `the view from its mark keeps it in the picture through the whole of it (${kept} of ${looks} looks${missed.length > 0 ? `; missed at ${missed[0]} to ${missed[missed.length - 1]}` : ''})`);
     await until(view, 186);
     say((await sunOf(view)) === null, 'and it is gone after its three minutes');
     await shot(view, 'after');
