@@ -1,6 +1,6 @@
 # SECOND SUNS, fourth session: an evening worth staying for (2026-12-23)
 
-**The last commit with both switches off is the one just under SECOND SUNS 4 READY; READY has them on.** Nothing went to `main`; Luke sees it first. The branch is cut from `c25db895`, with `main` merged in.
+**The last commit with both switches off is `bb6fea79`, the one just under SECOND SUNS 4 READY; READY has them on.** Nothing went to `main`; Luke sees it first. The branch is cut from `c25db895`, with `main` merged in.
 
 Your feedback (03:20Z and 04:21Z) is in: section 6, below.
 
