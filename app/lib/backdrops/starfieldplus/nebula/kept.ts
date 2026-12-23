@@ -44,41 +44,29 @@ export type Inks = { eye: Eye; ground: number; expose: number };
  * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white; `black`: what is fainter than this share is
  * the sky's own black, so a cloud ends in the dark and not in a ring of scattered dots.
  */
-export const INK = { tones: 16, clear: 0.8, stretch: 5, full: 5, pale: 6, black: 0.07 };
+export const INK = { tones: 14, clear: 0.45, stretch: 2, full: 6, pale: 12, black: 0.07 };
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
 /**
  * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
- * is behind it, so the suns about you and the way out are still seen; more the farther you draw off, and all of it from `to`, where it is a thing before you.
- * (It was a faint veil, 0.3 and 0.5, till 2026-12-23: gas is as bright a patch from inside as from outside, and Luke's pictures want its walls and hollows round you.)
+ * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
  */
-export const VEILED = { light: 0.8, hides: 0.9, eye: 0.65, from: 0.98, to: 2 };
+export const VEILED = { light: 0.8, hides: 0.9, from: 0.98, to: 2 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);
 };
-/** How far the eye has opened: with the bright gas all round it, it takes less of the light than from outside, where most of what it sees is black. */
-export const eyeAt = (off: number): number => VEILED.eye + (1 - VEILED.eye) * drawnOff(off);
-/** How bright a cloud's picture is on the whole from so far off, as both of those have it (a picture made from elsewhere is laid as much dimmer). */
-export const shownAt = (off: number): number => lightAt(off) * (0.4 + 0.6 * eyeAt(off));
 export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light) * drawnOff(off);
 export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
-/** A layer's eye set for a cloud: how much more it takes of starlight on dust, which is far fainter than gas that glows. */
-export const BACK = { much: 7 };
+/** A layer's eye set for a cloud: starlight on dust is a tenth as bright as gas that glows, not a hundredth. */
+export const BACK = { much: 0.0012 };
 const sets = new WeakMap<Eye, Eye>();
 function setFor(eye: Eye): Eye {
   let mine = sets.get(eye);
-  if (mine === undefined) {
-    // (Oxygen gives one single line of light: purer than any dye. The part of its ink that is only white is taken down.)
-    const [r, g, b] = eye.oxygen;
-    const white = 0.6 * Math.min(r, g, b);
-    const up = Math.max(r, g, b) / Math.max(1e-6, Math.max(r, g, b) - white);
-    mine = { ...eye, back: BACK.much, oxygen: [(r - white) * up, (g - white) * up, (b - white) * up] };
-    sets.set(eye, mine);
-  }
+  if (mine === undefined) sets.set(eye, (mine = { ...eye, back: BACK.much, plain: true }));
   return mine;
 }
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
@@ -86,7 +74,7 @@ export type Sight = { r: number; g: number; b: number; most: number; hides: numb
 export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0 });
 /** Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. */
 export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight): Sight {
-  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];
+  let [red, green, blue, pass, light, held] = [0, 0, 0, 1, 0, 0];
   const eye = setFor(inks.eye);
   for (let k = 0; k < clouds.length; k += 1) {
     const c = clouds[k];
@@ -114,12 +102,12 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     const own = Math.max(r, g, b);
     light = light * through + own;
     held = held * through + own * lightAt(off);
-    opened = opened * through + own * eyeAt(off);
   }
-  // (How bright it is goes by its logarithm, `INK`; its colour is its own till it burns out.)
+  // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it. Held under a low ceiling the bright goes down with it and the
+  // faint only half as much, so a thin veil is still seen and a thick one still has its shape.)
   const ceiling = light <= 0 ? 1 : held / light;
   const most = Math.max(red, green, blue);
-  const much = light <= 0 ? 0 : most * inks.expose * (opened / light);
+  const much = (most * inks.expose) / Math.sqrt(ceiling);
   out.most = ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * much) / Math.log(1 + INK.stretch * INK.full) - INK.black) / (1 - INK.black)));
   const burnt = most <= 0 ? 0 : (0.85 * most * (much * much)) / (much * much + INK.pale * INK.pale);
   out.r = red + (most - red) * (burnt / (most || 1));
@@ -132,9 +120,7 @@ const sighted = newSight();
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number };
 /** How unlike each other (light and what is hidden, 0 to 1) the dots round a dot may be for it to be what lies between them, and not looked at itself. */
-export const ALIKE = { light: 0.09, jitter: 0.4 };
-/** How many dots tiles have had, and how many of those were looked at (the checks and the timings read it). */
-export const PAINTED = { dots: 0, looked: 0 };
+const ALIKE = 0.045;
 /**
  * One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. Every second dot each way is looked at; one between them only where they differ:
  * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
@@ -145,14 +131,11 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   const over = new Int32Array(w * h);
   // (Four numbers a dot: its light in each colour, as much of a full ink as it is; and how much is hidden.)
   const dots = new Float32Array(w * h * 4);
-  PAINTED.dots += w * h;
   const one = (i: number, j: number): void => {
-    PAINTED.looked += 1;
     const a = f.left + ((i + 0.5) / w) * f.wide;
     const b = f.low + ((j + 0.5) / h) * f.high;
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
-    // (Spread evenly over those that are looked at: every second one.)
-    const aside = ((52.9829189 * ((0.06711056 * ((i + 1) >> 1) + 0.00583715 * ((j + 1) >> 1)) % 1)) % 1) * ALIKE.jitter;
+    const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
     const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted);
     const by = most <= 0 ? 0 : most / Math.max(r, g, blue);
     const at = (j * w + i) * 4;
@@ -165,8 +148,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   const between = (at: number, apart: number): boolean => {
     const p = at - apart;
     const q = at + apart;
-    const most = ALIKE.light;
-    if (Math.abs(dots[p] - dots[q]) > most || Math.abs(dots[p + 1] - dots[q + 1]) > most || Math.abs(dots[p + 2] - dots[q + 2]) > most || Math.abs(dots[p + 3] - dots[q + 3]) > most * 2) return false;
+    if (Math.abs(dots[p] - dots[q]) > ALIKE || Math.abs(dots[p + 1] - dots[q + 1]) > ALIKE || Math.abs(dots[p + 2] - dots[q + 2]) > ALIKE || Math.abs(dots[p + 3] - dots[q + 3]) > ALIKE * 2) return false;
     for (let c = 0; c < 4; c += 1) dots[at + c] = (dots[p + c] + dots[q + c]) / 2;
     return true;
   };
