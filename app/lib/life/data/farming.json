@@ -55,8 +55,13 @@
     "heardOf": 0.15,
     "talk": 0.03,
     "watching": 0.25,
-    "watchRadius": 48
+    "watchRadius": 48,
+    "winter": [60,150],
+    "reckonsOnDay": 202,
+    "wholeYear": 300
   },
+  "body": {"spares":0.4,"shivers":0.02},
+  "ration": {"least":0.3,"faith":0.25,"child":0.25,"liking":0.25,"margin":0.1,"keeps":0.5},
   "work": {"label":"WORK THE LAND","weight":0.6,"spellMs":7200000,"burns":0.6,"child":0.5,"weedFrom":0.25,"far":[[0,1],[160,0.9],[640,0.5]]},
   "join": {
     "label": "ASK TO SHARE A STORE",

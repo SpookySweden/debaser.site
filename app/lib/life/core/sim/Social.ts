@@ -35,7 +35,7 @@ export interface SocialData {
   avoidRadius: number;
   fleeDistance: number;
   sayChance: number;
-  stores: { tookIn: number; turnedAway: number }; // what being let live by a store, or not, is worth
+  stores: Record<string, number>; // what being let live by a store, or not, is worth
   witness: { radius: number; below: number; change: number };
   trade: { below: number; radius: number; seekRadius: number; cooldownMs: number; base: number; perImpression: number; perSharing?: number; offer?: { from: number; chance: number; radius: number }; thanks: number; given: number; refused: number };
   barter: { radius: number; chance: number; base: number; perImpression: number; agreed: number; refused: number };
@@ -410,7 +410,7 @@ export class Social extends Emitter {
     const chem = this.chemistry(x, y);
     // The one who dislikes the other more may insult it.
     const [hater, other] = x.impressionOf(y) <= y.impressionOf(x) ? [x, y] : [y, x];
-    if (hater.impressionOf(other) <= t.insult.dislikeFrom && r() < t.insult.chance * (1 + Math.max(0, -chem))) {
+    if (hater.impressionOf(other) <= t.insult.dislikeFrom && r() < t.insult.chance * (1 + Math.max(0, -chem)) * (2 - hater.life.value / Math.max(1, hater.life.max))) { // (the hungry have a short temper)
       const ev = this.causes?.event('insult', hater.id, 'INSULTED', { target: other.id }) ?? null;
       this.remember(other, hater, 'insulted', t.insult.value, {}, ev);
       this.talked.insults++;
@@ -628,9 +628,9 @@ export class Social extends Emitter {
     return saw;
   }
 
-  // `about` let `npc` live by its store, or wouldn't (Farming.ts).
+  // `about` let `npc` live by its store, or wouldn't, or ate more of it than was said... (Farming.ts; social.json stores).
   ofStores(npc: Npc, about: Npc, kind: string, ev: number | null): void {
-    this.remember(npc, about, kind, kind === 'tookMeIn' ? this.data.stores.tookIn : this.data.stores.turnedAway, {}, ev);
+    this.remember(npc, about, kind, this.data.stores[kind], {}, ev);
   }
 
   // `a` and `b` banded together in hard times: they think better of each other (minds.json bandMate).

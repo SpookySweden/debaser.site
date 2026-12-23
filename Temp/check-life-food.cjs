@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = '7680e478829d01f9';
+const PINNED = 'c9981318011e5e93';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -42,7 +42,7 @@ const PLANTS = {
   'reaped-in-a-breath': [FARM, 'hours / this.data.strip.hours.reaping', '1'],
   'weeds-do-no-harm': ['data/farming.json', '"weeds": { "perDay": 0.008', '"weeds": { "perDay": 0'],
   'no-drought': ['data/farming.json', '"dry": { "below": 0.45', '"dry": { "below": -1'],
-  'no-frost': [FARM, 'if (warm < h.frost.below)', 'if (false)'],
+  'no-frost': [FARM, 'warm < frost.below ? frost.perDay : 0', '0'],
   'stands-for-ever': [FARM, "hit('standing', h.standing.perDay)", "hit('standing', 0)"],
   'one-sky': ['village.js', 'seed ^ (0, Rng_1.hashText)(`sky ${k}`)', '0 * seed ^ (0, Rng_1.hashText)(`sky ${k}`)'],
   'sows-into-the-cold': [FARM, 'if (t < this.data.hurts.frost.below)', 'if (false)'],
@@ -258,7 +258,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     for (const p of land.strips) Object.assign(p, { state: 'rough', by: null, seed: 0 });
     Object.assign(dug, { state: 'dug', by: s, broken: true });
     Object.assign(farm.mind(a), { craft: 200, hope: 5, dread: 0.8, ...mind });
-    Object.assign(s, { grain: 0, seed });
+    Object.assign(s, { grain: 0, seed, dried: 0 });
     return farm.workFor(a)?.field.task ?? null;
   };
   assert.equal(set({}, 60), 'sowing', 'one who knows, has seed and believes in it sows');
@@ -407,9 +407,9 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   const here = { x: s.x, y: s.y };
   const steady = farm.kept(here);
   const strip = farm.lands[0].strips[0];
-  Object.assign(strip, { state: 'ripe', by: s });
+  Object.assign(strip, { state: 'ripe', by: s, grown: DATA.strip.ripeAfter });
   near(farm.kept(here), steady, 'a ripe strip makes nobody rich overnight');
-  Object.assign(strip, { state: 'rough', by: null });
+  Object.assign(strip, { state: 'rough', by: null, grown: 0 });
   // Asked to share it: who is asked decides, and the same people decide the same.
   const outsider = village.everyone.find((n) => n.years >= 18 && !farm.mayEat(n, s));
   assert.ok(outsider, 'there is somebody who may not eat from it');
