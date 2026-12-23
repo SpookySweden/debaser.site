@@ -97,7 +97,7 @@ async function main() {
           const y = at(tau, z, sg);
           if (far < 0 ? y < seen : y > seen) {
             const mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const step = Math.min(long * 0.45, wide * 5) ; A1.foot = B1.foot = Math.min(was, z); A1.rise = B1.rise = Math.abs(z - was); const steep = was >= 0 && (z - was) * TALL > 1.3 * Math.max(step, wide * 0.5) && facing < 0.995; const yFoot = steep ? at(tau, was, sg) : 0;
-            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.46, 0.5 * Math.max(0, way - 0.08) ** 0.85));
+            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.56, 0.62 * Math.max(0, way - 0.07) ** 0.85));
             const give = (rw) => { if (rw < 0 || rw >= h) return; const wall = steep && (far < 0 ? rw < yFoot : rw > yFoot); const zz = wall ? clamp(was + (z - was) * ((yFoot - rw) / Math.max(1e-6, yFoot - y)), Math.min(was, z), Math.max(was, z)) : z; let c0; if (wall && mm > 0 && mm < 1) { const a1 = A1.roof - A1.base, b1 = B1.roof - B1.base; c0 = inkOf(a1 > 0.03 && b1 > 0.03 ? (mm < 0.5 ? A1 : B1) : a1 > b1 ? A1 : B1, wall, zz, mu); } else if (mm <= 0) c0 = inkOf(A1, wall, zz, mu); else if (mm >= 1) c0 = inkOf(B1, wall, zz, mu); else { const c1 = inkOf(A1, wall, zz, mu), c2 = inkOf(B1, wall, zz, mu); c0 = c1 === c2 ? c1 : [c1[0] + (c2[0] - c1[0]) * mm, c1[1] + (c2[1] - c1[1]) * mm, c1[2] + (c2[2] - c1[2]) * mm]; }
               const o = (rw * w + x) * 3; for (let i = 0; i < 3; i += 1) R3[o + i] = c0[i] + (hz[i] - c0[i]) * part;
               DD[rw * w + x] = dist; KK[rw * w + x] = (mm < 0.5 ? A1 : B1).kind;
