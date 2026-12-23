@@ -4,7 +4,7 @@ const fs = require('node:fs'); const path = require('node:path'); const sharp = 
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }; const has = (n) => args.includes('--' + n);
 const { load, fly } = require('../terrain-readable/lib.cjs'); const { rgb } = require('../terrain-readable/film.cjs');
 const { terrain, spotOf } = require('../living-ground/round-world.cjs'); const { smooth, clamp } = require('../living-ground/grid.cjs');
-const { chain, landOf } = require('./land.cjs'); const { INKS, BEDS, lit } = require('./inks.cjs');
+const { chain, landOf } = require('./land.cjs'); const { INKS, BEDS, lit } = require('./inks.cjs'); const { marks } = require('./marks.cjs');
 const OUT = path.resolve(opt('out', 'Temp/paper-fits/out')); const NAME = opt('name', 'one'), AWAY = Number(opt('away', 1.012)), SUN = Number(opt('sun', 0.62)), SS = Number(opt('ss', 2));
 const W = 480, H = 270, CLASS = ['SOIL', 'CRUST', 'MOSS', 'GRASS', 'NEEDLE', 'BROADLEAF', 'MARSH', 'SNOW', 'ROCK', 'WATER', 'SEA', 'DEEP', 'FIELD', 'FIELD2', 'PATH', 'NEW', 'SHALLOW'];
 const id = Object.fromEntries(CLASS.map((n, i) => [n, i])); const isWet = (k) => (k >= id.WATER && k <= id.DEEP) || k === id.SHALLOW; const WALL = 32, BED = 64, NONE = 255;
@@ -20,6 +20,7 @@ let spot = (() => { const c = spotOf(R); let q = [R.world.at[c * 3], R.world.at[
 const el = Math.hypot(spot[2], spot[0]); const E = [spot[2] / el, 0, -spot[0] / el], U = [spot[1] * E[2], spot[2] * E[0] - spot[0] * E[2], -spot[1] * E[0]];
 let ahead = E, top = -1; for (let k = 0; k < 24; k += 1) { const a = (k * Math.PI) / 12; const d = E.map((e, i) => e * Math.cos(a) + U[i] * Math.sin(a)); let s = 0; for (const r of [0.04, 0.07, 0.1]) s += R.worldAt(R.world.h, norm(spot.map((v, i) => v + d[i] * r))); if (s > top) { top = s; ahead = d; } }
 const g = norm(spot.map((v, i) => v - ahead[i] * (AWAY < 1.1 ? (AWAY - 1) * 1.6 : AWAY < 1.6 ? 0.2 : 0))); const kd = dot(ahead, g); const t = norm(ahead.map((v, i) => v - kd * g[i]));
+const MARK = has('marks') ? marks(land, spot, ahead, id, opt('marks', '')) : null; if (MARK !== null) { say('marks', JSON.stringify(MARK.NAME)); const was = land.h; land.h = (q, wide) => MARK.h(q, was(q, wide)); }
 say('grown to the spot', R.count(), 'pieces');
 
 /** PAPER FITS' own picture. `v` the camera and the light as the site hands them; `px` the picture with the sky in it. */
@@ -37,9 +38,11 @@ function draw(v, px, sky) {
     const wide = fp * 1.3, over = wide * slant ** 0.8; let y = land.h(q, wide); P.h = y; P.bed = -1; P.rise = 0;
     if (y <= 0) { P.kind = y > -0.03 ? id.SHALLOW : y > -0.24 ? id.SEA : id.DEEP; P.top = 0; return; }
     const river = fp > 0.002 ? land.main(q, wide) : fp > 0.0004 ? land.great(q, wide) : land.line(q, wide);
+    if (MARK !== null && MARK.NAME.pool !== null) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k === id.WATER) { P.kind = k; P.top = MARK.NAME.pool[2] + 0.05; return; } }
     if (river > -Math.max(0, (fp > 0.002 ? 0.6 : 0.95) * fp * slant)) { P.kind = id.WATER; P.top = y - (near ? 0.004 : 0); return; }
     let m = land.kind(q, over); const st = land.slope(q, Math.max(wide * 2, 8e-4));
     if (m !== id.ROCK && m !== id.SNOW && st > 34) m = id.ROCK;
+    if (MARK !== null) { const k = MARK.kind(q, y, st, fp, slant, m, false); if (k >= 0) { P.kind = k; P.top = y + (THICK[k] ?? 0) * smooth(0.6, 1.6, ((THICK[k] ?? 0) * TALL) / fp); return; } }
     P.kind = m; const thick = THICK[m] ?? 0; P.top = y + thick * smooth(0.6, 1.6, (thick * TALL) / fp);
     if (m === id.ROCK && near) {
       // Rock that lies bare is cut in its beds, as thick as the picture can hold: a flat shelf, then a sheer face.
