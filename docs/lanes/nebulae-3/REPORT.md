@@ -11,9 +11,11 @@ Branch `claude/nebulae-3-landing`, cut from abc4de7a. **Not on `main`: Luke sees
 dust itself, deep red, pale by the hot suns, and what NATURAL hides behind dust shines through. Inside a cloud both are dim, as NATURAL is, by the lane's own rule (a veil you see out through).
 
 ## The join
-`main` was joined six times as it moved, the last by another session on this same branch (357aee62, AUTO EVERYWHERE). Both sides are kept. Two things a merge does not see were found by the type check and by the checks:
+`main` was joined seven times as it moved, the last by the finishing session (67042401: BODY EDITOR B6 2 and LAWS CHECK 2; one conflict, in the imports of `draw-gas.ts`). Both sides are kept. Two things a merge does not see were found by the type check and by the checks:
 a name the clouds use from `faraway.ts` was gone, and `check-omega-lanes` runs a cut-out function that now needs `laidOn`. One commit on this branch, 9301bc1b, went up with
 conflict marks left in `draw-bodies.ts`; the next, 4e5c09c1, puts it right.
+
+The last join hid a third thing: BODY EDITOR's rule that the picture asks `gone(sb, k)` and never `how === GONE`. The clouds still asked the old way (the last row of the table below).
 
 ## Mended here (each has a claim, and a planted fault that turns it red)
 | What was wrong | What you would have seen |
@@ -26,6 +28,7 @@ conflict marks left in `draw-bodies.ts`; the next, 4e5c09c1, puts it right.
 | One cloud before another could go under the page's colour (review); so could a cloud's own faint inks in HEAT | dark dots, on tinted themes |
 | Paused, or with motion off, between two ages: no new picture asked for as you moved (review) | a cloud a little out of place |
 | The galaxy left in mid-flight: the helper never let go (review) | nothing; memory kept |
+| A sun you are editing counted as gone to its cloud (the join with BODY EDITOR) | its cloud goes dark while the sun still shines |
 
 ## Turning and rolling inside (DOT SIZE 4, 5 and 6 on 2400 x 1290; `Temp/NEBULAE/landing.cjs`)
 - Flicker: at the worst 0.03% of the cells in any picture, at five turning speeds, up and down, rolling out and in. Black specks in the clouds: 0 or 1.
@@ -57,24 +60,37 @@ screen) were built, timed, were no quicker, and were taken out again. The claim 
 5. **galaxy**: the whole galaxy, left alone for a minute with clouds behind you (the helper should now rest).
 
 ## Only at home
-- Speed: `check-cyclical-dive`, `check-starfieldplus-grand`, and the frame limit in `check-cyclical` (green here in the last run at 6 ms, red once at 6.15 with other work beside it); the laptop timings above (`laptop.cjs` sends from SERVER).
-- `check-build-trace` and `check-floating-player` (a build or a server of the house's).
-- Red on `main` already, not run: `check-cyclical-true-colour`, `check-starfieldplus-omega`. Held by another lane: `check-starfieldplus-portrait` (outside this branch's list, not run).
+- Speed: the checks that time themselves are green here alone, but a cloud machine is not the laptop; the laptop timings above (`laptop.cjs` sends from SERVER).
+- Held by another lane: `check-starfieldplus-portrait` (outside this branch's list, not run).
 - Windows: no Windows browser was driven.
 
 ## Left as it is
 - One for Luke's eye: in `5-in-the-browser.png` (the built site, another galaxy) the cloud's lower lump ends in rather straight edges. That is how the lane makes that cloud, not the join; nothing was changed.
 - Fly out of a cloud with your back to it and never look round: it stays in the sky round you, a little extra work for the helper; the picture is right (last review, not a must-fix).
 
+## What was asked, point by point
+There is no brief for the landing itself on any branch, only `FEEDBACK.md` and what the sessions were told.
+
+| Asked (`FEEDBACK.md`) | Now |
+|---|---|
+| 1. A cloud needs no fresh picture for every frame of a flight: held and moved, settling without a blink | Done |
+| 2. The cost on the way out, old against new in one run; the aim is the arrived figure | Measured, above. Cheaper, but **the aim is not reached** (the dead suns' shells) |
+| 3. A claim, seen red first: nothing jumps, blinks or changes shape beyond the camera's own move | Done: `check-omega-nebula-live`, "a flight out of a cloud and one into it" |
+
 ## The proof
-On the code as it stands, 98256e1a (only this report has changed since), on this Linux machine, Node 24:
-- `run-checks` on every check this branch can reach but those kept at home: **139 of 139**. `verify` (lint, tokens, types, build): passed.
-- The lane's planted faults, one at a time: **32 of 32 red** (at 4e5c09c1; the clouds' code is the same since). `check-omega-never-darker`: 8 of 9 caught; the one missed (0, "a fading star dimmed to black") is missed on plain `main` too, so its plant no longer bites there. Not this lane's.
+On 7fc379ca (only this report has changed since), Linux, Node 24, by the finishing session:
+- `npm run verify` (lint, tokens, types, build): passed.
+- Every check `checks:changed` picks, 145: **144 green**, the ones that time themselves run alone. The one red, `check-floating-player` ("plays on out of sight instead of floating"), is red word for word on `main` alone (67042401).
+- `check-omega-auto-near` and `check-omega-purse` (new on `main`, not picked): green.
+- The lane's planted faults: **33 of 33 red** (one is new: the edited sun). `check-omega-never-darker --plants 5,6,7`, the lane's three: caught. Its plant 0 is missed, on plain `main` too: not this lane's.
+- `check-omega-laws` (new on `main`, not picked): being run in parts now, LAWS-PENDING.
+Before that, on 98256e1a, by the landing session (not run again):
 - STARFIELDPLUS against `main`: 540 pictures in 6 scenes, the same cell for cell.
 - A real browser (Chromium, Linux, the built site on mock data): into a spiral, its clouds there within 1.5 s from a thread of their own, a great cloud found, no page errors. `drive-omega-nebulae` first
   went into the wrong galaxy: since SMOOTH ROLLS 2 the web's camera follows the wheel more slowly, and the drive rolled on before it was there. It now goes in by a click, as a visitor does, and says which galaxy it is in.
-- A fresh review by a helper that had not seen the reasoning: 2 must-fix faults, both mended; two more looks at the mends: none left.
-- The film and the pictures were made at fdc4bb64, before the last three joins with `main` (suns' lives, STORMS, AUTO EVERYWHERE); the clouds' own code has not changed since.
+- A fresh review by a helper that had not seen the reasoning: 2 must-fix faults, both mended; two more looks at the mends: none left. The two small mends of the finishing session had no review of their own.
+- The film and the pictures were made at fdc4bb64, before the last four joins with `main`. What the clouds look like has not been changed since.
 
-**A trap:** Node 22 (this machine's own) has a fault in its optimiser: `check-omega-nebula-live` stops with "ragged is not a function" in `cyclical/field.ts`. The same code is right with Node 24,
-with that optimisation off, and in Chromium. Use Node 24, as the fleet does.
+**A trap, now out of the lane's way:** Node 22's optimiser can get `kind === 'spiral'` wrong when the word came by message, and `check-omega-nebula-live` stopped with "ragged is not a function" (`cyclical/field.ts`).
+Node 24 and Chromium are right. The helper now asks with its own words for the kinds (`helper.ts`, `ownWord`), and the check is green on Node 22 too. `check-starfieldplus-descent` and `-grand` are still red on Node 22,
+on `main` as well, and green on Node 24: use Node 24, as the fleet does.
