@@ -170,7 +170,7 @@ function check(PART) {
     let [k, w] = [system, planet];
     // (SUNS LIVE AND DIE: the galaxy's book is read a little a step. One is chosen that shines, and will all through this.)
     const SN = need('starfieldplus/sun-now.js');
-    if (k < 0 && SN.SUNS_LIVE.on) for (let n = 0; n < 900 && SN.livedBy(galaxy) === null; n += 1) p.step();
+    if (PART === 'same' && k < 0 && SN.SUNS_LIVE.on) for (let n = 0; n < 900 && SN.livedBy(galaxy) === null; n += 1) p.step();
     const shines = (i) => { const sun = SN.sunHere(galaxy, i); return sun === null || (sun.state === 'shining' && sun.age < 0.5); };
     for (let i = 0; k < 0 && i < 60; i += 1) {
       const n = galaxy.systems[i].planets.findIndex((_, q) => CL.conditionsOf(galaxy.systems, i, q) !== null);

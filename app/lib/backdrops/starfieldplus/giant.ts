@@ -189,6 +189,16 @@ const WAYS = 128;
 /** How bright its light is at each slant, from its edge to its middle. */
 const LIMB = Float32Array.from({ length: 64 }, (_, n) => 0.05 + 0.95 * ((n + 0.5) / 64) ** 0.72);
 const rim = new Float32Array(WAYS + 1);
+/** How far out its rim is that way. (Which way round, without an arctangent: a quarter of the table for a quarter of the way.) */
+function rimAt(vx: number, vy: number, d: number): number {
+  const part = d < 1e-6 ? 0 : vy / (Math.abs(vx) + Math.abs(vy));
+  const round = ((vx >= 0 ? (vy >= 0 ? part : 4 + part) : 2 - part) * WAYS) / 4;
+  const k = round | 0;
+  const at = k & (WAYS - 1);
+  return rim[at] + (rim[at + 1] - rim[at]) * (round - k);
+}
+/** Two lines of what it is like at every other cell: how far out, how hot, how bright. */
+let soften = new Float32Array(0);
 /** Its tones, from the darkest of its limb to the hottest of its middle. */
 export const TONES = 10;
 export type Inks = Uint32Array;
@@ -228,47 +238,111 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
   // Its dust: a cloud of it before one side, slowly passing.
   const da = 6.28 * lot(look.seed, 5, 5) + clock * 0.004;
   const [dx0, dy0] = [0.48 * Math.cos(da), 0.48 * Math.sin(da)];
+  const outer = (most + soft * 1.4) ** 2;
+  const breaks = 1 - soft * 1.55;
+  const steps = (TONES - 1) * bright;
+  const dusty = look.dust > 0;
+  /** How hot it is there, on its skin: a place on the disc, as it is seen, 1 at its rim. */
+  const heatAt = (ax: number, ay: number, mu: number): number => {
+    // Into the sun's own frame: leant, then turned.
+    const bx = cl * ax + sl * ay;
+    return atWay(now, side, ct * bx + st * mu, cl * ay - sl * ax, ct * mu - st * bx);
+  };
+  const dimmed = (vx: number, vy: number): number => 1 - 0.74 * look.dust * (1 - smooth(0.24, 0.78, Math.hypot(vx - dx0, vy - dy0) + 0.5 * (noise(vx * 2.6 + 5 + clock * 0.01, vy * 2.6, look.seed % 31) - 0.5)));
+  // IT IS SOFT ALL THROUGH, so how far out, how hot and how bright it is are worked out at every other cell each way, and drawn between them; its dots, and where its rim
+  // comes apart, are as fine as ever. (Small, it is worked out at each.)
+  const by = r >= 24 ? 2 : 1;
+  const [gx0, gy0] = [x0 - (x0 % by), y0 - (y0 % by)];
+  const wide = Math.floor((x1 - gx0) / by) + 2;
+  const high = Math.floor((y1 - gy0) / by) + 2;
+  if (soften.length < wide * 3 * 2) soften = new Float32Array(wide * 3 * 2);
+  const beyond = (most + soft * 1.4 + (by * 3) / r) ** 2;
+  const spot = { q: 0, heat: 0, light: 0 };
+  /** What it is like at a place of the picture. */
+  const askAt = (vx: number, vy: number, d2: number): void => {
+    const d = Math.sqrt(d2);
+    const q = d / rimAt(vx, vy, d);
+    const mu = q < 1 ? Math.sqrt(1 - q * q) : 0;
+    const s = d > 1e-6 ? (q < 1 ? q : 1) / d : 0;
+    spot.q = q;
+    spot.heat = heatAt(vx * s, vy * s, mu);
+    spot.light = LIMB[(mu * 63.99) | 0] * (0.34 + 0.98 * spot.heat) * (dusty ? dimmed(vx, vy) : 1);
+  };
+  /** A line of them. */
+  const lineOf = (j: number, at: number): void => {
+    const vy = (gy0 + j * by + 0.5 - cy) / r;
+    for (let i = 0, o = at; i < wide; i += 1, o += 3) {
+      const vx = (gx0 + i * by + 0.5 - cx) / r;
+      const d2 = vx * vx + vy * vy;
+      if (d2 > beyond) {
+        soften[o] = 9;
+        continue;
+      }
+      askAt(vx, vy, d2);
+      soften[o] = spot.q;
+      soften[o + 1] = spot.heat;
+      soften[o + 2] = spot.light;
+    }
+  };
+  let [upper, lower] = [0, wide * 3];
+  let have = -1;
   for (let y = y0; y <= y1; y += 1) {
     const vy = (y + 0.5 - cy) / r;
     const line = (y & 3) << 2;
-    for (let x = x0; x <= x1; x += 1) {
-      const vx = (x + 0.5 - cx) / r;
-      const d2 = vx * vx + vy * vy;
-      if (d2 > (most + soft * 1.4) ** 2) continue;
-      const d = Math.sqrt(d2);
-      // (Which way round, without an arctangent: a quarter of the table for a quarter of the way.)
-      const part4 = d < 1e-6 ? 0 : vy / (Math.abs(vx) + Math.abs(vy));
-      const round = ((vx >= 0 ? (vy >= 0 ? part4 : 4 + part4) : 2 - part4) * WAYS) / 4;
-      const k = round | 0;
-      const edge = rim[k & (WAYS - 1)] + (rim[(k & (WAYS - 1)) + 1] - rim[k & (WAYS - 1)]) * (round - k);
-      const q = d / edge;
-      if (q > 1 + soft * 1.4) continue;
-      const mu = q < 1 ? Math.sqrt(1 - q * q) : 0;
-      const s = d > 1e-6 ? Math.min(1, q) / d : 0;
-      const [ax, ay] = [vx * s, vy * s];
-      // Into the sun's own frame: leant, then turned.
-      const bx = cl * ax + sl * ay;
-      const by = cl * ay - sl * ax;
-      const px = ct * bx + st * mu;
-      const pz = ct * mu - st * bx;
-      const heat = atWay(now, side, px, by, pz);
+    const j = Math.floor((y - gy0) / by);
+    if (have !== j) {
+      if (have === j - 1 && have >= 0) [upper, lower] = [lower, upper];
+      else lineOf(j, upper);
+      if (by === 2 && j + 1 < high) lineOf(j + 1, lower);
+      have = by === 2 ? j : -1;
+    }
+    const down = by === 2 && ((y - gy0) & 1) === 1;
+    const room = outer - vy * vy;
+    if (room <= 0) continue;
+    const half = Math.sqrt(room) * r;
+    const from = Math.max(x0, Math.floor(cx - half - 0.5));
+    const to = Math.min(x1, Math.ceil(cx + half - 0.5));
+    for (let x = from; x <= to; x += 1) {
       const dither = BAYER[line + (x & 3)];
       // (Coming up over the sun it was, dot by dot.)
       if (shows < 1 && shows <= dither) continue;
+      const o = by === 2 ? ((x - gx0) >> 1) * 3 : (x - gx0) * 3;
+      let q = soften[upper + o];
+      let heat = soften[upper + o + 1];
+      let light = soften[upper + o + 2];
+      const right = by === 2 && ((x - gx0) & 1) === 1;
+      if (right || down) {
+        const far1 = right ? soften[upper + o + 3] : q;
+        const far2 = down ? soften[lower + o] : q;
+        const far3 = right && down ? soften[lower + o + 3] : right ? far1 : far2;
+        if (q > 8 || far1 > 8 || far2 > 8 || far3 > 8) {
+          // (Beside the last of it there is nothing to draw between.)
+          const vx = (x + 0.5 - cx) / r;
+          askAt(vx, vy, vx * vx + vy * vy);
+          q = spot.q;
+          heat = spot.heat;
+          light = spot.light;
+        } else if (right && down) {
+          q = (q + far1 + far2 + far3) * 0.25;
+          heat = (heat + soften[upper + o + 4] + soften[lower + o + 1] + soften[lower + o + 4]) * 0.25;
+          light = (light + soften[upper + o + 5] + soften[lower + o + 2] + soften[lower + o + 5]) * 0.25;
+        } else {
+          const p = right ? upper + o + 3 : lower + o;
+          q = (q + soften[p]) * 0.5;
+          heat = (heat + soften[p + 1]) * 0.5;
+          light = (light + soften[p + 2]) * 0.5;
+        }
+      }
+      if (q > 1 + soft * 1.4) continue;
       let least = 0;
-      if (q > 1 - soft * 1.55) {
+      if (q > breaks) {
         // Coming apart: the hotter the gas under it the farther it stands out.
         const thin = (1 + soft * (0.35 + 1.1 * heat) - q) / (soft * 1.9);
         if (thin < dither) continue;
         // (That thin gas glows: were it darker than the light round it, it would be an outline.)
         least = Math.round(2 * Math.min(1, bright));
       }
-      let light = LIMB[(mu * 63.99) | 0] * (0.34 + 0.98 * heat);
-      if (look.dust > 0) {
-        const e = Math.hypot(vx - dx0, vy - dy0) + 0.5 * (noise(vx * 2.6 + 5 + clock * 0.01, vy * 2.6, look.seed % 31) - 0.5);
-        light *= 1 - 0.74 * look.dust * (1 - smooth(0.24, 0.78, e));
-      }
-      const tone = clamp(light * bright) * (TONES - 1);
+      const tone = Math.min(TONES - 1, light * steps);
       const low = tone | 0;
       // (Steps with a narrow dithered seam: clear tones, never a smear.)
       const n = Math.max(least, Math.min(TONES - 1, tone - low > 0.16 + 0.68 * dither ? low + 1 : low));
