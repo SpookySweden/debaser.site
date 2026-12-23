@@ -21,7 +21,7 @@ import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
 import { cloudSeen, GAS, looking, newbornInk, wispSeen } from '../seeing/looking';
 import { eyeOf } from '../seeing/layers';
 
-import { awayBy, farNow } from './faraway';
+import { farNow } from './faraway';
 
 type DyeName = (typeof DYES)[number];
 
@@ -114,8 +114,6 @@ const WITHIN = 0.75;
 /** The air round you there is clear for so much of the cloud's size: what you see is its far walls. */
 const CLEAR = 0.58;
 const FAR_PART = 0.45;
-/** The hollow a sun has blown in its cloud: how big, as a share of the cloud's size and at the most of the picture's width. */
-const HOLLOW = { size: 0.28, most: 0.19, least: 0.09, near: 2.2 };
 /** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, its brightest there,
  * and how much deeper its ink is (its colour away from white, by so much again: so it is not grey). */
 const STAIN = { light: 0.6, most: 0.26, ink: 1.2 };
@@ -629,25 +627,25 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
 }
 
 /**
- * NIGHT SKY (`./faraway.ts`): the clouds drawn away with everything far. A cloud is a soft thing of no one size, so it draws off by
- * the root here rather than the whole way: the great ones are left as small soft patches. The same list while nothing has moved.
+ * NIGHT SKY (`./faraway.ts`): the clouds by night. A cloud is ONE BODY: it is never moved and never made smaller (Luke, 2026-12-23: "they are really
+ * buggy and zip around as you zoom"; till then they drew away with everything far, near any star, one only passed too, and sprang back). Night dims it where
+ * it stands, and only once you are really at a star: from `NIGHT_FROM` of the way. The same list while nothing has moved.
  */
-const CLOUD_OFF = 0.42;
+const NIGHT_FROM = 0.5;
 const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
 export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
-  const { along } = farNow;
+  const along = smooth(NIGHT_FROM, 1, farNow.along);
   if (along <= 0) return clouds;
   // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
   if (offNow.from === clouds && offNow.along === along && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
   const { x, y, z } = camera;
-  const moved = (c: Cloud): Cloud => {
+  const dimmed = (c: Cloud): Cloud => {
     const off = Math.hypot(c.x - x, c.y - y, c.z - z);
-    const by = awayBy(along, off) ** CLOUD_OFF;
     // (The one you are in, or by the edge of: by how far in, so none comes or goes at a line.)
-    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
-    return { ...c, strength: (c.strength ?? 1) * left, x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by };
+    const left = c.kind === 'dark' ? 1 - along : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
+    return { ...c, strength: (c.strength ?? 1) * left };
   };
-  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(moved).filter((c) => (c.strength as number) > 0) });
+  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(dimmed).filter((c) => (c.strength as number) > 0) });
   return offNow.list;
 }
 
@@ -914,24 +912,6 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
   }
   const suns = lit !== null && lit.n > 0 ? lit : null;
   const novas = !dark && look.novas !== undefined && look.novas !== null && look.novas.list.length > 0 ? look.novas : null;
-  // The hollow a sun has blown in it, seen clear round that sun: the sun you follow's (a great one if it is in this cloud or close
-  // by, else clear of its planets and no more), else the brightest's there is in it.
-  let [sunX, sunY, hollow] = [0, 0, 0];
-  const mine = look.sun ?? null;
-  const blown = mine ?? (within >= 0 ? look.suns?.[within] : null) ?? null;
-  if (blown !== null && (mine !== null || p.bend === 0)) {
-    const [sx, sy, sz] = [blown.x - camera.x, blown.y - camera.y, blown.z - camera.z];
-    const off = sx * camera.fx + sy * camera.fy + sz * camera.fz;
-    if (off > 0) {
-      sunX = (w / 2 + ((sx * camera.rx + sy * camera.ry + sz * camera.rz) / off) * focal) / step;
-      sunY = (h / 2 - ((sx * camera.ux + sy * camera.uy + sz * camera.uz) / off) * focal) / step;
-      const beside = Math.hypot(blown.x - cloud.x, blown.y - cloud.y, blown.z - cloud.z) < cloud.r * HOLLOW.near;
-      const system = mine === null ? 0 : (mine.reach * 1.5 * focal) / Math.max(off, mine.reach);
-      const great = beside ? (cloud.r * HOLLOW.size * focal) / Math.max(off, p.away) : 0;
-      hollow = Math.min(w * (beside ? HOLLOW.most : HOLLOW.least), Math.max(system, great)) / step;
-    }
-  }
-  const hollowTo = hollow * 2.2;
   const facingGain = step === GRID ? 2 : 1.6;
   const { rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
   const { bend } = p;
@@ -1050,19 +1030,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         // And the camera's wake: its last places clear as its own hollow is, filling in (the union of the two).
         if (wake !== null && d > 0) d *= 1 - wakeClearAt(wake, camera.x + deep * dx, camera.y + deep * dy, camera.z + deep * dz, clear);
       }
-      let dense = d * thin;
-      // Clear round its sun, ragged (its lumps stand into it), and its inner edge alight.
-      let edge = 0;
-      if (hollow > 0 && dense > 0) {
-        const hx2 = (i - sunX) * (i - sunX) + (j - sunY) * (j - sunY);
-        if (hx2 < hollowTo * hollowTo) {
-          // (In a cloud you are in or beside, its lumps are so big on the screen that they would cut it along a long straight line:
-          // there it is rounder and fades over further.)
-          const q = Math.sqrt(hx2) / hollow + (lump - 0.5) * 1.1 * (1 - 0.7 * about);
-          dense *= smooth(0.75 - 0.35 * about, 1.15 + 0.25 * about, q);
-          edge = q < 1 ? smooth(0.7, 1, q) : 1 - smooth(1, 1.75, q);
-        }
-      }
+      const dense = d * thin;
       // (What is beside it and above it: the last few, so the light falls on its shapes and not on its grain.)
       if (beside < 0) beside = dense;
       const up = above[i] < 0 ? dense : above[i];
@@ -1079,7 +1047,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         GAS.lump = lump;
         GAS.wisp = wisp;
         GAS.facing = facing;
-        GAS.edge = edge;
+        GAS.edge = 0;
         GAS.near = 1 / (1 + off2 * perHot);
         GAS.hot = within < 0 || look.suns === undefined ? 0.95 : look.suns[within].heat;
         GAS.inside = inside;
@@ -1123,8 +1091,8 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       let hue = clamp01(tint * 0.85 + glow * 0.4 - 0.12 + facing * 0.3);
       hue -= Math.max(0, hue - 0.4) * far;
       // Its heart, round the sun in it, in that sun's colour.
-      let own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
-      let bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
+      let own = (glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0) * (1 - far);
+      let bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * light;
       const keep = 1 - Math.min(0.8, thick * 0.85);
       const k = hue < 0.5 ? hue * 2 : hue * 2 - 1;
       let r = hue < 0.5 ? r0 + (r1 - r0) * k : r1 + (r2 - r1) * k;
@@ -1147,7 +1115,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
             tb += s * litInks[n * 3 + 2];
           }
         }
-        own = Math.max(sunLight.amount, edge * 0.75) * (1 - far);
+        own = sunLight.amount * (1 - far);
       }
       r += (tr - r) * own;
       g += (tg - g) * own;
