@@ -19,9 +19,15 @@ export type AirSun = { x: number; y: number; z: number; ink: number; lit: number
  * A sun's light, for a ground to use: the way to it in the facing frame (`GlobeView.lx`'s), how bright (0 to 1), and how much its light has reddened where the camera is (`red`: 0 high up, 1 on the
  * horizon). Its colour and strength at another place, where it stands at another height: `sunlightAt`.
  */
-export type SunLight = AirSun & { red: number };
-/** This frame's suns (none: no air, or from outside it), the world's first one first. */
+export type SunLight = AirSun & { red: number; /** The air it comes through there (`sunlightAt` reads it), and whether colours are not light (HEAT). */ depth: number; plain: boolean };
+/** The most suns a world has. */
+export const MOST_SUNS = 3;
+/** The last picture's suns (none: no air, or from outside it), the world's first one first. */
 export const SUNLIGHT: SunLight[] = [];
+/** The suns of the picture being drawn: a small one out of sight has its own, and leaves SUNLIGHT as it was. */
+const SUNS: SunLight[] = [];
+/** Whether any sun stands low enough to redden: an evening, for the land. */
+export const evenings = (): boolean => SUNS.some((s) => s.red > 0);
 
 /** Steps of tone from the sky to a sun's core. */
 export const STEPS = 14;
@@ -48,9 +54,9 @@ export function through(ink: number, mass: number, depth: number): number {
 }
 
 /** What of a sun `up` (its sine over level) falls on open ground there: its colour, how strong (0 night, 1 full), and how red (0 to 1). */
-export function sunlightAt(sun: AirSun, up: number, out: { ink: number; strength: number; red: number }): void {
+export function sunlightAt(sun: SunLight, up: number, out: { ink: number; strength: number; red: number }): void {
   out.red = 1 - smooth(up / LOW_FROM);
-  out.ink = LOOK.plain ? sun.ink : through(sun.ink, airmass(up), LOOK.depth);
+  out.ink = sun.plain ? sun.ink : through(sun.ink, airmass(up), sun.depth);
   out.strength = sun.lit * smooth((up + 0.045) / 0.1);
 }
 
@@ -93,12 +99,15 @@ export type AirFrame = {
   white: number;
   /** Colours here are not light (HEAT): a sun's glow in its own ink alone. */
   plain: boolean;
+  /** A picture nobody sees (`warmUp`): its suns are not handed on. */
+  unseen: boolean;
 };
 
 /** The frame's suns taken: before any sky is drawn. */
 export function airFrame(f: AirFrame): void {
   GLOWS.length = 0;
-  SUNLIGHT.length = 0;
+  SUNS.length = 0;
+  if (!f.unseen) SUNLIGHT.length = 0;
   if (!(f.within > 0)) return;
   const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));
   [LOOK.ux, LOOK.uy, LOOK.uz] = f.up;
@@ -115,7 +124,8 @@ export function airFrame(f: AirFrame): void {
     // (Its height over the horizon that is seen, which from high up is lower than level.)
     const over = up - f.dip;
     const low = 1 - smooth(over / LOW_FROM);
-    SUNLIGHT.push({ ...s, red: low });
+    SUNS.push({ ...s, red: low, depth: LOOK.depth, plain: f.plain });
+    if (!f.unseen) SUNLIGHT.push(SUNS[SUNS.length - 1]);
     const lit = f.within * s.lit * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2);
     if (lit < 0.01) continue;
     const between = (high: number, down: number): number => high + (down - high) * low;
@@ -191,17 +201,21 @@ export function glowAt(n: number, x: number, y: number, z: number, core = true):
   return 1 - rest * (core && round < 0.02 ? 1 - g.litCore * g.core * Math.exp(-round / (g.coreBy * g.coreBy)) : 1);
 }
 
-/** Colour `c` in the glows `a` and `b` (of suns `m` and `n`; -1: none), its cell's dither `bayer`. */
-export function lit(c: number, a: number, m: number, b: number, n: number, bayer: number): number {
+/** How strong each sun's glow is on the cell being drawn: put here, then `lit`. */
+export const HERE = new Float64Array(MOST_SUNS);
+/** Colour `c` in the glows HERE, its cell's dither `bayer`: each sun's colour by how much of the light is its. */
+export function lit(c: number, bayer: number): number {
   const off = 0.5 + (bayer - 0.47) * SOFT;
-  const p = Math.min(STEPS, (a * STEPS + off) | 0);
-  const q = n < 0 ? 0 : Math.min(STEPS, (b * STEPS + off) | 0);
-  if (p + q === 0) return c;
-  const one = GLOWS[m].ramp[p];
-  const [j, k] = [p / STEPS, q / STEPS];
-  if (q === 0) return over(c, one, j);
-  const two = GLOWS[n].ramp[q];
-  return over(c, over(one, two, k / (j + k)), 1 - (1 - j) * (1 - k));
+  let [ink, sum, dark] = [0, 0, 1];
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const p = Math.min(STEPS, (HERE[n] * STEPS + off) | 0);
+    if (p === 0) continue;
+    const k = p / STEPS;
+    sum += k;
+    dark *= 1 - k;
+    ink = sum === k ? GLOWS[n].ramp[p] : over(ink, GLOWS[n].ramp[p], k / sum);
+  }
+  return sum === 0 ? c : over(c, ink, 1 - dark);
 }
 /** `from` gone `t` of the way to `to` (0 to 1). */
 export function over(from: number, to: number, t: number): number {
@@ -230,7 +244,7 @@ export function burning(c: number, k: number, n: number, thick: number, bayer: n
  * `up` the sun's height over level there, `face` how squarely the slope looks at it (both sines). Long, warm, and on one side of every rise.
  */
 export function warmth(n: number, up: number, face: number): number {
-  const s = SUNLIGHT[n];
+  const s = SUNS[n];
   if (s === undefined || up <= -0.05 || up >= 0.4) return 0;
   const lean = 0.34 + (face - up) * 3.2;
   return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09) * (lean <= 0 ? 0 : lean >= 1 ? 1 : lean);
@@ -238,12 +252,12 @@ export function warmth(n: number, up: number, face: number): number {
 /** Steps of it: clear ones, each side of a rise a flat colour. */
 export const WARMTHS = 6;
 /** For each sun and step: what the ground's red, green and blue are times (of 256), and what is added. */
-const WARM = [0, 1, 2, 3].map(() => new Int32Array((WARMTHS + 1) * 6));
+const WARM = [0, 1, 2].map(() => new Int32Array((WARMTHS + 1) * 6));
 /** The frame's tables, `within` how far into the air the camera is. */
 export function warmFrame(within: number): void {
   const out = { ink: 0, strength: 0, red: 0 };
-  for (let n = 0; n < Math.min(WARM.length, SUNLIGHT.length); n += 1) {
-    const s = SUNLIGHT[n];
+  for (let n = 0; n < Math.min(WARM.length, SUNS.length); n += 1) {
+    const s = SUNS[n];
     const up = s.x * LOOK.ux + s.y * LOOK.uy + s.z * LOOK.uz;
     // (By its height over the horizon seen, as its own colour in the sky is.)
     sunlightAt(s, Math.max(0.02, up - LOOK.dip), out);

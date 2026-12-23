@@ -7,6 +7,8 @@
 //   LAYERS  layers of haze cut across a low sun's glow, none across a high one's
 //   FIRE    a cloud by a low sun takes its fire
 //   BOTH    a white sun high and a red one low in one sky: each in its own colour round it, and both where they cross
+//   THREE   of three suns each has its own glow where it stands, none between two of them
+//   CLOUDED a cloud seen from over it does not take the light of the slopes under it
 //   DIM     a dimmer sun has less of a glow, and is still too bright to look at
 //   THIN    thin air: a small hard sun in a dark sky; deep air: a great soft one
 //   NONE    a world with no air, and any world from orbit, is the same picture to the bit as before there was any of this
@@ -28,16 +30,19 @@ const PLANTS = [
   { n: 5, red: 'RED', what: 'round on the horizon too', at: [[A, 'if (g.low > 0) {', 'if (false) {']] },
   { n: 6, red: 'LAYERS', what: 'no layers', at: [[A, 'const cut = g.low > 0 ? 1 - 0.62 *', 'const cut = g.low > 0 ? 1 - 0 *']] },
   { n: 7, red: 'FIRE', what: 'the clouds as they were', at: [[A, 'const t = k * (0.45 + 0.55 * g.low)', 'const t = 0 * (0.45 + 0.55 * g.low)']] },
-  { n: 8, red: 'BOTH', what: 'the second in the first one’s colours', at: [[A, 'const two = GLOWS[n].ramp[q];', 'const two = GLOWS[m].ramp[q];']] },
-  { n: 9, red: 'BOTH', what: 'one glow only', at: [[G, 'const glowing = glows();', 'const glowing = Math.min(1, glows());']] },
+  { n: 8, red: 'BOTH', what: 'the second in the first one’s colours', at: [[A, 'over(ink, GLOWS[n].ramp[p], k / sum)', 'over(ink, GLOWS[0].ramp[p], k / sum)']] },
+  { n: 9, red: 'BOTH', what: 'one glow only', at: [[G, 'const glowing = glows();', 'const glowing = Math.min(1, glows());'], [A, 'n < GLOWS.length; n += 1) {\n    const p', 'n < 1; n += 1) {\n    const p']] },
   { n: 10, red: 'DIM', what: 'a dim one glows as a bright one', at: [[A, 'f.within * s.lit * (over', 'f.within * (over']] },
   { n: 11, red: 'THIN', what: 'every air the same', at: [[A, 'const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));', 'const soft = 0.8;']] },
   { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
   { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = 0.5 + (bayer - 0.47) * SOFT;', 'const off = 0.5 + (((bayer * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
   { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = 0.34 + (face - up) * 3.2;', 'const lean = 0.34;']] },
-  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09)', '1'], [A, 'up <= -0.05 || up >= 0.4', 'false'], [G, 'SUNLIGHT.some((s) => s.red > 0)', 'SUNLIGHT.length > 0']] },
-  { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, "airSuns.push({ x: second.x / ml, y: second.y / ml, z: second.z / ml, ink: second.ink, lit: second.lit2 });", '']] },
+  { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.05) / 0.09)', '1'], [A, 'up <= -0.05 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
+  { n: 18, red: 'LAND', what: 'the second sun gives the land nothing', at: [[G, 'for (let m = 0; m < lowOnes; m += 1) {\n          const k', 'for (let m = 0; m < 1; m += 1) {\n          const k']] },
+  { n: 19, red: 'THREE', what: 'the glow where the ground’s one second light comes from', at: [[G, 'second.suns?.map((o) => ({ ...o, lit: eyeOf(o.lit) }))', 'undefined']] },
+  { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'Math.max(0, 1 - sCloud[s] * 4.5)', '1']] },
+  { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
 ];
 const PLANT = Number(process.env.AIR_PLANT ?? 0);
 
@@ -91,15 +96,18 @@ if (process.argv.includes('--plants')) {
       const first = way(at, a);
       if (b === null) return { first };
       const [x, y, z] = way(at, b);
-      return { first, second: { x, y, z, lit1: 1, lit2: 1, ink: RED, ...two } };
+      const { at: others, ...rest } = two;
+      return { first, second: { x, y, z, lit1: 1, lit2: 1, ink: RED, ...rest, ...(others === undefined ? {} : { suns: others(at) }) } };
     } }, (f) => {
       const { GW, SN, k, cx, cy, r } = f.probe.PROBE_AT;
       const [biome, hit, CE] = [f.probe.sBiome, f.probe.sHit, f.probe.CE];
       const sky = new Uint8Array(W * H);
+      const cover = new Float32Array(W * H);
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const s = Math.floor(y / SN) * GW + Math.floor(x / SN); cover[y * W + x] = Math.min(...[s, s + 1, s + GW, s + GW + 1].map((n) => f.probe.sCloud[n])); }
       for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const s = Math.floor(y / SN) * GW + Math.floor(x / SN); if ([s, s + 1, s + GW, s + GW + 1].every((n) => biome[n] === 255 && hit[n] === 1)) sky[y * W + x] = 1; }
       // (Where a way is on the screen: the bench's world does not turn, so its frame is the camera's own.)
       const at = (d) => { const by = (o) => d[0] * CE[o] + d[1] * CE[o + 1] + d[2] * CE[o + 2]; return { x: cx + (by(3) / by(9) / k) * r, y: cy + (by(6) / by(9) / k) * r }; };
-      out = { px: f.px.slice(), sky, at, where, light: from.Air === undefined ? [] : from.Air.SUNLIGHT.map((s) => ({ ...s })) };
+      out = { px: f.px.slice(), sky, cover, at, where, light: from.Air === undefined ? [] : from.Air.SUNLIGHT.map((s) => ({ ...s })) };
     });
     from.T.SKYCOVER.depth = was;
     return out;
@@ -161,6 +169,23 @@ if (process.argv.includes('--plants')) {
     const cross = [mean(ring(both, mid, 0, 12, warm)), mean(ring(one, mid, 0, 12, warm))];
     claim('BOTH', red > white + 0.12 && red > was + 0.1 && cross[0] > cross[1] + 0.03 && cross[0] < red - 0.03, `red over blue ${white.toFixed(2)} round the white one, ${red.toFixed(2)} round the red one (${was.toFixed(2)} there without it), ${cross[0].toFixed(2)} between them (${cross[1].toFixed(2)})`);
   }
+  if (wants('THREE')) {
+    const [b, c] = [[0.02, -28], [0.02, 28]];
+    let suns = null;
+    const s = shot({}, [-0.5, 180], [0.02, 0], { ink: RED, lit2: 0.9, at: (at) => (suns = [b, c].map((x) => { const [X, Y, Z] = way(at, x); return { x: X, y: Y, z: Z, ink: RED, lit: 0.9 }; })) });
+    const mid = (a) => mean(ring(s, sunAt(s, a), 0, 4, lum));
+    const [left, right, between] = [mid(b), mid(c), mid([0.02, 0])];
+    claim('THREE', suns !== null && left > between + 25 && right > between + 25, `light ${left.toFixed(0)} and ${right.toFixed(0)} where the two others stand, ${between.toFixed(0)} between them`);
+  }
+  if (wants('CLOUDED')) {
+    // From over its clouds, still in its air: where cloud lies whole over the land, what a low sun adds.
+    const conf = { kind: 'ocean', clouds: true, away: 1.045 };
+    const cold = load({ plants: [...(PLANTS.find((p) => p.n === PLANT)?.at ?? []), [G, '&& evenings();', '&& false;']] });
+    const [x, y] = [shot(conf, [0.08, 70]), shot(conf, [0.08, 70], null, {}, cold)];
+    const v = []; let land = 0;
+    x.px.forEach((c, i) => { if (x.sky[i] === 1) return; if (x.cover[i] > 0.3) v.push(Math.abs(lum(c) - lum(y.px[i])) > 1 ? 1 : 0); else if (c !== y.px[i]) land += 1; });
+    claim('CLOUDED', v.length > 300 && land > 300 && mean(v) < 0.02, `of ${v.length} cells of thick cloud ${(100 * mean(v)).toFixed(1)}% are changed by a low sun's light on the land, and ${land} cells of land are`);
+  }
   if (wants('DIM')) {
     const [a, b] = [[-0.5, 180], [0.1, 0]];
     const at = (lit2) => { const s = lit2 === 0 ? shot({}, a) : shot({}, a, b, { lit2, ink: WHITE }); const p = sunAt(s, b); return { mid: mean(ring(s, p, 0, 1.2, lum)), wide: mean(ring(s, p, 25, 60, lum)) }; };
@@ -174,8 +199,8 @@ if (process.argv.includes('--plants')) {
     claim('THIN', thin.sky < 0.6 * deep.sky && thin.hot * 3 < deep.hot && thin.mid > 215, `thin air: a sky of ${thin.sky.toFixed(0)} and ${thin.hot} bright cells, its middle ${thin.mid.toFixed(0)}; deep air: ${deep.sky.toFixed(0)} and ${deep.hot}`);
   }
   if (wants('NONE')) {
-    // (c25db895: the lane's last commit before this. The mend of the flash is only under air.)
-    const B = load({ rev: 'c25db895' });
+    // (Against the same ground with no sun given to the air.)
+    const B = load({ plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] });
     const same = (conf, a, b) => { const [x, y] = [shot(conf, a, b), shot(conf, a, b, {}, B)]; let n = 0; x.px.forEach((c, i) => { if (c !== y.px[i]) n += 1; }); return n; };
     const off = [same({ kind: 'airless' }, [0.5, 0]), same({ kind: 'airless' }, [0.05, 0]), same({ kind: 'airless' }, [0.05, 30], [0.3, -30]), same({ away: 2.2 }, [0.05, 60]), same({ away: 1.12, clouds: true }, [0.05, 60], [0.3, -30])];
     claim('NONE', off.every((n) => n === 0), `cells that changed: no air by day, low sun, two suns ${off.slice(0, 3).join(', ')}; with air from orbit and from just over it ${off.slice(3).join(', ')}`);
@@ -204,15 +229,16 @@ if (process.argv.includes('--plants')) {
     // Low over hills, the sun to the right: what it adds to the slopes that face it, and to those turned from it.
     const land = { kind: 'temperate', away: 1.012 };
     const cold = load({ plants: [...(PLANTS.find((p) => p.n === PLANT)?.at ?? []), [G, 'const evening = read && ', 'const evening = false && ']] });
-    const by = (high) => {
-      const [x, y] = [shot(land, [high, 70]), shot(land, [high, 70], null, {}, cold)];
-      const turned = shot(land, [high, -110], null, {}, cold);
+    // (`other`: it is the second sun, the first well down.)
+    const by = (high, other = false) => {
+      const at = (round, from) => (other ? shot(land, [-0.6, 180], [high, round], { ink: WHITE }, from) : shot(land, [high, round], null, {}, from));
+      const [x, y, turned] = [at(70, L), at(70, cold), at(-110, cold)];
       const [face, back] = [[], []];
       x.px.forEach((c, i) => { if (x.sky[i] === 1 || i < 80 * W) return; const d = lum(y.px[i]) - lum(turned.px[i]); const r = (100 * (lum(c) - lum(y.px[i]))) / (lum(y.px[i]) + 1); if (d > 8) face.push(r); else if (d < -8) back.push(r); });
       return { face: mean(face), back: mean(back), n: Math.min(face.length, back.length) };
     };
-    const [low, high] = [by(0.05), by(0.6)];
-    claim('LAND', low.n > 200 && low.face > 20 && low.face > 3 * low.back && Math.abs(high.face) < 0.5, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%`);
+    const [low, high, second] = [by(0.05), by(0.6), by(0.05, true)];
+    claim('LAND', low.n > 200 && low.face > 20 && low.face > 3 * low.back && Math.abs(high.face) < 0.5 && second.face > 20 && second.face > 3 * second.back, `a slope that faces a low sun is ${low.face.toFixed(0)}% lighter for it, one turned away ${low.back.toFixed(0)}%; by a high sun ${high.face.toFixed(1)}%; by the second sun alone ${second.face.toFixed(0)}% and ${second.back.toFixed(0)}%`);
   }
   if (wants('NUMBERS')) {
     const [a, b] = [[0.4, -30], [-0.05, 20]];

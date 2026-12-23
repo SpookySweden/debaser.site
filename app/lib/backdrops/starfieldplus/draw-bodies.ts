@@ -21,7 +21,7 @@ import { type AddBodies, listDots } from './draw-added';
 import {
   LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
   glintCol, glintDepth, glintInk, glintOrder, glintOver, heartInk, hider, keepCells, laterAt, laterCol, laterDepth, laterOrder, lensDepth,
-  lensDisc, lensOrder, lensRing, lensX, lensY, othersSeen, scratch, twoAt, where,
+  lensDisc, lensOrder, lensRing, lensX, lensY, othersSeen, othersThere, scratch, twoAt, where,
 } from './draw-lists';
 import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
@@ -377,7 +377,7 @@ export function drawBodies(f: AddBodies) {
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heat, (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),

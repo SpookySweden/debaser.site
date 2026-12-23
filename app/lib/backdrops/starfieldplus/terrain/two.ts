@@ -12,7 +12,9 @@ import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_FROM, NIGHT_TO, RELIEF_SHADE, TELL, 
 /** One of the other suns where it stands on the screen and the way to it (as SecondSun's), its own colour, and how bright its light is (`litShare`, and as much of it as has come: `shows`). */
 export type OtherSun = { x: number; y: number; r: number; dx: number; dy: number; dz: number; ink: number; lit: number; shows: number };
 /** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; and every other sun's disc in the picture. */
-export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[] };
+export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[]; suns?: readonly SunThere[] };
+/** One of a world's other suns, in the picture or not: the way to it (the same frame), its colour, and how bright its light is there (`litShare`). */
+export type SunThere = { x: number; y: number; z: number; ink: number; lit: number };
 
 /** How much of a sun's own colour its light gives what it falls on: ground, and sky. */
 const GROUND_TINT = 0.85;
@@ -75,8 +77,6 @@ const higher = (m1: number, m2: number): number => {
 /** Each sun's height over the way (x, y, z) in the facing frame, and the height the drawing goes by. */
 export const firstHigh = (x: number, y: number, z: number): number => x * lx + y * ly + z * lz;
 export const secondHigh = (x: number, y: number, z: number): number => x * mx + y * my + z * mz;
-/** How squarely a slope (its normal, in the planet's frame) faces the second. */
-export const secondFace = (nx: number, ny: number, nz: number): number => nx * bx + ny * by + nz * bz;
 /** How bright the second is, as the eye has it. */
 export const secondLit = (): number => lit2;
 export const bothHigh = (x: number, y: number, z: number): number => higher(firstHigh(x, y, z), secondHigh(x, y, z));
