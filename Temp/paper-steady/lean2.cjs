@@ -3,7 +3,7 @@
 //   node Temp/paper-steady/lean2.cjs W H [outdir]
 const { load, fly } = require('../terrain-readable/lib.cjs');
 const { plants } = require('./cured.cjs');
-const N = 65, SIDE = 64, PER_CELL = 1.45;
+const N = 65, SIDE = 64, PER_CELL = 2;
 const FX = Float64Array.of(1, 0, 0, 0, 0, -1, 0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, -1, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, -1, -1, 0, 0, 0, 1, 0);
 let asks = 0, bakes = 0, bakeMs = 0;
 let O = null, V = null, C = null;
@@ -19,32 +19,31 @@ function mapOf(t) {
   const Q = q.rise ?? O.risesOf(q);
   const H = s.height, F = s.pool, K = s.kind;
   const cell = (t.side / 16) / (PER_CELL * C.READ_APART) * 0.8;
-  const step = new Float32Array(N * N), rise = new Float32Array(N * N), shade = new Uint8Array(N * N), id = new Int32Array(N * N), wall = new Uint8Array(N * N);
+  const step = new Float32Array(N * N), shade = new Uint8Array(N * N), id = new Int32Array(N * N), wall = new Uint8Array(N * N);
   const flat = 0.04 * C.relief;
   for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) {
     const k = j * N + i, a = t.a0 + (i / SIDE) * t.side, c = t.b0 + (j / SIDE) * t.side;
     const u = Math.min(15.999, ((a - q.a0) / q.side) * 16), w = Math.min(15.999, ((c - q.b0) / q.side) * 16), x = u - (u | 0), y = w - (w | 0), kk = (w | 0) * 17 + (u | 0);
     const broad = (Q[kk] * (1 - x) + Q[kk + 1] * x) * (1 - y) + (Q[kk + 17] * (1 - x) + Q[kk + 18] * x) * y;
     const st = 10 / (1 / Math.max(1e-9, broad * cell * 1.6) + (C.lift / cell) * 0.8);
-    const lg = Math.min(-2.01, 0.5 * Math.log2(flat * flat + st * st)), whole = Math.floor(lg);
-    step[k] = 2 ** whole;
-    const r = (0.9 - (lg - whole)) / 0.8;
-    rise[k] = r <= 0 ? 0 : r >= 1 ? 1 : r * r * (3 - 2 * r);
-    shade[k] = O.castAt(t, a, c, 1, V.clock) > H[k] + step[k] ? 1 : 0;
+    step[k] = Math.min(-2.01, 0.5 * Math.log2(flat * flat + st * st));
+    // (Certain for this map's own step and for the next finer one's, half of it: between two maps the step lies between theirs.)
+    const thin = 2 ** Math.floor(step[k] - 0.6);
+    shade[k] = O.castAt(t, a, c, 1, V.clock) > H[k] + 2 * thin ? 1 : 0;
     wall[k] = broad > 9 ? 1 : 0;
-    id[k] = F[k] > 127 ? -1 : Math.floor((H[k] + 8) / step[k]) | (step[k] * 4096) << 12;
+    id[k] = F[k] > 127 ? -1 : Math.floor((H[k] + 8) / thin) * 16 + Math.round(-Math.log2(thin));
   }
   const clear = new Uint8Array(N * N);
   for (let j = 1; j < SIDE; j += 1) for (let i = 1; i < SIDE; i += 1) {
     const k = j * N + i, d = id[k], e = K[k], g = shade[k];
     let same = 32;
-    for (let y = -N; y <= N && same; y += N) for (let x = -1; x <= 1; x += 1) { const o = k + y + x; if (id[o] !== d || K[o] !== e || shade[o] !== g || Math.abs(rise[o] - rise[k]) > 0.2) { same = 0; break; } }
+    for (let y = -N; y <= N && same; y += N) for (let x = -1; x <= 1; x += 1) { const o = k + y + x; if (id[o] !== d || K[o] !== e || shade[o] !== g) { same = 0; break; } }
     clear[k] = same;
   }
   // (The next tile's edge may hold anything: within a place of it, ask.)
   for (let y = 1; y < SIDE; y += 1) for (let k = y * N + 1, x = 1; x < SIDE; x += 1, k += 1) { const m = Math.min(clear[k - 1], clear[k - N], clear[k - N - 1], clear[k - N + 1]) + 1; if (m < clear[k]) clear[k] = m; }
   for (let y = SIDE - 1; y > 0; y -= 1) for (let k = y * N + SIDE - 1, x = SIDE - 1; x > 0; x -= 1, k -= 1) { const m = Math.min(clear[k + 1], clear[k + N], clear[k + N + 1], clear[k + N - 1]) + 1; if (m < clear[k]) clear[k] = m; }
-  b = { h: H, wet: F, kind: K, step, rise, shade, wall, clear, face: t.face, a0: t.a0, b0: t.b0, side: t.side, per: SIDE / t.side, up: null };
+  b = { h: H, wet: F, kind: K, step, shade, wall, clear, face: t.face, a0: t.a0, b0: t.b0, side: t.side, per: SIDE / t.side, up: null };
   BAKED.set(s, b);
   bakes += 1;
   bakeMs += performance.now() - from;
@@ -65,33 +64,10 @@ const INKS = new Int32Array(INK_KINDS * INK_TINTS * 4 * HAZES);
 // The picture's numbers.
 let W = 0, HH = 0, px = null, Cx = 0, Cy = 0, Cz = 0, Rx = 0, Ry = 0, Rz = 0, Dx = 0, Dy = 0, Dz = 0, Fx = 0, Fy = 0, Fz = 0, uk = 0, u0 = 0, vk = 0, v0 = 0, bF = 0, bR = 0, bD = 0, cc = 0, near = 0, tk = 0, lift = 0, back = false;
 let rowOf = new Int32Array(0), footOf = new Float64Array(0);
-/** What the last question found. */
-let qZ = 0, qInk = 0, qWall = 0, qClear = 0, qWide = 0, qLong = 0, qGF = 0, qGD = 0, qHit = false;
-const readZ = (t, a, b) => {
-  const gu = (a - t.a0) * t.per, gv = (b - t.b0) * t.per;
-  let i = gu | 0, j = gv | 0;
-  if (i > 63) i = 63;
-  if (j > 63) j = 63;
-  const x = gu - i, y = gv - j, k = j * N + i, near1 = (y > 0.5 ? k + N : k) + (x > 0.5 ? 1 : 0);
-  qClear = (t.clear[near1] - 1) / t.per;
-  const kind = t.kind[near1] & 63;
-  if (qClear > 0) {
-    // (Far from any edge: its own place says all.)
-    const thin = t.step[near1];
-    if (t.wet[near1] > 127) { qInk = ((kind * INK_TINTS) << 2) | (t.shade[near1] << 1); return -0.02; }
-    const n = Math.floor((t.h[near1] + 8) / thin);
-    qInk = ((kind * INK_TINTS + ((n >> 1) & 7)) << 2) | (t.shade[near1] << 1);
-    return ((n & 1) === 0 ? n : n - 1 + t.rise[near1]) * thin - 8;
-  }
-  const w00 = (1 - x) * (1 - y), w10 = x * (1 - y), w01 = (1 - x) * y, w11 = x * y;
-  const F = t.wet;
-  if (F[k] * w00 + F[k + 1] * w10 + F[k + N] * w01 + F[k + N + 1] * w11 > 127) { qInk = ((kind * INK_TINTS) << 2) | (t.shade[near1] << 1); return -0.02; }
-  const A = t.h, h = A[k] * w00 + A[k + 1] * w10 + A[k + N] * w01 + A[k + N + 1] * w11;
-  const thin = t.step[near1], n = Math.floor((h + 8) / thin);
-  qInk = ((kind * INK_TINTS + ((n >> 1) & 7)) << 2) | (t.shade[near1] << 1);
-  const z = ((n & 1) === 0 ? n : n - 1 + t.rise[near1]) * thin - 8;
-  return z < 0 ? 0 : z;
-};
+/** What the last question found: z, how far the next change is, wide, long, and the two numbers of the lift. */
+const Q = new Float64Array(6);
+let qInk = 0, qHit = false;
+const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
 /** The land under a cell of the sea's own picture (x, y in cells). */
 function ask(sx, sy) {
   asks += 1;
@@ -101,12 +77,12 @@ function ask(sx, sy) {
   qHit = true;
   const t = (-b - Math.sqrt(disc)) / a2;
   const x = Cx + t * (Fx + u * Rx + v * Dx), y = Cy + t * (Fy + u * Ry + v * Dy), z = Cz + t * (Fz + u * Rz + v * Dz);
-  qGF = x * Fx + y * Fy + z * Fz;
-  qGD = x * Dx + y * Dy + z * Dz;
+  Q[4] = x * Fx + y * Fy + z * Fz;
+  Q[5] = x * Dx + y * Dy + z * Dz;
   const d = t * Math.sqrt(a2);
   const n = (Math.sqrt(d > near ? d - near : 0) * tk) | 0;
-  qWide = tWide[n];
-  qLong = tLong[n];
+  Q[2] = tWide[n];
+  Q[3] = tLong[n];
   const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, az = z < 0 ? -z : z;
   const face = ax >= ay && ax >= az ? (x >= 0 ? 0 : 1) : ay >= az ? (y >= 0 ? 2 : 3) : z >= 0 ? 4 : 5;
   const f = face * 9, q1 = 1 / (x * FX[f] + y * FX[f + 1] + z * FX[f + 2]);
@@ -114,21 +90,55 @@ function ask(sx, sy) {
   const level = tLevel[n];
   let m = CUR[level];
   if (m === null || m.face !== face || a < m.a0 || a > m.a0 + m.side || bb < m.b0 || bb > m.b0 + m.side) m = find(face, a, bb, level);
-  const mix = tMix[n], haze = tHaze[n];
-  if (mix >= 1 || m.up === null) {
-    qZ = readZ(m, a, bb);
-    qInk = INKS[(qInk << 5) | haze];
-    return;
+  let mix = tMix[n];
+  if (m.up === null) mix = 1;
+  const one = mix <= 0 ? m.up : m;
+  let gu = (a - one.a0) * one.per, gv = (bb - one.b0) * one.per, i = gu | 0, j = gv | 0;
+  if (i > 63) i = 63;
+  if (j > 63) j = 63;
+  let fx = gu - i, fy = gv - j, k = j * N + i;
+  const here = (fy > 0.5 ? k + N : k) + (fx > 0.5 ? 1 : 0);
+  let clear = (one.clear[here] - 1) / one.per, wet = 0, h = 0, L = one.step[here];
+  const sureOne = clear > 0;
+  let F = one.wet, A = one.h;
+  if (sureOne) { wet = F[here]; h = A[here]; } else {
+    const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    wet = F[k] * w00 + F[k + 1] * w10 + F[k + N] * w01 + F[k + N + 1] * w11;
+    h = A[k] * w00 + A[k + 1] * w10 + A[k + N] * w01 + A[k + N + 1] * w11;
   }
-  const z0 = readZ(m.up, a, bb), c0 = qClear, i0 = INKS[(qInk << 5) | haze];
-  if (mix <= 0) { qZ = z0; qInk = i0; return; }
-  const z1 = readZ(m, a, bb), i1 = INKS[(qInk << 5) | haze];
-  if (c0 < qClear) qClear = c0;
-  qZ = z0 + (z1 - z0) * mix;
-  if (i0 === i1) { qInk = i0; return; }
-  const w = (mix * 256) | 0, rb = (((i0 & 0xff00ff) * (256 - w) + (i1 & 0xff00ff) * w) >>> 8) & 0xff00ff, g = (((i0 & 0xff00) * (256 - w) + (i1 & 0xff00) * w) >>> 8) & 0xff00;
-  qInk = 0xff000000 | rb | g;
+  if (mix > 0 && mix < 1) {
+    const o = m.up;
+    gu = (a - o.a0) * o.per; gv = (bb - o.b0) * o.per; i = gu | 0; j = gv | 0;
+    if (i > 63) i = 63;
+    if (j > 63) j = 63;
+    fx = gu - i; fy = gv - j; k = j * N + i;
+    const there = (fy > 0.5 ? k + N : k) + (fx > 0.5 ? 1 : 0), c2 = (o.clear[there] - 1) / o.per;
+    F = o.wet; A = o.h;
+    let both = false;
+    if (sureOne && c2 > 0 && (wet > 127) === (F[there] > 127)) {
+      // (Both sure: and on one sheet, or neither is.)
+      const thin = POWER[Math.floor((L < o.step[there] ? L : o.step[there]) - 0.6) + 20];
+      both = wet > 127 || Math.floor((h + 8) / thin) === Math.floor((A[there] + 8) / thin);
+    }
+    if (both) { if (c2 < clear) clear = c2; h = h * mix + A[there] * (1 - mix); wet = wet * mix + F[there] * (1 - mix); } else {
+      clear = -1;
+      const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      wet = wet * mix + (F[k] * w00 + F[k + 1] * w10 + F[k + N] * w01 + F[k + N + 1] * w11) * (1 - mix);
+      h = h * mix + (A[k] * w00 + A[k + 1] * w10 + A[k + N] * w01 + A[k + N + 1] * w11) * (1 - mix);
+    }
+    L = L * mix + o.step[there] * (1 - mix);
+  }
+  Q[1] = clear;
+  const kind = one.kind[here] & 63, shade = one.shade[here] << 1;
+  if (wet > 127) { Q[0] = -0.02; qInk = INKS[(((kind * INK_TINTS) << 2 | shade) << 5) | tHaze[n]]; return; }
+  const whole = Math.floor(L), thin = POWER[whole + 20], s = Math.floor((h + 8) / thin);
+  let zz = s;
+  if ((s & 1) === 1) { let r = (0.9 - (L - whole)) * 1.25; r = r <= 0 ? 0 : r >= 1 ? 1 : r * r * (3 - 2 * r); zz = s - 1 + r; }
+  zz = zz * thin - 8;
+  Q[0] = zz < 0 ? 0 : zz;
+  qInk = INKS[(((kind * INK_TINTS + ((s >> 1) & 7)) << 2 | shade) << 5) | tHaze[n]];
 }
+const hits = (sx, sy) => { const u = u0 + sx * uk, v = v0 + sy * vk, b = bF + u * bR + v * bD; return b * b - (1 + u * u + v * v) * cc >= 0; };
 /** The row where the land at a cell's far edge (sx, sy) is seen, z high. */
 function seen(sx, sy, z, gf, gd) {
   const u = u0 + sx * uk, v = v0 + sy * vk;
@@ -141,15 +151,22 @@ const darker = (c) => 0xff000000 | (((c & 0xff00ff) * 5) >>> 3) & 0xff00ff | (((
 /** Columns x to x + w - 1, h rows of land up from row edge j (j - h the far one). */
 function region(x, w, j, h) {
   ask(x + (w - 1) / 2, back ? j + h / 2 - 0.5 : j - h / 2 - 0.5);
-  if (!qHit) { if (h > 1) { const n = h >> 1; region(x, w, j, n); region(x, w, back ? j + n : j - n, h - n); } else if (w > 1) { region(x, w >> 1, j, h); region(x + (w >> 1), w - (w >> 1), j, h); } return; }
+  if (!qHit) {
+    if (w === 1 && h === 1) return;
+    // (All sky: the horizon bends one way only, so its nearer corners and middle say so.)
+    const e = back ? j - 0.5 : j - 0.5;
+    if (!hits(x, e) && !hits(x + w - 1, e) && !hits(x + (w - 1) / 2, e)) return;
+    if (h > 1) { const n = h >> 1; region(x, w, j, n); region(x, w, back ? j + n : j - n, h - n); } else { const n = w >> 1; region(x, n, j, h); region(x + n, w - n, j, h); }
+    return;
+  }
   if (w > 1 || h > 1) {
-    const lat = w * 0.5 * qWide, dep = h * 0.6 * qLong;
-    if (qClear < lat + dep) {
+    const lat = w * 0.5 * Q[2], dep = h * 0.55 * Q[3];
+    if (Q[1] * 0.85 < (lat > dep ? lat + 0.4 * dep : dep + 0.4 * lat)) {
       if (h > 1 && (dep > lat || w === 1)) { const n = h >> 1; region(x, w, j, n); region(x, w, back ? j + n : j - n, h - n); } else { const n = w >> 1; region(x, n, j, h); region(x + n, w - n, j, h); }
       return;
     }
   }
-  const z = qZ, ink = qInk, gf = qGF, gd = qGD, x1 = x + w - 1, far = back ? j + h - 0.5 : j - h - 0.5, by = back ? j - 0.5 : j - 0.5;
+  const z = Q[0], ink = qInk, gf = Q[4], gd = Q[5], x1 = x + w - 1, far = back ? j + h - 0.5 : j - h - 0.5, by = back ? j - 0.5 : j - 0.5;
   const y0 = seen(x, far, z, gf, gd), dy = w > 1 ? (seen(x1, far, z, gf, gd) - y0) / (w - 1) : 0;
   if (back) {
     for (let q = x, y = y0; q <= x1; q += 1, y += dy) { let r = rowOf[q]; const end = y < HH - 1 ? y : HH - 1; for (let i = r * W + q; r <= end; r += 1, i += W) px[i] = ink; rowOf[q] = r; }
@@ -183,9 +200,9 @@ function draw(v, c, w, h, out) {
   for (let n = 0; n <= TAB + 1; n += 1) {
     const d = near + (n / tk) ** 2, facing = Math.max(0, (cc - d * d) / (2 * d)), wide = d / v.focal, long = wide / Math.max(0.04, facing);
     tWide[n] = wide; tLong[n] = long;
-    const l = Math.max(0, Math.min(12.99, Math.log2(0.125 / (1.2 * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) - 0.5 - Math.max(0, Math.min(1.2, 0.4 * (Math.log2(long / wide) - 1.2)))));
-    tLevel[n] = (l | 0) + 1;
-    const m = (l - (l | 0) - 0.35) / 0.3;
+    const l = Math.max(0, Math.min(12.99, Math.log2(0.125 / (1.2 * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) - 1 - Math.max(0, Math.min(1.2, 0.4 * (Math.log2(long / wide) - 1.2)))));
+    tLevel[n] = l | 0;
+    const m = (l - (l | 0) - 0.2) / 0.6;
     tMix[n] = m <= 0 ? 0 : m >= 1 ? 1 : m * m * (3 - 2 * m);
     tHaze[n] = Math.min(HAZES - 1, ((d - near) / (most - near)) * HAZES) | 0;
   }

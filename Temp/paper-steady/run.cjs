@@ -42,7 +42,11 @@ if (isMainThread) {
     const mask = new Uint8Array(W * H);
     const r = was ? compare(was, now, next, mask) : { ground: 0, pop: 0, blink: 0 };
     const old = last.length >= 16 && (now.n / 2) % 3 === 0 ? compare(last[last.length - 16], now, null, null) : { ground: 0, pop: 0 };
-    const went = last.length >= 16 && (now.n / 2) % 3 === 0 ? walked(last[last.length - 16], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
+    // (Over a third of a doubling of height, or half a second if that comes first: over more zoom than that any map must draw its detail anew.)
+    const up = (p) => Math.hypot(p.C[0], p.C[1], p.C[2]) - 1;
+    let back = 1;
+    while (back < 15 && back + 1 < last.length && Math.abs(Math.log2(up(last[last.length - 1 - back]) / up(now))) < 0.33) back += 1;
+    const went = last.length >= 16 && (now.n / 2) % 3 === 0 ? walked(last[last.length - 1 - back], now) : { gone: 0, of0: 0, come: 0, of1: 0 };
     all.push({ n: now.n / 2, ...went, high: +(Math.hypot(now.C[0], now.C[1], now.C[2]) - 1).toFixed(5), ...r, drift: old.pop, driftOf: old.ground, ...drawn(now) });
     if (md !== null) fs.writeSync(md, mask);
   };
