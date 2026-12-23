@@ -35,7 +35,7 @@ const DEW = 0.08;
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
 export type WorldLand = { h: Float32Array; own: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
-const EVERY = 8;
+export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample); `heat`, `wet` SKIES a side. */
 export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; heat: Float32Array; wet: Float32Array; doors: number };
