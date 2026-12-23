@@ -11,7 +11,8 @@ const PLATE = 0.034, RIDGE = 0.0062;
 /** A plate is this large on no mud and on the deepest (radians). */
 const LEAST = 0.0032, MOST = 0.021;
 
-function makePan(T, w, { plant = false } = {}) {
+/** `place`: another way of saying what lies at a place (seas.cjs), in the same words. */
+function makePan(T, w, { plant = false, place = null } = {}) {
   const V = new Float64Array(3);
   const point = (f, a, b) => { T.facePoint(f, a, b, V); return [V[0], V[1], V[2]]; };
   const at = (n, k) => hash(w.seed | 0, n + 77, k);
@@ -23,7 +24,7 @@ function makePan(T, w, { plant = false } = {}) {
   /** How deep the old sea was here, 0 at the pan's edge to about 1: a bowl, and the hollows and swells of its floor. */
   const deepAt = (q, out = outward(q)) => { if (out >= 0) return 0; const inn = -out; const bowl = 1 - Math.exp(-inn / 0.17); let n = 0, amp = 0.3, f = 4.3; for (let o = 0; o < 5; o += 1) { n += amp * T.snoise(w.contNoise, q[0] * f + 9.1 * o, q[1] * f - 3.3, q[2] * f + 6.6); amp *= 0.45; f *= 2.2; } return clamp(bowl * (0.72 + 0.6 * n), 0, 1.4); };
   /** What the sea left, for each pan, once: it had `V0` of water; when nine tenths were gone the brine was full and salt began to fall. `now` is how far it has shrunk. */
-  const left = (() => {
+  const left = place !== null ? [] : (() => {
     const pts = T.fibonacci(9000), of = Array.from({ length: PANS }, () => []);
     for (let k = 0; k < 9000; k += 1) { const q = [pts[k * 3], pts[k * 3 + 1], pts[k * 3 + 2]]; const d = deepAt(q); if (d > 0) of[panOf(q)].push(d); }
     return of.map((list, n) => {
@@ -37,7 +38,7 @@ function makePan(T, w, { plant = false } = {}) {
     });
   })();
   /** A place: its zone, the mud under it (0 to 1), the water over it. */
-  const placeAt = (q) => {
+  const placeAt = place ?? ((q) => {
     const out = outward(q); if (out >= 0) return { out, zone: 'SHORE', mud: 0, deep: 0, water: 0 };
     const d = deepAt(q, out), L = left[panOf(q)];
     // (The edges of what the water left wander a little, as the brine crept in the mud.)
@@ -45,7 +46,7 @@ function makePan(T, w, { plant = false } = {}) {
     const span = Math.max(0.02, (Math.min(L.pool, L.deepest) - L.salt));
     const zone = e > L.pool ? 'POOL' : e > L.pool - span * 0.22 ? 'RED' : e > L.pool - span * 0.5 ? 'PINK' : e > L.salt ? 'SALT' : 'MUD';
     return { out, zone, mud: clamp(d / Math.max(0.05, L.salt), 0, 1) ** 1.4, deep: d, water: Math.max(0, e - L.pool), toSalt: L.salt - e, L };
-  };
+  });
 
   /* ---- plates: seeds on the cube's faces, their plates split and split again, each by its own dice */
   const net = (step) => {
