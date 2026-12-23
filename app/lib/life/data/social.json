@@ -14,7 +14,7 @@
   "avoidRadius": 28,
   "fleeDistance": 40,
   "sayChance": 0.25,
-  "stores": {"tookIn":4,"turnedAway":-2},
+  "stores": {"tookMeIn":4,"turnedAway":-2,"ateMore":-2,"putMeOut":-3,"tookAnyway":-3},
   "witness": {"radius":64,"below":0.4,"change":-2},
   "trade": {
     "below": 0.5,

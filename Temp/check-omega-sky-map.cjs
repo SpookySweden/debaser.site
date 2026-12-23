@@ -73,9 +73,11 @@ N.drawSmall = (px, w, h, camera, look) => {
   }
   return last.drawn;
 };
+// (Kept in by hand past its hole taking it: nobody is left in one that is gone, `way-out.ts`; the sky's law is held at every hour all the same.)
+L.of('cyclical/way-out.ts').whyGone = () => null;
 let at = 0;
 const clock = (m) => { at = m; S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((m / 60) * 600_000); };
-const on = (p, m, steps = 4) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); p.skip(2); p.draw(); } p.skip(70); Object.assign(last, { look: null, patches: [], drawn: 0 }); p.draw(); };
+const on = (p, m, steps = 4) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); if (at >= 60) p.st.phase = null; p.skip(2); p.draw(); } p.skip(70); Object.assign(last, { look: null, patches: [], drawn: 0 }); p.draw(); };
 const place = (g) => { const c = last.camera, d = g.x * c.fx + g.y * c.fy + g.z * c.fz; return d < 0.2 ? null : [W / 2 + ((g.x * c.rx + g.y * c.ry + g.z * c.rz) / d) * c.focal, H / 2 - ((g.x * c.ux + g.y * c.uy + g.z * c.uz) / d) * c.focal]; };
 
 at = 18;

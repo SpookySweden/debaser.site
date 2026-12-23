@@ -1111,6 +1111,11 @@ const rolledOut = (state, values, env, most = 80) => {
     const pointer = S.galaxyLine(cosmos, dot);
     O.dive(state, dot, v, env);
     settled(state, v, env);
+    // (OUT BEFORE THE END: one its hole has taken is not gone into; its look is check-cyclical-phase's.)
+    if (stage === 'swallowed') {
+      ok(state.rung === 'cosmos', `dot ${dot} at ${f}: taken, there is no way in`);
+      continue;
+    }
     const inside = RD.galaxyLines(engine.meters(state, v, env)).galaxy.split(' · ')[1];
     if (cosmos.rails.matterIn[dot] !== 1) ok(pointer.split(' · ').includes(inside), `dived into: the corner says ${inside}, as the pointer did (${pointer})`);
     const place = O.dotPlace(cosmos, dot, v);
@@ -1157,7 +1162,7 @@ const rolledOut = (state, values, env, most = 80) => {
     let from = -1;
     for (const f of [0.45, 0.55, 0.62]) {
       at(f);
-      for (let i = 0; i < matter.n && dot < 0; i += 1) if (own(i) && O.dotPlace(cosmos, i, v).stage === 'young' && Number.isFinite(cosmos.cycle.swallow[i])) dot = i;
+      for (let i = 0; i < matter.n && dot < 0; i += 1) if (own(i) && O.dotPlace(cosmos, i, v).stage === 'young' && cosmos.cycle.swallow[i] > f + 0.31 && cosmos.cycle.swallow[i] < Infinity) dot = i;
       if (dot >= 0) {
         from = f;
         break;
@@ -1205,7 +1210,8 @@ const rolledOut = (state, values, env, most = 80) => {
     cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: true, anchorReal: S.CYCLICAL_CLOCK.now(), anchorSim: S.CYCLICAL_CLOCK.now(), speed: 60, paused: false, watch: null, glide: null };
     ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "sped up in SANDBOX: the clock shown is the cosmos's");
     const life = [];
-    for (let f = from; f <= 0.86; f += 0.02) {
+    // (Up to its hole taking it: then you are put out, OUT BEFORE THE END, check-omega-way-out.)
+    for (let f = from; f < cosmos.cycle.swallow[dot] - 0.001; f += 0.02) {
       at(from + (f - from) / 60);
       for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
       const laid = O.galaxyValues(state, v);
@@ -1218,24 +1224,24 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(never('size', 1), 'and its holes never smaller (R3 grows them)');
     ok(never('systems', -1) && never('glow', -1), 'suns and glow never more');
     ok(never('dwarfs', 1) && life.at(-1).dwarfs > life[0].dwarfs, `dwarfs never fewer (${life[0].dwarfs} to ${life.at(-1).dwarfs})`);
-    ok(life.at(-1).holes > life[0].holes && life.at(-1).systems < life[0].systems, 'and at the end more holes, fewer suns than when it was young');
+    ok(life.at(-1).holes > life[0].holes && life.at(-1).glow < life[0].glow, 'and at the end more holes, less glow than when it was young');
     cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: false };
     rolledOut(state, v, env);
   }
-  // D7: never frozen inside a galaxy, POINT B included (only the cosmos's web stands still).
+  // D7: never frozen inside a galaxy, to the last of the hour anybody is in one (until 2026-12-22 POINT B too: OUT BEFORE THE END).
   {
-    at(0.92);
+    at(0.8);
     let dot = -1;
     for (let i = 0; i < matter.n && dot < 0; i += 1) {
       const stage = own(i) ? O.dotPlace(cosmos, i, v).stage : '';
-      if (stage === 'spent' || stage === 'swallowed') dot = i;
+      if ((stage === 'spent' || stage === 'fading') && cosmos.cycle.swallow[i] > 0.83) dot = i;
     }
-    ok(dot >= 0, `a spent or swallowed dot at POINT B (dot ${dot})`);
+    ok(dot >= 0, `an old dot near the end (dot ${dot})`);
     O.dive(state, dot, v, env);
     settled(state, v, env);
     const t0 = ST.simTime(state.galaxy);
     for (let n = 0; n < 120; n += 1) engine.step(state, v, env);
-    ok(ST.simTime(state.galaxy) - t0 > 1.5, `at POINT B the orbits still run inside a galaxy (${(ST.simTime(state.galaxy) - t0).toFixed(2)} s of its time in 2 s)`);
+    ok(ST.simTime(state.galaxy) - t0 > 1.5, `near the end the orbits still run inside a galaxy (${(ST.simTime(state.galaxy) - t0).toFixed(2)} s of its time in 2 s)`);
     // Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.5): on your own clock at 1 HOUR/S the bodies go at TIME 1 (named 1 HOUR/S
     // until card 2), and RUNNING is the world time they actually advance a second, measured: ASKED when nothing caps it, less
     // when TIME's top step does (1 DAY/S asked) or the sky manages fewer frames a second. (The clock itself: check-cyclical-pace.)
@@ -1375,6 +1381,8 @@ const rolledOut = (state, values, env, most = 80) => {
       state = engine.init(env, v);
       engine.step(state, v, env);
       home = homeDot(state.cosmos);
+      // (Its own dot taken, no other of its dots leads into it: OUT BEFORE THE END.)
+      if (home >= 0 && O.dotPlace(state.cosmos, home, v).stage === 'swallowed') home = -1;
       when = f;
       if (home >= 0) break;
     }
@@ -1419,6 +1427,10 @@ const rolledOut = (state, values, env, most = 80) => {
     at(f);
     O.dive(state, dot, v, env);
     settled(state, v, env);
+    if (stage === 'swallowed') {
+      ok(state.rung === 'cosmos', 'no way into a swallowed one');
+      continue;
+    }
     ok(state.rung === 'galaxy', `inside a ${stage} galaxy`);
     const far = state.galaxy.visit.zoom;
     for (const zoom of [far, far * 0.6, O.SYSTEM_TO, 1]) {
