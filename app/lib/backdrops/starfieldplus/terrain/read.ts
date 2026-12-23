@@ -140,6 +140,11 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
       for (let n = 0; n < TONES; n += 1) out[at(BIOME.DUNES) + n] = shade(out[at(BIOME.DUNES) + n], DEEP_SAND);
       for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(softly(mix(out[at(BIOME.DUNES) + 3], white, LIP), white), LIP_TONES[n]);
     }
+    // (THE DRIED SEA, grown/dry.ts: the lip of a crack catches the sun a little, never white: a net of bright dots lay along every one.)
+    if (isDried(w)) {
+      for (const n of [3, 4]) out[at(BIOME.MUD) + n] = shade(out[at(BIOME.MUD) + 2], 1.07);
+      out[at(BIOME.RUST) + 4] = out[at(BIOME.RUST) + 3];
+    }
     if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
       out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
       out[at(BIOME.ROCK) + n] = mix(out[at(BIOME.BASALT) + n], white, BARE[n]);

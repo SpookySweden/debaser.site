@@ -32,7 +32,7 @@ const PLANTS = [
   { n: 3, red: 'OPEN', at: [DRY, 'const LINE_SEEN = 2.2;', 'const LINE_SEEN = 0.5;'] },
   { n: 4, red: 'EDGE', at: [DRY, 'if (!known) CELLS[count++] = k;', 'if (!known && AT[0] === face) CELLS[count++] = k;'] },
   { n: 5, red: 'PLATES', at: [DRY, 'const MOST = 0.021;', 'const MOST = 0.006;'] },
-  { n: 6, red: 'ORDER', at: [DRY, 'const red = Math.min(RED, 1 - seen);', 'const red = 0.45;'] },
+  { n: 6, red: 'ORDER', at: [DRY, "t < red ? 'BLUSH' : 'BLOOM'", "t < red && x > 0 ? 'BLUSH' : 'BLOOM'"] },
   { n: 7, red: 'POOL', at: [DRY, '    PAN[0] = -EDGE - FALL - BANK;', '    PAN[0] = h - BANK * t;'] },
   { n: 8, red: 'POOL', at: [DRY, 'const POOL_MOST = 0.075;', 'const POOL_MOST = 0.3;'] },
   { n: 9, red: 'SPECKS', at: [DRY, 'const RAGGED = 0.2;', 'const RAGGED = 1.6;'] },

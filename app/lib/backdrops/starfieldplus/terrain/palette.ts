@@ -86,7 +86,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.CRUST]: ['sepia-paper', 'moon-ink', 0.55],
   [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
   [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
-  [BIOME.BLOOM]: ['deep-red', 'light-red', 0.5, 'sepia-paper', 0.3],
+  [BIOME.BLOOM]: ['deep-red', 'light-red', 0.45, 'sepia-paper', 0.36],
 };
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */

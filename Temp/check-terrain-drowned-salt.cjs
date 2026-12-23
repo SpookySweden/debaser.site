@@ -15,6 +15,7 @@
 //   SAME    a place is the same ground from orbit and from close to (land or water, pan or shore: SALT's lesser steps come as one comes down), and no flat planes are cut in it (finish.ts: they made pyramids of stacks)
 //   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt keeps its own colour under any world's
 //   WORDS   the body card says DROWNED WORLD and SALT WORLD, and of no other world; edited out of it it does not; put back, or RESET, it does
+// With the dried sea on (SWITCH_ON=GROWN.dry node Temp/check-terrain-drowned-salt.cjs) DRY, THREE, GENTLE and FAR ask what that changes on purpose: see DRIED.
 // Run: npm run checks -- --names check-terrain-drowned-salt.cjs   (or: node Temp/check-terrain-drowned-salt.cjs; --plants runs every plant)
 // (What this asks about is behind switches that are off: they are turned on in memory here, in every process it starts.)
 { const S = require('./terrain-bake2/loader.cjs'); S.switchOn(...S.KINDS_ON, 'READ.on'); }
@@ -45,7 +46,7 @@ const PLANTS = [
   { n: 16, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'salt' ? 0 : 1;", to: '1;' },
   { n: 17, red: 'STEPS', file: 'terrain/salt.ts', from: 'const SEEN = 1.7;', to: 'const SEEN = 0;' },
   { n: 18, red: 'THREE', file: 'terrain/palette.ts', from: "SUN_AS_VALUE.has(b) || w.kind === 'salt' ?", to: 'SUN_AS_VALUE.has(b) ?' },
-  { n: 19, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const soft = salt ? SOFT_SALT :', to: 'const soft = salt ? undefined :' },
+  { n: 19, red: 'GENTLE', file: 'terrain/palette.ts', from: 'salt ? SOFT_SALT :', to: 'salt ? undefined :' },
   { n: 20, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];', to: 'const SOFT_SALT: readonly number[] = [0.5, 0.55, 0.6];' },
   { n: 23, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SALT_COOL = 0.14;', to: 'const SALT_COOL = 0;' },
   { n: 24, red: 'GENTLE', file: 'terrain/read.ts', from: "if (w.kind === 'salt') continue;", to: '' },
@@ -103,6 +104,8 @@ if (plant !== undefined) {
 const load = makeLoader(overrides);
 const T = load(at('terrain/index.ts'));
 const TL = load(at('terrain/tiles.ts'));
+/** THE DRIED SEA (terrain/grown/dry.ts) on, which changes four claims on purpose: DRY (its last pools are water, level and in the pans alone), THREE (what the sea left is the pan's), GENTLE (a pool is dark in a noon frame), FAR (it is mud from afar). */
+const DRIED = load(at('terrain/grown/dry.ts')).GROWN.dry;
 const P = load(at('terrain/planet.ts'));
 const HU = load(at('terrain/hue.ts'));
 const PA = load(at('terrain/palette.ts'));
@@ -259,7 +262,7 @@ if (ask('DRY')) {
     let pan = 0;
     for (let n = 0; n < N; n += 4) {
       const [biome, h] = biomeOf(w, placeAt(n));
-      if (T.isSea(biome)) wet += 1;
+      if (T.isSea(biome) && !(DRIED && h < -0.03)) wet += 1;
       if (h < 0) pan += 4 / N;
     }
     least = Math.min(least, pan);
@@ -270,10 +273,10 @@ if (ask('DRY')) {
     for (let face = 0; face < 6; face += 1) for (const level of [0, 5]) {
       for (let n = 0; n < 12; n += 1) { const t = T.finest(wt, face, 0.1, 0.1, level, 1); if (t.level >= level) break; T.bakeSome(wt, 0, 1e9, () => 0, 1); }
       const t = T.finest(wt, face, 0.1, 0.1, level, 1);
-      for (const biome of t.biome) { looked += 1; if (T.isSea(biome)) wet += 1; }
+      t.biome.forEach((biome, k) => { looked += 1; if (T.isSea(biome) && !(DRIED && t.height[k] < -0.03)) wet += 1; });
     }
   }
-  claim('DRY', wet === 0 && looked > 20000 && least > 0.25 && most < 0.7, `${wet} places of water on the SALT worlds (${looked} cells of tiles looked at too); pans over ${pct(least)} to ${pct(most)} of each`);
+  claim('DRY', wet === 0 && looked > 20000 && least > 0.25 && most < 0.7, `${wet} places of water on the SALT worlds${DRIED ? ' but their last pools' : ''} (${looked} cells of tiles looked at too); pans over ${pct(least)} to ${pct(most)} of each`);
 }
 
 /* ------------------------------------------------------------------ STEPS */
@@ -328,7 +331,7 @@ if (ask('STEPS')) {
 if (ask('THREE')) {
   // Every place, from orbit and close to, is the pan, the sand or the rock; and none of the three turns to another colour in the light, under any world's or sun's.
   const { palette } = require('./old-draw.cjs');
-  const OK = new Set([B.SALT, B.DUNES, B.RUST, B.SAND]); // (SAND: the lit lip over a step, a tone of the sand: read.ts; check-terrain-new-worlds.cjs LIP.)
+  const OK = new Set([B.SALT, B.DUNES, B.RUST, B.SAND, ...(DRIED ? [B.MUD, B.BLUSH, B.BLOOM, B.CRUST, B.SHELF, B.SEA, B.DEEP] : [])]); // (SAND: the lit lip over a step, a tone of the sand: read.ts; check-terrain-new-worlds.cjs LIP.)
   let [other, turned, specks, land] = [0, 0, 0, 0];
   for (const { b, sun, w } of got.salt) {
     for (let n = 0; n < N; n += 7) for (const fp of [0.012, 0.0005]) if (!OK.has(groundAt(w, placeAt(n), fp)[0])) other += 1;
@@ -398,7 +401,7 @@ if (ask('GENTLE')) {
       frames += 1;
     }
   }
-  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && turn / tones > 0.04 && seen <= 0.82 && seen > 0.6, `sunlit salt, and the lit lip of a step, ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, turned ${(turn / tones).toFixed(3)} toward blue from the salt of other worlds (${warm} tones the other way); ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
+  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && turn / tones > 0.04 && seen <= 0.82 && seen > (DRIED ? 0.4 : 0.6), `sunlit salt, and the lit lip of a step, ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, turned ${(turn / tones).toFixed(3)} toward blue from the salt of other worlds (${warm} tones the other way); ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
 }
 
 /* ------------------------------------------------------------------ WHOLE */
@@ -479,7 +482,7 @@ if (ask('FAR')) {
     const pal = PA.huedPaletteOf(hw, palette, { world: palette[own], sun: palette.vellum });
     const natural = PA.paletteOf(hw, palette, { world: palette[own], sun: palette.vellum });
     const ink = TC.faceInk(k, palette, palette[own], palette.vellum, hw);
-    const main = natural[(k === 'salt' ? B.SALT : B.SEA) * T.TONES + 2];
+    const main = natural[(k === 'salt' ? (DRIED ? B.MUD : B.SALT) : B.SEA) * T.TONES + 2];
     // (Salt too near grey to have a hue leaves a world its own ink.)
     const apart = ink === palette[own] ? 0 : HU.huesApart(ink, main);
     if (k === 'salt') {
