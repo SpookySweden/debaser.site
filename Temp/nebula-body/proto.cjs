@@ -333,6 +333,8 @@ const FROM = 1.6;
 const READY_DOTS = 240;
 const READY_OLD = 4;
 const READY_TURN = 0.93;
+/** ...one your star is in, whose line is known: from so near, twenty degrees round it is another face. */
+const READY_LINE = 0.99;
 /** Where the wheel will have you when you are that near it: straight back from your star, against the way you look (the way out is on the same line, so both show the same face of it). Reckoned from the star and not from you: from forty of its sizes off, a hair's turn of the head is half a cloud. One your star is only beside is seen from there; any other, straight from it to you. */
 function nearAt(c: Cloud): { x: number; y: number; z: number } {
   const { e, off } = c;
@@ -348,7 +350,7 @@ function goodNear(c: Cloud, now: Now): boolean {
   const { ready } = c.view;
   if (ready === null || ready.word !== wordOf(c.view, now) || ready.fine < fineOf(c.view)) return false;
   const at = c.off > FROM ? nearAt(c) : c.e;
-  return (ready.x * at.x + ready.y * at.y + ready.z * at.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, Math.hypot(at.x, at.y, at.z))) > READY_TURN;
+  return (ready.x * at.x + ready.y * at.y + ready.z * at.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, Math.hypot(at.x, at.y, at.z))) > (liesOn(c) ? READY_LINE : READY_TURN);
 }
 `],
   ['  while (thread.looks() < ASKED) {', `  for (const c of clouds) {
@@ -357,7 +359,7 @@ function goodNear(c: Cloud, now: Now): boolean {
     if (quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7 && goodNear(c, now)) newer(v, v.ready);
   }
   const lacks = (c: Cloud): boolean => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && (quiet || Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
-  for (const c of firsts) if (c.view.here && thread.looks() < ASKED && c.view.shown !== null && lacks(c)) lookAt(c.view, false, thread, now, READY);
+  for (const c of firsts) if (!now.turning && c.view.here && thread.looks() < ASKED && c.view.shown !== null && lacks(c)) lookAt(c.view, false, thread, now, READY);
   if (!quiet && !now.turning && thread.looks() === 0 && now.now >= restTill && few.every((c) => c.view.shown !== null || round.members.includes(c))) {
     const next = few.find(lacks);
     if (next !== undefined) lookAt(next.view, false, thread, now, READY);
