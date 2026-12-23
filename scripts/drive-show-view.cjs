@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+/**
+ * SHOW VIEW in a real browser (docs/lanes/show-and-true/): [ SHOW ] by OMEGA's corner and the S key put it up; ESC, S or the key
+ * take it down. With MY MUSIC open: it goes out of sight and comes back in its place, still open. The keyboard comes back to the
+ * key. The large words stand at 1920 x 1080 and 1280 x 720, on a dark and a light theme, with motion on and off.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-show-view.cjs
+ * `--pictures <folder>` takes Luke's pictures instead (SHOW at four moments, the corner before and after, the card).
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const BASE = arg('--base');
+if (BASE === null) {
+  console.error('drive-show-view: run it as `node Temp/run-mock-drive.cjs scripts/drive-show-view.cjs`');
+  process.exit(2);
+}
+setTimeout(() => {
+  console.error('drive-show-view: stopped at its 9-minute limit');
+  process.exit(3);
+}, 9 * 60_000).unref();
+
+const PICTURES = arg('--pictures');
+const EPOCH = Date.UTC(2026, 11, 5);
+const HOUR = 3_600_000;
+/** The clock moved on so the next cycle stands at share `f`. */
+const clockBy = (f) => EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1 + f) * HOUR - Date.now();
+const shiftClock = (by) => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + by;
+};
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let bad = 0;
+const say = (right, text) => {
+  if (!right) bad += 1;
+  console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`);
+};
+const chrome = () => (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : require('./browser.cjs').findChrome());
+
+async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = null, address = '/forum', ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, ...options });
+  await context.addInitScript(
+    ([theme]) => {
+      localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', pointer: 'ignore', cell: 4 }));
+      if (theme !== null) localStorage.setItem('debaser.site.theme.v3', theme);
+    },
+    [theme],
+  );
+  const by = clockBy(f);
+  await context.addInitScript(shiftClock, by);
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto(`${BASE}${address}`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('[data-omega-show-key]', { timeout: 120000 });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
+  return { context, page, errors };
+}
+
+const up = (page) => page.evaluate(() => document.documentElement.getAttribute('data-omega-show') === 'on');
+const waitUp = (page, want) => page.waitForFunction((want) => (document.documentElement.getAttribute('data-omega-show') === 'on') === want, want, { timeout: 15000 }).then(() => true, () => false);
+/** What of the page can be seen, and where. */
+const seen = (page) =>
+  page.evaluate(() => {
+    const of = (selector) => {
+      const el = document.querySelector(selector);
+      if (el === null) return null;
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return { shown: style.visibility !== 'hidden' && style.display !== 'none' && box.width > 0, x: box.x, y: box.y, w: box.width, h: box.height, size: parseFloat(style.fontSize), ink: style.color, ground: style.backgroundColor, text: el.innerText };
+    };
+    return {
+      window: of('[data-dock-window], [data-surface="window"]:not([data-site-window])'),
+      site: of('[data-site-window="frame"]'),
+      dock: of('[data-dock] button'),
+      corner: of('[data-cyclical-readout]'),
+      words: of('[data-omega-show-words]'),
+      name: of('[data-omega-show-name]'),
+      line: of('[data-omega-show-line]'),
+      hidden: document.documentElement.getAttribute('data-site-hidden'),
+      focus: document.activeElement === document.body ? 'body' : (document.activeElement?.getAttribute('data-omega-show-key') === '' ? 'key' : document.activeElement?.tagName),
+    };
+  });
+const luminance = (rgb) => {
+  const c = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+const same = (a, b) => a !== null && b !== null && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) < 1);
+
+async function onAndOff(browser, label, options, sizes) {
+  const { page, context, errors } = await open(browser, { address: '/forum?music=1', ...options });
+  await page.waitForSelector('[data-surface="window"]:not([data-site-window]), [data-dock-window]', { timeout: 90000 });
+  await sleep(2500);
+  console.log(label);
+  const before = await seen(page);
+  say(before.window?.shown === true && before.corner?.shown === true && before.words === null, 'before: a window open, the corner there, no large words');
+
+  await page.locator('[data-omega-show-key]').click();
+  say(await waitUp(page, true), 'a press on [ SHOW ] puts it up');
+  await sleep(1200);
+  const during = await seen(page);
+  say(during.window?.shown !== true && during.dock?.shown !== true && during.site?.shown !== true, 'the window, the site window and the dock are out of sight');
+  say(during.words?.shown === true && during.corner?.shown === true, 'the large words and the corner are there');
+  say(during.name !== null && during.name.size >= sizes.name && during.line.size >= sizes.line && during.corner.size >= sizes.corner, `the sizes: name ${during.name?.size}px, line ${during.line?.size}px, corner ${during.corner?.size}px (it was ${before.corner.size}px)`);
+  say(contrast(during.name.ink, during.words.ground) >= 7 && contrast(during.corner.ink, during.corner.ground) >= 7, `contrast ${contrast(during.name.ink, during.words.ground).toFixed(1)} and ${contrast(during.corner.ink, during.corner.ground).toFixed(1)} to 1`);
+  const view = page.viewportSize();
+  const inside = (b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= view.width + 1 && b.y + b.h <= view.height + 1;
+  say(inside(during.words) && inside(during.corner) && during.words.y + during.words.h < during.corner.y, `both stand whole on ${view.width} x ${view.height}, the corner clear below the words (${Math.round(during.words.h)}px and ${Math.round(during.corner.h)}px)`);
+
+  await page.keyboard.press('Escape');
+  say(await waitUp(page, false), 'ESC takes it down');
+  await sleep(800);
+  const after = await seen(page);
+  say(after.window?.shown === true && same(before.window, after.window) && same(before.site, after.site), 'the window is still open, and it and the site window are where they were');
+  say(after.hidden === before.hidden && after.dock?.shown === before.dock?.shown && after.words === null, 'the dock is back and no mark is left behind');
+  say(after.focus === 'key', `the keyboard is on the key (${after.focus})`);
+
+  await page.keyboard.press('Enter');
+  say(await waitUp(page, true), 'ENTER on the key puts it up');
+  await page.keyboard.press('Enter');
+  say((await waitUp(page, false)) && (await seen(page)).focus === 'key', 'ENTER again takes it down, the keyboard still on the key');
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('s');
+  say(await waitUp(page, true), 'S on the bare page puts it up');
+  await page.keyboard.press('s');
+  say(await waitUp(page, false), 'S takes it down');
+  say(!(await up(page)) && (await seen(page)).window?.shown === true, 'and the window is there still');
+  say(errors.length === 0, `no errors on the page ${errors.join(' | ')}`);
+  await context.close();
+}
+
+async function pictures(browser) {
+  fs.mkdirSync(PICTURES, { recursive: true });
+  const file = (name) => path.join(PICTURES, `${name}.png`);
+  const shown = async (name, f, zoom = 0) => {
+    const { page, context } = await open(browser, { f });
+    await page.locator('[data-omega-show-key]').click();
+    await waitUp(page, true);
+    await page.mouse.move(960, 540);
+    for (let n = 0; n < zoom; n += 1) {
+      await page.mouse.wheel(0, -120);
+      await sleep(900);
+    }
+    await sleep(zoom > 0 ? 9000 : 5000);
+    console.log(name, JSON.stringify((await seen(page)).corner?.text));
+    await page.screenshot({ path: file(name) });
+    await context.close();
+  };
+  const only = arg('--only');
+  const shots = { '1-opening': [0.0025, 0], '2-map': [0.045, 0], '3-galaxy': [0.45, Number(arg('--galaxy') ?? 5)], '4-world': [0.45, Number(arg('--world') ?? 16)] };
+  for (const [name, [f, zoom]] of Object.entries(shots)) if (only === null || name.startsWith(only)) await shown(name, f, zoom);
+  if (only === null || only === 'corner') {
+    const { page, context } = await open(browser, { f: 0.45 });
+    await sleep(6000);
+    await page.screenshot({ path: file('corner-after'), clip: { x: 0, y: 780, width: 960, height: 300 } });
+    await context.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: chrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
+  if (PICTURES !== null) await pictures(browser);
+  else {
+    await onAndOff(browser, '1920 x 1080, dark', {}, { name: 90, line: 46, corner: 39 });
+    await onAndOff(browser, '1280 x 720, light, motion off', { width: 1280, height: 720, theme: 'default', reducedMotion: 'reduce' }, { name: 60, line: 30, corner: 26 });
+  }
+  await browser.close();
+  if (PICTURES === null) console.log(bad === 0 ? 'drive-show-view: all passed' : `drive-show-view: ${bad} BAD`);
+  process.exit(bad === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

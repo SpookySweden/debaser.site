@@ -1,0 +1,46 @@
+/**
+ * WHAT IS REAL (docs/lanes/show-and-true/): the card's words. Three columns: what the code works out, what somebody chose, and what is
+ * only how it is drawn. NO NUMBER IS TYPED HERE: each is read from where the engine reads it, so the card can't drift
+ * (`Temp/check-what-is-real.cjs` fails on a typed one). Pure.
+ */
+import { AGES, ageWords, WIDTH } from './cosmology';
+import { ZOOM_LN } from './cycle';
+import { YEARS_PER_CYCLE } from './fate';
+import { POINT_B_LY, widthFigure } from './width-words';
+
+export type RealColumn = { title: string; lines: string[] };
+
+/** A moment so far into a cycle of `minutes`, in whole minutes. */
+const minuteOf = (share: number, minutes: number): string => `${Math.round(share * minutes)} MINUTES IN`;
+
+/** The three columns for a cycle of `minutes` (the CYCLE setting the sky runs on). */
+export function realColumns(minutes: number): RealColumn[] {
+  const firstSuns = AGES[AGES.length - 1];
+  return [
+    {
+      title: 'COMPUTED',
+      lines: ['THE WEB AND HOW IT GROWS', "THE GALAXIES' LIVES", 'ONE CLOCK: EVERYBODY SEES THE SAME MOMENT', "THE SKY'S TEMPERATURE, FROM THE AGE"],
+    },
+    {
+      title: 'CHOSEN',
+      lines: [
+        `ONE CYCLE: ${Math.round(minutes)} MINUTES`,
+        `IT TURNS ${minuteOf(WIDTH.turn, minutes)}`,
+        `AT ITS WIDEST: ${widthFigure(POINT_B_LY * WIDTH.widest)} LIGHT-YEARS`,
+        `AGES IT IS ANCHORED TO: ${AGES.filter(([, years]) => years > 0).map(([, years]) => ageWords(years + Number.EPSILON)).join(', ')}`,
+        `FROM THE FIRST SUNS, A WHOLE CYCLE IS ${ageWords(YEARS_PER_CYCLE)}`,
+      ],
+    },
+    {
+      title: 'DRAWN',
+      lines: [
+        `THE ZOOM INTO THE NEXT CYCLE: DOWN TO ONE PART IN ${Math.round(Math.exp(ZOOM_LN))}`,
+        'THE RINGS OF BENT LIGHT',
+        'THE COLOURS',
+        `HOW FAST THE OPENING RUNS: FIRST SUNS ${minuteOf(firstSuns[0], minutes)}`,
+      ],
+    },
+  ];
+}
+
+export const REAL_FOOT = "THE OPENING'S SIZES ARE A RACE TO BE READ, NOT A MEASUREMENT.";

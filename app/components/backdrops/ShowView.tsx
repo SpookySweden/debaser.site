@@ -24,7 +24,7 @@ export default function ShowView({ act }: { act: Act | null }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== SHOW_KEY || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-omega-show-key], [data-seen-in]'))) return;
+      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-omega-show-key], [data-omega-real-key], [data-seen-in]'))) return;
       window.setTimeout(() => {
         if (!event.defaultPrevented) setShowing(!showingNow());
       }, 0);
@@ -47,6 +47,8 @@ export default function ShowView({ act }: { act: Act | null }) {
     setProbe(null);
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
+      // (WHAT IS REAL's card shuts first.)
+      if (document.querySelector('[data-what-real]') !== null) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) setShowing(false);

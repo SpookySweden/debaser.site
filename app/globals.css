@@ -245,6 +245,41 @@ html[data-omega-show] .cyclical-readout-label .seen-in {
   font-size: var(--text-show-corner);
 }
 
+/* WHAT IS REAL (WhatIsReal.tsx): the card in the middle of the screen, three short columns and one line at its foot. */
+.what-real {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(64rem, calc(100vw - var(--spacing) * 8));
+  max-height: calc(100vh - var(--spacing) * 8);
+  overflow: auto;
+  padding: calc(var(--spacing) * 4);
+  color: var(--color-ink-bar);
+}
+
+.what-real-head {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 4);
+}
+
+.what-real-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 6);
+  margin: calc(var(--spacing) * 4) 0;
+}
+
+.what-real-columns li {
+  margin-top: calc(var(--spacing) * 2);
+}
+
+html[data-omega-show] .what-real {
+  width: calc(100vw - var(--spacing) * 8);
+  font-size: var(--text-show-card);
+}
+
 /* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,
    the bar's ink dimmed on the black field (still well over 4.5:1). */
 .time-scale {

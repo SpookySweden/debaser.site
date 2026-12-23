@@ -47,7 +47,7 @@ const CyclicalReadout = require(path.join(OUT, 'components/backdrops/CyclicalRea
 const SEEN = { words: null, key: '', hidden: false };
 const withoutKey = (html) => {
   // (The corner's two keys, in one row: what it is seen in, then SHOW.)
-  const key = /<\/div><div class="corner-keys">(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button><button type="button" class="seen-in"[^>]*data-omega-show-key=""[^>]*>\[ SHOW \]<\/button><\/div>/.exec(html);
+  const key = /<\/div><div class="corner-keys">(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button><button type="button" class="seen-in"[^>]*data-omega-show-key=""[^>]*>\[ SHOW \]<\/button><button type="button" class="seen-in"[^>]*data-omega-real-key=""[^>]*>\[ WHAT IS REAL \]<\/button><\/div>/.exec(html);
   if (key === null) return html;
   const opens = '<div aria-hidden="true"><div data-cyclical-title';
   Object.assign(SEEN, { words: key[2], key: key[1], hidden: html.includes(opens) });

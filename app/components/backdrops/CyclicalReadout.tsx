@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { actAt, lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
@@ -22,6 +22,7 @@ import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 import HomeArrival from './HomeArrival';
 import ShowView, { useShowing } from './ShowView';
+import WhatIsReal from './WhatIsReal';
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
@@ -73,6 +74,10 @@ export default function CyclicalReadout() {
   const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
   const ours = id === 'cyclical' && values !== null;
   const showing = useShowing();
+  // WHAT IS REAL's card, up or not, and the key it gives the keyboard back to.
+  const [card, setCard] = useState(false);
+  const cardKey = useRef<HTMLButtonElement>(null);
+  const shutCard = useCallback(() => setCard(false), []);
   // (SHOW VIEW says the corner's words whatever READOUT says.)
   const shown = ours && (values.readout !== 'off' || showing);
   // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
@@ -209,8 +214,12 @@ export default function CyclicalReadout() {
           <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
             [ SHOW ]
           </button>
+          <button type="button" className="seen-in" ref={cardKey} onClick={() => setCard((was) => !was)} aria-expanded={card} data-omega-real-key="" {...explain('Says what here is worked out, what was chosen and what is only drawn.', 'Press again, or ESC, to shut it')}>
+            [ WHAT IS REAL ]
+          </button>
         </div>
       </div>
+      {card ? <WhatIsReal minutes={minutes} close={shutCard} opener={cardKey} /> : null}
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
           {RULER_TICKS.map((at, k) => (
