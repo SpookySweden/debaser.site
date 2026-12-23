@@ -38,8 +38,12 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     const l = ca * x + sa * z;
     const s = ca * z - sa * x;
     // Pushed about by the great eddies: its heaps and lumps bend and its threads curl.
-    const [wx, wy, wz] = [noise(x * 1.6 + ox, y * 1.6 + oy, z * 1.6 + oz) - 0.5, noise(x * 1.6 + oy, y * 1.6 + oz, z * 1.6 + ox) - 0.5, noise(x * 1.6 + oz, y * 1.6 + ox, z * 1.6 + oy) - 0.5];
-    const [ql, qu, qs] = [l + wx * 0.55, y + wy * 0.5, s + wz * 0.55];
+    const wx = noise(x * 1.6 + ox, y * 1.6 + oy, z * 1.6 + oz) - 0.5;
+    const wy = noise(x * 1.6 + oy, y * 1.6 + oz, z * 1.6 + ox) - 0.5;
+    const wz = noise(x * 1.6 + oz, y * 1.6 + ox, z * 1.6 + oy) - 0.5;
+    const ql = l + wx * 0.55;
+    const qu = y + wy * 0.5;
+    const qs = s + wz * 0.55;
     let body = 0;
     for (const h of heaps) {
       const d2 = ((ql - h.l) / how.long) ** 2 + ((qu - h.u) / how.thick) ** 2 + (qs - h.s) ** 2;
@@ -47,9 +51,13 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     }
     if (body < 0.01) return 0;
     const edge = 1 - smooth(0.72, 0.98, off);
-    const [px, py, pz] = [ql * 2.6 + wx + ox, qu * 2.6 + wy + oy, qs * 2.6 + wz + oz];
+    const px = ql * 2.6 + wx + ox;
+    const py = qu * 2.6 + wy + oy;
+    const pz = qs * 2.6 + wz + oz;
     // (The small eddies are where it is now, not where it came from: `carried`.)
-    const [hx, hy, hz] = [l * 2.6 + ox, y * 2.6 + oy, s * 2.6 + oz];
+    const hx = l * 2.6 + ox;
+    const hy = y * 2.6 + oy;
+    const hz = s * 2.6 + oz;
     const lumps = carried(px, py, pz, hx, hy, hz, 5, 0.66) - 0.5;
     const thread = 1 - Math.abs(2 * carried(px * 1.35 + 9, py * 1.35 + 3, pz * 1.35 + 21, hx * 1.35 + 9, hy * 1.35 + 3, hz * 1.35 + 21, 3) - 1);
     // (Turbulence leaves gas thick and thin by equal ratios: the logarithm of it is what is evenly spread.)
