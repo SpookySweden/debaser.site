@@ -25,12 +25,12 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** How narrow the great eddies must have drawn a cloud's gas before the small ones are seen to tear it anew (a share of its own width: begun, and wholly). */
+/** How far the great eddies must have drawn a cloud's gas out before the small ones are seen to tear it anew: how much is left of a crinkle's slope along the way it was drawn (1: not drawn; 0.3: drawn out more than threefold, begun; 0.1: tenfold, wholly). */
 const TORN = { from: 0.3, all: 0.1 };
-/** How many steps a side that narrowing is worked out in: it changes only as slowly as the great eddies do. */
+/** How many steps a side that is worked out in: it changes only as slowly as the great eddies do. */
 const STEPS = 16;
-/** The narrowest a little ball of gas has become by a push whose nine slopes these are (a row for each way it goes): the least of its three stretches (the root of the least eigenvalue of slopes x slopes). */
-function narrowest(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number): number {
+/** How little a crinkle still changes along the way it was drawn out most, by the nine slopes of where the gas came from (a row for each way): the least of their three stretches (the root of the least eigenvalue of slopes x slopes). */
+function leastSlope(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number): number {
   const xx = a * a + d * d + g * g;
   const yy = b * b + e * e + h * h;
   const zz = c * c + f * f + i * i;
@@ -52,7 +52,7 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
   const [ca, sa] = [Math.cos(along), Math.sin(along)];
   // The heaps it is made of: a few, strung along it.
   const heaps = Array.from({ length: 3 + Math.floor(random() * 3) }, (_, n) => ({ l: (random() - 0.5) * 1.1 * how.long, s: (random() - 0.5) * 0.7, u: (random() - 0.5) * 0.5, r: (n === 0 ? 0.5 : 0.28 + 0.24 * random()) }));
-  // How narrow the push below has drawn the gas, a layer of steps at a time as the block is filled.
+  // How far the push below has drawn the gas out, a layer of steps at a time as the block is filled.
   const side = STEPS + 1;
   const layers: (Float32Array | undefined)[] = [];
   const layerOf = (k: number): Float32Array => {
@@ -64,18 +64,18 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
       for (let i = 0; i < side; i += 1, at += 1) {
         const x = (i / STEPS) * 2 - 1;
         // (Far from the ball the gas is in: never read.)
-        if (x * x + y * y + z * z > 1.3) continue;
+        if (x * x + y * y + z * z > 1.4) continue;
         const push = (a: number, b: number, c: number, much: number, dx: number, dy: number, dz: number): [number, number, number] => {
           const here = noise(x * 1.6 + a, y * 1.6 + b, z * 1.6 + c);
           return [dx + (much * (noise((x + by) * 1.6 + a, y * 1.6 + b, z * 1.6 + c) - here)) / by, dy + (much * (noise(x * 1.6 + a, (y + by) * 1.6 + b, z * 1.6 + c) - here)) / by, dz + (much * (noise(x * 1.6 + a, y * 1.6 + b, (z + by) * 1.6 + c) - here)) / by];
         };
         // (The three ways its crinkles are carried: `ql + wx / 2.6` and so on.)
-        layer[at] = narrowest(...push(ox, oy, oz, 0.55 + 1 / 2.6, ca, 0, sa), ...push(oy, oz, ox, 0.5 + 1 / 2.6, 0, 1, 0), ...push(oz, ox, oy, 0.55 + 1 / 2.6, -sa, 0, ca));
+        layer[at] = leastSlope(...push(ox, oy, oz, 0.55 + 1 / 2.6, ca, 0, sa), ...push(oy, oz, ox, 0.5 + 1 / 2.6, 0, 1, 0), ...push(oz, ox, oy, 0.55 + 1 / 2.6, -sa, 0, ca));
       }
     }
     return layer;
   };
-  const narrowAt = (x: number, y: number, z: number): number => {
+  const slopeAt = (x: number, y: number, z: number): number => {
     const gx = (x + 1) * 0.5 * STEPS;
     const gy = (y + 1) * 0.5 * STEPS;
     const gz = (z + 1) * 0.5 * STEPS;
@@ -109,7 +109,8 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     let body = 0;
     for (const h of heaps) {
       const d2 = ((ql - h.l) / how.long) ** 2 + ((qu - h.u) / how.thick) ** 2 + (qs - h.s) ** 2;
-      body += Math.exp(-d2 / (h.r * h.r));
+      // (Farther off than this it adds less than a millionth.)
+      if (d2 < 14 * h.r * h.r) body += Math.exp(-d2 / (h.r * h.r));
     }
     if (body < 0.01) return 0;
     // (Gone before the block is: its lumps are many times thicker than the gas between, so a thinning begun late left them standing, sliced off at the wall.)
@@ -118,7 +119,7 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     const py = qu * 2.6 + wy + oy;
     const pz = qs * 2.6 + wz + oz;
     // Drawn into a sheet, its crinkles are drawn smooth, and its edge would be as straight and clean as a cut: there the small eddies have torn it afresh, where it is now.
-    const fresh = 1 - smooth(TORN.all, TORN.from, narrowAt(x, y, z));
+    const fresh = 1 - smooth(TORN.all, TORN.from, slopeAt(x, y, z));
     const hx = l * 2.6 + ox;
     const hy = y * 2.6 + oy;
     const hz = s * 2.6 + oz;
