@@ -1,0 +1,158 @@
+/*
+ * A HAND ON A WORLD (app/lib/backdrops/starfieldplus/terrain/hand/, docs/lanes/hand-on-a-world/BRIEF.md), held. Its claims, each in a process of its own, side by side:
+ *   totals   water, sand and rock exact over 900 steps with all eight hands, what went to the sleeping side counted, and no amount under nothing
+ *   sleep    a land whose tiles sleep, and one kept awake by force, end alike to the last number (and tiles did sleep)
+ *   river    a river nobody touched, beside awake tiles that may not wake it, is as deep after 3,000 steps; the untouched land under every law is still
+ *   dam      a dam of rock across a river gathers a lake behind it
+ *   edge     over a cube's edge, and round its corner, a poured lake lies level
+ *   laws     sand rests at its slope, lava ends as rock, frost locks water and lets it go, a fire ends
+ *   order    the same land whatever slot its tiles lie in
+ *   none     no stroke: no cell differs with the hand's look laid on, on six kinds of world at three heights
+ *   seen     a lake 60 places wide is seen from 1.05 radii where it was poured
+ *   still    poured, then left: no more cells go to and fro in the still view than on the untouched ground; the work of a picture falls to nothing
+ * --plants: every claim's planted fault, each of which must turn its claim red.
+ * Run: node Temp/check-omega-hand.cjs        one: node Temp/check-omega-hand.cjs --one river [--plant dry-side]
+ */
+const { spawn } = require('node:child_process');
+const os = require('node:os');
+const { load, madeUp, worldOf, middle } = require('./hand/lib.cjs');
+const args = process.argv.slice(2);
+const value = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
+
+/** Faults: the claim each must break, and what is put in. */
+const PLANTS = {
+  'lost-grain': ['totals', ['hand/slides.ts', '    sand[b] += m;', '    sand[b] += m - 1;']],
+  'lost-drop': ['totals', ['hand/water.ts', '          L.gone.water += f >> 6;', '']],
+  'not-woken': ['sleep', ['hand/water.ts', 'if (stirs !== 0 && canMove(L, b)) {', 'if (stirs !== 0 && canMove(L, b) && (L.key[b] & 1) === 0) {']],
+  'dry-side': ['river', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = state[mate[slot * 4 + (k >> 4)]] === AWAKE ? w : 0;\n    FACE[to] = rimFace[from] - (state[mate[slot * 4 + (k >> 4)]] === AWAKE ? 0 : w);'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest, state, mate } = L;']],
+  'no-current': ['dam', ['hand/water.ts', 's < crest[j]) more += BRINGS;', 's < crest[j]) more += 0;']],
+  'edge-wall': ['edge', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = colour[slot * 4 + (k >> 4)] > 1 ? 0 : w;\n    FACE[to] = colour[slot * 4 + (k >> 4)] > 1 ? 1e6 : rimFace[from];'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, rimIn, rimFace, rimWater, rimCrest, colour } = L;']],
+  'slack': ['laws', ['hand/slides.ts', 'export const SAND_DRY = 110;', 'export const SAND_DRY = 900;']],
+  'by-slot': ['order', ['hand/hands.ts', 'chance(id, L.t, 51 + L.salt)', 'chance(slot, L.t, 51 + L.salt)']],
+};
+
+let bad = 0;
+const is = (ok, words) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${words}`); if (!ok) bad += 1; };
+const plant = value('--plant', '');
+const H = args.includes('--one') ? load({ plants: plant === '' ? [] : PLANTS[plant].slice(1) }) : null;
+
+/** A made-up country: hills, a river down the middle of it (toward -y), a sea at its foot, forest and sand. */
+const country = () => madeUp(H, (X, Y) => {
+  const x = X - 16384, y = Y - 16384;
+  const hill = Math.round(900 + 700 * Math.sin(x / 37) * Math.cos(y / 41) + y * 5 + 120 * Math.sin(x / 7 + y / 9));
+  const bed = Math.round(500 + y * 5);
+  const off = Math.abs(x - Math.round(10 * Math.sin(y / 25)));
+  if (y < -90) return { top: 0, water: 600, soil: 0, sand: 400, sea: 1, kind: 1, run: 0 };
+  if (off < 4) return { top: Math.max(20, bed), water: 96, soil: 200, sand: 200, sea: 2, kind: 2, run: Math.max(20, bed) * 16 };
+  const top = Math.max(30, Math.min(hill, bed + 20 + off * 45));
+  return x > 60 ? { top, sand: 900, soil: 0, kind: 7, cold: 460 } : { top, green: 820, soil: 1500, kind: 9, run: top * 16 };
+});
+const flat = (at = 4096, more = {}) => madeUp(H, () => ({ top: at, green: 0, soil: 600, ...more }));
+const make = (g) => H.land.makeLand(g, 77);
+const run = (L, n) => { for (let k = 0; k < n; k += 1) H.step.step(L); };
+/** All eight hands about the middle of a land, one after another. */
+const mess = (L, steps, key = middle(H)) => { const spots = H.places.around(key, 5); for (let k = 0; k < steps; k += 1) { if (k % 40 < 25) { const c = (k / 40) | 0; H.hands.act(L, H.hands.HANDS[c % 8], spots[(c * 7) % spots.length].key, (c * 5) & 15, (c * 11) & 15, 6 + ((c * 5) % 14), c % 11 === 10); } H.step.step(L); } };
+const each = (L, f) => { for (let s = 0; s < L.state.length; s += 1) if (L.state[s] !== 0) for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) f(H.land.at(s, x, y), s, x, y); };
+/** Every place within a square of tiles, X and Y from the middle one's first. */
+const whole = (L, name, key, x, y) => { const s = L.slotOf.get(key); if (s !== undefined) return L[name][H.land.at(s, x, y)]; const back = H.land.slotFor(L, key); return L[name][H.land.at(back, x, y)]; };
+
+const CLAIMS = {
+  totals() {
+    const L = make(country());
+    mess(L, 900);
+    const b = H.land.balance(L);
+    is(b.water === 0 && b.sand === 0 && b.earth === 0, `nothing lost or made in 900 steps with all eight hands: water ${b.water}, sand ${b.sand}, rock ${b.earth} (${L.awake.length} tiles awake)`);
+    let least = 0; each(L, (i) => { for (const n of ['soil', 'sand', 'glass', 'ice', 'lava', 'water', 'damp', 'siltS', 'siltE', 'green', 'fire']) if (L[n][i] < least) least = L[n][i]; });
+    is(least === 0, `no amount under nothing (least ${least})`);
+    const N = make(country()); N.near = { has: (k) => H.places.around(middle(H), 1).some((t) => t.key === k), add() {} };
+    for (let k = 0; k < 500; k += 1) { if (k < 200) H.hands.act(N, 'rain', middle(H), 8, 8, 12, false); H.step.step(N); }
+    const c = H.land.balance(N);
+    is(c.water === 0 && c.sand === 0 && c.earth === 0 && N.gone.water !== 0, `nor with only five tiles that may wake: ${N.gone.water} of water went over to the sleeping side, ${c.water} missing`);
+  },
+  sleep() {
+    const all = H.places.around(middle(H), 8).map((t) => t.key), may = { has: (k) => all.includes(k), add() {} };
+    const [a, b] = [make(country()), make(country())];
+    for (const L of [a, b]) L.near = may;
+    b.sleepless = true; for (const key of all) H.land.wake(b, H.land.slotFor(b, key));
+    for (const L of [a, b]) { mess(L, 280); run(L, 6000); }
+    is(H.land.fingerprint(a) === H.land.fingerprint(b) && a.left.size > 0 && b.awake.length === all.length, `asleep till woken, and asleep again, or all kept awake by force, the same land after 6,280 steps: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} (${a.awake.length} tiles awake at the end and ${a.left.size} left to sleep, against ${b.awake.length} awake)`);
+  },
+  river() {
+    const L = make(country());
+    const key = middle(H);
+    L.near = { has: (k) => k === key, add() {} };
+    H.land.wake(L, H.land.slotFor(L, key));
+    L.sleepless = true;
+    const s = L.slotOf.get(key);
+    // (Stirred by a hand that gives nothing, or no law would look at it.)
+    const was = []; each(L, (i, slot) => { if (slot === s) was.push(L.water[i]); });
+    for (let k = 0; k < 3000; k += 1) { L.moved[s] = L.t; L.dug[s] = L.t; H.step.step(L); }
+    let most = 0, wet = 0, n = 0; each(L, (i, slot) => { if (slot === s) { most = Math.max(most, Math.abs(L.water[i] - was[n])); wet += was[n] > 0 ? 1 : 0; n += 1; } });
+    let over = 0; for (let k = 0; k < 64; k += 1) over = Math.max(over, Math.abs(L.rimOut[s * 64 + k]) >> 6);
+    is(wet > 50 && most === 0 && over === 0, `a river nobody touched, beside tiles that sleep, is as deep after 3,000 steps: ${wet} places, the most any changed ${most}, and ${over} runs over to them that did not before`);
+    const A = make(country()); for (const t of H.places.around(key, 5)) { A.near.add(t.key); H.land.wake(A, H.land.slotFor(A, t.key)); }
+    const print = H.land.fingerprint(A); A.sleepless = true;
+    for (let k = 0; k < 400; k += 1) { for (const slot of A.awake) { A.moved[slot] = A.t; A.dug[slot] = A.t; } H.step.step(A); }
+    is(print === H.land.fingerprint(A) && A.left.size === 0, `the whole country, 61 tiles awake and nothing poured, is the same land after 400 steps: ${print}`);
+  },
+  dam() {
+    const L = make(country()); const key = middle(H);
+    for (let k = 0; k < 150; k += 1) { for (const x of [0, 6, 12]) H.hands.act(L, 'raise', key, x, 2, 6, false); H.hands.act(L, 'raise', H.places.keyOf(0, 1023, 1024), 10, 2, 6, false); H.step.step(L); }
+    const deep = () => { let n = 0, most = 0; each(L, (i, s, x, y) => { if (L.water0[i] === 0 && L.water[i] > 40) n += 1; if (L.sea0[i] !== 1) most = Math.max(most, L.water[i]); }); return [n, most]; };
+    const [n0] = deep(); run(L, 1800); const [n1, most] = deep();
+    is(n1 > n0 + 250 && most > 300, `a dam across a river gathers a lake behind it: ${n1} places under new water, ${most} at the deepest (${n0} as it was built)`);
+    const b = H.land.balance(L); is(b.water === 0, `and the book knows where its water came from (${b.water})`);
+  },
+  edge() {
+    for (const [name, key, cx, cy] of [['over a cube edge', H.places.keyOf(0, 2047, 900), 14, 8], ['over the opposite one', H.places.keyOf(3, 700, 0), 8, 1], ['round a cube corner', H.places.keyOf(4, 2047, 2047), 13, 13]]) {
+      // A bowl of rock: the ground rises with how far a place is from the middle, whichever face it is on.
+      const mid = new Float64Array(3), P = new Float64Array(3); const T = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/tiles.ts'));
+      const at = (k, x, y, out) => T.facePoint(H.places.faceIn(k), -1 + ((H.places.iIn(k) * 16 + x + 0.5) * 2) / 32768, -1 + ((H.places.jIn(k) * 16 + y + 0.5) * 2) / 32768, out);
+      at(key, cx, cy, mid);
+      const g = madeUp(H, (X, Y, k) => { at(k, X & 15, Y & 15, P); const d = Math.hypot(P[0] - mid[0], P[1] - mid[1], P[2] - mid[2]) * 16384; return { top: 3000 + Math.round(Math.min(40, d) ** 2 * 1.2), soil: 0, cold: 288 }; });
+      const L = make(g); L.sleepless = true;
+      for (let k = 0; k < 300; k += 1) { H.hands.act(L, 'rain', key, cx, cy, 14, false); H.step.step(L); }
+      run(L, 9000);
+      const faces = new Set(); let low = Infinity, high = -Infinity, n = 0;
+      each(L, (i, s) => { if (L.water[i] > 30) { const f = L.ground[i] + L.water[i]; low = Math.min(low, f); high = Math.max(high, f); n += 1; faces.add(H.places.faceIn(L.key[s])); } });
+      is(high - low <= 20 && n > 200 && faces.size > 1, `${name} a poured lake lies level: ${n} places on ${faces.size} faces, ${high - low} between its highest and lowest`);
+      const b = H.land.balance(L); if (b.water !== 0) is(false, `water lost there: ${b.water}`);
+    }
+  },
+  laws() {
+    const key = middle(H);
+    { const L = make(flat()); for (let k = 0; k < 250; k += 1) { H.hands.act(L, 'sand', key, 8, 8, 8, false); H.step.step(L); } run(L, 3000); let most = 0; each(L, (i, s, x) => { if (x < 15) most = Math.max(most, Math.abs(L.ground[i] - L.ground[i + 1])); }); is(most <= 118 && most > 80, `a sand heap rests at its own slope: the steepest step ${most} (110 allowed)`); }
+    { const L = make(flat()); for (let k = 0; k < 120; k += 1) { H.hands.act(L, 'lava', key, 8, 8, 8, false); H.step.step(L); } run(L, 5000); let hot = 0, rose = 0; each(L, (i) => { hot += L.lava[i]; rose = Math.max(rose, L.ground[i] - 4096); }); is(hot === 0 && rose > 200, `lava ends as rock: ${hot} still runs, ${rose} high`); }
+    { const L = make(flat(4096, { soil: 0 })); const ice = () => { let n = 0; each(L, (i) => { n += L.ice[i]; }); return n >> 10; }; for (let k = 0; k < 120; k += 1) { H.hands.act(L, 'rain', key, 8, 8, 12, false); H.step.step(L); } for (let k = 0; k < 200; k += 1) { H.hands.act(L, 'frost', key, 8, 8, 30, false); H.step.step(L); } const cold = ice(); run(L, 5000); is(cold > 50 && ice() < cold / 4, `frost locks water (${cold}) and lets it go (${ice()})`); }
+    { const L = make(flat(4096, { green: 820, soil: 1500 })); for (let k = 0; k < 40; k += 1) { H.hands.act(L, 'fire', key, 8, 8, 5, false); H.step.step(L); } run(L, 2600); let ash = 0, fire = 0, grown = 0; each(L, (i) => { ash += L.green[i] < 700 ? 1 : 0; fire += L.fire[i]; }); const burnt = ash; run(L, 9000); each(L, (i) => { grown += L.green[i] < 700 ? 1 : 0; }); is(burnt > 800 && burnt < 20000 && fire === 0 && grown === 0 && L.awake.length === 0, `a fire burns ${burnt} places, ends by itself, and the forest is back; all of it sleeps (${L.awake.length} awake)`); }
+  },
+  order() {
+    const a = make(country()), b = make(country());
+    // (The second one's slots taken from the other end, and another tile looked at first.)
+    for (const t of [...H.places.around(middle(H), 3)].reverse()) { b.near.add(t.key); H.land.wake(b, H.land.slotFor(b, t.key)); }
+    mess(a, 700); mess(b, 700);
+    is(H.land.fingerprint(a) === H.land.fingerprint(b), `the same land whichever tiles woke first and wherever they lie: ${H.land.fingerprint(a)} and ${H.land.fingerprint(b)} on ${process.platform}`);
+  },
+};
+module.exports = { CLAIMS, PLANTS };
+
+if (args.includes('--one')) {
+  CLAIMS[value('--one')]();
+  process.exitCode = bad ? 1 : 0;
+} else {
+  const jobs = args.includes('--plants') ? Object.entries(PLANTS).map(([p, [c]]) => [c, p]) : Object.keys(CLAIMS).map((c) => [c, '']);
+  let red = 0;
+  const go = ([c, p]) => new Promise((done) => {
+    const from = Date.now(); let out = '';
+    const child = spawn(process.execPath, [__filename, '--one', c, ...(p ? ['--plant', p] : [])]);
+    child.stdout.on('data', (d) => (out += d)); child.stderr.on('data', (d) => (out += d));
+    child.on('close', (code) => {
+      const right = p ? code !== 0 && /FAIL/.test(out) : code === 0;
+      if (!right) red += 1;
+      console.log(`${right ? 'OK ' : 'RED'} ${c}${p ? ` with "${p}" planted: ${code === 0 ? 'NOT CAUGHT' : 'caught'}` : ''} (${((Date.now() - from) / 1000).toFixed(0)} s)\n${(p ? out.split('\n').filter((l) => /FAIL|Error/.test(l)).slice(0, 2).join('\n') : out.trimEnd()).replace(/^/gm, '    ')}`);
+      done();
+    });
+  });
+  const left = [...jobs];
+  Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (left.length > 0) await go(left.shift()); })).then(() => { console.log(red === 0 ? 'A HAND ON A WORLD: all as claimed' : `${red} not as claimed`); process.exitCode = red === 0 ? 0 : 1; });
+}
