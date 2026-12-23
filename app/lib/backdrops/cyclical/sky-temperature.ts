@@ -8,6 +8,9 @@
  * Ωm = 0.3111, Ωr from its photons and neutrinos); S. Weinberg, Cosmology (2008), ch. 3, for the one correction: before the electrons
  * and positrons annihilate (the first seconds) their heat is not yet in the light, which is (4/11)^⅓ to a plain 0.75 of what the
  * formula gives at one second (10 billion K), eased to 1 over the next minutes.
+ * Younger than a second (the hot soup's clock, from a millionth of one) there are still more kinds of particle sharing the heat, so it is
+ * less hot than equal ratios alone would say: T = T(1 s) (t/1 s)^-½ (g*(1 s)/g*)^¼, with g* from 10.75 at a second to 61.75 at a
+ * millionth of one, eased between (E. Kolb and M. Turner, The Early Universe, 1990, ch. 3).
  *
  * After THE TURN this universe draws in (`widthAt`), and the light warms as space closes up again: T(age at the turn) times how much
  * narrower it has become. That is CYCLICAL OMEGA's own story, not a measurement of ours.
@@ -20,8 +23,10 @@ const H0 = 67.66 / 3.0857e19; // per second
 const OMEGA_R = 9.18e-5;
 const OMEGA_M = 0.3111;
 const OMEGA_L = 1 - OMEGA_M - OMEGA_R;
-/** Under this age the formula has no floor to stand on: said as `OVER` what it is at one second. */
-const FIRST_S = 1;
+/** The youngest age anything is claimed of (the clock's own first): under it, `OVER` what it is then. */
+const FIRST_S = 1e-6;
+/** (10.75 / 61.75)^¼ at a millionth of a second, as a power of the age. */
+const EARLY = Math.log((10.75 / 61.75) ** 0.25) / Math.log(FIRST_S);
 
 const STEPS = 4000;
 const LOG_FROM = Math.log(1e-12);
@@ -60,10 +65,12 @@ function sizeAt(seconds: number): number {
   return Math.exp(LOG_FROM + STEP * (lo + (want - made[lo]) / (made[hi] - made[lo])));
 }
 
-/** The sky's temperature in kelvin at an age in years (at one second's, for any younger). */
+const fromOneSecond = (seconds: number): number => (SKY_NOW_K / sizeAt(seconds)) * Math.min(1, 0.75 * seconds ** 0.0625);
+
+/** The sky's temperature in kelvin at an age in years (at a millionth of a second's, for any younger). */
 export function skyKelvinAtYears(years: number): number {
   const seconds = Math.max(FIRST_S, years * YEAR_S);
-  return (SKY_NOW_K / sizeAt(seconds)) * Math.min(1, 0.75 * seconds ** 0.0625);
+  return seconds >= 1 ? fromOneSecond(seconds) : fromOneSecond(1) * seconds ** (EARLY - 0.5);
 }
 
 /** ...at share `f` of the cycle: by the corner's own age up to THE TURN, and from it warmed by how much the universe has drawn in. */
@@ -72,9 +79,10 @@ export function skyKelvinAt(f: number): number {
   return (skyKelvinAtYears(yearsAt(WIDTH.turn)) * widthAt(WIDTH.turn)) / widthAt(f);
 }
 
-/** Two figures: `10 BILLION`, `2.4 MILLION`, `73,000`, `84`, `2.7`, `0.75`. */
+/** Two figures: `6.1 TRILLION`, `10 BILLION`, `2.4 MILLION`, `73,000`, `84`, `2.7`, `0.75`. */
 export function kelvinFigure(k: number): string {
   const two = (n: number): number => Number(n.toPrecision(2));
+  if (k >= 9.95e11) return `${two(k / 1e12)} TRILLION`;
   if (k >= 9.95e8) return `${two(k / 1e9)} BILLION`;
   if (k >= 9.95e5) return `${two(k / 1e6)} MILLION`;
   if (k >= 99.5) return two(k).toLocaleString('en-US');
@@ -84,6 +92,7 @@ export function kelvinFigure(k: number): string {
 /** The corner's line: `SKY 2.7 K`; `SKY —` where the corner gives no age (`measuresAt`). */
 export function skyLine(f: number): string {
   if (!measuresAt(f).age) return `SKY ${NO_MEASURE}`;
-  const under = f <= WIDTH.turn && yearsAt(f) * YEAR_S < FIRST_S;
+  // (A hair under, so that the clock's own millionth of a second is not said as `OVER`.)
+  const under = f <= WIDTH.turn && yearsAt(f) * YEAR_S < FIRST_S * 0.999;
   return `SKY ${under ? 'OVER ' : ''}${kelvinFigure(skyKelvinAt(f))} K`;
 }

@@ -39,16 +39,19 @@ function run(T = loadTs(path.join(DIR, 'sky-temperature.ts')), R = loadTs(path.j
     assert.ok(Math.abs(k / about - 1) < 0.06, `1: at ${years} years about ${about} K (${k.toPrecision(4)})`);
     assert.equal(T.kelvinFigure(k), words, `1: said as ${words}`);
   }
-  let was = T.skyKelvinAt(C.fOfYears(1 / YEAR_S));
+  // The hot soup's first second (a millionth of one, 20 millionths): textbook figures, about 6 and 1.7 trillion K.
+  for (const [seconds, about] of [[1e-6, 6e12], [20e-6, 1.6e12]]) assert.ok(Math.abs(T.skyKelvinAtYears(seconds / YEAR_S) / about - 1) < 0.15, `1: at ${seconds} s about ${about} K (${T.skyKelvinAtYears(seconds / YEAR_S).toPrecision(3)})`);
+  assert.equal(T.kelvinFigure(T.skyKelvinAtYears(0)), '6.4 TRILLION', '3: the youngest figure');
+  let was = T.skyKelvinAt(0);
   for (let f = 0.001; f < C.MEASURED.goneFrom; f += 0.0005) {
     const k = T.skyKelvinAt(f);
-    if (f > C.fOfYears(2 / YEAR_S) && f <= C.WIDTH.turn) assert.ok(k <= was * 1.000001, `2: falling at ${f} (${was} to ${k})`);
+    if (f <= C.WIDTH.turn) assert.ok(k <= was * 1.000001, `2: falling at ${f} (${was} to ${k})`);
     if (f > C.WIDTH.turn + 0.0005) assert.ok(k >= was * 0.999999, `2: rising at ${f} (${was} to ${k})`);
     was = k;
   }
   assert.ok(T.skyKelvinAt(Y.STILL_FROM) > 2 * T.skyKelvinAt(C.WIDTH.turn), '2: much warmer drawn in');
   assert.equal(T.skyLine(0.95), 'SKY —', '2: no age, no temperature');
-  assert.equal(T.skyLine(0), 'SKY OVER 9.5 BILLION K'.replace('9.5', T.kelvinFigure(T.skyKelvinAtYears(0)).split(' ')[0]), '3: under a second, OVER');
+  assert.equal(T.skyLine(0), 'SKY OVER 6.4 TRILLION K', '3: before the first claim, OVER');
   assert.equal(T.skyLine(0.25), 'SKY 84 K', '3: the first suns');
   assert.equal(T.skyLine(C.fOfYears(13.8e9)), 'SKY 2.7 K', '3: today');
 

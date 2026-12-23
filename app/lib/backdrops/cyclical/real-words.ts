@@ -3,7 +3,7 @@
  * only how it is drawn. NO NUMBER IS TYPED HERE: each is read from where the engine reads it, so the card can't drift
  * (`Temp/check-what-is-real.cjs` fails on a typed one). Pure.
  */
-import { AGES, ageWords, WIDTH } from './cosmology';
+import { AGES, ageWords, anchoredAges, WIDTH } from './cosmology';
 import { ZOOM_LN } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
 import { POINT_B_LY, widthFigure } from './width-words';
@@ -27,7 +27,7 @@ export function realColumns(minutes: number): RealColumn[] {
         `ONE CYCLE: ${Math.round(minutes)} MINUTES`,
         `IT TURNS ${minuteOf(WIDTH.turn, minutes)}`,
         `AT ITS WIDEST: ${widthFigure(POINT_B_LY * WIDTH.widest)} LIGHT-YEARS`,
-        `AGES IT IS ANCHORED TO: ${AGES.filter(([, years]) => years > 0).map(([, years]) => ageWords(years + Number.EPSILON)).join(', ')}`,
+        `AGES IT IS ANCHORED TO: ${anchoredAges().map(([, years]) => ageWords(years + years * Number.EPSILON)).join(', ')}`,
         `AFTER THE FIRST SUNS, TIME RUNS AT ${ageWords(YEARS_PER_CYCLE)} A CYCLE`,
       ],
     },

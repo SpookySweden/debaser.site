@@ -81,6 +81,40 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   }
 }
 
+/** `drawGlow` over a sky with nothing in it yet (its dots come again every four cells, both ways). */
+export function fillGlow(sky: Uint32Array, w: number, h: number, ground: number, ink: number, glow: number): void {
+  const rows = Math.min(4, h);
+  sky.fill(0, 0, rows * w);
+  drawGlow(sky, w, rows, ground, ink, glow);
+  for (let y = 4; y < h; y += 1) sky.copyWithin(y * w, (y & 3) * w, ((y & 3) + 1) * w);
+}
+/** A whole sky's light (`sky`, a cell each) laid behind all that is drawn, and through what is faint, as `drawGlow` does with one ink. */
+export function laySky(pixels: Uint32Array, sky: Uint32Array, w: number, h: number, ground: number): void {
+  if (blacks.length !== pixels.length) blacks = new Uint8Array(pixels.length);
+  // (In whole numbers a loop can hold.)
+  const on = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
+  const from = new Int32Array(sky.buffer, sky.byteOffset, sky.length);
+  const [red, green, blue] = [ground & 0xff, ground & 0xff00, ground & 0xff0000];
+  // (A hole's own black stays: judged before any of it is laid. `brighter` than the ground in nothing, on a ground that is solid.)
+  const solid = ground >>> 24 === 255;
+  for (let i = 0; i < on.length; i += 1) {
+    const c = on[i];
+    blacks[i] = c !== 0 && solid && (c & 0xff) <= red && (c & 0xff00) <= green && (c & 0xff0000) <= blue ? 1 : 0;
+  }
+  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+    const light = from[i];
+    if (light === 0) continue;
+    const was = on[i];
+    if (was === 0) {
+      on[i] = light;
+      continue;
+    }
+    if (blacks[i] === 1 && (x > 0 ? blacks[i - 1] : 0) + (x < w - 1 ? blacks[i + 1] : 0) + (y > 0 ? blacks[i - w] : 0) + (y < h - 1 ? blacks[i + w] : 0) >= 2) continue;
+    on[i] = 0xff000000 | Math.max(was & 0xff0000, light & 0xff0000) | Math.max(was & 0xff00, light & 0xff00) | Math.max(was & 0xff, light & 0xff);
+  }
+}
+let blacks = new Uint8Array(0);
+
 /**
  * AUTO's step (`cyclical/auto-near.ts`), the faint field's: the first `keep` of a list dealt in no order, so what goes is
  * thinned evenly all over and the loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking

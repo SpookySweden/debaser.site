@@ -42,7 +42,7 @@ function run(source = SOURCE) {
     ['the turn', C.WIDTH, 'turn', 0.5],
     ['the widest', C.WIDTH, 'widest', 5],
     ['the width at POINT B', Ww, 'POINT_B_LY', 12e9],
-    ['an age', C.AGES[3], 1, 2_000],
+    ['an age', C.AGES[5], 1, 2e7],
     ['the first suns', C.AGES[C.AGES.length - 1], 0, 0.3],
     ['the years in a cycle', F, 'YEARS_PER_CYCLE', 250e9],
     ['the zoom', Y, 'ZOOM_LN', Math.log(32)],
@@ -55,7 +55,7 @@ function run(source = SOURCE) {
     holder[key] = was;
     assert.notEqual(after, before, `2: ${name} changed and the card did not`);
   }
-  assert.ok(card().includes('AGES IT IS ANCHORED TO: 1 SECOND, 1 YEAR, 1,000 YEARS'), '2: the ages as the clock is anchored');
+  assert.ok(card().includes(loadTs(path.join(DIR, 'soup.ts')).SOUP.on ? 'AGES IT IS ANCHORED TO: 0.000001 SECONDS, 0.00002 SECONDS, 3 MINUTES, 380,000 YEARS' : 'AGES IT IS ANCHORED TO: 1 SECOND, 1 YEAR, 1,000 YEARS, 380,000 YEARS'), '2: the ages as the clock is anchored');
   assert.notEqual(card(90), card(60), '2: the cycle length changed and the card did not');
   assert.ok(card().includes('36 MINUTES IN') && card().includes('93 BILLION'), '2: today it turns at minute 36 and is widest at 93 billion');
   assert.equal(bare(PANEL).match(/>[^<{}]*\d[^<{}]*</), null, '1: a number typed in the panel');
