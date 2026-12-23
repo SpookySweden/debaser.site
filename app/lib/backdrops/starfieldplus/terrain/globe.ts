@@ -1951,7 +1951,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const rayOn = rayLift > 0;
   const rayRows = GH;
   // (PAPER LAND's samples stand six cells apart: a column to each, or a peak twenty cells wide has two; the heights read over ten cells, as they are with five.)
-  const COLS = SN > STRIDE_FAST + 1 ? 1 : RAYCAST_COLS;
+  const COLS = SN > STRIDE_FAST + 1 && D < 1.02 ? 1 : RAYCAST_COLS;
   const RC = Math.ceil((GW - 1) / COLS) + 1;
   RAY_LAST.on = rayOn;
   if (rayOn && begins) {

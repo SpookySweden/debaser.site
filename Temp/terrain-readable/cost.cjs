@@ -19,6 +19,7 @@ const SIDES = {
   coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
   noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
   // (PAPER FAST: paper's samples so far apart, from everywhere. A side whose name begins with `paper` has the paper finish on.)
+  paperrays: [[G, ' && D < 1.02 ? 1 : RAYCAST_COLS', ' ? 1 : RAYCAST_COLS']],
   paper5: [['paper.ts', 'PAPER_STRIDE = 6', 'PAPER_STRIDE = 5']],
   none: [],
 };
