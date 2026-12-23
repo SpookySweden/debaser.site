@@ -50,7 +50,6 @@ export type Settings = {
   cursorScale: number;
   pressure: PressureCurve;
   tilt: boolean;
-  lowLatency: boolean;
   autosaveSeconds: number;
   keepVersions: number;
   /** New drawings on 1s, 2s, 3s. */
@@ -80,7 +79,6 @@ export const DEFAULT_SETTINGS: Settings = {
   cursorScale: 1,
   pressure: LINEAR_CURVE,
   tilt: true,
-  lowLatency: true,
   autosaveSeconds: 10,
   keepVersions: 3,
   defaultHold: 1,
