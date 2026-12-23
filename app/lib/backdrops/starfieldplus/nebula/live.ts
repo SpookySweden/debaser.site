@@ -377,7 +377,11 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       else gone.set(name, Math.max(most, c.off));
     } else if (c.off >= (gone.size > 0 ? TOO : OUTER) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
   }
-  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
+  // (Clouds lie into each other: coming into one with another just behind it, both are looked at together. The second was else still a flat sheet from outside when you stood in it, and you saw where the sheet ends.)
+  const fast = Math.hypot(speed.x, speed.y, speed.z);
+  const among = [...clouds.values()].filter((c) => c.view.here && c.off < ROUND && !gone.has(c.stood.name)).length > 0;
+  const next = (c: Cloud): boolean => among && c.off < NEXT_TO && fast > 1e-3 && inside(c, fast) > 0 && inside(c, fast) < TOGETHER;
+  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || next(c) || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
   round.members = [...clouds.values()].filter(inIt).sort((p, q) => q.off * q.stood.size - p.off * p.stood.size);
   round.here = round.members.length > 0;
   const views: View[] = [];
@@ -414,7 +418,14 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (dt > 0) for (const k of ['x', 'y', 'z'] as const) speed[k] += ((cut ? 0 : (camera[k] - was[k]) / dt) - speed[k]) * (cut ? 1 : Math.min(1, dt * 8));
   const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
   // (One you go straight toward is never out of place, and yet every row of it moves as it grows.)
-  const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v === round || !v.members[0].ahead || v.members[0].before === 0 || v.members[0].off < 1 ? v.moved : Math.max(v.moved, Math.abs(v.members[0].cells - v.members[0].before))), 0);
+  // (And within one whose picture from outside is still up, by how far you have gone: its near side goes by you.)
+  const step = Math.hypot(camera.x - was.x, camera.y - was.y, camera.z - was.z);
+  const slid = (v: View): number => {
+    const c = v.members[0];
+    if (v === round || !c.ahead || c.before === 0) return v.moved;
+    return Math.max(v.moved, c.off < 1 ? (step / (0.35 * c.stood.size)) * focal : Math.abs(c.cells - c.before));
+  };
+  const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.04);
   const whole = gives || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
@@ -609,6 +620,9 @@ function wanted(c: Cloud): number {
 const nearestOf = (v: View): Cloud => v.members[v.members.length - 1];
 /** The first sky round you is wanted once you are in a cloud, and from without half of it is the empty sky: so how long (seconds) till you are `DEEP` in it, as you go now (0: you are, or stand still, or go by). */
 const DEEP = 0.7;
+/** Another cloud no farther than this (its own sizes), that you will be deep in within so many seconds, is looked at with the one you come into. */
+const NEXT_TO = 2.6;
+const TOGETHER = 1.6;
 function inside({ e, off, stood }: Cloud, fast: number): number {
   if (held === null || off <= DEEP || fast < 1e-3) return 0;
   const { x, y, z } = held.speed;
