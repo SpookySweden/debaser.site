@@ -2,7 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
 import { weighLight } from '../seeing/weigh-web';
 import { ease } from './cycle';
-import { collapseInks, KNOT, OPENING, openingFront, openingLight, openingRamp, PH, placesOf, pourOf, PW, type Pour } from './darkmatter';
+import { COAST, coastLeft, collapseInks, KNOT, OPENING, openingFront, openingLight, openingRamp, PH, placesOf, pourOf, PW, type Pour } from './darkmatter';
 import { patchIndexOf } from './places';
 import { H, lifePatchOf, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { SOUP, soupNeedsOpening } from './soup';
@@ -88,14 +88,40 @@ export function waysTo(dx: number, dy: number): Vec3[] {
 /** Which square of the pour each cell of the picture looks at, worked out only when the head turns: on a net of every eighth cell, straight between. */
 const EVERY = 8;
 const aimed = { key: '', times: 0, at: new Int32Array(0) };
+/** MOMENTUM (`COAST`), from inside: the areas are still flying from the point the way their streaks came, slower and slower: so far short of its place (radians, at the most) is each at share `f`. */
+const COASTS = 0.9;
+const shortAt = (f: number, calm: boolean): number => (COAST.on && !calm ? Math.round((COASTS * coastLeft(f, 0)) / COAST.step) * COAST.step : 0);
+/** Where a way to look (`d`) that lies at an angle `was` from the point (`from`) goes to be at the angle `is`. */
+function turnedTo(d: Vec3, from: Vec3, was: number, is: number): Vec3 {
+  const sine = Math.sin(was);
+  if (sine < 1e-6) return d;
+  const out = Math.sin(is) / sine;
+  const back = Math.cos(is) - Math.cos(was) * out;
+  return { x: d.x * out + from.x * back, y: d.y * out + from.y * back, z: d.z * out + from.z * back };
+}
+const angleTo = (d: Vec3, from: Vec3): number => Math.acos(Math.max(-1, Math.min(1, d.x * from.x + d.y * from.y + d.z * from.z)));
+/** Where what belongs at `d` is seen, `short` of it. */
+export function comingTo(d: Vec3, from: Vec3, short: number): Vec3 {
+  const at = angleTo(d, from);
+  return short <= 0 ? d : turnedTo(d, from, at, at - short * Math.sin(at));
+}
+/** What is seen at `d` then: where it belongs. */
+function belongsAt(d: Vec3, from: Vec3, short: number): Vec3 {
+  const at = angleTo(d, from);
+  let is = at;
+  for (let k = 0; k < 5; k += 1) is = at + short * Math.sin(is);
+  return turnedTo(d, from, at, is);
+}
 let lucks = { w: 0, luck: new Float32Array(0), dither: new Float32Array(0) };
-function aimAt(eye: Eye, w: number, h: number, x: number, y: number): Int32Array {
-  const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
-  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz}`;
+function luckFor(w: number, h: number): void {
   if (lucks.w !== w || lucks.luck.length !== w * h) {
     lucks = { w, luck: Float32Array.from({ length: w * h }, (_, i) => dealt(i % w, Math.floor(i / w), 11)), dither: new Float32Array(w * h) };
     for (let i = 0; i < w * h; i += 1) lucks.dither[i] = 0.62 * BAYER[((Math.floor(i / w) & 3) << 2) | (i % w & 3)] + 0.38 * dealt(i % w, Math.floor(i / w), 12) - 0.12;
   }
+}
+function aimAt(eye: Eye, w: number, h: number, x: number, y: number, from: Vec3, short: number): Int32Array {
+  const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${rz} ${ux} ${uy} ${uz} ${short === 0 ? 0 : `${short} ${from.x} ${from.y} ${from.z}`}`;
   if (aimed.key === key) return aimed.at;
   if (aimed.at.length !== w * h) aimed.at = new Int32Array(w * h);
   Object.assign(aimed, { key, times: aimed.times + 1 });
@@ -106,7 +132,12 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number): Int32Array
   for (let j = 0, n = 0; j < tall; j += 1) for (let i = 0; i < wide; i += 1, n += 1) {
     const right = (i * EVERY + 0.5 - w / 2) / focal;
     const up = (h / 2 - j * EVERY - 0.5) / focal;
-    const [dx, dy, dz] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
+    let [dx, dy, dz] = [fx + rx * right + ux * up, fy + ry * right + uy * up, fz + rz * right + uz * up];
+    if (short > 0) {
+      const l = Math.hypot(dx, dy, dz);
+      const own = belongsAt({ x: dx / l, y: dy / l, z: dz / l }, from, short);
+      [dx, dy, dz] = [own.x, own.y, own.z];
+    }
     const flat = Math.hypot(dx, dz);
     turns[n] = Math.atan2(dx, dz);
     lifts[n] = Math.atan2(dy, flat);
@@ -243,7 +274,7 @@ export function nearOf(cycle: World, x: number, y: number, from: Vec3): Near {
 }
 
 /** The streaks and the point, over the sky. */
-function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number): void {
+function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ramp: Uint32Array, flight: number, from: Vec3, short: number): void {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
   const seen = (d: Vec3): [number, number] | null => {
     const depth = d.x * fx + d.y * fy + d.z * fz;
@@ -252,9 +283,13 @@ function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ra
   for (const one of near.streaks) {
     const u = (flight - one.at) / (one.till - one.at);
     if (u <= 0 || u >= 1) continue;
+    // (MOMENTUM: it goes to where its area is now, and that is still on its way: so it ends in something that moves as it did.)
+    const to = comingTo(one.to, from, short);
+    const turn = short > 0 ? angleTo(to, one.from) : one.turn;
+    if (turn < 1e-4) continue;
     const on = (q: number): Vec3 => {
-      const [a, b, l] = [Math.sin((1 - q) * one.turn), Math.sin(q * one.turn), Math.sin(one.turn)];
-      return { x: (a * one.from.x + b * one.to.x) / l, y: (a * one.from.y + b * one.to.y) / l, z: (a * one.from.z + b * one.to.z) / l };
+      const [a, b, l] = [Math.sin((1 - q) * turn), Math.sin(q * turn), Math.sin(turn)];
+      return { x: (a * one.from.x + b * to.x) / l, y: (a * one.from.y + b * to.y) / l, z: (a * one.from.z + b * to.z) / l };
     };
     const q = wayOn(u);
     const [head, tail] = [seen(on(q)), seen(on(wayOn(u - 0.075)))];
@@ -264,7 +299,7 @@ function rush(cells: Uint32Array, w: number, h: number, eye: Eye, near: Near, ra
     OPENING_WORK.streaks += 1;
     const steps = Math.min(600, Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))));
     // (One cell far off, broader as it comes by; where it ends its area's own light has come up, and it goes into it dot by dot.)
-    const broad = q * one.turn < 0.06 ? 1 : q * one.turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3;
+    const broad = q * turn < 0.06 ? 1 : q * turn < 0.2 ? 2 : one.luck < 0.4 ? 4 : 3;
     const left = 1 - clamp01((u - 0.72) / 0.28);
     for (let n = 0; n <= steps; n += 1) {
       const t = n / steps;
@@ -317,12 +352,16 @@ export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cyc
   let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);
   if (pour !== null && since < OPENING.handover) since += 1;
   SINCE.set(cycle, since);
-  const at = aimAt(eye, w, h, x, y);
-  const key = `${aimed.key} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z}`;
+  luckFor(w, h);
+  // (Nothing is aimed until the areas' own light comes up.)
+  const short = shortAt(f, calm);
+  const at = calm || f > GLOWS * OPENING.flight ? aimAt(eye, w, h, x, y, from, short) : aimed.at;
+  const { focal, fx, fy, fz, rx, ry, ux, uy } = eye;
+  const key = `${w} ${h} ${x} ${y} ${focal} ${fx} ${fy} ${fz} ${rx} ${ry} ${ux} ${uy} ${f} ${clock} ${pageGiven} ${calm} ${pour === null} ${since} ${SEEING.layer} ${SOUP.on} ${from.x} ${from.y} ${from.z}`;
   if (made.key !== key || made.of !== cycle || made.palette !== palette) {
     if (made.cells.length !== w * h) made.cells = new Uint32Array(w * h);
     Object.assign(made, { key, of: cycle, palette });
-    paint(made.cells, w, h, eye, at, cycle, pour, since / OPENING.handover, f, x, y, palette, pageGiven === 0 ? pixel(0, 0, 0) : pageGiven, clock, calm, from);
+    paint(made.cells, w, h, eye, at, cycle, pour, since / OPENING.handover, f, x, y, palette, pageGiven === 0 ? pixel(0, 0, 0) : pageGiven, clock, calm, from, short);
   }
   const { cells } = made;
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0) sky[i] = cells[i];
@@ -336,9 +375,11 @@ export function openingOver(pixels: Uint32Array, cells: Uint32Array, f: number):
   for (let i = 0; i < cells.length; i += 1) if (cells[i] !== 0 && luck[i] >= show) pixels[i] = cells[i];
 }
 
+/** The areas' own light comes up from this share of the flight on. */
+const GLOWS = 0.5;
 /** Each place's light, made again every picture in the same room. */
 let lights = { own: new Float32Array(0), web: new Float32Array(0) };
-function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Array, cycle: World, pour: Pour | null, up: number, f: number, x: number, y: number, palette: Palette, page: number, clock: number, calm: boolean, from: Vec3): void {
+function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Array, cycle: World, pour: Pour | null, up: number, f: number, x: number, y: number, palette: Palette, page: number, clock: number, calm: boolean, from: Vec3, short: number): void {
   OPENING_WORK.inked += cells.length;
   const { places, inks } = placesOf(cycle);
   // The map's own moments (`drawOpening`).
@@ -355,7 +396,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
   const ramp = openingRamp(inks, palette, ground);
   const near = nearOf(cycle, x, y, from);
   cells.fill(floor);
-  const glow = up * ease((flight - 0.5) / 0.5);
+  const glow = up * ease((flight - GLOWS) / (1 - GLOWS));
   if (pour !== null && places.length > 0 && glow > 0) {
     const flow = calm ? 0 : ((clock / OPENING.rings) * TAU) / 5;
     const { lit: hard, lift, rims } = openingLight(infant, t, thin, flow, REACH);
@@ -409,7 +450,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     }
   }
   if (flight < 1) {
-    rush(cells, w, h, eye, near, ramp, flight);
+    rush(cells, w, h, eye, near, ramp, flight, from, short);
     const { full } = collapseInks(cycle, palette);
     const white = dye(palette, 'white');
     drawPoint(cells, w, h, eye, flight, from, white, full.length === 0 ? white : full[Math.floor(clock / KNOT.step) % full.length]);

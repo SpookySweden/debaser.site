@@ -1496,6 +1496,75 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
  * give way to it once made (`HANDOVER`: frames, not the clock, so a page paused or scrubbed there still finishes it).
  */
 export const OPENING = { flight: 0.004, pour: 0.02, full: 0.05, gone: 0.08, dust: 0.05, comes: 0.03, web: 0.5, rings: 2750, spare: 1.5, late: 10, handover: 36 };
+/**
+ * MOMENTUM (Luke, 2026-12-23: "at the end of the start when the rainbow blobs are swirling and they just stop, i think they should carry a little more
+ * momentum"): nothing in the opening stops dead. What flew out goes on the way it went, slower and slower, as something heavy does in a thick liquid: what is
+ * left of its way falls as (1 + m)^-3 (`m`: today's own clock of the flight, so it sets out as fast as ever), and the pour goes on creeping to the end. By
+ * `OPENING.full` all of it has come to where it always stood: what the soup takes over does not move by a cell. One switch (off: as it was); none of it with motion off.
+ */
+export const COAST = { on: false, /** The last of it runs out over this. */ out: [0.03, 0.05] as const, /** The least of a turn (radians) the sky is worked out again for: a quarter of a cell. */ step: 0.001 };
+/** How much of its way what flies out has still to go at share `f`, `lead` (0 to 1) how far out its place is. */
+export function coastLeft(f: number, lead: number): number {
+  if (f >= COAST.out[1]) return 0;
+  const m = Math.max(0, (1.2 * f) / OPENING.flight - 0.2 * lead);
+  return (1 + m) ** -3 * (1 - ease((f - COAST.out[0]) / (COAST.out[1] - COAST.out[0])));
+}
+/** Where a knot is with `left` of its way to go: `openingKnot`'s own turning path, in no steps. */
+export function coastKnot(dx: number, dy: number, mx: number, my: number, left: number): [number, number] {
+  const fall = (1 - left * left) ** 1.6;
+  const turn = left * 1.5 * Math.log(1 + mx / (Math.sqrt(dx * dx + dy * dy) * fall + 24));
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return [mx + (dx * c - dy * s) * fall, my + (dx * s + dy * c) * fall];
+}
+let coasted = { key: '', at: new Int32Array(0) };
+/** Which square of the pour each cell shows while all of it still turns (null: it has come to rest): the knots' own way run back, on a net of every eighth cell, straight between. */
+function coastSquares(view: DarkView, w: number, h: number, f: number): Int32Array | null {
+  const left = Math.round(coastLeft(f, 0) / COAST.step) * COAST.step;
+  if (left <= 0) return null;
+  const key = `${left} ${w} ${h} ${view.s} ${view.cx} ${view.cy}`;
+  if (coasted.key === key) return coasted.at;
+  if (coasted.at.length !== w * h) coasted = { key: '', at: new Int32Array(w * h) };
+  const { at } = coasted;
+  const m = left ** (-1 / 3) - 1;
+  const [mx, my] = [w / 2, h / 2];
+  const wide = (w >> 3) + 2;
+  const tall = (h >> 3) + 2;
+  const [toX, toY] = [new Float32Array(wide * tall), new Float32Array(wide * tall)];
+  for (let j = 0, n = 0; j < tall; j += 1) for (let i = 0; i < wide; i += 1, n += 1) {
+    const dx = i * 8 + 0.5 - mx;
+    const dy = j * 8 + 0.5 - my;
+    const now = Math.sqrt(dx * dx + dy * dy);
+    // (How far along it is goes by how far out its place is, found from where it is in a few steps.)
+    let [out, q, fall] = [now, 0, 1];
+    for (let k = 0; k < 3; k += 1) {
+      q = (1 + Math.max(0, m - 0.2 * Math.min(1, out / mx))) ** -3;
+      fall = Math.max(0.05, (1 - q * q) ** 1.6);
+      out = now / fall;
+    }
+    const turn = q * 1.5 * Math.log(1 + mx / (now + 24));
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    // (So many times round that nothing is under nought.)
+    toX[n] = ((view.cx + ((dx * c + dy * s) / fall) / view.s) / W + 64) * PW;
+    toY[n] = ((view.cy + ((dy * c - dx * s) / fall) / view.s) / H + 64) * PH;
+  }
+  for (let y = 0, c = 0; y < h; y += 1) {
+    const v = (y & 7) / 8;
+    for (let i = 0, a = (y >> 3) * wide; i * 8 < w; i += 1, a += 1) {
+      const b = a + wide;
+      let gx = toX[a] + (toX[b] - toX[a]) * v;
+      let gy = toY[a] + (toY[b] - toY[a]) * v;
+      const perX = (toX[a + 1] + (toX[b + 1] - toX[a + 1]) * v - gx) / 8;
+      const perY = (toY[a + 1] + (toY[b + 1] - toY[a + 1]) * v - gy) / 8;
+      for (const till = Math.min(c + 8, (y + 1) * w); c < till; c += 1) {
+        at[c] = ((gy | 0) % PH) * PW + ((gx | 0) % PW);
+        gx += perX;
+        gy += perY;
+      }
+    }
+  }
+  coasted.key = key;
+  return at;
+}
 export const PW = 768;
 export const PH = 384;
 /** Where the light comes from, whose colours each has, which place each square's light is from, how far along it comes (in squares), how bright the web is there. */
@@ -1734,7 +1803,7 @@ export const SEAMS = { blur: false };
 const HANDOVER = new WeakMap<object, { bloomed: boolean; since: number }>();
 
 /** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. */
-function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number): void {
+function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1): void {
   const reach = lit.length;
   for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
   if (bloomStep.length !== w * h) bloomStep = new Uint8Array(w * h);
@@ -1742,7 +1811,8 @@ function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, pl
   const per = (view.s * W) / PW;
   const out = Math.min(260, spread * 4 * per + 6);
   for (let k = 0; k < places.length; k += 1) {
-    const [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+    let [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+    if (coastF < COAST.out[1]) [px, py] = coastKnot(px - w / 2, py - h / 2, w / 2, h / 2, coastLeft(coastF, Math.min(1, (2 * Math.hypot(px - w / 2, py - h / 2)) / w)));
     if (px < -out || px > w + out || py < -out || py > h + out) continue;
     for (let cy = Math.max(0, Math.floor(py - out)); cy <= Math.min(h - 1, Math.ceil(py + out)); cy += 1) {
       for (let cx = Math.max(0, Math.floor(px - out)); cx <= Math.min(w - 1, Math.ceil(px + out)); cx += 1) {
@@ -1862,7 +1932,7 @@ export function openingLight(infant: number, t: number, thin: number, flow: numb
   return { lit, lift, rims };
 }
 /** How far the pour has run out along the threads, in squares. */
-export const openingFront = (t: number): number => 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
+export const openingFront = (t: number): number => 210 * (1 - (COAST.on ? (1 - t) ** 2.6 : (1 - clamp01(t / 0.62)) ** 2.4)) * clamp01(t * 60);
 function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): number {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
@@ -1892,6 +1962,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   // The rings' beat by the clock (one every `RINGS_MS`), so that it pulses at every speed; calm, held still.
   const flow = calm ? 0 : ((clock / OPENING.rings) * Math.PI * 2) / 5;
   const beat = Math.sin(flow * 5);
+  // MOMENTUM: the moment it goes by (1: at rest).
+  const coastF = COAST.on && !calm ? f : 1;
   const [mx, my] = [w / 2, h / 2];
 
   // The pulsing areas (the infant minute's picture); `glows` (per place, 0 to 1) only while the flight's last knots arrive: a preview of its first frame, no state kept.
@@ -1920,12 +1992,12 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         for (let k = 0; k < places.length; k += 1) {
           if (glows[k] <= 0) continue;
           const scaled = bloomLit.map((v) => v * glows[k]);
-          drawBloom(pixels, w, h, view, [places[k]], ramp.subarray(k * 5, k * 5 + 5), scaled, bloomSpread, floor);
+          drawBloom(pixels, w, h, view, [places[k]], ramp.subarray(k * 5, k * 5 + 5), scaled, bloomSpread, floor, coastF);
         }
         return;
       }
       if (hand !== undefined) hand.bloomed = true;
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
       return;
     }
     // The hand-over's frames count only after the flight (a scrub back into the flight must not spend them).
@@ -1934,7 +2006,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     if (arrive < 1) {
       if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
       handBefore.set(pixels);
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
       handBloom.set(pixels);
       pixels.set(handBefore);
     }
@@ -1945,17 +2017,18 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     const blurred = SEAMS.blur;
     const jitter = Math.max(0.5, PW / (view.s * W));
     const front = openingFront(t);
+    const turned = coastF < 1 ? coastSquares(view, w, h, f) : null;
     for (let y = 0; y < h; y += 1) {
       const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;
       const row = across * PW;
       for (let x = 0; x < w; x += 1) {
         const c = y * w + x;
-        let g = row + acrossAt[x];
+        let g = turned === null ? row + acrossAt[x] : turned[c];
         if (blurred && pour.blend[g] > 0) {
           // Near a border between two places, looked up a few cells off, by this cell's own luck: a scatter, not a line.
           const own = luckOf[c];
-          const gx = Math.round(acrossAt[x] + (((own >>> 8) & 7) - 3.5) * jitter);
-          const gy = Math.round(across + (((own >>> 12) & 7) - 3.5) * jitter);
+          const gx = Math.round((g % PW) + (((own >>> 8) & 7) - 3.5) * jitter);
+          const gy = Math.round(Math.floor(g / PW) + (((own >>> 12) & 7) - 3.5) * jitter);
           g = (((gy % PH) + PH) % PH) * PW + (((gx % PW) + PW) % PW);
         }
         const far = pour.far[g];
@@ -2014,14 +2087,18 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       // The near ones lead and the far ones follow; each leaves fast and slows into its place from one side only, its streak
       // long while it is fast and short as it slows.
       const head = heads[k];
+      const lead = Math.min(1, Math.hypot(dx, dy) / mx);
+      // (MOMENTUM: it is still on its way as the flight ends, so its streak draws in and goes into its area's light, never out at a stroke.)
+      const goes = coastF < 1 ? 1 - ease((flight - 0.72) / 0.28) : 1;
+      if (goes <= 0) continue;
       const gap = 0.03 + 0.07 * (1 - head) ** 2;
       // A knot whose place is off the picture dwindles to nothing as it nears the edge (its whole streak with it), not sliced off at full size.
       const fade = openingFade(px, py, w, h, head);
       if (fade <= 0) continue;
       for (let tail = 3; tail >= 0; tail -= 1) {
-        const u = clamp01(head - tail * gap);
-        const [x, y] = openingKnot(dx, dy, mx, my, u);
-        const size = fade * (tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat));
+        const u = clamp01(head - tail * gap * goes);
+        const [x, y] = coastF < 1 ? coastKnot(dx, dy, mx, my, Math.min(1, coastLeft(f, lead) + tail * gap * goes)) : openingKnot(dx, dy, mx, my, u);
+        const size = goes * fade * (tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat));
         for (let cy = Math.floor(y - size); cy <= y + size; cy += 1) {
           for (let cx = Math.floor(x - size); cx <= x + size; cx += 1) {
             if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
