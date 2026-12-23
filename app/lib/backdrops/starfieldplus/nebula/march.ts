@@ -50,6 +50,8 @@ export const LOOK = {
   haze: 0.005,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
   threads: 4.2,
+  /** How much later than now (a share of the cloud's gas) the front must be due at a place for its dust to lie there whole: nearer its turn the gas is warmed through already and drifts off, so a wall's edge and a small lump are smoke. */
+  smoke: 0.2,
   sheet: 0.012,
   shell: 3,
   /** How a dying sun's puffs are folded, and a blast's sheet: how far its threads stand off it, and how much brighter they are. */
@@ -57,7 +59,12 @@ export const LOOK = {
   torn: 0.3,
   strands: 2.4,
   /** How much a thread of cold gas is brighter on the side that faces its sun than on the other. */
-  faces: 5,
+  faces: 8,
+  /** ...and how much of the light a wall has whichever way it faces, thrown about in the cloud. */
+  thrown: 0.42,
+  /** How warm the light is that a side in the sun throws back (a share of how hot the sun looks from there), and how much bluer it is in the shade. */
+  warm: 0.3,
+  shade: 0.55,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 600,
 };
@@ -294,11 +301,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
+    const dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
     const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;
     const thick = g * Math.exp(LOOK.threads * walled);
-    if (ds > short * 0.35 && thick * cold * ds * counts * dust > 0.35 && !ember) {
+    if (ds > short * 0.35 && thick * dusty * ds * counts * dust > 0.35 && !ember) {
       // (Into a wall it goes by short steps, from the last place that was clear: all that is seen of it is its skin, and one long step would come down in it now here, now there: grain.)
       s -= ds;
       ds = short * 0.3;
@@ -309,9 +317,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       const near = Math.max(0, Math.min(1, here[2]));
       const pale = Math.max(0, Math.min(1, here[3]));
       if (near > 0 && ember) {
-        // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)
+        // (Its fast thin wind has swept the middle clear: what glows is the shell between, in the order of its heat: the hardest light is spent first, so oxygen's blue inside, then hydrogen, and deep red at the rim.)
         const way = f / age;
-        glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * near * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 0.4 + 0.6 * pale - 0.3 * smooth(0.9, 1, way));
+        glows(LOOK.shell * (0.22 + 0.78 * smooth(0.3, 0.62, way)) * (1 - cold) * near * Math.sqrt(g) * Math.exp(LOOK.puffs * fine) * ds, 0.14 + 0.86 * (1 - smooth(0.5, 1, way)) * (0.4 + 0.6 * pale));
       } else if (near > 0) {
         const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
         const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
@@ -339,7 +347,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
     }
     before = f;
-    const stops = ((thick * cold + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
+    const stops = ((thick * dusty + haze) * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     // How far the next step goes. (Long since eaten, the gas changes only as slowly as its folds do: the farther. Close by, where a dot is small: less far.)
     const stepped = ds;
     ds = cold === 0 && age - f > 0.25 ? short * 1.6 : short;
@@ -352,14 +360,15 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const by = 0.025 - 0.014 * beside;
         const less = walled - grainAt(x - way[0] * by, y - way[1] * by, z - way[2] * by, threads, beside);
         // (By how much of it comes from that way, and not by the way alone: so each sun lights its own side, and one put out takes only its own with it.)
-        all = Math.max(0.03 * all, Math.min(all, 0.55 * all + LOOK.faces * less * way[3]));
+        // (No sun takes more away than it gives: or putting one out would brighten a wall.)
+        all = Math.max(0.03 * all, Math.min(all, LOOK.thrown * all + Math.max(-LOOK.thrown, LOOK.faces * less) * way[3]));
       }
       sDust += stops;
       sAt += stops * s;
       sMuch += stops;
       sLit += stops * all * LOOK.light;
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
-      sBy += 0.38 * stops * here[1] * LOOK.light;
+      if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;

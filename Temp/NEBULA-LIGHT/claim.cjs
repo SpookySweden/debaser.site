@@ -20,6 +20,8 @@ say(far < 0.5 * b, `light is spent once: with thick gas before it a place glows 
 const [warm, hot] = [at(block(sun(0.8, 2), () => thin, () => false), -0.35), at(block(sun(0.98), () => thin, () => false), -0.35)], hotFar = at(block(sun(0.98), () => 0.35, () => false), 0.3);
 say(hot.hard > warm.hard + 0.25, `the hottest sun's heart is pale, a warm one's red: hard ${hot.hard.toFixed(2)} against ${warm.hard.toFixed(2)} (far from it in thicker gas: ${hotFar.hard.toFixed(2)})`);
 /* a real cloud */
+// (Every dot looked at: one that lies between two others takes after them, and may be brighter than its own sight wherever they are.)
+K.ALIKE.light = 0;
 const lamps = [{ x: 0.1, y: 0.2, z: 0, heat: 0.95, power: 1 }, { x: -0.35, y: -0.1, z: 0.2, heat: 0.85, power: 0.7 }, { x: 0.3, y: -0.2, z: -0.1, heat: 0.8, power: 0.5 }];
 const D = dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))]));
 // (Its light, and not its brightest colour: a dot that only turns warmer or bluer as a sun goes out has no more of it.)
