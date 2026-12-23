@@ -80,6 +80,9 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   }
 }
 
+/** A sun that is neither blue nor gold is white only by itself; beside the blue ones, and spread thin over the dark, it is a warm white: so much nearer to gold. */
+const warmly = (heat: number, by: number): number => heat - by * Math.max(0, 1 - Math.abs(heat - 0.5) / 0.28);
+
 /** NIGHT SKY: how wide the glow of the sun you are at is, against how far off it is. */
 const SUN_ABOUT = 0.05;
 
@@ -109,12 +112,12 @@ export function drawSystems(f: DrawGas) {
     const how = sb.how[k];
     // SUNS LIVE AND DIE: this sun as it is now (null: as it always was). Its own years redden it, in place of its galaxy's (`cool`, which `sunColour` still takes off, is put back).
     const sun = sunHere(state, k);
-    const heatNow = sun === null ? system.heat : Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool);
+    const heatNow = sun === null ? system.heat : warmly(Math.min(1, heatOf(sun, system.heat, AGE_COOL) / cool), 0.12);
     const shineNow = sun === null ? 1 : sun.light;
     const wideNow = sun === null ? 1 : sun.state === 'ember' ? 0.7 : Math.min(5, sun.size);
     const radiusNow = sun === null ? sunRadiusOf(sb, system, k) : (sun.state === 'ember' ? system.radius : sunRadiusOf(sb, system, k)) * sun.size;
     // (A white sun's glow is a little warmer than itself: spread thin over the dark, white is only grey.)
-    const glowHeat = sun === null ? heatNow : heatNow - 0.18 * Math.max(0, 1 - Math.abs(heatNow - 0.5) / 0.28);
+    const glowHeat = sun === null ? heatNow : warmly(heatNow, 0.1);
     // (Burnt out by itself it is a sun still, small and hot: only one a hand put out is the plain white one.)
     const dead = how === DWARF && sun === null;
     const left = sun !== null && (sun.puffs > 0 || sun.flash > 0);

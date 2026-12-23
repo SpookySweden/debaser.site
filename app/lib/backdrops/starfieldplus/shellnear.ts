@@ -205,7 +205,7 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
   if (fades < 0.03 || r < SMALL) return;
   const l0 = [lot(form.seed, 9, 2) - 0.5, lot(form.seed, 9, 3) - 0.5, lot(form.seed, 9, 4) - 0.5];
   const ll = 1 / Math.hypot(l0[0], l0[1], l0[2]);
-  const count = form.kind === 'late' ? 9 : 22;
+  const count = form.kind === 'late' ? 12 : 34;
   for (let n = 0; n < count; n += 1) {
     // (Two in three with the lean of it, the rest anywhere.)
     const lean = n % 3 === 0 ? 0 : 1.1;
@@ -214,16 +214,18 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
     const u = (d[0] * ways.rx + d[1] * ways.ry + d[2] * ways.rz) * dl;
     const v = -(d[0] * ways.ux + d[1] * ways.uy + d[2] * ways.uz) * dl;
     const out = 1.08 + 0.42 * lot(form.seed, 40 + n, 4) ** 2 + (lean > 0 ? 0.1 : 0);
-    const from = 0.66 * out;
-    const thick = Math.max(0.7, r * (0.008 + 0.016 * lot(form.seed, 40 + n, 5)));
+    const from = 0.74 * out;
+    const thick = Math.max(0.8, r * (0.012 + 0.026 * lot(form.seed, 40 + n, 5)));
     const across = Math.hypot(u, v) * r;
     const steps = Math.max(2, Math.ceil(across * (out - from)));
     const [px, py] = across < 1 ? [0, 0] : [(-v * r) / across, (u * r) / across];
     for (let s = 0; s <= steps; s += 1) {
       const t = s / steps;
       const at = from + (out - from) * t;
-      const half = thick * (0.35 + 1.1 * t * t);
-      const light = fades * (0.06 + 0.94 * t ** 2.2) * (0.6 + 0.4 * lot(form.seed, 40 + n, 6));
+      // (A round knot near its head, and what it leaves behind it thinning out.)
+      const knot = Math.exp(-(((t - 0.9) / 0.07) ** 2));
+      const half = thick * (0.25 + 0.3 * t + knot);
+      const light = fades * (0.03 + 0.42 * t ** 2 * (1 - smooth(0.92, 1, t)) + 0.8 * knot) * (0.6 + 0.4 * lot(form.seed, 40 + n, 6));
       for (let q = -Math.ceil(half); q <= Math.ceil(half); q += 1) {
         const x = Math.floor(cx + u * r * at + px * q);
         const y = Math.floor(cy + v * r * at + py * q);
@@ -293,7 +295,6 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
   const thin = 1 - 0.65 * moment.age;
   const ring = form.kind === 'ring';
   const blast = form.kind === 'torn' || form.kind === 'late';
-  if (blast) drawClumps(pixels, w, h, cx, cy, r, form, moment, much, ways, ground, hot);
   // Its colours for this moment, over the whole plate.
   let mine = LIT.get(which * 8 + one);
   if (mine === undefined) {
@@ -382,4 +383,5 @@ export function drawShell(pixels: Uint32Array, w: number, h: number, cx: number,
       pixels[at] = (0xff000000 | ((b1 > 255 ? 255 : b1) << 16) | ((g1 > 255 ? 255 : g1) << 8) | (r1 > 255 ? 255 : r1)) >>> 0;
     }
   }
+  if (blast) drawClumps(pixels, w, h, cx, cy, r, form, moment, much, ways, ground, hot);
 }
