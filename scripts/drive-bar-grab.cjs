@@ -288,6 +288,9 @@ const bothDocked = async (page) => waitFor(async () => { const x = await foot(pa
     await sleep(200);
     // The keyboard: from the FLOAT key one step back, to the name (LEFT: a bar is one Tab stop, the arrows walk it).
     await page.focus('[data-bar-slot="personal"] [data-bar-float-key]');
+    // Away and back by TAB: the arrows walk only where TAB brought the keyboard.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowLeft');
     await sleep(500);
     const on = await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') ?? null);

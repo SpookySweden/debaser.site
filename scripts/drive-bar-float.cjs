@@ -505,6 +505,9 @@ async function dragEdge(page, name, edge, dx) {
   await sleep(400);
   // The words are for the keyboard (l2-bars-6): the keyboard comes to the name from the FLOAT key beside it, as a person's LEFT arrow does (a bar is one Tab stop).
   await page.focus('[data-bar-slot="personal"] [data-bar-float-key]');
+  // Away and back by TAB: the arrows walk only where TAB brought the keyboard.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowLeft');
   await sleep(300);
   const hintDocked = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');

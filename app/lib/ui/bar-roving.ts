@@ -13,6 +13,9 @@ import { useEffect, type RefObject } from 'react';
  *
  * A FLOATING bar's name and its two edges stay Tab stops of their own: there the arrows move and resize the bar, as they did.
  *
+ * The arrows walk ONLY when the keyboard came by TAB. After a click (a mouse or a finger) they belong to whatever on the page
+ * listens for them, as before (a book's pages turn on them wherever the focus is), until TAB is pressed again.
+ *
  * It works on the page as drawn, not on the components: whatever key stands in a bar (the room draws its keys into its bar from
  * outside) is one of the bar's keys, and the mouse is untouched (only `tabindex` changes).
  */
@@ -25,6 +28,17 @@ const MARK = 'data-bar-roving';
 
 /** The key the keyboard last stood on in each bar, by what it is: a bar redrawn in another shape (floated, halved) finds it again. */
 const last: Partial<Record<RovingBar, string>> = {};
+
+/** Whether TAB brought the focus where it is: set by TAB, unset by any press. Heard first of all, so nothing can keep it away. */
+let byTab = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') byTab = true;
+  }, true);
+  window.addEventListener('pointerdown', () => {
+    byTab = false;
+  }, true);
+}
 
 function signature(key: HTMLElement): string {
   const named = key.closest('[data-bar-key]')?.getAttribute('data-bar-key');
@@ -72,7 +86,7 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
 
   // On the bar itself, so it is heard before React's own handlers and the page's: an arrow that walks goes no further.
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!byTab || event.defaultPrevented || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     const across = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
     const upDown = event.key === 'ArrowUp' || event.key === 'ArrowDown';
     if (!across && !upDown) return;
