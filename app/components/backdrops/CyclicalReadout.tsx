@@ -196,7 +196,7 @@ export default function CyclicalReadout() {
                 {line.text}
               </div>
             ))}
-            <LeaveLine />
+            <Contained name="OMEGA's SHOW way out"><LeaveLine /></Contained>
           </>
         ) : (
         <>
