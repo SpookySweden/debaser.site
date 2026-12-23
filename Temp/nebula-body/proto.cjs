@@ -294,6 +294,18 @@ const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
     return [v.members[0].cells > 36 && v.swapped >= 1 && (fromAfar(v.members[0], a) || a.dots < dotsFor(v, false, now, false) * 0.5) ? 45 : 0, 0];
   }
 `],
+  // (A cloud you only shoot through needs no sky of its own: it would be behind you before that came. Its own picture parts before you.)
+  ['  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && ((c.off < IN &&', '  const inIt = (c: Cloud): boolean => c.view.here && !LEFT.has(c.stood.name) && (round.members.includes(c) || stays(c)) && ((c.off < IN &&'],
+  ['/** Whether you will be out of it again before a look could come. */', `/** Whether you will be in it for so long (seconds), the way you go now. */
+const STAYS = 0.5;
+function stays({ e, off, stood }: Cloud): boolean {
+  const speed = Math.hypot(SPEED.x, SPEED.y, SPEED.z) / stood.size;
+  if (speed < 1e-3) return true;
+  const b = (e.x * SPEED.x + e.y * SPEED.y + e.z * SPEED.z) / (speed * stood.size);
+  const left = b * b - off * off + 1;
+  return left > 0 && (Math.sqrt(left) - b - Math.max(0, -b - Math.sqrt(left))) / speed > STAYS;
+}
+/** Whether you will be out of it again before a look could come. */`],
   // (A cloud you come to is looked at as fine as it will soon be wanted, so one look lasts; the one for the way out is soon small, and needs no more dots than this.)
   ['Math.round(rough ? Math.min(180, all * 0.6)', 'Math.round(rough ? Math.min(240, all)'],
   ['Math.min(MOST.outside, all)));', 'Math.min(c.off < LEAD ? 320 : MOST.outside, all)));'],
