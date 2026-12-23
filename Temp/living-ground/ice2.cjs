@@ -10,11 +10,15 @@ const COLDER = 9;
 /** What a place adds to the ice in a year, or takes (over 0: snow stays): rain as snow by the cold, less what melts, less what the dry wind takes. */
 const budget = (heat, wet, sky) => sky.much * wet * smooth(3, -5, heat) - 0.13 * Math.max(0, heat + 1) - 0.16 * smooth(sky.dry * 1.6, sky.dry * 0.45, wet);
 /** The world's own sky: a frozen world has little snow but keeps it for ages, so it is counted by the world's own mean (`much`); and its driest third (`dry`) is swept bare by the wind. */
-const skyOf = (world, heat0) => { const wets = [], cold = []; for (let c = 0; c < world.h.length; c += 7) if (world.h[c] > 0) { wets.push(world.wet[c]); cold.push(heat0[c]); } wets.sort((a, b) => a - b); const mean = wets.reduce((s, v) => s + v, 0) / wets.length, warm = cold.reduce((s, v) => s + v, 0) / cold.length; const icy = smooth(-2, -12, warm); return { much: 1 + icy * (0.42 / Math.max(0.02, mean) - 1), dry: 0.27 * (1 - icy) + icy * wets[Math.floor(wets.length * 0.3)] }; };
+const skyOf = (world, heat0) => { const wets = [], cold = []; for (let c = 0; c < world.h.length; c += 7) if (world.h[c] > 0) { wets.push(world.wet[c]); cold.push(heat0[c]); } wets.sort((a, b) => a - b); const mean = wets.reduce((s, v) => s + v, 0) / wets.length, warm = cold.reduce((s, v) => s + v, 0) / cold.length; const icy = smooth(-2, -12, warm); return { much: 1 + icy * (0.42 / Math.max(0.02, mean) - 1), dry: 0.27 * (1 - icy) + icy * wets[Math.floor(wets.length * 0.42)] }; };
 /** Of so much ice (radians squared of snow) how wide a floor (radians) and how deep under the river's old bed (heights). */
-const UNIT = 2.2e-4, LEAST = 1.2e-6; const wideOf = (q) => Math.min(0.02, 0.0105 * (q / UNIT) ** 0.42), deepOf = (q) => Math.min(0.42, 0.21 * (q / UNIT) ** 0.36);
+const UNIT = 2.2e-4, LEAST = 1.2e-6; const wideOf = (q) => Math.min(0.0145, 0.0078 * (q / UNIT) ** 0.42), deepOf = (q) => Math.min(0.3, 0.16 * (q / UNIT) ** 0.36);
 /** Thickness times steepness (heights squared a radian). */
-const STIFF = 2.6;
+const STIFF = 0.34;
+/** GREAT ICE IS THE COARSER LAND'S: a trough wider than this is carved, and its ice laid, in the REGION piece, whose margin is wide enough for it; the COUNTRY piece takes both over and adds the small ones. */
+const GREAT = 0.0052;
+/** How far a trough reaches, in widths of its floor. */
+const REACH = 2.4;
 
 function makeIce(T, w) {
   const R = makeRound(T, w); const { world, N, PAD, CORE, SPACING } = R; const LAPSE = T.LAPSE; const cells = world.h.length; const V = {};
@@ -35,20 +39,25 @@ function makeIce(T, w) {
     for (const i of order) { const over = p.area[i] - above[i]; if (over < 12 * cell) continue; const x = i % N, y = (i / N) | 0; const q = R.point(f, a0 + ((x - PAD) / CORE) * side, b0 + ((y - PAD) / CORE) * side); let a = 0, b = 0, top = 0; if (l === 1) { const c = R.cellAt(q); for (const k of [c, world.rec[c]]) if (k >= 0 && world.area[k] > top) { top = world.area[k]; a = V.now[k]; b = V.old[k]; } } else { const o = R.pieceOf(l - 1, q), io = iced(o); const [ox, oy] = R.inPiece(o, q); for (let v = -2; v <= 2; v += 1) for (let u = -2; u <= 2; u += 1) { const k = Math.round(oy + v) * N + Math.round(ox + u); if (o.area[k] > top && o.area[k] < p.area[i] * 1.6) { top = o.area[k]; a = io.q[k]; b = io.was[k]; } } } if (top > 0) { const share = Math.min(1.2, over / top); comes[i] = a * share; came[i] = b * share; } }
     const q = comes.slice(), was = came.slice(); for (const i of order) { const t = heat[i] - LAPSE * pre[i]; q[i] = Math.max(0, q[i] + budget(t, wet[i], sky) * cell); was[i] = Math.max(0, was[i] + budget(t - COLDER, wet[i], sky) * cell); if (p.rec[i] >= 0) { q[p.rec[i]] += q[i]; was[p.rec[i]] += was[i]; } }
     // CARVED: the river's bed let down by the ice that ran, eased along its way; round it a floor nearly level and sides that steepen.
-    const g = Float32Array.from(pre), bed = new Float32Array(n2).fill(9), eased = new Float32Array(n2); for (const i of order) if (was[i] > LEAST) bed[i] = Math.max(0.004, pre[i] - deepOf(was[i]));
+    const mine = l === 1 ? (v) => wideOf(v) >= GREAT : (v) => wideOf(v) < GREAT; const g = Float32Array.from(pre); const over = l === 1 ? null : { drop: new Float32Array(n2), top: new Float32Array(n2).fill(-9), pre: new Float32Array(n2) };
+    if (over !== null) { const V3 = 2, M3 = Math.ceil((N - 1) / V3) + 1, a1 = new Float32Array(M3 * M3), a2 = new Float32Array(M3 * M3), a3 = new Float32Array(M3 * M3); for (let y = 0; y < M3; y += 1) for (let x = 0; x < M3; x += 1) { const q0 = R.point(f, a0 + ((x * V3 - PAD) / CORE) * side, b0 + ((y * V3 - PAD) / CORE) * side); let d = 0, t = 0, e = 0; for (const [o, u, v, k] of R.sayAt(1, q0)) { const io = iced(o); d += k * G.read(io.drop, N, u, v); t += k * G.read(io.thick, N, u, v); e += k * G.read(io.pre, N, u, v); } a1[y * M3 + x] = d; a2[y * M3 + x] = t; a3[y * M3 + x] = e; }
+      for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const i = y * N + x; if (pre[i] <= 0) continue; const d = G.read(a1, M3, x / V3, y / V3), t = G.read(a2, M3, x / V3, y / V3), e = G.read(a3, M3, x / V3, y / V3); if (d > 0.001) { const flat = smooth(0, 0.06, d); g[i] = Math.max(0.003, Math.min(pre[i], pre[i] - d - Math.max(0, pre[i] - e) * flat)); } if (t > 0.004) over.top[i] = g[i] + t; } }
+    const bed = new Float32Array(n2).fill(9), eased = new Float32Array(n2); for (const i of order) if (was[i] > LEAST) bed[i] = Math.max(0.004, pre[i] - deepOf(was[i]));
     for (const i of order) if (bed[i] < 9) { let sum = 0, c = 0, a = i; for (let m = 0; m < 10 && a >= 0 && bed[a] < 9; m += 1) { sum += bed[a]; c += 1; a = p.rec[a]; } eased[i] = sum / c; }
     const splat = (i, r, go) => { const x = i % N, y = (i / N) | 0, k = Math.ceil(r / s); for (let b = Math.max(0, y - k); b <= Math.min(N - 1, y + k); b += 1) for (let a = Math.max(0, x - k); a <= Math.min(N - 1, x + k); a += 1) { const d = Math.hypot(a - x, b - y) * s; if (d <= r) go(b * N + a, d); } };
-    for (const i of order) if (bed[i] < 9) { const wd = wideOf(was[i]); if (wd < s * 0.7) continue; splat(i, wd * 2.6, (j, d) => { const at = eased[i] + (d < wd ? 0.03 * (d / wd) ** 2 : 0.03 + (d - wd) * 26 + (d - wd) ** 2 * 5200); if (at < g[j] && pre[j] > 0) g[j] = Math.max(0.003, at); }); }
+    for (const i of order) if (bed[i] < 9) { const wd = wideOf(was[i]); if (wd < s * 0.7 || !mine(was[i])) continue; splat(i, wd * REACH, (j, d) => { const at = eased[i] + (d < wd ? 0.03 * (d / wd) ** 2 : 0.03 + (d - wd) * 22 + (d - wd) ** 2 * 3400); if (at < g[j] && pre[j] > 0) g[j] = Math.max(0.003, at); }); }
     // Where a tongue ended: a wall of what it pushed.
-    for (const i of order) { const j = p.rec[i]; if (j < 0 || was[i] < 40 * LEAST || was[j] > was[i] * 0.55 || !(was[j] < 12 * LEAST)) continue; const wd = wideOf(was[i] * 3); splat(j, wd * 1.2, (k, d) => { if (pre[k] > 0) g[k] = Math.max(g[k], Math.min(eased[i] + 0.05, eased[i] + 0.05 * (1 - (d / wd / 1.2) ** 2))); }); }
+    for (const i of order) { const j = p.rec[i]; if (j < 0 || was[i] < 40 * LEAST || was[j] > was[i] * 0.55 || !(was[j] < 12 * LEAST) || l === 1) continue; const wd = wideOf(was[i] * 3); splat(j, wd * 1.2, (k, d) => { if (pre[k] > 0) g[k] = Math.max(g[k], Math.min(eased[i] + 0.05, eased[i] + 0.05 * (1 - (d / wd / 1.2) ** 2))); }); }
     const soft = blur(g, N, 1, 1); for (let i = 0; i < n2; i += 1) if (pre[i] > 0) g[i] = Math.max(0.002, soft[i]); else g[i] = pre[i];
+    const drop = new Float32Array(n2); if (l === 1) for (let i = 0; i < n2; i += 1) drop[i] = pre[i] > 0 ? Math.max(0, pre[i] - g[i]) : 0;
     // LIES: from each tongue's end upward, as steep as its thickness asks; then as far aside as the ground is lower.
     const top = new Float32Array(n2).fill(-9), ice = new Float32Array(n2); for (let k = order.length - 1; k >= 0; k -= 1) { const i = order[k]; if (q[i] <= LEAST) continue; const j = p.rec[i]; const low = j < 0 ? g[i] : top[j] > -9 ? top[j] : g[j]; const x = i % N, y = (i / N) | 0; const step = j < 0 ? s : Math.hypot((j % N) - x, ((j / N) | 0) - y) * s; const m = (low + g[i]) / 2, a = (low - g[i]) / 2; top[i] = Math.max(g[i], m + Math.sqrt(a * a + STIFF * step)); if (j < 0) top[i] = g[i] + Math.sqrt(STIFF * PAD * s) * smooth(0, 60 * LEAST, q[i]); }
-    for (const i of order) if (top[i] > -9) { const wd = Math.max(s * 1.1, wideOf(q[i]) * 1.5); splat(i, wd, (j, d) => { const at = top[i] - 0.02 * (d / wd) ** 2; if (at - g[j] > ice[j] && pre[j] > 0) ice[j] = at - g[j]; }); }
-    for (let i = 0; i < n2; i += 1) if (ice[i] < 0.004) ice[i] = 0;
+    for (const i of order) if (top[i] > -9 && mine(q[i])) { const wd = Math.max(s * 1.1, wideOf(q[i]) * 1.5); splat(i, wd, (j, d) => { const at = top[i] - 0.02 * (d / wd) ** 2; if (at - g[j] > ice[j] && pre[j] > 0) ice[j] = at - g[j]; }); }
+    if (over !== null) for (let i = 0; i < n2; i += 1) if (over.top[i] - g[i] > ice[i]) ice[i] = over.top[i] - g[i];
+    const thick = Float32Array.from(ice); for (let i = 0; i < n2; i += 1) if (ice[i] < 0.004) ice[i] = q[i] > LEAST && pre[i] > 0 ? 0.0045 : 0;
     // LAKES: what stands in the hollows of the new ground; and what the water's way is there.
     const outlet = new Uint8Array(n2); for (let k = 0; k < N; k += 1) for (const c of [k, (N - 1) * N + k, k * N, k * N + N - 1]) outlet[c] = 1; const id = Int32Array.from({ length: n2 }, (_, i) => i); const fl = flood(Float32Array.from(g), N, { outlet, inflow: new Float32Array(n2), rain: new Float32Array(n2).fill(1), id, salt: 3 }); const lake = new Float32Array(n2); for (let i = 0; i < n2; i += 1) { const d = fl.filled[i] - g[i]; if (g[i] > 0 && d > 0.006 && ice[i] === 0) lake[i] = d; }
-    const o = { h: g, ice, lake, q, was, heat, wet, pre, filled: fl.filled }; kept.set(p, o); return o;
+    const o = { h: g, drop, thick, ice, lake, q, was, heat, wet, pre, filled: fl.filled }; kept.set(p, o); return o;
   }
   return { ...R, iced, ice0: V, heat0, LAPSE };
 }
