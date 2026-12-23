@@ -328,6 +328,14 @@ function lookOf(name: string, law: string, way: Way): Look {
       const steepHere = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
       if ((at.wet > 0.5 && steepHere < 0.3) || at.h <= 0) {
         // Shore, shelf, deep: each a band as wide as the water lets it be.
+        // Frozen water is a sheet of ice: pale and level, bluer the deeper the water under it, a white rim where it has pushed against the shore.
+        if (own(c.biome) === BIOME.SEA_ICE) {
+          const thin = mix(tone(BIOME.ICE, 3), tone(BIOME.SHELF, 3), 0.3);
+          const thick = mix(tone(BIOME.ICE, 2.4), tone(BIOME.SEA, 2), 0.3);
+          const at1 = shoreOf(c, globe > 0.5 ? 5 : 14, globe > 0.5 ? 0 : 7e-4);
+          const push = globe < 0.5 && shoreOf(c, 5, 2.2e-4) < 0.72;
+          return aired(lighted(push ? mix(tone(BIOME.SNOW, 3), white, 0.24) : at1 > 0.97 ? thick : thin, 0, true));
+        }
         // (From orbit two bands only, the deep and a wide pale shelf that draws every coast.)
         if (globe > 0.5) return aired(lighted(at.h <= 0 && (c.deep > 0.2 || shoreOf(c, 5) > 0.97) ? mix(tone(BIOME.SEA, 1), tone(BIOME.SHELF, 2), c.deep > 0.32 ? 0 : 0.2) : mix(tone(BIOME.SHELF, 3), white, 0.12), 0, true));
         const near = shoreOf(c, 6, 2.2e-4);
