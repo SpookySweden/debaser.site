@@ -22,9 +22,10 @@ const KINDS = [
  * Who lives where. `heat(i)`, `rain(i)` as the place has them; `up` how high it stands over the water it drains to; `slope` heights a sample. `rounds` times
  * the kinds are asked, and what they did is felt. Returns the kind (0 bare, else 1 + its number), and the soil and the wetness they left.
  */
-function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null, dx = 1 }) {
+function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null, dx = 1, near = null }) {
   const n = N * N;
   const kind = new Uint8Array(n);
+  const rag = new Float64Array(n * KINDS.length).fill(NaN);
   const best = new Float32Array(n);
   const wet = new Float32Array(n), soil = new Float32Array(n);
   let does = { holds: new Float32Array(n), drinks: new Float32Array(n), makes: new Float32Array(n) };
@@ -32,7 +33,7 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
     for (let i = 0; i < n; i += 1) {
       // (A part of what falls goes up again: woods make their own rain.)
       // Ground low over its water is wet from below; steep ground sheds rain and soil; roots keep both.
-      const low = smooth(0.07, 0.0, up[i]) * (0.2 + 0.7 * smooth(0.012, 0.002, slope[i]));
+      const low = smooth(0.07, 0.0, up[i]) * (0.2 + 0.7 * smooth(0.012, 0.002, slope[i])) * (near === null ? 1 : near[i]);
       soil[i] = clamp(0.95 - slope[i] * 46 + 0.25 * smooth(0.1, 0, up[i]) + 0.35 * does.holds[i] * 0.7 + 0.15 * does.makes[i] - 0.1, 0, 1);
       wet[i] = clamp(rain[i] * (0.62 + 0.4 * soil[i]) + low - 0.35 * does.drinks[i], 0, 1.6);
     }
@@ -42,7 +43,12 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
       for (let k = 0; k < KINDS.length; k += 1) {
         const K = KINDS[k];
         if (may !== null && !may(k, i)) continue;
-        const v = need(heat[i], K.heat) * need(wet[i], K.wet) * need(soil[i], K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height) * (1 + 0.12 * fbm((x * dx) / 26 + k * 7.3, (y * dx) / 26, 300 + salt + k, 3));
+        // (The ragged edge between two kinds: a noise of the kind's own, asked for only where it can still decide, and once: it is the same every round.)
+        const plain = need(heat[i], K.heat) * need(wet[i], K.wet) * need(soil[i], K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, slope[i])) * (0.55 + 0.45 * K.height);
+        if (plain * 1.2 <= top) continue;
+        let g = rag[k * n + i];
+        if (g !== g) { g = 0.12 * fbm((x * dx) / 26 + k * 7.3, (y * dx) / 26, 300 + salt + k, 3); rag[k * n + i] = g; }
+        const v = plain * (1 + g);
         if (v > top) { top = v; who = k + 1; }
       }
       kind[i] = who; best[i] = top;
@@ -51,6 +57,23 @@ function settle(N, { heat, rain, up, slope, h, salt = 0, rounds = 3, may = null,
     does = { holds: of('holds'), drinks: of('drinks'), makes: of('makes') };
   }
   return { kind, soil, wet, best };
+}
+
+/**
+ * HOW FAR A STREAM WATERS: the ground beside it, not the plain it crosses, and only as much as the rain that fed it. 0 to 1 a place. `f` the water's way (its
+ * area counted in rain), `plain` the same counted in land; a stream is where more than `least` of rain comes together.
+ */
+function besideStreams(f, rain, N, { least, reach }) {
+  const far = new Float32Array(N * N), fed = new Float32Array(N * N), land = new Float32Array(N * N).fill(1);
+  for (let k = f.order.length - 1; k >= 0; k -= 1) { const i = f.order[k]; if (f.rec[i] >= 0) land[f.rec[i]] += land[i]; }
+  for (const i of f.order) {
+    const j = f.rec[i];
+    const stream = j < 0 || f.area[i] >= least;
+    far[i] = stream ? 0 : far[j] + 1;
+    // (What it carries for each piece of land it drains: a river from wet hills is a river still in the desert.)
+    fed[i] = stream ? smooth(0.02, 0.22, f.area[i] / land[i]) : fed[j];
+  }
+  return blur(far.map((d, i) => smooth(reach, reach * 0.3, d) * fed[i]), N, Math.max(1, reach / 9), 1);
 }
 
 /**
@@ -72,4 +95,4 @@ function rains(h, N, { sea = 0, carry = 0.012, lift = 0.5, seep = 0.0085, back =
   const { resize } = require('./grid.cjs');
   return resize(blur(out, M, 5, 3), M, N).map((v) => clamp(v, 0, 1.05));
 }
-module.exports = { KINDS, settle, rains };
+module.exports = { KINDS, settle, rains, besideStreams };

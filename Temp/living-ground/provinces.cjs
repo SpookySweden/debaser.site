@@ -33,12 +33,13 @@ module.exports = (scenes, { B, map, kinds, slopeOf, fromCoarse }) => {
     live(h, n, { may = null, thirsty = null, thirstRounds = 60 } = {}) {
       const dx = FINE / n;
       const rain = L.rains(h, n, {});
-      const f = flow(h, n, { sea: 0, rain: rain.map((r) => 0.1 + r) });
-      const up = blur(C.overWater(f, h, n, 900 / dx / dx), n, 3 / dx, 1);
+      const f = flow(h, n, { sea: 0, rain: rain.map((r) => 0.02 + r) });
+      const near = L.besideStreams(f, rain, n, { least: 260 / dx / dx, reach: 26 / dx });
+      const up = blur(C.overWater(f, h, n, 600 / dx / dx), n, 3 / dx, 1);
       const slope = blur(slopeOf(h, n), n, 2 / dx, 1).map((v) => v / dx);
       const hs = blur(h, n, 3 / dx, 1);
       const heat = map(n, (x, y, i) => 17 - 27 * Math.max(0, hs[i]) + 1.5 * fbm((x * dx) / 160, (y * dx) / 160, 403, 2));
-      const got = L.settle(n, { heat, rain, up, slope, h, rounds: 4, may, dx });
+      const got = L.settle(n, { heat, rain, up, slope, h, rounds: 4, may, dx, near });
       const w = blur(h, n, 9 / dx, 2);
       const sx = new Float32Array(n * n), sy = new Float32Array(n * n);
       for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) { const i = y * n + x; const a = (w[i + 1] - w[i - 1]) / 2 / dx, b = (w[i + n] - w[i - n]) / 2 / dx; const s = Math.hypot(a, b); const k = smooth(0.0001, 0.0012, s) / (s || 1); sx[i] = a * k; sy[i] = b * k; }

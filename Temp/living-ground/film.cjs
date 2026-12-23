@@ -78,7 +78,7 @@ function draw(from, to) {
   const { w } = worldOf(L, scene.world.kind, scene.world.nth);
   const place = D.placeOf(L, w, scene.place);
   const frames = [];
-  for (let f = from; f < FRAMES; f += to) if (f % EVERY === 0) frames.push(f);
+  for (let f = from; f < FRAMES; f += to) if (f % EVERY === 0 && f >= Number(opt('from', 0))) frames.push(f);
   if (frames.length === 0) return Promise.resolve();
   const mixV = (a, b, t) => ({ at: [a.at[0] + (b.at[0] - a.at[0]) * t, a.at[1] + (b.at[1] - a.at[1]) * t], up: a.up * (b.up / a.up) ** t, turn: a.turn + (b.turn - a.turn) * t, down: a.down + (b.down - a.down) * t });
   const A = { at: [-0.36, -0.86], up: 0.04, turn: 0.26, down: 0.62 }, B = scene.views.high;
