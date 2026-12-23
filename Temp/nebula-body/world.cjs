@@ -90,7 +90,7 @@ const CURES3 = {
 };
 
 /** A spiral of OMEGA's, reached as a visitor reaches it (as `NEBULAE/fly.cjs` `home`, from the web of galaxies in; `watch` sees each picture of the way). */
-function home(L, { w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null }) {
+function home(L, { w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false }) {
   const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts');
   const def = L.of('cyclical/def.ts').CYCLICAL_DEF, engine = O.omegaEngine, clock = { ms: 0 };
   S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((minute / 60) * cycle * 60_000) + clock.ms;
@@ -110,6 +110,8 @@ function home(L, { w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch
   let dot = -1, left = which;
   for (let i = 0; i < m.n && dot < 0; i += 1) {
     if (state.cosmos.rails.matterIn[i] === 1) continue;
+    // (`first`: SHIPPER's own galaxy, the first with matter past the first fifth, whatever it is.)
+    if (first) { if (i >= Math.floor(m.n / 5)) dot = i; continue; }
     const seed = G.galaxySeed(state.cosmos.u, state.cosmos.n, m, i);
     if (seed === G.HOME_SEED || G.specOfDot(state.cosmos.cycle, m, i, seed).kind !== 'spiral') continue;
     const life = F.stageOf(F.fateOf(F.fateAt(state.cosmos.cycle, i, F.newFate())), minute / 60);

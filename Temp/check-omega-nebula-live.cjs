@@ -146,8 +146,8 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 }
 { // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
   const V = loader(ROOT), VO = V.of('starfieldplus/nebula/volume.ts'), MA = V.of('starfieldplus/nebula/makers.ts'), PL = V.of('../../../Temp/NEBULAE/place.ts');
-  const excess = (z0, z1) => {
-    const p = on(); p.camera = { ...p.camera, y: 6, z: z0 }; p.settle(); const { stood: [s] } = p, v = VO.finish(MA.makeNebula({ ...s.making, side: 56 })); VO.finish(VO.lightVolume(v, p.f));
+  const excess = (z0, z1, to) => {
+    const p = on(); p.how.to = to; p.camera = { ...p.camera, y: 6, z: z0 }; p.settle(); const { stood: [s] } = p, v = VO.finish(MA.makeNebula({ ...s.making, side: 56 })); VO.finish(VO.lightVolume(v, p.f));
     const patches = (px) => { const q = new Float32Array(20 * 11); for (let y = 0; y < 88; y += 1) for (let x = 0; x < W; x += 1) { const c = px[y * W + x]; q[(y >> 3) * 20 + (x >> 3)] += ((c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) / 64; } return q; }, far = (a, b) => a.reduce((sum, c, n) => sum + Math.abs(c - b[n]), 0) / a.length;
     let [kept, fresh, most, due, whole] = [null, null, 0, -1, 0];
     for (let k = 0; k <= 100; k += 1) {
@@ -158,6 +158,8 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
     return most / whole;
   };
   const [out, into] = [excess(-40, -520), excess(-520, -40)]; ok(out < 0.065 && into < 0.065, `a flight out of a cloud and one into it: a picture changes by at the most ${(out * 100).toFixed(1)}% and ${(into * 100).toFixed(1)}% of the cloud's light more than the camera's own move makes it`);
+  // (The page always says which star you go to, `draw-gas.ts`, and pictures are made ready along the line to it: the flight above is of a page that does not know.)
+  const star = { x: 0, y: 6, z: -36 }, [from, toward] = [excess(-40, -520, star), excess(-520, -40, star)]; ok(from < 0.065 && toward < 0.065, `the same flights from and to a star the page has named: by at the most ${(from * 100).toFixed(1)}% and ${(toward * 100).toFixed(1)}%`);
 }
 { // NIGHT (Luke, 2026-12-23: "they are really buggy and zip around as you zoom"): as you near a star no cloud moves and none shrinks: it is the same outline, only fainter.
   const p = on(); p.settle(); const sum = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), day = p.px, lightOf = (px) => px.reduce((n, c) => n + sum(c), 0); let [most, was] = [0, lightOf(day)];
