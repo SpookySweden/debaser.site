@@ -2776,7 +2776,8 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
     let bestD = AIM.reach;
     for (let i = 0; i < state.cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
-      const d = Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z * spreadOf(state);
+      const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env, t) : null;
+      const d = met !== null ? Math.hypot(met.x - px, met.y - py) : Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z * spreadOf(state);
       if (d < bestD) {
         best = i;
         bestD = d;
@@ -3279,7 +3280,8 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   let bestD = reach;
   for (let i = 0; i < state.cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
-    const d = Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
+    const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;
+    const d = met !== null ? Math.hypot(met.x - x, met.y - y) : Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
     if (d < bestD) {
       best = i;
       bestD = d;

@@ -39,9 +39,10 @@ export const MEET = {
   within: 20,
   at: 24,
   screen: [480, 270] as readonly [number, number],
-  /** Pairs with grains at once; ms a picture for making them; pictures in which the grains take the ovals' place, and the most they are waited for once made. */
+  /** Pairs with grains at once; ms a picture for making them, and with motion off, in its one picture; pictures in which the grains take the ovals' place, and the most they are waited for once made. */
   most: 3,
   budget: 2.5,
+  stillMost: 1000,
   come: 40,
   wait: 20,
   /** SANDBOX's speeds past this: no grains are made (a meeting is over in seconds). */
@@ -378,7 +379,9 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
   const grains = seen.filter((job) => !job.left).slice(0, MEET.most);
   const holds = new Set(grains.map((job) => job.meet));
   const alive = meets.list.filter((meet) => meet.pair !== null || meet.work !== null);
-  for (const meet of alive) if (!holds.has(meet) && (alive.length > MEET.most || holds.size === MEET.most || meet.now.f >= MAKE.home)) letGo(meet);
+  // (One that is over and still being made goes on: what it left is wanted.)
+  const over = new Set(seen.filter((job) => job.left && job.meet.pair === null).map((job) => job.meet));
+  for (const meet of alive) if (!holds.has(meet) && !over.has(meet) && (alive.length > MEET.most || holds.size === MEET.most || meet.now.f >= MAKE.home)) letGo(meet);
   work(state, [...grains, ...seen.filter((job) => job.left)].map((job) => job.meet), still);
   const jobs: Job[] = [];
   for (const job of [...grains, ...seen.filter((each) => each.left)]) {
@@ -406,7 +409,8 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
   const { clock } = state.root.sandbox;
   const real = CYCLICAL_CLOCK.now();
   if (speedNow(clock, real) > MEET.fastest || (gliding(clock, real) && !still)) return;
-  const until = CYCLICAL_CLOCK.perf() + MEET.budget;
+  // (Motion off there is one picture: what can be made in a second is in it, the rest stays ovals.)
+  const until = CYCLICAL_CLOCK.perf() + (still ? MEET.stillMost : MEET.budget);
   for (const meet of wanted) {
     const over = meet.now.f >= MAKE.home;
     if (over ? meet.left !== null : meet.pair !== null) continue;
@@ -419,9 +423,9 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
         if (over) letGo(meet);
         break;
       }
-      if (!still && CYCLICAL_CLOCK.perf() >= until) return;
+      if (CYCLICAL_CLOCK.perf() >= until) return;
     }
-    if (!still && CYCLICAL_CLOCK.perf() >= until) return;
+    if (CYCLICAL_CLOCK.perf() >= until) return;
   }
 }
 

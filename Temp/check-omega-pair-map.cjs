@@ -35,6 +35,8 @@ const PLANTS = {
   deaf: [MAP, '  ride.on = meet;\n', '  ride.on = null;\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
+  never: [MAP, '!holds.has(meet) && !over.has(meet) &&', '!holds.has(meet) &&', '9'],
+  flat: [SIM, 'const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;', 'const met = null as { x: number; y: number } | null;', '3'],
   bare: [MAP, '    if (part > 0) jobs.push({ ...job, part });', '    if (part > 2) jobs.push({ ...job, part });', '10'],
 };
 const argv = process.argv.slice(2);
@@ -187,7 +189,10 @@ function claims(which) {
           me.look(dot, z, 200.3, 111.6);
           const p = S.dotAt(me.c, dot, me.env);
           assert.ok(far(p, { x: 200.3, y: 111.6 }) < 0.01, `3 the camera for a galaxy of a pair puts it where it is asked (${far(p, { x: 200.3, y: 111.6 }).toFixed(1)} cells off, ${who}, ${f}, zoom ${z})`);
-          if (z < 7) continue;
+          if (z < 7) {
+            assert.equal(S.dotUnder(me.c, p.x, p.y, me.env, 1e-3), merged ? meet.host : dot, `3 on the flat map too the pointer finds the ${who} where it is drawn (${f})`);
+            continue;
+          }
           const under = S.dotUnder(me.c, p.x, p.y, me.env, 1);
           assert.equal(under, merged ? meet.host : dot, `3 the pointer finds the ${who} where it is drawn (${f}, zoom ${z})`);
           if (z === 26 && !merged) {
@@ -419,6 +424,13 @@ function claims(which) {
       me.still(true);
       me.draw();
       assert.ok(meet.pair === null && meet.left !== null, '9 what is left of one that is over is its one stamp');
+      // Come upon on the live map when it is over: made in slices, and there.
+      const later = sky(412);
+      const old = later.meets()[8];
+      later.at(when(old, 1.5));
+      later.look(old.host, 28);
+      later.go(120);
+      assert.ok(old.left !== null && old.come > 0, '9 one come upon after it is over has its last stamp made');
       console.log(`9 made in ${least.length} slices, the longest ${worst.toFixed(1)} ms, ${total.toFixed(0)} ms in all; over, only its stamp is kept (${meet.left.stamp.dens.byteLength * 2} bytes)`);
     },
     10() {
