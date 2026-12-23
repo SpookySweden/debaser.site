@@ -1,6 +1,6 @@
 /* NEBULA BODY, the prototype: this tree's app/lib copied to the machine's own temporary folder and the edits made THERE (`tree=proto` in body.cjs and film.cjs). `parts`: place, deep, out (all). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'calm', 'nowisps', 'spare']) => {
+module.exports = (parts = ['place', 'deep', 'out', 'ready', 'in', 'one', 'calm', 'nowisps', 'spare', 'near']) => {
 const root = path.join(os.tmpdir(), `nebula-body-${process.pid}`), dir = path.join(root, 'app/lib/backdrops/starfieldplus');
 fs.cpSync(path.join(__dirname, '..', '..', 'app', 'lib'), path.join(root, 'app', 'lib'), { recursive: true });
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
@@ -293,6 +293,41 @@ const wantsSide = (c: Cloud): number => (few.includes(c) ? 96 :`],
   // (An old sky round you with none of the clouds you are now coming to in it is no sky of this place: it goes, or it would come up as slabs.)
   ['  const shows = round.here &&', '  const { shown: old } = round;\n  if (old !== null && round.risen <= 0 && round.here && !round.members.some((c) => old.a.names.includes(c.stood.name))) forget(round);\n  const shows = round.here &&'],
   ['      restTill = held.at + long *', '      nextLook = held.at + long * 2;\n      restTill = held.at + long *'],
+]);
+// THE WAY IN HAS ITS PICTURE BEFORE YOU SET OFF (part `near`), as the way out has: of each of the few largest clouds a fine one, seen from `FROM` of its size on the way to you, is made while you stand, and taken as
+// soon as its small one grows too coarse. So a cloud you come to is one picture from far off till you are in it, and no look is needed on the way.
+if (parts.includes('near')) edit('nebula/live.ts', [
+  ['  waits: Shot | null;\n', '  waits: Shot | null;\n  /** The fine one made from close to, for the way in. */\n  ready: Shot | null;\n'],
+  ['old: null, waits: null, swapped: 1, risen: 0, asked: false,', 'old: null, waits: null, ready: null, swapped: 1, risen: 0, asked: false,'],
+  ['{ shown: null, old: null, waits: null, swapped: 1, risen: 0 });', '{ shown: null, old: null, waits: null, ready: null, swapped: 1, risen: 0 });'],
+  ['const FEW = 4;\n', `const FEW = 4;
+/** The picture for the way in: from how far off it is seen (the cloud's sizes), its dots across, how many ticks old it may grow, and how far you may have gone round the cloud since (the cosine). */
+const READY = 2;
+const FROM = 1.6;
+const READY_DOTS = 240;
+const READY_OLD = 4;
+const READY_TURN = 0.93;
+function goodNear(c: Cloud, now: Now): boolean {
+  const { ready } = c.view;
+  if (ready === null || ready.word !== wordOf(c.view, now) || ready.fine < fineOf(c.view)) return false;
+  return (ready.x * c.e.x + ready.y * c.e.y + ready.z * c.e.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, c.off)) > READY_TURN;
+}
+`],
+  ['  while (thread.looks() < ASKED) {', `  for (const c of clouds) {
+    const v = c.view;
+    if (v.ready === null || v.shown === null || v.shown.a === v.ready || v.swapped < 1 || c.off <= IN || round.members.includes(c)) continue;
+    if (quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7 && goodNear(c, now)) newer(v, v.ready);
+  }
+  if (!quiet && !now.turning && thread.looks() === 0 && now.now >= restTill && few.every((c) => c.view.shown !== null || round.members.includes(c))) {
+    const next = few.find((c) => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
+    if (next !== undefined) lookAt(next.view, false, thread, now, READY);
+  }
+  while (thread.looks() < ASKED) {`],
+  ['  const lead = c.off < LEAD ? wayOut(c)', '  const lead = why === READY ? { x: (c.e.x * FROM) / c.off, y: (c.e.y * FROM) / c.off, z: (c.e.z * FROM) / c.off } : c.off < LEAD ? wayOut(c)'],
+  ['  const rough = !all && c.off < LEAVE ? false', '  const rough = why === READY || (!all && c.off < LEAVE) ? false'],
+  ['  const dots = like?.dots ?? dotsFor(v, all, now, rough);', '  const dots = why === READY ? READY_DOTS : like?.dots ?? dotsFor(v, all, now, rough);'],
+  ['Math.max(LEAD, nearest.off)) };', 'why === READY ? FROM : Math.max(LEAD, nearest.off)) };'],
+  ['    shot.tiles = tiles;\n', '    shot.tiles = tiles;\n    if (why === READY) return void (v.ready = shot);\n'],
 ]);
 // (To name a cause only: the dead suns' shells left out. They were wrongly blamed for the grey blobs, which are the wisps, and they stay: the coordinator, 2026-12-23.)
 if (parts.includes('noshells')) edit('draw-gas.ts', [['const gassed = state.features.omega === true && !starless ?', 'const gassed = state.features.omega === true && !starless && !made ?']]);
