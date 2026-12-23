@@ -17,3 +17,9 @@ Word for word: "at the end of the start when the rainbow blobs are swirling and 
 3. **"A little":** seen, not swimming. Speed is continuous everywhere: claim it (no blob's speed falls by more than a small share from one picture to the next), with the plant that is today's dead stop.
 4. This lifts "the map's opening stays as it is" from your brief, for this only: behind a switch of its own, `COAST.on`, off in the last commit. What the opening hands on at 3:00 and after (the places, the web, the seed) doesn't move by a cell; reduced motion as now.
 5. A film: the map, 0:00 to 3:30, CYCLE 10, BEFORE beside NEW; and a-inside again. Then READY. If you were READY before you read this: go on all the same, READY words again.
+
+# 11:19Z, LUKE HAS SAID YES
+On a-inside.mp4 and momentum-before-new.mp4, asked whether the start from inside may go live together with the gliding: **"Yes, both"**. So the last commit has BOTH switches ON (`OPENING_INSIDE.on`, `COAST.on`); this lifts "off in the last commit".
+- Before READY: newest `main` merged in (SOUP and SUNS are on there), one build and start with both ON, your checks in a fresh clone.
+- `claude/drawing-in-fates-2` (the black ending) lands about the same time and also touches `darkmatter.ts` and `sim.ts` near the turn. If it is on `main` before you, join it: from 58:41 on the crunch is the same picture as today, so your first picture still comes out of its last point; claim that once on the join.
+- No more films needed. READY as soon as it is green, please.

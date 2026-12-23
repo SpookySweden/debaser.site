@@ -105,8 +105,11 @@ Size, a guess to be measured: 100,000 lines is about 50 MB.
    once each; GONE on what YouTube no longer shows (its "no such video" only: a video kept off other sites, a private one, or no
    answer marks nothing, and is asked again on a later visit). Default taken, Luke may reverse it: PAUSE does not stop a save made by hand (it is
    a press, not the site writing things down); FORGET THIS SITE does. ERASE YOUTUBE now takes YouTube's lines only.
-   Still to come: the same list in QUEUE; the key on the bars, in HISTORY, on KINO and server titles and on the phone; finished
-   videos moving to DONE; the SOURCE / KIND / CHANNEL / LENGTH rows and his own order by dragging; PLAY ALL and QUEUE ALL.
+   Built 2026-12-22 (`l2-later-1`): the same list in QUEUE (SOURCE [ WATCH LATER ]); the key in HISTORY (YouTube and Vimeo lines); finished
+   videos moving to DONE (nine tenths or the end, kept 30 days, a ✓ key by hand); PLAY ALL and QUEUE ALL to your own queue only (the
+   personal bar's own-queue rule; "or the room" is left out on purpose: never into a room other people hear).
+   Still to come: the key on the bars, on KINO and server titles and on the phone; the SOURCE / KIND / CHANNEL / LENGTH rows and his own
+   order by dragging; nine tenths for a room's own player (a room's end counts, its place does not yet).
 3. The extension's browser history and by-itself reading. A new extension version: Luke uploads it to the Edge store himself.
 4. The suggestions learn from it, measured on made-up history before and after.
 

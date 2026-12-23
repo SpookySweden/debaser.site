@@ -1,3 +1,4 @@
+import { itemOfThing, toWatch, type LaterThing } from '../watch-later/later';
 import { isQueueableWebLink, WATCH_KIND_BY_PLATFORM, watchLinkForItem } from '../web/bridges';
 import type { WebItem, WebPlatform } from '../web/types';
 import { isBarAudioPlatform, playsInBar } from '../web/web-audio';
@@ -82,20 +83,32 @@ function roomPlays(platform: WebPlatform): boolean {
  * of the archive's sources: nothing is searched, their own lists are narrowed (`mineRows`). Typed `in:your-youtube`.
  */
 export const QUEUE_MINE_SOURCE = 'your_youtube';
-export type QueueSource = SourceValue | typeof QUEUE_MINE_SOURCE;
+/**
+ * WATCH LATER (SPEC-bring-your-history.md, step 2): the list the person keeps on the site, as a source of the queue. Like YOUR YOUTUBE it is
+ * one of their own lists, narrowed by the rest of the bar and never searched for (`laterRows`). Typed `in:watch-later`.
+ */
+export const QUEUE_LATER_SOURCE = 'watch_later';
+export type QueueSource = SourceValue | typeof QUEUE_MINE_SOURCE | typeof QUEUE_LATER_SOURCE;
+type OwnSource = typeof QUEUE_MINE_SOURCE | typeof QUEUE_LATER_SOURCE;
 
-const MINE_WORD = /(^|\s)in:your[-_]youtube(?=\s|$)/gi;
+/** Either of the person's own lists, typed. */
+const OWN_WORD = /(^|\s)in:(?:your[-_]youtube|watch[-_]later)(?=\s|$)/gi;
 
-/** Whether the bar's last `in:` is YOUR YOUTUBE (the last wins, as on the archive page). */
-function saysMine(bar: string): boolean {
+/** Which of the person's own lists the bar's last `in:` is, or null (the last wins, as on the archive page). */
+function ownSaid(bar: string): OwnSource | null {
   const said = bar.match(/(^|\s)in:\S+/gi);
-  return said !== null && /in:your[-_]youtube$/i.test(said[said.length - 1]);
+  const last = said === null ? '' : said[said.length - 1];
+  if (/in:your[-_]youtube$/i.test(last)) return QUEUE_MINE_SOURCE;
+  return /in:watch[-_]later$/i.test(last) ? QUEUE_LATER_SOURCE : null;
 }
+
+/** The word a person's own list is typed as. */
+const ownWord = (source: OwnSource): string => (source === QUEUE_MINE_SOURCE ? 'in:your-youtube' : 'in:watch-later');
 
 /** The queue search's SOURCE keys (Luke, 2026-11-04: "similar search filters" to the archive's), from the registries. */
 export const QUEUE_SOURCES: readonly { value: QueueSource; label: string }[] = SOURCE_OPTIONS.filter(
   (option) => option.value === 'all' || ((option.value in LIVE_SOURCE_KINDS || option.value === QUEUE_STREAM_SOURCE) && roomPlays(option.value)),
-).flatMap((option): { value: QueueSource; label: string }[] => (option.value === 'youtube' ? [option, { value: QUEUE_MINE_SOURCE, label: 'YOUR YOUTUBE' }] : [option]));
+).flatMap((option): { value: QueueSource; label: string }[] => (option.value === 'youtube' ? [option, { value: QUEUE_MINE_SOURCE, label: 'YOUR YOUTUBE' }, { value: QUEUE_LATER_SOURCE, label: 'WATCH LATER' }] : [option]));
 
 /** The TYPE keys: the blank screen's three, in Luke's order, behind ALL. A room cannot play a picture or a text. */
 export const QUEUE_TYPES: readonly { value: BlankKey | 'all'; label: string }[] = [
@@ -140,18 +153,19 @@ function takePreset(bar: string): { preset: BlankKey | null; rest: string } {
  * - `in:`, `from:`, `vibe:` and `sort:` read as on the archive page (web-filters.ts). As there, the site's own files
  *   are for a search with SOURCE ALL; one source is about that source.
  * - `in:your-youtube`: only the person's own YouTube lists, narrowed by the rest of the bar (`mineRows`). Nothing is asked.
+ * - `in:watch-later`: only the person's WATCH LATER, narrowed the same way (`laterRows`). Nothing is asked.
  */
 export function queueSearchPlan(bar: string): QueueSearchPlan {
   const { preset, rest } = takePreset(bar);
   const typed = parseWebSearch(rest);
   const words = typed.text;
   const authors = authorsOf(typed);
-  const mine = saysMine(rest);
-  const lookup = !mine && typed.source === QUEUE_LOOKUP_SOURCE;
-  const source: QueueSource = mine ? QUEUE_MINE_SOURCE : isQueueSource(typed.source) || lookup ? typed.source : 'all';
+  const own = ownSaid(rest);
+  const lookup = own === null && typed.source === QUEUE_LOOKUP_SOURCE;
+  const source: QueueSource = own !== null ? own : isQueueSource(typed.source) || lookup ? typed.source : 'all';
   const anywhere = source === 'all';
   const filters = { source, authors, vibe: typed.vibe === true, sort: sortOf(typed) };
-  if (mine) return { words, preset, site: { videos: false, songs: false }, ask: null, ...filters };
+  if (own !== null) return { words, preset, site: { videos: false, songs: false }, ask: null, ...filters };
   // Films and shows, whatever TYPE was typed: nothing of the site's, and words are the only thing TMDB can look for.
   if (lookup) return { words, preset: null, site: { videos: false, songs: false }, ask: words.length === 0 ? null : { words, type: 'video', keep: 'video' }, ...filters };
   // A creator is something to look for, with no words at all.
@@ -172,12 +186,13 @@ export function queueSearchPlan(bar: string): QueueSearchPlan {
  * the TYPE, and pressing a TYPE leaves the lookup for a search of what a room can play.
  */
 export function withQueueFilter(bar: string, key: FilterKey, value: string): string {
-  // YOUR YOUTUBE's word is kept aside while the others are read, and goes last, where typing goes on from.
-  const unmined = bar.replace(MINE_WORD, '$1').replace(/\s+/g, ' ').trim();
-  const pressedMine = key === 'in' && value === QUEUE_MINE_SOURCE;
-  if (pressedMine || (key !== 'in' && saysMine(bar))) {
-    const others = pressedMine ? siteFilter(unmined, 'in', 'all') : siteFilter(withFilter(unmined, 'in', 'all'), key, value);
-    return [others, 'in:your-youtube'].filter((part) => part.length > 0).join(' ');
+  // YOUR YOUTUBE's or WATCH LATER's word is kept aside while the others are read, and goes last, where typing goes on from.
+  const unmined = bar.replace(OWN_WORD, '$1').replace(/\s+/g, ' ').trim();
+  const pressedOwn: OwnSource | null = key === 'in' && (value === QUEUE_MINE_SOURCE || value === QUEUE_LATER_SOURCE) ? value : null;
+  const own = pressedOwn ?? (key !== 'in' ? ownSaid(bar) : null);
+  if (own !== null) {
+    const others = pressedOwn !== null ? siteFilter(unmined, 'in', 'all') : siteFilter(withFilter(unmined, 'in', 'all'), key, value);
+    return [others, ownWord(own)].filter((part) => part.length > 0).join(' ');
   }
   return siteFilter(unmined, key, value);
 }
@@ -247,6 +262,32 @@ export function mineRows(lists: MineLists, plan: Pick<QueueSearchPlan, 'words' |
   });
   if (plan.sort.sort !== 'date') return rows;
   return rows.sort(plan.sort.dir === 'asc' ? (a, b) => -newestFirst(a, b) : newestFirst);
+}
+
+/**
+ * WATCH LATER's rows for the queue (kind-aware: each is the MEDIA card the line was saved from, `itemOfThing`, so QUEUE draws it as it draws
+ * any result). Only what is still to watch, and only what a room can play (`roomListable`). The words narrow them as they are typed, part words too,
+ * against the title and the channel (`vibe:on` takes any word, else every word); `from:` keeps a channel; BOOKS keeps what says audiobook;
+ * DATE orders by the day it was saved, newest first. Nothing is asked of anybody.
+ */
+export function laterRows(things: readonly LaterThing[], plan: Pick<QueueSearchPlan, 'words' | 'preset' | 'authors' | 'vibe' | 'sort'>): WebItem[] {
+  const lower = (text: string) => text.normalize('NFKC').toLowerCase();
+  const wanted = lower(plan.words).split(/\s+/).filter((word) => word.length > 0);
+  const authors = authorList(plan.authors);
+  const kept = toWatch(things).filter((thing) => {
+    const item = itemOfThing(thing);
+    if (item === null || !roomListable(item, 'both', false)) return false;
+    if (authors !== null && !matchesAuthor(item, authors)) return false;
+    if (plan.preset === 'books' && !lower(item.title).includes(AUDIOBOOK_WORD)) return false;
+    if (plan.preset === 'video' && item.kind !== 'video') return false;
+    if (plan.preset === 'music' && item.kind !== 'audio') return false;
+    const have = lower(`${item.title} ${item.creator ?? ''}`);
+    if (wanted.length === 0) return true;
+    return plan.vibe ? wanted.some((word) => have.includes(word)) : wanted.every((word) => have.includes(word));
+  });
+  // The list is newest saved first; DATE oldest first turns it round.
+  const rows = kept.map((thing) => itemOfThing(thing) as WebItem);
+  return plan.sort.sort === 'date' && plan.sort.dir === 'asc' ? rows.reverse() : rows;
 }
 
 /** Black: nothing on screen - no current play, or one the queue no longer holds. */
