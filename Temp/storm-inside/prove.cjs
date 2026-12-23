@@ -19,7 +19,7 @@ const PLANTS = [
   ['no eye', 'eye', 'inside', 'eye: s.light * smooth(e0, e1, now.top)', 'eye: 0'],
   ['rain in the eye', 'eye', 'inside', 'smooth(0.12, 0.9, round)', 'smooth(0.12, 0.9, 1)'],
   ['a flash every slot whatever TIME', 'flash:1', 'inside', 'Math.abs(view.real - inside.struck) < exports.GAP', 'false'],
-  ['a flash too bright', 'flash:0', 'inside', 'const glow = ((la + lb * tx) * lit) | 0;', 'const glow = lit;', /INK\[TONES \+ n\] = .*;/, 'INK[TONES + n] = 0xffffffff;'],
+  ['a flash too bright', 'flash:0', 'inside', 'let glow = lRow;', 'let glow = lit;', /INK\[TONES \+ n\] = .*;/, 'INK[TONES + n] = 0xffffffff;'],
   ['thunder without its flash', 'flash:0', 'draw-bodies', 'heard.slot = state.storms.inside.count;', 'heard.slot = Math.floor(state.clock);'],
   ['flashes with motion reduced', 'glow', 'inside', 'if (view.still) {', 'if (false) {'],
   ['its height nothing to it', 'orbit', 'inside', 'const under = low ? 1 - smooth(0.72, 1.12, high / tall) : 0;', 'const under = 1;'],
@@ -35,6 +35,7 @@ const PLANTS = [
   ['the cloud read to its finest where it has none', 'work:1', 'inside', 'if (cloud + 0.31 <= gap)', 'if (false)', /lows\[k\]\[g\] = \(lows\[k\]\[a\] \+ lows\[k\]\[b\]\) \/ 2;/, 'lows[k][g] = NaN;'],
   ['the sky far behind always drawn', 'work:0', 'inside', 'return !far.drawn;', 'far.drawn = true; return false;'],
   ['the sky far behind left out where it is seen', 'work:1', 'inside', 'far.shut = 0;', '0;', /if \(!\(Math\.abs\(state\.clock - far\.at\) < 0\.1\)\)/, 'if (false)'],
+  ['the flash lost on a giant between places', 'work:1', 'inside', 'if (k === 1 && Number.isNaN(fars[g]))', 'if (false)'],
   ['a clear sky looked over whole', 'work:0', 'inside', 'inside.none = seenAny ? 0 : 1;', 'inside.none = 0;'],
   ['the cloud by a clock that never stops', 'paused', 'draw-bodies', /clock: \(0, state_1\.airClock\)\(state\), real/, 'clock: state.clock, real'],
 ];

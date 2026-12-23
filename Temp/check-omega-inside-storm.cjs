@@ -363,6 +363,25 @@ for (const [word, where] of doing === 'work' ? [[['a water world', ROUGH], ['a g
   ok(changed(without, withIt, 12) < 0.0015, `${word}, the work: without that sky the picture is the same (${(changed(without, withIt, 12) * 100).toFixed(3)}% of it told apart)`);
   Object.assign(far, { shut: 30, at: s.galaxy.clock - 1 });
   ok(IN.farSkyShut(s.galaxy) === false && far.shut === 0, `${word}, the work: it is back in the first picture not looked at through a storm`);
+  // The same storm with every place looked at for itself, and as it is: with a flash near and with none.
+  const soft = { ...IN.SOFT };
+  const apartBy = (flash) => {
+    const args = [...last];
+    const { inside } = args[0];
+    const kept = { ...inside };
+    // (A flash in its first moment, over the ground before you.)
+    const f = last[5].camera ?? { px: last[5].rays.eye[0], py: last[5].rays.eye[1], pz: last[5].rays.eye[2] };
+    const l = Math.hypot(f.px, f.py, f.pz);
+    if (flash) Object.assign(inside, { age: 0, real: last[5].real, clock: last[5].clock, flash: { ...inside.flash, x: f.px / l, y: f.py / l, z: f.pz / l, power: 1, bolt: false } });
+    INSIDE.flashes = flash;
+    const [as, whole] = [1, 0].map((on) => { IN.SOFT.fine = on ? soft.fine : -1; return through(args, 0xff607060); });
+    INSIDE.flashes = false;
+    IN.SOFT.fine = soft.fine;
+    Object.assign(inside, kept);
+    return [as.reduce((n, c, i) => n + Math.abs(lum(c) - lum(whole[i])), 0) / as.length, meanOf(as)];
+  };
+  const [calm, lit] = [apartBy(false), apartBy(true)];
+  ok(calm[0] < 0.4 && lit[0] < 0.4 && lit[1] > calm[1] + 1, `${word}, the work: the picture is as if every place were worked out (${calm[0].toFixed(2)} of 255 between them; by lightning ${lit[0].toFixed(2)}, the light ${calm[1].toFixed(0)} to ${lit[1].toFixed(0)})`);
   // On the far side of the world from every storm that is still in the list; the first picture finds none, the next ones only glance.
   const args = last;
   const [storms, grid, , w, h, view] = args;

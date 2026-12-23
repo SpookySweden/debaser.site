@@ -27,8 +27,8 @@ import { makeRayGrid } from './terrain/raycast';
 /** The one switch, `on`. Off, nothing here happens and every picture is what it was. (`falls` and `flashes`: for the check alone, which measures how steady the rest is.) */
 export const INSIDE = { on: false, falls: true, flashes: true };
 
-/** The work done since it was last set to nothing (for the check: looks along a line of sight, those that found cloud and were worked out whole, reads of the noise, cells inked). */
-export const WORK = { looks: 0, whole: 0, noise: 0, cells: 0 };
+/** The work done since it was last set to nothing (for the check: looks along a line of sight, those that found cloud and were worked out whole, reads of the noise, cells inked, places of the ground looked at by lightning). */
+export const WORK = { looks: 0, whole: 0, noise: 0, cells: 0, struck: 0 };
 
 /** How high a storm stands (radii): over ground, and over a gas giant's cloud tops, which are looked at from higher up. */
 const TALL = 0.034;
@@ -569,6 +569,8 @@ function halfWay(k: 0 | 1, g: number, a: number, b: number): void {
   dims[k][g] = (dims[k][a] + dims[k][b]) / 2;
   tones[k][g] = (tones[k][a] + tones[k][b]) / 2;
   glows[k][g] = (glows[k][a] + glows[k][b]) / 2;
+  // (A giant's way to the ground is known only where it was looked along.)
+  if (k === 1 && Number.isNaN(fars[g])) fars[g] = (fars[a] + fars[b]) / 2;
   todo[k][g] = TODO.done;
 }
 
@@ -588,6 +590,10 @@ const ONE = 1 << 16;
 const BAYER_STEP = Int32Array.from(BAYER, (b) => Math.round((b * 0.9 + 0.5) * ONE));
 const BAYER_TONE = Int32Array.from(BAYER, (b) => Math.round((b * 0.3 + 0.5) * ONE));
 const BAYER_LIT = Int32Array.from(BAYER, (b) => Math.round(b * ONE));
+/** How much of the flash's ink the ground takes at each step of its light (1024ths), and from how much light on. */
+const HITS = 8;
+const HIT_PART = Int32Array.from({ length: HITS + 1 }, (_, n) => Math.round(Math.min(0.26, (n / 8) * 0.36) * 1024));
+const HIT_LEAST = Math.round(0.06 * 8 * ONE);
 const LEAST_STEP = Math.round(LEAST * STEEPS * ONE);
 /** The inks for `square`, of every tone, as red and blue together and green alone, by how many sixteenths of them are laid on. */
 const INK_RB = new Int32Array((TONES + LIT) * (STEEPS + 1));
@@ -596,7 +602,7 @@ const INK_G = new Int32Array((TONES + LIT) * (STEEPS + 1));
  * One square of the grid's cells, `side` wide, from the sky's field (0) or the ground's (1), read off its corners (`g`, `gb` beside it, `gc` below). `lineA`, `lineB`:
  * the skyline at its two sides, where it goes through it (NaN: it doesn't). In whole numbers, by steps along and down: this is done for every cell of a stormy picture.
  */
-function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number, gc: number, side: number, x0: number, x1: number, y0: number, y1: number, lineA: number, lineB: number, glowOn: boolean, strikes: boolean): void {
+function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number, gc: number, side: number, x0: number, x1: number, y0: number, y1: number, lineA: number, lineB: number, glowOn: boolean, struckNow: boolean): void {
   const gd = gc + gb - g;
   const H = hides[k];
   const M = dims[k];
@@ -628,13 +634,19 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
   tBy = (tBy + tTurn / 2) | 0;
   const tNext = (tDown + tTurn / 2) | 0;
   const split = !Number.isNaN(lineA);
-  if (glowOn || split || strikes) {
-    const G = glows[k];
+  const G = glows[k];
+  // (Nor is there more to do than in any other where the flash adds nothing.)
+  const strikes = struckNow && (struck[g] > 0.06 || struck[gb] > 0.06 || struck[gc] > 0.06 || struck[gd] > 0.06);
+  if (split || strikes) {
     const lit = glowOn ? (TONES + LIT) * ONE : 0;
+    const flash = FLASH.is;
     for (let y = y0; y < y1; y += 1, hRow += hNext, hBy += hTurn, mRow += mNext, mBy += mTurn, tRow += tNext, tBy += tTurn) {
       const ty = (y - y0 + 0.5) * per;
       const la = G[g] + (G[gc] - G[g]) * ty;
       const lb = G[gb] + (G[gd] - G[gb]) * ty - la;
+      const sa = strikes ? struck[g] + (struck[gc] - struck[g]) * ty : 0;
+      const sBy = strikes ? (struck[gb] + (struck[gd] - struck[gb]) * ty - sa) * per * 8 * ONE : 0;
+      const sRow = sa * 8 * ONE + sBy / 2;
       const by = (y & 3) << 2;
       for (let x = x0, o = y * w + x0; x < x1; x += 1, o += 1) {
         const tx = (x - x0 + 0.5) * per;
@@ -650,14 +662,13 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
         let bl = DIM[ds + 512 + ((c >>> 16) & 255)];
         if (strikes) {
           // The ground by lightning: lit or in shadow, with nothing between.
-          const sa = struck[g] + (struck[gc] - struck[g]) * ty;
-          const hit = sa + (struck[gb] + (struck[gd] - struck[gb]) * ty - sa) * tx;
-          if (hit > 0.06) {
-            const flash = FLASH.is;
-            const part = Math.min(0.26, (((hit * 8 + BAYER_STEP[b] / ONE) | 0) / 8) * 0.36);
-            r = (r + ((flash & 255) - r) * part) | 0;
-            gr = (gr + (((flash >>> 8) & 255) - gr) * part) | 0;
-            bl = (bl + (((flash >>> 16) & 255) - bl) * part) | 0;
+          const hit = (sRow + sBy * (x - x0)) | 0;
+          if (hit > HIT_LEAST) {
+            const level = (hit + BAYER_STEP[b]) >> 16;
+            const part = level > HITS ? HIT_PART[HITS] : HIT_PART[level];
+            r += (((flash & 255) - r) * part) >> 10;
+            gr += ((((flash >>> 8) & 255) - gr) * part) >> 10;
+            bl += ((((flash >>> 16) & 255) - bl) * part) >> 10;
           }
         }
         let n = (tRow + tBy * (x - x0) + BAYER_TONE[b]) >> 16;
@@ -672,6 +683,39 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
         const less = STEEPS - steps;
         const ink = n * (STEEPS + 1) + steps;
         pixels[o] = 0xff000000 | ((((r | (bl << 16)) * less + INK_RB[ink]) >>> 4) & 0xff00ff) | (((gr * less + INK_G[ink]) << 4) & 0xff00);
+      }
+    }
+  } else if (glowOn && (G[g] > 0.03 || G[gb] > 0.03 || G[gc] > 0.03 || G[gd] > 0.03)) {
+    const lit = (TONES + LIT) * ONE;
+    let lBy = (G[gb] - G[g]) * per * lit;
+    const lDown = (G[gc] - G[g]) * per * lit;
+    const lTurn = ((G[g] - G[gb] - G[gc] + G[gd]) * both * lit) | 0;
+    let lRow = (G[g] * lit + (lBy + lDown) / 2 + lTurn / 4) | 0;
+    lBy = (lBy + lTurn / 2) | 0;
+    const lNext = (lDown + lTurn / 2) | 0;
+    for (let y = y0; y < y1; y += 1, hRow += hNext, hBy += hTurn, mRow += mNext, mBy += mTurn, tRow += tNext, tBy += tTurn, lRow += lNext, lBy += lTurn) {
+      // (Cloud lit from inside: as below, with the flash's own steps.)
+      let hid = hRow;
+      let dim = mRow;
+      let tone = tRow;
+      let glow = lRow;
+      const by = (y & 3) << 2;
+      for (let x = x0, o = y * w + x0; x < x1; x += 1, o += 1, hid += hBy, dim += mBy, tone += tBy, glow += lBy) {
+        if (hid < LEAST_STEP && dim < LEAST_STEP) continue;
+        const b = (x & 3) + by;
+        const c = pixels[o];
+        const step = BAYER_STEP[b];
+        const ds = ((dim + step) >> 16) * 768;
+        let n = (tone + BAYER_TONE[b]) >> 16;
+        n = n < 0 ? 0 : n >= TONES ? TONES - 1 : n;
+        if (glow > GLOW_LEAST) {
+          const more = (glow + BAYER_LIT[b]) >> 16;
+          if (more > 0) n = n + more < TONES + LIT ? n + more : TONES + LIT - 1;
+        }
+        const steps = (hid + step) >> 16;
+        const less = STEEPS - steps;
+        const ink = n * (STEEPS + 1) + steps;
+        pixels[o] = 0xff000000 | ((((DIM[ds + (c & 255)] | (DIM[ds + 512 + ((c >>> 16) & 255)] << 16)) * less + INK_RB[ink]) >>> 4) & 0xff00ff) | (((DIM[ds + 256 + ((c >>> 8) & 255)] * less + INK_G[ink]) << 4) & 0xff00);
       }
     }
   } else for (let y = y0; y < y1; y += 1, hRow += hNext, hBy += hTurn, mRow += mNext, mBy += mTurn, tRow += tNext, tBy += tTurn) {
@@ -1046,13 +1090,14 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   for (let k = 0 as 0 | 1; k < 2; k += 1) {
     const soft = softs[k];
     soft.fill(0, 0, size);
-    // (By lightning the ground is looked at place by place: its shadows are hard.)
-    for (let j = 0; j + 2 < rows; j += 2) for (let i = 0, g = j * cols; i + 2 < cols; i += 2, g += 2) if (!(strikes && k === 1) && todo[k][g] === TODO.done && isSoft(k, g, cols)) {
+    for (let j = 0; j + 2 < rows; j += 2) for (let i = 0, g = j * cols; i + 2 < cols; i += 2, g += 2) if (todo[k][g] === TODO.done && isSoft(k, g, cols)) {
       soft[g] = 1;
       halfWay(k, g + 1, g, g + 2);
       halfWay(k, g + cols, g, g + 2 * cols);
       halfWay(k, g + cols + 2, g + 2, g + 2 * cols + 2);
       halfWay(k, g + 2 * cols + 1, g + 2 * cols, g + 2 * cols + 2);
+      // (By lightning the ground is drawn place by place: its shadows are hard.)
+      if (strikes && k === 1) halfWay(k, g + cols + 1, g + cols, g + cols + 2);
     }
     for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
       if (todo[k][g] !== TODO.wanted) continue;
@@ -1077,8 +1122,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
     const sky = todo[0][g] === TODO.beside || todo[0][g] === TODO.cloud;
     const land = todo[1][g] === TODO.beside || todo[1][g] === TODO.cloud;
-    const lit = strikes && todo[1][g] >= TODO.beside;
-    if (!sky && !land && !lit) continue;
+    if (!sky && !land) continue;
     const x = i * STEP;
     const y = j * STEP;
     let nx = at[0] + across[0] * x + down[0] * y;
@@ -1090,9 +1134,37 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     nz *= l;
     if (sky) second(0, g, nx, ny, nz, true);
     if (land) second(1, g, nx, ny, nz, true);
-    if (lit) struck[g] = lightOnGround(view, eye[0] + nx * fars[g], eye[1] + ny * fars[g], eye[2] + nz * fars[g], spark, tall) * light;
   }
 
+  // THE GROUND BY LIGHTNING, on the wide grid first: between places alike lit, or alike in shadow, it is as they are; where they differ a shadow's edge runs, and it is looked for.
+  if (strikes) {
+    const strike = (i: number, j: number, g: number): number => {
+      const [x, y] = [i * STEP, j * STEP];
+      const nx = at[0] + across[0] * x + down[0] * y;
+      const ny = at[1] + across[1] * x + down[1] * y;
+      const nz = at[2] + across[2] * x + down[2] * y;
+      const l = fars[g] / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      WORK.struck += 1;
+      // (Under thick cloud a shadow could not be told: none is looked for.)
+      return lightOnGround(hides[1][g] > HIDES * 0.9 ? { height: null } : view, eye[0] + nx * l, eye[1] + ny * l, eye[2] + nz * l, spark, tall) * light;
+    };
+    for (let j = 0; j < rows; j += 2) for (let i = 0, g = j * cols; i < cols; i += 2, g += 2) if (todo[1][g] >= TODO.beside) struck[g] = strike(i, j, g);
+    for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
+      if (todo[1][g] < TODO.beside) continue;
+      const [a, b] = [i & 1, (j & 1) * cols];
+      if (i + a < cols && (b === 0 || j + 1 < rows)) {
+        const [p, q, r, t] = [g - a - b, g + a - b, g - a + b, g + a + b];
+        const [low, high] = [Math.min(struck[p], struck[q], struck[r], struck[t]), Math.max(struck[p], struck[q], struck[r], struck[t])];
+        const known = todo[1][p] >= TODO.beside && todo[1][q] >= TODO.beside && todo[1][r] >= TODO.beside && todo[1][t] >= TODO.beside;
+        // (Alike: all in shadow, or all lit and nearly the same; and no hill between.)
+        if (known && (high === 0 || (low > 0 && high - low < 0.15)) && Math.abs(fars[p] - fars[t]) + Math.abs(fars[q] - fars[r]) < 0.3 * fars[g]) {
+          struck[g] = (struck[p] + struck[q] + struck[r] + struck[t]) / 4;
+          continue;
+        }
+      }
+      struck[g] = strike(i, j, g);
+    }
+  }
   // THE SKY FAR BEHIND: is any of it to be seen? (`farSkyShut`)
   const { far: sky } = inside;
   let open = 0;
@@ -1119,7 +1191,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       const x0 = i * STEP;
       // (A soft square of the wide grid all at once, from its corner; all of it sky, or all of it land.)
       const corner = g - (j & 1) * cols - (i & 1);
-      const wide = softs[0][corner] === 1 ? 0 : softs[1][corner] === 1 ? 1 : -1;
+      const wide = softs[0][corner] === 1 ? 0 : softs[1][corner] === 1 && !strikes ? 1 : -1;
       if (wide >= 0 && x0 - (i & 1) * STEP + 2 * STEP <= w && y0 - (j & 1) * STEP + 2 * STEP <= h) {
         const c = corner % cols;
         const low = Math.min(skyline[c], skyline[c + 1], skyline[c + 2]);
@@ -1146,20 +1218,22 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
 }
 
 /** How much a near flash lights a place of the ground: none behind a hill, or on a slope turned from it. */
-function lightOnGround(view: InsideView, px: number, py: number, pz: number, spark: { x: number; y: number; z: number }, tall: number): number {
+function lightOnGround(view: Pick<InsideView, 'height'>, px: number, py: number, pz: number, spark: { x: number; y: number; z: number }, tall: number): number {
   const from = 1 + tall * 0.42;
   const [dx, dy, dz] = [spark.x * from - px, spark.y * from - py, spark.z * from - pz];
-  const far = Math.hypot(dx, dy, dz);
+  const far = Math.sqrt(dx * dx + dy * dy + dz * dz);
   const reach = 1 - far / (tall * 3.6);
   if (reach <= 0) return 0;
   const { height } = view;
   if (height !== null) {
-    const l = Math.hypot(px, py, pz);
+    const l = Math.sqrt(px * px + py * py + pz * pz);
     const mine = height(px / l, py / l, pz / l, 0.0006);
     // Up the way to it, wider steps farther on, till it is over the tallest hill.
     for (let n = 1, t = 0.0012; n <= 9 && t < far; n += 1, t *= 1.5) {
-      const [x, y, z] = [px + (dx / far) * t, py + (dy / far) * t, pz + (dz / far) * t];
-      const r = Math.hypot(x, y, z);
+      const x = px + (dx / far) * t;
+      const y = py + (dy / far) * t;
+      const z = pz + (dz / far) * t;
+      const r = Math.sqrt(x * x + y * y + z * z);
       const over = r - 1;
       if (over - mine > 0.02) break;
       if (height(x / r, y / r, z / r, 0.0006) > over + 0.0001 + (mine - (l - 1))) return 0;
