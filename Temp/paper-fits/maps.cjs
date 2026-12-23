@@ -25,7 +25,7 @@ function shaper(own, land, kindAt, way) {
   t += '\nexport { shaped, AT };\n';
   const style = `
 export const BRIDGE: any = { heightOn: null, readOn: null };
-export const S: any = { frame: 1, tall: ${TALL}, out: 0.01, w: { age: 0.5 }, sun: new Float64Array(3), pal: new Uint32Array(4096) };
+export const S: any = { frame: 1, tall: ${0.0012 * 5 * 1.5}, out: 0.01, w: { age: 0.5 }, sun: new Float64Array(3), pal: new Uint32Array(4096) };
 export const R: any = { h: 0, sx: 0, sy: 0, sz: 0, biome: 0, wet: 0 };
 export const P: any = {};
 export type Cell = any; export type Look = any;

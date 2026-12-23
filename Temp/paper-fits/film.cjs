@@ -132,7 +132,9 @@ async function main() {
   const judge = only === null && !has('no-meter');
   const todo = judge && mine.length > 0 ? [...(mine[0] > 0 ? [mine[0] - 2, mine[0] - 1].filter((n) => n >= 0) : []), ...mine] : mine;
   for (const n of todo) {
-    clock = 1030 + n / FPS; const p = poses[n]; const sky = skyOf(p); const { img, PP, DC, KC } = draw(p, sky); if (only !== null) { const { judge: see } = require('./judge.cjs'); const said = see({ img, P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL }); console.log('JUDGE', n, opt('name', ''), JSON.stringify(said));
+    clock = 1030 + n / FPS; const p = poses[n]; const sky = skyOf(p); const { img, PP, DC, KC } = draw(p, sky); if (only !== null) { const { judge: see } = require('./judge.cjs'); const missed = new Uint8Array(W * H); const said = see({ img, P: PP, D: DC, kind: KC, W, H, C: [p.px, p.py, p.pz], sun, TALL, missed });
+      // (Which edges of form this picture doesn't show: red, one thing before another; yellow, a bend in the ground; the picture itself dimmed behind.)
+      { const o = Uint32Array.from(img); for (let i = 0; i < o.length; i += 1) { const c = o[i] || 0xff000000; o[i] = missed[i] === 1 ? 0xff3030ff : missed[i] === 2 ? 0xff30e0ff : (255 << 24 | (((c >>> 16) & 255) >> 1) << 16 | (((c >>> 8) & 255) >> 1) << 8 | (c & 255) >> 1) >>> 0; } jobs.push(sharp(rgb(o, W, H, 2), { raw: { width: W * 2, height: H * 2, channels: 3 } }).png().toFile(path.join(OUT, 'missed-' + opt('name', 'x') + '-' + n + '.png'))); } console.log('JUDGE', n, opt('name', ''), JSON.stringify(said));
       if (has('quiz')) {
         // (The points are chosen once, on the ground as the first way draws it, and handed to the others by a file: --points.)
         const Q = require('./quiz.cjs'); const file = opt('points', null); const q = file !== null && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))[n] : Q.quiz({ D: DC, P: PP, kind: KC, W, H, seed: 77 + n });
