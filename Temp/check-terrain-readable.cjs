@@ -382,7 +382,8 @@ if (process.argv.includes('--plants')) {
       const [a, b, bare] = [[L, lights], [each, lights], [each, false]].map(([one, on]) => { let got = null; fly(one, { kind: 'temperate', nth, away, sunHigh: -0.02, path: 'still', frames: 1, clouds: false, lights: on }, (f) => { got = f.px.slice(); }); return got; });
       for (let i = 0; i < a.length; i += 1) { if (far(a[i], b[i]) > 1.5) off += 1; if (b[i] !== bare[i]) lit += 1; }
     }
-    claim('LINE', off <= 5 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (5 at most; ${lit} cells of life's lights in them)`);
+    // (20 of 1.5 million: since SECOND SUNS 4 a cell one off by rounding may fall to the next of the even light's small steps, 4 of 255. It was 5.)
+    claim('LINE', off <= 20 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (20 at most; ${lit} cells of life's lights in them)`);
   }
   if (wants('SPARED')) {
     // (What is left out or looked up for speed: the picture against the same one worked out the long way.)
