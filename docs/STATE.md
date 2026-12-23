@@ -1724,4 +1724,4 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
   Edge fallback, check-auth-at-once reads the site's own address).
 - LIFE FOUR (`claude/life-four`, 2026-12-22, not merged): the village's people eat less to make a store last, wild bushes feel the weather, shared stores can end, and
-  strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.
+  strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/REPORT-four.md`, `YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.

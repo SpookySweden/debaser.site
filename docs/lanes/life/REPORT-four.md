@@ -80,4 +80,13 @@ So that law is what makes the small, lonely villages, and it is also what more t
 - **Mending two small faults changed whole histories.** Before them Longroad ended its first year with one person. Now it ends it with six.
 
 ## The proof
-Being run on this commit; the last commit says how it went.
+Run on b8f1c915. Only this section and a line of `docs/STATE.md` came after it.
+- `npm run verify`: passes (lint, tokens, typecheck, build).
+- `npm run checks:changed`: 92 picked, 89 pass. **The three reds are not this lane's.** `main` alone, at the very commit merged in here (8cdf1659), fails all three too:
+  - `check-floating-player`: the folded-away player. Red every time on both.
+  - `check-starfieldplus-descent`: a pinned print of the ground. Red every time on both.
+  - `check-cyclical-prefetch`: it measures memory, and comes and goes. On `main` alone it was red twice in five runs; here it was red in the full run and then green five times out of five.
+- The lane's own checks (`check-life-core`, `-food`, `-store`, `-where`): all pass. With the code broken on purpose, 131 ways in the first three, every break is caught.
+- `check-life-core` was red after the merge: it didn't know the new things the year tells. It does now. The pinned days in `check-life-food` were restated, because the starving now find bushes
+  they used to stop short of.
+- `checks:changed` also says a full run is due, because this machine has never had one. The whole suite was not run.
