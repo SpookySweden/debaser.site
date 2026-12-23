@@ -16,6 +16,9 @@
  *   7. NO SCALE: which measurements there are at each moment (`measuresAt`), swept over the cycle: all gone together at f 0.92
  *      (the time at POINT B), all back as the next cycle opens; NO SCALE from f 0.978 to the turn; the first year by the clock.
  *
+ * All of it twice: with the hot soup's clock (`soup.ts`, `SOUP.on`: a millionth of a second at 3:00 of the hour, 20 millionths at 3:35, 3 minutes at 4:00) and
+ * with the one from before it.
+ *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/cosmology.ts app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/omega-cosmology-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
@@ -28,6 +31,19 @@ const { YEARS_PER_CYCLE } = require(path.join(OUT, 'cyclical/fate.js'));
 const { IGNITE } = require(path.join(OUT, 'cyclical/rails.js'));
 const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
 
+// With the soup and without: each in a run of its own.
+const { SOUP } = require(path.join(OUT, 'cyclical/soup.js'));
+if (process.env.SOUP_CLOCK === undefined) {
+  for (const which of ['hot', 'before']) require('node:child_process').execFileSync(process.execPath, [__filename], { env: { ...process.env, SOUP_CLOCK: which }, stdio: 'inherit' });
+  process.exit(0);
+}
+const HOT = process.env.SOUP_CLOCK === 'hot';
+SOUP.on = HOT;
+const SECOND = 1 / 31_557_600;
+const ANCHORS = HOT
+  ? [[0, 0], [0.0003, 1e-12 * SECOND], [0.05, 1e-6 * SECOND], [215 / 3600, 20e-6 * SECOND], [240 / 3600, 180 * SECOND], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]
+  : [[0, 0], [0.0003, SECOND], [0.004, 1], [0.075, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]];
+
 // 1. The age.
 {
   let was = -1;
@@ -37,8 +53,8 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     assert.ok(y >= was, `the age never falls (at ${f}: ${y} after ${was})`);
     was = y;
   }
-  for (const [f, years] of [[0, 0], [0.0003, 1 / 31_557_600], [0.004, 1], [0.075, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
-    assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9 + 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
+  for (const [f, years] of ANCHORS) {
+    assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
     if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5 + 1e-6, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
   }
   assert.equal(K.yearsAt(0.9), K.yearsAt(STILL_FROM), 'from POINT B the clock stands still');
@@ -75,10 +91,10 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     const f = (k / 2000) * STILL_FROM;
     const d = 1e-7;
     const slope = (K.yearsAt(f + d) - K.yearsAt(f - d)) / (2 * d);
-    if ([0.0003, 0.004, 0.075, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
+    if (ANCHORS.some(([j]) => Math.abs(j - f) < 2 * d)) continue;
     assert.ok(Math.abs(K.rateAt(f) - slope) <= slope * 1e-4 + 1e-6, `the rate at ${f} is the slope (${K.rateAt(f)} against ${slope})`);
   }
-  assert.ok(Math.abs(K.rateAt(0) * 31_557_600 * 0.0003 - 1) < 1e-9, `at the start, a second over the first stretch (${K.rateAt(0)} years a cycle)`);
+  assert.ok(Math.abs((K.rateAt(0) * 0.0003) / ANCHORS[1][1] - 1) < 1e-9, `at the start, its first anchor over the first stretch (${K.rateAt(0)} years a cycle)`);
   assert.equal(K.rateAt(0.3), YEARS_PER_CYCLE, 'after dawn, a cycle a cycle');
   assert.equal(K.rateAt(0.9), 0, 'from POINT B, none');
 }
@@ -149,7 +165,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   }
   assert.equal(at(0.9).age, at(0.86).age, 'the age held through POINT B');
   assert.ok(at(0.5).status.includes(` · ${at(0.5).age} · `), 'the age on the clock line');
-  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 12 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
+  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], [HOT ? 'AGE < 0.000001 SECONDS' : 'AGE 12 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
   assert.equal(K.ageWords(0), '0 SECONDS');
   assert.equal(K.ageWords(1), '1 YEAR');
   assert.equal(K.ageWords(999_700), '1.0 MILLION YEARS', 'no "1,000,000 YEARS"');
@@ -173,13 +189,19 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     last = now;
   }
   assert.deepEqual(seen, { size: [[0.92, false]], age: [[0.92, false]], rate: [[0.92, false]], time: [[0.85, false]], noScale: [[0.978, true]] }, 'each measurement goes once, and NO SCALE stands to the turn');
+  if (HOT) {
+    // The soup's minutes, by what goes on in them.
+    const words = ['3:00', '3:35', '3:50', '4:00', '4:10', '4:30', '4:48'].map((t) => K.ageAt((Number(t[0]) * 60 + Number(t.slice(2))) / 3600));
+    assert.deepEqual(words, ['0.000001 SECONDS', '0.00002 SECONDS', '0.2 SECONDS', '3 MINUTES', '8 HOURS', '33 YEARS', '380,000 YEARS'], `the soup by the clock: ${words.join(', ')}`);
+  } else {
   // The first year races by, by the clock: every second of the flight out (14.4 s of an hour) says another figure.
   const first = Array.from({ length: 15 }, (_, s) => K.ageAt(s / 3600));
   assert.deepEqual([first[0], first[1], first[14]], ['0 SECONDS', '0 SECONDS', '217 DAYS'], `the first year, second by second: ${first.join(', ')}`);
   assert.equal(new Set(first.slice(1)).size, 14, `no two alike (${first.join(', ')})`);
   for (const unit of ['SECOND', 'MINUTE', 'HOUR', 'DAY']) assert.ok(first.some((words) => new RegExp(`^\\d+ ${unit}S?$`).test(words)), `it passes through ${unit}S (${first.join(', ')})`);
+  }
   assert.deepEqual([1, 60, 3_600, 86_400].map((s) => K.ageWords((s * 1.001) / 31_557_600)), ['1 SECOND', '1 MINUTE', '1 HOUR', '1 DAY'], 'one of each');
-  assert.deepEqual([0.0041, 0.9, 0.93, 0.99].map(K.ageAt), ['1 YEAR', '60.1 BILLION YEARS', '—', '—'], 'then years; none from THAT IS THIS');
+  assert.deepEqual([0.0041, 0.9, 0.93, 0.99].map(K.ageAt), [HOT ? '< 0.000001 SECONDS' : '1 YEAR', '60.1 BILLION YEARS', '—', '—'], 'then years; none from THAT IS THIS');
   assert.equal(K.unmeasured('VIEW 93 BILLION LY ACROSS · IN KNOT 41 · HOME 4.0 MILLION LY'), 'VIEW — ACROSS · IN KNOT 41 · HOME —', 'distances go, a knot keeps its number');
   assert.equal(K.unmeasured('SPIRAL · 26,000 LY ACROSS · HEART 4.0 MILLION SUNS · IN A KNOT OF 31'), 'SPIRAL · — ACROSS · HEART 4.0 MILLION SUNS · IN A KNOT OF 31', 'counts and masses stay');
   assert.equal(K.unmeasured('THIS GALAXY · SPENT · 2.1 BILLION YEARS IN'), 'THIS GALAXY · SPENT · — IN', 'and years go');
@@ -187,7 +209,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   const { CYCLE_EPOCH } = require(path.join(OUT, 'cyclical/cycle.js'));
   const O = require(path.join(OUT, 'cyclical/readout.js'));
   const status = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null).status.replace(/ · E .*/, '');
-  assert.deepEqual([0.9, 0.93, 0.98, 0, 0.0041].map(status), ['TIME — · AGE 60.1 BILLION YEARS', 'TIME — · AGE —', 'TIME — · AGE — · NO SCALE', 'TIME 00:00 · AGE 0 SECONDS', 'TIME 00:14 · AGE 1 YEAR'], 'the clock line through the end and the start');
+  assert.deepEqual([0.9, 0.93, 0.98, 0, 0.0041].map(status), ['TIME — · AGE 60.1 BILLION YEARS', 'TIME — · AGE —', 'TIME — · AGE — · NO SCALE', 'TIME 00:00 · AGE 0 SECONDS', `TIME 00:14 · AGE ${HOT ? '< 0.000001 SECONDS' : '1 YEAR'}`], 'the clock line through the end and the start');
 }
 
-console.log('check-omega-cosmology: OK (NO SCALE: every measurement gone from f 0.92, all back as the next cycle opens; C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope; the acts in order, his names, every line short)');
+console.log(`check-omega-cosmology (${HOT ? 'the soup\'s clock' : 'the clock before it'}): OK` + ' (NO SCALE: every measurement gone from f 0.92, all back as the next cycle opens; C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope; the acts in order, his names, every line short)');
