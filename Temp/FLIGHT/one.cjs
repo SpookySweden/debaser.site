@@ -1,6 +1,7 @@
 /*
  * One flight on the clock, in a process of its own: `node one.cjs <tree> <flight>`. Says ms a picture (step and draw) at rest, setting off, in the middle,
  * coming in, and at rest there. The same flight is flown once before (COLD=1: not), so it is the flight that is timed and not the machine getting to know the code.
+ * REPS=3: that often, each picture's least.
  * PROFILE=<file>: where the time of the flight alone goes, part by part, over its three thirds (and the whole profile in that file).
  */
 const fs = require('node:fs');
@@ -11,14 +12,20 @@ const [root, name] = process.argv.slice(2);
 const L = loader(root);
 const run = (p, n, keep) => { for (let k = 0; k < n; k += 1) { const t = now(); p.step(); const m = now(); p.draw(); const e = now(); keep?.push([e - t, m - t]); } };
 if (process.env.COLD !== '1') { const p = home(L, name); run(p, 60); p.leave(); run(p, p.frames); }
-const p = home(L, name);
-const rest = [], way = [], there = [];
-run(p, 90); run(p, 90, rest);
-let session = null, prof = null;
-if (process.env.PROFILE) { session = new (require('node:inspector').Session)(); session.connect(); session.post('Profiler.enable'); session.post('Profiler.setSamplingInterval', { interval: 200 }); session.post('Profiler.start'); }
-p.leave(); run(p, p.frames, way);
-if (session) session.post('Profiler.stop', (_, got) => { prof = got.profile; fs.writeFileSync(process.env.PROFILE, JSON.stringify(prof)); });
-run(p, 30); run(p, 60, there);
+// The same flight, drawn the same, REPS times: each picture's time is the least of its own, so what else the machine did meanwhile counts for little.
+let rest = [], way = [], there = [], p = null, prof = null;
+const least = (a, b) => (a.length === 0 ? b : a.map((x, i) => (x[0] <= b[i][0] ? x : b[i])));
+for (let rep = 0; rep < Number(process.env.REPS ?? 1); rep += 1) {
+  const now3 = [[], [], []];
+  p = home(L, name);
+  run(p, 60); run(p, 40, now3[0]);
+  let session = null;
+  if (process.env.PROFILE && rep === 0) { session = new (require('node:inspector').Session)(); session.connect(); session.post('Profiler.enable'); session.post('Profiler.setSamplingInterval', { interval: 200 }); session.post('Profiler.start'); }
+  p.leave(); run(p, p.frames, now3[1]);
+  if (session) session.post('Profiler.stop', (_, got) => { prof = got.profile; fs.writeFileSync(process.env.PROFILE, JSON.stringify(prof)); });
+  run(p, 30); run(p, 40, now3[2]);
+  [rest, way, there] = [least(rest, now3[0]), least(way, now3[1]), least(there, now3[2])];
+}
 const at = (list, q, i = 0) => { const s = list.map((x) => x[i]).sort((a, b) => a - b); return Number(s[Math.min(s.length - 1, Math.floor(s.length * q))].toFixed(2)); };
 const third = Math.floor(way.length / 3);
 console.log(JSON.stringify({ name, far: Math.round(p.far), n: way.length, rest: at(rest, 0.5), off: at(way.slice(0, third), 0.5), mid: at(way.slice(third, 2 * third), 0.5), end: at(way.slice(2 * third), 0.5), all: at(way, 0.5), slow: at(way, 0.95), worst: at(way, 1), step: at(way, 0.5, 1), there: at(there, 0.5) }));

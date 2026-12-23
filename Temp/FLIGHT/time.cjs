@@ -1,6 +1,7 @@
 /*
  * FLIGHT SPEED on the clock: two trees in turns, each flight in a process of its own, and the table. For the laptop (never SERVER: speed is not measured there).
- *   node Temp/FLIGHT/time.cjs origin/main . [--rounds 3] [--only "spiral long,round heart"] [--jobs 1]
+ *   node Temp/FLIGHT/time.cjs origin/main . [--rounds 3] [--only "spiral long,round heart"] [--jobs 1] [--reps 1]
+ * On a machine that does other things too: --reps 3, each picture's least of three.
  * A and B: a folder holding app/lib, or a commit. ms a picture (one step and one drawing): the middle of the rounds.
  */
 const fs = require('node:fs');
@@ -15,7 +16,7 @@ const tree = (x, tag) => { if (fs.existsSync(path.join(x, 'app', 'lib'))) return
 const trees = [tree(process.argv[2], 'a'), tree(process.argv[3], 'b')];
 const names = arg('--only', '') ? arg('--only').split(',') : Object.keys(FLIGHTS);
 const got = Object.fromEntries(names.map((n) => [n, [[], []]]));
-const one = (root, name) => new Promise((done) => { const c = spawn(process.execPath, ['--max-old-space-size=3000', path.join(__dirname, 'one.cjs'), root, name]); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.pipe(process.stderr); c.on('close', () => done(JSON.parse(o.split('\n')[0]))); });
+const one = (root, name) => new Promise((done) => { const c = spawn(process.execPath, ['--max-old-space-size=3000', path.join(__dirname, 'one.cjs'), root, name], { env: { REPS: arg('--reps', '1'), ...process.env } }); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.pipe(process.stderr); c.on('close', () => done(JSON.parse(o.split('\n')[0]))); });
 const jobs = [];
 for (let r = 0; r < Number(arg('--rounds', 3)); r += 1) for (const n of names) jobs.push(async () => { for (const k of r % 2 ? [1, 0] : [0, 1]) got[n][k].push(await one(trees[k], n)); });
 const lane = async () => { while (jobs.length) await jobs.shift()(); };

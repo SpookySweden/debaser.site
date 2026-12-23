@@ -175,42 +175,52 @@ function layPaths(far: number): void {
   const rim = Math.asin(Math.min(1, (DARK / far) * lapse));
   const edge = far > 1.5 ? rim : Math.PI - rim;
   const bendy = 1 - clamp01((far - FADE_FROM) / (FADE_TO - FADE_FROM));
-  for (let i = 0; i < PATHS; i += 1) {
-    // Closer together toward the edge, inside it and out.
-    const x = i < INSIDE ? 1 - (i + 0.5) / INSIDE : (i - INSIDE + 0.02) / (OUTSIDE - 1);
-    const angle = i < INSIDE ? edge * (1 - x * x) : Math.min(Math.PI - 1e-4, edge + (Math.PI - edge) * x * x);
-    seen[i] = angle;
-    const b = (far * Math.sin(angle)) / lapse;
-    let u = 1 / far;
-    let v = Math.sqrt(Math.max(0, 1 / (b * b) - u * u * (1 - u))) * (angle < Math.PI / 2 ? 1 : -1);
-    let end = -1;
-    const row = i * (STEPS + 1);
-    along[row] = u;
-    for (let j = 1; j <= STEPS; j += 1) {
-      if (end >= 0 || u > 1.2) {
-        along[row + j] = end >= 0 ? 0 : 9;
-        continue;
-      }
-      // u'' = -u + 1.5 u^2, a step at a time (fourth order).
-      const k1 = -u + 1.5 * u * u;
-      const u2 = u + (STEP / 2) * v, v2 = v + (STEP / 2) * k1;
-      const k2 = -u2 + 1.5 * u2 * u2;
-      const u3 = u + (STEP / 2) * v2, v3 = v + (STEP / 2) * k2;
-      const k3 = -u3 + 1.5 * u3 * u3;
-      const u4 = u + STEP * v3, v4 = v + STEP * k3;
-      const k4 = -u4 + 1.5 * u4 * u4;
-      const was = u;
-      u += (STEP / 6) * (v + 2 * v2 + 2 * v3 + v4);
-      v += (STEP / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
-      if (u <= 0) {
-        end = (j - 1 + was / (was - u)) * STEP;
-        along[row + j] = 0;
-      } else along[row + j] = u;
+  for (let i = 0; i < PATHS; i += 1) layPath(i, far, lapse, edge, bendy);
+  looksLaid = false;
+  layImages();
+}
+/** Whether the tables by where you look are of these paths: laid when first asked for (`skyFrom`, `drawGrand`), which not every picture does. */
+let looksLaid = false;
+/** One path of the light (by itself, as `bloomRow` is and for its reason: made fast once, it stays so). */
+function layPath(i: number, far: number, lapse: number, edge: number, bendy: number): void {
+  // Closer together toward the edge, inside it and out.
+  const x = i < INSIDE ? 1 - (i + 0.5) / INSIDE : (i - INSIDE + 0.02) / (OUTSIDE - 1);
+  const angle = i < INSIDE ? edge * (1 - x * x) : Math.min(Math.PI - 1e-4, edge + (Math.PI - edge) * x * x);
+  seen[i] = angle;
+  const b = (far * Math.sin(angle)) / lapse;
+  let u = 1 / far;
+  let v = Math.sqrt(Math.max(0, 1 / (b * b) - u * u * (1 - u))) * (angle < Math.PI / 2 ? 1 : -1);
+  let end = -1;
+  const row = i * (STEPS + 1);
+  along[row] = u;
+  for (let j = 1; j <= STEPS; j += 1) {
+    if (end >= 0 || u > 1.2) {
+      along[row + j] = end >= 0 ? 0 : 9;
+      continue;
     }
-    // Unbent, a path seen at an angle goes off at it: pi less the way round to where it does.
-    const true_ = end >= 0 ? Math.PI - end : -Math.PI * 1.2;
-    from[i] = i < INSIDE ? Number.NaN : angle + (true_ - angle) * bendy;
+    // u'' = -u + 1.5 u^2, a step at a time (fourth order).
+    const k1 = -u + 1.5 * u * u;
+    const u2 = u + (STEP / 2) * v, v2 = v + (STEP / 2) * k1;
+    const k2 = -u2 + 1.5 * u2 * u2;
+    const u3 = u + (STEP / 2) * v2, v3 = v + (STEP / 2) * k2;
+    const k3 = -u3 + 1.5 * u3 * u3;
+    const u4 = u + STEP * v3, v4 = v + STEP * k3;
+    const k4 = -u4 + 1.5 * u4 * u4;
+    const was = u;
+    u += (STEP / 6) * (v + 2 * v2 + 2 * v3 + v4);
+    v += (STEP / 6) * (k1 + 2 * k2 + 2 * k3 + k4);
+    if (u <= 0) {
+      end = (j - 1 + was / (was - u)) * STEP;
+      along[row + j] = 0;
+    } else along[row + j] = u;
   }
+  // Unbent, a path seen at an angle goes off at it: pi less the way round to where it does.
+  const true_ = end >= 0 ? Math.PI - end : -Math.PI * 1.2;
+  from[i] = i < INSIDE ? Number.NaN : angle + (true_ - angle) * bendy;
+}
+function layLooks(): void {
+  if (looksLaid) return;
+  looksLaid = true;
   // By where you look.
   let i = 0;
   for (let n = 0; n <= LOOKS + 1; n += 1) {
@@ -227,6 +237,8 @@ function layPaths(far: number): void {
       skyHole[n] = Math.cos(a) - skyLook[n] * LOOK_AT[n * 3 + 2];
     }
   }
+}
+function layImages(): void {
   // By where a thing is: its picture, and its twin's (the paths go from the far side of the sky, through nought, to behind you).
   let one = INSIDE;
   let two = PATHS - 1;
@@ -438,6 +450,7 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
     return;
   }
   LAID.sky += 1;
+  layLooks();
   skyLast.set(key);
   skyKept[0] = 1;
   const one = (gx: number, gy: number, i: number): void => {
@@ -817,6 +830,7 @@ let nodes = new Float32Array(0);
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
   const { camera, colour, white, black } = look;
   const { focal } = camera;
+  layLooks();
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
   const coarse = (look.share ?? 1) < CARE.coarse;
   // (And with still less of it: four cells across share each look at the matter.)

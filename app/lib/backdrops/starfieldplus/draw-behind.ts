@@ -253,6 +253,67 @@ const skyAsked = { of: null as Sky | null, times: 0 };
  * second is where the phase layer turns to SKY, `phase-layer.ts` 0.6 of `RED_AGE`), so it never changes colour at a stroke while you are in it.
  */
 const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
+type FarStars = {
+  readonly state: StarState; readonly pixels: Uint32Array; readonly w: number; readonly h: number; readonly camera: Camera; readonly focal: number; readonly chosen: string; readonly black: number; readonly white: number;
+  readonly fromSet: (tone: number) => number; readonly nightInk: (heat: number, tint: number) => number; readonly skyOn: boolean; readonly sky: Sky | null; readonly twinkle: number; readonly gasTwinkle: number;
+  readonly along: number; readonly picked: string; readonly seen: Uint32Array;
+};
+/** The far stars of `seen`'s words `from` to `to`, `drawn` of them drawn already; says how many are now. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
+function someStars(now: FarStars, from: number, to: number, drawn: number): number {
+  const { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen } = now;
+  let skyDrawn = drawn;
+  for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
+    const n = (word << 5) + 31 - Math.clz32(bits & -bits);
+    const lit = skyOn ? lightOf(sky as Sky, n) : 1;
+    if (lit <= 0) continue;
+    let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
+    let spread = 1;
+    if (grand.on) {
+      bentTwin(state, n, pixels, chosen, black, fromSet);
+      imageOf(x, y, z);
+      [x, y, z, spread] = [bent.x, bent.y, bent.z, bent.spread];
+    }
+    const depth = x * camera.fx + y * camera.fy + z * camera.fz;
+    if (depth < 0.05) continue;
+    const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
+    const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
+    if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+    if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
+    const tone = state.starTone[n];
+    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
+    const bright = (tone * 13) % 1;
+    const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
+    const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky as Sky, n) * (STAR_HEAT.length - 1)))) : heat] : along > 0 ? mix(fromSet(tone), nightInk(heat, tintOf(sky as Sky, n)), picked === 'mix' ? along : 0) : fromSet(tone);
+    const px = Math.floor(sx);
+    const py = Math.floor(sy);
+    const i = py * w + px;
+    const under = pixels[i];
+    pixels[i] = laidOn(under, overPage(black, base, Math.min(0.95, 0.14 + STAR_MORE * along * ((tone * 29) % 1) + 0.6 * bright ** 2.2) * flicker));
+    if (spread > ARC_FROM) {
+      arc(pixels, w, h, sx, sy, spread, overPage(black, base, drawnOut(0.2 + 0.6 * bright ** 2.2, spread) * flicker), black);
+      continue;
+    }
+    if (bright > GLINT && px > 0 && px < w - 1 && py > 0 && py < h - 1) {
+      // The glint: the four cells round it, fainter, and its middle nearly white.
+      pixels[i] = laidOn(under, mix(base, white, 0.5 * flicker));
+      const arm = overPage(black, base, 0.35 * flicker);
+      pixels[i - 1] = laidOn(pixels[i - 1], arm);
+      pixels[i + 1] = laidOn(pixels[i + 1], arm);
+      pixels[i - w] = laidOn(pixels[i - w], arm);
+      pixels[i + w] = laidOn(pixels[i + w], arm);
+      const long = along > 0 ? along * STAR_ARMS * ((bright - GLINT) / (1 - GLINT)) ** 1.6 : 0;
+      for (let a = 1; a <= long; a += 1) {
+        const ray = overPage(black, base, 0.75 * (1 - a / (long + 1)) * flicker);
+        if (px - a >= 0) pixels[i - a] = laidOn(pixels[i - a], ray);
+        if (px + a < w) pixels[i + a] = laidOn(pixels[i + a], ray);
+        if (py - a >= 0) pixels[i - a * w] = laidOn(pixels[i - a * w], ray);
+        if (py + a < h) pixels[i + a * w] = laidOn(pixels[i + a * w], ray);
+      }
+    }
+  }
+  return skyDrawn;
+}
+
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
@@ -298,7 +359,8 @@ export function drawBehind(f: OpenFrame) {
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
       grand.on &&= Math.round(num(values, 'holes')) > 0 || (starless && mainHole === grandHole);
-      if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
+      // (Where the galaxy has clouds of its own they alone may ask for it, and only one behind the hole does: `draw-gas.ts`.)
+      if (grand.on && (portrait?.clouds === undefined || rush) && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
   const from = CARE.now();
@@ -417,55 +479,8 @@ export function drawBehind(f: OpenFrame) {
     const ways = waysOf(state.stars, starCount);
     if (grand.on) seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, grand.view, grand.ex, grand.ey, grand.ez, twinWithin());
     else seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, Math.cos(Math.atan(Math.hypot(w / 2, h / 2) / focal) + 0.001), 0, 0, 0, 2);
-    for (let word = 0; word < ways.seen.length; word += 1) for (let bits = ways.seen[word]; bits !== 0; bits &= bits - 1) {
-      const n = (word << 5) + 31 - Math.clz32(bits & -bits);
-      const lit = skyOn ? lightOf(sky, n) : 1;
-      if (lit <= 0) continue;
-      let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
-      let spread = 1;
-      if (grand.on) {
-        bentTwin(state, n, pixels, chosen, black, fromSet);
-        imageOf(x, y, z);
-        [x, y, z, spread] = [bent.x, bent.y, bent.z, bent.spread];
-      }
-      const depth = x * camera.fx + y * camera.fy + z * camera.fz;
-      if (depth < 0.05) continue;
-      const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
-      const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
-      if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
-      if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
-      const tone = state.starTone[n];
-      const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
-      const bright = (tone * 13) % 1;
-      const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
-      const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky, n) * (STAR_HEAT.length - 1)))) : heat] : along > 0 ? mix(fromSet(tone), nightInk(heat, tintOf(sky as Sky, n)), picked === 'mix' ? along : 0) : fromSet(tone);
-      const px = Math.floor(sx);
-      const py = Math.floor(sy);
-      const i = py * w + px;
-      const under = pixels[i];
-      pixels[i] = laidOn(under, overPage(black, base, Math.min(0.95, 0.14 + STAR_MORE * along * ((tone * 29) % 1) + 0.6 * bright ** 2.2) * flicker));
-      if (spread > ARC_FROM) {
-        arc(pixels, w, h, sx, sy, spread, overPage(black, base, drawnOut(0.2 + 0.6 * bright ** 2.2, spread) * flicker), black);
-        continue;
-      }
-      if (bright > GLINT && px > 0 && px < w - 1 && py > 0 && py < h - 1) {
-        // The glint: the four cells round it, fainter, and its middle nearly white.
-        pixels[i] = laidOn(under, mix(base, white, 0.5 * flicker));
-        const arm = overPage(black, base, 0.35 * flicker);
-        pixels[i - 1] = laidOn(pixels[i - 1], arm);
-        pixels[i + 1] = laidOn(pixels[i + 1], arm);
-        pixels[i - w] = laidOn(pixels[i - w], arm);
-        pixels[i + w] = laidOn(pixels[i + w], arm);
-        const long = along > 0 ? along * STAR_ARMS * ((bright - GLINT) / (1 - GLINT)) ** 1.6 : 0;
-        for (let a = 1; a <= long; a += 1) {
-          const ray = overPage(black, base, 0.75 * (1 - a / (long + 1)) * flicker);
-          if (px - a >= 0) pixels[i - a] = laidOn(pixels[i - a], ray);
-          if (px + a < w) pixels[i + a] = laidOn(pixels[i + a], ray);
-          if (py - a >= 0) pixels[i - a * w] = laidOn(pixels[i - a * w], ray);
-          if (py + a < h) pixels[i + a * w] = laidOn(pixels[i + a * w], ray);
-        }
-      }
-    }
+    const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen };
+    for (let word = 0; word < ways.seen.length; word += 16) skyDrawn = someStars(now, word, Math.min(ways.seen.length, word + 16), skyDrawn);
   }
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless) {

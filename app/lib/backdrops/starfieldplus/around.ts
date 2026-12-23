@@ -316,6 +316,42 @@ export function drawAround(pixels: Uint32Array, w: number, h: number, look: Arou
   for (let n = 0; n < fronts; n += 1) brighter(pixels, frontAt[n], frontCol[n]);
   frontFor = null;
 }
+/* (One grain, and one star, each by itself: called thousands of times a picture they are made fast once and stay so, `body.ts` `someGrains`.) */
+function streamed(pixels: Uint32Array, look: AroundLook, w: number, h: number, way: Float64Array, own: Uint32Array, g: (typeof grain)[number], dark: number, most: number): void {
+  const { camera, clock } = look;
+  const { far } = grand;
+  const x = (g.at + clock / IN_TIME) % 1;
+  along(way, x, g.aside, g.over);
+  const r = at3.r;
+  if (!placeSeen(camera, w, h, at3.p, at3.q, at3.n)) return;
+  inFront = put.past <= 0;
+  // (None of it still out of the disc's plane across the dark itself.)
+  if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) return;
+  const [x0, y0] = [put.x, put.y];
+  if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) return;
+  // From near the hole, a stream far out from it is seen far round the sky (a grain `r` radii out is `r / far` of the way round
+  // to it), and the whole view is hatched: out past the camera's own distance from the hole it fades, and is gone by one and six
+  // tenths of it (so, from 28 radii or farther, nothing changes).
+  const passing = Math.min(1, Math.max(0, (1.6 * far - r) / (0.6 * far)));
+  if (passing <= 0) return;
+  const light = passing * g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
+  const ahead = x + 0.011 * g.long;
+  along(way, Math.min(1, ahead), g.aside, g.over);
+  const table = r < 7.5 ? hot : own;
+  if (!place(camera, w, h, at3.p, at3.q, at3.n)) cell(pixels, w, h, x0, y0, toneOf(table, light));
+  else stroke(pixels, w, h, x0, y0, put.x, put.y, most, toneOf(table, light));
+}
+function crowded(pixels: Uint32Array, look: AroundLook, w: number, h: number, j: number, dark: number): void {
+  const { camera, clock, black } = look;
+  const s = star[j];
+  const turn = s.at + clock * s.pace;
+  const [c, n] = [Math.cos(turn) * s.off, Math.sin(turn) * s.off];
+  if (!placeSeen(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n)) return;
+  inFront = put.past <= 0;
+  // (Few of them across the dark itself.)
+  if (inFront && (j & 3) !== 0 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) return;
+  body(pixels, w, h, camera, s.warm < 0.6 ? gold : s.warm < 0.85 ? hot : pale, s.light, black, s.light > 0.5, 0);
+}
 function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, ink?: Set<number>): void {
   const { camera, clock, colour, white, black, part } = look;
   const key = `${colour}/${white}/${black}/${sources.map((s) => s.colour)}/${skyColours}`;
@@ -348,42 +384,14 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
     const source = sources[k];
     const way = wayOf(source);
     const many = Math.round(GRAINS * Math.min(1, share * (0.6 + source.off / 40)) * (1 + near));
-    for (let j = 0; j < many; j += 1) {
-      const g = grain[j * 3 + k];
-      const x = (g.at + clock / IN_TIME) % 1;
-      along(way, x, g.aside, g.over);
-      const r = at3.r;
-      if (!placeSeen(camera, w, h, at3.p, at3.q, at3.n)) continue;
-      inFront = put.past <= 0;
-      // (None of it still out of the disc's plane across the dark itself.)
-      if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
-      const [x0, y0] = [put.x, put.y];
-      if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) continue;
-      // From near the hole, a stream far out from it is seen far round the sky (a grain `r` radii out is `r / far` of the way round
-      // to it), and the whole view is hatched: out past the camera's own distance from the hole it fades, and is gone by one and six
-      // tenths of it (so, from 28 radii or farther, nothing changes).
-      const passing = Math.min(1, Math.max(0, (1.6 * far - r) / (0.6 * far)));
-      if (passing <= 0) continue;
-      const light = passing * g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
-      const ahead = x + 0.011 * g.long;
-      along(way, Math.min(1, ahead), g.aside, g.over);
-      const table = r < 7.5 ? hot : streamInk[k];
-      if (!place(camera, w, h, at3.p, at3.q, at3.n)) cell(pixels, w, h, x0, y0, toneOf(table, light));
-      else stroke(pixels, w, h, x0, y0, put.x, put.y, most, toneOf(table, light));
-    }
+    const table = streamInk[k];
+    for (let j = 0; j < many; j += 1) streamed(pixels, look, w, h, way, table, grain[j * 3 + k], dark, most);
   }
 
   // The crowd.
   const crowd = Math.round(CROWD * share * (1 + near));
   for (let j = 0; j < crowd; j += 1) {
-    const s = star[j];
-    const turn = s.at + clock * s.pace;
-    const [c, n] = [Math.cos(turn) * s.off, Math.sin(turn) * s.off];
-    if (!placeSeen(camera, w, h, s.a[0] * c + s.b[0] * n, s.a[1] * c + s.b[1] * n, s.b[2] * n)) continue;
-    inFront = put.past <= 0;
-    // (Few of them across the dark itself.)
-    if (inFront && (j & 3) !== 0 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
-    body(pixels, w, h, camera, s.warm < 0.6 ? gold : s.warm < 0.85 ? hot : pale, s.light, black, s.light > 0.5, 0);
+    crowded(pixels, look, w, h, j, dark);
   }
 
   // Streaks of its disc.

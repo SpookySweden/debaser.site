@@ -369,6 +369,186 @@ export function bodyCount(portrait: Portrait & { readonly grains: BodyGrains }, 
   return Math.min(Math.round(grains.n * lit), Math.round(count / (1 - outside * (1 - share))));
 }
 
+/* (Each of these by itself, for the reason `someGrains` is.) */
+function sumOf(map: Float32Array, n: number): number {
+  let all = 0;
+  for (let t = 0; t < n; t += 1) all += map[t];
+  return all;
+}
+/** A row of tiles: how thick the haze is there, as its shade. */
+function thickRow(thick: Float32Array, from: number, to: number, gain: number): void {
+  for (let t = from; t < to; t += 1) {
+    const m = thick[t];
+    const shade = m > HAZE_FROM ? gain * Math.sqrt(m - HAZE_FROM) - HAZE_LESS : 0;
+    thick[t] = shade > 0 ? shade : -1;
+  }
+}
+/** One of the haze's bigger tiles: its colour, the mean of its grains' with most of the grey in it taken out and brought up to full. */
+function hazeInk(t: number, ground: number, haze: number): void {
+  let r = red[t];
+  let g = green[t];
+  let b = blue[t];
+  if (r + g + b <= 0) {
+    hazeAt[t] = 0xffff;
+    return;
+  }
+  const grey = Math.min(r, g, b) * KEEP_GREY;
+  const most = Math.max(r, g, b) - grey;
+  r = (r - grey) / most;
+  g = (g - grey) / most;
+  b = (b - grey) / most;
+  const place = Math.round(r * (STEPS - 1)) * STEPS * STEPS + Math.round(g * (STEPS - 1)) * STEPS + Math.round(b * (STEPS - 1));
+  if (hazePlace[place] === 0xffff) {
+    hazePlace[place] = hazeInks.length;
+    const of = (v: number): number => Math.round((255 * Math.round(v * (STEPS - 1))) / (STEPS - 1));
+    const ink = pixel(of(r), of(g), of(b));
+    for (const tone of HAZE_TONES) hazeInks.push(mix(ground, ink, tone * haze));
+  }
+  hazeAt[t] = hazePlace[place];
+}
+/** One row of the haze's cells, every other one. */
+function hazeRow(pixels: Uint32Array, sy: number, w: number, tw: number, th: number, hw: number, hh: number, half: number, thick: Float32Array, inks: Uint32Array): void {
+  const row = sy * w;
+  const way = (sy >> 1) & 3;
+  const py = way << 2;
+  for (let k = 0; k < 4; k += 1) {
+    downTile[k] = Math.min(th - 1, ((sy + JITTER_Y[py + k]) / TILE) | 0) * tw;
+    downHue[k] = Math.min(hh - 1, ((sy + 2 * JITTER_Y[py + k]) / HUE) | 0) * hw;
+  }
+  for (let sx = (sy >> 1) & 1; sx < w; sx += 2) {
+    const i = row + sx;
+    if (pixels[i] !== 0) continue;
+    const p = py + ((sx >> 1) & 3);
+    const k = way * half + (sx >> 1);
+    let shade = thick[downTile[p & 3] + acrossTile[k]] + ROUND[p];
+    if (shade < 1) continue;
+    const at = hazeAt[downHue[p & 3] + acrossHue[k]];
+    if (at === 0xffff) continue;
+    if (shade > SHADES) shade = SHADES;
+    pixels[i] = inks[at + (shade | 0) - 1];
+  }
+}
+
+/** What the grains' loop needs of its picture (`drawBody`). */
+type Pass = {
+  readonly count: number; readonly seen: Uint32Array; readonly camera: Camera; readonly w: number; readonly h: number; readonly tw: number; readonly th: number; readonly hw: number;
+  readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly rank: Uint8Array; readonly light: Uint8Array; readonly heat: Uint8Array; readonly far: Uint8Array | undefined; readonly inkOf: Uint16Array;
+  readonly shows: readonly number[]; readonly whites: readonly number[]; readonly tones: readonly number[]; readonly ground: number; readonly white: number; readonly groundRB: number; readonly groundG: number;
+} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
+/** So many words of `seen` at a time. */
+const WORDS = 16;
+/**
+ * The grains of `seen`'s words `from` to `to`; says how many it drew. (By itself, as `bloomRow` is, and called some fifty times a picture: it is made
+ * fast once and stays so. As one loop in `drawBody` it was made fast part way through, and thrown away at its end, picture after picture.)
+ */
+function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): number {
+  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white } = now;
+  let drawn = 0;
+  for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
+    const n = (word << 5) + 31 - Math.clz32(bits & -bits);
+    if (far !== undefined && far[n] === 0 && Math.imul(n + 3, 0x9e3779b1) >>> 24 < gone) continue;
+    let dx = x[n] - cx;
+    let dy = y[n] - cy;
+    let dz = z[n] - cz;
+    if (far !== undefined && far[n] === 3) dy += y[n] * higher;
+    if (rank[n] < wheeling) {
+      const c = wheelC[rank[n]];
+      const s = wheelS[rank[n]];
+      dx = x[n] * c - z[n] * s - cx;
+      dz = x[n] * s + z[n] * c - cz;
+    }
+    // How many times as long round the hole as it truly is.
+    let drawnTo = 1;
+    if (bend > 0) {
+      const toward = dx * ex + dy * ey + dz * ez;
+      if (toward > holeAt) {
+        const ahead = dx * fx + dy * fy + dz * fz;
+        if (ahead <= 0 && inView > 0) continue;
+        const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (ahead < length * inView) continue;
+        const share = (bend * (toward - holeAt)) / toward;
+        const inv = 1 / length;
+        // (Its twin, for the brighter ones.)
+        if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], ground, shows[light[n]] / 256, tw, hw, TWIN_SOFT * between(n));
+        if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
+        // (`imageOf`, written out: there are tens of thousands of them.)
+        const c = toward * inv;
+        const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
+        const at = t * BENDS;
+        const b = at | 0;
+        const part = at - b;
+        const s = Math.max(1e-5, 2 * t * Math.sqrt(1 - t * t));
+        const much = share * (1 - SOFT * between(n));
+        let cos = bentC[b] + (bentC[b + 1] - bentC[b]) * part;
+        let sin = bentS[b] + (bentS[b + 1] - bentS[b]) * part;
+        cos = c + (cos - c) * much;
+        sin = s + (sin - s) * much;
+        drawnTo = sin / (s * Math.sqrt(cos * cos + sin * sin));
+        const hole = (cos * drawnTo * s) / sin * length - drawnTo * toward;
+        dx = hole * ex + drawnTo * dx;
+        dy = hole * ey + drawnTo * dy;
+        dz = hole * ez + drawnTo * dz;
+      }
+    }
+    const depth = dx * fx + dy * fy + dz * fz;
+    if (depth <= 1) continue;
+    const scale = focal / depth;
+    const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
+    const sx = Math.floor(atX);
+    if (sx < 0 || sx >= w) continue;
+    const atY = halfH - (dx * ux + dy * uy + dz * uz) * scale;
+    const sy = Math.floor(atY);
+    if (sy < 0 || sy >= h) continue;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < near2) continue;
+    if (dusty) {
+      // Behind dust: as many of them hidden as it stops, by each one's own number (and read a little aside, or the tiles would show).
+      const mine = own(n);
+      const tx = Math.min(tw - 1, Math.max(0, Math.floor((sx + ((mine & 15) - 7.5) * 0.4) / TILE)));
+      const ty = Math.min(th - 1, Math.max(0, Math.floor((sy + ((mine >> 4) - 7.5) * 0.4) / TILE)));
+      const t = ty * tw + tx;
+      if (shut[t] > 0 && depth > shutAt[t] && (Math.imul(n + 7, 0x85ebca6b) >>> 24) < shut[t]) continue;
+    }
+    const ink = far !== undefined && far[n] === 2 ? table[Math.min(HEATS - 1, inkOf[n] < HEATS ? inkOf[n] + hotter : (heat[n] >> 3) + hotter)] : table[inkOf[n]];
+    let fade = 1;
+    if (d2 < whole2) fade = (Math.sqrt(d2) - near) / (whole - near);
+    // (Bent round the hole, there is as much more of its light as it is drawn out.)
+    if (hazy && n % hazeOf === 0) {
+      const t = ((sy / TILE) | 0) * tw + ((sx / TILE) | 0);
+      const much = hazeOf * (drawnTo > 1 ? fade * Math.min(BENT_MOST, drawnTo) : fade);
+      many[t] += much;
+      const u = ((sy / HUE) | 0) * hw + ((sx / HUE) | 0);
+      red[u] += (ink & 255) * much;
+      green[u] += ((ink >>> 8) & 255) * much;
+      blue[u] += ((ink >>> 16) & 255) * much;
+    }
+    drawn += 1;
+    const i = sy * w + sx;
+    if (drawnTo > ARC_FROM && light[n] > 0) arc(pixels, w, h, atX, atY, Math.min(ARC_MOST, drawnTo), mix(ground, ink, ARC_LIGHT * drawnOut((shows[light[n]] / 256) * fade, drawnTo)), ground);
+    const hits = struck[i];
+    const lit = hits > 0 && best[i] > light[n] ? best[i] : light[n];
+    if (hits < 255) struck[i] = hits + 1;
+    // (A brighter one is there already: it keeps its place, unless one more lifts it a shade.)
+    if (hits > 0 && lit > light[n] && hits + 1 !== PILE[0] && hits + 1 !== PILE[1] && hits + 1 !== PILE[2]) continue;
+    best[i] = lit;
+    let level = lit;
+    if (hits + 1 >= PILE[0]) level += 1;
+    if (hits + 1 >= PILE[1]) level += 1;
+    if (hits + 1 >= PILE[2]) level += 1;
+    if (level >= tones.length) level = tones.length - 1;
+    // (The nearer it is, the more of its light comes.)
+    // (From outside, piled up it is no brighter.)
+    const show = level > lit && outside > 0 ? shows[lit] + (shows[level] - shows[lit]) * (1 - outside) : shows[level];
+    const k = Math.min(256, (show * (d2 < CLOSE2 ? fade * (1 + CLOSER * (1 - d2 / CLOSE2)) : fade)) | 0);
+    const pale = level > lit && outside > 0 ? whites[lit] + (whites[level] - whites[lit]) * (1 - outside) : whites[level];
+    const colour = pale > 0 ? mix(ink, white, pale) : ink;
+    const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(colour & 0xff00ff, k)) >>> 8) & 0xff00ff;
+    const g = ((groundG * (256 - k) + (colour & 0xff00) * k) >>> 8) & 0xff00;
+    pixels[i] = (0xff000000 | rb | g) >>> 0;
+  }
+  return drawn;
+}
+
 /** Draws a galaxy's body into `pixels`, over what is there (its grains) and where nothing is (its haze). Says how many grains it drew. */
 export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Camera, portrait: Portrait & { readonly grains: BodyGrains }, view: BodyView): number {
   hazeInks.length = 0;
@@ -515,114 +695,13 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   const hazeOf = count > 6000 ? HAZE_OF : 1;
   // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
   const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins });
-  for (let word = 0; word << 5 < count; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
-    const n = (word << 5) + 31 - Math.clz32(bits & -bits);
-    if (far !== undefined && far[n] === 0 && Math.imul(n + 3, 0x9e3779b1) >>> 24 < gone) continue;
-    let dx = x[n] - cx;
-    let dy = y[n] - cy;
-    let dz = z[n] - cz;
-    if (far !== undefined && far[n] === 3) dy += y[n] * higher;
-    if (rank[n] < wheeling) {
-      const c = wheelC[rank[n]];
-      const s = wheelS[rank[n]];
-      dx = x[n] * c - z[n] * s - cx;
-      dz = x[n] * s + z[n] * c - cz;
-    }
-    // How many times as long round the hole as it truly is.
-    let drawnTo = 1;
-    if (bend > 0) {
-      const toward = dx * ex + dy * ey + dz * ez;
-      if (toward > holeAt) {
-        const ahead = dx * fx + dy * fy + dz * fz;
-        if (ahead <= 0 && inView > 0) continue;
-        const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (ahead < length * inView) continue;
-        const share = (bend * (toward - holeAt)) / toward;
-        const inv = 1 / length;
-        // (Its twin, for the brighter ones.)
-        if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], view.ground, shows[light[n]] / 256, tw, hw, TWIN_SOFT * between(n));
-        if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
-        // (`imageOf`, written out: there are tens of thousands of them.)
-        const c = toward * inv;
-        const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
-        const at = t * BENDS;
-        const b = at | 0;
-        const part = at - b;
-        const s = Math.max(1e-5, 2 * t * Math.sqrt(1 - t * t));
-        const much = share * (1 - SOFT * between(n));
-        let cos = bentC[b] + (bentC[b + 1] - bentC[b]) * part;
-        let sin = bentS[b] + (bentS[b + 1] - bentS[b]) * part;
-        cos = c + (cos - c) * much;
-        sin = s + (sin - s) * much;
-        drawnTo = sin / (s * Math.sqrt(cos * cos + sin * sin));
-        const hole = (cos * drawnTo * s) / sin * length - drawnTo * toward;
-        dx = hole * ex + drawnTo * dx;
-        dy = hole * ey + drawnTo * dy;
-        dz = hole * ez + drawnTo * dz;
-      }
-    }
-    const depth = dx * fx + dy * fy + dz * fz;
-    if (depth <= 1) continue;
-    const scale = focal / depth;
-    const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
-    const sx = Math.floor(atX);
-    if (sx < 0 || sx >= w) continue;
-    const atY = halfH - (dx * ux + dy * uy + dz * uz) * scale;
-    const sy = Math.floor(atY);
-    if (sy < 0 || sy >= h) continue;
-    const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < near2) continue;
-    if (dusty) {
-      // Behind dust: as many of them hidden as it stops, by each one's own number (and read a little aside, or the tiles would show).
-      const mine = own(n);
-      const tx = Math.min(tw - 1, Math.max(0, Math.floor((sx + ((mine & 15) - 7.5) * 0.4) / TILE)));
-      const ty = Math.min(th - 1, Math.max(0, Math.floor((sy + ((mine >> 4) - 7.5) * 0.4) / TILE)));
-      const t = ty * tw + tx;
-      if (shut[t] > 0 && depth > shutAt[t] && (Math.imul(n + 7, 0x85ebca6b) >>> 24) < shut[t]) continue;
-    }
-    const ink = far !== undefined && far[n] === 2 ? table[Math.min(HEATS - 1, inkOf[n] < HEATS ? inkOf[n] + hotter : (heat[n] >> 3) + hotter)] : table[inkOf[n]];
-    let fade = 1;
-    if (d2 < whole2) fade = (Math.sqrt(d2) - near) / (whole - near);
-    // (Bent round the hole, there is as much more of its light as it is drawn out.)
-    if (hazy && n % hazeOf === 0) {
-      const t = ((sy / TILE) | 0) * tw + ((sx / TILE) | 0);
-      const much = hazeOf * (drawnTo > 1 ? fade * Math.min(BENT_MOST, drawnTo) : fade);
-      many[t] += much;
-      const u = ((sy / HUE) | 0) * hw + ((sx / HUE) | 0);
-      red[u] += (ink & 255) * much;
-      green[u] += ((ink >>> 8) & 255) * much;
-      blue[u] += ((ink >>> 16) & 255) * much;
-    }
-    drawn += 1;
-    const i = sy * w + sx;
-    if (drawnTo > ARC_FROM && light[n] > 0) arc(pixels, w, h, atX, atY, Math.min(ARC_MOST, drawnTo), mix(view.ground, ink, ARC_LIGHT * drawnOut((shows[light[n]] / 256) * fade, drawnTo)), view.ground);
-    const hits = struck[i];
-    const lit = hits > 0 && best[i] > light[n] ? best[i] : light[n];
-    if (hits < 255) struck[i] = hits + 1;
-    // (A brighter one is there already: it keeps its place, unless one more lifts it a shade.)
-    if (hits > 0 && lit > light[n] && hits + 1 !== PILE[0] && hits + 1 !== PILE[1] && hits + 1 !== PILE[2]) continue;
-    best[i] = lit;
-    let level = lit;
-    if (hits + 1 >= PILE[0]) level += 1;
-    if (hits + 1 >= PILE[1]) level += 1;
-    if (hits + 1 >= PILE[2]) level += 1;
-    if (level >= tones.length) level = tones.length - 1;
-    // (The nearer it is, the more of its light comes.)
-    // (From outside, piled up it is no brighter.)
-    const show = level > lit && outside > 0 ? shows[lit] + (shows[level] - shows[lit]) * (1 - outside) : shows[level];
-    const k = Math.min(256, (show * (d2 < CLOSE2 ? fade * (1 + CLOSER * (1 - d2 / CLOSE2)) : fade)) | 0);
-    const pale = level > lit && outside > 0 ? whites[lit] + (whites[level] - whites[lit]) * (1 - outside) : whites[level];
-    const colour = pale > 0 ? mix(ink, view.white, pale) : ink;
-    const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(colour & 0xff00ff, k)) >>> 8) & 0xff00ff;
-    const g = ((groundG * (256 - k) + (colour & 0xff00) * k) >>> 8) & 0xff00;
-    pixels[i] = (0xff000000 | rb | g) >>> 0;
-  }
+  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white };
+  for (let word = 0, words = (count + 31) >> 5; word < words; word += WORDS) drawn += someGrains(pixels, now, word, Math.min(words, word + WORDS));
 
   // The haze.
   if (!hazy) return drawn;
   // As the eye gets used to a darker way to look: few stars in view, and what glow there is shows a little more, and smoother.
-  let all = 0;
-  for (let t = 0; t < tw * th; t += 1) all += many[t];
+  const all = sumOf(many, tw * th);
   const eye = Math.max(1, Math.min(EYE, Math.sqrt(EYE_FULL / Math.max(1e-6, all / (tw * th)))));
   const wide = WIDE + ((WIDEST - WIDE) * (eye - 1)) / (EYE - 1);
   glowOf(many, tw, th, wide, false);
@@ -630,11 +709,7 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   hazePlace.fill(0xffff);
   const gain = HAZE_GAIN * Math.sqrt(stands * eye);
   const thick = many;
-  for (let t = 0; t < tw * th; t += 1) {
-    const m = thick[t];
-    const shade = m > HAZE_FROM ? gain * Math.sqrt(m - HAZE_FROM) - HAZE_LESS : 0;
-    thick[t] = shade > 0 ? shade : -1;
-  }
+  for (let ty = 0; ty < th; ty += 1) thickRow(thick, ty * tw, ty * tw + tw, gain);
   if (bend > 0 && grand.front) {
     const big = Math.min(1, Math.max(0, (focal * Math.tan(Math.min(1.5, grand.edge)) - CLEAR_FROM) / (CLEAR_FULL - CLEAR_FROM)));
     const clear = (1 - CLEAR_LEAST) * big * bend * (1 - outside);
@@ -651,48 +726,10 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
       thick[t] *= 1 - clear * k * k * (3 - 2 * k);
     }
   }
-  for (let t = 0; t < hw * hh; t += 1) {
-    // The mean colour of its grains, with most of the grey in it taken out and brought up to full.
-    let [r, g, b] = [red[t], green[t], blue[t]];
-    if (r + g + b <= 0) {
-      hazeAt[t] = 0xffff;
-      continue;
-    }
-    const grey = Math.min(r, g, b) * KEEP_GREY;
-    const most = Math.max(r, g, b) - grey;
-    [r, g, b] = [(r - grey) / most, (g - grey) / most, (b - grey) / most];
-    const place = Math.round(r * (STEPS - 1)) * STEPS * STEPS + Math.round(g * (STEPS - 1)) * STEPS + Math.round(b * (STEPS - 1));
-    if (hazePlace[place] === 0xffff) {
-      hazePlace[place] = hazeInks.length;
-      const of = (v: number): number => Math.round((255 * Math.round(v * (STEPS - 1))) / (STEPS - 1));
-      const ink = pixel(of(r), of(g), of(b));
-      for (const tone of HAZE_TONES) hazeInks.push(mix(view.ground, ink, tone * haze));
-    }
-    hazeAt[t] = hazePlace[place];
-  }
+  for (let t = 0; t < hw * hh; t += 1) hazeInk(t, view.ground, haze);
   const inks = Uint32Array.from(hazeInks);
   const half = keepAcross(w, tw, hw);
-  for (let sy = 0; sy < h; sy += 2) {
-    const row = sy * w;
-    const way = (sy >> 1) & 3;
-    const py = way << 2;
-    for (let k = 0; k < 4; k += 1) {
-      downTile[k] = Math.min(th - 1, ((sy + JITTER_Y[py + k]) / TILE) | 0) * tw;
-      downHue[k] = Math.min(hh - 1, ((sy + 2 * JITTER_Y[py + k]) / HUE) | 0) * hw;
-    }
-    for (let sx = (sy >> 1) & 1; sx < w; sx += 2) {
-      const i = row + sx;
-      if (pixels[i] !== 0) continue;
-      const p = py + ((sx >> 1) & 3);
-      const k = way * half + (sx >> 1);
-      let shade = thick[downTile[p & 3] + acrossTile[k]] + ROUND[p];
-      if (shade < 1) continue;
-      const at = hazeAt[downHue[p & 3] + acrossHue[k]];
-      if (at === 0xffff) continue;
-      if (shade > SHADES) shade = SHADES;
-      pixels[i] = inks[at + (shade | 0) - 1];
-    }
-  }
+  for (let sy = 0; sy < h; sy += 2) hazeRow(pixels, sy, w, tw, th, hw, hh, half, thick, inks);
   return drawn;
 }
 
