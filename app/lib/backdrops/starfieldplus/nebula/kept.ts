@@ -157,7 +157,7 @@ const sighted = newSight();
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };
 /** How unlike each other (light and what is hidden, 0 to 1) the dots round a dot may be for it to be what lies between them, and not looked at itself. */
-export const ALIKE = { light: 0.09, jitter: 0.4 };
+export const ALIKE = { light: 0.09, jitter: 0 };
 /** How many dots tiles have had, and how many of those were looked at (the checks and the timings read it). */
 export const PAINTED = { dots: 0, looked: 0 };
 /**
