@@ -111,23 +111,31 @@ export function many(x: number, y: number, z: number, layers: number, less = 0.5
   return sum / all;
 }
 /**
- * As `many`, in gas that great eddies have pushed about: its broadest layer is asked where they carried it from (cx, cy, cz), the finer ones where it is now (x, y, z).
- * Small eddies turn over many times while a great one turns once, so what crinkles a cloud's edge is made anew where the gas has come to. Carried along instead,
- * the crinkles are drawn out wherever a great eddy squeezes gas into a sheet, and the sheet's edge is as straight and clean as a cut.
+ * As `many`, in gas that great eddies have pushed about: asked where they carried it from (cx, cy, cz), so its crinkles are drawn out as it was, into sheets and threads.
+ * Small eddies go on tearing it all the while: from layer `from` on (0: the broadest) fresh crinkles are made where the gas is now (x, y, z), twice as strong, by `fresh`
+ * (0: none, and nothing here is changed; 1: they have taken the place of the carried ones, which are drawn too smooth there to be seen).
  */
-export function carried(cx: number, cy: number, cz: number, x: number, y: number, z: number, layers: number, less = 0.52): number {
-  let sum = noise(cx, cy, cz);
+export function carried(cx: number, cy: number, cz: number, x: number, y: number, z: number, fresh: number, from: number, layers: number, less = 0.52): number {
+  let sum = 0;
   let weight = 1;
-  let all = 1;
-  for (let n = 1; n < layers; n += 1) {
-    const px = x;
-    const py = y;
+  let all = 0;
+  for (let n = 0; n < layers; n += 1) {
+    const torn = n < from ? 0 : fresh;
+    if (torn < 1) sum += weight * (1 - torn) * noise(cx, cy, cz);
+    if (torn > 0) sum += weight * torn * (2 * noise(x, y, z) - 0.5);
+    all += weight;
+    weight *= less;
+    let px = cx;
+    let py = cy;
+    cx = 2.03 * (0.36 * px + 0.48 * py - 0.8 * cz) + 11.3;
+    cy = 2.03 * (-0.8 * px + 0.6 * py) + 5.1;
+    cz = 2.03 * (0.48 * px + 0.64 * py + 0.6 * cz) + 17.7;
+    if (fresh === 0) continue;
+    px = x;
+    py = y;
     x = 2.03 * (0.36 * px + 0.48 * py - 0.8 * z) + 11.3;
     y = 2.03 * (-0.8 * px + 0.6 * py) + 5.1;
     z = 2.03 * (0.48 * px + 0.64 * py + 0.6 * z) + 17.7;
-    weight *= less;
-    sum += weight * noise(x, y, z);
-    all += weight;
   }
   return sum / all;
 }
