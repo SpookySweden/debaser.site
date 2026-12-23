@@ -125,6 +125,8 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
 }
 
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
+const FALLS = 2048;
+const falls = new Float32Array(FALLS + 2);
 /** A blast's light: white at its middle, spilling out in one soft fall; the nearer you are the more of the picture it takes. */
 function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, much: number, near: boolean, ground: number, white: number): void {
   const reach = (near ? 0.75 : 0.06) * Math.max(w, h) * (0.35 + 0.65 * much);
@@ -136,15 +138,26 @@ function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
   const x1 = Math.min(w - 1, Math.ceil(x + reach));
   const y0 = Math.max(0, Math.floor(y - reach));
   const y1 = Math.min(h - 1, Math.ceil(y + reach));
-  for (let cy = y0; cy <= y1; cy += 1) for (let cx = x0; cx <= x1; cx += 1) {
-    const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / reach;
-    if (d >= 1) continue;
-    const light = Math.min(1, 2.4 * much) * Math.min(1, (0.6 + 1.4 * much) * (1 - d) ** 2.2);
-    const steps = light * 12;
-    const n = Math.floor(steps) + (steps % 1 > BAYER[((cy & 3) << 2) + (cx & 3)] ? 1 : 0);
-    if (n <= 0) continue;
-    const at = cy * w + cx;
-    pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], white, Math.min(1, n / 11));
+  // (How bright, by how far out, the same all round: worked out once a picture, by the square of how far, so no cell asks for a root.)
+  for (let n = 0; n <= FALLS; n += 1) falls[n] = Math.min(1, 2.4 * much) * Math.min(1, (0.6 + 1.4 * much) * (1 - Math.sqrt(n / FALLS)) ** 2.2) * 12;
+  const [wr, wg, wb] = [white & 255, (white >>> 8) & 255, (white >>> 16) & 255];
+  const less = FALLS / (reach * reach);
+  for (let cy = y0; cy <= y1; cy += 1) {
+    const down = (cy + 0.5 - y) ** 2 * less;
+    const line = (cy & 3) << 2;
+    for (let cx = x0; cx <= x1; cx += 1) {
+      const far = down + (cx + 0.5 - x) * (cx + 0.5 - x) * less;
+      if (far >= FALLS) continue;
+      const i = far | 0;
+      const steps = falls[i] + (falls[i + 1] - falls[i]) * (far - i);
+      const n = (steps | 0) + (steps - (steps | 0) > BAYER[line + (cx & 3)] ? 1 : 0);
+      if (n <= 0) continue;
+      const at = cy * w + cx;
+      const was = pixels[at] === 0 ? ground : pixels[at];
+      const by = n >= 11 ? 1 : n / 11;
+      const [r, g, b] = [was & 255, (was >>> 8) & 255, (was >>> 16) & 255];
+      pixels[at] = (0xff000000 | ((b + (wb - b) * by + 0.5) << 16) | ((g + (wg - g) * by + 0.5) << 8) | (r + (wr - r) * by + 0.5)) >>> 0;
+    }
   }
 }
 

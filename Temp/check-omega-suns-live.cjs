@@ -17,6 +17,8 @@
  *      reached is swallowed for good; a sun that ended by itself is nobody's push (SECOND SUNS), and a scene kept is kept without it.
  *  10. a sun is born of something: its clump falls together before it lights (never in a galaxy still dark), and its dust is cleared soon after; and in its quiet life its face is fine,
  *      restless and dark at its rim, with no bands; the heavy ones' is smooth.
+ *  11. a dying sun's shells, made a little a picture: with time standing, however you turned round one, once you stop it is as it is seen from there; after a jump in time what is shown
+ *      is that time's at once; and no picture makes the whole of one.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-suns-live.cjs [--plants]
  */
@@ -28,6 +30,7 @@ const NOW = 'starfieldplus/sun-now.ts';
 const BOOK = 'cyclical/book.ts';
 const ENDS = 'starfieldplus/draw-ends.ts';
 const QUIET = 'starfieldplus/quiet.ts';
+const SHELL = 'starfieldplus/shellnear.ts';
 const PLANTS = {
   'every-sun-a-little-different': ['1', NOW, 'if (left >= swells) return out;', 'if (left >= swells) return Object.assign(out, { size: 1 + 0.01 * out.age });'],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
@@ -63,6 +66,9 @@ const PLANTS = {
   'a-striped-planet': ['10', QUIET, 'let v = 0.5;', 'let v = 0.5 + 0.5 * Math.sin(y * 14);', 'v = 0.5 + (clamp(v) - 0.5) * look.grain;', 'v = 0.5 + 0.5 * Math.sin(y * 14);'],
   'a-painted-face': ['10', QUIET, 'const beat = clock / lasts;', 'const beat = 3;'],
   'a-flat-plate': ['10', QUIET, '0.13 + 0.87 *', '1 + 0 *'],
+  'an-old-side-of-it': ['11', SHELL, ' || of.made !== view.made', ''],
+  'as-it-was-then': ['11', SHELL, 'if (much > 0.6 || (lit > 0.35 &&', 'if (much > 9 || (lit > 9 &&'],
+  'all-at-once': ['11', SHELL, 'skins: 15, view: 24, sum: 14', 'skins: 900, view: 900, sum: 900'],
   'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', '(sky.sb.how[k] === DWARF || SUNS_LIVE.on)', '(sky.sb.how[k] === DWARF)'],
 };
 if (process.argv.includes('--plants')) {
@@ -402,5 +408,31 @@ if (on('10')) {
   ok(moved > 0.3, `10: and once round its grain is another (${moved.toFixed(2)})`);
   const heavy = face(8, 100, 77), great = mean(heavy.map((c, i) => (Math.abs(c - (heavy[i + 4] ?? 0)) >= 20 ? 1 : 0)), (u, v) => u * u + v * v < 0.2);
   ok(great < 0.2 && Q.quietLook(1, 8).often === 0 && Q.quietLook(1, 0.3).often > Q.quietLook(1, 1).often, `10: a heavy one is smooth and has no spots (${great.toFixed(2)}); the light ones have the most`);
+}
+if (on('11')) {
+  const Sh = K.at('starfieldplus/shellnear'), [W, H2] = [200, 160], GROUND = 0xff241418;
+  const ways = (a) => ({ rx: Math.cos(a), ry: 0, rz: -Math.sin(a), ux: -0.36 * Math.sin(a), uy: 0.933, uz: -0.36 * Math.cos(a), fx: Math.sin(a) * 0.933, fy: 0.36, fz: Math.cos(a) * 0.933 });
+  const form = { seed: 91, kind: 'ring', axis: [0.3, 0.9, 0.316], waist: 0.5, uneven: 0.4 }, outs = [{ wide: 60, lit: 0.9, age: 0.4, much: 0.9 }, { wide: 38, lit: 0.6, age: 0.2, much: 0.5 }];
+  const pic = (id, a, list = outs, still = false) => { const px = new Uint32Array(W * H2).fill(GROUND); Sh.shellsMayBeMade(); Sh.drawShells(px, W, H2, 100, 80, 1, id, id, form, list, ways(a), GROUND, 0, still); return px; };
+  const apart = (p, q) => p.reduce((n, c, i) => n + (c === q[i] ? 0 : 1), 0) / p.reduce((n, c) => n + (c === GROUND ? 0 : 1), 1);
+  let worst = 0;
+  for (let k = 0; k < 90; k += 1) pic(1, 0);
+  let a = 0;
+  for (let turn = 30; turn < 54; turn += 1) {
+    for (let k = 0; k < turn; k += 1) pic(1, (a += 0.031 + 0.004 * (turn % 5)));
+    for (let k = 0; k < 70; k += 1) pic(1, a);
+    worst = Math.max(worst, apart(pic(1, a), pic(2, a, outs, true)));
+  }
+  ok(worst < 0.04, `11: with time standing it is seen from where you stand, however you turned (at most ${(100 * worst).toFixed(1)}% of its cells another)`);
+  // A jump in time: from dust in the red of the old sun to all of it lit.
+  const [dim, lit] = [[{ ...outs[0], lit: 0.02 }, { ...outs[1], lit: 0 }], outs];
+  for (let k = 0; k < 90; k += 1) pic(3, 1, dim);
+  const at1 = pic(3, 1, lit), whole = pic(4, 1, lit, true), was = pic(4, 1, dim, true);
+  const blue = (px) => px.reduce((n, c) => n + (((c >>> 16) & 255) > (c & 255) + 20 ? 1 : 0), 0);
+  ok(blue(whole) > 500 && blue(was) < 0.1 * blue(whole) && blue(at1) > 0.7 * blue(whole), `11: after a jump in time it is that time's in the very next picture (${blue(at1)} blue cells of ${blue(whole)}, ${blue(was)} before)`);
+  // No picture makes the whole of one: the full one is there only after some dozens.
+  let took = 0;
+  while (took < 400 && !Sh.shellMade(5)) { Sh.shellsMayBeMade(); Sh.shellSoon(5, form, ways(0)); took += 1; }
+  ok(took > 24 && took < 120, `11: one is made over many pictures, ahead of its time (${took})`);
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);

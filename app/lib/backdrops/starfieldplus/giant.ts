@@ -285,7 +285,8 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
       soften[o + 2] = spot.light;
     }
   };
-  let [upper, lower] = [0, wide * 3];
+  let upper = 0;
+  let lower = wide * 3;
   const own = wide * 6;
   let have = -9;
   for (let y = y0; y <= y1; y += 1) {
@@ -293,8 +294,11 @@ export function drawGiant(pixels: Uint32Array, w: number, h: number, cx: number,
     const line = (y & 3) << 2;
     const j = Math.floor((y - gy0) * less + 1e-6);
     if (have !== j) {
-      if (have === j - 1) [upper, lower] = [lower, upper];
-      else lineOf(j, upper);
+      if (have === j - 1) {
+        const was1 = upper;
+        upper = lower;
+        lower = was1;
+      } else lineOf(j, upper);
       lineOf(j + 1, lower);
       have = j;
     }

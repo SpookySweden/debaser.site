@@ -90,7 +90,9 @@ export const A_PICTURE = { skins: 15, view: 24, sum: 14 } as const;
 type Skins = { readonly side: number; readonly far: Float32Array[]; readonly gas: Float32Array[]; readonly reach: number[]; readonly uneven: Float32Array | null; readonly wide: number; k: number; row: number; ready: boolean };
 /** The camera's own ways, as `universe.ts` Camera has them. */
 export type Ways = { readonly rx: number; readonly ry: number; readonly rz: number; readonly ux: number; readonly uy: number; readonly uz: number; readonly fx: number; readonly fy: number; readonly fz: number };
-type View = { readonly side: number; readonly data: Float32Array; of: Ways; skins: Skins };
+/** (`made`: one higher each time any is begun. A plate is used again and again, so which it is does not tell what is on it.) */
+type View = { readonly side: number; readonly data: Float32Array; of: Ways; skins: Skins; made: number };
+let begun1 = 0;
 type Kept = { readonly name: string; readonly form: ShellForm; readonly body: Body; skins: Skins; coarse: Skins | null; view: View | null; next: View | null; spare: View | null; row: number };
 /** So many are kept made, the one longest unseen let go of first. */
 const KEEP = 10;
@@ -153,7 +155,10 @@ function skinRow(body: Body, skins: Skins): void {
     gas[j * side + i] = (0.12 * (1 - ridges) + body1) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
   }
   skins.row += 1;
-  if (skins.row >= side) [skins.k, skins.row] = [skins.k + 1, 0];
+  if (skins.row >= side) {
+    skins.k += 1;
+    skins.row = 0;
+  }
 }
 
 /** A row of a view: for each place of the plate, how much of each skin's gas lies on the line of sight there. */
@@ -192,7 +197,7 @@ function viewRow(kept: Kept, view: View, row: number): void {
     }
   }
 }
-const newView = (kept: Kept, side: number, skins: Skins, ways: Ways): View => ({ side, data: new Float32Array(side * side * kept.body.leaves.length), of: waysOf(ways), skins });
+const newView = (kept: Kept, side: number, skins: Skins, ways: Ways): View => ({ side, data: new Float32Array(side * side * kept.body.leaves.length), of: waysOf(ways), skins, made: (begun1 += 1) });
 /** A view made whole at once: the coarse one, or (nothing moves) the full one. */
 function viewAtOnce(kept: Kept, side: number, skins: Skins, ways: Ways): View {
   const view = newView(kept, side, skins, ways);
@@ -226,14 +231,20 @@ function goOn(kept: Kept, ways: Ways): void {
   const off = kept.view === null ? 0 : apart(kept.view.of, ways);
   if (kept.next === null && (kept.view === null || kept.view.skins !== skins || kept.view.side !== PLATE.side || off > PLATE.turned)) {
     kept.next = kept.spare ?? newView(kept, PLATE.side, skins, ways);
-    Object.assign(kept.next, { of: waysOf(ways), skins });
-    [kept.spare, kept.row] = [null, 0];
+    Object.assign(kept.next, { of: waysOf(ways), skins, made: (begun1 += 1) });
+    kept.spare = null;
+    kept.row = 0;
   }
   if (kept.next === null) return;
   // (The faster you go round it, the more of it a picture, but never more than there is time for.)
   const most = Math.max(3, Math.round(Math.min(A_PICTURE.view, kept.view === null || kept.view.side !== PLATE.side ? A_PICTURE.view : PLATE.rows * (1 + 40 * off)) * made.share));
   for (let k = 0; k < most && kept.row < PLATE.side; k += 1, kept.row += 1) viewRow(kept, kept.next, kept.row);
-  if (kept.row >= PLATE.side) [kept.spare, kept.view, kept.next, kept.row] = [kept.view !== null && kept.view.side === PLATE.side ? kept.view : null, kept.next, null, -1];
+  if (kept.row >= PLATE.side) {
+    kept.spare = kept.view !== null && kept.view.side === PLATE.side ? kept.view : null;
+    kept.view = kept.next;
+    kept.next = null;
+    kept.row = -1;
+  }
 }
 /** A shell that is on its way (its sun still pulses): made ahead, a little a picture, so that when it comes nothing has to wait for it. */
 export function shellSoon(which: number, form: ShellForm, ways: Ways): void {
@@ -314,16 +325,17 @@ function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: nu
 /* ------------------------------------------------------------------ all of a sun's shells as one plate */
 /** One of them now: how wide (in any unit, the same for all of them), its moment, and how bright all of it is. */
 export type Out = { readonly wide: number; readonly lit: number; readonly age: number; readonly much: number };
-type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; ref: number };
+type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; made: number; ref: number };
+/** What was shown last (`seen`): a jump in time is told by that, not by what is kept, which is always a little behind. */
 /** (Light on it, red green blue as it is laid, and how much it covers: 0 to 1 for one shell.) `base`: how far the last whole one has dissolved into the newest. */
-type Sum = { was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array };
+type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array };
 const SUMS = new Map<number, Sum>();
 function sumOf(id: number): Sum {
   let sum = SUMS.get(id);
   if (sum === undefined) {
     const { side } = PLATE;
     const empty = (): Float32Array => new Float32Array(side * side * 4);
-    sum = { was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side) };
+    sum = { seen: null, was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, glow0: 0, glow1: 0, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side) };
   }
   SUMS.delete(id);
   if (SUMS.size >= KEEP) SUMS.delete(SUMS.keys().next().value as number);
@@ -423,10 +435,11 @@ function sumRow(body: Body, form: ShellForm, laid: Laid, side: number, row: numb
     into[at0 + i * 4 + 3] = (1 - acc[i * 4 + 3]) / 0.75;
   }
 }
-const COARSE_SUM = new Float32Array(COARSE_PLATE * COARSE_PLATE * 4);
-/** The whole sum at once, from every fourth place. */
+const COARSE_SUM = new Float32Array(4 * COARSE_PLATE * COARSE_PLATE * 4);
+/** The whole sum at once, from every other place, or every fourth where what it is made from is no finer. */
 function sumCoarse(kept: Kept, laid: Laid, into: Float32Array): void {
-  const [side, few] = [PLATE.side, COARSE_PLATE];
+  const { side } = PLATE;
+  const few = laid.view.side === side ? 2 * COARSE_PLATE : COARSE_PLATE;
   for (let row = 0; row < few; row += 1) sumRow(kept.body, kept.form, laid, few, row, COARSE_SUM, row * few * 4);
   for (let y = 0; y < side; y += 1) {
     const fy = Math.max(0, Math.min(few - 1.001, ((y + 0.5) * few) / side - 0.5));
@@ -445,14 +458,18 @@ function sumCoarse(kept: Kept, laid: Laid, into: Float32Array): void {
 /** How far what is to be shown has gone from what a sum was made of: 0 the same, 1 enough to make it again, 2 another thing altogether (a jump in time, or another kind of gas). */
 function changed(of: Laid, outs: readonly Out[], ref: number, hot: number, kept: Kept, view: View): 0 | 1 | 2 {
   if (of.kept !== kept || Math.abs(of.hot - hot) > 0.4) return 2;
-  let is: 0 | 1 = of.view !== view || of.outs.length !== outs.length || Math.abs(of.hot - hot) > 0.006 ? 1 : 0;
+  let is: 0 | 1 = of.view !== view || of.made !== view.made || of.outs.length !== outs.length || Math.abs(of.hot - hot) > 0.006 ? 1 : 0;
   const bright = (o: Out): number => o.much * (1 - 0.65 * o.age);
   // (Each against the one most like it in width: one may have gone and another come since.)
   const against = (one: Out, by: number, list: readonly Out[], other: number): 0 | 1 | 2 => {
-    let [best, near] = [null as Out | null, 9];
+    let best: Out | null = null;
+    let near = 9;
     for (const o of list) {
       const d = Math.abs(o.wide / other - one.wide / by);
-      if (d < near) [best, near] = [o, d];
+      if (d < near) {
+        best = o;
+        near = d;
+      }
     }
     const lit = best === null ? 0 : Math.abs(best.lit - one.lit);
     const much = best === null || near > 0.12 ? bright(one) : Math.abs(bright(best) - bright(one));
@@ -463,6 +480,12 @@ function changed(of: Laid, outs: readonly Out[], ref: number, hot: number, kept:
   for (const o of of.outs) if (against(o, of.ref, outs, ref) === 2) return 2;
   return is;
 }
+/** How bright all of them are together, as it is seen. */
+const glowOf = (outs: readonly Out[]): number => {
+  let sum = 0;
+  for (const o of outs) sum += o.much * (1 - 0.65 * o.age);
+  return 1 - Math.exp(-1.5 * sum);
+};
 /** Where each cell of a row of the picture falls on the plate (worked out once a picture). */
 let across = { i: new Int16Array(0), p: new Float32Array(0) };
 const line4 = new Float32Array(PLATE.side * 4);
@@ -508,27 +531,43 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   }
   const view = kept.view as View;
   const sum = sumOf(id);
-  const laidNow = (): Laid => ({ outs: newest.map((o) => ({ wide: o.wide, lit: o.lit, age: o.age, much: o.much })), hot, kept, view, ref });
-  const jumped = sum.of !== null && changed(sum.of, newest, ref, hot, kept, view) === 2 && (sum.live || sum.of.kept !== kept);
+  const laidNow = (): Laid => ({ outs: newest.map((o) => ({ wide: o.wide, lit: o.lit, age: o.age, much: o.much })), hot, kept, view, made: view.made, ref });
+  const jumped = sum.seen !== null && changed(sum.seen, newest, ref, hot, kept, view) === 2;
+  sum.seen = laidNow();
+  // (How bright they are is followed at once: what is kept is lit up or down to it. Too far from it, a new one is made at once, and no eye sees the change.)
+  const glow = glowOf(newest);
+  const kept0 = sum.glow0 + (sum.glow1 - sum.glow0) * sum.base;
+  const far0 = sum.live && (glow > 1.7 * kept0 + 0.004 || glow < 0.5 * kept0);
   // The widest one has gone: what is kept was measured by it, so it stays as wide as that was till the next is whole, which then takes its place at once.
-  if (sum.of !== null && !jumped && sum.live && ref < sum.last * 0.97) [sum.live, sum.row, sum.to] = [false, -1, null];
-  const how = sum.of === null || jumped ? 2 : sum.live ? changed(sum.of, newest, ref, hot, kept, view) : 1;
+  if (sum.of !== null && !jumped && sum.live && ref < sum.last * 0.97) {
+    sum.live = false;
+    sum.row = -1;
+    sum.to = null;
+  }
+  const how = sum.of === null || jumped ? 2 : sum.live ? Math.min(1, changed(sum.of, newest, ref, hot, kept, view)) : 1;
   if (still) {
     sum.of = laidNow();
+    sum.glow0 = sum.glow1 = glow;
     for (let row = 0; row < side; row += 1) sumRow(kept.body, form, sum.of, side, row, sum.is, row * side * 4);
     Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: false });
-  } else if (how === 2) {
+  } else if (how === 2 || far0) {
     // (Nothing kept is like it: a coarse one now, and the full one dissolves in.)
     sum.of = laidNow();
+    sum.glow0 = sum.glow1 = glow;
     sumCoarse(kept, sum.of, sum.is);
     Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: true });
   } else {
-    if (sum.row < 0 && (how === 1 || sum.coarse)) [sum.row, sum.to] = [0, laidNow()];
+    if (sum.row < 0 && (how === 1 || sum.coarse)) {
+      sum.row = 0;
+      sum.to = laidNow();
+    }
     const rows = Math.max(4, Math.round(A_PICTURE.sum * made.share));
     if (sum.row >= 0 && sum.to !== null) {
       for (let k = 0; k < rows && sum.row < side; k += 1, sum.row += 1) sumRow(kept.body, form, sum.to, side, sum.row, sum.next, sum.row * side * 4);
       if (sum.row >= side) {
         [sum.was, sum.is, sum.next] = [sum.is, sum.next, sum.was];
+        sum.glow0 = sum.glow1;
+        sum.glow1 = glowOf(sum.to.outs);
         Object.assign(sum, { of: sum.to, to: null, row: -1, base: sum.live ? 0 : 1, live: true, coarse: false, shown: -1, last: ref });
       }
     } else sum.base = Math.min(1, sum.base + rows / side);
@@ -538,6 +577,8 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   // What is shown: the last whole one dissolving into the newest as the one after it is made.
   const part = sum.live && sum.row > 0 ? sum.base + (1 - sum.base) * (sum.row / side) : sum.base;
   const { was, is, now, lo, hi } = sum;
+  const known = sum.glow0 + (sum.glow1 - sum.glow0) * part;
+  const lift = known > 0.001 ? Math.min(1.9, glow / known) : 1;
   if (part !== sum.shown) {
     sum.shown = part;
     for (let j = 0; j < side; j += 1) {
@@ -556,7 +597,8 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
         if (i < first) first = i;
         last = i;
       }
-      [lo[j], hi[j]] = [first, last];
+      lo[j] = first;
+      hi[j] = last;
     }
   }
   const far = unit * cells * wide;
@@ -593,7 +635,7 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
       const a = i * 4;
       const cover = line4[a + 3] + (line4[a + 7] - line4[a + 3]) * p;
       if (cover <= 0.003) continue;
-      const shown = cover * STEPS;
+      const shown = cover * STEPS * lift;
       const low = shown | 0;
       const lit = (low + (shown - low > BAYER[line + (x & 3)] ? 1 : 0)) / STEPS;
       if (lit <= 0) continue;

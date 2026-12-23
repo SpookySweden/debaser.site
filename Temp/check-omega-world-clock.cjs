@@ -168,13 +168,9 @@ function check(PART) {
     assert.equal(p.state.rung, 'galaxy', 'dived in');
     const { galaxy } = p.state;
     let [k, w] = [system, planet];
-    // (SUNS LIVE AND DIE: the galaxy's book is read a little a step. One is chosen that shines, and will all through this.)
-    const SN = need('starfieldplus/sun-now.js');
-    if (PART === 'same' && k < 0 && SN.SUNS_LIVE.on) for (let n = 0; n < 900 && SN.livedBy(galaxy) === null; n += 1) p.step();
-    const shines = (i) => { const sun = SN.sunHere(galaxy, i); return sun === null || (sun.state === 'shining' && sun.age < 0.5); };
     for (let i = 0; k < 0 && i < 60; i += 1) {
       const n = galaxy.systems[i].planets.findIndex((_, q) => CL.conditionsOf(galaxy.systems, i, q) !== null);
-      if (n >= 0 && galaxy.systems[i].planets.length > 2 && galaxy.sb.how[i] === 0 && shines(i)) [k, w] = [i, n];
+      if (n >= 0 && galaxy.systems[i].planets.length > 2 && galaxy.sb.how[i] === 0) [k, w] = [i, n];
     }
     FL.goTo(galaxy, k, O.galaxyValues(p.state, p.values), w);
     galaxy.visit.arrive = 1;
@@ -232,6 +228,9 @@ function check(PART) {
   };
 
   if (PART === 'same') {
+    // (SUNS LIVE AND DIE: held still here. Which suns are out would decide which five worlds are looked at, and what is asked is of these. That a sun is the same for everyone:
+    // check-omega-suns-live, claim 3.)
+    need('starfieldplus/sun-now.js').SUNS_LIVE.on = false;
     real = at(1700);
     const first = page();
     let worst = 0;
@@ -240,9 +239,9 @@ function check(PART) {
       // (Runs of the weather turn over at 1,800 s: the first comes 57 s before, the second 30 s later; a system of seven worlds takes some 20 s to work out, as it did before.)
       real = at(1743);
       const a = page();
-      const [k, q] = go(a, dot);
+      const [k] = go(a, dot);
       const sleeper = page();
-      go(sleeper, dot, k, q); // (The same one: which suns are out by now is told by the galaxy's book, and it was not read yet when the first page chose.)
+      go(sleeper, dot);
       real = at(1743);
       let [done, most] = [new Map(), 0];
       pass([a], 30, () => {
@@ -252,7 +251,7 @@ function check(PART) {
       });
       ok(most > 0 && most <= CL.STEPS_A_FRAME_OMEGA, `galaxy ${g + 1}: arriving works out at most ${most} steps of weather a frame`);
       const b = page();
-      go(b, dot, k, q);
+      go(b, dot);
       real = at(1773);
       for (const wait of [24, 6, 30]) {
         pass([a, b], wait);
