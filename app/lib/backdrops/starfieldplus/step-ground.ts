@@ -9,7 +9,7 @@ import {
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
 import { bareSpot, radiusOf, visitDistance } from './framing';
-import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, worldClock } from './state';
+import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
 import { rideGround } from './storms';
 import { clampPitch, ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
@@ -234,6 +234,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   // STORMS: the one ridden has the view, so no day's place is kept over the ground.
   if (state.features.omega && state.storms.ride !== null && rideGround(state.storms, skyNow(state), c, c.held !== null || terrain.turning)) terrain.sun = null;
   keepOver(state, visit, terrain, values);
+  // (Paused, the slide over the ground waits, and counts its seconds afresh as time runs again; one already begun comes to rest on its springs.)
+  if (timeStands(state)) c.idle = 0;
   // (Motion off: where it was going, at once, so one ESC is back in orbit.)
   if (still) cameraSettle(c, fovHalf);
   else cameraStep(c, dt, fovHalf);
@@ -254,6 +256,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
     if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
     visit.terrain = null;
+    // (The orbit holds the world upright, the ground let it lie any way round: the picture turned by up to 175 degrees at once.)
+    visit.carry = true;
     return false;
   }
   placeFromTerrain(state, visit, terrain, target, radius);

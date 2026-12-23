@@ -48,3 +48,13 @@ PIXEL MODE switch with MAKE A PIXEL COPY are written from scratch, with no new l
 the site now hands it the exact colour table itself instead of asking it to reduce the colours. The sprite sheet's JSON follows the
 "hash" shape that Aseprite's own sheet export writes, taken from the file format as tools read it (a file format, not code); nothing of
 Aseprite's code was read or copied.
+
+OUTLINE, REPLACE COLOUR and HUE, LIGHTNESS (2026-12-23) are written from scratch; nothing of Aseprite's, LibreSprite's or Lospec's
+editor's code was read or copied.
+
+The Aseprite reader (`aseprite-file.ts`, 2026-12-23) is written from the file format's published description (aseprite's
+`docs/ase-file-specs.md`); no code of Aseprite's was read. No library: the browser unpacks the data itself.
+
+| Test file | Used for | Licence | Where |
+|---|---|---|---|
+| `Temp/fixtures/ase-parser-indexed.aseprite` (from ase-parser 0.0.19) | the check's one file saved by Aseprite itself; never on the site | MIT (copy beside it) | https://github.com/TheCyberRonin/ase-parser |

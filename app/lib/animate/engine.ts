@@ -6,6 +6,7 @@
  * rest of the frame, `ui` the marks over the drawing. A stroke only ever redraws `live`, however many layers there are, and it sits in its
  * true place in the stack (a colour stroke shows under the lines while it's being drawn).
  */
+import { AsepriteRefusal, ASE_LIMITS, asepriteProject, looksLikeAseprite, readAseprite } from './aseprite-file';
 import { BRUSH_SHAPES, MAX_BRUSH_SIZE, MIN_BRUSH_SIZE, Stabiliser, applyCurve, tiltPressure, type Rect } from './brushes';
 import { PIXEL_AXIS, PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } from './colours';
 import { composite } from './composite';
@@ -244,6 +245,7 @@ export class AnimateEngine {
       notice: null,
       hasSelection: false,
       selectedStrokes: 0,
+      openedNotes: [],
     });
     this.lastSaved = project;
     for (const told of this.onProjectSwap) told();
@@ -1242,6 +1244,11 @@ export class AnimateEngine {
   /** A project file opened: it becomes a new project in this browser, so nothing here is overwritten. */
   /** `asId` (push 5): a server copy opened in a browser that hasn't got it keeps its own id, so its saves go on in the same server project. */
   async openFile(file: Blob, asId?: string): Promise<void> {
+    const name = file instanceof File ? file.name : '';
+    if (/\.(ase|aseprite)$/i.test(name) || looksLikeAseprite(new Uint8Array(await file.slice(0, 6).arrayBuffer()))) {
+      await this.openAseprite(file, name);
+      return;
+    }
     if (!(await this.readyToLeave())) return;
     this.notify('OPENING...');
     const project = await readProjectFile(file, asId ?? newProjectId());
@@ -1251,6 +1258,32 @@ export class AnimateEngine {
     }
     this.swapProject(project);
     await this.saveWhole(project);
+    this.notify('OPENED');
+  }
+
+  /**
+   * An Aseprite file: it becomes a new project. It is read and checked whole before anything here changes, so a refusal loses nothing.
+   * What ANIMATE can't hold is listed afterwards; over 512 a side it asks what any big drawing is asked.
+   */
+  private async openAseprite(file: Blob, name: string): Promise<void> {
+    if (!(await this.readyToLeave())) return;
+    this.notify('OPENING...');
+    let opened: { project: Project; notes: string[] };
+    try {
+      if (file.size > ASE_LIMITS.fileBytes) throw new AsepriteRefusal('TOO BIG TO OPEN: THE FILE IS OVER 64 MB. NOTHING WAS OPENED.');
+      const sprite = await readAseprite(new Uint8Array(await file.arrayBuffer()));
+      opened = asepriteProject(sprite, newProjectId(), name.replace(/\.(ase|aseprite)$/i, ''));
+    } catch (error) {
+      this.notify(error instanceof AsepriteRefusal ? error.message : 'THAT ASEPRITE FILE COULD NOT BE READ. NOTHING WAS OPENED.', true);
+      return;
+    }
+    const { project, notes } = opened;
+    // Reading takes a while: whatever was drawn meanwhile is saved before the old project is left.
+    if (!(await this.readyToLeave())) return;
+    this.swapProject(project);
+    await this.saveWhole(project);
+    const big = project.pixel === undefined;
+    useStudio.setState({ openedNotes: notes, panel: big ? 'pixelmode' : notes.length > 0 ? 'opened' : 'none' });
     this.notify('OPENED');
   }
 

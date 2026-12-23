@@ -1,4 +1,5 @@
 import type { AtlasStore } from '../starfieldplus/atlas';
+import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { addFree, burst, centreOf, DWARF, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
 import type { Shed } from './debris';
@@ -33,8 +34,8 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  * world's place (both as they are): a moon goes out from its world by the moons' ruler, not the sun's; `geared` says the gear is on.
  */
 export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
-/** Nobody has touched system `k`: its sun as it was, or gone out of old age (who came later finds it out too, and has stopped nothing). */
-const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true);
+/** Nobody has touched system `k`: its sun as it was, or ended by itself: burnt out, or blown up when its time came (`suns-hookup.ts` markDead; who came later finds it out too, and has stopped nothing). */
+export const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || ((sky.sb.how[k] === DWARF || SUNS_LIVE.on) && sky.aged?.(k) === true);
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;
@@ -238,7 +239,10 @@ export function fatedRestore(live: FatedLive): void {
 }
 
 function railsBack(live: FatedLive): void {
-  for (const [body, a] of live.rail) body.a = a;
+  for (const [body, a] of live.rail) {
+    body.a = a;
+    if ('railMade' in body) delete body.railMade;
+  }
   for (const [planet, moons] of live.moons) {
     planet.moons = moons;
     planet.ring = live.ring.get(planet) ?? planet.ring;
@@ -257,7 +261,10 @@ function writeRails(live: FatedLive, systems: readonly StarSystem[]): void {
       const moon = (live.moons.get(planet) ?? planet.moons)[b.moon];
       if (moon === undefined) continue;
       if (b.gone) planet.moons = planet.moons.filter((m) => m !== moon);
-      else moon.a = (live.rail.get(moon) ?? moon.a) * size;
+      else {
+        moon.railMade = live.rail.get(moon) ?? moon.a;
+        moon.a = moon.railMade * size;
+      }
     } else if (b.gone) planet.gone = true;
     else planet.a = (live.rail.get(planet) ?? planet.a) * size;
   }

@@ -137,7 +137,45 @@ export async function GET(request: Request): Promise<Response> {
     // An Internet Archive book with neither an EPUB nor a PDF: the reader shows the Archive's own viewer instead.
     if (opened === 'viewer') return answer({ error: 'NO EPUB', viewer: true }, 404);
     // A bare Open Library work (Luke, 2026-11-13): the reader is told where its copy is, and reopens at that ref.
-    if ('redirect' in opened) return answer({ redirect: `/read/${opened.redirect}` });
+    // A shadow copy now goes through the home proxy (library.lol behind DDoS-Guard needs Playwright), handled inline.
+    if ('redirect' in opened) {
+      const shadowMd5 = opened.redirect.startsWith('shadow:') ? opened.redirect.slice('shadow:'.length).toLowerCase() : null;
+      if (shadowMd5 && /^[0-9a-f]{32}$/.test(shadowMd5)) {
+        const proxyUrl = (process.env.SHADOW_PROXY_URL ?? '').trim().replace(/\/+$/, '');
+        const proxyToken = (process.env.SHADOW_PROXY_TOKEN ?? '').trim();
+        if (proxyUrl && proxyToken) {
+          try {
+            const statusRes = await fetch(`${proxyUrl}/status/${shadowMd5}?token=${encodeURIComponent(proxyToken)}`, { cache: 'no-store' });
+            const status = statusRes.ok ? ((await statusRes.json()) as { state?: string; progress?: number; note?: string }) : null;
+            if (status?.state === 'ready') {
+              return answer({ ready: true, fileUrl: `${proxyUrl}/file/${shadowMd5}`, md5: shadowMd5 }, 200);
+            }
+            const queue = await fetch(`${proxyUrl}/download?token=${encodeURIComponent(proxyToken)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ md5: shadowMd5 }),
+              cache: 'no-store',
+            });
+            const queued = queue.ok ? ((await queue.json()) as { state?: string; progress?: number; note?: string }) : null;
+            return answer(
+              {
+                preparing: true,
+                md5: shadowMd5,
+                state: queued?.state ?? status?.state ?? 'queued',
+                progress: queued?.progress ?? status?.progress ?? 0,
+                note: queued?.note ?? status?.note ?? 'waiting for the home proxy',
+                statusUrl: `${proxyUrl}/status/${shadowMd5}`,
+                fileUrl: `${proxyUrl}/file/${shadowMd5}`,
+              },
+              202,
+            );
+          } catch {
+            return refuse('THE HOME SHADOW PROXY DID NOT ANSWER.', 502);
+          }
+        }
+      }
+      return answer({ redirect: `/read/${opened.redirect}` });
+    }
     // A work with no copy at all: the reader shows a page with the title and a link to Open Library inside its frame.
     if ('noFreeCopy' in opened) {
       const debug = params.get('debug') === '1';

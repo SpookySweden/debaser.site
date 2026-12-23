@@ -19,7 +19,10 @@ on its first line, and hands on what later stages need in its last line (`return
 | `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
-| `draw-sparkle.ts` | THE SPARKLE: soft blue points where suns are being made, rare white pricks (which, where and when: `cyclical/sparkle.ts`, from THE BOOK, `cyclical/book.ts`; joined to a galaxy by `cyclical/sparkle-hookup.ts`; off: `SPARKLE.on`) | the crowds in glowing clouds are here too, so SUNS LIVE AND DIE need not draw them |
+| `draw-sparkle.ts` | THE SPARKLE: the great suns too many and too short-lived to go to, each its own colour and size, and the white prick of one's end (which, where and when: `cyclical/sparkle.ts`) | the crowds in glowing clouds are here too |
+| `draw-ends.ts` | how a sun ends: swollen (`giant.ts`), its shells (`shellnear.ts`), its blast, and what answers it on the worlds near | NEBULAE takes the wide shells over (`HANDED`) |
+| `quiet.ts` | a sun in its long quiet life, close up: fine restless grain, a dark rim, now and then a spot or a loop; the heavy ones smooth | drawn by `draw-ends.ts` `drawShining` |
+| `cradle.ts` | a sun's birth, close up: a clump glowing from inside, its ring of dust, which the new sun clears | drawn by `draw-ends.ts` `cradleOf` |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
@@ -30,6 +33,18 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
+
+## Suns' lives (2026-12-23)
+
+ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
+
+| File | What it says |
+|---|---|
+| `cyclical/sun-fate.ts` | how long a sun lives and how it ends, from what happened to it |
+| `cyclical/book.ts`, `book-held.ts` | the book: every birth and death of a galaxy, each with its cause, the same for everyone |
+| `cyclical/suns-hookup.ts` | gives a sky its book and the moment; marks the dead; lets a hand's work be |
+| `starfieldplus/sun-now.ts` | a sun at a moment |
+| `cyclical/purse.ts` | the gas its suns have left, which NEBULAE's clouds stand on (`nebula-hookup.ts`) |
 
 ## The clouds (NEBULAE, 2026-12-22)
 
@@ -58,6 +73,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `new-stars.ts` | makes a sky; its age; which systems have been found | |
 | `step.ts` | one step: the clocks and who moves | STORMS' one line |
 | `step-fly.ts` | RUSH and the fly-bys | |
+| `../cyclical/world-clock.ts` | ONE WORLD CLOCK: where a galaxy's worlds are in time, the same for everybody, and how a sky gets back in step without a leap | |
 | `step-visit.ts` | the camera on a visit | |
 | `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
 | `loose.ts` | a system off its rails (BODY EDITOR) drawn, lit and visited as itself, from where its loose bodies are. The picture asks its `gone(sb, k)`, never `how === GONE`; what moves things still asks `how` | |
@@ -65,10 +81,12 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
 | `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
 | `hands-picks.ts` | what is under the pointer; clicks and the wheel | CLICK A STAR, MARK AND GO |
+| `../cyclical/mark-live.ts` (its sums: `mark-go.ts`) | MARK AND GO: a star clicked is marked, the wheel goes to it and back; who has the camera when is written at its top. Its one switch: `MARK_LIVE.on` | |
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
 | `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
+| `inside.ts` | INSIDE A STORM (`INSIDE.on`: its one switch): what you see through a storm's cloud, its decks, rain and lightning, over the planet just drawn; from orbit its flashes by night. Reads `storms.ts` and TERRAIN's last rays, changes neither (`docs/lanes/storm-inside/REPORT.md`) | how a storm looks |
 
 ## What it is seen through
 
@@ -86,6 +104,17 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `seen-in.ts` | which one is on: the reader's own choice, in this browser only, never one of OMEGA's settings (`store.ts` lays it over them) |
 
 A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
+
+## The hot soup (3:00 to 4:58 of the hour)
+
+| File | What it does |
+|---|---|
+| `cyclical/soup.ts` | the soup: colours loose, bubbles, first elements, sound, cooling. `SOUP.on` is its one switch, and the clock's (`cosmology.ts`, `HOT_AGES`) |
+| `cyclical/clearing.ts` | its end: when each place clears, the bright lip, the light that flies off, the web coming out of the dark |
+| `cyclical/soup-grid.ts` | the squares it is worked out on; where each cell looks: on the map a row at a time, from inside on coarse nets (`aimRound`, `readRound`, `rowRound`; how coarse: `stepOf`); `WORKED` counts it (`Temp/SOUP-FAST/work.cjs`); what GASES makes of its light |
+| `cyclical/darkmatter.ts` | `drawUnseen` lays it on the map, `soupSky` on a galaxy's own sky (`dive.ts` hands it to `draw-last.ts`); making it, and coming up after a jump |
+
+Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `cost.cjs`).
 
 ## Rules that keep it working
 

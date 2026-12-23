@@ -1,5 +1,6 @@
 import { MEDIA_SERVERS, mediaServerForUrl, type MediaServer } from '../web/media-servers';
 import { officialEmbedUrl } from '../web/official-embed';
+import { isVidsrcEmbedUrl } from '../web/vidsrc-embeds';
 import { LINK_TITLE_MAX, LINK_URL_MAX } from './link-limits';
 import { PICTURE_EXTENSIONS, pictureRefusal, recognizePicture } from './pictures';
 import { isSitePath } from './songs';
@@ -56,7 +57,7 @@ export function queueRefusal(link: WatchLink, servers: readonly MediaServer[] = 
   if (link.url.length > LINK_URL_MAX) return LINK_REFUSALS.tooLong;
   // A picture is the site's own or from a source it already trusts (pictures.ts); an outside one is not queued yet.
   if (link.kind === 'picture') return pictureRefusal(link);
-  if (link.kind === 'embed' && officialEmbedUrl(link.url) === null && mediaServerForUrl(link.url, servers) === undefined) return LINK_REFUSALS.notEmbeddable;
+  if (link.kind === 'embed' && officialEmbedUrl(link.url) === null && mediaServerForUrl(link.url, servers) === undefined && !isVidsrcEmbedUrl(link.url)) return LINK_REFUSALS.notEmbeddable;
   return null;
 }
 

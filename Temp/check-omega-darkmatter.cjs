@@ -583,7 +583,9 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
   const hues = new Set();
   for (const p of fullest.pixels) if (family(p) >= 0) hues.add(family(p));
   assert.ok(colourful(fullest.pixels) > 25_000 && hues.size >= 8, `the dispersal fills with colour (${colourful(fullest.pixels)} cells, ${hues.size} of 12 families)`);
-  for (const f of [0.082, 0.1, 0.3, 0.6, 0.8, 0.9, 0.95]) {
+  // (With the hot soup its last light goes at `SOUP.to`, 4:58 of the hour, not 4:48.)
+  const { SOUP } = require(path.join(OUT, 'cyclical/soup.js'));
+  for (const f of [SOUP.on ? SOUP.to + 0.0003 : 0.082, 0.1, 0.3, 0.6, 0.8, 0.9, 0.95]) {
     const s = at(f);
     const cells = f < 0.92 ? far() : [];
     let bright = 0;

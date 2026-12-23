@@ -13,6 +13,18 @@ import MediaCardFrame from './MediaCardFrame';
 import { useMediaRow } from './use-media-row';
 import { cardKind, type CardHost, type FeedWhy } from './card-parts';
 
+const none = () => undefined;
+const NO_BAR: ReturnType<typeof useMediaRow>['barDrag'] = { grip: { onPointerDown: none, onDragStart: none }, send: none };
+
+/** What a host's card has of its place's own instead of the item's: its picture, what a drag does, and names of its own on the page. */
+function hostsOwn(row: ReturnType<typeof useMediaRow>, { own, bar, place }: CardHost) {
+  return {
+    ...(own === undefined ? {} : { thumb: own.picture, onThumbFailed: none }),
+    ...(bar === undefined ? {} : { barDrag: bar ?? NO_BAR }),
+    ...(place === undefined ? {} : { item: { ...row.item, id: `${place}:${row.item.id}` }, thingId: row.item.id, moreId: `${place}-${row.moreId}` }),
+  };
+}
+
 /**
  * `found`: a result of a search everywhere or a pasted link, not (yet) in the stream. Opening one (PLAY,
  * DISCUSS, WATCH) asks for it to be saved into the stream (save-opened.ts); DISCUSS is offered only while that
@@ -45,7 +57,8 @@ export function WebRow({
   /** The dots' keys open under the card, all of them at once, instead of over its picture: for a place where one card stands on its own. */
   menuBelow?: boolean;
 }) {
-  const m = { ...useMediaRow(item, extraHosts, found, feedWhy, view), feedLane, host, menuBelow };
+  const row = useMediaRow(item, extraHosts, found, feedWhy, view);
+  const m = { ...row, feedLane, host, menuBelow, ...(host === undefined ? {} : hostsOwn(row, host)) };
   // On the reader's own WATCH LATER everything they saved shows, a Short too: hidden there, it would be lost without a word.
   // Another place's list (a host's) has already counted what it shows, so there it draws too.
   const ownList = useContext(OnWatchLater) !== null || host !== undefined;

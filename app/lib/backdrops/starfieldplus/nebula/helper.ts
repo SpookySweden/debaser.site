@@ -12,7 +12,10 @@
  */
 import { fieldFor, type Field } from '../../cyclical/field';
 import { standInGas } from '../../cyclical/gas-there';
+import { livesOf, type Book } from '../../cyclical/book';
+import type { Fate } from '../../cyclical/fate';
 import { allOf, type DealSun, type Standing } from '../../cyclical/nebula-deal';
+import { gasByBook } from '../../cyclical/purse';
 import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
@@ -26,7 +29,7 @@ export type Block = { readonly name: string; readonly side: number; readonly mak
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
 export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
-export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number };
+export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number; /** Its suns' whole book, where they live by one: its gas is spent as they are born, and its clouds are its crowds' (`cyclical/purse.ts`). */ readonly told?: { readonly book: Book; readonly fate: Fate } };
 export type ToHelper =
   | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
@@ -103,7 +106,12 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return;
       }
       if (msg.type === 'deal') {
-        const { field, suns, from, to, lives: each, seed } = msg.galaxy;
+        const { field, suns, from, to, lives: each, seed, told } = msg.galaxy;
+        if (told !== undefined) {
+          const byBook = livesOf(told.book);
+          say({ type: 'dealt', id: msg.id, all: allOf(suns, gasByBook(told.book, suns, told.fate, fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage)), seed, byBook) }, []);
+          return;
+        }
         const lives = { from, to, of: (k: number) => each[k] };
         say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
         return;

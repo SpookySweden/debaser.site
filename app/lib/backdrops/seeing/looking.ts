@@ -213,9 +213,9 @@ function clean(): void {
  * What today's gas says of itself at a sample (`starfieldplus/nebulae.ts` layCloud fills it in and asks `cloudSeen`). `near`: how near its hot sun, 1 beside
  * it; `hot`: that sun's heat; `inside`: how far you are in it; `far`: how far outside the galaxy.
  */
-export const GAS = { dense: 0, lump: 0, wisp: 0, facing: 0, edge: 0, near: 0, hot: 0, inside: 0, far: 0 };
+export const GAS = { dense: 0, lump: 0, wisp: 0, facing: 0, near: 0, hot: 0, inside: 0, far: 0 };
 export function cloudSeen(eye: Eye, kind: 'lit' | 'blue' | 'dark', light: number): Seen {
-  const { dense, lump, wisp, facing, edge, near, inside, far } = GAS;
+  const { dense, lump, wisp, facing, near, inside, far } = GAS;
   const kelvin = kelvinOf(GAS.hot);
   const side = 1 + Math.max(-0.7, Math.min(1.1, facing * 1.2));
   clean();
@@ -231,12 +231,12 @@ export function cloudSeen(eye: Eye, kind: 'lit' | 'blue' | 'dark', light: number
     stuff.by = Math.max(9000, kelvin);
   } else {
     stuff.dust = (0.5 * dense + 16 * thick * thick * (0.3 + 1.2 * lump)) * (1 - 0.55 * inside) * (1 - 0.6 * far);
-    stuff.lit = 12 + 9000 * near * near * near * side * (1 + 2 * edge);
+    stuff.lit = 12 + 9000 * near * near * near * side;
     stuff.by = kelvin;
     // (Lit from outside in: the light is spent on the skin, so the thick of it glows the less.)
-    stuff.glow = dense * Math.max(0.35, strips(kelvin)) * (0.3 + 0.7 * near + 0.7 * wisp) * side * (1 + 0.9 * edge) * fades(1.6 * thick) * (1 + 0.9 * far);
+    stuff.glow = dense * Math.max(0.35, strips(kelvin)) * (0.3 + 0.7 * near + 0.7 * wisp) * side * fades(1.6 * thick) * (1 + 0.9 * far);
     // (A star-birth cloud's heart is about 0.75, as Orion's is; 1 is a dying sun's ember or a fast shock.)
-    stuff.hard = Math.max(0, Math.min(0.75, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far);
+    stuff.hard = Math.max(0, Math.min(0.75, 0.08 + 1.05 * near - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far);
   }
   see(stuff, eye, out);
   out.r *= light;

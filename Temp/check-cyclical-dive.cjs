@@ -102,6 +102,8 @@ const RO = require(path.join(OUT, 'cyclical/readout.js'));
 // OMEGA-STRUCTURE part 8: HOME gets islands and a heart by default. The older sections (1 to 6, 8 to 15) hold the HOME galaxy as
 // STARFIELDPLUS's own, dot for dot: that is the proof kept behind the switch, so they run with HOME_ISLANDS off; section 7 turns it on.
 ST_STRUCT.HOME_ISLANDS.on = false;
+// (SUNS LIVE AND DIE: which suns there are is their own lives' to say then, not the phase layer's; what is asked here is the dive, and that layer. The lives: check-omega-suns-live.)
+require(path.join(OUT, 'starfieldplus/sun-now.js')).SUNS_LIVE.on = false;
 // FATED CRASHES (F1-F4) move a galaxy's moons and worlds on the cycle's own clock: these sections hold the skies as made, so
 // fate is off here; check-omega-fated.cjs and check-omega-fated-live.cjs hold it.
 require(path.join(OUT, 'cyclical/fated.js')).FATED.on = false;
@@ -125,8 +127,9 @@ const engine = O.omegaEngine;
 const SFP = ST.starfieldplusEngine;
 const GX = require(path.join(OUT, 'starfieldplus/galaxy.js'));
 // The galaxy's own picture with its sky as OMEGA draws it (DIVE part 4: the web's galaxies; check-cyclical-websky holds them).
-const withSky = (state, draw) => {
-  GX.farSky.list = O.skyShown(state);
+// (`v`, `env`: what the picture is drawn with: which of them are alight goes by the hour, and their inks by the page.)
+const withSky = (state, v, env, draw) => {
+  GX.farSky.list = O.ovalsNow(state, v, palette, env.ground ?? 0);
   try {
     draw();
   } finally {
@@ -220,7 +223,10 @@ function inGalaxy(env, values) {
     // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
     const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae, size: SD.size }; // (TRUE BODIES: SIZE has left OMEGA's window while the true sun is on, so STARFIELDPLUS's own value is laid on, as NEBULAE's)
     const state = inGalaxy(env, v);
-    for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
+    // (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+    engine.step(state, v, env);
+    { const { galaxy } = state; const from = state.line.orbit - 1 / 60; galaxy.t -= from; galaxy.simT -= from; galaxy.heldT += from; galaxy.heldClock += from; }
+    for (let n = 1; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
     engine.render(state, v, px, palette, env);
     return hash(px);
@@ -876,7 +882,7 @@ const rolledOut = (state, values, env, most = 80) => {
       if (state.fade > O.DIVE.unseen) {
         // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
         const own = new Uint32Array(W * H);
-        withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
+        withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
         let [strange, its] = [0, 0];
         for (let i = 0; i < px.length; i += 1) {
           if (px[i] === cosmosPx[i]) continue;
@@ -908,7 +914,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const cell = R_ROAD.middleCell(state.galaxy);
     ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
     const alone = new Uint32Array(W * H);
-    withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
+    withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
     ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
@@ -1265,7 +1271,8 @@ const rolledOut = (state, values, env, most = 80) => {
       const day = running(SB.DAY_S, 60);
       ok(Math.abs(day / (O.TIME_MOST * SB.HOUR_S) - 1) < 0.02, `asked 1 DAY/S, RUNNING is ${SB.paceWords(day)}: TIME's top step caps it, and the bar says so`);
       const half = running(SB.HOUR_S, 30);
-      ok(Math.abs(half / (SB.HOUR_S / 2) - 1) < 0.02, `at half the frames a second RUNNING is ${SB.paceWords(half)}: measured, not copied from ASKED`);
+      // (ONE WORLD CLOCK, 2026-12-22: a slow machine's worlds keep up with everybody's; until then they went at half pace here.)
+      ok(Math.abs(half / SB.HOUR_S - 1) < 0.02, `at half the frames a second the worlds keep up: RUNNING is ${SB.paceWords(half)}`);
       // REAL TIME and 1 MINUTE/S: the orbits go at the pace, the spin with them; twinkle and the drift keep their own.
       {
         const galaxy = state.galaxy;
@@ -1273,6 +1280,9 @@ const rolledOut = (state, values, env, most = 80) => {
         const span = () => ({ orbit: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
         const over = (pace) => {
           cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, pace, 60);
+          // (ONE WORLD CLOCK: a clock opened anew begins at the shared moment, and the worlds go there in its first step: measured from then on.)
+          real += 1000 / 60;
+          engine.step(state, v, env);
           const a = span();
           for (let n = 0; n < 600; n += 1) {
             real += 1000 / 60;
@@ -1301,7 +1311,9 @@ const rolledOut = (state, values, env, most = 80) => {
         for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
         ok(ST.simTime(galaxy) === stood, 'paused at REAL TIME the orbits stand');
         const at = ST.simTime(galaxy);
-        cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, SB.HOUR_S, 60);
+        // (By the keys, on the clock that is there: [ > ], then the pace. A clock opened anew would begin at the shared moment.)
+        cosmos.root.sandbox.clock = SB.setPace(SB.togglePause(cosmos.root.sandbox.clock, real), real, SB.HOUR_S, 60);
+        real += 1000 / 60;
         engine.step(state, v, env);
         ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
       }
@@ -1435,7 +1447,7 @@ const rolledOut = (state, values, env, most = 80) => {
       const out = state.galaxy.outer.p;
       if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
-      withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
+      withSky(state, v, env, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
       // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
       // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)
