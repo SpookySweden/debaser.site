@@ -7,7 +7,7 @@ const plants = [
   [G, '      CE[2] *= k;\n    }\n  }\n', '      CE[2] *= k;\n    }\n  }\n  rayLift = 0;\n'],
   [G, '  if (warmed < WARMS * WARM_EVERY && !warming', '  if (!warming && paper !== null && (globalThis as any).STEADY) (globalThis as any).STEADY(paper, { CE, M, camK, cx, cy, r, D, lift: PAPER_TALL * RELIEF * RELIEF_NEAR, starIn, nightPal, starPal, STARS, veil, hazeAt, air, airBin, farHaze, skyline, hazeK: eight ? 1.3 * hazeK * HAZE_EIGHT : 1.3 * hazeK, hazeFrom: eight ? HAZE_FROM_EIGHT : HAZE_FROM, thick, duskK, dusk, DUSK_HALF, NIGHT_TO, NIGHT_SPAN, blend, AIR_LOW, AIR_BINS, READ_APART, finest });\n  if (warmed < WARMS * WARM_EVERY && !warming'],
   [P, "import { changesAt, hueOf } from './hue';", "import { changesAt, hueOf, shareAt } from './hue';"],
-  [P, 'const NO_TILES: Tile[] = [];', 'const NO_TILES: Tile[] = [];\nexport const OPEN = { inkOf, INK, FAMILY, LIKE, WATER, TINTS, PARTS, BEDS_FROM, bedAt, cool, tintOf, HUE, hueOf, shareAt, fallOf, shadeBy, castAt, sheetOf, reliefOf, risesOf, deepOf: (h: number) => deepOf(h), LAKE, LAKE_TINT: 5, FACES_OF: (f: number) => f };'],
+  [P, 'let xBottom = new Int32Array(0);', 'let xBottom = new Int32Array(0);\nexport const OPEN = { inkOf, INK, FAMILY, LIKE, WATER, TINTS, PARTS, BEDS_FROM, bedAt, cool, tintOf, HUE, hueOf, shareAt, fallOf, shadeBy, castAt, sheetOf, reliefOf, risesOf, deepOf: (h: number) => deepOf(h), LAKE, LAKE_TINT: 5, FACES_OF: (f: number) => f };'],
 ];
 const T = 17, STEPS = 16, N = 65, SIDE = 64, LIFT = 8, BIOMES_OF = (O) => O.BEDS_FROM / O.TINTS / O.PARTS / 2;
 const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]];
@@ -91,7 +91,11 @@ const up = (t, n) => { let q = t; for (let c = 0; c < n && q.parent !== null; c 
 const spot = () => ({ tau: 0, x: 0, y: 0, z: 0, wide: 1, long: 1, h: 0, wet: 0, gl: 0, gr: 0, land: 0, water: 0, high: 0, step: 0, cast: -1, lean: 0, aspect: 0, broad: 0, mu: 1, tall: 0, part: 0, share: 0, pool: 1, dw: 1 });
 let A = spot(), B = spot();
 let relief = 1;
-const SHEET_ROWS = 9;
+/** The dials, to try others by name: `SET=flat:0.4,cap:1`. (rows: a sheet's; flat, cap: how much broader land is read where it is seen flat; faint: a line weaker than this is none; ink: in how many even steps a line's strength goes.) */
+const SET = { rows: 10, flat: 0.8, cap: 3, faint: 0.3, ink: 2, crowd: 4 };
+for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
+/** A line's strength in even steps: few inks, and none too faint to be a line. */
+const strong = (x) => (x < SET.faint ? 0 : Math.min(1, Math.ceil(x * SET.ink) / SET.ink));
 const FLOOR = 0.04;
 const DROP = 0.02;
 
@@ -109,8 +113,8 @@ function lookAt(p, x, y, z, Cx, Cy, Cz, nx, ny, nz) {
   const qn = x * f[0] + y * f[1] + z * f[2];
   const a = (x * f[3] + y * f[4] + z * f[5]) / qn, b = (x * f[6] + y * f[7] + z * f[8]) / qn;
   // THE LEVEL: by how far off and how flat it is seen, and nothing else.
-  const flat = 0.8 * (Math.log2(long / wide) - 1.2);
-  const fine = Math.log2((2 / STEPS) / (Math.sqrt(1 + a * a + b * b) * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) - 1 - clamp(flat, 0, 3);
+  const flat = SET.flat * (Math.log2(long / wide) - 1.2);
+  const fine = Math.log2((2 / STEPS) / (Math.sqrt(1 + a * a + b * b) * c.READ_APART * (wide / Math.sqrt(Math.max(0.12, facing))))) - 1 - clamp(flat, 0, SET.cap);
   const l = clamp(fine, 0, 13);
   const n = Math.floor(l), g = l - n;
   const mu = (p.mu = x * v.Px + y * v.Py + z * v.Pz);
@@ -157,7 +161,7 @@ function lookAt(p, x, y, z, Cx, Cy, Cz, nx, ny, nz) {
   p.tall = (c.lift / wide) * Math.sqrt(Math.max(0, 1 - Math.min(1, facing * facing)));
   // THE STEP: a sheet with its wall takes so many rows of the picture, whichever way it is seen.
   const takes = 1 / Math.max(1e-9, p.broad * long) + p.tall;
-  const s = SHEET_ROWS / takes, fl = FLOOR * relief;
+  const s = SET.rows / takes, fl = FLOOR * relief;
   p.step = Math.min(-2.01, 0.5 * Math.log2(fl * fl + s * s));
   // The haze, cell by cell.
   let part = 0;
@@ -264,7 +268,7 @@ function column(x) {
     let wet = A.wet >= 0.5, id = 0;
     for (let guard = 0; guard < 3000; guard += 1) {
       if (tau >= end || (far < 0 ? row < 0 : row >= H)) break;
-      const spacing = (2 / STEPS / 2 ** Math.max(0, Math.min(13, Math.log2((2 / STEPS) / (1.3 * c.READ_APART * A.wide)) - 1 - clamp(0.8 * (Math.log2(A.long / A.wide) - 1.2), 0, 3)))) * 0.3;
+      const spacing = (2 / STEPS / 2 ** Math.max(0, Math.min(13, Math.log2((2 / STEPS) / (1.3 * c.READ_APART * A.wide)) - 1 - clamp(SET.flat * (Math.log2(A.long / A.wide) - 1.2), 0, SET.cap)))) * 0.3;
       let next = tau + Math.max(1e-7, Math.min(A.long * 0.9, spacing)) / rho;
       if (tau < thT && next > thT) next = thT;
       if (next > end) next = end;
@@ -301,7 +305,7 @@ function column(x) {
             const base = (O.LIKE[kind] * O.TINTS + tint) * O.PARTS;
             c1 = ink(base);
             // (The coast's line where no wall stands to show it: two cells, by the shore's own place.)
-            const line = 1 - smooth((DROP * 2 * L('tall') - 0.8) / 1.5);
+            const line = strong(1 - smooth((DROP * 2 * L('tall') - 0.8) / 1.5));
             const dw = Math.abs(B.wet - A.wet) / Math.max(1e-12, next - tau), side1 = Math.max(1e-9, Math.sqrt((dw * long) ** 2 + (0.35 * dw * wide) ** 2));
             if (line > 0 && L('wet') - 0.5 < 2 * side1) c1 = c.blend(c1, ink(base + 2), line);
             const over = L('cast') - Math.max(0, h);
@@ -315,8 +319,8 @@ function column(x) {
             // Its own foot and the next one's, in heights: they part as the sheets between rise.
             const foot = even ? low : low + thin * r, roof = even ? low + 2 * thin - thin * r : low + 2 * thin, hh = h + LIFT;
             const lies = id * thin, stands = (even ? 2 - r : r) * thin * L('tall');
-            const line = (1 - smooth((stands - 1) / 1.5)) * (even ? 1 : r) * smooth((2 * thin / (1 + r) / g - 3) / 3);
-            if (line > 0.02 && hh - lies < 2 * g) { const w = L('aspect'); c1 = lightOn(sheet, ink(base + 1), ink(base + 2), w, line); tone = w > 0 ? 2 : 0; }
+            const line = strong((1 - smooth((stands - 1) / 1.5)) * (even ? 1 : r) * smooth((2 * thin / (1 + r) / g - SET.crowd) / 3));
+            if (line > 0 && hh - lies < 2 * g) { const w = L('aspect'); c1 = lightOn(sheet, ink(base + 1), ink(base + 2), w, line); tone = w > 0 ? 2 : 0; }
             const lean = L('lean'), over = L('cast') + LIFT - roof;
             if (roof - hh < Math.min(1.01, Math.max(0, lean) * 1.12) * (roof - foot)) shaded = 1;
             if (over > 0) shaded = Math.max(shaded, over < 0.1 * thin ? 0.5 : 1);

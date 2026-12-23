@@ -69,4 +69,10 @@ function compare(was, now, next, mask) {
   }
   return { ground, pop, blink };
 }
-module.exports = { keep, compare, whereIn, near, far, seenIn, OUT };
+/** How much is drawn: the share of the ground's cells whose ink is plainly another than the next one's to the right or below. */
+function drawn({ px, P, W, H }) {
+  let n = 0, e = 0;
+  for (let i = 0; i < W * (H - 1); i += 1) { if (Number.isNaN(P[i * 3]) || Number.isNaN(P[i * 3 + 3]) || Number.isNaN(P[(i + W) * 3])) continue; n += 1; if (far(px[i], px[i + 1]) >= SEEN || far(px[i], px[i + W]) >= SEEN) e += 1; }
+  return { edge: e, of: n };
+}
+module.exports = { drawn, keep, compare, whereIn, near, far, seenIn, OUT };
