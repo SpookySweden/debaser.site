@@ -78,7 +78,7 @@ type Glow = {
 };
 const GLOWS: Glow[] = [];
 /** The frame's air: how deep, how soft it makes a sun (0 to 1), and what says which way is up, and where the horizon is. */
-const LOOK = { depth: 0, soft: 0, plain: false, ux: 0, uy: 0, uz: 0, dip: 0, ex: 0, ey: 0, ez: 0, nx: 0, ny: 0, nz: 0, turn: 0, wide: 0 };
+const LOOK = { depth: 0, soft: 0, plain: false, ux: 0, uy: 0, uz: 0, dip: 0, ex: 0, ey: 0, ez: 0, nx: 0, ny: 0, nz: 0, turn: 0, wide: 0, along: 0, upward: 0 };
 /** The suns that have a glow to draw. */
 export const glows = (): number => GLOWS.length;
 
@@ -129,7 +129,7 @@ function takeSuns(f: AirFrame): void {
   if (!(f.within > 0)) return;
   const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));
   [LOOK.ux, LOOK.uy, LOOK.uz] = f.up;
-  Object.assign(LOOK, { depth: f.depth + (f.dusty ? 0.15 : 0), soft, plain: f.plain, dip: f.dip, turn: (f.seed & 1023) * 0.0061, wide: f.camK * f.camK });
+  Object.assign(LOOK, { depth: f.depth + (f.dusty ? 0.15 : 0), soft, plain: f.plain, dip: f.dip, turn: (f.seed & 1023) * 0.0061, wide: f.camK * f.camK, along: (1 / (1 + 2.6 * soft)) ** 2, upward: (1 + 0.7 * soft) ** 2 });
   // (The way of a cell: ahead, and by half heights to the right and down.)
   for (let n = 0; n < 9; n += 1) CAM[n] = f.cam[n + 3] * (n < 6 ? f.camK : 1);
   // (East and north there, for the haze's layers: they stand over the land, not on the screen.)
@@ -213,14 +213,14 @@ function layers(x: number, y: number, z: number, over: number): number {
 function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: number): number {
   const c = x * g.x + y * g.y + z * g.z;
   const round = Math.max(0, 2 - 2 * c);
-  let [wide, near] = [round, round];
+  let wide = round;
+  let near = round;
   if (g.low > 0) {
     // (Wide and flat: along the horizon it falls off slowly, upward fast.)
     const h = Math.sqrt(Math.max(1e-9, 1 - v * v));
     const across = Math.max(0, 2 - 2 * Math.min(1, (c - v * g.up) / (h * g.flat)));
     const rise = v - g.up;
-    const [a, b] = [1 / (1 + 2.6 * LOOK.soft), 1 + 0.7 * LOOK.soft];
-    wide += (across * a * a + rise * rise * b * b - wide) * g.low;
+    wide += (across * LOOK.along + rise * rise * LOOK.upward - wide) * g.low;
     near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
@@ -281,25 +281,26 @@ const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
 /** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**
- * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `k`: the glows at each block's edge, one number a sun, from `at`
- * on, and evenly between two edges. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
+ * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
+ * sun, from `at` on, and at its lower ones from `under` on; the row lies `part` of the way down. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
  * which dither on a cell is of the second.
  */
-export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, k: Float64Array, at: number, plain: PlainSky, bi: number): void {
+export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, part: number, plain: PlainSky, bi: number): void {
   const row = (y & 3) << 2;
   const suns = GLOWS.length;
   const per = STEPS / size;
   const offs = OFFS;
   const known = LAID;
   let i = y * width + x;
-  for (let xs = x; xs <= xe; xs += size, at += suns, bi += 1) {
+  for (let xs = x; xs <= xe; xs += size, at += suns, under += suns, bi += 1) {
     const later = plain.is[bi] === 3;
     const one = plain.one[bi];
     const two = plain.two[bi];
     const turns = plain.from[bi];
     const end = xs + size - 1 < xe ? xs + size - 1 : xe;
-    let a = k[at] * STEPS;
-    const da = (k[at + suns] - k[at]) * per;
+    const first = net[at] + (net[under] - net[at]) * part;
+    let a = first * STEPS;
+    const da = (net[at + suns] + (net[under + suns] - net[at + suns]) * part - first) * per;
     if (suns === 1) {
       // (One sun, as nearly every world has: the same, with nothing asked about another.)
       for (let q = xs; q <= end; q += 1, i += 1, a += da) {
@@ -312,8 +313,10 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
       }
       continue;
     }
-    let b = k[at + 1] * STEPS;
-    const db = (k[at + suns + 1] - k[at + 1]) * per;
+    const other = net[at + 1] + (net[under + 1] - net[at + 1]) * part;
+    let b = other * STEPS;
+    const db = (net[at + suns + 1] + (net[under + suns + 1] - net[at + suns + 1]) * part - other) * per;
+    const third = suns > 2 ? net[at + 2] + (net[under + 2] - net[at + 2]) * part : 0;
     for (let q = xs; q <= end; q += 1) {
       const d = (q & 3) + row;
       const off = offs[d];
@@ -323,7 +326,7 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
       const p = (b + off) | 0;
       key |= (p > STEPS ? STEPS : p) << 4;
       b += db;
-      if (suns > 2) key |= Math.min(STEPS, ((k[at + 2] + ((k[at + 5] - k[at + 2]) * (q - xs)) / size) * STEPS + off) | 0) << 8;
+      if (suns > 2) key |= Math.min(STEPS, ((third + ((net[at + 5] + (net[under + 5] - net[at + 5]) * part - third) * (q - xs)) / size) * STEPS + off) | 0) << 8;
       const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
       if (key === 0) pixels[i] = c;
       else {

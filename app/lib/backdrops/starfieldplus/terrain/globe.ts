@@ -2980,8 +2980,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       netRow((bj + 1) * GW, from, to + 1);
       for (let gi = from; gi <= to + 1; gi += 1) {
         const s = bj * GW + gi;
-        // (Between two blocks that are kept, with no cloud before them, nobody asks.)
-        if (gi > from && gi <= to && is[gi] === 4 && is[gi - 1] === 4 && !(deckIn > 0 && (clouded(s) || clouded(s - 1)))) continue;
+        // (Asked for only where a cloud is, or a sun's core.)
+        if (!coreHere && !(deckIn > 0 && ((gi <= to && clouded(s)) || (gi > from && clouded(s - 1))))) continue;
         const at = s * glowing;
         for (let n = 0; n < glowing; n += 1) {
           const top = net[at + n];
@@ -3013,7 +3013,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         }
         let end = bi;
         while (end + 1 <= to && (is[end + 1] & 1) === 1 && (!coreHere || coresIn(x0 + (end + 1) * SN, ys) === 0)) end += 1;
-        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, GLOW_ROWS, ((y - ys) * GW + bi) * glowing, SKY_ROW, bi);
+        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, (y - ys) / SN, SKY_ROW, bi);
         bi = end;
       }
       if (rest !== null) {
