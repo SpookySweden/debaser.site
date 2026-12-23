@@ -228,6 +228,9 @@ function check(PART) {
   };
 
   if (PART === 'same') {
+    // (SUNS LIVE AND DIE: held still here. Which suns are out would decide which five worlds are looked at, and what is asked is of these. That a sun is the same for everyone:
+    // check-omega-suns-live, claim 3.)
+    need('starfieldplus/sun-now.js').SUNS_LIVE.on = false;
     real = at(1700);
     const first = page();
     let worst = 0;

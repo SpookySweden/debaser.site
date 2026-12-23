@@ -132,8 +132,6 @@ for (const file of AWAITING_LUKE) {
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
-WAITING_WIRING.add('app/lib/backdrops/cyclical/suns-hookup.ts'); // SUNS LIVE AND DIE (K3's pure half, 2026-12-22): a sun as it is now, from the book; the call in dive.ts takes it off, once Luke has seen its film
-WAITING_WIRING.add('app/lib/backdrops/cyclical/purse.ts'); // GAS IS SPENT (K6's pure half, 2026-12-22): a galaxy's gas, on the red glow's curve and from the book; nebula-hookup.ts's call in place of its stand-in takes it off, once Luke has seen its film
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
