@@ -13,6 +13,9 @@ import { useEffect, type RefObject } from 'react';
  *
  * A FLOATING bar's name and its two edges stay Tab stops of their own: there the arrows move and resize the bar, as they did.
  *
+ * The arrows are taken only where the keyboard came. A key pressed with the mouse keeps the focus, and its arrows stay the page's,
+ * as before (a book's pages turn on them wherever the focus is).
+ *
  * It works on the page as drawn, not on the components: whatever key stands in a bar (the room draws its keys into its bar from
  * outside) is one of the bar's keys, and the mouse is untouched (only `tabindex` changes).
  */
@@ -25,6 +28,8 @@ const MARK = 'data-bar-roving';
 
 /** The key the keyboard last stood on in each bar, by what it is: a bar redrawn in another shape (floated, halved) finds it again. */
 const last: Partial<Record<RovingBar, string>> = {};
+/** The key the mouse pressed, while it has the focus. Kept here, so it outlasts a bar being redrawn (floated, docked). */
+let pointed: HTMLElement | null = null;
 
 function signature(key: HTMLElement): string {
   const named = key.closest('[data-bar-key]')?.getAttribute('data-bar-key');
@@ -70,6 +75,18 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
     sync();
   };
 
+  const onPointerDown = (event: PointerEvent) => {
+    pointed = event.target instanceof Element ? event.target.closest<HTMLElement>(FOCUSABLE) : null;
+  };
+  // Asked a moment later: a key taken off the page while the bar is redrawn says it lost the focus too, and its twin is the same click.
+  const onBlur = (event: FocusEvent) => {
+    const key = event.target as HTMLElement;
+    queueMicrotask(() => {
+      if (pointed === key && key.isConnected) pointed = null;
+    });
+  };
+  const clicked = (key: HTMLElement) => pointed !== null && (key === pointed || (!pointed.isConnected && signature(key) === signature(pointed)));
+
   // On the bar itself, so it is heard before React's own handlers and the page's: an arrow that walks goes no further.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -78,7 +95,7 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
     if (!across && !upDown) return;
     const all = keys();
     const at = all.indexOf(event.target as HTMLElement);
-    if (at === -1) return;
+    if (at === -1 || clicked(all[at])) return;
     if (across && all[at].matches('input, select, textarea')) return;
     event.preventDefault();
     event.stopPropagation();
@@ -94,12 +111,16 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
   const watch = new MutationObserver(sync);
   watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'tabindex'] });
   root.addEventListener('focusin', onFocus);
+  root.addEventListener('focusout', onBlur);
+  root.addEventListener('pointerdown', onPointerDown);
   root.addEventListener('keydown', onKeyDown);
   window.addEventListener('resize', sync);
 
   return () => {
     watch.disconnect();
     root.removeEventListener('focusin', onFocus);
+    root.removeEventListener('focusout', onBlur);
+    root.removeEventListener('pointerdown', onPointerDown);
     root.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('resize', sync);
     if (role === null) root.removeAttribute('role');

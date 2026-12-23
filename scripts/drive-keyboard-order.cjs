@@ -181,6 +181,17 @@ async function stopsBecome(page, wanted) {
   return stopNames(page);
 }
 
+/** Whether an arrow gets to the page's own listeners untouched. */
+async function arrowReachesPage(page, key) {
+  await page.evaluate(() => {
+    window.__arrow = null;
+    document.addEventListener('keydown', (event) => { window.__arrow = !event.defaultPrevented; }, { once: true });
+  });
+  await page.keyboard.press(key);
+  await sleep(200);
+  return (await page.evaluate(() => window.__arrow)) === true;
+}
+
 /** Walks a bar by DOWN from the key that has the keyboard until it comes round: the keys met, and those that showed no ring. */
 async function round(page) {
   const met = [];
@@ -438,15 +449,20 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   await sleep(500);
   check((await label()) !== l0, 'a press with the mouse still works', `${l0} -> ${await label()}`);
   check((await words(page)) === '', 'and brings no words', await words(page));
-  // A key clicked, then an arrow: the keyboard walks on and shows where it is.
-  const loopAt = await page.locator(byKey(keys.find((k) => k.bar === 'personal' && /loop/i.test(k.name)).id)).boundingBox();
+  // A key clicked, then an arrow: the arrow is the page's (a book turns on it), and the keyboard stays where the mouse left it.
+  const loopId = keys.find((k) => k.bar === 'personal' && /loop/i.test(k.name)).id;
+  const loopAt = await page.locator(byKey(loopId)).boundingBox();
   await page.mouse.click(loopAt.x + loopAt.width / 2, loopAt.y + loopAt.height / 2);
   await page.mouse.click(loopAt.x + loopAt.width / 2, loopAt.y + loopAt.height / 2);
   await sleep(300);
-  await page.keyboard.press('ArrowDown');
-  await sleep(300);
-  const walked = await page.evaluate(() => { const a = document.activeElement; const s = getComputedStyle(a); return { ring: a.matches(':focus-visible') && ((s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'), name: (a.getAttribute('aria-label') ?? a.textContent).trim().slice(0, 20) }; });
-  check(walked.ring && /ARROWS|UP OR DOWN/.test(await words(page)), 'an arrow after a click walks on, with the ring and the words', `${walked.name} ring=${walked.ring} "${await words(page)}"`);
+  check((await arrowReachesPage(page, 'ArrowRight')) && (await onKey(page)) === loopId, 'an arrow after a click on a bar key is left to the page', String(await onKey(page)));
+  // The same after FLOAT and DOCK by the mouse, which draw the bar again around the key.
+  const floatKey = page.locator('[data-bar-slot="personal"] [data-bar-float-key]');
+  for (const said of ['FLOAT', 'DOCK']) {
+    await floatKey.click();
+    await sleep(800);
+    check((await arrowReachesPage(page, 'ArrowRight')) && (await page.evaluate(() => document.activeElement?.closest('[data-bar-grip]') === null)), `and after a click on ${said}`, (await where(page)).name);
+  }
   await blur(page);
   if (volume) {
     const slider = await page.locator(byKey(volume.id)).boundingBox();
