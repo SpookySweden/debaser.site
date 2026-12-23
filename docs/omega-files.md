@@ -19,7 +19,8 @@ on its first line, and hands on what later stages need in its last line (`return
 | `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
-| `draw-sparkle.ts` | THE SPARKLE: soft blue points where suns are being made, rare white pricks (which, where and when: `cyclical/sparkle.ts`, from THE BOOK, `cyclical/book.ts`; joined to a galaxy by `cyclical/sparkle-hookup.ts`; off: `SPARKLE.on`) | the crowds in glowing clouds are here too, so SUNS LIVE AND DIE need not draw them |
+| `draw-sparkle.ts` | THE SPARKLE: the great suns too many and too short-lived to go to, each its own colour and size, and the white prick of one's end (which, where and when: `cyclical/sparkle.ts`) | the crowds in glowing clouds are here too |
+| `draw-ends.ts` | how a sun ends: swollen (`giant.ts`), its shells (`shellnear.ts`), its blast, and what answers it on the worlds near | NEBULAE takes the wide shells over (`HANDED`) |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
@@ -30,6 +31,18 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
+
+## Suns' lives (2026-12-23)
+
+ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts`: off, every sun is as it always was. On, a galaxy's suns live by its book.
+
+| File | What it says |
+|---|---|
+| `cyclical/sun-fate.ts` | how long a sun lives and how it ends, from what happened to it |
+| `cyclical/book.ts`, `book-held.ts` | the book: every birth and death of a galaxy, each with its cause, the same for everyone |
+| `cyclical/suns-hookup.ts` | gives a sky its book and the moment; marks the dead; lets a hand's work be |
+| `starfieldplus/sun-now.ts` | a sun at a moment |
+| `cyclical/purse.ts` | the gas its suns have left, which NEBULAE's clouds stand on (`nebula-hookup.ts`) |
 
 ## The clouds (NEBULAE, 2026-12-22)
 
