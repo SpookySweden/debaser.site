@@ -173,11 +173,11 @@ function thirst(N, { wet, sx, sy, near = 3, far = 9, rounds = 70, seed = 4, star
  * A DELTA grows: a river's mouth drops its load, the bar in front of it splits it in two (72 degrees apart: Coffey and Shaw 2017), each narrower, each
  * building land on both sides, until it is too small to carry any. Tips keep to open water and die where another has built. `h` gets the new land.
  */
-function delta(h, N, { x, y, dir, wide, least, land = 0.014, seed = 6, old = false, spread = 4.2 }) {
+function delta(h, N, { x, y, dir, wide, least, land = 0.014, seed = 6, old = false, spread = 4.2, long = 1 }) {
   const r = rng(seed);
   const built = new Int16Array(N * N).fill(-1);
   const lines = [];
-  const tips = [{ x, y, dir, w: wide, left: wide * 16, id: 0, pts: [[x, y, wide]], kin: [0], home: dir }];
+  const tips = [{ x, y, dir, w: wide, left: wide * 16 * long, id: 0, pts: [[x, y, wide]], kin: [0], home: dir }];
   let ids = 1;
   const at = (a, b) => (a < 2 || b < 2 || a >= N - 2 || b >= N - 2 ? -1 : (b | 0) * N + (a | 0));
   const open = (t, a) => { let s = 0; for (let k = 3; k < 34; k += 4) { const px = t.x + Math.cos(a) * (k + t.w * 2), py = t.y + Math.sin(a) * (k + t.w * 2); const i = at(px, py); if (i < 0) break; if (built[i] >= 0 && !t.kin.includes(built[i])) break; if (h[i] > 0.03 && built[i] < 0) break; s += 1; } return s; };
@@ -203,7 +203,7 @@ function delta(h, N, { x, y, dir, wide, least, land = 0.014, seed = 6, old = fal
         tips.splice(tips.indexOf(t), 1); lines.push(t);
         const w = t.w * 0.74;
         if (w < least) continue;
-        for (const s of [-1, 1]) { const id = ids++; tips.push({ x: t.x, y: t.y, dir: t.dir + s * (0.56 + 0.16 * r()), home: t.dir + s * 0.5, w: w * (0.88 + 0.24 * r()), left: w * (15 + 12 * r()), id, kin: [...t.kin, id], pts: [[t.x, t.y, w]] }); }
+        for (const s of [-1, 1]) { const id = ids++; tips.push({ x: t.x, y: t.y, dir: t.dir + s * (0.56 + 0.16 * r()), home: t.dir + s * 0.5, w: w * (0.88 + 0.24 * r()), left: w * (15 + 12 * r()) * long, id, kin: [...t.kin, id], pts: [[t.x, t.y, w]] }); }
         // (Two that parted here must not take each other for strangers.)
         const [p, q] = tips.slice(-2); if (p && q) { p.kin.push(q.id); q.kin.push(p.id); }
       }
