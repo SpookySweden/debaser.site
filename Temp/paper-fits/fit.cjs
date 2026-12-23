@@ -9,7 +9,7 @@ const OUT = path.resolve(opt('out', 'Temp/paper-fits/out')); const NAME = opt('n
 const W = 480, H = 270, CLASS = ['SOIL', 'CRUST', 'MOSS', 'GRASS', 'NEEDLE', 'BROADLEAF', 'MARSH', 'SNOW', 'ROCK', 'WATER', 'SEA', 'DEEP', 'FIELD', 'FIELD2', 'PATH', 'NEW', 'SHALLOW'];
 const id = Object.fromEntries(CLASS.map((n, i) => [n, i])); const isWet = (k) => (k >= id.WATER && k <= id.DEEP) || k === id.SHALLOW; const WALL = 32, BED = 64, NONE = 255;
 /** How thick each sheet lies on what is under it (heights): this is what stands up near the ground. */
-const THICK = [0, 0.002, 0.003, 0.006, 0.026, 0.03, 0.008, 0.012, 0, 0, 0, 0, 0.01, 0.01, 0.002];
+const THICK = [0, 0.003, 0.004, 0.008, 0.038, 0.044, 0.01, 0.016, 0, 0, 0, 0, 0.01, 0.01, 0.002];
 const TALL = 0.0012 * 5 * 1.6; // (Radii a height: as tall as today's PAPER LAND stands.)
 const t0 = Date.now(); const say = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`, ...a);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
@@ -41,14 +41,18 @@ function draw(v, px, sky) {
     if (MARK !== null && MARK.NAME.pool !== null) { const k = MARK.kind(q, y, land.slope(q, 8e-4), fp, slant, 0, true); if (k === id.WATER) { P.kind = k; P.top = MARK.NAME.pool[2] + 0.05; return; } }
     if (river > -Math.max(0, (fp > 0.002 ? 0.6 : 0.95) * fp * slant)) { P.kind = id.WATER; P.top = y - (near ? 0.004 : 0); return; }
     let m = land.kind(q, over); const st = land.slope(q, Math.max(wide * 2, 8e-4));
-    if (m !== id.ROCK && m !== id.SNOW && st > 34) m = id.ROCK;
+    if (m !== id.ROCK && m !== id.SNOW && st > (near ? 23 : 30)) m = id.ROCK;
     if (MARK !== null) { const k = MARK.kind(q, y, st, fp, slant, m, false); if (k >= 0) { P.kind = k; P.top = y + (THICK[k] ?? 0) * smooth(0.6, 1.6, ((THICK[k] ?? 0) * TALL) / fp); return; } }
     P.kind = m; const thick = THICK[m] ?? 0; P.top = y + thick * smooth(0.6, 1.6, (thick * TALL) / fp);
+    if (has('steps') && near && m !== id.ROCK && m !== id.SNOW) {
+      // (The other way: a few thick level steps on open slopes too, near the ground only.)
+      let s = 0.1; while (s < 0.8 && (s * TALL) / fp < 5) s *= 2; const calm = land.h(q, Math.max(wide * 3, 5e-4)); const x = calm / s, n = Math.floor(x), up = smooth(0.8, 0.93, x - n); const a = smooth(2.5, 6, st) * (s < 0.5 ? 1 : 0); P.top += ((n + up) * s - y) * a; P.rise = up > 0.02 && up < 0.98 ? a : 0; P.bed = -2;
+    }
     if (m === id.ROCK && near) {
       // Rock that lies bare is cut in its beds, as thick as the picture can hold: a flat shelf, then a sheer face.
       let s = 0.06; while (s < 0.8 && (s * TALL) / fp < 5) s *= 2; const calm = land.h(q, Math.max(wide * 3, 5e-4)); const y0 = y; y = calm;
       const fold = 0.03 * Math.sin(q[0] * 9 + q[2] * 13); const x = (y + fold) / s, n = Math.floor(x), part = x - n; const up = smooth(0.62, 0.9, part);
-      const cut = smooth(16, 30, st); P.top = y0 + ((n + up) * s - fold - y0) * cut; P.rise = up > 0.02 && up < 0.98 ? cut : 0; P.bed = ((n % BEDS.length) + BEDS.length) % BEDS.length;
+      const cut = smooth(12, 22, st); P.top = y0 + ((n + up) * s - fold - y0) * cut; P.rise = up > 0.02 && up < 0.98 ? cut : 0; P.bed = ((n % BEDS.length) + BEDS.length) % BEDS.length;
     }
   }
   const way = [0, 0, 0], Ea = [0, 0, 0], Na = [0, 0, 0];
@@ -58,7 +62,7 @@ function draw(v, px, sky) {
     const mu = dot(q, sun); if (night > 0.5) return 1; if (mu < 0.0) return 0;
     frameAt(q); const flat = Math.sqrt(Math.max(1e-6, 1 - mu * mu)); const sx = dot(sun, Ea) / flat, sy = dot(sun, Na) / flat;
     if (!water) {
-      const e = Math.max(fp * 4.5, 3.2e-4); const T = tall(fp);
+      const e = Math.max(fp * (near ? 5 : 7), 3.6e-4); const T = tall(fp);
       const gx = ((land.h(by(q, e, 0, q2), e * 1.6) - land.h(by(q, -e, 0, q2), e * 1.6)) / (2 * e)) * T, gy = ((land.h(by(q, 0, e, q2), e * 1.6) - land.h(by(q, 0, -e, q2), e * 1.6)) / (2 * e)) * T;
       const m = Math.min(mu, 0.64), fl = Math.sqrt(1 - m * m); const n = (m - (gx * sx + gy * sy) * fl) / Math.sqrt(1 + gx * gx + gy * gy) / m;
       if (n < 0.68) return 0; if (n > 1.17) { if (!near) return 2; } else if (!near) return 1;
@@ -101,7 +105,7 @@ function draw(v, px, sky) {
             // A step up: from the last top to this one more than the lie of the land gives: the cut side of a sheet.
             const step = prev >= 0 ? tp - was : 0; const lie = prev >= 0 ? Math.max(0, hh - P0.h) : 0; const wall = step - lie > 0.35 * (THICK[kin] ?? 0) && (THICK[kin] ?? 0) * TALL > 0.9 * fp && !water;
             const cutRow = wall ? rowOf(q, 1 + was * TALL) : -1;
-            for (let y = from; y >= to; y -= 1) put(y * w + x, wall && y < cutRow ? kin | WALL : rs > 0.4 ? BED + bed : kin, wall && y < cutRow ? (L === 0 ? 0 : 1) : L, dist);
+            for (let y = from; y >= to; y -= 1) put(y * w + x, wall && y < cutRow ? kin | WALL : rs > 0.4 && bed >= 0 ? BED + bed : rs > 0.4 && bed === -2 ? kin | WALL : kin, wall && y < cutRow ? (L === 0 ? 0 : 1) : L, dist);
           }
           last = Math.min(last, yr);
         }
@@ -118,7 +122,10 @@ const P0 = { h: 0 };
 function cells(o) {
   const K = new Int32Array(W * H), F = new Float32Array(W * H); const n = new Map();
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { n.clear(); let far = 0; for (let b = 0; b < SS; b += 1) for (let a = 0; a < SS; a += 1) { const i = (y * SS + b) * o.w + x * SS + a; const c = o.kind[i] === NONE ? -1 : o.kind[i] * 4 + o.shadeOf[i]; n.set(c, (n.get(c) ?? 0) + 1); far += o.far[i]; } let best = -2, m = 0; for (const [c, k] of n) if (k > m) { m = k; best = c; } K[y * W + x] = best; F[y * W + x] = far / SS / SS; }
-  for (const least of [6, o.near ? 16 : 14]) crumbs(K, least, 1); crumbs(K, 40, 2); crumbs(K, 16, 1);
+  const kept = (c) => c >= 0 && [id.WATER, id.PATH, id.NEW, id.FIELD, id.FIELD2].includes(c >> 2);
+  // (Spikes: a cell with two or fewer of its eight neighbours like it takes the ink most of them have; what is a line is left.)
+  for (let r = 0; r < 3; r += 1) { const was = K.slice(); for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { const i = y * W + x; if (was[i] < 0 || kept(was[i])) continue; n.clear(); let own = -1; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) { const c = was[i + b * W + a]; if (c === was[i]) own += 1; else if (c >= 0) n.set(c, (n.get(c) ?? 0) + 1); } if (own > 3) continue; let m = own + 1, to = K[i]; for (const [c, k] of n) if (k > m && !kept(c)) { m = k; to = c; } K[i] = to; } }
+  for (const least of [6, o.near ? 16 : 14]) crumbs(K, least, 1); crumbs(K, 60, 2); crumbs(K, 16, 1);
   return { K, F };
 }
 /** `deep` 1: ink and light together; 2: the light alone (a speck of shade goes, a small lake stays). */
