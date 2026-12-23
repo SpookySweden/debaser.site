@@ -39,8 +39,8 @@ export const LOOK = {
   oxygen: 0.42,
   /** How much of a cloud's grain is in its great folds. */
   great: 0.6,
-  /** How far the small eddies push a wall to and fro along the light that eats it (half blocks, from a fold's middle to its edge): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
-  fingers: 0.1,
+  /** How far the small eddies push a wall to and fro along the light that eats it (half blocks, for a whole fold): a front eats unevenly, and what it leaves stands out in fingers toward its sun. */
+  fingers: 0.2,
   /** Dust that is left in torn gas, against cold. */
   haze: 0.022,
   /** How much thicker cold gas is in its threads than between them, in the same way. */
@@ -72,10 +72,13 @@ const smooth = (a: number, b: number, x: number): number => {
 let folded: Uint8Array | null = null;
 /** The folds made (once: the helper makes them before they are needed). */
 export const grainTable = (): Uint8Array => (folded ??= foldsTable());
+/** Its great folds alone, at the place `grainAt` was last asked for. (The small ones are lost in a wall's outline: a line of sight goes by many of them, and what is left is as smooth as if there were none.) */
+const greatest = new Float64Array(1);
 /** The gas's own grain at a place, -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none). */
 function grainAt(x: number, y: number, z: number, all: number): number {
   const t = folded ?? grainTable();
   const great = foldsAt(t, x * 0.52 + 0.31, y * 0.52 + 0.77, z * 0.52 + 0.13) - 0.5;
+  greatest[0] = great;
   if (all <= 0) return great * LOOK.great;
   const small = foldsAt(t, (0.36 * x + 0.48 * y - 0.8 * z) * 2.1, (-0.8 * x + 0.6 * y) * 2.1 + 0.4, (0.48 * x + 0.64 * y + 0.6 * z) * 2.1 + 0.2) - 0.5;
   return great * LOOK.great + small * (1 - LOOK.great) * all;
@@ -197,6 +200,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   let ds = short;
   // (Little cubes across the block, a step.)
   const wide = n / CUBE / 2;
+  // (A finger may stand this many cubes out from where its gas lay.)
+  const reach = 1 + Math.floor(LOOK.fingers * 0.5 * wide);
   const strides = (CUBE * 2) / n / short;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
@@ -234,9 +239,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       // (Nothing here: on, in whole steps, to where there might be something.)
       const off = bare[(cz * cubes + cy) * cubes + cx];
       // (Next to gas a finger of it may stand here.)
-      if (off > 1) {
+      if (off > reach) {
         before = -1;
-        s += ds * Math.floor((off - 2) * strides);
+        s += ds * Math.floor((off - 1 - reach) * strides);
         continue;
       }
     }
@@ -246,7 +251,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     if (blast || ember) g = gasHere(cells, n, x, y, z);
     else {
       fingerAt(v, x, y, z);
-      const out = LOOK.fingers * fine;
+      const out = LOOK.fingers * greatest[0];
       g = gasHere(cells, n, x + finger[0] * out, y + finger[1] * out, z + finger[2] * out);
     }
     const spread = blast || ember ? 0 : here[4];
@@ -339,7 +344,7 @@ function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g
   const [tx, ty, tz] = finger;
   const grain = (px: number, py: number, pz: number): number => {
     const fine = grainAt(px, py, pz, 1);
-    const out = v.kind === 'planetary' ? 0 : LOOK.fingers * fine;
+    const out = v.kind === 'planetary' ? 0 : LOOK.fingers * greatest[0];
     gasHere(cells, n, px + tx * out, py + ty * out, pz + tz * out);
     return there[0] + GRAIN * fine;
   };
