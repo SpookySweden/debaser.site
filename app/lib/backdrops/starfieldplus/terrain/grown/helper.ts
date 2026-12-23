@@ -5,7 +5,9 @@
  */
 import { makeSafeHelper, type ToBake } from '../bake-thread';
 import type { World } from '../planet';
-import { makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
+import { landUnder } from '../tiles';
+import { groundAt } from './ground';
+import { isGrown, makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
 
 export type ToLand =
   /** Grow the whole world's coarse land (`name` -1) or a piece. */
@@ -26,6 +28,20 @@ export const SLICE_MS = 5;
 export const TILES_A_SLICE = 3;
 
 type Post = (msg: unknown, transfer: Transferable[]) => void;
+
+/** A copy to be given away whole, its arrays handed over and not copied again: the page is not kept by a piece that comes in. */
+function copyOf<T extends object>(of: T): { made: T; buffers: ArrayBuffer[] } {
+  const buffers: ArrayBuffer[] = [];
+  const made = Object.fromEntries(
+    Object.entries(of).map(([k, v]) => {
+      if (!ArrayBuffer.isView(v)) return [k, v];
+      const copy = (v as Float32Array).slice();
+      buffers.push(copy.buffer as ArrayBuffer);
+      return [k, copy];
+    }),
+  ) as T;
+  return { made, buffers };
+}
 
 /** The helper's message handler, tiles and land. `later` runs a thing after the messages that are waiting; `now` its clock. */
 export function makeLandHelper(post: Post, later: (run: () => void) => void, now: () => number = () => performance.now()): (msg: ToBake | ToLand) => void {
@@ -57,8 +73,12 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
         if (name < 0) {
           const grown = step.value as WorldLand;
           (land as Land).world = grown;
-          post({ type: 'land-world', id, world: grown, ms } satisfies FromLand, []);
-        } else post({ type: 'land-piece', id, piece: step.value as Piece, ms } satisfies FromLand, []);
+          const away = copyOf(grown);
+          post({ type: 'land-world', id, world: away.made, ms } satisfies FromLand, away.buffers);
+        } else {
+          const away = copyOf(step.value as Piece);
+          post({ type: 'land-piece', id, piece: away.made, ms } satisfies FromLand, away.buffers);
+        }
       }
     } catch {
       doing = null;
@@ -88,7 +108,10 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
       if (msg.type === 'init' && msg.world !== world) {
         // (Another world: what was being grown was for the one before.)
         world = msg.world;
-        land = makeLand(world);
+        const mine = makeLand(world);
+        land = mine;
+        // (The tiles this helper bakes read the land it holds.)
+        landUnder.read = isGrown(world) ? (_, x, y, z, wide) => groundAt(mine, x, y, z, wide) : null;
         jobs = [];
         doing = null;
       }

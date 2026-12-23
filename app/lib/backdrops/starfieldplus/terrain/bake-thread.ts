@@ -19,7 +19,7 @@
  */
 import type { World } from './planet';
 import { bakeRiversSome, type RiverNet } from './rivers';
-import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
+import { bakeHand, bakeTile, makeTile, putIn, type BakeHand, type Tile, type WorldTiles } from './tiles';
 
 /** The helper threads (never more). */
 export const BAKE_HELPERS = 2;
@@ -114,7 +114,7 @@ export type BakePool = BakeHand & {
   end(): void;
 };
 
-type Pending = { t: Tile; clock: number; helper: number; at: number };
+type Pending = { t: Tile; clock: number; helper: number; at: number; /** What grown land had come when it was sent (`tiles.ts` `landCame`). */ tick: number };
 
 export function createBakePool(start: () => Worker, options: { helpers?: number; idleMs?: number; silentMs?: number; now?: () => number } = {}): BakePool {
   const helpers = options.helpers ?? BAKE_HELPERS;
@@ -278,14 +278,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         if (p === undefined) continue;
         pending.delete(d.id);
         outNow.delete(p.t);
-        p.t.height = d.height;
-        p.t.slope = d.slope;
-        if (d.raw !== null) p.t.raw = d.raw;
-        p.t.biome = d.biome;
-        p.t.biomeSlope = d.biomeSlope;
-        p.t.kinds = null;
-        p.t.born = p.clock;
-        p.t.asked = false;
+        putIn(wt, p.t, { height: d.height, slope: d.slope, raw: d.raw ?? p.t.raw, biome: d.biome, biomeSlope: d.biomeSlope }, p.clock, p.tick);
         landed.add(p.t);
       }
       if (landed.size > 0) {
@@ -329,7 +322,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       for (let n = 1; n < load.length; n += 1) if (load[n] < load[helper]) helper = n;
       const id = (nextId += 1);
       const parentSlope = t.parent === null ? new Float32Array(0) : t.parent.biomeSlope.slice();
-      pending.set(id, { t, clock, helper, at: now() });
+      pending.set(id, { t, clock, helper, at: now(), tick: wt.tick ?? 0 });
       outNow.add(t);
       try {
         workers[helper].postMessage({ type: 'job', id, face: t.face, level: t.level, i: t.i, j: t.j, clock, parentSlope } satisfies ToBake, [parentSlope.buffer]);

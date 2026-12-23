@@ -9,22 +9,29 @@
  * How land and tiles share the two helpers: every tile is asked for as before and nothing waits for land; a helper has at most two pieces, and grows in slices of
  * a few milliseconds with the tiles that have come in baked between them (`helper.ts`). So a tile waits one slice at the most where it comes alone, and where many wait in a row land has one slice after every third.
  */
-import { bakeHand, facePoint } from '../tiles';
+import { bakeHand, facePoint, footprintAt, landCame, landUnder, type Tile, type WorldTiles } from '../tiles';
 import type { World } from '../planet';
 import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
 import type { FromLand, ToLand } from './helper';
-import { PIECE_BYTES, isGrown, makeLand, parentsOf, type Land } from './pieces';
+import { levelFor } from './ask';
+import { groundAt } from './ground';
+import { PIECE_BYTES, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
 import type { landHand, Over } from './switch';
 
 /** Pieces kept in all, by number and by bytes; the farthest from where the camera is coming to go first. And the worlds whose land is kept. */
 export const KEPT_MOST = 120;
 export const KEPT_BYTES = 40_000_000;
 const WORLDS_MOST = 2;
-/** Pieces out with one helper: one in the making, one to go on with. */
-const OUT_MOST = 2;
-/** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down. */
+/** Pieces out at once: one helper alone grows, and rests after each. */
+const OUT_MOST = 1;
+/** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down: both of them while one still looks from orbit, so that a fall finds its land there. */
 export const ROUND = [0, 0.2, 0.1];
-export const HIGH = [0, 8, 0.25];
+export const HIGH = [0, 8, 8];
+/** Just come down, the picture is dearest: for so long (milliseconds) only what lies this near under him is grown. */
+const LANDED_MS = 1000;
+const UNDERFOOT = 0.03;
+/** With no helper threads the page grows the land itself, so many milliseconds a picture. */
+const OWN_MS = 2.5;
 const WIDER = 1.5;
 /** A camera that loses this share of its height between two looks is falling. The one helper that grows then rests so long after each piece (milliseconds). */
 const FALLS = 0.01;
@@ -36,7 +43,7 @@ const LOOK_MS = 60;
 
 type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
+type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -60,6 +67,24 @@ const apart = (name: number, at: readonly number[]): number => {
   const [x, y, z] = [m[0] - at[0], m[1] - at[1], m[2] - at[2]];
   return x * x + y * y + z * z;
 };
+
+/** Which tiles a piece that came in (or was let go) changes: those that look at the ground finely enough to see it, on it or so near its side that its coming lets their own land out to it (`ground.ts`). */
+const REACHES = 0.4;
+const Q = new Float64Array(3);
+export function touchedBy(name: number): (t: Tile) => boolean {
+  const { l } = whereIs(name);
+  const { side } = whereIs(name);
+  const m = [...middleOf(name)];
+  const r = side * (0.72 + REACHES);
+  return (t) => {
+    const [a, b] = [t.a0 + t.side / 2, t.b0 + t.side / 2];
+    if (levelFor(footprintAt(t.level, a, b)) <= l - 1) return false;
+    facePoint(t.face, a, b, Q);
+    const [x, y, z] = [Q[0] - m[0], Q[1] - m[1], Q[2] - m[2]];
+    const far = r + t.side * 0.72;
+    return x * x + y * y + z * z < far * far;
+  };
+}
 
 /** The pieces wanted at a place from so high, its parents among them: coarse first, then the nearest. `round`: so much wider all round. */
 export function wantedAt(at: readonly [number, number, number], high: number, round = 1): number[] {
@@ -132,40 +157,74 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size, 0) * PIECE_BYTES;
   };
 
-  /** Whatever helpers are free are given the next wanted pieces whose parents are in. */
-  const give = (k: Kept): void => {
-    if (k.failed) return;
-    const out = new Set([...jobs.values()].filter((j) => j.land === k).map((j) => j.name));
-    const send = (h: Helper, name: number): void => {
-      nextId += 1;
-      jobs.set(nextId, { id: nextId, name, helper: h, land: k });
-      h.out += 1;
-      h.post({ type: 'land-grow', id: nextId, name });
-      told.sent += 1;
-      told.out = jobs.size;
-    };
-    const bound = [...helpers].filter((h) => h.bound === k.w);
-    // (In a fall the last of them alone, one piece at a time: the first has more of the tiles.)
-    const free = (): Helper | undefined => (k.falling ? bound.slice(-1).filter((h) => told.out === 0 && now() >= k.rest) : bound.filter((h) => h.out < OUT_MOST).sort((a, b) => a.out - b.out))[0];
-    if (k.land.world === null) {
-      // (By the last of them: the first has the world's rivers to work out at that very time.)
-      const h = bound.at(-1);
-      if (h !== undefined && !out.has(-1)) send(h, -1);
-      return;
-    }
+  /** What a helper lacks of a land is sent to it. */
+  const share = (h: Helper, k: Kept): void => {
+    if (h.bound !== k.w || k.land.world === null) return;
+    const lacks = [...k.land.kept.values()].filter((p) => !h.has.has(p.name));
+    if (h.world && lacks.length === 0) return;
+    h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks });
+    h.world = true;
+    for (const p of lacks) h.has.add(p.name);
+  };
+
+  /** The next wanted piece whose parents are in, if it is time for one: -1 the whole world's, undefined none. */
+  const nextOf = (k: Kept): number | undefined => {
+    if (k.land.world === null) return -1;
+    const t = now();
+    if (t < k.rest) return undefined;
+    // (The first second on the ground only what lies right under him.)
+    const early = !k.falling && t >= k.fell && t - k.fell < LANDED_MS;
     for (const name of k.want) {
-      if (k.land.kept.has(name) || out.has(name)) continue;
-      const h = free();
-      if (h === undefined) break;
-      const parents = parentsOf(name);
-      if (parents.some((p) => !k.land.kept.has(p))) continue;
-      const lacks = parents.filter((p) => !h.has.has(p));
-      if (lacks.length > 0 || !h.world) h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks.map((p) => k.land.kept.get(p)!) });
-      h.world = true;
-      for (const p of lacks) h.has.add(p);
-      send(h, name);
+      if (k.land.kept.has(name) || parentsOf(name).some((p) => !k.land.kept.has(p))) continue;
+      if (early && apart(name, k.at) > (whereIs(name).side * 0.5 + UNDERFOOT) ** 2) continue;
+      return name;
     }
+    return undefined;
+  };
+  const count = (k: Kept): void => {
     told.want = k.want.filter((n) => !k.land.kept.has(n)).length;
+  };
+
+  /** The last of the helpers (the first has the rivers to work out, and more of the tiles) is given the next piece. */
+  const give = (k: Kept): void => {
+    count(k);
+    if (k.failed) return;
+    const h = [...helpers].filter((o) => o.bound === k.w).at(-1);
+    if (h === undefined || jobs.size >= OUT_MOST) return;
+    const name = nextOf(k);
+    if (name === undefined) return;
+    share(h, k);
+    nextId += 1;
+    jobs.set(nextId, { id: nextId, name, helper: h, land: k });
+    h.out += 1;
+    h.post({ type: 'land-grow', id: nextId, name });
+    told.sent += 1;
+    told.out = jobs.size;
+  };
+
+  /** Land that is in: every helper has it before a tile is asked for anew. */
+  const came = (k: Kept, name: number): void => {
+    for (const h of helpers) share(h, k);
+    if (k.wt !== null) landCame(k.wt, name < 0 ? () => true : touchedBy(name));
+  };
+  /** No helpers: a slice of it on this thread. The same steps, so the same land. */
+  const growHere = (k: Kept, ms: number): void => {
+    const from = now();
+    do {
+      if (k.own === null || (k.own.name >= 0 && !k.want.includes(k.own.name))) {
+        const name = nextOf(k);
+        if (name === undefined) return;
+        k.own = { name, steps: name < 0 ? worldSteps(k.w) : pieceSteps(k.land, name) };
+      }
+      const step = k.own.steps.next();
+      if (step.done !== true) continue;
+      const { name } = k.own;
+      k.own = null;
+      if (name < 0) k.land.world = step.value as Land['world'];
+      told.grown += name < 0 ? 0 : 1;
+      came(k, name);
+      limit(k);
+    } while (!(now() - from >= ms));
   };
 
   const hear = (h: Helper, msg: FromLand): void => {
@@ -190,8 +249,9 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       told.grown += 1;
       k.land.kept.set(msg.piece.name, msg.piece);
       h.has.add(msg.piece.name);
-      limit(k);
     }
+    came(k, msg.type === 'land-world' ? -1 : msg.piece.name);
+    limit(k);
     k.rest = now() + REST_MS;
     give(k);
   };
@@ -199,7 +259,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const landFor = (w: World): Kept => {
     let k = lands.get(w);
     if (k === undefined) {
-      k = { land: makeLand(w), w, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null };
+      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null };
       if (lands.size >= WORLDS_MOST) lands.delete(lands.keys().next().value as World);
     } else lands.delete(w);
     // (The one looked at last is the last in the row.)
@@ -207,21 +267,51 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     return k;
   };
 
+  // (The tiles this thread bakes itself read the land kept here.)
+  landUnder.read = (w, x, y, z, wide) => {
+    const k = lands.get(w);
+    return k !== undefined && groundAt(k.land, x, y, z, wide);
+  };
+
   return {
     told,
     landOf: (w) => lands.get(w)?.land,
-    see(w, wt, at: Over) {
+    see(w, wt, at: Over, all = false) {
       if (!isGrown(w)) return;
       const t = now();
       const k = landFor(w);
+      k.wt = wt;
+      if (all) {
+        // (A picture that stands alone: all that is seen in it, at once.)
+        k.at = [at.x, at.y, at.z];
+        k.want = wantedAt(k.at, at.high);
+        k.rest = -Infinity;
+        k.fell = -Infinity;
+        growHere(k, Infinity);
+        return;
+      }
+      // (No helper to be had: this thread grows it, a little for every picture.)
+      const alone = wt.hand === null || (bakeHand.start?.(wt)?.alive() ?? false) === false;
+      if (alone && !k.failed && k.want.length > 0) {
+        try {
+          growHere(k, OWN_MS);
+        } catch {
+          k.failed = true;
+        }
+      }
       // (A clock held or put back, as the checks do, is only a look more.)
-      if (t >= k.asked && t - k.asked < LOOK_MS) return;
+      if (t >= k.asked && t - k.asked < LOOK_MS) {
+        // (Its rest over, the helper has the next.)
+        if (jobs.size === 0) give(k);
+        return;
+      }
       const { was } = k;
       k.asked = t;
       k.was = { ...at, t };
       if (k.failed) return;
       // Where it will be if it goes on so: the height by the share of it that it lost since the last look, the place by its way over the ground.
       let high = at.high;
+      if (k.falling) k.fell = t;
       k.falling = false;
       let [x, y, z] = [at.x, at.y, at.z];
       if (was !== null && t > was.t && t - was.t < 500) {
@@ -290,6 +380,9 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
           h.has.clear();
           h.world = false;
           for (const j of [...jobs.values()]) if (j.helper === h) letGo(j, false);
+          // (The land that is here already, before the first tile is asked of it.)
+          const k = lands.get(h.bound);
+          if (k !== undefined) share(h, k);
         },
         terminate() {
           gone();

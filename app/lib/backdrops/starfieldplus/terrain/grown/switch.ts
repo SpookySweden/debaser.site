@@ -11,12 +11,12 @@ export const GROWN = { rain: false as boolean };
 
 /** Where the camera is over a world: the place on the ground under it (a unit point in the planet's own frame) and how high it is (radii over the ground). */
 export type Over = { x: number; y: number; z: number; high: number };
-type See = (w: World, wt: WorldTiles, at: Over) => void;
+type See = (w: World, wt: WorldTiles, at: Over, all?: boolean) => void;
 /** What is called for every picture of a world, once it is loaded (`live.ts`; a check or a bench puts its own here); and where a world's land is to be read, as far as it is grown (`ask.ts` reads it). */
 export const landHand: { see: See | null; landOf: ((w: World) => Land | undefined) | null; asked: boolean } = { see: null, landOf: null, asked: false };
 
-/** `camera` where it is, in radii and the planet's frame (camera.ts); with none, `frame` (globe.ts: facing to the planet's) and `away`. */
-export function growFor(w: World, wt: WorldTiles, camera: { px: number; py: number; pz: number } | undefined, frame: ArrayLike<number>, away: number): void {
+/** `camera` where it is, in radii and the planet's frame (camera.ts); with none, `frame` (globe.ts: facing to the planet's) and `away`. `all`: a picture that stands alone, its land grown before it is shown. */
+export function growFor(w: World, wt: WorldTiles, camera: { px: number; py: number; pz: number } | undefined, frame: ArrayLike<number>, away: number, all = false): void {
   if (landHand.see === null) {
     if (!landHand.asked) void import('./boot').catch(() => {}); // (a file that fails to load: today's land)
     landHand.asked = true;
@@ -26,5 +26,5 @@ export function growFor(w: World, wt: WorldTiles, camera: { px: number; py: numb
   const y = camera === undefined ? -frame[5] : camera.py;
   const z = camera === undefined ? -frame[8] : camera.pz;
   const l = Math.sqrt(x * x + y * y + z * z);
-  landHand.see(w, wt, { x: x / l, y: y / l, z: z / l, high: (camera === undefined ? away : l) - 1 });
+  landHand.see(w, wt, { x: x / l, y: y / l, z: z / l, high: (camera === undefined ? away : l) - 1 }, all);
 }

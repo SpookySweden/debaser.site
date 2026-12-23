@@ -42,7 +42,7 @@ import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { GROWN, growFor } from './grown/switch';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -1649,7 +1649,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const stats = drawOnce(ts, w, pixels, width, height, { ...now, bakeMs: Infinity });
     const seen = ts.seen.get(w.key) as Seen;
     const { wanted, stale, rivers } = seen.tiles;
-    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
+    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && !landTurns(seen.tiles) && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
     pixels.set(behind);
   }
 }
@@ -1706,7 +1706,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
-  if (GROWN.rain && !warming && ts.whole !== true) growFor(w, wt, cam, M, v.away);
+  if (GROWN.rain && !warming) growFor(w, wt, cam, M, v.away, ts.whole === true);
   softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
