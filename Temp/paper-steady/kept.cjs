@@ -34,7 +34,7 @@ for (const world of worlds.split(',')) {
     const high = Math.hypot(f.probe.CE[0], f.probe.CE[1], f.probe.CE[2]) - 1;
     const last = keep[keep.length - 1];
     if (last && Math.log2(last.high / high) < 0.5) return;
-    keep.push({ high, px: f.px.slice(), lb: net.FRAME.labels, P: net.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H });
+    keep.push({ high, px: f.px.slice(), lb: net.FRAME.labels.map((l) => (l < 100 && L.PAPERS.OPEN.WATER[l] === 1 ? 100 : l)), P: net.FRAME.P, C: Float64Array.from(f.probe.CE), at: { ...f.probe.PROBE_AT }, W, H });
   });
   for (let a = 0; a + 2 < keep.length; a += 1) {
     const A = keep[a], B = keep[a + 2], by = {};
@@ -64,7 +64,19 @@ for (const world of worlds.split(',')) {
       if (same < there / 2) { r.lost += 1; const to = Object.entries(now).sort((p, q) => q[1] - p[1])[0]; const m = piece.cells[piece.cells.length >> 1]; lost.push({ world, from: +A.high.toFixed(4), to: +B.high.toFixed(4), what: say(piece.label), cells: piece.cells.length, 'still so, %': Math.round((100 * same) / there), 'now mostly': to ? say(Number(to[0])) : '-', x: m % W, y: (m / W) | 0, a }); }
     }
     const s = (k) => (by[k] ? `${by[k].lost} of ${by[k].pieces} lost, ${((100 * by[k].same) / by[k].there).toFixed(1)}% kept` : '-');
-    rows.push({ world, from: +A.high.toFixed(4), 'to half as high': +B.high.toFixed(4), land: s('land'), water: s('water'), walls: s('wall') });
+    // THE OTHER WAY: what is large below (four times 60 cells) would have been 60 from twice as high. It CAME from nowhere if under a tenth of it was of its kind there.
+    const come = {};
+    for (const piece of pieces(B.lb)) {
+      if (piece.label === 200 || piece.cells.length < LEAST * 4) continue;
+      let there = 0, same = 0;
+      for (const i of piece.cells) { const j = whereIn(A, B, i); if (j < 0 || A.lb[j] === 255 || A.lb[j] === 200) continue; there += 1; for (let b = -W, ok = false; b <= W && !ok; b += W) for (let d = -1; d <= 1; d += 1) if (A.lb[j + b + d] === piece.label) { ok = true; same += 1; break; } }
+      if (there < LEAST) continue;
+      const k = piece.label === 100 ? 'water' : 'land', r = (come[k] ??= { pieces: 0, came: 0 });
+      r.pieces += 1;
+      if (same < there / 10) { r.came += 1; const m = piece.cells[piece.cells.length >> 1]; lost.push({ world, from: +A.high.toFixed(4), to: +B.high.toFixed(4), what: 'CAME: ' + say(piece.label), cells: piece.cells.length, 'still so, %': Math.round((100 * same) / there), 'now mostly': '-', x: m % W, y: (m / W) | 0, a: a + 2 }); }
+    }
+    const c = (k) => (come[k] ? `${come[k].came} of ${come[k].pieces}` : '-');
+    rows.push({ 'land come from nowhere': c('land'), 'water come from nowhere': c('water'), world, from: +A.high.toFixed(4), 'to half as high': +B.high.toFixed(4), land: s('land'), water: s('water'), walls: s('wall') });
   }
   fs.appendFileSync(out + '/keep-' + name + '-' + kind + '.rgba', Buffer.concat(keep.map((k) => Buffer.from(k.px.buffer))));
 }
