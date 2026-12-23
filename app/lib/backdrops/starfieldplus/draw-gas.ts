@@ -283,7 +283,7 @@ export function drawGas(f: OpenSystems) {
     novasHeld.blown.length = 0;
     // (WEIGHT: no gas is lit, so none is worked out; but a sun blown up in it, and the shell going out, went on all the same.)
     if (SEEING.layer === 'weight') return unlit();
-    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`; not beside NEBULAE's clouds, which have a dead sun's shell of their own kind).
+    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`; not beside NEBULAE's clouds: they are the old clouds' own make. HOME, whose suns live by no book, has none at all then).
     // (SUNS LIVE AND DIE: the shells of those the book has put out are drawn close by with them, `draw-ends.ts`, and far off by NEBULAE.)
     const gassed = made || livedBy(state) !== null ? shown : state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
 
