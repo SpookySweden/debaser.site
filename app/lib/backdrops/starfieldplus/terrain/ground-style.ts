@@ -553,7 +553,12 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
       const i = y * W + x;
       if (Number.isNaN(P.t[i])) {
         // (Ground of globe.ts's that this look's own lies lower than: sky, four rows up, so its dots still fit.)
-        if (v.ground(x, y) && y >= 4) pixels[i] = low ? pixels[i - 4 * W] : black;
+        // (From the same row, four cells or more to the side, where there is sky: copied down a column it built towers of dots.)
+        if (v.ground(x, y) && y >= 4) {
+          let from = -1;
+          for (let n = 4; low && n < W && from < 0; n += 4) for (const at of [x - n, x + n]) if (from < 0 && at >= 0 && at < W && !v.ground(at, y)) from = y * W + at;
+          pixels[i] = low ? pixels[from < 0 ? i - 4 * W : from] : black;
+        }
         continue;
       }
       const c = cell;
@@ -660,7 +665,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
           Q2[0] = q[0] + s1 * far;
           Q2[1] = q[1] + s2 * far;
           Q2[2] = q[2] + s3 * far;
-          const want = c.top + far * climb + c.fp * 0.35 / tall;
+          const want = (real ? c.met : c.top) + far * climb + c.fp * 0.35 / tall;
           if (want > MOST) break;
           if (shape(Q2, Math.max(c.fp, far * (real ? 0.035 : 0.07))) > want) {
             c.dark = 1;

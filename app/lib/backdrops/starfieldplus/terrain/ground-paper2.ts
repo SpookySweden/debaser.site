@@ -37,7 +37,7 @@ type Way = {
 };
 
 /** What the last shaped point was: its land, its material, which step it stands by and how far (radians of ground) from the wall under it and the one over it. */
-const AT = { h: 0, slope: 0, wet: 0, made: ROCK, tier: 0, part: 0, rim: 0, foot: 0, rimGreat: false, footGreat: false, base: 0, top: 0, great: false, ledge: 0, stone: 0 };
+const AT = { h: 0, slope: 0, wet: 0, made: ROCK, tier: 0, part: 0, rim: 0, foot: 0, rimGreat: false, footGreat: false, base: 0, top: 0, great: false, ledge: 0, stone: 0, crag: 0 };
 
 const clampOn = (v: number): number => (v > 0.99999 ? 0.99999 : v < -0.99999 ? -0.99999 : v);
 /** A shore made to wander, the land with it. */
@@ -133,10 +133,16 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const kind = R.biome;
   AT.slope = slope;
   AT.stone = 0;
+  // Broken in flat faces the more the steeper (never at a line: a line of it stood slivers up); up high the whole mountain is crags.
+  const sharp = COLD.has(kind) ? 1 : GREEN.has(kind) ? smooth(3.6, 6, slope) : smooth(3, 6.5, slope);
+  const crag = smooth(0.42, 0.72, h) * smooth(3.5, 8, slope);
+  AT.crag = crag;
   AT.made = COLD.has(kind) ? ICE : LOOSE.has(kind) && slope < 7 ? SAND : slope > 4.6 || kind === BIOME.ROCK || !GREEN.has(kind) ? ROCK : SOIL;
   const stream = wetAbout(face, a, b, Math.max(fp * 1.5, 1.3e-4), 5, Math.max(fp, 6e-5));
   const lake = stream > 0 || slope < 3 ? wetAbout(face, a, b, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4)) : 0;
   const wet = stream + (lake - stream) * smooth(0.3, 0.42, lake);
+  // (A lake is level: its own height, never the land's beside it.)
+  if (wet > 0.35) h = Math.min(h, heightOn(face, a, b, Math.max(fp, 6e-5)));
   AT.wet = wet;
   AT.h = h;
   if (h <= 0) {
@@ -148,20 +154,19 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
     return 0;
   }
   // Rock and ice break in flat faces: a big block and, near, the smaller ones it is broken into.
-  if (way.carve > 0 && (AT.made === ROCK || AT.made === ICE) && wet < 0.2) {
-    const big = AT.made === ICE ? 8 : 8.5;
-    for (const k of [big - 2, big, big + 1.5]) {
-      const wide = 2 ** -k / fp;
-      const seen = smooth(7, 13, wide) * (1 - smooth(70, 130, wide)) * (1 - 2 * smooth(0, 0.2, wet));
-      if (seen <= 0) continue;
+  if (way.carve > 0 && sharp > 0 && wet < 0.2) {
+    // (The size of block that stands ten to forty cells wide here; near, the finest there is.)
+    const k = Math.max(4, Math.min(8.5, Math.floor(-Math.log2(fp * 14) / 1.5) * 1.5 + 1));
+    const wide = 2 ** -k / fp;
+    const seen = sharp * smooth(7, 12, wide) * (1 - smooth(0, 0.2, wet));
+    if (seen > 0) {
       nearest(face, a, b, k, 5);
       const block = blockAt(face, k);
       const plane = block.h + (a - NEAR.a) * block.da + (b - NEAR.b) * block.db;
       const size = 2 ** -k * block.steep;
       const odd = hash(NEAR.i, NEAR.j, 717);
-      const off = (NEAR.id - 0.5) * 0.85 * size + (odd < way.stacks ? 0.95 * size : 0);
+      const off = (NEAR.id - 0.5) * 0.85 * size + (odd < way.stacks ? 1.25 * size : 0);
       h += (plane + off - h) * seen * way.carve;
-      break;
     }
     if (h < 0.004) h = 0.004;
   }
@@ -170,7 +175,8 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const g = f - n;
   setPre(f);
   // How much ground a wall takes: rock and ice stand sheer, soil slumps, sand leans at its own angle.
-  const half = AT.made === SAND ? Math.max(1.1 * fp, 4.2e-4) : AT.made === SOIL ? Math.max(1.1 * fp, 1e-4) : 1.1 * fp;
+  const loose = LOOSE.has(kind) ? 4.2e-4 : 1e-4;
+  const half = wet > 0.35 ? 1.1 * fp : Math.max(1.1 * fp, loose * (1 - sharp));
   const sheer = Math.min(0.15, Math.max(0.0035, (half * slope) / way.great));
   // The ledges come in once they stand three cells tall and lie five cells apart; until then the great wall is the whole step.
   const side = (1 - way.wall) / 2;
@@ -187,7 +193,9 @@ function shaped(q: Float64Array, fp: number, way: Way): number {
   const s2 = smooth(CLIFF - sheer, CLIFF + sheer, g);
   const s3 = smooth(at2 - sheer, at2 + sheer, g);
   const wall = 1 - 2 * ledge;
-  let top = (n + ledge * (s1 + s3) + wall * s2) * way.great;
+  const stepped = (n + ledge * (s1 + s3) + wall * s2) * way.great;
+  // A great mountain is no pile of tables: its flat faces go up to a point, a ledge here and there still in them.
+  let top = stepped + (h - stepped) * 0.86 * crag;
   // Which wall is under this place and which over it, and how far off, along the ground.
   const has = ledge > 0.02;
   const steps = has ? [at2 - 1, at1, CLIFF, at2, at1 + 1, CLIFF + 1] : [CLIFF - 1, CLIFF, CLIFF + 1];
@@ -270,7 +278,8 @@ function lookOf(name: string, law: string, way: Way): Look {
       const aired = (ink: number): number => {
         if (!way.air) return ink;
         const low = Math.exp(-Math.max(0, c.met) / 0.34);
-        const haze = c.high ? 0.2 * low : 1 - Math.exp(-c.t * (3 + 17 * low));
+        // (By how far toward the horizon a place is, not how far off: from every height the near is clear and the far lies in the air.)
+        const haze = c.high ? 0.2 * low : 1 - Math.exp(-((c.t / Math.sqrt(2 * S.out)) ** 1.3) * (0.35 + 2.1 * low));
         const sunny = smooth(0.1, 0.95, c.toSun) * (0.2 + 0.6 * (1 - day));
         // Mist: at the ends of the day it lies in the hollows, up to one level.
         const mist = c.high ? 0 : (1 - day) * smooth(0.008, 0.05, -c.riseWide) * 0.34;
@@ -293,10 +302,19 @@ function lookOf(name: string, law: string, way: Way): Look {
 
       const cellsTall = ((at.top - at.base) * S.tall) / c.fp;
       const lean = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
-      const wall = lean > (at.made === SAND ? 0.22 : 0.34) && at.stone === 0;
+      const wall = lean > (at.made === SAND ? 0.22 : 0.34) && at.stone === 0 && at.crag < 0.5;
       const rockAt = (v: number): number => mix(tone(BIOME.ROCK, v), tone(kind, v), GREEN.has(own(kind)) ? 0.16 : loose ? 0.5 : 0.3);
-      const face = c.lit > 0.42 ? 1 : c.lit > 0.1 ? 0.55 : c.lit > -0.22 ? -0.3 : -1;
+      // (By the way the land's own flat face lies, not by each cell's: a wall is one tone from end to end.)
+      const steep = Math.max(1e-6, Math.hypot(c.gp[0], c.gp[1], c.gp[2]));
+      const turned = -(c.gp[0] * S.sun[0] + c.gp[1] * S.sun[1] + c.gp[2] * S.sun[2]) / steep;
+      const face = turned > 0.62 ? 1 : turned > 0.18 ? 0.6 : turned > -0.3 ? -0.35 : -1;
 
+      if (at.crag >= 0.5 && lean > 0.035) {
+        // A crag: flat faces of rock, snow lying where they lean back.
+        const snowy = cold || own(kind) === BIOME.SNOW || at.h > 0.95;
+        const ink = snowy ? (face > 0 ? mix(tone(BIOME.SNOW, 3), white, 0.2) : mix(tone(BIOME.SNOW, 2), rockAt(2), 0.3)) : rockAt(face > 0.6 ? 3 : face > 0 ? 2.5 : 1.9);
+        return aired(lighted(ink, face * 0.85));
+      }
       if (wall) {
         const u = Math.min(1, Math.max(0, (c.met - at.base) / Math.max(1e-6, at.top - at.base)));
         const lip = 1 - u < 2.3 / Math.max(2.3, cellsTall);
@@ -334,15 +352,17 @@ function lookOf(name: string, law: string, way: Way): Look {
       const told = (wide: number): boolean => wide > 3.2 * c.fp;
       let ink = base;
       if (told(footWide) && at.foot < footWide) ink = mix(base, damp, at.foot < footWide * 0.42 ? 0.95 : 0.55);
-      if (told(rimWide) && at.rim < rimWide) ink = mix(base, at.rim < rimWide * 0.34 ? mix(worn, rockAt(3), cold ? 0 : 0.3) : worn, at.rim < rimWide * 0.34 ? 0.92 : 0.5);
+      if (told(rimWide) && at.rim < rimWide && at.wet < 0.02) ink = mix(base, at.rim < rimWide * 0.34 ? mix(worn, rockAt(3), cold ? 0 : 0.3) : worn, at.rim < rimWide * 0.34 ? 0.92 : 0.5);
       // Where wall and sheet meet it is always dark: what gives a wall its weight.
       if (at.foot < 2.6 * c.fp && at.footGreat) ink = shade(mix(ink, VIOLET, 0.16), 0.74);
       // From high up a great edge is a line of light or shade, two cells wide.
       if (c.fp > 1.2e-4 && at.rimGreat && at.rim < 2.1 * c.fp) return aired(lighted(cold ? white : rockAt(3.2), c.gp[0] * S.sun[0] + c.gp[1] * S.sun[1] + c.gp[2] * S.sun[2] < 0 ? 0.7 : -0.8));
       // By the water: wet ground, then a pale beach.
-      const water = shoreOf(c, 5, 5e-4);
-      if (water > 0.2) ink = mix(shade(cold ? tone(BIOME.ICE, 2) : tone(BIOME.SAND, 2), 0.82), ink, 0.12);
-      else if (water > 0.03 && !cold) ink = mix(tone(BIOME.SAND, 3.2), ink, 0.24);
+      // (One band, never several side by side: a wide shore on low land, none at all where a stream has cut its bed.)
+      if (!cold && at.slope < 7) {
+        const water = shoreOf(c, 5, 5.5e-4);
+        if (water > 0.09) ink = mix(tone(BIOME.SAND, 3), ink, 0.2);
+      }
       return aired(lighted(ink, 0));
     },
   };
