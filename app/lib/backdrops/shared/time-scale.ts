@@ -38,8 +38,17 @@ const UNITS: readonly { s: number; one: string; many: string }[] = [
   { s: 1, one: 'S', many: 'S' },
 ];
 
+/** A number under 1 in figures, its first one that counts, to a millionth: `0.5`, `0.00002`; under that `< 0.000001`, never a nought that says there is none. */
+export function smallWords(n: number): string {
+  if (n <= 0) return '0';
+  if (n < 1e-6 * (1 - 1e-9)) return '< 0.000001';
+  const places = Math.min(6, Math.ceil(-Math.log10(n) - 1e-9));
+  return (Math.floor(n * 10 ** places + 1e-6) / 10 ** places).toFixed(places);
+}
+
 /** A count in a unit: one decimal under 10 (`2.8`, `1`), whole above (`28`, `640`). */
 function amount(n: number): string {
+  if (n > 0 && n < 0.05) return smallWords(n);
   if (n < 9.95) {
     const one = n.toFixed(1);
     return one.endsWith('.0') ? one.slice(0, -2) : one;
@@ -49,11 +58,11 @@ function amount(n: number): string {
 
 /**
  * What one real second is worth at `perSecond` sim seconds a real second: `1 S = 1 DAY`, `1 S = 28 MILLION YEARS`;
- * `TIME STOPPED` at 0; `BACKWARDS · ` before it when time runs back.
+ * `TIME STOPPED` at 0; `BACKWARDS · ` before it when time runs back (or `backWord`).
  */
-export function scaleWords(perSecond: number): string {
+export function scaleWords(perSecond: number, backWord = 'BACKWARDS'): string {
   if (!Number.isFinite(perSecond) || perSecond === 0) return 'TIME STOPPED';
-  const back = perSecond < 0 ? 'BACKWARDS · ' : '';
+  const back = perSecond < 0 ? `${backWord} · ` : '';
   const s = Math.abs(perSecond);
   // A second a second (SANDBOX's slowest rung) says so.
   if (Math.abs(s - 1) < 0.005) return `${back}REAL TIME`;

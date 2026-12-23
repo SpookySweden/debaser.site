@@ -125,7 +125,7 @@ export default function CyclicalReadout() {
   if (!shown || now === null) return extras;
   const asked = Number(values.parallel);
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
-  const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
+  const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step', sandbox.clock.own && sandbox.clock.then === true);
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
   const moment = cycleAt(now, minutes);
   const { f } = moment;
@@ -156,7 +156,18 @@ export default function CyclicalReadout() {
             {said.line}
           </div>
         )}
-        <div data-cyclical-clock="">{lines.status}</div>
+        <div data-cyclical-clock="">
+          {lines.then === null ? (
+            lines.status
+          ) : (
+            <>
+              {lines.status.slice(0, -lines.then.length)}
+              <span className="time-scale" data-cyclical-then="">
+                {lines.then}
+              </span>
+            </>
+          )}
+        </div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}

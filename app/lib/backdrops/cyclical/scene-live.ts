@@ -1,4 +1,5 @@
 import { STAGES, type Place, type Stage } from './fate';
+import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import type { SavedBody } from './scenes';
 import { LAYOUT_VERSION } from './layout';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
@@ -20,6 +21,8 @@ export type SavedHold = { body: number; dx: number; dy: number; dz: number; yaw:
 export type SavedGalaxy = {
   /** The galaxy's own time, in seconds, and how far round its drift the camera is. */
   t: number;
+  /** World time as its days and weather had it (one saved before 2026-12-22 has none). */
+  day?: number;
   along: number;
   /** The dot it is in (a matter index of the cosmos), and that dot's stage of life when it was saved. */
   dot: number;
@@ -87,13 +90,14 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
   const systems: number[][] = [];
   for (let k = 0; k < galaxy.systems.length; k += 1) {
     // A sun its age made a dwarf is the age's, made again with it.
-    const how = sb.how[k] === DWARF && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k];
+    const how = (sb.how[k] === DWARF || SUNS_LIVE.on) && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k]; // (Ended by itself: whoever opens the scene finds it as its hour has it.)
     const row = [k, sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2], sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], how, sb.grown[k]];
     if (row.every(isNum) && (how !== WHOLE || sb.grown[k] !== 1 || row.slice(1, 7).some((v) => v !== 0))) systems.push(row);
   }
   const visit = galaxy.visit;
   return {
     t: galaxy.simRate === undefined ? galaxy.t : galaxy.simT,
+    day: galaxy.clock - galaxy.heldClock,
     along: galaxy.along,
     dot,
     place: place === null ? null : { stage: place.stage, age: place.age, years: place.years },
@@ -125,6 +129,7 @@ function readGalaxy(raw: unknown): SavedGalaxy | null {
   const hold = numbers(raw.hold, ['body', 'dx', 'dy', 'dz', 'yaw', 'pitch']);
   return {
     t: raw.t,
+    ...(isNum(raw.day) ? { day: raw.day } : {}),
     along: isNum(raw.along) ? raw.along : 0,
     dot: whole(raw.dot, 0, Infinity) ? raw.dot : -1,
     place,
@@ -159,6 +164,10 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
   const count = galaxy.systems.length;
   galaxy.t = saved.t;
   galaxy.simT = saved.t;
+  // (ONE WORLD CLOCK: its days and weather with it; one saved before had none of its own, and takes its orbits'.)
+  galaxy.heldT = 0 - saved.t;
+  galaxy.heldAir = 0 - saved.t;
+  galaxy.heldClock = galaxy.clock - (saved.day ?? saved.t);
   galaxy.along = saved.along;
   for (const row of saved.systems) {
     const k = row[0];

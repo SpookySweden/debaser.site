@@ -808,3 +808,142 @@ export function typeSide(form: NewPixelForm, side: 'width' | 'height', value: nu
 export function slotFileName(file: string): string {
   return file.split('/').pop() ?? file;
 }
+
+// ── OUTLINE, REPLACE COLOUR, HUE and LIGHTNESS ─────────────────────────────────────────────────
+// Each reads the picture's bytes and gives back ordinary pixel marks, so a replay lands on the same pixels. A pixel is solid from alpha 128,
+// as `pixelHex` reads it.
+
+export type OutlineOptions = {
+  /** Outside: the line goes on the clear pixels round the drawing. Inside: on the drawing's own edge pixels. */
+  inside: boolean;
+  /** Corners joined: the diagonal pixels count, so a square's outline has its corners. Open: side-on only. */
+  joined: boolean;
+  /** TILED: a neighbour past one edge is the pixel at the other. */
+  tiled: boolean;
+};
+
+const SIDE_ON: readonly Cell[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const WITH_CORNERS: readonly Cell[] = [...SIDE_ON, [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/**
+ * The cells a one-pixel outline covers. With a selection, the line is drawn round the drawn pixels inside it, and stays inside it; a
+ * selection that holds nothing but drawn pixels (the MAGIC WAND on a shape) has no room of its own, so there an outside line goes round it.
+ */
+export function outlineCells(data: Uint8ClampedArray | Uint8Array, width: number, height: number, selection: CellSet | null, options: OutlineOptions): CellSet {
+  const out = new CellSet(width, height);
+  const neighbours = options.joined ? WITH_CORNERS : SIDE_ON;
+  const at = (x: number, y: number): number => {
+    if (options.tiled) return (((y % height) + height) % height) * width + (((x % width) + width) % width);
+    return x < 0 || y < 0 || x >= width || y >= height ? -1 : y * width + x;
+  };
+  const solid = (i: number) => i >= 0 && data[i * 4 + 3] >= 128;
+  let clip = selection;
+  if (selection !== null && !options.inside && [...selection.indexes].every(solid)) clip = null;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      if (options.inside) {
+        if (!solid(i) || (selection !== null && !selection.indexes.has(i))) continue;
+        if (neighbours.some(([dx, dy]) => !solid(at(x + dx, y + dy)))) out.indexes.add(i);
+      } else {
+        if (solid(i) || (clip !== null && !clip.indexes.has(i))) continue;
+        const touches = neighbours.some(([dx, dy]) => {
+          const n = at(x + dx, y + dy);
+          return solid(n) && (selection === null || selection.indexes.has(n));
+        });
+        if (touches) out.indexes.add(i);
+      }
+    }
+  }
+  return out;
+}
+
+/** Marks giving each solid pixel (of the selection, or of all) the colour `change` says, where that is another colour; and how many. */
+function recolourMarks(
+  data: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  selection: CellSet | null,
+  change: (hex: string) => string,
+): { marks: PixelMark[]; count: number } {
+  const byColour = new Map<string, CellSet>();
+  const made = new Map<string, string>();
+  let count = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (selection !== null && !selection.has(x, y)) continue;
+      const hex = pixelHex(data, width, x, y);
+      if (hex === null) continue;
+      let next = made.get(hex);
+      if (next === undefined) {
+        next = change(hex);
+        made.set(hex, next);
+      }
+      if (next === hex) continue;
+      let cells = byColour.get(next);
+      if (cells === undefined) {
+        cells = new CellSet(width, height);
+        byColour.set(next, cells);
+      }
+      cells.add(x, y);
+      count += 1;
+    }
+  }
+  const marks = [...byColour.entries()].sort((p, q) => (p[0] < q[0] ? -1 : 1)).map(([colour, cells]) => ({ colour, runs: cellsToRuns(cells) }));
+  return { marks, count };
+}
+
+/** REPLACE COLOUR: every pixel of exactly `from` becomes `to`. */
+export function replaceMarks(data: Uint8ClampedArray | Uint8Array, width: number, height: number, selection: CellSet | null, from: string, to: string) {
+  const a = from.toLowerCase();
+  const b = to.toLowerCase();
+  return recolourMarks(data, width, height, selection, (hex) => (hex === a ? b : hex));
+}
+
+/** HUE in degrees round the wheel; STRENGTH and LIGHTNESS from -100 to 100. */
+export type ColourShift = { hue: number; strength: number; lightness: number };
+
+/**
+ * One colour turned and lifted, in hue, saturation and lightness, rounded once at the end. A grey has no hue and no saturation, so it stays
+ * grey however far HUE or STRENGTH go. STRENGTH -100 is grey; +100 doubles it, to the full. LIGHTNESS -100 is black, +100 white.
+ */
+export function shiftColour(colour: string, shift: ColourShift): string {
+  const [r8, g8, b8] = hexToRgba(colour);
+  const r = r8 / 255;
+  const g = g8 / 255;
+  const b = b8 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let l = (max + min) / 2;
+  let s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  h = (((h * 60 + shift.hue) % 360) + 360) % 360;
+  const strength = Math.max(-100, Math.min(100, shift.strength)) / 100;
+  const lift = Math.max(-100, Math.min(100, shift.lightness)) / 100;
+  s = Math.max(0, Math.min(1, s * (1 + strength)));
+  l = lift >= 0 ? l + (1 - l) * lift : l * (1 + lift);
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const sector = Math.floor(h / 60) % 6;
+  const rgb = [
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
+  ][sector];
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round((v + m) * 255))).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** HUE, LIGHTNESS: every solid pixel of the selection (or of all) turned and lifted together. */
+export function shiftMarks(data: Uint8ClampedArray | Uint8Array, width: number, height: number, selection: CellSet | null, shift: ColourShift) {
+  return recolourMarks(data, width, height, selection, (hex) => shiftColour(hex, shift));
+}

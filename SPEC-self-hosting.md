@@ -68,6 +68,11 @@ What still works under the block (checked 2026-11-17, read-only):
   builds it in a second folder while the old one keeps serving, then swaps (a few seconds' blip). A failed build changes
   nothing and is written to a log. `npm run deploy-status` and `npm run read` are changed to ask debaser.site which commit
   it is running, so sessions keep the same loop.
+  **BUILD FAILED with a Google font in its words** ("next/font/google queries have exactly one entry", 2026-12-23): Next's own fault (vercel/next.js
+  issue 99114; for our 16.3.5 the fix is still the open pull request 101175): now and then Google gives a font's address in a form it can't read. The
+  site stays as it was, but that commit isn't tried again by itself: run `G:\DEBASER-HOST\self-update.cjs --force` a few minutes later. The test servers and
+  the fleet use Google's answers kept in `Temp/google-fonts.cjs` (`google-fonts-ask.cjs` writes it, after a face changes in `fonts.ts`); both files can go
+  once we are on a Next that has the fix.
 - **Schedules**: the hourly MEDIA fetch, sweeps and tagging are database timers (pg_cron) that call the site; they are
   re-pointed from `debaser-site.vercel.app` to the site on the same PC.
 - **Emails** (sign-up and password mails): the self-hosted sign-in uses the same Resend mail account as now. "Confirm

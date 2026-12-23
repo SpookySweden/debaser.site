@@ -1,6 +1,8 @@
 /* OMEGA's picture, WHAT IT KEEPS WHILE IT DRAWS: the list of bodies in view, the dots held back, the cells that can be picked. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { pixel } from '../engine';
 import { type TwoLight, litShare } from './closeup';
+import type { OtherSun } from './terrain/two';
+import { mix } from '../engine';
 import { MOST_GRAINS } from './portrait';
 import { newFarCells } from './stages';
 import { lightOfSun } from './beacons';
@@ -25,7 +27,7 @@ export function twoAt(n: number, inkOf?: (heat: number) => number): TwoLight | u
   const s = scratch;
   if (s.two[n] !== 1) return undefined;
   [TWO.x, TWO.y, TWO.z, TWO.cut1, TWO.cut2] = [s.l2x[n], s.l2y[n], s.l2z[n], s.cut1[n], s.cut2[n]];
-  [TWO.lit1, TWO.lit2, TWO.ink] = [s.lit1[n], s.lit2[n], inkOf?.(s.heat2[n]) ?? 0];
+  [TWO.lit1, TWO.lit2, TWO.ink] = [s.lit1[n], s.lit2[n], inkOf === undefined ? 0 : s.part3[n] > 0 ? mix(inkOf(s.heat2[n]), inkOf(s.heat3[n]), s.part3[n]) : inkOf(s.heat2[n])];
   return TWO;
 }
 type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
@@ -37,19 +39,31 @@ type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: nu
  */
 export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec, time: number, n: number, fr: Axes): void {
   const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
-  let [best, bx, by, bz, shows, heat] = [0, 0, 0, 0, 1, 0];
+  let [best, bx, by, bz, heat] = [0, 0, 0, 0, 0];
+  // The next brightest: as near as twice as dim it draws the light toward itself, so where the two change places nothing jumps (a born pair a third sun passes).
+  let [next, nx, ny, nz, nextHeat] = [0, 0, 0, 0, 0];
   for (const comp of pair) {
-    placeOnOrbit(comp.orbit, time, TWO_AT);
-    const [vx, vy, vz] = [TWO_AT.x - at.x, TWO_AT.y - at.y, TWO_AT.z - at.z];
-    const d2 = vx * vx + vy * vy + vz * vz;
-    const l = lightOfSun(comp.radius, kelvinOf(comp.heat)) / Math.max(d2, 1e-9);
+    const there = lightThere(comp, at, time);
+    // (One that is still coming counts for as much as has come.)
+    const l = there.l * (comp.shows ?? 1) ** 4;
     if (l > best) {
-      const d = Math.sqrt(d2) || 1;
-      [best, bx, by, bz, shows, heat] = [l, vx / d, vy / d, vz / d, comp.shows ?? 1, comp.heat];
-    }
+      [next, nx, ny, nz, nextHeat] = [best, bx, by, bz, heat];
+      [best, bx, by, bz, heat] = [l, there.x, there.y, there.z, comp.heat];
+    } else if (l > next) [next, nx, ny, nz, nextHeat] = [l, there.x, there.y, there.z, comp.heat];
   }
   if (!(best > 0)) return;
   const most = Math.max(l1, best);
+  const near = Math.max(0, (next / best) * 2 - 1);
+  const part = near / (1 + near);
+  if (part > 0) {
+    // (Round from the one to the other, never through the middle: two on opposite sides would put each other out.)
+    const angle = Math.acos(Math.max(-1, Math.min(1, bx * nx + by * ny + bz * nz)));
+    const sin = Math.sin(angle);
+    if (sin > 1e-3) {
+      const [p, q] = [Math.sin(angle * (1 - part)) / sin, Math.sin(angle * part) / sin];
+      [bx, by, bz] = [bx * p + nx * q, by * p + ny * q, bz * p + nz * q];
+    }
+  }
   const s = scratch;
   s.two[n] = 1;
   s.l2x[n] = bx * fr.rx + by * fr.ry + bz * fr.rz;
@@ -58,8 +72,43 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   s.cut1[n] = (1 - l1 / most) * DIM_COST;
   s.cut2[n] = (1 - best / most) * DIM_COST;
   s.lit1[n] = litShare(l1 / most);
-  s.lit2[n] = litShare(best / most) * shows;
+  // (`best` has how much of it has come in it, to the fourth: the fourth root litShare takes gives `shows` back.)
+  s.lit2[n] = litShare(best / most);
   s.heat2[n] = heat;
+  s.heat3[n] = nextHeat;
+  s.part3[n] = part;
+}
+const THERE = { l: 0, x: 0, y: 0, z: 0 };
+/** How bright `comp` is at `at` (from the first sun), and the way to it. */
+function lightThere(comp: Companion, at: Vec, time: number): typeof THERE {
+  placeOnOrbit(comp.orbit, time, TWO_AT);
+  const [vx, vy, vz] = [TWO_AT.x - at.x, TWO_AT.y - at.y, TWO_AT.z - at.z];
+  const d2 = vx * vx + vy * vy + vz * vz;
+  const d = Math.sqrt(d2) || 1;
+  [THERE.l, THERE.x, THERE.y, THERE.z] = [lightOfSun(comp.radius, kelvinOf(comp.heat)) / Math.max(d2, 1e-9), vx / d, vy / d, vz / d];
+  return THERE;
+}
+/**
+ * SECOND SUNS, from the ground: every other sun of system `k` that is in the picture (of the `drawn` bodies put down), as the sky there needs it: its disc, the way to it
+ * (`fr`, the frame the world's light is in) from its world at `at`, its colour and how bright it is there.
+ */
+export function othersSeen(system: StarSystem, k: number, at: Vec, time: number, fr: Axes, drawn: number, inkOf: (heat: number) => number): OtherSun[] {
+  const pair = companionsOf(system);
+  if (pair === null) return [];
+  const s = scratch;
+  const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
+  const lights = pair.map((comp) => ({ ...lightThere(comp, at, time) }));
+  const most = Math.max(l1, ...lights.map((l) => l.l));
+  const out: OtherSun[] = [];
+  for (let n = 0; n < drawn; n += 1) {
+    if (s.kind[n] !== 0 || s.system[n] !== -1) continue;
+    const c = -s.which[n] - 1 - k * 4;
+    if (c < 0 || c >= pair.length) continue;
+    const { l, x, y, z } = lights[c];
+    const shows = pair[c].shows ?? 1;
+    out.push({ x: s.sx[n], y: s.sy[n], r: s.rad[n], dx: x * fr.rx + y * fr.ry + z * fr.rz, dy: -(x * fr.ux + y * fr.uy + z * fr.uz), dz: x * fr.fx + y * fr.fy + z * fr.fz, ink: inkOf(pair[c].heat), lit: litShare(l / most) * shows, shows });
+  }
+  return out;
 }
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
@@ -145,6 +194,9 @@ export const scratch = {
   lit1: new Float32Array(MOST_DRAWN),
   lit2: new Float32Array(MOST_DRAWN),
   heat2: new Float32Array(MOST_DRAWN),
+  /** Where a third sun is nearly as bright there as the second: its heat, and how much of that light is its. */
+  heat3: new Float32Array(MOST_DRAWN),
+  part3: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
   wx: new Float32Array(MOST_DRAWN),

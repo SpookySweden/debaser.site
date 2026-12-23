@@ -159,6 +159,7 @@ export function spikeWrite(planet: Planet, struck: Moon, e: FatedEvent, sp: Spik
     if (now === null) return;
     const moon = sp.moons[i];
     moon.a = now.a;
+    moon.railMade = rail.a;
     moon.m0 = now.phase - rail.n * t;
     moons.push(moon);
   });

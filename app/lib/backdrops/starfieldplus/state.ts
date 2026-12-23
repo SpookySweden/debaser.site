@@ -99,7 +99,7 @@ export type StarState = {
   /** OMEGA's road (`cyclical/road.ts`): the camera turned, once this has set it, to hold what is followed where it was pointed at. */
   turn?: (state: StarState) => void;
   /** OMEGA's road: a flight to a sun still playing, stopped where it is, on the road. */
-  halt?: (state: StarState, visit: Visit, values: Values) => void;
+  halt?: (state: StarState, visit: Visit, values: Values, from?: Visit) => void;
   /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
   outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
@@ -193,6 +193,8 @@ export type StarState = {
   heldAir: number;
   /** OMEGA: the share of its pace the air goes at while a clock of your own holds the sky (0 paused; `cyclical/dive.ts` paceGalaxy), the ground's slowing left out; unset: `simRate`'s. */
   airRate?: number;
+  /** OMEGA: how much of its own slow turn the view round a sun or a world has: 1, and softly down to 0 while time is paused (`timeStands`). */
+  turns?: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */
@@ -280,10 +282,12 @@ export const TOP_SPEED = 140;
  * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
  * `omega`: the small ways a galaxy of CYCLICAL OMEGA's differs (how you get about in it); unset, it is one if it was given
  * an atlas of its own, as only OMEGA's are.
+ *
+ * `now` (ONE WORLD CLOCK): the world time it begins at, in seconds: its orbits, its days and its weather (`cyclical/world-clock.ts`); nought unless given.
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean; omega?: boolean };
 
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null; now?: number };
 
 /** Whether the camera flies (RUSH) rather than drifts. */
 export const rushMode = (values: Values): boolean => values.mode === 'rush';
@@ -308,7 +312,13 @@ export const GLOW_SWELL = 0.5;
 export const DRIFT_SWELL = 0.6;
 export const RUSH_SWELL = 0.25;
 
-/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
+/**
+ * PAUSE HOLDS THE VIEW TOO (OMEGA, 2026-12-23): whether SANDBOX's clock is paused. Then nothing moves by itself: neither the slow turn round a sun or a
+ * world (`step-visit.ts`) nor the slide over the ground (`step-ground.ts`). A hand still turns, rolls and flies as ever.
+ */
+export const timeStands = (state: StarState): boolean => state.features.omega === true && state.airRate === 0;
+
+/** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 /**
  * The clock the air goes by (lightning, thunder, meteors, the clouds' own drift and a gas world's storms seen from low down): OMEGA's
@@ -316,6 +326,17 @@ export const worldClock = (state: StarState): number => state.clock - state.held
  * ground; STARFIELDPLUS's is the steady one.
  */
 export const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT - state.heldAir : state.clock);
+
+/**
+ * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, at the pace it always had while you watch: paused
+ * it stands, run back it goes back. The gas of the sky goes at TIME's pace with the orbits (`gasTime`); what a hole has round it, the galaxy's own
+ * wheel and its jets, a second a second with the days (`holeTime`). STARFIELDPLUS keeps the clocks it had.
+ */
+export const gasTime = (state: StarState): number => (state.features.omega ? simTime(state) : state.t + state.heldT);
+export const holeTime = (state: StarState): number => (state.features.omega ? worldClock(state) : state.clock);
+
+/** The viewer's own clock, for what their flight does to the gas: OMEGA's never stands or runs back. */
+export const ownTime = (state: StarState): number => (state.features.omega ? state.clock : state.t + state.heldT);
 
 /** How fast a planet turns (radians a second of the world's clock). */
 export const PLANET_SPIN = 0.08;
@@ -382,6 +403,12 @@ export type Visit = {
   behind?: boolean;
   /** M1: the way the flight looked last frame (before the road's own turn on top). */
   looked?: [number, number, number];
+  /** The view changes hands this step (a world's ground lets go of it, a roll out to its sun): it goes on from where it looked, and eases (`road.ts` carryOn). */
+  carry?: boolean;
+  /** ... and is still turning there. */
+  carrying?: boolean;
+  /** Stepped out from a planet the road went to: the zoom that was at, from which on `off` is kept (`keptAt`). */
+  held?: number;
   twist?: number;
   /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
   trail?: { x: number; y: number; away: number }[];

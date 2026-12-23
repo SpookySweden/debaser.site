@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.json", "compilerOptions": { "incremental": false, "noEmit": true, "plugins": [] }, "include": ["../../app/lib/backdrops/starfieldplus/*.ts", "../../app/lib/backdrops/cyclical/*.ts"], "exclude": ["../../node_modules"] }

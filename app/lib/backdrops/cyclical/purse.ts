@@ -13,13 +13,14 @@
  *   SPENT   the gas goes where the suns were made, and as much of it that the whole map holds what the purse says. So the arms fade because they are used up.
  *   BUBBLES a crowd's light blows a hole round where it was born, a blast a greater one; they fill again. What is swept out of the middle stands in the rim.
  *
- * PURE: no clock, no random; a formula of the moment, the same for everyone, backwards as forwards. Nothing on the site calls it yet.
+ * PURE: no clock, no random; a formula of the moment, the same for everyone, backwards as forwards. NEBULAE asks it (`nebula-hookup.ts`) once SUNS_LIVE is on.
  */
 import { emberOf, HEAVY, LATE, RULE, STEPS, type Book, type BookSun } from './book';
 import { universeTime } from './cycle';
 import { gasAt, TAU_LEAST, type Fate } from './fate';
 import type { Field, FieldAt } from './field';
 import type { Kind } from './layout';
+import { END } from './sun-fate';
 
 /**
  * Chosen, not measured: `heart` the share of what has come together that its heart has · `thrown` how much of a blast's ash is thrown clear, by kind ·
@@ -49,7 +50,9 @@ function endsOf(book: Book, kind: Kind): End[] {
   for (let k = 0; k < book.born.length; k += 1) {
     const mass = book.mass[k] / 1000;
     if (book.born[k] < 0 || mass < LATE.least || book.dies[k] >= STEPS) continue; // (The small ones outlast the cycle: `sun-now.ts`.)
-    if (mass >= HEAVY) ends.push({ at: book.dies[k], ember: 0, ash: 1 - thrown, lost: thrown });
+    // (One that fell in keeps all it was: a hole, counted with the embers.)
+    if (book.end[k] === END.dark) ends.push({ at: book.dies[k], ember: 1, ash: 0, lost: 0 });
+    else if (mass >= HEAVY) ends.push({ at: book.dies[k], ember: 0, ash: 1 - thrown, lost: thrown });
     else {
       const ember = Math.min(1, emberOf(mass) / mass);
       ends.push({ at: book.dies[k], ember, ash: 1 - ember, lost: 0 });
@@ -255,3 +258,6 @@ export function spentOf(book: Book, suns: readonly BookSun[], purse: PurseOf, yo
   const here: SpentAt = { gas: 1, dust: 0 };
   return { at, blown: (x, z, f) => blownOf(x, z, clamp(f) * STEPS), reach, cold: (x, y, z, f) => clamp(young.at(x, y, z, o).gas * at(x, z, f, here).gas), dusty: purse.dusty };
 }
+
+/** The gas of a galaxy whose suns live by this book, in the nebulae's own shape (`gas-there.ts` Gas). `young`: its map before any of it was used. */
+export const gasByBook = (book: Book, suns: readonly BookSun[], fate: Fate, young: Pick<Field, 'at' | 'radius' | 'kind'>): SpentOf => spentOf(book, suns, purseOf(book, fate, young.kind), young);

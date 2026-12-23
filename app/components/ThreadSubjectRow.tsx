@@ -24,6 +24,8 @@ type ThreadSubjectRowProps = {
   stamp?: ReactNode;
   /** Edge length of the picture, matching the byline the row stands in for. */
   avatarSize?: number;
+  /** Whether the open post's card is under the strip: it carries a MEDIA item's keys then, so the strip doesn't say them twice. */
+  cardShown?: boolean;
 };
 
 /** The one look every subject link shares: a name link, not a bracket key. */
@@ -43,6 +45,7 @@ export default function ThreadSubjectRow({
   country = '',
   stamp,
   avatarSize = 28,
+  cardShown = false,
 }: ThreadSubjectRowProps) {
   if (subject.kind === 'person') {
     // The byline itself, led by `ON`: the picture, the name and the flag open the page as they do
@@ -60,7 +63,7 @@ export default function ThreadSubjectRow({
     );
   }
 
-  if (subject.kind === 'web') return <WebSubject anchor={subject.anchor} href={subject.href} stamp={stamp} />;
+  if (subject.kind === 'web') return <WebSubject anchor={subject.anchor} href={subject.href} stamp={stamp} cardShown={cardShown} />;
 
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -96,7 +99,7 @@ export default function ThreadSubjectRow({
  * item's own page on its platform while it is still in the stream. Once the item is hidden or removed,
  * the title stays as plain words with a note saying so: the thread and its comments are the forum's.
  */
-function WebSubject({ anchor, href, stamp }: { anchor: ForumAnchor; href: string; stamp?: ReactNode }) {
+function WebSubject({ anchor, href, stamp, cardShown }: { anchor: ForumAnchor; href: string; stamp?: ReactNode; cardShown: boolean }) {
   const item = useWebItem(webAnchorItemId(anchor));
   const status = webItemStatus(anchor, item);
   const outbound = item ? rowAddresses(item).link : null;
@@ -115,24 +118,34 @@ function WebSubject({ anchor, href, stamp }: { anchor: ForumAnchor; href: string
           {anchor.label}
         </Link>
       )}
-      {outbound !== null && item ? (
-        <a
-          href={outbound}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          aria-label={`Open "${item.title}" on ${PLATFORM_LABELS[item.platform]} (new tab)`}
-          className={PLATE}
-          {...explain(
-            "Opens this item's own page on the site it came from.",
-            'The thread is filed under an item on the MEDIA page; this is where the item itself lives.',
-            NOTE.leaves,
-          )}
-        >
-          [ OPEN ↗ ]
-        </a>
-      ) : null}
-      {outbound !== null && item ? <SeeKey href={outbound} /> : null}
+      {outbound !== null && item && !cardShown ? <OutboundKeys href={outbound} title={item.title} platform={PLATFORM_LABELS[item.platform]} /> : null}
       {stamp}
     </span>
+  );
+}
+
+/** A MEDIA item's way out: its own page on the site it came from, and BROWSER for whoever has it. On the strip, or the open post's card. */
+export function OutboundKeys({ href, title, platform }: { href: string; title: string; platform: string }) {
+  return (
+    <>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        aria-label={`Open "${title}" on ${platform} (new tab)`}
+        className={PLATE}
+        {...explain(
+          "Opens this item's own page on the site it came from.",
+          'The thread is filed under an item on the MEDIA page; this is where the item itself lives.',
+          NOTE.leaves,
+        )}
+      >
+        [ OPEN ↗ ]
+      </a>
+      {/* On a narrow card there is no room for it: a second row of keys would move the first when the item arrives. */}
+      <span className="contents @max-md:hidden">
+        <SeeKey href={href} />
+      </span>
+    </>
   );
 }

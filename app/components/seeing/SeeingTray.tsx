@@ -1,24 +1,29 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
-import { lengthText, type TrayItem } from '../../lib/seeing/media';
+import type { TrayItem } from '../../lib/seeing/media';
 import { setTrayPlace, subscribeToTrayPlace, trayPlace, trayPlaceOnServer, type TrayPlace } from '../../lib/seeing/tray-place';
 import { roomKeySite, roomKeysOff, roomKeysOffOnServer, roomKeysOn, setRoomKeys, subscribeToRoomKeys } from '../../lib/seeing/room-keys';
 import { sendFind } from '../../lib/seeing/send-find';
 import { PLATE, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
+import type { WebStreamItem } from '../../lib/web/dedupe';
+import { DEFAULT_DENSITY } from '../../lib/web/media-density';
+import { viewListClass } from '../../lib/web/media-view';
 import { useAuth } from '../AuthProvider';
-import MediaThumb from '../media-card/MediaThumb';
-import SplitKey from '../SplitKey';
+import { SendToBarKey, useBarDrag } from '../BarDrop';
+import type { HostKey } from '../media-card/card-parts';
+import { WebRow } from '../media-card/MediaCard';
 
-/** Rows shown under the top find before MORE (the ADHD rules, SPEC-browser-hooked-in.md: small chunks, about six). */
-const FIRST_ROWS = 6;
+/** Finds shown before MORE (the ADHD rules, SPEC-browser-hooked-in.md: small chunks, about six). */
+const FIRST = 6;
 
 /**
  * The media tray (SPEC-browser-hooked-in.md, stage 1): what the page plays, in the order the tray has always kept (the platforms' own
- * players first). The top find is shown big; then six rows; then MORE. Each has its picture (the platform's or the page's own, or the
- * kind's mark where there is none), and a press on the picture sends it where the last key pressed did: the place is remembered on
- * this device and said at the top. Titles are a page's words, drawn as words.
+ * players first): six finds, then MORE, each MEDIA's own card and all one size (Luke, 2026-12-16: "Same card (Recommended)"). Its picture
+ * is the platform's or the page's own, or the kind's mark where there is none. ▶ PLAY and + QUEUE stand on the picture; a press on the
+ * picture or the title sends it where the last key pressed did: the place is remembered on this device and said at the top. Titles are
+ * a page's words, drawn as words.
  */
 export default function SeeingTray({ items, keysSite = null }: { items: readonly TrayItem[]; keysSite?: string | null }) {
   const remembered = useSyncExternalStore(subscribeToTrayPlace, trayPlace, trayPlaceOnServer);
@@ -26,8 +31,7 @@ export default function SeeingTray({ items, keysSite = null }: { items: readonly
   const keysOn = keysSite !== null && roomKeysOn(keysOff, keysSite);
   const place: TrayPlace = remembered ?? 'queue';
   const [all, setAll] = useState(false);
-  const [top, ...rest] = items;
-  const shown = all ? rest : rest.slice(0, FIRST_ROWS);
+  const shown = all ? items : items.slice(0, FIRST);
   const other: TrayPlace = place === 'queue' ? 'play' : 'queue';
 
   return (
@@ -64,13 +68,14 @@ export default function SeeingTray({ items, keysSite = null }: { items: readonly
               </button>
             </p>
           ) : null}
-          <ul>
-            <TrayRow key={top.key} item={top} place={place} big />
-            {shown.map((item) => (
-              <TrayRow key={item.key} item={item} place={place} big={false} />
-            ))}
-          </ul>
-          {rest.length > FIRST_ROWS ? (
+          <div className="mt-1" data-media-density={DEFAULT_DENSITY}>
+            <ul className={viewListClass('grid')}>
+              {shown.map((item, at) => (
+                <TrayCard key={item.key} item={item} at={at} place={place} />
+              ))}
+            </ul>
+          </div>
+          {items.length > FIRST ? (
             <button
               type="button"
               className={`${PLATE} mt-1 w-fit`}
@@ -78,7 +83,7 @@ export default function SeeingTray({ items, keysSite = null }: { items: readonly
               data-tray-more
               {...explain(all ? 'Shows only the first finds again.' : 'Shows every other find on this page, below these.', 'The first few are the most likely to be what you came for.')}
             >
-              {all ? 'FEWER' : `MORE (${rest.length - FIRST_ROWS})`}
+              {all ? 'FEWER' : `MORE (${items.length - FIRST})`}
             </button>
           ) : null}
         </>
@@ -87,29 +92,25 @@ export default function SeeingTray({ items, keysSite = null }: { items: readonly
   );
 }
 
-function TrayPicture({ item, big, press }: { item: TrayItem; big: boolean; press: (() => void) | null }) {
-  const picture = item.picture;
-  return (
-    <span className={`relative block shrink-0 overflow-hidden border border-ink-plate bg-paper ${big ? 'aspect-video w-full' : 'h-12 w-16'}`} data-tray-picture={picture === null ? 'none' : 'shown'}>
-      {/* A picture the page or the platform holds, shown from where it lives: a plain <img>, no referrer (as MEDIA's rows). */}
-      <MediaThumb src={picture} kind={item.kind === 'SOUND' ? 'audio' : 'video'} size={big ? 'card' : 'small'} />
-      {press !== null ? (
-        // The pointer's way only: the keys beside it are the keyboard's and a screen reader's, so this is not a second stop for them.
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={press}
-          className="absolute inset-0 cursor-pointer"
-          data-tray-picture-press
-          {...explain('Plays this in your room, or adds it to the queue: whichever the line above the finds says.', 'One press for the thing you came for; INSTEAD on that line changes which.')}
-        />
-      ) : null}
-    </span>
-  );
-}
+/**
+ * A find as the card's item: its title, its kind and its length, and nothing else. No address, no platform's id and a platform nothing
+ * is ever looked up for, so the card asks nobody about it: what a page holds stays between the page and its reader.
+ */
+const cardItem = (item: TrayItem, at: number): WebStreamItem => ({
+  id: String(at),
+  platform: 'vimeo',
+  externalId: '',
+  kind: item.kind === 'SOUND' ? 'audio' : 'video',
+  url: '',
+  canonicalUrl: '',
+  title: item.title,
+  durationSeconds: item.seconds ?? undefined,
+  publishedAt: '',
+  fetchedAt: '',
+  alsoOn: [],
+});
 
-function TrayRow({ item, place, big }: { item: TrayItem; place: TrayPlace; big: boolean }) {
+function TrayCard({ item, at, place }: { item: TrayItem; at: number; place: TrayPlace }) {
   const { user } = useAuth();
   const [said, setSaid] = useState<{ words: string; fault: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,55 +130,56 @@ function TrayRow({ item, place, big }: { item: TrayItem; place: TrayPlace; big: 
     });
   };
 
-  const facts = `${item.site} · ${item.kind}${item.seconds !== null ? ` · ${lengthText(item.seconds)}` : ''}`;
-  const keys =
-    item.rung === 5 ? (
-      <p>{item.reason}</p>
-    ) : (
-      <SplitKey
-        label={item.title}
-        first={{
-          words: '▶ PLAY',
-          label: `Play in room: ${item.title}`,
-          disabled: busy,
-          busy,
-          explain: { what: 'Plays this in your room now, in the room\'s own player: the video or sound this page holds, without the page round it.', why: 'To watch or hear it with whoever is in the room, or by yourself with the room\'s controls. A press on a picture does this from now on.', note: NOTE.others },
-          press: () => go('play', true),
-        }}
-        second={{
-          words: '+ QUEUE',
-          label: `Queue: ${item.title}`,
-          disabled: busy,
-          explain: { what: 'Adds this to the queue: the room\'s, when you are in a live room, or else your own.', why: 'It plays after everything already waiting, so what is playing now is not cut off. A press on a picture does this from now on.', note: 'IN A LIVE ROOM, OTHERS THERE SEE IT.' },
-          press: () => go('queue', true),
-        }}
-      />
-    );
-  const answer =
-    said !== null ? (
-      <p role="status" className={said.fault ? 'mt-1 w-fit bg-bubble-pale px-1 text-ink-bar' : 'mt-1'} data-tray-said={went ?? ''}>
-        {said.words}
-      </p>
-    ) : null;
-  const press = item.rung === 5 ? null : () => go(place, false);
+  // Dragged to the stream bar (or its TO BAR key), it goes as its own keys send it. The music bar plays the site's songs and the Archive's
+  // files by their own ids, which a page's find has not: that bar says it can't, as for any video.
+  const bar = useBarDrag({ title: item.title, music: null, stream: item.rung === 5 ? null : { queue: () => go('queue', false), playNow: () => go('play', false) } });
 
-  return big ? (
-    <li className="rule-pixel py-2" data-tray-row="top">
-      <TrayPicture item={item} big press={press} />
-      <p className="mt-1 break-words text-title">{item.title}</p>
-      <p className="mb-1 text-ink-quiet">{facts}</p>
-      {keys}
-      {answer}
-    </li>
-  ) : (
-    <li className="rule-pixel flex gap-2 py-2" data-tray-row="more">
-      <TrayPicture item={item} big={false} press={press} />
-      <div className="min-w-0 flex-1">
-        <p className="break-words">{item.title}</p>
-        <p className="mb-1 text-ink-quiet">{facts}</p>
-        {keys}
-        {answer}
-      </div>
-    </li>
+  const sent = item.rung !== 5;
+  const play: HostKey = {
+    words: '▶ PLAY',
+    label: `Play in room: ${item.title}`,
+    disabled: busy,
+    busy: busy && went === 'play',
+    explain: { what: 'Plays this in your room now, in the room\'s own player: the video or sound this page holds, without the page round it.', why: 'To watch or hear it with whoever is in the room, or by yourself with the room\'s controls. A press on a picture does this from now on.', note: NOTE.others },
+    press: () => go('play', true),
+    data: { 'data-tray-key': 'play' },
+  };
+  const queue: HostKey = {
+    words: '+ QUEUE',
+    label: `Queue: ${item.title}`,
+    disabled: busy,
+    busy: busy && went === 'queue',
+    explain: { what: 'Adds this to the queue: the room\'s, when you are in a live room, or else your own.', why: 'It plays after everything already waiting, so what is playing now is not cut off. A press on a picture does this from now on.', note: 'IN A LIVE ROOM, OTHERS THERE SEE IT.' },
+    press: () => go('queue', true),
+    data: { 'data-tray-key': 'queue' },
+  };
+  return (
+    <WebRow
+      item={cardItem(item, at)}
+      extraHosts={{}}
+      found={false}
+      view="grid"
+      host={{
+        // What the line at the top says: the picture's press, and the title's for the keyboard.
+        main: sent
+          ? {
+              words: place === 'play' ? '▶ PLAY' : '+ QUEUE',
+              label: place === 'play' ? `Play "${item.title}" in your room` : `Add "${item.title}" to the queue`,
+              explain: { what: 'Plays this in your room, or adds it to the queue: whichever the line above the finds says.', why: 'One press for the thing you came for; INSTEAD on that line changes which.' },
+              press: () => go(place, false),
+              busy: busy && went === place,
+            }
+          : null,
+        first: sent ? play : undefined,
+        second: sent ? queue : null,
+        look: `${PLATE} min-h-tap`,
+        menu: sent ? <SendToBarKey title={item.title} onSend={bar.send} className={`${PLATE} min-h-tap`} /> : null,
+        said: !sent ? { words: item.reason, fault: false, standing: true, data: { 'data-tray-reason': '' } } : busy ? { words: 'SENDING...', fault: false } : said === null ? null : { ...said, data: { 'data-tray-said': went ?? '' } },
+        own: { picture: item.picture, words: [item.site, item.kind] },
+        place: 'find',
+        bar,
+        data: { card: { 'data-tray-row': at === 0 ? 'top' : 'more', 'data-tray-picture': item.picture === null ? 'none' : 'shown' }, press: { 'data-tray-picture-press': 'true' } },
+      }}
+    />
   );
 }

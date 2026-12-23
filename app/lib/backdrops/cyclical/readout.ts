@@ -34,6 +34,8 @@ export type ReadoutLines = {
   age: string;
   /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`; with `NO SCALE` before the strips from ONE HORIZON to the turn. */
   status: string;
+  /** The end of `status` that is of a moment gone by (`F ■■■··`: the page greys it), or null: it is all of now. */
+  then: string | null;
   /**
    * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · COSMIC DAWN`, first pane first. The first pane is the main
    * timeline, which the label's title already names, so the page draws panes 2 to 4 only, in the sky at their corners.
@@ -61,6 +63,7 @@ function clockOf(ms: number): string {
 /**
  * The readout at this real time for a cycle of `minutes`, from the meters the sky last published (`null` before any). The
  * cycle and its phase come from the real clock, as the sky's own do, so the words never wait on the thread. `panes` and
+ * `then`: the moment shown is not now, but one gone by on a clock of your own (SANDBOX's strip dragged back): F is marked as that moment's.
  * `inStep`: PARALLEL and SPREAD, placing each pane where the sky does (pane i is i/panes of a cycle ahead, unless in step).
  */
 export function readoutAt(
@@ -69,6 +72,7 @@ export function readoutAt(
   meters: readonly { id: string; value: number }[] | null,
   panes = 1,
   inStep = false,
+  then = false,
 ): ReadoutLines {
   const { n, f } = cycleAt(nowMs, minutes);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
@@ -79,17 +83,22 @@ export function readoutAt(
   // Stayed inside a galaxy over the turn, the sky's three numbers are the last universe's still (`dive.ts` `rephase`): not given as this one's.
   const of = meters?.find((m) => m.id === 'cycle')?.value;
   const other = of !== undefined && of !== n;
+  // (Its worlds running back, or the moment shown one gone by on a clock of your own: `then`.)
+  const back = then || (meters?.find((m) => m.id === 'galaxy-rate')?.value ?? 0) < 0;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
     return { id, label, short, bar: other ? NO_MEASURE : strip(value), value };
   });
+  const bars = strips.map((s) => `${s.short} ${s.bar}`);
+  const last = bars[bars.length - 1];
   return {
     title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
     clock,
     age,
     strips,
-    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${bars.join(' ')}${back && BACK_WORDS.then ? ` ${THEN}` : ''}`,
+    then: back && !BACK_WORDS.then ? last : null,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
@@ -142,6 +151,14 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
 }
 
 /**
+ * ONE WORLD CLOCK: what the corner says while a galaxy's worlds run back (the settings' switch keeps its name, TIME BACKWARDS), and what F says then: it is
+ * that moment's. Luke, 2026-12-23: yes to REPLAY; F is grey while it is of a moment gone by, with no word to it (`then`: THEN beside it instead).
+ */
+export const BACK_WORDS = { replay: true as boolean, then: false as boolean };
+export const REPLAY = 'REPLAY';
+export const THEN = 'THEN';
+
+/**
  * The time scale's line: what a second is worth, and of what. On the web the universe's own pace alone (`1 S = 28 MILLION YEARS`).
  * Inside a galaxy there are two, each named: `ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS` (`worlds`: the galaxy's
  * own rate, null when it is not sent). Where the age stops, once: the minutes left have no years in them.
@@ -152,7 +169,7 @@ export function paceLine(f: number, inside: boolean, worlds: number | null, univ
   const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
   if (!inside) return said;
   if (worlds === null) return `THE UNIVERSE ${said}`;
-  const own = scaleWords(worlds);
+  const own = BACK_WORDS.replay ? scaleWords(worlds, REPLAY) : scaleWords(worlds);
   return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }
 
@@ -327,8 +344,59 @@ export function wayIn(meters: readonly { id: string; value: number }[], byWheel:
   return byWheel ? WAY_IN.wheel : WAY_IN.click;
 }
 
+/**
+ * WHERE AM I, LOW OVER A WORLD (docs/lanes/ground-words/, 2026-12-22): what a place can be, by its number in the `ground` reading (`ground-words.ts`
+ * finds it on the world's own ground), and what the corner says of it: standing there, and as the thing to go to. THE WORDS ARE LUKE'S TO CHOOSE: here and nowhere else.
+ */
+export const GROUND = ['SEA', 'LAKE', 'SHORE', 'RIVER', 'BEACH', 'PLAIN', 'HILLS', 'MOUNTAINS', 'ICE', 'DESERT', 'FOREST', 'CRATER', 'LAVA', 'LAND', 'RIM'] as const;
+export type Ground = (typeof GROUND)[number];
+export const GROUND_WORDS: Record<Ground, readonly [here: string, there: string]> = {
+  SEA: ['OVER THE SEA', 'THE SEA'],
+  LAKE: ['OVER A LAKE', 'A LAKE'],
+  SHORE: ['BY A LAKE', 'A LAKE'],
+  RIVER: ['BY A RIVER', 'A RIVER'],
+  BEACH: ['A BEACH', 'A BEACH'],
+  PLAIN: ['A PLAIN', 'A PLAIN'],
+  HILLS: ['HILLS', 'HILLS'],
+  MOUNTAINS: ['MOUNTAINS', 'MOUNTAINS'],
+  ICE: ['OVER ICE', 'ICE'],
+  DESERT: ['A DESERT', 'A DESERT'],
+  FOREST: ['A FOREST', 'A FOREST'],
+  CRATER: ['A CRATER FLOOR', 'A CRATER'],
+  LAVA: ['OVER LAVA', 'LAVA'],
+  LAND: ['LAND', 'LAND'],
+  RIM: ['A CRATER RIM', 'ITS RIM'],
+};
+/** The sea with no land this near (KM) is OPEN. */
+export const OPEN_SEA = { km: 100, words: 'OVER OPEN SEA' };
+export const WAYS = ['NORTH', 'NORTH-EAST', 'EAST', 'SOUTH-EAST', 'SOUTH', 'SOUTH-WEST', 'WEST', 'NORTH-WEST'] as const;
+
+/** A distance over the ground as a person says it: 10, 12, 15, 20, 25, 30, 40, then the tens to 90, and the same again ten times larger. */
+const SAID_KM = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
+export function kmSaid(km: number): number {
+  const ten = 10 ** Math.floor(Math.log10(Math.max(10, km)));
+  const of = Math.max(10, km) / ten;
+  return Math.round(SAID_KM.reduce((best, each) => (Math.abs(each - of) < Math.abs(best - of) ? each : best)) * ten);
+}
+
+/**
+ * `OVER OPEN SEA · LAND 400 KM NORTH`, from the `ground` readings (sent only low over a world's ground: `dive.ts`), or null without them. It stands in the
+ * place of how far the world is from its sun and its galaxy's heart, which says nothing down there. `measured`: whether there is anything to measure by at this
+ * moment (COSMOLOGY's NO SCALE); without, the way alone (`LAND TO THE NORTH`).
+ */
+export function groundLine(of: (id: string) => number | null, measured = true): string | null {
+  const here = GROUND[of('ground') ?? -1];
+  if (here === undefined) return null;
+  const [thing, km, way] = [GROUND[of('ground-to') ?? -1], of('ground-km'), WAYS[of('ground-way') ?? -1]];
+  if (thing === undefined || km === null || way === undefined) return here === 'SEA' ? OPEN_SEA.words : GROUND_WORDS[here][0];
+  const words = here === 'SEA' && kmSaid(km) >= OPEN_SEA.km ? OPEN_SEA.words : GROUND_WORDS[here][0];
+  return `${words} · ${GROUND_WORDS[thing][1]} ${measured ? `${kmSaid(km).toLocaleString('en-US')} KM` : 'TO THE'} ${way}`;
+}
+
 /** The line for the scale in view, or null when a reading it needs has not come. At share `f` of the cycle its cosmos distances are measured as WIDTH is (`trueShare`), and the parts that are distances are left out while there is nothing to measure against. */
 export function whereLine(meters: readonly { id: string; value: number; label?: string }[], f?: number): string | null {
+  const ground = groundLine((id) => meters.find((meter) => meter.id === id)?.value ?? null, f === undefined || measuresAt(f).size);
+  if (ground !== null) return ground;
   const line = whereNow(meters, f === undefined ? 1 : trueShare(f), f === undefined ? 1 : distanceShare(f));
   if (line === null || f === undefined || measuresAt(f).size) return line;
   const kept = line.split(' · ').filter((part) => !/\d (?:(?:THOUSAND|MILLION|BILLION|TRILLION) )?(?:LY|AU)\b/.test(part));
