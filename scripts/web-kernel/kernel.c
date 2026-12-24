@@ -14,6 +14,7 @@ typedef struct {
   int w, h, readings, has_cut, tones, count;
   Reading r[8];
   float *fade, *cool, *there, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
+  /** 1: laid on what is there already (a finer run's points, each run in a measure of its own). */ int on;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -61,7 +62,7 @@ OUT int lay(All *a) {
   int drawn = 0; const int w = a->w + 2; const float wu = a->w, wv = a->h, *worth = a->worth, *inks = a->ink, *glows = a->glow, *fade = a->fade, *cool = a->cool, *there = a->there; float *net = a->net;
   const v128_t MU = wasm_f32x4_splat(a->w * 0.5f), MV = wasm_f32x4_splat(a->h * 0.5f), WU = wasm_f32x4_splat(wu), WV = wasm_f32x4_splat(wv), none = wasm_f32x4_splat(0), one = wasm_f32x4_splat(1), least1 = wasm_f32x4_splat(0.02f), steps = wasm_f32x4_splat(a->steps), across = wasm_i32x4_splat(w);
   const float hide = a->hide;
-  __builtin_memset(net, 0, (unsigned long)w * (a->h + 2) * 16);
+  if (!a->on) __builtin_memset(net, 0, (unsigned long)w * (a->h + 2) * 16);
   for (int j = 0; j < a->count; j++) {
     const u32 at = a->order[j], key = a->keys[at * 2 + 1], k = key >> 18, b = key & 262143;
     Reading *g = &a->r[k]; const float dot = g->brick / 1024.0f, half = g->brick / 2, *o = g->box + b * 3, part = a->part[at];

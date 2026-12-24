@@ -1,6 +1,5 @@
 import { ZOOM_KERNEL } from './web-zoom-kernel';
-import { D, H, W } from './web-zoom-law';
-import { tileOf, TILE, type Tile } from './web-zoom-law';
+import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
 
 /**
  * THE WEB'S STRANDS AND HAIRS: the web gathered ANEW, finer and finer, about one place. The first run is the whole block, coarse; each after it is a ball about the place looked at, a quarter as wide,
@@ -11,7 +10,7 @@ import { tileOf, TILE, type Tile } from './web-zoom-law';
  */
 
 type V3 = readonly [number, number, number];
-export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast', (...a: number[]) => number>;
+export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'strew', (...a: number[]) => number>;
 
 export type Room = { memory: WebAssembly.Memory; run: ZoomKernel; /** Room for so many bytes, at a sixteenth; and back to where it was. */ take: (bytes: number) => number; mark: () => number; back: (to: number) => void; most: () => number };
 export function newRoom(pages = 2048): Room {
@@ -38,8 +37,8 @@ export function newRoom(pages = 2048): Room {
 }
 
 /** How it falls. `stick`: how strongly what meets is slowed to one speed; `steps`: from `first` (a share of the last growth) on. `soft`: where a finer run takes over the pull from a coarser one, in the coarser's squares. */
-export const FALL = { steps: 20, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.4, part: 0.1 };
-export const growths = (top: number): number[] => Array.from({ length: FALL.steps + 1 }, (_, s) => top * FALL.first ** (1 - s / FALL.steps));
+export const FALL = { steps: 14, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.4, part: 0.1 };
+export const growths = (top: number): number[] => Array.from({ length: FALL.steps + 1 }, (_, s) => top * pow(FALL.first, 1 - s / FALL.steps));
 
 type Dim = readonly [number, number, number];
 /** What a run leaves for a finer one at a step: its push's potential, without what is finer than its squares. */
@@ -161,7 +160,7 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   let sum = 0;
   let i = 0;
   while (i < 255 && sum + steps[i] < all * FALL.part) sum += steps[i++];
-  return 2 ** (i / 8 - 8);
+  return pow(2, i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
 export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number, onward = true): Run {
@@ -198,25 +197,23 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
   const t = turning(room, dim);
   const [re, im] = [room.take(cells * 4), room.take(cells * 4)];
   const push = room.take(cells * 16);
-  const flow = push;
   const flow2 = room.take(cells * 16);
   const mesh = room.take(32);
   const beyond = room.take(32);
   const wider = above === null ? 0 : room.take(above.dim[0] * above.dim[1] * above.dim[2] * 16);
   const hold = room.take(64 * 4);
   const low: Low[] = [];
-  void flow;
   for (let s = 1; s < gs.length; s += 1) {
     const [g, to] = [gs[s - 1], gs[s]];
     const mid = Math.sqrt(g * to);
-    const keep = (g / to) ** 1.5;
+    const keep = (g / to) * Math.sqrt(g / to);
     const over = Math.log(to / g);
     run.drift(at, go, count, mid - g);
     // The mesh: the block's own, or a box that closes in about the dots.
     let cell = above === null ? W / dim[0] : 0;
     let from: [number, number, number] = [-middle[0], -middle[1], -middle[2]];
     const its = above?.low[s - 1];
-    const wide = its === undefined ? 0 : (FALL.soft * its.cell) ** 2 / 2;
+    const wide = its === undefined ? 0 : (FALL.soft * its.cell * (FALL.soft * its.cell)) / 2;
     if (above !== null && its !== undefined) {
       const { low: a, high: b } = boxOf(F(), at, sure * r * r * r);
       // (Room beside them for the near pull to die away in, so that one side doesn't feel the other round the back.)
@@ -225,14 +222,14 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
     }
     new Int32Array(room.memory.buffer, mesh, 4).set([...dim, above === null ? 1 : 0]);
     F().set([...from, 1 / cell], mesh / 4 + 4);
-    const mass = (d / cell) ** 3;
+    const mass = (d / cell) * (d / cell) * (d / cell);
     run.laid(mesh, at, count, mass, re);
     if (FALL.tame > 0) run.tamed(re, cells, FALL.tame * Math.max(1, thickOf(F(), re, cells)));
     F().fill(0, im / 4, im / 4 + cells);
     run.waves(re, im, ...dim, ...t);
     const m = room.mark();
     const K = dim.map((n) => wavesOf(n, n * cell).map((k) => k * k));
-    const own = (FALL.soft * cell) ** 2 / 2;
+    const own = (FALL.soft * cell * (FALL.soft * cell)) / 2;
     const k2 = K.map((l) => put(room, l));
     const a = K.map((l) => put(room, l.map((k) => (above === null ? 0 : Math.exp(-k * wide)))));
     const b = K.map((l) => put(room, l.map((k) => Math.exp(-k * own))));
@@ -281,7 +278,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
 }
 
 /** The whole block, coarse: `n` dots along it. */
-export function wholeRun(law: Law, top: number, n = 256): Run {
+export function wholeRun(law: Law, top: number, n = 256, dim: Dim = [256, 128, 128]): Run {
   const p = n / 2;
   const q = new Int32Array(p * (p / 2) * (p / 2) * 3);
   for (let z = 0, i = 0; z < p / 2; z += 1) for (let y = 0; y < p / 2; y += 1) for (let x = 0; x < p; x += 1, i += 3) {
@@ -289,7 +286,7 @@ export function wholeRun(law: Law, top: number, n = 256): Run {
     q[i + 1] = y;
     q[i + 2] = z - p / 4;
   }
-  return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim: [256, 128, 128], sure: 0 }, null, top);
+  return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top);
 }
 const BLOCK = [W, H, D];
 /** The dots of a run that end within `ball` of a place, and those beside them, as the parents of a finer run (whole numbers on the run's own lattice of dots; unrolled about the place). */

@@ -11,10 +11,17 @@ type Kernel = { size_of: () => number; look: (at: number) => number; lay: (at: n
 export type Caster = {
   /** The grains to show from now on (three, or six while one moment goes over into the next). */
   hold: (shown: readonly Shown[]) => void;
-  /** A picture into `pixels`; hands how many grains were looked at. */
-  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number) => number;
+  /** The finer runs' points (`web-hairs.ts`), held beside. */
+  strands: (shown: readonly Shown[]) => void;
+  /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
+  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[]) => number;
   kernel: boolean;
 };
+
+/** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). `light`: against the web's own. */
+export type Layer = { shown: Shown; eye: Eye; look: Look; much: number; there: number; light: number };
+/** The inks of a strand by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
+export const STRAND = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 300_000, hide: 0.02, dot: 1.6 };
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */
 export function plainCaster(): Caster {
@@ -23,6 +30,8 @@ export function plainCaster(): Caster {
   return {
     kernel: false,
     hold: (its) => void (shown = its),
+    // (Without the kernel there are no strands: the web itself stands.)
+    strands: () => undefined,
     paint: (pixels, w, h, turned, eye, look, scale, palette, ground, minute) => {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
       const drawn = lay(canvas, shown, turned, eye, look, scale);
@@ -64,6 +73,7 @@ export function newCaster(): Caster {
   const bins = room(65538 * 4);
   const roll = room(2048 * 4);
   const table = room(INKS * 64 * 4);
+  const [inked2, glow2] = [room(256 * 4), room(256 * 4)];
   const [worth, inked, glow, thick] = [room(256 * 4), room(256 * 4), room(256 * 4), room(2048 * 4)];
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
   const places = new Map<object, { at: number; bytes: number }>();
@@ -71,9 +81,18 @@ export function newCaster(): Caster {
   let sized = { w: 0, h: 0, net: 0, pixels: 0 };
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
+  let finer: readonly Shown[] = [];
   const bytesOf = ({ grains: g }: Shown): number => g.count * 6 + g.held.length * 64 + 256;
 
   function hold(next: readonly Shown[]): void {
+    shown = next;
+    keep([...shown, ...finer]);
+  }
+  function strands(next: readonly Shown[]): void {
+    finer = next;
+    keep([...shown, ...finer]);
+  }
+  function keep(next: readonly Shown[]): void {
     const wanted = new Set<object>(next.map(({ grains }) => grains));
     for (const [grains, place] of places) if (!wanted.has(grains)) {
       places.delete(grains);
@@ -93,7 +112,6 @@ export function newCaster(): Caster {
       };
       for (const list of [g.at, g.much, g.fold, g.box, g.first, g.held, one.falling]) put(list);
     }
-    shown = next;
     const boxes = next.reduce((sum, { grains }) => sum + grains.held.length, 0);
     if (boxes > sorted.boxes) {
       const many = Math.ceil(boxes * 1.2);
@@ -107,58 +125,78 @@ export function newCaster(): Caster {
     sized = { w, h, net: room((w + 2) * (h + 2) * 16), pixels: room(w * h * 4) };
   }
 
-  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number): number {
-    size(w, h);
+  /** One laying of points told to the kernel. `on`: over what lies there already. */
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], strand: boolean, on: boolean): void {
     fadesOf(look);
-    inkTables();
-    thickTable();
-    const inks = inksAt(palette, ground, minute);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
     F.set(FADE, fade / 4);
     F.set(COOL, cool / 4);
     F.set(SHOWN, there / 4);
-    F.set(WORTH, worth / 4);
-    F.set(INK, inked / 4);
-    F.set(GLOW, glow / 4);
-    F.set(THICK, thick / 4);
-    F.set(rollOf(minute), roll / 4);
-    new Uint32Array(memory.buffer).set(inks, table / 4);
     const lensY = (eye.lens * h) / w;
     const last = Math.min(FARTHEST - 0.5, look.from - Math.log(LOST) * look.haze);
     let at = HEAD / 4;
-    const real = (...list: number[]): void => {
-      for (const v of list) F[at++] = v;
+    const real = (...its1: number[]): void => {
+      for (const v of its1) F[at++] = v;
     };
-    const whole = (...list: number[]): void => {
-      for (const v of list) I[at++] = v;
+    const whole = (...its1: number[]): void => {
+      for (const v of its1) I[at++] = v;
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, INKS, turned, (scale.light * PAINT.gain * focal * focal) / 65536, PAINT.dot, PAINT.hide, look.cap, ...PAINT.all, PAINT.budget, 0);
-    whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
+    const all = strand ? [STRAND.all, STRAND.all, STRAND.all] : PAINT.all;
+    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : PAINT.dot, strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? STRAND.budget : PAINT.budget, 0);
+    whole(w, h, list.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
-      if (k >= shown.length) {
+      if (k >= list.length) {
         at += READING;
         continue;
       }
-      const { grains: g, level, late } = shown[k];
+      const { grains: g, level, late } = list[k];
       let from = (places.get(g) as { at: number }).at;
-      for (const list of [g.at, g.much, g.fold, g.box, g.first, g.held, shown[k].falling]) {
+      for (const one of [g.at, g.much, g.fold, g.box, g.first, g.held, list[k].falling]) {
         whole(from);
-        from += Math.ceil(list.byteLength / 16) * 16;
+        from += Math.ceil(one.byteLength / 16) * 16;
       }
       whole(g.held.length);
       real(g.brick);
       whole(level, late ? 1 : 0);
     }
-    whole(fade, cool, there, worth, inked, glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels);
+    whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0);
+  }
+
+  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = []): number {
+    size(w, h);
+    inkTables();
+    thickTable();
+    const inks = inksAt(palette, ground, minute);
+    const F = new Float32Array(memory.buffer);
+    F.set(WORTH, worth / 4);
+    F.set(INK, inked / 4);
+    F.set(GLOW, glow / 4);
+    F.set(STRAND.ink, inked2 / 4);
+    F.set(STRAND.glow, glow2 / 4);
+    F.set(THICK, thick / 4);
+    F.set(rollOf(minute), roll / 4);
+    new Uint32Array(memory.buffer).set(inks, table / 4);
+    const [near, far] = PAINT.finer;
+    let drawn = 0;
+    // (The web itself gives way as the strands come: its points thin and dim together. Gone, it isn't even looked at.)
+    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [near.full, near.gone, far.full, far.gone], false, false);
     its.look(HEAD);
-    const drawn = its.lay(HEAD);
+    drawn += its.lay(HEAD);
+    for (const layer of over) {
+      // (`much` and `there` go in as distances so great that they are the same everywhere: `finerAt`'s own easing gives them back.)
+      const as = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
+      tell([layer.shown], w, h, 0, layer.eye, layer.look, scale.light * layer.light, [...as(layer.much), ...as(layer.there)], true, true);
+      its.look(HEAD);
+      drawn += its.lay(HEAD);
+    }
     its.ink(HEAD);
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return drawn;
   }
-  return { kernel: true, hold, paint };
+  return { kernel: true, hold, strands, paint };
 }
+const GREAT = 1e6;

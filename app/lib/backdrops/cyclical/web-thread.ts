@@ -1,18 +1,25 @@
+import { makeHairs, type Patch, type Steered } from './web-hairs';
 import { listsOf } from './web-points';
 import { makeMoments, makeOnce, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
 import { installSame } from './web-same';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'failed'; id: number; message: string };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'failed'; id: number; message: string };
 
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */
 export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: FromWebThread; transfer: ArrayBuffer[] } {
   if (own) installSame();
   const momentOf = makeMoments();
-  return ({ id, once, ...asked }) => {
+  let patchOf: ReturnType<typeof makeHairs> | null = null;
+  return ({ id, once, hairs, ...asked }) => {
     try {
+      if (hairs !== undefined) {
+        patchOf ??= makeHairs();
+        const patch = patchOf(hairs);
+        return { reply: { type: 'patch', id, patch }, transfer: listsOf(patch.grains) };
+      }
       if (once === true) {
         const made = makeOnce(asked);
         return { reply: { type: 'made', id, made }, transfer: made.ripples.at.map((list) => list.buffer as ArrayBuffer) };
@@ -33,7 +40,7 @@ export type WebHelper = { ask: (asked: Omit<ToWebThread, 'id'>) => void; busy: (
  * A helper started, or null where there can be none (yet). WHAT IS MADE ONCE A CYCLE (ripples, centre) IS MADE BY ANOTHER, which is then ended: it needs many great lists for a moment, and Safari
  * lets them lie; ended, all it left behind goes with it, in every browser. The one that stays makes the moments.
  */
-export function startWebHelper(heard: (reply: FromWebThread) => void): WebHelper | null {
+export function startWebHelper(heard: (reply: FromWebThread) => void, told: (made: Made) => void = () => undefined): WebHelper | null {
   if (start === null) return null;
   let worker: Worker;
   try {
@@ -83,6 +90,7 @@ export function startWebHelper(heard: (reply: FromWebThread) => void): WebHelper
       maker.onmessage = (event: MessageEvent<FromWebThread>) => {
         const { data } = event;
         endMaker();
+        if (data.type === 'made') told(data.made);
         send(data.type === 'made' ? { ...its, made: data.made } : its);
       };
       maker.onerror = (event: ErrorEvent) => {
@@ -95,6 +103,43 @@ export function startWebHelper(heard: (reply: FromWebThread) => void): WebHelper
     busy: () => out,
     end: () => {
       endMaker();
+      worker.onmessage = null;
+      worker.terminate();
+    },
+  };
+}
+
+export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
+/** A helper for strands and hairs alone, so that the web's own moments never wait for it; null where there can be none. One that fails is let go: the web stands without them. */
+export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHelper | null {
+  if (start === null) return null;
+  let worker: Worker;
+  try {
+    worker = start();
+  } catch {
+    return null;
+  }
+  let out = false;
+  let id = 0;
+  const done = (patch: Patch | null): void => {
+    out = false;
+    heard(patch);
+  };
+  worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
+    if (data.id === id) done(data.type === 'patch' ? data.patch : null);
+  };
+  worker.onerror = (event: ErrorEvent) => {
+    event.preventDefault?.();
+    done(null);
+  };
+  return {
+    ask: (hairs) => {
+      id += 1;
+      out = true;
+      worker.postMessage({ id, u: hairs.u, n: hairs.n, spread: 0, minute: hairs.minute, hairs } satisfies ToWebThread);
+    },
+    busy: () => out,
+    end: () => {
       worker.onmessage = null;
       worker.terminate();
     },

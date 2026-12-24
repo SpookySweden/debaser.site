@@ -263,3 +263,40 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
   }
   return drawn;
 }
+
+/**
+ * A run made ready for the page: single points, in boxes of 1 / `side` of its ball's width, each box's by rank (`web-points.ts`, `Grains`). How many a piece of cloth has, how much light each
+ * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
+ * `p`: the ball's middle (3), its width, a galaxy to a piece of cloth, how loosely a point stands about its place (0: not). First with `write` 0: `next` counts; then with 1: `next` says where each begins.
+ */
+OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, const float *thick, const float *p, int side, const float *many, const u8 *light, const u8 *inks, int star, u32 *next, u32 *out, u8 *much, u8 *fold, int write) {
+  int c[8], all = 0, sq[8]; float w[8]; const float by = 1 / p[3]; const V mid = wasm_f32x4_make(p[0], p[1], p[2], 0);
+  for (int i = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1) {
+    if (!corners(beside, i, r, x, y, z, c)) continue;
+    V q[8]; for (int k = 0; k < 8; k += 1) q[k] = SUB(GET(at + c[k] * 4), mid);
+    const u32 id = (u32)(((i * r + z) * r + y) * r + x);
+    // How thick it lies at the piece's own middle.
+    V s = q[0]; for (int k = 1; k < 8; k += 1) s = ADD(s, q[k]);
+    if (!about(m, ADD(MUL(s, ALL(0.125f)), mid), sq, w)) continue;
+    float t = 0; for (int k = 0; k < 8; k += 1) t += w[k] * thick[sq[k]];
+    union { float f; int i; } a = { t }; int b = (a.i >> 20) - 920; b = b < 0 ? 0 : b > 255 ? 255 : b;
+    const float want = many[b]; int count = (int)want; if (unit(dice(id, 90)) < want - count) count += 1;
+    const int stars = unit(dice(id, 91)) < p[4];
+    for (int k = 0; k < count + stars; k += 1) {
+      const V A = ALL(unit(dice(id, k * 5))), B = ALL(unit(dice(id, k * 5 + 1))), D = ALL(unit(dice(id, k * 5 + 2)));
+      const V P = MIX(MIX(MIX(q[0], q[1], A), MIX(q[2], q[3], A), B), MIX(MIX(q[4], q[5], A), MIX(q[6], q[7], A), B), D), Q = MUL(P, P);
+      // (Towards the ball's end they thin away.)
+      const float off = (wasm_f32x4_extract_lane(Q, 0) + wasm_f32x4_extract_lane(Q, 1) + wasm_f32x4_extract_lane(Q, 2)) * by * by * 4;
+      if (off >= 1 || (off > 0.6f && unit(dice(id, k * 5 + 3)) > (1 - off) * 2.5f)) continue;
+      const V u = MUL(ADD(MUL(P, ALL(by)), ALL(0.5f)), ALL((float)side)), f = wasm_f32x4_floor(u), e = wasm_i32x4_trunc_sat_f32x4(MUL(SUB(u, f), ALL(1024))), o = wasm_i32x4_trunc_sat_f32x4(f);
+      const int X = wasm_i32x4_extract_lane(o, 0), Y = wasm_i32x4_extract_lane(o, 1), Z = wasm_i32x4_extract_lane(o, 2); if ((u32)X >= (u32)side || (u32)Y >= (u32)side || (u32)Z >= (u32)side) continue;
+      const int zeros = __builtin_clz(dice(id, k * 5 + 4) | 1), box = ((Z * side + Y) * side + X) * 7 + 6 - (zeros > 6 ? 6 : zeros);
+      all += 1;
+      if (!write) { next[box] += 1; continue; }
+      const u32 to = next[box]++;
+      out[to] = ((u32)wasm_i32x4_extract_lane(e, 2) << 20) | ((u32)wasm_i32x4_extract_lane(e, 1) << 10) | (u32)wasm_i32x4_extract_lane(e, 0);
+      much[to] = k < count ? light[b] : (u8)star; fold[to] = k < count ? inks[b] : 255;
+    }
+  }
+  return all;
+}

@@ -21,8 +21,8 @@ export const LENS = 0.42;
 export const lensFor = (w: number, h: number): number => LENS * Math.max(0.62, (w * 9) / (h * 16));
 /** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. (THE NEXT LANE TAKES OVER THE EYE HERE: where `size` comes to `least`, at `inAtLast` below, the flight to one galaxy begins.) */
 export const SIZES = { far: 3.5, web: 1.25, room: 0.75, least: 0.24 };
-/** Whether one has gone in as far as this web goes: the one place where the way on, to a galaxy, begins. */
-export const inAtLast = (s: Stand): boolean => s.size <= SIZES.least;
+/** Whether one has gone in as far as this web goes (`least`: as far as it is there by now, `web-near.ts`): the one place where the way on, to a galaxy, begins. */
+export const inAtLast = (s: Stand, least = SIZES.least): boolean => s.size <= least * 1.0001;
 const TIP = 1.45;
 /** The map's own piece: how far it reaches from its middle (map widths). */
 const PIECE = [0.49, 0.24, 0.24];
@@ -60,9 +60,9 @@ export function lookOf(s: Stand, cut: Look['cut'] = null, middle: V3 | null = nu
 }
 
 /** Nearer to `to` (`by` under 1) or farther from it: it stays where it is on the screen. Out at the last the shape's middle comes to the middle. */
-export function zoomed(s: Stand, to: V3, by: number, middle: V3): { stand: Stand; /** The place gone to from here on: another, if the way bent. */ to: V3 } {
+export function zoomed(s: Stand, to: V3, by: number, middle: V3, least = SIZES.least): { stand: Stand; /** The place gone to from here on: another, if the way bent. */ to: V3 } {
   let on = to;
-  const size = Math.max(SIZES.least, Math.min(SIZES.far, s.size * by));
+  const size = Math.max(least, Math.min(SIZES.far, s.size * by));
   const k = size / s.size;
   let at: V3 = [to[0] + (s.at[0] - to[0]) * k, to[1] + (s.at[1] - to[1]) * k, to[2] + (s.at[2] - to[2]) * k];
   if (k < 1) {
@@ -91,6 +91,14 @@ export function zoomed(s: Stand, to: V3, by: number, middle: V3): { stand: Stand
   }
   return { stand: { ...s, at, size }, to: on };
 }
+/** What one steers at comes into the full light: `size` goes over, a little a step, to how far off `to` is. The eye stands where it stood, and nothing moves on the screen. */
+export function focused(s: Stand, to: V3, least: number): Stand {
+  const { ahead } = eyeOf(s);
+  const far = [0, 1, 2].reduce((sum, q) => sum + nearest(to[q] - s.at[q]) * ahead[q], 0);
+  if (far <= 0) return s;
+  const by = Math.max(-0.02, Math.min(0.02, 0.12 * Math.log(far / s.size)));
+  return { ...s, size: Math.max(least, Math.min(SIZES.room, s.size * Math.exp(by))) };
+}
 /** Turned about `held`, which does not move on the screen. */
 export function turned(s: Stand, held: V3, dTurn: number, dTip: number): Stand {
   const e = eyeOf(s);
@@ -102,9 +110,8 @@ export function turned(s: Stand, held: V3, dTurn: number, dTip: number): Stand {
 }
 
 /** The place under a spot of the picture (cells): where along that line of sight most of the web lies near before far; with nothing there, as far as one looks. */
-export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number, w: number, h: number): V3 {
+export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number, w: number, h: number, look: Look = lookOf(s)): V3 {
   const e = eyeOf(s, w, h);
-  const look = lookOf(s);
   const u = ((x - w / 2) / (w / 2)) * e.lens;
   const v = ((y - h / 2) / (w / 2)) * e.lens;
   const way = [0, 1, 2].map((q) => e.ahead[q] + e.right[q] * u + e.down[q] * v);

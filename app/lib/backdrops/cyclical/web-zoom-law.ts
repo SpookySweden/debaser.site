@@ -8,17 +8,19 @@ export { D, H, W };
  */
 export type Tile = { /** A potential for a growth of 1, in map widths² (its slope is the push). */ at: Float32Array; dim: readonly [number, number, number]; cell: number };
 /** `side`: squares each way. `cell`: how wide a tile's squares are; 0 is the block's own lattice. `more`: by how much every doubling adds to how strongly it is rippled (0: every size falls in at about the same time). `strong`: against the block's own at `at` waves a map. */
-export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / 2 ** k, more: 0.2, strong: 2.5, at: 40 };
+export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / (1 << k), more: 0.2, strong: 2.5, at: 40 };
 const TAU = 2 * Math.PI;
+/** `a` to the `b`, by sums that are the same in every browser once the helper has put its own in (`web-same.ts`; `**` is not). */
+export const pow = (a: number, b: number): number => Math.exp(b * Math.log(a));
 /** The block's own law, as `web-ripples.ts` has it for the finest. */
-const block = (k: number): number => (1.0e-3 * (1 + 2 * (k / TAU / 25) ** 2) * power(k)) / k;
+const block = (k: number): number => (1.0e-3 * (1 + 2 * (k / TAU / 25) * (k / TAU / 25)) * power(k)) / k;
 /** The strength of a wave of thickness, for a box of 1: the block's law as far as `at`, then steady. */
 export function strengthOf(k: number): number {
   const k0 = TAU * TILE.at;
-  return k <= k0 ? block(k) : TILE.strong * block(k0) * (k / k0) ** (TILE.more - 3);
+  return k <= k0 ? block(k) : TILE.strong * block(k0) * pow(k / k0, TILE.more - 3);
 }
 /** How much of a wave a tile's squares hold, squared (`heldBy` in `web-ripples.ts`). */
-const held = (k2: number, cell: number): number => (k2 >= (Math.PI / cell) ** 2 ? 0 : Math.exp(-0.25 * k2 * cell * cell));
+const held = (k2: number, cell: number): number => (k2 >= (Math.PI / cell) * (Math.PI / cell) ? 0 : Math.exp(-0.25 * k2 * cell * cell));
 
 function dice(seed: number): () => number {
   let a = seed | 0;
@@ -43,7 +45,7 @@ export function tileOf(k: number, seed: number): Tile {
     const b = random();
     const k2 = K[x] * K[x] + K[y] * K[y] + K[z] * K[z];
     if (k2 === 0 || x === n / 2 || y === n / 2 || z === n / 2) continue;
-    const g = Math.sqrt((-2 * Math.log(Math.max(1e-12, a)) * strengthOf(Math.sqrt(k2)) * Math.max(0, held(k2, cell) - held(k2, cell * 2))) / (n * cell) ** 3) / k2;
+    const g = Math.sqrt((-2 * Math.log(Math.max(1e-12, a)) * strengthOf(Math.sqrt(k2)) * Math.max(0, held(k2, cell) - held(k2, cell * 2))) / (n * cell * (n * cell) * (n * cell))) / k2;
     re[i] = g * Math.cos(TAU * b);
     im[i] = g * Math.sin(TAU * b);
   }
