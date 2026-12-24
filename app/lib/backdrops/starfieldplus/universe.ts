@@ -45,6 +45,8 @@ export type Orbit = {
   loose?: Vec & { a: number };
   /** ...and it is not drawn as itself any more: swallowed, or lit or fallen in and drawn as the free body it is. */
   lost?: true;
+  /** TRAILS (`trails.ts`): one that sinks (`cyclical/fated-live.ts`): how many times as far out as now it was, so many seconds ago. None: always here. */
+  sunk?: (ago: number) => number;
 };
 
 /** `railMade`: how wide its rail was made, while fate shrinks it (`a`): what its pace is told from (`slowed`, whereabouts.ts). */

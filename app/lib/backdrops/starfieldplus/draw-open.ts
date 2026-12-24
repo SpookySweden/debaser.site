@@ -24,6 +24,7 @@ import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
 import { PAGE } from './on-page';
+import { TRAILS, pointAt } from './trails';
 
 /** The colours, the camera and the sizes of this picture. */
 export function openFrame(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv) {
@@ -115,6 +116,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   PAGE.ink = PAGE.on ? farGround : 0;
   // Where the windows are: no storm's name is written over one.
   const solids = env?.solids ?? [];
+  if (TRAILS.on) pointAt(state, env?.pointer ?? null);
   farCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
   // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends

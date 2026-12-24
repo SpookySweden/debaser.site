@@ -17,6 +17,7 @@ import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
 import { overPage } from './on-page';
+import { TRAILS, pastTrail, railTrail, trailInk, trailLeft, wasOn } from './trails';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({
@@ -60,7 +61,28 @@ export function drawRails({
   if (LAYERS.on && k === visiting) {
     // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
     // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
-    if (moons) {
+    if (moons && TRAILS.on && readable) {
+      // TRAILS (`trails.ts`): where each moon has been, by the same law as a world's (a ringed giant's data-only ones too).
+      const now = simTime(state);
+      const world = { depth: where.depth, x: px, y: py, z: pz };
+      const alone = dataMoonsOf(state.systems, k, p).map((rail) => ({ rail, ink: col, disc: 0 }));
+      for (const { rail, ink, disc } of [...planet.moons.map((moon) => ({ rail: moon, ink: planetColour(moon.tone * 0.3 + 0.55, k, planet.a), disc: moon.radius })), ...alone]) {
+        const cells = ((rail.a + out) * moonScale * focal) / where.depth;
+        const light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, (cells - 3) / ORBIT_FADE)) * trailLeft((disc * size * focal) / where.depth);
+        if (rail.lost === true || light <= 0.02) continue;
+        const on = { pixels, w, h, camera, black, ink: trailInk(ink), light, picked: false, bentX, bentY, farthest: Infinity, world };
+        const scale = (1 + out / rail.a) * moonScale;
+        if (rail.loose === undefined) railTrail(on, rail, rail.m0 + rail.n * (out > 0 ? now * slowed(rail as Planet['moons'][number], out) : now), px, py, pz, scale, 0, cells);
+        else {
+          const was = wasOn(state, k, p, rail);
+          const place = { x: 0, y: 0, z: 0 };
+          pastTrail(on, state, was.key ?? rail, rail.loose, (Math.PI * 2) / Math.abs(was.rail?.n ?? rail.n), (from) => {
+            [place.x, place.y, place.z] = [from.x * scale + px, from.y * scale + py, from.z * scale + pz];
+            return place;
+          }, was.rail);
+        }
+      }
+    } else if (moons) {
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
         if (readable) {

@@ -9,7 +9,8 @@ import { nightShare } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
 import { GIANT_MOONS_ROLLS, MOONS_ROLLS, gearOf } from './stretch';
 import { GIANT_RADIUS, moonsOf } from './spheres';
-import { SUN_TINT, at, depthBehind, scratch, twoLight, where } from './draw-lists';
+import { SUN_TINT, at, depthBehind, farCells, scratch, twoLight, where } from './draw-lists';
+import { farCell } from './stages';
 import { beaconed } from './draw-marks';
 import { drawMoons, drawRails } from './draw-moons';
 import { drawOrbit } from './draw-orbits';
@@ -21,6 +22,7 @@ import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
 import { deepOf } from './bloom';
 import { sunHere } from './sun-now';
 import { overPage } from './on-page';
+import { TRAILS, trailInk, trailLeft, trailSpark } from './trails';
 
 /** One open system's worlds. */
 export function drawWorlds({
@@ -168,6 +170,16 @@ export function drawWorlds({
     }
     // TWO SUNS: a world of a pair is lit by its brightest other sun too (two lit sides, two shadows; `two-suns.ts`).
     if (pair !== null) twoLight(system, pair, at, simTime(state), drawn, away < LIMB_FROM ? face : camera);
+    // TRAILS: under a few dots across it is a spark: its cell a step toward white, short arms round it, going as its disc comes.
+    if (TRAILS.on && readable && !terra && rad < DISC_FULL * 1.5) {
+      const spark = trailLeft(rad * 2) * Math.min(1, fade) * airy;
+      if (spark > 0.02) {
+        const bright = mix(s.colour[drawn], white, 0.6 * spark);
+        s.colour[drawn] = bright;
+        if (rad < DISC_FULL * 1.5) s.night[drawn] = mix(s.night[drawn], bright, spark);
+        trailSpark((x, y, c) => farCell(farCells, pixels, w, h, x, y, c), where.sx, where.sy, farGround, trailInk(hue), spark, planet.radius > GIANT_RADIUS);
+      }
+    }
     s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
     s.which[drawn] = k * 16 + p + 1;
     s.bands[drawn] = isBanded(planet) ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
