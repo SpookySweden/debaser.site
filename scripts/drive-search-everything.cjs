@@ -69,7 +69,7 @@ const kino = () => {
 
 const ME = { id: 'search-me', name: 'DESKREADER' };
 /** A made-up icon SERVER would hold: one red dot. */
-const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGElEQVR4nGP4z8BAEiJN9aiGUQ1DSgMAkPn/AaBlCrgAAAAASUVORK5CYII=', 'base64');
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg==', 'base64');
 const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}` };
 
 function seed({ me, browserOn }) {
