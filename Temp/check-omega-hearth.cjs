@@ -35,7 +35,7 @@ const steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value
 const test = {
   1() {
     const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
-    const base = opt('--base', '481d8d64');
+    const base = opt('--base', 'beb096835');
     if (git('cat-file', '-e', `${base}^{commit}`) === null) return `NOT PROVED HERE: this copy has no commit ${base}`;
     // (The clouds fade in by the machine's own clock: here it ticks the same for both, however busy the machine.)
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
