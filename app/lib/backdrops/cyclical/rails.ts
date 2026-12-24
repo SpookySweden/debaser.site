@@ -86,11 +86,11 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 /**
  * THE ONE NUMBER TO SET AS THE MAP THAT GATHERS GENTLY LANDS: the first cycle that goes by it (as `SCARS.from`), counted in hours from `CYCLE_EPOCH`, 5 December 00:00 UTC. It has to
  * begin at least an hour after the site has it, so that nobody's universe changes under them: `node Temp/check-omega-gentle-from.cjs` says which that is now, and is red if this one is too soon.
- * 476: 24 December, 20:00 UTC. Once it has begun it is history: leave it.
+ * 478: 24 December, 22:00 UTC. Once it has begun it is history: leave it.
  * That is at CYCLE 60, which everybody has who chose nothing. A cycle's number goes by its own length (`cycleAt`): whoever has a shorter CYCLE is past this number already and has the
  * new map with the next load, in the middle of a universe (Luke, at 10, is about number 2,850); a longer one comes to it later (at 180: 2 February). One number cannot suit them all.
  */
-export const GENTLE_FROM = 476;
+export const GENTLE_FROM = 478;
 
 /**
  * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): where everything stands, so that the galaxies come to stand in their threads and stay
@@ -103,7 +103,7 @@ export const GENTLE_FROM = 476;
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: false as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+export const GENTLE = { on: true as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */

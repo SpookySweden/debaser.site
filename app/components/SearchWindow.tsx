@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { continueHref, shelves } from '../lib/books/reading-places';
 import { getBooksRepository } from '../lib/books/repository';
 import type { BookPlace } from '../lib/books/types';
@@ -20,6 +20,7 @@ import { setSearchPictures, useSearchPictures } from '../lib/search/pictures-set
 import { arrange, type Only, type Ranks, type Sort } from '../lib/search/sort';
 import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
+import { mayAskTyped, useRested } from '../lib/search/use-rested';
 import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
 import { browserHref } from '../lib/seeing/address';
 import { SeeLine } from './SeeKey';
@@ -48,17 +49,20 @@ import { getCanvasRepository, type StreamArtPiece } from '../lib/watch/canvas-re
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { PLATFORM_LOGOS, siteLogo } from '../lib/web/icons/hosts';
 import { holdsAddress } from '../lib/web/link-shape';
+import { forgetAllSiteSearches, forgetSiteSearch, rememberSiteSearch, useSiteRecentSearches } from '../lib/web/recent-searches';
 import { PLATFORM_LABELS } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
 import { useComms } from './CommsProvider';
 import DockWindow from './DockWindow';
 import { useForum } from './ForumProvider';
 import { PROBLEM_WORDS, canRetry } from './media-card/site-results';
+import { RecentSearches } from './media-search/SearchPieces';
 import { useSites } from './media-card/use-sites';
 import { useModeration } from './ModerationProvider';
 import SearchPreview from './search/SearchPreview';
 import SearchRow, { type Row, type RowPick } from './search/SearchRow';
 import SearchSort from './search/SearchSort';
+import SearchSuggest from './search/SearchSuggest';
 import SearchTabs from './search/SearchTabs';
 import TmdbCredit from './search/TmdbCredit';
 import { useWatchLater } from './WatchLaterKey';
@@ -67,7 +71,7 @@ import { useWatchLater } from './WatchLaterKey';
  * The SEARCH window (SPEC-forum-v3.md, S1B and S2A): one box for the whole site, opened by `[ ⌕ SEARCH ]` on the top bar or
  * Ctrl+K from any page. The site's own groups answer at once, from the lists this browser already holds or reads through
  * each page's own store; the outside platforms (MEDIA's search) arrive after as MEDIA and FILMS & SHOWS, and web sites as
- * SITES, so a slow one never holds the rest back. Keys along the top show one kind alone (SPEC-search-everything.md). Every
+ * SITES, so a slow one never holds the rest back. Results come as you type (use-rested.ts). Keys along the top show one kind alone (SPEC-search-everything.md). Every
  * other search box on the site stays as it is (S3A).
  */
 export default function SearchWindow() {
@@ -191,7 +195,12 @@ function useWide(root: RefObject<HTMLElement | null>): boolean {
 
 export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () => void }) {
   const [text, setText] = useState(initial);
-  const [asked, setAsked] = useState(initial);
+  const current = text.trim();
+  /** What was last searched with Enter; web sites and films are asked for these words alone. */
+  const [asked, setAsked] = useState(initial.trim());
+  /** What the outside platforms were last asked for. */
+  const [rested, askOutside] = useRested(current, initial.trim());
+  const recent = useSiteRecentSearches();
   /** Goes up with every press of SEARCH, so a web search that failed is asked again. */
   const [turn, setTurn] = useState(0);
   const [tab, setTab] = useState<Tab>('all');
@@ -224,7 +233,9 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     (first ?? box.current)?.focus();
   }, [walked]);
   const { me: laterMe, later } = useWatchLater();
-  const words = useMemo(() => searchWords(asked), [asked]);
+  // The site's own things follow every letter.
+  const typed = useDeferredValue(text);
+  const words = useMemo(() => searchWords(typed), [typed]);
   const { user } = useAuth();
   const me = user?.id ?? null;
 
@@ -309,9 +320,14 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   }, [kept, words, forum.threads, accounts, docs, catalogue.items, drawings, recommendations.value, places]);
 
   // Never an address to the web search or the film search; MEDIA's own search takes a pasted link.
-  const siteWords = asked.trim().length === 0 || holdsAddress(asked) ? null : asked.trim();
-  // MEDIA: its own search, asked once per search and shown after the site's groups (S1B).
-  const media = useOutside(asked.trim());
+  const siteWords = asked.length === 0 || holdsAddress(asked) ? null : asked;
+  // MEDIA: its own search, shown after the site's groups (S1B).
+  const media = useOutside(rested, undefined, rested !== asked);
+  /** MEDIA has, or is about to have, something to say about what is in the box. */
+  const outside = current === asked || mayAskTyped(current);
+  const waiting = media.asking || (current !== rested && media.items.length === 0);
+  /** The box still holds what was searched with Enter. */
+  const entered = current === asked;
   // FILMS & SHOWS: the search above never asks KINO (TMDB's films and shows), so it is asked on its own, for the release
   // year and the seasons (Luke, 2026-12-23: "media needs its date attatched like rarbg does").
   const films = useOutside(siteWords ?? '', 'kino');
@@ -348,14 +364,16 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           {
             title: 'MEDIA',
             tab: 'media',
-            rows: media.items.map((item) => mediaRow(item, media.facts[item.id])),
-            empty: media.asking ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
-            more: media.more,
-            asking: media.asking,
+            rows: outside ? media.items.map((item) => mediaRow(item, media.facts[item.id])) : [],
+            empty: !outside ? (holdsAddress(current) ? 'PRESS ENTER TO LOOK UP AN ADDRESS.' : 'TYPE 3 LETTERS, OR PRESS ENTER.') : waiting ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
+            more: outside && media.more,
+            asking: outside && waiting,
           },
-          ...(siteWords === null
+          ...(holdsAddress(current)
             ? []
-            : ([
+            : !entered || siteWords === null
+              ? ([{ title: 'SITES', tab: 'sites', rows: [], empty: 'PRESS ENTER FOR WEB SITES, FILMS AND SHOWS.' }] satisfies Section[])
+              : ([
                 {
                   title: 'FILMS & SHOWS',
                   tab: 'media',
@@ -380,7 +398,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const extras: Partial<Record<string, ReactNode>> = {
     'FILMS & SHOWS': films.items.length > 0 ? <TmdbCredit /> : null,
     SITES:
-      problem !== null && canRetry(problem) ? (
+      entered && problem !== null && canRetry(problem) ? (
         <button type="button" onClick={sites.retry} className={PLATE} {...explain('Asks the web search again for the same words.', 'For when it was busy, slow or did not answer.')}>
           [ TRY AGAIN ]
         </button>
@@ -449,6 +467,27 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     leave: onLeave,
   });
 
+  /** Enter, [ SEARCH ], a recent search or a suggestion: everything is asked, and the words are kept as recent. */
+  const searchFor = (next: string) => {
+    const words = next.trim();
+    setText(next);
+    setAsked(words);
+    askOutside(words);
+    setTurn((now) => now + 1);
+    setShown(TAB_PAGE);
+    setSaid(null);
+    rememberSiteSearch(words);
+  };
+  /** A result was opened: what was typed to find it is worth keeping too. */
+  const opened = () => {
+    rememberSiteSearch(current);
+    onLeave();
+  };
+  const pickSearch = (next: string) => {
+    searchFor(next);
+    box.current?.focus();
+  };
+
   return (
     // ESC is this window's: back to the box first, then shut (DockWindow `keepsEscape` leaves it to us).
     <div data-site-search data-keeps-escape ref={root} onKeyDown={onKeyDown}>
@@ -456,10 +495,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
         className="mb-2 flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          setAsked(text);
-          setTurn((now) => now + 1);
-          setShown(TAB_PAGE);
-          setSaid(null);
+          searchFor(text);
         }}
       >
         <label htmlFor="site-search-box" className="sr-only">
@@ -469,16 +505,25 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           id="site-search-box"
           ref={box}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setShown(TAB_PAGE);
+            setSaid(null);
+          }}
           placeholder="POSTS, PEOPLE, DOCS, FILES, BOOKS..."
           className={`${FIELD} min-w-0 flex-1`}
           maxLength={200}
         />
-        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own posts, people, docs, files, drawings, recommendations and your books come first, then the outside platforms and web sites. Enter in the box does the same.')}>
+        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own things and the outside platforms already follow as you type; this, or Enter in the box, also asks for web sites, films and shows.')}>
           [ SEARCH ]
         </button>
       </form>
       <SeeLine words={text} onLeave={onLeave} />
+      {/* Recent searches while the box is empty, suggestions for a search made. The line keeps its height as they come. */}
+      <div className="mb-1 min-h-6">
+        {current === '' ? <RecentSearches recent={recent} onPick={pickSearch} onForget={forgetSiteSearch} onForgetAll={forgetAllSiteSearches} /> : null}
+        <SearchSuggest words={entered && siteWords !== null ? siteWords : ''} onPick={pickSearch} />
+      </div>
 
       {groups === null ? (
         <p className="p-1 text-label text-ink">THE SITE&apos;S OWN THINGS FIRST, THEN THE OUTSIDE PLATFORMS AND THE WEB. CTRL+K OPENS THIS FROM ANY PAGE.</p>
@@ -525,7 +570,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
                 pictures={pictures}
                 note={section.note}
                 rows={rows}
-                onLeave={onLeave}
+                onLeave={opened}
                 empty={section.empty}
                 after={
                   <>
@@ -538,13 +583,13 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           })}
           {tab === 'all' || tab === 'media' ? (
             <p className="pt-1">
-              <Link href={`/media?q=${encodeURIComponent(asked.trim())}`} onClick={onLeave} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows the first pages from the outside platforms. MEDIA shows them all, with its filters and players.')}>
+              <Link href={`/media?q=${encodeURIComponent(current)}`} onClick={opened} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows the first pages from the outside platforms. MEDIA shows them all, with its filters and players.')}>
                 [ ALL OF IT IN MEDIA → ]
               </Link>
             </p>
           ) : null}
             </div>
-            {wide ? <SearchPreview row={at?.row ?? null} onLeave={onLeave} onQueue={queue} /> : null}
+            {wide ? <SearchPreview row={at?.row ?? null} onLeave={opened} onQueue={queue} /> : null}
           </div>
         </>
       )}
