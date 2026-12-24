@@ -7,6 +7,7 @@
 import { BIOMES, isSea } from './biome';
 import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
+import type { Great } from './ground-great';
 import type { Net } from './ground-net';
 
 const STEPS = TILE - 1;
@@ -27,6 +28,8 @@ export type Sheet = {
   net?: Net;
   /** ...and how its ground climbs, some way past its edges too (ground-net.ts `climbsOf`), once that is asked. */
   climbs?: Float32Array;
+  /** ...and what its great steps are (ground-great.ts), on the one map that says so. */
+  great?: Great;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */

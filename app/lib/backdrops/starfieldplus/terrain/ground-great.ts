@@ -1,0 +1,200 @@
+/**
+ * THE NEW GROUND, piece C (docs/lanes/new-ground/NEAR.md): THE GREAT STEPS. One to every GREAT of height, its wall in the middle, and only where the land truly falls.
+ *
+ * All that is said of a step is said ONCE, off one map of the land (tiles of level GREAT_LEVEL: samples 0.002 radii apart, the same map the light near the ground is read off), and read by every finer tile at its own
+ * places: which side of a wall a place lies on, how far a step stands there, how hard the ground is. So a wall is in one place from every height it can be seen from (ONE LAND, BRIEF.md).
+ *
+ * - A STEP STANDS WHOLE OR NOT AT ALL where it LIFTS the land: the dry land is shrunk by ROOM and grown back by the same, and what comes back carries steps right to its shore. What doesn't (a strip between two bends, a
+ *   spit, a small island) carries none. Land a step lets DOWN comes up gently toward the water, or it would lie under the lake.
+ * - Snow is never cut: it lies on things. Sand only where it is steep enough to be rock. High and steep land keeps its own shape, and so does a lone low top.
+ * - The limits go by the land's own middle slope, and never lie under the numbers given.
+ */
+import { BIOME, BIOMES } from './biome';
+import { FA, TILE, faceOf, facePoint, finest, footprintAt, type Tile, type WorldTiles } from './tiles';
+import { OUT, sample, type World } from './planet';
+import { WATER, sheetOf } from './paper-sheet';
+
+/** A step's height (heights). */
+export const GREAT = 0.36;
+/** Half a wall's breadth, in heights the land climbs across it: about 0.0003 of ground on a slope of 3, and the sheerer the steeper the land. */
+export const HALF_WALL = 0.0008;
+export const GREAT_LEVEL = 6;
+/** How far past its tile's edges the map is worked out (samples), and what it says at each: the land's height; how far a step stands that lifts, and one that lets down; how hard the ground is; how steep it lies; whether water is there. */
+const REACH = 4;
+export const WIDE = TILE + 2 * REACH;
+export const SAYS = 6;
+/** Which of them says how much water there is about. */
+export const WATERY = 5;
+export type Great = { of: Float32Array; any: boolean };
+
+const smooth = (from: number, to: number, x: number): number => {
+  const t = (x - from) / (to - from);
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+};
+const LOOSE: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.SAND, BIOME.SALT, BIOME.HOT_DESERT]);
+const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SEA_ICE]);
+const middles = new WeakMap<World, number>();
+/** How steep the middle of a world's dry land lies (heights a radian), read as broadly as the map: once a world. */
+export function middleOf(w: World): number {
+  let m = middles.get(w);
+  if (m === undefined) {
+    const all: number[] = [];
+    for (let n = 0; n < MIDDLE_OF; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / MIDDLE_OF, out = Math.sqrt(1 - y * y);
+      const h = sample(w, Math.cos(n * 2.399963) * out, y, Math.sin(n * 2.399963) * out, 0.0019, true);
+      if (!w.hasSea || h > 0) all.push(Math.hypot(OUT[1], OUT[2], OUT[3]));
+    }
+    all.sort((p, q) => p - q);
+    m = all.length < 20 ? 0 : all[all.length >> 1];
+    middles.set(w, m);
+  }
+  return m;
+}
+const MIDDLE_OF = 600;
+
+/** The dry land's room: a net twice as fine as the samples, `ROOM` of its steps shrunk and grown back (0.004 radii). */
+const ROOM = 4;
+const MARGIN = REACH * 2 + ROOM * 2;
+const NET = (TILE - 1) * 2 + 1 + 2 * MARGIN;
+const LAND = new Uint8Array(NET * NET);
+const LESS = new Uint8Array(NET * NET);
+const DISC: number[] = [];
+for (let j = -ROOM; j <= ROOM; j += 1) for (let i = -ROOM; i <= ROOM; i += 1) if (i * i + j * j <= ROOM * ROOM + 1) DISC.push(j * NET + i);
+const HALF = MARGIN / 2;
+const SIDE = TILE + 2 * HALF;
+const WET_AT = new Uint8Array(SIDE * SIDE);
+const KIND_AT = new Uint8Array(WIDE * WIDE);
+const P = new Float64Array(3);
+
+/** What one map says of tile `t` (of level GREAT_LEVEL); kept with its smooth ground. */
+export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Great {
+  const s = sheetOf(wt, t, family, frame, clock);
+  if (s.great !== undefined) return s.great;
+  const w = wt.world, steps = TILE - 1, at = new Float32Array(WIDE * WIDE * SAYS);
+  let any = false, water = false;
+  const middle = middleOf(w), cold = w.kind === 'ice';
+  // The land itself, and how steep: its own samples, and past its edges the next tiles'.
+  for (let j = 0, o = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS, k += 1) {
+    const x = i - REACH, y = j - REACH;
+    let q = t, u = x, v = y;
+    if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
+      facePoint(t.face, t.a0 + (x / steps) * t.side, t.b0 + (y / steps) * t.side, P);
+      faceOf(P[0], P[1], P[2]);
+      q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
+      u = Math.min(steps, Math.max(0, ((FA[1] - q.a0) / q.side) * steps));
+      v = Math.min(steps, Math.max(0, ((FA[2] - q.b0) / q.side) * steps));
+    }
+    const a = u >= steps ? steps - 1 : u | 0, b = v >= steps ? steps - 1 : v | 0, fx = u - a, fy = v - b, n = b * TILE + a;
+    const H = q.height, S = q.slope;
+    const mix4 = (A: Float32Array, many: number, one: number): number => (A[n * many + one] * (1 - fx) + A[(n + 1) * many + one] * fx) * (1 - fy) + (A[(n + TILE) * many + one] * (1 - fx) + A[(n + TILE + 1) * many + one] * fx) * fy;
+    at[o] = mix4(H, 1, 0);
+    at[o + 4] = Math.hypot(mix4(S, 3, 0), mix4(S, 3, 1), mix4(S, 3, 2));
+    KIND_AT[k] = family[q.biome[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
+    const kind = KIND_AT[k] % BIOMES, slope = at[o + 4], h = at[o];
+    if (WATER[kind] === 1 && kind !== BIOME.SEA_ICE) { water = true; at[o + WATERY] = 1; }
+    if (h <= 0 || kind === BIOME.SNOW || WATER[kind] === 1) continue;
+    const loose = LOOSE.has(kind), ice = COLD.has(kind);
+    const limit = (least: number, times: number): number => Math.max(least, times * middle);
+    const hard = ice ? smooth(limit(2.4, 0.9), limit(4, 1.5), slope) : loose || w.kind === 'desert' ? smooth(limit(3.4, 1.9), limit(6.5, 3.7), slope) : smooth(limit(3.8, 1.1), limit(6.2, 1.7), slope);
+    let falls = cold ? smooth(limit(2.1, 0.8), limit(3.6, 1.3), slope) : smooth(limit(2.1, 0.6), limit(3.6, 1), slope);
+    if (loose) falls *= hard;
+    // (High AND steep land goes back to its own shape, or every summit is a drum standing on a drum.)
+    falls *= 1 - 0.9 * smooth(0.34, 0.56, h) * (cold ? smooth(limit(3.5, 1.3), limit(7, 2.6), slope) : smooth(limit(3.5, 1), limit(7, 2), slope));
+    at[o + 1] = at[o + 2] = falls;
+    at[o + 3] = hard;
+    if (falls > 0.01) any = true;
+  }
+  // A LONE LOW TOP, or a pit, narrower than a step or two: it keeps its own shape (cut, it stood alone in a meadow as a tower).
+  if (any) for (let j = 0, o = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS) {
+    if (at[o + 1] <= 0) continue;
+    let sum = 0;
+    const get = (x: number, y: number): number => at[((y < 0 ? 0 : y >= WIDE ? WIDE - 1 : y) * WIDE + (x < 0 ? 0 : x >= WIDE ? WIDE - 1 : x)) * SAYS];
+    for (const [x, y] of ROUND) sum += get(i + x, j + y);
+    const alone = 1 - smooth(0.1, 0.2, Math.abs(at[o] - sum / ROUND.length));
+    TOPS[j * WIDE + i] = alone;
+  }
+  if (any) for (let k = 0; k < WIDE * WIDE; k += 1) if (at[k * SAYS + 1] > 0) { at[k * SAYS + 1] *= TOPS[k]; at[k * SAYS + 2] *= TOPS[k]; }
+  if (any && !water) water = nearWater(wt, t, family, frame);
+  if (any && water) {
+    // THE ROOM: water at the samples, HALF of them past the tile's edges; between them on the finer net; the dry land shrunk, and grown back.
+    readWater(wt, t, family, frame);
+    for (let j = 0; j < NET; j += 1) for (let i = 0; i < NET; i += 1) {
+      const a = Math.min(SIDE - 2, i >> 1), b = Math.min(SIDE - 2, j >> 1), k = b * SIDE + a, fx = i / 2 - a, fy = j / 2 - b;
+      LAND[j * NET + i] = (WET_AT[k] * (1 - fx) + WET_AT[k + 1] * fx) * (1 - fy) + (WET_AT[k + SIDE] * (1 - fx) + WET_AT[k + SIDE + 1] * fx) * fy >= 0.5 ? 0 : 1;
+    }
+    LESS.fill(0);
+    for (let j = ROOM; j < NET - ROOM; j += 1) for (let i = ROOM; i < NET - ROOM; i += 1) {
+      const k = j * NET + i;
+      if (LAND[k] === 0) continue;
+      let whole = 1;
+      for (const d of DISC) if (LAND[k + d] === 0) { whole = 0; break; }
+      LESS[k] = whole;
+    }
+    for (let j = 0, o = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS) {
+      if (at[o + 1] <= 0) continue;
+      const k = (j * 2 + 2 * ROOM) * NET + i * 2 + 2 * ROOM;
+      // (Off the shore itself a step reaches a sample out, so that its own strength doesn't fall away before the water: the water cuts it.)
+      let back = 0;
+      for (const d of DISC) if (LESS[k + d] === 1) { back = 1; break; }
+      at[o + 1] *= back;
+      // (Let down, it comes up gently toward the water.)
+      let near = 0;
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) if (WET_AT[(j - REACH + HALF + y) * SIDE + i - REACH + HALF + x] === 1) near = Math.max(near, 1 - Math.hypot(x, y) / 3);
+      at[o + 2] *= back * (1 - smooth(0.05, 0.6, near));
+    }
+    // (...and over the water beside it, as on its bank: the spline would lower it there.)
+    SPREAD.fill(0);
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let j = 1; j < WIDE - 1; j += 1) for (let i = 1; i < WIDE - 1; i += 1) {
+        const k = j * WIDE + i, wet = WET_AT[(j - REACH + HALF) * SIDE + i - REACH + HALF] === 1;
+        SPREAD[k] = !wet ? 0 : Math.max(at[(k - 1) * SAYS + 1], at[(k + 1) * SAYS + 1], at[(k - WIDE) * SAYS + 1], at[(k + WIDE) * SAYS + 1]);
+      }
+      for (let k = 0; k < WIDE * WIDE; k += 1) if (SPREAD[k] > at[k * SAYS + 1]) at[k * SAYS + 1] = SPREAD[k];
+    }
+  }
+  const out = { of: at, any };
+  s.great = out;
+  return out;
+}
+const SPREAD = new Float32Array(WIDE * WIDE);
+const TOPS = new Float32Array(WIDE * WIDE);
+/** The places round one that say whether it stands alone: 0.005 to 0.006 radii off. */
+const ROUND = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]] as const;
+function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array, frame: number): number {
+  let q = t, u = x, v = y;
+  if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
+    facePoint(t.face, t.a0 + (x / (TILE - 1)) * t.side, t.b0 + (y / (TILE - 1)) * t.side, P);
+    faceOf(P[0], P[1], P[2]);
+    q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
+    u = Math.min(TILE - 1, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * (TILE - 1))));
+    v = Math.min(TILE - 1, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * (TILE - 1))));
+  }
+  const kind = family[q.biome[v * TILE + u]];
+  return WATER[kind] === 1 && kind % BIOMES !== BIOME.SEA_ICE ? 1 : 0;
+}
+function readWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): void {
+  for (let j = 0, k = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1, k += 1) WET_AT[k] = wetIn(wt, t, i - HALF, j - HALF, family, frame);
+}
+/** Whether there is water a little farther off than the map itself reaches. */
+function nearWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): boolean {
+  for (let n = 0; n < SIDE; n += 2) for (const m of [0, 2, SIDE - 3, SIDE - 1]) if (wetIn(wt, t, n - HALF, m - HALF, family, frame) === 1 || wetIn(wt, t, m - HALF, n - HALF, family, frame) === 1) return true;
+  return false;
+}
+/** Which piece of a stepped slope a height lies on: even, the ledge of that step (half of it); odd, the wall over it. */
+export function pieceAt(side: number): number {
+  const s = side > 0 ? side : 0, n = Math.floor(s / GREAT), r = s - n * GREAT;
+  return 2 * n + (r >= GREAT / 2 - HALF_WALL ? 1 : 0) + (r >= GREAT / 2 + HALF_WALL ? 1 : 0);
+}
+/** Where one of them ends and the next begins (the cut over piece k). */
+export const cutOver = (k: number): number => ((k >> 1) + 0.5) * GREAT + ((k & 1) === 0 ? -HALF_WALL : HALF_WALL);
+/** How much higher a place stands than its land, on piece `k`: `side` its height by the one map, `up` and `down` how far a step stands there that lifts it or lets it down. */
+export function standsOver(k: number, side: number, up: number, down: number): number {
+  const s = side > 0 ? side : 0, n = k >> 1;
+  if ((k & 1) === 0) { const e = n * GREAT - s; return e > 0 ? e * up : e * down; }
+  const half = GREAT / 2 - HALF_WALL, t = Math.min(1, Math.max(0, (s - (n + 0.5) * GREAT) / (2 * HALF_WALL) + 0.5));
+  return -half * down * (1 - t) + half * up * t;
+}
+/** How far up its wall a place on it lies (0 its foot, 1 its lip). */
+export const upWall = (k: number, side: number): number => Math.min(1, Math.max(0, (side - ((k >> 1) + 0.5) * GREAT) / (2 * HALF_WALL) + 0.5));
+/** A level's footprint, for the checks. */
+export const footprint = footprintAt;
