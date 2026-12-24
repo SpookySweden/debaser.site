@@ -15,7 +15,7 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, WIDTH, type SeedStage } from './cosmology';
-import { BETWEEN, behindZoom, deepIn, farLight, holdAt, rolledTo, strideOf, threadZoom, type Dark } from './dark-between';
+import { BETWEEN, behindZoom, deepIn, farLight, kinOf, holdAt, rolledTo, strideOf, threadZoom, type Dark } from './dark-between';
 import { LY_PER_UNIT, RADIUS } from './layout';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, shareOf, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
@@ -437,6 +437,8 @@ const liftView = (state: CyclicalState, w: number, h: number, cam: Cam, seen = c
 
 /** THE DARK BETWEEN: the zoom at which a galaxy of this trait is drawn at its true width as large as the web ever draws it (`ZOOM.most`): there its own sky's far end has it, just as wide. */
 const OWN = new Map<number, Float64Array>();
+/** Cells to a light-year at zoom 1, by the corner's own measure (`trueShare`): the same at every moment, the spread and the universe's width going together. */
+const perLyOf = (base: number): number => (base * W * WIDTH.widest) / UNIVERSE_LY;
 function ownShares(base: number): Float64Array {
   let own = OWN.get(base);
   if (own === undefined) {
@@ -444,9 +446,7 @@ function ownShares(base: number): Float64Array {
       const kind = trait & 3;
       const half = smudgeRadius(ZOOM.most, trait) * (kind === 1 ? longOf(ZOOM.most) : 1);
       const wide = RADIUS[KIND_IDS[Math.min(kind, KIND_IDS.length - 1)]] * LY_PER_UNIT;
-      // (Cells to a light-year at zoom 1, by the corner's own measure: the box is a third of `UNIVERSE_LY` wide for each step of the spread, `trueShare`.)
-      const perLy = (base * W * WIDTH.widest) / UNIVERSE_LY;
-      return Math.min(1, ZOOM.most / (half / (wide * perLy)));
+      return Math.min(1, ZOOM.most / (half / (wide * perLyOf(base))));
     });
     if (OWN.size > 8) OWN.clear();
     OWN.set(base, own);
@@ -456,7 +456,7 @@ function ownShares(base: number): Float64Array {
 const baseNow = (state: CyclicalState): number => state.root.base ?? 270;
 /** The dark as a picture that reads zoom `seen` has it; null on the map. */
 export const darkOf = (state: CyclicalState, seen = seenZoom(state)): Dark | null =>
-  !BETWEEN.on || seen <= BETWEEN.from ? null : { hold: holdAt(seen), own: ownShares(baseNow(state)), traits: traitsOf(state.cycle), seen, k: 1 };
+  !BETWEEN.on || seen <= BETWEEN.from ? null : { hold: holdAt(seen), own: ownShares(baseNow(state)), traits: traitsOf(state.cycle), seen, perLy: perLyOf(baseNow(state)) };
 /** The share of its place's zoom dot `i` is drawn at now (1 on the map), and that zoom. */
 export const shareNow = (state: CyclicalState, i: number, seen = seenZoom(state)): number => {
   const dark = darkOf(state, seen);
@@ -2163,6 +2163,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   const jobs = MEET.on ? pairJobs(state, view, skip, still) : [];
   if (MEET.on) pairsInto(placed, state, view, MARGIN * lens, 0, new Set(jobs.map((job) => job.meet)));
   const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
+  if (view.dark) drawKin(state, pixels, view, view.dark, floor, skip);
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
     const zoom = placed.zoom[n];
@@ -2190,6 +2191,55 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   }
   crowdDraw(crowd, pixels, w, h, { state, heat, floor });
   if (jobs.length > 0) drawPairs(state, pixels, view, heat, floor, jobs);
+}
+/**
+ * THE DARK BETWEEN: under the galaxies, what the narrowing picture brings out about each near one: its faint outer glow, and its small galaxies parting from it,
+ * each at its true distance (`dark-between.ts` `kinOf`). None of them can be gone to. By the picture's zoom alone, so back out it is all undone.
+ */
+function drawKin(state: CyclicalState, pixels: Uint32Array, { w, h, seen }: LiftView, dark: Dark, floor: number, skip: number): void {
+  const deep = deepIn(seen);
+  const come = Math.min(1, deep * 4);
+  const { reach, light } = BETWEEN.glow;
+  const { half, least } = BETWEEN.kin;
+  const { matter } = state.cycle;
+  for (let n = 0; n < placed.n; n += 1) {
+    const i = placed.dot[n];
+    const drawn = placed.zoom[n];
+    const near = drawn / shareOf(dark, i);
+    // (Those far off have none: each as much as it is as near as the one crossed to.)
+    const share = come * smooth((near / seen - 0.35) / 0.4) * Math.min(1, placed.light[n]);
+    if (share <= 0.02 || drawn > LIFT.fade * 4) continue;
+    const ink = inkOf(state, i, null);
+    const [x, y] = [placed.x[n], placed.y[n]];
+    const cells = dark.perLy * near;
+    for (const kin of kinOf(patchIndexOf(matter.qx[i], matter.qy[i]))) {
+      const [dx, dy] = [kin.x * cells, kin.y * cells];
+      const shown = share * smooth((Math.hypot(dx, dy) - 4) / 5);
+      const [kx, ky] = [x + dx, y + dy];
+      const r = Math.max(least, half * cells) * kin.size;
+      if (shown <= 0.02 || kx < -r || ky < -r || kx >= w + r || ky >= h + r) continue;
+      const own = mix(floor, mix(ink, kin.warm < 0.5 ? topInk(state) : CORE, 0.35), shown * BETWEEN.kin.light);
+      // (The least of them two cells wide, the larger two by two: one cell is not seen from a chair.)
+      const [cx, cy] = [Math.floor(kx), Math.floor(ky)];
+      for (let q = 0; q < (kin.size > 0.95 ? 4 : 2); q += 1) {
+        const [px, py] = [cx + (q & 1), cy + (q >> 1)];
+        if (px >= 0 && px < w && py >= 0 && py < h) pixels[py * w + px] = q === 0 ? own : mix(pixels[py * w + px] === 0 ? floor : pixels[py * w + px], own, 0.7);
+      }
+      if (r > 1.3) smudgeAt(pixels, w, h, kx, ky, r, own);
+    }
+    // (Its glow: gone as its own shape comes; none about the one you are in, whose own sky has it.)
+    const lit = i === skip ? 0 : share * deep * light * (1 - smooth((drawn - 12) / 16));
+    if (lit <= 0.02) continue;
+    const round = 3 + (reach - 3) * deep;
+    for (let py = Math.max(0, Math.floor(y - round)); py <= Math.min(h - 1, y + round); py += 1) for (let px = Math.max(0, Math.floor(x - round)); px <= Math.min(w - 1, x + round); px += 1) {
+      const off = Math.hypot(px + 0.5 - x, py + 0.5 - y) / round;
+      if (off >= 1) continue;
+      // (In five clear steps, their edges dithered.)
+      const step = Math.floor(5 * (1 - off) ** 1.6 + BAYER[((py & 3) << 2) + (px & 3)]) / 5;
+      const at = py * w + px;
+      if (step > 0) pixels[at] = mix(pixels[at] === 0 ? floor : pixels[at], ink, step * lit);
+    }
+  }
 }
 /** How far past the screen's edges a galaxy may stand and still show on it: the biggest one's long half, halo and all. */
 const MARGIN = 92;
@@ -3017,14 +3067,12 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   return false;
 }
 
-/** The place of the one there in the dark, for a key that rolls out: it keeps its cell. */
-function inDark(state: CyclicalState, env: EngineEnv): { x: number; y: number } | null {
+/** The one there in the dark, for a roll out: the cell it is sent to, which it keeps, and its place. */
+function inDark(state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null {
   const { root, rails } = state;
   const dot = darkDot(state, env);
   if (dot < 0 || (MEET.on && inMeeting(state, dot))) return null;
-  const s = Math.max(env.w / W, env.h / H) * root.camTo.z * spreadOf(state);
-  const at = dotAt(state, dot, env, root.camTo);
-  return { x: rails.matterX[dot] - (at.x - env.w / 2) / s, y: rails.matterY[dot] - (at.y - env.h / 2) / s };
+  return { at: dotAt(state, dot, env, root.camTo), place: { x: rails.matterX[dot], y: rails.matterY[dot] } };
 }
 
 /** The place that the pointer's cell stands for while the aim holds: what keeps the dot aimed at where it is wanted; null: none. */
@@ -3093,8 +3141,12 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
   const roll = action === 'wheel-in' || action === 'zoom-in' ? 1 : action === 'wheel-out' || action === 'zoom-out' ? -1 : 0;
   if (MEET.on && roll !== 0 && rideRoll(state, roll > 0)) return;
   if (action === 'wheel-in' || action === 'wheel-out') {
-    const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
-    zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'), mostNow(state), spreadOf(state), state);
+    const under = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
+    const aimed = aimOf(state, env, under.x, under.y, action === 'wheel-in');
+    // (In the dark, out from the one there, wherever the pointer is.)
+    const lone = aimed === null ? inDark(state, env) : null;
+    const [at, held] = lone === null ? [under, aimed] : [lone.at, lone.place];
+    zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, held, mostNow(state), spreadOf(state), state);
     aimMet(state, env);
   }
   else if (action === 'zoom-in') {
@@ -3112,7 +3164,10 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
       if (inMeeting(state, middle)) root.camTo = camForDot(state, middle, root.camTo.z, at.x, at.y, env);
     } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state), state);
   }
-  else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y, inDark(state, env), ZOOM.most, spreadOf(state), state);
+  else if (action === 'zoom-out') {
+    const lone = inDark(state, env);
+    zoomAbout(root, env, 1 / ZOOM.step, lone?.at.x ?? mid.x, lone?.at.y ?? mid.y, lone?.place ?? null, ZOOM.most, spreadOf(state), state);
+  }
   // (Riding a meeting, ESC lets go of it and the view stays; an arrow lets go too.)
   else if (rideEnd(root) && action === 'wide') return;
   else if (action === 'left') step(-0.1, 0);

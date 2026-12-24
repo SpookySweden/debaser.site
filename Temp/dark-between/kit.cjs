@@ -78,7 +78,7 @@ function stage(M, { hour = 412, f = 0.42, w = 480, h = 270, theme = LOOKS.brown,
     draw: () => { G.render(state, v, px, palette, env); if (ground !== 0) for (let i = 0; i < px.length; i += 1) if (px[i] === 0) px[i] = ground; return px; },
     act: (a) => G.action(state, a, v, env),
     point: (x, y, down = false) => { env.pointer = { x, y, down }; },
-    /** The view's width in light-years, by the corner's own words on the web, by the camera in a galaxy. */
+    /** The view's width in light-years, by the corner's own words on the web, at its middle in a galaxy. */
     width: () => {
       if (state.rung !== 'galaxy') {
         const cam = state.cosmos.root.cam;
@@ -86,9 +86,7 @@ function stage(M, { hour = 412, f = 0.42, w = 480, h = 270, theme = LOOKS.brown,
       }
       const g = state.galaxy;
       const c = M.P.galaxyCameraOf(g);
-      const visit = g.visit;
-      const at2 = visit === null || visit.spot !== undefined ? (visit?.spot ?? { x: 0, y: 0, z: 0 }) : g.systems[visit.system];
-      return ((w * Math.hypot(c.x - at2.x, c.y - at2.y, c.z - at2.z)) / c.focal) * 23;
+      return ((w * Math.hypot(c.x, c.y, c.z)) / c.focal) * 23;
     },
     corner: () => { const m = [...M.S.cyclicalMeters(state.cosmos)].find((r) => r.id === 'view-ly'); return m === undefined ? '' : M.W.viewWidthLine(state.cosmos.rails.f, m.value); },
   };

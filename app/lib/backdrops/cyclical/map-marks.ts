@@ -3,7 +3,8 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
 import { HOME } from './home-switch';
 import { OMEGA_VISITS } from './omega-atlas';
-import { dotAt, dotZoom, drawnZoom, farNow, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
+import { deepIn } from './dark-between';
+import { darkDot, dotAt, dotZoom, drawnZoom, farNow, seenZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
 import { clickedTo } from './click-go';
 import { markUnder, riding } from './pair-map';
 import { drawLightWay } from './light-way';
@@ -234,7 +235,7 @@ export function drawGoBracket(state: CyclicalState, pixels: Uint32Array, palette
   const arm = Math.max(BRACKET.least, Math.round(r0 * 2 * BRACKET.arm));
   const r = Math.max(r0, 2 * BRACKET.least);
   const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
-  corners(pixels, w, h, Math.round(at.x), Math.round(at.y), r, arm, mix(ground, dye(palette, 'moon-ink'), MARK_INK.bracket), ground);
+  corners(pixels, w, h, Math.round(at.x), Math.round(at.y), r, arm, mix(ground, dye(palette, 'moon-ink'), MARK_INK.bracket * (1 - 0.8 * (darkDot(state) === i ? deepIn(seenZoom(state)) : 0))), ground);
 }
 
 /** Four dotted corners of a square of half-side `r` round (cx, cy), each arm `arm` cells, every other cell lit; a dark edge on bright ground. */

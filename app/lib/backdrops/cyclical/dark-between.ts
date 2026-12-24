@@ -27,10 +27,16 @@ export const BETWEEN = {
   dim: 0.55,
   /** The glow that comes up round the one you cross to: how far (cells), and how thick at its middle. */
   glow: { reach: 13, light: 0.34 },
+  /**
+   * The small galaxies about a great one, which the map is too coarse to show: how many, how far off the nearest and the farthest are (light-years: the
+   * Magellanic Clouds, a near cluster), how wide one is, the least it is drawn (its half, in cells), its light. Each parts from the great one's own light as the
+   * picture narrows, and slides out over the edge: about one a roll, so that every roll of the crossing has something new.
+   */
+  kin: { many: 27, near: 170_000, far: 24_000_000, half: 7_000, least: 0.9, light: 0.85 },
 };
 
 /** The dark as one picture has it: the share sizes are held at, each galaxy's own (by its trait), the zoom the picture reads. */
-export type Dark = { readonly hold: number; readonly own: Float64Array; readonly traits: Uint16Array; readonly seen: number; readonly k: number };
+export type Dark = { readonly hold: number; readonly own: Float64Array; readonly traits: Uint16Array; readonly seen: number; /** Cells to a light-year at zoom 1. */ readonly perLy: number };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (v: number): number => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
@@ -59,6 +65,31 @@ export function farLight(i: number, off: number, seen: number): number {
   const luck = ((Math.imul(i + 1, 2654435761) >>> 0) % 1024) / 1024;
   const most = 1.12 - (1.12 - BETWEEN.left) * far;
   return clamp01((most - luck) / 0.12) * (1 - BETWEEN.dim * far);
+}
+
+/** One small galaxy about a great one: where (light-years from it, across and down), how wide against the others, how warm (0 to 1). */
+export type Kin = { readonly x: number; readonly y: number; readonly size: number; readonly warm: number };
+const KIN = new Map<number, readonly Kin[]>();
+const dice = (seed: number, n: number): number => {
+  let v = Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(n + 0x3c6ef372, 0x85ebca6b);
+  v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d);
+  v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
+  return ((v ^ (v >>> 15)) >>> 0) / 4294967296;
+};
+/** The small galaxies about the one of this seed: dealt once, evenly by equal ratios of their distance, the same for everybody. */
+export function kinOf(seed: number): readonly Kin[] {
+  let kin = KIN.get(seed);
+  if (kin !== undefined) return kin;
+  const { many, near, far } = BETWEEN.kin;
+  kin = Array.from({ length: many }, (_, n) => {
+    const off = near * (far / near) ** ((n + 0.5 * (dice(seed, 5 * n) - 0.5)) / (many - 1));
+    // (Each a good way round from the last, so they never leave in a line.)
+    const turn = (n * 0.382 + 0.16 * dice(seed, 5 * n + 1) + dice(seed, 9999)) * 2 * Math.PI;
+    return { x: Math.cos(turn) * off, y: Math.sin(turn) * off, size: 0.6 + 0.8 * dice(seed, 5 * n + 2), warm: dice(seed, 5 * n + 3) };
+  });
+  if (KIN.size > 400) KIN.clear();
+  KIN.set(seed, kin);
+  return kin;
 }
 
 /** How many rolls' worth of 1.25 a roll is from `from` on, where the deepest zoom is `most` of them: 1 with all of them given. */
