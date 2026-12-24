@@ -4,7 +4,8 @@ import { fallOf, glareCross, glareOf, newGlareCells, sunTiers } from '../starfie
 import { drawnBy, drawnLast, farPick, scratch } from '../starfieldplus/draw-lists';
 import { deckEase } from '../starfieldplus/giants';
 import { bareSpot, planetMost, visitDistance, ZOOM_SYSTEM } from '../starfieldplus/framing';
-import { bendPoint, grand, grandRadius, spot } from '../starfieldplus/grand';
+import { bendPoint, grand, spot } from '../starfieldplus/grand';
+import { darkOf } from '../starfieldplus/hole-far';
 import { CLICK, notInFront } from '../starfieldplus/hands-picks';
 import { laidOn } from '../starfieldplus/on-page';
 import { BAYER } from '../starfieldplus/draw-marks';
@@ -266,7 +267,7 @@ function roundsOf(galaxy: StarState, from: Vec, to: Vec, star: number, end: numb
     }
     out.push({ at, before: Math.min(at, clear * 3), after: Math.min(D - end - at, clear * 3), by: clear - miss, x: mx, y: my, z: mz });
   };
-  for (const hole of galaxy.holes) round(hole, () => MARK_LIVE.hole * grandRadius(hole.r));
+  for (const hole of galaxy.holes) round(hole, () => MARK_LIVE.hole * darkOf(hole));
   galaxy.systems.forEach((system, k) => {
     if (k === star || gone(galaxy.sb, k)) return;
     // (Its orbits, as wide as they are drawn, in the galaxy's numbers; of his own system, which he is in, its sun alone.)

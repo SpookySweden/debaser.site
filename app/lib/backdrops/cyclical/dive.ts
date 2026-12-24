@@ -43,6 +43,7 @@ import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
+import { heartGear, trulyOff } from '../starfieldplus/hole-far';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
 import { BY_EDGE } from './drawing-in';
 import type { MarkOut } from '../marks';
@@ -362,7 +363,7 @@ function madeFor(cosmos: CyclicalState, dot: number): boolean {
   const seed = askAhead(cosmos, dot);
   const until = CYCLICAL_CLOCK.perf() + 2 * AHEAD_MS;
   for (let n = 0; !galaxyMade(seed); n += 1) {
-    if (n >= WANTED_LEAST && CYCLICAL_CLOCK.perf() >= until) return false;
+    if (n >= WAITED_LEAST && CYCLICAL_CLOCK.perf() >= until) return false;
     if (seed !== HOME_SEED) workAhead(0, CYCLICAL_CLOCK.perf);
   }
   return true;
@@ -372,8 +373,10 @@ function madeFor(cosmos: CyclicalState, dot: number): boolean {
 export const AHEAD_MS = 4;
 /** ...and in every one of them, for the galaxy that is on its way to being gone into (clicked, rolled in on). */
 export const WANTED_MS = 6;
-/** ...of which so many pieces at least, some 3 ms (a galaxy is about a thousand): so that on a slow machine, or a busy one, it is there in as many pictures as the way in takes. */
+/** ...of which so many pieces at least, if they are quick (a galaxy is about a thousand): so that on a busy machine it is still there in about as many pictures as the way in takes. */
 const WANTED_LEAST = 20;
+/** The least pieces of it in a picture that waits for it (`madeFor`), whatever the clock says. */
+const WAITED_LEAST = 8;
 /** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
 export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
@@ -388,6 +391,13 @@ export const WARM = { most: 8, drawn: 0 };
  */
 function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Generator<void, void, void> {
   const small = smallOf(env);
+  // (NO HITCH: which galaxies are near the pointer, asked at every step from the zoom where they have their own depth: the first few times it took 10 ms.)
+  const { root } = cosmos;
+  for (let k = 0; k < 6; k += 1) {
+    const cam = { ...root.cam, z: 3 + k };
+    dotsNear({ ...cosmos, root: { ...root, cam, camTo: cam } }, env.w / 2, env.h / 2, env, AHEAD_REACH, new Int32Array(AHEAD_DOTS), new Float32Array(AHEAD_DOTS), new Float32Array(AHEAD_DOTS));
+    yield;
+  }
   yield* bandSteps();
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
   yield* matterSteps();
@@ -925,6 +935,8 @@ export function scaleOf(state: OmegaState): number {
   if (state.rung !== 'galaxy' || galaxy === null) return 0;
   const visit = galaxy.visit;
   if (visit === null) return 1;
+  // (THE HOLE IS FAR: on the way to it the corner counts down, from the last suns on.)
+  if (visit.heart?.truly !== undefined) return Math.max(visit.zoom, visit.shown) / heartGear(visit.heart) < SYSTEM_TO ? 2 : 1;
   if (visit.arrive < 1 && state.arrived !== visit.system) return 1;
   if (visit.planet >= 0) return visit.arrive < 1 ? 2 : 3;
   return Math.max(visit.zoom, visit.shown) < SYSTEM_TO ? 2 : 1;
@@ -2148,10 +2160,23 @@ const AU_PER_LY = 63_241;
  * sun, or the galaxy's middle), at the lens's cells per unit; between suns a unit is `LY_PER_UNIT` light-years, once a system
  * is reached `RULER_AU_PER_UNIT` AU (the galaxy's two scales: the marker steps down as you arrive, until G0's rulers, §17).
  */
+/** THE HOLE IS FAR: how far off the heart visited truly is, in light-years (0: come to, or no such visit). */
+function wayLeft(galaxy: StarState): number {
+  const heart = galaxy.visit?.heart;
+  if (galaxy.visit === null || heart?.truly === undefined) return 0;
+  if (galaxy.visit.arrive >= 1 && galaxy.visit.shown <= 1.2) return 0;
+  const camera = galaxyCameraOf(galaxy, RULER_CAMERA);
+  return trulyOff(Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z), heart.truly.gulf) * LY_PER_UNIT;
+}
+
 function rulerReading(state: OmegaState, values: Values): Reading {
   const galaxy = state.galaxy;
   if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
   const { visit } = galaxy;
+  if (visit?.heart?.truly !== undefined) {
+    const at = galaxyCameraOf(galaxy, RULER_CAMERA);
+    return { id: 'ruler-ly', label: 'RULER', value: (galaxy.w / Math.max(1e-9, at.focal)) * trulyOff(Math.hypot(visit.heart.x - at.x, visit.heart.y - at.y, visit.heart.z - at.z), visit.heart.truly.gulf) * LY_PER_UNIT, most: UNIVERSE_LY, quiet: true };
+  }
   // (G1: inside a system its own numbers, today's AU; between suns the galaxy's, where the gulf is STARS times as far.)
   const camera = scaleOf(state) >= 2 ? galaxy.camera : galaxyCameraOf(galaxy, RULER_CAMERA);
   const sun = visit === null ? undefined : galaxy.systems[visit.system];
@@ -2228,7 +2253,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (galaxy !== null && structure !== undefined) {
     const asked = galaxyValues(state, values).systems;
     const shown = typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length;
-    const own = structureReadings(structure, galaxy.systems, galaxy.visit, shown);
+    const own = structureReadings(structure, galaxy.systems, galaxy.visit, shown, wayLeft(galaxy));
     // Its heart as it stands now, the hover's own figure (it grows from its seed; `structure` has it as the cycle leaves it).
     if (state.dot >= 0 && life?.n === n && state.cosmos.n === n) {
       const heart = heartNow(state.cosmos, state.dot);

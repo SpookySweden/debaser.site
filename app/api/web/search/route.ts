@@ -31,6 +31,7 @@ import { wildcardSearch } from '../../../lib/web/wildcard-search';
  * `live=1` (SPEC-live-streams.md, the `[ ● LIVE ]` key): only what is on now, from the providers that can say (Twitch,
  * YouTube), kept a minute on the server instead of a day. Twitch's keys are read here, like YouTube's, and never answered.
  * A count or rating may decide the order on the server; none is ever part of an answer.
+ * `typing=1` (SEARCH, as you type): no YouTube key, and no source that keeps a daily allowance.
  *
  * The page asks each provider on its own (`provider=youtube`, ...), all at once, so each one's results show
  * the moment they arrive instead of waiting for the slowest. Without `provider` every provider is asked.
@@ -92,7 +93,12 @@ export async function GET(request: Request): Promise<Response> {
   const cursor = params.get('cursor');
   const only = params.get('provider');
   // Without `provider`, every source an ALL search asks: KINO only ever when named (web-filters.ts `sourcesToAsk`).
-  const providers = only === null ? SEARCH_PROVIDERS.filter((provider) => !ASKED_ONLY_WHEN_CHOSEN.includes(provider.platform)) : SEARCH_PROVIDERS.filter((provider) => provider.platform === only);
+  const named = only === null ? SEARCH_PROVIDERS.filter((provider) => !ASKED_ONLY_WHEN_CHOSEN.includes(provider.platform)) : SEARCH_PROVIDERS.filter((provider) => provider.platform === only);
+  // `typing=1`, sent by SEARCH while the words are still being typed: they may be half a word, so nobody's allowance for the
+  // day is spent on them. YouTube is asked without its key (InnerTube only), and a source with a daily limit of its own
+  // (Openverse) waits for Enter.
+  const typing = params.get('typing') === '1';
+  const providers = typing ? named.filter((provider) => !provider.dailyBudget || provider.spendsOwnBudget) : named;
   if (providers.length === 0) return json({ error: 'There is no such source.' }, 400);
   if (q.length > MAX_Q_LENGTH || (cursor !== null && cursor.length > 1500)) {
     return json({ error: 'That search is too long.' }, 400);
@@ -114,7 +120,7 @@ export async function GET(request: Request): Promise<Response> {
     fetch: cachedFetch,
     liveFetch,
     env: {
-      YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY,
+      YOUTUBE_API_KEY: typing ? undefined : process.env.YOUTUBE_API_KEY,
       TMDB_READ_TOKEN: process.env.TMDB_READ_TOKEN,
       TWITCH_CLIENT_ID: process.env.TWITCH_CLIENT_ID,
       TWITCH_CLIENT_SECRET: process.env.TWITCH_CLIENT_SECRET,

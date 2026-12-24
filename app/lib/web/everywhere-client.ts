@@ -54,7 +54,7 @@ export async function searchEverywhere(
   provider?: WebPlatform,
   from: string | null = null,
   type = 'all',
-  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean; details?: boolean } & Attributes = {},
+  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean; details?: boolean; typing?: boolean } & Attributes = {},
   /** Aborts the request when a newer search replaces this one (use-media-search.ts). */
   signal?: AbortSignal,
 ): Promise<EverywherePage> {
@@ -64,6 +64,8 @@ export async function searchEverywhere(
   if (extra.live) params.set('live', '1');
   // SEARCH alone asks for what the sources also say (views, size, the maker's icon): MEDIA shows no counts.
   if (extra.details) params.set('details', '1');
+  // SEARCH, asking while the words are still being typed: the route spends no daily allowance on them.
+  if (extra.typing) params.set('typing', '1');
   // The SORT row's order (web-sort.ts `searchOrder`); only the order travels, never a count.
   if (extra.order !== undefined) params.set('order', extra.order);
   // VIBE (search-intent.ts) and, for KINO, a related TMDB keyword (related.ts).

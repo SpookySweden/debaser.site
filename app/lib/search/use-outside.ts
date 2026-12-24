@@ -3,6 +3,7 @@
 /**
  * One outside search for SEARCH's window: MEDIA's own route, asked once per search, then a page at a time when MORE is
  * pressed. With no `provider`, every platform MEDIA searches by itself; `kino` is films and shows, which that leaves out.
+ * `typing` asks for words still being typed; the same words searched with Enter are asked again in full.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { WebStreamItem } from '../web/dedupe';
@@ -14,7 +15,7 @@ type Held = { for: string; items: WebStreamItem[]; facts: Record<string, SourceF
 
 /** Every ask of SEARCH's says it wants the sources' facts (`details=1`). */
 const ASK = { details: true } as const;
-const search = (query: string, cursor: string | null, provider?: 'kino') => searchEverywhere(query, cursor, provider, null, 'all', ASK);
+const search = (query: string, cursor: string | null, provider?: 'kino', typing = false) => searchEverywhere(query, cursor, provider, null, 'all', { ...ASK, typing });
 
 /**
  * MEDIA's search mixes live streams in; here one is listed only when the words are in its title or game (SPEC-live-streams.md,
@@ -39,23 +40,24 @@ export type Outside = {
 };
 
 /** An empty `query` asks nothing. */
-export function useOutside(query: string, provider?: 'kino'): Outside {
+export function useOutside(query: string, provider?: 'kino', typing = false): Outside {
   const [held, setHeld] = useState<Held | null>(null);
   const [busyFor, setBusyFor] = useState<string | null>(null);
   useEffect(() => {
     if (query === '') return;
     let live = true;
-    search(query, null, provider)
+    search(query, null, provider, typing)
       .then((page) => {
         // One source alone that could not answer says so; among many, the others' answers stand.
         const failed = provider !== undefined && page.items.length === 0 && page.problems.length > 0;
         if (live) setHeld({ for: query, items: listed(page, query), facts: page.facts ?? {}, cursor: page.nextCursor, failed });
       })
-      .catch(() => live && setHeld({ for: query, items: [], facts: {}, cursor: null, failed: true }));
+      // What the same words already brought while they were typed stays if the full ask fails.
+      .catch(() => live && setHeld((was) => (was?.for === query && was.items.length > 0 ? was : { for: query, items: [], facts: {}, cursor: null, failed: true })));
     return () => {
       live = false;
     };
-  }, [query, provider]);
+  }, [query, provider, typing]);
 
   const now = held !== null && held.for === query ? held : null;
   const cursor = now?.cursor ?? null;

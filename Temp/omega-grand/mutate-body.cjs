@@ -52,6 +52,10 @@ const PLANTS = [
   ['grains', 'the lights at the end of the list', ['const lit = frac(i * PLASTIC + 0.5);', 'const lit = i / n;']],
   ['grains', 'strewn evenly', ['const BULGE = 0.26;', 'const BULGE = 0;'], ['const ARMS = 0.79;', 'const ARMS = 0;'], ['const way = t ** 0.5;', 'const way = t ** 0.33;'], ['const y = normal() * (h < 0.75 ? 30 : 80) * g;', 'const y = normal() * 900 * g;']],
   ['grains', "stars in the heart's dark", ['export const HEART_CLEAR = 11;', 'export const HEART_CLEAR = 3;']],
+  // THE HOLE IS FAR (2026-12-24):
+  ['grains', 'a grain of the crowd in the hole', ['if (r < least || inLane(x, z)) continue;', 'if (inLane(x, z)) continue;']],
+  ['grains', 'those moved in to it all on one side', ['      out.x[i] = x;\n      out.y[i] = up * r', '      out.x[i] = Math.abs(x);\n      out.y[i] = up * r']],
+  ['grains', 'the crowd not moved in to it', ['const CUSP_SHARE = 0.6;', 'const CUSP_SHARE = 0;']],
   ['grains', 'lit by a sun too far', ['export const LIT_REACH = 300;', 'export const LIT_REACH = 700;']],
   ['grains', 'lit by any sun, not the nearest', ['if (d2 >= best[i]) continue;', 'if (d2 >= LIT_REACH * LIT_REACH) continue;']],
 ];
