@@ -11,7 +11,7 @@
 - **A fault of the site nobody had seen, on both maps, not mended (it needs its own lane):** in some galaxies, let go of a star and press a key that flies to a world, and that world isn't in the middle when you get there. Galaxy 2015 of hour 144 does it on today's map too. `check-omega-mark-live` never saw it, because it always stands in the same four galaxies. It keeps those four, and so is **the one check that isn't asked on the new map**; it says so, and why.
 - **Not this lane's, seen on the way:** in the hot soup (about 4:25) two thin lines cross the whole view near its top and bottom, on `main` just the same (rows 15 and 255 of 270).
 - **Red on `main` too:** `check-cyclical-uv1a` (it asks for a function that is gone). Two planted faults aren't seen on `main` either: `no-bracket` in `check-cyclical-map-go` (its line has gone) and "HOME's life goes by its patch" in `check-omega-one-life`.
-- **Clocks:** on GitHub's full machines `check-stream-look` (5.6 ms where 3.5 is allowed; on `main` 5.3) and `check-cyclical` (6.4 where 6 is) can go red on time alone. Alone on this machine both pass.
+- **Clocks:** `check-cyclical` asks for a picture in under 6 ms, and `check-stream-look` for its streams in 3.5. On this machine and GitHub's both go over now and then, on `main` too (6.2 to 7.6 ms alone here, in three turns; this branch 5.9 to 8.1; the streams 5.3 on GitHub, 5.6 for this branch). To be judged on a quiet machine of ours.
 - **A slip of mine:** one push removed `Temp/zz-keep.txt`, which isn't this lane's. It was put back in the next one, unchanged.
 - Not looked at: the built site in a real browser. `docs/STATE.md` is left to whoever lands it.
 
@@ -31,7 +31,7 @@ In the first five minutes of the hour, pointing at the opening named knots of a 
 | sandbox | a feeding hole stands where it looked, with its own light |
 | prefetch | green: nothing found, on either map |
 
-The four that pin the old map's numbers now hold both maps' (`check-cyclical`, `-great`, `-places`, `check-omega-seeds`), and so do the four traced before (`pair-map`, `survey`, `opening-inside`, `stream-look`). Nine more came to light with today's `main` or on GitHub's computers, all of the same kind: `spread`, `sandbox-faults`, `dwarfs`, `click-in`, `second-suns`, `no-bars-2`, `drawn-fates`, `laws`, and `no-hitch` (a new set of threads comes in at picture 17 there, not 13: the smaller bites). Each change says why, in the check.
+The four that pin the old map's numbers now hold both maps' (`check-cyclical`, `-great`, `-places`, `check-omega-seeds`), and so do the four traced before (`pair-map`, `survey`, `opening-inside`, `stream-look`). Ten more came to light with today's `main` or on GitHub's computers, all of the same kind: `spread`, `sandbox-faults`, `dwarfs`, `click-in`, `second-suns`, `no-bars-2`, `drawn-fates`, `laws`, `thread-field` (it asked for a share of light in a row that this map's knots hold by themselves; now it asks what a band has over that) and `no-hitch` (a new set of threads comes in at picture 17 there, not 13: the smaller bites). Each change says why, in the check.
 
 ## The block matches the map
 It goes by the map's own growths (`movesAt`, `carriedAt`, `nearsOf`). At 27:00 a cut through it has hollows of 43 to 49 in 100 (the map 44 to 45), crowds of 31 to 35 (30 to 32), 74 to 76 by a thread (78 to 80). Its loose galaxies don't have to be stopped at threads as the map's are: I built that, it changed nothing that could be measured, and I took it out. Off, it is `main`'s, number for number.
