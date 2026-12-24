@@ -24,7 +24,7 @@ fs.mkdirSync(out, { recursive: true });
 const t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 const cycle = B.R.makeCycle(0, n), place = { x: ((patch0 % 190) + 0.5) / 190, y: ((Math.floor(patch0 / 190) + 0.5) / 95) * 0.5 };
 const M = Number(opt('M', 512)), NX = Number(opt('dots', 1024)), deep = Number(opt('deep', 9));
-const only = opt('only', ''), wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.fall }, (_, k) => k).filter((k) => Math.floor((k * parts) / FILM.fall) === part);
+const only = opt('only', ''), wanted = only ? only.split(',').map(Number) : opt('from', '') ? Array.from({ length: FILM.fall - Number(opt('from')) }, (_, k) => k + Number(opt('from'))).filter((k) => k % parts === part) : Array.from({ length: FILM.fall }, (_, k) => k).filter((k) => Math.floor((k * parts) / FILM.fall) === part);
 gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('steps', 32)), when: [0.2 * (0.4 + 0.6 * B.C.growthAt(f))], stick: Number(opt('stick', 3)), hairs: { more: Number(opt('more', 1.9)), from: 25 } }, (_, levels) => {
   say('gathered');
   const last = levels[levels.length - 1], what = B.carried(cycle, f, NX, NX / 2);
@@ -73,7 +73,7 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   const YOUNG = P.hex('light-blue'), WHITE = P.hex('vellum'), GOLD = P.hex('tangerine'), OLD = P.hex('light-red'), GAP2 = (12e6 / FILM.ly) ** 2;
   /** A number between the marks given, over the logarithm of the width. */
   const along = (span, marks) => { const x = Math.log(span); for (let i = 1; i < marks.length; i += 1) if (span >= marks[i][0] || i === marks.length - 1) { const [s0, v0] = marks[i - 1], [s1, v1] = marks[i]; return v0 + (v1 - v0) * clamp((Math.log(s0) - x) / (Math.log(s0) - Math.log(s1))); } return marks[0][1]; };
-  const seen = path.join(__dirname, 'stamps.cells'), all = new Uint32Array(fs.readFileSync(seen).buffer.slice(0)), S = 60, WIDE = 27;
+  const seen = opt('stamps', path.join(__dirname, 'stamps.cells')), all = new Uint32Array(fs.readFileSync(seen).buffer.slice(0)), S = 60, WIDE = 27;
   /** One of the site's own galaxies (`which`), `k` times as large as its engine draws it where it takes over, added to what is there. */
   function stampOn(px, which, gx, gy, k, light, turn = 0) {
     const r = Math.ceil((S / 2) * k), from = which * S * S, step = Math.min(1, 0.5 / k), sum = [0, 0, 0], up = Math.min(2.4, 1 / Math.sqrt(k)) * light, U = Math.floor(gx), V = Math.floor(gy);
@@ -158,7 +158,7 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   }
   for (const k of wanted) {
     const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'woven', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.88], [0.0039, 0.72], [0.00098, 0.55], [0.0002, 0.26], [0.00004, 0]]) });
-    small(px, view); galaxiesSeen(px, view); goalOn(px, view);
+    small(px, view); galaxiesSeen(px, view); if (!process.argv.includes('--bare')) goalOn(px, view);
     // Where he points: four corners round the goal, before one sets off.
     const mark = Math.min(1, (k - 6) / 10) * (1 - ease((k - FILM.still - 26) / 22));
     if (mark > 0) { const gx = Math.round((B.near(goal.x - view.cx, 1) / view.span + 0.5) * w), gy = Math.round((B.near(goal.y - view.cy, 0.5) / view.span) * w + h / 2), R = 9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 4; i += 1) for (const [u, v] of [[gx + a * (R - i), gy + b * R], [gx + a * R, gy + b * (R - i)]]) if (u >= 0 && v >= 0 && u < w && v < h) { const q = v * w + u, m = [0, 8, 16].map((s) => Math.round(((px[q] >>> s) & 255) * (1 - mark) + 245 * mark)); px[q] = ((255 << 24) | (m[2] << 16) | (m[1] << 8) | m[0]) >>> 0; } }

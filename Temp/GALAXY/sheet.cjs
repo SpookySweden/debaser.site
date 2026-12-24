@@ -7,7 +7,7 @@ const [, , out, by = '2', planFile] = process.argv, k = Number(by), plan = JSON.
   if (plan.title) all.push({ input: Buffer.from(`<svg width="${width}" height="${head}"><text x="${pad}" y="72" font-family="Arial" font-weight="700" font-size="58" fill="#fff">${safe(plan.title)}</text><text x="${pad}" y="114" font-family="Arial" font-size="30" fill="#cfc8d8">${safe(plan.under || '')}</text></svg>`), left: 0, top: 0 });
   for (const row of plan.rows) {
     const top = row.name ? (row.says ? 118 : 76) : 0;
-    all.push({ input: Buffer.from(`<svg width="${width}" height="${top}"><text x="${pad}" y="58" font-family="Arial" font-weight="700" font-size="50" fill="${row.mine ? '#f6c35e' : '#fff'}">${safe(row.name)}</text><text x="${pad}" y="100" font-family="Arial" font-size="31" fill="#cfc8d8">${safe(row.says || '')}</text></svg>`), left: 0, top: y });
+    if (top) all.push({ input: Buffer.from(`<svg width="${width}" height="${top}"><text x="${pad}" y="58" font-family="Arial" font-weight="700" font-size="50" fill="${row.mine ? '#f6c35e' : '#fff'}">${safe(row.name)}</text><text x="${pad}" y="100" font-family="Arial" font-size="31" fill="#cfc8d8">${safe(row.says || '')}</text></svg>`), left: 0, top: y });
     for (const [c, pic] of row.pictures.entries()) {
       const left = pad + c * (W + pad); if (!pic) continue; const [file, words = ''] = pic.split('|');
       all.push({ input: await sharp(file).resize(W, H, { kernel: 'nearest' }).png().toBuffer(), left, top: y + top });

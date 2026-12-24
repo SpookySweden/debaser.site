@@ -33,7 +33,7 @@ function make(g, opts = {}) {
   // The arms turn as one piece; out to `turnOver` the gas goes round faster than they do, so it runs into their inner edge.
   const wheel = spiral ? vc(o.turnOver) / o.turnOver : 0.35, W = -wheel;
   // What stays where it is, seen from the arms: their pull and the old suns' light.
-  const pot = new Float32Array(M * M), old = new Float32Array(M * M), armMap = new Float32Array(M * M);
+  const pot = new Float32Array(M * M), old = new Float32Array(M * M), armMap = new Float32Array(M * M), rich = new Float32Array(M * M).fill(0.5);
   const lump = (() => { const w = Array.from({ length: 26 }, () => { const a = rnd() * TAU, k = 7 + 34 * rnd(); return [Math.cos(a) * k, Math.sin(a) * k, rnd() * TAU, 1 / Math.sqrt(k)]; }); return (x, z) => w.reduce((s, [a, b, c, m]) => s + m * Math.sin(a * x + b * z + c), 0) / 1.4; })();
   const lines = [];
   if (spiral) { for (let k = 0; k < arms.arms; k += 1) lines.push({ k, sin: Math.sin((arms.each[k].pitch * Math.PI) / 180), bright: arms.each[k].bright, reach: arms.each[k].reach, from: Math.max(0.16, arms.bar) }); }
@@ -41,16 +41,17 @@ function make(g, opts = {}) {
   const field = F.fieldFor(g.kind, g.seed, RU, 'young'), read = {};
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
     const i = y * M + x, X = (x + 0.5) * cell - BOX / 2, Z = (y + 0.5) * cell - BOX / 2, r = Math.hypot(X, Z), th = Math.atan2(Z, X);
-    let pull = 0, bump = 0;
+    let pull = 0, bump = 0, wide = 1e-6, poor = 0.5e-6;
     for (const l of lines) {
       const alive = ease(l.from * 0.7, l.from * 1.5, r) * (1 - ease(l.reach * 0.96, l.reach + 0.18, r)); if (alive <= 0) continue;
       let d = th - L.armAngle(arms, l.k, r * RU, 1); d -= TAU * Math.round(d / TAU);
       const side = r * l.sin * d, w = 0.055 + 0.05 * r, b = alive * (0.45 + 0.55 * l.bright) * Math.exp(-(side * side) / (2 * w * w));
+      { const c = Math.exp(-(side * side) / 0.03) * alive; wide += c; poor += c * field.lump(l.k, r * RU); }
       pull = Math.max(pull, b * (0.5 + 0.5 * ease(0.1, 0.5, r))); bump = Math.max(bump, b);
     }
     let bar = 0;
     if (arms.bar > 0) { const c = Math.cos(arms.turn), s = Math.sin(arms.turn), u = (X * c + Z * s) / arms.bar, v = ((Z * c - X * s) / arms.bar) * 2.6; bar = Math.exp(-(u * u + v * v) * 1.6); }
-    pot[i] = -o.arm * pull - 0.05 * bar - (spiral ? 0 : 0.03 * field.at(X * RU, 0, Z * RU, read).stars / 0.35); armMap[i] = bump;
+    pot[i] = -o.arm * pull - 0.05 * bar - (spiral ? 0 : 0.03 * field.at(X * RU, 0, Z * RU, read).stars / 0.35); armMap[i] = bump; rich[i] = poor / wide;
     const s = field.at(X * RU, 0, Z * RU, read).stars;
     const heap = spiral ? 1 : 0.35 + 1.1 * Math.max(0, 0.5 + 0.5 * Math.tanh(1.5 * lump(X * 0.6, Z * 0.6)));
     old[i] = spiral ? Math.exp(-r / 0.3) * (0.62 + 0.75 * bump) * (1 - ease(0.95, 1.3, r)) + 0.5 * bar : s * heap;
@@ -144,8 +145,8 @@ function make(g, opts = {}) {
       const c0 = pullIn / r + W * W; wx += (fx + x * c0) * dt; wz += (fz + z * c0) * dt;
       vx[i] = wx * spinC - wz * spinS; vz[i] = wx * spinS + wz * spinC;
       px[i] = x + vx[i] * dt; pz[i] = z + vz[i] * dt;
-      const over = s / (o.thick * usual[ringOf(r)]);
-      if (over > 1 && step > 25 && rnd() < o.births * dt * Math.min(6, over * over) * 0.35) {
+      const luck = spiral && X >= 0 && Y >= 0 && X < M && Y < M ? rich[Y * M + X] : 0.6, over = s / (o.thick * (1.45 - 0.75 * luck) * usual[ringOf(r)]);
+      if (over > 1 && step > 25 && rnd() < o.births * dt * Math.min(6, over * over) * 0.35 * (0.25 + 1.35 * luck)) {
         const k = suns % MOST; suns += 1; sx[k] = px[i]; sz[k] = pz[i]; svx[k] = vx[i] + normal() * 0.022; svz[k] = vz[i] + normal() * 0.022; born[k] = time;
         if (rnd() < 0.006) bubbles.push({ x: px[i], z: pz[i], until: time + 0.1, reach: 0.02 + 0.05 * rnd() ** 2, push: 4 * o.blow });
       }
