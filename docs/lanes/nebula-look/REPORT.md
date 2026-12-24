@@ -1,7 +1,22 @@
-# NEBULA LOOK: the clouds as rich as the great photographs, out of the same laws
+# NEBULA LOOK: the clouds as rich as the great photographs, one solid thing at every zoom, out of the same laws
 
-Branch `claude/nebula-look-1223-ec32a9`, cut from `claude/ground-and-clouds` with `claude/nebula-edges` (NEBULA EDGES 2) merged in. **Not on `main`; the switch `NEBULAE.on` is for whoever lands it: Luke sees it first.**
-Luke, 2026-12-23: "for the nebula, it isnt quiete close enough to the referance pictures, it is a bit fizzled and messy, we can work on the nebula".
+Branch `claude/nebula-look-1223-ec32a9`, joined with `main` of 2026-12-24 (SUNS LIVE AND DIE, SOUP, the pause mend). NEBULA LIGHT's light and NEBULA BODY's solid body are in it.
+Luke, 2026-12-23: "for the nebula, it isnt quiete close enough to the referance pictures, it is a bit fizzled and messy, we can work on the nebula"; and of the live ones: "they are really buggy and zip around as you zoom and dont look cohesive at all".
+
+## THE SWITCH (for whoever lands it)
+`NEBULAE` near the top of `app/lib/backdrops/starfieldplus/nebula/live.ts`: `true` on this branch. ON for visitors only with Luke's yes. Landed OFF: `false` there, and the line for `0.3/burning/gulf/still` goes back into
+`Temp/omega-laws/known.cjs` (two old near wisps drift while paused; they are not drawn beside these clouds: 0.029% of the picture against 0.843%).
+
+## What was mended last (2026-12-23 and 24), and where
+| What was seen | Why | Now |
+|---|---|---|
+| Dots scattered as one picture gave way to another | Cell by cell, by chance | In brightness, all of it at once (`kept.ts` `crossOver`) |
+| Another outline going out than coming in | The picture for the way out was seen from too near | Two pictures from outside and the sky round your star, made ready on the line to it, the same both ways (NEBULA BODY) |
+| Level hairs across the cloud as you left it | Every other row was still a picture behind | All of it every picture while one gives way and you fly (`live.ts` `big`). The check "flight in and out" had been red for this: 8.1% before, 2.6 and 2.7% now, 6.5 allowed |
+| Smooth smoke in dark crumbs | Each line of sight began a little deeper or shallower than the next, and met a thin veil or missed it | All begin alike (`kept.ts` `ALIKE.jitter` 0) |
+| Straight upright edges in the soft sky round you | Wide dots run into each other, but not over a tile's edge | Each tile one dot wider all round (`kept.ts` `within`) |
+| Dark clouds like holes, and only on the way out | Their dust was so thick that all of the gas was black to its rim; and they had no picture of the right side as you set off | Dust 1.2, 20 before (`makers.ts` `DUST`): veils and a black heart; a first small picture in a roll |
+| The sky went dark on the way through a dark cloud | Its whole outside picture stayed before you, what was behind you too | Only what is still before you hides (`live.ts` `passedBy`) |
 
 ## Which law was missing, for each thing that was not like them
 | What was seen | The law that was wrong | Now | Where |
@@ -20,7 +35,10 @@ Two of these are choices and not laws, and are marked so in the code: how far th
 GASES and HEAT follow by themselves: GASES is gold, sulphur red and teal; HEAT shows the dust red to gold with the gas blue behind it. In HEAT and NATURAL a cloud's dust is taken brighter
 than elsewhere (`Eye.dusty`); everything else that asks `seeing/layers.ts` is as it was.
 
-## What it costs
+## What it costs now
+On Luke's laptop, DOT SIZE 5, a zoom into the star cloud (galaxy 3, 3329552733) after a short stand, pictures over 16.7 ms of about 510 (NEBULA BODY, at 4c572c09c; today / allowed / these): in 17/42/12, 31/56/7, 4/29/90 (over; the whole page was slower in that run, why is not proved); out 4/29/7, 2/27/8, 7/32/27. The middle run counts.
+
+## What it cost at 542ebd6e (older)
 On Luke's laptop, alone, DOT SIZE 5 (480 x 258), CYCLE 10, DETAIL HIGH, ms a picture, middle of 3 rounds; the old coloured gas, the new clouds, the old again (measured at 542ebd6e; after it only the helper's work and the look changed):
 
 | Place | Middle | Slow 1 in 20 | Over 16.7, of 420 |
@@ -55,11 +73,11 @@ The helper thread, the same laptop, the clouds before against these (`Temp/NEBUL
 - "Drawn out" is asked of the gas without the fine folds (0.378; 0.373 asked): with them the same clouds say 0.33, for so many small threads run every way.
 - New: the gas glows through and through; clear steps of tone; no wrong guesses between looked-at dots; no gas at a cloud's wall. Each with a planted fault that turns it red.
 
-## Not done, and for the coordinator
-- **The dead suns' ring, lobes and torn shell are made and drawn, but no galaxy shows them:** their shells there are still the old ones of `nebulae.ts`, flat dotted patches that now look poor beside these clouds. Switching the new ones on is its own piece (NEBULA EDGES' report says what `nebula-hookup.ts` must hand on for it).
-- Reflection clouds (switched off on the site) were not worked on.
-- PAUSED, some cells still change in five seconds (616 of 86,000 here; 3,565 on the branch this was cut from, 0 when NEBULAE 3 landed): something that was joined since. Not found.
-- The pictures and films were made by the site's own code without a browser. No browser was driven.
-- `NEBULAE.on` is on in this branch, as it was in the one it was cut from. Whoever lands it switches it off till Luke has seen it.
-
-PROOF-PENDING
+## Not done, and open
+- **Dead suns' clouds** seen from far off are SUNS' next push (`claude/suns-ring-1223`), after these are live. In HOME, whose suns live by no book, no dead sun has a shell once these are on.
+- Between two ticks one moment gives way to the next cell by cell; on a blast's edge that shows as slanted rows of dots. By brightness, for all clouds: next.
+- On the way in a dark cloud can stand before the star cloud, and it is dim for about two fifths of a second. It is really in the way.
+- On a slow machine the inside is soft for some seconds before it sharpens.
+- With the suns' book far fewer clouds stand than before: at one moment 6, 2, 1 and 2 in four galaxies.
+- Reflection clouds (switched off on the site) were not worked on. DOT SIZE 4 was not timed since the last changes.
+- Dark clouds' gas laid out otherwise: four ways tried, none plainly finer; dropped.

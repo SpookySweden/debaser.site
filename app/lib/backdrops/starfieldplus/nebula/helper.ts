@@ -89,13 +89,13 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     return made;
   };
   /** A piece of work to its end, with a word now and then. */
-  const toEnd = <T>(work: Generator<void, T, void>): T => {
+  function toEnd<T>(work: Generator<void, T, void>): T {
     for (;;) {
       const step = work.next();
       if (step.done === true) return step.value;
       still();
     }
-  };
+  }
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
   const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
   /** The blocks of a look, there and lit. (In one go: two lightings would write over each other.) */

@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -20,6 +20,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', '  const { ground, big } = how;\n  const page = ground & 0xffffff;', '  const { ground, big } = how;\n  const page = 0;'],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  blackout: [LIVE, 'if (c === undefined || c.off >= 1.6 || holdsGoal(c)) return 1;', 'return 1;'],
   again: [LIVE, '&& asMade(c, shot) &&', '&& faces(c, shot) &&'],
   wiped: [LIVE, 'if (!kept && (how.now - v.seenAt > FORGET ||', 'if ((how.now - v.seenAt > FORGET ||'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
@@ -203,6 +204,13 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // The making rests while it is told to, and goes on after.
   const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();
   ok(idle && none === 0 && said.join() === 'made', `told to rest, the helper makes nothing (${none} made), and then goes on (${said.join()})`);
+}
+{ // Through a dark cloud on your way to a star far beyond it, with only its picture from outside: what is behind you hides nothing, and what is right before your eye next to nothing.
+  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.how.to = { x: 0, y: 0, z: 4000 }; p.camera = { ...p.camera, y: 0, z: -400 }; p.settle();
+  const seen = () => { p.draw(); let [sum, n] = [0, 0]; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) { sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 4000); n += 1; } return sum / n; };
+  p.camera = { ...p.camera, z: -170 }; const before = seen(); let amid = 1; for (const z of [-90, -75, -60]) { p.camera = { ...p.camera, z }; amid = Math.min(amid, seen()); }
+  // (Asked where its picture is still before you: past its middle it is behind you, and nothing is laid.)
+  ok(p.Y.NEBULAE_SEEN.sky === false && before < 0.75 && amid > before * 1.1, `through a dark cloud to a star beyond it: the sky before you keeps ${(before * 100).toFixed(0)}% of its light just outside it, and no less than ${(amid * 100).toFixed(0)}% on the way to its middle`);
 }
 { // A sun behind the dust is dimmed by it, one before it is not.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -420, y: 0 }; p.settle();
