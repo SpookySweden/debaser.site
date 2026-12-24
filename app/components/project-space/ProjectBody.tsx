@@ -1,0 +1,133 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { pluralise } from '../../lib/forum/format';
+import { VISIBILITY_WORDS, canEditShelf, canManage, canReadShelf, canRemove, projectPath, shelfInfo } from '../../lib/project-space/rules';
+import type { ShelfId } from '../../lib/project-space/types';
+import { PLATE, TITLE_BAR } from '../../lib/ui/controls';
+import { explain } from '../../lib/ui/explain';
+import ConfirmKey from '../ConfirmKey';
+import ProfileLink from '../ProfileLink';
+import LinksShelf from './LinksShelf';
+import NotesShelf from './NotesShelf';
+import ProjectName, { CoverSlot } from './ProjectName';
+import ProjectSettingsWindow, { removedWords } from './ProjectSettingsWindow';
+import ProjectShelfNav from './ProjectShelfNav';
+import { faultWords, useOpenProject } from './use-project-space';
+
+const SAYS = 'p-3 text-label font-bold text-ink';
+
+/** One member's project: its own page with its shelves, or one shelf of it. */
+export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: ShelfId }) {
+  const router = useRouter();
+  const { viewer, repository, open, error, refresh } = useOpenProject(slug);
+  const [settings, setSettings] = useState(false);
+  const [fault, setFault] = useState<string | null>(null);
+
+  if (error !== null) return <p className={SAYS} role="alert">{error}</p>;
+  if (open === undefined) return <p className={SAYS}>OPENING...</p>;
+  if (open === null) {
+    return (
+      <div className={SAYS} data-project-missing="">
+        <p>THERE IS NO SUCH PROJECT, OR IT IS NOT YOURS TO SEE.{viewer === null ? ' SIGNING IN MAY SHOW IT.' : ''}</p>
+        <p className="mt-2">
+          <Link href="/projects" className="underline hover:bg-pointed" {...explain('Goes back to the list of projects.')}>
+            [ &lt; PROJECTS ]
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
+  const { project, role, person, counts } = open;
+  const manages = canManage(role, viewer);
+  const moderates = role !== 'owner' && canRemove(project, role, viewer);
+
+  async function removeAsModerator(): Promise<void> {
+    try {
+      await repository.remove(project.id);
+      router.push('/projects');
+    } catch (caught: unknown) {
+      setFault(faultWords(caught, 'IT WAS NOT REMOVED.'));
+    }
+  }
+
+  let shelfBody = null;
+  if (shelf !== undefined) {
+    if (!canReadShelf(project, role, viewer, shelf)) {
+      shelfBody = <p className={SAYS}>THAT SHELF IS OFF.</p>;
+    } else {
+      const canEdit = canEditShelf(project, person, viewer, shelf);
+      shelfBody = (
+        <>
+          {project.shelves.includes(shelf) ? null : <p className={SAYS}>THIS SHELF IS OFF: NOBODY ELSE SEES IT. TURN IT ON IN SETTINGS.</p>}
+          {shelf === 'notes' ? <NotesShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+        </>
+      );
+    }
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-start gap-3">
+        <CoverSlot name={project.name} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-title font-bold" data-project-name="">
+            <ProjectName name={project.name} colour={project.colour} />
+          </h2>
+          {project.line === '' ? null : <p className="max-w-prose text-prose text-ink">{project.line}</p>}
+          <p className="flex flex-wrap items-center gap-2 text-label font-bold text-ink">
+            <span className="border border-ink-plate px-1" title={VISIBILITY_WORDS[project.visibility].says}>{VISIBILITY_WORDS[project.visibility].label}</span>
+            <span>
+              BY <ProfileLink author={{ id: project.ownerId, displayName: project.ownerName }}>{project.ownerName}</ProfileLink>
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {manages ? (
+            <button type="button" className={PLATE} onClick={() => setSettings(true)} {...explain('Opens the project\'s settings.', 'Its name, colour, who can see it and which shelves it has.')}>
+              [ SETTINGS ]
+            </button>
+          ) : null}
+          {moderates ? (
+            <ConfirmKey label="[ REMOVE ]" question={`[ REMOVE ${removedWords(counts)}? ]`} onConfirm={() => void removeAsModerator()} className={PLATE} what="Removes this project as a moderator, after asking once more." askingWhat="Removes it for good, with everything in it." />
+          ) : null}
+        </div>
+      </div>
+      {fault === null ? null : <p className="w-fit bg-bubble-pale px-2 py-1 text-label font-bold text-ink-bar" role="alert">{fault}</p>}
+
+      {shelf === undefined ? (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-project-shelves="">
+          {project.shelves.map((id) => {
+            const info = shelfInfo(id);
+            const count = counts[id] ?? 0;
+            return (
+              <Link key={id} href={projectPath(project.slug, id)} className="block hover:bg-pointed" {...explain(`Opens the ${info.label} shelf of this project.`, info.summary)}>
+                <div className={TITLE_BAR}>
+                  <span>{info.label}</span>
+                  <span>
+                    {count} {pluralise(count, info.unit)}
+                  </span>
+                </div>
+                <div className="space-y-1 p-3 text-label font-bold">
+                  <p className="text-key">{info.summary}</p>
+                </div>
+              </Link>
+            );
+          })}
+          {project.shelves.length === 0 ? <p className={SAYS}>NO SHELVES ARE ON.</p> : null}
+        </div>
+      ) : (
+        <>
+          <ProjectShelfNav project={project} current={shelf} />
+          {shelfBody}
+        </>
+      )}
+
+      {settings && viewer !== null ? <ProjectSettingsWindow open={open} viewer={viewer} repository={repository} onSaved={refresh} onClose={() => setSettings(false)} /> : null}
+    </>
+  );
+}
