@@ -44,7 +44,7 @@ const PLANTS = {
   'edge-wall': ['edge', ['hand/water.ts', '    WATER[to] = w;\n    FACE[to] = rimFace[from];', '    WATER[to] = colour[slot * 4 + (k >> 4)] > 1 ? 0 : w;\n    FACE[to] = colour[slot * 4 + (k >> 4)] > 1 ? 1e6 : rimFace[from];'], ['hand/water.ts', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest } = L;', '  const { ground, lava, ice, water, crest, face, rimIn, rimFace, rimWater, rimCrest, colour } = L;']],
   'other-sum': ['border', ['hand/water.ts', 'const s = Math.floor((ss * go) / w);', 'const s = Math.floor(ss * go * (1 / w));']],
   'no-limit': ['crowd', ['hand/hands.ts', '!L.slotOf.has(tile.key) && !hasRoom(L)', 'false']],
-  'only-when-seen': ['away', ['hand/helper.ts', 'if (at === null || (!last && now() - seenAt < TELL_MS)) return;', 'if (at === null || !told || (!last && now() - seenAt < TELL_MS)) return;']],
+  'only-when-seen': ['away', ['hand/helper.ts', 'at === null || at.first !== null || (!last', 'at === null || !told || at.first !== null || (!last']],
   'one-unit': ['none'],
   'any-word': ['stroke', ['hand/stroke.ts', 'if (!raw.every((v: unknown) => Number.isSafeInteger(v))) return null;', '']],
   'as-they-come': ['same', ['hand/past.ts', '  while (n > 0 && before(k, T.list[n - 1]) < 0) n -= 1;', '  if (n > 0 && k.at < T.list[n - 1].at) k = { ...k, at: T.list[n - 1].at };']],
