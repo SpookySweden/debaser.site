@@ -32,10 +32,16 @@ export function useSearchKeys(root: RefObject<HTMLElement | null>, box: RefObjec
         if (event.key === 'ArrowDown' && rows.length > 0) {
           take();
           rows[0].focus();
-        } else if (event.key === 'Escape' && !event.defaultPrevented) {
+        } else if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) {
           take();
           act.leave();
         }
+        return;
+      }
+      if (event.key === 'Escape') {
+        // A row, a tab, MORE or a PREVIEW key: back to the box first.
+        take();
+        box.current?.focus();
         return;
       }
       if (at === -1) return;
@@ -50,9 +56,6 @@ export function useSearchKeys(root: RefObject<HTMLElement | null>, box: RefObjec
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         take();
         act.step(event.key === 'ArrowLeft' ? -1 : 1);
-      } else if (event.key === 'Escape') {
-        take();
-        box.current?.focus();
       } else if (event.key.toLowerCase() === 'q' && !event.shiftKey && !event.repeat) {
         take();
         act.queue(id);

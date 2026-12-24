@@ -13,7 +13,7 @@ import { commentDomId, threadDomId } from '../lib/forum/anchors';
 import { displayTitle } from '../lib/forum/site-author';
 import { useCatalogue } from '../lib/media/catalogue';
 import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
-import { laterResult, queueResult } from '../lib/search/row-actions';
+import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
 import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
 import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
@@ -192,6 +192,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const pick = (next: Tab) => {
     setTab(next);
     setShown(TAB_PAGE);
+    setSaid(null);
     // A MORE key is at the foot of the list: the tab it opens starts at its keys.
     requestAnimationFrame(() => tabsTop.current?.scrollIntoView({ block: 'nearest' }));
   };
@@ -201,8 +202,8 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const wide = useWide(root);
   /** The row the PREVIEW shows, and the one tab stop among the rows. */
   const [picked, setPicked] = useState<string | null>(null);
-  /** What Q or L just did. */
-  const [said, setSaid] = useState('');
+  /** What Q or L just did, until another row or tab is picked. */
+  const [said, setSaid] = useState<Said | null>(null);
   /** Goes up when ← or → changes tab, so its first row takes the keyboard once it is drawn. */
   const [walked, setWalked] = useState(0);
   useEffect(() => {
@@ -392,6 +393,11 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   // The picked row, or the first when nothing is picked or what was picked has gone.
   const at = onScreen.find((each) => each.id === picked) ?? onScreen[0];
 
+  const pickRow = (id: string) => {
+    if (id === picked) return;
+    setPicked(id);
+    setSaid(null);
+  };
   const itemOf = (id: string) => onScreen.find((each) => each.id === id)?.row.about?.item;
   const queue = (item: WebStreamItem) => void queueResult(item, user?.id ?? null).then(setSaid);
   const onKeyDown = useSearchKeys(root, box, {
@@ -403,19 +409,20 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     },
     queue: (id) => {
       const item = itemOf(id);
-      if (item === undefined) setSaid('THIS ONE CAN’T GO IN A QUEUE.');
+      if (item === undefined) setSaid({ words: 'THIS ONE CAN’T GO IN A QUEUE.', fault: true });
       else queue(item);
     },
     later: (id) => {
       const item = itemOf(id);
-      if (item === undefined) setSaid('ONLY OUTSIDE VIDEO, SOUND, PICTURES AND READING GO ON WATCH LATER.');
+      if (item === undefined) setSaid({ words: 'ONLY OUTSIDE VIDEO, SOUND, PICTURES AND READING GO ON WATCH LATER.', fault: true });
       else void laterResult(item, laterMe, later).then(setSaid);
     },
     leave: onLeave,
   });
 
   return (
-    <div data-site-search ref={root} onKeyDown={onKeyDown}>
+    // ESC is this window's: back to the box first, then shut (DockWindow `keepsEscape` leaves it to us).
+    <div data-site-search data-keeps-escape ref={root} onKeyDown={onKeyDown}>
       <form
         className="mb-2 flex gap-2"
         onSubmit={(event) => {
@@ -423,7 +430,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           setAsked(text);
           setTurn((now) => now + 1);
           setShown(TAB_PAGE);
-          setSaid('');
+          setSaid(null);
         }}
       >
         <label htmlFor="site-search-box" className="sr-only">
@@ -451,12 +458,15 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           <div ref={tabsTop}>
             <SearchTabs sections={sections} current={tab} onPick={pick} />
           </div>
-          <p role="status" className="mb-1 min-h-5 text-label text-ink-quiet max-sm:hidden" data-search-said>
-            {said || '↑ ↓ WALK · ← → TABS · ENTER OPENS · Q QUEUES · L SAVES · ESC BACK'}
-          </p>
+          {/* The key hint and what Q or L did share one place, so nothing under them moves. */}
+          <div className="mb-1 grid text-label">
+            <p className={`col-start-1 row-start-1 text-ink-quiet max-sm:hidden ${said === null ? '' : 'invisible'}`}>↑ ↓ WALK · ← → TABS · ENTER OPENS · Q QUEUES · L SAVES · ESC BACK</p>
+            <p role="status" className={`col-start-1 row-start-1 ${said?.fault ? 'w-fit self-start bg-bubble-pale px-1 text-ink-bar' : 'text-ink'}`} data-search-said>
+              {said?.words}
+            </p>
+          </div>
           <div className={wide ? 'flex items-start gap-3' : undefined}>
-            {/* ESC from a row goes back to the box first; the window keeps out of it (DockWindow `keepsEscape`). */}
-            <div className="min-w-0 flex-1" data-keeps-escape>
+            <div className="min-w-0 flex-1">
           {tab === 'all' && total === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING ON THE SITE MATCHES.</p> : null}
           {tab !== 'all' && drawn.length === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING IN {TABS.find((each) => each.id === tab)?.label}.</p> : null}
           {drawn.map((section) => {
@@ -464,7 +474,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
             return (
               <Group
                 key={section.title}
-                pick={(row) => ({ id: rowId(section, row), tabbable: at?.id === rowId(section, row), onPick: setPicked })}
+                pick={(row) => ({ id: rowId(section, row), tabbable: at?.id === rowId(section, row), shown: wide && at?.id === rowId(section, row), onPick: pickRow })}
                 title={section.title}
                 note={section.note}
                 rows={rows}

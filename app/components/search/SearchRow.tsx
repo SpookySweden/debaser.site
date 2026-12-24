@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
+import { KEY_FOCUS } from '../../lib/ui/controls';
 import type { WebStreamItem } from '../../lib/web/dedupe';
 
 export type Row = {
@@ -23,17 +25,41 @@ export type Row = {
   about?: { words?: string; picture?: string; item?: WebStreamItem };
 };
 
-/** How the window walks the rows by keyboard: only the picked one is a tab stop. */
-export type RowPick = { id: string; tabbable: boolean; onPick: (id: string) => void };
+/** How the window walks the rows by keyboard: only the picked one is a tab stop. `shown`: PREVIEW is showing it. */
+export type RowPick = { id: string; tabbable: boolean; shown: boolean; onPick: (id: string) => void };
 
-const ROW = 'flex flex-wrap items-baseline gap-x-2 py-0.5 text-prose text-ink hover:underline';
+const ROW = `flex flex-wrap items-baseline gap-x-2 py-0.5 text-prose text-ink hover:underline ${KEY_FOCUS}`;
+/** The pointer picks a row once it rests there, so crossing rows on the way to PREVIEW's keys changes nothing. */
+const REST_MS = 150;
 
 /**
  * One result. The facts sit at the right edge, and go under the title when the window is too narrow for both: the title side
  * keeps its width first (`basis-96`) and a maker's name takes a quarter at most, so a title is never squeezed to two letters.
  */
 export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: () => void; pick?: RowPick }) {
-  const walk = pick === undefined ? {} : { 'data-search-row': pick.id, tabIndex: pick.tabbable ? 0 : -1, onFocus: () => pick.onPick(pick.id), onPointerEnter: () => pick.onPick(pick.id) };
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resting.current), []);
+  const walk =
+    pick === undefined
+      ? {}
+      : {
+          'data-search-row': pick.id,
+          tabIndex: pick.tabbable ? 0 : -1,
+          'aria-current': pick.shown || undefined,
+          onFocus: () => pick.onPick(pick.id),
+          // Moving, not entering: a list scrolling under a still pointer picks nothing.
+          onPointerMove: (event: PointerEvent<HTMLAnchorElement>) => {
+            const node = event.currentTarget;
+            clearTimeout(resting.current);
+            resting.current = setTimeout(() => {
+              pick.onPick(pick.id);
+              // Q and L act on the row with the keyboard, so it follows the pointer when a row has it.
+              if (document.activeElement !== node && document.activeElement?.hasAttribute('data-search-row')) node.focus({ preventScroll: true });
+            }, REST_MS);
+          },
+          onPointerLeave: () => clearTimeout(resting.current),
+        };
+  const look = pick?.shown ? `${ROW} bg-pointed` : ROW;
   const words = (
     <>
       <span className="flex min-w-0 flex-1 basis-96 items-baseline gap-x-1 whitespace-nowrap">
@@ -54,7 +80,7 @@ export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: (
     </>
   );
   return row.outside ? (
-    <a href={row.href} target="_blank" rel="noopener noreferrer" className={ROW} {...walk}>
+    <a href={row.href} target="_blank" rel="noopener noreferrer" className={look} {...walk}>
       {words}
     </a>
   ) : (
@@ -65,7 +91,7 @@ export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: (
         if (row.see !== undefined) askToSee(row.see);
         onLeave();
       }}
-      className={ROW}
+      className={look}
       {...walk}
     >
       {words}
