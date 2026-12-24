@@ -73,16 +73,18 @@ function side(root, { meet = false, plants = [], f = 0.43, w = 384, h = 216, det
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const px = new Uint32Array(w * h);
   before(L);
-  const state = O.omegaEngine.init(env, v);
+  // (The one the page runs: OMEGA with WHOLE laid over it.)
+  const { surveyEngine: engine } = L('cyclical/survey.ts');
+  const state = engine.init(env, v);
   const me = {
     L, S, O, M, C, E, env, v, px, palette, state, cosmos: state.cosmos,
     get now() { return now; },
     set now(to) { now = to; },
-    picture: () => { now += 1000 / 60; const t = performance.now(); O.omegaEngine.step(state, v, env); O.omegaEngine.render(state, v, px, palette, env); return performance.now() - t; },
-    act: (name) => O.omegaEngine.action(state, name, v, env),
+    picture: () => { now += 1000 / 60; const t = performance.now(); engine.step(state, v, env); engine.render(state, v, px, palette, env); return performance.now() - t; },
+    act: (name) => engine.action(state, name, v, env),
     point: (x, y, down = false) => { env.pointer = x === null ? null : { x, y, down, shift: false }; },
     /** A quick click: down now, let go after two pictures. */
-    down: (x, y) => { me.point(x, y, true); O.omegaEngine.press(state, x, y, v, env, false); },
+    down: (x, y) => { me.point(x, y, true); engine.press(state, x, y, v, env, false); },
     click: (x, y) => me.down(x, y),
     up: () => { if (env.pointer?.down) env.pointer = { ...env.pointer, down: false }; },
   };
@@ -101,7 +103,7 @@ function markAt(root, f, size = {}) {
 
 /**
  * The roads: legs of [name, pictures (or a test of when it is over, and the most), what is done as it begins, what is done each picture]. `mark`: where he clicks.
- * `meeting`: the brief's four. `galaxy`: a galaxy clicked, clicked again (in), a star, another, out by ESC to the web, and home. `wheel`: in by the wheel and out by it.
+ * `whole`: the W key, there and back, from the map and from inside a galaxy. `meeting`: the brief's four. `galaxy`: a galaxy clicked, clicked again (in), a star, another, out by ESC to the web, and home. `wheel`: in by the wheel and out by it.
  */
 const ROADS = {
   meeting: (me, mark) => [
@@ -118,6 +120,13 @@ const ROADS = {
     ['to a far star', 260, () => me.act('unseen')],
     ['ESC, out to the web', [500, () => me.state.rung === 'cosmos'], () => me.act('wide'), (k) => { if (k > 0 && k % 90 === 0) me.act('wide'); }],
     ['ESC, home', 200, () => me.act('wide')],
+  ],
+  whole: (me, mark) => [
+    ['WHOLE, from the map', 110, () => me.act('survey')],
+    ['WHOLE again, back to the map', 110, () => me.act('survey')],
+    ['a galaxy clicked, in to it', [500, () => me.state.rung === 'galaxy'], () => me.click(mark.x, mark.y), (k) => { if (k === 60) me.click(mark.x, mark.y); if (k === 62) me.up(); }],
+    ['WHOLE, from inside the galaxy', 130, () => me.act('survey')],
+    ['WHOLE again, back into it', 130, () => me.act('survey')],
   ],
   wheel: (me, mark) => [
     ['in by the wheel, to a galaxy', [420, () => me.state.rung === 'galaxy'], () => me.point(me.env.w / 2, me.env.h / 2), (k) => { if (k % 7 === 0) me.act('wheel-in'); }],
