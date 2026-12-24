@@ -64,13 +64,24 @@ function time(name, one, set = () => undefined) {
 const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, more: 0, way: null, rested: -1e9 });
 /** (At rest the page draws its points one picture in fifteen; here, each time.) */
 const afresh = () => {
-  b.room.of = b.behind.of = '';
+  b.room.of = '';
 };
 console.log(`\n${w} by ${h} cells, ${b.places.places.count} galaxies off the first cut\n| a frame | middle ms | slow ms (1 in 20) |\n|---|---|---|`);
 time('WHOLE as it is on the site', plain);
 Object.assign(b, { angle: 0, cuts: 1, off: 0 });
 time('on the map, the block on', run);
 time('WHOLE again (the control)', plain);
+for (const cuts of [2, 4, 12]) {
+  Object.assign(b, { angle: 0, cuts, off: 0, more: 0, growing: 0 });
+  time(`on the map, ${cuts} cuts let in, at rest`, run);
+}
+Object.assign(b, { angle: 0, cuts: 1.2, off: 0 });
+time('letting more in, held', run, (k) => {
+  if (k === 120) b.cuts = 1.2;
+  b.more = k < 419 ? 1 : 0;
+});
+Object.assign(b, { angle: 0, cuts: 1, more: 0, growing: 0, off: 0 });
+time('WHOLE a third time', plain);
 at(45, 1);
 time('turned 45, as points at rest', run);
 time('turned 45, as points, every picture drawn afresh', run, afresh);

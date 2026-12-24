@@ -21,10 +21,16 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
  * in a window wider than the universe, the block goes round: it is just as wide as the universe, however it is turned.
  *
  * A galaxy is one cell however near (true to scale it is far less than one: a mark). Of two on one cell the stronger shows.
+ *
+ * LETTING MORE IN MOVES NOTHING (Luke, 2026-12-24: "holding m to let more in looks wonderful"). Where a thing is on the screen goes by how far off
+ * the cut it is, never by how much is let in; and its light only ever rises as more is. At rest the cut itself is drawn as a map and what is let in
+ * lies under it: ONE SHEET holds that for every thickness at once (`growSheet`, `laySheet`).
  */
 
 /** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `let`, `thick`: with more let in, how much light what lies just off the middle cut has, and how fast that falls. */
 export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.24, moving: 0.16, dust: 0.85, let: 0.6, thick: 0.1, opens: 14 };
+/** The sheet. `parts`: made in so many pictures. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
+export const SHEET = { parts: 12, depth: D / 2, mist: 0.05 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
 export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number };
@@ -62,7 +68,7 @@ export type Room = { best: Float32Array; ink: Uint32Array; w: number; h: number 
 export const newRoom = (): Room => ({ best: new Float32Array(0), ink: new Uint32Array(0), w: 0, h: 0 });
 
 /** The lens of one picture. */
-type Lens = { c: number; s: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; x0: number; y0: number; bw: number; bh: number; w: number; h: number; only: boolean; /** The chart leaves strips of the window free. */ strips: boolean; /** Which copies of the block round this one can be seen: how far each is, down and deep. */ copies: [number, number][] };
+type Lens = { c: number; s: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; x0: number; y0: number; bw: number; bh: number; w: number; h: number; only: boolean; /** Making the sheet: all that lies off the cut to `SHEET.depth`, whatever its light. */ sheet: boolean; /** The chart leaves strips of the window free. */ strips: boolean; /** Which copies of the block round this one can be seen: how far each is, down and deep. */ copies: [number, number][] };
 /** One kind of thing in the block: where each is, how far from a cut it is still at full light and shows at all, and its luck (0 to 255): which are left out as the light falls. */
 type Swarm = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; full: Float32Array; reach: Float32Array; luck: Uint8Array; /** The boxes they are in (`block-bins.ts`); none: in no order. */ from: Int32Array | null };
 
@@ -77,7 +83,8 @@ for (let k = 0; k <= FALLS; k += 1) {
   const off = (k / FALLS) * FAR;
   behind[k] = off < ROOM.far ? Math.exp(-off / ROOM.behind) : 0;
   before[k] = off < ROOM.before ? 0.9 * (1 - off / ROOM.before) : 0;
-  let_[k] = ROOM.let * Math.exp(-off / ROOM.thick);
+  // (Never under the room's own light: what is faintly there already must not go out as the cut comes to it.)
+  let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));
 }
 const step = FALLS / FAR;
 /** A thing of luck `q` shows while its light is over `q / (256 * SPARE)`; under `LEAST` nothing does. */
@@ -96,15 +103,18 @@ function reaches(light: number): void {
 }
 
 /** What a sweep found: which thing, on which cell, how strongly. */
-let [hitWho, hitCell, hitForce] = [new Int32Array(0), new Int32Array(0), new Float32Array(0)];
+/** (`hitDeep`: for the sheet, how far beyond the cut's face it is: behind it above 0, before it under.) */
+let [hitWho, hitCell, hitForce, hitDeep] = [new Int32Array(0), new Int32Array(0), new Float32Array(0), new Float32Array(0)];
 function roomFor(n: number): void {
-  const [who, cell, force] = [hitWho, hitCell, hitForce];
+  const [who, cell, force, deep] = [hitWho, hitCell, hitForce, hitDeep];
   hitWho = new Int32Array(n);
   hitCell = new Int32Array(n);
   hitForce = new Float32Array(n);
+  hitDeep = new Float32Array(n);
   hitWho.set(who);
   hitCell.set(cell);
   hitForce.set(force);
+  hitDeep.set(deep);
 }
 
 /** One thing at (v, w) of a cut: whether it shows there, and on which cells. `n`: how many are found so far; says how many are now. */
@@ -119,17 +129,19 @@ function show(lens: Lens, i: number, x: number, v: number, w: number, full: numb
     PUT.light += on;
   }
   // (Let in with more: the middle cut keeps its light, and the rest falls away from it both ways.)
-  const cut = thicker > 0 && off > full ? on * let_[((off - full) * step) | 0] : on;
-  const lit = open > 0 && off > face ? lens.light * (w > 0 ? behind : before)[((off - face) * step) | 0] : 0;
+  const rests = off > full ? let_[Math.min(FALLS, ((off - full) * step) | 0)] : 1;
+  const cut = thicker > 0 ? on * rests : on;
+  const lit = open > 0 && off > face ? Math.min(rests, lens.light * (w > 0 ? behind : before)[Math.min(FALLS, ((off - face) * step) | 0)]) : 0;
   // (`only`: the chart has the cut itself already, but not the strips beside it.)
   const all = lit > cut ? lit : cut;
-  const most = only && !lens.strips ? lit : all;
+  const most = lens.sheet ? (off <= SHEET.depth ? 1 : 0) : only && !lens.strips ? lit : all;
   if (most <= LEAST || (most < 1 && q >= most * (256 * SPARE))) return n;
   let fy = lens.middle + v * cells;
   let fx = x * cells - lens.ox;
   let wide = ws;
-  if (open !== 0) {
-    const p = 1 / (1 + (open / ROOM.eye) * w);
+  if (off > full) {
+    // (By how far beyond the cut's face it is: what is on the cut is where the map has it.)
+    const p = 1 / (1 + (w > 0 ? off - full : full - off) / ROOM.eye);
     fy = (fy - bh / 2) * p + bh / 2;
     fx = (fx - bw / 2) * p + bw / 2;
     wide = ws * p;
@@ -144,22 +156,25 @@ function show(lens: Lens, i: number, x: number, v: number, w: number, full: numb
   fx -= Math.floor(fx / wide) * wide;
   for (; fx < lens.w; fx += wide) {
     const col = Math.floor(fx);
-    const light = only && !beside && col >= x0 && col < x0 + bw ? lit : all;
+    // (On the cut, the map has it: the sheet needs it only for the strips.)
+    if (lens.sheet && off < reach && !beside && col >= x0 && col < x0 + bw) continue;
+    const light = lens.sheet ? 1 : only && !beside && col >= x0 && col < x0 + bw ? lit : all;
     if (light <= LEAST || (light < 1 && q >= light * (256 * SPARE))) continue;
     if (n === hitWho.length) roomFor(Math.max(65536, n * 2));
     hitWho[n] = i;
     hitCell[n] = row * lens.w + col;
     hitForce[n] = light;
+    hitDeep[n] = off < reach ? 0 : w > 0 ? off - full : full - off;
     n += 1;
   }
   return n;
 }
 
 /** The copies of the block that a picture can see any of: the block is a square end on, turned by the cut's own angle. */
-function copiesOf({ c, s, open, thicker, y0, bh, h, cells }: Omit<Lens, 'copies'>): [number, number][] {
-  const far = REACHES + thicker + (open > 0 ? ROOM.far : 0);
-  const fore = REACHES + thicker + (open > 0 ? ROOM.before : 0);
-  const tall = (Math.max(y0 + bh / 2, h - y0 - bh / 2) / cells + 0.01) * (1 + (open / ROOM.eye) * far);
+function copiesOf({ c, s, open, thicker, sheet, y0, bh, h, cells }: Omit<Lens, 'copies'>): [number, number][] {
+  const far = sheet ? SHEET.depth : REACHES + thicker + (open > 0 ? ROOM.far : 0);
+  const fore = sheet ? SHEET.depth : REACHES + thicker + (open > 0 ? ROOM.before : 0);
+  const tall = (Math.max(y0 + bh / 2, h - y0 - bh / 2) / cells + 0.01) * (1 + far / ROOM.eye);
   const corner = Math.hypot(H, D) / 2;
   const most = Math.ceil((Math.hypot(tall, Math.max(far, fore)) + corner) / Math.min(H, D));
   const out: [number, number][] = [];
@@ -174,17 +189,17 @@ function copiesOf({ c, s, open, thicker, y0, bh, h, cells }: Omit<Lens, 'copies'
 }
 
 /** Every copy round the block of every thing of a kind that shows in the picture; says how many there are. */
-function sweep(lens: Lens, swarm: Swarm, counts: boolean): number {
-  if (swarm.from !== null) return sweepBoxes(lens, swarm, swarm.from, counts);
+function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1): number {
+  if (swarm.from !== null) return sweepBoxes(lens, swarm, swarm.from, counts, part, parts);
   const { count, x, y, z, full, reach, luck } = swarm;
   const { c, s, thicker, copies } = lens;
   let n = 0;
-  for (let i = 0; i < count; i += 1) {
+  for (let i = Math.floor((count * part) / parts); i < Math.floor((count * (part + 1)) / parts); i += 1) {
     const dy = near(y[i] - lens.y, H);
     const dz = near(z[i] - lens.z, D);
     const q = luck[i];
-    const back = Math.max(reach[i], full[i] + backTo[q]) + thicker;
-    const fore = -Math.max(reach[i], full[i] + foreTo[q]) - thicker;
+    const back = lens.sheet ? SHEET.depth : Math.max(reach[i], full[i] + backTo[q]) + thicker;
+    const fore = lens.sheet ? -SHEET.depth : -Math.max(reach[i], full[i] + foreTo[q]) - thicker;
     for (let k = 0; k < copies.length; k += 1) {
       const py = dy + copies[k][0];
       const pz = dz + copies[k][1];
@@ -196,7 +211,7 @@ function sweep(lens: Lens, swarm: Swarm, counts: boolean): number {
 }
 
 /** The same for things in boxes: a box out of sight is passed over, and one far off is looked into only as far as its light goes. */
-function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int32Array, counts: boolean): number {
+function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int32Array, counts: boolean, part: number, parts: number): number {
   const { c, s, open, thicker, cells, copies } = lens;
   const [sizeY, sizeZ] = [H / BINS.y, D / BINS.z];
   // (From a box's middle to its corner; the farthest any thing's face is.)
@@ -205,7 +220,8 @@ function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int
   // (How far the window goes from the chart's middle, up or down.)
   const tall = Math.max(lens.y0 + lens.bh / 2, lens.h - lens.y0 - lens.bh / 2) / cells + 2 / cells;
   let n = 0;
-  for (let box = 0; box + 1 < from.length; box += 1) {
+  const boxes = from.length - 1;
+  for (let box = Math.floor((boxes * part) / parts); box < Math.floor((boxes * (part + 1)) / parts); box += 1) {
     const [first, last] = [from[box], from[box + 1]];
     if (first === last) continue;
     const yc = ((box % BINS.y) + 0.5) * sizeY;
@@ -222,9 +238,10 @@ function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int
       if (light === 1 && thicker > 0 && least > most) light = let_[Math.min(FALLS, ((least - most) * step) | 0)];
       if (open > 0) light = Math.max(light, lens.light * (w > 0 ? behind : before)[Math.min(FALLS, Math.max(0, ((least - most - thicker) * step) | 0))]);
       if (PUT.all && counts && least < REACHES + thicker) light = 1;
+      if (lens.sheet) light = least < SHEET.depth ? 1 : 0;
       if (light <= LEAST) continue;
       const v = py * c + pz * s;
-      if ((Math.abs(v) - corner) / (1 + (open / ROOM.eye) * (w + corner)) > tall && !PUT.all) continue;
+      if ((Math.abs(v) - corner) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
       const until = light >= 1 ? 256 : light * (256 * SPARE);
       for (let i = first; i < last; i += 1) {
         const q = luck[i];
@@ -232,7 +249,7 @@ function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int
         const qy = py + (y[i] - yc);
         const qz = pz + (z[i] - zc);
         const here = qz * c - qy * s;
-        if (here < Math.max(reach[i], full[i] + backTo[q]) + thicker && here > -Math.max(reach[i], full[i] + foreTo[q]) - thicker) n = show(lens, i, x[i], qy * c + qz * s, here, full[i], reach[i], q, counts, n);
+        if (lens.sheet || (here < Math.max(reach[i], full[i] + backTo[q]) + thicker && here > -Math.max(reach[i], full[i] + foreTo[q]) - thicker)) n = show(lens, i, x[i], qy * c + qz * s, here, full[i], reach[i], q, counts, n);
       }
     }
   }
@@ -252,24 +269,49 @@ function swarmOf(of: object, make: () => Swarm): Swarm {
   return had;
 }
 
-/** The room painted into `room`, for a look at it. */
-export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv): void {
-  const { cosmos, places, order, dust } = things;
-  const { rails, cycle } = cosmos;
-  const { x0, y0, bw, bh, cells } = chart;
-  const { w, h } = env;
-  const k = spreadAt(rails.f);
-  if (room.best.length !== w * h) Object.assign(room, { best: new Float32Array(w * h), ink: new Uint32Array(w * h), w, h });
-  else room.best.fill(0);
-  PUT.is = PUT.light = PUT.room = 0;
+/** The lens for a look at the universe, in this window. */
+function lensOf(cosmos: CyclicalState, look: Look, { x0, y0, bw, bh, cells }: Chart, { w, h }: EngineEnv, sheet = false): Lens {
+  const k = spreadAt(cosmos.rails.f);
   const view = viewAt(bw, bh, { x: look.x, y: look.y, z: 1 / k }, k);
   // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
   const middle = fold(look.y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
   const seen: Omit<Lens, 'copies'> = {
-    c: Math.cos(look.a), s: Math.sin(look.a), y: look.y, z: look.z, open: look.open, thicker: look.thicker, light: look.open * (ROOM.light + ROOM.moving * look.moving),
-    cells, ox: view.ox, ws: view.ws, middle, x0, y0, bw, bh, w, h, only: look.only, strips: x0 > 0 || y0 > 0 || x0 + bw < w || y0 + bh < h,
+    c: Math.cos(look.a), s: Math.sin(look.a), y: look.y, z: look.z, open: look.open, thicker: sheet ? 0 : look.thicker, light: sheet ? ROOM.light : look.open * (ROOM.light + ROOM.moving * look.moving),
+    cells, ox: view.ox, ws: view.ws, middle, x0, y0, bw, bh, w, h, only: look.only, sheet, strips: x0 > 0 || y0 > 0 || x0 + bw < w || y0 + bh < h,
   };
-  const lens: Lens = { ...seen, copies: copiesOf(seen) };
+  return { ...seen, copies: copiesOf(seen) };
+}
+/** The dust as a swarm; the universe's own galaxies, each at its depth now; the block's. */
+const dustSwarm = (dust: RoomDust): Swarm =>
+  swarmOf(dust, () => {
+    const count = dust.tint.length;
+    return { count, x: dust.x, y: dust.y, z: dust.z, full: new Float32Array(count).fill(HALF_CUT * 0.7), reach: new Float32Array(count).fill(HALF_CUT), luck: dust.order.luck, from: dust.order.from };
+  });
+function ownSwarm({ rails, cycle }: CyclicalState): Swarm {
+  const { depth, reach, full } = standsOf(cycle);
+  const own = swarmOf(cycle, () => ({ count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => Math.imul(i, 0x9e3779b1) >>> 24), from: null }));
+  // (One falling into its hole goes to its hole's depth.)
+  for (let i = 0; i < own.count; i += 1) {
+    const left = cycle.swallow[i] - rails.t;
+    own.z[i] = rails.matterIn[i] === 1 ? NaN : left < FALL && cycle.by[i] === BY_HOLE ? depth[i] * clamp01(left / FALL) : depth[i];
+  }
+  return { ...own, x: rails.matterX, y: rails.matterY };
+}
+const blockSwarm = (places: BlockPlaces, order: Order): Swarm =>
+  swarmOf(places, () => ({ count: places.count, x: places.x, y: places.y, z: places.z, full: places.reach.map((far) => far * (1 - EDGE)), reach: places.reach, luck: order.luck, from: order.from }));
+/** The dwarfs' inks, for the block's galaxies. */
+function dwarfInks(matterLut: Uint32Array): void {
+  for (let t = 0; t < dwarfLut.length; t += 1) dwarfLut[t] = dwarfInk(matterLut[t], plainDwarf, 0, (t >> 3) / (INKS.left - 1), (t & 7) / (INKS.burn - 1), 0, 0, true);
+}
+
+/** The room painted into `room`, for a look at it. */
+export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv): void {
+  const { cosmos, places, order, dust } = things;
+  const { w, h } = env;
+  if (room.best.length !== w * h) Object.assign(room, { best: new Float32Array(w * h), ink: new Uint32Array(w * h), w, h });
+  else room.best.fill(0);
+  PUT.is = PUT.light = PUT.room = 0;
+  const lens = lensOf(cosmos, look, chart, env);
   reaches(lens.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
@@ -278,12 +320,8 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
 
   // The dust of the threads first: any galaxy is stronger.
   if (dust !== null && look.open > 0) {
-    const swarm = swarmOf(dust, () => {
-      const count = dust.tint.length;
-      return { count, x: dust.x, y: dust.y, z: dust.z, full: new Float32Array(count).fill(HALF_CUT * 0.7), reach: new Float32Array(count).fill(HALF_CUT), luck: dust.order.luck, from: dust.order.from };
-    });
     const dyes = GRAINS.map((name) => dye(palette, name));
-    const n = sweep(lens, swarm, false);
+    const n = sweep(lens, dustSwarm(dust), false);
     for (let h = 0; h < n; h += 1) {
       const own = dust.tint[hitWho[h]];
       const force = hitForce[h] * ROOM.dust * look.open * (0.45 + 0.55 * (own / 255));
@@ -293,15 +331,9 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
       inks[cell] = dyes[own & 7];
     }
   }
-  // The map's own, in the very ink the map has for each; one falling into its hole goes to its hole's depth.
-  const { depth, reach, full } = standsOf(cycle);
-  const own = swarmOf(cycle, () => ({ count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => Math.imul(i, 0x9e3779b1) >>> 24), from: null }));
-  for (let i = 0; i < own.count; i += 1) {
-    const left = cycle.swallow[i] - rails.t;
-    own.z[i] = rails.matterIn[i] === 1 ? NaN : left < FALL && cycle.by[i] === BY_HOLE ? depth[i] * clamp01(left / FALL) : depth[i];
-  }
-  const dwarfs = dwarfsOf(cycle);
-  let n = sweep(lens, { ...own, x: rails.matterX, y: rails.matterY }, true);
+  // The map's own, in the very ink the map has for each.
+  const dwarfs = dwarfsOf(cosmos.cycle);
+  let n = sweep(lens, ownSwarm(cosmos), true);
   for (let h = 0; h < n; h += 1) {
     const cell = hitCell[h];
     if (hitForce[h] <= best[cell]) continue;
@@ -311,8 +343,8 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
   // The block's.
   if (places === null || order === null) return;
   const { matterLut } = cosmos;
-  for (let t = 0; t < dwarfLut.length; t += 1) dwarfLut[t] = dwarfInk(matterLut[t], plainDwarf, 0, (t >> 3) / (INKS.left - 1), (t & 7) / (INKS.burn - 1), 0, 0, true);
-  n = sweep(lens, swarmOf(places, () => ({ count: places.count, x: places.x, y: places.y, z: places.z, full: places.reach.map((far) => far * (1 - EDGE)), reach: places.reach, luck: order.luck, from: order.from })), true);
+  dwarfInks(matterLut);
+  n = sweep(lens, blockSwarm(places, order), true);
   for (let h = 0; h < n; h += 1) {
     const cell = hitCell[h];
     if (hitForce[h] <= best[cell]) continue;
@@ -320,6 +352,132 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
     const plain = (places.kind[i] === 0 ? dwarfLut : matterLut)[places.ink[i]];
     best[cell] = hitForce[h];
     inks[cell] = places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
+  }
+}
+
+/** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), and by how much let in it can first be seen. */
+type Layer = { deep: Float32Array; first: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array };
+const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinity), first: new Float32Array(n).fill(Infinity), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n) });
+/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. */
+export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean };
+export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false });
+
+/** Everything found by the last sweep, each on its cell unless something is there that comes first. */
+function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8Array, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void {
+  for (let h = 0; h < n; h += 1) {
+    const i = hitWho[h];
+    const cell = hitCell[h];
+    const d = hitDeep[h];
+    const q = lucks[i];
+    const comes = d > 0 ? Math.max(0, d - backTo[q]) : Math.max(0, -d - foreTo[q]);
+    // (Two that can be seen from the start: the nearer to the cut.)
+    if (comes > first[cell] || (comes === first[cell] && Math.abs(d) >= Math.abs(deep[cell]))) continue;
+    first[cell] = comes;
+    deep[cell] = d;
+    ink[cell] = inkOfOne(i);
+    luck[cell] = q;
+    much[cell] = muchOfOne(i);
+  }
+}
+
+/** Makes the next sheet a part further, or all of it (`whole`); it takes the last one's place once it is done. False: the block's places are not there yet. */
+export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv, whole: boolean): boolean {
+  const { cosmos, places, order, dust } = things;
+  if (places === null || order === null) return false;
+  const size = env.w * env.h;
+  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false });
+  if (whole) sheet.part = 0;
+  const lens = lensOf(cosmos, look, chart, env, true);
+  reaches(ROOM.light);
+  const ground = env.ground ?? 0;
+  const floor = ground === 0 ? pixel(0, 0, 0) : ground;
+  webColours(cosmos, palette, ground);
+  dwarfInks(cosmos.matterLut);
+  const dyes = GRAINS.map((name) => dye(palette, name));
+  const dwarfs = dwarfsOf(cosmos.cycle);
+  do {
+    if (sheet.part === 0) for (const layer of [sheet.stars, sheet.mist]) {
+      layer.deep.fill(Infinity);
+      layer.first.fill(Infinity);
+    }
+    const [own, block] = [ownSwarm(cosmos), blockSwarm(places, order)];
+    settle(sweep(lens, own, false, sheet.part, SHEET.parts), sheet.stars, own.luck, (i) => inkOf(cosmos, i, null, 0, dwarfs), () => 255);
+    settle(sweep(lens, block, false, sheet.part, SHEET.parts), sheet.stars, block.luck, (i) => {
+      const plain = (places.kind[i] === 0 ? dwarfLut : cosmos.matterLut)[places.ink[i]];
+      return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
+    }, () => 255);
+    if (dust !== null) settle(sweep(lens, dustSwarm(dust), false, sheet.part, SHEET.parts), sheet.mist, dust.order.luck, (i) => dyes[dust.tint[i] & 7], (i) => Math.round(255 * ROOM.dust * (0.45 + 0.55 * (dust.tint[i] / 255))));
+    sheet.part += 1;
+  } while (whole && sheet.part < SHEET.parts);
+  if (sheet.part < SHEET.parts) return true;
+  // The two laid together: a cell is one thing's for good, whatever is let in.
+  const { stars, mist } = sheet;
+  for (let i = 0; i < size; i += 1) {
+    if (!(mist.first[i] + SHEET.mist < stars.first[i])) continue;
+    stars.deep[i] = mist.deep[i];
+    stars.first[i] = mist.first[i];
+    stars.ink[i] = mist.ink[i];
+    stars.luck[i] = mist.luck[i];
+    stars.much[i] = mist.much[i];
+  }
+  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true });
+  return true;
+}
+
+/** The light of a thing so far beyond the cut's face (`d`, either way), with so much let in on either side: it only ever rises as more is. */
+function lightAt(d: number, thicker: number, open: number): number {
+  const far = d < 0 ? -d : d;
+  if (far === 0) return 1;
+  const rests = let_[Math.min(FALLS, (far * step) | 0)];
+  const soft = EDGE * HALF_CUT;
+  const on = thicker >= far ? 1 : thicker > far - soft && thicker > 0 ? 1 - (far - thicker) / soft : 0;
+  const beyond = far - thicker;
+  const lit = beyond > 0 ? open * ROOM.light * (d > 0 ? behind : before)[Math.min(FALLS, (beyond * step) | 0)] : 0;
+  return Math.max(on * rests, Math.min(rests, lit));
+}
+/** `lightAt` for every depth the sheet has, as one picture needs it. */
+const DEPTHS = 2048;
+const lights = new Float32Array(2 * DEPTHS + 1);
+
+/** Past the chart's edges the block goes on, in place of the chart going round: that is taken away first. */
+export function clearStrips({ x0, y0, bw, bh }: Chart, pixels: Uint32Array, { w, h }: EngineEnv): void {
+  if (x0 <= 0 && y0 <= 0 && x0 + bw >= w && y0 + bh >= h) return;
+  for (let y = 0; y < h; y += 1) {
+    if (y < y0 || y >= y0 + bh) {
+      pixels.fill(0, y * w, (y + 1) * w);
+      continue;
+    }
+    if (x0 > 0) pixels.fill(0, y * w, y * w + x0);
+    if (x0 + bw < w) pixels.fill(0, y * w + x0 + bw, (y + 1) * w);
+  }
+}
+
+/** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. */
+export function laySheet(sheet: Sheet, thicker: number, open: number, chart: Chart, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
+  if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
+  const { deep, ink, luck, much } = sheet.is;
+  const { x0, y0, bw, bh } = chart;
+  const { w, h } = env;
+  const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
+  for (let k = -DEPTHS; k <= DEPTHS; k += 1) lights[k + DEPTHS] = lightAt((k / DEPTHS) * SHEET.depth, thicker, open);
+  const by = DEPTHS / SHEET.depth;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    const beside = strips && (y < y0 || y >= y0 + bh);
+    for (let x = 0; x < w; x += 1, i += 1) {
+      const strip = beside || (strips && (x < x0 || x >= x0 + bw));
+      if (pixels[i] !== 0) continue;
+      const d = deep[i];
+      let colour = 0;
+      // (On the cut itself: the map has it, but not in a strip.)
+      if (d !== Infinity && (strip || d !== 0)) {
+        const light = lights[Math.round(d * by) + DEPTHS];
+        if (light > LEAST && (light >= 1 || luck[i] < light * (256 * SPARE))) {
+          const part = much[i] === 255 ? light : light * open * (much[i] / 255);
+          colour = part >= 1 ? ink[i] : mix(floor, ink[i], part);
+        }
+      }
+      if (colour !== 0) pixels[i] = colour;
+    }
   }
 }
 
@@ -372,7 +530,8 @@ export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint3
     const off = Math.max(0, Math.abs(w) - HALF_CUT - look.thicker);
     const shown = there * clear * (1 - ease(off / goes));
     if (!(shown > 0.05) || (look.only && off === 0 && Math.abs(v) <= H / 2)) return;
-    const p = 1 / (1 + (look.open * w) / ROOM.eye);
+    // (As the galaxies: by how far beyond the cut's face it is.)
+    const p = 1 / (1 + (Math.max(0, Math.abs(w) - HALF_CUT) * Math.sign(w)) / ROOM.eye);
     const cy = y0 + (middle + v * cells - bh / 2) * p + bh / 2;
     const cx = x0 + (x * cells - view.ox - bw / 2) * p + bw / 2;
     const r = discOf(mass, cells / k, bh) * p * shown;

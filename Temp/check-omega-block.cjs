@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,6 +38,11 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // LET MORE IN: a dot going out as the cut comes to it; the map given up for points; a cell changing hands; the sheet never finished.
+  fades: ['block-room.ts', 'let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));', 'let_[k] = 0.3 * ROOM.let * Math.exp(-off / ROOM.thick);'],
+  points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;"],
+  shuffles: ['block-room.ts', 'const d = deep[i];\n      let colour = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n      let colour = 0;'],
+  halfway: ['block-room.ts', 'while (whole && sheet.part < SHEET.parts);', 'while (whole && sheet.part < SHEET.parts - 1);'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
@@ -311,7 +316,7 @@ part('turn', () => {
   const settled = run.draw();
   ok(run.b.cut !== null && run.b.off === 0 && off(cut, settled) > 0, 'let go, the cut is drawn as a map of its own');
   run.step(120, 0);
-  run.b.room.of = run.b.behind.of = '';
+  run.b.room.of = '';
   ok(run.b.angle === rest && off(settled, run.draw()) === 0, `and it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
@@ -392,6 +397,108 @@ part('clock', () => {
   ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
 });
 
+/* ---------------------------------------------------------------- 5a. LET MORE IN: what is lit stays where it is, in its own colour */
+part('let', () => {
+  /** How many cells lit in `a` are gone, dimmer or of another colour in `b`: each may only come up, away from the ground, in its own ink. */
+  const spoiled = (a, b, ground) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i] === 0 || a[i] === b[i]) continue;
+      const [was, is] = [a, b].map((of) => [0, 8, 16].map((by) => ((of[i] >>> by) & 255) - ((ground >>> by) & 255)));
+      const [long, now] = [Math.hypot(...was), Math.hypot(...is)];
+      const along = was.reduce((sum, v, k) => sum + v * is[k], 0) / Math.max(1e-6, long * now);
+      // (Rounded to whole steps of light: two either way, and the direction as near as that lets one tell.)
+      if (b[i] === 0 || now < long - 2 || (long > 12 && along < Math.cos(3.5 / long))) n += 1;
+    }
+    return n;
+  };
+  const hold = (run, what) => {
+    const lit = (one) => one.reduce((sum, p) => sum + (p !== 0 ? 1 : 0), 0);
+    const { cam } = run.state.cosmos.root;
+    const [stand, cut, map] = [{ ...cam }, run.b.cut, run.draw()];
+    // (The map alone, without what lies under it.)
+    const bare = new Uint32Array(map.length);
+    V.surveyEngine.render(run.state, run.values, bare, e.palette, run.env);
+    const box = V.fitBox(run.env.w, run.env.h, run.env.solids);
+    const inBox = (i) => { const [x, y] = [i % run.env.w, Math.floor(i / run.env.w)]; return x >= box.x0 && x < box.x0 + box.bw && y >= box.y0 && y < box.y0 + box.bh; };
+    let [last, gone, touched, jump] = [map, 0, 0, 0];
+    const seen = [[run.b.cuts, map]];
+    run.act(BLOCK.more);
+    for (let k = 0; k < 420; k += 1) {
+      run.step(1, 0);
+      if (k === 300) run.act(BLOCK.moreStop);
+      if (k % 5 !== 0) continue;
+      const now = run.draw();
+      gone += spoiled(last, now, run.env.ground);
+      for (let i = 0; i < map.length; i += 1) if (bare[i] !== 0 && map[i] === bare[i] && inBox(i) && now[i] !== bare[i]) touched += 1;
+      jump = Math.max(jump, (lit(now) - lit(last)) / now.length);
+      seen.push([run.b.cuts, now]);
+      last = now;
+    }
+    ok(run.b.cuts > 5 && lit(last) > lit(map) * 1.6, `${what}: held five seconds, ${run.b.cuts.toFixed(1)} cuts are in, and ${lit(last)} cells lit where ${lit(map)} were`);
+    ok(gone === 0, `${what}: pressed, held and let go, nothing that is lit goes out, dims or changes its colour (${gone} cells)`);
+    ok(touched === 0 && run.b.off === 0 && run.b.cut === cut && run.state.cosmos.root.cam.x === stand.x && run.state.cosmos.root.cam.y === stand.y, `${what}: the map itself stays as it is, cell for cell (${touched} touched)`);
+    ok(jump < 0.06, `${what}: and nothing jumps (${(100 * jump).toFixed(1)} in 100 of the window lights up in a twelfth of a second at most)`);
+    // And out again the same way.
+    run.act(BLOCK.less);
+    let back = 0;
+    for (let k = 0; k < 900 && run.b.cuts > 1; k += 1) {
+      run.step(1, 0);
+      if (k % 10 !== 0) continue;
+      const now = run.draw();
+      back += spoiled(now, last, run.env.ground);
+      last = now;
+    }
+    run.act(BLOCK.moreStop);
+    run.step(60, 0);
+    ok(back === 0 && run.b.cuts === 1 && off(map, run.draw()) === 0, `${what}: let out again it goes the same way back, to the map dot for dot (${back} cells otherwise)`);
+  };
+  for (const [w, h] of [[384, 216], [230, 223]]) hold(turned({ w, h }), `the map, ${w} by ${h}`);
+  const run = turned();
+  run.act(BLOCK.turn);
+  run.step(160, 0);
+  run.act(BLOCK.turnStop);
+  run.step(160, 0);
+  hold(run, `a cut turned ${run.b.angle.toFixed(0)} degrees`);
+  // Turned with much let in, it comes to rest as a map again, with as much let in.
+  run.act(BLOCK.more);
+  run.step(180, 0);
+  run.act(BLOCK.moreStop);
+  run.step(60, 0);
+  const cuts = run.b.cuts;
+  run.act(BLOCK.turn);
+  run.step(90, 0);
+  ok(run.b.off === 1 && (cuts <= 3 || / · DRAWS SLOWER$/.test(blockLines(run.says())[1])), `turned with ${cuts.toFixed(1)} cuts in, it says that it draws slower`);
+  run.act(BLOCK.turnStop);
+  run.step(200, 0);
+  ok(run.b.cut !== null && run.b.off === 0 && run.b.cuts === cuts, 'and rests as a map of the new cut, with as much let in');
+  // The sheet made a part a picture is the one made at once.
+  run.draw();
+  const { is } = run.b.sheet;
+  const once = { ...is, deep: is.deep.slice(), ink: is.ink.slice() };
+  for (let k = 0; k < 30; k += 1) run.draw();
+  const again = run.b.sheet.is;
+  ok(again.deep !== is.deep || again.ink !== once.ink, 'the sheet is made anew as the pictures go by');
+  ok(once.deep.every((d, i) => d === again.deep[i]) && once.ink.every((v, i) => v === again.ink[i] || once.deep[i] === Infinity), 'and in parts it is the same sheet');
+  // The map with more let in is still the map in the hand: a click goes to a galaxy, and B lets it all out.
+  const at = turned();
+  at.act(BLOCK.more);
+  at.step(200, 0);
+  at.act(BLOCK.moreStop);
+  at.step(60, 0);
+  const { x } = at.state.cosmos.root.cam;
+  at.env.pointer = { x: 200, y: 100, down: true };
+  at.step(2, 0);
+  at.env.pointer = { x: 230, y: 100, down: true };
+  at.step(1, 0);
+  at.env.pointer = null;
+  at.step(1, 0);
+  ok(at.b.cuts > 2 && at.b.off === 0 && Math.abs(near(at.state.cosmos.root.cam.x - x, 1)) > 0.02, `with ${at.b.cuts.toFixed(1)} cuts in, the map is slid by the hand as ever`);
+  at.act(BLOCK.map);
+  at.step(300, 0);
+  ok(at.b.cuts === 1 && at.b.off === 0, 'and B lets it all out');
+});
+
 /* ---------------------------------------------------------------- 5. letting more in */
 part('more', () => {
   const run = turned();
@@ -417,12 +524,12 @@ part('more', () => {
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
     ok(most < 0.06 && mean < 100, `and it is not white (${(100 * most).toFixed(1)} in 100 cells near it, the mean ${mean.toFixed(0)} of 255)`);
   }
-  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', '').replace(' · DRAWS SLOWER', '*'));
-  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12*,11 CUTS OF 12*,ALL 12 CUTS*', `the words count whole cuts, and say with much let in that it draws slower (*: ${said.join(', ')})`);
+  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts, slow: cuts > 3 })[1].replace(' LET IN', '').replace(' · DRAWS SLOWER', '*'));
+  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12*,11 CUTS OF 12*,ALL 12 CUTS*', `the words count whole cuts, and say when it draws slower (*: ${said.join(', ')})`);
   Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
   run.act(BLOCK.more);
   run.step(420, 0);
-  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN · DRAWS SLOWER', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
+  ok(run.b.cuts === 12 && run.b.off === 0 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN', `held, it lets in all there is, and at rest it is no slower (${blockLines(run.says()).join(' / ')})`);
   run.act(BLOCK.less);
   run.step(420, 0);
   run.act(BLOCK.moreStop);
@@ -618,7 +725,7 @@ part('page', () => {
   // The words stay on one line in any window: the longest they can be, against what the page's style reckons with.
   let longest = 0;
   for (let angle = -359; angle <= 359; angle += 1) for (const cuts of [1, 2.4, 3.4, 4, 10.9, 12]) {
-    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, cuts, still: 'screen', rings: true });
+    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, cuts, still: 'screen', rings: true, slow: true });
     longest = Math.max(longest, Math.max(11, first.length) + second.length);
   }
   const room = Number(/\.omega-block-words \{[^}]*\/ ([\d.]+)\)\);/.exec(read('app/globals.css').replace(/\r\n/g, '\n'))?.[1] ?? 0);
