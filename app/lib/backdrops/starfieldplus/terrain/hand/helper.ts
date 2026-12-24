@@ -7,7 +7,7 @@
  * back; when it has caught up, the two change places. Only the end of the working out is ever shown, and the picture eases over into it (shown.ts).
  */
 import { ANSWERS_EVERY, askAgain, cut, makeAnswers, note, type Answers } from './answers';
-import { groundsOf } from './ground';
+import { groundsOf, landFirst } from './ground';
 import { HANDS, act, type Hand } from './hands';
 import { FREE, SLOTS, makeLand, restAll, type Land } from './land';
 import { forget, lookAnew, looks, makeEye, type Eye, type Look } from './look';
@@ -85,7 +85,7 @@ function stiffen(L: Land): void {
   }
 }
 
-const groundWord = (w: World): string => [w.seed, w.kind, w.eight, w.read, w.grown, w.water, w.thick, w.age, w.sunHeat].join(':');
+const groundWord = (w: World): string => [w.seed, w.kind, w.eight, w.read, w.grown, w.water, w.thick, w.age, w.sunHeat, landFirst.name].join(':');
 
 export type HelperTime = { now: () => number; wait: (f: () => void, ms: number) => void; shared: () => number };
 const OWN: HelperTime = { now: () => performance.now(), wait: (f, ms) => void setTimeout(f, ms), shared: () => Date.now() };

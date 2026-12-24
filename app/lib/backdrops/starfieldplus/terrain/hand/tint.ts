@@ -22,6 +22,7 @@ function halfWay(was: number, now: number): number {
   const green = DEEP_GREEN.has(was);
   switch (now) {
     case SHELF:
+      // (Ash in a wood gives a lake a thin violet rim from above, as today's rivers have a brown one. Wet ground and the other greens were tried: the lake comes in late by them, and at three quarters of its strength at once.)
       return pale || was === TUNDRA ? COLD_DESERT : green || was === BASALT ? ASH : TUNDRA;
     case SEA_ICE:
     case SNOW:

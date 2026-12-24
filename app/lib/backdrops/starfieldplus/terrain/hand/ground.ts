@@ -133,6 +133,13 @@ export function groundOf(w: World, t: Tile): Ground {
   return g;
 }
 
+/**
+ * THE ONE DOOR heights come through. The hand's ground is whatever `bakeTile` says, in its own thread; where that asks for land which has to be made first (LAND
+ * GROWN BY RAIN, in pieces), whoever makes it puts itself here, and is asked for each stretch before it is read: the world, its face, its corner there and how wide it
+ * is (each -1 to 1 along a face). `name`: which land that is, so that a land kept from before is not taken for this one's.
+ */
+export const landFirst: { ready: ((w: World, face: number, a: number, b: number, side: number) => void) | null; name: string } = { ready: null, name: '' };
+
 /** How many of the ground's own tiles are kept on the way down to the hand's, before the lot is begun again. */
 const KEPT_MOST = 6000;
 /** ...and how many of the hand's own, as columns. */
@@ -160,6 +167,9 @@ export function groundsOf(w: World, net: RiverNet): Grounds {
     if (wt.count > KEPT_MOST) begin();
     const i = iIn(key);
     const j = jIn(key);
+    // (Three levels up is the coarsest it is read from: which way a river runs.)
+    const wide = 2 / (1 << (LEVEL - 3));
+    landFirst.ready?.(w, faceIn(key), -1 + (i >> 3) * wide, -1 + (j >> 3) * wide, wide);
     let t = wt.roots[faceIn(key)];
     for (let l = LEVEL - 1; l > 0; l -= 1) {
       const ci = (i >> l) & 1;
