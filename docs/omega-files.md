@@ -116,6 +116,27 @@ where it is larger than the window; `REPEATS`: how much may be there twice befor
 `leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
 `darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
 
+## The web in depth (behind a switch: `JOURNEY.on` in `web-words.ts`, or an address ending in `?journey=1`; 2026-12-24)
+
+One web, seen as a shape in black, as web behind web, and as a room one is in. It lies over today's OMEGA, which goes on beneath it; off, not a file of it is fetched. All in `cyclical/`:
+
+| File | What it does |
+|---|---|
+| `web-door.ts`, `web-far.ts`, `web-boot.ts` | the way in: what the page and the sky's thread run (over `block-door.ts`) |
+| `web-ripples.ts` | the ripples: one box that goes round (`SIDE`: the one place that says how wide, and that the whole closes), three lattices one inside the other, the site's own block in it; the free waves are dealt so that they agree with the block (`agree`), or walls stand at its faces |
+| `web-hull.ts` | where it gathers, in one step ("what meets, sticks"): no gravity run |
+| `web-cloth.ts` | the cloth at a minute; `carry`: where any piece of it is (the galaxies go on it next); the centre: which knot it is, and its mass from 20:00 on |
+| `web-life.ts` | place and minute in, place and light out: all of the cloth goes through it. It changes nothing yet; the life of the shape and the ending come in here |
+| `web-grains.ts` | that cloth as grains of light in boxes, at three finenesses |
+| `web-paint.ts` | a picture: the grains cast and laid from near to far, the dyes, the shape's soft edge. What is meant is written here |
+| `web-cast.ts`, `web-kernel.ts` | the same sums by a kernel (made from `scripts/web-kernel/kernel.c` by `node scripts/web-kernel/build.cjs`; change both, the check holds them together) |
+| `web-eye.ts` | the hand and the eye: in, out, round; what is held stands still |
+| `web-journey.ts` | the engine: what is asked of the helper, one moment going over into the next, the keys |
+| `web-moment.ts`, `web-thread.ts`, `web.worker.ts`, `web-room.ts` | the helper: a moment of the web made, on a thread of its own |
+| `web-same.ts` | one sine for everybody, in the helper alone. `block-fields.ts` is built with a step that lets it reach `**` too (`scripts/web-kernel/same-power.cjs`, `next.config.ts`): without it Firefox made another web |
+
+Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
