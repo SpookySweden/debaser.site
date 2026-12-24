@@ -13,11 +13,11 @@ async function another(sky, options) {
   try { return await O.open(options); } finally { chromium.launch = launch; }
 }
 const OPTIONS = { at: 0.36, cell: 4, theme: '', minutes: 60 };
-/** What of the world's ground is not as it was baked: tiles, and the highest thing on it (unit sheets). */
-const changed = (sky) => sky.ask(() => { let n = 0, high = 0, much = 0; const walk = (t) => { if (t.bare !== null) { let any = false; t.height.forEach((h, i) => { const d = Math.abs(h - t.bare.height[i]); if (d > 1e-6) any = true; if (t.level === 11) much += d; high = Math.max(high, d); }); t.biome.forEach((b, i) => { if (b !== t.bare.biome[i]) any = true; }); if (any) n += 1; } for (const c of t.children) if (c !== null) walk(c); }; for (const s of globalThis.__look.state.galaxy.terrain.seen.values()) s.tiles.roots.forEach(walk); return { n, high: high * 10, much: much * 10 }; });
+/** What of the world's ground is not as it was baked, as it is shown (the sea's floor reads nought): tiles, the highest thing on it (unit sheets), and how much there is (at the ninth level). */
+const changed = (sky) => sky.ask(() => { let n = 0, high = 0, much = 0; const walk = (t) => { if (t.bare !== null) { let any = false; t.height.forEach((h, i) => { const d = Math.abs(Math.max(0, h) - Math.max(0, t.bare.height[i])); if (d > 1e-6) any = true; if (t.level === 9) much += d; high = Math.max(high, d); }); t.biome.forEach((b, i) => { if (b !== t.bare.biome[i]) any = true; }); if (any) n += 1; } for (const c of t.children) if (c !== null) walk(c); }; for (const s of globalThis.__look.state.galaxy.terrain.seen.values()) s.tiles.roots.forEach(walk); return { n, high: high * 10, much: much * 10 }; });
 const till = async (ask, good, ms) => { const from = Date.now(); let v = await ask(); while (!good(v) && Date.now() - from < ms) { await O.sleep(250); v = await ask(); } return { v, ms: Date.now() - from }; };
 async function down(sky, to) {
-  await arrive(sky, 'galaxy');
+  await arrive(sky, 'galaxy'); for (let n = 0; n < 60 && to !== null && !(await sky.ask(([k, p]) => globalThis.__look.state.galaxy?.systems[k]?.planets[p] !== undefined, to)); n += 1) await O.sleep(500);
   const list = to !== null ? [{ k: to[0], ps: [to[1]] }] : (await sky.ask(() => { const g = globalThis.__look.state.galaxy; return g.systems.map((s, k) => ({ k, planets: s.planets.length, sun: globalThis.__lookSun?.(g, k) })).filter((s) => s.planets > 0 && s.sun !== null && (s.sun === undefined || (s.sun.size ?? 1) < 1.5)); })).map(({ k, planets }) => ({ k, ps: Array.from({ length: planets }, (_, p) => p) }));
   for (const { k, ps } of list) for (const p of ps) {
     if (to === null && (await sky.kind(k, p)) !== 'temperate') continue;
@@ -37,11 +37,11 @@ async function down(sky, to) {
     const pour = async (x, y, ms) => { await page.mouse.move(x, y); await page.mouse.down(); await O.sleep(ms); await page.mouse.up(); };
     await pour(1000, 700, 2500);
     const came = await till(() => changed(two), (v) => v.n > 0, 15000); is(came.v.n > 0, `his rock stands in the other window ${came.ms} ms after he let go: ${came.v.n} of its tiles, ${came.v.high.toFixed(1)} sheets high; no key was touched there`);
-    await O.sleep(2500); const first = await changed(two); await pour(700, 760, 2500); await O.sleep(4000); const full = await changed(two); await page.screenshot({ path: path.join(out, 'one.png') });
+    await O.sleep(2500); const first = await changed(one); await pour(700, 760, 2500); await O.sleep(4000); const full = await changed(one); await page.screenshot({ path: path.join(out, 'one.png') });
     const mine = await page.locator('[data-hand-back="last"]').isEnabled(); await page.locator('[data-hand-back="last"]').click();
-    const fewer = await till(() => changed(two), (v) => Math.abs(v.much - first.much) < full.much * 0.1, 60000); is(mine && full.much > first.much * 1.3 && Math.abs(fewer.v.much - first.much) < full.much * 0.1, `the last taken back: ${first.much.toFixed(0)} sheets of land stood there after his first stroke, ${full.much.toFixed(0)} after the second, and ${fewer.v.much.toFixed(0)} again ${(fewer.ms / 1000).toFixed(1)} s after the key`);
+    const fewer = await till(() => changed(one), (v) => Math.abs(v.much - first.much) < full.much * 0.1, 60000); is(mine && full.much > first.much * 1.3 && Math.abs(fewer.v.much - first.much) < full.much * 0.1, `the last taken back: ${first.much.toFixed(0)} sheets of land stood there after his first stroke, ${full.much.toFixed(0)} after the second, and ${fewer.v.much.toFixed(0)} again ${(fewer.ms / 1000).toFixed(1)} s after the key`);
     await page.locator('[data-hand-back="all"]').click();
-    const none = await till(async () => [await changed(one), await changed(two)], ([a, b]) => a.n === 0 && b.n === 0, 90000); is(none.v.every((v) => v.high < 0.1), `all taken back: ${none.v.map((v) => `${v.n} tiles, ${v.high.toFixed(2)} sheets`).join(' and ')} are left in the two windows after ${(none.ms / 1000).toFixed(1)} s`);
+    const none = await till(async () => [await changed(one), await changed(two)], ([a, b]) => a.high < 0.1 && b.high < 0.1, 60000); is(none.v.every((v) => v.high < 0.1), `all taken back: ${none.v.map((v) => `${v.n} tiles, ${v.high.toFixed(2)} sheets`).join(' and ')} are left in the two windows after ${(none.ms / 1000).toFixed(1)} s`);
     await page.mouse.move(1000, 700); await pour(1000, 700, 4500); await O.sleep(1200); const well = Number(await page.locator('[data-hand-well]').getAttribute('data-hand-well')); is(well > 0.9 && well < 1, `the well shows what is left (${well})`); await O.sleep(13000); const left = await changed(one);
     await one.page.close(); await two.page.close();
     const again = await another(one, OPTIONS); two = again; await down(again, to); const back = await till(() => changed(again), (v) => v.n > 0 && v.high > left.high * 0.8, 20000);

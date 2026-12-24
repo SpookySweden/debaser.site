@@ -15,6 +15,8 @@
  *   heights  a lake and a dam of his, from 1.16 radii down to the ground: there at every height below the first they are seen from, in their place, and first as a tint
  *   stroke   a stroke is whole numbers, about a hundred bytes, and nothing else is read as one; its layout is the galaxy's own
  *   same     two windows shaping one place at once, their news 50, 300 and 1,500 ms late, and a third that comes later and has it all from the store in another order: one land
+ *   drift    a window whose timers come late (a tab behind others), rain, a rest, a long pause, rain again: the land worked out from the list alone
+ *   piece    a first sight that takes long to lay down is never told half done
  *   alone    somebody alone: what he saw while he poured and what is worked out afterwards are the same, but for a few places
  *   arrive   rain, a pause, then a dam: no lake behind it, neither at first sight nor afterwards
  *   again    closed and opened again: the land is there at the first word, lake and all
@@ -46,6 +48,8 @@ const PLANTS = {
   'one-unit': ['none'],
   'any-word': ['stroke', ['hand/stroke.ts', 'if (!raw.every((v: unknown) => Number.isSafeInteger(v))) return null;', '']],
   'as-they-come': ['same', ['hand/past.ts', '  while (n > 0 && before(k, T.list[n - 1]) < 0) n -= 1;', '  if (n > 0 && k.at < T.list[n - 1].at) k = { ...k, at: T.list[n - 1].at };']],
+  'steps-on': ['drift', ['hand/helper.ts', 'if (hand === null && h.others.length === 0 && still(r)) break;', '']],
+  'half-done': ['piece', ['hand/helper.ts', 'at === null || at.first !== null ||', 'at === null ||'], ['hand/helper.ts', 'if (h.first === null) see();', 'see();']],
   'no-waits': ['alone', ['hand/past.ts', '    if (still(r)) {', '    if (r.down.length === 0 && r.next > 0 && r.next < list.length) r.at = list[r.next].at;\n    if (still(r)) {']],
   'amounts': ['arrive', ['hand/helper.ts', "new Set<Hand>(['raise',", "new Set<Hand>(['rain', 'raise',"]],
   'forgets': ['again', ['hand/past.ts', 'if (kept === null || ', 'if (kept !== null || ']],
@@ -276,6 +280,18 @@ const CLAIMS = {
     [[1, 1000, 0, 12, 16390, 16400, 3, 1], [2, 1100, 2, 7, 16380, 16380, 4, 0], [3, 2500, 4, 9, 16400, 16420, 0, 2], [4, 2600, 1, 10, 16370, 16410, 1, 1], [5, 9000, 7, 8, 16420, 16400, 0, 0]].forEach((v) => H.past.addStroke(T, pack(...v))); H.past.workOut(T, 30000, 1e9, () => 0); const one = H.land.fingerprint(T.run.land);
     is(one === SAME_EVERYWHERE, `and one list on a made-up country is ${one} on ${process.platform}, as it was on the machine it was first worked out on (${SAME_EVERYWHERE})`);
   },
+  async drift() {
+    const { sea } = require('./hand/windows.cjs'); const S = sea(H, { slow: 170 }), A = S.open(1); await S.for(300); const [f, x, y] = S.dry();
+    await A.pour('rain', f, x, y, 3000); await S.for(400000); const rests = A.land().awake.length; await S.for(15 * 60000); await A.pour('rain', f, x + 9, y, 3000); await S.for(400000);
+    const B = S.open(2, { ...S.all.open(2), landOf: async () => null }); await S.for(400000);
+    is(rests === 0 && A.land().awake.length === 0 && B.land().awake.length === 0 && A.print() === B.print() && A.land().t === B.land().t, `late timers, a rest, fifteen minutes, rain again: ${A.print()} at step ${A.land().t}, and from the list alone ${B.print()} at step ${B.land().t}`);
+  },
+  async piece() {
+    const { sea } = require('./hand/windows.cjs'); const S = sea(H, { look: 3 }), A = S.open(1); await S.for(300); const [f, x, y] = S.dry();
+    for (let k = 0; k < 4; k += 1) await A.pour('raise', f, x - 20 + k * 12, y, 2900, { dy: 30, width: 16 }); await S.for(30000);
+    const B = S.open(2, { ...S.all.open(2), landOf: async () => null }); let words = 0, sudden = 0; B.hear = (list) => { words += 1; if (B.held().truth.due) sudden += list.filter((l) => !l.eased).length; }; await S.for(400000);
+    is(words > 0 && sudden === 0 && B.print() === A.print(), `four walls laid down as a first sight on a slow machine: ${sudden} tiles were told before their time, in ${words} words, and both windows rest on one land (${A.print()} and ${B.print()}), slow as they are`);
+  },
   async alone() {
     const { sea } = require('./hand/windows.cjs'); const S = sea(H), A = S.open(1); await S.for(300); const [f, x, y] = S.hill();
     let was = null, worst = 0; const off = []; A.hear = (list, got) => { if (list.some((l) => l.eased) && was === null) { was = new Map(got); A.changed = list.filter((l) => l.eased); } };
@@ -315,7 +331,7 @@ const CLAIMS = {
     const O = sea(S.L.H, { w: S.w, net: S.net }), A = O.open(1), B = O.open(1); await O.for(300); const [f, x, y] = [S.H.places.faceIn(q.key), S.H.places.iIn(q.key) * 16 + q.x, S.H.places.jIn(q.key) * 16 + q.y];
     const shown = [A, B].map((W) => { const M = S.H.shown.makeShown(); W.hear = (list) => { W.news = (W.news ?? []).concat(list); }; W.shown = M; return M; });
     const tiles = [...S.ts.seen.values()][0].tiles, all = () => true, where = { stands: null, pours: null, sees: all }; let hears = 0;
-    const picture = (W) => { S.L.TL.handOn.came = (wt, t) => S.H.shown.came(W.shown, t); S.L.TL.handOn.before = (wt, frame, clock) => { S.H.shown.take(W.shown, wt, W.news ?? [], (W.news ?? []).map((l) => l.eased), clock, where); W.news = []; for (let k = 0; k < 900; k += 1) { hears += 1; W.shown.dirty.clear(); if (!S.H.shown.wear(W.shown, wt, clock + k * 0.1, where)) break; } for (const t of [...S.ts.seen.values()][0].tiles.roots) (function all(u) { if (!u.asked) W.shown.dirty.add(u); u.children.forEach((c) => c && all(c)); })(t); return S.H.shown.lay(W.shown, frame, 1e9, () => 0); }; S.whole(); return S.px.slice(); };
+    const picture = (W) => { S.L.TL.handOn.came = (wt, t) => S.H.shown.came(W.shown, t); S.L.TL.handOn.before = (wt, frame, clock) => { S.H.shown.take(W.shown, wt, W.news ?? [], (W.news ?? []).map((l) => l.eased), where); W.news = []; for (let k = 0; k < 900; k += 1) { hears += 1; W.shown.dirty.clear(); if (!S.H.shown.wear(W.shown, wt, clock + k * 0.1, where)) break; } for (const t of [...S.ts.seen.values()][0].tiles.roots) (function all(u) { if (!u.asked) W.shown.dirty.add(u); u.children.forEach((c) => c && all(c)); })(t); return S.H.shown.lay(W.shown, frame, 1e9, () => 0); }; S.whole(); return S.px.slice(); };
     await A.pour('raise', f, x - 15, y, 3000, { dx: 30 }); await B.pour('rain', f, x, y - 12, 5000, { width: 16 }); await A.pour('fire', f, x + 12, y + 10, 900); await O.for(14000);
     const with1 = picture(A), differ = (a, b) => a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0), many = differ(with1, px0), strokes = O.all.kept.get(S.w.key).length;
     // (His last alone, then all of them.)
@@ -342,9 +358,9 @@ const CLAIMS = {
     // (Six seconds are lived before anything is kept: the tiles' own coming in is over.)
     await show(60 * 8); const mid = read(), moved = Math.max(...mid.map((h, i) => (spots[i].d === 99 ? Math.abs(h - first[i]) : 0))) / sheet, held = near, quick = leap / sheet;
         // He walks on a little: the ground he stood on comes up now, as slowly.
-    const c = S.cam; void c; let up = 0; { let last = null, unmoved = 0; const from = [...S.cam.g]; for (let k = 0; k < 60 * 5; k += 1) { S.cam.g.forEach((_, i) => { S.cam.g[i] = from[i] + ahead.t[i] * place * 0.12 * (k + 1); }); const l = Math.hypot(...S.cam.g); S.cam.g.forEach((v, i) => { S.cam.g[i] = v / l; }); S.clock += 1 / 60; await until(clock + 1000 / 60); S.draw(); S.overlay(door); const h = heights.heightAt(wt(), ...g, place, S.ts.frame, S.clock, false); if (last !== null) { const d = Math.abs(h - last); if (d > 1e-7) { up = Math.max(up, d / ((unmoved + 1) / 60)); unmoved = 0; } else unmoved += 1; } last = h; } var rose = (last - mid[spots.findIndex((s) => s.d === 0)]) / sheet; }
+    const c = S.cam; void c; let up = 0, leapt = 0; { let last = null; const way = []; const from = [...S.cam.g]; for (let k = 0; k < 60 * 5; k += 1) { S.cam.g.forEach((_, i) => { S.cam.g[i] = from[i] + ahead.t[i] * place * 0.12 * (k + 1); }); const l = Math.hypot(...S.cam.g); S.cam.g.forEach((v, i) => { S.cam.g[i] = v / l; }); S.clock += 1 / 60; await until(clock + 1000 / 60); S.draw(); S.overlay(door); const h = heights.heightAt(wt(), ...g, place, S.ts.frame, S.clock, false); if (last !== null) leapt = Math.max(leapt, Math.abs(h - last)); way.push(h); if (way.length > 60) up = Math.max(up, Math.abs(h - way[way.length - 61])); last = h; } var rose = (last - mid[spots.findIndex((s) => s.d === 0)]) / sheet; }
     is(moved > 0.8 && held < 1e-6 && quick <= 0.27, `he stands still for eight seconds: the land ahead went over by ${moved.toFixed(2)} sheets, at most ${quick.toFixed(3)} a second (0.25 is the law), and within 16 places of him by ${(held / sheet).toFixed(5)}`);
-    is(rose > 0.2 && up / sheet <= 0.27, `he walks on, and the ground he stood on comes up by ${rose.toFixed(2)} sheets, at most ${(up / sheet).toFixed(3)} a second`);
+    is(rose > 0.2 && up / sheet <= 0.27 && leapt / sheet < 0.0176, `he walks on, and the ground he stood on comes up by ${rose.toFixed(2)} sheets, at most ${(up / sheet).toFixed(3)} in any second and ${(leapt / sheet).toFixed(4)} from one picture to the next (four pictures' worth, a set of samples)`);
   },
   async answers() {
     const { sea } = require('./hand/windows.cjs'); const S = sea(H, { kind: 'temperate', nth: 10 }), A = S.open(1); await S.for(300); const { answerAt, STOPS, SOAKED, BURNS, OWN } = H.answers;
@@ -386,7 +402,7 @@ const CLAIMS = {
 const SAME_EVERYWHERE = '583ce730';
 module.exports = { CLAIMS, PLANTS };
 /** The longest are begun first. */
-const LONG = ['seen', 'away', 'still', 'arrive', 'alone', 'again', 'back', 'sameMore', 'heights', 'noneMore', 'none', 'same', 'stands'];
+const LONG = ['seen', 'away', 'still', 'arrive', 'alone', 'again', 'back', 'drift', 'sameMore', 'heights', 'noneMore', 'none', 'same', 'stands'];
 
 if (args.includes('--one')) {
   Promise.resolve(CLAIMS[value('--one')]()).then(() => { process.exitCode = bad ? 1 : 0; }, (e) => { console.log(e.stack); process.exitCode = 1; });

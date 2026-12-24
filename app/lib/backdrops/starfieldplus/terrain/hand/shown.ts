@@ -17,12 +17,12 @@ type Node = { rise: Float32Array; kind: Uint8Array; share: Float32Array };
 /**
  * THE LAND NEVER JUMPS UNDER HIM: where worked-out land takes the place of what was shown, the picture keeps the difference between the two (heights, by which it
  * still stands off the new land; and the kinds that lay there, till each place's own moment) and lets it wear off. What he pours meanwhile is laid on the new land
- * at once. `since`: the clock it last wore; `gone`: seconds it has worn.
+ * at once. `gone`: seconds it has worn.
  */
-type Lag = { rise: Float32Array; kind: Uint8Array; turns: Float32Array; since: number; gone: number };
-export type Shown = { levels: Map<number, Node>[]; dirty: Set<Tile>; told: number; news: Map<number, Look>; lags: Map<number, Lag> };
+type Lag = { rise: Float32Array; kind: Uint8Array; turns: Float32Array; gone: number };
+export type Shown = { levels: Map<number, Node>[]; dirty: Set<Tile>; told: number; news: Map<number, Look>; lags: Map<number, Lag>; /** The clock when `wear` was last asked. */ worn: number };
 
-export const makeShown = (): Shown => ({ levels: Array.from({ length: LEVEL + 1 }, () => new Map()), dirty: new Set(), told: 0, news: new Map(), lags: new Map() });
+export const makeShown = (): Shown => ({ levels: Array.from({ length: LEVEL + 1 }, () => new Map()), dirty: new Set(), told: 0, news: new Map(), lags: new Map(), worn: 0 });
 
 /** A unit sheet as a height; how fast ground that he sees moves (heights a second: a quarter of a sheet); under how much it waits till he looks away. */
 const SHEET = 0.1;
@@ -166,7 +166,7 @@ function farFrom(key: number, p: Float64Array): number {
   return Math.hypot(x - p[0], y - p[1], z - p[2]) / wide - ACROSS * 0.75;
 }
 /** What the helper tells, taken in. `eased`: per look, whether other land has taken this one's place: then the picture goes over to it slowly where he sees it. */
-export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: readonly boolean[] | null = null, clock = 0, where: Where = NOWHERE): void {
+export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: readonly boolean[] | null = null, where: Where = NOWHERE): void {
   list.forEach((look, n) => {
     S.told += 1;
     const { key } = look;
@@ -174,7 +174,7 @@ export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: rea
       const old = S.levels[LEVEL].get(key);
       S.lags.delete(key);
       if (inSight(key, where)) {
-        const lag: Lag = { rise: new Float32Array(256), kind: new Uint8Array(256).fill(NONE), turns: new Float32Array(256), since: clock, gone: 0 };
+        const lag: Lag = { rise: new Float32Array(256), kind: new Uint8Array(256).fill(NONE), turns: new Float32Array(256), gone: 0 };
         let any = false;
         for (let p = 0; p < 256; p += 1) {
           const [rise, kind] = old === undefined ? [0, 0] : [old.rise[p], old.kind[p]];
@@ -197,19 +197,16 @@ export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: rea
 
 /** The land goes over to what was worked out, a little at a picture. True: some of it is still to go. */
 export function wear(S: Shown, wt: WorldTiles, clock: number, where: Where): boolean {
-  // (What it wore last is not all in the picture yet: another step on top would be seen as one twice as large.)
-  if (S.dirty.size > 0) return true;
+  // (One step is the time since the last set of samples and never more, even where a step was left out: caught up, it would be seen as a leap.)
+  const dt = Math.max(0, Math.min(STEP_MOST, clock - S.worn));
+  S.worn = clock;
+  // (What it wore last is not all in the picture yet.)
+  if (S.lags.size === 0 || S.dirty.size > 0 || dt === 0) return S.lags.size > 0;
   let many = 0;
-  for (const [key, lag] of S.lags) {
+  for (const [key, lag] of [...S.lags]) {
     if (many >= WORN_MOST) break;
-    const dt = Math.max(0, Math.min(STEP_MOST, clock - lag.since));
-    if ((where.stands !== null && farFrom(key, where.stands) < STAND) || (where.pours !== null && farFrom(key, where.pours) < POUR)) {
-      lag.since = clock;
-      continue;
-    }
-    if (dt === 0) continue;
+    if ((where.stands !== null && farFrom(key, where.stands) < STAND) || (where.pours !== null && farFrom(key, where.pours) < POUR)) continue;
     many += 1;
-    lag.since = clock;
     // (Those worn go to the end of the line, so that all of them get their turn.)
     S.lags.delete(key);
     if (inSight(key, where)) {

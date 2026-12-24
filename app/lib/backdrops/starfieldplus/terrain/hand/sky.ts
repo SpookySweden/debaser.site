@@ -98,7 +98,11 @@ function act(word: string): void {
     begin();
   } else if (word === 'off') Object.assign(tool, { on: false, down: null });
   else if (word === 'give' || word === 'take') tool.down = word;
-  else if (word === 'lift') tool.down = null;
+  else if (word === 'lift') {
+    // (At once, not with the next picture: the tab may be gone from sight, and then there is none.)
+    tool.down = null;
+    hold(null);
+  }
   else if (word === 'back last' || word === 'back all') helper?.tell({ type: 'back', all: word === 'back all' });
   else if (word === 'view') handDoor.view = true;
   else if (word === 'drop') handDoor.view = false;
@@ -172,7 +176,7 @@ function draw(pixels: Uint32Array, w: number, h: number, view: HandView): void {
   // (A world somebody has shaped is worked out as soon as he comes near it, whether he has a hand out or not.)
   if (tool.on || handDoor.shaped.has(tiles.world.key)) {
     begin();
-    if (!onWorld(tiles) && tool.on) return;
+    if (!onWorld(tiles) && tool.on) return hold(null);
   }
   standing(tiles.world.key, b, fovHalf, w / h);
   if (!tool.on && drops.length === 0) return;
@@ -281,21 +285,22 @@ export function openHand(time: OwnTime | null = null): void {
   handOn.before = (wt, frame, clock) => {
     const s = shown.get(wt.world.key);
     const where = whereNow(wt.world.key);
-    if (inbox.length > 0) {
-      const got = inbox;
-      inbox = [];
-      for (const m of got) {
-        if (m.world === wt.world.key && s !== undefined) take(s, wt, m.list, m.eased, clock, where);
-        else elsewhere(m.world, m.list);
-      }
-      helper?.tell({ type: 'seen' });
-    }
+    // (What was told while he was elsewhere is older than what comes now.)
     if (s !== undefined && later.has(wt.world.key)) {
       take(s, wt, [...(later.get(wt.world.key) as Map<number, Look>).values()]);
       later.delete(wt.world.key);
     }
+    if (inbox.length > 0) {
+      const got = inbox;
+      inbox = [];
+      for (const m of got) {
+        if (m.world === wt.world.key && s !== undefined) take(s, wt, m.list, m.eased, where);
+        else elsewhere(m.world, m.list);
+      }
+      helper?.tell({ type: 'seen' });
+    }
     if (s === undefined) return false;
-    if (s.lags.size > 0) wear(s, wt, clock, where);
+    wear(s, wt, clock, where);
     return lay(s, frame, LAY_MS, now);
   };
 }

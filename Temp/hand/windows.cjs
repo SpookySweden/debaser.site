@@ -1,8 +1,8 @@
 // Several windows on one world, on a clock of their own: each with the hand's helper as the site runs it, all with one store in memory, their news as late as you like.
 const { worldOf, TERRAIN } = require('./lib.cjs');
 const path = require('node:path');
-/** `late(from, to)`: how many ms later window `to` hears window `from`. */
-function sea(H, { kind = 'temperate', nth = 10, late = () => 50, w = worldOf(H, kind, nth), net = null } = {}) {
+/** `slow`: no timer of a helper's comes sooner than that (ms); `look`: how long each look at the clock takes (ms). `late(from, to)`: how many ms later window `to` hears window `from`. */
+function sea(H, { kind = 'temperate', nth = 10, late = () => 50, slow = 0, look = 0.01, w = worldOf(H, kind, nth), net = null } = {}) {
   const P = H.of(path.join(TERRAIN, 'rivers.ts')); if (net === null) { net = P.makeRivers(w); P.bakeRiversSome(net, Infinity); }
   const data = { ...net }; delete data.world; delete data.noise;
   // (From a morning of this winter on; every look at the clock takes a little, so that long work comes in slices as it does on a real one.)
@@ -29,7 +29,7 @@ function sea(H, { kind = 'temperate', nth = 10, late = () => 50, w = worldOf(H, 
       me.first ??= list; me.hear?.(list, me.got); for (const l of list) me.got.set(l.key, l);
       wait(() => me.tell({ type: 'seen' }), 5);
     };
-    const tell = H.helper.makeHand(say, { now: () => (clock += 0.01), wait, shared: () => EPOCH + clock }, store, me.peek);
+    const tell = H.helper.makeHand(say, { now: () => (clock += look), wait: (f, ms) => wait(f, Math.max(ms, slow)), shared: () => EPOCH + clock }, store, me.peek);
     me.tell = tell; tell({ type: 'world', world: w, net: data });
     me.land = () => me.peek.worlds.get(w.key).sees.land; me.held = () => me.peek.worlds.get(w.key);
     me.print = () => H.land.fingerprint(me.land());

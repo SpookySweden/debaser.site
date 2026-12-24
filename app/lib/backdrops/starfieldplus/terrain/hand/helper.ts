@@ -117,7 +117,7 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, ti
   const put = (look: Look, eased: boolean): void => void waiting.set(look.key, { look, eased: eased || waiting.get(look.key)?.eased === true });
   /** Looked at in time, whether the picture has room for it or not: a tile that sleeps meanwhile is gone from the pool, and how it was left would never be told. */
   const see = (last = false): void => {
-    if (at === null || (!last && now() - seenAt < TELL_MS)) return;
+    if (at === null || at.first !== null || (!last && now() - seenAt < TELL_MS)) return;
     seenAt = now();
     for (const l of looks(at.sees.land, at.eye, [])) put(l, false);
   };
@@ -276,6 +276,8 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, ti
           r.last = r.at;
         }
         if (h.others.length > 0) h.others = h.others.filter((o) => o.s < o.k.long);
+        // (Not a step further once all rests: the truth stops there too, and chance hangs on the land's own clock.)
+        if (hand === null && h.others.length === 0 && still(r)) break;
         liveStep(r, []);
         owed -= 1;
         steps += 1;
@@ -283,7 +285,8 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, ti
       spent += now() - from;
     } else owed = 0;
     const more = hand === null && h.others.length === 0 && aside(h);
-    see();
+    // (A first sight half laid down is nobody's business: what comes of it is told at its end, and eased.)
+    if (h.first === null) see();
     tell();
     tellState();
     if (more || busy(h)) return wait(go, more ? 1 : 9);
