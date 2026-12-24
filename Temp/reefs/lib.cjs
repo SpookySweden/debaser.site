@@ -4,7 +4,7 @@ const D = require('../dried-sea/lib.cjs');
 const { square, unit } = D;
 const WITH = ['READ.on', 'GROWN.reefs'];
 /** Switches on for whatever is loaded next: the readable ground, and the reefs (or not). */
-const switchOn = (reefs = true, ...more) => { process.env.SWITCH_ON = [...more, 'READ.on', ...(reefs ? ['GROWN.reefs'] : [])].join(','); };
+const switchOn = (reefs = true, ...more) => { process.env.SWITCH_ON = ['NEW_KINDS.drowned', ...more, 'READ.on', ...(reefs ? ['GROWN.reefs'] : [])].join(','); };
 /** The worlds of a kind, in the sky's order: from `from`, `most` of them. */
 function worldsOf(L, kind, most = Infinity, from = 0) {
   const out = [];

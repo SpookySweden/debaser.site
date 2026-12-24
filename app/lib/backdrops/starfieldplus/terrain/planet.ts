@@ -407,8 +407,8 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   // (REEFS AND RINGS, grown/reefs.ts: islands and reefs on it, or the ground as it is.)
-  const h = groundRaw(w, x, y, z, footprint, withSlope);
-  return w.reefs === undefined ? h : reefsAt(w, w.reefs, h, x, y, z, footprint, withSlope, OUT, askAside);
+  if (w.reefs === undefined) return groundRaw(w, x, y, z, footprint, withSlope);
+  return reefsAt(w, w.reefs, x, y, z, footprint, withSlope, OUT, groundRaw, askAside);
 }
 
 const LAST = new Float64Array(7);

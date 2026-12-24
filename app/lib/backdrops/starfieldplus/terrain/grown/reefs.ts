@@ -7,12 +7,12 @@
  * lagoon round a smaller hill, the oldest only the ring. Along a string only the AGE changes; size, height and outline are each island's own.
  * Coral lives in warm water only. How warm it is, is asked ONCE for an island, at its middle: asked place by place it sliced rings off straight.
  *
- * THE SHAPE is laid over the ground (`reefsAt`, called by planet.ts's `sampleRaw`): the higher of the ground, the hill and what the coral built. So no land
+ * THE SHAPE is laid over the ground (`reefsAt`, asked by planet.ts's `sampleRaw`): the higher of the ground, the hill and what the coral built. So no land
  * goes under for it. The slope is the height's own. Everything thin sinks with the footprint before it is thinner than two samples.
  *
  * What decides land uses only `+ - * /`, `floor`, `sqrt` and the world's own noise; `cos` and `sin` lay the islands once, rounded to millionths.
  */
-import { FB, octaves } from '../drowned';
+import { FB, RIM, octaves } from '../drowned';
 import { eyeHeat, eyeMu, twilightOf } from '../eye';
 import { GRAD, hash32, snoise } from '../noise';
 import type { World } from '../planet';
@@ -87,9 +87,9 @@ export function seaWarmth(w: World, R: Reefs, x: number, y: number, z: number, s
 
 /* ------------------------------------------------------------------ the strings, laid once */
 
-/** An island's numbers: its middle, its size (radians), what its age has taken of its height, its height when young, how well its coral lives (0 none), where its first shore was (in its sizes), how wide its rim is (so too), its crest and how much higher its banks lie, its lagoon's floor, how ragged it is, the way it is drawn in and by how much, its own number, its age, the square of its reach. */
-export const FIELDS = { x: 0, y: 1, z: 2, r: 3, gone: 4, tall: 5, coral: 6, shore: 7, wide: 8, crest: 9, banks: 10, lagoon: 11, ragged: 12, ax: 13, ay: 14, az: 15, squeeze: 16, own: 17, age: 18, reach: 19 } as const;
-export const STRIDE = 20;
+/** An island's numbers: its middle, its size (radians), what its age has taken of its height, its height when young, how well its coral lives (0 none), where its first shore was (in its sizes), how wide its rim is (so too), its crest and how much higher its banks lie, its lagoon's floor, how ragged it is, the way it is drawn in and by how much, its own number, its age, the square of its reach, and what its outline's noise is on the whole (taken off again, so an island is as large as its size says). */
+export const FIELDS = { x: 0, y: 1, z: 2, r: 3, gone: 4, tall: 5, coral: 6, shore: 7, wide: 8, crest: 9, banks: 10, lagoon: 11, ragged: 12, ax: 13, ay: 14, az: 15, squeeze: 16, own: 17, age: 18, reach: 19, even: 20 } as const;
+export const STRIDE = 21;
 const F = FIELDS;
 
 /** Strings a world has at most; tries for each; islands in one, least and how many more. */
@@ -184,11 +184,11 @@ function stringFrom(w: World, R: Reefs, n: number, p: readonly number[], t: read
     before = r;
     const c = along(p, t, way, turn * 0.16 * way * way + 0.05 * (at(4) - 0.5));
     // Over deep sea only, its middle and the place where its shore will be.
-    const reach = r * (Math.sqrt(FOOT_TO) + 0.05) * (1 + WANDERS);
+    const reach = 1.25 * r * (Math.sqrt(FOOT_TO) + 0.05) * (1 + WANDERS);
     let deep = true;
-    for (let j = 0; j < 7 && deep; j += 1) {
-      const b = 1.0472 * j;
-      const s = along(c, tangent(c, fixed(Math.cos(b)), fixed(Math.sin(b))), j === 6 ? 0 : 1.1 * r, 0);
+    for (let j = 0; j < 19 && deep; j += 1) {
+      const b = 1.0472 * j + (j > 5 && j < 12 ? 0.5236 : 0);
+      const s = along(c, tangent(c, fixed(Math.cos(b)), fixed(Math.sin(b))), j === 18 ? 0 : (j < 6 ? 1.15 : j < 12 ? 0.75 : 0.35) * r, 0);
       deep = ask(s[0], s[1], s[2], 0.02) <= FLOOR + OVER_FLOOR;
     }
     for (let j = 0; j < others.length && deep; j += STRIDE) {
@@ -206,8 +206,7 @@ function stringFrom(w: World, R: Reefs, n: number, p: readonly number[], t: read
     const alive = lit(seaWarmth(w, R, c[0], c[1], c[2], false));
     const coral = alive < KEEPS_UP ? 0 : (alive - KEEPS_UP) / (1 - KEEPS_UP);
     warm += (alive < KEEPS_UP ? 0 : 0.4 + 0.6 * coral) / count;
-    const over = (tall - FLOOR) / -FLOOR;
-    const shore = Math.sqrt((Math.sqrt(BORN_A * BORN_A + 4 * BORN_B * (over - 1)) - BORN_A) / (2 * BORN_B));
+    const shore = outTo((tall - FLOOR) / -FLOOR);
     const old = smooth(0.15, 1.1, age);
     const wide = (0.085 + 0.05 * old) * (0.75 + 0.5 * at(6)) * (0.6 + 0.4 * coral);
     const lagoon = -0.03 - 0.022 * smooth(0, 3, age);
@@ -230,12 +229,30 @@ function stringFrom(w: World, R: Reefs, n: number, p: readonly number[], t: read
     isle[F.own] = own & 255;
     isle[F.age] = age;
     isle[F.reach] = reach * reach;
+    for (let j = 0; j < ROUND; j += 1) {
+      const b = (6.283185 / ROUND) * j;
+      const s = along(c, tangent(c, fixed(Math.cos(b)), fixed(Math.sin(b))), Math.max(0.3, sunk < 1 ? outTo(1 / sunk) : 0) * r, 0);
+      outline(w, isle, 0, s[0] - c[0], s[1] - c[1], s[2] - c[2], 0.2 * r, false);
+      isle[F.even] += FB[0] / ROUND;
+    }
+    isle[F.even] = fixed(isle[F.even]);
     for (const v of isle) isles.push(v);
   }
   return isles.length < ISLES_LEAST * STRIDE ? null : { isles, warm };
 }
+/** How far out (in an island's sizes) the hill as it was born stood 1 / `over` of its whole height over the floor. */
+const outTo = (over: number): number => Math.sqrt((Math.sqrt(BORN_A * BORN_A + 4 * BORN_B * (over - 1)) - BORN_A) / (2 * BORN_B));
+/** Ways out from its middle, at its shore of today, an outline is asked at, for its mean. */
+const ROUND = 24;
+/** The noise an island's outline wanders by, (dx, dy, dz) from its middle, into FB. */
+function outline(w: World, I: ArrayLike<number>, o: number, dx: number, dy: number, dz: number, fp: number, slope: boolean): void {
+  const r = I[o + F.r];
+  const own = I[o + F.own];
+  octaves(w.hillNoise, dx + own * r, dy - 0.37 * own * r, dz + 0.61 * own * r, 1.05 / r, 9, 0.39, fp, false, slope);
+  FB[0] -= I[o + F.even];
+}
 /** Each island is this much further gone (of its height over the floor) than the one before it, at least. */
-const LOWER = 0.03;
+const LOWER = 0.12;
 
 /** A way along the ground at `c`. */
 function tangent(c: readonly number[], a: number, b: number): number[] {
@@ -264,6 +281,8 @@ const SEEN_FULL = 3.6;
 /** What of a rim is its reef (each side of its crest, of its width), and what of that its banks are wide. */
 const REEF_WIDE = 0.72;
 const BANK_WIDE = 0.55;
+/** A rim whose crest lies lower than this is no reef to the eye, but pale water like its lagoon. */
+const RIM_SEEN = -0.022;
 /** An island sinks from sight between these footprints (in its sizes). */
 const ISLE_SINKS = 0.35;
 const ISLE_SUNK = 0.9;
@@ -285,11 +304,12 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
   // How far out it is, `s` the square of it in the island's sizes: drawn in one way, its outline wandering.
   const lean = dx * I[o + F.ax] + dy * I[o + F.ay] + dz * I[o + F.az];
   const e = I[o + F.squeeze];
-  const s0 = (d2 + e * lean * lean) * f * f;
+  const f2 = (f * f) / Math.sqrt(1 + e);
+  const s0 = (d2 + e * lean * lean) * f2;
   const px = dx + own * r;
   const py = dy - 0.37 * own * r;
   const pz = dz + 0.61 * own * r;
-  octaves(w.hillNoise, px, py, pz, 1.05 * f, 9, 0.39, fp, false, slope);
+  outline(w, I, o, dx, dy, dz, fp, slope);
   const ragged = I[o + F.ragged];
   const bound = WANDERS / ragged;
   const g0 = FB[0] / (1 + (FB[0] * FB[0]) / (bound * bound));
@@ -300,7 +320,7 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
   let sy = 0;
   let sz = 0;
   if (slope) {
-    const a = (2 * f * f) / (out * out);
+    const a = (2 * f2) / (out * out);
     const m = 1 + (FB[0] * FB[0]) / (bound * bound);
     const b = ((-2 * s) / out) * ragged * ((2 - m) / (m * m));
     sx = a * (dx + e * lean * I[o + F.ax]) + b * FB[1];
@@ -356,20 +376,20 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
     const shown = smooth(SEEN_FROM, SEEN_FULL, across);
     const dry = I[o + F.banks] * smooth(SEEN_FROM, SEEN_FULL, across * BANK_WIDE);
     const top = I[o + F.crest] + dry * smooth(-0.35, 0.25, banks) - floor;
-    const open = smooth(0.34, 0.52, ways);
+    const open = smooth(0.42, 0.58, ways);
     const bump = (1 - t * t) * (1 - t * t);
     h += shown * bump * top * (1 - open);
     if (slope) {
       by += far > 1e-9 ? (shown * -4 * t * (1 - t * t) * top * (1 - open)) / (2 * far * wide) : 0;
       const a = shown * bump * (1 - open) * dry * smoothSlope(-0.35, 0.25, banks) * 2.3 * f;
-      const b = -shown * bump * top * smoothSlope(0.34, 0.52, ways) * 1.5 * f;
+      const b = -shown * bump * top * smoothSlope(0.42, 0.58, ways) * 1.5 * f;
       nx = a * b1 + b * GRAD[0];
       ny = a * b2 + b * GRAD[1];
       nz = a * b3 + b * GRAD[2];
     }
     // (The reef by where it stands, not by a depth: so it keeps its width at every fineness.)
     // (Behind a bank its sand goes straight down into the lagoon: the strip of reef between the two was a row of dots.)
-    if (t > -REEF_WIDE && t < REEF_WIDE && open < 0.5 && I[o + F.crest] > -0.03 && (t > 0 || h > 0 || top + floor < 0)) lies = LIES.rim;
+    if (t > -REEF_WIDE && t < REEF_WIDE && open < 0.5 && I[o + F.crest] > RIM_SEEN && (t > 0 || h > 0 || top + floor < 0)) lies = LIES.rim;
   }
   if (h <= T[0]) return;
   T[0] = h;
@@ -495,10 +515,12 @@ function coastAt(w: World, R: Reefs, h: number, x: number, y: number, z: number,
   const rise = Math.max(0, crest - h);
   // (A reef of under two samples is the shallows' tint and no more.)
   const steep = Math.sqrt(s1 * s1 + s2 * s2 + s3 * s3);
+  let from = 9;
   let line = 2 * LINE > COAST_SEEN * fp && Math.abs(soft + DEEP) < (LINE + 2 * FRAYED) * steep;
   if (line) {
     octaves(w.ridgeNoise, x, y, z, FRAYS, 9, 0.45, fp, false, false);
-    line = Math.abs((soft + DEEP) / steep + FRAYED * FB[0]) < LINE;
+    from = Math.abs((soft + DEEP) / steep + FRAYED * FB[0]);
+    line = from < LINE;
   }
   const show = 1 - smooth(COAST_SINKS, COAST_SUNK, fp);
   if (show <= 0 || (rise <= 0 && !line)) return h;
@@ -516,7 +538,9 @@ function coastAt(w: World, R: Reefs, h: number, x: number, y: number, z: number,
     const [ox, oy, oz] = [x - (OUT_AT * s1) / steep, y - (OUT_AT * s2) / steep, z - (OUT_AT * s3) / steep];
     const l = Math.sqrt(ox * ox + oy * oy + oz * oz);
     const out = softAt(w, R, ox / l, oy / l, oz / l, ask);
-    if (out < OUT_DEEP && out > OUT_CLIFF) coastal = 1;
+    // (It runs out to a rounded end, not cut off square.)
+    const left = Math.min(1, (warm * k - ALIVE) / 0.15, (OUT_DEEP - out) / 0.03, (out - OUT_CLIFF) / 0.06);
+    if (left > 0 && from * from < LINE * LINE * left) coastal = 1;
   }
   if (rise <= 0) return h;
   if (slope) {
@@ -537,16 +561,27 @@ function coastAt(w: World, R: Reefs, h: number, x: number, y: number, z: number,
   return OUT[0];
 }
 
+/** What stands this high of an island hides all of the deep sea's floor under it: that need not be asked at all. */
+const HIDES = -0.05;
+
 /**
- * The height `h` of the ground at a place, with this world's islands and reefs on it. `OUT`: planet.ts's, 1-3 the slope along the sphere, read and written. `ask`: the ground's own height at another place.
+ * The height at a place of a world with something of this on it, and its slope along the sphere into `OUT` 1-3 (planet.ts's). `ground` reads the
+ * world's own ground there into `OUT`; `ask` its height at another place, `OUT` left as it was.
  */
-export function reefsAt(w: World, R: Reefs, h: number, x: number, y: number, z: number, fp: number, slope: boolean, OUT: Float64Array, ask: Ask): number {
-  coastal = 0;
-  if (R.coasts && h < 0 && h > COAST_FROM) h = coastAt(w, R, h, x, y, z, fp, slope, OUT, ask);
-  T[0] = h;
+export function reefsAt(w: World, R: Reefs, x: number, y: number, z: number, fp: number, slope: boolean, OUT: Float64Array, ground: (w: World, x: number, y: number, z: number, fp: number, slope: boolean) => number, ask: Ask): number {
+  T[0] = -9;
   what = 0;
   const { isles } = R;
   for (let o = 0; o < isles.length; o += STRIDE) isleAt(w, isles, o, x, y, z, fp, slope);
+  coastal = 0;
+  let h = -9;
+  if (T[0] < HIDES) {
+    h = ground(w, x, y, z, fp, slope);
+    // (DROWNED worlds: the rim of a ring that stands already, its warmth asked once too, at the ring's middle.)
+    if (w.kind === 'drowned') coastal = RIM[0] === 1 && lit(seaWarmth(w, R, RIM[1], RIM[2], RIM[3], false)) >= KEEPS_UP ? 1 : 0;
+    if (R.coasts && h < 0 && h > COAST_FROM) h = coastAt(w, R, h, x, y, z, fp, slope, OUT, ask);
+    if (h >= T[0]) what = 0;
+  }
   if (LAID[1] === 1) {
     LAID[0] = what === 0 && coastal === 1 ? LIES.rim : what;
     LAID[1] = 0;

@@ -1,4 +1,4 @@
-// Stills of a string or a coast by the site's own ground code.  node Temp/reefs/look.cjs out.png --id s18p1 [--string 0] [--isle 2] [--views 2.2,1.4,1.12,1.03] [--off] [--sun 0.62] [--clouds] [--size 480x270] [--scale 2] [--across 2] [--back 0] [--coast]
+// Stills of a string or a coast by the site's own ground code.  node Temp/reefs/look.cjs out.png --id s18p1 [--string 0] [--isle 2] [--views 2.2,1.4,1.12,1.03] [--off] [--sun 0.62] [--clouds] [--size 480x270] [--scale 2] [--across 2] [--back 0] [--coast | --at x,y,z]
 const D = require('./lib.cjs');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const has = (n) => process.argv.includes('--' + n);
@@ -35,7 +35,7 @@ if (require.main === module) (async () => {
   const { load, fly, worldOf } = require('../terrain-readable/lib.cjs');
   const { rgb } = require('../terrain-readable/film.cjs');
   const N = load(), id = arg('id', 's18p1'), { w } = worldOf(N, null, 0, id), S = Number(arg('scale', 2));
-  const over = has('coast') ? overCoast(N, w) : overString(N, w, Number(arg('string', 0)), Number(arg('isle', 2)), Number(arg('back', 0)));
+  const over = has('at') ? (() => { const g = D.unit(arg('at', '1,0,0').split(',').map(Number)); return { g, t: toward(g, [0.1, 1, 0.2]) }; })() : has('coast') ? overCoast(N, w) : overString(N, w, Number(arg('string', 0)), Number(arg('isle', 2)), Number(arg('back', 0)));
   let L = N;
   if (has('off')) { D.switchOn(false); L = load(); }
   const [W, H] = arg('size', '480x270').split('x').map(Number), views = arg('views', '2.2,1.4,1.12,1.03').split(',').map(Number), across = Number(arg('across', 2)), parts = [];
