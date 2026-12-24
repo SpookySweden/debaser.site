@@ -6,7 +6,8 @@
  *
  * One container: 512 MB and 1 core at most, 127.0.0.1:8888 only, NO container log (it would hold search words), starting by
  * itself after a reboot. Its settings, secret and the MATCH-ON watcher live in I:\DEBASER\searxng; the task
- * "DebaserSearxng" runs the watcher once a minute with no window. The site asks it only when told SEARXNG_URL
+ * "DebaserSearxng" starts the watcher once a minute with no window, and it checks for the flag every 5 seconds until the
+ * next one takes over. The site asks it only when told SEARXNG_URL
  * (G:\DEBASER-HOST\site.env: SEARXNG_URL=http://127.0.0.1:8888).
  */
 const { execFileSync } = require('node:child_process');
