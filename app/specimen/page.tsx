@@ -86,14 +86,15 @@ const SPACING = ['w-0.5', 'w-1', 'w-2', 'w-3', 'w-4', 'w-6', 'w-8', 'w-12', 'w-1
 
 const LAYERS = [
   ['z-backdrop', 'the AQUARIUM background, under the page itself'],
-  ['z-sky-name', "the storms' names on CYCLICAL OMEGA's planets: over the sky, under every menu and window"],
+  ['z-sky-name', "the storms' names on CYCLICAL OMEGA's planets: over the sky, under its corner words and every menu and window"],
+  ['z-sky-corner', "CYCLICAL OMEGA's corner words: over the sky and the empty desk, behind every window"],
   ['z-menu', 'the start menu'],
   ['z-panel-stuck', "the side panel stuck outside the window's edge (just over the window)"],
   ['z-panel-float', 'the side panel floating as a window of its own, under the docked windows'],
   ['z-dock', 'a docked window'],
   ['z-banner', "the guest's alarm banner"],
   ['z-panel-menu', "the side panel's SETTINGS list, open over a docked window"],
-  ['z-sky-label', "CYCLICAL OMEGA's corner label, over the windows, under the floating video and the dock"],
+  ['z-sky-label', "CYCLICAL OMEGA's own controls and cards, over the windows, under the floating video and the dock"],
   ['z-float', 'the floating video'],
   ['z-popout', 'a pop-out window and its scrim'],
   ['z-overlay', 'a pop-up over a pop-out'],
