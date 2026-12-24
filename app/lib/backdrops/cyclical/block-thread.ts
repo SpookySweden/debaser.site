@@ -1,5 +1,5 @@
 import { makeCycle } from './rails';
-import { makeLife, placesAt, type BlockLife, type BlockPlaces } from './block-life';
+import { arraysOf, makeLife, placesAt, type BlockLife, type BlockPlaces } from './block-life';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`) made on a helper thread: asked for a cycle's block and where its galaxies are at a moment, it
@@ -27,8 +27,7 @@ export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockT
       }
       const from = performance.now();
       const places = placesAt(kept.life, f, share);
-      const { x, y, z, reach, holes } = places;
-      return { reply: { type: 'places', id, u, n, f, share, places, spacing: kept.life.spacing, madeMs: kept.madeMs, placedMs: performance.now() - from }, transfer: [x, y, z, reach, holes].map((each) => each.buffer as ArrayBuffer) };
+      return { reply: { type: 'places', id, u, n, f, share, places, spacing: kept.life.spacing, madeMs: kept.madeMs, placedMs: performance.now() - from }, transfer: arraysOf(places) };
     } catch (failure) {
       return { reply: { type: 'failed', id, message: failure instanceof Error ? failure.message : String(failure) }, transfer: [] };
     }

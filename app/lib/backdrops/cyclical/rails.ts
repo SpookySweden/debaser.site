@@ -97,7 +97,7 @@ export const LAST_SWALLOW = 0.845;
 const EVEN_FROM = 0.62;
 const EVEN_TO = 0.84;
 /** The burn time friction is measured against (a share of the cycle). */
-const TAU_REF = 0.05;
+export const TAU_REF = 0.05;
 
 /** How the black holes are born and how long they last. */
 export const HOLES = { born: 5, bornSpread: 6, longest: 8, lifePace: 2.6 };

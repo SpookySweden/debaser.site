@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { D } from './block-fields';
-import { EDGE, HALF_CUT, SOFT, standOf } from './block-life';
+import { EDGE, HALF_CUT, HOLE_STRIDE, SOFT, standOf } from './block-life';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
@@ -124,16 +124,16 @@ function placesOf(b: Block, cosmos: CyclicalState): Places | null {
   return places !== null && places.n === cosmos.n && places.u === cosmos.u ? places : null;
 }
 
-/** Asks the helper where everything is now, if it is free and it is time. */
-function ask(b: Block, cosmos: CyclicalState, force = false): void {
-  if (b.failed) return;
+/** The helper, started if there is none; null while it can't be, or once it has failed. */
+function helperFor(b: Block): BlockHelper | null {
+  if (b.failed) return null;
   // (Ended for a sky that came after: started again, now that this one runs.)
   if (b.helper?.ended() === true) b.helper = null;
   if (b.helper === null && !blockStarter()) {
     const real = CYCLICAL_CLOCK.now();
     b.since = Math.min(b.since, real);
     b.failed = real - b.since > TURN.wait;
-    return;
+    return null;
   }
   if (b.helper === null) {
     b.helper = startBlockHelper((reply) => {
@@ -144,12 +144,15 @@ function ask(b: Block, cosmos: CyclicalState, force = false): void {
       }
     });
     if (b.helper !== null) helping.add(b.helper);
+    else b.failed = true;
   }
-  if (b.helper === null) {
-    b.failed = true;
-    return;
-  }
-  if (b.helper.busy()) return;
+  return b.helper;
+}
+
+/** Asks the helper where everything is now, if it is free and it is time. */
+function ask(b: Block, cosmos: CyclicalState, force = false): void {
+  const helper = helperFor(b);
+  if (helper === null || helper.busy()) return;
   const real = CYCLICAL_CLOCK.now();
   const { f } = cosmos.rails;
   const share = SHARE[cosmos.detail];
@@ -157,7 +160,15 @@ function ask(b: Block, cosmos: CyclicalState, force = false): void {
   const due = have === null || have.share !== share || Math.abs(have.f - f) > 0.002 || Math.abs(real - b.askedAt) >= (onMap(b) ? TURN.mapEvery : TURN.every);
   if (!force && !due) return;
   b.askedAt = real;
-  b.helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f, share });
+  helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f, share });
+}
+
+/** From POINT B on the next cycle's block is made, in the dark, so it is there when the web has spread. */
+function askNext(b: Block, cosmos: CyclicalState): void {
+  if (b.places !== null && b.places.n === cosmos.n + 1 && b.places.u === cosmos.u) return;
+  const helper = helperFor(b);
+  if (helper === null || helper.busy()) return;
+  helper.ask({ u: cosmos.u, n: cosmos.n + 1, spread: cosmos.spread, f: SPREAD_TO, share: SHARE[cosmos.detail] });
 }
 
 /** Turned by `by` degrees: what stays where it is is the screen's middle, or the universe's. */
@@ -260,6 +271,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const chart = charted(state);
   const { f } = cosmos.rails;
   if (panesShown(cosmos) === 1 && turnable(f)) ask(b, cosmos);
+  else if (panesShown(cosmos) === 1 && f >= STILL_FROM) askNext(b, cosmos);
   if (!chart) {
     // Off WHOLE: where the cut was is kept, and its picture gives way to WHOLE's own.
     if (b.was && !onMap(b)) b.kept = { angle: b.angle, cuts: b.cuts, middle: b.middle };
@@ -484,7 +496,7 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
   };
   for (let n = 0; n < rails.holeX.length; n += 1) hole(rails.holeX[n], rails.holeY[n], 0, rails.holeMass[n], holeThere(state.cosmos.cycle, rails.f, n));
   const deep = places?.places.holes;
-  if (deep !== undefined) for (let n = 0; n < deep.length; n += 4) hole(deep[n], deep[n + 1], deep[n + 2], deep[n + 3]);
+  if (deep !== undefined) for (let n = 0; n < deep.length; n += HOLE_STRIDE) hole(deep[n], deep[n + 1], deep[n + 2], deep[n + 3], deep[n + 4]);
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
