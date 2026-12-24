@@ -85,6 +85,12 @@ function onCut(angle = 45, options = {}) {
   run.act(BLOCK.on);
   run.step(100);
   run.b = B.blockOf(run.state);
+  if (options.middle !== undefined) {
+    const { root } = run.state.cosmos;
+    root.cam = { ...root.cam, y: options.middle };
+    root.camTo = { ...root.cam };
+    run.step(1, 0);
+  }
   run.turnTo = (by) => {
     const from = run.b.angle;
     run.act(BLOCK.turn);
@@ -157,10 +163,41 @@ part('who', () => {
     }
     ok(own > 300 && changed === 0, `${own} of the map's own are on it, each with its number, seed, look and life (${changed} changed)`);
     ok(others > 5000 && twins === 0 && lives === 0, `${others} that are not: each a seed of its own, and the same galaxy from every cut (${twins} twins, ${lives} changed)`);
-    ok(homes === 0, `none has a number of HOME's (${homes})`);
     ok(far < 0.0005 && high < 0.0005, `each is where the block has it, and as high as it is off the cut (at most ${far.toExponential(1)} and ${high.toExponential(1)} of the width away)`);
     const shown = [...rails.holeMass].filter((mass) => mass > 0).length;
     ok(shown > 0 && shown < first.cycle.holes.length + 4 && cycle.holes.length === life.holes.length, `${shown} holes stand on it, of ${cycle.holes.length} there are`);
+  }
+
+  // (HOME is in the middle, so on every cut above. One turned about a line far from it misses it.)
+  {
+    // (With HOME switched on: it may be off on the site, `home-switch.ts`, and then no number is HOME's.)
+    const { HOME } = e.lib('cyclical/home-switch.ts');
+    const was = HOME.on;
+    HOME.on = true;
+    const run = onCut(80, { middle: 0.44, n: 461 });
+    const { cycle, rails } = run.state.cosmos;
+    const { home } = P.placesOf(run.b.cut.first.cycle);
+    let [given, there] = [0, 0];
+    for (let i = 0; i < cycle.matter.n; i += 1) if (home[R.patchAt(cycle.matter.qx[i], cycle.matter.qy[i])] === 1) {
+      if (run.b.cut.map.cells[i] >= 0) given += 1;
+      else if (rails.matterIn[i] !== 1) there += 1;
+    }
+    const full = [...run.b.cut.map.cells].filter((cell) => cell >= 0).length;
+    ok(home.includes(1) && given === 0 && there === 0, `on a cut that misses HOME, none of the ${full} newcomers has a number of HOME's (${given})`);
+    // As full as a cut can be: more newcomers than there are numbers for is the hard case.
+    const { slots, free } = run.b.cut.map;
+    ok(slots.size === Math.min(slots.size + free.length, run.b.cut.map.slice.galaxies.count), `${slots.size} of ${run.b.cut.map.slice.galaxies.count} there are on it have one (${free.length} numbers left)`);
+    const few = e.lib('cyclical/block-cut.ts');
+    const crowd = { ...run.b.cut.map.slice, galaxies: Object.fromEntries(Object.entries(run.b.cut.map.slice.galaxies).map(([key, value]) => (ArrayBuffer.isView(value) ? [key, Object.assign(new value.constructor(value.length * 2), {})] : [key, value * 2]))) };
+    for (const [key, value] of Object.entries(run.b.cut.map.slice.galaxies)) if (ArrayBuffer.isView(value)) {
+      crowd.galaxies[key].set(value);
+      crowd.galaxies[key].set(key === 'cell' ? value.map((cell) => cell + 1000000) : value, value.length);
+    }
+    const over = few.makeCut(run.b.cut.first, crowd);
+    let taken = 0;
+    for (let i = 0; i < cycle.matter.n; i += 1) if (over.cells[i] >= 0 && home[R.patchAt(cycle.matter.qx[i], cycle.matter.qy[i])] === 1) taken += 1;
+    ok(taken === 0 && over.free.length === 0, `nor with twice as many as there are numbers for (${taken} of HOME's given)`);
+    HOME.on = was;
   }
 });
 
