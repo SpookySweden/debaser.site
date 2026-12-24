@@ -175,6 +175,7 @@ module.exports = {};
 const centre = chooseCentre(); say(`the centre: ${centre.place.map((v) => v.toFixed(3)).join(' ')}, begun at ${centre.from.map((v) => v.toFixed(3)).join(' ')}`);
 for (const m of opt('minutes', '27').split(',').map(Number)) {
   const c = { with: clothAt(Math.min(m, 36), centre), without: clothAt(Math.min(m, 36), null) }; say(`${m}:00 gathered`); const views = opt('views', 'cut,room,open').split(','), name = (v, t) => path.join(out, `${v}-${String(m).replace('.', '_')}${t === undefined ? '' : `-${String(t).padStart(3, '0')}`}.png`);
+  if (process.argv.includes('--folds')) { const w = c.without; say(`BENCH N ${N} side ${SET.side} grow ${SET.grow}: walls, threads, knots in 100: ${require('./folds.cjs').sharesOf((i, q) => w.d[q][i], [N, N, N]).join(' ')}`); continue; }
   if (views.includes('cut')) { png(name('cut'), cutOf(c, centre, m), w, h, by); say('cut'); }
   for (const v of ['room', 'open', 'shape']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open', 0, v === 'shape'), w, h, by); else turns.split(',').forEach((t) => png(name(v, String(Math.round(Number(t) * 100) + 5000)), roomOf(c, centre, m, v === 'open', Number(t), v === 'shape'), w, h, by)); say(v); }
 }
