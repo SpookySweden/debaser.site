@@ -61,7 +61,7 @@ export function icoBounded(body: Uint8Array): boolean {
 }
 
 /** The largest picture inside an .ico, as something `sharp` opens; null when it can't be read. */
-function fromIco(body: Uint8Array): sharp.Sharp | null {
+function fromIco(body: Uint8Array): ReturnType<typeof sharp> | null {
   if (!icoBounded(body)) return null;
   const found = within(() => decodeIco(body), DECODE_MS);
   const best = [...found].sort((a, b) => b.width * b.height - a.width * a.height || b.bpp - a.bpp)[0];

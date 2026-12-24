@@ -19,7 +19,7 @@ export const PLATFORM_LOGOS: Partial<Record<WebPlatform, RowLogo>> = {
   standard_ebooks: { host: 'standardebooks.org', letters: 'SE' },
 };
 
-export const PLATFORM_ICON_HOSTS: ReadonlySet<string> = new Set(Object.values(PLATFORM_LOGOS).map((logo) => logo.host));
+export const PLATFORM_ICON_HOSTS: ReadonlySet<string> = new Set(Object.values(PLATFORM_LOGOS).flatMap((logo) => (logo === undefined ? [] : [logo.host])));
 
 /** A host name and nothing else: no address in numbers, no port, no path. */
 export const ICON_HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
