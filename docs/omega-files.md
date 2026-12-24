@@ -79,6 +79,7 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 | `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
 | `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
 | `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
+| `strata.ts`, `canyon.ts` | CANYONS IN BEDS (off: `GROWN.beds` in `bedded.ts`): hard and soft beds, a curve the height is drawn through (`ground.ts` asks it for each sample), and how much of them a place shows; how far a dry river is cut. Last steps that no rain reads. `bedAt` in `ground.ts` says which bed comes to light. Its check: `Temp/check-canyons.cjs`; `docs/lanes/canyons/REPORT.md` |
 | `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
 
 ## Sand (DUNES, 2026-12-23, off)

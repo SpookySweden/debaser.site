@@ -9,8 +9,10 @@
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
-import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
+import { BAND, CORE, EDGE, FINEST, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
+import { GROWN as BEDS } from './bedded';
 import { bankIn, bedsIn, heldIn } from './beds';
+import { cutIn } from './canyon';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
@@ -18,6 +20,7 @@ import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { EACH, FALLEN, IS, fallAt, floorShare } from './seas';
 import { ON_FLOOR, SKY, STRONG, DRY, ownHeight, rangeOf, roughAt, skyAt } from './rough';
+import { bareAt, rocksOf, shownIn, type Rocks } from './strata';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
@@ -54,17 +57,17 @@ const SHORE_OVER = 0.2;
 const SHORE = 0.0015;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null } & Partial<Rocks>;
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number };
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array; /** ...and how much of its beds it shows (`strata.ts`; COUNTRY only). */ shown?: Float32Array };
 export const UPS = 16384;
 export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
 export const BROADS = 32;
-export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1) + SKIES * SKIES * 8;
+export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1 + (BEDS.beds ? 8 : 0)) + SKIES * SKIES * 8;
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };
@@ -229,7 +232,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   }
   const fed = Float32Array.from(area, (v, c) => (all[c] > 0 ? Math.max(0, v / all[c] - DEW) : 0));
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes };
+  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
 }
 
 /* ------------------------------------------------------------------ a piece */
@@ -341,6 +344,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const cLift = new Float32Array(WIDE * WIDE);
   const cOwn = new Float32Array(WIDE * WIDE);
   const cCrest = new Float32Array(WIDE * WIDE);
+  const cBare = new Float32Array(WIDE * WIDE);
+  const cTilt = new Float32Array(WIDE * WIDE);
   for (let y = 0; y < WIDE; y += 1) {
     for (let x = 0; x < WIDE; x += 1) {
       facePoint(f, a0 + ((x * EVERY - PAD) / CORE) * side, b0 + ((y * EVERY - PAD) / CORE) * side, P);
@@ -352,6 +357,9 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       cLift[c] = LIFT_ON * STRONG * onNet(world.lift);
       cOwn[c] = onNet(world.own);
       cCrest[c] = onNet(world.crest);
+      if (world.tilt === undefined) continue;
+      cBare[c] = 1;
+      cTilt[c] = onNet(world.tilt);
     }
   }
   // (A sample toward a face's corner is less ground than one at its middle, and catches less rain: so a river's water is one amount in every piece.)
@@ -389,6 +397,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     return seen[k];
   };
   let floors = false;
+  /** How much of each second sample is the floor of a sea that fell. */
+  const floorOf = new Float32Array(w.seas === undefined ? 0 : HALF * HALF);
   const { lakes } = world;
   const levels = new Float32Array(lakes === null ? 0 : N * N);
   /** No floor of a shrunken sea stands higher than it lay. */
@@ -416,7 +426,10 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
         return q === 0 ? low : low * (1 - q) + (seenAt(i, j + 1) * (1 - p) + (p === 0 ? 0 : seenAt(i + 1, j + 1) * p)) * q;
       });
       top[v * HALF + u] = ON_FLOOR[0] > 0 ? ON_FLOOR[1] + FLOOR_OVER + SHORE_OVER * (1 - ON_FLOOR[0]) : 9;
-      if (ON_FLOOR[0] > 0) floors = true;
+      if (ON_FLOOR[0] > 0) {
+        floors = true;
+        floorOf[v * HALF + u] = ON_FLOOR[0];
+      }
     }
     if ((v & 15) === 15) yield;
   }
@@ -520,18 +533,34 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     to[c] = g[c] <= 0 ? 0 : area[c] >= stream ? g[c] : r < 0 ? g[c] - rimUp[c] : to[r];
     tall[c] = Math.max(0, g[c] - to[c]);
   }
-  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND);
+  if (world.bare !== undefined) dryAll(cBare, cWet, w, cHeat, cCrest);
+  const course: number[] | null = cBare.some((v) => v > 0) ? [] : null;
+  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND, course);
+  yield;
+
+  /* 5b. what is done to the finished land and read by no rain */
+  // (No rock lies bare in a lake or by its shore, or its river would run out under it; nor in the mud of a dried sea: a river's cut ends at the old shore.)
+  const bare = (x: number, y: number): number => {
+    const dry = read(cBare, WIDE, x / EVERY, y / EVERY);
+    if (dry <= 0) return dry;
+    return dry * (surface > 0 && still !== null ? smooth(0, 0.45, -still[y * N + x]) : 1) * (floors ? 1 - read(floorOf, HALF, x / 2, y / 2) : 1);
+  };
+  const cutBy = course === null ? null : cutIn(g, way, cell, s, bare, course);
+  yield;
+  const shown = course === null || l < FINEST ? null : shownIn(w, g, cutBy, way, s, bare, (x, y) => read(cTilt, WIDE, x / EVERY, y / EVERY));
   yield;
 
   /* 6. kept: its own ground and a little round it */
   const K2 = KEEPS * KEEPS;
-  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), broad: new Uint8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors };
+  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), broad: new Uint8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors, ...(cutBy === null ? {} : { cut: new Float32Array(K2) }), ...(shown === null ? {} : { shown: new Float32Array(K2) }) };
   const cut = PAD - EDGE;
   for (let y = 0; y < KEEPS; y += 1) {
     for (let x = 0; x < KEEPS; x += 1) {
       const c = (y + cut) * N + x + cut;
       const k = y * KEEPS + x;
       p.h[k] = g[c];
+      if (p.cut !== undefined && cutBy !== null) p.cut[k] = cutBy[c];
+      if (p.shown !== undefined && shown !== null) p.shown[k] = shown[c];
       p.area[k] = area[c] * cell;
       p.up[k] = Math.min(65535, Math.floor(tall[c] * UPS + 0.5));
       p.rec[k] = wayOut(rec[c] - c);
@@ -550,6 +579,17 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   land.spare.push(work);
   kept.set(name, p);
   return p;
+}
+/** How bare the rock lies at every eighth sample, by the wettest of it and those round it: rain between them is not missed. (`cBare`: 0 where there are no beds at all.) */
+function dryAll(bare: Float32Array, wet: Float32Array, w: World, heat: Float32Array, crest: Float32Array): void {
+  for (let c = 0; c < bare.length; c += 1) {
+    if (bare[c] <= 0) continue;
+    const x = c % WIDE;
+    const y = (c - x) / WIDE;
+    let most = wet[c];
+    for (let b = Math.max(0, y - 1); b <= Math.min(WIDE - 1, y + 1); b += 1) for (let a = Math.max(0, x - 1); a <= Math.min(WIDE - 1, x + 1); a += 1) if (wet[b * WIDE + a] > most) most = wet[b * WIDE + a];
+    bare[c] = bareAt(w, most, heat[c], crest[c]);
+  }
 }
 const wayOut = (step: number): number => {
   for (let d = 0; d < 8; d += 1) if (step === DX[d] + DY[d] * N) return d;

@@ -2,6 +2,8 @@
  * WHAT IS AT A PLACE of the grown land, looked at with a certain fineness: its height, its water, how much rain. The finest land that is kept there and that the
  * eye can use answers; where it is not in yet, the one before it does, and the whole world's coarse land always can. Nothing is grown by asking.
  *
+ * It is the land as the rain left it, whose water and `up` go with it: the canyons' cuts and the beds in the rock (`strata.ts`) come after it, and are in what the tiles hold (`ground.ts`).
+ *
  * Who lives there is asked afterwards (`grown/life.ts`): warmth, rain, the height over the water and how much water comes by are handed on for it.
  */
 import { FINEST, KEEPS, SIZE, WHO, netAt, onNet, whoAt } from './ball';

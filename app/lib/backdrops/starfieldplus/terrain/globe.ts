@@ -47,6 +47,7 @@ import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenB
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
+import { GROWN as BEDS } from './grown/bedded';
 import { GROWN, growFor, landAwaited } from './grown/switch';
 import { strongAt } from './grown/thirst';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, bakeUnseen, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -1531,6 +1532,14 @@ function kindsOf(s00: number, GW: number, SN: number, steepest: number): void {
   }
 }
 const holds = (t: Tile, a: number, b: number): boolean => a >= t.a0 && a <= t.a0 + t.side && b >= t.b0 && b <= t.b0 + t.side;
+/** CANYONS IN BEDS: how upright (the cosine of its slope) a wall begins to be one, and over how much it is wholly one; its tone facing neither to the sun nor away, how strongly it is told by the sun, and how far to either side. */
+const WALL_FROM = 0.96;
+const WALL_SPAN = 0.08;
+const WALL_LEVEL = 2.6;
+const WALL_TELLS = 9;
+const WALL_RANGE = 1.8;
+/** Whether the beds in the rock made a wall at a sample or the three beside it (`Tile.biomeSlope`). */
+const wallHere = (t: Tile, k: number): boolean => t.biomeSlope[k] < 0 || t.biomeSlope[k + 1] < 0 || t.biomeSlope[k + TL] < 0 || t.biomeSlope[k + TL + 1] < 0;
 /** The slope and the noise ground's (3 each, into PS) that a tile's parent has where the tile has (i0 + fu, j0 + fv). */
 const PS = new Float64Array(6);
 function parentSlopes(t: Tile, i0: number, j0: number, fu: number, fv: number): void {
@@ -2620,6 +2629,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const upRaw = 1 / Math.sqrt(mx * mx + my * my + mz * mz);
             steep = ((ROCK_FROM - up) / ROCK_SPAN) * 0.6 + ((ROCK_FROM - upRaw) / ROCK_SPAN) * 0.7 - (1 - closeIn) * 2;
           }
+          const wall = BEDS.beds && wallHere(t, k) ? Math.min(1, Math.max(0, (WALL_FROM - up) / WALL_SPAN)) * closeIn * day : 0;
+          if (BEDS.beds && wallHere(t, k)) {
+            // (CANYONS IN BEDS: a wall the beds made shows by its light alone; rock's ink goes by the land without them.)
+            const B = t.biomeSlope;
+            const s0 = (Math.abs(B[k]) * w00 + Math.abs(B[k + 1]) * w10 + Math.abs(B[k + TL]) * w01 + Math.abs(B[k + TL + 1]) * w11) * (kRelief / RELIEF / (eight ? 3 : 1));
+            const flat = Math.max(up, 1 / Math.sqrt(1 + s0 * s0));
+            steep = ((ROCK_FROM - flat) / ROCK_SPAN) * (eight ? 1.3 : 1) - (1 - closeIn) * 2;
+          }
           if (LOOSE_SAND[biome] === 1) steep = -9;
           if (read) steepAt = steep;
           if (crisp > 0) {
@@ -2665,6 +2682,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * (COMBED[biome] === 1 ? 0 : soft);
           }
           tv += shade * closeIn;
+          // (...and has the whole range of light to itself: a wall in full sun stands out from the slope under it as one in shadow does.)
+          if (wall > 0) tv += (WALL_LEVEL + Math.min(1, Math.max(-1, (lit - mu) * WALL_TELLS)) * WALL_RANGE - tv) * wall;
         }
         // (A steep face's own shade and ledges, too.)
         if (evens > 0) tv += (toneNear(level, tv) - tv) * evens;

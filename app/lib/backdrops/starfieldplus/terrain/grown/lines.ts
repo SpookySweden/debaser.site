@@ -50,8 +50,8 @@ export type Lines = { all: Float32Array; /** Half the width of the line that has
 export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
 const inner = (x: number, y: number, n: number): number => Math.min(x, y, n - 1 - x, n - 1 - y);
-/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
-export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number): void {
+/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. `course`: where each stretch of a line is told: from (x, y) and the sample whose water that is, to the next. */
+export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number, course: number[] | null = null): void {
   const { n, rec, order, area, count } = way;
   const { all, broad, great, fed, used, long } = L;
   all.fill(-REACH);
@@ -100,6 +100,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
     let px = 0;
     let py = 0;
     let pw = 0;
+    let from = spring;
     let first = true;
     for (let m = 0; ; m = Math.min(end, m + THIN)) {
       // (No jump in width where another joins.)
@@ -129,6 +130,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       if (m < 12 && !comes) wide = -3 + (wide + 3) * ((m + 1) / 12);
       if (there < 1) wide = -3 + (wide + 3) * there;
       if (!first) {
+        course?.push(px, py, from, x, y, run[m]);
         lay(all, broad, n, px, py, pw, x, y, wide);
         if (area[run[m]] >= least * GREAT) lay(great, null, n, px, py, pw, x, y, wide);
       }
@@ -136,6 +138,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       px = x;
       py = y;
       pw = wide;
+      from = run[m];
       if (m === end) break;
     }
   }

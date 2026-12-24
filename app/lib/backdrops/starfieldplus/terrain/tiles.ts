@@ -14,6 +14,7 @@
  */
 import { BELTS, BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { GROWN as BEDS } from './grown/bedded';
 import { RELIEF_LAID } from './grown/dry';
 import { COVER, combedAt, groundUnder } from './grown/dunes';
 import { LEFT } from './grown/floor';
@@ -65,6 +66,7 @@ export type Tile = {
   /** Round eight: the noise ground's own slope beside the planes' (empty on a world without it). */
   raw: Float32Array;
   biome: Uint8Array;
+  /** (Under 0: a wall the beds in the rock have made, `grown/strata.ts`: less so much is what the land falls there without them, and no rock's ink is laid on it.) */
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
@@ -150,7 +152,8 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
   const rock = BRUSH_ROCK[0];
   const less = sample(w, x, y, z, GROWN_FINE, true);
-  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  // (By the land without the beds in its rock: a cliff they made is clean, not rough.)
+  const steep = BEDS.beds ? UNDER[17] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
   const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
@@ -171,15 +174,16 @@ const GROWN_KINDS = 0.0014;
 
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
-  // (What lies on a dried floor hangs on no slope.)
-  if (fp >= GROWN_KINDS || landUnder.read === null || onFloor(w)) return own;
+  const tall = RELIEF * (w.eight ? 3 : 1);
+  // (Beds in the rock change no kind of ground: their cliffs show by their light alone. And what lies on a dried floor hangs on no slope.)
+  if (fp >= GROWN_KINDS || landUnder.read === null || onFloor(w)) return BEDS.beds ? UNDER[17] * tall : own;
   const [off, half, lake] = [UNDER[4], UNDER[5], UNDER[16]];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
-  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const steep = BEDS.beds ? UNDER[17] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
   UNDER[16] = lake;
-  return steep * RELIEF * (w.eight ? 3 : 1);
+  return steep * tall;
 }
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
@@ -386,6 +390,8 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
   const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
   landUnder.on = grown;
   let h: number;
+  // (CANYONS IN BEDS: where the beds have made the land steeper, how steep it is without them.)
+  const wall = grown && BEDS.beds && Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]) > UNDER[17] * 1.2 + 2 ? UNDER[17] * RELIEF * (w.eight ? 3 : 1) : -1;
   if (grown) {
     if (fp < GROWN_FINE && UNDER[16] <= 0 && !plainFloor(w)) fineOver(w, P[0], P[1], P[2], fp);
     h = UNDER[0];
@@ -407,7 +413,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
   const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
   // (On grown land it is asked of the land itself: of no parent, which may still have the ground of before.)
   const bs = grown ? biomeSlopeOn(w, fp, own) : fp >= BIOME_FOOTPRINT || of.parent === null ? own : of === t ? readTile(of.parent, of.parent.biomeSlope, a, b) : SLOPE_BESIDE[0];
-  t.biomeSlope[k] = bs;
+  t.biomeSlope[k] = wall < 0 ? bs : -wall;
   // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
   // (Round eight: a biome's edge a narrow seam, but the full dither again between one green and another.)
   const dither = BAYER4[(gi & 3) + ((gj & 3) << 2)];
@@ -431,7 +437,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
       if (w.eight) t.raw[k * 3 + n] += RELIEF_LAID[n + 1];
     }
   }
-  const sand = floor ? 0 : sandOf(w, h, bs);
+  const sand = floor ? 0 : sandOf(w, h, wall < 0 ? bs : own);
   if (sand > 0) {
     if (w.dunes) {
       // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)
