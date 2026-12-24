@@ -2,7 +2,7 @@
 // where it is wet and how much sun it gets. Everything in metres. What decides a place uses only num.cjs' sums.
 //   node Temp/valley/make.cjs [number]      makes it and keeps it (Temp/valley/kept/, never committed); prints how long each cause took.
 const fs = require('node:fs'), path = require('node:path');
-const { rnd, clamp, smooth, lerp, noise, many, line, curve } = require('./num.cjs');
+const { sq, rnd, clamp, smooth, lerp, noise, many, line, curve } = require('./num.cjs');
 
 /** The wide land: 1024 x 1024 columns, 12 m each. The valley: 2560 x 2560, 1 m each (its middle 2 km are the valley, the rest its hem). */
 const WIDE = 1024, WD = 12, FINE = 2560, HEM = 160, HALF = 512, HD = 24, MID = 1280, MD = 2;
@@ -105,7 +105,7 @@ function pace(P, step) {
   const out = [P[0].slice()];
   let left = step;
   for (let n = 1; n < P.length; n += 1) {
-    let [a, b] = [P[n - 1], P[n]], L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), at = 0;
+    let [a, b] = [P[n - 1], P[n]], L = Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1])), at = 0;
     while (L - at >= left) { at += left; const t = at / L; out.push(a.map((v, c) => lerp(v, b[c], t))); left = step; }
     left -= L - at;
   }
@@ -114,6 +114,8 @@ function pace(P, step) {
 
 /** Water cuts only once enough of it has come together to run: about three hectares' worth. */
 const runs = (a) => (a < 3e4 ? (a / 3e4) * (a / 3e4) : 1);
+/** ...on the valley's own slopes, looked at closer: a hollow of half a hectare gathers rain enough to cut a gully. */
+const gully = (a) => (a < 5e3 ? (a / 5e3) * (a / 5e3) : 1);
 function wideLand(seed, rock, span) {
   let n = HALF, cell = HD, h = new Float32Array(n * n);
   const hardOf = (H, m, c) => (k) => rock.hard((k % m) * c - span / 2, ((k / m) | 0) * c - span / 2, H[k]);
@@ -213,9 +215,9 @@ function make(seed = 1, say = () => {}) {
   for (let t = 0; t < 7; t += 1) {
     FM.run(mid, edge); gather(FM, m, MD, am, (a) => { for (const [q, v] of bring) a[q] += v; });
     const st = told(mid, stoneAt(mid), m);
-    wear(FM, m, MD, mid, am, 0.06, () => 0, (k) => runs(am[k]) / (0.75 + 2.2 * st[k]), () => 1e9, edge);
+    wear(FM, m, MD, mid, am, 0.06, () => 0, (k) => gully(am[k]) / (0.75 + 2.2 * st[k]), () => 1e9, edge);
     plane(mid, m, MD, x0, x0, reach, 3.2); // (The rock floor lies some metres under the river: what it has laid down fills that.)
-    creep(mid, st, m, 40, 0.05, MD);
+    creep(mid, st, m, 26, 0.045, MD);
   }
   for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) { const k = j * m + i, rim = smooth((Math.min(i, j, m - 1 - i, m - 1 - j) - 4) / 60); mid[k] = lerp(base[k], mid[k], rim); }
   tick('the valley\'s own rock, 2 m');
@@ -227,7 +229,7 @@ function make(seed = 1, say = () => {}) {
   {
     for (let k = 0; k < m * m; k += 1) if (face[k]) loose[k] = 1.5 + 2.2 * rnd(k, seed, 41);
     // (From the highest place to the lowest, so in one going over a stone comes all its way down.)
-    for (let t = 0; t < 26; t += 1) for (let o = m * m - 1; o >= 0; o -= 1) {
+    for (let t = 0; t < 130; t += 1) for (let o = m * m - 1; o >= 0; o -= 1) {
       const k = FM.order[o];
       if (loose[k] < 0.02) continue;
       const i = k % m, j = (k / m) | 0;
@@ -251,7 +253,7 @@ function make(seed = 1, say = () => {}) {
   let line0 = pace(reach.map((p) => p.slice()), 6);
   {
     const near = new Float32Array(f * f).fill(1e9); // (How high the river runs beside each place of the floor.)
-    for (const p of line0) { const w = wideAt(p) + 26; const [ci, cj, r] = [p[0] - x0, p[1] - x0, Math.ceil(w)]; for (let j = Math.max(0, Math.floor(cj - r)); j < Math.min(f, cj + r); j += 1) for (let i = Math.max(0, Math.floor(ci - r)); i < Math.min(f, ci + r); i += 1) { const d = (i - ci) ** 2 + (j - cj) ** 2, k = j * f + i; if (d < w * w && d < near[k]) { near[k] = d; level[k] = p[3]; } } }
+    for (const p of line0) { const w = wideAt(p) + 26; const [ci, cj, r] = [p[0] - x0, p[1] - x0, Math.ceil(w)]; for (let j = Math.max(0, Math.floor(cj - r)); j < Math.min(f, cj + r); j += 1) for (let i = Math.max(0, Math.floor(ci - r)); i < Math.min(f, ci + r); i += 1) { const d = sq(i - ci) + sq(j - cj), k = j * f + i; if (d < w * w && d < near[k]) { near[k] = d; level[k] = p[3]; } } }
   }
   const HB = 1.35; // (How deep its bed is cut into the floor: from low water to the brim.)
   const inside = (i, j) => i > 1 && j > 1 && i < f - 2 && j < f - 2;
@@ -269,7 +271,7 @@ function make(seed = 1, say = () => {}) {
     measure();
     const Q = P.map((p, q) => {
       if (q < 6 || q > P.length - 7) return p;
-      const a = P[q - 1], b = P[q + 1], L = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+      const a = P[q - 1], b = P[q + 1], L = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
       // (Turning left it moves right, and the other way about; a high or a rocky bank hardly gives.)
       const way = bends[q] > 0 ? -1 : 1, ex = p.x + nx * way * (WIDEH + 2), ey = p.y + ny * way * (WIDEH + 2), k = clamp(Math.round(ey - x0), 1, f - 2) * f + clamp(Math.round(ex - x0), 1, f - 2), lv = levelAt(p.x, p.y);
       const high = Z[k] - lv, stone = R[k] - lv, give = level[k] < -1e8 ? 0 : 1 / (1 + Math.max(0, high - 1.4) * 2.5 + Math.max(0, stone + 0.5) * 9), ends = smooth((Math.min(q, P.length - 1 - q) - 6) / 14);
@@ -277,14 +279,14 @@ function make(seed = 1, say = () => {}) {
       return { x: p.x + nx * go, y: p.y + ny * go };
     });
     P = pace(soften(Q.map((p) => [p.x, p.y]), t % 3 === 0 ? 1 : 0), 6).map((p) => ({ x: p[0], y: p[1] }));
-    { const e = Q[Q.length - 1], l = P[P.length - 1]; if ((e.x - l.x) ** 2 + (e.y - l.y) ** 2 > 9) P.push({ ...e }); else P[P.length - 1] = { ...e }; }
+    { const e = Q[Q.length - 1], l = P[P.length - 1]; if (sq(e.x - l.x) + sq(e.y - l.y) > 9) P.push({ ...e }); else P[P.length - 1] = { ...e }; }
     // (Where two bends meet the river takes the short way.)
-    for (let a = 0; a < P.length; a += 1) for (let b = P.length - 1; b > a + 6; b -= 1) if ((P[a].x - P[b].x) ** 2 + (P[a].y - P[b].y) ** 2 < (WIDEH * 1.5) ** 2) { arms.push({ t, P: P.slice(a, b + 1) }); P.splice(a + 1, b - a - 1); break; }
+    for (let a = 0; a < P.length; a += 1) for (let b = P.length - 1; b > a + 6; b -= 1) if (sq(P[a].x - P[b].x) + sq(P[a].y - P[b].y) < sq(WIDEH * 1.5)) { arms.push({ t, P: P.slice(a, b + 1) }); P.splice(a + 1, b - a - 1); break; }
     measure();
     // It cuts and lays down.
     const done = t === STEPS - 1;
     for (let q = 1; q < P.length - 1; q += 1) {
-      const p = P[q], a = P[q - 1], b = P[q + 1], L = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) || 1, tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, turn = clamp(-bends[q] * 34, -1, 1), lv = levelAt(p.x, p.y);
+      const p = P[q], a = P[q - 1], b = P[q + 1], L = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) || 1, tx = (b.x - a.x) / L, ty = (b.y - a.y) / L, turn = clamp(-bends[q] * 34, -1, 1), lv = levelAt(p.x, p.y);
       if (lv < -1e8) continue;
       const r = Math.ceil(WIDEH + 3), ci = Math.round(p.x - x0), cj = Math.round(p.y - x0);
       for (let j = cj - r; j <= cj + r; j += 1) for (let i = ci - r; i <= ci + r; i += 1) {
@@ -298,7 +300,7 @@ function make(seed = 1, say = () => {}) {
     }
     if (t % 6 === 5 && !done) { // Floods, and what they leave.
       const far = new Float32Array(f * f).fill(1e9), list = [];
-      for (const p of P) { const ci = Math.round(p.x - x0), cj = Math.round(p.y - x0); for (let j = Math.max(2, cj - 44); j < Math.min(f - 2, cj + 44); j += 1) for (let i = Math.max(2, ci - 44); i < Math.min(f - 2, ci + 44); i += 1) { const k = j * f + i, d = (i - ci) ** 2 + (j - cj) ** 2; if (far[k] > 1e8) list.push(k); if (d < far[k]) far[k] = d; } }
+      for (const p of P) { const ci = Math.round(p.x - x0), cj = Math.round(p.y - x0); for (let j = Math.max(2, cj - 44); j < Math.min(f - 2, cj + 44); j += 1) for (let i = Math.max(2, ci - 44); i < Math.min(f - 2, ci + 44); i += 1) { const k = j * f + i, d = sq(i - ci) + sq(j - cj); if (far[k] > 1e8) list.push(k); if (d < far[k]) far[k] = d; } }
       for (const k of list) {
         const d = Math.sqrt(far[k]);
         if (d < WIDEH + 0.5 || level[k] < -1e8) continue;
@@ -315,7 +317,7 @@ function make(seed = 1, say = () => {}) {
   {
     const old = [R, G, S, Z].map((A) => A.slice()), done = new Map();
     for (let q = 2; q < P.length - 2; q += 1) {
-      const p = P[q], a = P[q - 1], b = P[q + 1], L = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, turn = clamp(-bends[q] * 34, -1, 1), r = Math.ceil(WIDEH + 3), ci = Math.round(p.x - x0), cj = Math.round(p.y - x0);
+      const p = P[q], a = P[q - 1], b = P[q + 1], L = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, turn = clamp(-bends[q] * 34, -1, 1), r = Math.ceil(WIDEH + 3), ci = Math.round(p.x - x0), cj = Math.round(p.y - x0);
       for (let j = cj - r; j <= cj + r; j += 1) for (let i = ci - r; i <= ci + r; i += 1) {
         if (!inside(i, j)) continue;
         const dx = x0 + i - p.x, dy = x0 + j - p.y, n = dx * nx + dy * ny, along = dy * nx - dx * ny, side = n > 0 ? 1 : -1, outer = turn < 0 ? -1 : 1, k = j * f + i, d = Math.abs(n);
@@ -427,7 +429,9 @@ function make(seed = 1, say = () => {}) {
     wide.snow[k] = Math.round(100 * clamp((h[k] - line0[0][3] - 215) / 90 + (0.42 - su) * 2.2 - 1.1, 0, 1.5));
   }
   tick('the wide land\'s skin');
-  return { seed, ox, oy, span, R, G, S, Z, worn, wet, sun, snow, wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3] };
+  // (Its greatest face, for the checks: where the most rock stands steep.)
+  let front = [0, 0, 0]; for (let j = 200; j < m - 200; j += 10) for (let i = 200; i < m - 200; i += 10) { let s = 0; for (let b = -12; b <= 12; b += 3) for (let a = -12; a <= 12; a += 3) s += face[(j + b) * m + i + a]; if (s > front[0]) front = [s, x0 + i * 2, x0 + j * 2]; }
+  return { face: [front[1], front[2]], seed, ox, oy, span, R, G, S, Z, worn, wet, sun, snow, wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3] };
 }
 /** How far under the low water the bed lies, `e` across it (-1 its inner edge, 1 its outer) where it bends by `b` (0 to 1), before its depth: a bend is deep outside and rises to a bank of gravel inside. In metres, for a bed of its middle size. */
 function bedOf(e, b) {

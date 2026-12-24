@@ -79,7 +79,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
     const h = FINE / 2; FS = run(land.carved(), FINE, 1, (i, j) => { const X = clamp(Math.round((i - h + L.ox) / WD), 0, WIDE - 1), Y = clamp(Math.round((j - h + L.oy) / WD), 0, WIDE - 1); return WS[Y * WIDE + X]; });
   }
   const readS = (S, n, x, y) => { x = clamp(x, 0, n - 1.01); y = clamp(y, 0, n - 1.01); const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * n + i; return (S[k] * (1 - u) + S[k + 1] * u) * (1 - v) + (S[k + n] * (1 - u) + S[k + n + 1] * u) * v; };
-  const farLit = (x, y, z) => { const s = land.share(x, y); let v = 0; if (s > 0) v += s * smooth((z - readS(FS, FINE, x + FINE / 2, y + FINE / 2) + 0.35) / 0.7); if (s < 1) v += (1 - s) * smooth((z - readS(WS, WIDE, (x + L.ox) / WD, (y + L.oy) / WD) + 6) / 9); return v; };
+  const farLit = (x, y, z) => { const s = land.share(x, y); if (M.dug !== null) z += M.dug.depth(x, y); /* (what was dug since casts its shadow in the near squares only) */ let v = 0; if (s > 0) v += s * smooth((z - readS(FS, FINE, x + FINE / 2, y + FINE / 2) + 0.35) / 0.7); if (s < 1) v += (1 - s) * smooth((z - readS(WS, WIDE, (x + L.ox) / WD, (y + L.oy) / WD) + 6) / 9); return v; };
 
   // ---- The ground's mesh, a tile at a time: 32 x 32 squares; kept while they are wanted.
   const TL = 32, TN = TL + 1, FINEST = 0.125, tiles = new Map(), G = { z: 0, cut: 0, soil: 0, sand: 0, gravel: 0, wet: 0, sun: 0, snow: 0, worn: 0 };
@@ -105,6 +105,13 @@ module.exports = function drawer(land, W, H, ss = 3) {
   }
   const forget = () => { if (tiles.size > 9000) for (const [k, t] of tiles) if (t.used < turn - 40) tiles.delete(k); if (lists.size > 60000) for (const [k, t] of lists) if (t.used < turn - 40) lists.delete(k); };
 
+  /** What was kept of a stretch of ground whose matter has moved is thrown away. */
+  function forgetIn(b) {
+    const hit = (x, y, size) => x < b[2] && y < b[3] && x + size > b[0] && y + size > b[1], ij = (k) => [Math.floor((k % 1e12) / 1e6) - 5e5, (k % 1e6) - 5e5];
+    for (const k of tiles.keys()) { const size = TL * FINEST * 2 ** Math.floor(k / 1e12), [i, j] = ij(k); if (hit(i * size - 1, j * size - 1, size + 2)) tiles.delete(k); }
+    for (const k of lists.keys()) { const c = Math.floor(k / 1e12), [i, j] = ij(k); if (c >= 70) { lists.delete(k); continue; } const size = c === 60 ? TNET * TCH : c === 39 ? 32 : SIZES[c - 40] * 1.55 * CH; if (hit(i * size, j * size, size)) lists.delete(k); }
+  }
+  let dugWas = -1;
   // ---- Stones. Seven sizes, each on its own net of places; whether one lies there is asked of the ground: broken ones where stone has fallen, round ones where water has rolled them. The great ones that rolled down from the faces have their own list.
   const lists = new Map(), SIZES = [0.035, 0.065, 0.12, 0.23, 0.45, 0.85];
   const LIES = { [ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28, 0.05, 0.004], [ON.SCREE]: [0.8, 0.85, 0.8, 0.62, 0.34, 0.1], [ON.ROCK]: [0.12, 0.15, 0.12, 0.08, 0.03, 0.01], [ON.SAND]: [0.05, 0.04, 0.015, 0.004, 0, 0], [ON.SOIL]: [0.12, 0.09, 0.05, 0.02, 0.004, 0], [ON.HEATH]: [0, 0.02, 0.03, 0.03, 0.025, 0.006], [ON.DRY]: [0, 0, 0.008, 0.008, 0.007, 0.002], [ON.GRASS]: [0, 0, 0.001, 0.001, 0.0015, 0.0006], [ON.SEDGE]: [0, 0, 0, 0.001, 0.002, 0], [ON.REED]: [0, 0, 0, 0, 0, 0], [ON.SNOW]: [0, 0, 0, 0.004, 0.01, 0.01], [ON.MOSS]: [0, 0, 0, 0, 0, 0] };
@@ -141,7 +148,16 @@ module.exports = function drawer(land, W, H, ss = 3) {
         if (!land.bank(reach, (I + rnd(I, J, seed + 361)) * WALL, -0.25 + (b + rnd(I, J, seed + 362)) * WALL, side ? 1 : -1, BK)) continue;
         land.ground(BK[0] + BK[3] * -0.03, BK[1] + BK[4] * -0.03, G); const cut = G.cut; if (cut < 0.1) continue; land.matter(BK[0], BK[1], G);
         const under = cut - G.soil - G.sand, many = under > 0 ? 0.5 : cut < G.soil ? 0.02 : 0; if (r > many) continue;
-        const b2 = rnd(I, J, seed + 363); a.push(BK[0], BK[1], BK[2], 0.05 + 0.2 * b2 * b2 * b2, 1, hash(I, J, seed + 364), BK[3] * 0.55, BK[4] * 0.55);
+        if (M.dug !== null && M.dug.has(BK[0] - BK[3] * 0.4, BK[1] - BK[4] * 0.4)) continue;
+        const b2 = rnd(I, J, seed + 363), size = 0.04 + 0.26 * b2 * b2 * b2, sunk = size * (0.05 + 0.3 * rnd(I, J, seed + 365)), clump = noise(I * WALL / 1.3, (J - side * 40) * WALL / 0.35, seed + 366);
+        if (clump < -0.12) continue; // (A flood leaves its coarse stones in lenses, finer gravel between.)
+        a.push(BK[0] - BK[3] * sunk, BK[1] - BK[4] * sunk, BK[2] - size * 0.2, size, 1, hash(I, J, seed + 364), BK[3] * 0.35, BK[4] * 0.35);
+      }
+      // (What has fallen out lies at its foot, the more the higher the bank.)
+      for (let d = 0; d < 26; d += 1) {
+        const I = i * 26 + d, high = 0.15; if (rnd(I, side, seed + 367) > 0.62 || !land.bank(reach, i * 2 + 2 * rnd(I, side, seed + 368), high, side ? 1 : -1, BK)) continue;
+        const b2 = rnd(I, side, seed + 369), size = 0.06 + 0.3 * b2 * b2, out = 0.05 + 0.75 * rnd(I, side, seed + 370) * rnd(I, side, seed + 371) + size * 0.4, x = BK[0] + BK[3] * out, y = BK[1] + BK[4] * out;
+        land.ground(x, y, G); const z = G.z; if (z > BK[2] + 0.3) continue; a.push(x, y, z, size, 1, hash(I, side, seed + 372), 0, 0);
       }
       s = { a: Float64Array.from(a), used: 0 }; lists.set(key, s);
     }
@@ -236,23 +252,39 @@ module.exports = function drawer(land, W, H, ss = 3) {
 
   // ---- What the light and the grain make of a look.
   const Q = { z: 0, cut: 0, soil: 0, sand: 0, gravel: 0, wet: 0, sun: 0, snow: 0, worn: 0 }, RGB = [0, 0, 0];
-  const seen = (wave, px) => clamp((wave / px - 1.6) / 2.2); // (How much of a grain so fine is told where a look is so wide.)
+  const seen = (wave, px) => clamp((wave / px - 3.2) / 4); // (How much of a grain so fine is told where a look is so wide.)
   /** Each ground's own grain, -1 to 1: by it alone one can be told from the others, in grey. */
   function grain(on, x, y, z, nx, ny, px) {
-    let s = 0;
+    let s = 0, pit = 0;
+    if (on === ON.GRAVEL && nx * nx + ny * ny > 0.42 && px < 0.06) pit = holes(Math.abs(nx) > Math.abs(ny) ? y : x, z);
+    if (pit !== 0) return pit;
     // (On a face its grain is told across and up it, not from over it.)
     if (nx * nx + ny * ny > 0.42 && on !== ON.ROCK) { if (Math.abs(nx) > Math.abs(ny)) x = y; y = z; }
     if (on === ON.GRASS || on === ON.SEDGE || on === ON.REED) { let k = seen(5, px); if (k > 0) s += k * 0.28 * noise(x / 5, y / 5, seed + 501); k = seen(0.9, px); if (k > 0) s += k * 0.5 * noise(x / 0.9, y / 0.9, seed + 502); k = seen(0.16, px); if (k > 0) s += k * 0.6 * noise(x / 0.16, y / 0.16, seed + 503); }
     else if (on === ON.DRY || on === ON.HEATH) { let k = seen(3, px); if (k > 0) s += k * 0.4 * noise(x / 3, y / 3, seed + 504); k = seen(0.7, px); if (k > 0) { const v = noise(x / 0.7, y / 0.7, seed + 505); s += k * (v > 0.15 ? -0.75 : 0.22); } }
     else if (on === ON.GRAVEL) { let k = seen(6, px); if (k > 0) s += k * 0.2 * noise(x / 6, y / 1.8, seed + 506); k = seen(0.19, px); if (k > 0) s += k * dots(x / 0.21, y / 0.15, 507) * 0.7; k = seen(0.08, px); if (k > 0) s += k * dots(x / 0.08, y / 0.062, 508) * 0.8; }
-    else if (on === ON.SCREE) { let k = seen(4, px); if (k > 0) s += k * 0.35 * noise(x / 4, y / 4, seed + 509); k = seen(0.8, px); if (k > 0) s += k * chips(x / 0.8, y / 0.8, 510) * 0.9; k = seen(0.22, px); if (k > 0) s += k * chips(x / 0.22, y / 0.22, 511) * 0.7; }
-    else if (on === ON.ROCK) { // (Beds lie across it, joints run down it.)
-      const t = (z + 0.05 * x) / 1.7; let k = seen(1.7, px); if (k > 0) { const n = Math.floor(t + 0.3 * noise(x / 9, y / 9, seed + 512)); s += k * (rnd(n, 3, seed + 513) - 0.5) * 0.9; }
-      k = seen(9, px); if (k > 0) s += k * 0.35 * noise(x / 9, y / 9 + z / 7, seed + 514); k = seen(1.1, px); if (k > 0) { const v = noise((x + y) / 1.1, (x - y) / 1.1 + z / 3.5, seed + 515); s += k * (Math.abs(v) < 0.055 ? -1 : 0.3 * v); }
+    else if (on === ON.SCREE) { let k = seen(4, px); if (k > 0) s += k * 0.35 * noise(x / 4, y / 4, seed + 509); k = seen(0.7, px); if (k > 0) s += k * 0.55 * noise(x / 0.7, y / 0.7, seed + 510); k = seen(0.2, px); if (k > 0) { const v = noise(x / 0.2, y / 0.2, seed + 511); s += k * (v > 0.22 ? 0.5 : v < -0.3 ? -0.8 : 0); } }
+    else if (on === ON.ROCK) { // (It breaks along its beds, which lie across it, and along cracks that run from one bed's foot to its head, nowhere evenly spaced. The great ledges are the ground's own shape (land.cjs); these are the finer ones.)
+      const u = Math.abs(nx) > Math.abs(ny) ? y : x, pile = z + 0.05 * x + 0.5 * noise(u / 13, z / 9, seed + 512);
+      for (let n = 0; n < 2; n += 1) {
+        const size = n === 0 ? 1.9 : 0.52, k = seen(size * 0.8, px); if (k <= 0) continue;
+        const t = pile / size + 0.9 * noise(pile / (size * 4.3), 0.5, seed + 513 + n), i = Math.floor(t), f = t - i, gone = noise(u / (size * 5), i * 7.7, seed + 515 + n);
+        s += k * (rnd(i, n, seed + 517) - 0.5) * (n === 0 ? 0.75 : 0.5);
+        if (f < 0.1 && gone > -0.25) s -= k * (n === 0 ? 1.1 : 0.7); else if (f > 0.9 && gone > -0.25) s += k * 0.45; // (Under a bed's lip it is dark, the lip itself catches the light.)
+        const w = size * (1.1 + 2.6 * rnd(i, 9 + n, seed + 519)), c = u / w + 0.35 * noise(z / size, i * 3.3, seed + 520), j = Math.floor(c), at = 0.15 + 0.7 * rnd(i, j, seed + 521), d = Math.abs(c - j - at) * w;
+        if (d < size * 0.035 + px * 0.35 && rnd(i, j, seed + 522) < 0.7) s -= k * 0.9; else s += k * (rnd(i, c - j > at ? j : j - 1, seed + 523) - 0.5) * 0.5;
+      }
+      const k = seen(9, px); if (k > 0) s += k * 0.3 * noise(u / 9, z / 7, seed + 514);
     } else if (on === ON.SAND) { let k = seen(0.5, px); if (k > 0) s += k * 0.22 * noise(x / 0.9 + y / 2.6, y / 0.22, seed + 516); k = seen(4, px); if (k > 0) s += k * 0.18 * noise(x / 4, y / 4, seed + 517); }
     else if (on === ON.SOIL) { let k = seen(0.35, px); if (k > 0) s += k * 0.5 * noise(x / 0.35, y / 0.35 + z / 0.2, seed + 518); k = seen(0.1, px); if (k > 0) { const v = noise(x / 0.1, y / 0.1 + z / 0.09, seed + 519); s += k * (v > 0.35 ? 0.7 : v < -0.4 ? -0.6 : 0); } }
     else if (on === ON.SNOW) { const k = seen(7, px); if (k > 0) s += k * 0.2 * noise(x / 7, y / 7, seed + 520); }
     return s;
+  }
+  /** In a bank of gravel: the hollows its fallen stones have left, dark under their upper lip, light on the lower. */
+  function holes(x, y) {
+    const i = Math.floor(x / 0.34), j = Math.floor(y / 0.34);
+    for (let n = 0; n < 9; n += 1) { const I = i - 1 + (n % 3), J = j - 1 + ((n / 3) | 0), h = hash(I, J, seed + 531); if ((h & 255) > 60) continue; const r = 0.035 + 0.085 * ((h >>> 8) & 255) / 255 * ((h >>> 16) & 255) / 255, dx = (I + ((h >>> 12) & 1023) / 1023) * 0.34 - x, dy = (J + ((h >>> 22) & 1023) / 1023) * 0.34 - y, d = dx * dx + dy * dy * 1.7; if (d < r * r) return dy < r * 0.35 ? -2.2 : 0.9; }
+    return 0;
   }
   function dots(x, y, no) { // (Round stones side by side, each its own tone, light above and dark below, dark between them.)
     const i = Math.floor(x), j = Math.floor(y); let [a, b, id, up] = [9, 9, 0, 0];
@@ -269,14 +301,15 @@ module.exports = function drawer(land, W, H, ss = 3) {
     return v * far;
   }
   /** Colour of an ink with so much of the sun on it (0 to 1.3), so much sky (0 to 1), its grain `s`. The light goes in clear steps. */
-  function inked(ink, sunOn, open, s) {
-    const l = clamp(sunOn, 0, 1.25), st = Math.round((l + s * 0.17) * 5) / 5, sh = Math.round(s * 2.4) / 2.4, a = light.sky * open * (1 + 0.16 * sh), b = light.sun * Math.max(0, st) * (1 + 0.1 * sh);
+  function inked(ink, sunOn, open, s, steps = 5) {
+    const l = clamp(sunOn, 0, 1.25), at = (l + s * 0.17) * steps, st = (Math.floor(at) + smooth((at - Math.floor(at) - 0.3) / 0.4)) / steps, sh = Math.round(s * 2.4) / 2.4, a = light.sky * open * (1 + 0.16 * sh), b = light.sun * Math.max(0, st) * (1 + 0.1 * sh);
     RGB[0] = ink[0] * (a * light.skyInk[0] + b * light.sunInk[0]); RGB[1] = ink[1] * (a * light.skyInk[1] + b * light.sunInk[1]); RGB[2] = ink[2] * (a * light.skyInk[2] + b * light.sunInk[2]);
   }
-  const mixInk = [0, 0, 0];
+  const mixInk = [0, 0, 0], TOP = new Uint8Array(N); let onTop = 0; // (TOP: what each look met, for the checks.)
   function groundInk(x, y, z, nx, ny, cut, px) {
     const nz = Math.sqrt(Math.max(0.02, 1 - nx * nx - ny * ny)), steep = Math.sqrt(nx * nx + ny * ny) / nz;
     land.matter(x, y, Q); const on = land.top(Q, x, y, cut, steep, px), c = land.channel(x, y), ink = INK[on];
+    onTop = on;
     let s = grain(on, x, y, z, nx, ny, px), k = 1, damp = 0;
     if (c.reach >= 0) damp = smooth((c.ws + 0.16 + 0.07 * noise(x / 0.5, y / 0.5, seed + 530) - z) / 0.07);
     if (M.dug !== null) damp = Math.max(damp, M.dug.damp(x, y, z));
@@ -289,7 +322,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
     const nl = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
     // (A wide mesh cuts a crest's corner off; the light asks for the crest itself.)
     const lit = nl > 0 ? nearLit(x, y, z + 0.01, nl, farLit(x, y, px > 0.35 ? Math.max(z, land.high(x, y)) : z)) : 0;
-    inked(mixInk, nl * lit * 1.22, 0.55 + 0.45 * nz, s);
+    inked(mixInk, nl * lit * 1.22, 0.55 + 0.45 * nz, s, on === ON.SAND || on === ON.SOIL ? 24 : 5); // (Sand is smooth and light: in few steps its shallow waves had edges as hard as a cut's.)
   }
   /** What a mirrored way sees: the land it meets, told roughly, or the sky. */
   function mirrored(x, y, z, vx, vy, vz) {
@@ -306,6 +339,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
 
   /** One picture. `c`: x, y, z of the eye; `yaw` (a way: 0 east, a quarter turn north), `pitch` (up from level), `wide` (how many degrees across); `s`: the way to the sun; `t`: seconds, for what flows and sways. */
   function draw(c, s, t = 0, opt = {}) {
+    if (M.dug !== null && M.dug.version !== dugWas) { forgetIn(M.dug.box); dugWas = M.dug.version; }
     turn += 1; const took = {}; let was = performance.now(); const tick = (n) => { const now = performance.now(); took[n] = Math.round(now - was); was = now; };
     cam = c; blow = opt.calm ? null : t; const sl = Math.sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]); sun = s.map((v) => v / sl);
     const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), halfW = Math.tan(((c.wide ?? 74) * Math.PI) / 360);
@@ -376,7 +410,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
         const long = Math.sqrt(wx * wx + wy * wy + wz * wz), deep = kind === 0 ? 1e5 : 1 / ZB[i], X = ex + wx * deep, Y = ey + wy * deep, Z = ez + wz * deep, d = deep * long;
         // (From far off the mesh is wider than the river: then the river is asked itself.)
         let filled = 0; if (kind === K.GROUND && !water && d > 60) { filled = land.wetAt(X, Y); if (filled > 0.02) { const c0 = land.C; W0[i] = c0.s; W1[i] = c0.n; W2[i] = c0.fall; WB[i] = ZB[i]; } else filled = 0; }
-        if (kind === K.GROUND) groundInk(X, Y, Z, A0[i], A1[i], A2[i], (d / foc) * 1.3);
+        if (kind === K.GROUND) { groundInk(X, Y, Z, A0[i], A1[i], A2[i], (d / foc) * 1.3); TOP[i] = water || filled > 0 ? 30 : onTop; }
         else if (kind === K.STONE) {
           const nl0 = 1 / (Math.sqrt(A0[i] ** 2 + A1[i] ** 2 + A2[i] ** 2) || 1), nx = A0[i] * nl0, ny = A1[i] * nl0, nz = A2[i] * nl0, nl = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]), o = VB[i], ink = INK[IB[i] ? ON.GRAVEL : ON.SCREE], c3 = land.channel(X, Y), damp = c3.reach >= 0 ? smooth((c3.ws + 0.06 - Z) / 0.04) : 0, k = (0.74 + 0.5 * o) * (1 - 0.38 * damp);
           mixInk[0] = ink[0] * k * (o > 0.8 ? 1.08 : 1); mixInk[1] = ink[1] * k; mixInk[2] = ink[2] * k * (o < 0.25 ? 1.08 : 1);
@@ -408,7 +442,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
       out[y * W + x] = (0xff000000 | (Math.round(b * each2) << 16) | (Math.round(g2 * each2) << 8) | Math.round(r * each2)) >>> 0;
     }
     tick('the looks'); forget();
-    return { px: out, took, tris, stones, tufts, ribbons };
+    return { px: out, took, tris, stones, tufts, ribbons, TOP, ZB, KB, WB, SW, view: { ex, ey, ez, rx, ry, dxx, dyy, dzz, fx, fy, fz, foc, SH } };
   }
   const ZT = new Float64Array(TN * TN);
   if (L.lowest === undefined) { let [lo, hi] = [1e9, -1e9]; for (const z of L.wide.Z) { if (z < lo) lo = z; if (z > hi) hi = z; } for (let k = 0; k < L.Z.length; k += 17) { if (L.Z[k] < lo) lo = L.Z[k]; if (L.Z[k] > hi) hi = L.Z[k]; } L.lowest = lo - 4; L.highest = hi + 4; }

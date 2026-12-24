@@ -1,6 +1,7 @@
 // The films: where the eye is and where it looks at each moment. Lengths in metres, one moment worked out by itself.
 const { clamp, smooth, lerp } = require('./num.cjs');
 const DEG = Math.PI / 180, toSun = (az, up) => [Math.sin(az * DEG) * Math.cos(up * DEG), Math.cos(az * DEG) * Math.cos(up * DEG), Math.sin(up * DEG)];
+const DITCH = { q: 2640, side: -1, end: 27, sun: [215, 42] };
 /** A place `q` metres down the river and `n` to the left of its middle. */
 const by = (L, q, n) => { const r = L.reaches[0].P, k = Math.round(q), a = r[k - 2], b = r[k + 2], l = Math.hypot(b.x - a.x, b.y - a.y); return [r[k].x - ((b.y - a.y) / l) * n, r[k].y + ((b.x - a.x) / l) * n]; };
 /** A line walked: points a tenth of a metre apart, its corners rounded, and the ground under each evened over a step or two (as knees do). */
@@ -21,10 +22,17 @@ const SCENES = {
   // 25 s at 1.4 m a second: 22 m up along the river on its high bank, then up the slope, and a look back over the bend.
   walk: { seconds: 25, make: (land) => {
     const L = land.L, Q = 1401, W = path(land, [[3, 7.8], [-5, 7.4], [-11, 8], [-15, 10.5], [-18, 15], [-20, 22], [-22, 30], [-23, 42]].map(([q, n]) => by(L, Q + q, n)));
+    // (The feet go up the slope; the eyes stay on the river, and turn slowly from up it to over it.)
+    const wayAt = (s) => { const a = W.xy(s - 0.6), b = W.xy(s + 5); return Math.atan2(b[1] - a[1], b[0] - a[0]) / DEG; }, first = wayAt(1) + 14, last = first + 62;
     return (t) => {
-      const s = 1.4 * t + 0.6, [x, y] = W.xy(s), a = W.xy(s - 0.6), b = W.xy(s + 5), way = Math.atan2(b[1] - a[1], b[0] - a[0]) / DEG, back = smooth((t - 16.5) / 8);
-      return { cam: { x, y, z: W.z(s) + 1.7, yaw: (way + 14 * (1 - back) + 95 * back) * DEG, pitch: (-8 - 5 * back) * DEG, wide: 74 }, sun: toSun(238, 46) };
+      const s = 1.4 * t + 0.6, [x, y] = W.xy(s), back = smooth((t - 6) / 18);
+      return { cam: { x, y, z: W.z(s) + 1.7, yaw: lerp(first, last, back) * DEG, pitch: (-8 - 5 * back) * DEG, wide: 74 }, sun: toSun(238, 46) };
     };
+  } },
+  // A ditch from the river into the meadow, 10 seconds; the valley goes eight times as fast as we look.
+  dig: { seconds: 10, make: (land) => {
+    const L = land.L, M = require('./matter.cjs')(land, DITCH); land.M.dug = M; const c = M.place(DITCH.end + 5, M.middle(DITCH.end - 9) - 0.9), z = land.ground(c[0], c[1]).z + 1.7, to = M.place(12, M.middle(12) + 0.7), yaw = Math.atan2(to[1] - c[1], to[0] - c[0]); void L;
+    return (t) => { M.till(t * 8); return { cam: { x: c[0], y: c[1], z, yaw, pitch: -15 * DEG, wide: 74 }, sun: toSun(...DITCH.sun) }; };
   } },
   // From the river's edge to 3 km up in one going, always toward the same bend.
   up: { seconds: 24, make: (land) => {
@@ -32,4 +40,4 @@ const SCENES = {
     return (t) => { const u = smooth(clamp((t - 1.5) / 20.5) * 0.92 + 0.04) , v = clamp((u - smooth(0.04)) / (smooth(0.96) - smooth(0.04))), h = 1.75 * Math.pow(3000 / 1.75, v), p = lerp(9.5, 66, smooth(v * 1.05)), d = h / Math.tan(p * DEG); const x = T[0] - dir[0] * d, y = T[1] - dir[1] * d; return { cam: { x, y, z: Math.max(z0 + h, land.ground(x, y).z + 1.7), yaw: LOOK * DEG, pitch: -p * DEG, wide: 74 }, sun: toSun(200, 38) }; };
   } },
 };
-module.exports = { SCENES, by, toSun, path };
+module.exports = { SCENES, DITCH, by, toSun, path };

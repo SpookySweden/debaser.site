@@ -2,7 +2,7 @@
 // Four stretches side by side, each a process of its own; every picture is worked out from its moment alone, so they fit.
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, has = (n) => args.includes(`--${n}`);
-const what = args[0], [W, H] = opt('size', '384x216').split('x').map(Number), fps = Number(opt('fps', 30)), k = Number(opt('k', 4)), ss = Number(opt('ss', 3)), NUMBER = 3;
+const what = args[0], [W, H] = opt('size', '384x216').split('x').map(Number), fps = Number(opt('fps', 30)), k = Number(opt('k', 4)), ss = Number(opt('ss', 4)), NUMBER = 3;
 const { SCENES } = require('./scenes.cjs');
 if (!has('part')) {
   const out = args[1], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'valley-')), seconds = SCENES[what].seconds, [from, to] = opt('only', `0,${seconds}`).split(',').map(Number), t0 = performance.now();

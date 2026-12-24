@@ -6,6 +6,7 @@ function hash(a, b, c) {
   h = Math.imul(h ^ (h >>> 16) ^ Math.imul(c | 0, 0x27d4eb2f), 0x165667b1);
   return (h ^ (h >>> 15)) >>> 0;
 }
+const sq = (v) => v * v;
 const rnd = (a, b, c) => hash(a, b, c) / 4294967296;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -47,4 +48,4 @@ function curve(A, n, x, y) {
   s += b2 * (A[k] * a0 + A[k + 1] * a1 + A[k + 2] * a2 + A[k + 3] * a3); k += n;
   return s + b3 * (A[k] * a0 + A[k + 1] * a1 + A[k + 2] * a2 + A[k + 3] * a3);
 }
-module.exports = { hash, rnd, clamp, smooth, lerp, noise, many, line, curve };
+module.exports = { sq, hash, rnd, clamp, smooth, lerp, noise, many, line, curve };

@@ -95,6 +95,7 @@ module.exports = function land(L) {
   function high(x, y) { const s = share(x, y); let z = 0; if (s > 0) z = at(carved(), x, y); if (s < 1) z = z * s + line(W.Z, w, x / WD + offX, y / WD + offY) * (1 - s); return z; }
   /** The matter there: how deep each kind lies (uncut), how wet, how much sun. */
   function matter(x, y, o = O) {
+    o.loose = 0;
     if (M.dug !== null && M.dug.has(x, y)) return M.dug.matter(x, y, o);
     const s = share(x, y);
     if (s > 0) {
@@ -120,6 +121,7 @@ module.exports = function land(L) {
   }
   /** What is on top there. `cut`: how far the ground has been cut in; `steep`: its slope. */
   function top(o, x, y, cut, steep, fine) {
+    if (o.loose > 0.03) return ON.SOIL; // (Dug out, or slumped.)
     let e = fine < 0.5 ? 0.05 * noise(x / 0.9, y / 0.9, seed + 235) : 0;
     if (fine < 0.12) e += 0.035 * noise(x / 0.21, y / 0.21, seed + 236);
     if (o.snow > 0.3 + 2 * e && cut < 0.1) return ON.SNOW;
@@ -129,7 +131,8 @@ module.exports = function land(L) {
     let c = cut + e;
     if (!film && o.soil > 0.02 && c < o.soil) return ON.SOIL;
     c -= cut < 0.06 + e * 0.5 ? cut : Math.max(0, o.soil); if (o.sand > 0.02 && c < o.sand - 0.05 + 2 * e) return ON.SAND;
-    c -= Math.max(0, o.sand); if (c < o.gravel - 0.03) return o.worn ? ON.GRAVEL : ON.SCREE;
+    c -= Math.max(0, o.sand); if (c < o.gravel - 0.03) return o.worn ? ON.GRAVEL : steep > 0.92 + 2 * e ? ON.ROCK : ON.SCREE; // (Where it is steeper than broken stone can lie, the face itself shows.)
+   
     return cut > 0.1 && o.worn ? ON.GRAVEL : ON.ROCK;
   }
   /** Where the outer bank of a reach stands at a height: for the stones that stick out of it. */
