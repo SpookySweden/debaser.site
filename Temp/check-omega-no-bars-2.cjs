@@ -94,7 +94,15 @@ function spare(run) {
 part('light', () => {
   const look = (f, [w, h, bar], layer) => {
     const run = whole(f, w, h, { bar, layer });
-    const a = run.draw();
+    let a = run.draw();
+    // (Where the greatest hole lies over the window's edge there may be nothing left to ask, as at 0.78 on the map that gathers gently: then the universe is slid until it is in the middle.)
+    let asks = 0;
+    { const spared = spare(run); pairs(run, (i) => { if (!spared[i]) asks += 1; }); }
+    if (asks <= 1000) {
+      const great = run.things().reduce((q, t) => (t.reach > q.reach ? t : q));
+      run.slide(((great.x - w / 2) / run.box.bw) * W, ((great.y - h / 2) / run.box.bh) * H);
+      for (let k = 0; k < 3; k += 1) { run.step(6); a = run.draw(); }
+    }
     // (Where a hole is left out at one of two sides, or an opening's place, they are not the same: `once`.)
     const { bw, bh } = run.box;
     const spared = spare(run);

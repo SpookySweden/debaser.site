@@ -84,9 +84,16 @@ export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpre
 export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 
 /**
+ * THE ONE NUMBER TO SET AS THE MAP THAT GATHERS GENTLY LANDS: the first cycle that goes by it (as `SCARS.from`), counted in hours from `CYCLE_EPOCH`, 5 December 00:00 UTC. It has to
+ * begin at least an hour after the site has it, so that nobody's universe changes under them: `node Temp/check-omega-gentle-from.cjs` says which that is now, and is red if this one is too soon.
+ * 504: 26 December, 00:00 UTC. Once it has begun it is history: leave it.
+ */
+export const GENTLE_FROM = 504;
+
+/**
  * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): where everything stands, so that the galaxies come to stand in their threads and stay
  * there. WHEN each lights is not touched: the folds are still read against `growthAt`. Off: cell for cell as before.
- * - `from`: the first cycle that goes by it (as `SCARS.from`), so nobody's universe changes under them: when it is switched on, an hour not yet begun.
+ * - `from`: the first cycle that goes by it (`GENTLE_FROM`).
  * - `share`: how much of the web's growth the holes, and the threads they stand on, are moved by; `open` of that is there as the cycle opens (`movesAt`).
  * - `far`: how far the loose ones are carried on, each until it comes to a thread at least `thick` (the average is 1) and stays (`landInto`): so the
  *   hollows empty as they always did (Luke, 2026-12-24: "i dont necessarily want to lose our current view, and its style"). As `share`: none are.
@@ -94,7 +101,7 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+export const GENTLE = { on: true, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */

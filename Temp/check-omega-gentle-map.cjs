@@ -133,8 +133,8 @@ if (only === null && plant === null && !process.argv.includes('--print')) {
       console.log(`   ${CYCLES.length} cycles, 18,050 galaxies each: lights, burning, names, kinds, places and seats are main's`);
     },
     off() {
-      const { from, on } = R.GENTLE;
-      assert.equal(on, false, 'the switch is off in what is pushed');
+      const { from } = R.GENTLE;
+      R.GENTLE.on = false;
       for (const n of CYCLES) {
         assert.equal(rest(R.makeCycle(0, n)), MAIN[n][1], `cycle ${n} with the switch off is main's`);
         Object.assign(R.GENTLE, { on: true, from: n + 1 });
