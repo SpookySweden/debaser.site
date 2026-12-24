@@ -334,12 +334,12 @@ export const NEAR_GROUND: Look = {
   haze: 0,
   shape: landed,
   tell: (q, fp) => {
-    const top = landed(q, fp);
+    const stands = landed(q, fp);
     B.set(q);
     wander(B);
     faceOf(B[0], B[1], B[2]);
     const [face, a, b] = FA;
-    const says: Record<string, number> = { top, ...AT };
+    const says: Record<string, number> = { stands, ...AT };
     for (const e of [6e-5, 2.2e-4, 7e-4, 1.4e-3, 5e-3]) says[`land ${e}`] = heightOn(face, a, b, e);
     says.block = broken(face, a, b, 0.75);
     return says;
