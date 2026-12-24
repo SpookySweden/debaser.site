@@ -37,6 +37,8 @@ const MUTANTS = {
   tabstop: ['components/search/SearchRow.js', 'pick.tabbable ? 0 : -1', '0'],
   queue: ['lib/search/row-actions.js', 'return picture === null ? null :', 'return null; picture === null ? null :'],
   pictures: ['lib/search/pictures-setting.js', '() => false', '() => true'],
+  turns: ['lib/search/sort.js', '[...turns, ...unknown]', '[...unknown, ...turns]'],
+  newest: ['lib/search/sort.js', 'b.ranks?.at ?? -Infinity', 'a.ranks?.at ?? -Infinity'],
 };
 
 if (process.argv.includes('--prove')) {
@@ -168,6 +170,21 @@ assert.equal(queueLink(item({ platform: 'youtube', url: yt, canonicalUrl: yt, em
 assert.equal(queueLink(item({ platform: 'books', kind: 'text' })), null, 'a book cannot');
 assert.equal(queueLink(item({ platform: 'kino', media: film })), null, 'nor a film page');
 assert.ok(queueLink(item({ platform: 'openverse', kind: 'image', url: 'https://openverse.org/image/0aff3595-8168-440b-83ff-7a80b65dea42', thumbnailUrl: 'https://api.openverse.org/v1/images/0aff3595-8168-440b-83ff-7a80b65dea42/thumb/' })) !== null, 'a picture goes in as a picture');
+
+/* SORT and the filters ----------------------------------------------------------------------------------- */
+const { arrange } = require(path.join(OUT, 'lib/search/sort.js'));
+const rows = [
+  { k: 'a', ranks: { at: 1, count: { n: 5, of: 'views' }, source: 'youtube', is: ['video'] } },
+  { k: 'b', ranks: { count: { n: 900, of: 'downloads' }, source: 'ia', is: ['book'] } },
+  { k: 'c', ranks: { at: 3, count: { n: 50, of: 'views' }, source: 'youtube', is: ['video'] } },
+  { k: 'd' },
+];
+const order = (sort, only) => arrange(rows, sort, only).map((row) => row.k).join('');
+assert.equal(order('best', null), 'abcd');
+assert.equal(order('newest', null), 'cabd', 'newest first, undated after in their order');
+assert.equal(order('viewed', null), 'cbad', 'each source by its count, taking turns; no count last');
+assert.equal(order('best', 'video'), 'ac');
+assert.equal(order('best', 'site'), '');
 
 /* The window --------------------------------------------------------------------------------------------- */
 const find = (words) => renderToStaticMarkup(el(SearchBody, { initial: words, onLeave: () => undefined }));

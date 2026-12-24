@@ -5,6 +5,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
 import { KEY_FOCUS } from '../../lib/ui/controls';
 import type { RowLogo } from '../../lib/web/icons/hosts';
+import type { Ranks } from '../../lib/search/sort';
 import RowPicture from './RowPicture';
 import type { WebStreamItem } from '../../lib/web/dedupe';
 
@@ -27,6 +28,8 @@ export type Row = {
   outside?: boolean;
   /** Opened in BROWSER by the press itself: a link alone waits for GO there. */
   see?: string;
+  /** What SORT and the filters go by. */
+  ranks?: Ranks;
   /** More for the PREVIEW pane: the source's own words (plain text), a picture of ours, or the result itself. */
   about?: { words?: string; picture?: string; item?: WebStreamItem };
 };

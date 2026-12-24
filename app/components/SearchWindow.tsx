@@ -17,6 +17,7 @@ import type { SourceFacts } from '../lib/web/source-facts';
 import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
 import { useIcons } from '../lib/search/use-icons';
 import { setSearchPictures, useSearchPictures } from '../lib/search/pictures-setting';
+import { arrange, type Only, type Ranks, type Sort } from '../lib/search/sort';
 import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
 import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
@@ -57,6 +58,7 @@ import { useSites } from './media-card/use-sites';
 import { useModeration } from './ModerationProvider';
 import SearchPreview from './search/SearchPreview';
 import SearchRow, { type Row, type RowPick } from './search/SearchRow';
+import SearchSort from './search/SearchSort';
 import SearchTabs from './search/SearchTabs';
 import TmdbCredit from './search/TmdbCredit';
 import { useWatchLater } from './WatchLaterKey';
@@ -193,6 +195,8 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   /** Goes up with every press of SEARCH, so a web search that failed is asked again. */
   const [turn, setTurn] = useState(0);
   const [tab, setTab] = useState<Tab>('all');
+  const [sort, setSort] = useState<Sort>('best');
+  const [only, setOnly] = useState<Only | null>(null);
   /** How many of a section its own tab shows so far. */
   const [shown, setShown] = useState(TAB_PAGE);
   const tabsTop = useRef<HTMLDivElement>(null);
@@ -267,10 +271,10 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     const posts: Row[] = [];
     for (const thread of forum.threads) {
       if (matchesWords(words, displayTitle(thread), thread.body, thread.author.displayName))
-        posts.push({ key: thread.id, href: `/forum#${threadDomId(thread.id)}`, text: `${displayTitle(thread)} · ${thread.author.displayName}`, about: { words: resultLine(thread.body, 300) } });
+        posts.push({ key: thread.id, href: `/forum#${threadDomId(thread.id)}`, text: `${displayTitle(thread)} · ${thread.author.displayName}`, about: { words: resultLine(thread.body, 300) }, ranks: { at: Date.parse(thread.createdAt) } });
       for (const comment of thread.comments)
         if (matchesWords(words, comment.body, comment.author.displayName))
-          posts.push({ key: comment.id, href: `/forum#${commentDomId(comment.id)}`, text: `${comment.author.displayName}: "${resultLine(comment.body, 70)}" in ${displayTitle(thread)}`, about: { words: resultLine(comment.body, 300) } });
+          posts.push({ key: comment.id, href: `/forum#${commentDomId(comment.id)}`, text: `${comment.author.displayName}: "${resultLine(comment.body, 70)}" in ${displayTitle(thread)}`, about: { words: resultLine(comment.body, 300) }, ranks: { at: Date.parse(comment.createdAt) } });
     }
     // The directory's accounts, and anybody with an account who has written on the board (the directory may not list them yet).
     const named = new Map<string, string>();
@@ -287,7 +291,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
       .map((doc) => ({ key: doc.id, href: docPath(doc), text: `${doc.title}${doc.slug === null ? '' : ' · LORE'}`, about: { words: doc.summary } }));
     const files = catalogue.items
       .filter((item) => matchesWords(words, item.title, item.kind))
-      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: item.title, source: item.kind.toUpperCase(), details: detailsLine(fileDetails(item)), about: { words: item.credit, picture: item.kind === 'image' ? item.src : undefined } }));
+      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: item.title, source: item.kind.toUpperCase(), details: detailsLine(fileDetails(item)), about: { words: item.credit, picture: item.kind === 'image' ? item.src : undefined }, ranks: { at: Date.parse(item.createdAt) || undefined, is: item.kind === 'video' ? (['video'] as const) : [] } }));
     const drawingRows = drawings
       .filter((piece) => matchesWords(words, piece.canvas.title, piece.canvas.hostLabel, piece.canvas.savedByLabel ?? ''))
       .map((piece) => ({ key: piece.canvas.id, href: '/media?art=1', text: `${piece.canvas.title || 'A DRAWING'} · ${piece.canvas.savedByLabel ?? piece.canvas.hostLabel}` }));
@@ -297,7 +301,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     const { reading, read } = shelves(places);
     const books = [...reading, ...read]
       .filter((place) => matchesWords(words, place.title))
-      .map((place) => ({ key: place.bookRef, href: continueHref(place.bookRef), text: place.title || 'A BOOK' }));
+      .map((place) => ({ key: place.bookRef, href: continueHref(place.bookRef), text: place.title || 'A BOOK', ranks: { is: ['book'] as const } }));
     const pages = kept
       .filter((page) => !page.tags.includes('OWN WEB') && matchesWords(words, ...pageWords(page)))
       .map((page) => ({ key: page.id, href: browserHref(null), see: page.hasCopy ? keptAddress(page.id) : page.address, text: `${page.title} · ${page.site}` }));
@@ -321,8 +325,8 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     // The route sends each site with the pass for its logo (api/web/sites).
     const logo = siteLogo(site.address, (site as { pass?: string }).pass) ?? undefined;
     return inBrowser
-      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo, about: { words: site.says } }
-      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo, about: { words: site.says } };
+      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo, about: { words: site.says }, ranks: { is: ['site'] as const } }
+      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo, about: { words: site.says }, ranks: { is: ['site'] as const } };
   });
   // The shared words for a slow search speak of MEDIA's results, which this window does not call that.
   const siteLine = problem === 'slow' ? 'THE WEB SEARCH TOOK TOO LONG.' : problem !== null ? PROBLEM_WORDS[problem] : found !== null ? 'NO SITES FOUND.' : sites.slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...';
@@ -364,6 +368,12 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
               ] satisfies Section[])),
         ];
 
+  // SORT and the filters apply to every section before the tabs count them. Filtered to nothing, a section says nothing.
+  const arranged = sections.map((section) => {
+    const rows = arrange(section.rows, sort, only);
+    return { ...section, rows, empty: only !== null && rows.length === 0 && !section.asking ? undefined : section.empty };
+  });
+
   /** Where a section's next page comes from, for those whose source has pages. */
   const pages: Partial<Record<string, Outside>> = { MEDIA: media, 'FILMS & SHOWS': films };
   /** What stands under a section's rows besides its MORE key. */
@@ -396,7 +406,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     );
   };
 
-  const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
+  const drawn = arranged.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
   const limit = tab === 'all' ? GROUP_LIMIT : shown;
   // The logos of the rows on screen, filled in as SERVER has them.
   const onShow = drawn.flatMap((section) => section.rows.slice(0, limit));
@@ -421,7 +431,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const queue = (item: WebStreamItem) => void queueResult(item, user?.id ?? null).then(setSaid);
   const onKeyDown = useSearchKeys(root, box, {
     step: (by) => {
-      const open = TABS.filter((each) => each.id === 'all' || each.id === tab || !isEmpty(countOf(sections, each.id)));
+      const open = TABS.filter((each) => each.id === 'all' || each.id === tab || !isEmpty(countOf(arranged, each.id)));
       const next = open[(open.findIndex((each) => each.id === tab) + by + open.length) % open.length];
       pick(next.id);
       setWalked((times) => times + 1);
@@ -475,7 +485,19 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
       ) : (
         <>
           <div ref={tabsTop}>
-            <SearchTabs sections={sections} current={tab} onPick={pick} />
+            <SearchTabs sections={arranged} current={tab} onPick={pick} />
+            <SearchSort
+              sort={sort}
+              only={only}
+              onSort={(next) => {
+                setSort(next);
+                setShown(TAB_PAGE);
+              }}
+              onOnly={(next) => {
+                setOnly(next);
+                setShown(TAB_PAGE);
+              }}
+            />
             <div className="mb-1 flex justify-end">
               <button type="button" aria-pressed={pictures} onClick={() => setSearchPictures(!pictures)} className={pictures ? PLATE_PRESSED : PLATE} data-search-pictures={pictures ? 'on' : 'off'} {...explain('Starts each result with a small picture, or takes them away.', 'Off at first, as pictures change how the list looks. This browser remembers your choice.')}>
                 [ PICTURES ]
@@ -530,10 +552,20 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   );
 }
 
+/** A result's date for NEWEST: its own, never the moment it was read. */
+function dated(item: WebStreamItem): number | undefined {
+  const released = item.media?.details?.date;
+  if (released !== undefined) return Date.parse(released) || undefined;
+  return item.publishedAt === item.fetchedAt ? undefined : Date.parse(item.publishedAt) || undefined;
+}
+
+const BOOKS: readonly string[] = ['books', 'audiobooks', 'standard_ebooks', 'ipfs', 'anna'];
+
 /** One of MEDIA's results as a row, with what its source also said. */
 function mediaRow(item: WebStreamItem, facts: SourceFacts = {}): Row {
+  const ranks: Ranks = { at: dated(item), count: facts.count, source: item.platform, is: [...(item.live ? (['live'] as const) : []), ...(item.kind === 'video' ? (['video'] as const) : []), ...(BOOKS.includes(item.platform) || item.kind === 'text' ? (['book'] as const) : [])] };
   const makerIcon = facts.makerIcon === undefined ? undefined : { ref: facts.makerIcon };
-  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, makerIcon, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(withFacts(itemDetails(item), item, facts)), outside: true, about: { words: item.description, item } };
+  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, makerIcon, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(withFacts(itemDetails(item), item, facts)), outside: true, about: { words: item.description, item }, ranks };
 }
 
 /** A film or show: its row opens MEDIA's KINO search for the title, where the WATCH key lists every way to watch it. */
@@ -544,6 +576,7 @@ function filmRow(item: WebStreamItem): Row {
     text: item.title,
     source: item.media?.type === 'tv' ? 'SHOW' : 'FILM',
     details: detailsLine(itemDetails(item)),
+    ranks: { at: dated(item), is: [item.media?.type === 'tv' ? 'show' : 'film'] },
     about: { words: item.description, item },
   };
 }

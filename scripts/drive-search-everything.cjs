@@ -223,6 +223,19 @@ const sideways = (page) => page.evaluate(() => {
     await sleep(300);
     await page.screenshot({ path: join(OUT, 'all-tabs.png') });
 
+    console.log('2d. SORT and the filters');
+    const firstMedia = async () => (await words(group(page, 'MEDIA').locator('a').first())).slice(0, 60);
+    await page.locator('[data-search-sort-by="newest"]').click();
+    await sleep(300);
+    check(/Corridor, a long film|Corridor film/.test(await firstMedia()), 'NEWEST puts a recent one first', await firstMedia());
+    await page.locator('[data-search-only="film"]').click();
+    await sleep(300);
+    check((await group(page, 'MEDIA').count()) === 0 && (await group(page, 'SITES').count()) === 0 && (await group(page, 'FILMS & SHOWS').locator('a').count()) === 1, 'FILM shows only the film', await words(page.locator('[data-site-search]')));
+    await page.locator('[data-search-only="film"]').click();
+    await page.locator('[data-search-sort-by="best"]').click();
+    await sleep(300);
+    check((await group(page, 'SITES').count()) === 1, 'and pressed again, everything is back');
+
     console.log('2c. keys and PREVIEW');
     const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-search-row') ?? document.activeElement?.id ?? '');
     const box2 = page.locator('#site-search-box');
