@@ -11,6 +11,7 @@ function bundle(entry, tail) {
   const got = new Map(), take = (file) => { if (got.has(file)) return; got.set(file, ''); let js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText; js = js.replace(/require\("(\.[^"]+)"\)/g, (_, s) => { const f = [`${path.resolve(path.dirname(file), s)}.ts`, path.resolve(path.dirname(file), s, 'index.ts')].find((q) => fs.existsSync(q)); take(f); return `__get(${JSON.stringify(path.relative(ROOT, f))})`; }); got.set(file, js); };
   take(entry); return `globalThis.process??={env:{}};const __had={},__files={${[...got].map(([f, js]) => `${JSON.stringify(path.relative(ROOT, f))}:function(exports,module){${js}\n}`).join(',\n')}};function __get(k){if(!__had[k]){const m={exports:{}};__had[k]=m;__files[k](m.exports,m);}return __had[k].exports;}\n${tail(path.relative(ROOT, entry))}`;
 }
+let PLAY; try { PLAY = require('playwright'); } catch { PLAY = require('playwright-core'); }
 const own = opt('own', '1') === '1';
 const worker = bundle(path.join(ROOT, 'cyclical/web-thread.ts'), (k) => `const T=__get(${JSON.stringify(k)}),handle=T.makeWebHelper(${own});self.onmessage=(e)=>{const {reply,transfer}=handle(e.data);self.postMessage(reply,transfer);};`);
 const page = bundle(path.join(ROOT, 'cyclical/web-journey.ts'), () => `window.get=__get;`);
@@ -31,7 +32,7 @@ setTimeout(() => { console.log('OUT OF TIME'); process.exit(2); }, Number(opt('l
   const server = http.createServer((q, r) => { const js = q.url === '/worker.js' ? worker : q.url === '/page.js' ? page : null; r.setHeader('content-type', js === null ? 'text/html' : 'text/javascript'); r.end(js ?? '<!doctype html><body><script src="/page.js"></script>'); }).listen(0); await new Promise((ok) => server.once('listening', ok));
   const marks = new Set(); let bad = false;
   for (const name of opt('in', 'chromium').split(',')) {
-    const browser = await require('playwright')[name].launch(name === 'chromium' ? { args: ['--enable-precise-memory-info'] } : {}), tab = await browser.newPage(); tab.on('pageerror', (e) => console.log('  page:', e.message)); await tab.goto(`http://localhost:${server.address().port}/`);
+    const browser = await PLAY[name].launch(name === 'chromium' ? { args: ['--enable-precise-memory-info'] } : {}), tab = await browser.newPage(); tab.on('pageerror', (e) => console.log('  page:', e.message)); await tab.goto(`http://localhost:${server.address().port}/`);
     // The whole browser's memory, from the machine (Linux): the most it came to over what it had.
     let most = 0; const sum = () => { try { const all = execSync('ps -eo pid,ppid,rss,args --no-headers', { encoding: 'utf8' }).split('\n').map((l) => l.trim().split(/\s+/)); return all.filter((l) => /renderer|firefox|WebKitWebProcess|MiniBrowser|content/i.test(l.slice(3).join(' '))).reduce((s, l) => s + Number(l[2]), 0) / 1024; } catch { return 0; } }, before = sum(), timer = setInterval(() => { most = Math.max(most, sum()); }, 250);
     const got = await tab.evaluate(run, { minutes: opt('minutes', '27,27.25').split(',').map(Number), n: Number(opt('n', 456)) }); clearInterval(timer);
