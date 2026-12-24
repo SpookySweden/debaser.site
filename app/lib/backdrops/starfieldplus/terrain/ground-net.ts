@@ -752,6 +752,11 @@ function shadeNet(b: Net): void {
     over[k] = a < -0.2 ? -0.2 : a > 0.2 ? 0.2 : a;
     upOver[k] = e < -0.2 ? -0.2 : e > 0.2 ? 0.2 : e;
   }
+  // (A thrown shadow is known inside its tile alone: its crumbs are swept where they lie wholly in it.)
+  if (light && gone < 0.2) {
+    if (mine !== null) { sweep(over, N, 0, CRUMB_FAR); sweep(thrown, N, 0, CRUMB_FAR); }
+    if (its !== null) { sweep(upOver, N, 0, CRUMB_FAR); sweep(upThrown, N, 0, CRUMB_FAR); }
+  }
   const q = aboutOf(t);
   const q2 = o === null ? q : aboutOf(o);
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {

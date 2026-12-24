@@ -22,6 +22,15 @@ module.exports = {
   // A tone to every so much of height: the rings back.
   'rings back': [[N, 'const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);', 'const ink = inkFor(what, k, what === 0 ? Math.max(0, Math.min(9, (z / 0.12 + 1) | 0)) : tint, shaded, sun);']],
   'not asked ahead': [[N, 'const AHEAD = 0.3;', 'const AHEAD = 0;']],
+  // NOT A FAULT, A MEASUREMENT (FEEDBACK.md, B's point 6): great steps, one to every 0.36 of height, only where the land falls (slope 2.1, whole at 3.6) and from 2.5 cells tall on (whole at 5). By whole patches, without their lip, foot or peaks: for the clock and the count, not for the eye.
+  'great steps': [
+    [N, 'const stand = above ? 0 : tStand[n], flat = stand <= 0;', 'const stand = above ? 0 : smooth((b.broad[p] * m + b.upBroad[p] * (1 - m) - 2.1) / 1.5) * smooth((0.36 * tTall[n] - 2.5) / 2.5), flat = stand <= 0;'],
+    [N, '  if (!flat && (how !== 1 || b.lake[p] > 0)) {', '  if (flat && !flat) {'],
+    [N, 'const thin = flat ? SMOOTH : POWER[whole + 20];', 'const thin = flat ? SMOOTH : 0.36;'],
+    [N, 'const rise = flat ? 0 :', 'const rise = flat ? 0 : 1 > 0 ? 1 :'],
+    [N, 'const stepped = (): boolean => !GROUND.light || GROUND.steps;', 'const stepped = (): boolean => true;'],
+    [N, '  if (stepped()) return one > 1;', ''],
+  ],
   // The land's light read off the tile's own fine slope.
   'light read finely': [[N, 'const LIGHT_UP = 1;', 'const LIGHT_UP = -1;'], [N, 'const LIGHT_FINEST = 6;', 'const LIGHT_FINEST = 14;']],
   // The night by a switch.

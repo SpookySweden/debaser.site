@@ -20,6 +20,7 @@ if (isMainThread) {
   const L = load();
   L.FIN.READ.on = true;
   L.PAPER.on = true;
+  if (args.includes('--net')) L.GROUND.on = true; // (THE NEW GROUND.)
   const [kind, nth, seconds = '12.5', sun = '0.62'] = workerData.w.split(':');
   const frames = Math.round(Number(seconds) * 60);
   const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', opt('fps', '30'), '-i', '-', '-vf', `scale=${W * 4}:${H * 4}:flags=neighbor`, '-c:v', 'libx264', '-preset', 'medium', '-threads', '2', '-crf', opt('crf', '24'), '-pix_fmt', 'yuv420p', workerData.file], { stdio: ['pipe', 'inherit', 'inherit'] });
