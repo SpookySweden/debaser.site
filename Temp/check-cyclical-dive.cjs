@@ -2606,7 +2606,11 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.action(spiral, ST_STRUCT.TO_HEART, v, env);
   const visit = spiral.galaxy.visit;
   ok(visit !== null && visit.system === st.court[0], `TO THE HEART: the first court sun is visited (${visit && visit.system})`);
-  for (let n = 0; n < 400; n += 1) engine.step(spiral, v, env);
+  // (THE HOLE IS FAR, 24 December 2026: the key goes the wheel's own way, 87 rolls, in ten seconds at most (`FAR_MOST`); it was six, and this waited 400 steps.)
+  let flown = 0;
+  for (; flown < 900 && !(visit.arrive >= 1); flown += 1) engine.step(spiral, v, env);
+  ok(flown <= 640, `the flight there lasts ${(flown / 60).toFixed(1)} s (ten, and a little for its start, at most)`);
+  for (let n = 0; n < 60; n += 1) engine.step(spiral, v, env);
   const fromHeart = meterOf(spiral, 'heart-ly');
   ok(fromHeart === 0 && meterOf(spiral, 'next-ly') === undefined, `at the heart: no way from it (${fromHeart}), and no next sun`);
   const line1 = RO.whereLine(engine.meters(spiral, v, env));
