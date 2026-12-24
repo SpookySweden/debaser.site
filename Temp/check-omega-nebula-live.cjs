@@ -1,6 +1,7 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
  *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient]    each plant must turn it red
+ * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
