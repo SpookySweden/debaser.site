@@ -72,10 +72,12 @@ working sessions' status notes.
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
 - Lane files live today (2026-12-19; sums so you can tell a changed file; each has a .before-tooling1218[-n] copy beside it): SERVER's heavy-step.cjs sha1 d78de71b (a League match and Crimson Desert are the only games that hold SERVER; --force-server ignored while the PC is on, except for verify:clean and a speed step; a waiting speed step holds the second lane at most 10 min; a PC run counts as measured), remote-lane.cjs sha1 e1423832 (node scripts/run-checks.cjs --only/--names is judged as npm run checks), the PC's G:\debaser-worker\worker-slots.cjs md5 60e98560 (the same two games only; the alone-mark holds the PC at most 10 min, one mark at a time) and free-models\guard-service.cjs md5 3cc70a51 (the same two games only). The rule is Luke's (12-18, D20 12-19): only a League match, not the client, and Crimson Desert, whatever launcher; any other Steam game does not pause anything. Checks that time themselves run alone at the end of a run (scripts/run-checks.cjs TIMING).
+- HOW FAST OMEGA MUST BE (the coordinator, 2026-12-23): Luke's laptop decides, at 384x216 (DOT 5): under 16.7 ms a picture, or at most 2 ms over what `main` has there; 480x270 (DOT 4) is reported beside it; 600x323 is his desktop's picture, written down, nothing judged by it alone. Never timed on SERVER.
+- `better-sqlite3` IS OPTIONAL (2026-12-23, 2db15d6b): SERVER can't build it, and as a must it stopped every site update at `npm ci`. Where it is missing the site installs and runs without it.
 - A PIECE THAT LANDS SWITCHED OFF is built and started once with its switch ON before anyone calls it ready (the packer throws switched-off code away, so a green build says nothing
   of it): on GitHub, `node Temp/switch-on.cjs <SWITCH> <file under app/lib/backdrops> [share of a cycle] [pictures]`, and look at its picture; the built picture beside the dev
   server's, dot by dot: `node Temp/built-beside-dev.cjs <SWITCH> <file> <share>,<share>`. What is new under Temp/ needs `git add -f`.
-- LEAGUE HOLD (2026-12-23): a file `server-game-hold.on` beside heavy-step.cjs keeps every heavy step off SERVER between matches too, `gaming-pc.off` the
+- LEAGUE HOLD (2026-12-23; NOT ON: lifted 2026-12-24 on his word): a file `server-game-hold.on` beside heavy-step.cjs keeps every heavy step off SERVER between matches too, `gaming-pc.off` the
   same for the PC: only on Luke's word, lifted on his word (the site's own build is not held, but never starts in a match). A watchman raises `MATCH-ON`
   in the sessions folder while a match runs on SERVER: every session ends its turn then. heavy-step.cjs changed for it that day (copy:
   heavy-step.before-hold.cjs), so the sum above is the older one.
@@ -347,6 +349,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   speed it was moving, to one home in one remnant (kept disc, swarm, two shells, a stream that falls back by POINT B); a pure function of the
   moment. `check-cyclical-fold` (7 proofs), its plants in Temp/cyclical/mutate-fold.cjs, `scripts/omega-fold-sheet.cjs` (HOME's collision in
   eight stills). GL8 and GL5 draw it, after Luke's look.
+  GALAXIES MEET (2026-12-22): `cyclical/pair-make.ts` and `cyclical/pair-draw.ts` draw a whole collision in the map's own grains; on the
+  map since 2026-12-23 with a mark and a ride (`cyclical/pair-map.ts`), behind `MEET.on`, on `main` 2026-12-24 and SWITCHED OFF till Luke says yes to the calmer film; built and ridden switched on: `docs/lanes/galaxies-meet-map/`.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.
@@ -493,13 +497,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   each place on a living world goes to the kind that lives best there; woods follow rivers. On the laptop a tile takes 0.2 to 0.5 ms more to make (of 2).
   `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
   FIRE AND TIME, steps 1 and 2 (2026-12-23, SWITCHED OFF, nothing drawn yet: `GROWN_FIRE.on`, `terrain/grown/fire.ts`): the law of one fire, the woods' past, its helper. `docs/lanes/fire-and-time/REPORT.md`.
-  THE HOT SOUP (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
+  THE HOT SOUP and THE LIGHT ESCAPES (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
+  THE OPENING FROM INSIDE and MOMENTUM (both ON, 2026-12-23, Luke: "Yes, both"; `cyclical/opening-inside.ts` `OPENING_INSIDE.on`, `darkmatter.ts` `COAST.on`; check-omega-opening-inside): who was inside a galaxy at its end and has not touched the map since is taken at the turn into the galaxy that
+  lights first where the hole that took it stood (or where it stood itself, if the edge of the dark took it), sees the opening rush out past, and waits there for its first light. Before the fog has cleared (4:58) nothing of a galaxy is drawn for anybody inside one (`galaxyThere`); then its gas comes up over 7 s, and no crash is marked in it before it lights. On the map the opening's colours glide on instead of stopping dead. Until it lights the corner says only that there is no galaxy yet, and the place. On the laptop at DOT 5 at most 11.4 ms.
   SHOW AND TRUE (2026-12-23, Luke: yes to the plan; `backdrops/show-view.ts`, `cyclical/show-words.ts`, `sky-temperature.ts`, `real-words.ts`): [ SHOW ] in OMEGA's corner or S sets the sky out for a room (windows out of sight, the act's
   name very large, the corner's few facts), ESC or S brings all back; the corner says the sky's temperature and, till the first suns, NOT TO SCALE; [ WHAT IS REAL ] says what is computed, chosen and drawn. No switch.
   INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning.
   Check: `check-omega-inside-storm`; ridden on the built page: `Temp/ride-storm.cjs`.
-  PAUSE HOLDS THE VIEW TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
+  PAUSE HOLDS THE VIEW AND THE SPARKLE TOO (2026-12-23): the slow slide over the ground and the slow turn round a star or a world come softly to rest (`timeStands`,
   `starfieldplus/state.ts`); a hand still moves it, and free flight goes on. Check: `check-omega-pause-view`. Still moving: two near wisps (known law).
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
   clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
@@ -553,9 +559,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
   it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
   opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
-  THE DRAWING IN (Luke, 2026-12-23, of its film: "new one looks good"; `cyclical/drawing-in.ts`, switch and first cycle `DRAWN`, from cycle 456; `rim-look.ts`;
+  THE DRAWING IN (Luke, 2026-12-23, of its film: "new one looks good"; `cyclical/drawing-in.ts`, ON, first cycle `DRAWN.from` 456, counted from 5 December by each viewer's own CYCLE: at 60 minutes from 00:00 UTC on 24 December, at any shorter length at once; `rim-look.ts`;
   check-omega-drawing-in, check-omega-drawn-fates): after the turn one dark spreads from the heaviest hole with a soft, uneven edge. What it is coming for dims, thins and is
-  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`.
+  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`. The corner says no place and no way in from the last galaxy's end to the next cycle (`readout.ts` `webWords`).
   THE BLACK ENDING (Luke, 2026-12-23: the holes stay gone, the crunch stays; `rim-look.ts` `leftAt`, `ENDS.rise`; check-omega-black-ending): the heaviest hole fades last, and
   from 51:00 nothing is on the screen (`POINT B: ONE HORIZON HOLDS EVERYTHING`). From 55:48 the crunch's own lights come up out of the black, few at first; from 58:41 the crunch and the opening are as they were.
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
@@ -710,6 +716,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
   (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
   ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
+  SECOND SUNS 4 to 6, THE NEW EVENING SKY (on `main` 2026-12-24, SWITCHED OFF: `EVENING.on`, `starfieldplus/terrain/sunair.ts`; waits for Luke to judge its film): each sun's glow, streaks of haze, light in the clouds. Off, the sky is cell for cell
+  the one there was (`check-terrain-evening-off`). A second sun low in the sky, the night's own light and the dusk sea need the new ground (`READ.on`) as well.
   V4b SECOND SUNS (on `main` 2026-12-22, the PASS and the CAUGHT sun switched OFF: `BRIEF` in `cyclical/fated.ts`; they wait for Luke): a
   PASS (3 minutes) or a CAUGHT sun (8 to 20; leaves, stays or sinks) is put on its system as one of its `companions` at its
   moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it

@@ -20,7 +20,7 @@ Luke, 2026-12-23: "definetly progress but it needs much more work ... less glitc
 What law 1 asks of the parts below:
 - **The broadest map that shows a thing settles it** (STEADY). A finer map may move its border by a couple of cells and add what was too small. It may not take away, nor add, a piece that would have been 60 cells on the broader one. That goes for kinds, water, and which side of a step the land lies on. Today each map asks the world's formula by itself, more or less broadly, and they answer differently.
   *For kinds, drawn and measured (FITS, `familyAt` in `Temp/paper-fits/land.cjs`):* where the coarser land is plainly one family over about six tenths of the round about, a finer look puts detail in and never overturns it.
-- **Lakes and rivers come from the world's own list, by size,** never from whether a sample happened to fall in one. A lake is drawn from the height where it is 3 x 3 cells, and from there down always. The list is the land's to give (LAND BY RAIN 3); the drawing only reads it.
+- **Lakes and rivers come from the world's own list, by size,** never from whether a sample happened to fall in one. A lake is drawn from the height where it is 3 x 3 cells, and from there down always. The list is the land's to give (LAND BY RAIN 3); the drawing only reads it. **Rivers have one law with its numbers: `FITS.md`, part 9.** A river is a line, its width going evenly with its size and with nearness, until it is wide enough to be water with banks; never thinner as one comes nearer, and always whole to the sea. Where snow lies all year it is ice.
 - **Which side of a great step a place lies on is ONE function of the place, for every tile, the broad ones too:** the land's height read at 0.0014, asked at each of the tile's own places (STEADY's words; **not drawn yet**, and the broad tiles bake longer for it, on the helpers: not timed). Then a tower is there from every height it can be seen from, or from none.
   Tried and thrown away, both drawn by STEADY at no other cost and as steady as before: the same height taken from one map only by the tiles as fine as it (`net4`: broader tiles are drawn too, show the tower, and it is still lost); the side handed down from the broadest map (`net5`: no wall lost, but the peaks' tops are gone at every height, for nothing small can grow in).
   Near the ground such an edge is long and smooth: right for a grassed bank, wrong for rock. Rock gets its bends from the blocks, moving the edge ON THE LAND once, the same for every tile (not drawn either).
@@ -77,7 +77,7 @@ By how much ground one cell covers (`fp`, radians), never by the camera's height
 | Great steps | none: shade | grow in out of the shade: none at 2.5 cells tall, whole at 5 | all that are 24 long, decided when the tile is baked | all |
 | Beds in a cliff | no | no | no: plain rock | from 9 cells tall |
 | What covers land | families first | each kind | each kind | with thickness |
-| Rivers | the greatest | 8 x a brook's | all | with banks |
+| Rivers (`FITS.md`, 9) | a line, the greatest | a line, smaller ones evenly | water with banks once 2.2 samples wide | with banks |
 | Shore | pale rim | pale rim | rim | rim and damp foot |
 
 - **Three lights:** the slope read broad (seven cells to each side from orbit, five near the ground, never finer than 0.00036). Counted 6 times steeper from orbit, evenly down to its near figure by `fp` 0.0004 (`NEAR.md`, 5). The sun no higher than 40 degrees for this alone.
@@ -136,9 +136,11 @@ C needs B. `bedAt` comes in whenever CANYONS lands. For A, measure first with th
   | cell, radians | 6.3e-3 | 3.1e-3 | 1.6e-3 | 7.8e-4 | 3.9e-4 | 2.0e-4 | 9.8e-5 |
   |---|---|---|---|---|---|---|---|
   | still the same one scale finer: before the rule | 100 | 98 | 87 | 94 | 91 | 100 | 100 % |
-  | with it | 100 | 98 | 92 | 92 | 100 | 100 | 100 % |
+  | with it, on the land of its last film | 98 | 98 | 95 | 92 | 100 | 100 | 100 % |
+  | and grown in as river or marsh | 2 | 0 | 1 | 5 | 0 | 0 | 0 % |
+  | river still river one scale nearer | 100 | 100 | **84** | 100 | 100 | 100 | 100 % |
 
-  Whole pieces lost: 5 of 67 before, 2 with it (a wood of 88 samples, an open piece of 39), no lake. River still river wherever it could be asked. It compares each scale with the next, not with all lower ones, and one place is not a proof: ask it on twelve worlds of each kind.
+  The 84 was real: at 1.6e-3 the coarse land's rivers gave way to the finer land's. **Under the law of `FITS.md`, part 9, on LAND BY RAIN 3's rivers, three worlds: 99.9 to 100% of river still there one height nearer, at the worst height 97.2%.** Gate for F, proposed from those three worlds: stays 97% and thins 3% at every height, loose cells under 0.2%, and from one height to the next at most 1.7 times as much river. Not yet seen moving, not timed. **One thing in it hangs on the view: which rivers are drawn goes by the slant.** That bends "an edge is a place", so measure it with the camera tilting as well: none may come or go in a jump. Whole pieces lost (an earlier count): 5 of 67 before, 2 with it, no lake. It compares each scale with the next, not with all lower ones, and one place is not a proof: ask it on twelve worlds of each kind.
   Limits: no piece over 60 cells lost, none come from nowhere, nine tenths of its ground still of its kind.
   *By count, on the pictures:* STEADY's `Temp/paper-steady/kept.cjs` (its branch), both ways, each picture against the one from half as high; it sees what a hill hides. It asks walls only whether they stand, so add: from half as high a wall is taller in the picture, never shorter, unless a nearer hill hides it.
   **Where `net3` is today, three falls (green, sand, ice): 10 pieces lost (4 water, 3 land, 3 walls) and 11 come from nowhere, 10 of them water, all from above 0.1 radii;** one thing may be counted twice. Kept at the worst step: land 92.8%, walls 92.2%, water 85.5%. One you can see: a tower on a mesa stands at 0.024 radii and is gone at 0.012. Not run on `paper-fast` or on grown land: run both first. Plants, each red: one lake left out of the finest map; a wall that fades out again; woods that come in at a height and not by their size.
