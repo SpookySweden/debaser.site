@@ -100,9 +100,9 @@ function planOf(c) {
   if (want === 'handfar') return { secs: 8, steps: [[0, d + 44], [8, d + 46]], near: [[0, 1.25], [1, 1.25], [2, 60], [3, 150], [4, 200], [5, 260], [6, 360], [7, 700], [8, 1500]] };
   if (want === 'handtime') return { secs: 8, steps: [[0, d - 2], [1, d - 1], [2, d + 2], [3, d + 5], [4, d + 9], [5, d + 14], [6, d + 25], [7, d + 42], [8, d + 57]], near: [[0, 420], [8, 420]] };
   if (want === 'farblast') return { secs: 8, steps: [[0, d + 20], [8, d + 22]], near: [[0, 2.8], [1, 2.8], [2, 60], [3, 150], [4, 200], [5, 260], [6, 360], [7, 700], [8, 1500]] };
-  // Out to where its galaxy is seen, and in again, at his own speed (forty steps in twenty seconds).
-  if (want === 'rollring') return { secs: 20, steps: [[0, d + 14], [20, d + 54]], near: [[0, 1.25], [1.5, 1.25], [9.5, 1500], [10.5, 1500], [18.5, 1.25], [20, 1.25]] };
-  if (want === 'rollblast') return { secs: 20, steps: [[0, d + 8], [20, d + 48]], near: [[0, 2.8], [1.5, 2.8], [9.5, 1500], [10.5, 1500], [18.5, 2.8], [20, 2.8]] };
+  // Out to where its galaxy is seen, and in again (at half his speed: twenty steps in twenty seconds, so that the roll is seen and not its ageing).
+  if (want === 'rollring') return { secs: 20, steps: [[0, d + 22], [20, d + 42]], near: [[0, 1.25], [1.5, 1.25], [9.5, 1500], [10.5, 1500], [18.5, 1.25], [20, 1.25]] };
+  if (want === 'rollblast') return { secs: 20, steps: [[0, d + 6], [20, d + 26]], near: [[0, 2.8], [1.5, 2.8], [9.5, 1500], [10.5, 1500], [18.5, 2.8], [20, 2.8]] };
   // (At his own speed, a step in half a second: the first ten seconds of each, from outside.)
   if (want === 'playring') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 420], [10, 420]] };
   if (want === 'playblast') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 1100], [10, 1100]] };

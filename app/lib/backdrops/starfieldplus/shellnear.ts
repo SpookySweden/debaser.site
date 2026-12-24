@@ -69,11 +69,14 @@ function bodyOf(form: ShellForm): Body {
     leaves: [
       leaf(1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2 + 0.16 * u, 1, 3.6, 0.46 + 0.08 * u),
       leaf(2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26 + 0.14 * u, 1, 5.5, 0.44 + 0.08 * u),
-      leaf(3, 0.84, 0.12, 0.85, 0, [236, 52, 66], [255, 140, 70], 0.34, 0.8, 4.6, 0.42 + 0.08 * u),
-      leaf(4, 0.62, 0.2, 0.42, 0, [150, 26, 58], [255, 110, 60], 0.5, 0.85, 5.5, 0.48),
+      leaf(3, 0.86, 0.07, 1.05, 0, [236, 52, 66], [255, 140, 70], 0.34, 1, 4.2, 0.42 + 0.08 * u),
+      leaf(4, 0.66, 0.12, 0.4, 0, [150, 26, 58], [255, 110, 60], 0.5, 1, 4.6, 0.5),
     ],
   };
 }
+
+/** A blast is torn: `sides`, how much farther out or in whole sides of it are (the same for every skin, so they stay one inside another); `fingers`, how far it runs out in points; `missing`, how much more of it there is none of. (Till 2026-12-24 it was nearly a ball.) */
+const TORN = { sides: 0.45, fingers: 0.12, missing: 0.03 } as const;
 
 /* ------------------------------------------------------------------ made a little a picture (Luke's laptop has 16 thousandths of a second for a picture, all of it) */
 /**
@@ -127,6 +130,9 @@ function skinRow(body: Body, skins: Skins): void {
   const [ax, ay, az] = form.axis;
   const [lx, ly, lz] = [lot(form.seed, 9, 2) - 0.5, lot(form.seed, 9, 3) - 0.5, lot(form.seed, 9, 4) - 0.5];
   const ll = 1 / Math.hypot(lx, ly, lz);
+  const torn = form.kind === 'torn';
+  const from = (form.seed % 97) * 0.7;
+  const [none, whole] = torn ? [gaps + TORN.missing - 0.1, gaps + TORN.missing + 0.06] : [gaps - 0.17, gaps + 0.1];
   for (let i = 0; i < side; i += 1) {
     wayOf(i, j, side, way);
     const x = way[0];
@@ -139,7 +145,8 @@ function skinRow(body: Body, skins: Skins): void {
     const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.03, 0.78, c) ** 0.75 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
     const big = noise(x * 1.7 + o, y * 1.7 + 3, z * 1.7 + 8) - 0.5;
     const rough = many(x * 4 + o, y * 4 + 11, z * 4, 3) - 0.5;
-    const out = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + form.uneven * (form.kind === 'torn' ? 0.34 : 0.16) * lop);
+    const tear = torn ? TORN.sides * (2 * many(x * 1.9 + from, y * 1.9 + 4, z * 1.9, 3) - 1) + TORN.fingers * (1 - Math.abs(2 * many(x * 2.7 + from + 9, y * 2.7, z * 2.7 + 2, 3) - 1)) ** 5 : 0;
+    const out = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + tear + form.uneven * (torn ? 0.34 : 0.16) * lop);
     far[j * side + i] = out;
     if (out * l.out + l.thick > skins.reach[skins.k]) skins.reach[skins.k] = out * l.out + l.thick;
     const bx = x + 0.24 * big;
@@ -149,7 +156,7 @@ function skinRow(body: Body, skins: Skins): void {
     const r1 = 1 - Math.abs(2 * many(bx * fine * 0.8 + 17 + o, by * fine * 0.8, bz * fine * 0.8, 3) - 1);
     const thread = r1 ** 6;
     const body1 = ridges * thread * 1.5 + (1 - ridges) * smooth(0.3, 0.75, lumps) * 1.15;
-    const holes = gaps <= 0 ? 1 : smooth(gaps - 0.17, gaps + 0.1, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop);
+    const holes = gaps <= 0 ? 1 : smooth(none, whole, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop);
     // (A ring's gas is thickest round its waist.)
     const belt = form.kind === 'ring' ? 0.55 + 0.75 * (1 - c * c) * (0.4 + w) : 1;
     gas[j * side + i] = (0.12 * (1 - ridges) + body1) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
