@@ -2,7 +2,7 @@
  * THE DRAWING OUT, how it looks (`mass-draw.ts`, `drawing-out.ts`; docs/lanes/drawing-out/BRIEF.md, "Proof"; the law itself: `check-omega-drawing-out.cjs`).
  * Read off the site's own pictures of universe 456, drawn by its own engine:
  *   SAME: switched off every picture is main's; switched on every one before 36:00 and from 51:00 to the end of the opening is, cell for cell: whole
- *         view and resting view, 3 universes, 2 sizes, and once more gone through without a stop from before 51:00 (needs origin/main; else said so);
+ *         view and resting view, 3 universes, 2 sizes, and a sky taken through the whole of it (needs origin/main; else said so);
  *   STRAIGHT: at 47:48 the edge's place in no two rows is more than a cell apart (holes left out), and what stood side by side stands side by side;
  *   ONE SIDE: at 47:48 no galaxy of the map's far third has begun to change;
  *   ROUND: at 42:00, 46:00, 47:48 every hole by itself and off the edge is as wide as it is high;
@@ -31,7 +31,7 @@ const PLANTS = {
   'the pale dot beside its place': ['mass-draw.ts', 'lay(a, b, inks.place, 0.95);', 'lay(a + 1, b, inks.place, 0.95);', /STEPS/],
   'nothing comes in from behind': ['mass-draw.ts', 'X <= MASS.end - THINS ||', 'X > 5.6 ? false : X <= MASS.end - THINS ||', /NO CUT/],
   'pointed at where it stood': ['drawing-out.ts', 'toX[i] = W / 2 + side * (r - middle);', 'toX[i] = fromX[i];', /POINT/],
-  'the switch forgets the turn': ['drawing-in.ts', 'f > WIDTH.turn && f < STILL_FROM && massFrom(n)', 'f > WIDTH.turn - 0.02 && f < STILL_FROM && massFrom(n)', /SAME/],
+  'who meets whom by the new dates': ['rails.ts', 'railsBy(cycle, MEET_RAILS, false)', 'patchRailsOf(cycle)', /SAME/],
 };
 const plant = PLANTS[process.env.LOOK_PLANT ?? ''];
 const SAME_PARTS = 12;
@@ -137,24 +137,18 @@ if (PART > 0) {
     let pictures = 0;
     const [w, h] = [[480, 270], [600, 323]][Math.floor((PART - 1) / 3) % 2];
     const whole = PART <= 6;
-    {
-      const say = (m, which) => `${which} at ${m}, ${w} by ${h}, ${whole ? 'whole' : 'resting'}`;
-      for (const [cycle, m] of [[n, 20], [n, 35.99], [n, 37], [n, 44], [n, 47.8], [n, 51.001], [n, 57], [n, 59.2], [n + 1, 1], [n + 1, 2.9]]) {
-        const was = sky(old, cycle, m, { w, h, whole }).px;
-        same(was, sky(off, cycle, m, { w, h, whole }).px, say(m, 'switched off'));
-        pictures += 1;
-        if (m > 36 && m < 51) continue;
-        same(was, sky(on, cycle, m, { w, h, whole }).px, say(m, 'switched on'));
-        pictures += 1;
-      }
-      // Gone through, not begun there: nothing of it stays behind.
-      const [a, b] = [old, on].map((e) => sky(e, n, 50.9, { w, h, whole }));
-      for (const m of [50.99, 51.001, 51.01, 52, 54, 55.9, 56, 57.5]) {
-        const [pa, pb] = [a.go(m), b.go(m)];
-        if (m > 51) same(pa, pb, say(m, 'gone through'));
-      }
+    // One sky of each, taken through the hour: nothing of the drawing out may stay behind after it either.
+    const [a, b, c] = [old, off, on].map((e) => sky(e, n, 19.99, { w, h, whole }));
+    for (const m of [20, 35.98, 35.99, 37, 44, 47.8, 50.99, 51.001, 51.01, 52, 54, 55.9, 56, 57.5, 59.2, 61, 62.9]) {
+      const was = a.go(m);
+      same(was, b.go(m), `switched off at ${m}`);
+      const now = c.go(m);
+      pictures += 1;
+      if (m > 36 && m < 51) continue;
+      same(was, now, `switched on at ${m}`);
+      pictures += 1;
     }
-    return `${w} by ${h}, ${whole ? 'whole' : 'resting'}: ${pictures} pictures, and a going through 51:00`;
+    return `${w} by ${h}, ${whole ? 'whole' : 'resting'}: ${pictures} pictures`;
   });
   process.exit(failed > 0 ? 1 : 0);
 }
@@ -218,7 +212,8 @@ claim('ONE SIDE: the far third at 47:48', () => {
   const { cycle, now } = at(47.8);
   let [looked, wrong] = [0, 0];
   for (let i = 0; i < cycle.matter.n; i += 1) {
-    if (raw.matterIn[i] === 1 || (side === 1 ? raw.matterX[i] : 1 - raw.matterX[i]) < 0.7) continue;
+    // (What the edge has is changed too; what a hole has is gone by the hole's own law.)
+    if ((raw.matterIn[i] === 1 && cycle.by[i] === 0) || (side === 1 ? raw.matterX[i] : 1 - raw.matterX[i]) < 0.7) continue;
     const p = O.massPlace(cycle, raw.matterX[i], raw.matterY[i], 47.8 / 60);
     const off = side * (p.x - 0.5) + O.massMiddle(now.t);
     looked += 1;

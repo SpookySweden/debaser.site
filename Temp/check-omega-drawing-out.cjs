@@ -7,6 +7,7 @@
  *   3. WEIGHT: every hole's weight at f 0.85 is the switched-off law's, cycles 456 to 459, at HIGH and LOW.
  *   4. OFF: with the switch off every date, and who takes it, is what the law without this file's additions gives (main's text, by git, when there is one).
  *   5. SIDE: the near side is taken first; what lies beside itself up and down goes at one moment; both sides occur in 40 cycles.
+ *   6. BEFORE: at 35:59 every galaxy and grain stands where it does switched off (universes 456 and 471: there two would set out for a hole too soon).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-drawing-out.cjs
  */
 'use strict';
@@ -20,6 +21,7 @@ const PLANTS = {
   'a tenth after the turn': [RULE, `if (own > WIDTH.turn && own < edge && (Math.round(x * 1e5) % 10) !== 0) return [edge, BY_EDGE]; ${RULE}`, /LEFT/],
   'the shortest way round': ['MASS.far - 0.5 + (side === 1 ? x : W - x)', 'MASS.far - 0.5 + Math.min(x, W - x)', /SIDE/],
   'the edge takes from the far side': ['(side === 1 ? x : W - x)', '(side === 1 ? W - x : x)', /SIDE/],
+  'falls begun before the turn': ['own = WIDTH.turn + FALL_IN;', 'own += 0;', /BEFORE/],
   'the switch left on': ['MASS = { on: false', 'MASS = { on: true', /OFF/],
 };
 const plant = PLANTS[process.env.OUT_PLANT ?? ''];
@@ -78,12 +80,14 @@ const wasOn = D.MASS.on;
 
 claim('OFF: the switch is off, and then every date is the law of before', () => {
   assert.equal(wasOn, false, 'the switch is off');
-  let git = '';
+  // (The law and the rails that ask it, both as main has them.)
+  const texts = new Map();
   try {
-    git = execFileSync('git', ['show', 'origin/main:app/lib/backdrops/cyclical/drawing-in.ts'], { encoding: 'utf8', cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { /* (no main here) */ }
-  if (git === '') return 'the switch only: there is no origin/main here to read the old law from';
-  const old = engine((file, source) => (law(file) ? git : source)).lib('cyclical/rails.ts');
+    for (const name of ['drawing-in.ts', 'rails.ts']) texts.set(name, execFileSync('git', ['show', `origin/main:app/lib/backdrops/cyclical/${name}`], { encoding: 'utf8', cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }));
+  } catch {
+    return 'the switch only: there is no origin/main here to read the old law from';
+  }
+  const old = engine((file, source) => (/cyclical[\\/][^\\/]+$/.test(file) ? texts.get(file.split(/[\\/]/).pop()) : undefined) ?? source).lib('cyclical/rails.ts');
   for (const n of [456, 457]) {
     const [a, b] = [R.makeCycle(0, n, { detail: 'medium' }), old.makeCycle(0, n, { detail: 'medium' })];
     for (const key of ['swallow', 'by', 'gooSwallow', 'gooBy', 'joins']) assert.deepEqual(a[key], b[key], `cycle ${n}: ${key}`);
@@ -116,6 +120,18 @@ D.MASS.on = false;
 const old = before.map(([n, detail]) => weights(n, detail));
 D.MASS.on = true;
 claim('WEIGHT: every hole weighs at f 0.85 what it did', () => before.forEach(([n, detail], k) => assert.deepEqual(weights(n, detail), old[k], `cycle ${n} at ${detail}`)));
+
+claim('BEFORE: at 35:59 nothing has moved', () => {
+  for (const n of [456, 471]) {
+    const [off, on] = [false, true].map((mass) => {
+      // (Each its own cycle: what is worked out is kept with it.)
+      D.MASS.on = mass;
+      return R.stateAt(R.makeCycle(0, n, { detail: 'high' }), 35.99 / 60);
+    });
+    D.MASS.on = true;
+    for (const key of ['matterX', 'matterY', 'matterIn', 'gooX', 'gooY', 'gooIn']) assert.ok(off[key].every((v, i) => v === on[key][i]), `universe ${n}: ${key}`);
+  }
+});
 
 const cycle = R.makeCycle(0, 456, { detail: 'high' });
 claim('LEFT: galaxies lit and in no hole, universe 456', () => {

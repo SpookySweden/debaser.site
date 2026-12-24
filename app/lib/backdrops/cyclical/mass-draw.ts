@@ -29,7 +29,7 @@ export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, rid
 /** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. */
 const COPIES = { from: 3.6, rows: 4, up: 1.21, down: 1.63 };
 /** The far end of everything is no line: over this much of it (widths of the map at the turn) fewer and fewer are there. */
-const THINS = 0.45;
+const THINS = 0.25;
 /** Whether thing `i` of row `row` is still there so far off. */
 const lasts = (X: number, i: number, row: number): boolean => X <= MASS.end - THINS || X <= MASS.end - THINS * luck(i, row, 33);
 /** How long what has just gone in shows on the edge (6 seconds of the hour), in minutes. */
