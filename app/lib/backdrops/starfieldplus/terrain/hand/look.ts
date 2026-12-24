@@ -6,7 +6,7 @@
  * over the places round it, and a place unlike all about it takes its neighbours' kind.
  */
 import { BIOME } from '../biome';
-import { FREE as FREE_, ROW as ROW_, SLOT as SLOT_, type Land } from './land';
+import { FREE as FREE_, ROW as ROW_, SLOT as SLOT_, glance, type Land } from './land';
 
 const FREE = FREE_;
 const ROW = ROW_;
@@ -164,4 +164,19 @@ export function looks(L: Land, eye: Eye, out: Look[], all = false): Look[] {
 /** Tiles that sleep are eased no more. */
 export function forget(L: Land, eye: Eye): void {
   for (const key of eye.calm.keys()) if (!L.slotOf.has(key)) eye.calm.delete(key);
+}
+
+/** A tile as it is on a land that has just taken another's place, eased by nobody here; null when it looks as it was last told. (One the hand never touched: nought all over.) */
+export function lookAnew(L: Land, eye: Eye, key: number): Look | null {
+  eye.calm.delete(key);
+  if (L.slotOf.has(key) || L.left.has(key)) {
+    let look: Look | null = null;
+    glance(L, key, (slot) => (look = lookAt(L, eye, slot)));
+    const c = eye.calm.get(key);
+    if (!L.slotOf.has(key)) eye.calm.delete(key);
+    else if (c !== undefined) c.at = L.t;
+    return look;
+  }
+  if (!eye.last.delete(key)) return null;
+  return { key, rise: new Int16Array(PLACES), kind: new Uint8Array(PLACES) };
 }

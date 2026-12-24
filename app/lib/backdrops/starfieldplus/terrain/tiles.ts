@@ -76,7 +76,7 @@ export type Tile = {
 };
 
 /** A HAND ON A WORLD: told of every tile that has just been baked, and before a picture that begins a set of samples (true: some ground looks another way). Null: no hand (its switch is off, or it was never opened). */
-export const handOn: { came: ((wt: WorldTiles, t: Tile) => void) | null; before: ((wt: WorldTiles, frame: number) => boolean) | null } = { came: null, before: null };
+export const handOn: { came: ((wt: WorldTiles, t: Tile) => void) | null; before: ((wt: WorldTiles, frame: number, clock: number) => boolean) | null } = { came: null, before: null };
 
 export type WorldTiles = {
   world: World;

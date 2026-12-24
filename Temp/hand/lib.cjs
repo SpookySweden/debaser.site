@@ -22,7 +22,7 @@ function load({ plants = [], late = false } = {}) {
     return mod.exports;
   };
   const L = { of };
-  for (const n of ['switch', 'places', 'ground', 'land', 'water', 'slides', 'lava', 'fire', 'weather', 'hands', 'step', 'look', 'tint', 'shown', 'helper']) { const f = path.join(HAND, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
+  for (const n of ['switch', 'places', 'ground', 'land', 'water', 'slides', 'lava', 'fire', 'weather', 'hands', 'step', 'look', 'tint', 'shown', 'stroke', 'well', 'store', 'past', 'answers', 'helper']) { const f = path.join(HAND, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
   // (`late`: more is loaded after this, and the caller asks then whether every fault went in.)
   L.planted = () => { for (const p of left) if (!p.done) throw new Error(`plant: ${p.file} was never loaded`); };
   if (!late) L.planted();

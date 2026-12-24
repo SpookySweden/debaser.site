@@ -17,7 +17,6 @@ export const WIDTH = 12;
 const MOST = 12288;
 
 let last: { key: number; width: number; tiles: Laid[] } = { key: -1, width: 0, tiles: [] };
-let reached: { land: Land | null; key: number } = { land: null, key: -1 };
 
 /** A slow swell over the land, 0 to 256: raised rock is not a pudding. */
 function crag(key: number, inX: number, inY: number, salt: number): number {
@@ -41,9 +40,9 @@ export function act(L: Land, what: Hand, key: number, cx: number, cy: number, wi
     take = false;
   }
   if (last.key !== key || last.width !== width) last = { key, width, tiles: around(key, Math.ceil(width / 8) + 1) };
-  if (reached.land !== L || reached.key !== key) {
+  if (L.reached !== key) {
     reach(L, key);
-    reached = { land: L, key };
+    L.reached = key;
   }
   const { put } = L;
   L.louder = L.t;

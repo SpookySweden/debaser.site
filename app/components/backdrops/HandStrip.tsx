@@ -32,6 +32,10 @@ export default function HandStrip({ minutes }: { minutes: number }) {
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const near = meters.some((meter) => meter.id === 'hand' && meter.value === 1);
+  const reading = (id: string) => meters.find((meter) => meter.id === id)?.value ?? 0;
+  const well = reading('hand-well');
+  const mine = reading('hand-mine');
+  const works = reading('hand-works') === 1;
   const live = !sandbox.clock.own && sandbox.clock.glide === null;
   const [asked, setAsked] = useState(false);
   const [gives, setGives] = useState<Gives>('rain');
@@ -142,6 +146,15 @@ export default function HandStrip({ minutes }: { minutes: number }) {
             <span>{`WIDTH ${width}`}</span>
             <button type="button" className={KEY} onClick={() => wider(ROLL)} aria-label="Wider hand" data-explain="A WIDER HAND (OR ROLL THE WHEEL)">[ + ]</button>
           </div>
+          <div className="mt-1 h-2 w-full border border-ink-bar" role="meter" aria-label="What is left to pour" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(well * 100)} data-hand-well={well} {...explain('WHAT IS LEFT TO POUR: IT FILLS AGAIN BY ITSELF IN FIFTEEN MINUTES', 'A HAND TWICE AS WIDE EMPTIES IT FOUR TIMES AS FAST')}>
+            <div className="h-full bg-ink-bar" style={{ width: `${Math.round(well * 100)}%` }} />
+          </div>
+          {well < 0.02 ? <p>EMPTY: WAIT A LITTLE</p> : null}
+          <div className="mt-1 flex flex-col items-start">
+            <button type="button" className={KEY} disabled={mine === 0} onClick={() => say('back last')} data-hand-back="last" {...explain('THE LAND HEALS AS IF YOUR LAST STROKE HAD NEVER BEEN')}>[ TAKE BACK LAST ]</button>
+            <button type="button" className={KEY} disabled={mine === 0} onClick={() => say('back all')} data-hand-back="all" {...explain('ALL YOU EVER DID ON THIS WORLD NEVER WAS: ITS LAND HEALS')}>[ TAKE BACK ALL MINE HERE ]</button>
+          </div>
+          <p aria-live="polite">{works ? 'WORKING OUT THE LAND' : '\u00a0'}</p>
           <p className="mt-1">LEFT POURS</p>
           <p>RIGHT TAKES BACK</p>
           <p>WHEEL: WIDTH</p>

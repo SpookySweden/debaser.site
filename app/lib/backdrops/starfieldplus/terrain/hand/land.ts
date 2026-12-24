@@ -85,8 +85,9 @@ export type Land = Fields & {
   louder: number;
   slotOf: Map<number, number>;
   left: Map<number, Left>;
-  /** Tiles near enough to a stroke to wake. */
+  /** Tiles near enough to a stroke to wake; the tile the last one was in. */
   near: Set<number>;
+  reached: number;
   /** The book: what tiles held as they were first met, what hands gave, what went to the sleeping side, the sea and the rivers (and came from them), what is in the sky. */
   born: Book;
   put: Book;
@@ -121,7 +122,7 @@ export function makeLand(grounds: Grounds, salt: number): Land {
     warmed: new Uint8Array(SLOTS), soaked: new Uint8Array(SLOTS), iced: new Uint8Array(SLOTS), river: new Uint8Array(SLOTS),
     mate: new Int32Array(SLOTS * 4).fill(-1), colour: new Uint8Array(SLOTS * 4), rimAt: new Int32Array(SLOTS * 64).fill(-1), rimIn: new Int32Array(SLOTS * 64).fill(-1),
     all, listed: new Int32Array(SLOTS).fill(-1), rows: new Int32Array(SLOTS), silty: new Uint8Array(SLOTS), rimFace: new Int32Array(SLOTS * 64), rimWater: new Int32Array(SLOTS * 64), rimCrest: new Int32Array(SLOTS * 64), rimOut: new Int32Array(SLOTS * 64), overS: new Int32Array(SLOTS * 64), overE: new Int32Array(SLOTS * 64),
-    awake: [], loud: 0, louder: 0, slotOf: new Map(), left: new Map(), near: new Set(),
+    awake: [], loud: 0, louder: 0, slotOf: new Map(), left: new Map(), near: new Set(), reached: -1,
     born: nothing(), put: nothing(), gone: nothing(), sky: 0, slept: nothing(), told: new Set(), refused: 0, free: SLOTS, turn: new Int32Array(SLOTS), turns: 0, sleepless: false,
   };
 }
@@ -422,6 +423,65 @@ export function fingerprint(L: Land): string {
     for (const v of list) mix(v);
   }
   return (h >>> 0).toString(16);
+}
+
+/** Everything asleep, now: whatever still moved stays as it is till a hand comes by. */
+export function restAll(L: Land): void {
+  L.awake = [];
+  for (let s = 0; s < SLOTS; s += 1) if (L.state[s] !== FREE) L.state[s] = WATCHES;
+  for (let s = 0; s < SLOTS; s += 1) if (L.state[s] === WATCHES) letGo(L, s);
+}
+
+/** Every array of a land that has a stretch for each slot. */
+const PER_SLOT = ['all', 'state', 'key', 'moved', 'dug', 'woke', 'wet', 'hot', 'burns', 'warmed', 'soaked', 'iced', 'river', 'mate', 'colour', 'rimAt', 'rimIn', 'rimFace', 'rimWater', 'rimCrest', 'rimOut', 'listed', 'rows', 'silty', 'overS', 'overE', 'turn'] as const;
+type Numbers = Int32Array | Uint8Array;
+/**
+ * A land as it is at one step, to the last number (each slot in use with all its arrays, in its own place): one taken up again from it goes on as the first did.
+ * Of the sleeping tiles only the list is copied: what a tile was left as is never written to again.
+ */
+export type Photo = { t: number; loud: number; louder: number; sky: number; refused: number; turns: number; books: number[]; near: Int32Array; leftKeys: Int32Array; left: Left[]; awake: Int32Array; slots: Int32Array; per: Numbers[] };
+
+const booksOf = (L: Land): Book[] => [L.born, L.put, L.gone, L.slept];
+export function photo(L: Land): Photo {
+  const slots: number[] = [];
+  for (let s = 0; s < SLOTS; s += 1) if (L.state[s] !== FREE) slots.push(s);
+  const per = PER_SLOT.map((name) => {
+    const from = L[name];
+    const wide = from.length / SLOTS;
+    const to = from instanceof Uint8Array ? new Uint8Array(slots.length * wide) : new Int32Array(slots.length * wide);
+    slots.forEach((s, n) => to.set(from.subarray(s * wide, s * wide + wide), n * wide));
+    return to;
+  });
+  return { t: L.t, loud: L.loud, louder: L.louder, sky: L.sky, refused: L.refused, turns: L.turns, books: booksOf(L).flatMap((b) => [b.water, b.sand, b.earth]), near: Int32Array.from(L.near), leftKeys: Int32Array.from(L.left.keys()), left: [...L.left.values()], awake: Int32Array.from(L.awake), slots: Int32Array.from(slots), per };
+}
+/** A land made as it was in a photo (null: as it was before any hand). */
+export function develop(L: Land, p: Photo | null): void {
+  for (const name of PER_SLOT) L[name].fill(name === 'mate' || name === 'rimAt' || name === 'rimIn' || name === 'listed' ? -1 : 0);
+  L.slotOf.clear();
+  L.told.clear();
+  L.near.clear();
+  L.reached = -1;
+  Object.assign(L, { t: p?.t ?? 0, loud: p?.loud ?? 0, louder: p?.louder ?? 0, sky: p?.sky ?? 0, refused: p?.refused ?? 0, turns: p?.turns ?? 0, awake: p === null ? [] : [...p.awake], free: SLOTS - (p?.slots.length ?? 0), left: new Map() });
+  booksOf(L).forEach((b, n) => Object.assign(b, { water: p?.books[n * 3] ?? 0, sand: p?.books[n * 3 + 1] ?? 0, earth: p?.books[n * 3 + 2] ?? 0 }));
+  if (p === null) return;
+  PER_SLOT.forEach((name, k) => {
+    const from = p.per[k];
+    const wide = L[name].length / SLOTS;
+    p.slots.forEach((s, n) => L[name].set(from.subarray(n * wide, n * wide + wide), s * wide));
+  });
+  for (const s of p.slots) L.slotOf.set(L.key[s], s);
+  for (const key of p.near) L.near.add(key);
+  p.leftKeys.forEach((key, n) => L.left.set(key, p.left[n]));
+}
+
+/** A tile that sleeps brought in only to be looked at, and let go again as it was. */
+export function glance(L: Land, key: number, see: (slot: number) => void): void {
+  const there = L.slotOf.get(key);
+  if (there !== undefined) return see(there);
+  if (L.free < 1) return;
+  const slot = load(L, key);
+  see(slot);
+  letGo(L, slot);
 }
 
 export { at, keyOf, nothing, SLOTS };

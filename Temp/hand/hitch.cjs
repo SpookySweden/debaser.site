@@ -6,10 +6,10 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--
 const gcs = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) gcs.push([e.startTime, e.duration]); }).observe({ entryTypes: ['gc'] });
 (async () => {
   const W = opt('w', 384), H = opt('h', 216), N = opt('n', 480);
-  const S = open({ nth: 10, W, H, plants: args.includes('--as-it-was') ? [['globe.ts', 'if (!warming && handOn.before !== null && !(ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of)) handOn.before(wt, frame);', 'if (!warming && handOn.before !== null && handOn.before(wt, frame)) ts.rest = undefined;'], ['tiles.ts', 'if (HAND.on) for', 'if (false) for']] : [] }); overCell(S, 5212, 1.0045); S.whole(); const a = S.under(W * 0.3, H * 0.6), b = S.under(W * 0.6, H * 0.6);
+  const S = open({ nth: 10, W, H, plants: args.includes('--as-it-was') ? [['globe.ts', 'if (!warming && handOn.before !== null && !(ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of)) handOn.before(wt, frame, now.clock);', 'if (!warming && handOn.before !== null && handOn.before(wt, frame, now.clock)) ts.rest = undefined;'], ['tiles.ts', 'if (HAND.on) for', 'if (false) for']] : [] }); overCell(S, 5212, 1.0045); S.whole(); const a = S.under(W * 0.3, H * 0.6), b = S.under(W * 0.6, H * 0.6);
   const { shown: M } = S.H; let part = {};
   const was = S.L.TL.handOn.before;
-  S.L.TL.handOn.before = (wt, frame) => { const dirty = S.shown.dirty.size, told = S.shown.told, f = performance.now(); const r = was(wt, frame); part = { hand: performance.now() - f, dirty, told: S.shown.told - told }; return r; };
+  S.L.TL.handOn.before = (wt, frame, clock) => { const dirty = S.shown.dirty.size, told = S.shown.told, f = performance.now(); const r = was(wt, frame, clock); part = { hand: performance.now() - f, dirty, told: S.shown.told - told }; return r; };
   for (let k = 0; k < 420; k += 1) { S.clock += 1 / 60; S.draw(); }
   const { Session } = require('node:inspector'); const prof = args.includes('--prof') ? new Session() : null; let t0 = 0;
   if (prof !== null) { prof.connect(); prof.post('Profiler.enable'); prof.post('Profiler.setSamplingInterval', { interval: 250 }); prof.post('Profiler.start'); t0 = performance.now(); }

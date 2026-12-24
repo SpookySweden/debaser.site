@@ -6,17 +6,40 @@
  * their mean, worked out quarter by quarter up the tree (`Node`). A sample lies between four places, over a cube's edge too, so tiles that share it agree.
  */
 import { BIOME, isSea } from '../biome';
-import { FACE_WAYS, TILE, type Tile, type WorldTiles } from '../tiles';
+import { FACE_WAYS, TILE, facePoint, type Tile, type WorldTiles } from '../tiles';
 import type { Look } from './look';
-import { BESIDE, LEVEL, beside, faceIn, iIn, jIn, keyOf } from './places';
+import { ACROSS, ALONG, BESIDE, LEVEL, beside, chance, faceIn, iIn, jIn, keyOf } from './places';
 import { TINT, WHOLE, tintOf } from './tint';
 
 const STEPS = TILE - 1;
 /** 16 x 16 places of a tile of any level: how much higher (heights), what kind lies there now (nought: as before), and how much of the place has it. */
 type Node = { rise: Float32Array; kind: Uint8Array; share: Float32Array };
-export type Shown = { levels: Map<number, Node>[]; dirty: Set<Tile>; told: number };
+/**
+ * THE LAND NEVER JUMPS UNDER HIM: where worked-out land takes the place of what was shown, the picture keeps the difference between the two (heights, by which it
+ * still stands off the new land; and the kinds that lay there, till each place's own moment) and lets it wear off. What he pours meanwhile is laid on the new land
+ * at once. `since`: the clock it last wore; `gone`: seconds it has worn.
+ */
+type Lag = { rise: Float32Array; kind: Uint8Array; turns: Float32Array; since: number; gone: number };
+export type Shown = { levels: Map<number, Node>[]; dirty: Set<Tile>; told: number; news: Map<number, Look>; lags: Map<number, Lag> };
 
-export const makeShown = (): Shown => ({ levels: Array.from({ length: LEVEL + 1 }, () => new Map()), dirty: new Set(), told: 0 });
+export const makeShown = (): Shown => ({ levels: Array.from({ length: LEVEL + 1 }, () => new Map()), dirty: new Set(), told: 0, news: new Map(), lags: new Map() });
+
+/** A unit sheet as a height; how fast ground that he sees moves (heights a second: a quarter of a sheet); under how much it waits till he looks away. */
+const SHEET = 0.1;
+export const EASE = SHEET / 4;
+const LITTLE = SHEET / 10;
+/** Within so many places of where he stands nothing moves while he stands still, and within so many of a hand that pours. */
+export const STAND = 16;
+export const POUR = 32;
+/** The longest a kind waits for its moment, over the time its height takes (seconds): so that a wood does not go in one blink. */
+const TURNS = 1.6;
+/** Tiles worn at one go, and the longest step of the clock that counts (seconds). */
+const WORN_MOST = 40;
+const STEP_MOST = 0.1;
+const NONE = 255;
+/** Where he is as the picture has it: the point under him (null: he moves, or is far up), the point under a hand that pours, and whether a stretch of ground about a point of the sphere, `round` radii wide, may be in the picture. */
+export type Where = { stands: Float64Array | null; pours: Float64Array | null; sees: (p: Float64Array, round: number) => boolean };
+export const NOWHERE: Where = { stands: null, pours: null, sees: () => false };
 
 const nodeAt = (S: Shown, level: number, key: number): Node => {
   let n = S.levels[level].get(key);
@@ -62,48 +85,153 @@ const below = (S: Shown, t: Tile): void => {
   for (const c of t.children) if (c !== null && !c.asked) below(S, c);
 };
 
-/** What the helper tells, taken in: every tile of the picture's that shows any of it will be made again. */
-export function take(S: Shown, wt: WorldTiles, list: readonly Look[]): void {
-  for (const look of list) {
-    S.told += 1;
-    const face = faceIn(look.key);
-    let i = iIn(look.key);
-    let j = jIn(look.key);
-    let node = nodeAt(S, LEVEL, look.key);
-    for (let n = 0; n < 256; n += 1) {
-      node.rise[n] = look.rise[n] / 10240;
-      node.kind[n] = look.kind[n];
-      node.share[n] = look.kind[n] === 0 ? 0 : 1;
-    }
-    for (let level = LEVEL; level >= 0; level -= 1) {
-      // The tile, and those round it: they share its rim's samples.
-      const most = 1 << level;
-      for (let dj = -1; dj <= 1; dj += 1) {
-        for (let di = -1; di <= 1; di += 1) {
-          if (i + di < 0 || j + dj < 0 || i + di >= most || j + dj >= most) continue;
-          const t = tileOf(wt, face, level, i + di, j + dj);
-          if (t === null) continue;
-          if (level === LEVEL) below(S, t);
-          else S.dirty.add(t);
-        }
-      }
-      if (i === 0 || j === 0 || i === most - 1 || j === most - 1) {
-        for (let side = 0; side < 4; side += 1) {
-          beside(keyOf(face, i, j), side, most);
-          if (faceIn(BESIDE[0]) === face) continue;
-          const t = tileOf(wt, faceIn(BESIDE[0]), level, iIn(BESIDE[0]), jIn(BESIDE[0]));
-          if (t !== null) { if (level === LEVEL) below(S, t); else S.dirty.add(t); }
-        }
-      }
-      if (level === 0) break;
-      const up = nodeAt(S, level - 1, keyOf(face, i >> 1, j >> 1));
-      const [ox, oy] = [(i & 1) * 8, (j & 1) * 8];
-      for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) mean(node, x, y, up, (oy + y) * 16 + ox + x);
-      node = up;
-      i >>= 1;
-      j >>= 1;
-    }
+/** A level 11 tile's own places as they are shown now: what was told last, and the lag on it. */
+function lie(S: Shown, key: number): boolean {
+  const look = S.news.get(key);
+  const lag = S.lags.get(key);
+  const node = nodeAt(S, LEVEL, key);
+  let any = 0;
+  for (let n = 0; n < 256; n += 1) {
+    const kind = lag !== undefined && lag.kind[n] !== NONE ? lag.kind[n] : look === undefined ? 0 : look.kind[n];
+    node.rise[n] = (look === undefined ? 0 : look.rise[n] / 10240) + (lag === undefined ? 0 : lag.rise[n]);
+    node.kind[n] = kind;
+    node.share[n] = kind === 0 ? 0 : 1;
+    any |= kind | (node.rise[n] !== 0 ? 1 : 0);
   }
+  return any !== 0;
+}
+/** A tile's places changed: its parents' means, and every tile of the picture's that shows any of it is made again. */
+function spread(S: Shown, wt: WorldTiles, key: number, any: boolean): void {
+  const face = faceIn(key);
+  let i = iIn(key);
+  let j = jIn(key);
+  let node = nodeAt(S, LEVEL, key);
+  // (Back as it was before any hand: nothing is kept of it, and the tile is again what it was baked as.)
+  let left = any;
+  if (!left) S.levels[LEVEL].delete(key);
+  for (let level = LEVEL; level >= 0; level -= 1) {
+    // The tile, and those round it: they share its rim's samples.
+    const most = 1 << level;
+    for (let dj = -1; dj <= 1; dj += 1) {
+      for (let di = -1; di <= 1; di += 1) {
+        if (i + di < 0 || j + dj < 0 || i + di >= most || j + dj >= most) continue;
+        const t = tileOf(wt, face, level, i + di, j + dj);
+        if (t === null) continue;
+        if (level === LEVEL) below(S, t);
+        else S.dirty.add(t);
+      }
+    }
+    if (i === 0 || j === 0 || i === most - 1 || j === most - 1) {
+      for (let side = 0; side < 4; side += 1) {
+        beside(keyOf(face, i, j), side, most);
+        if (faceIn(BESIDE[0]) === face) continue;
+        const t = tileOf(wt, faceIn(BESIDE[0]), level, iIn(BESIDE[0]), jIn(BESIDE[0]));
+        if (t !== null) { if (level === LEVEL) below(S, t); else S.dirty.add(t); }
+      }
+    }
+    if (level === 0) break;
+    const upKey = keyOf(face, i >> 1, j >> 1);
+    const up = nodeAt(S, level - 1, upKey);
+    const [ox, oy] = [(i & 1) * 8, (j & 1) * 8];
+    for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) mean(node, x, y, up, (oy + y) * 16 + ox + x);
+    if (!left) {
+      left = up.kind.some((k) => k !== 0) || up.rise.some((r) => r !== 0);
+      if (!left) S.levels[level - 1].delete(upKey);
+    }
+    node = up;
+    i >>= 1;
+    j >>= 1;
+  }
+}
+
+const HERE = new Float64Array(3);
+/** The middle of a level 11 tile, into HERE; back: how wide a place is there (radii). */
+function middleOf(key: number): number {
+  const mid = (n: number): number => -1 + ((n + 0.5) * 2) / ALONG;
+  const [a, b] = [mid(iIn(key)), mid(jIn(key))];
+  facePoint(faceIn(key), a, b, HERE);
+  return 2 / ALONG / ACROSS / Math.sqrt(1 + a * a + b * b);
+}
+function inSight(key: number, where: Where): boolean {
+  const wide = middleOf(key);
+  return where.sees(HERE, wide * ACROSS);
+}
+/** How far a tile's nearest place lies from a point of the sphere at least (places). */
+function farFrom(key: number, p: Float64Array): number {
+  const wide = middleOf(key);
+  const [x, y, z] = HERE;
+  return Math.hypot(x - p[0], y - p[1], z - p[2]) / wide - ACROSS * 0.75;
+}
+/** What the helper tells, taken in. `eased`: per look, whether other land has taken this one's place: then the picture goes over to it slowly where he sees it. */
+export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: readonly boolean[] | null = null, clock = 0, where: Where = NOWHERE): void {
+  list.forEach((look, n) => {
+    S.told += 1;
+    const { key } = look;
+    if (eased !== null && eased[n]) {
+      const old = S.levels[LEVEL].get(key);
+      S.lags.delete(key);
+      if (inSight(key, where)) {
+        const lag: Lag = { rise: new Float32Array(256), kind: new Uint8Array(256).fill(NONE), turns: new Float32Array(256), since: clock, gone: 0 };
+        let any = false;
+        for (let p = 0; p < 256; p += 1) {
+          const [rise, kind] = old === undefined ? [0, 0] : [old.rise[p], old.kind[p]];
+          lag.rise[p] = rise - look.rise[p] / 10240;
+          if (kind !== look.kind[p]) lag.kind[p] = kind;
+          if (kind === look.kind[p] && lag.rise[p] === 0) continue;
+          any = true;
+          // (Water and green go with the ground under them: half way, and each place a little sooner or later than the next.)
+          lag.turns[p] = (Math.abs(lag.rise[p]) / EASE) * 0.5 + ((chance(key, p, 71) & 255) / 255) * TURNS;
+        }
+        if (any) S.lags.set(key, lag);
+      }
+    }
+    // (Told as it was before any hand: nothing to remember.)
+    if (look.kind.some((k) => k !== 0) || look.rise.some((r) => r !== 0)) S.news.set(key, look);
+    else S.news.delete(key);
+    spread(S, wt, key, lie(S, key));
+  });
+}
+
+/** The land goes over to what was worked out, a little at a picture. True: some of it is still to go. */
+export function wear(S: Shown, wt: WorldTiles, clock: number, where: Where): boolean {
+  let many = 0;
+  for (const [key, lag] of S.lags) {
+    if (many >= WORN_MOST) break;
+    const dt = Math.max(0, Math.min(STEP_MOST, clock - lag.since));
+    if ((where.stands !== null && farFrom(key, where.stands) < STAND) || (where.pours !== null && farFrom(key, where.pours) < POUR)) {
+      lag.since = clock;
+      continue;
+    }
+    if (dt === 0) continue;
+    many += 1;
+    lag.since = clock;
+    // (Those worn go to the end of the line, so that all of them get their turn.)
+    S.lags.delete(key);
+    if (inSight(key, where)) {
+      let most = 0;
+      let kinds = false;
+      for (let p = 0; p < 256; p += 1) {
+        most = Math.max(most, Math.abs(lag.rise[p]));
+        if (lag.kind[p] !== NONE) kinds = true;
+      }
+      // (So little that nobody would miss it, and moving it would only be seen moving: when he looks away.)
+      if (!kinds && most < LITTLE && lag.gone === 0) {
+        S.lags.set(key, lag);
+        continue;
+      }
+      lag.gone += dt;
+      let left = false;
+      for (let p = 0; p < 256; p += 1) {
+        const r = lag.rise[p];
+        lag.rise[p] = r > 0 ? Math.max(0, r - EASE * dt) : Math.min(0, r + EASE * dt);
+        if (lag.kind[p] !== NONE && lag.gone >= lag.turns[p]) lag.kind[p] = NONE;
+        if (lag.rise[p] !== 0 || lag.kind[p] !== NONE) left = true;
+      }
+      if (left) S.lags.set(key, lag);
+    }
+    spread(S, wt, key, lie(S, key));
+  }
+  return S.lags.size > 0;
 }
 
 /** The places of a node with a rim of one round them (18 x 18). */
