@@ -65,7 +65,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
 | `cyclical/gas-there.ts`, `sun-lives.ts` | what they are asked of: how much gas is where, which sun lives when (both stand-ins for now) |
 
-## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `switch.ts`)
+## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `by-rain.ts`)
 
 Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes tiles too. The tiles read it at ONE place, `landUnder` in `terrain/tiles.ts`; whatever draws or stands on the tiles
 (either look of the ground, the camera's floor, lights, weather) has it from there. Only `cyclical/ground-words.ts` asks besides. All but `switch.ts` is loaded only with the switch on. Its checks: `Temp/check-land-by-rain.cjs`

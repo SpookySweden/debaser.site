@@ -53,7 +53,7 @@ const CLAIMS = {
   OFF() {
     const L = B.open('none', { read: false });
     const on = { 'GROWN.on (who lives where)': L.LIFE.GROWN.on, 'GROWN.dunes': L.LIFE.GROWN.dunes, 'GROWN.thirst': L.LIFE.GROWN.thirst.on };
-    for (const [f, find] of [['grown/switch.ts', 'export const GROWN = { rain: false as boolean };'], ['grown/dry.ts', 'export const GROWN: { dry: boolean } = { dry: false };'], ['grown/thirst.ts', 'GROWN.thirst = { on: false };'], ['grown/life.ts', '= { on: false, dunes: false, thirst: { on: false } };'], ['planet.ts', '= { salt: false, drowned: false, shattered: false };']]) assert.ok(text(f).includes(find), `OFF: ${f} does not ship "${find}"`);
+    for (const [f, find] of [['grown/by-rain.ts', 'export const GROWN = { rain: false as boolean };'], ['grown/dry.ts', 'export const GROWN: { dry: boolean } = { dry: false };'], ['grown/thirst.ts', 'GROWN.thirst = { on: false };'], ['grown/life.ts', '= { on: false, dunes: false, thirst: { on: false } };'], ['planet.ts', '= { salt: false, drowned: false, shattered: false };']]) assert.ok(text(f).includes(find), `OFF: ${f} does not ship "${find}"`);
     assert.match(text('grown/fire.ts'), /GROWN_FIRE[^=]*= \{ on: false/, 'OFF: fire'); for (const [k, v] of Object.entries(on)) assert.equal(v, false, `OFF: ${k}`); say('OFF', 'rain, who lives where, dunes, thirst, dried seas, the three new kinds of world and fire: all off');
   },
   RIVER(plants) {

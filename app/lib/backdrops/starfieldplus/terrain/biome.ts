@@ -21,6 +21,7 @@
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
 import { drownedGround } from './drowned';
+import { GROWN as BY_RAIN } from './grown/by-rain';
 import { lives, type Water } from './grown/life';
 import { LAID, LIES } from './grown/reefs';
 import { bandsAt } from './grown/thirst';
@@ -372,10 +373,10 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   if (w.hasSea && h < 0) t = t * 0.75 + m.global * 0.25;
   CLIMATE[0] = t - LAPSE * Math.max(0, h);
   // (An EYE world's wetness is worked out here, not read off the grid: its rings are rings, and its land wet and dry in patches.)
-  // (LANDS TOGETHER 2: the rain is known on a net four degrees wide, and read straight between its cells, so a border by the rain ran dead straight along them for a way. Where who lives there is asked, it is read a little
-  // aside, by the noise that is there already.)
+  // (LANDS TOGETHER 2: the rain is known on a net four degrees wide, and read straight between its cells, so a border by the rain ran dead straight along them for a way. On land that rain has made, where
+  // who lives there is asked, it is read a little aside, by the noise that is there already.)
   let [rx, ry, rz] = [x, y, z];
-  if (w.grown && !eyed) {
+  if (w.grown && BY_RAIN.rain && !eyed) {
     rx += RAIN_ASIDE * (n + 0.6 * fine);
     ry += RAIN_ASIDE * (mid - 0.6 * fine);
     rz += RAIN_ASIDE * (slow + 0.6 * fine);

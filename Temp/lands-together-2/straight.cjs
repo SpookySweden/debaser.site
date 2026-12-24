@@ -10,4 +10,4 @@ function straight(L, w) {
   return { runs, ruled };
 }
 module.exports = { straight };
-if (require.main === module) for (const on of ['life', 'life|']) { const L = B.open('life', on === 'life' ? {} : { plants: [['biome.ts', 'const RAIN_ASIDE = 0.045;', 'const RAIN_ASIDE = 0;']] }); for (const name of opt('worlds', 'temperate:28,desert:2,temperate:3').split(',')) { const W = B.world(L, name); const r = straight(L, W.w); console.log(on === 'life' ? 'now   ' : 'before', name, `${r.ruled} of ${r.runs} runs of a border are ruled (${(100 * r.ruled / Math.max(1, r.runs)).toFixed(1)}%)`); } }
+if (require.main === module) for (const on of ['life', 'life|']) { const L = B.open('rain,life', on === 'life' ? {} : { plants: [['biome.ts', 'const RAIN_ASIDE = 0.045;', 'const RAIN_ASIDE = 0;']] }); for (const name of opt('worlds', 'temperate:28,desert:2,temperate:3').split(',')) { const W = B.world(L, name); const r = straight(L, W.w); console.log(on === 'life' ? 'now   ' : 'before', name, `${r.ruled} of ${r.runs} runs of a border are ruled (${(100 * r.ruled / Math.max(1, r.runs)).toFixed(1)}%)`); } }

@@ -795,9 +795,15 @@ function* tonguesOn(room: Room, here: Where, world: WorldLand, h: Float32Array, 
     // (A bed is eased along its way, and falls all the way down it.)
     const m = beds.length / 4;
     for (let r = 0; r < 12; r += 1) for (let k = 1; k < m - 1; k += 1) beds[k * 4 + 3] = beds[k * 4 + 3] * 0.5 + (beds[k * 4 - 1] + beds[k * 4 + 7]) * 0.25;
+    // (So does its surface: where it widens it lies no higher than it did before.)
+    let over = 9;
     for (let k = 0; k < m; k += 1) {
-      low = Math.min(low, beds[k * 4 + 3]);
-      list.push(beds[k * 4], beds[k * 4 + 1], beds[k * 4 + 2], Math.max(0.004, low));
+      const o = beds[k * 4] * POINT;
+      const wide0 = lines[o + 3];
+      const cut = deepOf(lines[o + 4]) * trough * smooth(0, GORGE, lines[o + 8]) * smooth(0, 4, lines[o + 7] / wide0);
+      low = Math.min(low, Math.max(0.004, beds[k * 4 + 3]) - cut);
+      over = Math.min(over, low + TONGUE_THICK * Math.sqrt(2 * STIFF * wide0) * Math.sqrt(clamp((Math.min(9, lines[o + 6]) + wide0) / (wide0 * 3), 0, 1)));
+      list.push(beds[k * 4], beds[k * 4 + 1], beds[k * 4 + 2], low, over - low);
     }
     beds.length = 0;
     low = 9;
@@ -826,17 +832,17 @@ function* tonguesOn(room: Room, here: Where, world: WorldLand, h: Float32Array, 
   const near = by.fill(9);
   const at = eased;
   const wide = top;
-  const walls = far;
-  walls.fill(0);
+  const thick = far;
+  thick.fill(0);
   q.fill(0);
   was.fill(0);
   // (Three steps of a line at once, but for its last: its points lie closer together than our samples.)
-  for (let k = 0, to = 0; k + 8 <= list.length; k = to) {
-    to = k + 4;
+  for (let k = 0, to = 0; k + 10 <= list.length; k = to) {
+    to = k + 5;
     if (list[to] !== list[k] + 1) continue;
-    while (to < k + 12 && to + 4 < list.length && list[to + 4] === list[to] + 1 && lines[list[to + 4] * POINT + 9] === lines[list[k] * POINT + 9]) to += 4;
-    const [o, x0, y0, low0] = [list[k], list[k + 1], list[k + 2], list[k + 3]];
-    const [x1, y1, low1] = [list[to + 1], list[to + 2], list[to + 3]];
+    while (to < k + 15 && to + 5 < list.length && list[to + 5] === list[to] + 1 && lines[list[to + 5] * POINT + 9] === lines[list[k] * POINT + 9]) to += 5;
+    const [o, x0, y0, low0, thick0] = [list[k], list[k + 1], list[k + 2], list[k + 3], list[k + 4]];
+    const [x1, y1, low1, thick1] = [list[to + 1], list[to + 2], list[to + 3], list[to + 4]];
     const [a, c] = [o * POINT, list[to] * POINT];
     const [w0, w1] = [lines[a + 3] / s, lines[c + 3] / s];
     const r = Math.max(w0, w1) * 1.7 + 6;
@@ -860,12 +866,8 @@ function* tonguesOn(room: Room, here: Where, world: WorldLand, h: Float32Array, 
         near[i] = d / half0;
         wide[i] = half0;
         q[i] = lines[a + 4] + (lines[c + 4] - lines[a + 4]) * t;
-        const left = Math.min(9, lines[a + 6] + (lines[c + 6] - lines[a + 6]) * t) / s;
-        const valley = lines[a + 8] + (lines[c + 8] - lines[a + 8]) * t;
-        const low = low0 + (low1 - low0) * t;
-        const fresh = smooth(0, 4, (lines[a + 7] + (lines[c + 7] - lines[a + 7]) * t) / (half0 * s));
-        at[i] = low - deepOf(q[i]) * trough * smooth(0, GORGE, valley) * fresh;
-        walls[i] = Math.sqrt(clamp((left + half0) / (half0 * 3), 0, 1));
+        at[i] = low0 + (low1 - low0) * t;
+        thick[i] = thick0 + (thick1 - thick0) * t;
       }
     }
   }
@@ -878,16 +880,18 @@ function* tonguesOn(room: Room, here: Where, world: WorldLand, h: Float32Array, 
     const half0 = wide[i];
     const floor = Math.max(0.003, at[i]);
     const past = Math.max(0, a - 1.1) * half0 * s;
+    // (The snow and ice that lay there before it.)
+    const lay = b[i] + ice[i];
     const side0 = floor + FLOOR * Math.min(1, a) + past * WALL_SIDE + past * past * WALL_STEEPENS;
     if (h[i] <= 0) b[i] = floor;
     else if (bal[i] <= 0 || a < 1.1) b[i] = Math.min(b[i], side0);
     // (A wall of rubble along each edge.)
     const u = (a - 1.12) / RIDGE_WIDE;
     if (bal[i] <= 0 && u > -1 && u < 1) b[i] += RIDGE * (1 - u * u) * (1 - u * u);
-    if (ice[i] > 0) ice[i] = Math.max(0, h[i] + ice[i] - b[i]);
+    if (ice[i] > 0) ice[i] = Math.max(0, lay - b[i]);
     if (a < 1) {
-      const t = TONGUE_THICK * Math.sqrt(2 * STIFF * half0 * s) * walls[i];
-      const to = Math.max(floor + FLOOR * a, floor + t * Math.sqrt(1 - a * a));
+      // (As steep to its sides as all ice is: no wall at its edge.)
+      const to = Math.max(floor + FLOOR * a, floor + thick[i] * Math.sqrt(1 - a));
       const lie = to - b[i];
       if (lie > ice[i]) ice[i] = lie;
     } else q[i] = 0;
@@ -1104,6 +1108,8 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
   if (bal + rag <= 0 && UNDER[11] < 1.3) {
     const on = tongueKind(w, x, y, z, fp);
     if (on !== null) return on;
+    // (Past its rubble nothing of it lies on: a hair of ice there was a crumb in the meadow.)
+    if (thick < ICE_FROM * 2 && e > 0) e = -1e-6;
   }
   if (e > 0) {
     if (slope > STEEP && thick < BURIED) return BIOME.ROCK;
@@ -1136,7 +1142,8 @@ function tongueKind(w: World, x: number, y: number, z: number, fp: number): Biom
   if (a >= 1) return null;
   const half0 = UNDER[13];
   const rubble = smooth(half0 * RUBBLE_SEEN, half0 * RUBBLE_WHOLE, fp);
-  if (rubble > 0) {
+  // (From where its line is a sample and a half broad: a thinner one is a row of dots.)
+  if (rubble > 0.5) {
     // (No line of rubble is ruled: it wanders, thins and thickens, and a seam runs out before the snout.)
     const v = 1 / (half0 * 0.9);
     const odd = snoise(w.ridgeNoise, x * v, y * v + 5.3, z * v);
