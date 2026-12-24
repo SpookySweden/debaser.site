@@ -2841,7 +2841,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
   // (Kept small, so the block loop that calls it keeps the ground's own drawing inline: the sun's blocks are their own.)
   // SECOND SUNS: the other suns' discs, as they were put down before the sky, and the glow of each in the air, by its true size there and its light.
-  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (!covered ? 0.7 : EVENING.on ? 0 : 0.45) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
+  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (covered ? 0 : 0.7) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
   const otherSuns = (xs: number, xe: number, ys: number, ye: number): void => {
     if (others === null) return;
     for (const o of others) {
@@ -2861,7 +2861,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         if (pixels[i] === 0) continue;
         const g = 1 - Math.max(0, Math.sqrt(dd) - o.r) / (o.out - o.r);
         const step = g <= 0 ? 0 : (o.glow * g * g * 6 + bayer) | 0;
-        if (step > 0) pixels[i] = mix(pixels[i], covered && !EVENING.on ? o.pale : o.hue, step / 6);
+        if (step > 0) pixels[i] = mix(pixels[i], o.hue, step / 6);
       }
     }
   };
