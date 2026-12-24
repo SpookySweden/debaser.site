@@ -458,7 +458,7 @@ function lookOf(b: Block, env: EngineEnv, only: boolean): Look {
 /** What the room is of: the universe's own, even while a cut stands in its place. */
 function thingsOf(b: Block, cosmos: CyclicalState): Things {
   const places = placesOf(b, cosmos);
-  return { cosmos: b.cut === null ? cosmos : { ...cosmos, ...b.cut.first }, places: places?.places ?? null, dust: places?.dust ?? null, spacing: places?.spacing ?? 0 };
+  return { cosmos: b.cut === null ? cosmos : { ...cosmos, ...b.cut.first }, places: places?.places ?? null, order: places?.order ?? null, dust: places?.dust ?? null, spacing: places?.spacing ?? 0 };
 }
 
 /** The row of the line it turns about. */

@@ -9,14 +9,14 @@
  *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
  *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
  *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
- *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes
  */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
+const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
@@ -26,6 +26,8 @@ const PLANTS = {
   // (`line`: the map's own on one straight line, seen from the side.)
   line: ['block-cut.ts', 'seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);', 'seatOn(c, s, turn, y, 0);'],
   flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
+  // (`boxes`: a box's far corner not thought of.)
+  boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
   wrong: ['block.ts', "if (state.rung !== 'cosmos' && state.dot >= 0 && map.cells[state.dot] >= 0) letGalaxyGo(state, values, env);", ''],
@@ -242,6 +244,31 @@ part('look', () => {
   ok(cosmos.cycle === cycle && run.b.cut.fresh > 0.4505, `a little later it is filled again (at ${run.b.cut.fresh.toFixed(4)})`);
   ok(moved === 0 && kept > numbers.size * 0.95, `each galaxy keeps its number (${moved} of ${kept} moved; ${numbers.size - kept} gone)`);
   ok(off(before, after) < lit * 0.6, `and the picture is the same one a little on (${off(before, after)} cells differ of ${lit} lit)`);
+});
+
+/* ---------------------------------------------------------------- the room is all there, however it is looked for */
+part('room', () => {
+  const M = e.lib('cyclical/block-room.ts');
+  const run = onCut(45);
+  const { places, order, dust, spacing } = run.b.places;
+  const { first } = run.b.cut;
+  const cosmos = { ...run.state.cosmos, ...first };
+  const { env } = run;
+  const box = V.fitBox(env.w, env.h, env.solids);
+  const chart = { ...box, cells: Math.max(box.bw / W, box.bh / H) };
+  // (In boxes as the helper sorts them, and as one long list: a copy of the arrays, so that nothing kept of the one is used for the other.)
+  const plain = { ...dust, order: { luck: dust.order.luck, from: null } };
+  let [worst, lit] = [0, 0];
+  for (const [angle, y, z, thicker, moving, only] of [[0, 0.25, 0, 0, 0, false], [3, 0.25, 0, 0, 1, false], [31, 0.25, 0, 0, 1, false], [45, 0.1, 0.12, 0, 0, true], [90, 0.4, -0.2, 0, 1, false], [133, 0.25, 0.05, 0, 0, false], [215, 0.02, 0.24, 0.05, 1, false], [300, 0.31, 0, 0.2, 0, false]]) {
+    const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, pivot: -1 };
+    const [a, b] = [M.newRoom(), M.newRoom()];
+    M.paintRoom(a, { cosmos, places, order, dust, spacing }, look, chart, e.palette, env);
+    M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing }, look, chart, e.palette, env);
+    // (At the block's far corners the boxes look a hair farther than the list: a few specks more, all but dark.)
+    for (let k = 0; k < a.best.length; k += 1) if (a.best[k] < b.best[k] || a.best[k] > Math.max(b.best[k], 0.03)) worst += 1;
+    lit += a.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
+  }
+  ok(worst === 0 && lit > 100000, `at eight angles, places and depths the boxes leave out nothing that shows (${worst} of ${lit} lit cells are not as they should be)`);
 });
 
 /** Rolled in at galaxy `i` of what is on the chart until inside it. */

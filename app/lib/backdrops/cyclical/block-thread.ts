@@ -1,4 +1,5 @@
 import { makeCycle, type Cycle, type HolePlaces } from './rails';
+import { inOrder, orderOf, type Order } from './block-bins';
 import { dustAt, makeDust, type BlockDust } from './block-dust';
 import { makeFields } from './block-fields';
 import { arraysOf, makeLife, placesAt, type BlockLife, type BlockPlaces } from './block-life';
@@ -12,10 +13,10 @@ import { sliceAt, type Slice, type Turn } from './block-slice';
  * these files for Node never meet it.
  */
 export type ToBlockThread = { id: number; u: number; n: number; spread: number; f: number; share: number; turn?: Turn };
-/** The dust of the threads, for the room round a cut: where each grain is, and a number of its own from 0 to 255. */
-export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; luck: Uint8Array };
+/** The dust of the threads, for the room round a cut: where each grain is, in order (`block-bins.ts`), and its tint, 0 to 255. */
+export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; tint: Uint8Array; order: Order };
 export type FromBlockThread =
-  | { type: 'places'; id: number; u: number; n: number; f: number; share: number; places: BlockPlaces; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
+  | { type: 'places'; id: number; u: number; n: number; f: number; share: number; places: BlockPlaces; /** The galaxies' order, which `places` is in. */ order: Order; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
   | { type: 'slice'; id: number; u: number; n: number; f: number; share: number; slice: Slice; madeMs: number; placedMs: number }
   | { type: 'failed'; id: number; message: string };
 
@@ -40,13 +41,21 @@ export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockT
         const transfer = [slice.galaxies, slice.dust, slice.holes].flatMap(arraysOf);
         return { reply: { type: 'slice', id, u, n, f, share, slice, madeMs, placedMs: performance.now() - from }, transfer };
       }
-      const places = placesAt(life, f, share);
+      const { places, order } = ordered(placesAt(life, f, share));
       const room = roomDust(cycle, life, dust, f, share);
-      return { reply: { type: 'places', id, u, n, f, share, places, dust: room, spacing: life.spacing, madeMs, placedMs: performance.now() - from }, transfer: [...arraysOf(places), ...arraysOf(room)] };
+      return { reply: { type: 'places', id, u, n, f, share, places, order, dust: room, spacing: life.spacing, madeMs, placedMs: performance.now() - from }, transfer: [places, order, room, room.order].flatMap(arraysOf) };
     } catch (failure) {
       return { reply: { type: 'failed', id, message: failure instanceof Error ? failure.message : String(failure) }, transfer: [] };
     }
   };
+}
+
+/** The galaxies put in order, each with its luck by its box in the block. */
+function ordered(places: BlockPlaces): { places: BlockPlaces; order: Order } {
+  const { count, holes, ...lists } = places;
+  const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
+  const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
+  return { places: { count, holes, ...out }, order };
 }
 
 /** At most so many grains of the threads are handed over for the room. */
@@ -59,7 +68,10 @@ function roomDust(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f
   const keep = Math.min(share, ROOM_DUST / Math.max(1, on.length));
   const some = on.filter((i) => Math.imul(all.id[i] ^ 0x5bd1e995, 0x9e3779b1) >>> 0 < keep * 4294967296);
   const at = (from: Float32Array): Float32Array => Float32Array.from(some, (i) => from[i]);
-  return { x: at(all.x), y: at(all.y), z: at(all.z), luck: Uint8Array.from(some, (i) => Math.imul(all.id[i] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24) };
+  const [x, y, z] = [at(all.x), at(all.y), at(all.z)];
+  const { which, order } = orderOf(some.length, y, z, (i) => Math.imul(all.id[some[i]], 0x9e3779b1) >>> 24);
+  const tint = Uint8Array.from(which, (i) => Math.imul(all.id[some[i]] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24);
+  return { x: inOrder(x, which), y: inOrder(y, which), z: inOrder(z, which), tint, order };
 }
 
 let start: (() => Worker) | null = null;

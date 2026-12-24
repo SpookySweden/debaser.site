@@ -60,5 +60,5 @@ if (process.argv.includes('--counts')) {
   run.act(BLOCK.turn);
   for (let k = 0; k < 90; k += 1) run.step(1, 4);
   run.draw();
-  console.log(`galaxies ${places.count}, grains on threads ${dust.luck.length}, on the cut ${PUT.is}, in the room ${PUT.room}; made ${madeMs.toFixed(0)} ms, placed ${placedMs.toFixed(0)} ms; asked ${e.made.asked}`);
+  console.log(`galaxies ${places.count}, grains on threads ${dust.tint.length}, on the cut ${PUT.is}, in the room ${PUT.room}; made ${madeMs.toFixed(0)} ms, placed ${placedMs.toFixed(0)} ms; asked ${e.made.asked}`);
 }

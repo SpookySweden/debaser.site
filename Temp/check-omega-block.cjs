@@ -30,7 +30,7 @@ const PLANTS = {
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
   seam: ['block-room.ts', 'hitForce[n] = light;', 'hitForce[n] = fy > bh / 3 ? light : light * 0.5;'],
-  copies: ['block-room.ts', 'if (!(w < back && w > fore)) continue;', 'if (k > 0 || !(w < back && w > fore)) continue;'],
+  copies: ['block-room.ts', 'if (light <= LEAST) continue;', 'if (k > 0 || light <= LEAST) continue;'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
   edge: ['block-room.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
@@ -63,6 +63,7 @@ const e = block(
 );
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
 const { PUT } = e.lib('cyclical/block-room.ts');
+PUT.all = true;
 const { W, H } = R;
 let claims = 0;
 const wrong = [];
