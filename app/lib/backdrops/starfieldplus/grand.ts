@@ -342,7 +342,7 @@ export function imageOf(x: number, y: number, z: number, behind = 1): void {
     const lens = bent < Math.min(imageA[k], imageA[k + 1]) - 1e-5 ? bent : Math.min(Math.atan2(sin, cos), bent);
     if (lens > true_) {
       cos = Math.cos(lens);
-      sin = Math.sin(lens);
+      sin = Math.sqrt(1 - cos * cos);
     } else {
       cos = c;
       sin = s;
@@ -543,26 +543,39 @@ export function arc(pixels: Uint32Array, w: number, h: number, sx: number, sy: n
   const y = Math.floor(sy);
   if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = laidOn(pixels[y * w + x], colour);
   if (!(spread > 1.7) || !grand.front) return;
-  const ox = sx - grand.hx;
-  const oy = sy - grand.hy;
-  const out = Math.hypot(ox, oy);
+  const { hx, hy } = grand;
+  const ox = sx - hx;
+  const oy = sy - hy;
+  const out = Math.sqrt(ox * ox + oy * oy);
   if (out < 3) return;
   const half = Math.min(spread * 1.3, out * 0.7, 44);
   const steps = Math.ceil(half);
   const c = Math.cos(1 / out);
-  for (const way of [-1, 1]) {
-    const s = way * Math.sin(1 / out);
-    let [ax, ay] = [ox, oy];
+  const s1 = Math.sin(1 / out);
+  // (Its inks, the same both ways: each mixed once.)
+  let inked = 0;
+  for (let way = -1; way <= 1; way += 2) {
+    const s = way * s1;
+    let ax = ox;
+    let ay = oy;
     for (let n = 1; n <= steps; n += 1) {
-      [ax, ay] = [ax * c - ay * s, ax * s + ay * c];
-      const px = Math.floor(grand.hx + ax);
-      const py = Math.floor(grand.hy + ay);
+      const next = ax * c - ay * s;
+      ay = ax * s + ay * c;
+      ax = next;
+      const px = Math.floor(hx + ax);
+      const py = Math.floor(hy + ay);
       if (px < 0 || px >= w || py < 0 || py >= h) break;
-      const k = n / (half + 1);
-      pixels[py * w + px] = laidOn(pixels[py * w + px], overPage(black, colour, 1 - 0.85 * k * k));
+      if (n > inked) {
+        const k = n / (half + 1);
+        arcInks[n] = overPage(black, colour, 1 - 0.85 * k * k);
+        inked = n;
+      }
+      const i = py * w + px;
+      pixels[i] = laidOn(pixels[i], arcInks[n]);
     }
   }
 }
+const arcInks = new Uint32Array(48);
 
 /* ------------------------------------------------------------------------------------------------ the hole and its disc */
 
@@ -724,7 +737,7 @@ function turnOf(y: number, x: number): number {
   return y < 0 ? -r : r;
 }
 
-export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number; /** OMEGA's: the page behind the sky. Given: matter hides by degrees and in a dim ink of its own (`VEILED_AT`), never in black. */ page?: number };
+export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number; /** OMEGA's: the page behind the sky. Given: matter hides by degrees and in a dim ink of its own (`VEILED_AT`), never in black. */ page?: number; /** And the hole's own seed and how big it is beside the greatest (0 to 1), for its dark lanes (`LANES`). */ seed?: number; big?: number };
 
 /** One line of sight worked out (`lineAt`): its path, whether it ends in the dark; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
 const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
@@ -869,6 +882,99 @@ function matterAt(noise: Float32Array, u: number, turn: number, glow: number): n
   return lit > 0 ? lit : 0;
 }
 
+/**
+ * DARK LANES (HOT DISC 2, 2026-12-24; Luke: "you are correct about the contrast, try to keep that mindset and re introduce it artistically where possible"):
+ * cooler, thicker strands lie between the hot ones and in front of them, drawn out by the turning into long thin lanes along the way round. Each lies in one
+ * ring of a few bands and goes round with it, whole, at the pace of the matter there, for as long as the hole is there; so what one cell asks is one number
+ * out of a table (`strandsOf`), made once by the hole's seed. Over 0: how thick the lane is; under 0: beside a lane, where the bright streaks stand.
+ * A smaller hole has fewer. `deep`: how strongly they show.
+ */
+export const LANES = { on: true, deep: 1 };
+/** Their ink in the last picture, 0 where there were none: what lights the faint and the empty (`bloom.ts`) leaves it, as it leaves the hole. */
+export const LANE_INK = { is: 0 };
+/** Matter thinner than `from` (its lane's light, without its grains) holds none; from `from` + 1 / `rise` on they are whole. The side that comes toward us is the brighter, so they are strongest there. */
+const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is. */ lit: 2.4 };
+/** Their rings: how many bands each has, from the disc's inner edge out; past the last there are none. */
+const RINGS = [6, 8, 7, 9, 10, 9, 12, 11, 14];
+const ringOf = new Uint8Array(BANDS).fill(RINGS.length);
+RINGS.reduce((from, many, n) => ringOf.fill(n, from, from + many) && from + many, 0);
+const ringSpeed = Float64Array.from(RINGS, (many, n) => (DISC_IN / bandRadius(ringOf.indexOf(n) + many / 2 - 0.5)) ** 1.5);
+/** How far round each band's lanes are, in this picture. */
+const strandTurned = new Float32Array(BANDS);
+const strandTables = new Map<string, Int8Array<ArrayBuffer>>();
+const NO_STRANDS = new Int8Array(0);
+let strands = NO_STRANDS;
+function strandsOf(seed: number, big: number): Int8Array<ArrayBuffer> {
+  const key = `${seed}/${big}`;
+  const kept = strandTables.get(key);
+  if (kept !== undefined) return kept;
+  if (strandTables.size >= MOST_WAVES) strandTables.clear();
+  const out = new Int8Array(BANDS * ROUND);
+  strandTables.set(key, out);
+  let dice = (Math.imul(seed | 0, 2654435761) ^ 0x5bd1e995) >>> 0;
+  const random = (): number => {
+    dice = (Math.imul(dice, 1664525) + 1013904223) >>> 0;
+    return dice / 4294967296;
+  };
+  let from = 0;
+  RINGS.forEach((many, n) => {
+    const far = n / RINGS.length;
+    // (Tight and many close to the hole, loose and few farther out.)
+    const long = (0.6 + 0.4 * far) * (0.7 + 0.6 * random());
+    const lanes = Math.round(((2.1 * (1 - far) ** 1.1 * big * Math.PI) / long) * (0.8 + 0.4 * random()));
+    for (let k = 0; k < lanes; k += 1) {
+      const middle = ((k + 0.7 * random()) / Math.max(1, lanes)) * Math.PI * 2;
+      const half = long * (0.55 + 0.75 * random());
+      const wide = (1.3 + 0.9 * random()) * (1 + 0.15 * far);
+      // (It drifts across its ring as it goes, sways a little, and forks toward its tail.)
+      const lean = (random() - 0.5) * (many - 3);
+      const at = from + many / 2 + (random() - 0.5) * (many - 3) * 0.8;
+      const sway = 0.3 + 0.9 * random();
+      const phase = random() * 6.28;
+      const fork = random() < 0.6 ? -0.2 + 0.7 * random() : 2;
+      const apart = (random() < 0.5 ? -1 : 1) * (3 + 2.5 * random());
+      const steps = Math.ceil(half * TURN_STEP);
+      for (let a = -steps; a <= steps; a += 1) {
+        const t = a / steps;
+        const thin = (1 - t * t) ** 0.8;
+        const spine = at + lean * t + sway * Math.sin(3 * t + phase);
+        const column = (Math.round(middle * TURN_STEP) + a + ROUND * 2) & (ROUND - 1);
+        for (let b = from; b < from + many; b += 1) {
+          let off = Math.abs(b + 0.5 - spine) - wide * thin;
+          if (t > fork) off = Math.min(off + 0.35 * (t - fork), Math.abs(b + 0.5 - spine - apart * (t - fork)) - 0.7 * wide * thin);
+          const dark = clamp01(0.5 - 0.7 * off) * Math.min(1, 1.8 * thin);
+          const i = b * ROUND + column;
+          if (dark > 0) out[i] = Math.max(out[i], Math.round(127 * dark));
+          else if (out[i] <= 0 && off < 2.5) out[i] = Math.min(out[i], -Math.round((127 * (1 - far) * Math.min(1, 1.6 * thin) * (2.5 - off)) / 2));
+        }
+      }
+    }
+    from += many;
+  });
+  return out;
+}
+/** How much of a lane matter so bright (its grains left out) holds. */
+const thickAt = (matter: number): number => Math.min(1, (matter - LANE.from) * LANE.rise);
+/** By what the table says, from -128: how dark a lane is (`LANES.deep` in it), and how much brighter the matter beside one. */
+const darkBy = new Float64Array(256);
+const litBy = new Float64Array(256);
+/** How dark a lane is there (under 0: how near one it is), 1 at the most. */
+function strandAt(u: number, turn: number, glow: number): number {
+  const band = bandOfU[((u - UOUT) * U_STEP) | 0];
+  const s = strands[band * ROUND + (((turn * TURN_STEP + ROUND * 4 - strandTurned[band]) | 0) & (ROUND - 1))];
+  if (s === 0) return 0;
+  const thick = (fallen[band] * wave[band * WAVES + ((((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1))] * glow - LANE.from) * LANE.rise;
+  return thick <= 0 ? 0 : ((thick < 1 ? thick : 1) * s * LANES.deep) / 127;
+}
+/** Which cells of a lane so dark are in it. */
+const STRAND_AT = Float32Array.from({ length: VEIL * VEIL }, (_, n) => (52.9829189 * ((0.06711056 * ((n % VEIL) + 23) + 0.00583715 * (Math.floor(n / VEIL) + 41)) % 1)) % 1);
+/** Whether a cell is in one: asked up to three quarters of a band (or a row and a half: `loose`) to either side, as what hides is (`VEILED_BY`), so that no edge of a lane runs straight. */
+function inLane(x: number, y: number, u: number, turn: number, glow: number, loose: number, bright: number): boolean {
+  const at = (y & (VEIL - 1)) * VEIL + (x & (VEIL - 1));
+  const by = u * (1 + VEILED_BY[at] * loose);
+  return by > UOUT && by < UIN && strandAt(by, turn, glow) - LANE.shine * bright > STRAND_AT[at];
+}
+
 /** Matter no brighter than this leaves no cell lit and hides nothing: the dither's lowest step (`BAYER`), and less than `HIDES_FROM`. */
 const NOTHING = 0.028;
 /** Whether the disc is empty all through a stretch: from `uLow` to `uHigh` off, within `half` of `turn`, `glow` at the most. (Said only where it is sure.) */
@@ -879,8 +985,10 @@ function emptyThere(uLow: number, uHigh: number, turn: number, half: number, glo
   const lane = (((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1);
   const grain = turn * TURN_STEP + ROUND * 4;
   const enough = (NOTHING + THIN) / (glow * 1.001);
+  // (A lane shows where the matter could glow so, whether its grains do or not.)
+  const lanes = strands.length > 0 ? (NOTHING + THIN) / LANE.from : 0;
   for (let b = bandOfU[uHigh >= UIN ? BY_U : Math.min(BY_U, (((uHigh - UOUT) * U_STEP) | 0) + 1)]; b <= last; b += 1) {
-    if (laneRoof[b * WAVES + lane] * grainRoof[b * ROUND + (((grain - turned[b]) | 0) & (ROUND - 1))] > enough) return false;
+    if (laneRoof[b * WAVES + lane] * Math.max(lanes, grainRoof[b * ROUND + (((grain - turned[b]) | 0) & (ROUND - 1))]) > enough) return false;
   }
   return true;
 }
@@ -965,6 +1073,18 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   for (let b = 0; b < BANDS; b += 1) {
     const r = bandRadius(b);
     turned[b] = (((look.clock * 1.1 * (DISC_IN / r) ** 1.5) / 6.28319) % 1) * ROUND;
+  }
+  // Its dark lanes, each ring of them going round at its own pace; and their ink: the page's deepest, with a breath of the matter's shade, never black.
+  strands = veiled && LANES.on && look.seed !== undefined ? strandsOf(look.seed, look.big ?? 1) : NO_STRANDS;
+  const deep = veiled ? mix(mix(black, page, LANE.page), shades[SHADES >> 1], LANE.ember) : black;
+  if (strands.length > 0) {
+    ink?.add(deep);
+    for (let n = -127; n <= 127; n += 1) {
+      darkBy[n + 128] = (Math.max(0, n) * LANES.deep) / 127;
+      litBy[n + 128] = (Math.max(0, -n) * LANES.deep * LANE.lit) / 127;
+    }
+    LANE_INK.is = deep;
+    for (let b = 0; b < BANDS; b += 1) strandTurned[b] = ringOf[b] === RINGS.length ? 0 : (((look.clock * 1.1 * ringSpeed[ringOf[b]]) / 6.28319) % 1) * ROUND;
   }
   const { ex, ey, ez } = grand;
   // Which side of the disc's plane the hole is seen from.
@@ -1077,7 +1197,13 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     for (let hit = 0; hit < 2; hit += 1) {
       const u = ray.u[hit];
       if (u <= UOUT || u >= UIN) continue;
-      const bright = matterAt(noise, u, ray.turn[hit], ray.glow[hit]);
+      let bright = matterAt(noise, u, ray.turn[hit], ray.glow[hit]);
+      const strand = thins && strands.length > 0 ? strandAt(u, ray.turn[hit], ray.glow[hit]) : 0;
+      if (strand !== 0 && inLane(x, y, u, ray.turn[hit], ray.glow[hit], ASKS, bright)) {
+        pixels[y * w + x] = deep;
+        return;
+      }
+      if (strand < 0) bright *= 1 - LANE.lit * strand;
       if (bright > BAYER[(x & 3) + ((y & 3) << 2)] * 0.9) {
         pixels[y * w + x] = table[bright >= 1 ? SHADES : (bright * SHADES) | 0];
         return;
@@ -1104,6 +1230,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const yEnd = Math.min(y1, by + size - 1);
     const table = dark ? shades : lights;
     const thins = veiled && !dark;
+    const laned = thins && strands.length > 0;
     // (How far on the row below looks, for what hides there.)
     const uDown = (share[2] + share[3] * 0.5) / size;
     const vDown = (share[14] + share[15] * 0.5) / size;
@@ -1112,6 +1239,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
       const v = (y - by) / size;
       let i = y * w + bx;
+      const rowAt = (y & (VEIL - 1)) * VEIL;
       const bayerRow = (y & 3) << 2;
       const under = coarse && y < yEnd ? ((y + 1) & 3) << 2 : -1;
       let u0 = 0, us = 0, t0 = 0, ts = 0, g0 = 0, gs = 0, v0 = 0, vs = 0, q0 = 0, qs = 0, k0 = 0, ks = 0;
@@ -1138,22 +1266,90 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       qs *= 2;
       ks *= 2;
       // Two cells at a time: the same matter, each with its own dither.
+      const cells = under >= 0 ? 4 : 2;
+      const all = (1 << cells) - 1;
       for (let x = bx; x <= xEnd; x += 2, i += 2, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
         const threshold = BAYER[(x & 3) + bayerRow] * 0.9;
-        const beside = BAYER[((x + 1) & 3) + bayerRow] * 0.9;
-        let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
+        const nextly = BAYER[((x + 1) & 3) + bayerRow] * 0.9;
+        // What lies in a dark lane is the lane's; the matter beside one burns brighter. (Out of the numbers the matter is made of, asked once for both: `matterAt`, `strandAt`.)
+        let shut = 0;
+        let near = 0;
+        let bright = 0;
+        // (The band a little nearer or farther that this pair asks, and where in it.)
+        let own = -1;
+        let grain = 0;
+        let lane = 0;
+        if (u0 > UOUT && u0 < UIN) {
+          if (!laned) bright = matterAt(noise, u0, t0, g0);
+          else {
+            const band = bandOfU[((u0 - UOUT) * U_STEP) | 0];
+            grain = t0 * TURN_STEP + ROUND * 4;
+            lane = (((t0 + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1);
+            const matter = fallen[band] * wave[band * WAVES + lane] * g0;
+            if (matter > THIN) {
+              const a = grain - turned[band];
+              const n = a | 0;
+              const row = band * ROUND;
+              const one = noise[row + (n & (ROUND - 1))];
+              bright = matter * (one + (noise[row + ((n + 1) & (ROUND - 1))] - one) * (a - n)) - THIN;
+              if (bright < 0) bright = 0;
+            }
+            if (matter > LANE.from) {
+              // (Asked a little nearer or farther than it is, as what hides is (`VEILED_BY`): no edge of a lane runs straight. Without a question more than it takes: whether a lane is here, beside or neither is three ways to guess wrong.)
+              const at = rowAt + (x & (VEIL - 1));
+              const after = rowAt + ((x + 1) & (VEIL - 1));
+              const by = (u0 * (1 + VEILED_BY[rowAt + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
+              own = bandOfU[by < 0 ? 0 : by > BY_U ? BY_U : by | 0];
+              near = strands[own * ROUND + (((grain - strandTurned[own]) | 0) & (ROUND - 1))];
+              const thick = (matter - LANE.from) * LANE.rise;
+              const held = thick < 1 ? thick : 1;
+              bright *= 1 + held * litBy[near + 128];
+              const dark = held * darkBy[near + 128] - LANE.shine * bright;
+              if (dark > STRAND_AT[at]) shut = 1;
+              if (dark > STRAND_AT[after] && x < xEnd) shut |= 2;
+              if (under >= 0) {
+                const low = ((y + 1) & (VEIL - 1)) * VEIL;
+                const lowBy = ((u0 + uDown) * (1 + VEILED_BY[low + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
+                const next = bandOfU[lowBy < 0 ? 0 : lowBy > BY_U ? BY_U : lowBy | 0];
+                const deeper = held * darkBy[strands[next * ROUND + (((grain - strandTurned[next]) | 0) & (ROUND - 1))] + 128] - LANE.shine * bright;
+                if (deeper > STRAND_AT[low + (x & (VEIL - 1))]) shut |= 4;
+                if (deeper > STRAND_AT[low + ((x + 1) & (VEIL - 1))] && x < xEnd) shut |= 8;
+              }
+            }
+            if (shut !== 0) {
+              for (let k = 0; k < cells; k += 1) if ((shut & (1 << k)) !== 0) {
+                if (shown(x + (k & 1), y + (k >> 1))) pixels[i + (k & 1) + (k < 2 ? 0 : w)] = deep;
+              }
+              if (shut === all) continue;
+            }
+          }
+        }
         let solid = dark || bright > SOLID;
         const front = bright;
-        if (bright <= SOLID && (bright <= threshold || bright <= beside) && v0 > UOUT && v0 < UIN) {
+        if (bright <= SOLID && (bright <= threshold || bright <= nextly) && v0 > UOUT && v0 < UIN) {
           bright = matterAt(noise, v0, q0, k0);
           if (bright > SOLID) solid = true;
+          if (laned && near === 0 && bright > front) {
+            const strand = strandAt(v0, q0, k0);
+            if (strand < 0) bright *= 1 - LANE.lit * strand;
+            else if (strand > 0) {
+              for (let k = 0; k < cells; k += 1) {
+                const cx = x + (k & 1);
+                const cy = y + (k >> 1);
+                if (cx > xEnd || !shown(cx, cy) || !inLane(cx, cy, v0 + vs * 0.5 * (k & 1) + vDown * (k >> 1), q0, k0, loose, front)) continue;
+                pixels[cy * w + cx] = deep;
+                shut |= 1 << k;
+              }
+              if (shut === all) continue;
+            }
+          }
         }
         const first = front >= bright;
         const much = first ? front : bright;
         // (Which of its cells are left unlit, for what hides there.)
         let open = 0;
         let lit = front > threshold ? front : bright;
-        if (!shown(x, y)) lit = -1;
+        if ((shut & 1) !== 0 || !shown(x, y)) lit = -1;
         else if (lit > threshold) pixels[i] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
         else if (thins) open = 1;
         else if (solid) pixels[i] = black;
@@ -1161,19 +1357,34 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
           for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
             const level = BAYER[((x + k) & 3) + under] * 0.9;
             const seen = front > level ? front : bright;
-            if (!shown(x + k, y + 1)) continue;
+            if ((shut & (4 << k)) !== 0 || !shown(x + k, y + 1)) continue;
             if (seen > level) pixels[i + w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
             else if (thins) open |= 4 << k;
             else if (solid) pixels[i + w + k] = black;
           }
         }
-        if (x !== xEnd && shown(x + 1, y)) {
-          lit = front > beside ? front : bright;
-          if (lit > beside) pixels[i + 1] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+        if (x !== xEnd && (shut & 2) === 0 && shown(x + 1, y)) {
+          lit = front > nextly ? front : bright;
+          if (lit > nextly) pixels[i + 1] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
           else if (thins) open |= 2;
           else if (solid) pixels[i + 1] = black;
         }
         if (open === 0 || much <= HIDES_FROM) continue;
+        if (first && own >= 0 && under < 0) {
+          // (As `layVeils` has it, for the pair at once, in the band asked already.)
+          const a = grain - turned[own];
+          const n = a | 0;
+          const row = own * ROUND;
+          const one = noise[row + (n & (ROUND - 1))];
+          const over = fallen[own] * wave[own * WAVES + lane] * (one + (noise[row + ((n + 1) & (ROUND - 1))] - one) * (a - n)) * g0 - THIN;
+          const rim = (UIN - u0) * RIM;
+          const hides = rim < 1 ? over * rim : over;
+          if (over <= HIDES_FROM) continue;
+          const ink = veils[over >= 1 ? SHADES : (over * SHADES) | 0];
+          if ((open & 1) !== 0 && hides > VEILED_AT[rowAt + (x & (VEIL - 1))]) pixels[i] = ink;
+          if ((open & 2) !== 0 && hides > VEILED_AT[rowAt + ((x + 1) & (VEIL - 1))]) pixels[i + 1] = ink;
+          continue;
+        }
         const at = asked * ASK_AT;
         const of = asked * ASK_OF;
         asked += 1;
@@ -1195,6 +1406,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const yEnd = Math.min(y1, by + size - 1);
     const table = dark ? shades : lights;
     const thins = veiled && !dark;
+    const laned = thins && strands.length > 0;
     // (How far on the row below looks, for what hides there.)
     const uDown = (share[2] + share[3] * 0.5) / size;
     const vDown = (share[14] + share[15] * 0.5) / size;
@@ -1238,23 +1450,38 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       for (let x = bx; x <= xEnd; x += 4, i += 4, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
         let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
         let solid = dark || bright > SOLID;
-        const front = bright;
+        let front = bright;
         if (bright <= SOLID && v0 > UOUT && v0 < UIN) {
           bright = matterAt(noise, v0, q0, k0);
           if (bright > SOLID) solid = true;
         }
         const first = front >= bright;
         const much = first ? front : bright;
+        let strand = 0;
+        let near = false;
+        if (laned) {
+          if (u0 > UOUT && u0 < UIN) strand = strandAt(u0, t0, g0);
+          near = strand !== 0;
+          if (strand === 0 && !first && v0 > UOUT && v0 < UIN) strand = strandAt(v0, q0, k0);
+          if (strand < 0) {
+            front *= 1 - LANE.lit * strand;
+            bright *= 1 - LANE.lit * strand;
+          }
+        }
         for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
           for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
             const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
             const seen = front > level ? front : bright;
             if (!shown(x + k, y + row)) continue;
+            const own = (k - 1.5) / 4;
+            if (strand !== 0 && inLane(x + k, y + row, near ? u0 + us * own + uDown * row : v0 + vs * own + vDown * row, near ? t0 + ts * own : q0 + qs * own, near ? g0 : k0, loose, front)) {
+              pixels[i + row * w + k] = deep;
+              continue;
+            }
             if (seen > level) pixels[i + row * w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
             else if (thins) {
               if (much <= HIDES_FROM) continue;
               // (Each cell at its own place: the four share the glow's look, not what hides.)
-              const own = (k - 1.5) / 4;
               const at = asked * ASK_AT;
               const of = asked * ASK_OF;
               asked += 1;

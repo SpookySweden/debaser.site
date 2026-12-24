@@ -353,7 +353,7 @@ const shadeOf = new Int32Array(shades.length);
 let tiles = 0;
 
 /** One tile of the sky with a sun's halo in it: its brightness cell by cell, so the halo's steps are round; its colour one for the tile. */
-function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: number, grid: (typeof grids)[number], gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number): void {
+function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: number, grid: (typeof grids)[number], gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number, spare: number): void {
   const a = cornerAt(grid, tx, ty);
   const b = cornerAt(grid, tx + 1, ty);
   const c = cornerAt(grid, tx, ty + 1);
@@ -392,7 +392,7 @@ function haloTile(pixels: Uint32Array, w: number, h: number, tx: number, ty: num
     const line = (y & 3) << 2;
     for (let x = tx * 4; x < xEnd; x += 1) {
       const was = pixels[row + x];
-      if (was !== 0 && (!lifts || (was & 0x808080) !== 0 || isKept(x, y))) continue;
+      if (was !== 0 && (!lifts || (was & 0x808080) !== 0 || was === spare || isKept(x, y))) continue;
       let light = left + slope * ((x & 3) + 0.5);
       if (!even) for (let n = 0; n < nearbys; n += 1) light += lightOf(nearby[n], x + 0.5 - nearby[n].cx, y + 0.5 - nearby[n].cy);
       const level = ((light > 0.92 ? 0.92 : light) * share) / STEP;
@@ -433,8 +433,9 @@ function covered(pixels: Uint32Array, w: number, x0: number, y0: number, x1: num
  * `ground` is what the empty sky is painted, `share` how much of the glow (0 to 1); `lift` off: the empty sky only (over a ground).
  * `night` (`./faraway.ts`, 0 to 1): there the dots are laid on the ground's own colour already, so only the glow's light is added to
  * them, in its own dots (the ground added again, from the glow's first whole step in, drew the edge of a great disc round the sun).
+ * `spare`: an ink it leaves as it is, as it leaves a planet (the dark lanes round a great hole, `LANE_INK`; 0: none).
  */
-export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: number, share: number, lift = true, night = 0): void {
+export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: number, share: number, lift = true, night = 0, spare = 0): void {
   if (share <= 0) return;
   spread(grids[2], grids[1]);
   spread(grids[1], grids[0]);
@@ -457,11 +458,11 @@ export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: num
   const lifts = lift && gr < 96 && gg < 96 && gb < 96;
   // (A row of tiles at a time, its own function: called ninety times a drawing, it is made fast once and stays so; the whole drawing
   // as one loop was made fast part way through each time and thrown away at its end.)
-  for (let ty = 0; ty < down; ty += 1) bloomRow(pixels, w, h, ty, across, sum, wide, gr, gg, gb, share, lifts, night);
+  for (let ty = 0; ty < down; ty += 1) bloomRow(pixels, w, h, ty, across, sum, wide, gr, gg, gb, share, lifts, night, spare);
 }
 
 /** One row of the glow's tiles (`bloomDraw`). */
-function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across: number, sum: Float32Array, wide: number, gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number): void {
+function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across: number, sum: Float32Array, wide: number, gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number, spare: number): void {
   const black = 0xff000000;
   {
     const yEnd = Math.min(h, ty * 4 + 4);
@@ -476,7 +477,7 @@ function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across:
       // (A tile a planet or a sun is drawn all over has nothing to light.)
       if (covered(pixels, w, tx * 4, ty * 4, Math.min(w, tx * 4 + 4), yEnd)) continue;
       if (near > 0) {
-        haloTile(pixels, w, h, tx, ty, grids[0], gr, gg, gb, share, lifts, night);
+        haloTile(pixels, w, h, tx, ty, grids[0], gr, gg, gb, share, lifts, night, spare);
         continue;
       }
       // Many suns together never wash out: the sum is held under a sun's own light.
@@ -501,7 +502,7 @@ function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across:
             pixels[row + x] = BAYER[line + (x & 3)] < lit ? high : low;
             continue;
           }
-          if (!lifts || (whole === 0 && night <= 0) || (was & 0x808080) !== 0 || isKept(x, y)) continue;
+          if (!lifts || (whole === 0 && night <= 0) || (was & 0x808080) !== 0 || was === spare || isKept(x, y)) continue;
           if (night > 0) {
             const add = BAYER[line + (x & 3)] < lit * night ? k1 : k0;
             const base = whole === 0 ? 0 : t0 * (1 - night);

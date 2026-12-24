@@ -5,7 +5,7 @@ import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhit
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
 import { drawJets } from './jets';
 import {
-  CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
+  CARE, LANE_INK, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
@@ -334,6 +334,7 @@ export function drawBehind(f: OpenFrame) {
   const black = along > 0 ? mix(f.black, farGround, along) : f.black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
   grand.on = false;
+  LANE_INK.is = 0;
   grand.drawn = false;
   // One that is out between the suns does too, when it is near enough to look bigger.
   let grandHole: Hole | null = null;
@@ -387,7 +388,7 @@ export function drawBehind(f: OpenFrame) {
       return;
     }
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
-    const look = { camera: gcam, clock: still ? 0 : holeTime(state), colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share, page: PAGE.on ? PAGE.ink : undefined };
+    const look = { camera: gcam, clock: still ? 0 : holeTime(state), colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share, page: PAGE.on ? PAGE.ink : undefined, seed: Math.round((hole.born ?? hole.r) * 1e6), big: Math.round(10 * Math.min(1, Math.max(0.45, (hole.born ?? hole.r) / 14))) / 10 };
     holed.is = true;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
     // their places as it draws away, and are worked out once.)
