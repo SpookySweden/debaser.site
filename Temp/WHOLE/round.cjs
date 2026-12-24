@@ -13,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), { R } = B;
 void lib;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.5, reach: 0.09, inside: 1.5, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
+const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.5, reach: 0.09, inside: 1.5, strokes: 420000, much: 3.9, over: 2.3, open2: 3400, long: 5, cover: 1.2, dots: 96, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, Y = Number(opt('chart', 0.62)), cell = (2 * Y) / N, M = 64, M4 = M ** 4, cycle = R.makeCycle(0, Number(opt('n', 456))), t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`), clamp = (v) => Math.max(0, Math.min(1, v));
 fs.mkdirSync(out, { recursive: true });
@@ -54,7 +54,7 @@ const w = Number(opt('w', 384)), h = Math.round((w * 9) / 16), FINE = 2, W = w *
 const INKS = [mixed(DEEP, VIOLET, 0.35), mixed(DEEP, VIOLET, 0.7), mixed(VIOLET, ROSE, 0.35), mixed(ROSE, AMBER, 0.45), mixed(AMBER, GOLD, 0.7), mixed(GOLD, PALE, 0.4), PALE], inkOf = (t) => { const x = clamp(t) * (INKS.length - 1), i = Math.min(INKS.length - 2, Math.floor(x)); return mixed(INKS[i], INKS[i + 1], x - i); }, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16), ease = Far.ease;
 const way = opt('way', '0.35:-0.18:-0.92').split(':').map(Number), wl = Math.hypot(...way), E = way.map((v) => v / wl), side = [E[2], 0, -E[0]], sl = Math.hypot(...side), E2 = side.map((v) => v / sl), E3 = [E[1] * E2[2] - E[2] * E2[1], E[2] * E2[0] - E[0] * E2[2], E[0] * E2[1] - E[1] * E2[0]];
 /** A picture on the way in, `way` 0 (outside, all of it) to 1 (in the last lit place): the one number that says how near the eye is AND where the drawing's middle lies. */
-function picture(z, LEFT) {
+function picture(z, LEFT, marked = false) {
   const slide = ease((z - 0.36) / 0.6), th = slide * Math.PI, ct = Math.cos(th), st = Math.sin(th), far0 = 3.2 * Math.PI, d1 = SET.stand * LEFT, off = Math.exp(Math.log(far0) + (Math.log(d1) - Math.log(far0)) * ease(z / 0.42)), stands = (1 - slide) * Math.PI + off, focus = E.map((v) => v * stands), open = 0.5 + 0.8 * ease((z - 0.25) / 0.6), focal = W / 2 / open, first = Math.max(0.03, stands - Math.PI * 1.02), last = stands + Math.PI * 1.02, slabs = Array.from({ length: SLABS }, () => ({ mass: new Float32Array(W * H), hot: new Float32Array(W * H), rim: new Float32Array(W * H) })), depth = (k) => first * (last / first) ** (k / SLABS), slabOf = (d) => Math.floor((SLABS * Math.log(d / first)) / Math.log(last / first));
   // (The eye stands on the side one came from and looks through the last lit place, towards the drawing's middle: right, up, ahead.)
   const ahead = E.map((v) => -v), right = E2, up = E3, eye = 0;
@@ -63,6 +63,7 @@ function picture(z, LEFT) {
   const rnd = random(11), J = [0, 1, N, N + 1, N * N, N * N + 1, N * N + N, N * N + N + 1], reach = SET.reach * Math.min(1, 0.25 + LEFT / 0.6); let drawn = 0;
   /** From the chart onto the skin, moved by the dark's pull: what is near its edge is drawn out towards it; what is past it is gone. Gives how near the edge, 0 at it. */
   const on = [0, 0, 0, 0], place = (a, b, c) => { const q = a * a + b * b + c * c, r = Math.sqrt(q) + 1e-12, g = 2 * Math.atan(r), to = g + SET.pull * reach * Math.exp(-(LEFT - g) / reach); if (to >= LEFT) return -1; const s = Math.sin(to) / r; on[0] = a * s; on[1] = b * s; on[2] = c * s; on[3] = -Math.cos(to); return LEFT - to; };
+  if (marked) return marksOf({ place, draw, put, on, first, last, focal, LEFT, reach, slide, stands, ct, st, z });
   for (let z = 2; z < N - 3; z += 1) for (let y = 2; y < N - 3; y += 1) for (let x = 2; x < N - 3; x += 1) {
     const i = (z * N + y) * N + x, a0 = at[0][i], b0 = at[1][i], c0 = at[2][i]; if (place(a0, b0, c0) < 0 && 2 * Math.atan(Math.hypot(a0, b0, c0)) > LEFT + 0.03) continue; if (place(a0, b0, c0) < 0) continue; draw(on[0], on[1], on[2], on[3]); const X0 = put[0], Y0 = put[1], Z0 = put[2], e = i + J[7]; if (place(at[0][e], at[1][e], at[2][e]) < 0) continue; draw(on[0], on[1], on[2], on[3]); const big = Math.min(2.5, Math.abs(put[0] - X0) + Math.abs(put[1] - Y0) + Math.abs(put[2] - Z0)), d0 = Math.max(first, Z0), t0 = focal / d0; if (Z0 + big < first) continue; if (Math.abs(X0 * t0) > W * 0.5 + big * t0 || Math.abs(Y0 * t0) > H * 0.5 + big * t0) continue;
     const many = Math.min(SET.most, 1 + Math.ceil((big * t0) ** 1.6 * 0.12)), stretch0 = cell * SET.round, own = (2 / (1 + a0 * a0 + b0 * b0 + c0 * c0)) ** 3; void stretch0;
@@ -86,4 +87,39 @@ function picture(z, LEFT) {
   void focus; void ahead; void right; void up; say(`way ${z}: the middle ${(slide * 180).toFixed(0)} degrees from the centre, the eye ${off.toFixed(2)} from the far point; ${(drawn / 1e6).toFixed(1)} million places`);
   return px;
 }
-for (const [i, s] of opt('ways', '0,0.2,0.36,0.54,0.76,1').split(',').map(Number).entries()) png(path.join(out, `way-${String(Math.round(s * 100)).padStart(3, '0')}.png`), picture(s, lefts[Math.min(lefts.length - 1, i)]), w, h, Number(opt('by', 4)));
+/* ------------------------------------------------------------------ THE MAP'S HAND: marks and not light (as in `room.cjs`, `crisp`): one cell wide however near; a thread is short strokes lying along it, a galaxy one cell, the rest black. */
+const THREAD_INKS = ['royal-blue', 'royal-blue', 'light-blue', 'royal-blue', 'orchid', 'light-blue', 'orchid', 'mint', 'royal-blue', 'coral'].map(hex), STAR_INKS = ['daffodil', 'tangerine', 'coral', 'tangerine', 'vellum', 'coral', 'tangerine', 'light-red', 'light-red', 'vellum'].map(hex), PRESSED = ['tangerine', 'daffodil', 'coral', 'tangerine'].map(hex), GOING = ['light-red', 'deep-red', 'light-red', 'deep-red'].map(hex);
+const luma3 = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], CAP = luma3(mixed([0, 0, 0], hex('light-blue'), 0.62)) - luma3(ground), lifted = (c, much) => { const step = Math.max(1, Math.min(6, Math.round(much * 6))) / 6; return mixed(ground, c, Math.min(0.92, (CAP * step) / Math.max(8, luma3(c) - luma3(ground)))); };
+let THICK = null;
+/** How much lies where each dot has come to (0 a hollow, 1 a great thread). */
+function thickness() {
+  if (THICK) return THICK; const a = new Float32Array(N3), t = new Float32Array(N3), o = new Float32Array(N3), to = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + Y) / cell))); for (let i = 0; i < N3; i += 1) if (at[0][i] || at[1][i]) a[(to(at[2][i]) * N + to(at[1][i])) * N + to(at[0][i])] += 1;
+  for (const q of [1, N, N * N]) { for (let i = 0; i < N3; i += 1) t[i] = (a[(i + q) % N3] + a[i] + a[(i - q + N3) % N3]) / 3; a.set(t); } for (let i = 0; i < N3; i += 1) o[i] = ease((Math.log2(a[(to(at[2][i]) * N + to(at[1][i])) * N + to(at[0][i])] + 0.01) - SET.much) / SET.over); return (THICK = o);
+}
+function marksOf({ place, draw, put, on, first, last, focal, LEFT, reach, slide, stands, ct, st, z: way }) {
+  const thick = thickness(), rnd = random(31), marks = [], f2 = focal / FINE, vol = cell ** 3 * SET.round ** 3, base = 190, inside = way > 0.3, reachFar = Math.max(0.2, LEFT);
+  /** Where a place of the chart is on the screen: cells and distance; and how near the dark. Null: gone, or out of sight. */
+  const see = (a, b, c) => { const gap = place(a, b, c); if (gap < 0) return null; draw(on[0], on[1], on[2], on[3]); const d = put[2]; if (d <= first || d >= last) return null; const t = f2 / d; return [put[0] * t + w / 2, put[1] * t + h / 2, d, gap, put[3]]; };
+  for (let z = 3; z < N - 4; z += 1) for (let y = 3; y < N - 4; y += 1) for (let x = 3; x < N - 4; x += 1) {
+    const i = (z * N + y) * N + x, a0 = at[0][i], b0 = at[1][i], c0 = at[2][i], g = 2 * Math.atan(Math.hypot(a0, b0, c0)); if (g > LEFT + 0.02) continue; const s0 = see(a0, b0, c0); if (!s0 || s0[0] < -w * 0.1 || s0[1] < -h * 0.1 || s0[0] > w * 1.1 || s0[1] > h * 1.1) continue;
+    const t = f2 / s0[2], own = (2 / (1 + a0 * a0 + b0 * b0 + c0 * c0)) ** 3, wide = Math.min(9, s0[4]), near2 = (t / base) ** 2 * wide * wide, line = SET.strokes * vol * own * near2 * thick[i], star = (Math.cbrt(vol * own) * SET.dots) ** 3 * Math.min(1, ((t * wide) / SET.open2) ** 2 * (0.25 + 5 * thick[i])), all = line + star, many = Math.min(14, Math.floor(all) + (rnd() < all % 1 ? 1 : 0));
+    for (let n = 0; n < many; n += 1) { const j = i + 1 + N + N * N, u = [rnd(), rnd(), rnd()], q = [0, 1, 2].map((k) => at[k][i] + (u[0] * (at[k][i + 1] - at[k][i]) + u[1] * (at[k][i + N] - at[k][i]) + u[2] * (at[k][i + N * N] - at[k][i]))); void j; const m = see(q[0], q[1], q[2]); if (!m) continue; marks.push([m[2], m[0], m[1], i, rnd() * all < star ? 1 : 0, m[3], rnd(), rnd(), q]); }
+  }
+  marks.sort((a, b) => a[0] - b[0]); const px = new Uint32Array(w * h), cover = new Float32Array(w * h), G = ((255 << 24) | (ground[2] << 16) | (ground[1] << 8) | ground[0]) >>> 0; px.fill(G);
+  // (The dark is a body: what lies behind it is not seen. Asked for each mark along its own line of sight.)
+  const cosEdge = Math.cos(Math.PI - LEFT), hidden = (U, V, d) => { const X = (U - w / 2) / f2, Yy = (V - h / 2) / f2; for (let k = 1; k <= 28; k += 1) { const e = first + ((d - first) * (k - 0.5)) / 28, Z = stands - e, far = Math.hypot(X * e, Yy * e, Z); if (far < Math.PI && Math.cos(far) * ct - Math.sin(far) * (Z / (far + 1e-9)) * st > cosEdge + 0.004) return true; } return false; };
+  const setAt = (u, v, ink) => { if (u < 0 || v < 0 || u >= w || v >= h) return 0; const q = v * w + u; if (px[q] !== G) return 0; px[q] = ((255 << 24) | (Math.round(ink[2]) << 16) | (Math.round(ink[1]) << 8) | Math.round(ink[0])) >>> 0; return 1; };
+  const d0 = marks.length ? marks[0][0] : 0, span = inside ? 2.1 * reachFar : 2 * Math.PI; let [threads, stars] = [0, 0];
+  const along = (i) => { const e = [1, N, N * N], J = [0, 1, 2].map((q) => [0, 1, 2].map((k) => (at[q][i + 3 * e[k]] - at[q][i - 3 * e[k]]) / (6 * cell))); let v = [0.61, 0.53, 0.59]; for (let t = 0; t < 9; t += 1) { const n = [0, 1, 2].map((q) => v.reduce((a, b, k) => a + ((J[q][k] + J[k][q]) / 2 + (q === k ? 0.3 : 0)) * b, 0)), l = Math.hypot(...n) + 1e-9; v = n.map((a) => a / l); } return v; };
+  for (const pass of [1, 0]) for (const [d, U, V, i, star, gap, luck, ink, q] of marks) {
+    if (star !== pass) continue; const u = Math.floor(U), v = Math.floor(V); if (u < 0 || v < 0 || u >= w || v >= h) continue; if (!star && luck > Math.exp(-SET.cover * cover[v * w + u])) continue; if (hidden(U, V, d)) continue;
+    // Calm in the middle; near the dark pressed together and gold, then red, then gone.
+    const far = clamp((d - d0) / span), edge = gap / (2.2 * reach), gold = edge < 1 && rnd() < 1.15 - edge, red = edge < 0.42 && rnd() < 1.2 - edge / 0.42, dim = 0.3 + 0.7 * ease(edge / 0.16), k4 = Math.floor(ink * 4);
+    if (star) { stars += setAt(u, v, mixed(ground, red ? GOING[k4] : gold ? PRESSED[k4] : STAR_INKS[Math.floor(ink * 10)], clamp((0.42 + 0.58 * luck ** 1.4) * (1 - 0.65 * far) * dim))); continue; }
+    const e = along(i), a = see(q[0] + e[0] * cell, q[1] + e[1] * cell, q[2] + e[2] * cell); let [dx, dy] = a ? [a[0] - U, a[1] - V] : [1, 0]; const l = Math.hypot(dx, dy) + 1e-9, flat = Math.min(1, l / ((f2 / d) * cell * 0.9)); dx /= l; dy /= l; const long = Math.max(1, Math.round((1.5 + SET.long * luck * (1 + 0.8 * (1 - clamp(edge)))) * flat));
+    const c3 = red ? lifted(GOING[k4], 1.15 * dim * (1 - 0.6 * far)) : gold ? lifted(PRESSED[k4], 1.35 * dim * (1 - 0.6 * far)) : lifted(mixed(THREAD_INKS[Math.floor(ink * 10)], hex('royal-blue'), 0.4 * far), 0.9 * (1 - 0.75 * far) * (0.6 + 0.55 * luck));
+    for (let k = 0; k < long; k += 1) { const m = k - (long - 1) / 2; threads += setAt(Math.floor(U + dx * m), Math.floor(V + dy * m), c3); } for (let b = -2; b <= 2; b += 1) for (let c = -2; c <= 2; c += 1) if (u + c >= 0 && v + b >= 0 && u + c < w && v + b < h) cover[(v + b) * w + u + c] += 0.12 * long;
+  }
+  void slide; let lit = 0; for (const q of px) if (q !== G) lit += 1; say(`in marks, way ${way}: ${marks.length}, ${threads} cells of thread, ${stars} galaxies, ${((100 * lit) / px.length).toFixed(1)} in 100 lit`); return px;
+}
+for (const [i, s] of opt('ways', '0,0.2,0.36,0.54,0.76,1').split(',').map(Number).entries()) png(path.join(out, `way-${String(Math.round(s * 100)).padStart(3, '0')}.png`), picture(s, lefts[Math.min(lefts.length - 1, i)], process.argv.includes('--marks')), w, h, Number(opt('by', 4)));
