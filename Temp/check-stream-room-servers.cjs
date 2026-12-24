@@ -112,7 +112,7 @@ ok(/fixed visible frame bg-ink-plate pt-10 max-sm:pt-14 \[&:fullscreen\]:pt-0/.t
 // Updated on purpose (Luke, 2026-11-16, "Switch it off"): the permissions are said once, and the player's own fullscreen is
 // taken out of them where the room's FULL works (SPEC-rooms-your-room.md, part 3). A server's player still has autoplay.
 // (2026-12-23, 347ba053: VidSrc's has it too. Any other site's player still has none.)
-ok(/const allowed = server !== undefined \|\| vidsrc \? 'autoplay; fullscreen' : 'fullscreen';/.test(room), 'a server\'s player may start by itself when it is made again');
+ok(/const allowed = server !== undefined \|\| vidsrc \? 'autoplay; fullscreen' : 'fullscreen';/.test(room), 'a server\'s or VidSrc\'s player may start by itself when it is made again');
 ok(/allow=\{siteFullscreenWorks\(\) \? withoutFullscreen\(allowed\) : allowed\}/.test(room), 'and has no fullscreen of its own where the room\'s works (an iPhone keeps it)');
 // Updated on purpose (list 4, ROOMUI): not while an Internet Archive item is being read, since it then plays in the room's own
 // player, in step (archive-room-file.ts); the note would be wrong and is never taken back.
