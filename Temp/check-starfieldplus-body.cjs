@@ -351,6 +351,15 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
     assert.ok(Math.min(...round) > 0.4 * (round.reduce((t, v) => t + v) / 24), `${what}: no gap anywhere round it (${round})`);
     assert.ok(least * r > dark * 1.1, `${what}: none in its dark (the nearest ${((least * r) / dark).toFixed(2)} of its radii off)`);
   }
+  // (Three giants whose dice put a grain of the crowd inside the hole, till it was kept clear as it always had been.)
+  for (const seed of [1, 95, 122]) {
+    const heart = kit.PL.heartOf('giant', seed);
+    const dark = darkOf('giant', seed, { heart, gulf: L.gulfOf(heart.r) });
+    const all = G.makeGrains('giant', seed, L.RADIUS.giant, heart.r);
+    let near = Infinity;
+    for (let n = 0; n < all.n; n += 1) near = Math.min(near, Math.hypot(all.x[n], all.y[n], all.z[n]));
+    assert.ok(near > dark * 1.1, `giant ${seed}: none in its dark (the nearest ${(near / dark).toFixed(2)} of its radii off)`);
+  }
   // Seen from straight over it: how far round a grain has gone.
   const over = cameraAt(0, 3000, 0, [0, -1, 0], [0, 0, 1], 600);
   const gone = (r, clock, heart = 20) => {

@@ -3,7 +3,7 @@
  *   node Temp/check-omega-hole-far.cjs             every part, side by side, each in a process of its own (about a minute)
  *   node Temp/check-omega-hole-far.cjs --plants    each part with its faults planted: red is right
  *   node Temp/check-omega-hole-far.cjs --part suns [--plant 0]
- * The switch is as each part asks, whatever ships; that it ships ON, the way half as long, is asked too (2026-12-24).
+ * The switch is as each part asks, whatever ships; that it ships ON, all of the way, is asked too (2026-12-24).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -83,6 +83,8 @@ const PARTS = {
       const now = [p.off(), figure()];
       assert.ok(p.sky.visit.heart !== undefined, `roll ${rolls + 1} goes to the heart`);
       assert.ok(Math.abs(was[0] / now[0] - 1.25) < 1e-6, `roll ${rolls + 1} goes ${was[0] / now[0]} times nearer`);
+      // (The figure is the true distance, to its own rounding, on every roll.)
+      if (now[1] !== 0) assert.ok(Math.abs(now[1] / (now[0] * LY) - 1) < 0.06, `roll ${rolls + 1}: the corner says ${p.said()}, truly ${now[0] * LY} LY`);
       assert.ok(now[1] < was[1], `roll ${rolls + 1}: the corner says ${p.said()}, before it ${was[1]} LY`);
       if (p.sky.visit.shown > 4) { const c = K.heartCell(p); assert.ok(Math.hypot(c.x - x1, c.y - y1) < 0.01, `roll ${rolls + 1}: the heart stands ${Math.hypot(c.x - x1, c.y - y1)} cells off the pointer`); }
       if (rolls % 6 === 5) pics.push(shot().slice());
@@ -322,7 +324,7 @@ if (arg('--part')) {
   const plant = arg('--plant') === undefined ? null : part.plants[Number(arg('--plant'))];
   part.run(plant);
 } else {
-  assert.match(fs.readFileSync(path.join(K.ROOT, 'app/lib/backdrops/starfieldplus/hole-far.ts'), 'utf8'), /\n {2}on: true,\n[\s\S]*?\n {2}way: 0\.5,\n/, 'it ships switched on, the way in half as long');
+  assert.match(fs.readFileSync(path.join(K.ROOT, 'app/lib/backdrops/starfieldplus/hole-far.ts'), 'utf8'), /\n {2}on: true,\n[\s\S]*?\n {2}way: 1,\n/, 'it ships switched on, all of the way in (Luke, 2026-12-24: "all of it")');
   const planted = process.argv.includes('--plants');
   const jobs = Object.entries(PARTS).flatMap(([name, part]) => (planted ? part.plants.map((_, n) => [name, n]) : [[name]]));
   let bad = 0;
