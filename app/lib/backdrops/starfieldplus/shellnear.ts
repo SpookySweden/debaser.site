@@ -71,7 +71,7 @@ function bodyOf(form: ShellForm): Body {
       leaf(2, 0.95, 0.05, 1.2, 0, [74, 146, 206], [255, 190, 120], 1, 1, 4.6, 0.42),
       leaf(3, 0.9, 0.07, 1.7, 0, [240, 58, 74], [255, 140, 70], 1, 1, 3.8, 0.38),
       leaf(4, 0.76, 0.09, 1.1, 0, [190, 36, 66], [255, 110, 60], 1.2, 1, 4.2, 0.46),
-      leaf(5, 1.24, 0.06, 1.1, 0, [150, 96, 128], [255, 190, 120], 0.7, 1, 3.2, 0.4),
+      leaf(5, 1.24, 0.05, 1, 0, [84, 158, 172], [255, 190, 120], 0.8, 1, 3.6, 0.44),
     ],
   };
 }
@@ -81,7 +81,7 @@ function bodyOf(form: ShellForm): Body {
  * `sides`, how much farther out or in whole sides of it are, the same for all its skins; `own`, how much each skin has besides of its own, so that they cross; `lean`, how much farther it got on the side it was thrown
  * to; `missing`, over how much of it there is none, in no skin; `thread`, how thin its threads are, `bright` how bright; `face`, how much is seen of a skin looked straight through, against one looked along.
  */
-export const TORN = { sides: 0.16, own: 0.3, lean: 0.24, missing: 0.5, thread: 14, bright: 2.6, face: 0.3 };
+export const TORN = { sides: 0.2, own: 0.34, lean: 0.24, missing: 0.55, thread: 22, bright: 3.6, face: 0.1 };
 
 /* ------------------------------------------------------------------ made a little a picture (Luke's laptop has 16 thousandths of a second for a picture, all of it) */
 /**
@@ -336,7 +336,7 @@ function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: nu
     // (A spark: its heart in one cell, its rim in the four round it, no dots.)
     const spark = r < 2.4;
     const out = spark ? (q < 0.3 ? 0 : 1) : smooth(0.45, 0.8, q);
-    const light = much * lit * (1 - 0.6 * moment.age) * (spark ? (q < 0.3 ? 1.5 : q < 0.8 ? 0.9 : 0) : (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q)));
+    const light = much * lit * (1 - 0.6 * moment.age) * (spark ? (q < 0.3 ? 2.8 : q < 0.8 ? 1.6 : 0) : (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q)));
     const steps = light * 6;
     const by = spark ? Math.min(1, light) : (Math.floor(steps) + (steps % 1 > BAYER[((y & 3) << 2) + (x & 3)] ? 1 : 0)) / 6;
     if (by <= 0) continue;
