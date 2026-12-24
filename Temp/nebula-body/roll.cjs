@@ -148,7 +148,7 @@ if (!isMainThread && workerData.load !== undefined) {
   if (c === undefined) throw new Error(`no such cloud with a star in it: ${all.map((q) => q.seed).join(' ')}`);
   require('node:fs').writeSync(2, `FLIES TO cloud ${c.q.seed}, size ${c.q.r.toFixed(0)}, star ${c.k}\n`);
   /**
-   * `marks=1`: a line a second. THE YARDSTICK: twice a second the same sum (no memory), and the same walk over 4 MB, neither of them any part of the page: slower too, and it is the machine that is slower, not the page.
+   * `marks=<file>`: a line a second, into that file (among the engine's own lines on the way out some were cut in two and lost: the gaming PC, 2026-12-24). THE YARDSTICK: every fifteen pictures the same sum (no memory), and the same walk over 4 MB, neither of them any part of the page: slower too, and it is the machine that is slower, not the page.
    */
   const YARD = { v: new Float32Array(1 << 20).fill(0.5), q: 1, sums: [], walks: [], all: [], ours: [], from: now(), n: 0, dirt: 0, told: [0, 0, 0, 0] };
   const yard = () => {
@@ -162,11 +162,11 @@ if (!isMainThread && workerData.load !== undefined) {
   };
   const second = (took, own) => {
     YARD.all.push(took); YARD.ours.push(own); YARD.n += 1;
-    if (YARD.n % 30 === 0) { const [a, b] = yard(); YARD.sums.push(a); YARD.walks.push(b); }
+    if (YARD.n % 15 === 0) { const [a, b] = yard(); YARD.sums.push(a); YARD.walks.push(b); }
     const long = now() - YARD.from;
     if (long < 1000) return;
     const rest = YARD.all.map((q, k) => q - YARD.ours[k]);
-    require('node:fs').writeSync(1, `SECOND at ${(process.uptime()).toFixed(1)} untouched ${mid(rest).toFixed(2)} ${mid(rest, 0.95).toFixed(2)} clouds ${mid(YARD.ours).toFixed(2)} yard ${mid(YARD.sums).toFixed(3)} walk ${mid(YARD.walks).toFixed(3)} tidying ${((garbage - YARD.dirt) / long * 1000).toFixed(1)} helper ${((told[0] + told[2] - YARD.told[0] - YARD.told[2]) / long * 100).toFixed(0)}% ${sets === null ? 'before' : 'flight'}\n`);
+    require('node:fs').appendFileSync(opt.marks, `SECOND at ${(process.uptime()).toFixed(1)} untouched ${mid(rest).toFixed(2)} ${mid(rest, 0.95).toFixed(2)} clouds ${mid(YARD.ours).toFixed(2)} yard ${mid(YARD.sums).toFixed(3)} walk ${mid(YARD.walks).toFixed(3)} tidying ${((garbage - YARD.dirt) / long * 1000).toFixed(1)} helper ${((told[0] + told[2] - YARD.told[0] - YARD.told[2]) / long * 100).toFixed(0)}% ${sets === null ? 'before' : 'flight'}\n`);
     Object.assign(YARD, { sums: [], walks: [], all: [], ours: [], from: now(), dirt: garbage, told: [...told] });
   };
   let last = thread.now(), held = null;
@@ -195,7 +195,7 @@ if (!isMainThread && workerData.load !== undefined) {
   let bare = 0, deepest = 9, least = 1;
   const whys = new Set();
   const busy = () => { const all = os.cpus().reduce((n, q) => n + q.times.user + q.times.sys + q.times.irq + q.times.nice, 0), own = process.cpuUsage(); return { all, own: (own.user + own.system) / 1000 }; };
-  const part = async (name, enough) => { const b0 = busy(), t0 = now(), free0 = os.freemem(); require('node:fs').writeSync(2, `PART ${name}\n`); if (opt.marks) require('node:fs').writeSync(1, `MARK ${name}\n`); SPLIT.all = []; sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > BAR).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; const b1 = busy(), can = (now() - t0) * os.cpus().length; Object.assign(said[name], { restSlow: mid(sets.all.map((q, k) => q - sets.ours[k]), 0.95), overOwn: sets.all.filter((q, k) => q > BAR && q - sets.ours[k] > BAR).length, free: Math.min(free0, os.freemem()) / 1e9, others: Math.max(0, (b1.all - b0.all - (b1.own - b0.own)) / can), own: (b1.own - b0.own) / can }); sets = null; };
+  const part = async (name, enough) => { const b0 = busy(), t0 = now(), free0 = os.freemem(); require('node:fs').writeSync(2, `PART ${name}\n`); if (opt.marks) { require('node:fs').writeSync(1, `\nMARK ${name}\n`); require('node:fs').appendFileSync(opt.marks, `MARK ${name}\n`); } SPLIT.all = []; sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > BAR).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; const b1 = busy(), can = (now() - t0) * os.cpus().length; Object.assign(said[name], { restSlow: mid(sets.all.map((q, k) => q - sets.ours[k]), 0.95), overOwn: sets.all.filter((q, k) => q > BAR && q - sets.ours[k] > BAR).length, free: Math.min(free0, os.freemem()) / 1e9, others: Math.max(0, (b1.all - b0.all - (b1.own - b0.own)) / can), own: (b1.own - b0.own) / can }); sets = null; };
   p.P.goTo(g, c.k, p.gv());
   while (!(g.visit?.arrive >= 1)) await frame();
   const tell = (name) => {
@@ -223,6 +223,7 @@ if (!isMainThread && workerData.load !== undefined) {
   if (on && opt.by !== 'hole' && opt.star === undefined && deepest > 0.6) throw new Error(`the flight never went into the cloud its star is in: ${deepest.toFixed(2)} at the nearest`);
   if (on) require('node:fs').writeSync(2, `LESS the least asked of the helper: ${least} (1 is all of it)${whys.size > 0 ? '; it said: ' + [...whys].join(' / ') : ''}\n`);
   require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s well within your star's cloud (0.85) with no picture from within\n`);
+  if (opt.marks) require('node:fs').appendFileSync(opt.marks, `SAID ${JSON.stringify(said)}\n`);
   console.log(JSON.stringify(said));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
