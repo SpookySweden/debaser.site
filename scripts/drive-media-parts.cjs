@@ -199,6 +199,12 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   await key(page, 'all');
   check((await settle(() => cards(page), (now) => now.join() === all.join())).join() === all.join(), 'and by ALL itself, the same cards');
 
+  const rowHeight = () => page.$eval('[data-media-parts]', (row) => Math.round(row.getBoundingClientRect().height));
+  const unlitHeight = await rowHeight();
+  await key(page, 'news');
+  check((await rowHeight()) === unlitHeight, 'a lit key is the same height as an unlit one: nothing below moves', `${unlitHeight} then ${await rowHeight()}`);
+  await key(page, 'all');
+  await settle(() => cards(page), (now) => now.join() === all.join());
   console.log('3. MOVIES and SHOWS');
   for (const part of ['movies', 'shows']) {
     asked.length = 0;
@@ -302,8 +308,8 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   const gridOf = () => win.$$eval(`${WIN} [data-media-grid] [data-media-card]`, (nodes) => nodes.map((node) => node.dataset.mediaCard));
   const grid = await settle(gridOf, (now) => now.length >= 6);
   check((await parts(win, WIN)).map((part) => part.id).join(' ') === 'all movies shows youtube news papers books' && (await onKey(win, WIN)) === 'all', 'the window has the same keys, ALL on');
-  const rows = () => win.$$eval(`${WIN} [data-media-parts] button`, (keys) => new Set(keys.map((k) => Math.round(k.getBoundingClientRect().top / 4))).size);
-  check((await rows()) === 1, 'on one line at the size it opens at', `${await rows()}`);
+  const spread = (target, scope) => target.$$eval(`${scope} [data-media-parts] button`, (keys) => { const middles = keys.map((k) => { const box = k.getBoundingClientRect(); return box.top + box.height / 2; }); return Math.round(Math.max(...middles) - Math.min(...middles)); });
+  check((await spread(win, WIN)) <= 4, 'on one line at the size it opens at', `${await spread(win, WIN)}px`);
   await key(win, 'movies', WIN);
   const inWindow = await settle(() => sections(win, WIN), answered);
   check(inWindow.map((block) => block.heading).join(' | ') === HEADINGS.join(' | ') && inWindow[0].tiles.length === 8 && inWindow[2].cards.length === 4, 'MOVIES in the window: the same four blocks');

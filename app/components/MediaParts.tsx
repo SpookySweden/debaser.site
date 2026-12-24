@@ -18,7 +18,9 @@ const PART_KEY_ON = `key key-fill key-on [--key-fill:var(--color-ink)] font-bold
  * `compact`: the dock's window, where the seven must stand on one line.
  */
 export default function MediaParts({ on, onPart, compact = false }: { on: PartId | null; onPart: (part: PartId) => void; compact?: boolean }) {
-  const size = compact ? 'px-0.5 py-1 text-key' : 'px-2 py-1.5 text-title';
+  // The unlit key and the lit one are one box, as the filter keys are (WebFilterFold.tsx): pressing one moves nothing below.
+  const unlit = compact ? 'px-1 py-1.5 text-key' : 'px-2 py-1.5 text-title';
+  const lit = compact ? 'px-0.5 py-1 text-key' : 'px-1.5 py-1 text-title';
   return (
     <div role="group" aria-label="Parts of MEDIA" className={`flex flex-wrap items-center ${compact ? 'gap-1' : 'mb-2 gap-2'}`} data-media-parts>
       {PARTS.map((part) => (
@@ -27,7 +29,7 @@ export default function MediaParts({ on, onPart, compact = false }: { on: PartId
           type="button"
           onClick={() => onPart(part.id)}
           aria-pressed={on === part.id}
-          className={`${on === part.id ? PART_KEY_ON : PART_KEY} ${size}`}
+          className={on === part.id ? `${PART_KEY_ON} ${lit}` : `${PART_KEY} ${unlit}`}
           data-part={part.id}
           {...(part.id === 'all' ? { 'data-all-key': '' } : {})}
           {...explain(part.says, part.id === 'all' ? 'Takes you back to the whole of MEDIA, keeping the words in the search box.' : 'The search box searches within it. Press it again, or ALL, to go back. It is in the address, so it can be linked.')}

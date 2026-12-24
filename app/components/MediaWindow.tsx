@@ -492,7 +492,8 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           YOURS
         </button>
       </div>
-      <MediaParts on={partNow} onPart={choosePart} compact />
+      {/* FILTERS and YOURS take the window's spare height, and have their own choices: the parts stand down while one is open. */}
+      {filtersOpen || yoursOpen ? null : <MediaParts on={partNow} onPart={choosePart} compact />}
       <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} art={art} onArt={openArt} />
 
       {yoursOpen ? (

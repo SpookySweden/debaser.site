@@ -398,7 +398,7 @@ export default function WebStream() {
     subscribed,
     initial: back,
     // Opened on MOVIES or SHOWS, the address's words are that part's alone.
-    opening: films === null ? undefined : '',
+    wordless: films !== null,
     onStart: (asked, next, current) => {
       setArt(false);
       setHome(false);
