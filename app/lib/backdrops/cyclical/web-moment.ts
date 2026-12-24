@@ -10,14 +10,15 @@ export type Moment = { u: number; n: number; spread: number; minute: number; gra
 /** The light's scale, read once a cycle and never per picture. (Cycle 456's own; others by how strongly they gather.) */
 const SCALE = { thick: 5.5, hot: -5.5, amp: 3.343 };
 
-export function makeMoments(): (asked: { u: number; n: number; spread: number; minute: number }) => Moment {
+/** `ripplesOf`: for the checks, which have them ready. */
+export function makeMoments(ripplesOf = (u: number, n: number, spread: number): Ripples => makeRipples(makeCycle(u, n, { detail: 'low', spread }))): (asked: { u: number; n: number; spread: number; minute: number }) => Moment {
   let kept: { key: string; ripples: Ripples; centre: Centre; cloths: Cloth[] } | null = null;
   return ({ u, n, spread, minute }) => {
     const key = `${u} ${n} ${spread}`;
     const t0 = performance.now();
     if (kept === null || kept.key !== key) {
       kept = null;
-      const ripples = makeRipples(makeCycle(u, n, { detail: 'low', spread }));
+      const ripples = ripplesOf(u, n, spread);
       kept = { key, ripples, centre: chooseCentre(ripples), cloths: [] };
     }
     const t1 = performance.now();

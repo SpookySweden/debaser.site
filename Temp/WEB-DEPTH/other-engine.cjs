@@ -3,7 +3,7 @@
  * the marks must be those of the plain run.   node Temp/WEB-DEPTH/other-engine.cjs [--math] [--power] [--minute 27] [--short: without the grains] [--raw: without the build's own step for block-fields.ts, as it was]
  */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), ROOT = path.join(__dirname, '../../app/lib/backdrops'), has = (n) => process.argv.includes(`--${n}`), at = process.argv.indexOf('--minute'), F = new Float64Array(1), I = new BigInt64Array(F.buffer);
+const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), ROOT = path.join(__dirname, '../../app/lib/backdrops'), has = (n) => process.argv.includes(`--${n}`) || process.argv.includes(n), at = process.argv.indexOf('--minute'), F = new Float64Array(1), I = new BigInt64Array(F.buffer);
 /** One digit off, about every second time, by the number itself. */
 const off = (v) => { if (!Number.isFinite(v) || v === 0) return v; F[0] = v; const k = Number((I[0] ^ (I[0] >> 17n)) & 3n); if (k === 1) I[0] += 1n; else if (k === 2) I[0] -= 1n; return F[0]; };
 const own = Object.fromEntries(Object.getOwnPropertyNames(Math).map((k) => [k, Math[k]])), M = Object.create(null); for (const k of Object.keys(own)) M[k] = own[k];
