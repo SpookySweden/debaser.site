@@ -28,6 +28,20 @@ const PROBE = `  {
   }
 `;
 change(`${LIB}draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky", `${PROBE}  // GRAND (\`./grand.ts\`): OMEGA's giant hole bends the whole sky`);
+const GIANTS = `
+  {
+    const G = globalThis as unknown as { __giants?: { x: number; y: number }[] };
+    const { cosmos } = state;
+    const { matter } = cosmos.cycle;
+    G.__giants = [];
+    for (let i = 0; i < matter.n; i += 1) {
+      if (cosmos.rails.matterIn[i] === 1 || specOfDot(cosmos.cycle, matter, i, galaxySeed(cosmos.u, cosmos.n, matter, i)).kind !== 'giant') continue;
+      const at = dotAt(cosmos, i, env);
+      if (at.x > 20 && at.y > 12 && at.x < env.w - 60 && at.y < env.h - 70) G.__giants.push(at);
+    }
+  }`;
+const WEB = 'function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {';
+change('app/lib/backdrops/cyclical/dive.ts', WEB, WEB + GIANTS);
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -73,6 +87,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   const words = () => page.evaluate(() => document.querySelector('[data-cyclical-galaxy]')?.textContent ?? null);
   const corner = () => page.evaluate(() => document.body.innerText.match(/[\d.,]+ (?:LY|AU) (?:TO|FROM) THE HEART|AT THE HEART/)?.[0] ?? '(no word of the heart)');
   const probe = async () => { for (const w of page.workers()) { const said = await w.evaluate(() => self.__hole ?? null).catch(() => null); if (said !== null) return said; } return null; };
+  const giants = async () => { for (const w of page.workers()) { const said = await w.evaluate(() => self.__giants ?? null).catch(() => null); if (said !== null) return said; } return []; };
   const act = (action) => page.evaluate((n) => window.__sky.postMessage({ type: 'action', name: n }), action);
   const wheel = async (n, by1, gap = 130) => { for (let k = 0; k < n; k += 1) { await page.mouse.wheel(0, by1); await sleep(gap); } };
   fs.mkdirSync(out, { recursive: true });
@@ -137,14 +152,17 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
 
   if (ride === 'black') {
     // (24 December: on main a click at 750, 450 in cycle 472 went into a galaxy, and at the second stop the whole sky was black.)
-    for (let n = 1; n <= 4; n += 1) { await page.mouse.click(750, 450); await sleep(7000); await shot(`click-${n}`); }
+    if (!(await goIn(750, 450))) stop('no galaxy was gone into at 750, 450: this proves nothing');
+    await sleep(8000); await shot('by-wheel');
+    for (let n = 1; n <= 7; n += 1) { await wheel(5, -100, 150); await sleep(5000); await shot(`by-wheel-${n * 5}`); }
+    await goOut(); await shot('out');
+    for (let n = 1; n <= 3; n += 1) { await page.mouse.click(750, 450); await sleep(8000); await shot(`click-${n}`); }
     await page.keyboard.press('Escape'); await sleep(6000); await shot('escape');
-    if ((await words()) === null && !(await goIn(750, 450))) stop('no galaxy was gone into at 750, 450: this proves nothing');
-    await sleep(3000); await shot('by-wheel');
-    await wheel(12, -100); await sleep(4000); await shot('by-wheel-12');
   } else {
     let found = false;
-    for (const [x, y] of [[1050, 570], [750, 450], [1290, 630], [630, 690], [1140, 360], [900, 300], [1400, 300], [700, 250], [1500, 700], [1000, 800], [600, 500], [1250, 480], [860, 640], [1600, 450]]) {
+    const there = ride === 'giant' ? (await giants()).map((g) => [Math.round(g.x * 4 + 2), Math.round(g.y * 4 + 2)]) : null;
+    if (there !== null) console.log(there.length, 'giants on the map:', JSON.stringify(there.slice(0, 12)));
+    for (const [x, y] of there ?? [[1050, 570], [750, 450], [1290, 630], [630, 690], [1140, 360], [900, 300], [1400, 300], [700, 250], [1500, 700], [1000, 800], [600, 500], [1250, 480], [860, 640], [1600, 450]]) {
       if (!(await goIn(x, y))) { await goOut(); continue; }
       await sleep(3500);
       const kind = await page.evaluate(() => document.body.innerText.match(/\b(SPIRAL|GIANT|DWARF)\b/)?.[1] ?? null), p = await probe();
@@ -161,6 +179,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
       await page.keyboard.press('Escape'); await sleep(6000); await shot('escape');
       await nearest(); await act('follow'); await sleep(8000); await shot('a-world-again');
       for (let n = 0; n < 40 && (await probe()).planet >= 0; n += 1) { await page.mouse.wheel(0, 100); await sleep(300); }
+      for (let n = 0; n < 40 && (await probe()).shown < 0.8; n += 1) { await page.mouse.wheel(0, 100); await sleep(300); }
       await sleep(3000); await shot('out-to-its-sun');
     }
     if ((await find()) === null) stop('the heart was never brought onto the screen: this proves nothing');
