@@ -395,8 +395,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   40-120 s, never from POINT B to the turn; PBH SPREAD NARROW/MIDDLE/WIDE; a readout line per pane. Whole cycle ALONE on
   the laptop (the slowest machine): OFF 2.77 / 3.94 ms, PARALLEL 4 2.36 / 3.26 (budget 4 / 6). Holes have mass only from
   about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Push 4b (Luke: "3b"): the readout is a small
-  two-line label in the bottom-left corner ABOVE the windows (its own layer 99; the floating video, panel menu and dock row
-  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky; live (e80a95c).
+  two-line label in the bottom-left corner (above the windows until 2026-12-24, when Luke had it put BEHIND them all: `z-sky-corner`;
+  its keys take a press where no window covers them), hidden under 640 wide; PARALLEL's pane lines stay faint in the sky; live (e80a95c).
   Luke's scan lines (R1206-17, 2026-12-06, live 06c1e7d1): since push 2 the goo was redrawn a band of rows a frame straight
   onto the screen, so a seam of new rows over old crept down it; now the bands are drawn behind and swapped in whole
   (check-cyclical's frame sequence, red under `Temp/cyclical/mutate-scanlines.cjs`).
