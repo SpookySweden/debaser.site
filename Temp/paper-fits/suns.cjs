@@ -5,7 +5,7 @@
 //   2 WATER last, always blue, where it stands farthest from every living ground: at least 1.6. (Where the gap between grass and woods is wide enough it lies in it; so the gap is made 1.6 twice over.)
 //   3 What is NOT alive steps out of the way: rock is never as dark as what lives under a red sun, nor crust as pale as the grass of a hot one.
 //   node Temp/paper-fits/suns.cjs   the table, measured under a hundred suns
-const { INKS, at, light, ratio } = require('./inks.cjs'); const { waterFor } = require('./water.cjs');
+const { INKS, SHADOW, at, light, ratio } = require('./inks.cjs'); const { waterFor } = require('./water.cjs');
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const un = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
 const REDDEST = 0.05, STEP = 1.66, LIVING = ['GRASS', 'BROADLEAF', 'NEEDLE', 'MOSS', 'MARSH', 'STRAW'];
 /** The sun's heat; how light grass is; and the hues: grass, broadleaf, needle, moss, marsh, dry grass (their lightness comes from the ladder). */
@@ -32,9 +32,32 @@ function under(heat) {
   if (h < 0.3) o.ROCK = off(INKS.ROCK, o.GRASS, 1.6, y < 0.16); if (y > 0.3) o.CRUST = at(INKS.CRUST, Math.min(light(INKS.CRUST), (y + 0.05) / 1.5 - 0.05));
   return o;
 }
-/** Sets the one table all the drawing reads. */
-function shineOn(heat) { if (heat !== null) Object.assign(INKS, under(heat)); }
-module.exports = { under, shineOn, LIVING };
+const LIGHT = require('./light.cjs'); const inkOf = (c, y) => LIGHT.rgb(LIGHT.setY(c, y)); const l3 = (c) => c.map(lin);
+/** Near our own sun a colour is today's to the bit; away from it, wholly the law's. */
+const ours = (heat) => Math.exp(-(((heat - LIGHT.OURS) / 0.15) ** 2)); const today = (made, atOurs, ink, heat) => { const k = ours(heat), a = l3(ink), n = (c) => { const m = Math.max(...c); return c.map((v) => v / m); }; const A = n(a), O = n(atOurs); return made.map((v, i) => v * (A[i] / O[i]) ** k); };
+/**
+ * EVERYTHING LIT BY THAT SUN (light.cjs). What lives keeps its ink by its sun (above: a leaf's colour as it is seen under it). What is not alive is its own colour times the light. Water is chosen last:
+ * the hue of the sky it mirrors with a little of its own depth, and THE DARKEST lightness that stands 1.6 from everything living, never under 0.022.
+ */
+function lit4(heat) {
+  const h = Math.min(1, Math.max(0, heat)), o = under(h), y = light(o.GRASS); for (const k of ['SOIL', 'SNOW', 'ICE', 'SAND', 'SALT']) o[k] = LIGHT.tint(INKS0[k], h); /* (Rock and crust step out of the way of what lives evenly, not at one sun: rock a little paler under the reddest, crust darker as hot grass grows pale.) */ const S1 = LIGHT.smooth; o.ROCK = at(LIGHT.tint(INKS0.ROCK, h), light(INKS0.ROCK) + 0.03 * (1 - S1(0.05, 0.11, h))); { const c = light(INKS0.CRUST), k = S1(0.5, 0.66, h); o.CRUST = at(LIGHT.tint(INKS0.CRUST, h), c + (Math.min(c, (y + 0.05) / 1.5 - 0.05) - c) * k); }
+  // (In a coloured light hue says less, so lightness says more: sand a clear step under snow.)
+  const most = (light(o.SNOW) + 0.05) / (1.08 + 0.2 * (1 - ours(h))) - 0.05; if (light(o.SAND) > most) o.SAND = at(o.SAND, most);
+  const r = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); const live = LIVING.map((k) => light(o[k])); let w = -1; for (let v = 0.022; v <= 0.36; v += 0.001) if (live.every((l) => r(v, l) >= 1.63)) { w = v; break; } if (w < 0) w = freshFor(live, light(o.CRUST));
+  const hue = (g) => LIGHT.waterHue(g).map((v) => v ** 1.25), W = hue(h), W0 = hue(LIGHT.OURS), dim = LIGHT.brightOf(h); const as = (k, v) => inkOf(today(W, W0, INKS0[k], h), v); o.WATER = as('WATER', w);
+  o.SEA = as('SEA', light(INKS0.SEA) * dim ** 1.5); o.DEEP = as('DEEP', light(INKS0.DEEP) * dim ** 1.5);
+  const thin = (g) => { const s = LIGHT.tint(INKS0.SAND, g).map(lin), k = LIGHT.skyUnder(LIGHT.TODAY.low, g, 0.6), m = Math.max(...s), n = Math.max(...k); return s.map((v, i) => 0.35 * (v / m) * [0.5, 0.85, 1][i] + 0.65 * (k[i] / n)); }; o.SHALLOW = inkOf(today(thin(h), thin(LIGHT.OURS), INKS0.SHALLOW, h), light(INKS0.SHALLOW) * (h < LIGHT.OURS ? dim ** 1.6 : 1 - 0.14 * S1(0.48, 0.66, h)));
+  return o;
+}
+const INKS0 = JSON.parse(JSON.stringify(INKS));
+/** Sets the one table all the drawing reads. `law`: all of it lit by that sun, not the leaves alone. */
+function shineOn(heat, law = false) { if (heat === null) return; Object.assign(INKS, law ? lit4(heat) : under(heat)); if (law) { const sky = LIGHT.skyUnder(LIGHT.TODAY.top, heat, 0), k = ours(heat), to = (c, y) => { const a = LIGHT.rgb(LIGHT.setY(sky, y)); return a.map((v, i) => Math.round(v + (c[i] - v) * k)); }; SHADOW.of = to([30, 36, 84], 0.02); SHADOW.near = to([38, 40, 92], 0.026); } }
+module.exports = { under, lit4, shineOn, LIVING, INKS0 };
+if (require.main === module && process.argv.includes('--law')) {
+  let worst = [9, ''], jumps = [], was = null, snow = [9, 0], shore = [9, 0]; for (let k = 0; k <= 200; k += 1) { const h = k / 200, o = lit4(h); for (const l of LIVING) { const r = ratio(o.WATER, o[l]); if (r < worst[0]) worst = [r, `${l} at ${h}`]; } for (const e of Object.keys(o)) if (!['NEW', 'LAMP', 'PATH', 'FIELD', 'FIELD2', 'SALT', 'SNOW'].includes(e)) { const r = ratio(o.SNOW, o[e]) * (light(o[e]) > light(o.SNOW) ? -1 : 1); if (r < snow[0]) snow = [r, `${e} at ${h}`]; } for (const l of [...LIVING, 'SAND', 'SOIL', 'SEA']) { const r = ratio(o.SHALLOW, o[l]); if (r < shore[0]) shore = [r, `${l} at ${h}`]; } if (was) for (const e of Object.keys(o)) { const d = Math.max(...o[e].map((v, i) => Math.abs(v - was[e][i]))); if (d > 14) jumps.push(`${e} ${was[e].join(',')} to ${o[e].join(',')} at ${h}`); } was = o; }
+  console.log('fresh water against what lives, worst', worst, '| snow against the lightest else', snow, '| shallows against what they touch', shore, '| jumps between two suns 0.005 apart:', jumps); for (const h of [0, 0.03, 0.05, 0.1, 0.13, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]) { const o = lit4(h); console.log(h, ['WATER', 'SEA', 'DEEP', 'SHALLOW', 'SNOW', 'ICE', 'SAND', 'CRUST', 'SOIL', 'ROCK', 'GRASS', 'BROADLEAF', 'NEEDLE'].map((k) => `${k} ${o[k].join(',')} ${light(o[k]).toFixed(3)}`).join(' | ')); }
+  process.exit(0);
+}
 if (require.main === module) {
   let worst = [9, ''], wood = 9, ndl = 9; for (let k = 0; k <= 100; k += 1) { const o = under(k / 100); for (const l of LIVING) { const r = ratio(o.WATER, o[l]); if (r < worst[0]) worst = [r, `${l} at ${k / 100}`]; } wood = Math.min(wood, ratio(o.GRASS, o.BROADLEAF)); ndl = Math.min(ndl, ratio(o.BROADLEAF, o.NEEDLE)); }
   console.log('water against what lives, worst of 101 suns', worst[0].toFixed(2), worst[1], '| grass against broadleaf', wood.toFixed(2), '| broadleaf against needle', ndl.toFixed(2));

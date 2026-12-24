@@ -12,7 +12,8 @@ const INKS = {
 };
 /** Rock's beds, bottom up, seen only where rock is cut. */
 const BEDS = [[150, 104, 88], [118, 104, 104], [178, 140, 110], [104, 88, 92], [164, 120, 98], [136, 122, 118]];
-const NAVY = [30, 36, 84], WHITE = [255, 255, 255], GOLD = [255, 196, 120];
+/** What shade leans to: the sky's own light. Under our sun navy. */
+const SHADOW = { of: [30, 36, 84], near: [38, 40, 92] }; const NAVY_OURS = [30, 36, 84], WHITE = [255, 255, 255], GOLD = [255, 196, 120];
 /** `c` at another lightness, its hue kept. */
 const at = (c, y) => { const own = c.map(lin), k = y / Math.max(1e-4, light(c)); const v = own.map((z) => z * k), m = Math.max(...v); return (m > 0.93 ? v.map((z) => z + (y - z) * Math.min(1, (m - 0.93) / Math.max(1e-6, m - y))) : v).map(unlin); };
 /**
@@ -21,7 +22,7 @@ const at = (c, y) => { const own = c.map(lin), k = y / Math.max(1e-4, light(c));
  */
 function lit(c, by, { sun = 0.6, night = 0, moon = 0, wet = false } = {}) {
   const dusk = Math.max(0, Math.min(1, (0.3 - sun) / 0.3)), y = light(c);
-  let o = by === 2 ? at(c, Math.min(0.83, (y + 0.05) * 1.5 - 0.05)) : by === 0 ? mix(at(c, Math.max(0.004, (y + 0.05) / 1.65 - 0.05)), NAVY, 0.14) : c;
+  let o = by === 2 ? at(c, Math.min(0.83, (y + 0.05) * 1.5 - 0.05)) : by === 0 ? mix(at(c, Math.max(0.004, (y + 0.05) / 1.65 - 0.05)), SHADOW.of, 0.14) : c;
   if (dusk > 0) {
     // In failing light all colours leave together: each goes the same share of the way to grey, and down. What still faces the sun keeps its gold longest.
     const v = light(o), grey = at([112, 108, 132], Math.max(0.004, v)); o = at(mix(o, grey, 0.5 * dusk), v * (1 - (by === 2 ? 0.3 : 0.52) * dusk)); if (by === 2) o = at(mix(o, GOLD, 0.24 * dusk), light(o));
@@ -33,4 +34,4 @@ function lit(c, by, { sun = 0.6, night = 0, moon = 0, wet = false } = {}) {
   }
   return o.map((v) => Math.max(0, Math.min(255, Math.round(v))));
 }
-module.exports = { at, INKS, BEDS, lit, light, ratio, mix };
+module.exports = { SHADOW, at, INKS, BEDS, lit, light, ratio, mix };
