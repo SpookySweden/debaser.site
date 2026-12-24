@@ -1258,6 +1258,8 @@ const SUN = { at: 0, x: 0, y: 0 };
 
 /** A gap no rise accounts for, more rows than this: some nearer patch missed the column, and it takes what lies beside it. */
 const MISSED = 3;
+/** A wall stands on what lies under it, a lake most of all: so many rows between them are its own foot. (They took what lay beside them, grass here and rock there: a row of little windows along the water.) */
+const FOOTING = 12;
 /**
  * THE OPEN GAP of a column. The pieces come in order of how far off they lie; but a column of the picture doesn't run straight away from us over the ground (least of all at its sides, or near the rim), so
  * now and then the piece laid first in a column isn't its lowest. Whatever order is chosen, some column somewhere has it wrong: that was a line through the sea, or a curtain over a quarter of the picture.
@@ -1266,6 +1268,49 @@ const MISSED = 3;
 let gapEnd = new Int32Array(0);
 let gapTop = new Int32Array(0);
 let gapFoot = new Float32Array(0);
+/**
+ * The shorter of the gaps open in one column at once (coming up from a world whole swaths lie out of order, and the one kept was a third of the picture): forgotten, they hung from the lakes' edges as threads. So many wait here till
+ * the other is shut; `waiting` how many a column has, the first of them in use.
+ */
+const WAITING = 6;
+let waiting = new Uint8Array(0);
+let nextEnd = new Int32Array(0);
+let nextTop = new Int32Array(0);
+let nextFoot = new Float32Array(0);
+function waits(x: number, top: number, end: number, under: number): void {
+  const o = x * WAITING;
+  let k = o + waiting[x];
+  if (waiting[x] < WAITING) waiting[x] += 1;
+  else {
+    // (All taken: the shortest goes.)
+    k = o;
+    for (let n = o + 1; n < o + WAITING; n += 1) if (nextEnd[n] - nextTop[n] < nextEnd[k] - nextTop[k]) k = n;
+    if (nextEnd[k] - nextTop[k] >= end - top) return;
+  }
+  nextEnd[k] = end;
+  nextTop[k] = top;
+  nextFoot[k] = under;
+}
+/** One that waited is done with: the last takes its place. */
+function waitsNoMore(x: number, k: number): void {
+  waiting[x] -= 1;
+  const l = x * WAITING + waiting[x];
+  nextEnd[k] = nextEnd[l];
+  nextTop[k] = nextTop[l];
+  nextFoot[k] = nextFoot[l];
+}
+/** Whether a column misses anything of these rows. */
+function misses(x: number, top: number, end: number): boolean {
+  if (gapEnd[x] >= top && gapTop[x] <= end) return true;
+  for (let k = x * WAITING, l = k + waiting[x]; k < l; k += 1) if (nextEnd[k] >= top && nextTop[k] <= end) return true;
+  return false;
+}
+/** The lowest row a column still wants, of all its gaps. */
+function lowest(x: number): number {
+  let e = gapEnd[x];
+  for (let k = x * WAITING, l = k + waiting[x]; k < l; k += 1) if (nextEnd[k] > e) e = nextEnd[k];
+  return e;
+}
 /** Under a wall of more than one step: how high its top lies (only land between its foot and that belongs there), and which of the noted walls it is, from 1 on. */
 let gapHigh = new Float32Array(0);
 let gapWall = new Int32Array(0);
@@ -1275,6 +1320,8 @@ let gapTall = new Float32Array(0);
 let gapInk = new Int32Array(0);
 let gapStand = new Float32Array(0);
 let gapSheet = new Int32Array(0);
+/** Whether it is a wall's own foot for the time being. */
+let gapFooting = new Uint8Array(0);
 /** One step of the land is this many sheets at the most. */
 const ONE_STEP = 2.2;
 /** How tall a wall counts: what the land rises there; but where the sheets don't stand whole, no taller than the gap it fills (land that lies as it lies has no walls, only a row between two pieces now and then). */
@@ -1284,7 +1331,8 @@ const wallShare = (tall: number): number => (tall <= WALL_FROM ? 0 : tall >= WAL
 /** The lowest row of each column that is still to be had. */
 let reach = new Int32Array(0);
 function openGap(x: number, top: number, end: number, under: number, high: number, wall: number, z: number, ink: number, sheet: number): void {
-  if (gapEnd[x] - gapTop[x] >= end - top) return;
+  if (gapEnd[x] >= 0 && gapEnd[x] - gapTop[x] >= end - top) { if (wall === 0) waits(x, top, end, under); return; }
+  if (gapEnd[x] >= 0 && gapWall[x] === 0) waits(x, gapTop[x], gapEnd[x], gapFoot[x]);
   gapEnd[x] = end;
   gapTop[x] = top;
   gapFoot[x] = under;
@@ -1295,6 +1343,7 @@ function openGap(x: number, top: number, end: number, under: number, high: numbe
   gapInk[x] = ink;
   gapStand[x] = PATCH.stand;
   gapSheet[x] = sheet;
+  gapFooting[x] = 0;
 }
 /** The piece in hand, laid into the column's open gap as far as it lies in it; true: it did. */
 function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: number, y: number, wall: number) => number): boolean {
@@ -1302,6 +1351,7 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
   let e = Math.ceil(TOP[x]), r = Math.ceil(LOW[x]) - 1;
   if (e < top) e = top;
   if (r > end) r = end;
+  if (waiting[x] > 0 && intoNext(x, z, label, inkAt) && r < e) return true;
   if (r < e) return false;
   if (gapWall[x] > 0) {
     if (z <= gapFoot[x] || z >= gapHigh[x]) return false;
@@ -1320,12 +1370,18 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
         px[i] = c;
         if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
       }
+      if (e > top) waits(x, top, e - 1, z);
       gapTop[x] = r + 1;
       gapOver[x] = z;
       gapTall[x] = PATCH.tall;
       gapInk[x] = what === 2 ? 0 : inkAt(x, r, 1);
       gapStand[x] = PATCH.stand;
       gapSheet[x] = inkAt(x, r, 0);
+      if ((what === 3 && gap <= FOOTING) || gapFooting[x] === 1) for (let y = end, i = y * W + x, c = gapSheet[x]; y > r; y -= 1, i -= W) {
+        px[i] = c;
+        if (laid) laidWhat[i] = label;
+      }
+      gapFooting[x] = what === 3 && gap <= FOOTING ? 1 : 0;
     } else {
       const ink = inkAt(x, r, 0), c = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, r, 1), wallShare(tall));
       if (tall > WALL_FROM) noteWall(x, r + 1, end, ink);
@@ -1333,6 +1389,7 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
         px[i] = c;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = z; }
       }
+      if (!rises || PATCH.stand <= 0) waits(x, r + 1, end, under);
       gapEnd[x] = e - 1;
       gapFoot[x] = z;
     }
@@ -1345,9 +1402,44 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
     px[i] = inkAt(x, y, 0);
     if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
   }
-  reach[x] = gapEnd[x] >= gapTop[x] ? gapEnd[x] : rowOf[x];
-  if (reach[x] === rowOf[x]) { gapEnd[x] = -1; gapTop[x] = 0; }
+  if (gapEnd[x] < gapTop[x]) {
+    // (Shut: the one that waited is the open one now.)
+    let k = -1;
+    for (let n = x * WAITING, l = n + waiting[x]; n < l; n += 1) if (k < 0 || nextEnd[n] - nextTop[n] > nextEnd[k] - nextTop[k]) k = n;
+    gapEnd[x] = k < 0 ? -1 : nextEnd[k];
+    gapTop[x] = k < 0 ? 0 : nextTop[k];
+    gapFoot[x] = k < 0 ? 0 : nextFoot[k];
+    if (k >= 0) waitsNoMore(x, k);
+    gapWall[x] = 0;
+    gapInk[x] = 0;
+    gapFooting[x] = 0;
+  }
+  reach[x] = gapEnd[x] >= 0 ? lowest(x) : rowOf[x];
   return true;
+}
+/** The same for those that wait: only what lies in them, and what is left of one, over and under it, waits on. */
+function intoNext(x: number, z: number, label: number, inkAt: (x: number, y: number, wall: number) => number): boolean {
+  let any = false;
+  const first = x * WAITING, from = Math.ceil(TOP[x]), to = Math.ceil(LOW[x]) - 1;
+  for (let k = first + waiting[x] - 1; k >= first; k -= 1) {
+    const end = nextEnd[k], top = nextTop[k], e = from > top ? from : top, r = to < end ? to : end;
+    if (r < e) continue;
+    any = true;
+    for (let y = r, i = y * W + x; y >= e; y -= 1, i -= W) {
+      px[i] = inkAt(x, y, 0);
+      if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
+    }
+    const under = nextFoot[k];
+    // (What is left over it, and what is left under it.)
+    if (e > top) {
+      nextEnd[k] = e - 1;
+      nextFoot[k] = z;
+      if (r < end) waits(x, r + 1, end, under);
+    } else if (r < end) nextTop[k] = r + 1;
+    else waitsNoMore(x, k);
+  }
+  if (any) reach[x] = lowest(x);
+  return any;
 }
 function beside(x: number, r: number, i: number, ink: number): number {
   if (x > 0 && rowOf[x - 1] < r) return px[i - 1];
@@ -1545,7 +1637,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
     }
     rows[x] = r;
-    reach[x] = gapEnd[x] >= 0 ? gapEnd[x] : r;
+    reach[x] = gapEnd[x] >= 0 ? lowest(x) : r;
   }
 }
 
@@ -1614,8 +1706,9 @@ function cells(from: number, to: number, z: number, what: number, label: number,
       const miss = gap > MISSED && (!rises || PATCH.stand <= 0);
       if (miss) openGap(x, e, r, under, 99, 0, z, what === 2 ? 0 : inkAt(x, e, 1), ink);
       else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls, z, inkAt(x, e, 1), ink);
+      if (miss && what === 3 && gap <= FOOTING && gapEnd[x] === r) gapFooting[x] = 1;
       for (; r >= e; r -= 1, i -= W) {
-        px[i] = miss && (!rises || PATCH.stand <= 0) && what !== 2 ? beside(x, r, i, ink) : c1;
+        px[i] = miss && (!rises || PATCH.stand <= 0) && what !== 2 && (what !== 3 || gap > FOOTING) ? beside(x, r, i, ink) : c1;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
       }
     }
@@ -1628,7 +1721,7 @@ function cells(from: number, to: number, z: number, what: number, label: number,
       if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
     }
     rowOf[x] = r;
-    reach[x] = gapEnd[x] >= 0 ? gapEnd[x] : r;
+    reach[x] = gapEnd[x] >= 0 ? lowest(x) : r;
   }
 }
 
@@ -1660,6 +1753,8 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
     let p = 0, q = 0;
     for (let n = 1; n < count; n += 1) { if (XY[n * 2 + 1] < XY[p * 2 + 1]) p = n; if (XY[n * 2 + 1] > XY[q * 2 + 1]) q = n; }
     const long = XY[q * 2 + 1] - XY[p * 2 + 1];
+    // (...and one with no height either is not laid: it had the ground's ink, and the gap under it too.)
+    if (long <= 0.7 && !above) return;
     if (long > 0.7) { flat = false; gx = 0; gy = (up(q) - up(p)) / long; g0 = up(p) - gy * XY[p * 2 + 1]; }
   }
   let least = 1, most = 0;
@@ -2631,6 +2726,11 @@ export function netDraw(v: PaperView, c: NetView): void {
     foot = new Float32Array(W);
     gapEnd = new Int32Array(W);
     gapTop = new Int32Array(W);
+    waiting = new Uint8Array(W);
+    nextEnd = new Int32Array(W * WAITING);
+    nextTop = new Int32Array(W * WAITING);
+    nextFoot = new Float32Array(W * WAITING);
+    gapFooting = new Uint8Array(W);
     gapFoot = new Float32Array(W);
     gapHigh = new Float32Array(W);
     gapWall = new Int32Array(W);
@@ -2711,6 +2811,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   foot.fill(9, 0, W);
   reach.fill(HH - 1, 0, W);
   gapEnd.fill(-1, 0, W);
+  waiting.fill(0, 0, W);
   gapTop.fill(0, 0, W);
   DRAWN.length = 0;
   DRAWN_OF.wt = v.wt;
@@ -2721,6 +2822,8 @@ export function netDraw(v: PaperView, c: NetView): void {
   // (What is left open under a piece that stands higher than the land below it: its wall.)
   if (!above) for (let x = 0; x < W; x += 1) {
     const top = gapTop[x], end = gapEnd[x];
+    // (A wall's foot is a wall like another: noted, so that a tooth of it is seen and cut.)
+    if (end >= top && end + 1 < HH && gapFooting[x] === 1) { noteWall(x, top, end, px[(end + 1) * W + x]); continue; }
     if (end < top || gapWall[x] > 0 || gapInk[x] === 0 || gapStand[x] <= 0) continue;
     const tall = (gapOver[x] - gapFoot[x]) * gapTall[x];
     if (tall <= WALL_FROM || tall <= 0.3 * (end + 1 - top)) continue;
@@ -2734,7 +2837,11 @@ export function netDraw(v: PaperView, c: NetView): void {
     }
   }
   tidyWalls();
-  // (A gap nothing came to fill, one column of it alone: it takes what stands beside it.)
+  // (A gap nothing came to fill, one column of it alone: it takes what stands beside it. First those that wait: a crack between two tiles whose lakes lie a hair apart was a pale post in the water.)
+  if (!above) for (let x = 1; x < W - 1; x += 1) for (let k = x * WAITING, l = k + waiting[x]; k < l; k += 1) {
+    if (nextEnd[k] - nextTop[k] < MISSED || misses(x - 1, nextTop[k], nextEnd[k]) || misses(x + 1, nextTop[k], nextEnd[k])) continue;
+    for (let r = nextTop[k], i = r * W + x; r <= nextEnd[k]; r += 1, i += W) px[i] = px[i - 1];
+  }
   if (!above) for (let x = 0; x < W; x += 1) {
     if (gapEnd[x] - gapTop[x] < MISSED || gapWall[x] > 0) continue;
     cMissed += 1;

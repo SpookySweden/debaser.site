@@ -14,9 +14,11 @@ function look(plants, water) {
     const at = L.NET.LAID.what;
     // (Not at the night's edge: there each cell has its own hour.)
     const day = (i) => { const o = [0, 0, 0]; if (!L.NET.placeOf(i, o)) return false; const l = Math.hypot(...o), s = L.NET.sunNow(); return (o[0] * s[0] + o[1] * s[1] + o[2] * s[2]) / l > 0.3; };
-    for (let y = 0; y < H - 1; y += 1) for (let x = 0, i = y * W; x < W - 1; x += 1, i += 1) if (at[i] === 100) {
+    // (Nor along the shore: a cell there is laid soft, partly in the land's ink, and beside pale salt that is plain to see. What is asked is whether a lake is one inside.)
+    const inside = (x, y) => { for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (at[(y + b) * W + x + a] !== 100) return false; return true; };
+    for (let y = 1; y < H - 2; y += 1) for (let x = 1, i = y * W + 1; x < W - 2; x += 1, i += 1) if (at[i] === 100) {
       cells += 1;
-      for (const j of [i + 1, i + W]) if (at[j] === 100 && Math.abs(lum(f.px[i]) - lum(f.px[j])) > 14 && day(i)) pairs += 1;
+      for (const [j, a, b] of [[i + 1, 1, 0], [i + W, 0, 1]]) if (at[j] === 100 && inside(x, y) && inside(x + a, y + b) && Math.abs(lum(f.px[i]) - lum(f.px[j])) > 14 && day(i)) pairs += 1;
     }
   });
   for (const [kind, away] of [['ocean', 1.5], ['temperate', 2.2]]) fly(L, { kind, nth: 0, away, path: 'drag', frames: 1, skip: 40, W, H, clouds: false }, (f) => {

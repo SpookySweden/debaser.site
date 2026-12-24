@@ -6,7 +6,7 @@ module.exports = {
   // The cube's faces in order from under us (the ice world at 1.05, where two meet near by).
   'faces from under us': [[N, 'FACE_NEAR[n] = cn;', 'FACE_NEAR[n] = M[0] * f[0] + M[1] * f[1] + M[2] * f[2];']],
   // A column's gap closed for good by whatever comes first (a line through sea and land from orbit).
-  'gap closed at once': [[N, '  if (gapEnd[x] - gapTop[x] >= end - top) return;', '  if (x >= 0) return;'], [N, '  if (x > 0 && rowOf[x - 1] < r) return px[i - 1];', '  if (x >= 0) return ink;']],
+  'gap closed at once': [[N, '  if (gapEnd[x] >= 0 && gapEnd[x] - gapTop[x] >= end - top) {', '  if (x >= 0) return;\n  if (gapEnd[x] >= 0 && gapEnd[x] - gapTop[x] >= end - top) {'], [N, '  if (x > 0 && rowOf[x - 1] < r) return px[i - 1];', '  if (x >= 0) return ink;']],
   // A wall's light by where it stands on the screen.
   'light by the screen': [[N, 'PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);', 'PATCH.tone = ((((((x * M[3] + y * M[4] + z * M[5]) / (x * M[9] + y * M[10] + z * M[11])) * M[12] + M[13]) / 24) | 0) & 1) * 16 - 8;']],
   // A new edge leaves an old one and walks to its place (paper's `split`).
@@ -20,7 +20,9 @@ module.exports = {
   // The light's crumbs left lying.
   'crumbs left': [[N, '    if (whole && n <= most) for', '    if (whole && n < 0) for']],
   // A tone to every so much of height: the rings back.
-  'rings back': [[N, 'const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);', 'const ink = inkFor(what, k, what === 0 ? Math.max(0, Math.min(9, (z / 0.12 + 1) | 0)) : tint, shaded, sun);']],
+  'rings back': [[N, 'const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);', 'const ink = inkFor(what, k, what === 0 ? Math.max(0, Math.min(9, (z / 0.12 + 1) | 0)) : tint, shaded, sun);'],
+    // (With D a sheet's ink goes by its kind alone: the tone must be let in again too.)
+    [N, 'if (kind < BIOMES * 2) return inks[kind];', 'if (kind < BIOMES * 2) return C.blend(inks[kind], 0xff000000, (((at / PARTS) | 0) % TINTS) * 0.06);']],
   'not asked ahead': [[N, 'const AHEAD = 0.3;', 'const AHEAD = 0;']],
   // C. A great step stands by how tall it is SEEN, and where the ground's own map happens to be fine enough: cliffs sink into the plain as one comes down toward them.
   'steps by the slant': [[N, 'smooth((cells - GREAT_NONE) / (GREAT_WHOLE - GREAT_NONE)) : 0;', 'smooth((GREAT * tTall[n] - 2.5) / 2.5) * smooth((tL[n] - 5.6) / 0.6) : 0;'], [N, 'if (GROUND.great && GROUND.light) tL[n] = Math.max(', 'if (n < 0) tL[n] = Math.max(']],
