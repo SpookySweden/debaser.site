@@ -55,8 +55,8 @@ const GONE = 0.2;
  */
 const HIGH = 0.4226;
 const LOW = 0.1045;
-/** How soon a deep air's evening begins, and a thin one's: how far its growing bends from a straight line. */
-const SOONER = 0.2;
+/** How soon a deep air's evening begins, and a thin one's: how far its growing bends from a straight line. At this it grows by nearly the same with every degree in deep air; at a third of it the sky went dark at 12 degrees and light again at 6. */
+const SOONER = 0.6;
 /** How much of the evening's glow a sun `up` high has in air `depth` deep: 0 from HIGH up, 1 from LOW down. */
 export function eveningOf(up: number, depth: number): number {
   if (up >= HIGH) return 0;
