@@ -38,6 +38,7 @@ if (require.main === module) (async () => {
   const over = has('at') ? (() => { const g = D.unit(arg('at', '1,0,0').split(',').map(Number)); return { g, t: toward(g, [0.1, 1, 0.2]) }; })() : has('coast') ? overCoast(N, w) : overString(N, w, Number(arg('string', 0)), Number(arg('isle', 2)), Number(arg('back', 0)));
   let L = N;
   if (has('off')) { D.switchOn(false); L = load(); }
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false;
   const [W, H] = arg('size', '480x270').split('x').map(Number), views = arg('views', '2.2,1.4,1.12,1.03').split(',').map(Number), across = Number(arg('across', 2)), parts = [];
   for (const [k, away] of views.entries()) {
     let px;

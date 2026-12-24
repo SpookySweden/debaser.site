@@ -9,6 +9,8 @@ if (part !== null) {
   D.switchOn(true);
   const { load, fly, worldOf } = require('../terrain-readable/lib.cjs'), { rgb } = require('../terrain-readable/film.cjs');
   const L = load(), pics = [];
+  // (The evening sky waits for Luke: as the site has it today.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false;
   // (Drawn in four parts side by side; each comes to its own beginning by the same way, undrawn.)
   const [from, to] = [[0, 11], [11, 22], [22, LONG], [0, COAST]][Number(part)];
   let id, guide, over;
