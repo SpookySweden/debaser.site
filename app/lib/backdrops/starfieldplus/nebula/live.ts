@@ -348,6 +348,16 @@ const nightAt = (off: number, night: number): number => {
   const t = Math.max(0, Math.min(1, (off - 1) / 0.4));
   return 1 - (1 - NIGHT.keeps) * night * t * t * (3 - 2 * t);
 };
+/**
+ * How much of its dust a cloud's own picture still lays before you as you fly through it on your way to a star that is not in it (that one has the sky round you). The picture is of all of it, seen from without; what
+ * is behind you hides nothing, and what is right before your eye next to nothing (`march.ts` NEAR): worked out along the line through its middle, all of it from 1.6 of its sizes on, three quarters at its edge, a fifth in
+ * its middle. (Till 2026-12-24 all of it: a dark cloud you came through put out the whole sky for half a second, and the great cloud you were on your way to.)
+ */
+const passedBy = (c: Cloud | undefined): number => {
+  if (c === undefined || c.off >= 1.6 || holdsGoal(c)) return 1;
+  const t = c.off / 1.6;
+  return 0.2 + 0.8 * t * t * (3 - 2 * t);
+};
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -493,8 +503,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % turns });
   const { sheet } = held;
   const flies = whole && swing + slide > ROWS.more;
-  // (One gives way to another as you move: all of it every picture, in big dots: with every other row still as it was a picture ago, there and in how far it had given way, the cloud was combed in level hairs as you left it.)
-  const big = flies || (swing + slide > ROWS.still && views.some((v) => v.gave > 0));
+  // (One gives way to another as you move: all of it every picture, in big dots: with every other row still as it was a picture ago, there and in how far it had given way, the cloud was combed in level hairs as you left it. Not where the view only turns on its place, by less than half a cell a picture, as it does by itself at a star: there are no hairs to see, and big dots are.)
+  const big = flies || ((slide > ROWS.still || swing > ROWS.moved) && views.some((v) => v.gave > 0));
   if (held.flies !== (flies && dt > 0)) {
     held.flies = !held.flies;
   }
@@ -525,7 +535,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
-    const how: Laid = { light: thinned(p.a, clouds) * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near), ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    const how: Laid = { light: thinned(p.a, clouds) * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near)), ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
@@ -596,7 +606,7 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
   }
   return list;
 }
-const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy, d.v === held.round ? standsIn(held.round) : d.v.members[0].off < 1) * thinned(a, held.clouds, hidesAt) * thereYet(held.clouds.get(a.near)));
+const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy, d.v === held.round ? standsIn(held.round) : d.v.members[0].off < 1) * thinned(a, held.clouds, hidesAt) * thereYet(held.clouds.get(a.near)) * (d.v === held.round ? 1 : passedBy(held.clouds.get(a.near))));
 /**
  * How much of a sun's light comes through the clouds drawn last (1: all of it), `off` away in the galaxy's units and seen at (sx, sy): what the
  * dust before it hides. Gas about as far off as the sun is half in front of it.
