@@ -3,7 +3,7 @@
 //   node Temp/new-ground/water.cjs            both claims, and their two planted faults seen red; a few seconds
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const { load, fly } = require('../terrain-readable/lib.cjs');
-const W = 480, H = 270, MOST = 100; // (Pairs in eight pictures. What is left are shadows thrown on lakes: they go from orbit with the three lights.)
+const W = 480, H = 270, MOST = 20; // (Pairs in eight pictures: a sheet of ice beside water may be some.)
 const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 function look(plants, water) {
   const L = load({ plants });

@@ -17,6 +17,12 @@ module.exports = {
   ],
   // One map in the other's place at once.
   'maps swapped at once': [[N, 'const m = smooth((tL[n] - level - 0.2) / 0.6);', 'const m = tL[n] - level > 0.5 ? 1 : 0;']],
+  // The light's crumbs left lying.
+  'crumbs left': [[N, '    if (whole && n <= most) for', '    if (whole && n < 0) for']],
+  // A tone to every so much of height: the rings back.
+  'rings back': [[N, 'const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);', 'const ink = inkFor(what, k, what === 0 ? Math.max(0, Math.min(9, (z / 0.12 + 1) | 0)) : tint, shaded, sun);']],
+  // The land's light read off the tile's own fine slope.
+  'light read finely': [[N, 'const LIGHT_UP = 1;', 'const LIGHT_UP = -1;'], [N, 'const LIGHT_FINEST = 8;', 'const LIGHT_FINEST = 14;']],
   // The night by a switch.
   'night by a switch': [[N, 'const dark = starIn > 0 ? blend(nightPal[kind], starPal[kind * stars + (tone < stars ? tone : stars - 1)], starIn) : nightPal[kind];', 'const dark = starIn > 0 ? starPal[kind * stars + (tone < stars ? tone : stars - 1)] : nightPal[kind];']],
 };

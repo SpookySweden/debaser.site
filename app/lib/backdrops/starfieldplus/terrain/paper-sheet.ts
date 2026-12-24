@@ -25,6 +25,8 @@ export type Sheet = {
   /** THE NEW GROUND: the kinds at its samples and those just past its edges, as they were laid from; and the net cut from it (ground-net.ts), once there is one. */
   about: Uint8Array;
   net?: Net;
+  /** ...and how its ground climbs, some way past its edges too (ground-net.ts `climbsOf`), once that is asked. */
+  climbs?: Float32Array;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
