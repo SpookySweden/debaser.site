@@ -138,6 +138,14 @@ The opening before it (0:00 to 3:00) seen from inside, and who is taken in at th
 
 Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `cost.cjs`).
 
+## No hitch: work over many pictures (2026-12-24)
+
+What takes long is written once as steps with a pause between (`shared/slices.ts`: `...Steps`, a generator), and used two ways: a few steps a picture ahead of time, or all at once by
+whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`darkmatter.ts` `nextThreads`,
+its bites counted, not timed) and the warm-up (`dive.ts` `warming`; one small picture a stage at a time: `sim.ts` `renderSteps`, which is why `drawBehind` and `drawGas` have pauses).
+Who is worked for, and how much a picture: `dive.ts` `lookAhead`, `aheadNow`, `madeFor` (a galaxy is never made whole in the picture of the dive). A new long piece of work goes the same way.
+Its proof: `Temp/check-omega-no-hitch.cjs`; its times, old beside new: `Temp/no-hitch/laptop.cjs`; which function a long picture is: `Temp/no-hitch/prof.cjs`.
+
 ## Rules that keep it working
 
 - **No rings.** A file never imports one that (by any road) imports it. `sim.ts` is imported by none of them.
