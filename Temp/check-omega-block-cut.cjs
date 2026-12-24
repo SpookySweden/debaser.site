@@ -337,7 +337,8 @@ part('blink', () => {
         same = shown[j] !== 0 && shown[j] === shown[j - 2] ? same + 1 : 0;
         line = Math.max(line, same);
       }
-      const lit = shown.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
+      // (Its light, not how many cells have any: one coming up has a hundredth of its light at first.)
+      const lit = shown.reduce((n, p) => n + 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255), 0);
       if (before !== null) jump = Math.max(jump, Math.abs(lit - before) / before);
       before = lit;
     }
@@ -346,10 +347,10 @@ part('blink', () => {
   run.draw();
   run.act(BLOCK.turn);
   const [lineOff, jumpOff] = watch(40);
-  ok(lineOff < 8 && jumpOff < 0.2, `setting off from a cut: no line beside it (${lineOff} alike in a row), and no picture has ${(100 * jumpOff).toFixed(0)} in 100 more or fewer cells lit than the last`);
+  ok(lineOff < 8 && jumpOff < 0.08, `setting off from a cut: no line beside it (${lineOff} alike in a row), and from picture to picture its light changes by ${(100 * jumpOff).toFixed(1)} in 100 at most`);
   run.act(BLOCK.turnStop);
   const [lineOn, jumpOn] = watch(90);
-  ok(run.b.cut !== null && run.b.off <= 0 && lineOn < 8 && jumpOn < 0.2, `coming to rest on one: the same (${lineOn}, ${(100 * jumpOn).toFixed(0)} in 100)`);
+  ok(run.b.cut !== null && run.b.off <= 0 && lineOn < 8 && jumpOn < 0.08, `coming to rest on one: the same (${lineOn}, ${(100 * jumpOn).toFixed(1)} in 100)`);
 });
 
 /** Rolled in at galaxy `i` of what is on the chart until inside it. */
