@@ -13,7 +13,7 @@ import type { Hole } from './universe';
 
 export const HOLE_FAR = {
   /** The one switch. Off, every picture, word and roll is as it was. */
-  on: false,
+  on: true,
   /**
    * How long the way in is, from the nearest sun to the hole: 1, all of it, as it truly is; 0.5, half as many rolls; 0.25, a quarter.
    * Every distance inside that last gulf is drawn in by the same law (`drawnIn`), so what lies on the way keeps its order and its share of it.

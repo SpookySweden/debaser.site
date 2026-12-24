@@ -149,7 +149,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
     { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt },
   );
   yield;
-  const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
+  const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.heart?.suns), lay.systems.slice(0, lay.core));
   yield* grainLumpSteps(grains);
   yield;
   const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
