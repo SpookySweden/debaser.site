@@ -8,6 +8,7 @@
  *   4 the gas arriving: no dot leaps by more than a tenth between two pictures
  *   5 the maps are the same to the last place where every built-in sine, exponential and power is a hair off, and at every DETAIL; and the gas's own two files, where a last place grows into
  *     another galaxy, use none of them at all (shaken three ways; in those by up to a ten-thousandth, so that one left in is seen)
+ *   7 what the helper thread loads never leads back to the file that starts it: the site's bundler then goes round for ever (it did, 2026-12-24)
  *   (6, no long picture in a real browser: Temp/hearth/browser.cjs; the times: Temp/hearth/laptop.cjs)
  * Run: node Temp/check-omega-hearth.cjs [--only 1,3]    node Temp/check-omega-hearth.cjs --plants (each planted fault must be caught)
  */
@@ -25,6 +26,7 @@ const PLANTS = {
   drags: [LIVE, '    if (look.dress !== null && look.worn === now.name) return;', '    if (look.dress !== null && Math.abs(Number(look.worn.split(`|`)[0]) - step) < 8) return;', '3'],
   atonce: [LIVE, 'export const ARRIVES = { all: 2,', 'export const ARRIVES = { all: 0,', '4'],
   builtin: [GAS, '1 - expOf(-RUN.brake * dt)', '1 - Math.exp(-RUN.brake * dt)', '5'],
+  round: ['starfieldplus/hearth.worker.ts', "from './hearth-hand';", "from './hearth-hand';\nimport './hearth-helper';", '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
@@ -130,9 +132,15 @@ const test = {
     assert.ok(seen[0] !== null); assert.deepEqual(seen[0], seen[1], `DETAIL changes the maps: ${seen}`);
     return `gas ${a.gas}, smooth ${a.smooth}`;
   },
+  7() {
+    const fs = require('node:fs'), lib = path.join(ROOT, 'app/lib/backdrops'), seen = new Set(), queue = ['starfieldplus/hearth.worker.ts'];
+    while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); let text = fs.readFileSync(path.join(lib, f), 'utf8'); for (const [file, from, to] of plants) if (file === f) text = text.replace(from, () => to); for (const m of text.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) { const at = path.posix.join(path.posix.dirname(f), m[1]); const hit = [`${at}.ts`, `${at}/index.ts`].find((x) => fs.existsSync(path.join(lib, x))); if (hit) queue.push(hit); } }
+    assert.ok(seen.size > 5); assert.ok(!seen.has('starfieldplus/hearth-boot.ts'), 'the helper thread loads the file that starts it');
+    return `${seen.size} files, none of them starts it`;
+  },
 };
 // What is run side by side: a claim, or a part of one.
-const JOBS = [['1'], ['2', '--part', '0/2'], ['2', '--part', '1/2'], ['3', '--kind', 'spiral'], ['3', '--kind', 'dwarf'], ['3', '--kind', 'giant'], ['4'], ['5']];
+const JOBS = [['1'], ['2', '--part', '0/2'], ['2', '--part', '1/2'], ['3', '--kind', 'spiral'], ['3', '--kind', 'dwarf'], ['3', '--kind', 'giant'], ['4'], ['5'], ['7']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs], hands = Math.max(1, Math.min(4, require('node:os').cpus().length)); await Promise.all(Array.from({ length: hands }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {
