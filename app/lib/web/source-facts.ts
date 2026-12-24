@@ -1,6 +1,6 @@
 /**
  * What a source says beyond the item itself, read from the answer it already sent (never an extra ask). Only SEARCH shows
- * counts (Luke, 2026-12-23: MEDIA never does), so they never join `WebItem`: they travel beside it, only when asked for.
+ * counts (MEDIA never does; keeping them out of MEDIA was the recommended default, not asked of Luke), so they never join `WebItem`: they travel beside it, only when asked for.
  */
 export type SourceFacts = {
   count?: { n: number; of: 'views' | 'watching' | 'downloads' };

@@ -39,8 +39,6 @@ const WAITING_MOST = 200;
 /** Where the platforms keep their channels' pictures; PeerTube's are on the video's own server. */
 const CHANNEL_HOSTS: ReadonlySet<string> = new Set(['yt3.ggpht.com', 'yt3.googleusercontent.com', 'static-cdn.jtvnw.net', 'sepiasearch.org']);
 const CHANNELS_MOST = 3_000;
-/** A channel changes its picture now and then: looked at again after this. */
-const CHANNEL_KEPT_FOR = 14 * DAY;
 
 /** The name a site's subdomains hang from: without `www.`, unless that would leave a public ending (`www.com`, `www.co.uk`). */
 const bare = (host: string): string => {
@@ -103,18 +101,16 @@ export function createIconHelper(deps: IconDeps) {
       ));
 
   /** Never visited, or not reached and its day is up. `www.` or not, it is one site. */
-  const channelDue = (ref: string): boolean => {
-    const note = store?.notes.get(`c:${ref}`);
-    return store !== null && channels.has(ref) && (note === undefined || now() - note.at >= CHANNEL_KEPT_FOR);
-  };
+  /** A channel's picture, like a site's logo, is fetched once and kept. */
+  const channelDue = (ref: string): boolean => store !== null && channels.has(ref) && !store.notes.has(`c:${ref}`);
 
   /** One channel's picture: that one address, on its own host, nothing else. */
   async function lookChannel(ref: string): Promise<void> {
     const into = store as PictureStore;
     const address = channels.get(ref);
     if (address === undefined) return;
-    const before = into.notes.get(`c:${ref}`)?.key;
-    await into.write({ id: `c:${ref}`, method: 'icon', at: now(), ...(before === undefined ? {} : { key: before }), next: null });
+    // Written before anything is asked: the one visit.
+    await into.write({ id: `c:${ref}`, method: 'icon', at: now(), next: null });
     const answer = await visit(new URL(address).hostname, address, ICON_TYPES, ICON_BYTES, false);
     const copy = answer !== null && answer.status === 200 ? await keepableIcon(answer.body) : null;
     if (copy !== null) await into.write({ id: `c:${ref}`, method: 'icon', at: now(), key: await into.put(copy) });
@@ -260,7 +256,7 @@ export function createIconHelper(deps: IconDeps) {
         if (!/^[0-9a-f]{32}$/.test(ref)) continue;
         const key = store.notes.get(`c:${ref}`)?.key;
         if (key !== undefined) held[ref] = key;
-        if (channelDue(ref) && waiting.size < WAITING_MOST) waiting.add(`c:${ref}`);
+        if (channelDue(ref) && !waiting.has(`c:${ref}`) && waiting.size < WAITING_MOST && mayVisit()) waiting.add(`c:${ref}`);
       }
       start();
       return held;

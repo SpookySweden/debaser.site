@@ -1,7 +1,7 @@
 /**
  * What each source's own answer says beyond the item (SPEC-search-everything.md, push 4): views, who is watching, downloads,
  * size, picture quality and the maker's icon. Read from the answer already fetched: no extra ask. SEARCH alone shows them
- * (Luke, 2026-12-23), so they are kept apart from the item and go out only when asked (api/web/search, `details=1`). Kept
+ * (the SEARCH design's default), so they are kept apart from the item and go out only when asked (api/web/search, `details=1`). Kept
  * here, apart from the readers of the items themselves, which still never touch a count. SERVER ONLY.
  */
 import type { SourceFacts } from '../../source-facts';
