@@ -91,6 +91,12 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 
 Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
 
+## The lands together (LANDS TOGETHER, 2026-12-24, off)
+
+Five lands on one world, each with its own switch, all off: rain (above, `GROWN.rain`), who lives where (`GROWN.on`, `grown/life.ts`), dunes (above, `GROWN.dunes`), thirst (`GROWN.thirst`, `grown/thirst.ts`: bands of
+green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry.ts`), and fire (`GROWN_FIRE.on`, `grown/fire.ts`; nothing of it is drawn yet). Every kind of ground is in `biome.ts` `BIOME`, once; a new one
+goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |
