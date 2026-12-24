@@ -1,11 +1,11 @@
 // THE HOLE IS FAR, SWITCHED ON, in the page as it is served, in the look of a visitor who has chosen nothing (the brown page): one build and one ride by a real mouse and the site's own keys.
-//   node Temp/hole-far/built.cjs <folder> --ride wheel|key|click|giant|black|world [--way 0.5] [--off] [--cycle 463]          only on GitHub: it changes the files it stands in
+//   node Temp/hole-far/built.cjs <folder> --ride wheel|key|click|giant|black|world [--way 1: all of it, Luke, 24 December] [--off] [--cycle 463]          only on GitHub: it changes the files it stands in
 // A probe (in this copy only) says where the heart stands on the screen, how far off it is and what is visited; the mouse goes there as a hand would. LOOK at the pictures.
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const out = process.argv[2], ride = arg('--ride', 'wheel'), way = Number(arg('--way', 0.5)), off = process.argv.includes('--off'), cycle = Number(arg('--cycle', ride === 'black' ? 472 : 463)), PORT = 4581;
+const out = process.argv[2], ride = arg('--ride', 'wheel'), way = Number(arg('--way', 1)), off = process.argv.includes('--off'), cycle = Number(arg('--cycle', ride === 'black' ? 472 : 463)), PORT = 4581;
 const change = (f, from, to) => { const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
 const LIB = 'app/lib/backdrops/starfieldplus/';
 if (!off) change(`${LIB}hole-far.ts`, '  on: false,', '  on: true,');
