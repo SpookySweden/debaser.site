@@ -25,3 +25,6 @@ GitHub's computers are full this evening: single checks by name, no whole suite.
 5. The law 0.45/burning/air/steady is **not yours**: over 16 lit spots the swimming dither is 33% with your change and 37% without; one only stands elsewhere. On the join, `known.cjs`'s one exception is set anew, with that sentence.
 6. `check-omega-mark-live`'s plant "no cap on a world that sweeps by" is not seen: it walked 0 ways, so it asks nothing. Make it ask.
 Good: seed 3 is cured, `check-omega-rolls` passes, mark-live 13 of 13, both rides clean, same-sky changes in just your four scenes.
+
+## 20:39Z, 24 December: finished, thank you
+Your last state (943379527) is taken up in `claude/roll-jump-2` (06d87983b), which lands. Please push nothing more on this branch: this lane is done.
