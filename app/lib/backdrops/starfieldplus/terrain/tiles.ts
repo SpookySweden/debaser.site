@@ -18,7 +18,7 @@ import { RELIEF_LAID } from './grown/dry';
 import { LEFT } from './grown/floor';
 import { combedAt, groundUnder } from './grown/dunes';
 import { tidy } from './grown/life';
-import { DRY } from './grown/seas';
+import { DRY, FALLEN, LIP, fallAt } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
@@ -163,12 +163,18 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   BRUSH_ROCK[0] = rock;
 }
 
+/** Whether the grown land at `P`, just read into `UNDER`, is the floor of a shrunken sea or its last water (grown/seas.ts). */
+const onFloor = (w: World): boolean => w.seas !== undefined && UNDER[0] < LIP && fallAt(w.seas, P[0], P[1], P[2], false) && FALLEN[1] > 0.5 && FALLEN[0] > 0;
+/** (The world's fine noise is pressed as flat as the floor is: by the last water it draws the shore, higher up nobody can see it.) */
+const plainFloor = (w: World): boolean => w.seas !== undefined && UNDER[0] > LIP * 0.7 && UNDER[0] < LIP * 0.97 && onFloor(w);
+
 /** Its ribs and gullies are finer than `BIOME_FOOTPRINT`: rock on the one and scree or snow in the other are told by the slope seen so finely (radians). */
 const GROWN_KINDS = 0.0014;
 
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
-  if (fp >= GROWN_KINDS || landUnder.read === null) return own;
+  // (What lies on a dried floor hangs on no slope.)
+  if (fp >= GROWN_KINDS || landUnder.read === null || onFloor(w)) return own;
   const [off, half, lake] = [UNDER[4], UNDER[5], UNDER[7]];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
@@ -382,7 +388,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
       let h: number;
       if (grown) {
-        if (fp < GROWN_FINE && UNDER[7] <= 0) fineOver(w, P[0], P[1], P[2], fp);
+        if (fp < GROWN_FINE && UNDER[7] <= 0 && !plainFloor(w)) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);
