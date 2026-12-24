@@ -51,7 +51,8 @@ For the laptop, alone and on mains: `node Temp/lands-together-2/time.cjs` (some 
 - **`Temp/check-lands-together-2.cjs`:** fifteen claims, one for each line of the table of causes and more; sixteen planted faults, all seen red.
 - **The lanes' own checks, green:** seas, canyons, ice, deltas, reefs, rain (also with the seas shrunk), land in the picture (also so), LANDS TOGETHER, who lives where, thirst, fire, dunes, dried sea, and the terrain checks but blue noon. The site-wide laws: 710 hold, 16 known reds, none new. `npm run verify` passes.
 - **All on, built:** builds, starts, rides down, no error (`ground-built.cjs`). `Temp/lands-together-2/browser.cjs`: the green world in a real browser.
-- FRESH_LINE
+- **Again in a fresh clone** of the pushed branch: this lane's check with its planted faults, the five lanes' own checks, LANDS TOGETHER, rain, land in the picture, who, thirst, dunes, dried sea, dusk, and off against `main` (4f38e859f): all green. Fire was red there on a crowded machine (25 of 32 pieces in its time) and green alone.
+- Not done again after the last merge of `main`: the site-wide laws, the build with all on, blue noon and the other terrain checks. That merge touched nothing of the land. `main` has moved on since; I didn't take that in.
 
 ## What I changed in other lanes' checks (look here if you doubt a green)
 - **Ice, eased:** a tongue's surface may rise at 5 places in 100, by at most 0.016 (it was 1 in 100, and the thousands of green cells hid 16 of 234 on ice worlds that rose by up to 0.048); ice in the open 7 in 100 (was 5); crumbs 0.045% (was 0.04; it is 0.040 now). One planted fault dropped: it makes no difference any more.
