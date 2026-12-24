@@ -12,17 +12,16 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how fine, and how wide its boxes are. */
-export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number };
+export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number; /** A cube with so many times the even share is a grain of its own; under it, haze. */ least: number };
 /** Boxes are this wide (map widths); a grain's place in its box is kept in ten bits each way. */
 export const BRICK = 1 / 8;
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8 },
-  { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5 },
-  { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10 },
+  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8, least: 2.8 },
+  { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5, least: 4 },
+  { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10, least: 7.5 },
 ];
-/** A cube with this many times the even share is a grain of its own; under it, haze. */
-const DENSE = 3;
+
 /** Haze this thin is not kept. */
 const THIN = 0.25;
 
@@ -37,7 +36,7 @@ export const WARM = { from: -14, steps: 20 };
 const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
 
 /** The grains of one reading. The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
-export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide }: Reading): Grains {
+export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, hot } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
@@ -183,7 +182,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide }: Reading): 
             const X = x + px[i] / m;
             const Y = y + py[i] / m;
             const Z = z + pz[i] / m;
-            if (m >= DENSE) {
+            if (m >= least) {
               const to = PLACES / side;
               at.push(((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0));
               much.push(byteOf(m, MUCH));

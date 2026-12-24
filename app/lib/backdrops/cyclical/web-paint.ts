@@ -1,7 +1,7 @@
 import { dye, type Palette } from '../engine';
 import { nearest } from './web-cloth';
 import { BRICK, MUCH, PLACES, WARM, type Grains } from './web-grains';
-import { ease } from './web-ripples';
+import { ease, SIDE } from './web-ripples';
 
 /**
  * THE WEB IN DEPTH, a picture of it: the grains of a moment (`web-grains.ts`) turned, cast, and laid from near to far, each adding its light and hiding a
@@ -43,12 +43,12 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 1.1, hide: 0.9, least: 1.2, power: 1.8, hazeGain: 0.016, hazeHide: 0.012, wide: 1.5, tones: 24, roll: 1.15,
+  gain: 3, hide: 0.9, least: [1.2, 0.6, 0.5], power: 1.9, hazeGain: 0.006, hazeHide: 0.005, wide: 1.5, tones: 24, roll: 1.15,
   finer: [{ full: 3.2, gone: 5 }, { full: 0.9, gone: 1.5 }] as const,
 };
-const DEEP = 3;
-const NETS = 6;
-const STEPS = 1024;
+export const DEEP = 3;
+export const NETS = 6;
+export const STEPS = 1024;
 
 /** Four numbers a cell: its light, its light by its warmth, how much is hidden of what lies behind, and nothing. */
 type Net = { w: number; h: number; at: Float32Array; used: boolean };
@@ -63,9 +63,9 @@ export function newCanvas(w: number, h: number): Canvas {
 }
 
 /** A grain's light, hiding and warmth by its two bytes, for cubes of a size. */
-type Tables = { of: string; light: Float32Array; hide: Float32Array; ink: Float32Array; heat: Float32Array };
+export type Tables = { of: string; light: Float32Array; hide: Float32Array; ink: Float32Array; heat: Float32Array };
 const TABLES = new Map<number, Tables>();
-function tablesOf(cube: number, scale: Scale): Tables {
+export function tablesOf(level: number, cube: number, scale: Scale): Tables {
   const of = `${scale.thick} ${scale.hot} ${JSON.stringify(PAINT)}`;
   const had = TABLES.get(cube);
   if (had !== undefined && had.of === of) return had;
@@ -74,7 +74,7 @@ function tablesOf(cube: number, scale: Scale): Tables {
   for (let i = 0; i < 256; i += 1) {
     const thick = MUCH.from + i / MUCH.steps;
     // (Against cubes of a sixty-fourth: a thread has the same light however fine it is read.)
-    const t = Math.max(0, Math.min(1, (thick + Math.log2(cube * 64) - PAINT.least) / (scale.thick - PAINT.least)));
+    const t = Math.max(0, Math.min(1, (thick + Math.log2(cube * 64) - PAINT.least[level]) / (scale.thick - PAINT.least[level])));
     const part = Math.pow(t, PAINT.power);
     out.light[i] = PAINT.gain * (0.03 + part);
     out.hide[i] = PAINT.hide * Math.min(1, 0.03 + 1.3 * part);
@@ -88,17 +88,36 @@ function tablesOf(cube: number, scale: Scale): Tables {
   TABLES.set(cube, out);
   return out;
 }
-const FADE = new Float32Array(STEPS + 1);
-const COOL = new Float32Array(STEPS + 1);
-const FARTHEST = 12;
+export const FADE = new Float32Array(STEPS + 1);
+export const COOL = new Float32Array(STEPS + 1);
+export const FARTHEST = 12;
 /** Light that has fallen to this share is none. */
-const LOST = 0.05;
+export const LOST = 0.05;
+
+/** How much light comes from a distance, and how cool it is, into `FADE` and `COOL`. */
+export function fadesOf(look: Look): void {
+  for (let i = 0; i <= STEPS; i += 1) {
+    const d = (i / STEPS) * FARTHEST;
+    FADE[i] = ease((d - look.near) / Math.max(1e-6, look.clear - look.near)) * Math.max(0, (Math.exp(-Math.max(0, d - look.from) / look.haze) - LOST) / (1 - LOST));
+    COOL[i] = 0.35 + 0.65 * Math.exp((-0.6 * Math.max(0, d - look.from)) / look.haze);
+  }
+}
 
 /** How much of a finer reading is shown at a distance. */
 const finerAt = (k: number, d: number): number => 1 - ease((d - PAINT.finer[k].full) / (PAINT.finer[k].gone - PAINT.finer[k].full));
 
-/** Lays the web into `canvas.light` and `canvas.warm`. `falling`: the shape's own falling off, for each reading. */
-export function lay(canvas: Canvas, readings: readonly Grains[], falling: readonly (Falling | null)[], eye: Eye, look: Look, scale: Scale): number {
+/** One reading as it is to be shown: how fine it is (0, 1, 2), the shape's own falling off for it, and whether it is of the moment after. */
+export type Shown = { grains: Grains; level: 0 | 1 | 2; falling: Falling; late: boolean };
+/** Each box goes from the moment before to the one after at a time of its own (0 to 1): places move by less than a cell in that time, and no picture costs more. */
+export function diceOf(x: number, y: number, z: number): number {
+  const n = Math.round(SIDE / BRICK) - 1;
+  const [a, b, c] = [x, y, z].map((v) => Math.round(v / BRICK) & n);
+  return (Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 0x9e3779b1) >>> 20) / 4096;
+}
+const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
+
+/** Lays the web into `canvas.light` and `canvas.warm`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
+export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {
   const { w, h } = canvas;
   const focal = w / 2 / eye.lens;
   const [r0, r1, r2] = eye.right;
@@ -109,24 +128,21 @@ export function lay(canvas: Canvas, readings: readonly Grains[], falling: readon
   const sideX = Math.sqrt(1 + eye.lens * eye.lens);
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
-  for (let i = 0; i <= STEPS; i += 1) {
-    const d = (i / STEPS) * FARTHEST;
-    FADE[i] = ease((d - look.near) / Math.max(1e-6, look.clear - look.near)) * Math.max(0, (Math.exp(-Math.max(0, d - look.from) / look.haze) - LOST) / (1 - LOST));
-    COOL[i] = 0.35 + 0.65 * Math.exp((-0.6 * Math.max(0, d - look.from)) / look.haze);
-  }
+  fadesOf(look);
+  const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale));
   // The boxes in sight, near ones first.
   let boxes = 0;
-  for (const g of readings) boxes += g.dense.length;
+  for (const { grains } of shown) boxes += grains.dense.length;
   if (canvas.order.length < boxes) canvas.order = new Float64Array(boxes);
   const { order } = canvas;
   let n = 0;
   const last = Math.min(FARTHEST, look.from - Math.log(LOST) * look.haze + round);
   let nearestBox = Infinity;
   let farthestBox = 0;
-  readings.forEach((g, k) => {
-    const its = falling[k];
+  shown.forEach(({ grains: g, level, falling: its, late }, k) => {
     for (let b = 0; b < g.dense.length; b += 1) {
-      if (its !== null && look.open < 1 && its[b * 4] + Math.max(0, its[b * 4 + 1]) + Math.max(0, its[b * 4 + 2]) + Math.max(0, its[b * 4 + 3]) <= 0 && look.open <= 0) continue;
+      if (turned > 0 && turned < 1 && diceOf(g.box[b * 3], g.box[b * 3 + 1], g.box[b * 3 + 2]) < turned !== late) continue;
+      if (look.open <= 0 && its[b * 4] + Math.max(0, its[b * 4 + 1]) + Math.max(0, its[b * 4 + 2]) + Math.max(0, its[b * 4 + 3]) <= 0) continue;
       const x = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0];
       const y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1];
       const z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2];
@@ -136,7 +152,7 @@ export function lay(canvas: Canvas, readings: readonly Grains[], falling: readon
       if (u - d * eye.lens > round * sideX) continue;
       const v = Math.abs(x * d0 + y * d1 + z * d2);
       if (v - d * lensY > round * sideY) continue;
-      const part = k === 0 ? 1 - g.held[b] * finerAt(0, d) : k === 1 ? finerAt(0, d) * (1 - g.held[b] * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d);
+      const part = partOf(level, g.held[b], d);
       if (part <= 0.004) continue;
       nearestBox = Math.min(nearestBox, d);
       farthestBox = Math.max(farthestBox, d);
@@ -154,22 +170,21 @@ export function lay(canvas: Canvas, readings: readonly Grains[], falling: readon
     const key = list[j] % 262144;
     const k = Math.floor(key / 65536);
     const b = key % 65536;
-    const g = readings[k];
-    const its = falling[k];
+    const { grains: g, level, falling: its } = shown[k];
     const { at, much, warm } = g;
-    const { light, hide, ink, heat } = tablesOf(g.cube, scale);
+    const { light, hide, ink, heat } = tables[k];
     const X = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0] - half;
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
     const d = (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2;
-    const part = k === 0 ? 1 - g.held[b] * finerAt(0, d) : k === 1 ? finerAt(0, d) * (1 - g.held[b] * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d);
+    const part = partOf(level, g.held[b], d);
     const deep = Math.max(0, Math.min(DEEP - 1, Math.floor((Math.log(Math.max(0.05, d)) - low) * parts)));
     // (The corner and the three edges as the eye has them.)
     const U = X * r0 + Y * r1 + Z * r2;
     const V = X * d0 + Y * d1 + Z * d2;
     const D = X * a0 + Y * a1 + Z * a2;
     let [m0, mx, my, mz] = [1, 0, 0, 0];
-    if (its !== null && look.open < 1) {
+    if (look.open < 1) {
       const shut = 1 - look.open;
       m0 = look.open + shut * its[b * 4];
       mx = (shut * its[b * 4 + 1]) / PLACES;
@@ -331,12 +346,12 @@ function under(front: Net, back: Net): void {
 }
 
 type Ink = readonly [number, number, number];
-const INKS = 64;
+export const INKS = 64;
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16);
 const mixed = (a: Ink, b: Ink, t: number): Ink => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 let kept: { of: string; table: Uint32Array } | null = null;
 /** The dyes, by how warm and how bright: before any sun burns cold and dim, at their fullest about 27:00, then redder as what is left runs out. */
-function inksAt(palette: Palette, ground: number, minute: number): Uint32Array {
+export function inksAt(palette: Palette, ground: number, minute: number): Uint32Array {
   const lit = ease((minute - 14) / 10);
   const old = ease((minute - 29) / 13);
   const of = `${lit.toFixed(3)} ${old.toFixed(3)} ${ground} ${palette.orchid} ${palette.daffodil} ${palette['moon-ink']}`;
@@ -382,14 +397,14 @@ export function ink(canvas: Canvas, pixels: Uint32Array, palette: Palette, groun
   }
 }
 let rolled: { of: string; table: Float32Array } | null = null;
-function rollOf(): Float32Array {
+export function rollOf(): Float32Array {
   const of = `${PAINT.tones} ${PAINT.roll}`;
   if (rolled === null || rolled.of !== of) rolled = { of, table: Float32Array.from({ length: 2048 }, (_, i) => (1 - Math.exp((-PAINT.roll * i) / 256)) * PAINT.tones) };
   return rolled.table;
 }
 
 /** The shape: how much of the cloth is drawn falls off softly with distance from its middle, by an uneven measure: no rim, no line, sharp nowhere, on no side. */
-export const SHAPE = { full: 0.42, out: 1.55, uneven: 0.2 };
+export const SHAPE = { full: 0.45, out: 1.72, uneven: 0.16 };
 export function fallingAt(x: number, y: number, z: number, u: number): number {
   const r = Math.sqrt(x * x + y * y + z * z);
   const [a, b, c] = r < 1e-6 ? [0, 0, 0] : [x / r, y / r, z / r];
