@@ -80,14 +80,14 @@ const BYTE = 200;
 export type Left = { readonly gas: number; readonly young: number };
 const ALL: Left = { gas: 1, young: 1 };
 
-/** The disc as it looks from a slant (1: from straight above; more, the flatter one looks): `out` is written over when one is given. */
-export function dress(map: Float32Array, n: number, slant: number, inks: Inks, left: Left = ALL, out: Dress = newDress(n)): Dress {
+/** The disc as it looks from a slant (1: from straight above; more, the flatter one looks): `out` is written over when one is given. (`from`, `to`: these rows of it alone, for one made over several pictures.) */
+export function dress(map: Float32Array, n: number, slant: number, inks: Inks, left: Left = ALL, out: Dress = newDress(n), from = 0, to = n): Dress {
   const [all, lit] = [left.gas, left.young];
   const p = out.rgb;
   // (Looked at flat, one sees through more of it: but the thin gas would lie there as a skirt, and the births as beads, if they grew as the arms do.)
   const [thin, few] = [Math.min(slant, 1.9), Math.min(slant, 1.6 + 0.35 * (slant - 1.6))];
   const { old: O, blue: B, white: W, birth: F, cold: C } = inks;
-  for (let q = 0, c = 0; q < n * n * MAPS; q += MAPS, c += 4) {
+  for (let q = from * n * MAPS, c = from * n * 4; c < to * n * 4; q += MAPS, c += 4) {
     const gas = map[q + 4] * all;
     const young = map[q + 2] * lit;
     if (gas + young + map[q] + map[q + 1] + map[q + 3] < 1e-4) {
@@ -154,6 +154,8 @@ function heartLight(kind: keyof typeof BALLS): Float32Array {
   return (through[kind] = out);
 }
 /** The heart's light coloured and squeezed. `much`: how much of it there is. */
+/** What the heart's light takes to work out, once for the page (some ten milliseconds): made ahead. */
+export const readyHeart = (kind: keyof typeof BALLS): void => void heartLight(kind);
 export function heartTable(inks: Inks, kind: keyof typeof BALLS = 'disc', much = 1): Heart {
   const light = heartLight(kind);
   const { reach, flat } = BALLS[kind];
@@ -247,32 +249,70 @@ export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Came
   }
 }
 
+/** The heart's own cells over bare sky, finished: for each step of its table and each place of the pattern (0: nothing there), for the heart, the share and the ground last asked for. */
+const finished = { cells: new Uint32Array(HEARTS * 16), of: null as Float32Array | null, by: -1, ground: -1 };
+function finish(heart: Heart, by: number, ground: number): Uint32Array {
+  const { cells } = finished;
+  if (finished.of === heart.a && finished.by === by && finished.ground === ground) return cells;
+  Object.assign(finished, { of: heart.a, by, ground });
+  for (let H = 0; H < HEARTS; H += 1) for (let q = 0; q < 16; q += 1) cells[(H << 4) + q] = laidOver(heart.a, H * 3, by, q, ground);
+  return cells;
+}
+/** One cell of the heart's light over `under`; 0: none of it shows there. */
+function laidOver(table: Float32Array, H: number, by: number, q: number, under: number): number {
+  const r = table[H];
+  const g = table[H + 1];
+  const l = table[H + 2];
+  const top = by * (r > g ? (r > l ? r : l) : g > l ? g : l);
+  if (top < 1) return 0;
+  const s = by * STEP[(q << 9) + (top >= LEVELS ? LEVELS - 1 : top | 0)];
+  if (s === 0) return 0;
+  const rest = 1 - (top * s) / (by * 255);
+  const R = r * s + (under & 255) * rest;
+  const G = g * s + ((under >>> 8) & 255) * rest;
+  const L = l * s + ((under >>> 16) & 255) * rest;
+  return (0xff000000 | ((L > 255 ? 255 : L) << 16) | ((G > 255 ? 255 : G) << 8) | (R > 255 ? 255 : R)) >>> 0;
+}
 /** Cells `from` to `to` of a row where only the heart is. */
 function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
   const F2 = heart.flat * heart.flat;
   const OO = ox * ox + oy * oy * F2 + oz * oz;
-  const table = heart.a;
   const steps = HEARTS / Math.sqrt(heart.reach);
-  for (let x = from; x < to; x += 1) {
-    const [X, Y, Z] = [dx + sx * x, dy + sy * x, dz + sz * x];
+  const bare = finish(heart, by, ground);
+  const placeAt = (x: number): number => {
+    const X = dx + sx * x;
+    const Y = dy + sy * x;
+    const Z = dz + sz * x;
     const at = ox * X + oy * Y * F2 + oz * Z;
     const near = OO - (at * at) / (X * X + Y * Y * F2 + Z * Z);
-    const H = (Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps) | 0;
-    if (H >= HEARTS) continue;
-    const [r, g, l] = [table[H * 3], table[H * 3 + 1], table[H * 3 + 2]];
-    const top = by * Math.max(r, g, l);
-    if (top < 1) continue;
-    const s = by * STEP[((row + (x & 3)) << 9) + (top >= LEVELS ? LEVELS - 1 : top | 0)];
-    if (s === 0) continue;
-    const i = start + x;
-    const under = pixels[i] === 0 ? ground : pixels[i];
-    const rest = 1 - (top * s) / (by * 255);
-    pixels[i] = (0xff000000 | (Math.min(255, l * s + ((under >>> 16) & 255) * rest) << 16) | (Math.min(255, g * s + ((under >>> 8) & 255) * rest) << 8) | Math.min(255, r * s + (under & 255) * rest)) >>> 0;
+    return Math.min(HEARTS - 1, Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps);
+  };
+  let N0 = placeAt(from);
+  for (let x0 = from; x0 < to; x0 += RUN) {
+    const many = to - x0 < RUN ? to - x0 : RUN;
+    const N1 = placeAt(x0 + many);
+    const even = N0 > MIDST && N1 > MIDST && N1 - N0 < EVEN && N0 - N1 < EVEN;
+    const sN = (N1 - N0) / many;
+    for (let x = x0, N = N0; x < x0 + many; x += 1, N += sN) {
+      const H = even ? N | 0 : placeAt(x) | 0;
+      const q = row + (x & 3);
+      const under = pixels[start + x];
+      const cell = under === 0 ? bare[(H << 4) + q] : laidOver(heart.a, H * 3, by, q, under);
+      if (cell !== 0) pixels[start + x] = cell;
+    }
+    N0 = N1;
   }
 }
 
 /** So many cells of a row between two places in the disc that are worked out whole: between them even steps are right to a tenth of a map's place. */
 const RUN = 8;
+/** The heart's light is taken evenly along a run too, but where it changes faster than this many steps of its table, or so near its middle (steps). */
+const EVEN = 60;
+const MIDST = 110;
+/** So near that a place of the maps is wider than two cells, two cells side by side ask once (each still takes its own step of the pattern). */
+const WIDE = 0.45;
+/** (...and while both views are there, where nobody can tell, a good deal farther off.) */
+const WIDE_BOTH = 1.5;
 /** Cells `from` to `to` of a row, seen from `o` along `d` (a step a cell `s`). (By itself, so that it is made fast once and stays so.) */
 function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: Heart | null, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
   const last = n - 1;
@@ -282,65 +322,89 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
   const table = heart === null ? STEP : heart.a;
   const steps = heart === null ? 0 : HEARTS / Math.sqrt(heart.reach);
   const OO = ox * ox + oy * oy * F2 + oz * oz;
-  const past = heart === null ? 0 : OO - heart.reach * heart.reach;
+  const part = by * 255;
+  const [gr, gg, gb] = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
   let t = -oy / dy;
   let u = (ox + dx * t) * k + half;
   let v = (oz + dz * t) * k + half;
+  /** How far along the heart's table the cell in hand is (its end and past it: none of its light). */
+  const placeAt = (X: number, Y: number, Z: number): number => {
+    const at = ox * X + oy * Y * F2 + oz * Z;
+    const near = OO - (at * at) / (X * X + Y * Y * F2 + Z * Z);
+    const N = Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps;
+    return N < HEARTS - 1 ? N : HEARTS - 1;
+  };
+  let N0 = heart === null ? HEARTS - 1 : placeAt(dx, dy, dz);
   for (let x0 = from; x0 < to; x0 += RUN) {
     const many = to - x0 < RUN ? to - x0 : RUN;
-    const [ex, ey, ez] = [dx + sx * many, dy + sy * many, dz + sz * many];
+    const ex = dx + sx * many;
+    const ey = dy + sy * many;
+    const ez = dz + sz * many;
     t = -oy / ey;
     const u1 = (ox + ex * t) * k + half;
     const v1 = (oz + ez * t) * k + half;
     const su = (u1 - u) / many;
     const sv = (v1 - v) / many;
-    for (let x = x0, end = x0 + many; x < end; x += 1, u += su, v += sv, dx += sx, dy += sy, dz += sz) {
-      const U = u | 0;
-      const V = v | 0;
-      if (u < 0 || v < 0 || U >= last || V >= last) continue;
-      // (Four places of the dress, mixed two channels at a time.)
-      const A = V * n + U;
-      const p = ((u - U) * 16) | 0;
-      const q = ((v - V) * 16) | 0;
-      const c0 = cells[A];
-      const c1 = cells[A + 1];
-      const c2 = cells[A + n];
-      const c3 = cells[A + n + 1];
-      const w3 = p * q;
-      const w2 = (q << 4) - w3;
-      const w1 = (p << 4) - w3;
-      const w0 = 256 - w1 - w2 - w3;
-      const rb = ((c0 & 0xff00ff) * w0 + (c1 & 0xff00ff) * w1 + (c2 & 0xff00ff) * w2 + (c3 & 0xff00ff) * w3) >>> 8;
-      const ag = ((c0 >>> 8) & 0xff00ff) * w0 + ((c1 >>> 8) & 0xff00ff) * w1 + ((c2 >>> 8) & 0xff00ff) * w2 + ((c3 >>> 8) & 0xff00ff) * w3;
-      let r = rb & 255;
-      let g = (ag >>> 8) & 255;
-      let l = (rb >>> 16) & 255;
-      if (heart !== null) {
-        const at = ox * dx + oy * dy * F2 + oz * dz;
-        const long = dx * dx + dy * dy * F2 + dz * dz;
-        if (at * at > past * long) {
-          const near = OO - (at * at) / long;
-          const N = (Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps) | 0;
-          const H = (N < HEARTS ? N : HEARTS - 1) * 3;
+    const N1 = heart === null ? N0 : placeAt(ex, ey, ez);
+    const none = N0 >= HEARTS - 1 && N1 >= HEARTS - 1;
+    const even = N0 > MIDST && N1 > MIDST && N1 - N0 < EVEN && N0 - N1 < EVEN;
+    let N = N0;
+    const sN = (N1 - N0) / many;
+    const pair = Math.abs(su) + Math.abs(sv) < (by < 1 ? WIDE_BOTH : WIDE);
+    let r0 = 0;
+    let g0 = 0;
+    let l0 = 0;
+    for (let x = x0, end = x0 + many; x < end; x += 1, u += su, v += sv, N += sN) {
+      if (!pair || ((x - x0) & 1) === 0) {
+        const U = u | 0;
+        const V = v | 0;
+        if (u < 0 || v < 0 || U >= last || V >= last) {
+          r0 = g0 = l0 = 0;
+          continue;
+        }
+        // (Four places of the dress, mixed two channels at a time.)
+        const A = V * n + U;
+        const p = ((u - U) * 16) | 0;
+        const q = ((v - V) * 16) | 0;
+        const c0 = cells[A];
+        const c1 = cells[A + 1];
+        const c2 = cells[A + n];
+        const c3 = cells[A + n + 1];
+        const w3 = p * q;
+        const w2 = (q << 4) - w3;
+        const w1 = (p << 4) - w3;
+        const w0 = 256 - w1 - w2 - w3;
+        const rb = ((c0 & 0xff00ff) * w0 + (c1 & 0xff00ff) * w1 + (c2 & 0xff00ff) * w2 + (c3 & 0xff00ff) * w3) >>> 8;
+        const ag = ((c0 >>> 8) & 0xff00ff) * w0 + ((c1 >>> 8) & 0xff00ff) * w1 + ((c2 >>> 8) & 0xff00ff) * w2 + ((c3 >>> 8) & 0xff00ff) * w3;
+        r0 = rb & 255;
+        g0 = (ag >>> 8) & 255;
+        l0 = (rb >>> 16) & 255;
+        if (!none) {
+          const c = x - x0;
+          const H = (even ? N | 0 : placeAt(dx + sx * c, dy + sy * c, dz + sz * c) | 0) * 3;
           const comes = (ag >>> 24) / 255;
-          r += table[H] * comes * (1 - r / 420);
-          g += table[H + 1] * comes * (1 - g / 420);
-          l += table[H + 2] * comes * (1 - l / 420);
+          r0 += table[H] * comes * (1 - r0 / 420);
+          g0 += table[H + 1] * comes * (1 - g0 / 420);
+          l0 += table[H + 2] * comes * (1 - l0 / 420);
         }
       }
-      const top = by * (r > g ? (r > l ? r : l) : g > l ? g : l);
+      const top = by * (r0 > g0 ? (r0 > l0 ? r0 : l0) : g0 > l0 ? g0 : l0);
       if (top < 1) continue;
       const s = by * STEP[((row + (x & 3)) << 9) + (top >= LEVELS ? LEVELS - 1 : top | 0)];
       if (s === 0) continue;
       const i = start + x;
-      const under = pixels[i] === 0 ? ground : pixels[i];
-      const rest = 1 - (top * s) / (by * 255);
-      r = r * s + (under & 255) * rest;
-      g = g * s + ((under >>> 8) & 255) * rest;
-      l = l * s + ((under >>> 16) & 255) * rest;
+      const under = pixels[i];
+      const rest = 1 - (top * s) / part;
+      const r = r0 * s + (under === 0 ? gr : under & 255) * rest;
+      const g = g0 * s + (under === 0 ? gg : (under >>> 8) & 255) * rest;
+      const l = l0 * s + (under === 0 ? gb : (under >>> 16) & 255) * rest;
       pixels[i] = (0xff000000 | ((l > 255 ? 255 : l) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r)) >>> 0;
     }
     u = u1;
     v = v1;
+    dx = ex;
+    dy = ey;
+    dz = ez;
+    N0 = N1;
   }
 }

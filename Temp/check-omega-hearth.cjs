@@ -22,7 +22,7 @@ const PLANTS = {
   mirrored: [GAS, '    const [th, long] = [atan2Of(Z, X), logOf(r / from)];', '    const [th, long] = [atan2Of(-Z, X), logOf(r / from)];', '2'],
   cut: [LIVE, '  return evenly(LOG_NEAR, Math.log(Math.max(1e-6, near))) *', '  return (near > 0.4 ? 1 : 0) *', '3'],
   cutball: [LIVE, "  if (kind === 'giant') return evenly(LOG_BALL, Math.log(Math.max(1e-6, far)));", "  if (kind === 'giant') return far > 0.9 ? 3 : 0;", '3'],
-  drags: [LIVE, 'if (anew || look.dress === null || slant !== look.slant) {', 'if (anew || look.dress === null || Math.abs(slant / look.slant - 1) > 0.15) {', '3'],
+  drags: [LIVE, '    if (look.dress !== null && look.worn === now.name) return;', '    if (look.dress !== null && Math.abs(Number(look.worn.split(`|`)[0]) - step) < 8) return;', '3'],
   atonce: [LIVE, 'export const ARRIVES = { all: 2,', 'export const ARRIVES = { all: 0,', '4'],
   builtin: [GAS, '1 - expOf(-RUN.brake * dt)', '1 - Math.exp(-RUN.brake * dt)', '5'],
 };
@@ -35,7 +35,10 @@ const test = {
     const git = (...a) => { const r = spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; };
     const base = opt('--base', '4f38e859');
     if (git('cat-file', '-e', `${base}^{commit}`) === null) return `NOT PROVED HERE: this copy has no commit ${base}`;
+    // (The clouds fade in by the machine's own clock: here it ticks the same for both, however busy the machine.)
+    let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
+      tick = 1000;
       const me = side(root, { plants: p }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
       for (let k = 0; k < 6; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
@@ -46,7 +49,7 @@ const test = {
       for (let k = 0; k < 60; k += 1) { S.step(st, v, me.env); if (k % 12 === 0) { S.render(st, v, px, me.palette, me.env); g.push(hash(px)); } }
       return g;
     };
-    const [a, b] = [film(base, []), film(ROOT, plants)];
+    const [a, b] = [film(base, []), film(ROOT, plants)]; performance.now = own;
     assert.equal(a.length, b.length);
     const n = a.findIndex((x, k) => x !== b[k]);
     assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`);
@@ -79,7 +82,7 @@ const test = {
     for (const kind of kinds) {
       const [plain, me] = [false, true].map((hearth) => side(ROOT, { hearth, plants })), [g0, g] = [plain, me].map((e) => into(e, dotOf(e, kind, Number(opt('--nth', 0))))), H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'), unit = me.L('cyclical/hearth-map.ts').unitOf(kind, g.portrait.radius), w = me.env.w, h = me.env.h;
       const light = (px, lit = px.length) => { let s = 0; for (const p of px) s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); return (s / lit / 255) * 100; }, both = (go) => { for (const e of [plain, me]) go(e); };
-      const alone = (camera) => { const px = new Uint32Array(w * h), it = H.hearthNow(g, g.portrait, camera, px, w, h, { wave: 1, palette: me.palette, still: false, ground: me.ground, age: 0.3, gas: 1, young: 1 }); it.under(); it.draw(); let lit = 0; for (const p of px) if (p !== 0) lit += 1; return { px: hash(px), own: lit > 200 ? light(px, lit) : null, by: it.by }; };
+      const alone = (camera) => { const px = new Uint32Array(w * h), it = H.hearthNow(g, g.portrait, camera, px, w, h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: 0.3, gas: 1, young: 1 }); it.under(); it.draw(); let lit = 0; for (const p of px) if (p !== 0) lit += 1; return { px: hash(px), own: lit > 200 ? light(px, lit) : null, by: it.by }; };
       for (let k = 0; k < 60 && g.outer.p > 0; k += 1) both((e) => { e.act('wheel-in'); for (let j = 0; j < 6; j += 1) e.step(); }); both((e) => { for (let j = 0; j < 140; j += 1) e.step(); });
       assert.equal(g0.outer.p, g.outer.p);
       const at = []; let worst = [0, 'nowhere'], before = null, was = 0;

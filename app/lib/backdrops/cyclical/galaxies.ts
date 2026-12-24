@@ -1,4 +1,4 @@
-import { hearthAhead } from '../starfieldplus/hearth-live';
+import { hearthAhead, hearthSteps } from '../starfieldplus/hearth-live';
 import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
@@ -125,10 +125,18 @@ let ahead: { seed: number; steps: Building } | null = null;
 let aside: { seed: number; steps: Building }[] = [];
 const ASIDE = 3;
 
+/** Galaxy `seed` in pieces, and (HEARTH) what its first picture from outside needs. */
+function* buildAll(seed: number): Building {
+  const spec = specOf(seed);
+  const built = yield* buildSteps(seed, spec);
+  yield* hearthSteps(spec.kind, seed, built);
+  return built;
+}
+
 /** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildSteps(seed, specOf(seed));
+  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildAll(seed);
   return kept(seed, finishBuild(steps));
 }
 
@@ -170,7 +178,7 @@ export function makeAhead(seed: number): boolean {
   const begun = aside.find((each) => each.seed === seed) ?? null;
   aside = aside.filter((each) => each !== begun);
   if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
-  ahead = begun ?? { seed, steps: buildSteps(seed, specOf(seed)) };
+  ahead = begun ?? { seed, steps: buildAll(seed) };
   if (begun !== null) return false;
   hearthAhead(specOf(seed).kind, seed);
   MADE.ahead += 1;

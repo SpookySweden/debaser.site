@@ -8,9 +8,9 @@
  * maps are dressed for the slant, and in every picture each place wears its share of the two (its numbers mixed instead, a birth among them would leap out in three steps).
  */
 import { type Palette, dye, mix, pixel } from '../engine';
-import { coarseMap, dwarfMap, unitOf, withSuns } from '../cyclical/hearth-map';
+import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, newDress, type Dress, type Heart, type Inks } from './hearth';
+import { BOX, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, newDress, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -29,21 +29,25 @@ const FLATTEST = 0.14;
 const POINTS = 700;
 
 type Kind = 'dwarf' | 'spiral' | 'giant';
-type Point = { readonly x: number; readonly y: number; readonly z: number; readonly ink: number; readonly much: number };
+type Point = { readonly x: number; readonly y: number; readonly z: number; readonly heat: number; readonly much: number };
+/** What a dress is made for. */
+type Fit = { readonly name: string; readonly map: Float32Array; readonly slant: number; readonly inks: Inks; readonly left: Left };
 type Look = {
   kind: Kind; seed: number;
   /** What is drawn now, the smooth maps or the gas's; the gas's as they came, and with the suns' light in them; and when the gas began to arrive (the sky's clock; NaN: it hasn't, or is there). */
   map: Float32Array | null; gas: Float32Array | null; lit: Float32Array | null; from: number;
-  /** While it arrives: the two dresses, the smooth one and the gas's. */
-  was: Dress | null; comes: Dress | null;
-  dress: Dress | null; slant: number; heart: Heart | null; inks: Inks | null; key: string;
-  points: Point[] | null; tints: Uint32Array | null; tinted: Dress | null; tintKey: string;
+  /** While it arrives: the two dresses, the smooth one and the gas's (that one made first, then it begins). */
+  was: Dress | null; comes: { dress: Dress; readonly of: Fit; rows: number } | null;
+  /** What it wears, for which slant and age (`worn`); the next one, so many rows of it made; and one to spare. */
+  dress: Dress | null; worn: string; next: { dress: Dress; readonly of: Fit; rows: number } | null; spare: Dress | null;
+  heart: Heart | null; inks: Inks | null; inked: string;
+  points: Point[] | null; tints: Uint32Array | null;
   /** How much of it the last picture had. */
   last: number;
 };
 /** By the galaxy: kept with it, for whoever looks at it again. */
 const LOOKS = new Map<number, Look>();
-const KEPT = 6;
+const KEPT = 10;
 function lookOf(kind: Kind, seed: number): Look {
   let look = LOOKS.get(seed);
   if (look !== undefined && look.kind === kind) {
@@ -51,13 +55,29 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, slant: 0, heart: null, inks: null, key: '', points: null, tints: null, tinted: null, tintKey: '', last: 0 };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', points: null, tints: null, last: 0 };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
 }
 /** Forgets every galaxy's look (the checks). */
 export const forgetHearth = (): void => LOOKS.clear();
+
+/** What a galaxy's first picture from outside needs, made with it, a piece at a time (`galaxies.ts`): so none of it falls into one picture. */
+export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems: readonly { readonly x: number; readonly z: number; readonly heat: number }[]; readonly portrait: Portrait }): Generator<void, void, void> {
+  if (!HEARTH.on) return;
+  if (kind !== 'dwarf') readyHeart(kind === 'giant' ? 'giant' : 'disc');
+  yield;
+  if (kind === 'giant') return;
+  const { radius, grains } = made.portrait;
+  const smooth = kind === 'dwarf' ? yield* dwarfSteps(seed, radius, grains) : yield* coarseSteps(kind, seed);
+  yield;
+  const look = lookOf(kind, seed);
+  look.map ??= withSuns(smooth, unitOf(kind, radius), made.systems);
+  waitsNow();
+  yield;
+  look.points ??= pointsOf(grains, unitOf(kind, radius));
+}
 
 /** Spiral `seed` is being made ahead: its gas may run. */
 export function hearthAhead(kind: Kind, seed: number): void {
@@ -112,65 +132,90 @@ export function arriving(was: Dress, comes: Dress, since: number, out: Dress): v
 }
 
 export type HearthAsk = { /** How far the view has risen out of the galaxy (`waveOf`). */ readonly wave: number; readonly palette: Palette; readonly still: boolean; readonly ground: number; /** 0 its first suns, 1 burnt out. */ readonly age: number; /** How much of its gas, and of its young suns, it has left. */ readonly gas: number; readonly young: number };
+/** So many rows of a new dress a picture: a quarter of it, a millisecond. */
+const ROWS = SIDE / 4;
+/** Goes on with a dress; whether it is done. */
+function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: number): boolean {
+  const { map, slant, inks, left } = job.of;
+  const to = Math.min(SIDE, job.rows + rows);
+  dress(map, SIDE, slant, inks, left, job.dress, job.rows, to);
+  job.rows = to;
+  return to === SIDE;
+}
 /** The maps, the dress and the heart brought up to this picture. */
 function readied(look: Look, camera: Camera, clock: number, unit: number, state: StarState, portrait: Portrait, ask: HearthAsk): void {
-  const inkKey = `${Math.round(ask.age * 50)}`;
-  const key = `${inkKey}|${Math.round(ask.gas * 50)}|${Math.round(ask.young * 50)}`;
-  if (look.inks === null || look.key.split('|')[0] !== inkKey) {
-    look.inks = inksAt((name) => dye(ask.palette, name), Math.round(ask.age * 50) / 50, look.kind === 'dwarf');
+  const [age, gas, young] = [ask.age, ask.gas, ask.young].map((v) => Math.round(v * 50) / 50);
+  if (look.inks === null || look.inked !== `${age}`) {
+    look.inked = `${age}`;
+    look.inks = inksAt((name) => dye(ask.palette, name), age, look.kind === 'dwarf');
     look.heart = look.kind === 'dwarf' ? null : heartTable(look.inks, look.kind === 'giant' ? 'giant' : 'disc');
   }
-  let anew = look.key !== key;
-  look.key = key;
   if (look.kind === 'giant') return;
-  /** The gas's maps, with the suns' light in them. */
-  const lit = (l: Look): Float32Array | null => (l.lit ??= l.gas === null ? null : withSuns(l.gas, unit, state.systems));
-  if (look.map === null) {
-    look.map = lit(look) ?? withSuns(look.kind === 'dwarf' ? dwarfMap(look.seed, portrait.radius, portrait.grains) : coarseMap(look.kind, look.seed), unit, state.systems);
-    anew = true;
-  }
-  const comes = look.kind === 'spiral' && look.map !== lit(look) ? lit(look) : null;
   if (look.kind === 'spiral' && look.gas === null) hearthAhead(look.kind, look.seed);
-  if (comes !== null && (ask.still ? look.last === 0 : clock - look.from >= ARRIVES.all)) {
-    // (All of it is there; or, motion off, one has looked away.)
-    look.map = comes;
+  // (The gas's maps, with the suns' light in them; as they came they are not needed any more.)
+  if (look.gas !== null && look.lit === null) look.gas = look.lit = withSuns(look.gas, unit, state.systems);
+  look.map ??= look.lit ?? withSuns(look.kind === 'dwarf' ? dwarfMap(look.seed, portrait.radius, portrait.grains) : coarseMap(look.kind, look.seed), unit, state.systems);
+  // (Motion off: the gas is there when one has looked away.)
+  if (ask.still && look.lit !== null && (look.last === 0 || look.comes !== null)) {
+    look.map = look.lit;
     look.was = look.comes = null;
     look.from = Number.NaN;
-    anew = true;
-  } else if (comes !== null && !ask.still && !(clock >= look.from)) {
-    look.from = clock;
-    look.comes = null;
   }
   // (In steps, the same whichever way one came: so rolled out and in again every dot is what it was.)
-  const slant = SLANT_STEP ** Math.round(-Math.log(Math.max(FLATTEST, Math.abs(camera.y) / Math.max(1e-6, Math.hypot(camera.x, camera.y, camera.z)))) / Math.log(SLANT_STEP));
-  const left = { gas: ask.gas, young: ask.young };
-  const arrives = !Number.isNaN(look.from) && comes !== null;
-  if (anew || look.dress === null || slant !== look.slant) {
-    look.dress = dress(look.map, SIDE, slant, look.inks, left, look.dress ?? newDress(SIDE));
-    look.was = look.comes = null;
-    look.tinted = null;
+  const step = Math.round(-Math.log(Math.max(FLATTEST, Math.abs(camera.y) / Math.max(1e-6, Math.hypot(camera.x, camera.y, camera.z)))) / Math.log(SLANT_STEP));
+  const fit = (map: Float32Array): Fit => ({ name: `${step}|${age}|${gas}|${young}|${map === look.lit}`, map, slant: SLANT_STEP ** step, inks: look.inks as Inks, left: { gas, young } });
+  // The gas arrives: its own dress is made, then each place goes over to it. (The slant stands meanwhile, two seconds at most.)
+  if (look.lit !== null && look.map !== look.lit && !ask.still && look.dress !== null) {
+    look.comes ??= { dress: newDress(SIDE), of: fit(look.lit), rows: 0 };
+    if (Number.isNaN(look.from)) {
+      if (!sewn(look.comes, ROWS)) return;
+      look.next = null;
+      look.was = look.dress;
+      look.dress = look.spare ?? newDress(SIDE);
+      look.spare = null;
+      look.from = clock;
+    }
+    const since = clock - look.from;
+    if (since >= 0 && since < ARRIVES.all) {
+      arriving(look.was as Dress, look.comes.dress, since, look.dress);
+      return;
+    }
+    look.map = look.lit;
+    [look.spare, look.dress, look.worn] = [look.was, look.comes.dress, look.comes.of.name];
+    look.was = look.comes = look.tints = null;
+    look.from = Number.NaN;
   }
-  look.slant = slant;
-  if (!arrives) return;
-  if (look.was === null) look.was = dress(look.map, SIDE, slant, look.inks, left);
-  look.comes ??= dress(comes, SIDE, slant, look.inks, left);
-  arriving(look.was, look.comes, clock - look.from, look.dress);
-  look.tinted = null;
+  const now = fit(look.map);
+  if (look.dress === null || ask.still) {
+    if (look.dress !== null && look.worn === now.name) return;
+    look.dress = dress(now.map, SIDE, now.slant, now.inks, now.left, look.dress ?? newDress(SIDE));
+    look.worn = now.name;
+    look.next = null;
+    return;
+  }
+  // Another slant, or older: the next dress is made over some pictures, and worn when it is whole.
+  if (look.next === null) {
+    if (look.worn === now.name) return;
+    look.next = { dress: look.spare ?? newDress(SIDE), of: now, rows: 0 };
+    look.spare = null;
+  }
+  if (!sewn(look.next, ROWS)) return;
+  [look.spare, look.dress, look.worn, look.next] = [look.dress, look.next.dress, look.next.of.name, null];
 }
 
+/** A sun's ink by its heat, from the coolest. */
+const HEATS = ['light-red', 'tangerine', 'vellum', 'white', 'light-blue'] as const;
 /** The brightest of its grains that show from far outside, spread as they lie: the single suns on top. */
-function pointsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number, palette: Palette): Point[] {
+function pointsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Point[] {
   const { far, light, heat } = grains;
   const by: number[] = [];
   for (let n = 0; n < grains.n; n += 1) if (far === undefined || far[n] > 0) by.push(n);
-  // (The sort keeps their own order among equals, which is a seeded shuffle.)
-  by.sort((a, b) => light[b] - light[a]);
-  const scale = (['light-red', 'tangerine', 'vellum', 'white', 'light-blue'] as const).map((name) => dye(palette, name));
-  return by.slice(0, POINTS).map((n) => {
-    const at = (heat[n] / 255) * (scale.length - 1);
-    const i = Math.min(scale.length - 2, Math.floor(at));
+  // (Their own order among equals is a seeded shuffle.)
+  const first: number[] = [];
+  for (let l = 255; l >= 0 && first.length < POINTS; l -= 1) for (const n of by) if (light[n] === l && first.length < POINTS) first.push(n);
+  return first.map((n) => {
     const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
-    return { x: grains.x[n] / unit, y: grains.y[n] / unit, z: grains.z[n] / unit, ink: mix(scale[i], scale[i + 1], at - i), much: 0.32 + 0.6 * luck ** 3 };
+    return { x: grains.x[n] / unit, y: grains.y[n] / unit, z: grains.z[n] / unit, heat: heat[n] / 255, much: 0.32 + 0.6 * luck ** 3 };
   });
 }
 /** A place of the dress (its four bytes), or nothing outside it. */
@@ -178,12 +223,13 @@ const placeOf = (d: Dress, x: number, z: number): number => {
   const [u, v] = [Math.round((x / BOX + 0.5) * d.n - 0.5), Math.round((z / BOX + 0.5) * d.n - 0.5)];
   return u < 0 || v < 0 || u >= d.n || v >= d.n ? 0xff000000 : d.cells[v * d.n + u];
 };
-function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, by: number, ground: number): void {
+function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, by: number, ground: number, palette: Palette): void {
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   // (From very far they would cover it: as many as its size on the screen has room for.)
   const wide = focal / Math.max(1e-6, Math.hypot(ox, oy, oz));
   const points = look.points as Point[];
+  const scale = HEATS.map((name) => dye(palette, name));
   const many = Math.min(points.length, Math.round(wide * wide * 0.06));
   for (let n = 0; n < many; n += 1) {
     const p = points[n];
@@ -198,18 +244,20 @@ function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, u
     const much = by * p.much * (p.y * oy > 0 ? 0.5 + 0.5 * comes : comes);
     const i = Y * w + X;
     const under = pixels[i] === 0 ? ground : pixels[i];
-    const laid = mix(under, p.ink, much);
+    const hot = p.heat * (scale.length - 1);
+    const c = Math.min(scale.length - 2, Math.floor(hot));
+    const laid = mix(under, mix(scale[c], scale[c + 1], hot - c), much);
     // (The brighter of the two in each channel: a sun never darkens the light it stands before.)
     pixels[i] = pixel(Math.max(under & 255, laid & 255), Math.max((under >>> 8) & 255, (laid >>> 8) & 255), Math.max((under >>> 16) & 255, (laid >>> 16) & 255));
   }
 }
 
-/** The grains' inks while both are there: the disc's own where each stands (made again with the dress). */
+/** The grains' inks while both are there: the disc's own where each stands (their colours hardly go by the slant: once for the maps it has). */
 function tintsOf(look: Look, grains: PortraitGrains, unit: number): Uint32Array | null {
   const d = look.dress;
   if (d === null) return null;
-  if (look.tinted === d && look.tints !== null && look.tints.length === grains.n) return look.tints;
-  const out = look.tints !== null && look.tints.length === grains.n ? look.tints : new Uint32Array(grains.n);
+  if (look.tints !== null && look.tints.length === grains.n) return look.tints;
+  const out = new Uint32Array(grains.n);
   const heart = look.inks === null ? 0 : pixel(255 * look.inks.amber[0], 255 * look.inks.amber[1], 255 * look.inks.amber[2]);
   for (let n = 0; n < grains.n; n += 1) {
     const c = placeOf(d, grains.x[n] / unit, grains.z[n] / unit);
@@ -220,7 +268,6 @@ function tintsOf(look: Look, grains: PortraitGrains, unit: number): Uint32Array 
     out[n] = near > 0 ? mix(own, heart, Math.min(1, near * 1.6)) : own;
   }
   look.tints = out;
-  look.tinted = d;
   return out;
 }
 
@@ -250,7 +297,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   readied(look, camera, state.clock, unit, state, portrait, ask);
   look.last = by;
   if (look.kind === 'giant') return { by, body: 1, tints: null, under: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground), draw: () => undefined };
-  look.points ??= pointsOf(portrait.grains, unit, ask.palette);
+  look.points ??= pointsOf(portrait.grains, unit);
   return {
     by,
     body: 1 - by,
@@ -258,7 +305,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     under: () => undefined,
     draw() {
       drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, by, ask.ground);
-      drawPoints(pixels, w, h, camera, unit, look, by, ask.ground);
+      drawPoints(pixels, w, h, camera, unit, look, by, ask.ground, ask.palette);
     },
   };
 }

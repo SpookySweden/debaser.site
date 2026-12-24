@@ -444,12 +444,13 @@ export function* drawBehind(f: OpenFrame) {
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || sunHere(state, k)?.light === 0 || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF && sunHere(state, k) === null ? white : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k);
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
-    // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
-    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
-    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
     hearth = asked?.by ?? 0;
+    // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
+    // (HEARTH: as it comes, the grains go one by one as well as dimmer, or both views would be drawn whole at once.)
+    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * (1 - 0.85 * (1 - (asked?.body ?? 1)));
+    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     asked?.under();
     const body = asked?.body ?? 1;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {

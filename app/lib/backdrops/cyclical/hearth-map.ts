@@ -33,25 +33,37 @@ export function evened(map: Float32Array, kind: Kind): Float32Array {
   return map;
 }
 
-/** The maps as the field alone has them. */
-export function coarseMap(kind: Kind, seed: number): Float32Array {
+/** All at once, what is written as pieces. */
+function whole<T>(steps: Generator<void, T, void>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+/** The maps as the field alone has them (a pause every few rows: some sixty milliseconds in all). */
+export const coarseMap = (kind: Kind, seed: number): Float32Array => whole(coarseSteps(kind, seed));
+export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32Array, void> {
   const R = RADIUS[kind];
   const unit = unitOf(kind, R);
   const field = fieldFor(kind, seed, R, 'young');
   const map = new Float32Array(SIDE * SIDE * MAPS);
   const o: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
-  for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-    const q = (y * SIDE + x) * MAPS;
-    field.at(((x + 0.5) / SIDE - 0.5) * BOX * unit, 0, ((y + 0.5) / SIDE - 0.5) * BOX * unit, o);
-    // (The field spreads a thin even share of everything between the arms: as light it made one grey plate of the disc. And the old suns thin out to nothing by the maps' edge.)
-    const r = (Math.sqrt((x + 0.5 - SIDE / 2) ** 2 + (y + 0.5 - SIDE / 2) ** 2) / SIDE) * BOX;
-    const out = Math.max(0, Math.min(1, (r - 0.9) / 0.4));
-    map[q] = o.stars * (1 - out * out * (3 - 2 * out));
-    map[q + 1] = o.young * o.young + o.arm * 0.2 * o.stars;
-    map[q + 2] = o.young * o.young;
-    map[q + 3] = o.young ** 6;
-    map[q + 4] = o.dust * Math.sqrt(o.dust);
+  for (let y = 0; y < SIDE; y += 1) {
+    if (y % 4 === 3) yield;
+    for (let x = 0; x < SIDE; x += 1) {
+      const q = (y * SIDE + x) * MAPS;
+      field.at(((x + 0.5) / SIDE - 0.5) * BOX * unit, 0, ((y + 0.5) / SIDE - 0.5) * BOX * unit, o);
+      // (The field spreads a thin even share of everything between the arms: as light it made one grey plate of the disc. And the old suns thin out to nothing by the maps' edge.)
+      const r = (Math.sqrt((x + 0.5 - SIDE / 2) ** 2 + (y + 0.5 - SIDE / 2) ** 2) / SIDE) * BOX;
+      const out = Math.max(0, Math.min(1, (r - 0.9) / 0.4));
+      map[q] = o.stars * (1 - out * out * (3 - 2 * out));
+      map[q + 1] = o.young * o.young + o.arm * 0.2 * o.stars;
+      map[q + 2] = o.young * o.young;
+      map[q + 3] = o.young ** 6;
+      map[q + 4] = o.dust * Math.sqrt(o.dust);
+    }
   }
+  yield;
   return evened(map, kind);
 }
 
@@ -88,7 +100,8 @@ function smoothed(a: Float32Array, times: number): Float32Array {
 const FAINT = 0.42;
 type Grains = { readonly n: number; readonly x: Float32Array; readonly z: Float32Array };
 /** A dwarf's maps: small, untidy, blue; clouds where its suns lie thick, a few births in them, no heart. */
-export function dwarfMap(seed: number, radius: number, grains: Grains): Float32Array {
+export const dwarfMap = (seed: number, radius: number, grains: Grains): Float32Array => whole(dwarfSteps(seed, radius, grains));
+export function* dwarfSteps(seed: number, radius: number, grains: Grains): Generator<void, Float32Array, void> {
   const unit = unitOf('dwarf', radius);
   const lie = new Float32Array(SIDE * SIDE);
   for (let n = 0; n < grains.n; n += 1) {
@@ -96,26 +109,34 @@ export function dwarfMap(seed: number, radius: number, grains: Grains): Float32A
     if (u > 1 && v > 1 && u < SIDE - 2 && v < SIDE - 2) lie[v * SIDE + u] += 1;
   }
   const near = smoothed(Float32Array.from(lie), 14);
-  const wide = smoothed(lie, 90);
+  const wide = lie;
+  for (let t = 0; t < 90; t += 6) {
+    yield;
+    smoothed(wide, 6);
+  }
   let most = 1e-6;
   for (let i = 0; i < wide.length; i += 1) most = Math.max(most, wide[i]);
   const [clouds, holes, knots] = [rough(seed ^ 0x3a7), rough(seed ^ 0x9e1), rough(seed ^ 0x55d)];
   const map = new Float32Array(SIDE * SIDE * MAPS);
-  for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-    const i = y * SIDE + x;
-    const here = wide[i] / most;
-    if (here < 0.004) continue;
-    const c = Math.max(0, (clouds(x / 15, y / 15) - 0.36) / 0.4);
-    // (Threads: where the roughness goes through its middle.)
-    const thread = Math.max(0, 1 - Math.abs(holes(x / 19 + 2 * c, y / 19) - 0.5) / 0.09);
-    const lit = Math.min(1.6, near[i] / most);
-    const q = i * MAPS;
-    map[q] = here;
-    map[q + 1] = lit;
-    map[q + 2] = here * (0.12 + 1.5 * c * c) * (0.45 + 0.55 * lit);
-    map[q + 3] = here * Math.max(0, knots(x / 10, y / 10) - 0.7) ** 2 * c;
-    map[q + 4] = here * (0.25 + 0.7 * c + 1.5 * thread);
+  for (let y = 0; y < SIDE; y += 1) {
+    if (y % 4 === 3) yield;
+    for (let x = 0; x < SIDE; x += 1) {
+      const i = y * SIDE + x;
+      const here = wide[i] / most;
+      if (here < 0.004) continue;
+      const c = Math.max(0, (clouds(x / 15, y / 15) - 0.36) / 0.4);
+      // (Threads: where the roughness goes through its middle.)
+      const thread = Math.max(0, 1 - Math.abs(holes(x / 19 + 2 * c, y / 19) - 0.5) / 0.09);
+      const lit = Math.min(1.6, near[i] / most);
+      const q = i * MAPS;
+      map[q] = here;
+      map[q + 1] = lit;
+      map[q + 2] = here * (0.12 + 1.5 * c * c) * (0.45 + 0.55 * lit);
+      map[q + 3] = here * Math.max(0, knots(x / 10, y / 10) - 0.7) ** 2 * c;
+      map[q + 4] = here * (0.25 + 0.7 * c + 1.5 * thread);
+    }
   }
+  yield;
   evened(map, 'dwarf');
   // (A small one is a faint one: seen from as near as this it would outshine every spiral.)
   for (let q = 0; q < map.length; q += MAPS) for (let k = 0; k < 4; k += 1) map[q + k] *= FAINT;
