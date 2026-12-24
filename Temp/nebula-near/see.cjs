@@ -20,6 +20,8 @@ if (!isMainThread) {
   let s = 4321; const random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   const stars = Array.from({ length: 5200 }, (_, k) => { const [a, z, r] = [random() * 2 * Math.PI, random() * 2 - 1, k < 700 ? 0.15 + 2.6 * random() : 40]; const c = Math.sqrt(1 - z * z), warm = random(); return { x: r * c * Math.cos(a), y: r * z, z: r * c * Math.sin(a), much: 0.25 + 0.75 * random() ** 3, hue: warm < 0.55 ? [1, 0.72, 0.5] : warm < 0.85 ? [1, 0.95, 0.86] : [0.66, 0.8, 1] }; });
   const hash = (a, b, c, k) => { let q = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647) + Math.imul(k, 1274126177)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+  /** Where slow slopes of light are all there is, the tones run into each other by scattered dots, not in steps; and the eye is set for so much light all round. */
+  const INSIDE = { expose: 0.6, even: 0.05, clear: 0.55 }, inkWas = { even: KP.INK.even, clear: KP.INK.clear };
   const draw = (p) => {
     const at = nums(p.at ?? '0/0/0');
     let eye = nums(p.eye);
@@ -29,9 +31,10 @@ if (!isMainThread) {
     Object.assign(R.LOOK, lookWas);
     const phase = p.law === 'old' ? { near: 0, inside: 0, sky: 0 } : phaseAt(off);
     Object.assign(R.PHASE, { near: phase.near, inside: phase.inside });
-    let expose = 1, grains = p.law === 'old' ? 0 : 1;
+    let expose = 1 - (1 - INSIDE.expose) * phase.inside, grains = p.law === 'old' ? 0 : 1;
     for (const [k, to] of Object.entries(p)) { const m = /^(phase|look|t)\.(\w+)$/.exec(k); if (m === null) { if (k === 'expose') expose = Number(to); if (k === 'grains') grains = Number(to); continue; } if (m[1] === 't') R.PHASE.towers[Number(m[2])] = Number(to); else (m[1] === 'phase' ? R.PHASE : R.LOOK)[m[2]] = Number(to); }
-    KP.ALIKE.light = 0.03;
+    KP.ALIKE.light = 0.02;
+    for (const k of ['even', 'clear']) KP.INK[k] = inkWas[k] + (INSIDE[k] - inkWas[k]) * phase.inside;
     const frame = { nx: f[0], ny: f[1], nz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -W / 2 / focal, low: -H / 2 / focal, wide: W / focal, high: H / focal, w: W, h: H };
     const tile = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frame, { ...inks, expose })), px = new Uint32Array(W * H);
     let [light, lit] = [0, 0];

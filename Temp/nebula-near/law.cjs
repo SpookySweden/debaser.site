@@ -13,9 +13,9 @@ export const PHASE = { near: 0, inside: 0, pixel: 0.0034, to: Infinity, at: 1,
   /** How much weaker the threads stand out against it. */
   calm: 0.5,
   /** Dust in the thin gas, and how strongly it throws light on the way it came (0: every way alike). */
-  dust: 0.5, forward: 0.68, veils: 4.5,
+  dust: 0.6, forward: 0.62, veils: 5,
   /** How much of the starlight such thin dust throws (against a wall's), and how much bluer it is than it came. */
-  shine: 1.6, blue: 1.35,
+  shine: 0.6, blue: 1.35,
   /** The skin of a wall right before the eye is a thin mist and no surface: whole from so far off (half blocks). */
   skin: 0.3, edge: 2.4,
   /** How far fresh shapes stand out of a wall (half blocks), by size: great towers, spurs, crumbs. */
@@ -67,7 +67,7 @@ const look = [
       if (PHASE.inside > 0 && !ember) {
         // (Dust in it, wherever it lies, hot or not: it is what is seen where nothing glows. It throws most of the light on the way it was going, so toward a hidden sun it is bright.)
         const rim = smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z));
-        haze += PHASE.inside * rim * PHASE.dust * (0.45 + 1.3 * Math.min(0.6, spread)) * Math.exp(PHASE.veils * (greatest[0] + 0.5 * finer)) * (1 - cold) * (0.921 / dust);
+        haze += PHASE.inside * rim * PHASE.dust * (0.45 + 1.3 * Math.min(0.6, spread)) * Math.exp(PHASE.veils * (0.6 * greatest[0] + 0.7 * fine + 0.5 * finer)) * (1 - cold) * (0.921 / dust);
       }`],
   [M, '      sDust += stops;\n', `      let [thrown_, blue_] = [1, 1];
       if (PHASE.inside > 0 && cold < 0.5 && all > 0) {
