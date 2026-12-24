@@ -47,3 +47,5 @@ The whole view at **46:00 and 47:48**; also 50:12, where the most copies come in
 
 1. Should the last holes, after 49:00, still glow from something they eat, or is a dark place right?
 2. Is one pale fringe along the dark enough of a record?
+
+`npm run verify` passed in a fresh clone of this branch, merged with main's newest (24 December).
