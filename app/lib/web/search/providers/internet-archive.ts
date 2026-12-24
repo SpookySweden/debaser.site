@@ -18,6 +18,7 @@ import { splitYear } from '../../search-intent';
 import { languageName, libraryCode } from '../../language';
 import { buildUrl, isSafeIdentifier } from '../../urls';
 import type { WebItem } from '../../types';
+import { archiveFacts, noteFacts } from './facts';
 import type { ProviderPage, SearchDeps, SearchKind, SearchOrder, SearchPage, SearchProvider } from '../types';
 
 const HOST = 'archive.org';
@@ -79,6 +80,9 @@ export function iaSearchUrl(query: string, page: number, order: SearchOrder = 'r
   return buildUrl(HOST, ['advancedsearch.php'], [
     ['q', query],
     ...IA_FIELDS.map((field) => ['fl[]', field] as const),
+    // SEARCH's rows alone say these (providers/facts.ts); the items never carry them.
+    ['fl[]', 'downloads'],
+    ['fl[]', 'item_size'],
     ...(sort === null ? [] : [['sort[]', sort] as const]),
     ['rows', String(IA_SEARCH_ROWS)],
     ['page', String(page)],
@@ -95,12 +99,16 @@ export function parseIaSearch(body: unknown, page: number, fetchedAt: string): S
   const response = (body as { response?: { docs?: unknown; numFound?: unknown } } | null)?.response;
   if (!response || !Array.isArray(response.docs)) throw new Error('unexpected response shape');
   const items: WebItem[] = [];
+  const extra: Pick<SearchPage, 'facts' | 'icons'> = {};
   for (const doc of response.docs) {
     const item = toWebItem(doc, fetchedAt);
-    if (item && !items.some((seen) => seen.id === item.id)) items.push(item);
+    if (item && !items.some((seen) => seen.id === item.id)) {
+      items.push(item);
+      noteFacts(extra, item.id, archiveFacts(doc));
+    }
   }
   const found = typeof response.numFound === 'number' ? response.numFound : 0;
-  return { items, next: found > page * IA_SEARCH_ROWS && page < MAX_PAGE ? page + 1 : null };
+  return { items, next: found > page * IA_SEARCH_ROWS && page < MAX_PAGE ? page + 1 : null, ...extra };
 }
 
 export const internetArchiveSearch: SearchProvider = {
