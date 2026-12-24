@@ -246,6 +246,7 @@ export class AnimateEngine {
       hasSelection: false,
       selectedStrokes: 0,
       openedNotes: [],
+      startOpen: false,
     });
     this.lastSaved = project;
     for (const told of this.onProjectSwap) told();
@@ -1257,6 +1258,35 @@ export class AnimateEngine {
       return;
     }
     await this.openFile(blob);
+  }
+
+  /**
+   * A server version of THIS project opened in its place, under the same id, so its saves go on in the same server project. The caller has
+   * kept what was here. Undo and the pen wait until it is done. False, in words, if it can't be: the project here is then as it was.
+   */
+  async openOver(file: Blob): Promise<boolean> {
+    if (!(await this.readyToLeave())) return false;
+    const id = this.project.id;
+    let opened = false;
+    await new Promise<void>((finished) => {
+      this.inQueue(async () => {
+        try {
+          if (this.project.id !== id || this.needsSaving()) return;
+          const project = await readProjectFile(file, id);
+          if (project === null) return;
+          this.swapProject(project);
+          await this.saveWhole(project);
+          opened = true;
+          // Pictures of drawings this version hasn't got would only take up room.
+          const wanted = new Set(Object.values(project.drawings).flatMap((drawing) => (['line', 'colour'] as PlaneName[]).filter((plane) => drawing.planes[plane].length > 0).map((plane) => planeFile(planeKey(drawing.id, plane)))));
+          for (const name of await listFiles(id, '')) if (/\.(line|colour)\.png$/.test(name) && !wanted.has(name)) await deleteFile(id, name);
+        } finally {
+          finished();
+        }
+      });
+    });
+    if (!opened) this.notify('COULD NOT OPEN IT: TRY AGAIN', true);
+    return opened;
   }
 
   /** Before leaving a project: true once it's safe. Refused, in words, if it isn't, so a swap never drops unsaved pictures. */

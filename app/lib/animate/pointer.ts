@@ -50,6 +50,8 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     // A press in the stage takes the keys away from whatever field had them.
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
     if (event.pointerType === 'pen') penSeen = true;
+    // Any press on the sheet is a start: the opening choice goes, and the press does what it does.
+    if (useStudio.getState().startOpen) useStudio.setState({ startOpen: false });
 
     if (event.pointerType === 'touch') {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });

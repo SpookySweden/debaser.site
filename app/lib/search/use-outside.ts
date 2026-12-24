@@ -1,0 +1,73 @@
+'use client';
+
+/**
+ * One outside search for SEARCH's window: MEDIA's own route, asked once per search, then a page at a time when MORE is
+ * pressed. With no `provider`, every platform MEDIA searches by itself; `kino` is films and shows, which that leaves out.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { WebStreamItem } from '../web/dedupe';
+import { searchEverywhere, type EverywherePage } from '../web/everywhere-client';
+import { matchesWords, searchWords } from './site-search';
+
+type Held = { for: string; items: WebStreamItem[]; cursor: string | null; failed: boolean };
+
+/**
+ * MEDIA's search mixes live streams in; here one is listed only when the words are in its title or game (SPEC-live-streams.md,
+ * Decisions; a Twitch row's `description` is its game). A pasted link asked for that one thing, so it stays.
+ */
+function listed(page: EverywherePage, query: string): WebStreamItem[] {
+  if (page.link !== null) return page.items;
+  const typed = searchWords(query);
+  return page.items.filter((item) => item.live !== true || matchesWords(typed, item.title, item.description));
+}
+
+export type Outside = {
+  items: WebStreamItem[];
+  asking: boolean;
+  failed: boolean;
+  /** The platforms have another page. */
+  more: boolean;
+  askMore: () => void;
+  askingMore: boolean;
+};
+
+/** An empty `query` asks nothing. */
+export function useOutside(query: string, provider?: 'kino'): Outside {
+  const [held, setHeld] = useState<Held | null>(null);
+  const [busyFor, setBusyFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (query === '') return;
+    let live = true;
+    searchEverywhere(query, null, provider)
+      .then((page) => {
+        // One source alone that could not answer says so; among many, the others' answers stand.
+        const failed = provider !== undefined && page.items.length === 0 && page.problems.length > 0;
+        if (live) setHeld({ for: query, items: listed(page, query), cursor: page.nextCursor, failed });
+      })
+      .catch(() => live && setHeld({ for: query, items: [], cursor: null, failed: true }));
+    return () => {
+      live = false;
+    };
+  }, [query, provider]);
+
+  const now = held !== null && held.for === query ? held : null;
+  const cursor = now?.cursor ?? null;
+  const askingMore = busyFor === query && query !== '';
+  const askMore = useCallback(() => {
+    if (cursor === null || askingMore) return;
+    setBusyFor(query);
+    searchEverywhere(query, cursor, provider)
+      .then((page) =>
+        setHeld((was) => {
+          if (was === null || was.for !== query) return was;
+          const seen = new Set(was.items.map((item) => item.id));
+          return { ...was, items: [...was.items, ...listed(page, query).filter((item) => !seen.has(item.id))], cursor: page.nextCursor };
+        }),
+      )
+      // What is shown stays, and the key can be pressed again.
+      .catch(() => undefined)
+      .finally(() => setBusyFor(null));
+  }, [query, cursor, provider, askingMore]);
+
+  return { items: now?.items ?? [], asking: query !== '' && now === null, failed: now?.failed ?? false, more: cursor !== null, askMore, askingMore };
+}
