@@ -88,6 +88,10 @@ async function open(browser, address) {
       told('asked for later', files.filter((f) => at.get(f) > drawnAt));
       console.log(`  (${files.filter((f) => at.get(f) === 0).length} of them stand in its address)`);
     }
+    // (How many the page has fetched by now differs from run to run: some it only fetches ahead. Those its own document names are always the same.)
+    const named = [...new Set([...(await (await fetch(`http://localhost:${PORT}/forum`)).text()).matchAll(/static\/(chunks\/[\w.~-]+\.js)/g)].map(([, f]) => f))].filter((f) => all.includes(f));
+    console.log(`  NAMED BY THE PAGE'S DOCUMENT: ${named.length} scripts, ${(sum(named, sizeOf) / 1000).toFixed(1)} kB, packed ${(sum(named, zip) / 1000).toFixed(1)} kB`);
+    console.log(`  FETCHED: ${[...fetched].sort().map((f) => `${f.replace('chunks/', '')} ${(zip(f) / 1000).toFixed(1)}${named.includes(f) ? '' : ' ahead'}`).join(', ')}`);
     console.log(`  the page's largest: ${[...fetched].sort((a, b) => sizeOf(b) - sizeOf(a)).slice(0, 8).map((f) => `${f.replace('chunks/', '')} ${(sizeOf(f) / 1000).toFixed(0)}`).join(', ')}`);
     console.log(`  threads of the page: ${threads.length}; started by those: ${own.length === 0 ? 'none' : own.map((u) => u.slice(-70)).join(' ; ')}`);
     console.log(`  the strip is ${(await page.evaluate(() => document.querySelector('[data-omega-block]') !== null)) ? 'THERE' : 'not there'}`);
