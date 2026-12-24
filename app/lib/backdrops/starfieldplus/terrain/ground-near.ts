@@ -189,10 +189,18 @@ function landed(q: Float64Array, fp: number): number {
   const near = smooth(2.5, 5, (GREAT * S.tall) / fp);
   const breaks = 1 - smooth(1e-4, 4e-4, fp);
   // (Not at the water's edge: there the land lies as it is, or a step could stand lower than the lake beside it.)
+  // (A step lifts the land it stands on; toward water it has to come down again. So it stands back from water by a good way: a strip of meadow between two bends of a brook was lifted by
+  // half a step in its middle and not at its sides, and stood there as a tower.)
+  let about = shore;
+  for (let k = 0; k < 8; k += 1) {
+    const w = (k * Math.PI) / 4;
+    readOn(face, on(a + Math.cos(w) * 1.7e-3), on(b + Math.sin(w) * 1.7e-3), 7e-4);
+    if (R.wet > about) about = R.wet;
+  }
   const sided = heightOn(face, a, b, 1.4e-3);
   // (A knob or a pit narrower than a step or two keeps the land's own shape: cut, it stood alone in a meadow as a tower.)
   const lone = smooth(0.1, 0.2, Math.abs(sided - heightOn(face, a, b, 5e-3)));
-  const falls = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, shore));
+  const falls = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, about));
   const crag = near * smooth(0.34, 0.56, h) * smooth(3.5, 7, slope);
   AT.falls = falls;
   AT.crag = crag;
