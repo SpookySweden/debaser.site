@@ -593,8 +593,9 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
 const COUNTRY = 0.3;
 /** What lies at the place last asked, `given` the ground `biome.ts` has for it (its climate still in CLIMATE): sand, bare ground, or from afar the two tints between them. */
 export function groundUnder(w: World, given: Biome, h: number, sand: number): Biome {
+  // (Where the seas shrink a pan is the floor of one that dried, and no other is: grown/seas.ts.)
   // (A desert's pans end where they end: `biome.ts` strews that edge with dots, which beside brown ground are loud.)
-  const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
+  const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (w.seas === undefined && h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
   if (was !== BIOME.DUNES && was !== BIOME.HOT_DESERT && was !== BIOME.COLD_DESERT && was !== BIOME.SALT) return was;
   const inside = smooth(0, COUNTRY, sand);
   if (was === BIOME.SALT) {

@@ -1,8 +1,8 @@
 // THE SEAS THAT SHRINK, looked at: the site's own picture, BEFORE beside NEW, grown land and readable ground on both sides.
-//   node Temp/seas-that-shrink/look.cjs out.png [--kind desert --nth 2] [--sea 0 | --sort salt] [--aways 3,1.4,1.1,1.03,1.012] [--rain 1] [--read 1] [--at floor|shore|middle] [--only new]
+//   node Temp/seas-that-shrink/look.cjs out.png [--kind desert --nth 2] [--sea 0 | --sort salt] [--aways 3,1.4,1.1,1.03,1.012] [--rain 1] [--read 1] [--at floor|shore|middle] [--only new] [--all: life, dunes and thirst too]
 const path = require('node:path'), sharp = require('sharp'); const { withLand, readBy, bench, rgb } = require('../land-by-rain/view.cjs');
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
-function both(plants) { const L = withLand(plants); L.SEAS = L.get(path.join(bench.TERRAIN, 'grown', 'seas.ts')); return L; }
+function both(plants) { const L = withLand(plants); L.SEAS = L.get(path.join(bench.TERRAIN, 'grown', 'seas.ts')); if (process.argv.includes('--all')) { L.LIFE.GROWN.on = true; L.LIFE.GROWN.dunes = true; L.LIFE.GROWN.thirst.on = true; } return L; }
 /** A world made with the seas shrunk, or as it was. */
 function made(L, kind, nth, on) { L.SEAS.GROWN.seas = on; const got = bench.worldOf(L, kind, 0, idOf(L, kind, nth)); L.SEAS.GROWN.seas = false; return got.w; }
 /** The body of the nth world of a kind, by its first facts alone: no other world is made on the way. */
