@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.15, thick: 0.85, fog: 1.2, eye: 0.86, look: 0.34, haze: 7, wedge: 42, top: 0.2, floor: 0.1, back: 0.95, tilt: 32, lens: 0.5, skin: 0.03, far: 1.35 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.15, thick: 0.85, fog: 1.2, eye: 0.76, look: 0.38, haze: 1.5, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -126,25 +126,28 @@ function roomOf(c, centre, m, open, turn = 0) {
     const t = focal / d, u = x * t + W / 2, v = Y * t + H / 2, k = at(d); if (u < 0 || v < 0 || u >= W || v >= H) return;
     const a = slabs[k], i = Math.floor(v) * W + Math.floor(u), e = much * face; a.mass[i] += e; a.hot[i] += e * heat; a.reds[i] += e * red;
   }, (x0, y, z0, big) => { const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st, slack = big > 0.0101 || big < 0.0099 ? 0.05 : 0.14 * L; if (d <= first * 0.8 - slack || d >= last + slack) return 0; const t = focal / Math.max(first, d); if (Math.abs(x) - slack > (W * 0.53) / t || Math.abs(Y) - slack > (H * 0.55) / t) return 0; if (open && slack === 0.05) { if (y < -top - 0.05) return 0; const q = left(x, y, z); if (q < 0.06 && y > -top + 3 * skin && z < 0 && Math.abs(x) + z * tan > 0.3 * L) return 1; } return Math.min(90, 1 + Math.ceil((big * t) ** 1.5 * 0.08)); });
-  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.near = !open && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open ? 0 : SET.haze * in2 ** 2))); });
+  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : 0.42 * in2; a.near = !open && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open ? 0 : SET.haze * in2 ** 2))); });
   // Where a line of sight meets the dark: a ball round the centre.
   const hits = (u, v) => { const X = (u - W / 2) / focal, Y = (v - H / 2) / focal, a = X * X + Y * Y + 1, b = -2 * eye, q = eye * eye - dark * dark, D = b * b - 4 * a * q; return dark > 0 && D > 0 ? (-b - Math.sqrt(D)) / (2 * a) : Infinity; };
-  return painted(slabs, hits, 0, SET.gain);
+  // The edges of what was cut, as dotted lines.
+  const lines = []; if (open) { const line = (a, b) => { for (let q = 0; q <= 90; q += 1) { const f = q / 90, P3 = a.map((v, g) => v + (b[g] - v) * f), d = P3[2] * ct + P3[1] * st + eye, Y = P3[1] * ct - P3[2] * st; if (d <= first) continue; const u = P3[0] * (focal / d) + W / 2, v = Y * (focal / d) + H / 2; if (d < hits(u, v)) lines.push([u / FINE, v / FINE]); } }, far = 0.8 * L, sx = far * Math.sin((SET.wedge * Math.PI) / 180), sz = -far * Math.cos((SET.wedge * Math.PI) / 180); for (const y of [-top, floor]) for (const g of [-1, 1]) line([0, y, 0], [g * sx, y, sz]); line([0, -top, 0], [0, floor, 0]); }
+  return painted(slabs, hits, 0, SET.gain, open, lines);
 }
-function painted(slabs, hits, disc, gain) {
-  const col = new Float32Array(W * H * 3), left = new Float32Array(W * H).fill(1), alone = slabs.length === 1;
+function painted(slabs, hits, disc, gain, open = false, lines = []) {
+  const col = new Float32Array(W * H * 3), left = new Float32Array(W * H).fill(1), alone = slabs.length === 1, bare = alone || open;
   for (const a of slabs) {
     const r = a.blur ?? 1, m = soften(a.mass, Math.min(9, r)), hot = soften(a.hot, Math.min(9, r)), red = soften(a.reds, Math.min(9, r)), glow = soften(a.mass, Math.min(24, 4 * r)), k = 1 / a.even;
     for (let i = 0; i < m.length; i += 1) {
       if (left[i] < 0.02 || (a.d !== undefined && a.d > hits(i % W, (i / W) | 0))) continue;
-      const v = m[i] * k; if (v < (alone ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
-      const t = clamp(alone ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4) / 6.2), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * t ** (alone ? 1.35 : 1.7) + 0.3 * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
+      const v = m[i] * k; if (v < (bare ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
+      const t = clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4) / 6.2) * (1 - (a.dim ?? 0)), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * t ** (bare ? 1.35 : 1.7) + 0.3 * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
       let ink = inkOf(0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
       col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - SET.thick * part;
     }
   }
   const px = new Uint32Array(w * h);
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const s = [0, 0, 0]; for (let q = 0; q < FINE * FINE; q += 1) { const i = (y * FINE + ((q / FINE) | 0)) * W + x * FINE + (q % FINE); if (disc > 0 && Math.hypot((i % W) - W / 2, ((i / W) | 0) - H / 2) < disc) continue; for (let g = 0; g < 3; g += 1) s[g] += col[i * 3 + g] / (FINE * FINE); } const top = Math.max(...s, 1), roll = (255 * (1 - Math.exp(-top / 170))) / top, tone = BAYER[(y & 3) * 4 + (x & 3)]; let v = 0; for (let g = 0; g < 3; g += 1) { const c = s[g] * roll, dithered = Math.floor((c / 255) * 22 + tone) / 22; v |= Math.min(255, Math.round(ground[g] + dithered * (255 - ground[g]))) << (g * 8); } px[y * w + x] = ((255 << 24) | v) >>> 0; }
+  for (const [u, v] of lines) { const x = Math.floor(u), y = Math.floor(v); if (x < 0 || y < 0 || x >= w || y >= h || (x + y) % 3) continue; px[y * w + x] = ((255 << 24) | (150 << 16) | (170 << 8) | 175) >>> 0; }
   return px;
 }
 module.exports = {};
