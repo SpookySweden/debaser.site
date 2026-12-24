@@ -30,5 +30,7 @@ Branch `claude/true-sizes`, cut from `17410caa6`. Three pieces, three switches, 
 ## Checked
 **Piece 1, the trails.** `Temp/check-omega-trails.cjs`: green, every planted fault seen red. Times with all three on: a system 1.8 in 100 dearer in the middle, 3.8 one in twenty.
 
+**Piece 2, arriving.** `Temp/check-omega-true-bodies.cjs`: green, every planted fault seen red. Times: at a world -0.4 / 2.4, among its moons 1.6 / -1.3.
+
 ## Make it again
 Stills: `Temp/TRUE-SIZES/system.cjs`, `arriving.cjs`, `low.cjs`. Films: `film.cjs 1|2|3 out.mp4`. Times: `cost.cjs <main's tree> trails,bodies,deck <view>`.
