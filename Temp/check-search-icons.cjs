@@ -24,7 +24,7 @@ const LINKS = 'lib/web/icons/page-links.js';
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
   pass: [HELPER, '!platform && passes[host] !== passOf(host)', 'false'],
-  once: [HELPER, 'note === undefined ||', 'true ||'],
+  once: [HELPER, 'note === undefined || (note.key', 'true || (note.key'],
   nosecret: [HELPER, '/^[0-9a-f]{64}$/', '/^/'],
   forgets: [HELPER, 'Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY', 'undefined, undefined'],
   share: [HELPER, '(platform || mayVisit())', 'true'],
