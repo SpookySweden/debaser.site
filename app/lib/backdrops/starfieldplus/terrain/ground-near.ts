@@ -191,7 +191,7 @@ function landed(q: Float64Array, fp: number): number {
   // (Not at the water's edge: there the land lies as it is, or a step could stand lower than the lake beside it.)
   const sided = heightOn(face, a, b, 1.4e-3);
   // (A knob or a pit narrower than a step or two keeps the land's own shape: cut, it stood alone in a meadow as a tower.)
-  const lone = smooth(0.04, 0.1, Math.abs(sided - heightOn(face, a, b, 5e-3)));
+  const lone = smooth(0.1, 0.2, Math.abs(sided - heightOn(face, a, b, 5e-3)));
   const falls = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, shore));
   const crag = near * smooth(0.34, 0.56, h) * smooth(3.5, 7, slope);
   AT.falls = falls;
@@ -206,8 +206,10 @@ function landed(q: Float64Array, fp: number): number {
     return Math.max(0, h - 0.014 * smooth(0.3, 0.5, wet));
   }
   // The step: its wall at the middle, a ledge over and under it where rock is hard enough to hold one.
-  // (Which side of it a place lies on is ONE function of the place, for every height one looks from: the land read at 0.0014, and in hard rock its block.)
-  const f = Math.max(0, sided + (h - sided) * hard * breaks) / GREAT;
+  // (Which side of it a place lies on is ONE function of the place, for every height one looks from: the land read at 0.0014. In hard rock its blocks bend that edge, by less than half
+  // a block's own breadth: let go further, a block a long way before the wall was over the line by itself and stood in the meadow as a tower.)
+  const bend = 0.0012 * slope;
+  const f = Math.max(0, sided + Math.max(-bend, Math.min(bend, h - sided)) * hard * breaks) / GREAT;
   const n = Math.floor(f);
   const g = f - n;
   setPre(f);
