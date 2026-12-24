@@ -13,11 +13,12 @@ const g = un([0.3, 0.5, 0.81]), over = { g, t: un(cross(g, [0, 0, 1])) }, ups = 
 // The looks that cover it: six round at 24 degrees up, three at 74.
 const LOOKS = [...[0, 60, 120, 180, 240, 300].map((a) => [a, 24]), ...[0, 120, 240].map((a) => [a, 74])].map((q) => q.map((v) => (v * Math.PI) / 180));
 const [AZ, EL] = [72, 40], DIP = Math.acos(1 / 1.01), BANDS = [[0, 20], [20, 45], [45, 70], [70, 90], [90, 120], [120, 181]];
-const drawn = L.T.terrainDraw, seen = {};
+// (The bench draws through this one: its own camera turned to the look in hand.)
+const drawn = L.T.terrainDraw, seen = {}; let hook = drawn; L.T = Object.create(L.T, { terrainDraw: { value: (...a) => hook(...a) } });
 for (const on of [false, true]) for (const up of ups) {
   L.Air.EVENING.on = on; L.FIN.READ.on = false; L.T.SKYCOVER.depth = depth;
   const e = (up * Math.PI) / 180, sums = Array.from({ length: AZ * EL }, () => [0, 0, 0]); let look = 0, cam = null, sun = null, fov = 0.5;
-  L.T.terrainDraw = (ts, w, px, ww, hh, v) => {
+  hook = (ts, w, px, ww, hh, v) => {
     const c = v.camera, f = un([c.fx, c.fy, c.fz]), ahead = un(f.map((q, i) => q - g[i] * dot(f, g))), right = un([c.rx, c.ry, c.rz]), [a, p] = LOOKS[look % LOOKS.length];
     const flat = ahead.map((q, i) => q * Math.cos(a) + right[i] * Math.sin(a)), r = right.map((q, i) => q * Math.cos(a) - ahead[i] * Math.sin(a)), F = flat.map((q, i) => q * Math.cos(p) + g[i] * Math.sin(p)), D = flat.map((q, i) => q * Math.sin(p) - g[i] * Math.cos(p));
     cam = { F, D, r, ahead, right }; fov = v.fovHalf;
@@ -33,7 +34,6 @@ for (const on of [false, true]) for (const up of ups) {
     }
     look += 1;
   });
-  L.T.terrainDraw = drawn;
   // (Every place of the dome is as large as every other: its mean is all of it added up.)
   let [all, light, n] = [0, 0, 0]; const bands = BANDS.map(() => [0, 0]);
   for (let j = 0; j < EL; j += 1) for (let i = 0; i < AZ; i += 1) {
