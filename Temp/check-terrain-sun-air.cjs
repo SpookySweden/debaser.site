@@ -48,7 +48,7 @@ const PLANTS = [
   { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'if (!cloudHere(s00, (1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv, x, y)) pixels', 'pixels']] },
   { n: 21, red: 'KEPT', what: 'the turn read again from where it was', at: [['rest.ts', '...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ', '']] },
   { n: 22, red: 'NET', what: 'a net far too wide', at: [[G, 'const NET_WIDE = 4;', 'const NET_WIDE = 32;']] },
-  { n: 23, red: 'STANDS', what: 'the net never made anew', at: [[A, '  return same;\n}\nfunction takeSuns', '  return true;\n}\nfunction takeSuns']] },
+  { n: 23, red: 'STANDS', what: 'the net never made anew', at: [[A, '  return same;\n}', '  return true;\n}']] },
   { n: 24, red: 'STANDS', what: 'colours kept from another hour', at: [[A, '      LAID.fill(0);\n      shadeless();\n', '']] },
   { n: 25, red: 'STANDS', what: 'the clouds’ fire kept from another hour', at: [[A, '      FIRED.fill(0);\n', '']] },
   { n: 26, red: 'STANDS', what: 'worked out anew every picture', at: [[G, 'if (!airStands || net.some(', 'if (true || net.some(']] },
@@ -289,9 +289,9 @@ if (process.argv.includes('--plants')) {
     claim('NET', ok, `cells of a sky other than with every place worked out, and the most their light is off, from two suns up to one long set: ${said.join('; ')} (2%, 40)`);
   }
   if (wants('STANDS')) {
-    const count = [A, 'number, z: number, out: Float32Array, at: number): void {', 'number, z: number, out: Float32Array, at: number): void {\n  (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;'];
+    const count = [A, '    if (out[at] === out[at]) continue;\n', '    if (out[at] === out[at]) continue;\n    (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;\n'];
     const plant = PLANTS.find((p) => p.n === PLANT)?.at ?? [];
-    const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {']] })];
+    const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {'], [A, 'if (inksMoved()) {', 'if (inksMoved() || true) {']] })];
     // (The suns stand for sixteen pictures, go down for sixteen, stand again. And `round`: one high sun goes round sideways meanwhile: the sky under its glow stays as it was.)
     const run = (from, round = false) => { const [out, asked] = [[], []]; globalThis.NET_ASKED = 0; fly(from, { kind: 'ocean', path: 'still', away: 1.006, frames: 48, W, H, clouds: true, sunInk: WHITE, user: round ? 0.5 : 0, suns: (n, at) => { const k = Math.min(16, Math.max(0, n - 16)); const [x, y, z] = way(at, [0.05 - k * 0.008, 25]); return round ? { first: way(at, [0.5, k * 0.5]) } : { first: way(at, [0.2 - k * 0.012, -15]), second: { x, y, z, lit1: 1, lit2: 1, ink: RED } }; } }, (f) => { out.push(f.px.slice()); asked.push(globalThis.NET_ASKED); globalThis.NET_ASKED = 0; }); return { out, asked }; };
     const [x, y, u, v] = [run(own), run(anew), run(own, true), run(anew, true)];
