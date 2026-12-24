@@ -22,7 +22,8 @@ function arcOf(hides, n, level) {
 function rounds(L, clouds, { side = 48, n = 110, level = 0.35, keep = null } = {}) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts');
   const inks = { eye: LY.eyeOf('natural', Object.fromEntries(E.DYES.map((name) => [name, 0xffffffff]))), ground: 0, expose: 1 }, seen = KP.newSight();
-  return clouds.map(({ suns, ...making }, c) => {
+  return clouds.map(({ suns, ...making }, nth) => {
+    const c = making.nth ?? nth;
     const lamps = suns.map(([x, y, z, heat, power]) => ({ x, y, z, heat, power })), on = lamps.map(() => true), v = V.finish(M.makeNebula({ ...making, lamps, side }));
     V.finish(V.lightVolume(v, 0.2 + (c % 4) * 0.2));
     let worst = { long: 0, far: 0, hugs: 0 };
@@ -45,10 +46,11 @@ if (require.main === module) {
   const { deal } = require('../NEBULAE/straight.cjs'), L = require('../NEBULAE/loader.cjs').loader(opt.tree ?? path.join(__dirname, '..', '..')), { png } = require('../NEBULAE/png.cjs'), only = opt.only?.split(',').map(Number);
   for (const one of (opt.set ?? '').split(',').filter(Boolean)) { const [, name, to] = /^look\.(\w+):(.+)$/.exec(one), LOOK = L.of('starfieldplus/nebula/march.ts').LOOK; if (LOOK[name] === undefined) throw new Error(one); LOOK[name] = Number(to); }
   for (const kind of (opt.kinds ?? 'birth,dark').split(',')) {
-    const clouds = deal().filter((c) => c.kind === kind && (only === undefined || only.includes(c.seed))).slice(Number(opt.from ?? 0), Number(opt.to ?? 999)), keep = [], found = rounds(L, clouds, { keep });
+    const clouds = deal().filter((c) => c.kind === kind).map((c, nth) => ({ ...c, nth })).filter((c) => (only === undefined || only.includes(c.seed))).slice(Number(opt.from ?? 0), Number(opt.to ?? 999)), keep = [], found = rounds(L, clouds, { keep });
     const longs = found.map((q) => q.long).sort((a, b) => b - a);
     console.log(`${kind}, ${clouds.length} clouds, the longest arc of each: ${[45, 60, 75, 90, 120].map((d) => `${longs.filter((q) => q > d).length} over ${d}`).join(', ')}; middling ${longs[Math.floor(longs.length / 2)]}; hugs the ball: ${[90, 120, 180, 270].map((d) => `${found.filter((q) => q.hugs > d).length} over ${d}`).join(', ')}`);
     console.log(`   the roundest: ${found.map((q, k) => [q, clouds[k]]).sort((a, b) => b[0].long - a[0].long).slice(0, 10).map(([q, c]) => `${c.seed} ${q.long} deg at ${q.far.toFixed(2)} (thick ${c.thick}, long ${c.long})`).join('; ')}`);
+    console.log(`   hug it most: ${found.map((q, k) => [q, clouds[k]]).sort((a, b) => b[0].hugs - a[0].hugs).slice(0, 10).map(([q, c]) => `${c.seed} ${q.hugs}`).join('; ')}`);
     // (Before a glow in dots on the brown page: what it hides shows as it does there.)
     const n = 110, show = (only ? keep : keep.sort((a, b) => b.arc.hugs - a.arc.hugs)).slice(0, Number(opt.show ?? 12)), page = (r, g, b) => r | (g << 8) | (b << 16);
     if (opt.sheet) png(opt.sheet.replace('.png', `-${kind}.png`), show.map(({ dust, light }) => Uint32Array.from({ length: n * n }, (_, at) => { const [i, j] = [at % n, Math.floor(at / n)], dot = j % 2 === 0 && i % 2 === (j >> 1) % 2 ? 1 - dust[at] : 0, l = light[at], b = 14 * dust[at]; return page(Math.min(255, 48 + 100 * dot + b + 190 * l), Math.min(255, 20 + 40 * dot + b + 90 * l), Math.min(255, 4 + 10 * dot + b + 130 * l)); })), 6, n, n, 2);
