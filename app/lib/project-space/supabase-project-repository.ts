@@ -8,8 +8,8 @@
  */
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
-import { PICTURE_SHELVES, cleanItem, cleanProject, isShelfId, tidyShelves } from './rules';
-import type { OpenProject, Project, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
+import { PICTURE_SHELVES, cleanItem, cleanPerson, cleanProject, isShelfId, tidyShelves } from './rules';
+import type { OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
@@ -94,7 +94,7 @@ const toPerson = (row: PersonRow): ProjectPerson => ({
 
 /** The database's own words only where it wrote them for a person (its guards); anything else is said plainly. */
 function fault(error: { message: string }, otherwise: string): Error {
-  return new Error(/^(that |you |nobody |only )/.test(error.message) ? `${error.message.toUpperCase()}.` : otherwise);
+  return new Error(/^(that |you |nobody |only |the owner |no such account)/.test(error.message) ? `${error.message.toUpperCase()}.` : otherwise);
 }
 
 function client() {
@@ -118,6 +118,28 @@ async function dropFiles(paths: (string | null)[]): Promise<number> {
 export function createSupabaseProjectRepository(viewer: ProjectViewer | null): ProjectRepository {
   const projectColumns = viewer === null ? OPEN_COLUMNS : PROJECT_COLUMNS;
   const itemColumns = viewer === null ? OPEN_ITEM_COLUMNS : ITEM_COLUMNS;
+
+  async function listPeople(projectId: string): Promise<ProjectCrew> {
+    const db = client();
+    if (viewer === null) {
+      const { data, error } = await db.rpc('project_credits', { project: projectId });
+      if (error !== null) throw fault(error, 'THE PEOPLE DID NOT LOAD.');
+      const rows = data as { part: string; person: string | null; name: string; role: ProjectPerson['role'] | 'owner'; credit: string }[];
+      const owner = rows.find((row) => row.part === 'owner');
+      return {
+        owner: { id: owner?.person ?? null, name: owner?.name ?? 'ANONYMOUS' },
+        people: rows.filter((row) => row.part === 'person').map((row) => ({ projectId, personId: row.person, personName: row.name, role: row.role as ProjectPerson['role'], credit: row.credit, shelves: null })),
+      };
+    }
+    const [held, rows] = await Promise.all([
+      db.from('projects').select('owner, owner_label').eq('id', projectId).maybeSingle(),
+      db.from('project_people').select('project, person, label, role, credit, shelves').eq('project', projectId).order('added_at').limit(100),
+    ]);
+    if (held.error !== null) throw fault(held.error, 'THE PEOPLE DID NOT LOAD.');
+    if (rows.error !== null) throw fault(rows.error, 'THE PEOPLE DID NOT LOAD.');
+    const owner = held.data as { owner: string; owner_label: string } | null;
+    return { owner: { id: owner?.owner ?? null, name: owner?.owner_label ?? '' }, people: (rows.data as unknown as PersonRow[]).map(toPerson) };
+  }
 
   return {
     async list() {
@@ -150,6 +172,8 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       const role: ProjectRole | null = viewer === null ? null : project.ownerId === viewer.id ? 'owner' : (person?.role ?? null);
       const counts: OpenProject['counts'] = {};
       for (const shelf of project.shelves) counts[shelf] = (items.data as { shelf: string }[]).filter((row) => row.shelf === shelf).length;
+      // PEOPLE counts its people and the owner.
+      if (project.shelves.includes('people')) counts.people = (await listPeople(project.id)).people.length + 1;
       return { project, person, role, counts };
     },
 
@@ -225,6 +249,29 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       const { data, error } = await db.from('projects').delete().eq('id', id).select('id');
       if (error !== null) throw fault(error, 'IT WAS NOT DELETED.');
       if ((data ?? []).length === 0) throw new Error('YOU CAN\'T DELETE THIS.');
+    },
+
+    listPeople,
+
+    async addPerson(projectId, person, input) {
+      const clean = cleanPerson(input);
+      if (!clean.ok) throw new Error(clean.why);
+      const { error } = await client().from('project_people').insert({ project: projectId, person: person.id, ...clean.value });
+      if (error !== null) throw (error as { code?: string }).code === '23505' ? new Error('THEY ARE ON IT ALREADY.') : fault(error, 'THEY WERE NOT ADDED.');
+    },
+
+    async updatePerson(projectId, personId, input) {
+      const clean = cleanPerson(input);
+      if (!clean.ok) throw new Error(clean.why);
+      const { data, error } = await client().from('project_people').update(clean.value).eq('project', projectId).eq('person', personId).select('person');
+      if (error !== null) throw fault(error, 'IT WAS NOT KEPT.');
+      if ((data ?? []).length === 0) throw new Error('YOU CAN\'T CHANGE THIS.');
+    },
+
+    async removePerson(projectId, personId) {
+      const { data, error } = await client().from('project_people').delete().eq('project', projectId).eq('person', personId).select('person');
+      if (error !== null) throw fault(error, 'THEY WERE NOT TAKEN OFF.');
+      if ((data ?? []).length === 0) throw new Error('YOU CAN\'T DO THAT HERE.');
     },
 
     async listItems(projectId, shelf) {

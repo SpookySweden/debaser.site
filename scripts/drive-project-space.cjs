@@ -10,7 +10,8 @@
  *      an oversized file refused with nothing filed;
  *   4. account B, and a visitor, get nothing of it; as MEMBERS B reads it and can't write, a visitor still gets nothing; as
  *      EVERYONE a visitor reads it;
- *   5. A deletes it: the key asks, naming what goes;
+ *   5. A adds B as an editor ticked for LINKS only (and can't add C, who blocked A); B writes a link and no note, then
+ *      LEAVES and sees nothing of the private project; then A deletes it: the key asks, naming what goes;
  *   6. DEBASER's own page is as it was, and at 390 wide neither page scrolls sideways.
  *
  * Pictures of what it saw go to Temp/shots/project-space-*.png.
@@ -26,7 +27,7 @@ const SHOTS = 'Temp/shots';
 const pass = (what) => console.log(`  ok   ${what}`);
 
 const person = (id, name) => ({ id, email: `${id}@debaser.site`, displayName: name, createdAt: '2026-01-01T00:00:00.000Z', salt: '', secretHash: '' });
-const PEOPLE = [person('drive-a', 'DRIVE A'), person('drive-b', 'DRIVE B')];
+const PEOPLE = [person('drive-a', 'DRIVE A'), person('drive-b', 'DRIVE B'), person('drive-c', 'DRIVE C')];
 
 /** A real PNG made here: two colours in squares, `width` by `height`. */
 function png(width, height) {
@@ -126,10 +127,11 @@ async function settings(page, change) {
     await page.locator('[data-project-name]').waitFor({ timeout: 60000 });
     assert.equal(await page.locator('[data-project-name]').innerText(), 'Glass Comic');
     const tiles = page.locator('[data-project-shelves] a');
-    assert.equal(await tiles.count(), 4, 'CONCEPTS, NOTES, LINKS and GALLERY');
+    assert.equal(await tiles.count(), 5, 'CONCEPTS, NOTES, LINKS, GALLERY and PEOPLE');
+    assert.match(await tiles.nth(4).innerText(), /PEOPLE[\s\S]*1 PERSON/);
     assert.match(await tiles.nth(1).innerText(), /NOTES[\s\S]*0 NOTES/);
     await shot(page, 'page-empty');
-    pass('A made a private project at /projects/glass-comic, with its four shelves');
+    pass('A made a private project at /projects/glass-comic, with its five shelves');
 
     await tiles.nth(1).click();
     await page.waitForURL(/glass-comic\/notes$/, { timeout: 120000 });
@@ -164,9 +166,9 @@ async function settings(page, change) {
     assert.equal(await key(page, '[ + ADD A LINK ]').count(), 0, 'an off shelf takes nothing new');
     await at(page, '/projects/glass-comic');
     await page.locator('[data-project-shelves] a').first().waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('[data-project-shelves] a').count(), 3, 'LINKS is not listed');
+    assert.equal(await page.locator('[data-project-shelves] a').count(), 4, 'LINKS is not listed');
     await settings(page, async (window) => window.getByRole('button', { name: /\[ LINKS \]/ }).click());
-    await page.locator('[data-project-shelves] a').nth(3).waitFor({ timeout: 30000 });
+    await page.locator('[data-project-shelves] a').nth(4).waitFor({ timeout: 30000 });
     assert.match(await page.locator('[data-project-shelves] a').nth(2).innerText(), /LINKS[\s\S]*1 LINK/);
     await shot(page, 'page');
     pass('LINKS turned off was hidden; turned on again it still holds its link');
@@ -252,15 +254,52 @@ async function settings(page, change) {
     assert.equal(await key(page, '[ SETTINGS ]').count(), 0, 'B has no SETTINGS key');
     pass('PRIVATE: nothing for B or a visitor; MEMBERS: B reads, the visitor not; EVERYONE: both read, neither writes');
 
-    // 5. Delete.
+    // 5. People.
+    await become(page, 'drive-a');
+    await page.evaluate(() => localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ blocks: { 'drive-c': ['drive-a'] } })));
+    await show('PRIVATE');
+    await at(page, '/projects/glass-comic/people');
+    await key(page, '[ + ADD SOMEONE ]').click({ timeout: 60000 });
+    const who = page.locator('[data-person-form]');
+    await who.locator('select option', { hasText: 'DRIVE B' }).waitFor({ state: 'attached', timeout: 30000 });
+    await who.locator('select').selectOption({ label: 'DRIVE C' });
+    await who.getByRole('button', { name: '[ ADD ]' }).click();
+    await who.getByRole('alert').getByText('YOU CAN\'T ADD THIS PERSON.').waitFor();
+    await who.locator('select').selectOption({ label: 'DRIVE B' });
+    for (const off of ['CONCEPTS', 'NOTES', 'GALLERY']) await who.getByRole('button', { name: `[ ✓ ${off} ]` }).click();
+    await who.locator('input').fill('INKS');
+    await who.getByRole('button', { name: '[ ADD ]' }).click();
+    const bee = page.locator('[data-person]').filter({ hasText: 'DRIVE B' });
+    await bee.waitFor({ timeout: 30000 });
+    assert.match(await bee.innerText(), /EDITOR[\s\S]*LINKS[\s\S]*INKS/);
+    await shot(page, 'people');
+    pass('A added B as an editor for LINKS; somebody who blocked A was refused');
+
+    await become(page, 'drive-b');
+    await at(page, '/projects/glass-comic/notes');
+    await page.locator('[data-note]').first().waitFor({ timeout: 60000 });
+    assert.equal(await key(page, '[ + ADD A NOTE ]').count(), 0, 'not ticked for NOTES');
+    await at(page, '/projects/glass-comic/links');
+    await key(page, '[ + ADD A LINK ]').click({ timeout: 60000 });
+    await page.locator('[data-link-form] input').first().fill('b.example.com');
+    await key(page, '[ ADD LINK ]').click();
+    await page.locator('[data-link]').nth(1).waitFor({ timeout: 30000 });
+    await key(page, '[ LEAVE ]').click();
+    await key(page, '[ LEAVE IT? ]').click();
+    await page.waitForURL(`${BASE}/projects`, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await row(page).count(), 0, 'gone from their list');
+    pass('B wrote a link and no note, then left and no longer sees it');
+
+    // 6. Delete.
     await become(page, 'drive-a');
     await at(page, '/projects');
     assert.equal(await row(page).count(), 1);
     await shot(page, 'index');
 
-    // 6. 390 wide, then DEBASER as it was.
+    // 7. 390 wide, then DEBASER as it was.
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links', '/projects/glass-comic/concepts', '/projects/glass-comic/gallery']) {
+    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links', '/projects/glass-comic/concepts', '/projects/glass-comic/gallery', '/projects/glass-comic/people']) {
       await at(page, path);
       await page.locator(path === '/projects' ? '[data-member-projects]' : '[data-project-name]').waitFor({ timeout: 60000 });
       const over = await page.evaluate(() => {
@@ -277,7 +316,7 @@ async function settings(page, change) {
     await key(page, '[ SETTINGS ]').click({ timeout: 60000 });
     const last = page.getByRole('dialog', { name: 'PROJECT SETTINGS' });
     await last.getByRole('button', { name: '[ DELETE PROJECT ]' }).click();
-    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 SHEET, 1 NOTE, 1 LINK, 1 PICTURE? ]' }).click();
+    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 SHEET, 1 NOTE, 2 LINKS, 1 PICTURE? ]' }).click();
     await page.waitForURL(`${BASE}/projects`, { timeout: 60000 });
     await page.waitForTimeout(1500);
     assert.equal(await row(page).count(), 0, 'gone from the list');

@@ -14,7 +14,8 @@ import { faultWords } from './use-project-space';
 /** What goes with the project, in words: `3 NOTES, 1 LINK`. */
 export function removedWords(counts: OpenProject['counts']): string {
   const parts = (Object.entries(counts) as [ShelfId, number][])
-    .filter(([, count]) => count > 0)
+    // The people are not deleted: only their place on the project.
+    .filter(([shelf, count]) => count > 0 && shelf !== 'people')
     .map(([shelf, count]) => `${count} ${pluralise(count, shelfInfo(shelf).unit)}`);
   return parts.length === 0 ? 'THE PROJECT' : `THE PROJECT AND ${parts.join(', ')}`;
 }

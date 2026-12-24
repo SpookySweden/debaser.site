@@ -4,7 +4,7 @@
  */
 import { docSlug, isDocSlug } from '../docs/rules';
 import { NAME_COLOURS } from '../profile/name-colours';
-import type { ItemInput, Project, ProjectInput, ProjectPerson, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
+import type { ItemInput, PersonInput, Project, ProjectInput, ProjectPerson, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 export const LIMITS = {
   projectsPerPerson: 20,
@@ -16,9 +16,10 @@ export const LIMITS = {
   body: 5000,
   url: 2000,
   linkWords: 300,
+  credit: 40,
 } as const;
 
-export type ShelfInfo = { id: ShelfId; label: string; summary: string; unit: string };
+export type ShelfInfo = { id: ShelfId; label: string; summary: string; unit: string; units?: string };
 
 /** Every shelf a project can have, in the order they are listed. */
 export const SHELVES: ShelfInfo[] = [
@@ -32,12 +33,12 @@ export const SHELVES: ShelfInfo[] = [
   { id: 'board', label: 'BOARD', summary: 'What is to do, being done and done.', unit: 'CARD' },
   { id: 'timeline', label: 'TIMELINE', summary: 'Dated events, in order.', unit: 'EVENT' },
   { id: 'gallery', label: 'GALLERY', summary: 'Pictures.', unit: 'PICTURE' },
-  { id: 'people', label: 'PEOPLE', summary: 'Who works on it.', unit: 'PERSON' },
+  { id: 'people', label: 'PEOPLE', summary: 'Who works on it.', unit: 'PERSON', units: 'PEOPLE' },
   { id: 'chat', label: 'CHAT', summary: 'The project\'s own chat room.', unit: 'LINE' },
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'gallery'];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'gallery', 'people'];
 
 /** The shelves whose rows are pictures. */
 export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
@@ -128,6 +129,16 @@ export function canEditShelf(project: Owned, person: ProjectPerson | null, viewe
   return role === 'editor' && (person!.shelves === null || person!.shelves.includes(shelf));
 }
 
+/** The shelves an editor can be ticked for: every built one that holds rows (PEOPLE is the owner's and managers'). */
+export const EDITABLE_SHELVES: ShelfId[] = WORKING_SHELVES.filter((id) => id !== 'people');
+
+export const ROLE_WORDS: Record<ProjectPerson['role'], { label: string; says: string }> = {
+  manager: { label: 'MANAGER', says: 'Changes the settings and the people, and writes on every shelf.' },
+  editor: { label: 'EDITOR', says: 'Writes on the shelves you tick.' },
+  reader: { label: 'READER', says: 'Sees it, and writes nothing.' },
+};
+export const ROLES = Object.keys(ROLE_WORDS) as ProjectPerson['role'][];
+
 /* --- what may be written ------------------------------------------------------------------------------- */
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; why: string };
@@ -144,6 +155,14 @@ export function cleanProject(input: ProjectInput): Checked<ProjectInput> {
   if (input.colour !== '' && !NAME_COLOURS.some((colour) => colour.hex === input.colour)) return no('PICK ONE OF THE INK COLOURS.');
   if (!VISIBILITIES.includes(input.visibility)) return no('SAY WHO CAN SEE IT.');
   return { ok: true, value: { name, line, colour: input.colour, visibility: input.visibility, shelves: tidyShelves(input.shelves) } };
+}
+
+export function cleanPerson(input: PersonInput): Checked<PersonInput> {
+  if (!ROLES.includes(input.role)) return no('SAY WHAT THEY DO.');
+  const credit = oneLine(input.credit);
+  if (credit.length > LIMITS.credit) return no(`THE CREDIT IS ${LIMITS.credit} LETTERS AT MOST.`);
+  const shelves = input.role === 'editor' && input.shelves !== null ? EDITABLE_SHELVES.filter((id) => input.shelves!.includes(id)) : null;
+  return { ok: true, value: { role: input.role, credit, shelves } };
 }
 
 /** A web address a link may point at: http or https only, so a row can never carry a script. Null where it is not one. */

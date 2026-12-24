@@ -1,6 +1,7 @@
 import { createLocalId } from '../forum/ids';
+import { MOCK_MODERATION_KEY } from '../moderation/mock-moderation-repository';
 import { picturePath, pictureRefusal } from './files';
-import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanProject, projectAddress, roleFor } from './rules';
+import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanPerson, cleanProject, projectAddress, roleFor } from './rules';
 import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
 
 /**
@@ -65,6 +66,16 @@ async function dataAddress(blob: Blob): Promise<string> {
   return `data:${blob.type};base64,${btoa(text)}`;
 }
 
+/** Whether `person` has blocked `by`: the mock moderation store's list. */
+function hasBlocked(person: string, by: string): boolean {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(MOCK_MODERATION_KEY) ?? 'null') as { blocks?: Record<string, string[]> } | null;
+    return saved?.blocks?.[person]?.includes(by) ?? false;
+  } catch {
+    return false;
+  }
+}
+
 const refuse = (why = 'YOU CAN\'T DO THAT HERE.') => new Error(why);
 const now = () => new Date().toISOString();
 
@@ -100,6 +111,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       if (held === null) return null;
       const counts: OpenProject['counts'] = {};
       for (const shelf of held.project.shelves) counts[shelf] = store.items.filter((item) => item.projectId === held.project.id && item.shelf === shelf).length;
+      // PEOPLE counts its people and the owner.
+      if (held.project.shelves.includes('people')) counts.people = store.people.filter((row) => row.projectId === held.project.id).length + 1;
       return { project: held.project, person: held.person, role: held.role, counts };
     },
 
@@ -178,6 +191,50 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         people: store.people.filter((row) => row.projectId !== id),
         items: store.items.filter((row) => row.projectId !== id),
       });
+    },
+
+    async listPeople(projectId) {
+      const store = read();
+      const held = seen(store, projectId);
+      if (held === null) return { owner: { id: null, name: '' }, people: [] };
+      // Signed out, the database names nobody who hides their name (off by default): this store names nobody.
+      const named = viewer !== null;
+      const owner = { id: named ? held.project.ownerId : null, name: named ? held.project.ownerName : 'ANONYMOUS' };
+      const shown = canReadShelf(held.project, held.role, viewer, 'people');
+      const rows = store.people.filter((row) => row.projectId === projectId && (shown || row.personId === viewer?.id));
+      return { owner, people: rows.map((row) => (named ? row : { ...row, personId: null, personName: 'ANONYMOUS' })) };
+    },
+
+    async addPerson(projectId, person, input) {
+      const store = read();
+      const held = seen(store, projectId);
+      if (held === null || !canManage(held.role, viewer)) throw refuse('ONLY THE OWNER AND MANAGERS ADD PEOPLE.');
+      const clean = cleanPerson(input);
+      if (!clean.ok) throw refuse(clean.why);
+      if (person.id === held.project.ownerId) throw refuse('THE OWNER IS ALREADY ON IT.');
+      if (hasBlocked(person.id, viewer!.id)) throw refuse('YOU CAN\'T ADD THIS PERSON.');
+      const rows = store.people.filter((row) => row.projectId === projectId);
+      if (rows.some((row) => row.personId === person.id)) throw refuse('THEY ARE ON IT ALREADY.');
+      if (rows.length >= LIMITS.peoplePerProject) throw refuse(`A PROJECT HOLDS ${LIMITS.peoplePerProject} PEOPLE AT MOST.`);
+      write({ ...store, people: [...store.people, { projectId, personId: person.id, personName: person.name, ...clean.value }] });
+    },
+
+    async updatePerson(projectId, personId, input) {
+      const store = read();
+      const held = seen(store, projectId);
+      if (held === null || !canManage(held.role, viewer)) throw refuse();
+      if (personId === viewer!.id) throw refuse('NOBODY CHANGES THEIR OWN ROLE.');
+      const clean = cleanPerson(input);
+      if (!clean.ok) throw refuse(clean.why);
+      write({ ...store, people: store.people.map((row) => (row.projectId === projectId && row.personId === personId ? { ...row, ...clean.value } : row)) });
+    },
+
+    async removePerson(projectId, personId) {
+      const store = read();
+      const held = seen(store, projectId);
+      const leaving = viewer !== null && personId === viewer.id;
+      if (held === null || (!leaving && !canManage(held.role, viewer))) throw refuse();
+      write({ ...store, people: store.people.filter((row) => !(row.projectId === projectId && row.personId === personId)) });
     },
 
     async listItems(projectId, shelf) {

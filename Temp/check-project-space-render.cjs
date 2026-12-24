@@ -23,6 +23,7 @@ stub(require.resolve(path.join(OUT, 'components/ModerationProvider.js')), {
   useModeration: () => ({ role: { moderator: false, owner: false }, standing: { banned: false }, roleKnown: true }),
 });
 stub(require.resolve('next/navigation'), { useRouter: () => ({ push: () => {} }) });
+stub(require.resolve(path.join(OUT, 'components/CommsProvider.js')), { useComms: () => ({ accounts: [] }) });
 
 const MemberProjects = require('./project-space-render/components/project-space/MemberProjects.js').default;
 const ProjectBody = require('./project-space-render/components/project-space/ProjectBody.js').default;
@@ -37,6 +38,8 @@ const ConceptsShelf = require('./project-space-render/components/project-space/C
 const GalleryShelf = require('./project-space-render/components/project-space/GalleryShelf.js').default;
 const PictureForm = require('./project-space-render/components/project-space/PictureForm.js').default;
 const PictureKeys = require('./project-space-render/components/project-space/PictureKeys.js').default;
+const PeopleShelf = require('./project-space-render/components/project-space/PeopleShelf.js').default;
+const { shelfWords } = require('./project-space-render/components/project-space/PeopleShelf.js');
 const { NAME_COLOURS } = require('./project-space-render/lib/profile/name-colours.js');
 
 const draw = (type, props) => renderToStaticMarkup(React.createElement(type, props));
@@ -54,8 +57,9 @@ assert.match(form, /NOTES/);
 assert.match(form, /LINKS/);
 assert.match(form, /CONCEPTS/);
 assert.match(form, /GALLERY/);
+assert.match(form, /PEOPLE/);
 assert.match(form, /Choose a cover picture/);
-for (const unbuilt of ['CHAT', 'BOARD', 'TIMELINE', 'MUSIC', 'ANIMATE', 'DOCS', 'PEOPLE', 'LORE']) {
+for (const unbuilt of ['CHAT', 'BOARD', 'TIMELINE', 'MUSIC', 'ANIMATE', 'DOCS', 'LORE']) {
   assert.doesNotMatch(form, new RegExp(`\\b${unbuilt}\\b`), `${unbuilt} is not built, so it is not offered`);
 }
 
@@ -80,4 +84,11 @@ assert.match(draw(PictureKeys, { repository, item: { id: 'i', title: 't' }, onCh
 assert.match(draw(CoverSlot, { name: 'N', src: 'data:image/webp;base64,AA==' }), /data-project-cover/);
 assert.doesNotMatch(draw(CoverSlot, { name: 'N', src: null }), /data-project-cover/);
 
-console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the strip and the ink');
+const crew = { repository, projectId: 'p', viewerId: 'u', onChanged: none };
+assert.match(draw(PeopleShelf, { ...crew, manages: true }), /ADD SOMEONE/);
+assert.doesNotMatch(draw(PeopleShelf, { ...crew, manages: false }), /ADD SOMEONE/);
+assert.equal(shelfWords(null), 'ALL SHELVES');
+assert.equal(shelfWords([]), 'NO SHELF YET');
+assert.equal(shelfWords(['notes', 'links']), 'NOTES, LINKS');
+
+console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the strip and the ink');

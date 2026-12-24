@@ -1,6 +1,6 @@
 /*
  * Members' projects (SPEC-new-projects.md), the rules and the mock store:
- *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-space.cjs
  *
  *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
@@ -9,7 +9,9 @@
  *   4. the mock store: it refuses through the same rules, hides a private project from others, keeps a renamed
  *      project's address, deletes its rows with it and deletes nothing when a shelf is turned off;
  *   5. pictures: what may go up, who may file one, a row only with a picture from its own folder, and every file gone
- *      with its row, its cover or its project.
+ *      with its row, its cover or its project;
+ *   6. people: added by the owner and managers, an editor on the ticked shelves only, nobody raising themself, anybody
+ *      leaving, and nobody adding a person who blocked them.
  *
  * The database's own rules (change A) are asked live when that lands.
  */
@@ -186,7 +188,47 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   await owner.remove(held.id);
   assert.deepEqual(filed(), [], 'a deleted project leaves no file');
 
-  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store and pictures');
+  // 6. People.
+  kept.clear();
+  kept.set('debaser.moderation.mock.v1', JSON.stringify({ blocks: { cee: ['owner'] } }));
+  const team = await owner.create({ ...input, visibility: 'private', shelves: ['notes', 'links', 'people'] });
+  const bee = createMockProjectRepository(who('bee'));
+  const add = (repository, id, role, shelves = null) => repository.addPerson(team.id, { id, name: id.toUpperCase() }, { role, credit: '  inks  ', shelves });
+  await assert.rejects(add(stranger, 's', 'manager'), /ONLY THE OWNER/);
+  await assert.rejects(add(owner, 'owner', 'editor'), /ALREADY/);
+  await assert.rejects(add(owner, 'cee', 'editor'), /CAN'T ADD/, 'somebody who blocked you');
+  await add(owner, 'bee', 'editor', ['links', 'people', 'junk']);
+  await assert.rejects(add(owner, 'bee', 'reader'), /ALREADY/);
+  let crew = await owner.listPeople(team.id);
+  assert.deepEqual(crew.owner, { id: 'owner', name: 'OWNER' });
+  assert.deepEqual(crew.people.map((p) => [p.personId, p.role, p.credit, p.shelves]), [['bee', 'editor', 'inks', ['links']]], 'ticked for links only, and PEOPLE is never an editor\'s');
+  assert.ok(await bee.open(team.slug), 'added, they see the private project');
+  await bee.addItem(team.id, 'links', { title: '', body: '', url: 'b.com' });
+  await assert.rejects(bee.addItem(team.id, 'notes', { title: 'n', body: '', url: '' }), 'an editor ticked for links writes no note');
+  await assert.rejects(add(bee, 's', 'reader'), 'an editor adds nobody');
+  await assert.rejects(bee.updatePerson(team.id, 'bee', { role: 'manager', credit: '', shelves: null }));
+  await owner.updatePerson(team.id, 'bee', { role: 'manager', credit: '', shelves: ['links'] });
+  crew = await owner.listPeople(team.id);
+  assert.equal(crew.people[0].shelves, null, 'only an editor has ticks');
+  await assert.rejects(bee.updatePerson(team.id, 'bee', { role: 'editor', credit: '', shelves: null }), /OWN ROLE/, 'even a manager');
+  await add(bee, 's', 'reader');
+  await assert.rejects(stranger.addItem(team.id, 'notes', { title: 'n', body: '', url: '' }), 'a reader writes nothing');
+  assert.equal((await owner.open(team.slug)).counts.people, 3, 'two people and the owner');
+  await stranger.removePerson(team.id, 's');
+  assert.equal(await stranger.open(team.slug), null, 'leaving, they no longer see it');
+  await assert.rejects(stranger.removePerson(team.id, 'bee'), 'and take nobody else off');
+  // A visitor to an EVERYONE project is named nobody.
+  await owner.update(team.id, { ...input, visibility: 'public', shelves: ['notes', 'links', 'people'] });
+  crew = await visitor.listPeople(team.id);
+  assert.deepEqual([crew.owner, crew.people.map((p) => [p.personId, p.personName])], [{ id: null, name: 'ANONYMOUS' }, [[null, 'ANONYMOUS']]]);
+  // PEOPLE off: others see no list, each still sees their own row.
+  await owner.update(team.id, { ...input, visibility: 'public', shelves: ['notes', 'links'] });
+  assert.equal((await stranger.listPeople(team.id)).people.length, 0);
+  assert.equal((await bee.listPeople(team.id)).people.length, 1);
+  await bee.removePerson(team.id, 'bee');
+  assert.equal((await owner.listPeople(team.id)).people.length, 0);
+
+  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures and people');
 })().catch((error) => {
   console.error(error);
   process.exit(1);

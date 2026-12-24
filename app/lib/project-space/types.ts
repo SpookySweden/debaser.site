@@ -96,6 +96,15 @@ export type ProjectInput = {
 };
 
 /** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
+/** What the owner or a manager says about somebody. `shelves` counts for an EDITOR only: null is all of them. */
+export type PersonInput = { role: ProjectPerson['role']; credit: string; shelves: ShelfId[] | null };
+
+/** The owner and the people, as a reader is given them. A visitor gets no id for somebody who hides their name. */
+export type ProjectCrew = {
+  owner: { id: string | null; name: string };
+  people: (Omit<ProjectPerson, 'personId'> & { personId: string | null })[];
+};
+
 export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture };
 
 /** A picture already filed under the project: where it and its small copy are. */
@@ -128,6 +137,13 @@ export interface ProjectRepository {
   pictureUrl(path: string): string;
   /** The project, everything in it and its files. Owner, or a moderator who can see it. */
   remove(id: string): Promise<void>;
+  listPeople(projectId: string): Promise<ProjectCrew>;
+  /** Owner and managers. `personName` is for the browser-only store; the database reads the name itself. */
+  addPerson(projectId: string, person: { id: string; name: string }, input: PersonInput): Promise<void>;
+  /** Owner and managers, never on their own row. */
+  updatePerson(projectId: string, personId: string, input: PersonInput): Promise<void>;
+  /** Owner and managers take anybody off; anybody takes themself off. */
+  removePerson(projectId: string, personId: string): Promise<void>;
   listItems(projectId: string, shelf: ShelfId): Promise<ProjectItem[]>;
   addItem(projectId: string, shelf: ShelfId, input: ItemInput): Promise<ProjectItem>;
   updateItem(id: string, input: ItemInput): Promise<ProjectItem>;
