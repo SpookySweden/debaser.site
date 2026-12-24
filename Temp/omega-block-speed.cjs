@@ -112,7 +112,7 @@ for (const cuts of [4, 6]) time(`turning, ${cuts} cuts in`, run, (k) => {
 });
 b.turn = 0;
 B.DEPTH.quick = QUICK;
-Object.assign(b, { angle: 0, cuts: 1, off: 0, bears: null, unread: true });
+Object.assign(b, { angle: 0, cuts: 1, off: 0, spin: 0, turn: 0, way: null, cut: null, bears: null, unread: true });
 time('at rest, as the page has it: depth by itself', run);
 time('turning, as the page has it', run, () => {
   b.turn = 1;

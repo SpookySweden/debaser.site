@@ -503,7 +503,8 @@ part('let', () => {
       jump = Math.max(jump, (lit(now) - lit(last)) / now.length);
       last = now;
     }
-    const { cuts, bears } = run.b;
+    // (Never read: then every claim about it is red.)
+    const { cuts, bears } = { ...run.b, bears: run.b.bears ?? { rest: NaN, turn: NaN } };
     ok(cuts === cutsOf(bears.rest) && !run.b.growing && cuts > 1.4 && lit(last) > lit(map) * 1.15, `${what}: left alone, ${cuts.toFixed(2)} cuts are in after fifteen seconds, and ${lit(last)} cells lit where ${lit(map)} were`);
     ok(gone === 0, `${what}: while they come nothing that is lit goes out, dims or changes its colour (${gone} cells)`);
     ok(touched === 0 && run.b.off === 0 && run.b.cut === cut && run.state.cosmos.root.cam.x === stand.x && run.state.cosmos.root.cam.y === stand.y, `${what}: the map itself stays as it is, cell for cell (${touched} touched)`);
