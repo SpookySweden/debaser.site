@@ -4368,10 +4368,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   let kA1 = 0;
   let kB1 = 0;
   // (`soil`: how much grain lies on what is no rock: none on the level mud and salt of a dried sea, grown/dry.ts, where it was pale spots.)
-  const crispNumbers = { soil: w.dry === undefined ? 0.5 : 0, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4: DITH, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
+  // (`icy`, ICE: no grit on snow or ice: on level ice it was grey blots.)
+  const crispNumbers = { icy: icedShade, soil: w.dry === undefined ? 0.5 : 0, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4: DITH, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
   loosen('crisp', crispNumbers);
   const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, over: number): void => {
-    const { soil, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
+    const { icy, soil, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -4515,7 +4516,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const under = edges ? KINDS[inRow | (x - xs)] : u0;
             const row = under * TONES;
             const least = GLOW_OF[under] === 1 ? 2 : floor;
-            let tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (ROCKY_ROW[row] === 1 ? grit : grit * soil);
+            let tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (icy && COLD_OF[under] === 1 ? 0 : ROCKY_ROW[row] === 1 ? grit : grit * soil);
             if (stony && steep > -0.3 && LOOSE_ROW[row] === 1 && row !== cliffRow) {
               const fu = (x - xs) * perSN;
               const gu = o00 + ((sGu[s10] - u00) * (1 - fv) * fu + (sGu[s01] - u00) * (1 - fu) * fv + (sGu[s11] - u00) * fu * fv) * g0;
