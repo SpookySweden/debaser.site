@@ -451,16 +451,16 @@ export function* drawBehind(f: OpenFrame) {
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
     hearth = asked?.by ?? 0;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
-    // (HEARTH: as it comes, the grains go one by one as well as dimmer, or both views would be drawn whole at once.)
-    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * (1 - 0.85 * (1 - (asked?.body ?? 1)));
-    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
+    // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = asked?.body ?? 1;
+    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
+    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
-      haze: 1 - NIGHT_BODY.haze * along,
+      haze: body * (1 - NIGHT_BODY.haze * along),
       sun: state.outer.sun,
-      light: body * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
