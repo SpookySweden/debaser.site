@@ -45,8 +45,9 @@ const test = {
     // (The clouds fade in by the machine's own clock: here it ticks the same for both.)
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, way, hearth, p) => {
-      tick = 1000; const me = side(root, { hearth, plants: p, over: { layer: way } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
-      for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
+      tick = 1000; const me = side(root, { hearth, plants: p }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      // (Asked for as the page does: the settings' own reader lets no `layer` by.)
+      see(me, way); for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, 'spiral', 1)); keep();
       for (let k = 0; k < 14; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 3 === 2) keep(); }
       for (let k = 0; k < 8; k += 1) { me.act('wheel-out'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
@@ -55,8 +56,9 @@ const test = {
     const way = part ?? 'natural', said = []; let seen = 0;
     for (const hearth of [false, true]) {
       const [a, b] = [film(BASE, way, hearth, []), film(ROOT, way, hearth, plants)]; assert.equal(a.length, b.length);
-      a.forEach(([whole, x], k) => { if (hearth && whole > 0 && way !== 'natural' && way !== 'weight') return; seen += 1; assert.equal(b[k][1], x, `${way}, HEARTH ${hearth ? 'on' : 'off'}: picture ${k} of ${a.length} is not the one before this lane`); });
-      if (!hearth && way === 'natural') { const five = film(ROOT, 'left', false, plants); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
+      a.forEach(([whole, x], k) => { if (hearth && whole > 0 && way !== 'natural' && (way !== 'weight' || (k >= 4 && k <= 6))) return; // (WEIGHT is as it was from outside too, but for the 0.7 seconds as one comes in from the map: pictures 4 to 6.)
+        seen += 1; assert.equal(b[k][1], x, `${way}, HEARTH ${hearth ? 'on' : 'off'}: picture ${k} of ${a.length} is not the one before this lane`); });
+      if (!hearth && way === 'natural') { const five = film(ROOT, 'hot', false, plants); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
     }
     performance.now = own; assert.ok(seen > 16); return `${way} ${seen} pictures, cell for cell${said.join('')}`;
   },
@@ -81,7 +83,7 @@ const test = {
       return `${n} pictures, the view and its suns the same`;
     }
     const F = me.L('seeing/passage.ts').FADES, said = []; let most = 0, worst = '';
-    if (part === 'early') { let bad = 0; for (const way of ['left', 'heat', 'sealed', 'gases']) { const was = Uint32Array.from(me.draw()); see(me, way); me.step(); const px = me.draw(), waits = me.L(LIVE).hearthSeen.waits; let n = 0; for (let i = 0; i < px.length; i += 1) if ((px[i] || me.ground) !== (was[i] || me.ground)) n += 1; assert.ok(waits, `${way}: there at once, nothing was waited for`); for (let k = 0; k < 3; k += 1) { me.step(); me.draw(); } let far = 0; for (let i = 0; i < px.length; i += 1) for (const s of [0, 8, 16]) far = Math.max(far, Math.abs(((me.px[i] || me.ground) >>> s & 255) - ((was[i] || me.ground) >>> s & 255))); bad = Math.max(bad, far, n > px.length * 0.02 ? 255 : 0); for (let k = 0; k < 60; k += 1) { me.step(); me.draw(); } } assert.ok(bad <= 20, `the old picture does not stand while the new way is made (${bad})`); return `four ways: while a new one is made the picture stands (${bad} of 255 at most)`; }
+    if (part === 'early') { let bad = 0; for (const way of ['left', 'heat', 'sealed', 'gases']) { const was = Uint32Array.from(me.draw()); see(me, way); me.step(); const px = me.draw(), waits = me.L(LIVE).hearthSeen.waits; let n = 0; for (let i = 0; i < px.length; i += 1) if ((px[i] || me.ground) !== (was[i] || me.ground)) n += 1; assert.ok(waits, `${way}: there at once, nothing was waited for`); for (let k = 0; k < 3; k += 1) { me.step(); me.draw(); } let far = 0; for (let i = 0; i < px.length; i += 1) for (const s of [0, 8, 16]) far = Math.max(far, Math.abs(((me.px[i] || me.ground) >>> s & 255) - ((was[i] || me.ground) >>> s & 255))); bad = Math.max(bad, far, n > px.length * 0.02 ? 255 : 0); for (let k = 0; k < 60; k += 1) { me.step(); me.draw(); } } assert.ok(bad <= 2, `the old picture does not stand while the new way is made (${bad})`); return `four ways: while a new one is made the picture stands (${bad} of 255 at most)`; }
     for (const way of [...NINE.slice(1), 'natural']) {
       let last = Uint32Array.from(me.draw()); const moved = []; see(me, way);
       for (let k = 0; k < 60; k += 1) {

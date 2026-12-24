@@ -17,8 +17,8 @@ function tilt(me, g, deg) {
 }
 const AWAY = { spiral: 2.35, dwarf: 1.62, giant: 1.75 }, NTH = { spiral: 2, dwarf: 1, giant: 0 };
 function met(kind, nth = NTH[kind], { away = AWAY[kind], hearth = true, stages, up = 0, ...o } = {}) {
-  const me = side(ROOT, { hearth, over: { layer: 'natural' }, ...o }), dot = dotOf(me, kind, nth, stages), g = into(me, dot);
-  me.kind = kind; me.dot = dot; me.g = g;
+  const me = side(ROOT, { hearth, ...o }), dot = dotOf(me, kind, nth, stages), g = into(me, dot);
+  see(me, 'natural'); me.kind = kind; me.dot = dot; me.g = g;
   if (away !== null) near(me, g, kind, away); if (up) tilt(me, g, up);
   for (let j = 0; j < 200; j += 1) { me.step(); if (j % 10 === 0) me.draw(); }
   return me;
