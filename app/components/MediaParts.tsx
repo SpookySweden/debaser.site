@@ -5,12 +5,12 @@
  * YOUTUBE, NEWS, PAPERS, BOOKS. One press shows only that; the key in use, pressed again, goes back to ALL. ALL is the
  * key the page had before as `[ ALL ]`, moved here to stand first. The page and the dock's MEDIA window draw the same row.
  */
-import { KEY_DISABLED, KEY_FOCUS, KEY_PRESS } from '../lib/ui/controls';
+import { KEY_FOCUS } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { PARTS, type PartId } from '../lib/web/media-parts';
 
-// Larger than the filter keys (Luke reads these first, and reads them large).
-const PART_KEY = `key cursor-pointer px-2 py-1.5 text-title font-bold ${KEY_FOCUS} ${KEY_PRESS} ${KEY_DISABLED} max-sm:min-h-tap`;
+// Larger than the filter keys (Luke reads these first, and reads them large); pressed like every key (design.md, "Feel").
+const PART_KEY = `key cursor-pointer px-2 py-1.5 text-title font-bold ${KEY_FOCUS} active:animate-flash active:translate-y-press active:bg-bubble active:text-ink-plate max-sm:min-h-tap`;
 const PART_KEY_ON = `key key-fill key-on [--key-fill:var(--color-ink)] px-2 py-1.5 text-title font-bold text-paper ${KEY_FOCUS} max-sm:min-h-tap`;
 
 /** `on`: the key in use; null when the list on screen is none of them (another source, YOUR YOUTUBE, STREAM ART...). */
