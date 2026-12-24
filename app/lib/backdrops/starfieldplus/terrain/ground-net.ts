@@ -937,6 +937,8 @@ function leanOf(q: Tile, a: number, c: number, sx: number, sy: number, sz: numbe
 const leanStep = (to: number): number => (to > 0.6 ? 2 : to > 0.2 ? 1 : to > -0.15 ? 0 : to > -0.5 ? -1 : -2);
 /** Which shadows a tile has, and its parent's: one number. */
 const castOf = (t: Tile, o: Tile | null): number => (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
+const LEANS = new Int8Array(N2);
+const AMONG = new Int8Array(25);
 /** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
 function shadeNet(b: Net): void {
   const { t, h, up, over, upOver, lit, upLit, thrown, upThrown, edges, tone, upTone, at, key, how, mask, low, top, broad, upBroad, gLow, gTop, gOne, bLow, bTop, bOne } = b;
@@ -1040,14 +1042,17 @@ function shadeNet(b: Net): void {
     if (b.great[p] === 2) {
       // (A GREAT STEP's wall, and its shore's, by which way it faces: down the land, and to the water, both off the one map that says where it stands.)
       const e = (c0 + N + 1) * 3, X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, o = (c0 + N + 1) * SAYS;
+      // (Over so much ground, whatever map this is: off a fine tile's own next places a wall's light jumped from patch to patch, and stood in it as spikes.)
+      const wide1 = Math.min(8, 1 << Math.max(0, t.level - GREAT_LEVEL + 1)), x0 = Math.max(0, i * 2 + 1 - wide1), x1 = Math.min(N - 1, i * 2 + 1 + wide1), y0 = Math.max(0, j * 2 + 1 - wide1), y1 = Math.min(N - 1, j * 2 + 1 + wide1), q0 = (j * 2 + 1) * N + x0, q1 = (j * 2 + 1) * N + x1, r0 = y0 * N + i * 2 + 1, r1 = y1 * N + i * 2 + 1;
       const turned = (c: number, sign: number): number => {
-        const A = b.says as Float32Array, wa = sign * (A[o + SAYS + c] - A[o - SAYS + c]), wc = sign * (A[o + N * SAYS + c] - A[o - N * SAYS + c]), k = 3 * N;
-        const dx = wa * (at[e + 3] - at[e - 3]) + wc * (at[e + k] - at[e - k]), dy = wa * (at[e + 4] - at[e - 2]) + wc * (at[e + 1 + k] - at[e + 1 - k]), dz = wa * (at[e + 5] - at[e - 1]) + wc * (at[e + 2 + k] - at[e + 2 - k]);
+        const A = b.says as Float32Array, wa = (sign * (A[q1 * SAYS + c] - A[q0 * SAYS + c])) / ((x1 - x0) * (x1 - x0)), wc = (sign * (A[r1 * SAYS + c] - A[r0 * SAYS + c])) / ((y1 - y0) * (y1 - y0));
+        const dx = wa * (at[q1 * 3] - at[q0 * 3]) + wc * (at[r1 * 3] - at[r0 * 3]), dy = wa * (at[q1 * 3 + 1] - at[q0 * 3 + 1]) + wc * (at[r1 * 3 + 1] - at[r0 * 3 + 1]), dz = wa * (at[q1 * 3 + 2] - at[q0 * 3 + 2]) + wc * (at[r1 * 3 + 2] - at[r0 * 3 + 2]);
         const long = Math.sqrt((dx * dx + dy * dy + dz * dz) * Math.max(0.01, 1 - mu * mu));
         return long > 1e-12 ? (dx * (V.Px - mu * X) + dy * (V.Py - mu * Y) + dz * (V.Pz - mu * Z)) / long : NaN;
       };
       const id = (b.says as Float32Array)[o + 3] > IS_ROCK ? blockAt(X, Y, Z) : 0, lean = Math.max(-2, Math.min(2, leanStep(turned(0, -1)) + (id < -0.45 ? -1 : id > 0.45 ? 1 : 0))), wet = turned(WATERY, 1), shore = wet === wet ? leanStep(wet) : lean;
-      if (lean !== b.lean[p] || shore !== b.shoreLean[p]) { b.lean[p] = lean; b.shoreLean[p] = shore; key[p] = -1; }
+      LEANS[p] = lean;
+      if (shore !== b.shoreLean[p]) { b.shoreLean[p] = shore; key[p] = -1; }
     }
     // (A wall's light: only where walls stand.)
     if (!stepped()) continue;
@@ -1059,6 +1064,14 @@ function shadeNet(b: Net): void {
     const sx = (V.Px - mu * X) * down, sy = (V.Py - mu * Y) * down, sz = (V.Pz - mu * Z) * down;
     tone[p] = leanOf(q, a, c, sx, sy, sz);
     upTone[p] = q2 === q ? tone[p] : leanOf(q2, a, c, sx, sy, sz);
+  }
+  // (Which way a wall faces is said by the walls about it, the middle one of them: where it winds, single patches of it stood in it as dark spikes.)
+  if (b.lean.length > 0) for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    if (b.great[p] !== 2) continue;
+    let n = 0;
+    for (let y = Math.max(0, j - 2); y <= Math.min(S - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(S - 1, i + 2); x += 1) if (b.great[y * S + x] === 2) AMONG[n++] = LEANS[y * S + x];
+    const lean = AMONG.subarray(0, n).sort()[n >> 1];
+    if (lean !== b.lean[p]) { b.lean[p] = lean; key[p] = -1; }
   }
   bTop.fill(-9);
   bLow.fill(99);
@@ -2226,7 +2239,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; wallLean: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
+const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; wallLean: number; /** A wall's shade, where the border of one crosses its patch. */ wallShade: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, wallShade: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const KINDS_CUT = 3;
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
@@ -2355,8 +2368,12 @@ const UPS = new Float64Array(24);
 /** A ledge, or the wall over it. */
 function giveStep(A: Float64Array, count: number, k: number): void {
   CUT.piece = k;
-  if ((k & 1) === 1) giveWall(A, count, CUT.lean, stepPiece);
-  else stepPiece(A, count);
+  if ((k & 1) === 0) { stepPiece(A, count); return; }
+  // (A wall is in a shadow, or it isn't, as its patch is for the most part: cut along the shadow's border, that ran up the wall in spikes.)
+  const was = CUT.shaded;
+  if (CUT.edges === 2) CUT.shaded = CUT.wallShade;
+  giveWall(A, count, CUT.lean, stepPiece);
+  CUT.shaded = was;
 }
 const stepPiece: Next = (A, count) => {
   const k = CUT.piece;
@@ -2369,8 +2386,10 @@ const stepPiece: Next = (A, count) => {
       tall += ((GREAT / 2) * (A[a + UP_BY] + A[a + DOWN_BY])) / count;
     }
   }
-  giveRisen(A, count, wall && tall > 0.02 ? tall : 0, CUT.wallLean);
+  // (On snow only one that is a cliff: what is left of a step where it runs out lay on the white mountains as brown scraps.)
+  giveRisen(A, count, wall && tall > (CUT.kind % BIOMES === BIOME.SNOW ? LOW_ON_SNOW : 0.02) ? tall : 0, CUT.wallLean);
 };
+const LOW_ON_SNOW = 0.075;
 /** The bank along water: what a step lifts there comes down to it in a wall. */
 const shoreBank: Next = (A, count) => giveWall(A, count, CUT.shoreLean, shorePiece);
 const shorePiece: Next = (A, count) => {
@@ -2956,6 +2975,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     CUT.isLake = b.lake[p] > 0;
     CUT.edges = b.edges[p];
     CUT.great = great;
+    { const o = k + N + 1; CUT.wallShade = b.over[o] * m + b.upOver[o] * (1 - m) >= 0 ? 1 : 0; }
     CUT.lean = great > 1 ? b.lean[p] : 0;
     CUT.shoreLean = great > 1 ? b.shoreLean[p] : 0;
     // (From above the patches are finer: each is cut whole.)

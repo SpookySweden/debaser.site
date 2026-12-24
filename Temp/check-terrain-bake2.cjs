@@ -368,7 +368,7 @@ async function main() {
     }
     // The real worker entry (the Node check helper is a copy): it must run the helper that answers a throw, not the bare one.
     const entry = fs.readFileSync(process.env.WORKER_SRC || path.join(TERRAIN, 'bake-thread.worker.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    assert.ok(/makeSafeHelper\(\)/.test(entry) && !/makeBakeHelper/.test(entry), 'ENTRY: bake-thread.worker.ts does not run makeSafeHelper (a throw in a helper would climb to the page)');
+    assert.ok(/= makeSafeHelper\(/.test(entry) && !/makeBakeHelper/.test(entry), 'ENTRY: bake-thread.worker.ts does not run makeSafeHelper (a throw in a helper would climb to the page)');
     log('NOHELPERS with no pool no job is sent and the bake is the single thread\'s; TWO helpers; no SharedArrayBuffer, Atomics or import.meta');
   }
   log('check-terrain-bake2: all claims held');

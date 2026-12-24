@@ -54,8 +54,8 @@ export function middleOf(w: World): number {
 }
 const MIDDLE_OF = 600;
 /** ALL STEEP GROUND IS BARE ROCK: grass, wood and sand hold up to this slope (heights a radian). */
-const HOLDS = 12;
-const HOLDS_TIMES = 2.8;
+const HOLDS = 16;
+const HOLDS_TIMES = 3.4;
 /** (None on a world of sand: there it was scraps, and the cliffs say it all.) */
 const holds = (w: World): number => (w.kind === 'desert' ? Infinity : Math.max(HOLDS, HOLDS_TIMES * middleOf(w)));
 /** Never what lies on things or flows: snow, ice, dunes, water. */
@@ -148,6 +148,8 @@ function settle(out: Uint8Array, noise: Noise, face: number, a0: number, b0: num
     }
     const share = all > 0 ? votes[own] / all : 1;
     for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) votes[its[(y0 + y) * Q + x0 + x]] = 0;
+    // (Bare rock in the middle of snow is snow, as in the list: a finer map brings none.)
+    if (past && own === BIOME.ROCK && (top === BIOME.SNOW || top === BIOME.ICE)) { out[k] = top; continue; }
     if (own === top || share >= held + wanders || big[m] === 0 || (past && WET[own] === 1)) { out[k] = own; continue; } // (Past the list water always comes: its lakes and its sea are the list's; what is new is a river, and one held back was a chain of pools.)
     if (share > held - wanders) {
       facePoint(face, a0 + (i / steps) * side, b0 + (j / steps) * side, P);

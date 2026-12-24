@@ -70,7 +70,7 @@ if (isMainThread) {
     } else if (job === 'rock') {
       NET.SETTLING.on = true;
       const out = []; let bad = false;
-      for (const [k, n] of SPOTS) { const { w } = worldOf(L, k, n), map = open(w), most = Math.max(12, 2.8 * middleOf(w)); let land = 0, rock = 0, steep = 0, soft = 0;
+      for (const [k, n] of SPOTS) { const { w } = worldOf(L, k, n), map = open(w), most = Math.max(16, 3.4 * middleOf(w)); let land = 0, rock = 0, steep = 0, soft = 0;
         for (const p of [...places, [4, 30, 30], [4, 49, 52]]) { const { t, wt } = map(...p, true), K = (NET.SETTLING.is = 1, NET.kindsOf(wt, t, 1, 1)); for (let q = 0; q < 289; q += 1) { const b = K[q], B = L.G_BIOME; if (b <= B.SEA_ICE) continue; land += 1; if (b === B.ROCK) rock += 1; if (b === B.SNOW || b === B.ICE || b === B.DUNES) continue; if (Math.hypot(t.slope[q * 3], t.slope[q * 3 + 1], t.slope[q * 3 + 2]) > most) { steep += 1; if (b !== B.ROCK) soft += 1; } } }
         out.push(`${k} ${n}: ${((100 * rock) / land).toFixed(1)}% of the land is bare rock; of ${steep} steep places ${soft} are soft`); if (soft > steep * 0.05) bad = true; }
       parentPort.postMessage({ bad, say: out.join('; ') });
