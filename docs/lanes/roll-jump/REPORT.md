@@ -36,6 +36,17 @@
 
 Claim 13 of `check-omega-mark-live` holds all of it to 140 pictures; without the limit it is seen red ("he never got there").
 
+## Four checks were red with it: what each one saw
+In short: **the view is where it was.** On `same-sky`'s four flights its side of the world, its pitch, its nearness and whether it keeps to the day side are `main`'s to the last digit, 3, 6 and 9 seconds after arriving. What changed is when he arrives, and that he does so looking at the world.
+
+| check | what it saw | what was done |
+|---|---|---|
+| `starfieldplus-omega`, "enough to point at (0, 0, 0)" | it points 20 pictures after arrival. On `main` 14 suns of 14 were in the picture then, *because* the view was still up to 99 degrees off; from 40 pictures on `main` has none either: the sun is behind you | it turns the view to them, as a hand would |
+| the same, 5.02 s for 4 (and 5.40, 8.28, 9.88) | the last stretch, no faster than the view turns | the new times pinned as closely as the old, and never over two seconds more |
+| `starfieldplus-beacons`, 4 moon cells for 5 | nothing but the moment: `main` has 4, 5 or 6 as one looks 0 to 110 pictures later | a third distance looked from; 5 still asked |
+| `omega-seeing`, 12 and 14 | it took for the lit side wherever the view of a very quick world had got to after 700 pictures; and for the horizon the strongest edge, which hot ground can beat (row 33 for 7 on `main`, from a little aside) | the lit side told by its sun; the topmost strong edge; still 3 rows; its 53 plants all caught |
+| the law `0.45/burning/air/steady`, 27.12% | the known fault of the dither, at another landing place. `main`'s own code has from 1.5% to 85% there as the way down is begun 0 to 900 pictures later. The landing place moved because he arrives later and the world has gone on | the cell goes back to the 'known' ones of `terrain-readable`, which it was let out of by luck |
+
 ## Proof
 - **72 roads in one run: none over the limit** (732,104 pictures, 779 times in, 767 out; the farthest off under 1.5 cells). No limit was widened: 2.7 cells stays.
 - `check-omega-rolls`: roads 27, 35, 36 and 63 are now in every plain run, and galaxy 65 is walked by two more dice. A new rule 18 holds the pick, the drag and the flick. On `main`'s code: red on rules 1, 3, 15 (79.6 degrees) and 18. Now: 15 of 15. A plain run takes about a minute and a half longer.
