@@ -104,17 +104,27 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
     console.log(`${String(shots).padStart(2, '0')} ${what}: black ${share.toFixed(1)}%, longest run ${longest} | ${await corner()} | ${p === null || p.none ? 'no heart' : `heart at ${Math.round(p.x)},${Math.round(p.y)} ${p.ahead > 0 ? 'ahead' : 'behind'}, off ${p.off.toPrecision(4)}, visit ${p.system}/${p.planet}${p.atHeart ? ' THE HEART' : ''}, zoom ${p.shown.toPrecision(3)}`} | ${(await words())?.slice(0, 70)}`);
     return { share, longest, p };
   };
-  const goIn = async (x, y) => { await page.mouse.move(x, y); for (let n = 0; n < 90 && (await words()) === null; n += 1) { await page.mouse.wheel(0, -100); await sleep(120); } return (await words()) !== null; };
+  const goIn = async (x, y, most = 90) => { await page.mouse.move(x, y); for (let n = 0; n < most && (await words()) === null; n += 1) { await page.mouse.wheel(0, -100); await sleep(120); } return (await words()) !== null; };
   const goOut = async () => { for (let n = 0; n < 120 && (await words()) !== null; n += 1) { await page.mouse.wheel(0, 100); await sleep(40); } await sleep(2500); };
   /** Beside the galaxy's nearest sun with planets, by the key NEXT. */
   const nearest = async () => { for (const w of page.workers()) await w.evaluate(() => { self.__near = true; }).catch(() => {}); await sleep(700); await act('next'); await sleep(9000); };
   /** The view turned by a drag until the heart stands on the screen, off the sun's own system; and the pointer laid on it. */
   const find = async () => {
-    let sign = 1, was = null;
+    let sign = 1, was = null, up = 1, high = null;
     for (let n = 0; n < 40; n += 1) {
       const p = await probe();
       if (p === null || p.none) return null;
+      if (n % 8 === 7) console.log(`  looking for the heart: at ${Math.round(p.x)},${Math.round(p.y)} ${p.ahead > 0 ? 'ahead' : 'behind'}`);
       if (p.ahead > 0 && p.x > 60 && p.x < p.w - 40 && p.y > 20 && p.y < p.h - 60 && Math.abs(p.x - p.w / 2) > 25) { await page.mouse.move(p.x * 4, p.y * 4); return p; }
+      // (Above or below the picture, but ahead: the view turned up or down, the way that brings it nearer.)
+      if (p.ahead > 0 && p.x > 60 && p.x < p.w - 40 && (p.y <= 20 || p.y >= p.h - 60)) {
+        const miss = Math.abs(p.y - 60);
+        if (high !== null && miss > high + 2) up = -up;
+        high = miss;
+        await page.mouse.move(960, 330); await page.mouse.down(); await page.mouse.move(960, 330 + 90 * up, { steps: 6 }); await page.mouse.up();
+        await sleep(700);
+        continue;
+      }
       const angle = Math.atan2(p.side, p.ahead);
       if (was !== null && Math.abs(angle) > Math.abs(was) + 0.01) sign = -sign;
       was = angle;
@@ -152,7 +162,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
 
   if (ride === 'black') {
     // (24 December: on main a click at 750, 450 in cycle 472 went into a galaxy, and at the second stop the whole sky was black.)
-    if (!(await goIn(750, 450))) stop('no galaxy was gone into at 750, 450: this proves nothing');
+    if (!(await goIn(750, 450, 200))) { await shot('not-in'); await sleep(10_000); await shot('not-in-10-s-later'); stop('no galaxy was gone into at 750, 450: this proves nothing'); }
     await sleep(8000); await shot('by-wheel');
     for (let n = 1; n <= 7; n += 1) { await wheel(5, -100, 150); await sleep(5000); await shot(`by-wheel-${n * 5}`); }
     await goOut(); await shot('out');
