@@ -1,15 +1,21 @@
 /*
- * THE DARK FROM ONE SIDE: one checkout's universe, stood at a moment and drawn, by the site's own engine (no browser). LEFT is a checkout of `main` with
- * `claude/no-bars` in it, RIGHT this branch, so that the two differ by this lane alone.
+ * THE DARK FROM ONE SIDE: one checkout's universe, stood at a moment and drawn, by the site's own engine (no browser). LEFT is a checkout of `main`, RIGHT this
+ * branch. On both, for the film alone (FEEDBACK.md, 08:36Z), the web of the whole view goes on to every edge in one light: no dotted line, no dimmed strip.
  */
 'use strict';
 const path = require('node:path');
 const HERE = path.join(__dirname, '..', '..');
 
+const TO_EVERY_EDGE = (file, source) => {
+  if (!file.endsWith('survey.ts')) return source;
+  if (source.split('  if (edge <= 0) return;').length !== 2) throw new Error('survey.ts: the strips are laid elsewhere now');
+  return source.replace('  if (edge <= 0) return;', '  return;');
+};
+
 /** `view`: whole (the key W) or rest (nothing touched) or free (a camera of its own, `cam`). `great`: numbers of GREAT changed, on the right. */
 function side(dir, { n, minutes = 10, view = 'whole', from, w = 478, h = 270, great = {}, planted = null, cam = null }) {
   const { engine, random, png } = require(path.join(path.resolve(dir), 'Temp/THE-VIEW/load.cjs'));
-  const e = engine(planted);
+  const e = engine((file, source) => TO_EVERY_EDGE(file, planted === null ? source : planted(file, source)));
   const D = e.lib('cyclical/drawing-in.ts');
   Object.assign(D.DRAWN, { on: true, from: 0 });
   if (D.GREAT !== undefined) Object.assign(D.GREAT, great);

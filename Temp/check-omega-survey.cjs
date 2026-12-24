@@ -1,7 +1,7 @@
 /*
  * WHOLE (SURVEY in the code: `cyclical/survey.ts`), run through OMEGA's own engine in plain node:
  *  1. the whole universe is on the screen: every place of it, at every window shape;
- *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, where none of its light is gone, and past it is nothing (NO BARS: `check-omega-no-bars.cjs`);
+ *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and the strips are it going round;
  *  3. back is the same place: from inside a galaxy (its picture dot for dot), from the web zoomed in (the same camera), and with a
  *     galaxy picked (on the same cell though its thread has moved it);
  *  4. the chart does not move while you look, as the universe spreads and draws in;
@@ -23,15 +23,14 @@ const PLANTS = {
   out: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n  if (same'],
   early: [/  if \(survey\.mode === 'on'\) \{\n    settle\(survey, cosmos\);/, "  if (survey.mode === 'on') {\n    if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n    settle(survey, cosmos);"],
   blank: [/\(survey\.mode === 'out' \|\| state\.rung === 'galaxy'\)\) drawShot/, "survey.mode === 'out') drawShot"],
-  // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the chart not laid in its box; what crosses the edge cut off there.
-  sink: [/\* \(scale < 1 \? edgeAt\(laid, share\) : 1\)/, '* 1'],
+  // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
+  sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
   jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
   bars: [/else if \(each\.y1 >= height/, 'else if (each.y1 > height'],
   fill: [/const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
-  // (Its rows laid one too low.)
-  round: [/\(y \+ y0\) \* w \+ x0\);/, 'Math.min(h - 1, y + y0 + 1) * w + x0);'],
+  round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
   seen: [/  seen\(state, values, pixels, env, \(\) => \{/, '  ((_a: unknown, _b: unknown, _c: unknown, _d: unknown, run: () => void) => run())(state, values, pixels, env, () => {'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
   // (Its last picture grown back out of the chart, its universe gone.)
@@ -136,13 +135,9 @@ part('bars', () => {
   run.survey();
   const { y0, bw, bh } = V.fitBox(240, 135, run.env.solids);
   const a = run.draw();
-  let [wrong, lit] = [0, 0];
-  for (let y = 0; y < 135; y += 1) for (let x = 0; x < 240; x += 1) {
-    if (a[y * 240 + x] === 0) continue;
-    lit += 1;
-    if (y < y0 || y >= y0 + bh) wrong += 1;
-  }
-  ok(wrong === 0 && lit > 500, `drawn there (${wrong} of ${lit} cells are not)`);
+  let wrong = 0;
+  for (let y = 0; y + bh < 135; y += 1) for (let x = (240 - bw) >> 1; x < ((240 - bw) >> 1) + bw; x += 1) if (y !== y0 - 1 && y + bh !== y0 + bh && (a[y * 240 + x] === 0) !== (a[(y + bh) * 240 + x] === 0)) wrong += 1;
+  ok(wrong === 0, `drawn there (${wrong} cells are not)`);
   // The crunch takes over from the chart with no jump: the last picture before it and the first of it.
   clock.now = e.moment(N, 0.9199);
   run.step(2);
@@ -193,25 +188,19 @@ for (const f of ACTS) {
     if (at.x < -1 || at.y < -1 || at.x > bw + 1 || at.y > bh + 1) out += 1;
   }
   ok(out === 0, `f ${f}: every galaxy is on the chart (${out} off it)`);
-  // Inside, where none of its light is gone, the whole web's own picture; past the box, nothing (once the opening's light has gone).
-  const own = new Uint32Array(bw * bh);
-  // (What stands near the edge goes as one thing, `Root.sight`: asked the same way here.)
-  root.sight = (x, y, r) => e.lib('cyclical/sight.ts').standing({ x0: 0, y0: 0, bw, bh }, x, y, r);
-  S.cyclicalEngine.render(run.state.cosmos, values, own, palette, { ...inside, pointer: null });
-  root.sight = undefined;
-  const left = e.lib('cyclical/sight.ts').sightOn(240, 135, { x0, y0, bw, bh });
-  let [wrong, past, lit] = [0, 0, 0];
-  for (let y = 0; y < 135; y += 1) for (let x = 0; x < 240; x += 1) {
-    const i = y * 240 + x;
-    if (y < y0 || y >= y0 + bh) past += shown[i] === 0 ? 0 : 1;
-    else if (left[i] >= 1) {
-      if (own[(y - y0) * bw + x - x0] !== 0) lit += 1;
-      if (shown[i] !== own[(y - y0) * bw + x - x0]) wrong += 1;
+  // The strips: the box's far rows, dimmer, never something of their own.
+  let wrong = 0;
+  let lit = 0;
+  for (let y = 0; y < y0 - 1; y += 1) {
+    for (let x = 0; x < 240; x += 1) {
+      const strip = shown[y * 240 + x];
+      const there = shown[(y + bh) * 240 + x];
+      if (strip !== 0) lit += 1;
+      if (y + bh >= y0 && y + bh < y0 + bh && (strip === 0) !== (there === 0)) wrong += 1;
     }
   }
-  // (Marks lie on the chart that the web alone has not: HOME's ring and its word.)
-  ok(wrong < 200 && lit > 0, `f ${f}: the chart is the whole web (${wrong} of ${lit} lit cells are not)`);
-  ok(f < 0.02 || past === 0, `f ${f}: and nothing is past it (${past} cells)`);
+  ok(wrong === 0, `f ${f}: the strips are the map going round (${wrong} cells are not)`);
+  if (f > 0.02 && f < 0.7) ok(lit > 0, `f ${f}: and they show`);
 }
 });
 
@@ -397,7 +386,7 @@ part('place', () => {
     }
     throw new Error('no galaxy alone there');
   };
-  const far = alone((at) => at.x > bw * 0.86 && at.x < bw * 0.94 && at.y > 85 && at.y < 150);
+  const far = alone((at) => at.x > bw * 0.88 && at.x < bw * 0.95 && at.y > 30 && at.y < 80);
   env.pointer = { x: far.x, y: far.y, down: false };
   for (let k = 0; k < 7; k += 1) {
     run.act('wheel-in');
@@ -419,7 +408,7 @@ part('click', () => {
   let dot = -1;
   for (let i = 0; i < cosmos.cycle.matter.n && dot < 0; i += 1) {
     const at = S.dotAt(cosmos, i, inside);
-    if (cosmos.rails.matterIn[i] !== 1 && at.x > bw * 0.85 && at.x < bw * 0.94 && at.y > 90 && at.y < 150) dot = i;
+    if (cosmos.rails.matterIn[i] !== 1 && at.x > bw * 0.85 && at.x < bw * 0.95 && at.y > 40 && at.y < 90) dot = i;
   }
   const at = S.dotAt(cosmos, dot, inside);
   const { cam } = cosmos.root;

@@ -365,7 +365,7 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 /* ---------------------------------------------------------------- the picture */
 
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** NO BARS: how much of a round thing at a cell is there (`Root.sight`, sim.ts). */ readonly sight?: (x: number, y: number, r: number) => number; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -1831,7 +1831,7 @@ export const SEAMS = { blur: false };
 const HANDOVER = new WeakMap<object, { bloomed: boolean; since: number }>();
 
 /** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. */
-function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1, there: Float32Array | null = null): void {
+function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1): void {
   const reach = lit.length;
   for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
   if (bloomStep.length !== w * h) bloomStep = new Uint8Array(w * h);
@@ -1845,7 +1845,7 @@ function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, pl
     for (let cy = Math.max(0, Math.floor(py - out)); cy <= Math.min(h - 1, Math.ceil(py + out)); cy += 1) {
       for (let cx = Math.max(0, Math.floor(px - out)); cx <= Math.min(w - 1, Math.ceil(px + out)); cx += 1) {
         const d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
-        const v = lit[d < reach ? d | 0 : reach - 1] * (there === null ? 1 : there[k]);
+        const v = lit[d < reach ? d | 0 : reach - 1];
         const n = v * 4 + ditherOf[cy * w + cx];
         const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
         const c = cy * w + cx;
@@ -1993,9 +1993,6 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   // MOMENTUM: the moment it goes by (1: at rest).
   const coastF = COAST.on && !calm ? f : 1;
   const [mx, my] = [w / 2, h / 2];
-  // (NO BARS: a place on the seam goes whole at the edge of sight, its light with it: never half of one.)
-  const { sight } = view;
-  const there = sight === undefined ? null : Float32Array.from(places, (p) => sight(...screenOf(p.x, p.y, view, w, h), (openingSwell(infant) * view.s * W) / PW));
 
   // The pulsing areas (the infant minute's picture); `glows` (per place, 0 to 1) only while the flight's last knots arrive: a preview of its first frame, no state kept.
   const areas = (glows: Float32Array | null): void => {
@@ -2023,12 +2020,12 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         for (let k = 0; k < places.length; k += 1) {
           if (glows[k] <= 0) continue;
           const scaled = bloomLit.map((v) => v * glows[k]);
-          drawBloom(pixels, w, h, view, [places[k]], ramp.subarray(k * 5, k * 5 + 5), scaled, bloomSpread, floor, coastF, there === null ? null : there.subarray(k, k + 1));
+          drawBloom(pixels, w, h, view, [places[k]], ramp.subarray(k * 5, k * 5 + 5), scaled, bloomSpread, floor, coastF);
         }
         return;
       }
       if (hand !== undefined) hand.bloomed = true;
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF, there);
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
       return;
     }
     // The hand-over's frames count only after the flight (a scrub back into the flight must not spend them).
@@ -2037,7 +2034,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     if (arrive < 1) {
       if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
       handBefore.set(pixels);
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF, there);
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
       handBloom.set(pixels);
       pixels.set(handBefore);
     }
@@ -2083,7 +2080,6 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
           const edge = age < 16 ? age / 16 : 1;
           v += edge * (level * lift[d] + rim * (0.16 + 0.5 * level));
         }
-        if (there !== null) v *= there[whose];
         const n = v * 4 + ditherOf[c];
         const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
         if (step === 0) {
@@ -2125,7 +2121,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       if (goes <= 0) continue;
       const gap = 0.03 + 0.07 * (1 - head) ** 2;
       // A knot whose place is off the picture dwindles to nothing as it nears the edge (its whole streak with it), not sliced off at full size.
-      const fade = openingFade(px, py, w, h, head) * (there === null ? 1 : 1 - head * (1 - there[k]));
+      const fade = openingFade(px, py, w, h, head);
       if (fade <= 0) continue;
       for (let tail = 3; tail >= 0; tail -= 1) {
         const u = clamp01(head - tail * gap * goes);

@@ -14,12 +14,11 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, WIDTH, type SeedStage } from './cosmology';
+import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, slideOf } from './drawing-in';
-import { fainterOn, fainterStanding, faded, dotsOn, lightAt, type Slid } from './sight';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -379,8 +378,6 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
-  /** NO BARS: how much of a round thing of radius `r` at a cell is there, 1 to 0, where the edge of sight is near (`sight.ts`; WHOLE alone sets it, for its own picture). Unset: all of it. */
-  sight?: (x: number, y: number, r: number) => number;
 };
 
 /** `k`: the spread as it opens (`openCam`). (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is; it sets its own camera.) */
@@ -446,42 +443,40 @@ function slidView(state: CyclicalState, view: View): { view: View; nx: number; n
   const [ox, oy] = [fold(view.ox - nx, view.ws), fold(view.oy - ny, view.hs)];
   return { nx, ny, view: { ...view, free: true, ox, oy, cx: view.cx - nx / view.s, cy: view.cy - ny / view.s, bx: (view.bx - nx) & 3, by: (view.by - ny) & 3, key: `${view.key} ${nx} ${ny}` } };
 }
-/** How long after the turn the edge of sight takes to come up in a view that has none of its own (WHOLE has). */
-const SIGHT_COMES = 0.01;
-/**
- * The map as it hangs in a view, a plain oblong that does not go round after the turn, and the same moved by the slide: what is seen of a thing is the
- * fainter of the two (`sight.ts`). Null: there is no slide.
- */
-export function slidCharts(state: CyclicalState, env: EngineEnv, view: View = viewAt(env.w, env.h, state.root.cam, spreadOf(state))): { now: Slid; slid: Slid } | null {
-  const moved = slidView(state, view);
-  if (moved === null) return null;
-  const closed = ease(Math.min(1, (state.rails.f - WIDTH.turn) / SIGHT_COMES));
-  const chart = { x0: env.w / 2 - view.cx * view.s, y0: env.h / 2 - view.cy * view.s, bw: view.ws, bh: view.hs };
-  return { now: { chart, closed }, slid: { chart: { ...chart, x0: chart.x0 + moved.nx, y0: chart.y0 + moved.ny }, closed } };
+/** One soft wave down the far end, -1 to 1, by how far down the map (0 to 1; it goes round), dealt by the cycle: the end is no ruler's. */
+function endWave({ u, n }: Cycle, v: number): number {
+  let sum = 0;
+  for (const [turns, share] of [[2, 0.5], [5, 0.3], [9, 0.2]]) sum += share * Math.sin(2 * Math.PI * (turns * v + hash(CYCLICAL_SEED, 62, u, n, turns) / 4294967296));
+  return sum;
 }
-/** The one universe on the screen, slid if it slides, its edge of sight laid over it (WHOLE lays its own: `survey.ts`). */
-function renderMain(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number): void {
-  const { w, h } = env;
-  const { root } = state;
-  const view = viewAt(w, h, camOf(state, 1), spreadOf(state));
-  const charts = slidCharts(state, env, view);
-  if (charts === null) return renderPane(state, pixels, palette, env, pulse, view, true);
-  const through = slidView(state, view)?.view ?? view;
-  const { now, slid } = charts;
-  // (Nothing of either edge on the screen, near in: nothing to lay.)
-  const clear = [now, slid].every(({ chart, closed }) => [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => lightAt(chart, x, y, closed) >= 1));
-  if (root.sight !== undefined || clear) return renderPane(state, pixels, palette, env, pulse, through, true);
-  root.sight = (x, y, r) => fainterStanding(now, slid, x, y, r);
-  try {
-    renderPane(state, pixels, palette, env, pulse, through, true);
-  } finally {
-    root.sight = undefined;
+/**
+ * The side the map has slid away from: nothing comes in there. Its end thins out in single dots, in its own light, over `FAR_END.soft` of the map (less while it
+ * has not slid that far: at the turn there is no end to be seen), and past it is the ground. The other three sides are as ever.
+ */
+const FAR_END = { soft: 0.1, grows: 2, wave: 0.35 };
+function layFarEnd(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, nx: number, ny: number): void {
+  // (Slid to the left, the map's right end is the far one.)
+  const left = nx < 0;
+  const end = w / 2 - view.cx * view.s + (left ? view.ws : 0) + nx;
+  const soft = Math.min(FAR_END.soft * view.ws, FAR_END.grows * Math.abs(nx));
+  if (nx === 0 || (left ? end - 2 * soft >= w : end + 2 * soft <= 0)) return;
+  const top = h / 2 - view.cy * view.s + ny;
+  for (let y = 0; y < h; y += 1) {
+    const at = end - (left ? 1 : -1) * soft * FAR_END.wave * (1 + endWave(state.cycle, fold(y - top, view.hs) / view.hs));
+    for (let x = 0; x < w; x += 1) {
+      const inside = left ? at - x - 0.5 : x + 0.5 - at;
+      if (inside >= soft) continue;
+      // (The house's dither and some of the cell's own luck: by the dither alone an even field goes column by column, and a column is a straight line.)
+      if (inside / soft <= 0.5 * BAYER[((y & 3) << 2) | (x & 3)] + (0.5 * (hash(x, y, 63) & 1023)) / 1024) pixels[y * w + x] = 0;
+    }
   }
-  const left = fainterOn(w, h, now, slid);
-  const dots = dotsOn(w, h);
-  const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
-  const red = SEEING.layer === 'off' ? dye(palette, 'deep-red') : null;
-  for (let i = 0; i < pixels.length; i += 1) if (left[i] < 1 && pixels[i] !== 0) pixels[i] = faded(pixels[i], left[i], dots[i], floor, red);
+}
+/** The one universe on the screen, slid if it slides. */
+function renderMain(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number): void {
+  const view = viewAt(env.w, env.h, camOf(state, 1), spreadOf(state));
+  const slid = slidView(state, view);
+  renderPane(state, pixels, palette, env, pulse, slid?.view ?? view, true);
+  if (slid !== null) layFarEnd(state, pixels, env.w, env.h, view, slid.nx, slid.ny);
 }
 
 /** The same view of what lies lowest of all, behind every galaxy: the web's haze and its black holes (`lift.ts`). */
@@ -2225,11 +2220,6 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     weighLight(pixels, w, palette, state.ground, 1 - ease(share));
   }
   weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
-    // (NO BARS: near the edge of sight a hole draws in to nothing, whole.)
-    const heavy = (x: number, y: number, r: number): void => {
-      const left = main ? (state.root.sight?.(x, y, r) ?? 1) : 1;
-      if (left > 0) put(x, y, r * left, true);
-    };
     const traits = traitsOf(cycle);
     const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
     if (openAt(deep.height) > 0) {
@@ -2252,14 +2242,14 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
       if (!stands(cycle, rails, k)) continue;
       const r = holeDisc(cycle, rails, k, s / low.k, h);
       if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
-      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) heavy(x, y, r);
+      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
     }
     // Your own, as they grow and go (POINTER's BLACK HOLE).
     if (main && !dropsHidden) for (const poke of state.root.pokes) {
       const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
       if (!(mass > 0)) continue;
       const r = discOf(mass, s / low.k, h);
-      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) heavy(x, y, r);
+      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
     }
   });
 }
@@ -2277,45 +2267,6 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
   const rises = comes && !calm;
   const black = DARK.look !== 'goo' && (blackAt(state.cycle, f) || (comes && calm && f < ENDS.still));
   return { black, rises, laid: rises ? ENDING.from : f, calm, speed };
-}
-/** NO BARS: the holes near the edge of sight, each copy with how much of it is there, and the picture before any hole was drawn on it. */
-type Fading = { under: Uint32Array; holes: { x: number; y: number; r: number; reach: number; left: number }[] };
-let underHoles: Uint32Array = new Uint32Array(0);
-function fadingHoles(state: CyclicalState, sight: NonNullable<Root['sight']>, pixels: Uint32Array, low: View, h: number, born: readonly number[]): Fading | null {
-  const { cycle, rails } = state;
-  const { s, ox, oy, ws, hs, free } = low;
-  const holes: Fading['holes'] = [];
-  const add = (ux: number, uy: number, r: number): void => {
-    // (As far as anything of it is drawn: its bending, its jets and bubbles.)
-    const reach = Math.max(r * RING, r + ringOf(r), r * (BUBBLE_LONGEST * 1.25 + 3));
-    for (const x of copiesOf(ux * s - ox, ws, ws, reach, free)) for (const y of copiesOf(uy * s - oy, hs, hs, reach, free)) holes.push({ x, y, r, reach, left: sight(x, y, r) });
-  };
-  for (const k of born) add(rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h));
-  if (!dropsHidden) for (const poke of state.root.pokes) {
-    if (poke.kind !== 'hole') continue;
-    const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
-    if (mass > 0) add(poke.x, poke.y, discOf(mass, s / (low.k / lensOf(state)), h));
-  }
-  if (holes.every((hole) => hole.left >= 1)) return null;
-  if (underHoles.length !== pixels.length) underHoles = new Uint32Array(pixels.length);
-  underHoles.set(pixels);
-  return { under: underHoles, holes };
-}
-/** Each cell the holes changed is the nearest one's (from its rim, as far as that hole draws): where that one is going, dot by dot, what was there before it. */
-function letFade({ under, holes }: Fading, pixels: Uint32Array, w: number): void {
-  for (let i = 0; i < pixels.length; i += 1) {
-    if (pixels[i] === under[i]) continue;
-    const [x, y] = [i % w, Math.floor(i / w)];
-    let [near, left] = [Infinity, 1];
-    for (const hole of holes) {
-      const [dx, dy] = [x + 0.5 - hole.x, y + 0.5 - hole.y];
-      const d2 = dx * dx + dy * dy;
-      if (d2 > hole.reach * hole.reach) continue;
-      const off = Math.sqrt(d2) - hole.r;
-      if (off < near) [near, left] = [off, hole.left];
-    }
-    if (left <= BAYER[((y & 3) << 2) + (x & 3)]) pixels[i] = under[i];
-  }
 }
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
@@ -2435,7 +2386,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
-  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', sight: main ? state.root.sight : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high' }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
   if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
 
@@ -2461,7 +2412,6 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // A hole whose disc is past BIGGEST_DISC (a great hole, now drawn at its true size) bends through `RIM.bend`, biggest first, to
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
-  const fading = main && state.root.sight !== undefined ? fadingHoles(state, state.root.sight, pixels, low, h, born) : null;
   for (const k of lensed) {
     const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
     const great = r > BIGGEST_DISC * lensUnit;
@@ -2509,7 +2459,6 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
-  if (fading !== null) letFade(fading, pixels, w);
   // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
   if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
 }
