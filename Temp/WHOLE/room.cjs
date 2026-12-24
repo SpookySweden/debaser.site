@@ -140,7 +140,8 @@ function painted(slabs, hits, disc, gain, open = false, lines = []) {
     for (let i = 0; i < m.length; i += 1) {
       if (left[i] < 0.02 || (a.d !== undefined && a.d > hits(i % W, (i / W) | 0))) continue;
       const v = m[i] * k; if (v < (bare ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
-      const t = clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4) / 6.2) * (1 - (a.dim ?? 0)), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * t ** (bare ? 1.35 : 1.7) + 0.3 * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
+      // (Deep in, the brightest is a glow and no body: there is too much before it.)
+      const t = Math.min(1 - 1.35 * (a.dim ?? 0), clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4) / 6.2) * (1 - (a.dim ?? 0))), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * t ** (bare ? 1.35 : 1.7) + 0.3 * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
       let ink = inkOf(0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
       col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - SET.thick * part;
     }
@@ -155,5 +156,5 @@ const centre = chooseCentre(); say(`the centre: ${centre.place.map((v) => v.toFi
 for (const m of opt('minutes', '27').split(',').map(Number)) {
   const c = { with: clothAt(Math.min(m, 36), centre), without: clothAt(Math.min(m, 36), null) }; say(`${m}:00 gathered`); const views = opt('views', 'cut,room,open').split(','), name = (v, t) => path.join(out, `${v}-${String(m).replace('.', '_')}${t === undefined ? '' : `-${String(t).padStart(3, '0')}`}.png`);
   if (views.includes('cut')) { png(name('cut'), cutOf(c, centre, m), w, h, by); say('cut'); }
-  for (const v of ['room', 'open']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open'), w, h, by); else turns.split(',').forEach((t, i) => png(name(v, i), roomOf(c, centre, m, v === 'open', Number(t)), w, h, by)); say(v); }
+  for (const v of ['room', 'open']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open'), w, h, by); else turns.split(',').forEach((t) => png(name(v, String(Math.round(Number(t) * 100) + 5000)), roomOf(c, centre, m, v === 'open', Number(t)), w, h, by)); say(v); }
 }
