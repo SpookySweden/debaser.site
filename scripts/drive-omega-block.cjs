@@ -51,14 +51,14 @@ async function open(browser, address, options = {}) {
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
-  // The code files it fetched, the sky's thread's too, that hold the block (0xb10c is `block-cut.ts`'s alone, 0x2f8a5c31 its helper's, `block-thread.ts`).
+  // The code files it fetched, the sky's thread's too, that hold the block (0xb10c stands in `block-cut.ts` and in no other file).
   const holds = [];
   let files = 0;
   context.on('response', async (response) => {
     if (!/\.js(\?|$)/.test(response.url())) return;
     const text = await response.text().catch(() => '');
     files += 1;
-    if (/0xb10c|\b45324\b|0x2f8a5c31|\b797596721\b/.test(text)) holds.push(response.url().split('/').pop());
+    if (/0xb10c|\b45324\b/.test(text)) holds.push(response.url().split('/').pop());
   });
   page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
   page.on('pageerror', (error) => errors.push(String(error)));
