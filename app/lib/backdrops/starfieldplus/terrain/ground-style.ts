@@ -774,6 +774,8 @@ function tidy(pixels: Uint32Array, W: number, H: number, least: number): void {
     if (piece.length >= least && !(piece.length < 40 && (left === right || top === foot))) continue;
     let best = ink;
     let most = 0;
+    // (A scrap of far land with nothing but sky about it goes into the sky.)
+    if (round.size === 0) for (const j of [from - W, from - 1, from + 1]) if (j >= 0 && Number.isNaN(P.t[j])) best = pixels[j];
     for (const [other, count] of round) if (count > most) [best, most] = [other, count];
     for (const i of piece) pixels[i] = best;
   }

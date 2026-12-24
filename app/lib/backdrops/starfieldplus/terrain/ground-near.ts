@@ -52,9 +52,10 @@ function hardBed(h: number, q: Float64Array, least: number): number {
   // (All beds tilt together, very slowly over the ground.)
   const z = h + 0.06 + 0.1 * (noiseAt(q, 1.6, 3.1) - 0.5);
   let r = z - all * Math.floor(z / all);
-  for (const b of BEDS) {
-    // (One too thin to be drawn two cells tall is left out.)
-    if (r < b.whole) return r >= b.soft && b.whole - b.soft > least ? b.ink : -1;
+  for (let k = 0; k < BEDS.length; k += 1) {
+    const b = BEDS[k];
+    // (One too thin to be drawn two cells tall is left out. The soft rock between is of two kinds by turns, -1 and -2.)
+    if (r < b.whole) return r >= b.soft && b.whole - b.soft > least ? b.ink : -1 - (k % 2);
     r -= b.whole;
   }
   return -1;
@@ -202,7 +203,9 @@ function landed(q: Float64Array, fp: number): number {
     return Math.max(0, h - 0.014 * smooth(0.3, 0.5, wet));
   }
   // The step: its wall at the middle, a ledge over and under it where rock is hard enough to hold one.
-  const f = h / GREAT;
+  // (Which side of it a place lies on is ONE function of the place, for every height one looks from: the land read at 0.0014, and rock's blocks may bend that edge by a little. Asked of the
+  // block itself, one block over the line stood alone in a meadow as a tower.)
+  const f = Math.max(0, heightOn(face, a, b, 1.4e-3) + Math.max(-0.04, Math.min(0.04, h - whole))) / GREAT;
   const n = Math.floor(f);
   const g = f - n;
   setPre(f);
@@ -297,7 +300,8 @@ export const NEAR_GROUND: Look = {
       let out = ink;
       if (!c.high) {
         const low = Math.exp(-Math.max(0, c.met) / 0.4);
-        const far = 1 - Math.exp(-((c.t / Math.sqrt(2 * S.out + 0.004)) ** 1.15) * (0.55 + 1.15 * low));
+        // (Only from within the air: from over it the far land went into the black of space, and three of twelve heights were half as light as the rest.)
+        const far = (1 - Math.exp(-((c.t / Math.sqrt(2 * S.out + 0.004)) ** 1.15) * (0.55 + 1.15 * low))) * (1 - smooth(0.03, 0.085, S.out));
         const sunny = night ? 0 : smooth(0.1, 0.95, c.toSun) * (0.15 + 0.6 * (1 - day));
         out = mix(out, mix(c.air, GOLD, sunny), Math.round(Math.min(0.72, far) * dusk * 24) / 24);
       }
@@ -334,7 +338,7 @@ export const NEAR_GROUND: Look = {
     /** Bare rock, wherever it is steep: its beds, so it can be named. */
     const rock = (): number => {
       const bed = hardBed(c.met, c.q, (2 * c.fp) / S.tall);
-      return bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.4) : shade(stone, 0.68);
+      return bed === -2 ? shade(stone, 0.84) : bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.4) : shade(stone, 0.68);
     };
     const grassy = GREEN.has(b) && b !== BIOME.TUNDRA;
     if (steepHere > 0.3 && at.falls > 0.15 && at.crag < 0.5 && at.wood < 0.5) {
@@ -350,7 +354,7 @@ export const NEAR_GROUND: Look = {
         if (grown && (lip || u > 0.9)) ink = INK.grass;
         else if (grown && u < 0.2) ink = mix(INK.grass, INK.soil, 0.45);
         else if (lip) ink = mix(cold ? INK.snow : mix(stone, INK.sand, 0.5), white, 0.12);
-      } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : at.shore > 0.02 && !lip ? shade(INK.soil, 0.86) : mix(INK.grass, INK.straw, lip ? 0.3 : 0.12);
+      } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : at.shore > 0.12 && !lip ? shade(INK.soil, 0.86) : mix(INK.grass, INK.straw, lip ? 0.3 : 0.12);
       if (u < 0.2 && tall > 10) ink = shade(ink, 0.8);
       // (In soil a step is a grassed bank, told by its light alone: bare earth only where water cuts at its foot. Brown all along, it looked built.)
       // (Soil and sand slump: their walls are lit by how the land lies, not by any flat face.)
