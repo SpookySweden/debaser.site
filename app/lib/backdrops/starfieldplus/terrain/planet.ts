@@ -103,6 +103,10 @@ export type World = {
   seas?: Seas;
   /** ...and that its old seas wore their floors smooth: no crater under them, or each is a round pool once the sea has gone. */
   worn?: boolean;
+  /** Made with GROWN.dunes on: its sand is combed by its own wind (grown/dunes.ts). */
+  dunes: boolean;
+  /** And with THIRST's (grown/thirst.ts GROWN.thirst): bands and spots of green where rain falls short. */
+  thirst: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -304,6 +308,8 @@ export function* worldSteps(
     eight: R8.on,
     read: R8.on && READ.on,
     grown: GROWN.on,
+    dunes: GROWN.dunes,
+    thirst: GROWN.on && GROWN.thirst.on,
   };
   if (kind === 'shattered') calm(world);
   yield;

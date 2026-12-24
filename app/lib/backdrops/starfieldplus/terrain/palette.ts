@@ -11,7 +11,7 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BIOME, BIOMES, isSea, meansOf } from './biome';
+import { BELTS, BIOME, BIOMES, isSea, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
@@ -91,6 +91,12 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.CRACK]: ['sepia-ink', 'nigrosine', 0.32, 'moon-ink', 0.1],
   [BIOME.BRINE]: ['light-blue', 'emerald', 0.4, 'nigrosine', 0.3],
   [BIOME.BRINE_DEEP]: ['royal-blue', 'emerald', 0.45, 'nigrosine', 0.48],
+  // (GROWN.dunes: brown bare ground; the three after it are mixed from it, the sand and the pans: BETWEEN.)
+  [BIOME.BARE]: ['sepia-paper', 'sepia-ink', 0.3, 'deep-red', 0.14],
+  [BIOME.THIN_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.HALF_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.SALT_SAND]: ['sepia-paper', 'moon-ink', 0.3],
+  [BIOME.LOOSE_SAND]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
 };
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
@@ -118,6 +124,15 @@ const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
   if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
   return (isDried(w) ? BRINE[b] : undefined) ?? NATURAL[b];
 };
+
+/** Tints made of two grounds: this one, of these two, so much of the second. */
+const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2], [BIOME.LOOSE_SAND, BIOME.BARE, BIOME.DUNES, 1]] as const;
+/** (THIRST's in-between kinds have no hue of their own: `mixBelts`.) */
+const MIXED: ReadonlySet<number> = new Set(BELTS.map(([kind]) => kind));
+/** Each in-between kind's tones in a half of a palette that begins at `from`: its green's and its bare ground's, by how much of it is green. */
+export function mixBelts(pal: Uint32Array, from = 0): void {
+  for (const [kind, green, bare, share] of BELTS) for (let n = 0; n < TONES; n += 1) pal[from + kind * TONES + n] = mix(pal[from + bare * TONES + n], pal[from + green * TONES + n], share);
+}
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
@@ -215,6 +230,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
+    if (MIXED.has(b)) continue;
     const [first, second, part, third, part3] = naturalOf(w, b);
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
@@ -258,6 +274,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, salt ? SALT_COOL : near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
+  for (const [b, one, two, part] of BETWEEN) for (let n = 0; n < TONES; n += 1) out[b * TONES + n] = mix(out[one * TONES + n], out[two * TONES + n], part);
+  mixBelts(out);
   return out;
 }
 
@@ -341,6 +359,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
     b[k] = glow ? a[k] : shade(mix(a[k], b[k], 0.3), YOUNG_ROCK);
     if (!glow) a[k] = shade(a[k], YOUNG_ROCK);
   }
+  mixBelts(b);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);

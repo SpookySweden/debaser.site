@@ -383,9 +383,9 @@ function seed(net: RiverNet): void {
 
 /* ------------------------------------------------------------------ at a point */
 
-const MX = [0.0, 31.7, -17.3];
-const MY = [13.1, -5.9, 47.3];
-const MZ = [-29.9, 8.3, 21.1];
+export const MX = [0.0, 31.7, -17.3];
+export const MY = [13.1, -5.9, 47.3];
+export const MZ = [-29.9, 8.3, 21.1];
 /** The last `meander` (riverAt leaves its own here: tiles.ts reads the small streams at the same moved point). */
 export const DISP = new Float64Array(3);
 
