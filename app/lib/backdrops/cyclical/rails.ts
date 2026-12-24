@@ -94,7 +94,7 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.45 };
+export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
@@ -110,7 +110,7 @@ export const carriedAt = (n: number, t: number): number => {
 };
 
 /** How a hole's taking goes by how near a thing ends (the lower, the longer the near ones are left): gently, the holes stand on the knots, with far more beside them. */
-const nearsOf = (n: number): number => (gentleFrom(n) ? GENTLE.nears : 0.6);
+export const nearsOf = (n: number): number => (gentleFrom(n) ? GENTLE.nears : 0.6);
 
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
