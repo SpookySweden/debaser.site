@@ -18,3 +18,10 @@ The limit in time is good: the four worlds with short years were a real find. Jo
 3. The law 0.45/burning/air/steady: 27.12% of the ground changes as it is dragged slowly; 5 is allowed, 3.1 before. Perhaps the old fault of the dither, seen from another landing place. It is being measured for all such spots with and without your change; figures follow here. Look meanwhile whether the landing place moved, and why.
 What is right: same-sky changes in exactly your four scenes, and it joins without a clash.
 GitHub's computers are full this evening: single checks by name, no whole suite. Then ROLL JUMP 2 READY as the last commit's subject.
+
+## 19:33Z, 24 December: the list, complete (all five green without this change; asked on fb5636a16, branch `claude/gentle-build`, which goes live tonight: stand on it)
+1. `check-starfieldplus-omega`: 5.02 and 5.40 s for 4 and 4.395; and nothing to point at (0 planets, 0 suns).
+2. `check-starfieldplus-beacons`. 3. `check-omega-true-moons`. 4. `check-omega-seeing`. All of them fly to a world first: ask each alone for its words. Most likely one cause; find it before restating any number.
+5. The law 0.45/burning/air/steady is **not yours**: over 16 lit spots the swimming dither is 33% with your change and 37% without; one only stands elsewhere. On the join, `known.cjs`'s one exception is set anew, with that sentence.
+6. `check-omega-mark-live`'s plant "no cap on a world that sweeps by" is not seen: it walked 0 ways, so it asks nothing. Make it ask.
+Good: seed 3 is cured, `check-omega-rolls` passes, mark-live 13 of 13, both rides clean, same-sky changes in just your four scenes.
