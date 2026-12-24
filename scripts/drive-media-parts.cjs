@@ -212,7 +212,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
     check(tmdb.tiles.length === 8 && tmdb.tiles.every((words) => words.includes(`PARTS TMDB ${WHAT}`)), 'TMDB: its own titles, eight to begin with', `${tmdb.tiles.length}`);
     // The mock site holds saved titles of list-file servers: those are listed; a server with no list says it can only be searched.
     check(/CAN ONLY BE SEARCHED/.test(jellyfin.text) && jellyfin.tiles.length > 0 && jellyfin.tiles.every((words) => words.includes('MOCK') || words.includes('Mock')), 'JELLYFIN: the saved server titles, and one line for the server it can only search', `${jellyfin.tiles.length}`);
-    check(jellyfin.tiles.every((words) => /FILM|VIDEO/i.test(words)) === (part === 'movies'), 'its films under MOVIES, its shows under SHOWS', jellyfin.tiles.join(' / ').slice(0, 120));
+    check(jellyfin.tiles.every((words) => /MOCK SHOW/.test(words) === (part === 'shows')), 'its films under MOVIES, its shows under SHOWS', jellyfin.tiles.join(' / ').slice(0, 160));
     check(archive.cards.length === 4 && archive.cards.every((words) => words.includes(`PARTS ARCHIVE ${WHAT}`)), 'INTERNET ARCHIVE: its own cards, four to begin with', `${archive.cards.length}`);
     check(youtube.cards.length === 4 && youtube.cards.every((words) => words.includes(`PARTS YOUTUBE ${WHAT}`)), 'YOUTUBE: its own cards', `${youtube.cards.length}`);
     check(asked.filter((ask) => ask.route === 'films').every((ask) => ask.part === part) && new Set(asked.filter((ask) => ask.route === 'films').map((ask) => ask.source)).size === 4, 'each source asked on its own, for this part');

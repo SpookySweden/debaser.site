@@ -157,7 +157,7 @@ function FilmTile({ item, open, onPress }: { item: WebItem; open: boolean | unde
         {...explain(`Opens ${item.title}: what it is and every way to watch it.`, 'Friends\' servers, free copies and free services are under its WATCH key.')}
       >
         <span className={`block aspect-2/3 w-full overflow-hidden border bg-paper ${open ? 'border-ink outline outline-2 outline-ink' : 'border-ink-plate'}`}>
-          <MediaThumb src={rowAddresses(item).thumb} kind="film" size="card" />
+          <MediaThumb src={rowAddresses(item).thumb} kind={item.media?.type === 'tv' ? 'video' : 'film'} size="card" />
         </span>
         <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere">{item.title}</span>
         {facts === '' ? null : <span className="text-label text-ink-quiet">{facts}</span>}
