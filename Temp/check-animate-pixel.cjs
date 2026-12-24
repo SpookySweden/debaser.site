@@ -263,6 +263,22 @@ async function effectsOnTheEngine() {
   assert.equal(X.snapZoom(7.9), 6);
   const fit = X.fitZoom(1000, 600, 32, 32);
   assert.ok(Number.isInteger(fit) && fit * 32 <= 600 - 8 && X.stepZoom(fit, 1) * 32 > 600 - 8, `32x32 fits at a whole step (${fit})`);
+  // Counted in SCREEN pixels, whatever the page zoom or Windows' scaling (Luke's page is at 0.8): the zoom times the ratio is a step, always.
+  for (const ratio of [0.8, 0.800000011920929, 1, 1.25, 1.5, 2]) {
+    const onStep = (zoom) => X.ZOOM_STEPS.some((step) => Math.abs(step - zoom * ratio) < 1e-6);
+    for (const side of [...X.PIXEL_SIZES, 512, 2048]) {
+      const zoom = X.fitZoom(1200, 1000, side, side, ratio);
+      assert.ok(onStep(zoom), `${side} at ${ratio}: opens at ${zoom * ratio} screen pixels a pixel`);
+      assert.ok(zoom * side <= 1000 - 8 || zoom * ratio === 0.25, `${side} at ${ratio}: it fits`);
+      let up = zoom;
+      for (let i = 0; i < X.ZOOM_STEPS.length; i += 1) {
+        const next = X.stepZoom(up, 1, ratio);
+        assert.ok(onStep(next) && (next > up || Math.abs(up * ratio - 64) < 1e-6), `${side} at ${ratio}: one step in from ${up * ratio} is ${next * ratio}`);
+        assert.ok(next === up || Math.abs(X.stepZoom(next, -1, ratio) - up) < 1e-9, `${side} at ${ratio}: and one step out is back`);
+        up = next;
+      }
+    }
+  }
 
   // ── a pixel project ───────────────────────────────────────────────────────────────────────
   const project = P.createPixelProject('p_px', 'SPRITE', 32, 32);

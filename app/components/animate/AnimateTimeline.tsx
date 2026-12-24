@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
 import { getEngine } from '../../lib/animate/engine';
 import { planeKey } from '../../lib/animate/planes';
 import { selectRow } from '../../lib/animate/layers';
@@ -139,7 +139,19 @@ function CelBox({ cel, layerId, cellWidth, active }: { cel: Cel; layerId: string
   );
 }
 
+function onResize(changed: () => void): () => void {
+  window.addEventListener('resize', changed);
+  return () => window.removeEventListener('resize', changed);
+}
+
+/** A line at least one SCREEN pixel wide, in page pixels: a hair over, as a thinner one falls between screen pixels and drops out at 80% zoom. */
+function useLineWidth(): number {
+  const ratio = useSyncExternalStore(onResize, () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1), () => 1);
+  return Math.max(1, 1.001 / ratio);
+}
+
 function Row({ node, cellWidth }: { node: LayerNode; cellWidth: number }) {
+  const line = useLineWidth();
   const frame = useStudio((state) => state.frame);
   const isActive = useStudio((state) => state.layerId === node.id);
   const tagColour = useStudio((state) => tagOf(state.project, node)?.colour ?? null);
@@ -152,7 +164,7 @@ function Row({ node, cellWidth }: { node: LayerNode; cellWidth: number }) {
         // Its wrapper's line under it makes up the rest, so a row and its name stay level however many layers there are.
         height: ROW_HEIGHT - 1,
         // A line per frame, and a thin hatch: a frame nothing covers reads as empty.
-        backgroundImage: `repeating-linear-gradient(to right, var(--color-ink) 0 1px, transparent 1px ${cellWidth}px), repeating-linear-gradient(135deg, var(--color-chrome-dark) 0 2px, transparent 2px 7px)`,
+        backgroundImage: `repeating-linear-gradient(to right, var(--color-ink) 0 ${line}px, transparent ${line}px ${cellWidth}px), repeating-linear-gradient(135deg, var(--color-chrome-dark) 0 2px, transparent 2px 7px)`,
         opacity: isActive ? 1 : 0.85,
       }}
       onPointerDown={(event) => {

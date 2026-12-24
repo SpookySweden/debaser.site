@@ -21,30 +21,38 @@ export const MAX_PIXEL_BRUSH = 16;
 // ── zoom: whole steps only ─────────────────────────────────────────────────────────────────────
 
 /**
- * The zoom ladder. From 1x up every step is a whole number, so each drawing pixel is a whole number of screen pixels and stays a hard
- * square. Below 1x only halvings, for a big canvas on a small screen.
+ * The zoom ladder, in SCREEN pixels a drawing pixel. From 1x up every step is a whole number, so each drawing pixel stays a hard square of
+ * one size. Below 1x only halvings, for a big canvas on a small screen. A view's zoom is in page pixels, which are not screen pixels when
+ * the page is zoomed or Windows scales it (Luke's page is at 80%): the functions here take that `ratio` (devicePixelRatio) and give the
+ * page zoom that comes to a whole step on the screen.
  */
 export const ZOOM_STEPS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64] as const;
-/** The pixel grid shows from this zoom up. */
+/** The pixel grid shows from this many screen pixels a drawing pixel. */
 export const GRID_FROM_ZOOM = 4;
 
-/** The nearest step at or below `zoom`. */
-export function snapZoom(zoom: number): number {
-  let best: number = ZOOM_STEPS[0];
-  for (const step of ZOOM_STEPS) if (step <= zoom + 1e-9) best = step;
+/** Where on the ladder the step at or below `zoom` is. */
+function stepAt(zoom: number, ratio: number): number {
+  let best = 0;
+  ZOOM_STEPS.forEach((step, at) => {
+    if (step <= zoom * ratio + 1e-6) best = at;
+  });
   return best;
 }
 
-/** One step in or out from `zoom`. */
-export function stepZoom(zoom: number, direction: 1 | -1): number {
-  const at = ZOOM_STEPS.indexOf(snapZoom(zoom) as (typeof ZOOM_STEPS)[number]);
-  const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, at + direction));
-  return ZOOM_STEPS[next];
+/** The nearest step at or below `zoom`. */
+export function snapZoom(zoom: number, ratio = 1): number {
+  return ZOOM_STEPS[stepAt(zoom, ratio)] / ratio;
 }
 
-/** The biggest step at which a `width x height` sheet fits a `stageW x stageH` stage, with `margin` screen pixels round it. */
-export function fitZoom(stageW: number, stageH: number, width: number, height: number, margin = 8): number {
-  return snapZoom(Math.min((stageW - margin) / width, (stageH - margin) / height));
+/** One step in or out from `zoom`. */
+export function stepZoom(zoom: number, direction: 1 | -1, ratio = 1): number {
+  const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, stepAt(zoom, ratio) + direction));
+  return ZOOM_STEPS[next] / ratio;
+}
+
+/** The biggest step at which a `width x height` sheet fits a `stageW x stageH` stage, with `margin` page pixels round it. */
+export function fitZoom(stageW: number, stageH: number, width: number, height: number, ratio = 1, margin = 8): number {
+  return snapZoom(Math.min((stageW - margin) / width, (stageH - margin) / height), ratio);
 }
 
 // ── lines ──────────────────────────────────────────────────────────────────────────────────────
