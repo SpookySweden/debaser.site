@@ -50,7 +50,7 @@ export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockT
 }
 
 /** At most so many grains of the threads are handed over for the room. */
-export const ROOM_DUST = 90_000;
+export const ROOM_DUST = 140_000;
 function roomDust(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, share: number): RoomDust {
   const all = dustAt(cycle, life, dust, f);
   const on: number[] = [];

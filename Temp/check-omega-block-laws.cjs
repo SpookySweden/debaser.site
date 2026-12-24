@@ -176,11 +176,10 @@ part('dark', () => {
     ok(Math.abs(edge / life.count - own / cycle.matter.n) < 0.2 && edge > 0, `${name}: the edge takes ${((100 * edge) / life.count).toFixed(0)} in 100 of the block's, ${((100 * own) / cycle.matter.n).toFixed(0)} of the map's`);
     ok(life.holes.every((hole, k) => (hole.known ? hole.joins === cycle.joins[k] : hole.joins < Infinity)) && life.holes[heaviest].joins === Infinity, `${name}: only the map's heaviest hole is never reached`);
     let alone = 0;
-    for (const f of [0.62, 0.68, 0.74, 0.8, 0.845]) {
+    for (const f of [0.62, 0.68, 0.74, 0.8, 0.84, 0.85]) {
       const { holes } = L.placesAt(life, f);
       const due = life.holes.filter((hole) => !hole.known && hole.joins + 0.01 > f).length;
-      alone += Math.abs(holes.length / L.HOLE_STRIDE - due);
-      if (f === 0.845) alone += holes.length;
+      alone += f === 0.85 ? holes.length : Math.abs(holes.length / L.HOLE_STRIDE - due);
     }
     ok(alone === 0, `${name}: each hole off the map goes with the edge, and none is left at the end (${alone} out of step)`);
   }

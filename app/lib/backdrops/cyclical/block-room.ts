@@ -20,8 +20,8 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
  * A galaxy is one cell however near (true to scale it is far less than one: a mark). Of two on one cell the stronger shows.
  */
 
-/** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `thick`: how far the light falls inside a thick cut. */
-export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.34, moving: 0.3, dust: 0.62, thick: 0.16, opens: 14 };
+/** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `let`, `thick`: with more let in, how much light what lies just off the middle cut has, and how fast that falls. */
+export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.24, moving: 0.16, dust: 0.85, let: 0.6, thick: 0.1, opens: 14 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
 export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number };
@@ -84,7 +84,8 @@ function put(room: Room, lens: Lens, x: number, y: number, z: number, full: numb
     const half = reach + thicker;
     const on = cutLight(off, full + thicker, half);
     let light = on > 0 && !lens.only ? on : 0;
-    if (light > 0 && thicker > 0) light *= 1 - (1 - ROOM.thick) * clamp01(thicker / (D / 2)) * (w > 0 ? w / (D / 2) : 0);
+    // (Let in with more: the middle cut keeps its light, and the rest falls away from it both ways.)
+    if (light > 0 && thicker > 0 && off > full) light *= ROOM.let * Math.exp((full - off) / ROOM.thick);
     if (open > 0) {
       const beyond = off - full - thicker;
       // (On the cut's fading edge the room takes over.)
@@ -99,7 +100,7 @@ function put(room: Room, lens: Lens, x: number, y: number, z: number, full: numb
       PUT.light += on;
     }
     // (Fewer of them as the light falls, and each fainter.)
-    if (light < 1 && luck >= light * 2.2) continue;
+    if (light < 1 && luck >= light * 1.5) continue;
     let fy = lens.middle + v * cells;
     if (open === 0) {
       if (!inside) continue;
@@ -258,5 +259,6 @@ export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint3
 /** How far the room has opened with the cut turned `angle` degrees from the map, or `cuts` let in: not at all on the map. */
 export function openWith(angle: number, cuts: number, offPlane: number): number {
   const turned = Math.abs(near(angle, 360));
-  return ease(Math.max(turned / ROOM.opens, (cuts - 1) / 1.5, Math.abs(offPlane) / HALF_CUT));
+  // (Not in the first degree: leaving the map has no jump.)
+  return ease(Math.max((turned - 1) / ROOM.opens, (cuts - 1) / 1.5, Math.abs(offPlane) / HALF_CUT));
 }

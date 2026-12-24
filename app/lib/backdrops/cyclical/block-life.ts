@@ -2,7 +2,7 @@ import { seeded } from '../starfieldplus/universe';
 import { D, foldsOf, makeFields, newRails3, P3, pushAt, railAt, webAt3, type Fields, type Rails3 } from './block-fields';
 import { darkDateAt, darkOrHole } from './block-dark';
 import { WIDTH } from './cosmology';
-import { growthAt, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
+import { ease, growthAt, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
 import { BY_EDGE, BY_HOLE, shownAt } from './drawing-in';
 import { burnAt, leftAt } from './fate';
 import { KIND_IDS, KNOT_GROWTH, THREAD_GROWTH } from './places';
@@ -289,6 +289,10 @@ function comesIn(rails: Rails3, i: number, reach: number, end: number): boolean 
   return false;
 }
 
+/** How much of a hole off the map is there at `t`: gone soon after the edge reaches it, and, reached at the very last, by POINT B with the map's own (`rim-look.ts` `leftAt`). */
+export const holeLeft = (joins: number, t: number): number =>
+  joins === Infinity ? 1 : Math.min(t < LAST_SWALLOW ? 1 : 1 - ease((t - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW)), t < joins ? 1 : Math.max(0, 1 - (t - joins) / JOINED.fade));
+
 /** What is in `P3` falling into a hole, `left` of its time to go: as on the map, winding in (`rails.ts` `fallInto`), and going to its hole's depth. */
 export function fallTo(hole: BlockHole, g: number, left: number): void {
   const [hx, hy, hz] = [hole.x + g * hole.px, hole.y + g * hole.py, hole.z + g * hole.pz];
@@ -372,7 +376,7 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
   }
   const deep: number[] = [];
   holes.forEach((hole, k) => {
-    const there = t < hole.joins ? 1 : Math.max(0, 1 - (t - hole.joins) / JOINED.fade);
+    const there = holeLeft(hole.joins, t);
     if (hole.known || t < hole.born || there === 0) return;
     const list = life.takes[k];
     let taken = 0;

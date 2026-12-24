@@ -38,10 +38,27 @@ for (const angle of opt('angles', '45').split(',').map(Number)) {
   }
   shot(`rest-${angle}`);
 }
+for (const cuts of opt('cuts', '').split(',').filter(Boolean).map(Number)) {
+  // LET MORE IN, from where it is.
+  run.act(BLOCK.more);
+  for (let k = 0; k < 2000 && b.cuts < cuts; k += 1) run.step(1, 4);
+  run.act(BLOCK.moreStop);
+  run.step(60, 4);
+  only.push('more');
+  shot(`more-${cuts}`);
+}
 if (only.includes('home')) {
   run.act(BLOCK.map);
   run.step(60, 4);
   shot('home-on-the-way');
   run.step(300, 4);
   shot('home');
+}
+if (process.argv.includes('--counts')) {
+  const { places, dust, placedMs, madeMs } = b.places;
+  const { PUT } = e.lib('cyclical/block-room.ts');
+  run.act(BLOCK.turn);
+  for (let k = 0; k < 90; k += 1) run.step(1, 4);
+  run.draw();
+  console.log(`galaxies ${places.count}, grains on threads ${dust.luck.length}, on the cut ${PUT.is}, in the room ${PUT.room}; made ${madeMs.toFixed(0)} ms, placed ${placedMs.toFixed(0)} ms; asked ${e.made.asked}`);
 }
