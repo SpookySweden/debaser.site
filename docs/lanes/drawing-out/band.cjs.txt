@@ -1,0 +1,40 @@
+/* Draws BAND.png. */
+'use strict';
+const path = require('node:path'), make = require('./ending.cjs');
+const OUT = process.argv[2] || path.join(__dirname, 'BAND.png'), opt = (k, or) => Number(process.env[k] || or);
+const E = make({ n: 456 }), GAP = 16, W = 2392, YEL = [255, 214, 90], INK = [235, 235, 235];
+const clock = (m) => { const all = Math.round(m * 60); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, '0')}`; };
+const PW = 590, PH = 170, PPX = 4, KW = 164, KH = 176, HW = 193, HH = 250, RW = 390, RH = 190;
+const y1 = 70, y2 = y1 + PH * PPX + 134, y3 = y2 + 40 + KH * 2 + 56, y4 = y3 + 40 + HH * 2 + 56, H = y4 + 40 + RH * 2 + 52, s = make.sheet(W, H);
+s.words('THE PHASE: GOING IN IS A CHANGE OF STATE, NOT A LINE. (BLACK HOLES LEFT OUT)', GAP, 16, 6, YEL);
+const S1 = opt('S1', 1130), M1 = opt('M1', 47), CY = opt('CY', -0.08), lead = 66, reach = (t) => E.KAPPA * E.massIn(E.shellAt(t)), edge = reach(M1 - E.TURN), wide = 0.18 * edge;
+const p1 = E.still({ m: M1, w: PW, h: PH, zoom: S1 / PW, cx: edge + (PW / 2 - lead) / S1, cy: CY, holes: false });
+s.paste(p1, GAP, y1, PPX);
+const at = (st) => GAP + (p1.edgeAt + (1 - st) * wide * S1) * PPX, base = y1 + PH * PPX;
+const mark = (a, b, l1, l2) => { const x0 = Math.round(Math.max(GAP, a)), x1 = Math.round(Math.min(W - GAP, b)); for (let x = x0 + 5; x < x1 - 5; x += 1)
+    for (let d = 0; d < 5; d += 1)
+        s.dot(x, base + 14 + d, YEL); s.words(l1, x0 + 6, base + 30, 4, INK); s.words(l2, x0 + 6, base + 58, 4, INK); };
+mark(at(-0.14), W, 'AS IT WAS', '');
+mark(at(0.12), at(-0.14), 'SQUEEZED: ONE', 'LAST FLARE');
+mark(at(0.26), at(0.12), '1 DRAWN', 'LONG');
+mark(at(0.46), at(0.26), '2 IT REDDENS', '');
+mark(at(0.64), at(0.46), '3 ITS LIGHT', 'IS GONE');
+mark(at(0.83), at(0.64), '4 ITS FORM', 'IS GONE');
+mark(at(1), at(0.83), '5 WHAT IT', 'WAS IS GONE');
+mark(GAP, at(1), 'ITS PLACE', 'IS LEFT');
+const KX = 5.33, KY = -0.06, S2 = 1000, sAt = (t) => { const e = reach(t); return 1 - (E.fallen(KX, t) - e) / (0.18 * e); }, whenAt = (v) => { let lo = 8, hi = E.dateOf(KX); for (let k = 0; k < 40; k += 1) {
+    const mid = (lo + hi) / 2;
+    if (sAt(mid) < v)
+        lo = mid;
+    else
+        hi = mid;
+} return (lo + hi) / 2; };
+s.words('ONE KNOT OF GALAXIES GOES THROUGH IT. (BLACK HOLES LEFT OUT)', GAP, y2, 5, YEL);
+[[0.03, 'ONE LAST FLARE'], [0.19, '1 DRAWN LONG'], [0.36, '2 IT REDDENS'], [0.55, '3 ITS LIGHT IS GONE'], [0.74, '4 ITS FORM IS GONE'], [0.92, '5 WHAT IT WAS IS GONE'], [1, 'ITS PLACE IS LEFT']].forEach(([v, line], k) => { const t = v >= 1 ? E.dateOf(KX) + 0.03 : whenAt(v), r = v >= 1 ? reach(t) : E.fallen(KX, t), pic = E.still({ m: E.TURN + t, w: KW, h: KH, zoom: S2 / KW, cx: r, cy: (KY * r) / KX, holes: false }), x0 = GAP + k * (KW * 2 + 10); s.paste(pic, x0, y2 + 36, 2); s.words(line, x0, y2 + 36 + KH * 2 + 8, line.length > 20 ? 3 : 4, INK); });
+const HK = opt('HOLE', 24), SH = opt('SH', 1000), st = E.R.stateAt(E.cycle, 47.5 / 60), HX = E.FAR - 0.5 + st.holeX[HK], HY = st.holeY[HK] - 0.25, when = E.dateOf(HX);
+s.words('A BLACK HOLE GOES IN TWO BEATS: IT JOINS, THEN ITS RECORD IS DRAWN OUT', GAP, y3, 5, YEL);
+[[-0.078, 'THE EDGE BULGES TO IT'], [-0.035, 'A NECK. THEY ARE ONE'], [0.06, 'A RIPPLE RUNS ALONG'], [0.3, 'A THREAD FROM THAT SPOT'], [0.42, 'IT FRAYS AND FADES']].forEach(([d, line], k) => { const t = when + d, w2 = Math.floor((W - 2 * GAP - 4 * 10) / 5 / 2), pic = E.still({ m: E.TURN + t, w: w2, h: HH, zoom: SH / w2, cx: reach(t) + (w2 / 2 - 50) / SH, cy: (HY * E.fallen(HX, Math.min(t, when))) / HX, focus: HK }), x0 = GAP + k * (w2 * 2 + 10); s.paste(pic, x0, y3 + 36, 2); s.words(line, x0, y3 + 36 + HH * 2 + 8, 4, INK); });
+s.words('SO DOES THE LAST OF EVERYTHING: NO CUT TO BLACK', GAP, y4, 5, YEL);
+[50.2, 50.6, 50.72].forEach((m, k) => { const e = reach(m - E.TURN), pic = E.still({ m, w: RW, h: RH, cx: e + 0.12, last: 6.5 }), x0 = GAP + k * (RW * 2 + 10); s.paste(pic, x0, y4 + 36, 2); s.words(clock(m), x0, y4 + 36 + RH * 2 + 8, 5, INK); });
+s.save(OUT);
+console.log(OUT, W, H, 'hole', HK, 'born', (E.cycle.holes[HK].born * 60).toFixed(1), 'weight', st.holeMass[HK].toFixed(1));
