@@ -169,6 +169,8 @@ export type Net = {
   upLit: Float32Array;
   /** ...how far out in a lake (0 to 255; null: no lake on it), and its parent's. */
   pond: Float32Array | null;
+  /** (Which tiles' smooth ground that was read off: laid again, it is another's.) */
+  pondBy: { w: Tile; s: Sheet }[];
   upPond: Float32Array | null;
   /** The kinds there are on it (at most eight), and each one's share of the ground at every place, and its parent's (null: one kind all over). */
   kinds: number[];
@@ -282,7 +284,7 @@ function netOf(t: Tile): Net {
   let b = s.net;
   if (b !== undefined) {
     const o = t.parent;
-    if (sameMaps(t, b.greatBy)) {
+    if (sameMaps(t, b.greatBy) && b.pondBy.every(({ w, s: ws }) => sheetOf(V.wt, w, FAMILY, V.frame, V.clock) === ws)) {
       if (b.cast !== castOf(t, o)) shadeNet(b);
       t.before = undefined;
       return shown(b);
@@ -305,7 +307,7 @@ function netOf(t: Tile): Net {
   const on = o === null ? EVERY : 1;
   b = {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, steep: new Float32Array(NN), upSteep: new Float32Array(NN), says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: [], slip: null, rise: null, waves: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
-    pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
+    pond: null, pondBy: [], upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame, born: C.ms < 1e5 && o !== null ? V.clock : -1,
   };
@@ -452,7 +454,8 @@ function netOf(t: Tile): Net {
     for (const [A, own] of [[b.pond, t], [b.upPond, o ?? t]] as const) {
       let w = own;
       for (let n = 0; (n < 2 || w.level > POND_LEVEL) && w.parent !== null; n += 1) w = w.parent;
-      const W1 = sheetOf(V.wt, w, FAMILY, V.frame, V.clock).pool;
+      const ws = sheetOf(V.wt, w, FAMILY, V.frame, V.clock), W1 = ws.pool;
+      b.pondBy.push({ w, s: ws });
       for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
         const x = Math.min(PLACES - 1.001, ((t.a0 + (i / (N - 1)) * t.side - w.a0) / w.side) * (PLACES - 1));
         const y = Math.min(PLACES - 1.001, ((t.b0 + (j / (N - 1)) * t.side - w.b0) / w.side) * (PLACES - 1));
@@ -1369,6 +1372,7 @@ function movedOn(a: Net, b: Net): Uint8Array {
     for (let n = 0; n < 9 && !is; n += 1) {
       const k = (j * 2 + ((n / 3) | 0)) * N + i * 2 + (n % 3);
       is = far1(a.h, b.h, k, 0.002) || far1(a.up, b.up, k, 0.002) || (b.how[p] === 0 && (far1(a.wet, b.wet, k, 2) || far1(a.upWet, b.upWet, k, 2))) || (b.edges[p] === 2 && (far1(a.over, b.over, k, 0.004) || far1(a.upOver, b.upOver, k, 0.004) || far1(a.lit, b.lit, k, 0.01) || far1(a.upLit, b.upLit, k, 0.01)));
+      if (!is && b.how[p] !== 2 && b.lake[p] > 0) is = far1(a.pond, b.pond, k, 0.5) || far1(a.upPond, b.upPond, k, 0.5);
       if (!is && b.great[p] > 0) for (let c = 0; c < 4 && !is; c += 1) is = far1(a.says, b.says, k * SAYS + c, 0.01) || far1(a.upSays, b.upSays, k * SAYS + c, 0.01);
       if (!is && b.share !== null && (b.mask[p] & (b.mask[p] - 1)) !== 0) for (let s = 0; s < b.kinds.length && !is; s += 1) { const o = a.kinds.indexOf(b.kinds[s]); is = a.share === null || o < 0 || Math.abs(a.share[o][k] - b.share[s][k]) > 0.02 || Math.abs((a.upShare as Float32Array[])[o][k] - (b.upShare as Float32Array[])[s][k]) > 0.02; }
     }

@@ -31,8 +31,8 @@ if (isMainThread) {
       await flight(L, ['', kind, nth, 1 + high, false], (n, _, __, px) => { own = px.slice(); }, null, { ...stay, frames: 30, bakeMs: 1e6 });
       L.TL.bakeHand.start = start;
       const still = differ(keep[0], keep[1]), other = differ(keep[1], own);
-      if (still > 0 || other > 2 || laid < 200) bad = true;
-      out.push(`${kind} ${high}: ${other.toFixed(2)}% of the cells another ink (at most 2), ${still.toFixed(3)}% change in a second at rest (none), ${laid} of 260 pictures off a list`);
+      if (still > 0 || other > 0.5 || laid < 200) bad = true;
+      out.push(`${kind} ${high}: ${other.toFixed(2)}% of the cells another ink (at most 0.5), ${still.toFixed(3)}% change in a second at rest (none), ${laid} of 260 pictures off a list`);
     }
     parentPort.postMessage({ bad, say: out.join('; ') });
   } else {
