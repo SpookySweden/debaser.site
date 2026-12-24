@@ -87,6 +87,8 @@ export type Block = {
   clock: number;
   /** Steps at rest; how much the room's light has come up with its moving (0 to 1); where the hand went down. */
   rested: number;
+  /** Steps since the map under the room was last moved on. */
+  unseen: number;
   moving: number;
   pressed: { x: number; y: number } | null;
   room: Room;
@@ -121,7 +123,7 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, moving: 0, pressed: null, room: newRoom(), roomFor: '', roomAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: newRoom(), roomFor: '', roomAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -452,8 +454,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     if (charted(state)) b.middle = { x: state.cosmos.root.cam.x, y: state.cosmos.root.cam.y, z: 0 };
     return;
   }
-  // (The map goes on under the points, at the same place, out of the hand's reach.)
+  // (The map goes on under the points, at the same place, out of the hand's reach. While it turns none of it is seen: every third step will do.)
   settleOn(b, cosmos);
+  b.unseen = going && b.off >= 1 ? (b.unseen + 1) % 3 : 0;
+  if (b.unseen !== 0) return;
   surveyEngine.step(state, values, { ...env, pointer: null, trail: undefined });
   if (b.cut === null && away && env.still !== true && b.cuts <= 1 && b.off >= 1 && turnable(f) && b.rested >= TURN.rest) {
     const heard = slicedOf(b, cosmos);
