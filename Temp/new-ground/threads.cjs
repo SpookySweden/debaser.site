@@ -58,4 +58,4 @@ else Promise.all(JOBS.map((_, n) => new Promise((done, bad) => new Worker(__file
   console.log(red ? `${red} RED` : 'ALL OK');
   process.exit(red ? 1 : 0);
 });
-const THREADS = 20, WINDOWS = 300;
+const THREADS = 30, WINDOWS = 300;  // (THREADS: since D2 a map from orbit shows what is half as wide, and the thin tips of lakes count here: 23 of them; the planted fault gives 56.)
