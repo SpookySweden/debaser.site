@@ -31,6 +31,10 @@ const LIMIT = 'lib/web/search/sites-limit.js';
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
   judge: [SITES, '!verdict.ok ||', 'false ||'],
+  nolocal: [SITES, 'LOCAL_ADDRESS.test(deps.searxng)', 'false'],
+  anywhere: [SITES, 'LOCAL_ADDRESS.test(deps.searxng)', 'true'],
+  down: [SITES, '.catch(() => null)', ''],
+  match: [ROUTE, 'matchOn() ? undefined : process.env.SEARXNG_URL', 'process.env.SEARXNG_URL'],
   html: [SITES, '(0, sanitise_1.sanitiseText)(title, TITLE_MOST)', 'title'],
   twice: [SITES, '|| seen.has(verdict.url.href)', ''],
   contact: [SITES, 'userAgent: AGENT,', ''],
@@ -101,7 +105,7 @@ function main() {
   process.on('exit', () => rmSync(counts, { recursive: true, force: true }));
   process.env.MEDIA_WEB_COUNTS_DIR = join(counts, 'route');
   const { cleanSites, findSites } = require(join(OUT, SITES));
-  const { makeSitesLimit, PLACES, SITES_LIMITS } = require(join(OUT, LIMIT));
+  const { makeSitesLimit, sitesLimits, PLACES, SITES_LIMITS } = require(join(OUT, LIMIT));
   const { holdsAddress } = require(join(OUT, LINKS));
   const { requestFor } = require(join(OUT, 'lib/web/media-request.js'));
   const route = require(join(OUT, ROUTE));
@@ -163,6 +167,32 @@ function main() {
     assert.deepEqual(await said(never), { problem: 'slow' });
   });
 
+  const LOCAL = '127.0.0.1';
+  const searx = () => answer({ results: [{ url: 'https://big.org/', title: 'Big', content: 'From SearXNG.' }] });
+  check('SearXNG first when the site is told where it is; its words by POST, in no address', async () => {
+    const out = outside({ [LOCAL]: searx, [M]: () => answer({ results: [good] }) });
+    assert.deepEqual(await findSites('moog synth', { fetch: out.fetch, searxng: 'http://127.0.0.1:8888' }), { source: 'SEARXNG', sites: [{ address: 'https://big.org/', site: 'big.org', title: 'Big', says: 'From SearXNG.' }] });
+    assert.deepEqual(out.calls.map((call) => [call.url, call.init.method, String(call.init.body)]), [['http://127.0.0.1:8888/search', 'POST', 'q=moog+synth&format=json']]);
+  });
+  check('SearXNG down, slow, broken or empty: Marginalia answers as before', async () => {
+    const never = (init) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason)));
+    for (const say of [() => { throw new Error('connect ECONNREFUSED'); }, () => answer('', 502), () => answer('<html>'), () => answer({ results: [] }), never]) {
+      const found = await findSites('moog', { fetch: outside({ [LOCAL]: say, [M]: () => answer({ results: [good] }) }).fetch, searxng: 'http://127.0.0.1:8888', timeoutMs: 40 });
+      assert.equal(found.source, 'MARGINALIA');
+    }
+  });
+  check('only this machine is ever asked as SearXNG', async () => {
+    for (const searxng of ['http://192.168.1.5:8888', 'https://searx.org', 'http://127.0.0.1:8888/x', 'http://localhost:8888', undefined]) {
+      const out = outside({ [M]: () => answer({ results: [good] }) });
+      assert.equal((await findSites('moog', { fetch: out.fetch, searxng })).source, 'MARGINALIA', String(searxng));
+      assert.equal(out.calls.length, 1, `asked somewhere else for ${searxng}`);
+    }
+  });
+  check('with SearXNG, 600 a day for everybody together', () => {
+    assert.equal(sitesLimits({ SEARXNG_URL: 'http://127.0.0.1:8888' }).dayAll, 600);
+    assert.equal(sitesLimits({}).dayAll, 2000);
+  });
+
   const PERSON = { 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: 'session=SECRETCOOKIE', authorization: 'Bearer SECRETTOKEN', referer: 'https://debaser.site/media?q=x' };
   const post = (body, headers = {}) => route.POST(new Request('https://debaser.site/api/web/sites', { method: 'POST', headers: { ...PERSON, 'cf-connecting-ip': '81.2.69.142', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
   const real = globalThis.fetch;
@@ -191,6 +221,29 @@ function main() {
       assert.equal(out.calls[0].init.cache, 'no-store');
       assert.ok(!/SECRET|81\.2\.69|referer|cookie|authorization|private\.net/i.test(JSON.stringify(out.calls)), 'something of the reader or the owner went out');
       assert.equal(route.GET, undefined, 'the words would stand in an address');
+    }));
+  check('the route asks SearXNG, except while a match is on', () =>
+    withOutside(async () => {
+      const flag = join(counts, 'MATCH-ON');
+      const asked = [];
+      const before = globalThis.fetch;
+      globalThis.fetch = async (url) => {
+        asked.push(new URL(url).hostname);
+        return new URL(url).hostname === LOCAL ? searx() : answer({ results: [good] });
+      };
+      process.env.SEARXNG_URL = 'http://127.0.0.1:8888';
+      process.env.MATCH_ON_FILE = flag;
+      try {
+        assert.equal((await (await post({ q: 'moog' }, { 'cf-connecting-ip': '81.2.69.7' })).json()).source, 'SEARXNG');
+        writeFileSync(flag, '');
+        assert.equal((await (await post({ q: 'moog' }, { 'cf-connecting-ip': '81.2.69.7' })).json()).source, 'MARGINALIA', 'SearXNG asked during a match');
+      } finally {
+        rmSync(flag, { force: true });
+        delete process.env.SEARXNG_URL;
+        delete process.env.MATCH_ON_FILE;
+        globalThis.fetch = before;
+      }
+      assert.deepEqual(asked, [LOCAL, M]);
     }));
   check('the route refuses without asking anybody outside', () =>
     withOutside(async (out) => {

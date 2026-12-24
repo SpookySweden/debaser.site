@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { iconHelper } from '../../../lib/web/icons/helper';
 import { siteLogo } from '../../../lib/web/icons/hosts';
 import { holdsAddress } from '../../../lib/web/link-shape';
@@ -21,6 +22,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 20;
 
 const BODY_MOST = 2_000;
+/** While Luke plays (this file is there) SearXNG rests: the small-web searches answer instead. */
+const matchOn = (): boolean => existsSync(/* turbopackIgnore: true */ process.env.MATCH_ON_FILE || 'I:\\DEBASER\\sessions\\MATCH-ON');
 const overLimit = makeSitesLimit();
 
 const json = (body: Record<string, unknown>, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -69,7 +72,7 @@ export async function POST(request: Request): Promise<Response> {
   const over = await overLimit(clientAddress(request.headers));
   if (over !== null) return json({ problem: over }, 429);
   // `no-store`: Next keeps no copy of an address with somebody's words in it.
-  const found = await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal });
+  const found = await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal, searxng: matchOn() ? undefined : process.env.SEARXNG_URL });
   if (!('sites' in found)) return json(found);
   // Each site goes out with the pass that lets its logo be asked for (lib/web/icons/helper.ts).
   const passes = await iconHelper().passes(found.sites.flatMap((site) => siteLogo(site.address)?.host ?? []));
