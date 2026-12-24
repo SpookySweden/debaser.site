@@ -10,7 +10,7 @@ const { side, clock, HERE, SKY, shown } = require('./side.cjs');
 const arg = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
 const [LEFT, OUT] = process.argv.slice(2);
 const [N, VIEW, MINUTES] = [Number(arg('n')), arg('view', 'whole'), 10];
-const at = arg('at').split(',').map(Number);
+const at = arg('at', '36').split(',').map(Number);
 const great = JSON.parse(arg('great', '{}'));
 const [w, h, LEAD] = [SKY.w, SKY.tall, 45];
 const step = 1 / 15 / (MINUTES * 60);

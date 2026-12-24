@@ -46,8 +46,8 @@ export function greatSky(cycle: Cycle, way: Vec | null, date: number, f: number,
   const red = dye(palette, 'deep-red');
   return {
     half,
-    // (The other ways of seeing mean something by their colours.)
-    ink: (ink, steps) => (steps === 0 || SEEING.layer !== 'off' ? ink : mix(ink, red, steps * GREAT_SKY.step)),
+    // (NATURAL is light as the eye has it, and light reddens; GASES, HEAT and WEIGHT mean something else by their colours.)
+    ink: (ink, steps) => (steps === 0 || (SEEING.layer !== 'off' && SEEING.layer !== 'natural') ? ink : mix(ink, red, steps * GREAT_SKY.step)),
     move: (g, luck) => {
       const c = Math.max(-1, Math.min(1, g.x * way.x + g.y * way.y + g.z * way.z));
       const a = Math.acos(c) / DEGREE;
