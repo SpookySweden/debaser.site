@@ -13,6 +13,8 @@
 //   FIRE    a fire's ground is the tiles': the same places can burn (nineteen in twenty), and a river drawn is water to it
 //   AWAITED a world met is not shown before its coarse land is in, and the first of it that is drawn is that land, with nothing of the old left to ease out; if none comes it is shown after a while all the same
 //   ALONE   every land alone, and every two of them, and all: tiles baked on four worlds without an error, no height or slope that is no number
+//   LOW     a low sun shows the shape of the land more, not less: with it 20 and 12 degrees up a side valley is seen, lit and shaded, at 17 of LAND BY RAIN's 18 places at the least
+//   SUNSET  and still no country jumps a tone: from one picture to the next of a sunset (three times as fast as the site's) at most 4% of the ground changes by a tone
 //   KINDS   every kind of ground has a name and a number of its own, none left out, their count is counted; each has its inks in every world's palette, its warmth in HEAT, and every table by kind holds them all, twice
 // Run: node Temp/check-lands-together.cjs [--only KINDS] [--plants: every plant, three at a time]
 const fs = require('node:fs'); const path = require('node:path'); const { spawn } = require('node:child_process'); const assert = require('node:assert/strict');
@@ -42,6 +44,8 @@ const PLANTS = [
   { red: 'AWAITED', what: 'shown at once, with today\'s rivers', at: [['grown/switch.ts', 'if (!GROWN.rain || now - since > AWAITED_MS) return false;', 'if (now - since > -1) return false;']] },
   { red: 'AWAITED', what: 'the first tiles are the old ones', at: [['globe.ts', '|| (GROWN.rain && bakeUnseen(tiles))', '']] },
   { red: 'ALONE', what: 'a slope that is no number', at: [['grown/dunes.ts', 'COVER[0] = mean * (1 - seen) + cover * seen;', 'COVER[0] = mean * (1 - seen) + cover * seen; if (landUnder.on) DUNE[1] = NaN;']] },
+  { red: 'LOW', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
+  { red: 'SUNSET', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
 ];
 const say = (name, t) => console.log(`ok   ${name.padEnd(7)} ${t}`);
 const CLAIMS = {
@@ -105,6 +109,19 @@ const CLAIMS = {
   ALONE(plants) {
     const sets = [...B.LANDS, 'none', 'all', ...B.LANDS.flatMap((a, n) => B.LANDS.slice(n + 1).map((b) => `${a},${b}`))]; let tiles = 0; for (const on of sets) { const L = B.open(on, { plants }); for (const name of ['temperate:28', 'desert:1', 'ocean:0', 's203p0']) { const W = B.world(L, name); const net = L.T.makeRivers(W.w); if (W.land === null) L.T.bakeRiversSome(net, Infinity); const G = grower(L, W.w, net); for (const [f, l, i, j] of [[0, 3, 2, 3], [1, 5, 9, 17], [3, 7, 60, 50], [4, 7, 70, 44]]) { const t = G.tile(f, l, i, j); tiles += 1; for (const a of [t.height, t.slope, t.raw, t.biomeSlope]) for (const v of a) if (!Number.isFinite(v)) assert.fail(`ALONE: ${on}: ${name}: no number in a tile`); for (const b of t.biome) if (b >= L.T.BIOMES) assert.fail(`ALONE: ${on}: ${name}: kind ${b}`); } } }
     say('ALONE', `${sets.length} sets of switches, ${tiles} tiles on four worlds, every number a number`);
+  },
+  async LOW(plants) {
+    const WORLDS = [['temperate', 3], ['temperate', 11], ['desert', 4]]; const part = opt('part', ''); const seen = {}; let of = 0;
+    // (A process a world.)
+    if (part === '') { const n = opt('plant', ''); for (const r of await Promise.all(WORLDS.map((_, k) => run(['--one', 'LOW', '--part', String(k), ...(n === '' ? [] : ['--plant', n])])))) { assert.equal(r.code, 0, `LOW part: ${r.out.slice(-600)}`); const got = JSON.parse(r.out); of += got.of; for (const d of [20, 12]) seen[d] = (seen[d] ?? 0) + got.seen[d]; } }
+    else {
+    const { withLand, bench } = require('./land-by-rain/view.cjs'); const V = require('./land-by-rain/valleys.cjs'); const P = withLand({ plants }); P.FIN.READ.on = true;
+    for (const [kind, nth] of [WORLDS[+part]]) { const { w } = bench.worldOf(P, kind, nth); const land = P.pieces.makeLand(w); land.world = P.pieces.whole(P.pieces.worldSteps(w)); for (const [deg, sun] of [[20, 0.342], [12, 0.208]]) { const got = V.look(P, land, { kind, nth, sun }); if (deg === 12) of += got.length; seen[deg] = (seen[deg] ?? 0) + got.filter((g) => g.wide >= V.H / 10).length; } }
+    console.log(JSON.stringify({ of, seen })); return; }
+    assert.ok(of === 18 && seen[20] >= 17 && seen[12] >= 17, `LOW: side valleys at ${seen[20]} of ${of} places with the sun 20 degrees up, ${seen[12]} at 12`); say('LOW', `side valleys seen at ${seen[20]} of ${of} places with the sun 20 degrees up, at ${seen[12]} with it 12 up`);
+  },
+  SUNSET(plants) {
+    const r = require('./lands-together/sunset.cjs').sunset({ frames: 1200, plants }); const f = (v) => (100 * v).toFixed(1); assert.ok(r.most <= 0.04, `SUNSET: ${f(r.most)}% of the ground changes its tone in one picture, the sun ${r.at.toFixed(2)} high`); say('SUNSET', `at most ${f(r.most)}% of the ground changes its tone in one of ${r.n} pictures`);
   },
   KINDS(plants) {
     const L = B.open('all', { plants }); const K = L.T.BIOME; const names = Object.keys(K); const numbers = Object.values(K);

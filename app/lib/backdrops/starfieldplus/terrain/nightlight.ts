@@ -50,6 +50,13 @@ export const EVEN_FROM = 0.62;
 export const EVEN_FULL = 0.45;
 export const evenBy = (mu: number): number => smooth((EVEN_FROM - mu) / (EVEN_FROM - EVEN_FULL));
 
+/** What a place's own slope adds to the tone (`adds`, in tones) by a sun `mu` high: more and more as it sinks, long shadows' own light (Luke: "i like long shadows"); two tones and a half at the most. */
+const LOW = 1.3;
+export function lowBy(mu: number, adds: number): number {
+  const more = adds * (1 + LOW * Math.max(0, 1 - Math.max(0, mu) / EVEN_FROM));
+  return more > 2.5 ? 2.5 : more < -2.5 ? -2.5 : more;
+}
+
 /** How far the strongest light of the night leads the next one: while two are nearly as bright neither gives the slopes a side or throws a shadow, so none flips as they change places. */
 export const leads = (first: number, next: number): number => smooth((first - next) / 0.2);
 /** What level ground has of a light with no side to it. */
