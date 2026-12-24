@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.5, size: 0.49, soft2: 0.13, veil: 0.8, lift: 0.8, steep: 2.9, bright: 7 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.44, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.2, steep: 1.7, bright: 2.2, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.3 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -45,7 +45,7 @@ const T1 = (() => {
   for (let i = 0; i < N3; i += 1) re[i] = Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(2 * Math.PI * r());
   BF.fft3(re, im, N, N, N, false);
   const g = new Float64Array(N3); let sum = 0;
-  for (let z = 0, i = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1, i += 1) { const k2 = K[x] ** 2 + K[y] ** 2 + K[z] ** 2; if (i === 0 || x === N / 2 || y === N / 2 || z === N / 2) continue; const k = Math.sqrt(k2), p = R.power(k) / k; sum += p * Math.exp(-k2 * smooth * smooth * 4); g[i] = Math.sqrt(p * (1 + SET.hair * (k / (2 * Math.PI * 25)) ** 2)) * Math.exp((-k2 * cell * cell) / 2) / k2; }
+  for (let z = 0, i = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1, i += 1) { const k2 = K[x] ** 2 + K[y] ** 2 + K[z] ** 2; if (i === 0 || x === N / 2 || y === N / 2 || z === N / 2) continue; const k = Math.sqrt(k2), p = R.power(k) / k; sum += p * Math.exp(-k2 * smooth * smooth * 4); g[i] = Math.sqrt(p * (1 + SET.hair * (k / (2 * Math.PI * 25)) ** 2)) * Math.exp((-k2 * (cell * cell + SET.calm * SET.calm)) / 2) / k2; }
   const by = (1.35 * Math.sqrt(N3)) / Math.sqrt(sum); for (let i = 0; i < N3; i += 1) { re[i] *= g[i] * by; im[i] *= g[i] * by; }
   BF.fft3(re, im, N, N, N, true); return re; // (its slope is the push for a growth of 1, over `amp`)
 })();
@@ -59,6 +59,20 @@ function clothAt(m, centre) {
 }
 /** How much lies in each square. */
 function liesOf(c) { const a = new Float32Array(N3); for (let z = 0, i = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1, i += 1) { const u = x + c.d[0][i], v = y + c.d[1][i], w = z + c.d[2][i], a0 = Math.floor(u), b0 = Math.floor(v), c0 = Math.floor(w), fu = u - a0, fv = v - b0, fw = w - c0; for (let q = 0; q < 8; q += 1) a[id(a0 + (q & 1), b0 + ((q >> 1) & 1), c0 + (q >> 2))] += (q & 1 ? fu : 1 - fu) * ((q >> 1) & 1 ? fv : 1 - fv) * (q >> 2 ? fw : 1 - fw); } return a; }
+/**
+ * How many of a dot's three directions have fallen in, softly: `[thread, knot]` (two of them, all three; a wall has only one). The cloth's own stretch there: a direction that has fallen in is pressed to nearly nothing.
+ */
+function foldsOf(c) {
+  const two = new Float32Array(N3), three = new Float32Array(N3), [X, Y, Z] = c.d, soft = (v) => 1 - Far.ease((v - 0.12) / SET.fold);
+  for (let z = 0, i = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1, i += 1) {
+    const xa = id(x + 1, y, z), xb = id(x - 1, y, z), ya = id(x, y + 1, z), yb = id(x, y - 1, z), za = id(x, y, z + 1), zb = id(x, y, z - 1);
+    const a = 1 + 0.5 * (X[xa] - X[xb]), d = 1 + 0.5 * (Y[ya] - Y[yb]), f = 1 + 0.5 * (Z[za] - Z[zb]), b = 0.25 * (X[ya] - X[yb] + Y[xa] - Y[xb]), e = 0.25 * (X[za] - X[zb] + Z[xa] - Z[xb]), g = 0.25 * (Y[za] - Y[zb] + Z[ya] - Z[yb]);
+    // (The three stretches of an even pull, the usual sum for a square of three.)
+    const q = (a + d + f) / 3, p1 = b * b + e * e + g * g, p2 = (a - q) ** 2 + (d - q) ** 2 + (f - q) ** 2 + 2 * p1, p = Math.sqrt(p2 / 6) + 1e-9, A = (a - q) / p, D = (d - q) / p, F = (f - q) / p, bb = b / p, ee = e / p, gg = g / p, det = (A * (D * F - gg * gg) - bb * (bb * F - gg * ee) + ee * (bb * gg - D * ee)) / 2, t = Math.acos(Math.max(-1, Math.min(1, det))) / 3, most = q + 2 * p * Math.cos(t), least3 = q + 2 * p * Math.cos(t + (2 * Math.PI) / 3), middle = 3 * q - most - least3;
+    two[i] = soft(middle); three[i] = soft(most);
+  }
+  return { two, three };
+}
 /** The knot most threads lead to: round each of the heaviest, on balls of growing size, how many separate thick places there are; the farther the ball the more it counts. */
 function chooseCentre() {
   const c = clothAt(27, null), a = liesOf(c), peaks = [];
@@ -76,7 +90,7 @@ function chooseCentre() {
 const RU = 6.5, LAST = 14.7, TU = LAST / 0.74, MC = 0.02, FAR = SET.far * L, FALLS = (() => { const n = 4000, a = new Float64Array(n + 1); let e = 0; for (let k = 0; k <= n; k += 1) { const want = (Math.PI * k) / n; while (e < Math.PI && e + Math.sin(e) < want) e += 0.0002; a[k] = (1 + Math.cos(Math.min(Math.PI, e))) / 2; } return a; })();
 const fallen = (r, t) => { if (t <= 0) return r; const u = t / (TU * (r / RU) ** 1.5); if (u >= 1) return 0; const x = u * 4000, k = Math.floor(x); return r * (FALLS[k] + (FALLS[k + 1] - FALLS[k]) * (x - k)); }, massIn = (r) => MC + (1 - MC) * (Math.min(r, RU) / RU) ** 3, KAPPA = fallen(RU, LAST) / massIn(RU), shellAt = (t) => { if (t < 0) return 0; let r = 0.002; while (r < RU + 0.004 && fallen(r, t) <= KAPPA * massIn(r) + 1e-9) r += 0.002; return r; };
 /* ------------------------------------------------------------------ seeing it */
-const w = Number(opt('w', 384)), h = Math.round((w * 9) / 16), FINE = 2, W = w * FINE, H = h * FINE, SLABS = 44, by = Number(opt('by', 4)), ground = P.GROUNDS.signal, clamp = (v) => Math.max(0, Math.min(1, v)), hex = P.hex;
+const w = Number(opt('w', 384)), h = Math.round((w * 9) / 16), FINE = 2, W = w * FINE, H = h * FINE, by = Number(opt('by', 4)), ground = P.GROUNDS.signal, clamp = (v) => Math.max(0, Math.min(1, v)), hex = P.hex;
 const DEEP = hex('royal-blue'), VIOLET = hex('orchid'), ROSE = hex('light-red'), GOLD = hex('daffodil'), AMBER = hex('tangerine'), PALE = hex('vellum'), RED = hex('deep-red'), mixed = (a, b, t) => a.map((v, q) => v + (b[q] - v) * t), INKS = [mixed(DEEP, VIOLET, 0.45), mixed(DEEP, VIOLET, 0.8), mixed(VIOLET, ROSE, 0.4), mixed(ROSE, AMBER, 0.45), mixed(AMBER, GOLD, 0.7), mixed(GOLD, PALE, 0.4), PALE];
 const inkOf = (t) => { const x = clamp(t) * (INKS.length - 1), i = Math.min(INKS.length - 2, Math.floor(x)); return mixed(INKS[i], INKS[i + 1], x - i); }, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 /**
@@ -100,7 +114,7 @@ function walk(both, centre, m, put, often, flat = false) {
       const many = often(X, Y, Z, big); if (many === 0) continue;
       const js = edge ? [i, id(x + 1, y, z), id(x, y + 1, z), id(x + 1, y + 1, z), id(x, y, z + 1), id(x + 1, y, z + 1), id(x, y + 1, z + 1), e] : null; let whole = true; for (let q = 1; q < 7; q += 1) { const j = js ? js[q] : i + J[q]; if (own[j] === 0 || Math.abs(o[0][j] - X) > 0.4 || Math.abs(o[1][j] - Y) > 0.4 || Math.abs(o[2][j] - Z) > 0.4) { whole = false; break; } } if (!whole) continue;
       const heat = c.hot[i], much = own[i] / many;
-      for (let n = 0; n < many; n += 1) { const u = rnd(), v = rnd(), k = rnd(); let a = 0, b = 0, d = 0; for (let q = 0; q < 8; q += 1) { const g = (q & 1 ? u : 1 - u) * ((q >> 1) & 1 ? v : 1 - v) * (q >> 2 ? k : 1 - k), j = js ? js[q] : i + J[q]; a += g * o[0][j]; b += g * o[1][j]; d += g * o[2][j]; } put(a, b, d, much, heat, red[i]); }
+      for (let n = 0; n < many; n += 1) { const u = rnd(), v = rnd(), k = rnd(); let a = 0, b = 0, d = 0; for (let q = 0; q < 8; q += 1) { const g = (q & 1 ? u : 1 - u) * ((q >> 1) & 1 ? v : 1 - v) * (q >> 2 ? k : 1 - k), j = js ? js[q] : i + J[q]; a += g * o[0][j]; b += g * o[1][j]; d += g * o[2][j]; } put(a, b, d, much, heat, red[i], i); }
     }
   }
   return t > 0 ? (KAPPA * massIn(shell)) / unit : 0;
@@ -117,18 +131,20 @@ function cutOf(c, centre, m) {
  * (Opened: cut flat a little above the centre, a wedge taken out of it down to a floor a little below, looked down into: one sees mostly the skin of what is left.)
  */
 /** The whole as a shape in black: how much of a place is drawn, by its distance from the middle and an uneven measure over the directions: no rim, no line. */
-const shown = (x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, a = x / r, b = y / r, d = z / r, edge = SET.size * L * (1 + 0.035 * Math.sin(2.1 * a + 3.3 * b + 1.2) + 0.035 * Math.sin(4.3 * d - 2.7 * a + 0.4) + 0.03 * Math.sin(5.1 * b + 3.9 * d)); return Far.ease((edge - r) / (SET.soft2 * L)); };
+const shown = (x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, a = x / r, b = y / r, d = z / r, edge = SET.size * L * (1 + 0.06 * Math.sin(2.1 * a + 3.3 * b + 1.2) + 0.05 * Math.sin(4.3 * d - 2.7 * a + 0.4) + 0.05 * Math.sin(5.1 * b + 3.9 * d)); return Far.ease((edge - r) / (SET.soft2 * L)); };
 function roomOf(c, centre, m, open, turn = 0, shape = false) {
+  if (shape && !c.folds) c.folds = foldsOf(c.with);
+  const SLABS = shape ? SET.layers : 44, folds = c.folds;
   const eye = (shape ? SET.off : open ? SET.back : SET.eye) * L, first = shape ? eye - 0.56 * L : open ? 0.12 * L : 0.07 * L, last = eye + (shape ? 0.56 : open ? 1.1 : 0.5) * L, focal = W / 2 / (shape ? SET.frame : open ? SET.lens : SET.look), slabs = Array.from({ length: SLABS }, () => ({ mass: new Float32Array(W * H), hot: new Float32Array(W * H), reds: new Float32Array(W * H) })), depth = (k) => first * (last / first) ** (k / SLABS), at = (d) => Math.floor((SLABS * Math.log(d / first)) / Math.log(last / first)), ca = Math.cos((turn * Math.PI) / 180), sa = Math.sin((turn * Math.PI) / 180), tan = Math.tan((SET.wedge * Math.PI) / 180), cos = Math.cos((SET.wedge * Math.PI) / 180), ct = open ? Math.cos((SET.tilt * Math.PI) / 180) : 1, st = open ? Math.sin((SET.tilt * Math.PI) / 180) : 0, top = SET.top * L, floor = SET.floor * L, skin = SET.skin * L;
   /** How much of a place is left once it is opened: nothing in what was taken out, most at the skin, a little deeper in. */
   const left = (x, y, z) => { if (y < -top) return 0; const side = (Math.abs(x) + z * tan) * cos, inside = z < 0 && side < 0; if (inside && y < floor) return 0; const a = 0.5 * Math.exp(-(y + top) / skin), b = inside ? 0.55 * Math.exp(-(y - floor) / skin) : y < floor ? Math.exp(-(z < 0 ? side : Math.max(side, Math.hypot(x, z) * 0.6)) / skin) : 0; return 2.6 * Math.max(a, b) + 0.05; };
-  const dark = walk(c, centre, m, (x0, y, z0, much, heat, red) => {
+  const dark = walk(c, centre, m, (x0, y, z0, much, heat, red, dot) => {
     const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st; if (d <= first || d >= last) return;
     const face = shape ? shown(x0, y, z0) : open ? left(x, y, z) : 1; if (face <= 0.002) return;
     const t = focal / d, u = x * t + W / 2, v = Y * t + H / 2, k = at(d); if (u < 0 || v < 0 || u >= W || v >= H) return;
-    const a = slabs[k], i = Math.floor(v) * W + Math.floor(u), e = much * face; a.mass[i] += e; a.hot[i] += e * heat; a.reds[i] += e * red;
+    const three = shape ? folds.three[dot] : 0, lit = shape ? SET.wall + folds.two[dot] + SET.knot * three : 1, a = slabs[k], i = Math.floor(v) * W + Math.floor(u), e = much * face * lit; a.mass[i] += e; a.hot[i] += e * (shape ? three : heat); a.reds[i] += e * red;
   }, (x0, y, z0, big) => { const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st, slack = big > 0.0101 || big < 0.0099 ? 0.05 : 0.14 * L; if (d <= first * 0.8 - slack || d >= last + slack) return 0; const t = focal / Math.max(first, d); if (Math.abs(x) - slack > (W * 0.53) / t || Math.abs(Y) - slack > (H * 0.55) / t) return 0; if (shape && x0 * x0 + y * y + z0 * z0 > (0.62 * L + slack) ** 2) return 0; if (open && slack === 0.05) { if (y < -top - 0.05) return 0; const q = left(x, y, z); if (q < 0.06 && y > -top + 3 * skin && z < 0 && Math.abs(x) + z * tan > 0.3 * L) return 1; } return Math.min(90, 1 + Math.ceil((big * t) ** 1.5 * 0.08)); });
-  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = shape ? 1 - 0.45 * clamp((mid - first) / (last - first)) : open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : shape ? 0.2 * Far.ease((mid - first) / (0.5 * (last - first))) : 0.3 * in2; a.lift = shape ? SET.lift : 0; a.cap = shape ? 1 - 0.45 * Far.ease((mid - first) / (0.45 * (last - first))) : 1; a.veil = shape ? SET.veil : SET.thick; a.near = !open && !shape && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open || shape ? 0 : SET.haze * in2 ** 2))); });
+  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = shape ? 1 - 0.45 * clamp((mid - first) / (last - first)) : open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : shape ? 0.2 * Far.ease((mid - first) / (0.5 * (last - first))) : 0.3 * in2; a.lift = shape ? SET.lift : 0; a.cap = shape ? 1 - 0.45 * Far.ease((mid - first) / (0.45 * (last - first))) : 1; a.veil = shape ? SET.veil : SET.thick; a.near = !open && !shape && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = shape ? 1 : Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open || shape ? 0 : SET.haze * in2 ** 2))); });
   // Where a line of sight meets the dark: a ball round the centre.
   const hits = (u, v) => { const X = (u - W / 2) / focal, Y = (v - H / 2) / focal, a = X * X + Y * Y + 1, b = -2 * eye, q = eye * eye - dark * dark, D = b * b - 4 * a * q; return dark > 0 && D > 0 ? (-b - Math.sqrt(D)) / (2 * a) : Infinity; };
   // The edges of what was cut, as dotted lines.
@@ -144,7 +160,7 @@ function painted(slabs, hits, disc, gain, open = false, lines = []) {
       const v = m[i] * k; if (v < (bare || a.lift ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
       // (Deep in, the brightest is a glow and no body: there is too much before it.)
       const t = Math.min(a.cap ?? 1, 1 - 1.35 * (a.dim ?? 0), clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4 + (a.lift ?? 0)) / 6.2) * (1 - (a.dim ?? 0))), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * (a.lift ? SET.bright : 1) * t ** (a.lift ? SET.steep : bare ? 1.35 : 1.7) + (a.lift ? 0 : 0.3) * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
-      let ink = inkOf(a.lift ? 0.1 * warm + 1.25 * t ** 1.25 : 0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
+      let ink = inkOf(a.lift ? 0.1 + 0.42 * t ** 1.3 + 0.55 * clamp(hot[i] / (m[i] + 1e-9)) * t : 0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
       col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - (a.veil ?? SET.thick) * part;
     }
   }
