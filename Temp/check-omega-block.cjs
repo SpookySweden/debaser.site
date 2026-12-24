@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,6 +38,8 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // Words longer than the page has room for on one line.
+  long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
   order: ['block-far.ts', "export { surveyEngine } from './survey';\n", ''],
   // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
@@ -613,6 +615,14 @@ part('page', () => {
   const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
   const words = e.lib('cyclical/block-words.ts');
   ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
+  // The words stay on one line in any window: the longest they can be, against what the page's style reckons with.
+  let longest = 0;
+  for (let angle = -359; angle <= 359; angle += 1) for (const cuts of [1, 2.4, 3.4, 4, 10.9, 12]) {
+    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, cuts, still: 'screen', rings: true });
+    longest = Math.max(longest, Math.max(11, first.length) + second.length);
+  }
+  const room = Number(/\.omega-block-words \{[^}]*\/ ([\d.]+)\)\);/.exec(read('app/globals.css').replace(/\r\n/g, '\n'))?.[1] ?? 0);
+  ok(longest * 0.6 <= room, `the words, ${longest} letters at the most, have room on one line in any window (${(longest * 0.6).toFixed(1)} of ${room} times their size)`);
   ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');
   ok(/import\('\.\/block-boot'\)/.test(read('app/lib/backdrops/cyclical/block-door.ts')), 'whoever fetches the block knows where its helper is');
   const code = ['block.ts', 'block-life.ts', 'block-fields.ts', 'block-thread.ts', 'block-words.ts'].map((name) => read(`app/lib/backdrops/cyclical/${name}`)).join('\n');
