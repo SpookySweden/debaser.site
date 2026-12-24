@@ -35,7 +35,7 @@ export function blockAt(x: number, y: number, z: number): number {
   return id;
 }
 /** Which piece of a stepped slope`],
-  [N, "import { GREAT_LEVEL,", "import { blockAt, GREAT_LEVEL,"],
+  [N, "import { BED, GREAT,", "import { BED, blockAt, GREAT,"],
   [N, 'const lean = leanStep(turned(0, -1))', 'const lean = leanStep(turned(0, -1) + ((b.says as Float32Array)[o + 3] > IS_ROCK ? 0.55 * blockAt(X, Y, Z) : 0))'],
   [N, '  const up = own.slice();\n', '  for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) if ((own[o + 1] > 0 || own[o + 2] > 0) && own[o + 3] > 0.3) own[o] += 0.006 * blockAt(b.at[k * 3], b.at[k * 3 + 1], b.at[k * 3 + 2]);\n  const up = own.slice();\n']];
 // 3. Beds: half as strong, and broken from block to block.
