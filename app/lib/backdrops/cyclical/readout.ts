@@ -129,6 +129,7 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
   const stage = of('galaxy-stage');
   const rate = of('galaxy-rate');
   const live = of('galaxy-live');
+  const lights = of('galaxy-lights');
   const named = stage === undefined ? undefined : STAGES[stage];
   // CROWD: the grains flying under real gravity, beside the bodies.
   const grains = Math.round(of('galaxy-grains') ?? 0);
@@ -145,7 +146,8 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
   };
   return {
     scale: scale === undefined ? null : (SCALES[scale] ?? null),
-    galaxy: named === undefined ? null : `THIS GALAXY · ${galaxyAge()}`,
+    // (One not lit yet that will be, `opening-inside.ts`: when it does. Luke's to choose.)
+    galaxy: named === undefined ? null : lights !== undefined ? `NO GALAXY HERE YET · ONE LIGHTS AT ${clockOf(lights * 1000)}` : `THIS GALAXY · ${galaxyAge()}`,
     rate: rate === undefined ? null : rate,
     // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
     live: counts.length === 0 ? null : `[ LIVE ] ${counts.join(' · ')}`,
@@ -450,6 +452,8 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     else if (home !== null) parts.push(`HOME ${lyWords(home * share)}`);
     return parts.length === 0 ? null : parts.join(' · ');
   }
+  // (One not lit yet: there is no galaxy here (`galaxyLines`), so nothing of one is said, how wide, of what kind, or how far off the next. Only the place it will be in.)
+  if (scale >= 1 && STAGES[of('galaxy-stage') ?? -1] === 'unlit') return placeWords(of('here-place'), of('here-count'));
   if (scale === 1) {
     const across = of('galaxy-ly');
     const heart = of('heart-suns');

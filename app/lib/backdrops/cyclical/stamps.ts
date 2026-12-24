@@ -32,7 +32,7 @@ export const lookOf = (kind: Kind): Look => (kind === 'spiral' ? 'spiral' : kind
  * (`flat`: short over long). `dens` is how thick the grains lie (0 none, 255 solid); `shift` how many steps older (+) or younger (-)
  * than the galaxy's own ink the cell is read: a spiral's core +2, its rim 0, young arm grains -1; an elliptical +1 all through. No colour.
  */
-export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array };
+export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array; /** its cells are lit by a luck of their own, not the even dither: its edge thins out as grains do, not as a lattice (what a meeting leaves, `pair-make.ts`) */ loose?: boolean };
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -154,6 +154,8 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const y0 = Math.max(0, Math.floor(cy - ey));
   const y1 = Math.min(h - 1, Math.ceil(cy + ey));
   const { n, half, dens, shift, seed } = stamp;
+  const loose = stamp.loose === true;
+  const [gx, gy] = [Math.floor(cx), Math.floor(cy)];
   let lit = 0;
   for (let y = y0; y <= y1; y += 1) {
     const dy = (y + 0.5 - cy) * scale;
@@ -161,12 +163,14 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
     const j = Math.round(half + dy);
     if (j < 0 || j >= n) continue;
     for (let x = x0; x <= x1; x += 1) {
-      const i = Math.round(half + (x + 0.5 - cx) * scale);
-      if (i < 0 || i >= n) continue;
-      const at = j * n + i;
+      // (`loose`, drawn larger than its map: each cell reads the map up to half a step aside, so that no step of it shows as a square.)
+      const i = Math.round(half + (x + 0.5 - cx) * scale + (loose ? grainOf(x - gx, y - gy, seed + 21) - 0.5 : 0));
+      const row2 = loose ? Math.round(half + dy + grainOf(x - gx, y - gy, seed + 22) - 0.5) : j;
+      if (i < 0 || i >= n || row2 < 0 || row2 >= n) continue;
+      const at = row2 * n + i;
       const d = dens[at];
-      if (d === 0 || d / 255 <= BAYER[row + (x & 3)]) continue;
-      if (part < 1 && grainOf(i, j, seed + 3) >= part) continue;
+      if (d === 0 || d / 255 <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
+      if (part < 1 && (loose ? grainOf(x - gx, y - gy, seed + 3) : grainOf(i, j, seed + 3)) >= part) continue;
       let s = shift[at];
       if (s < 0 && grainOf(i, j, seed) >= young) s = 0;
       pixels[y * w + x] = ink(d >= 180 ? 3 : d >= 90 ? 2 : 1, s);

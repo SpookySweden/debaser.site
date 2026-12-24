@@ -1276,3 +1276,23 @@ export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'holes' | 'hx' | 'hy'>
   for (let h = 0; h < holes.length; h += 1) out.holeMass[h] = t < holes[h].born ? 0 : holes[h].mass0 + taken[h] * rails.unit;
   return out;
 }
+
+/**
+ * GALAXIES MEET: where HIGH's dot of a patch starts (HIGH has one a patch, each a little off its patch's middle). The same dice as
+ * `makeCycle`'s for its matter, so at MEDIUM and LOW a meeting is where HIGH draws it. `webPlaceAt` says where it stands later.
+ */
+export function highStarts(cycle: Pick<Cycle, 'u' | 'n'>, patches: Iterable<number>): Map<number, { x: number; y: number }> {
+  const [cols, rows] = LATTICES.high.matter;
+  const wanted = new Set(patches);
+  const last = Math.max(-1, ...wanted);
+  const out = new Map<number, { x: number; y: number }>();
+  const random = seeded(hash(CYCLICAL_SEED, 9, cycle.u, cycle.n));
+  for (let i = 0; i <= last; i += 1) {
+    const x = (((i % cols) + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
+    const y = ((Math.floor(i / cols) + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
+    if (wanted.has(i)) out.set(i, { x, y });
+  }
+  return out;
+}
+/** Where such a dot stands at the universe's time `t`, as `place` has it (a dot runs a little behind the web, `LAG`). */
+export const highPlaceAt = (cycle: Pick<Cycle, 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));

@@ -1,7 +1,7 @@
 /* OMEGA's picture, WHAT IT KEEPS WHILE IT DRAWS: the list of bodies in view, the dots held back, the cells that can be picked. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { pixel } from '../engine';
 import { type TwoLight, litShare } from './closeup';
-import type { OtherSun } from './terrain/two';
+import type { OtherSun, SunThere } from './terrain/two';
 import { mix } from '../engine';
 import { MOST_GRAINS } from './portrait';
 import { newFarCells } from './stages';
@@ -109,6 +109,15 @@ export function othersSeen(system: StarSystem, k: number, at: Vec, time: number,
     out.push({ x: s.sx[n], y: s.sy[n], r: s.rad[n], dx: x * fr.rx + y * fr.ry + z * fr.rz, dy: -(x * fr.ux + y * fr.uy + z * fr.uz), dz: x * fr.fx + y * fr.fy + z * fr.fz, ink: inkOf(pair[c].heat), lit: litShare(l / most) * shows, shows });
   }
   return out;
+}
+
+/** ...and all of them, in the picture or behind you: what the air there does with each one's light. */
+export function othersThere(system: StarSystem, at: Vec, time: number, fr: Axes, inkOf: (heat: number) => number): SunThere[] {
+  const pair = companionsOf(system) ?? [];
+  const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
+  const lights = pair.map((comp) => ({ ...lightThere(comp, at, time) }));
+  const most = Math.max(l1, ...lights.map((l) => l.l));
+  return lights.map(({ l, x, y, z }, c) => ({ x: x * fr.rx + y * fr.ry + z * fr.rz, y: -(x * fr.ux + y * fr.uy + z * fr.uz), z: x * fr.fx + y * fr.fy + z * fr.fz, ink: inkOf(pair[c].heat), lit: litShare(l / most) * (pair[c].shows ?? 1) }));
 }
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
