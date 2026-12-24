@@ -66,10 +66,10 @@ The page's own share, `speed.cjs` on this machine (Xeon, 2.1 GHz), middle / one 
 However much is in sight, about so many points are laid and no more (`PAINT.budget`), thinned evenly.
 
 ## Proof
-`node Temp/check-omega-web-depth.cjs`: 64 claims, about a minute and a half; `--plants`: 38 faults put in on purpose, each seen red.  
-Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same.  
-`npm run verify` in a fresh clone (`87fadff6`): passed. After that commit came a check, benches, and the hairs' kernel, which nothing on the page uses yet: not verified since.  
-SUITE_LINE
+`node Temp/check-omega-web-depth.cjs`: 81 claims, about a minute and a half; `--plants`: 38 faults put in on purpose, each seen red.  
+Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same, with the newest `main` in it.  
+`npm run verify` in a fresh clone (`e4791a01`; after it only this report): passed.  
+The whole suite, once, in the fresh clone (benches ran beside it): 703 of 743 passed. Of the 40, twenty ask for keys, Windows, the live site or old commits this copy hasn't got. The other twenty were run again on plain `main` here: sixteen are red there too, so not from this branch. The four left were three that watch time and memory, and `check-omega-rolls.cjs`, which newer `main` had just mended: all four green on this branch with that `main` in it.  
 On the built page by hand (`Temp/WEB-DEPTH/ride.cjs`): in, the room, turned, let go, cut, out again, in the usual window and at 2400 x 1292 with a cycle of 10 minutes; and with motion off. No error.  
 The same for everybody: Chrome, Safari's engine and Firefox's engine hand the same numbers (marks `ecf9d2b6` and `3fa082f0`, the painted picture `e571ff91`; taken before the shape's middle moved, which no engine's sums depend on).
 
