@@ -59,8 +59,8 @@ export type Kept = Halt & { laws: number; ground: string; ids: number[] };
 /** Goes up whenever a law changes: land kept from before is worked out again. */
 export const LAWS = 1;
 
-/** Photos of the way at most, and how many steps lie between two at least. */
-const HALTS = 6;
+/** Photos of the way at most (up to 16 MB each where the whole pool is awake, mostly a few), and how many steps lie between two at least. */
+const HALTS = 4;
 const APART = 40 * STEPS_A_SECOND;
 
 export type Truth = {

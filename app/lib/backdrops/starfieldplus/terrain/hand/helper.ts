@@ -402,7 +402,11 @@ export function makeHand(say: (m: FromHand, transfer: ArrayBuffer[]) => void, ti
       hand = m.hand;
       if (hand === null) finish();
       start();
-    } else if (m.type === 'near') at?.sees.land.grounds(m.key);
+    } else if (m.type === 'near') {
+      at?.sees.land.grounds(m.key);
+      // (His well fills while nothing else is said.)
+      tellState();
+    }
     else if (m.type === 'back') {
       if (at === null) return;
       finish();

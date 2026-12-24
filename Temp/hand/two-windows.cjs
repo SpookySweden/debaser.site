@@ -24,14 +24,25 @@ async function down(sky, to) {
     await sky.fly(k, p, 1000); for (let n = 0; n < 30 && (await sky.see()).arrive < 1; n += 1) await O.sleep(500); await O.sleep(2000);
     if (!(await sky.ask(() => globalThis.__look.state.galaxy.terrain.seen.size > 0))) continue;
     if (to === null) for (let n = 0; n < 40 && ((await sky.day()) ?? 1) < 0.55; n += 1) await O.sleep(300);
-    await sky.down(1.006); await O.sleep(1500); return [k, p];
+    await sky.down(1.006); await O.sleep(1500);
+    // (Every window over the same place as the first, whatever the sun does.)
+    if (to?.[2]) { await sky.ask(([g, t]) => { const { c } = globalThis.__look.state.galaxy.visit.terrain; g.forEach((v, i) => { c.g[i] = c.gAim[i] = v; }); t.forEach((v, i) => { c.t[i] = c.tAim[i] = v; }); }, to.slice(2)); await O.sleep(2500); }
+    return [k, p, ...(await sky.ask(() => { const { c } = globalThis.__look.state.galaxy.visit.terrain; return [[...c.g], [...c.t]]; }))];
   }
   throw new Error('no green world with a living sun');
 }
 (async () => {
   const one = await O.open(OPTIONS); let two = null;
   try {
-    const to = await down(one, null); two = await another(one, OPTIONS); await down(two, to); await one.page.bringToFront();
+    const to = await down(one, null);
+    // (Land in the middle of the view, not sea: else on along the way he looks.)
+    for (let n = 0; n < 24; n += 1) {
+      const dry = await one.ask(() => { const g = globalThis.__look.state.galaxy; const { c } = g.visit.terrain; const p = c.g.map((v, i) => v + c.t[i] * 0.006), l = Math.hypot(...p), F = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]]; const a = p.map((v) => Math.abs(v)), ax = a.indexOf(Math.max(...a)), f = ax * 2 + (p[ax] < 0 ? 1 : 0), w = F[f], u = (p[0] * w[3] + p[1] * w[4] + p[2] * w[5]) / a[ax], v = (p[0] * w[6] + p[1] * w[7] + p[2] * w[8]) / a[ax]; void l; let t = [...g.terrain.seen.values()][0].tiles.roots[f]; for (;;) { const h = t.side / 2, q = t.children[(u >= t.a0 + h ? 1 : 0) + (v >= t.b0 + h ? 2 : 0)]; if (q === null || q.asked) break; t = q; } return t.level > 5 && t.height.every((h) => h > 0.02) && t.biome.every((b) => b > 3); });
+      if (dry) break;
+      await one.ask(() => { const { c } = globalThis.__look.state.galaxy.visit.terrain; const g = [...c.g], t = [...c.t], [x, y] = [Math.cos(0.12), Math.sin(0.12)]; g.forEach((v, i) => { c.g[i] = c.gAim[i] = v * x + t[i] * y; c.t[i] = c.tAim[i] = t[i] * x - v * y; }); }); await O.sleep(2500);
+    }
+    const at = await one.ask(() => { const { c } = globalThis.__look.state.galaxy.visit.terrain; return [[...c.g], [...c.t]]; }); to[2] = at[0]; to[3] = at[1];
+    two = await another(one, OPTIONS); await down(two, to); await one.page.bringToFront();
     const worlds = await Promise.all([one, two].map((s) => s.ask(() => [...globalThis.__look.state.galaxy.terrain.seen.keys()].join()))); is(worlds[0] === worlds[1] && (await changed(two)).n === 0, `both windows are over the same world (${worlds.join(' and ')}), and nothing is changed on it`);
     const { page } = one; await page.locator('[data-hand]').click(); await O.sleep(1500); await page.keyboard.press('3');
     const pour = async (x, y, ms) => { await page.mouse.move(x, y); await page.mouse.down(); await O.sleep(ms); await page.mouse.up(); };
