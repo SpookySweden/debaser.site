@@ -1,12 +1,12 @@
 import { D } from './block-fields';
-import { HALF_CUT, SOFT, standOf } from './block-life';
+import { HALF_CUT, standOf } from './block-life';
 import { EDGE_MID, SLICE_HOLE, seatOn, VW, type Slice } from './block-slice';
 import { BY_EDGE, BY_HOLE } from './drawing-in';
 import { isHomePatch } from './galaxies';
 import { forgetDwarfs } from './dwarfs';
 import { keepLifts, liftsOf } from './lift';
 import { highPatchOf, keepPlaces, placesOf } from './places';
-import { CYCLICAL_SEED, FALL, H, hash, keepPatchRails, newState, patchAt, patchRailsOf, stateAt, type Cycle, type HolePlaces, type RailState, type Species } from './rails';
+import { CYCLICAL_SEED, FALL, H, hash, keepPatchRails, LAG, newState, patchAt, patchRailsOf, stateAt, webPlaceAt, type Cycle, type HolePlaces, type RailState, type Species } from './rails';
 import { forgetBand } from './rim-look';
 import { keepCut, traitsOf } from './sim';
 
@@ -99,20 +99,28 @@ export function makeCut(first: { cycle: Cycle & HolePlaces; rails: RailState }, 
   keepPlaces(ripples, { ...places, place: places.place.slice(), kind: places.kind.slice(), seat: places.seat.slice(), seatPatch: Int32Array.from(holes, (hole, k) => places.seatPatch[k] ?? patchAt(hole.qx, hole.qy)) });
   keepCut(cycle, traitsOf(map).slice());
   keepLifts(cycle, { web: new Float32Array(m.n), lift: new Float32Array(m.n), holes: new Float32Array(holes.length) });
-  // Whose numbers a newcomer may have: any but HOME's, those of the map's that are farthest off the cut first (they come back last).
+  // Whose numbers a newcomer may have: any of the map's that are not on the cut, but HOME's; the farthest off it first (they come back last).
   const [c, s] = [Math.cos(slice.turn.a), Math.sin(slice.turn.a)];
   const off = new Float32Array(m.n);
   const free: number[] = [];
   for (let i = 0; i < m.n; i += 1) {
     if (isHomePatch(...highPatchOf(m.qx[i], m.qy[i]))) continue;
-    seatOn(c, s, slice.turn, rails.matterY[i], 0);
+    const here = ownOn(first, i, c, s, slice.turn);
     off[i] = Math.abs(VW[1]);
-    if (off[i] > HALF_CUT * (1 + SOFT)) free.push(i);
+    if (!here) free.push(i);
   }
   free.sort((a, b) => off[b] - off[a] || a - b);
   const cut: CutMap = { cycle, rails: newState(cycle), of: map, slice, cells: new Int32Array(m.n).fill(-1), slots: new Map(), free };
   fillCut(cut, first, slice);
   return cut;
+}
+
+/** Whether galaxy `i` of the map's own is on a cut, and where (`VW`): at its own small depth, or its hole's as it falls into it. */
+function ownOn({ cycle, rails }: { cycle: Cycle; rails: RailState }, i: number, c: number, s: number, turn: Slice['turn']): boolean {
+  const [depth, reach] = standOf(cycle.u, cycle.n, i);
+  const falls = cycle.by[i] === BY_HOLE ? Math.min(1, Math.max(0, (cycle.swallow[i] - rails.t) / FALL)) : 1;
+  seatOn(c, s, turn, rails.matterY[i], depth * falls);
+  return Math.abs(VW[1]) < Math.max(Math.abs(depth) + 1e-6, reach * EDGE_MID);
 }
 
 /** A cut filled as its slice has it now: the same cycle, each thing in the place it had. */
@@ -146,13 +154,18 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
   for (let i = 0; i < matter.n; i += 1) {
     if (cells[i] >= 0) continue;
     const patch = patchAt(matter.qx[i], matter.qy[i]);
-    const [depth, reach] = standOf(map.u, map.n, i);
-    const falls = map.by[i] === BY_HOLE ? Math.min(1, Math.max(0, (map.swallow[i] - rails.t) / FALL)) : 1;
-    seatOn(c, s, turn, rails.matterY[i], depth * falls);
-    const here = Math.abs(VW[1]) < Math.max(Math.abs(depth) + 1e-6, reach * EDGE_MID) && Number.isFinite(VW[1]);
+    let [x, y] = [rails.matterX[i], rails.matterY[i]];
+    if (map.by[i] === BY_HOLE && map.swallow[i] > rails.t && map.swallow[i] - rails.t < FALL) {
+      // (Falling into its hole: from where it falls. These rails take it on.)
+      ({ x, y } = webPlaceAt(map, matter.qx[i], matter.qy[i], Math.max(0, rails.t - LAG)));
+    }
+    const here = ownOn({ cycle: map, rails }, i, c, s, turn);
+    const depth = VW[1];
+    seatOn(c, s, turn, y, 0);
+    const v = Number.isFinite(VW[1]) ? VW[0] : 0;
     seeds[i] = 0;
     traits[i] = wasTraits[i];
-    lift[i] = web[i] = Number.isFinite(VW[1]) ? -VW[1] : 0;
+    lift[i] = web[i] = Number.isFinite(depth) ? -depth : 0;
     places.kind[patch] = wasPlaces.kind[patch];
     places.place[patch] = wasPlaces.place[patch];
     places.seat[patch] = wasPlaces.seat[patch];
@@ -163,8 +176,8 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
       to.swallow[k] = here ? from.swallow[k] : NOT_HERE;
       to.by[k] = here ? from.by[k] : BY_EDGE;
     }
-    put(matter, i, rails.matterX[i], mid + VW[0]);
-    put(lives, patch, rails.matterX[i], mid + VW[0]);
+    put(matter, i, x, mid + v);
+    put(lives, patch, x, mid + v);
   }
 
   // The newcomers.

@@ -317,8 +317,8 @@ export const HOLE_STRIDE = 5;
 /** The arrays of an answer, to be handed over whole. */
 export const arraysOf = (all: object): ArrayBuffer[] => Object.values(all).filter((each) => ArrayBuffer.isView(each)).map((each) => (each as Uint8Array).buffer as ArrayBuffer);
 
-/** At point `f` of the cycle; `share`: only the galaxies whose number is under it. */
-export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
+/** At point `f` of the cycle; `share`: only the galaxies whose number is under it. `fallen` false: one falling into its hole is told where it falls from. */
+export function placesAt(life: BlockLife, f: number, share = 1, fallen = true): BlockPlaces {
   const { rails, holes, owner, swallow, side, turned, luck, reach, by, tau, ignite, kind, cell } = life;
   const t = universeTime(f);
   const g = growthAt(t);
@@ -357,8 +357,11 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
     if (left < FALL && !edged) {
       P3.set([px, py, pz]);
       fallTo(holes[owner[i]], g, left);
-      [px, py] = P3;
-      pz = near(P3[2], D);
+      if (!fallen && Math.abs(near(P3[2], D)) < reach[i]) continue;
+      if (fallen) {
+        [px, py] = P3;
+        pz = near(P3[2], D);
+      }
     }
     // Within its reach of the first cut on its way to a hole: dark already.
     if (Math.abs(pz) < reach[i]) continue;

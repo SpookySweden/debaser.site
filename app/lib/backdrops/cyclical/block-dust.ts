@@ -102,11 +102,12 @@ export function makeDust(cycle: Cycle & HolePlaces, fields: Fields, life: BlockL
 
 /**
  * The dust at a moment: where each grain is (z from -D/2 to D/2), whose hole it goes to, when it is taken and by what, and whether it is on a
- * thread by now; `id`: its number, the same at every moment. Only the grains still there.
+ * thread by now; `id`: its number, the same at every moment. Only the grains still there. (`fallen` false: the block's own falling into a hole
+ * are told where they fall from.)
  */
 export type DustPlaces = { count: number; id: Int32Array; x: Float32Array; y: Float32Array; z: Float32Array; owner: Int16Array; swallow: Float32Array; by: Uint8Array; thread: Uint8Array };
 
-export function dustAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number): DustPlaces {
+export function dustAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, fallen = true): DustPlaces {
   const t = universeTime(f);
   const g = growthAt(t);
   const { rails, swallow, owner, by, thread, map, depth } = dust;
@@ -128,7 +129,7 @@ export function dustAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDu
     const left = swallow[i] - t;
     if (left <= 0) continue;
     webAt3(rails, i, g);
-    if (left < FALL && by[i] !== BY_EDGE) fallTo(life.holes[owner[i]], g, left);
+    if (fallen && left < FALL && by[i] !== BY_EDGE) fallTo(life.holes[owner[i]], g, left);
     put(i, P3[0], P3[1], P3[2], owner[i], swallow[i], by[i], g >= thread[i]);
   }
   // (The map's, where the map has it: at the first cut.)

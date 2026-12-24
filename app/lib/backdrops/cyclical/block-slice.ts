@@ -46,7 +46,8 @@ export type Slice = { turn: Turn; galaxies: SliceGalaxies; dust: SliceDust; hole
 
 export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, turn: Turn, share: number): Slice {
   const [c, s] = [Math.cos(turn.a), Math.sin(turn.a)];
-  const places = placesAt(life, f, share);
+  // (Where each falls from: the map's own rails take it on from there.)
+  const places = placesAt(life, f, share, false);
   const on: number[] = [];
   const [vs, ws]: [number[], number[]] = [[], []];
   for (let i = 0; i < places.count; i += 1) {
@@ -71,7 +72,7 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
     by: Uint8Array.from(who, (i) => life.by[i]),
   };
 
-  const grains = dustAt(cycle, life, dust, f);
+  const grains = dustAt(cycle, life, dust, f, false);
   const lie: number[] = [];
   const gv: number[] = [];
   for (let i = 0; i < grains.count; i += 1) {

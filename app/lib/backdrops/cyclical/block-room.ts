@@ -242,7 +242,7 @@ export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint3
     }
     const off = Math.max(0, Math.abs(w) - HALF_CUT - look.thicker);
     const shown = there * clear * (1 - ease(off / goes));
-    if (!(shown > 0.05)) return;
+    if (!(shown > 0.05) || (look.only && off === 0)) return;
     const p = 1 / (1 + (look.open * w) / ROOM.eye);
     const cy = y0 + (middle + v * cells - bh / 2) * p + bh / 2;
     let fx = x * cells - view.ox;

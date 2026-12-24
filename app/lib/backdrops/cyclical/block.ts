@@ -492,8 +492,10 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     // At rest on another cut: the block goes on behind it, where its own picture leaves room.
     if (b.cut === null || b.cut.leaving || !charted(state)) return;
     const look = lookOf(b, env, true);
-    painted(b, thingsOf(b, state.cosmos), look, palette, env);
-    return layRoom(b.room, look, chart, pixels, palette, env, 1, true);
+    const things = thingsOf(b, state.cosmos);
+    painted(b, things, look, palette, env);
+    layRoom(b.room, look, chart, pixels, palette, env, 1, true);
+    return layHoles(things, look, chart, pixels, env);
   }
   const look = lookOf(b, env, false);
   const things = thingsOf(b, state.cosmos);

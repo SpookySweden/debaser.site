@@ -1,0 +1,406 @@
+/*
+ * CYCLICAL OMEGA's block at rest on a turned cut (`cyclical/block-cut.ts`, `block-slice.ts`): the cut is a map of its own. In plain node:
+ *  1. who: the map's galaxies on it keep their numbers, seeds, kinds and lives; every other has its own seed, life and kind, the same from every cut
+ *     it is on; HOME's numbers are given to nobody; each stands where the block has it, as high over the map as it is off the cut;
+ *     the holes on it are there, those off it are not; making it changes nothing of the map's own;
+ *  2. look: threads are laid on it, in the map's own dust-light; its meters are the universe's; filled again a little later, each keeps its number;
+ *  3. in: a roll goes into the very galaxy pointed at, one of the map's or one that is not, and its neighbours are the cut's; W shows the
+ *     whole and goes back in; out, and home, the universe is its own again;
+ *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
+ *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
+ *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { block, sky } = require('./BLOCK/run.cjs');
+
+const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', meters: 'look', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
+const PLANTS = {
+  // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
+  holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
+  home: ['block-cut.ts', 'if (isHomePatch(...highPatchOf(m.qx[i], m.qy[i]))) continue;', ''],
+  seed: ['block-cut.ts', 'seeds[i] = cellSeed(map.u, map.n, cell);', 'seeds[i] = cellSeed(map.u, map.n, i);'],
+  life: ['block-cut.ts', 'to.swallow[k] = galaxies.swallow[j];', 'to.swallow[k] = Math.max(0.6, galaxies.swallow[j]);'],
+  flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
+  meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
+  dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
+  wrong: ['block.ts', "if (state.rung !== 'cosmos' && state.dot >= 0 && map.cells[state.dot] >= 0) letGalaxyGo(state, values, env);", ''],
+  back: ['block.ts', "Object.assign(cosmos, { cycle: first.cycle, rails: first.rails, gooCell: new Int32Array(first.cycle.goo.n) });", ''],
+  stays: ['block.ts', "if (!turnable(f) && state.rung === 'cosmos' && !surveying(state)) {", 'if (f > 2) {'],
+};
+const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
+if (process.argv.includes('--plants')) {
+  const { spawnSync } = require('node:child_process');
+  let missed = 0;
+  for (const [name, by] of Object.entries(CAUGHT_BY)) {
+    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (run.status !== 0) missed += 1;
+    console.log(`${run.status === 0 ? 'caught    ' : 'NOT CAUGHT'} ${name}\n${run.stdout.split('\n').filter((line) => /^ {2}RED/.test(line)).slice(0, 2).join('\n')}${run.stderr.split('\n').filter((line) => /Error/.test(line)).slice(0, 2).join('\n')}`);
+  }
+  process.exit(missed === 0 ? 0 : 1);
+}
+const [only, plant] = [opt('only'), opt('plant')];
+const e = block(
+  plant === null
+    ? null
+    : (file, source) => {
+        const [name, from, to] = PLANTS[plant];
+        if (path.basename(file) !== name) return source;
+        assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
+        return source.replace(from, () => to);
+      },
+);
+const { B, F, L, R, C, S, V, BLOCK } = e;
+const { W, H } = R;
+const G = e.lib('cyclical/galaxies.ts');
+const P = e.lib('cyclical/places.ts');
+const LIFT = e.lib('cyclical/lift.ts');
+const SL = e.lib('cyclical/block-slice.ts');
+let claims = 0;
+const wrong = [];
+const ok = (told, words) => {
+  claims += 1;
+  console.log(`  ${told ? 'ok  ' : 'RED '} ${words}`);
+  if (!told) wrong.push(words);
+};
+const part = (name, run) => {
+  if (only !== null && !only.split(',').includes(name)) return;
+  const from = Date.now();
+  run();
+  console.log(`  (${name}: ${((Date.now() - from) / 1000).toFixed(1)} s)`);
+};
+const off = (a, b) => {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+  return n;
+};
+const near = (d, span) => d - span * Math.round(d / span);
+
+/** A sky at rest on a cut turned about `angle` degrees. */
+function onCut(angle = 45, options = {}) {
+  const run = sky(e, { n: 463, ...options });
+  run.step(2);
+  run.act(BLOCK.on);
+  run.step(100);
+  run.b = B.blockOf(run.state);
+  run.turnTo = (by) => {
+    const from = run.b.angle;
+    run.act(BLOCK.turn);
+    for (let k = 0; k < 2000 && Math.abs(run.b.angle - from) < by - 3; k += 1) run.step(1, 0);
+    run.act(BLOCK.turnStop);
+    for (let k = 0; k < 300 && !(run.b.cut !== null && run.b.off <= 0); k += 1) run.step(1, 0);
+  };
+  run.turnTo(angle);
+  assert.ok(run.b.cut !== null && run.b.off <= 0, 'at rest on a cut');
+  return run;
+}
+/** Every typed array of a cycle, copied. */
+function arraysIn(thing, at = '', out = new Map()) {
+  for (const [key, value] of Object.entries(thing)) {
+    if (ArrayBuffer.isView(value)) out.set(`${at}${key}`, value.slice());
+    else if (value !== null && typeof value === 'object') arraysIn(value, `${at}${key}.`, out);
+  }
+  return out;
+}
+const same = (a, b) => a.size === b.size && [...a].every(([key, one]) => Buffer.compare(Buffer.from(one.buffer, one.byteOffset, one.byteLength), Buffer.from(b.get(key).buffer, b.get(key).byteOffset, b.get(key).byteLength)) === 0);
+
+/* ---------------------------------------------------------------- 1. who is on it */
+part('who', () => {
+  const plain = sky(e, { n: 463 });
+  plain.step(2);
+  const before = arraysIn(plain.state.cosmos.cycle);
+  const beforeHoles = JSON.stringify(plain.state.cosmos.cycle.holes);
+  const seen = new Map();
+  for (const angle of [8, 45, 90]) {
+    const run = onCut(angle);
+    const { cosmos } = run.state;
+    const { cycle, rails } = cosmos;
+    const { first, map } = run.b.cut;
+    ok(same(before, arraysIn(first.cycle)) && beforeHoles === JSON.stringify(first.cycle.holes), `turned ${run.b.angle.toFixed(0)}: nothing of the map's own is changed (${before.size} arrays and its holes)`);
+    const [traits, was] = [S.traitsOf(cycle), S.traitsOf(first.cycle)];
+    const [places, wasPlaces] = [P.placesOf(cycle), P.placesOf(first.cycle)];
+    const { lift } = LIFT.liftsOf(cycle);
+    const life = L.makeLife(R.makeCycle(0, 463));
+    const at = new Map([...life.cell.subarray(0, life.count)].map((cell, i) => [cell, i]));
+    let [own, others, changed, homes, twins, lives, far, high] = [0, 0, 0, 0, 0, 0, 0, 0];
+    const seeds = new Set();
+    const a = (run.b.angle * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const now = L.placesAt(life, rails.f);
+    const where = new Map([...now.cell].map((cell, i) => [cell, i]));
+    for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (rails.matterIn[i] === 1) continue;
+      const patch = R.patchAt(cycle.matter.qx[i], cycle.matter.qy[i]);
+      const seed = G.galaxySeed(0, 463, cycle.matter, i);
+      if (map.cells[i] < 0) {
+        own += 1;
+        if (seed !== G.galaxySeed(0, 463, first.cycle.matter, i) || traits[i] !== was[i] || places.kind[patch] !== wasPlaces.kind[patch] || cycle.swallow[i] !== first.cycle.swallow[i] || cycle.ignite[i] !== first.cycle.ignite[i]) changed += 1;
+        continue;
+      }
+      others += 1;
+      const cell = map.cells[i];
+      if (wasPlaces.home[patch] === 1) homes += 1;
+      if (seeds.has(seed)) twins += 1;
+      seeds.add(seed);
+      const j = at.get(cell);
+      if (Math.abs(cycle.swallow[i] - life.swallow[j]) > 1e-7 || Math.abs(cycle.tau[i] - life.tau[j]) > 1e-7 || places.kind[patch] !== life.kind[j] || (seen.has(cell) && seen.get(cell) !== `${seed} ${traits[i]}`)) lives += 1;
+      seen.set(cell, `${seed} ${traits[i]}`);
+      const k = where.get(cell);
+      // (One falling into its hole falls by the map's rails: nearly where the block has it.)
+      if (cycle.by[i] === 0 && cycle.swallow[i] - rails.t < R.FALL) continue;
+      SL.seatOn(c, s, { a, y: run.b.middle.y, z: run.b.middle.z }, now.y[k], now.z[k]);
+      // (A cell of a 384-wide chart is 0.0026.)
+      far = Math.max(far, Math.hypot(near(rails.matterX[i] - now.x[k], W), near(rails.matterY[i] - (H / 2 + SL.VW[0]), H)));
+      high = Math.max(high, Math.abs(lift[i] + SL.VW[1]));
+    }
+    ok(own > 300 && changed === 0, `${own} of the map's own are on it, each with its number, seed, look and life (${changed} changed)`);
+    ok(others > 5000 && twins === 0 && lives === 0, `${others} that are not: each a seed of its own, and the same galaxy from every cut (${twins} twins, ${lives} changed)`);
+    ok(homes === 0, `none has a number of HOME's (${homes})`);
+    ok(far < 0.0005 && high < 0.0005, `each is where the block has it, and as high as it is off the cut (at most ${far.toExponential(1)} and ${high.toExponential(1)} of the width away)`);
+    const shown = [...rails.holeMass].filter((mass) => mass > 0).length;
+    ok(shown > 0 && shown < first.cycle.holes.length + 4 && cycle.holes.length === life.holes.length, `${shown} holes stand on it, of ${cycle.holes.length} there are`);
+  }
+});
+
+/* ---------------------------------------------------------------- 2. how it looks */
+part('look', () => {
+  const run = onCut(45);
+  run.step(40, 0);
+  const D = e.lib('cyclical/darkmatter.ts');
+  run.draw();
+  const { cosmos } = run.state;
+  const threads = D.DREW.specks;
+  const plain = sky(e, { n: 463, engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(140);
+  plain.draw();
+  ok(threads > D.DREW.specks * 0.5, `threads are laid on it (${threads} specks of light, ${D.DREW.specks} on the map)`);
+  const { first, map } = run.b.cut;
+  ok(Math.abs(cosmos.rails.entropy - first.rails.entropy) < 1e-9 && Math.abs(cosmos.rails.potentialLeft - first.rails.potentialLeft) < 1e-9 && first.rails.entropy > 0.01, `its meters are the universe's (entropy ${cosmos.rails.entropy.toFixed(4)}, the map's ${first.rails.entropy.toFixed(4)})`);
+  // A little later: filled again, in place.
+  const numbers = new Map(map.slots);
+  const { cycle } = cosmos;
+  const before = run.draw();
+  run.at(0.4512);
+  run.step(6, 0);
+  let kept = 0;
+  let moved = 0;
+  for (const [cell, i] of map.slots) if (numbers.has(cell)) {
+    kept += 1;
+    if (numbers.get(cell) !== i) moved += 1;
+  }
+  const after = run.draw();
+  const lit = before.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
+  ok(cosmos.cycle === cycle && run.b.cut.fresh > 0.4505, `a little later it is filled again (at ${run.b.cut.fresh.toFixed(4)})`);
+  ok(moved === 0 && kept > numbers.size * 0.95, `each galaxy keeps its number (${moved} of ${kept} moved; ${numbers.size - kept} gone)`);
+  ok(off(before, after) < lit * 0.6, `and the picture is the same one a little on (${off(before, after)} cells differ of ${lit} lit)`);
+});
+
+/** Rolled in at galaxy `i` of what is on the chart until inside it. */
+function rollInto(run, i) {
+  const { state, env, values } = run;
+  const box = V.fitBox(env.w, env.h, env.solids);
+  const p = S.dotAt(state.cosmos, i, { ...env, w: box.bw, h: box.bh, solids: [] });
+  env.pointer = { x: p.x + box.x0, y: p.y + box.y0, down: false };
+  const words = B.blockEngine.probe(state, Math.floor(env.pointer.x), Math.floor(env.pointer.y), values, env);
+  run.act('wheel-in');
+  run.step(12, 0);
+  for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) {
+    if (state.rung === 'cosmos') {
+      const q = S.dotAt(state.cosmos, i, env);
+      env.pointer = { x: q.x, y: q.y, down: false };
+      run.act('wheel-in');
+    }
+    run.step(6, 0);
+  }
+  env.pointer = null;
+  run.step(60, 0);
+  return words;
+}
+/** A galaxy on the cut near its middle, alight, of the map's own or not. */
+function pick(run, own) {
+  const { cycle, rails } = run.state.cosmos;
+  let [best, least] = [-1, Infinity];
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1 || (run.b.cut.map.cells[i] < 0) !== own || !(cycle.ignite[i] < 0.42) || !(cycle.swallow[i] > 0.6)) continue;
+    const d = Math.hypot(rails.matterX[i] - 0.46, rails.matterY[i] - 0.21);
+    if (d < least) [best, least] = [i, d];
+  }
+  return best;
+}
+
+/* ---------------------------------------------------------------- 3. into it and back */
+part('in', () => {
+  const still = sky(e, { n: 463, engine: V.surveyEngine });
+  still.step(2);
+  still.act('survey');
+  still.step(100);
+  for (const own of [true, false]) {
+    const run = onCut(45);
+    const { state } = run;
+    const i = pick(run, own);
+    const seed = G.galaxySeed(0, 463, state.cosmos.cycle.matter, i);
+    rollInto(run, i);
+    const name = own ? 'one of the map\'s own' : 'one that is not on the map';
+    ok(state.rung === 'galaxy' && state.seed === seed && state.dot === i, `${name}: rolled at, one is inside it (${state.rung}, seed ${state.seed} for ${seed})`);
+    const kind = P.KIND_IDS[P.placesOf(state.cosmos.cycle).kind[R.patchAt(state.cosmos.cycle.matter.qx[i], state.cosmos.cycle.matter.qy[i])]];
+    ok(G.specOf(seed).kind === kind, `${name}: it is the ${kind} the cut showed`);
+    // The nearest in its sky, against the nearest on the cut (in the block's own distances).
+    const { rails, cycle } = state.cosmos;
+    const { lift } = LIFT.liftsOf(cycle);
+    const all = [];
+    for (let k = 0; k < cycle.matter.n; k += 1) if (k !== i && rails.matterIn[k] !== 1) all.push([Math.hypot(near(rails.matterX[k] - rails.matterX[i], W), near(rails.matterY[k] - rails.matterY[i], H), lift[k] - lift[i]), k]);
+    const nearest = all.sort((x, y) => x[0] - y[0]).slice(0, 10).map(([, k]) => k);
+    const sky160 = new Set((state.sky ?? []).map((one) => one.dot));
+    const there = nearest.filter((k) => sky160.has(k)).length;
+    ok(there >= 8, `${name}: its sky holds its true neighbours (${there} of the nearest 10)`);
+    run.act('survey');
+    run.step(100, 0);
+    ok(V.surveying(state) && run.b.cut !== null, `${name}: W shows the whole cut from inside it`);
+    run.act('survey');
+    run.step(100, 0);
+    ok(state.rung === 'galaxy' && state.seed === seed, `${name}: and W goes back in`);
+    for (let k = 0; k < 8 && state.rung !== 'cosmos'; k += 1) {
+      run.act('wide');
+      run.step(200, 0);
+    }
+    ok(state.rung === 'cosmos' && run.b.cut !== null, `${name}: ESC comes out onto the cut`);
+    if (!V.surveying(state)) run.act('survey');
+    run.step(120, 0);
+    run.act(BLOCK.map);
+    run.step(420, 0);
+    const { cosmos } = state;
+    ok(run.b.cut === null && run.b.angle === 0 && cosmos.cycle.matter.seeds === undefined && V.surveying(state), `${name}: B brings the universe itself back`);
+    // (The same place under the camera, the same moment: the same picture.)
+    still.at(0.45);
+    still.step(1, 0);
+    run.at(0.45);
+    run.step(1, 0);
+    cosmos.root.cam = { ...still.state.cosmos.root.cam };
+    cosmos.root.camTo = { ...cosmos.root.cam };
+    run.b.middle = { x: cosmos.root.cam.x, y: cosmos.root.cam.y, z: 0 };
+    run.step(1, 0);
+    still.step(1, 0);
+    const at = (rails) => [...rails.matterX].concat([...rails.matterY]);
+    const [a, b] = [at(still.state.cosmos.rails), at(cosmos.rails)];
+    ok(a.length === b.length && a.every((v, k) => v === b[k]), `${name}: with every galaxy where it always was`);
+  }
+  // Pointed at, a galaxy says what it is. (The hover is asked on the web, near enough to tell one from another.)
+  const run = onCut(45);
+  const i = pick(run, false);
+  run.env.pointer = null;
+  const { state, env, values } = run;
+  const box = V.fitBox(env.w, env.h, env.solids);
+  const p = S.dotAt(state.cosmos, i, { ...env, w: box.bw, h: box.bh, solids: [] });
+  env.pointer = { x: p.x + box.x0, y: p.y + box.y0, down: false };
+  for (let k = 0; k < 14; k += 1) {
+    run.act('wheel-in');
+    run.step(12, 0);
+    const q = S.dotAt(state.cosmos, i, env);
+    env.pointer = { x: q.x, y: q.y, down: false };
+  }
+  const q = S.dotAt(state.cosmos, i, env);
+  const words = B.blockEngine.probe(state, Math.round(q.x), Math.round(q.y), values, env) ?? '';
+  ok(/GALAXY · (DWARF|SPIRAL|GIANT)/.test(words), `pointed at, it says what it is: ${words.split('\n')[0]}`);
+});
+
+/* ---------------------------------------------------------------- 4. the hand, and turning again */
+part('hand', () => {
+  const run = onCut(45);
+  const { angle } = run.b;
+  const from = { ...run.b.middle };
+  run.env.pointer = { x: 190, y: 100, down: true };
+  run.step(2, 0);
+  run.env.pointer = { x: 191, y: 100, down: true };
+  run.step(2, 0);
+  ok(run.b.cut !== null && !run.b.cut.leaving, 'a press that hardly moves is a click: the cut stays a map');
+  run.env.pointer = { x: 215, y: 84, down: true };
+  run.step(4, 0);
+  run.env.pointer = null;
+  run.step(140, 0);
+  const a = (angle * Math.PI) / 180;
+  const [dy, dz] = [near(run.b.middle.y - from.y, H), near(run.b.middle.z - from.z, F.D)];
+  ok(run.b.angle === angle && Math.hypot(near(run.b.middle.x - from.x, W), dy, dz) > 0.03 && Math.abs(dz * Math.cos(a) - dy * Math.sin(a)) < 1e-9, `pulled, it slides along its own cut, as far turned (${run.b.angle.toFixed(1)} degrees)`);
+  ok(run.b.cut !== null && run.b.off <= 0 && Math.abs(run.b.cut.map.slice.turn.y - run.b.middle.y) < 1e-12, 'and comes to rest as a map of the new place');
+
+  // In a galaxy that is not the map's, the whole brought up and turned: out of it.
+  const i = pick(run, false);
+  rollInto(run, i);
+  assert.equal(run.state.rung, 'galaxy');
+  run.act('survey');
+  run.step(100, 0);
+  run.turnTo(20);
+  const stray = run.state.rung === 'galaxy' && run.state.dot >= 0 && G.galaxySeed(0, 463, run.state.cosmos.cycle.matter, run.state.dot) !== run.state.seed;
+  ok(run.state.rung === 'cosmos' && !stray, `turned on from inside a galaxy that is not the map's, one is out of it (${run.state.rung})`);
+
+  // W from a cut nobody has gone in from: back where one was.
+  const two = sky(e, { n: 463 });
+  two.step(2);
+  const cam = { ...two.state.cosmos.root.cam };
+  two.act(BLOCK.on);
+  two.step(100, 0);
+  two.b = B.blockOf(two.state);
+  two.act(BLOCK.turn);
+  two.step(120, 0);
+  two.act(BLOCK.turnStop);
+  two.step(120, 0);
+  const was = two.b.angle;
+  ok(two.b.cut !== null, 'on a cut');
+  two.act('survey');
+  two.step(100, 0);
+  ok(two.b.cut === null && !V.surveying(two.state) && two.state.cosmos.root.cam.x === cam.x && two.state.cosmos.cycle.matter.seeds === undefined, 'W from it goes back to the map, where one was');
+  two.act('survey');
+  two.step(520, 0);
+  ok(Math.abs(two.b.angle - was) < 1e-9 && two.b.cut !== null, `and W again to the cut as it was (${two.b.angle.toFixed(1)} degrees)`);
+});
+
+/* ---------------------------------------------------------------- 5. the end of the cycle */
+part('end', () => {
+  // Out on the web of a cut as POINT B comes.
+  const run = onCut(45, { f: 0.8 });
+  run.env.pointer = { x: 180, y: 90, down: false };
+  run.act('wheel-in');
+  run.step(20, 0);
+  run.env.pointer = null;
+  ok(!V.surveying(run.state) && run.b.cut !== null, 'out on the web of a cut');
+  run.at(0.852);
+  run.step(30, 0);
+  ok(run.b.cut === null && run.state.cosmos.cycle.matter.seeds === undefined, 'at POINT B the universe itself is put back');
+  const black = run.draw().reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
+  ok(black === 0, `and it is black (${black} cells lit)`);
+  // Whole, on a cut, as POINT B comes: home before the lights rise.
+  const whole = onCut(45, { f: 0.845 });
+  whole.at(0.851);
+  whole.step(330, 0);
+  ok(whole.b.cut === null && whole.b.angle === 0 && whole.b.off === 0, `a cut left standing comes home in the dark (${whole.b.angle} degrees)`);
+  const plain = sky(e, { n: 463, f: 0.845, engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(100);
+  for (const f of [0.94, 0.97, 0.985, 0.995]) {
+    plain.at(f);
+    plain.step(12, 0);
+    whole.at(f);
+    whole.step(12, 0);
+    // (The camera at the same place: B comes home to where the cut's middle was.)
+    const differ = off(plain.draw(), whole.draw());
+    ok(differ === 0, `at ${f} the picture is the map's own (${differ} cells differ)`);
+  }
+  // Another DETAIL: the sky makes its universe anew; the cut is asked for again.
+  const other = onCut(45);
+  Object.assign(other.values, { detail: 'medium' });
+  other.step(3, 0);
+  ok(other.b.cut === null || other.b.cut.map.cycle === other.state.cosmos.cycle, 'at another DETAIL the old cut is let go');
+  for (let k = 0; k < 400 && !(other.b.cut !== null && other.b.off <= 0); k += 1) other.step(1, 0);
+  ok(other.b.cut !== null && other.b.cut.map.cycle.matter.n === other.b.cut.first.cycle.matter.n && other.b.cut.first.cycle.matter.n < 18000, `and made again of the ${other.b.cut?.first.cycle.matter.n} there are at it`);
+});
+
+console.log(`${claims} claims, ${wrong.length} red`);
+if (plant !== null) {
+  console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
+  process.exit(wrong.length > 0 ? 0 : 1);
+}
+if (claims === 0 || wrong.length > 0) process.exit(1);
