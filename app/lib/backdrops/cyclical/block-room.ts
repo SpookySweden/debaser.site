@@ -269,15 +269,20 @@ function swarmOf(of: object, make: () => Swarm): Swarm {
   return had;
 }
 
-/** The lens for a look at the universe, in this window. */
-function lensOf(cosmos: CyclicalState, look: Look, { x0, y0, bw, bh, cells }: Chart, { w, h }: EngineEnv, sheet = false): Lens {
+/** Where a cut lies on the chart, in cells: how far along it the chart begins, and where its own middle is, whole cells and all as WHOLE lays them. `ws`, `hs`: how wide and tall the universe is there. */
+type Seat = { ox: number; middle: number; ws: number; hs: number };
+export function seatAt(cosmos: CyclicalState, x: number, y: number, { bw, bh, cells }: Chart): Seat {
   const k = spreadAt(cosmos.rails.f);
-  const view = viewAt(bw, bh, { x: look.x, y: look.y, z: 1 / k }, k);
-  // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
-  const middle = fold(look.y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
+  const view = viewAt(bw, bh, { x, y, z: 1 / k }, k);
+  return { ox: view.ox, ws: view.ws, hs: view.hs, middle: fold(y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2 };
+}
+/** The lens for a look at the universe, in this window. */
+function lensOf(cosmos: CyclicalState, look: Look, chart: Chart, { w, h }: EngineEnv, sheet = false): Lens {
+  const { x0, y0, bw, bh, cells } = chart;
+  const { ox, ws, middle } = seatAt(cosmos, look.x, look.y, chart);
   const seen: Omit<Lens, 'copies'> = {
     c: Math.cos(look.a), s: Math.sin(look.a), y: look.y, z: look.z, open: look.open, thicker: sheet ? 0 : look.thicker, light: sheet ? ROOM.light : look.open * (ROOM.light + ROOM.moving * look.moving),
-    cells, ox: view.ox, ws: view.ws, middle, x0, y0, bw, bh, w, h, only: look.only, sheet, strips: x0 > 0 || y0 > 0 || x0 + bw < w || y0 + bh < h,
+    cells, ox, ws, middle, x0, y0, bw, bh, w, h, only: look.only, sheet, strips: x0 > 0 || y0 > 0 || x0 + bw < w || y0 + bh < h,
   };
   return { ...seen, copies: copiesOf(seen) };
 }
@@ -358,9 +363,9 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
 /** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), and by how much let in it can first be seen. */
 type Layer = { deep: Float32Array; first: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array };
 const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinity), first: new Float32Array(n).fill(Infinity), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n) });
-/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`). */
-export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string };
-export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '' });
+/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`). `seat`: where the cut lay when it was made, and (`lens`) where for the one in the making. `slid`, `rank`: the colours moved from there, when the map has been slid since. */
+export type Sheet = { seat: Seat | null; lens: Lens | null; slid: Uint32Array; rank: Float32Array; w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string };
+export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', seat: null, lens: null, slid: new Uint32Array(0), rank: new Float32Array(0) });
 
 /** Everything found by the last sweep, each on its cell unless something is there that comes first. */
 function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8Array, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void {
@@ -385,9 +390,14 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
   const { cosmos, places, order, dust } = things;
   if (places === null || order === null) return false;
   const size = env.w * env.h;
-  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false, laid: new Uint32Array(size), laidOf: '' });
+  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false, laid: new Uint32Array(size), laidOf: '', slid: new Uint32Array(size), rank: new Float32Array(size) });
   if (whole) sheet.part = 0;
-  const lens = lensOf(cosmos, look, chart, env, true);
+  // (All its parts from one place, wherever the map is slid to meanwhile.)
+  if (sheet.part === 0 || sheet.lens === null) {
+    sheet.part = 0;
+    sheet.lens = lensOf(cosmos, look, chart, env, true);
+  }
+  const { lens } = sheet;
   reaches(ROOM.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
@@ -423,7 +433,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
     stars.luck[i] = mist.luck[i];
     stars.much[i] = mist.much[i];
   }
-  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '' });
+  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '', seat: { ox: lens.ox, middle: lens.middle, ws: lens.ws, hs: H * chart.cells } });
   return true;
 }
 
@@ -474,8 +484,34 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
   }
 }
 
-/** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. */
-export function laySheet(sheet: Sheet, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
+/**
+ * The sheet's colours moved: the map has been slid by (dx, dy) cells since it was made, and each thing on it by that as its own depth has it. One that
+ * goes out at a side comes in at the other: the first cut goes round.
+ */
+function slide({ is: { deep, first }, laid, slid, rank, w, h, seat }: Sheet, dx: number, dy: number): void {
+  slid.fill(0);
+  rank.fill(Infinity);
+  const { ws, hs } = seat as Seat;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1, i += 1) {
+      const v = laid[i];
+      if (v === 0) continue;
+      const p = 1 / (1 + deep[i] / ROOM.eye);
+      let nx = x + 0.5 + dx * p;
+      let ny = y + 0.5 + dy * p;
+      if (nx < 0 || nx >= w) nx -= Math.floor(nx / (ws * p)) * (ws * p);
+      if (ny < 0 || ny >= h) ny -= Math.floor(ny / (hs * p)) * (hs * p);
+      if (nx >= w || ny >= h) continue;
+      const to = (ny | 0) * w + (nx | 0);
+      if (first[i] >= rank[to]) continue;
+      rank[to] = first[i];
+      slid[to] = v;
+    }
+  }
+}
+
+/** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. `seat`: where the cut lies now. */
+export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
   if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
   const { laid } = sheet;
   const ground = env.ground ?? 0;
@@ -484,7 +520,11 @@ export function laySheet(sheet: Sheet, thicker: number, open: number, pixels: Ui
     sheet.laidOf = of;
     dyeSheet(sheet, thicker, open, ground, strips);
   }
-  for (let i = 0; i < laid.length; i += 1) if (pixels[i] === 0) pixels[i] = laid[i];
+  const from = sheet.seat ?? seat;
+  const [dx, dy] = [near(from.ox - seat.ox, seat.ws), near(seat.middle - from.middle, seat.hs)];
+  if (dx !== 0 || dy !== 0) slide(sheet, dx, dy);
+  const shown = dx !== 0 || dy !== 0 ? sheet.slid : laid;
+  for (let i = 0; i < shown.length; i += 1) if (pixels[i] === 0) pixels[i] = shown[i];
 }
 
 /**

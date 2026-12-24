@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -42,6 +42,8 @@ const PLANTS = {
   fades: ['block-room.ts', 'let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));', 'let_[k] = 0.3 * ROOM.let * Math.exp(-off / ROOM.thick);'],
   points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;"],
   shuffles: ['block-room.ts', 'const d = deep[i];\n    laid[i] = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n    laid[i] = 0;'],
+  // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
+  rigid: ['block-room.ts', 'let nx = x + 0.5 + dx * p;', 'let nx = x + 0.5 + dx;'],
   halfway: ['block-room.ts', 'while (whole && sheet.part < SHEET.parts);', 'while (whole && sheet.part < SHEET.parts - 1);'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
@@ -496,6 +498,42 @@ part('let', () => {
   at.env.pointer = null;
   at.step(1, 0);
   ok(at.b.cuts > 2 && at.b.off === 0 && Math.abs(near(at.state.cosmos.root.cam.x - x, 1)) > 0.02, `with ${at.b.cuts.toFixed(1)} cuts in, the map is slid by the hand as ever`);
+  // Slid, what is let in goes along, each by its own depth: as good as looked for anew, and that it is once the hand rests.
+  {
+    const M = e.lib('cyclical/block-room.ts');
+    const one = turned();
+    Object.assign(one.b, { cuts: 6 });
+    one.draw();
+    const { root } = one.state.cosmos;
+    root.cam = { ...root.cam, x: root.cam.x + 0.09, y: root.cam.y + 0.04 };
+    root.camTo = { ...root.cam };
+    const moved = one.draw();
+    for (let k = 0; k < 60; k += 1) one.draw();
+    const rested = one.draw();
+    one.b.sheet = M.newSheet();
+    one.b.sheetOf = '';
+    const anew = one.draw();
+    ok(off(rested, anew) === 0, `the map slid and at rest, what is let in is as if looked for there (${off(rested, anew)} cells differ)`);
+    const [w, h] = [one.env.w, one.env.h];
+    const bare = new Uint32Array(w * h);
+    V.surveyEngine.render(one.state, one.values, bare, e.palette, one.env);
+    // (To a cell either way: the moved ones are known to a cell.)
+    let [there, lit, far, farLit] = [0, 0, 0, 0];
+    for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) {
+      const i = y * w + x;
+      if (bare[i] !== 0 || moved[i] === 0) continue;
+      let same = false;
+      for (let dy = -1; dy <= 1 && !same; dy += 1) for (let dx = -1; dx <= 1 && !same; dx += 1) same = anew[i + dy * w + dx] === moved[i];
+      lit += 1;
+      if (same) there += 1;
+      if (x < 12 || y < 12 || x >= w - 12 || y >= h - 12) {
+        farLit += 1;
+        if (same) far += 1;
+      }
+    }
+    const count = (of) => of.reduce((n, v, i) => n + (bare[i] === 0 && v !== 0 ? 1 : 0), 0);
+    ok(there / lit > 0.9 && far / farLit > 0.8 && count(moved) > count(anew) * 0.88, `on the way it is moved with the map: ${((100 * there) / lit).toFixed(0)} in 100 are where they belong, at the rims ${((100 * far) / farLit).toFixed(0)}, and ${((100 * count(moved)) / count(anew)).toFixed(0)} in 100 are there`);
+  }
   at.act(BLOCK.map);
   at.step(300, 0);
   ok(at.b.cuts === 1 && at.b.off === 0, 'and B lets it all out');
