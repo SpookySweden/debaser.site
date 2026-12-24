@@ -12,15 +12,20 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea, type Biome } from './biome';
+import { BELTS, BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
-import { tidy } from './grown/life';
+import { COVER, combedAt, groundUnder } from './grown/dunes';
+import { smooth, tidy, type Water } from './grown/life';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
+import { UNDER, landUnder } from './under';
+
+// (Where the grown land and the tiles meet: by itself in under.ts, which asks nothing of this file, so that the laws of sand and life may read it too.)
+export { UNDER, landUnder };
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
 export const TILE = 17;
@@ -123,14 +128,6 @@ export type BakeHand = {
 /** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
-/**
- * LAND GROWN BY RAIN (grown/): the ground under a tile's samples, where a world has land of its own making. This is the one place the two meet: whatever draws or stands on the tiles
- * (either look of the ground, the camera, the lights, the weather) has the grown land by reading them, and nothing else asks for it. `read` answers for a place seen with samples so wide apart,
- * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
- */
-export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null; /** ICE (`grown/ice.ts`), where `UNDER` says that law speaks: what lies at a place whose table says `biome`; and whether a lake there is frozen. */ ice: { kind(w: World, x: number, y: number, z: number, h: number, slope: number, fp: number, biome: Biome): Biome; frozen(w: World, x: number, y: number, z: number, h: number): boolean } | null } = { read: null, ice: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); ICE: how thick it lies (heights), what the place wins or loses, how high a lake stands about here (0: none), and whether that law speaks at all. */
-export const UNDER = new Float64Array(11);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -180,12 +177,12 @@ const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 
 /** How steep (heights a radian) is too steep for a frozen stream to show on. */
 const FROZEN_STEEP = 80;
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
-const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
+const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND]);
 
 /** The kinds of ground grown/life.ts settles. */
-const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
+const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA, ...BELTS.map(([kind]) => kind)]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
-const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
+const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT || biome >= BIOME.BARE);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -287,8 +284,8 @@ const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.B
 const BARE = new Set<number>([BIOME.ROCK]);
 const BARE_COLD = new Set<number>([BIOME.SNOW, BIOME.ICE]);
 /** EYE WORLDS (eye.ts): the scorched middle's ground, whose lakes are dry white pans; no river reaches its burnt rock or its pans. */
-const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT]);
-const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT]);
+const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND]);
+const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT, BIOME.SALT_SAND]);
 const noWater = (w: World, biome: number): boolean => (w.kind === 'eye' && BURNT.has(biome)) || BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -342,7 +339,7 @@ function shoreAt(w: World, fp: number, jitter: number): number {
   return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
 }
 
-/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green. It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
+/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green (on a world where life settles by its own needs, `biomeAt` has said so already). It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
 function grownRiver(w: World, t: Tile, k: number, fp: number): void {
   const [, , , , off, half] = UNDER;
   if (half <= 0 || fp > RIVER_COARSE || frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) return;
@@ -350,122 +347,226 @@ function grownRiver(w: World, t: Tile, k: number, fp: number): void {
     t.biome[k] = BIOME.SHELF;
     t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
     if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
-  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && !w.grown && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+}
+
+/** For a sample past a tile's edge (`beside`): `slopeBeside` there, asked before it, as it reads other places. */
+const SLOPE_BESIDE = new Float64Array(1);
+/**
+ * One sample of a tile's ground, `k` where it lies in `t`: its height, slope and biome (its rivers and lakes among them, but not the small streams: `streams`), at (a, b) of the face, (gi, gj) counted over the whole face. `net` its rivers, once they are there.
+ * `of`: `t` itself; or, for a sample past that tile's edge (`beside`), the tile it is asked for.
+ */
+function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number, gi: number, gj: number, net: RiverNet | null, fine: boolean): void {
+  facePoint(t.face, a, b, P);
+  const fp = footprintAt(t.level, a, b);
+  const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+  landUnder.on = grown;
+  let h: number;
+  if (grown) {
+    if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
+    h = UNDER[0];
+    // (ICE: a lake's face is level, whatever its bed.)
+    if (h < UNDER[9]) {
+      h = UNDER[9];
+      UNDER[1] = UNDER[2] = UNDER[3] = 0;
+    } else UNDER[9] = 0;
+    for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
+  } else h = sample(w, P[0], P[1], P[2], fp, true);
+  if (fine) MOVES[k * 5 + 3] = 0;
+  t.height[k] = h;
+  t.slope[k * 3] = OUT[1];
+  t.slope[k * 3 + 1] = OUT[2];
+  t.slope[k * 3 + 2] = OUT[3];
+  if (w.eight) {
+    t.raw[k * 3] = RAW[0];
+    t.raw[k * 3 + 1] = RAW[1];
+    t.raw[k * 3 + 2] = RAW[2];
+  }
+  // The biome's slope at BIOME_FOOTPRINT, whatever this tile's: its own while it is that coarse, else its parent's (which
+  // was, all the way up), so a point is the same biome from orbit to the ground.
+  // (Round eight reads the slope three times as steep, so its wider ridges still show their rock ribs.)
+  const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
+  // (On grown land it is asked of the land itself: of no parent, which may still have the ground of before.)
+  const bs = grown ? biomeSlopeOn(w, fp, own) : fp >= BIOME_FOOTPRINT || of.parent === null ? own : of === t ? readTile(of.parent, of.parent.biomeSlope, a, b) : SLOPE_BESIDE[0];
+  t.biomeSlope[k] = bs;
+  // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
+  // (Round eight: a biome's edge a narrow seam, but the full dither again between one green and another.)
+  const dither = BAYER4[(gi & 3) + ((gj & 3) << 2)];
+  // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
+  // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
+  const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
+  // (`waterAt` knows today's rivers, which do not run on grown land: that has its own, read with it.)
+  const water = grown ? (w.grown && landUnder.water !== null ? landUnder.water(w, P[0], P[1], P[2], h, fp) : null) : waterAt(w, net, P[0], P[1], P[2], h, fp);
+  let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, water);
+  if (w.eight && !w.read && !w.grown) {
+    const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
+    if (GREEN.has(biome) && GREEN.has(full)) biome = full;
+  }
+  // (ICE has its own word on where snow lies, and on what its lakes are.)
+  const lake = grown && UNDER[9] > 0;
+  if (grown && UNDER[10] > 0 && landUnder.ice !== null) biome = lake ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
+  // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
+  const sand = lake ? 0 : sandOf(w, h, bs);
+  if (sand > 0) {
+    if (w.dunes) {
+      // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)
+      const stays = drySand(grown, sand, water);
+      combedAt(w, P[0], P[1], P[2], fp, sand);
+      if (stays < 1) for (let n = 0; n < 4; n += 1) DUNE[n] *= stays;
+      COVER[0] *= stays;
+      biome = groundUnder(w, biome, h, sand);
+    } else dunesAt(w, P[0], P[1], P[2], fp, sand);
+    t.height[k] = h + DUNE[0];
+    t.slope[k * 3] += DUNE[1];
+    t.slope[k * 3 + 1] += DUNE[2];
+    t.slope[k * 3 + 2] += DUNE[3];
+    // (Round eight lights a world 85% by the noise ground's own slope, `raw`: the dunes' lines and shadows go there too, or a sand sea is lit flat.)
+    if (w.eight) {
+      t.raw[k * 3] += DUNE[1];
+      t.raw[k * 3 + 1] += DUNE[2];
+      t.raw[k * 3 + 2] += DUNE[3];
+    }
+  }
+  t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
+  // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
+  // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
+  if (grown) {
+    if (!isSea(t.biome[k])) grownRiver(w, t, k, fp);
+  } else if (net !== null && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
+    riverAt(net, P[0], P[1], P[2], fp, RO);
+    if (fine) {
+      // Kept for the small streams' pass (`streams`, below).
+      const o = k * 5;
+      MOVES[o] = P[0] + DISP[0];
+      MOVES[o + 1] = P[1] + DISP[1];
+      MOVES[o + 2] = P[2] + DISP[2];
+      MOVES[o + 3] = RO.lake > 0.5 ? 0 : streamGround(net, P[0], P[1], P[2], fp);
+      MOVES[o + 4] = RO.carve;
+    }
+    if (w.dunes && sand > 0 && (RO.carve > 0 || RO.lake > 0.5)) sink(w, t, k, RO.lake > 0.5 ? 1 : RO.carve / Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow)));
+    if (RO.carve > 0) t.height[k] -= RO.carve;
+    const ground = t.height[k];
+    const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
+    // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
+    const sunk = water > jitter && RO.lake <= 0.5 && frozenAt(w, t.biome[k], P[0], P[1], P[2], h) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
+    // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
+    if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
+      if (ground < RO.level) t.biome[k] = BIOME.SALT;
+    } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
+      t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
+      t.slope[k * 3] = 0;
+      t.slope[k * 3 + 1] = 0;
+      t.slope[k * 3 + 2] = 0;
+    } else if (RO.carve > 0 && banked(w, t.biome[k])) {
+      // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
+      const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
+      if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+    }
+  }
+}
+
+/** The slope a kind of ground is told by at a place past a tile's edge: what the tile beside it reads there off its own parent (`bakeSample`), worked out from the samples of that. */
+function slopeBeside(w: World, t: Tile, a: number, b: number): number {
+  const p = t.parent;
+  if (p === null) return 0;
+  if (a >= p.a0 && b >= p.b0 && a <= p.a0 + p.side && b <= p.b0 + p.side) return readTile(p, p.biomeSlope, a, b);
+  const n = (1 << p.level) * STEPS;
+  const u = ((a + 1) / 2) * n;
+  const v = ((b + 1) / 2) * n;
+  const i = Math.min(n - 1, Math.floor(u));
+  const j = Math.min(n - 1, Math.floor(v));
+  let sum = 0;
+  for (let c = 0; c < 4; c += 1) {
+    const share = ((c & 1) === 1 ? u - i : 1 - u + i) * (c >> 1 === 1 ? v - j : 1 - v + j);
+    if (share <= 0) continue;
+    const x = ((i + (c & 1)) / n) * 2 - 1;
+    const y = ((j + (c >> 1)) / n) * 2 - 1;
+    const fp = footprintAt(p.level, x, y);
+    if (fp < BIOME_FOOTPRINT && p.parent !== null) sum += share * slopeBeside(w, p, x, y);
+    else {
+      facePoint(p.face, x, y, P);
+      sample(w, P[0], P[1], P[2], fp, true);
+      sum += share * Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
+    }
+  }
+  return sum;
+}
+/** The kind of ground at a sample past a tile's edge, (i, j) from its first one: what the tile beside it has there before it is tidied; -1 past the face. */
+let aside: Tile | null = null;
+function beside(w: World, t: Tile, i: number, j: number, net: RiverNet | null): number {
+  const [gi, gj, n] = [t.i * STEPS + i, t.j * STEPS + j, (1 << t.level) * STEPS];
+  if (gi < 0 || gj < 0 || gi > n || gj > n) return -1;
+  aside ??= makeTile(0, 0, 0, 0, null, true);
+  aside.face = t.face;
+  aside.level = t.level;
+  const [a, b] = [t.a0 + (i / STEPS) * t.side, t.b0 + (j / STEPS) * t.side];
+  if (footprintAt(t.level, a, b) < BIOME_FOOTPRINT && t.parent !== null && !(landUnder.read !== null && landUnder.read(w, 0, 1, 0, 1))) SLOPE_BESIDE[0] = slopeBeside(w, t, a, b);
+  bakeSample(w, aside, t, 0, a, b, gi, gj, net, false);
+  return aside.biome[0];
+}
+
+/**
+ * What a tile `level` deep would have at (a, b) of a face, for whoever goes by the ground without baking it (fire-land.ts): its kind; its height in `THERE`. `slope`: the slope its kind is told by, where that is not
+ * grown land's own. Its river is there (no small stream).
+ */
+export const THERE = { h: 0 };
+let there: Tile | null = null;
+export function bakedAt(w: World, face: number, level: number, a: number, b: number, slope: number, net: RiverNet | null): number {
+  there ??= makeTile(0, 0, 0, 0, null, true);
+  there.face = face;
+  there.level = level;
+  aside ??= makeTile(0, 0, 0, 0, null, true);
+  // (`aside` stands for its parent: it only says that there is one.)
+  aside.parent = there;
+  SLOPE_BESIDE[0] = slope;
+  bakeSample(w, there, aside, 0, a, b, 0, 0, net, false);
+  THERE.h = there.height[0];
+  return there.biome[0];
 }
 
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
-  const wet = net !== null && net.baked && net.active;
+  const wet = net !== null && net.baked && net.active ? net : null;
   // (The small streams belong to today's rivers: none where the land is grown.)
-  const fine = wet && t.level >= STREAM_LEVEL && !(landUnder.read !== null && landUnder.read(w, 0, 1, 0, 1));
+  const fine = wet !== null && t.level >= STREAM_LEVEL && !(landUnder.read !== null && landUnder.read(w, 0, 1, 0, 1));
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
-    for (let si = 0; si < TILE; si += 1) {
-      const a = t.a0 + (si / STEPS) * t.side;
-      facePoint(t.face, a, b, P);
-      const fp = footprintAt(t.level, a, b);
-      const k = sj * TILE + si;
-      const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
-      let h: number;
-      if (grown) {
-        if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
-        h = UNDER[0];
-        // (A lake's face is level, whatever its bed.)
-        if (h < UNDER[9]) {
-          h = UNDER[9];
-          UNDER[1] = UNDER[2] = UNDER[3] = 0;
-        } else UNDER[9] = 0;
-        for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
-      } else h = sample(w, P[0], P[1], P[2], fp, true);
-      if (fine) MOVES[k * 5 + 3] = 0;
-      t.height[k] = h;
-      t.slope[k * 3] = OUT[1];
-      t.slope[k * 3 + 1] = OUT[2];
-      t.slope[k * 3 + 2] = OUT[3];
-      if (w.eight) {
-        t.raw[k * 3] = RAW[0];
-        t.raw[k * 3 + 1] = RAW[1];
-        t.raw[k * 3 + 2] = RAW[2];
-      }
-      // The biome's slope at BIOME_FOOTPRINT, whatever this tile's: its own while it is that coarse, else its parent's (which
-      // was, all the way up), so a point is the same biome from orbit to the ground.
-      // (Round eight reads the slope three times as steep, so its wider ridges still show their rock ribs.)
-      const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
-      // (On grown land it is asked of the land itself: of no parent, which may still have the ground of before.)
-      const bs = grown ? biomeSlopeOn(w, fp, own) : fp >= BIOME_FOOTPRINT || t.parent === null ? own : readTile(t.parent, t.parent.biomeSlope, a, b);
-      t.biomeSlope[k] = bs;
-      // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
-      const gi = t.i * STEPS + si;
-      const gj = t.j * STEPS + sj;
-      // (Round eight: a biome's edge a narrow seam, but the full dither again between one green and another.)
-      const dither = BAYER4[(gi & 3) + ((gj & 3) << 2)];
-      // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
-      // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
-      const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, grown ? null : waterAt(w, net, P[0], P[1], P[2], h, fp)); // (`waterAt` knows today's rivers, which do not run on grown land: `grown/ask.ts` has that land's own.)
-      if (w.eight && !w.read && !w.grown) {
-        const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
-        if (GREEN.has(biome) && GREEN.has(full)) biome = full;
-      }
-      if (grown && UNDER[10] > 0 && landUnder.ice !== null) biome = UNDER[9] > 0 ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
-      // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
-      const sand = grown && UNDER[9] > 0 ? 0 : sandOf(w, h, bs);
-      if (sand > 0) {
-        dunesAt(w, P[0], P[1], P[2], fp, sand);
-        t.height[k] = h + DUNE[0];
-        t.slope[k * 3] += DUNE[1];
-        t.slope[k * 3 + 1] += DUNE[2];
-        t.slope[k * 3 + 2] += DUNE[3];
-        // (Round eight lights a world 85% by the noise ground's own slope, `raw`: the dunes' lines and shadows go there too, or a sand sea is lit flat.)
-        if (w.eight) {
-          t.raw[k * 3] += DUNE[1];
-          t.raw[k * 3 + 1] += DUNE[2];
-          t.raw[k * 3 + 2] += DUNE[3];
-        }
-      }
-      t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
-      // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
-      // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
-      if (grown) {
-        if (!isSea(t.biome[k])) grownRiver(w, t, k, fp);
-      } else if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
-        riverAt(net, P[0], P[1], P[2], fp, RO);
-        if (fine) {
-          // Kept for the small streams' pass (`streams`, below).
-          const o = k * 5;
-          MOVES[o] = P[0] + DISP[0];
-          MOVES[o + 1] = P[1] + DISP[1];
-          MOVES[o + 2] = P[2] + DISP[2];
-          MOVES[o + 3] = RO.lake > 0.5 ? 0 : streamGround(net, P[0], P[1], P[2], fp);
-          MOVES[o + 4] = RO.carve;
-        }
-        if (RO.carve > 0) t.height[k] -= RO.carve;
-        const ground = t.height[k];
-        const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
-        // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
-        const sunk = water > jitter && RO.lake <= 0.5 && frozenAt(w, t.biome[k], P[0], P[1], P[2], h) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
-        // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
-        if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
-          if (ground < RO.level) t.biome[k] = BIOME.SALT;
-        } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
-          t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
-          if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
-          t.slope[k * 3] = 0;
-          t.slope[k * 3 + 1] = 0;
-          t.slope[k * 3 + 2] = 0;
-        } else if (RO.carve > 0 && banked(w, t.biome[k])) {
-          // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
-          const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
-          if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
-        }
-      }
-    }
+    for (let si = 0; si < TILE; si += 1) bakeSample(w, t, t, sj * TILE + si, t.a0 + (si / STEPS) * t.side, b, t.i * STEPS + si, t.j * STEPS + sj, wet, fine);
   }
-  if (fine) streams(t, net);
-  if (w.grown) tidy(t.biome, TILE, LIVING);
+  if (fine) streams(t, wet);
+  // (With small streams in it a tile is tidied by itself: what lies past its edge is asked without them.)
+  if (w.grown) tidy(t.biome, TILE, LIVING, fine ? null : (i, j) => beside(w, t, i, j, wet));
   t.kinds = null;
   t.born = clock;
   t.asked = false;
+}
+
+/** No sand lies in a river that is grown, nor blows onto its bank: it is swept away for so far beside it (radians). And where a hill of the grown land is all but too steep or too high for sand, no dune runs up it. */
+const SWEPT = 0.0035;
+const THINS = 0.12;
+/** Water holds the ground it wets: so much of a stream's or a lake's own green, and no sand is loose there. */
+const DAMP_FROM = 0.03;
+const DAMP = 0.22;
+/** LANDS TOGETHER, the order at a place: water, then what a dried sea left, then loose sand, then who lives there. How much of its sand stays loose (0 to 1): water comes first, and what it wets. */
+function drySand(grown: boolean, sand: number, water: Water | null): number {
+  let stays = water === null ? 1 : 1 - smooth(DAMP_FROM, DAMP, Math.max(water.stream, water.lake));
+  if (grown) {
+    stays *= smooth(0, THINS, sand);
+    if (UNDER[5] > 0) stays *= smooth(0, SWEPT, UNDER[4] - UNDER[5]);
+  }
+  return stays;
+}
+
+/** GROWN.dunes: no dune stands in a lake or a river's bed: those of the last `combedAt` sink into the valley, `deep` its share of its deepest (gone from half way down). */
+function sink(w: World, t: Tile, k: number, deep: number): void {
+  const gone = deep >= 0.5 ? 1 : deep > 0 ? deep * 2 : 0;
+  t.height[k] -= DUNE[0] * gone;
+  for (let n = 0; n < 3; n += 1) {
+    t.slope[k * 3 + n] -= DUNE[1 + n] * gone;
+    if (w.eight) t.raw[k * 3 + n] -= DUNE[1 + n] * gone;
+  }
+  if (gone > 0.5 && (t.biome[k] === BIOME.LOOSE_SAND || t.biome[k] === BIOME.HALF_SAND)) t.biome[k] = BIOME.THIN_SAND;
 }
 
 /** Whether a stream over a baked sample is ice. */

@@ -62,7 +62,7 @@ const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA
 const iced = (w: World, x: number, y: number, z: number, biome: number): boolean => FROZEN.has(biome) && frozenAt(w, biome, x, y, z, HERE.h);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT]);
+const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM, BIOME.CRUST, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND, BIOME.BELT_HOT_1, BIOME.BAND_HOT_1_GREEN, BIOME.BAND_HOT_1_BARE]);
 
 const river = makeRiverOut();
 /** The river net once it is made; none on a world that has none. */
@@ -100,10 +100,10 @@ function read(w: World, net: RiverNet | null, [x, y, z]: Point): void {
   HERE.h = ground(w, x, y, z, FP, true);
   HERE.slope = slopeOfOut();
   const steep = HERE.slope * (w.eight ? 3 : 1);
-  const grown = landUnder.read !== null && landUnder.read(w, x, y, z, FP);
-  HERE.biome = biomeAt(w, x, y, z, HERE.h, steep, 0.5, grown ? null : waterAt(w, net, x, y, z, HERE.h, FP));
+  landUnder.on = landUnder.read !== null && landUnder.read(w, x, y, z, FP);
+  HERE.biome = biomeAt(w, x, y, z, HERE.h, steep, 0.5, !landUnder.on ? waterAt(w, net, x, y, z, HERE.h, FP) : w.grown && landUnder.water !== null ? landUnder.water(w, x, y, z, HERE.h, FP) : null);
   // (ICE has its own word on where snow lies.)
-  if (grown && UNDER[10] > 0 && landUnder.ice !== null) HERE.biome = landUnder.ice.kind(w, x, y, z, HERE.h, steep, FP, HERE.biome as Biome);
+  if (landUnder.on && UNDER[10] > 0 && landUnder.ice !== null) HERE.biome = landUnder.ice.kind(w, x, y, z, HERE.h, steep, FP, HERE.biome as Biome);
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */
@@ -193,7 +193,7 @@ function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
 export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   read(w, net, p);
   const { h, biome } = HERE;
-  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   if (biome === BIOME.LAVA) return LAVA;
   if (lakeAt(w, net, p, h, biome)) return iced(w, p[0], p[1], p[2], biome) || w.kind === 'ice' ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
@@ -259,7 +259,7 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   read(w, net, q);
   const { h, slope, biome } = HERE;
   let kind: number;
-  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   else if (wanted.includes(LAND)) kind = LAND;
   // (By its real line, and as wide as `wordAt` will have it.)
   else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome) && riverHere(w, net, q, FP, biome)) kind = RIVER;

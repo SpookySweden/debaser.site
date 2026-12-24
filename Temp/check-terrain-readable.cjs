@@ -33,8 +33,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { load: loaded, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
 // (Off for visitors since 2026-12-23: this is the check of what it is when on, in every copy it loads, those it is compared with too.)
-const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; one.LIFE.GROWN.on = process.env.GROWN === '1'; return one; };
-// (GROWN=1: the same claims with WHO LIVES WHERE's switch on, terrain/grown/life.ts.)
+const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; one.LIFE.GROWN.on = process.env.GROWN === '1'; one.LIFE.GROWN.thirst.on = process.env.THIRST === '1'; return one; };
+// (GROWN=1: the same claims with WHO LIVES WHERE's switch on, terrain/grown/life.ts; THIRST=1 with it: thirst.ts's too.)
 const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 
 const G = 'globe.ts';
@@ -176,7 +176,7 @@ if (process.argv.includes('--plants')) {
       for (const b of biome) {
         if (b === 255) continue;
         // (Sea ice counts with the land's white but on an ice world, where it is the sea.)
-        const sea = b % 27 <= (kind === 'ice' ? 3 : 2) ? 1 : 0;
+        const sea = b % L.T.BIOMES <= (kind === 'ice' ? 3 : 2) ? 1 : 0;
         all[sea] += 1;
         const ink = pal[b * 5 + 2];
         seen[sea].set(ink, (seen[sea].get(ink) ?? 0) + 1);
@@ -191,11 +191,11 @@ if (process.argv.includes('--plants')) {
     let dark = 0;
     let lit = 9;
     for (const { pal, biome } of palettes) for (const b of new Set(biome)) {
-      if (b === 255 || b % 27 <= 3 || b % 27 === L.G_BIOME.LAVA) continue;
+      if (b === 255 || b % L.T.BIOMES <= 3 || b % L.T.BIOMES === L.G_BIOME.LAVA) continue;
       const t = [1, 2, 3].map((n) => lum(pal[b * 5 + n]));
       dark = Math.max(dark, t[0] / t[1]);
       // (Snow and ice: their lit side is held under white, check-terrain-snow.cjs.)
-      if ([L.G_BIOME.SNOW, L.G_BIOME.ICE, L.G_BIOME.SEA_ICE].includes(b % 27)) continue;
+      if ([L.G_BIOME.SNOW, L.G_BIOME.ICE, L.G_BIOME.SEA_ICE].includes(b % L.T.BIOMES)) continue;
       lit = Math.min(lit, t[2] / t[1]);
     }
     claim('STEPS', dark <= 0.72 && lit >= 1.14, `a shaded face at most ${dark.toFixed(2)} of level ground's lightness, a lit one at least ${lit.toFixed(2)}`);
@@ -249,7 +249,7 @@ if (process.argv.includes('--plants')) {
     for (const [kind, nth] of [['temperate', 0], ['temperate', 1], ['ice', 0], ['ice', 1], ['desert', 0], ['desert', 1], ['ocean', 0]]) fly(L, { kind, nth, path: 'still', away: 1.012, frames: 1, clouds: false }, (f) => {
       const pal = [...f.ts.seen.values()][0].pal;
       const B = L.G_BIOME;
-      for (let b = 4; b < 27; b += 1) for (const h of [0, 27]) for (let t = 2; t < 5; t += 1) {
+      for (let b = 4; b < L.T.BIOMES; b += 1) for (const h of [0, L.T.BIOMES]) for (let t = 2; t < 5; t += 1) {
         const v = lum(pal[(b + h) * 5 + t]) / 255;
         if (b === B.SNOW || b === B.ICE) snow = Math.max(snow, v);
         else if (b !== B.LAVA && b !== B.MIRROR) any = Math.max(any, v);
@@ -268,7 +268,7 @@ if (process.argv.includes('--plants')) {
         if (x % at.SN !== 0 || y % at.SN !== 0) continue;
         const s = (y / at.SN) * at.GW + x / at.SN;
         if (biome[s] === 255 || Number.isNaN(a.k.P[i * 3]) || mu[s] < 0.1) continue;
-        if (cloud[s] < -0.02 && lum(a.px[i]) - lum(b[i]) < -4) (away === 1.05 ? near : shade)[biome[s] % 27 <= 3 ? 'sea' : 'land'] += 1;
+        if (cloud[s] < -0.02 && lum(a.px[i]) - lum(b[i]) < -4) (away === 1.05 ? near : shade)[biome[s] % L.T.BIOMES <= 3 ? 'sea' : 'land'] += 1;
       }
     }
     claim('SHADOW', shade.land > 60 && shade.sea > 60 && near.land > 60 && near.sea > 60, `samples in a cloud's shadow: from afar ${shade.land} of land and ${shade.sea} of sea, close in ${near.land} and ${near.sea}`);
@@ -280,7 +280,7 @@ if (process.argv.includes('--plants')) {
       const { sTv, sBiome, sMu, PROBE_AT } = f.probe;
       const n = [0, 0, 0, 0, 0];
       let all = 0;
-      for (let s = 0; s < PROBE_AT.GW * Math.floor(f.H / PROBE_AT.SN); s += 1) if (sBiome[s] !== 255 && sBiome[s] % 27 > 3 && ![L.G_BIOME.SNOW, L.G_BIOME.ICE].includes(sBiome[s] % 27) && sMu[s] > 0.7) { all += 1; n[Math.min(4, Math.max(0, Math.floor(sTv[s])))] += 1; }
+      for (let s = 0; s < PROBE_AT.GW * Math.floor(f.H / PROBE_AT.SN); s += 1) if (sBiome[s] !== 255 && sBiome[s] % L.T.BIOMES > 3 && ![L.G_BIOME.SNOW, L.G_BIOME.ICE].includes(sBiome[s] % L.T.BIOMES) && sMu[s] > 0.7) { all += 1; n[Math.min(4, Math.max(0, Math.floor(sTv[s])))] += 1; }
       const [dark, shaded, level] = n.map((v) => v / all);
       if (!(dark === 0 && shaded >= (away > 1.1 ? 0.04 : 0) && level >= 0.6)) ok = false;
       said.push(`${kind} ${away}: ${(100 * shaded).toFixed(0)}% shaded, ${(100 * level).toFixed(0)}% level, ${(100 * dark).toFixed(1)}% near-black`);

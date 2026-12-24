@@ -6,6 +6,7 @@
 import { makeSafeHelper, type ToBake } from '../bake-thread';
 import type { World } from '../planet';
 import { landUnder } from '../tiles';
+import { banksAt } from './banks';
 import { groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
 import { isGrown, makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
@@ -74,9 +75,11 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
         if (name < 0) {
           const grown = step.value as WorldLand;
           (land as Land).world = grown;
+          landUnder.turn += 1;
           const away = copyOf(grown);
           post({ type: 'land-world', id, world: away.made, ms } satisfies FromLand, away.buffers);
         } else {
+          landUnder.turn += 1;
           const away = copyOf(step.value as Piece);
           post({ type: 'land-piece', id, piece: away.made, ms } satisfies FromLand, away.buffers);
         }
@@ -103,6 +106,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
     } else if (msg.type === 'land-have') {
       if (land === null) return;
       if (msg.world !== null) land.world = msg.world;
+      landUnder.turn += 1;
       for (const p of msg.pieces) land.kept.set(p.name, p);
     } else if (msg.type === 'land-forget') for (const n of msg.names) land?.kept.delete(n);
     else {
@@ -114,6 +118,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
         // (The tiles this helper bakes read the land it holds.)
         landUnder.read = isGrown(world) ? (_, x, y, z, wide) => groundAt(mine, x, y, z, wide) : null;
         landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
+        landUnder.water = landUnder.read === null ? null : (_, x, y, z, h, fp) => banksAt(mine, x, y, z, h, fp);
         jobs = [];
         doing = null;
       }

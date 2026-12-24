@@ -14,14 +14,14 @@ const BEFORE = '416c2726'.slice(0, 7);
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
-const PROBE = '\nexport const probe = () => ({ sHit, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
+const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
  * in memory (each must be found).
  */
-function load({ rev, plants = [] } = {}) {
+function load({ rev, plants = [], more } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
   // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
@@ -53,16 +53,19 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
-    get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
+    get: (f) => get(path.isAbsolute(f) ? f : path.join(TERRAIN, f)), T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
-    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), THIRST: over[path.join(TERRAIN, 'grown', 'thirst.ts')] === undefined ? null : get(path.join(TERRAIN, 'grown', 'thirst.ts')), PLANET: get(path.join(TERRAIN, 'planet.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
-    G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
+    G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, G_BELTS: get(path.join(TERRAIN, 'biome.ts')).BELTS, READ: get(path.join(TERRAIN, 'read.ts')), PAL: get(path.join(TERRAIN, 'palette.ts')), HUE: get(path.join(TERRAIN, 'hue.ts')), SALT: fs.existsSync(path.join(TERRAIN, 'salt.ts')) ? get(path.join(TERRAIN, 'salt.ts')) : null, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   // (The light of two suns; not in the ground as it was before them.)
+  if (over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   // (The grown land's laws, which nothing of the terrain loads by itself: before the copies go. Not the two that start threads.)
   for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);
+  // (`more`: whoever wants another file of this same copy is handed what reads them.)
+  more?.(get);
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
@@ -78,15 +81,15 @@ function paletteOf(L, white = true) {
   return p;
 }
 
-/** The nth world of a kind with its system and planet, round its own sun, as the sky makes it. */
-function worldOf(L, kind, nth = 0) {
-  let left = nth;
+/** The nth world of a kind (or the body called `id`) with its system and planet, round its own sun, as the sky makes it. */
+function worldOf(L, kind, nth = 0, id = null) {
+  let left = id === null ? nth : 0;
   const all = L.Bo.makeBodies(L.systems);
   for (let k = 0; k < all.length; k += 1) {
     for (const b of all[k].bodies) {
-      if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0) continue;
+      if (b.kind === 'gas' || b.kind === 'anomaly' || b.moon !== -1 || b.planet < 0 || (id !== null && b.id !== id)) continue;
       const w = L.T.makeWorld(b, all[k].suns[0]);
-      if (w.kind !== kind || left-- > 0) continue;
+      if ((id === null && w.kind !== kind) || left-- > 0) continue;
       return { w, body: b, system: k, planet: b.planet, sun: all[k].suns[0] };
     }
   }
@@ -129,8 +132,8 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null }, each) {
-  const { w: made, system, planet, body } = worldOf(L, kind, nth);
+function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null }, each) {
+  const { w: made, system, planet, body } = worldOf(L, kind, nth, id);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
   let shown = -1;
@@ -186,10 +189,13 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   for (let n = 0; n < frames + skip; n += 1) {
     if (n - skip >= upto) break;
     clock += (1 / 60) * speed;
-    if (way === 'down') {
+    // (`steer`: the way flown by the caller, picture by picture.)
+    if (steer !== null) steer(cam, n, L.T);
+    else if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
       cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * f;
-    } else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
+    } else if (guide !== null) guide(cam, n); // (`guide`: the camera's aims set by hand, step by step.)
+    else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;
     if (noon) keepSun();

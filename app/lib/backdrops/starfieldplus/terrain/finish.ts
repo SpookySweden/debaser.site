@@ -68,6 +68,7 @@ const B_TYPES: Partial<Record<string, readonly (readonly [BrushType, number, num
   ice: [['crag', 0.045, 0.35, 0.6], ['canyon', 0.06, 0.3, 0.6]],
   volcanic: [['crag', 0.045, 0.4, 0.7], ['crater', 0.05, 0.35, 0.6]],
   eye: [['canyon', 0.06, 0.35, 0.6], ['mesa', 0.045, 0.25, 0.5]],
+  shattered: [['canyon', 0.06, 0.4, 0.6]],
 };
 /** Brushes grow out of the land: broken outlines, varied and worn, a skirt, only where the ground already rises. */
 const GROW = { layerFrom: 0.5, layerTo: 0.8, rise: { crag: 2, mesa: 0.8, canyon: 0.6, crater: 0 }, vary: 0.55, warp: 0.28, erode: 0.45, skirt: 0.22, skirtTo: 1.7 };
@@ -380,11 +381,13 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     RAW[0] = g1;
     RAW[1] = g2;
     RAW[2] = g3;
-    const land = w.hasSea ? smooth(0, 0.015, h) : 1;
+    // (A SALT world has its own shape whole: no planes, no brushes on its steps.)
+    const land = w.hasSea ? smooth(0, 0.015, h) : w.kind === 'salt' ? 0 : 1;
     if (land <= 0) return h;
     // (The plate's edge at THIS point, which biome.ts reads for lava: every read below would leave another point's.)
     const edge = OUT[4];
     const meeting = OUT[5];
+    const lift = OUT[6];
     // Speed (same numbers): a tile sampled this coarse reads nothing finer for its calm slope, so the first read serves.
     if (footprint >= D * CALM * 0.6) {
       F_COARSE[0] = h;
@@ -399,7 +402,8 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
-    const t = tS > tH ? tS : tH;
+    // (No flat planes on a DROWNED world: a stack narrower than a plane would be cut to a pyramid. Nor on a SHATTERED one: on walls as tall as theirs a plane's corners lie kilometres off the ground, and it jumped as you came down.)
+    const t = w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS > tH ? tS : tH;
     if (t > 0) {
       fFacet(w, x, y, z, footprint, FACET_D);
       fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);
@@ -415,6 +419,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     OUT[0] = out;
     OUT[4] = edge;
     OUT[5] = meeting;
+    OUT[6] = lift;
     if (withSlope) {
       OUT[1] = g1 + (B_OUT[1] - g1) * land;
       OUT[2] = g2 + (B_OUT[2] - g2) * land;

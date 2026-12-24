@@ -14,6 +14,7 @@ import type { World } from '../planet';
 import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
 import type { FromLand, ToLand } from './helper';
 import { levelFor } from './ask';
+import { banksAt } from './banks';
 import { groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
 import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
@@ -209,6 +210,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
 
   /** Land that is in: every helper has it before a tile is asked for anew. */
   const came = (k: Kept, name: number): void => {
+    landUnder.turn += 1;
     for (const h of helpers) share(h, k);
     if (k.wt !== null) landCame(k.wt, name < 0 ? () => true : touchedBy(name));
   };
@@ -276,6 +278,10 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   landUnder.read = (w, x, y, z, wide) => {
     const k = lands.get(w);
     return k !== undefined && groundAt(k.land, x, y, z, wide);
+  };
+  landUnder.water = (w, x, y, z, h, fp) => {
+    const k = lands.get(w);
+    return k === undefined ? null : banksAt(k.land, x, y, z, h, fp);
   };
 
   landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
