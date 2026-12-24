@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.15, thick: 0.85, fog: 1.2, eye: 0.76, look: 0.38, haze: 1.5, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -31,7 +31,7 @@ function least(a, reach = 48) {
 const id = (x, y, z) => (((z + N) % N) * N + ((y + N) % N)) * N + ((x + N) % N);
 /** Where each dot lies off its own place, in squares, and how far it was stopped short (its heat). */
 function gathered(T) {
-  const up = least(Float64Array.from(T)); for (let i = 0; i < N3; i += 1) up[i] = -up[i]; least(up);
+  const up = least(new Float64Array(T)); for (let i = 0; i < N3; i += 1) up[i] = -up[i]; least(up);
   const d = [new Float32Array(N3), new Float32Array(N3), new Float32Array(N3)], hot = new Float32Array(N3), KEEP = 0.12;
   for (let z = 0, i = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1, i += 1) {
     const off = T[i] + up[i], free = off < 0.02 ? 1 - off * 50 : 0, k = free + (1 - free) * KEEP, e = [[id(x + 1, y, z), id(x - 1, y, z)], [id(x, y + 1, z), id(x, y - 1, z)], [id(x, y, z + 1), id(x, y, z - 1)]];
@@ -53,7 +53,7 @@ say('the ripples');
 const grownAt = (m) => SET.grow * Far.grownAt(m), strengthAt = (m) => (m <= 20 ? 0 : m <= 27 ? ((m - 20) / 7) * 0.36 : Math.min(1, 0.36 + ((m - 27) / 9) * 0.64)), near = (d) => d - L * Math.round(d / L);
 /** The cloth at a minute: places in map widths from the corner of the room, heat; `centre` null: without one. */
 function clothAt(m, centre) {
-  const by = (grownAt(m) * amp) / (cell * cell), s = centre ? strengthAt(m) : 0, T = Float64Array.from(T1, (v) => v * by);
+  const by = (grownAt(m) * amp) / (cell * cell), s = centre ? strengthAt(m) : 0, T = new Float64Array(N3); for (let i = 0; i < N3; i += 1) T[i] = T1[i] * by;
   if (s > 0) { const o = centre.from, M = (SET.mass * s) / (cell * cell); for (let z = 0, i = 0; z < N; z += 1) { const Z = near((z + 0.5) * cell - o[2]) ** 2; for (let y = 0; y < N; y += 1) { const Y = near((y + 0.5) * cell - o[1]) ** 2 + Z; for (let x = 0; x < N; x += 1, i += 1) { const q = near((x + 0.5) * cell - o[0]) ** 2 + Y; T[i] += (M / Math.sqrt(q + SET.soft ** 2)) * Math.exp(-q / 0.5); } } } }
   return gathered(T);
 }
@@ -62,7 +62,7 @@ function liesOf(c) { const a = new Float32Array(N3); for (let z = 0, i = 0; z < 
 /** The knot most threads lead to: round each of the heaviest, on balls of growing size, how many separate thick places there are; the farther the ball the more it counts. */
 function chooseCentre() {
   const c = clothAt(27, null), a = liesOf(c), peaks = [];
-  const run = Float32Array.from(a), tmp = new Float32Array(N3); for (const s of [1, N, N * N]) { for (let i = 0; i < N3; i += 1) { let v = 0; for (let q = -2; q <= 2; q += 1) v += run[(((i + q * s) % N3) + N3) % N3]; tmp[i] = v / 5; } run.set(tmp); }
+  const run = new Float32Array(a), tmp = new Float32Array(N3); for (const s of [1, N, N * N]) { for (let i = 0; i < N3; i += 1) { let v = 0; for (let q = -2; q <= 2; q += 1) v += run[(((i + q * s) % N3) + N3) % N3]; tmp[i] = v / 5; } run.set(tmp); }
   for (let z = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const v = run[id(x, y, z)]; if (v < 4) continue; let top = true; for (let q = 0; q < 343 && top; q += 1) if (run[id(x + (q % 7) - 3, y + (((q / 7) | 0) % 7) - 3, z + ((q / 49) | 0) - 3)] > v) top = false; if (top) peaks.push({ x, y, z, v }); }
   peaks.sort((p, q) => q.v - p.v); const list = peaks.slice(0, 80), dirs = Array.from({ length: 700 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 700, s = Math.sqrt(1 - y * y), t = i * 2.399963; return [s * Math.cos(t), y, s * Math.sin(t)]; }), close = dirs.map((p) => dirs.map((q, j) => [j, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]]).filter(([, v]) => v > 0.975).map(([j]) => j));
   for (const k of list) { k.rings = [0.07, 0.11, 0.16, 0.22].map((r) => { const on = dirs.map((d) => run[id(Math.round(k.x + (d[0] * r) / cell), Math.round(k.y + (d[1] * r) / cell), Math.round(k.z + (d[2] * r) / cell))] > 3), seen = new Uint8Array(700); let many = 0; for (let i = 0; i < 700; i += 1) if (on[i] && !seen[i]) { many += 1; const todo = [i]; seen[i] = 1; while (todo.length) for (const j of close[todo.pop()]) if (on[j] && !seen[j]) { seen[j] = 1; todo.push(j); } } return many; }); k.score = k.rings.reduce((s, v, i) => s + v * [0.07, 0.11, 0.16, 0.22][i], 0); }
@@ -126,7 +126,7 @@ function roomOf(c, centre, m, open, turn = 0) {
     const t = focal / d, u = x * t + W / 2, v = Y * t + H / 2, k = at(d); if (u < 0 || v < 0 || u >= W || v >= H) return;
     const a = slabs[k], i = Math.floor(v) * W + Math.floor(u), e = much * face; a.mass[i] += e; a.hot[i] += e * heat; a.reds[i] += e * red;
   }, (x0, y, z0, big) => { const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st, slack = big > 0.0101 || big < 0.0099 ? 0.05 : 0.14 * L; if (d <= first * 0.8 - slack || d >= last + slack) return 0; const t = focal / Math.max(first, d); if (Math.abs(x) - slack > (W * 0.53) / t || Math.abs(Y) - slack > (H * 0.55) / t) return 0; if (open && slack === 0.05) { if (y < -top - 0.05) return 0; const q = left(x, y, z); if (q < 0.06 && y > -top + 3 * skin && z < 0 && Math.abs(x) + z * tan > 0.3 * L) return 1; } return Math.min(90, 1 + Math.ceil((big * t) ** 1.5 * 0.08)); });
-  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : 0.42 * in2; a.near = !open && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open ? 0 : SET.haze * in2 ** 2))); });
+  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : 0.3 * in2; a.near = !open && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open ? 0 : SET.haze * in2 ** 2))); });
   // Where a line of sight meets the dark: a ball round the centre.
   const hits = (u, v) => { const X = (u - W / 2) / focal, Y = (v - H / 2) / focal, a = X * X + Y * Y + 1, b = -2 * eye, q = eye * eye - dark * dark, D = b * b - 4 * a * q; return dark > 0 && D > 0 ? (-b - Math.sqrt(D)) / (2 * a) : Infinity; };
   // The edges of what was cut, as dotted lines.
