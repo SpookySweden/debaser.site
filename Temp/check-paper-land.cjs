@@ -48,7 +48,7 @@ const WORLDS = [['temperate', 0], ['ice', 1], ['desert', 0], ['airless', 0]];
 const CLAIMS = {
   OFF(L) {
     // (main just before this: the merge it came in by.)
-    const old = load({ rev: '46765ce3' }); // (Main as it was last merged here: it has no paper.ts. Move it with each merge, or it measures main's own changes.)
+    const old = load({ rev: 'b9865611' }); // (Main as it was last merged here: it has no paper.ts. Move it with each merge, or it measures main's own changes.)
     old.FIN.READ.on = true;
     L.PAPER.on = false;
     let views = 0;

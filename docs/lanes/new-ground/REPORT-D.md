@@ -47,4 +47,11 @@ Look at: **`film-D.mp4`** (30 s: from orbit down to a lake with mountains behind
 - The beds' door is there and answers "no bed": `ROCK.bedAt` in `ground-great.ts`.
 
 ## Proved
-PROOF
+- **In a fresh clone of the pushed branch (a3f13afd, newest main merged in), every planted fault seen red:** `check-new-ground.cjs` and `--plants` (3), `new-ground/great.cjs` (3), `inks.cjs` (new: 360 worlds, fresh water at least 1.60 from everything living; 3), `threads.cjs` (new: threads, windows, fins; 3), `water.cjs` (2), `crumbs.cjs --prove` (3), `night.cjs` (1).
+- `check-new-ground.cjs` had its figures set anew to D's. POP / WALKED, %, against the brief's 3.5, 4, 2, 2 for WALKED: green 0.33 / 2.6, 0.18 / 2.6, 0.13 / **3.0**, 0.06 / **2.4**; sand 0.30 / 2.7, 0.38 / **5.0**, 0.18 / **2.6**, 0.07 / **2.9**; evening 0.30 / **3.7**, 0.27 / 2.0, 0.24 / **4.3**, 0.11 / **4.6** (from orbit, 0.3 to 0.05, under 0.05, sliding). Better than C on most lines, still over the limit on the bold ones.
+- At rest 0 cells change. Most pieces 8,593.
+- **Switch off: the same sky as `main`** (b9865611), cell for cell: 1,604 pictures in 27 scenes, STARFIELDPLUS among them.
+- On GitHub's computers, on the merged code: typecheck, lint, and the build and start with the switch ON. `check-paper-land.cjs` was red there: its claim OFF compares with main as last merged, and still pointed at the merge before. Pointed at this one it holds here (0 cells; its planted fault seen); that run was in the working copy only.
+- Built and started here with the switch ON, in a throwaway clone: 60 pictures of the sky, no error, looked at. It shows the map of galaxies, not the ground.
+- `GROUND.on` is off. The merge with main had one conflict, in `globe.ts`: both sides had added names to one list; both are kept.
+- The times above were taken before the fins were mended and main was merged.
