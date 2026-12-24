@@ -9,7 +9,7 @@ import { OUT, sample, type World } from '../planet';
 import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
-import { FALLEN, LIP, fallAt, floorShare } from './seas';
+import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { smooth } from './grid';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
@@ -217,11 +217,15 @@ const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
 /** Up to this much of the way from the last water to the old shore a floor lies as the world's own does, and from this much on as it was grown. */
 const AS_OWN = 0.3;
 const AS_GROWN = 0.7;
+/** (Water deeper than this is no matter of a shore.) */
+const WELL_UNDER = 0.4;
 /** THE SEAS THAT SHRINK: a dried floor falls to its last water far more gently than the water's bed goes on under it, and read by a curve through samples that line ran in teeth. So by the water the floor is the world's own, as fine as it is looked at. */
 function byLastWater(w: World, x: number, y: number, z: number, wide: number): void {
   if (w.seas === undefined || !fallAt(w.seas, x, y, z, false) || FALLEN[1] < 0.5) return;
   const h = sample(w, x, y, z, wide > GROWN_FINE ? wide : GROWN_FINE, true);
   const k = floorShare(w) * smooth(LIP * AS_GROWN, LIP * AS_OWN, h);
+  // (No water where the world's own floor is dry: between two samples the curve dips after a steep bank.)
+  if (h > DRY && UNDER[0] < DRY) UNDER[0] = DRY;
   if (k <= 0) return;
   UNDER[0] += (h - UNDER[0]) * k;
   for (let m = 1; m < 4; m += 1) UNDER[m] += (OUT[m] - UNDER[m]) * k;
@@ -282,6 +286,6 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);
-  if (land.w.seas !== undefined && UNDER[0] < LIP && UNDER[0] > -LIP) byLastWater(land.w, x, y, z, wide);
+  if (land.w.seas !== undefined && UNDER[0] < LIP && UNDER[0] > -WELL_UNDER) byLastWater(land.w, x, y, z, wide);
   return true;
 }
