@@ -67,7 +67,7 @@ const PLANTS = [
   ['heart', 'its white wide', ["Math.min(KNOT_WHITE, Math.max(1, knot * 0.4))", '3.3'], ['ox = -2; ox <= 2', 'ox = -3; ox <= 3']],
   ['heart', 'its white comes at once', ['const whole = risen * clamp01((KNOT_FROM - r) / (KNOT_FROM - KNOT_WHOLE));', 'const whole = 1;']],
   ['heart', 'its white does not wait for the wave', ['const whole = risen * clamp01(', 'const whole = clamp01(']],
-  ['heart', 'no dark cell', ['knot >= KNOT_DARK ? black', 'knot >= 999 ? black']],
+  ['heart', 'no dark cell', ['knot >= KNOT_DARK && look', 'knot >= 999 && look']],
   ['heart', 'no gold past it', ['r + 2 + 8 * beacon, knot)', 'r + 2)']],
   ['sim', 'its gold comes at once', ['risen: portrait === null ? 1 : wave', 'risen: 1']],
   ['grains', 'they do not thin out', ['const t = (1 - out) / THIN;', 'const t = 1;']],

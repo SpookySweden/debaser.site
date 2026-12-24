@@ -553,8 +553,11 @@ const STEPS = {
     const { context, page } = await open(browser, '/forum');
     try {
       await page.route((url) => url.pathname === '/api/web/search', (route) => {
-        const link = new URL(route.request().url()).searchParams.get('q').startsWith('https://') ? 'found' : null;
-        return route.fulfill({ json: { items: link === null ? items : [items[0]], statuses: [], nextCursor: null, link } });
+        const params = new URL(route.request().url()).searchParams;
+        const link = params.get('q').startsWith('https://') ? 'found' : null;
+        // SEARCH's films and shows are asked apart (`provider=kino`): none here, or each title would be listed twice.
+        const found = params.get('provider') === 'kino' ? [] : link === null ? items : [items[0]];
+        return route.fulfill({ json: { items: found, statuses: [], nextCursor: null, link } });
       });
       await page.locator('body').waitFor({ timeout: SLOW });
       await sleep(4000);

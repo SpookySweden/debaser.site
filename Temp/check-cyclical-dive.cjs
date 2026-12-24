@@ -2606,7 +2606,11 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.action(spiral, ST_STRUCT.TO_HEART, v, env);
   const visit = spiral.galaxy.visit;
   ok(visit !== null && visit.system === st.court[0], `TO THE HEART: the first court sun is visited (${visit && visit.system})`);
-  for (let n = 0; n < 400; n += 1) engine.step(spiral, v, env);
+  // (THE HOLE IS FAR, 24 December 2026: the key goes the wheel's own way, 87 rolls, in ten seconds at most (`FAR_MOST`); it was six, and this waited 400 steps.)
+  let flown = 0;
+  for (; flown < 900 && !(visit.arrive >= 1); flown += 1) engine.step(spiral, v, env);
+  ok(flown <= 640, `the flight there lasts ${(flown / 60).toFixed(1)} s (ten, and a little for its start, at most)`);
+  for (let n = 0; n < 60; n += 1) engine.step(spiral, v, env);
   const fromHeart = meterOf(spiral, 'heart-ly');
   ok(fromHeart === 0 && meterOf(spiral, 'next-ly') === undefined, `at the heart: no way from it (${fromHeart}), and no next sun`);
   const line1 = RO.whereLine(engine.meters(spiral, v, env));
@@ -2766,8 +2770,12 @@ const rolledOut = (state, values, env, most = 80) => {
     const radius = b.portrait.radius;
     const g = radius / 2200;
     const clear = GR.HEART_CLEAR * b.structure.heart.r;
+    // (THE HOLE IS FAR, 24 December 2026: part of the crowd lies right up to the hole at its true size, none in its dark or the inner edge of its hot matter; `check-starfieldplus-body` holds how it thickens.)
+    const hole = b.holes.find((h) => h.giant === true);
+    const dark = hole.truly === undefined ? null : require(path.join(OUT, 'starfieldplus/hole-far.js')).darkOf(hole);
     let onArm = 0;
     let nearHeart = 0;
+    let closeIn = 0;
     let past = 0;
     // How far (radians) the grain lies from the nearest of the galaxy's own arms (layout.ts armsOf: 2 or 3 arms, each its own pitch, a barred one; GRAND part 1), not from one winding of 18 degrees.
     const arms = LAY.armsOf('spiral', seed);
@@ -2785,12 +2793,15 @@ const rolledOut = (state, values, env, most = 80) => {
       if (armLine(i) < 0.2) onArm += 1;
       const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
       // The clear is 11 heart radii out along the disc and 1.5 times nearer over and under it (grains.ts HEART_CLEAR, HEART_FLAT: a hole shows by the crowd round it, Luke 2026-12-11), not a sphere.
-      if (Math.hypot(gr.x[i], gr.z[i], gr.y[i] * 1.5) < clear) nearHeart += 1;
+      const close = Math.hypot(gr.x[i], gr.z[i], gr.y[i] * 1.5) < clear;
+      if (close) closeIn += 1;
+      if (dark === null ? close : d < dark * 1.1) nearHeart += 1;
       if (d > radius + 1e-2) past += 1;
     }
     // (About half: 0.45, not 0.55. The arms spread wider since GRAND part 1 (a barred or three-armed galaxy, each arm its own pitch, a lane inside each, spurs and a bulge), 52 to 57% lie within 0.2 radian of a line against 13% for grains strewn at random.)
     ok(onArm / gr.n >= 0.45, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
-    ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
+    ok(nearHeart === 0 && past === 0, dark === null ? 'none within 3 heart radii and none past the radius' : `none in the hole's dark (${nearHeart}) and none past the radius (${past})`);
+    ok(dark === null ? closeIn === 0 : closeIn > 500, `and ${closeIn} of the crowd on the way in to the hole`);
     // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
     const tenth = gr.n / 10;
     let armTen = 0;
