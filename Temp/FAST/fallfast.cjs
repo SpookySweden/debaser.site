@@ -23,7 +23,7 @@ function gatherFast(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wid
   }
   mark('ripples');
   const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'fall.wasm')))).exports, G = 2 * M, sizes = [[NX, NY], ...Array.from({ length: deep }, () => [G, G])];
-  x.begin(Math.max(NX * NY, G * G), place.x, place.y); const at = levels.map((l) => { const n = l.NX * l.NY; l.area = (l.side * l.sideY) / n; return [...new Uint32Array(x.memory.buffer, x.level(n, l.area), 6)]; }), tabs = sizes.map(([w, h]) => [...new Uint32Array(x.memory.buffer, x.grid(w, h), 8)]);
+  x.begin(Math.max(NX * NY, G * G), place.x, place.y); const at = levels.map((l) => { const n = l.NX * l.NY; l.area = (l.side * l.sideY) / n; const p = x.level(n, l.area); return [...new Uint32Array(x.memory.buffer, p, 6)]; }), tabs = sizes.map(([w, h]) => { const p = x.grid(w, h); return [...new Uint32Array(x.memory.buffer, p, 8)]; });
   const F = (p, n) => new Float32Array(x.memory.buffer, p, n);
   levels.forEach((l, k) => {
     const n = l.NX * l.NY, to = { x: new Float64Array(n), y: new Float64Array(n) }, dx = l.side / l.NX, dy = l.sideY / l.NY, qx = l.qx0 + 0.5 * dx, qy = l.qy0 + 0.5 * dy, next = levels[k + 1], X = F(at[k][0], n), Y = F(at[k][1], n), VX = F(at[k][2], n), VY = F(at[k][3], n), skip = new Uint8Array(x.memory.buffer, at[k][5], n);
