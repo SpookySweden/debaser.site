@@ -134,6 +134,12 @@ async function one(name) {
       const mine = new Uint32Array(px.length);
       draw(ts, w, mine, pw, ph, v);
       const ms = Date.now() - at;
+      // (`--tell x,y;x,y`: what the look makes of these cells, number by number.)
+      if (opt('tell') && nth === 1) for (const spot of opt('tell').split(';')) {
+        const [x, y] = spot.split(',').map(Number), i = y * W + x;
+        const says = Number.isNaN(P.t[i]) ? 'sky' : L.looks[n - 1].tell(Float64Array.of(P.qx[i], P.qy[i], P.qz[i]), P.t[i] / (W * 0.55));
+        console.log('TELL', spot, P.t[i].toExponential(2), JSON.stringify(says, (k, v) => (typeof v === 'number' ? +v.toPrecision(3) : v)));
+      }
       // (`--fault`: a pattern fixed to the screen laid over the ground, as the meter's own proof: it must come out far over 5%.)
       if (has('fault')) for (let i = 0; i < mine.length; i += 1) if (!Number.isNaN(P.t[i]) && (Math.imul(i, 2654435761) >>> 13) & 1) mine[i] = 0xff000000;
       if (process.env.TIMES) console.error(name, n, ms, 'ms, tiles', mine0.count);

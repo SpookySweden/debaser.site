@@ -59,6 +59,8 @@ export type Look = {
   bend?: (q: Float64Array) => void;
   /** Crumbs smaller than this many cells take the ink round them. */
   tidy?: number;
+  /** What the look makes of a place, number by number: to find which rule made a thing (`draw.cjs --tell`). */
+  tell?: (q: Float64Array, fp: number) => Record<string, number>;
   /** How much darker the last two cells of a thing are where it hides something farther off: by how much farther that is, whole at half as far again. */
   edged?: number;
   /** How much the far ground goes off into the air (1 as the bench has it). */
