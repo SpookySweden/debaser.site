@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.42, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.4, steep: 2.1, bright: 2.4, bloom: 0.5, gild: 0.9, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.42, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.4, steep: 2.1, bright: 2.4, bloom: 0.5, gild: 1, mist: 0.05, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -155,6 +155,8 @@ function painted(slabs, hits, disc, gain, open = false, lines = []) {
   const col = new Float32Array(W * H * 3), left = new Float32Array(W * H).fill(1), alone = slabs.length === 1, bare = alone || open;
   for (const a of slabs) {
     const r = a.blur ?? 1, m = soften(a.mass, Math.min(9, r)), hot = soften(a.hot, Math.min(9, r)), red = soften(a.reds, Math.min(9, r)), glow = soften(a.lift ? a.hot : a.mass, Math.min(24, (a.lift ? 3 : 4) * r)), k = 1 / a.even;
+    // (What lies thin between the threads, as a mist one hardly sees: by it the whole is round.)
+    const mist = a.lift ? soften(a.mass, 16) : null, misty = mixed(DEEP, VIOLET, 0.45); if (mist) for (let i = 0; i < m.length; i += 1) { const e = SET.mist * clamp(Math.log2(1 + 6 * mist[i] * k) / 4) * left[i] * (a.fade ?? 1); for (let g = 0; g < 3; g += 1) col[i * 3 + g] += e * misty[g]; }
     for (let i = 0; i < m.length; i += 1) {
       if (left[i] < 0.02 || (a.d !== undefined && a.d > hits(i % W, (i / W) | 0))) continue;
       const v = m[i] * k; if (v < (bare || a.lift ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
