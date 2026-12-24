@@ -81,8 +81,8 @@ const byteOf = (v: number, { from, steps }: { from: number; steps: number }): nu
 
 /** Seen as the shape, only what has fallen in is light: a grain that by its thickness and its fold counts for less than this (on the logarithm, against cubes of a sixty-fourth) is not looked at there. */
 export const FAR_LEAST = 0.3;
-/** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it by 10:00. */
-export const YOUNG = { from: 5, to: 13, wall: 0.45 };
+/** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it from 10:00 on. */
+export const YOUNG = { from: 5, to: 18, wall: 0.45 };
 export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
 /** What a grain's fold adds to its byte of thickness, for cubes of a size. */
 export const farOf = (cube: number, minute: number): Float32Array => Float32Array.from({ length: 256 }, (_, i) => MUCH.steps * (Math.log2(cube * 64) + Math.log2(Math.max(wallAt(minute), (i / 255) * FOLD_MOST))));

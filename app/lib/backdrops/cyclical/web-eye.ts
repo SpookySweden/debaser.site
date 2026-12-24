@@ -39,13 +39,15 @@ export function atShape(middle: V3, turn: number, tip: number): Stand {
 /** How it is seen from there: all of it goes by `size` alone, so nothing changes but by the wheel. */
 export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
   const { ahead } = eyeOf(s);
-  const open = 1 - ease((s.size - 1.05) / 0.75);
+  const open = 1 - ease((s.size - 1) / 1.25);
   const reach = 0.95 * (SIDE / 2);
   const from = (0.65 + 0.25 * (1 - open)) * s.size;
   return {
     about: [s.at[0] + ahead[0] * s.size, s.at[1] + ahead[1] * s.size, s.at[2] + ahead[2] * s.size],
     open,
     near: 0.24 * s.size,
+    // (Deep in there is nothing finer to be had: there the grains may show a little more before they thin away, or it would be dark.)
+    soft: Math.max(1, Math.min(2, 0.55 / s.size)),
     clear: 0.74 * s.size,
     // (Cut open, all there is to see is seen.)
     cap: cut === null ? PAINT.cap + (1 - PAINT.cap) * open : 1,

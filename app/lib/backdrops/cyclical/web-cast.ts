@@ -139,7 +139,7 @@ export function newCaster(): Caster {
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, PAINT.wide, STEPS / FARTHEST);
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from, SOFT.gone, SOFT.gold, SOFT.cold, SOFT.left);
+    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from * look.soft, SOFT.gone * look.soft, SOFT.gold * look.soft, SOFT.cold * look.soft, SOFT.left);
     const bounds = at;
     real(0, 0, 0, 0, INKS, turned);
     whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);

@@ -30,6 +30,8 @@ export type Look = {
   /** Nothing nearer than this is drawn, and all of it from `clear` on. */
   near: number;
   clear: number;
+  /** How many times wider than `SOFT` says a near grain may grow before it thins away. */
+  soft: number;
   /** How far one sees: light falls to a third in this. `from`: where that begins. */
   haze: number;
   from: number;
@@ -46,7 +48,7 @@ export type Falling = Float32Array;
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
   /** The shape's own: how steeply and how brightly light rises there, how much more of the thin counts, a knot's gold and from how much of a knot on, the mist. */
-  steep: 2, bright: 6, lift: 1, base: 0.08, rise: 0.25, gild: 0.75, knots: 0.45, knotted: 0.8, goldFrom: 0.4, goldOver: 0.4, glow: 0.2, cap: 0.75, mist: 0.06, young: -0.6, dawn: 0.7, room: 1.2,
+  steep: 2, bright: 6, lift: 1, base: 0.08, rise: 0.25, gild: 0.75, knots: 0.45, knotted: 0.8, goldFrom: 0.4, goldOver: 0.4, glow: 0.2, cap: 0.72, mist: 0.06, young: -0.6, dawn: 0.7, room: 1.2,
   gain: 3, hide: 0.9, least: [0.9, 0.7, 0.5], power: [2.3, 2.1, 1.9], hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
   finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
@@ -85,8 +87,8 @@ export function tablesOf(level: number, cube: number, scale: Scale, cap: number,
     // (Against cubes of a sixty-fourth: a thread has the same light however fine it is read.)
     const t = Math.max(0, Math.min(cap, (thick + Math.log2(cube * 64) - least) / (scale.thick - PAINT.least[level])));
     const part = Math.pow(t, power);
-    out.light[i] = bright * (0.03 * open + part);
-    out.hide[i] = PAINT.hide * Math.min(1, 0.03 * open + 1.3 * part);
+    out.light[i] = bright * (0.03 * open * open + part);
+    out.hide[i] = PAINT.hide * Math.min(1, 0.03 * open * open + (1.3 + 0.5 * open) * part);
     out.ink[i] = open * (0.1 + 0.78 * Math.pow(t, 1.15)) + shut * (PAINT.base + PAINT.rise * Math.pow(t, 1.5));
     out.gold[i] = ease((t - PAINT.goldFrom) / PAINT.goldOver);
     const v = 2 ** thick;
@@ -109,7 +111,7 @@ export function foldTables(open: number, minute: number): void {
   const wall = wallAt(minute);
   for (let i = 0; i < 256; i += 1) {
     const f = Math.max(wall, (i / 255) * FOLD_MOST);
-    LIFT[i] = Math.round(shut * MUCH.steps * Math.log2(f));
+    LIFT[i] = Math.round((1 - open * open) * MUCH.steps * Math.log2(f));
     GILD[i] = shut * PAINT.gild * ease((f - PAINT.knots) / PAINT.knotted);
   }
 }
@@ -158,7 +160,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const sideX = Math.sqrt(1 + eye.lens * eye.lens);
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
-  const even = evenLens(eye.lens, w, h);
+  const even = evenLens(eye.lens, w, h) * look.soft;
   fadesOf(look);
   foldTables(look.open, minute);
   const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale, look.cap, look.open, minute));
@@ -221,8 +223,10 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const D = X * a0 + Y * a1 + Z * a2;
     let [m0, mx, my, mz] = [1, 0, 0, 0];
     if (look.open < 1) {
-      const shut = 1 - look.open;
-      m0 = look.open + shut * its[b * 4];
+      // (The cloth beyond the shape comes slowly at first: against black, a little of it is much light.)
+      const come = look.open * look.open;
+      const shut = 1 - come;
+      m0 = come + shut * its[b * 4];
       mx = (shut * its[b * 4 + 1]) / PLACES;
       my = (shut * its[b * 4 + 2]) / PLACES;
       mz = (shut * its[b * 4 + 3]) / PLACES;

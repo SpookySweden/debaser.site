@@ -146,7 +146,8 @@ function ask(web: Web, state: OmegaState): void {
   if (!ofNow(last, state) || last.minute < minute - TURNS.far || last.minute > minute + 2 * TURNS.far) return say(now);
   // (So far on as the hour runs while the helper works, and a little: where the hour runs quicker than it can follow, its moments lie farther apart.)
   const long = Math.min(TURNS.far, Math.max(TURNS.step, Math.ceil((web.took * web.pace * 1.15) / TURNS.step) * TURNS.step));
-  const at = Math.min(HOUR.to, Math.max(last.minute, now) + long);
+  // (And always one ahead: it comes while the one before it is still being gone to.)
+  const at = Math.min(HOUR.to, last.minute + TURNS.far, Math.max(last.minute, now + long) + long);
   if (at > last.minute && at >= minute) say(at);
 }
 
@@ -164,7 +165,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   web.come = Math.max(0, Math.min(1, web.come + (there ? 1 : -1) / (env.still === true ? 1 : TURNS.come)));
   if (web.before !== null && web.after !== null) {
     const goal = Math.max(0, Math.min(1, (minute - web.before.minute) / (web.after.minute - web.before.minute)));
-    web.turned = Math.min(goal, env.still === true ? 1 : web.turned + Math.max(1 / TURNS.over, (1.5 * web.pace) / (web.after.minute - web.before.minute)));
+    web.turned = Math.min(goal, env.still === true ? 1 : web.turned + Math.max(1 / TURNS.over, (3 * web.pace) / (web.after.minute - web.before.minute)));
     if (web.turned >= 1) {
       Object.assign(web, { before: web.after, after: web.next, next: null, turned: 0 });
       hold(web);

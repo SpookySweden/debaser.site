@@ -69,7 +69,7 @@ OUT int lay(All *a) {
     const float warmth = 1 - (1 - a->gold_left) * ease((g->cube / (maxf(0.02f, d) * a->lensY * 1.7777778f) - a->gold0) / (a->gold1 - a->gold0));
     const int deep = d < a->bound1 ? 0 : d < a->bound2 ? 1 : 2;
     float m0 = 1, m1 = 0, m2 = 0, m3 = 0;
-    if (g->fall && a->open < 1) { const float shut = 1 - a->open, *f = g->fall + b * 4; m0 = a->open + shut * f[0]; m1 = shut * f[1] / 1024; m2 = shut * f[2] / 1024; m3 = shut * f[3] / 1024; }
+    if (g->fall && a->open < 1) { const float come = a->open * a->open, shut = 1 - come, *f = g->fall + b * 4; m0 = come + shut * f[0]; m1 = shut * f[1] / 1024; m2 = shut * f[2] / 1024; m3 = shut * f[3] / 1024; }
     float c0 = -1, c1 = 0, c2 = 0, c3 = 0; int cuts = 0;
     if (a->has_cut) {
       c0 = a->cut[0] * (X + a->eye[0]) + a->cut[1] * (Y + a->eye[1]) + a->cut[2] * (Z + a->eye[2]) - a->cut[3]; c1 = a->cut[0] * dot; c2 = a->cut[1] * dot; c3 = a->cut[2] * dot;
