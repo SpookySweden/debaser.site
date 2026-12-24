@@ -41,7 +41,7 @@ The whole view at **46:00 and 47:48**; also 50:12, where the most copies come in
 
 - `check-omega-drawing-out.cjs`: the law and who takes what; 6 planted faults, all red.
 - `check-omega-drawing-out-look.cjs`: the pictures; 13 planted faults, all red. Switched off, every picture is main's, cell for cell; switched on, every one before 36:00 and from 51:00 to the end of the opening (3 universes, 2 sizes, whole and resting view).
-- The 164 older checks these files can affect were run on the first film's code: 157 passed. Two were mine and are mended (`drawn-fates`, `seeing`: a line they look for had moved). Two are red on main as well (`starfieldplus-descent`, `starfieldplus-grand`). Two passed when run again by themselves on main, not on this branch (`cyclical-prefetch`, `starfieldplus`: memory and time). One was not judged (`build-trace`).
+- The 164 older checks these files can affect were run once, on the first film's code: 157 passed. Two were mine and are mended (`drawn-fates`, `seeing`: a line they look for had moved). Two are red on main as well (`starfieldplus-descent`, `starfieldplus-grand`). `starfieldplus` passes by itself (time). `cyclical-prefetch` wavers: green twice and red once on the same code, about a file this lane doesn't touch and that imports nothing. One was not judged (`build-trace`). The second film's code was run against the law, the fates, the ways of seeing and the two new checks, not all 164.
 
 ## Questions for the owner
 

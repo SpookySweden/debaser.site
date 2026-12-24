@@ -2284,7 +2284,9 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
     if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
   }
-  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+  if (SEEING.layer === 'weight') {
+    weighLight(pixels, w, palette, state.ground);
+  }
   // (WHOLE lays its own chart round its box: `survey.ts` does this itself.)
   if (root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
 }
