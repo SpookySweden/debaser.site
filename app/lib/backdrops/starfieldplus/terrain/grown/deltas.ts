@@ -20,7 +20,7 @@ export const PER_RADIAN = ACROSS / (2 * HALF);
 /** Its fields are kept in so many steps to a sample; how far outside and inside they know. */
 export const STEPS = 256;
 export const OUTSIDE = 12;
-export const INSIDE = 24;
+export const INSIDE = 14;
 /** Its arms are lines of so many numbers a piece (x, y, half its width at one end, then at the other: samples), found by squares of so many samples. */
 export const LINE = 6;
 export const SQUARE = 8;
@@ -72,8 +72,8 @@ const BENT = 0.075;
 export const ARM_FROM = 1;
 
 /** The two fields at (x, y) by a smooth curve through nine samples: 0 the land, 1 and 2 how it changes, 3 the rim. */
-const F = new Float64Array(4);
-function fields(fan: Fan, x: number, y: number): void {
+export const F = new Float64Array(4);
+export function fields(fan: Fan, x: number, y: number): void {
   const i = Math.floor(x + 0.5);
   const j = Math.floor(y + 0.5);
   const s = x - i;
@@ -140,50 +140,49 @@ export function fanAt(w: World, x: number, y: number, z: number, fine: number): 
   const { deltas } = w;
   FAN[0] = NOWHERE;
   if (deltas === undefined) return false;
-  for (const fan of deltas.fans) {
-    if (!inSquare(fan, x, y, z)) continue;
-    let [u, v] = IN;
-    // (Nothing near: most of the square is open sea and old land.)
-    const square = Math.floor(v / SQUARE) * SQUARES + Math.floor(u / SQUARE);
-    if (fan.from[square] === fan.from[square + 1] && fan.land[Math.floor(v + 0.5) * ACROSS + Math.floor(u + 0.5)] <= -OUTSIDE * STEPS) continue;
-    let wave = WAVE;
-    for (let n = 0; n < 5 && wave > 3 * fine * PER_RADIAN; n += 1) {
-      const f = PER_RADIAN / wave;
-      u += BENT * wave * snoise(w.hillNoise, x * f + 4.7 * n, y * f + 1.9, z * f - 6.1);
-      v += BENT * wave * snoise(w.ridgeNoise, x * f - 2.3, y * f + 3.7 * n, z * f + 8.9);
-      wave /= 2.4;
-    }
-    fields(fan, u, v);
-    if (F[0] <= -OUTSIDE + 0.01) {
-      // (Only the river's own bed inland lies so far from the new land.)
-      armAt(fan, u, v);
-      if (ARM[1] >= KNOWN) continue;
-    } else armAt(fan, u, v);
-    FAN[0] = F[0];
-    FAN[5] = ARM[1] / PER_RADIAN;
-    FAN[6] = ARM[2] / PER_RADIAN;
-    FAN[7] = F[3];
-    const dx = u - fan.mouth[0];
-    const dy = v - fan.mouth[1];
-    let far = Math.sqrt(dx * dx + dy * dy) / FALLS_OVER;
-    if (far > 1) far = 1;
-    let h: number;
-    let by: number;
-    if (F[0] > 0) {
-      const top = BY_MOUTH + (OUT_THERE - BY_MOUTH) * far;
-      const t = F[0] >= SHORE ? 1 : F[0] / SHORE;
-      h = top * t * (2 - t);
-      by = (top * (2 - 2 * t)) / SHORE;
-    } else {
-      h = F[0] * (FLOOR - FLOOR_MORE * F[0]);
-      by = FLOOR - 2 * FLOOR_MORE * F[0];
-    }
-    FAN[1] = h;
-    by *= PER_RADIAN;
-    for (let n = 0; n < 3; n += 1) FAN[2 + n] = by * (F[1] * fan.at[3 + n] + F[2] * fan.at[6 + n]);
-    return true;
-  }
+  for (const fan of deltas.fans) if (inSquare(fan, x, y, z) && readFan(w, fan, x, y, z, fine)) return true;
   return false;
+}
+/** One delta at a place in its square (`IN`), into `FAN`; false where it has nothing to say. */
+export function readFan(w: World, fan: Fan, x: number, y: number, z: number, fine: number): boolean {
+  let [u, v] = IN;
+  // (Nothing near: most of the square is open sea and old land.)
+  const square = Math.floor(v / SQUARE) * SQUARES + Math.floor(u / SQUARE);
+  if (fan.from[square] === fan.from[square + 1] && fan.land[Math.floor(v + 0.5) * ACROSS + Math.floor(u + 0.5)] <= -OUTSIDE * STEPS) return false;
+  let wave = WAVE;
+  for (let n = 0; n < 5 && wave > 3 * fine * PER_RADIAN; n += 1) {
+    const f = PER_RADIAN / wave;
+    u += BENT * wave * snoise(w.hillNoise, x * f + 4.7 * n, y * f + 1.9, z * f - 6.1);
+    v += BENT * wave * snoise(w.ridgeNoise, x * f - 2.3, y * f + 3.7 * n, z * f + 8.9);
+    wave /= 2.4;
+  }
+  fields(fan, u, v);
+  armAt(fan, u, v);
+  // (Only the river's own bed inland lies so far from the new land.)
+  if (F[0] <= -OUTSIDE + 0.01 && ARM[1] >= KNOWN) return false;
+  FAN[0] = F[0];
+  FAN[5] = ARM[1] / PER_RADIAN;
+  FAN[6] = ARM[2] / PER_RADIAN;
+  FAN[7] = F[3];
+  const dx = u - fan.mouth[0];
+  const dy = v - fan.mouth[1];
+  let far = Math.sqrt(dx * dx + dy * dy) / FALLS_OVER;
+  if (far > 1) far = 1;
+  let h: number;
+  let by: number;
+  if (F[0] > 0) {
+    const top = BY_MOUTH + (OUT_THERE - BY_MOUTH) * far;
+    const t = F[0] >= SHORE ? 1 : F[0] / SHORE;
+    h = top * t * (2 - t);
+    by = (top * (2 - 2 * t)) / SHORE;
+  } else {
+    h = F[0] * (FLOOR - FLOOR_MORE * F[0]);
+    by = FLOOR - 2 * FLOOR_MORE * F[0];
+  }
+  FAN[1] = h;
+  by *= PER_RADIAN;
+  for (let n = 0; n < 3; n += 1) FAN[2 + n] = by * (F[1] * fan.at[3 + n] + F[2] * fan.at[6 + n]);
+  return true;
 }
 
 /** What lies on the new land, where the last `fanAt` was (`h` its height): sand along the sea, reed behind it and in patches, then wet grass, in dry country too: the river waters it. 0 none of ours, 1 sand, 2 reed, 3 grass. */
@@ -210,7 +209,9 @@ export function landed(h: number, S: Float64Array, o: number, slope: boolean): n
   const past = (FAN[5] - FAN[6]) * PER_RADIAN;
   if (past >= BANK || FAN[6] <= 0) return to;
   // (An arm is the sea's own height; its river farther up runs in its own bed.)
-  const t = to <= OWN_BED[0] ? 0 : to >= OWN_BED[1] ? 1 : (to - OWN_BED[0]) / (OWN_BED[1] - OWN_BED[0]);
+  const above = to <= OWN_BED[0] ? 0 : to >= OWN_BED[1] ? 1 : (to - OWN_BED[0]) / (OWN_BED[1] - OWN_BED[0]);
+  // (On the delta itself it cuts through whatever stood there.)
+  const t = FAN[0] <= 0 ? above : FAN[0] >= 2 ? 0 : above * (1 - FAN[0] / 2);
   const share = past <= 0 ? 0 : past / BANK;
   const left = t + (1 - t) * share;
   if (slope) for (let n = 0; n < 3; n += 1) S[o + n] *= left;
