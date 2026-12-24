@@ -57,6 +57,8 @@ export type Go = {
   after: number;
   /** The camera's distance the last step, for the check. */
   dist: number;
+  /** A second sun's flight: how far off the view stands, come to a little at a time (`STAND_EASE`). */
+  stand?: number;
 };
 
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -66,6 +68,11 @@ const ease = (k: number): number => k * k * (3 - 2 * k);
 export const WANDER_KEY = 'fw:';
 /** Its flight's own IN_VIEW: the two suns may lie one above the other, and a picture is a good deal wider than it is high. */
 export const WANDER_VIEW = 0.3;
+/**
+ * ...and how much of the way to its distance the view goes a step. How wide a system is drawn goes by how far off the view stands, and here
+ * the view stands off by how wide the two are drawn: gone to at once, each step made up for the one before and the view flipped between two places.
+ */
+export const STAND_EASE = 0.06;
 export const WANDER_AT: { of: ((sb: Sandbox, id: string) => Vec | null) | null } = { of: null };
 
 /** Where a body is, by its key (`f12` a free body, `s3` a system's sun); null when it is gone or the heart. */
@@ -155,7 +162,12 @@ export function stepGo(go: Go, sb: Sandbox, systems: readonly StarSystem[], came
     gap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   }
   // Far enough that both are inside IN_VIEW of the picture, never nearer than a few units.
-  const far = Math.max(5, (1.15 * gap * camera.focal) / ((go.who[0].startsWith(WANDER_KEY) ? WANDER_VIEW : IN_VIEW) * w));
+  let far = Math.max(5, (1.15 * gap * camera.focal) / ((go.who[0].startsWith(WANDER_KEY) ? WANDER_VIEW : IN_VIEW) * w));
+  if (go.who[0].startsWith(WANDER_KEY)) {
+    go.stand ??= far;
+    go.stand += (far - go.stand) * STAND_EASE;
+    far = go.stand;
+  }
   go.dist = far;
   const p = ease(Math.min(1, go.age / FLY_S));
   const goal = { x: tx + go.dir.x * far, y: ty + go.dir.y * far, z: tz + go.dir.z * far };
