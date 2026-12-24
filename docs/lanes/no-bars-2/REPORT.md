@@ -30,5 +30,14 @@ Branch `claude/no-bars-2`, from `main` at be969355e, 24 December 2026. No switch
 - `fitBox` in `survey.ts` is still the one function that says where the universe lies; `x0` or `y0` is under 0 where it is larger than the window. `block.ts` is not touched; `SURVEY.dim` and `SURVEY.line` stay only for it.
 
 ## Proof
-Being finished: the wider checks (`checks:changed`) are still running.
+All on this lane's own machine, code as of 056010142 (after it only this report).
+- `Temp/check-omega-no-bars-2.cjs`: 119 claims in six parts (one light, no line, each hole once, how much is seen, hands, nothing left on the resting web); nine planted faults, each seen red.
+- The resting web and closer in, all hours, and WHOLE in the crunch: 331 pictures, `main`'s cell for cell (`Temp/NO-BARS-2/same.cjs`). STARFIELDPLUS and OMEGA by `same-sky.cjs`: 1,604 pictures in 27 scenes, all the same.
+- **Time:** never dearer than `main`, 2 to 70 in 100 cheaper, at four windows and seven hours, turn about in one process (`Temp/NO-BARS-2/cost.cjs`).
+- `npm run verify` passes here and in a fresh clone (after `npx next typegen`).
+- `checks:changed`: 136 of 138 green. `check-starfieldplus-descent` is red on this branch's starting point too, with the same words. `check-starfieldplus-grand` was red once among the others (one claim of 165; which one I did not keep), and green twice alone, here and on the starting point. It asked for a full run because this machine never had one; not done.
+- THE BLOCK's own check: 82 claims, green, not changed.
+- **Claims changed on purpose:** WHOLE's check (`check-omega-survey.cjs`, 133 claims) said the strips are the map dimmed; now that they are the web in its own light, and that a window of another shape is come nearer to. Two of its planted faults and one of the black ending's were given their new lines.
+- `main` has moved since: it merges without a clash (tried, not pushed); the merged code was not run.
+
 Stills, BEFORE beside NEW, full size, four windows, five hours, brown and near-black: `Temp/NO-BARS-2/stills/`. The film, 15 s (out, stand, drag, in): `Temp/NO-BARS-2/whole.mp4`.
