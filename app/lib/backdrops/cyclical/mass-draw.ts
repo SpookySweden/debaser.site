@@ -1,15 +1,20 @@
+import { bendSky } from '../starfieldplus/lensing';
 import { dye, mix, pixel, type Palette } from '../engine';
 import { WIDTH } from './cosmology';
 import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
+import { tiltOfHole } from './hole-look';
 import { H, LAST_SWALLOW, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
  * THE DRAWING OUT, how it looks (the law: `drawing-in.ts` `MASS`; where things stand: `drawing-out.ts`; docs/lanes/drawing-out/BRIEF.md, MAP.png and
  * BAND.png). The map drawn long towards one side, its own copies behind it and beside it so that no picture has a bare border, and the edge of the
  * dark with the band before it: a last flare of gold where much comes together, then drawn long, reddened, its light gone, its form gone, and one pale
- * dot at its place. A black hole joins the edge, and its thread is drawn out along it.
+ * dot at its place. A black hole joins the edge, and at that spot the pale dust lies thicker for a while: its record.
+ *
+ * WHAT ONE SEES IS MATTER OR LIGHT THAT IS REALLY THERE (Luke, 2026-12-24): nothing is laid over the picture. The dark has no line and a hole no ring of
+ * its own. A hole is seen by what stands behind it, bent round it (`bendSky`), and by what it eats, which glows; with neither it is hardly seen.
  *
  * Everything is worked out as if the dark came from the left (`along`: cells from the picture's edge on the dark's side) and laid the right way
  * round by `lay`. Light, dots and dither only. Pure: no clock, no random (`luck` is seeded by the thing it is asked for).
@@ -24,16 +29,21 @@ export const BAND_OUT = {
   /** The last flare: how strong (0: none, for the check). */
   flare: 1,
 };
-/** The holes: a great dark's half width in widths of the map (`least` + `size` by the root of its mass), when it is that wide; and at the edge: how long it takes to go in, how long its thread is there, how long that is for the last born and the first. In minutes of an hour and widths of the map. */
-export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, ride: 0.46, short: 0.03, long: 0.17 };
+/**
+ * The holes: a great dark's half width in widths of the map (`least` + `size` by the root of its mass), and when it is that wide; how long it takes to go
+ * in at the edge. Its record there, the pale dust at the spot: how long it stays (`stays`, and as much as `longer` more by its weight), how far along the
+ * edge it lies each way for the last born and the first, how many grains at most. In minutes of an hour and widths of the map.
+ * `bend`: its ring of bent light, in discs; `glow`: how strongly a big meal glows (0: neither, for the check).
+ */
+export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, stays: 0.45, longer: 0.5, short: 0.02, long: 0.1, grains: 60, bend: 1.75, glow: 1 };
+/** The glow of a meal: a flat ring, tilted (`flat`; its far half, bent up over the hole, `far`), from `inner` to `outer` discs; how much of a meal (in galaxies' worth in 45 seconds, 0 to 1) begins to show and shows whole. */
+const MEAL = { flat: 0.5, far: 0.74, inner: 1.42, outer: 2.9, from: 0.35, full: 1 };
 /** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. */
 const COPIES = { from: 3.6, rows: 4, up: 1.21, down: 1.63 };
 /** The far end of everything is no line: over this much of it (widths of the map at the turn) fewer and fewer are there. */
 const THINS = 0.25;
 /** Whether thing `i` of row `row` is still there so far off. */
 const lasts = (X: number, i: number, row: number): boolean => X <= MASS.end - THINS || X <= MASS.end - THINS * luck(i, row, 33);
-/** How long what has just gone in shows on the edge (6 seconds of the hour), in minutes. */
-const LATE = 0.1;
 /** The first minutes: the picture of before gives way to this one, cell by cell. */
 export const COMES = 0.7;
 
@@ -75,7 +85,7 @@ function fed(cycle: Cycle, k: number, f: number): number {
 /** The window onto the map: cells a unit, and how many of them left of and above the picture's corner the map begins. */
 export type MassView = { s: number; ox: number; oy: number };
 /** What the map's own drawing says of its galaxies: the ink of each now, and where one in a meeting is drawn (cells off its own place), or null; `own`: the map's own galaxies out of the band are drawn by the web itself (a view near enough for their shapes). */
-export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; own: boolean };
+export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; meal: (k: number) => number; own: boolean };
 
 /** One moment of the law on one picture. */
 export type Now = { f: number; t: number; side: 1 | -1; shell: number; edge: number; wide: number; at: number; down: number; s: number };
@@ -169,7 +179,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
 
 /* ---------------------------------------------------------------- its inks */
 
-type Inks = { key: string; of: Palette; ground: number; dust: number; deep: number; violet: number; rose: number; red: number; dull: number; place: number; pale: number; white: number; heat: Uint32Array };
+type Inks = { key: string; of: Palette; ground: number; dust: number; deep: number; red: number; dull: number; place: number; heat: Uint32Array };
 let inksKept: Inks | null = null;
 /** The run of heat: ember, rust, amber, gold, near white. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 92, 26, 40], [0.3, 196, 74, 34], [0.55, 246, 146, 40], [0.8, 255, 204, 84], [1, 255, 244, 206]];
@@ -186,8 +196,8 @@ function inksOf(palette: Palette, ground: number): Inks {
   const ink = (name: Parameters<typeof dye>[1]): number => dye(palette, name);
   inksKept = {
     key: `${ground} ${ink('royal-blue')} ${ink('orchid')} `, of: palette, ground, heat,
-    dust: mix(ink('royal-blue'), ink('orchid'), 0.25), deep: ink('deep-red'), violet: mix(ink('royal-blue'), ink('orchid'), 0.45), rose: ink('light-red'),
-    red: pixel(176, 18, 34), dull: pixel(122, 84, 84), place: pixel(190, 208, 255), pale: mix(ink('light-blue'), ink('vellum'), 0.6), white: pixel(255, 252, 240),
+    dust: mix(ink('royal-blue'), ink('orchid'), 0.25), deep: ink('deep-red'),
+    red: pixel(176, 18, 34), dull: pixel(122, 84, 84), place: pixel(190, 208, 255),
   };
   return inksKept;
 }
@@ -273,10 +283,6 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
 
   // The galaxies: those the band has not come near as the web has them, the rest kept for it.
   bandN = 0;
-  const minute = 1 / 60;
-  const RW = Math.min(7, Math.round(3 * zoom));
-  const record = new Float32Array(edge > 0 ? h * RW : 0);
-  const lately = shellAt(t - LATE * minute);
   const { matterX, matterY, matterIn } = rails;
   // (Where the flare may be, and the galaxies that count for it: the picture's columns from the edge to a little past it.)
   const ex = edge * s + at;
@@ -294,20 +300,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
       let X = far + slide(Y);
       X -= Math.floor(X - COPIES.from);
       for (; X <= MASS.end; X += 1) {
-        if (X <= shell) {
-          // (Just gone in: the edge is brighter there for a moment.)
-          if (X <= lately || RW === 0) continue;
-          const ago = (t - massDate(X)) / minute;
-          if (!(ago >= 0 && ago < LATE)) continue;
-          const y = ((Y * fallen(X, t - ago * minute)) / X) * s + down;
-          const q = Math.floor((ago / LATE) * RW);
-          const long = Math.round((1 + 3 * luck(i, 51)) * zoom);
-          for (let e = -long; e <= long; e += 1) {
-            const b = Math.round(y + e);
-            if (b >= 0 && b < h) record[b * RW + q] += 1 - Math.abs(e) / (long + 1);
-          }
-          continue;
-        }
+        if (X <= shell) continue;
         if (!lasts(X, i, row)) continue;
         const r = fallsTo(X);
         let x = r * s + at;
@@ -340,9 +333,9 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     if (nw > 0) blur(near, nearTmp, nw, h, Math.max(2, Math.round(3 * zoom)));
     drawBand(w, h, now, cycle, rails, ask, inks, zoom, lay, nx0, nw);
   }
-  drawRim(w, h, now, cycle, rails, ask, inks, zoom, lay, record, RW);
+  drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay);
 
-  // The end: the edge itself goes, and at POINT B there is nothing.
+  // The end: the last of the dust goes, and at POINT B there is nothing.
   if (f > LAST_SWALLOW) {
     const gone = ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW));
     for (let i = 0; i < w * h; i += 1) if (pixels[i] !== 0) pixels[i] = mix(pixels[i], ground, gone);
@@ -407,33 +400,33 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
   }
 }
 
-/** A hole on the picture: its middle and half width in cells, which, how near the edge it feels it (0 to 1), how far in it is, and how much it has just taken. */
+/** A hole on the picture: its middle and half width in cells, which, how near the edge it feels it (0 to 1), how far in it is, how strongly its meal glows. */
 type Dark = { x: number; y: number; r: number; k: number; near: number; u: number; meal: number };
-/** A thread: where on the edge, its hole's half width and number, how far through its time, half its length and how many strands and how thick, all in cells. */
-type Thread = { y: number; r: number; k: number; gone: number; v: number; half: number; strands: number; thick: number };
+/** A record: where on the edge, its hole's half width and number, how long since (minutes) and how long it stays, how far each way it lies (cells), how many grains; `swell`: how far the dark still stands out there. */
+type Mark = { y: number; r: number; k: number; gone: number; stays: number; half: number; grains: number; swell: number };
 
-/** What the holes come to on this picture: those still round, and the threads of those that have joined. (For the check too.) */
-export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, holeX: Float32Array, holeY: Float32Array, ask: Pick<MassAsk, 'disc'>, zoom: number): { darks: Dark[]; threads: Thread[] } {
+/** What the holes come to on this picture: those still round, and the records of those that have joined. (For the check too.) */
+export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, holeX: Float32Array, holeY: Float32Array, ask: Pick<MassAsk, 'disc'>, zoom: number): { darks: Dark[]; marks: Mark[] } {
   const { s, t, edge, shell, at, down, f } = now;
-  const [darks, threads]: [Dark[], Thread[]] = [[], []];
+  const [darks, marks]: [Dark[], Mark[]] = [[], []];
   const ex = edge * s + at;
   const minute = 1 / 60;
   const born = cycle.holes.map((hole) => hole.born);
   const [first, last] = [Math.min(...born), Math.max(...born)];
-  const masses = cycle.holes.map((_, k) => fed(cycle, k, f));
-  // (A thread is as thick as its hole was heavy with everything that fell into it, all its time through.)
+  // (A record is by all that ever fell into its hole.)
   const whole = cycle.holes.map((hole, k) => hole.mass0 + cycle.feeds[k].length * cycle.unit);
   const heaviest = Math.max(1, ...whole);
-  const rows = rowsOf(now, h) + 1;
-  // (What is still on the edge at POINT B would be cut off there: the last threads are hurried.)
+  const rows = Math.min(COPIES.rows, rowsOf(now, h) + 1);
   const end = STILL_FROM - WIDTH.turn - 0.02 * minute;
   for (let k = 0; k < cycle.holes.length; k += 1) {
-    const mass = masses[k];
+    const mass = fed(cycle, k, f);
     const r = ask.disc(k, mass);
     if (!(r > 0)) continue;
     const wide = r / s;
-    const meal = c01((mass - fed(cycle, k, f - 0.75 * minute)) / 1.6);
-    for (let row = -Math.min(rows, COPIES.rows); row <= Math.min(rows, COPIES.rows); row += 1) {
+    const heavy = Math.sqrt(whole[k] / heaviest);
+    const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);
+    const meal = soft((c01((mass - fed(cycle, k, f - 0.75 * minute)) / 1.6) - MEAL.from) / (MEAL.full - MEAL.from));
+    for (let row = -rows; row <= rows; row += 1) {
       const Y = holeY[k] - H / 2 + row * H;
       let X = massFar(now.side, holeX[k]) + slide(Y);
       X -= Math.floor(X - COPIES.from);
@@ -448,18 +441,19 @@ export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: numbe
         const middle = u > 0 ? Math.min(X > shell ? free : 1, 1 - 2.1 * u) : free;
         if (u < 1) {
           const x = u > 0 || free < 1 ? ex + middle * r : own * s + at;
-          if (x > -r * 3 && x < w + r * 3 && y > -r * 4 && y < h + r * 4) darks.push({ x, y, r, k, near: edge > 0.2 ? soft((2.6 - middle) / 1.6) : 0, u, meal });
+          if (x > -r * 6 && x < w + r * 6 && y > -r * 6 && y < h + r * 6) darks.push({ x, y, r, k, near: edge > 0.2 ? soft((2.6 - middle) / 1.6) : 0, u, meal });
         }
-        const hurry = Math.max(1, (GREAT_DARK.join * 0.75 + GREAT_DARK.ride) / Math.max(1e-3, (end - when) / minute));
-        const gone = since * hurry - GREAT_DARK.join * 0.75;
-        if (gone > 0 && gone < GREAT_DARK.ride) {
-          const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);
-          threads.push({ y, r, k, gone, v: gone / GREAT_DARK.ride, half: (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s, strands: Math.max(1, Math.round(3 * Math.sqrt(whole[k] / heaviest))), thick: Math.max(zoom > 1 ? 2 : 1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(whole[k] / heaviest))) });
+        const gone = since - GREAT_DARK.join / 2;
+        // (The last ones are hurried: at POINT B none is there.)
+        const stays = Math.min(GREAT_DARK.stays + GREAT_DARK.longer * heavy, (end - when) / minute - GREAT_DARK.join / 2);
+        const half = (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s;
+        if (gone > 0 && gone < stays && y > -half * 2 && y < h + half * 2) {
+          marks.push({ y, r, k, gone, stays, half, grains: Math.round(GREAT_DARK.grains * heavy * heavy * (zoom > 1 ? 1.5 : 1)) + 4, swell: gone < 0.1 ? 0.55 * r * (1 - gone / 0.1) : 0 });
         }
       }
     }
   }
-  return { darks, threads };
+  return { darks, marks };
 }
 
 /** Two rounds made one where they come near each other, `k` cells of neck. */
@@ -469,146 +463,91 @@ function joined(a: number, b: number, k: number): number {
 }
 
 let line = new Float32Array(0);
-let black = new Uint8Array(0);
-/** The holes and the edge, each in its own box; then the threads along it. */
-function drawRim(w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, record: Float32Array, RW: number): void {
-  const { darks, threads } = darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
+/** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
+function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay): void {
+  const { darks, marks } = darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
   const ex = now.edge * now.s + now.at;
   const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
   if (line.length !== h) line = new Float32Array(h);
-  if (black.length !== w * h) black = new Uint8Array(w * h);
-  else black.fill(0);
   for (let y = 0; y < h; y += 1) {
     let v = 0;
     if (there) {
-      // It bulges towards a hole that is near, about as wide as the hole.
+      // It bulges towards a hole that is near, about as wide as the hole; where one has just gone in it is a moment coming back.
       for (const d of darks) if (d.near > 0) {
         const q = (y + 0.5 - d.y) / (d.r * 1.15);
         const sink = d.u > 0.5 ? 1 - soft((d.u - 0.5) * 2) * 0.35 : 1;
         v = Math.max(v, 0.62 * d.r * d.near * sink * Math.exp(-q * q));
       }
-      // Then a low swell runs along it both ways.
-      for (const d of threads) {
-        const run = Math.abs(y + 0.5 - d.y);
-        const calm = Math.max(0, 1 - d.gone / 0.3);
-        if (calm <= 0) continue;
-        const q = (run - (d.r * 0.6 + d.gone * 1.15 * now.s)) / (d.r * 0.42);
-        v += 0.3 * d.r * calm * Math.exp(-q * q) + (d.gone < 0.1 ? 0.55 * d.r * (1 - d.gone / 0.1) * Math.exp(-((run / (d.r * 1.2)) ** 2)) : 0);
-      }
+      for (const m of marks) if (m.swell > 0) v = Math.max(v, m.swell * Math.exp(-(((y + 0.5 - m.y) / (m.r * 1.2)) ** 2)));
     }
     line[y] = ex + v;
   }
-  const row: Dark[] = [];
-  for (let y = 0; y < h; y += 1) {
-    row.length = 0;
-    for (const d of darks) if (Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8) row.push(d);
-    let from = w;
-    if (there) {
-      // (Behind the edge it is black: only the last few cells of it have anything to work out.)
-      from = Math.max(0, Math.min(w, Math.floor(line[y]) - RW - 2));
-      for (let x = 0; x < from; x += 1) {
-        lay(x, y, BLACK);
-        black[y * w + x] = 1;
-      }
-      span(y, from, Math.min(w, Math.ceil(line[y]) + 7), row);
-    }
-    // (Each hole's own stretch, none of it twice.)
-    let done = there ? Math.min(w, Math.ceil(line[y]) + 7) : 0;
-    row.sort((a, b) => a.x - a.r - (b.x - b.r));
-    for (const d of row) {
-      const reach = d.r * 2.2 + 7;
-      const a = Math.max(done, Math.floor(d.x - reach));
-      const b = Math.min(w, Math.ceil(d.x + reach));
-      if (b > a) {
-        span(y, a, b, row);
-        done = b;
-      }
-    }
+  // What stands AT a hole is hidden by it; only what stands behind is bent. So its place is emptied first, and no ray that comes close by its middle finds anything there.
+  const across = (d: Dark): number => (now.side === 1 ? d.x : w - d.x);
+  const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
+  if (GREAT_DARK.bend > 0) {
+    for (const d of bends) round(d, d.r + 0.7, (i) => (pixels[i] = 0));
+    bends.sort((a, b) => a.r - b.r);
+    for (const d of bends) bendSky(pixels, w, h, across(d), d.y, d.r * GREAT_DARK.bend * (1 - 2 * d.u), Math.max(1, (d.r * GREAT_DARK.bend) / 64));
   }
-
-  function span(y: number, x0: number, x1: number, holes: readonly Dark[]): void {
-    for (let x = x0; x < x1; x += 1) {
-      const toEdge = there ? x + 0.5 - line[y] : 1e9;
+  // The dark, the holes, and the neck between them: black, and nothing round it.
+  for (const d of darks) if (d.near === 0) round(d, d.r, (i) => (pixels[i] = BLACK));
+  if (there) for (let y = 0; y < h; y += 1) {
+    const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
+    const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1));
+    for (let x = 0; x < to; x += 1) {
+      const toEdge = x + 0.5 - line[y];
       let all = toEdge;
-      let ring: Dark | null = null;
-      let off = 1e9;
-      let inside = false;
-      let haze = 0;
-      let meal = 0;
-      for (const d of holes) {
-        const dx = x + 0.5 - d.x;
-        const dy = y + 0.5 - d.y;
-        const sd = Math.sqrt(dx * dx + dy * dy) - d.r;
-        if (sd > d.r * 1.2 + 6) continue;
-        if (d.near > 0) all = joined(all, sd, Math.max(2, d.r * 0.9 * d.near));
-        else if (sd <= 0) inside = true;
-        if (sd > 0 && sd < off) [off, ring] = [sd, d];
-        if (sd > 0) {
-          const v = (0.1 + 0.55 * d.meal) * (1 - d.near) * Math.max(0, 1 - sd / d.r);
-          if (v > haze) [haze, meal] = [v, d.meal];
-        }
-      }
-      const dark = all <= 0;
-      if (dark || inside) {
-        lay(x, y, BLACK);
-        black[y * w + x] = 1;
-      }
-      const fat = ring === null ? 0 : Math.max(1.1, Math.min(4.2, ring.r * 0.12));
-      if (ring !== null && ring.near === 0 && off < fat + 1.2 && !dark) {
-        // Its ring, brighter on one side: whole over another's dark too.
-        const lean = 0.5 + 0.5 * Math.cos(Math.atan2(y - ring.y, x - ring.x) - luck(ring.k, 77) * 6.283);
-        lay(x, y, mix(inks.pale, inks.white, 0.6 * lean), (0.55 + 0.45 * lean) * (off < fat ? 1 : 0.4));
-        continue;
-      }
-      if (dark) {
-        const q = Math.floor(line[y] - x - 0.5);
-        if (there && q >= 0 && q < RW && all > toEdge - 1.5) {
-          const v = Math.min(1, record[y * RW + q] * 0.7) * (1 - q / RW) ** 1.2;
-          if (v > 0.06) lay(x, y, inks.pale, v);
-        }
-        continue;
-      }
-      if (inside) continue;
-      if (haze > 0 && haze * haze * 1.3 > BAYER[((y & 3) << 2) + (x & 3)] * 0.6) lay(x, y, mix(inks.violet, inks.rose, meal), 0.5 * haze + 0.12);
-      if (all < 4.5) {
-        // The edge's bright rim, over a bulge without a break.
-        let bright = 0;
-        let f = 1.05;
-        for (const d of holes) if (d.near > 0) {
-          const dy = (y + 0.5 - d.y) / (d.r * 1.7);
-          const v = d.near * Math.exp(-dy * dy * 1.2) * (d.x + d.r > ex - 1 ? 1 : 0);
-          if (v > bright) [bright, f] = [v, 1.05 + (Math.max(1.1, Math.min(4.2, d.r * 0.12)) - 1.05) * v];
-        }
-        const lifted = c01((line[y] - ex) / 2.5);
-        if (all < f + 0.4) lay(x, y, mix(inks.pale, inks.white, 0.7 * bright), Math.max(0.25 + 0.25 * luck(y >> 1, 4), 0.95 * bright, 0.85 * lifted) * (all < f ? 1 : 0.45));
-      }
+      if (toEdge > 0) for (const d of row) all = joined(all, Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) - d.r, Math.max(2, d.r * 0.9 * d.near));
+      if (all <= 0) lay(x, y, BLACK);
     }
   }
+  if (GREAT_DARK.glow > 0) for (const d of darks) if (d.meal > 0) eats(d);
 
-  // The threads: one strand plain and whole, and up to two that are shorter and wander across it.
+  // The records: pale dust where a hole went in, fewer and fewer of its grains left.
   const px = zoom > 1 ? 2 : 1;
-  for (const d of threads) {
-    const grown = d.half * (0.12 + 0.88 * soft(d.v / 0.5));
-    const fray = soft((d.v - 0.42) / 0.58);
-    const fade = 1 - soft((d.v - 0.25) / 0.75);
-    const spread = soft(d.v / 0.3);
-    for (let j = 0; j < d.strands; j += 1) for (const up of [-1, 1]) {
-      const end = grown * (j === 0 ? 1 : 0.35 + 0.5 * luck(j, d.k, up + 11));
-      const bow = (luck(j, d.k, 3) - 0.5) * 2;
-      for (let q = 0; q < end; q += px) {
-        const u = q / end;
-        const y = Math.round(d.y + up * q);
-        if (y < 0 || y >= h) continue;
-        if (luck(q >> (px - 1), j * 7 + up, d.k) > (j === 0 ? 1.3 : 1.02) - 0.25 * u - fray * (0.35 + 0.8 * u)) continue;
-        const wander = j === 0 ? 0.9 * px * Math.sin(u * 5 + d.k) * u : px * (2.6 * Math.sin(u * (4 + 3 * luck(j, d.k)) + j * 2.4) + 2.2 * bow * u);
-        const open = fray * u * u * d.r * (0.2 + 0.4 * j) * (0.5 + luck(j, d.k, up + 5));
-        const x = Math.round(line[y] + 3 + spread * Math.abs(j * 1.4 * px + wander) + open);
-        const fat = j === 0 ? Math.max(px, Math.round(d.thick * (1 - 0.7 * u))) : px;
-        for (let e = 0; e < px; e += 1) for (let o = 0; o < fat; o += 1) {
-          if (y + e >= h || x + o >= w || x + o < 0 || black[(y + e) * w + x + o] === 1) continue;
-          lay(x + o, y + e, mix(inks.white, inks.place, 0.3 + 0.7 * fray), fade * (j === 0 ? 1 : 0.62) * (1 - 0.6 * u * u));
-        }
-      }
+  for (const m of marks) for (let q = 0; q < m.grains; q += 1) {
+    const own = luck(q, m.k, 61);
+    const age = m.gone / (m.stays * (0.35 + 0.65 * own));
+    if (age >= 1) continue;
+    // (Thickest at the spot itself: two throws together.)
+    const y = Math.round(m.y + m.half * (luck(q, m.k, 62) + luck(q, m.k, 63) - 1));
+    if (y < 0 || y >= h) continue;
+    const x = Math.floor(line[y] + 1 + 0.05 * now.s * luck(q, m.k, 64) ** 1.3);
+    // (None on a hole that stands there, nor in the dark.)
+    if (x < 0 || x >= w || pixels[y * w + (now.side === 1 ? x : w - 1 - x)] === BLACK) continue;
+    for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, 0.95);
+  }
+
+  /** `put` at every cell within `r` of a hole's middle. */
+  function round(d: Dark, r: number, put: (i: number) => void): void {
+    const cx = across(d);
+    for (let y = Math.max(0, Math.floor(d.y - r)); y <= Math.min(h - 1, d.y + r); y += 1) {
+      const half = Math.sqrt(Math.max(0, r * r - (y + 0.5 - d.y) ** 2));
+      for (let x = Math.max(0, Math.ceil(cx - half - 0.5)); x + 0.5 <= cx + half && x < w; x += 1) put(y * w + x);
+    }
+  }
+  /** What a hole eats glows as it winds in: a tilted ring, its far half bent up over the hole, brighter on the side that comes towards us. Fine dots, none where it is thin. */
+  function eats(d: Dark): void {
+    const tilt = tiltOfHole(cycle.holes[d.k].id);
+    const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+    // (Gone in, it eats nothing more.)
+    const strong = d.meal * GREAT_DARK.glow * (1 - d.near ** 2) * (1 - soft(d.u * 2));
+    if (!(strong > 0.02)) return;
+    const meal = ask.meal(d.k);
+    const reach = d.r * MEAL.outer;
+    for (let y = Math.max(0, Math.floor(d.y - reach)); y <= Math.min(h - 1, d.y + reach); y += 1) for (let x = Math.max(0, Math.floor(d.x - reach)); x <= Math.min(w - 1, d.x + reach); x += 1) {
+      if (there && x + 0.5 < line[y]) continue;
+      const [dx, dy] = [x + 0.5 - d.x, y + 0.5 - d.y];
+      const u = (dx * cos + dy * sin) / d.r;
+      const v = (dy * cos - dx * sin) / d.r;
+      const rho = Math.sqrt(u * u + (v / (v > 0 ? MEAL.flat : MEAL.far)) ** 2);
+      if (rho < MEAL.inner || rho > MEAL.outer) continue;
+      const out = (rho - MEAL.inner) / (MEAL.outer - MEAL.inner);
+      const towards = 0.5 + (0.5 * u) / rho;
+      const bright = strong * (0.6 * (1 - out) ** 2.6 * (0.22 + 0.78 * towards * towards) + 0.5 * Math.max(0, 1 - out * 6) * towards ** 4);
+      if (bright <= 0.42 * luck(Math.round(dx) + 4096, Math.round(dy) + 4096, d.k)) continue;
+      lay(x, y, mix(mix(inks.dull, inks.heat[Math.round(64 * c01(0.3 + 0.75 * bright))], c01(0.35 + bright)), meal, 0.2), c01(0.45 + bright));
     }
   }
 }

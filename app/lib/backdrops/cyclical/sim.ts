@@ -2275,11 +2275,13 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
       return at === null ? null : { x: at.x - (rails.matterX[i] * view.s - view.ox), y: at.y - (rails.matterY[i] * view.s - view.oy) };
     },
     disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
+    meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
     own: shaped,
   }, palette, state.ground, env.still === true, own);
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
-    const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+    if (poke.kind !== 'hole') continue;
+    const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
     if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
   }
   if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);

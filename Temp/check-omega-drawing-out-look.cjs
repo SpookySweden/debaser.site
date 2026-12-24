@@ -6,7 +6,10 @@
  *   STRAIGHT: at 47:48 the edge's place in no two rows is more than a cell apart (holes left out), and what stood side by side stands side by side;
  *   ONE SIDE: at 47:48 no galaxy of the map's far third has begun to change;
  *   ROUND: at 42:00, 46:00, 47:48 every hole by itself and off the edge is as wide as it is high;
- *   THREADS: the longer the earlier its hole was born, the thicker the heavier, none seen 0.6 of a minute after its date nor at 51:00;
+ *   NOTHING LAID ON: with no galaxy and no dust there, not one cell is lit from 40:00 to 50:42: no line on the dark, no ring on a hole, no strand;
+ *   BEHIND: only what stands behind a hole is bent, never what stands at it: just round a hole there is dark, so none wears an even circle;
+ *   RECORD: the pale dust where a hole went in lies along the edge as far as its hole was born early, in as many grains as it was heavy, no longer than
+ *         a minute, and none at 51:00;
  *   FLARE: how much brighter a galaxy is goes with how many stand near it (rank for rank, 0.8), one by itself is under a tenth brighter, and the
  *         brightest cells of 47:28 and 47:48 (holes and the edge left out) are the flare's;
  *   STEPS: along the band gold, then strokes red, then dull strokes, then dull specks, then one pale dot at its own place, to the cell;
@@ -24,7 +27,9 @@ const PLANTS = {
   'the fall by the straight way': ['drawing-out.ts', 'drawnOut(X, t);\n  return', 'drawnOut(Math.hypot(X, 4 * (y - H / 2)), t);\n  return', /STRAIGHT/],
   'the shortest way round': ['drawing-in.ts', '(side === 1 ? x : W - x)', 'Math.min(x, W - x)', /ONE SIDE/],
   'holes drawn out as places are': ['mass-draw.ts', 'const dx = x + 0.5 - d.x;', 'const dx = (x + 0.5 - d.x) * 0.7;', /ROUND/],
-  'long and thick swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = Math.sqrt(whole[k] / heaviest);', /THREADS/],
+'far and many swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = heavy;', /RECORD/],
+  'a line on the dark': ['mass-draw.ts', 'if (all <= 0) lay(x, y, BLACK);', 'if (all <= 0) lay(x, y, BLACK);\n      else if (all < 1) lay(x, y, inks.place, 0.5);', /NOTHING LAID ON/],
+  'what stands at a hole bent too': ['mass-draw.ts', 'round(d, d.r + 0.7, (i) => (pixels[i] = 0));', '', /BEHIND/],
   'the same flare for all': ['mass-draw.ts', 'soft((together - 0.12) / 1.1)', '(0.8 + 0 * together)', /FLARE/],
   'red and dull swapped': ['mass-draw.ts', 'red: 0.2, light: 0.42', 'red: 0.42, light: 0.2', /STEPS/],
   'its form gone last': ['mass-draw.ts', 'form: 0.6, was: 0.8', 'form: 0.8, was: 0.6', /STEPS/],
@@ -165,7 +170,20 @@ const luma = (p) => {
 };
 const pictures = new Map();
 /** A moment's picture, what stood in its band, and its holes. */
+const plainly = (ask) => {
+  const G = M.GREAT_DARK;
+  const { bend, glow, grains } = G;
+  Object.assign(G, { bend: 0, glow: 0, grains: -1e6 });
+  try {
+    return ask();
+  } finally {
+    Object.assign(G, { bend, glow, grains });
+  }
+};
 function at(m, holes = true) {
+  return plainly(() => atPlain(m, holes));
+}
+function atPlain(m, holes) {
   const key = `${m} ${holes}`;
   if (pictures.has(key)) return pictures.get(key);
   const one = sky(e, N, m);
@@ -178,6 +196,7 @@ function at(m, holes = true) {
     one.go(m);
     cycle.holes = list;
   }
+  // (Where each galaxy is drawn is looked at with nothing bending it, and no other light there than its own.)
   const { cam } = state.cosmos.root;
   const { x0, y0, bw, bh } = e.V.fitBox(w, h, []);
   const s = bw;
@@ -196,11 +215,10 @@ claim('STRAIGHT: the edge at 47:48, holes left out', () => {
   const { px, cell, ex, cycle } = at(47.8, false);
   const rows = Array.from({ length: h }, (_, y) => {
     let x = Math.floor(ex) - 6;
-    while (x < w && rgb(px[cell(x, y)]).some((v) => v > 0) === false) x += 1;
+    while (x < w && px[cell(x, y)] === 0xff000000) x += 1;
     return x;
   });
-  // (What just went in lights the last three cells before it.)
-  assert.ok(Math.max(...rows) - Math.min(...rows) <= 4 && Math.abs(Math.max(...rows) - ex) <= 1.5, `the black ends between ${Math.min(...rows)} and ${Math.max(...rows)}, the edge is at ${ex.toFixed(1)}`);
+  assert.ok(Math.max(...rows) - Math.min(...rows) <= 1 && Math.abs(Math.max(...rows) - ex) <= 1.5, `the black ends between ${Math.min(...rows)} and ${Math.max(...rows)}, the edge is at ${ex.toFixed(1)}`);
   const X = D.shellAt(47.8 / 60 - 0.6) + 0.002;
   const x = D.massSide(cycle) === 1 ? X - D.MASS.far + 0.5 : D.MASS.far + 0.5 - X;
   const [top, mid, foot] = [0.001, 0.25, 0.499].map((y) => O.massPlace(cycle, x, y, 47.8 / 60).x * w);
@@ -250,24 +268,68 @@ claim('ROUND: a hole off the edge is as wide as it is high', () => {
   return `${seen} holes`;
 });
 
-claim('THREADS: earlier is longer, heavier is thicker, and then gone', () => {
+/** The sky at `m` with every galaxy and grain that `gone` says taken away (as if by a hole, so that no copy is left either). */
+function without(m, gone, change = {}) {
+  const was = { ...M.GREAT_DARK };
+  Object.assign(M.GREAT_DARK, change);
+  const one = sky(e, N, m);
+  const { cycle, rails } = one.state.cosmos;
+  const raw = O.trueRails(rails);
+  for (const [n, places, taken, by] of [[cycle.matter.n, [raw.matterX, raw.matterY], raw.matterIn, cycle.by], [cycle.goo.n, [raw.gooX, raw.gooY], raw.gooIn, cycle.gooBy]]) {
+    for (let i = 0; i < n; i += 1) if (gone(places[0][i], places[1][i], raw)) [taken[i], by[i]] = [1, 0];
+  }
+  one.px.fill(0);
+  // (Told it is a still picture, all its dust is counted again.)
+  e.V.surveyEngine.render(one.state, one.values, one.px, e.palette, { ...one.env, still: true });
+  Object.assign(M.GREAT_DARK, was);
+  return one;
+}
+claim('NOTHING LAID ON: with no matter there no cell is lit', () => {
+  // (The glow of a meal is matter too, and so is the record's dust: both left out.)
+  for (const m of [40, 46, 47 + 28 / 60, 47.55, 47.8, 49, 50.2, 50.6, 50.7]) {
+    const { px } = without(m, () => true, { glow: 0, grains: -1e6 });
+    const lit = px.reduce((sum, p) => sum + (p !== 0 && luma(p) > luma(e.GROUND) + 1 ? 1 : 0), 0);
+    assert.equal(lit, 0, `${lit} cells are lit at ${m.toFixed(2)} by nothing`);
+  }
+});
+claim('BEHIND: what stands at a hole is not bent round it', () => {
+  let looked = 0;
+  for (const m of [40, 42, 44, 46]) {
+    const { rim, cell } = at(m);
+    const { darks } = rim();
+    const { px } = without(m, () => false, { glow: 0, grains: -1e6 });
+    for (const d of darks) {
+      if (d.r < 6 || d.x < d.r * 2 || d.x > w - d.r * 2 || d.y < d.r * 2 || d.y > h - d.r * 2) continue;
+      if (darks.some((o) => o !== d && Math.hypot(o.x - d.x, o.y - d.y) < o.r * 5.6 + d.r * 2)) continue;
+      looked += 1;
+      let lit = 0;
+      // (From the inner image's outer side to the outer one's inner side: what stands within a disc of the middle would be seen there.)
+      for (let a = 0; a < 360; a += 2) for (const far of [1.6, 1.75, 1.9]) {
+        const p = px[cell(Math.floor(d.x + d.r * far * Math.cos((a * Math.PI) / 180)), Math.floor(d.y + d.r * far * Math.sin((a * Math.PI) / 180)))];
+        if (p !== 0 && luma(p) > luma(e.GROUND) + 1) lit += 1;
+      }
+      assert.equal(lit, 0, `at ${m} a hole of ${d.r.toFixed(1)} cells has ${lit} lit places close round it`);
+    }
+  }
+  assert.ok(looked >= 3, `only ${looked} holes stand by themselves`);
+  return `${looked} holes by themselves`;
+});
+claim('RECORD: earlier is farther, heavier is more, and then gone', () => {
   const { cycle, rim } = at(47.8);
   const first = new Map();
-  for (let m = 46.5; m < 51; m += 0.02) for (const th of rim(m / 60).threads) {
-    const has = first.get(th.k);
-    if (has === undefined) first.set(th.k, { half: th.half, strands: th.strands, thick: th.thick });
-    assert.ok(th.gone < 0.6, 'none past its time');
+  for (let m = 46.5; m < 51; m += 0.02) for (const mark of rim(m / 60).marks) {
+    if (!first.has(mark.k)) first.set(mark.k, { half: mark.half, grains: mark.grains });
+    assert.ok(mark.gone < 1, 'none past its time');
   }
   const list = [...first].map(([k, v]) => ({ k, born: cycle.holes[k].born, mass: cycle.holes[k].mass0 + cycle.feeds[k].length * cycle.unit, ...v }));
-  assert.ok(list.length >= 20, `${list.length} threads seen`);
-  const inOrder = (key, by, sign) => {
+  assert.ok(list.length >= 20, `${list.length} records seen`);
+  for (const [key, by, sign] of [['born', 'half', -1], ['mass', 'grains', 1]]) {
     const sorted = [...list].sort((a, b) => sign * (a[key] - b[key]));
     for (let k = 1; k < sorted.length; k += 1) assert.ok(sorted[k][by] >= sorted[k - 1][by] - 1e-9, `${by} goes by ${key}: hole ${sorted[k].k} after ${sorted[k - 1].k}`);
-  };
-  inOrder('born', 'half', -1);
-  inOrder('mass', 'thick', 1);
-  assert.equal(rim(0.85 - 1e-7).threads.length, 0, 'none left at 51:00');
-  return `${list.length} holes, from ${Math.min(...list.map((t) => t.half)).toFixed(0)} to ${Math.max(...list.map((t) => t.half)).toFixed(0)} cells each way`;
+  }
+  assert.equal(rim(0.85 - 1e-7).marks.length, 0, 'none left at 51:00');
+  const of = (key) => `${Math.min(...list.map((v) => v[key])).toFixed(0)} to ${Math.max(...list.map((v) => v[key])).toFixed(0)}`;
+  return `${list.length} holes, ${of('half')} cells each way, ${of('grains')} grains`;
 });
 
 /** Ranks, ties shared. */
@@ -300,7 +362,7 @@ claim('FLARE: it goes by how much comes together, and is the brightest thing the
     const { px, band, cell, rim, ex, now } = at(m);
     // The same picture with no flare in it: what it adds is the difference.
     M.BAND_OUT.flare = 0;
-    const plain = sky(e, N, m).px;
+    const plain = plainly(() => sky(e, N, m).px);
     M.BAND_OUT.flare = 1;
     const by = [];
     for (const g of band) {
@@ -397,7 +459,8 @@ claim('NO CUT: something at every 5 seconds, then nothing', () => {
 claim('POINT: pointed at and gone to where it is drawn', () => {
   const S = e.lib('cyclical/sim.ts');
   for (const m of [40, 46]) {
-    const { state, env, px, values } = sky(e, N, m, { whole: false, w: 480, h: 270 });
+    // (Near a hole its light is bent and it is seen beside its place, as on the map of today: so with nothing bent.)
+    const { state, env, px, values } = plainly(() => sky(e, N, m, { whole: false, w: 480, h: 270 }));
     const { cosmos } = state;
     let [seen, right] = [0, 0];
     for (let i = 0; i < cosmos.cycle.matter.n; i += 7) {
@@ -424,7 +487,7 @@ claim('POINT: pointed at and gone to where it is drawn', () => {
     const p = S.dotAt(cosmos, dot, env);
     assert.ok(Math.hypot(p.x - 240, p.y - 135) < 1, `gone to, it is at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}`);
     px.fill(0);
-    e.V.surveyEngine.render(state, values, px, e.palette, env);
+    plainly(() => e.V.surveyEngine.render(state, values, px, e.palette, env));
     let lit = 0;
     for (let y = 132; y < 139; y += 1) for (let x = 237; x < 244; x += 1) if (px[y * 480 + x] !== 0) lit += 1;
     assert.ok(lit > 0, 'and is drawn there');

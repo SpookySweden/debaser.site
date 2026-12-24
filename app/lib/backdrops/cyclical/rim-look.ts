@@ -80,7 +80,7 @@ export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, { show
 
 /** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
 export const dustShown = (cycle: Cycle, i: number, f: number): number =>
-  cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn && !massFrom(cycle.n) ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
+  !massFrom(cycle.n) && cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
 
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
 export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;
