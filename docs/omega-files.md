@@ -128,15 +128,17 @@ One web, seen as a shape in black, as web behind web, and as a room one is in. I
 | `web-hull.ts` | where it gathers, in one step ("what meets, sticks"): no gravity run |
 | `web-cloth.ts` | the cloth at a minute; `carry`: where any piece of it is (the galaxies go on it next); the centre: which knot it is, and its mass from 20:00 on |
 | `web-life.ts` | place and minute in, place and light out: all of the cloth goes through it. It changes nothing yet; the life of the shape and the ending come in here |
-| `web-grains.ts` | that cloth as grains of light in boxes, at three finenesses |
-| `web-paint.ts` | a picture: the grains cast and laid from near to far, the dyes, the shape's soft edge. What is meant is written here |
+| `web-points.ts` | that cloth as SINGLE POINTS, at three finenesses: each has a seat of its own in the cloth, the same at every moment; how far each piece of cloth has fallen in (wall, thread, knot) says how much it shines (`foldsOf`); in each box they come in ranks, so that from far the first few stand for all |
+| `web-points-fast.ts`, `web-points-kernel.ts` | the same sums by a kernel, for the helper (made from `scripts/web-kernel/points.c`) |
+| `web-places.ts` | the door for places: a list of where in the cloth things began, handed back with every moment; `placeOf` says where one is now, in step with the picture. For the galaxies to come: nothing is drawn by it yet |
+| `web-paint.ts` | a picture: every point into ONE cell however near it is (never a soft one), from near to far; the dyes, the shape's soft edge. Near things get more points, not bigger ones; `PAINT.budget`: about so many a picture. What is meant is written here |
 | `web-cast.ts`, `web-kernel.ts` | the same sums by a kernel (made from `scripts/web-kernel/kernel.c` by `node scripts/web-kernel/build.cjs`; change both, the check holds them together) |
 | `web-eye.ts` | the hand and the eye: in, out, round; what is held stands still |
-| `web-journey.ts` | the engine: what is asked of the helper, one moment going over into the next, the keys |
-| `web-moment.ts`, `web-thread.ts`, `web.worker.ts`, `web-room.ts` | the helper: a moment of the web made, on a thread of its own |
+| `web-journey.ts` | the engine: what is asked of the helper (always one moment ahead, farther apart where the hour runs quicker than it works), one moment going over into the next, the keys |
+| `web-moment.ts`, `web-thread.ts`, `web.worker.ts`, `web-room.ts` | the helper: a moment of the web made, on a thread of its own; what is made once a cycle is made by a second one, which is then ended |
 | `web-same.ts` | one sine for everybody, in the helper alone. `block-fields.ts` is built with a step that lets it reach `**` too (`scripts/web-kernel/same-power.cjs`, `next.config.ts`): without it Firefox made another web |
 
-Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
+Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, or an engine alone; `sheet.sh` the shape through the hour; `reach.cjs` how far dots go, cycle by cycle; `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
 
 ## What it is seen through
 

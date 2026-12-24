@@ -75,7 +75,7 @@ export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number,
 }
 
 /** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it from 10:00 on. */
-export const YOUNG = { from: 5, to: 14, wall: 0.14 };
+export const YOUNG = { from: 5, to: 14, wall: 0.1 };
 export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
 
 /** Which boxes a lattice's cloth lies in, each way: the first, and how many. */

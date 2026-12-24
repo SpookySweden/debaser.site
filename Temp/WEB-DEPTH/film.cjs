@@ -7,7 +7,7 @@
 const fs = require('node:fs'), { spawnSync } = require('node:child_process'), { lib, png, engine, opt, centre, grains } = require('./kit.cjs');
 const { captionOf } = require('./words.cjs'), out = process.argv[2], n = 456, minute = Number(opt('minute', 27)), w = 384, h = 216, FPS = 30, E = lib('cyclical/web-eye.ts'), P = lib('cyclical/web-paint.ts'), caster = lib('cyclical/web-cast.ts').newCaster(), { palette } = engine(), c = centre(n), g = grains(n, minute), GROUND = 0xff050703 >>> 0;
 caster.hold(g.map((grains2, level) => ({ grains: grains2, level, falling: P.fallingOf(grains2, c.place, (n * 2.39996) % 6.28318), late: false })));
-const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * v * (v * (v * 6 - 15) + 10); }, scale = { thick: 5.5, hot: -5.5 }, px = new Uint32Array(w * h), RAD = Math.PI / 180, turnOnly = opt('turn', '') !== '', LONG = turnOnly ? 8 : 30;
+const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * v * (v * (v * 6 - 15) + 10); }, scale = { light: 1 }, px = new Uint32Array(w * h), RAD = Math.PI / 180, turnOnly = opt('turn', '') !== '', LONG = turnOnly ? 8 : 30;
 /** The room's own place: a hollow in the block with a good knot ahead (map widths). */
 const GOAL = String(opt('goal', '0.5,0.25,0')).split(',').map(Number).map((v, q) => v + 2 * Math.round((c.place[q] - v) / 2));
 function at(s) {
