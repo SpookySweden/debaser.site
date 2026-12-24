@@ -140,7 +140,7 @@ export function landPalette(palette: Palette): Palette {
  */
 const GROUND: Readonly<Record<keyof typeof BIOME, number>> = {
   DEEP: 0.26, SEA: 0.3, SHELF: 0.36, SEA_ICE: 0.12, SAND: 0.66, GRASS: 0.54, SAVANNA: 0.62, HOT_DESERT: 0.8, COLD_DESERT: 0.22, FOREST: 0.46, BOREAL: 0.36, JUNGLE: 0.5, WETLAND: 0.42,
-  TUNDRA: 0.28, ICE: 0.1, SNOW: 0.12, ROCK: 0.5, BASALT: 0.94, LAVA: 1, ASH: 0.7, METAL: 0.6, MIRROR: 0.4, RUST: 0.66, REGOLITH: 0.56, MARE: 0.68, DUNES: 0.78, SALT: 0.86,
+  TUNDRA: 0.28, ICE: 0.1, SNOW: 0.12, ROCK: 0.5, BASALT: 0.94, LAVA: 1, ASH: 0.7, METAL: 0.6, MIRROR: 0.4, RUST: 0.66, REGOLITH: 0.56, MARE: 0.68, DUNES: 0.78, SALT: 0.86, MUD: 0.74, BLUSH: 0.6, BLOOM: 0.56, CRUST: 0.84,
 };
 /** What a slope's light makes of it, from deep shadow to full sun. */
 const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];

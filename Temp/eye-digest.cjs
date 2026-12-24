@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { makeLoader, ROOT } = require('./terrain-bake2/loader.cjs');
+const NEWER = new Set(['shattered', 'drowned', 'salt']);
 /** Every world's first facts; then, for `per` worlds of each kind: 700 places' height, slope, heat, wet and biome, and four baked tiles. */
 function digest(root = ROOT, per = 3, load = makeLoader()) {
   const SF = path.join(root, 'app', 'lib', 'backdrops', 'starfieldplus');
@@ -17,6 +18,7 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   // (The engine's own dyes, all a visitor's page hands the sky, CanvasBackdrop.tsx: a theme's new dye must not move a world here.)
   for (const [name, hex] of Object.entries(themes.DYES)) if (E.DYES.includes(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   TL.bakeHand.start = null;
+  const NOW = makeLoader()(path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'planet.ts'));
   const out = {};
   const facts = crypto.createHash('sha1');
   const left = {};
@@ -25,6 +27,8 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   for (const e of B.makeBodies(U.makeUniverse())) for (const b of e.bodies) {
     // (A locked world with air and ground is the one kind that changes.)
     if (b.locked === true && b.kind === 'rocky' && b.air > 0) continue;
+    // (Nor the kinds made after it, by this copy's own rule, whichever copy is read: SHATTERED, DROWNED and SALT WORLDS: terrain/shattered.ts, drowned.ts, salt.ts.)
+    if (NEWER.has(NOW.worldBasics(b, e.suns[0]).kind)) continue;
     counted += 1;
     const q = P.worldBasics(b, e.suns[0]);
     facts.update(`${b.id} ${q.kind} ${q.seed} ${r(q.light)} ${r(q.water)} ${r(q.thick)};`);
@@ -70,4 +74,11 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   return { counted, facts: facts.digest('hex').slice(0, 16), worlds: out };
 }
 module.exports = { digest };
-if (require.main === module) console.log(JSON.stringify(digest(process.argv[2]), null, 1));
+// The pins, from a checkout of the branch before one's own:  node Temp/eye-digest.cjs <folder> [--read-off] > Temp/...
+// terrain-others.json: the ground as it is shown; terrain-eye-others.json: with TERRAIN READABLE's switch off (`--read-off`), the ground from before it.
+if (require.main === module) {
+  const load = makeLoader();
+  const root = process.argv[2] ?? ROOT;
+  if (process.argv.includes('--read-off')) load(path.join(root, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'finish.ts')).READ.on = false;
+  console.log(JSON.stringify(digest(root, 3, load), null, 1));
+}
