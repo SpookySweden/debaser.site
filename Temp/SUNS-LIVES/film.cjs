@@ -46,7 +46,8 @@ function cast() {
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
   const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand', 'handfar', 'handtime', 'playring'].includes(want) ? 'ring' : want === 'blasttime' || want === 'playblast' || want === 'handblast' ? 'blast' : want}.json`);
-  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  // (Which sun, from the file; its hour from its own book as it is now: when a galaxy lights is others' to change, 2026-12-24.)
+  if (fs.existsSync(file)) { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (today) return c; const book = NOW.livedBy(enter({ dot: c.dot }, 30).galaxy)?.book; if (!book) throw new Error(`no book for ${want}`); const k = c.sun, late = /cast-late/.test(file); if (book.end[k] !== c.end) throw new Error(`${file}: that sun ends otherwise now (${c.end}, ${book.end[k]}): delete the file, and one is looked for`); return { ...c, born: book.born[k], dies: late ? book.late[k] : book.dies[k], first: book.dies[k], mass: book.mass[k] / 1000, metal: book.metal[k], years: book.years[k], marks: book.marks[k] }; }
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
   const met = new Set(); let best = null; const until = Date.now() + 45_000;

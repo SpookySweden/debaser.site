@@ -69,6 +69,7 @@ if (on('1')) {
       ok(mine.every((m) => m.x === s.x && m.y === s.y && m.z === s.z && m.size > 0), `${who}: where it stood`);
       met[mine[0].kind] += 1;
       if (late) met.late += 1;
+      for (const m of mine) { const t = m.from + 20 / B.STEPS, in_ = all.some((q) => q.kind === 'birth' && q.from <= t && t < q.to && Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z) < q.size); met[`${m.kind} in a birth cloud`] = (met[`${m.kind} in a birth cloud`] ?? 0) + Number(in_); if (in_ && m.kind === 'remnant') console.log(`IN ${g.patch} sun ${k} end ${end} dies ${dies}`); }
     });
   }
   ok(met.planetary > 50 && met.remnant > 5 && met.late >= 1 && met.none > 50, `1: enough of each: ${JSON.stringify(met)}`);
@@ -95,8 +96,8 @@ if (on('2')) {
   ok(['birth', 'dark', 'reflection'].every((kind) => [0, 1, 50].every((since) => [0, 1, 9].every((off) => DL.seenOf(kind, since, off) === 1))), '2: every other kind is as it was');
 }
 if (on('3')) {
-  // A sun like ours that ended at step 580 of its galaxy's 1200 (the one filmed: Temp/SUNS-LIVES/cast/cast-ring.json), 45 steps on.
-  const { dot, sun, dies } = require('./SUNS-LIVES/cast/cast-ring.json');
+  // A sun like ours (the one filmed: Temp/SUNS-LIVES/cast/cast-ring.json), 45 steps after its end; when that is, its own book says.
+  const { dot, sun } = require('./SUNS-LIVES/cast/cast-ring.json');
   const { S, C, D, palette, ground } = K, St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts'), L = K.at('starfieldplus/nebula/live'), HK = K.at(HOOK.replace('.ts', '')), HP = K.at('starfieldplus/nebula/helper'), NOW = K.at('starfieldplus/sun-now'), { endsDrawn } = K.at('starfieldplus/draw-ends');
   // (The page's own seconds go by with the pictures; its helper answers between two.)
   let page = 100_000;
@@ -108,7 +109,7 @@ if (on('3')) {
   const stand = L.standNebulae, met = { last: null, touched: 0, asked: 0 };
   L.standNebulae = (sky, source) => stand(sky, (helper, camera) => { const before = JSON.stringify(camera), got = source(helper, camera); met.asked += 1; if (JSON.stringify(camera) !== before) met.touched += 1; met.last = got; return got; });
   const [w, h, N, CYCLE] = [160, 90, 2520, 10];
-  const moment = C.CYCLE_EPOCH + (N + (dies + 45) / 1200) * CYCLE * 60_000;
+  let moment = C.CYCLE_EPOCH + (N + 0.5) * CYCLE * 60_000;
   S.CYCLICAL_CLOCK.now = () => moment;
   NOW.SUNS_LIVE.on = true;
   L.NEBULAE.on = true;
@@ -122,6 +123,9 @@ if (on('3')) {
     go(1); D.dive(state, dot, values, env);
     for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) go(1);
     for (let k = 0; k < 400 && NOW.livedBy(state.galaxy) === null; k += 1) go(1);
+    const { book } = NOW.livedBy(state.galaxy);
+    ok(book.end[sun] === END.ring && book.dies[sun] + 60 < B.STEPS, `3: the sun filmed ends as one like ours does (end ${book.end[sun]}, step ${book.dies[sun]})`);
+    moment = C.CYCLE_EPOCH + (N + (book.dies[sun] + 45) / 1200) * CYCLE * 60_000;
     const g = state.galaxy, s = (g0 = g.systems[sun]);
     St.goTo(g, sun, D.galaxyValues(state, values), -1);
     return zooms.map((zoom) => {
