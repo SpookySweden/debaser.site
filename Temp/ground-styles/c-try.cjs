@@ -39,7 +39,7 @@ export function blockAt(x: number, y: number, z: number): number {
 }
 /** Which piece of a stepped slope`],
   [N, "import { BED, GREAT,", "import { BED, blockAt, GREAT,"],
-  [N, 'const lean = leanStep(turned(0, -1))', 'const id = (b.says as Float32Array)[o + 3] > IS_ROCK ? blockAt(X, Y, Z) : 0, lean = Math.max(-2, Math.min(2, leanStep(turned(0, -1)) + (id < -0.5 ? -2 : id < 0 ? -1 : id > 0.6 ? 1 : 0)))'],
+  [N, 'const lean = leanStep(turned(0, -1))', 'const id = (b.says as Float32Array)[o + 3] > IS_ROCK ? blockAt(X, Y, Z) : 0, lean = Math.max(-2, Math.min(2, leanStep(turned(0, -1)) + (id < -0.35 ? -1 : id > 0.35 ? 1 : 0) * (V.world.kind === "ice" ? 2 : 1)))'],
   [N, '  const up = own.slice();\n', '  for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) if ((own[o + 1] > 0 || own[o + 2] > 0) && own[o + 3] > 0.3) own[o] += 0.006 * blockAt(b.at[k * 3], b.at[k * 3 + 1], b.at[k * 3 + 2]);\n  const up = own.slice();\n']];
 // 3. Beds: half as strong, and broken from block to block.
 const BEDS = [
@@ -141,17 +141,17 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
     // To the wall itself (or the water before it).
     let h = inG(HG, x, y);
     if (wetHere) { RAN[k * 2] = -1; continue; }
+    if (KIND_AT[k] % BIOMES === BIOME.SNOW) continue;
     {
       walk(x, y, h, m, soft, loose);
       if (!AT_END.there && !AT_END.wet) continue;
       x = AT_END.x; y = AT_END.y; h = AT_END.wet ? Math.max(m, AT_END.h) : m;
     }
     const near = AT_END.wet;
-    let lift = 0, drop = 0;
-    for (let v = Math.round(y) - 1; v <= Math.round(y) + 1; v += 1) for (let u = Math.round(x) - 1; u <= Math.round(x) + 1; u += 1) {
-      const e = (Math.min(WIDE - 1, Math.max(0, v + REACH)) * WIDE + Math.min(WIDE - 1, Math.max(0, u + REACH))) * SAYS;
-      lift = Math.max(lift, at[e + 1]); drop = Math.max(drop, at[e + 2]);
-    }
+    // (What the map says at the wall itself: by the strongest of all about it a wall climbed on to snow, and short ones came back.)
+    const px = Math.min(WIDE - 1.001, Math.max(0, x + REACH)), py = Math.min(WIDE - 1.001, Math.max(0, y + REACH)), pi = px | 0, pj = py | 0, fx = px - pi, fy = py - pj, e = (pj * WIDE + pi) * SAYS, R = WIDE * SAYS;
+    const said = (c: number): number => (at[e + c] * (1 - fx) + at[e + SAYS + c] * fx) * (1 - fy) + (at[e + R + c] * (1 - fx) + at[e + R + SAYS + c] * fx) * fy;
+    const lift = said(1), drop = said(2);
     if (lift <= 0 && drop <= 0) continue;
     const base = near ? Math.min(half, Math.max(0, h - m)) : 0;
     RAN[k * 2] = sharp(lift) * Math.min(1, (base + (h >= m + half ? 0 : walk(x, y, h, m + half, soft, loose))) / half);
@@ -178,19 +178,45 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
 // (On D's files the kinds are asked in another way.)
 const onD = (list) => list.map(([f, a, b]) => f !== S ? [f, a, b] : a.startsWith('        kinds[n] = family[t.biome') ? [f, '        kinds[n] = family[own[k]];', b.replace('family[t.biome[k]]', 'family[own[k]]')] : a.startsWith('kinds[n] = family[q.biome') ? [f, a.replace('q.biome[', 'kindsOf(wt, q, frame, clock)['), b.replace('q.biome[', 'kindsOf(wt, q, frame, clock)[')] : [f, a, b]);
 const BENT = FACE.filter(([, a]) => !a.startsWith('  const up = own.slice')), D_MENDS = [...onD(ROCKY), ...BENT, ...BEDS];
-const WAYS = { D: [], climb: CLIMB, mends: D_MENDS, both: [...CLIMB, ...D_MENDS],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
+// (Its strength at the wall not made sharp.)
+const SOFT = CLIMB.map(([f, a, b]) => [f, a, b.replace('smooth(0.2, 0.75, v)', 'Math.min(1, 1.5 * v)')]);
+const WAYS = { D: [], climb: CLIMB, soft: SOFT, mends: D_MENDS, both: [...SOFT, ...D_MENDS], less: [...SOFT, ...D_MENDS.map(([f, a, b]) => [f, a, b.replace('?? 10);', '?? 12.5);').replace('own === BIOME.DUNES) return kind;', 'own === BIOME.DUNES || own === BIOME.SAND || own === BIOME.SALT || own === BIOME.HOT_DESERT) return kind;')])],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
 const VIEWS = { green: ['temperate', 0, 1.006, 0.38], stand: ['temperate', 0, 1.0009, 0.95, 0.0125], sand: ['desert', 4, 1.006, 0.38], sandhigh: ['desert', 4, 1.02, 0.62], ice: ['ice', 2, 1.006, 0.38], high: ['temperate', 0, 1.02, 0.62], place: ['temperate', 0, 1.01, 0.62], down: ['temperate', 0, 1.006, 0.62] };
 const [name, asked = 'C,tops,rocky,best'] = process.argv.slice(2);
 const OUT = path.resolve('Temp/ground-styles/out');
 fs.mkdirSync(OUT, { recursive: true });
 const [W, H] = [480, 270];
 const ways = asked.split(',').map((way) => {
-  const L = load({ bare: true, plants: WAYS[way] });
+  const L = load({ bare: true, plants: [...WAYS[way], [N, 'function greatNet(', 'export const GREAT_IS = { WIDE, SAYS, middleOf: (w: any) => MIDDLE(w) };\nfunction greatNet('], [N, 'greatOf, pieceAt', 'middleOf as MIDDLE, greatOf, pieceAt']] });
+  L.GREAT = L.NET.GREAT_IS;
   L.FIN.READ.on = L.PAPER.on = L.GROUND.on = true;
   if (L.Air?.EVENING) L.Air.EVENING.on = false;
   return { way, L };
 });
 const times = [];
+/** Seen from straight above, a sample of the one map 3 x 3 cells: left how far a step lifts (grey), where a wall runs (green), a map that says "no step at all" (red), none asked for (violet), tiles' edges; right how steep, 0 to 15. */
+async function mapOf(L, at, file) {
+  let ts; fly(L, { ...at, W, H, clouds: false, path: 'drag', frames: 1, skip: 40 }, (f) => { ts = f.ts; });
+  const tiles = [];
+  const go = (t) => { if (t.level === 6) tiles.push(t); else for (const c of t.children ?? []) if (c) go(c); };
+  for (const s of ts.seen.values()) for (const r of s.tiles.roots) go(r);
+  const asked = tiles.filter((t) => t.great), count = {};
+  for (const t of asked) count[t.face] = (count[t.face] ?? 0) + (t.great.any ? 1 : 0);
+  const face = +Object.keys(count).sort((a, b) => count[b] - count[a])[0], on = tiles.filter((t) => t.face === face), some = on.filter((t) => t.great?.any);
+  const i0 = Math.min(...some.map((t) => t.i)) - 1, i1 = Math.max(...some.map((t) => t.i)) + 1, j0 = Math.min(...some.map((t) => t.j)) - 1, j1 = Math.max(...some.map((t) => t.j)) + 1;
+  const w = (i1 - i0 + 1) * 16, h = (j1 - j0 + 1) * 16, b = Buffer.alloc(w * h * 6);
+  const { WIDE, SAYS } = L.GREAT, R = (WIDE - 17) / 2;
+  for (const t of on) if (t.i >= i0 && t.i <= i1 && t.j >= j0 && t.j <= j1) for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) {
+    const p = (((t.j - j0) * 16 + y) * w * 2 + (t.i - i0) * 16 + x) * 3, q = p + w * 3, g = t.great, k = ((y + R) * WIDE + x + R) * SAYS;
+    const slope = Math.hypot(...t.slope.slice((y * 17 + x) * 3, (y * 17 + x) * 3 + 3)), s = Math.min(255, slope * 17);
+    const wall = g?.any && [SAYS, WIDE * SAYS].some((d) => Math.floor(g.of[k + d] / 0.36 + 0.5) !== Math.floor(g.of[k] / 0.36 + 0.5));
+    const v = g?.any ? g.of[k + 1] * 220 : 0, c = !g ? [60, 0, 60] : !g.any ? [90, 0, 0] : wall ? [0, 90 + v * 0.7, 0] : [v, v, v];
+    if (x === 0 || y === 0) c[2] = Math.max(c[2], 90);
+    b[p] = c[0]; b[p + 1] = c[1]; b[p + 2] = c[2]; b[q] = b[q + 1] = b[q + 2] = s; if (g?.any && g.of[k + 5] > 0) b[q + 2] = 255;
+  }
+  await sharp(b, { raw: { width: w * 2, height: h, channels: 3 } }).resize(w * 6, h * 3, { kernel: 'nearest' }).png().toFile(path.join(OUT, `map-${file}.png`));
+  console.log(file, 'face', face, 'tiles', w / 16, 'x', h / 16, 'middle slope', L.GREAT.middleOf(ts.seen.values().next().value.tiles.world));
+}
 (async () => {
   const [kind, nth, away, sunHigh, along] = VIEWS[name];
   for (const { way, L } of ways) {
@@ -203,6 +229,7 @@ const times = [];
     const time = () => { const ms = [], T = { ...L.T, terrainDraw: (...a) => { const t = performance.now(), s = draw(...a); ms.push(performance.now() - t); return s; } };
       let pieces = 0; fly({ ...L, T }, { over, kind, nth, away, sunHigh, W: 384, H: 216, clouds: false, path: down ? 'down' : 'drag', frames: down ? 170 : 50, skip: down ? 0 : 40 }, () => { pieces = Math.max(pieces, L.NET.COUNT.pieces); });
       const last = ms.slice(down ? -150 : -45).sort((p, q) => p - q); return [last[last.length >> 1], last[Math.floor(last.length * 0.95)], pieces]; };
+    if (process.argv[4] === 'map') { await mapOf(L, { over, kind, nth, away, sunHigh }, `${name}-${way}`); continue; }
     times.push({ way, time });
     if (down) continue;
     fly(L, { over, kind, nth, away, sunHigh, W, H, clouds: false, path: 'drag', frames: 1, skip: 40 }, (f) => { px ??= f.px.slice(); });
