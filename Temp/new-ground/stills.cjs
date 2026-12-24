@@ -1,6 +1,6 @@
 // THE NEW GROUND: stills to be looked at one by one, at full size (each cell four by four). Four at once.
 //   node Temp/new-ground/stills.cjs outdir name=kind:nth:away[:sunHigh[:path:picture:seconds]] ... [--ways paper,A,new] [--size 480x270] [--zoom 4] [--side]
-// `paper`: paper as it was; `A`: the net without B's light; `new`: all that is built; or a planted fault (plants.cjs). path trip: the film's own flight, at that picture (60 a second). --side: the ways side by side in one file.
+// `paper`: paper as it was; `A`: the net without B's light; `B`: without C's steps and dunes; `C`: without D's inks; `new`: all that is built; or a planted fault (plants.cjs). path trip: the film's own flight, at that picture (60 a second). --side: the ways side by side in one file.
 const { Worker, isMainThread, workerData } = require('node:worker_threads');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
@@ -13,7 +13,7 @@ if (isMainThread) {
 } else {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const png = (px, w, file) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${H}`, '-i', '-', '-vf', `scale=${w * Z}:${H * Z}:flags=neighbor`, '-frames:v', '1', file], { input: Buffer.from(px.buffer) });
-  const libs = ways.map((way) => { const L = load({ plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; if (L.Air?.EVENING) L.Air.EVENING.on = false; /* (The sky that is live, not the new evening's, which waits for Luke.) */ if (way !== 'paper') L.GROUND.on = true; if (way === 'A') L.GROUND.light = false; return L; });
+  const libs = ways.map((way) => { const L = load({ plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; if (L.Air?.EVENING) L.Air.EVENING.on = false; /* (The sky that is live, not the new evening's, which waits for Luke.) */ if (way !== 'paper') L.GROUND.on = true; if (way === 'A') L.GROUND.light = false; if (way === 'B' || way === 'A') L.GROUND.great = L.GROUND.folds = L.GROUND.inks = false; if (way === 'C') L.GROUND.inks = false; return L; });
   for (const job of workerData) {
     const [name, spec] = job.split('='), [kind, nth, away, sun = '0.62', way = 'drag', at = '0', seconds = '10'] = spec.split(':');
     const got = libs.map((L) => {

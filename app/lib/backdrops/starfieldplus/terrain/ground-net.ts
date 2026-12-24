@@ -485,15 +485,16 @@ function greatNet(b: Net): void {
     const k = at(j0, y, 0), w0 = WGT[0], w1 = WGT[1], w2 = WGT[2], w3 = WGT[3];
     for (let n = 0, m = k * R, o = y * R; n < R; n += 1, m += 1, o += 1) own[o] = SAID[m] * w0 + SAID[m + R] * w1 + SAID[m + 2 * R] * w2 + SAID[m + 3 * R] * w3;
   }
-  // (A brook or a pond too small for that map: the land that a step lowers comes up to it, and what it lifts comes down.)
-  for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) {
-    const near = own[o + 2] < own[o + 1] * 0.5 ? 1 : 0;
-    if (wet[k] > 8) { const less = 1 - smooth((wet[k] - 8) / 90); own[o + 2] *= less; if (near === 0) own[o + 1] *= less; }
-    if (own[o + 1] < 0.01) own[o + 1] = 0; else any = true;
-    if (own[o + 2] < 0.01) own[o + 2] = 0; else any = true;
+  // (A brook or a pond too small for that map: the land about it lies as it lies. By each map's own water, or two tiles of different maps came apart along the side they share.)
+  const up = own.slice();
+  for (const [A, W1] of [[own, wet], [up, upWet]] as const) for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) {
+    if (W1[k] > 8) { const less = 1 - smooth((W1[k] - 8) / 90); A[o + 2] *= less; A[o + 1] *= less + (1 - less) * smooth(A[o + WATERY] * 4); }
+    // (Whole or not at all: a wall that stands a fifth is a row of crumbs. It ends within a short way.)
+    A[o + 1] = smooth((A[o + 1] - 0.2) / 0.55);
+    A[o + 2] = smooth((A[o + 2] - 0.2) / 0.55);
+    if (A[o + 1] > 0 || A[o + 2] > 0) any = true;
   }
   if (!any) return;
-  const up = own.slice();
   for (let j = 0; j < N; j += 2) for (let i = 1; i < N; i += 2) for (let c = 0, o = (j * N + i) * SAYS; c < SAYS; c += 1, o += 1) up[o] = (up[o - SAYS] + up[o + SAYS]) / 2;
   for (let j = 1; j < N; j += 2) for (let n = 0, o = j * R; n < R; n += 1, o += 1) up[o] = (up[o - R] + up[o + R]) / 2;
   b.says = own;
@@ -1026,9 +1027,9 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
   if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, 0.12) : ground;
-  if (b === BIOME.ICE || b === BIOME.SEA_ICE) return part === 0 ? C.blend(ground, V.white, 0.2) : ground;
-  const rock = C.blend(raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), ground, 0.25);
-  return part === 0 ? C.blend(ground, V.white, 0.12) : rock;
+  if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.2) : ground;
+  // (One rock for a whole world, whatever lies on top of it.)
+  return part === 0 ? C.blend(ground, V.white, 0.12) : raw((BIOME.ROCK * TINTS + PLAIN) * PARTS);
 }
 /** ...and its light: by how it stands to the sun, in five; its foot a fifth darker. */
 function wallLit(c: number, lean: number, part: number, day: number): number {
@@ -1247,9 +1248,12 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   const xy = XY;
   let z = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, sunLow = 9, sunHigh = -9;
   const m0 = M[0], m1 = M[1], m2 = M[2], focal = M[12];
-  const sx = V.Px, sy = V.Py, sz = V.Pz, day = PATCH.sun === 1, stand = PATCH.stand > 0 ? PATCH.stand : PATCH.great;
+  const sx = V.Px, sy = V.Py, sz = V.Pz, day = PATCH.sun === 1, each = PATCH.great > 0;
+  let stand = PATCH.stand;
   for (let n = 0, o = at; n < count; n += 1, o += CORNER) {
     const X = A[o], Y = A[o + 1], Z = A[o + 2];
+    // (How far a great step stands goes by each corner's own distance: by the patch's, two that share a corner had it at two heights, and the far land showed through between.)
+    if (each) stand = tGreat[far(Math.sqrt((X - m0) * (X - m0) + (Y - m1) * (Y - m1) + (Z - m2) * (Z - m2)))];
     const hz = A[o + 3] + (A[o + 4] + A[o + 5] * rise) * stand;
     const up = 1 + hz * lift;
     const x = X * up - m0, y = Y * up - m1, w = Z * up - m2;
@@ -1439,6 +1443,7 @@ function cells(from: number, to: number, z: number, what: number, label: number,
     foot[x] = z;
     let e = Math.ceil(TOP[x]);
     if (e < 0) e = 0;
+    if (WALL_ON.is !== 0 && r >= e) noteWall(x, e, r, WALL_ON.is);
     for (; r >= e; r -= 1, i -= W) {
       px[i] = inkAt(x, r, 0);
       if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
@@ -1457,9 +1462,8 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
   const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 ? 0 : tint >> 2;
   const sun = mu <= NIGHT ? 0 : mu >= DAY ? SUNS : (((mu - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
   const own = drawnAs(kind, hueByHeight ? tint & 1 : hueSun === hueSun ? ownBySun(mu) : 0);
-  const share = rows <= WALL_FROM ? 0 : rows >= WALL_WHOLE ? 1 : (rows - WALL_FROM) / (WALL_WHOLE - WALL_FROM);
   const ground = inkFor(0, own, PLAIN, shaded, sun);
-  if (share <= 0) { cells(from, to, z, 0, kind, () => ground); return; }
+  if (rows <= WALL_FROM) { cells(from, to, z, 0, kind, () => ground); return; }
   let best = -1, a = 0, b = 1, c = 2;
   for (let n = 1; n + 1 < count; n += 1) {
     const e = Math.abs((XY[n * 2] - XY[0]) * (XY[n * 2 + 3] - XY[1]) - (XY[n * 2 + 2] - XY[0]) * (XY[n * 2 + 1] - XY[1]));
@@ -1468,16 +1472,20 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
   const up = (n: number): number => A[at + n * CORNER + 5];
   const u0 = up(a), u1 = up(b) - u0, u2 = up(c) - u0;
   const ux = XY[b * 2] - XY[a * 2], uy = XY[b * 2 + 1] - XY[a * 2 + 1], wx = XY[c * 2] - XY[a * 2], wy = XY[c * 2 + 1] - XY[a * 2 + 1];
-  const det = ux * wy - uy * wx, flat = Math.abs(det) < 0.25;
+  const det = ux * wy - uy * wx, flat = Math.abs(det) < 0.02;
   const gx = flat ? 0 : (u1 * wy - u2 * uy) / det, gy = flat ? 0 : (u2 * ux - u1 * wx) / det;
   const g0 = flat ? 0.5 : u0 - gx * XY[a * 2] - gy * XY[a * 2 + 1];
   let least = 1, most = 0;
   for (let n = 0; n < count; n += 1) { const u = up(n); if (u < least) least = u; if (u > most) most = u; }
   const code = lean | (rock ? 8 : 0);
+  // (So many of its rows are seen: all of them where it faces us, a few where it falls away from us and only its breadth shows.)
+  const seen = Math.min(rows, 1 / Math.max(1e-4, Math.abs(gy))), share = flat || seen <= WALL_FROM ? 0 : seen >= WALL_WHOLE ? 1 : (seen - WALL_FROM) / (WALL_WHOLE - WALL_FROM);
+  if (share <= 0) { cells(from, to, z, 0, kind, () => ground); return; }
+  WALL_ON.is = ground;
   PARTS_OF.fill(0);
   cells(from, to, z, 3, WALL_LABEL, (x, y) => {
     const w = g0 + gx * x + gy * y, u = w < least ? least : w > most ? most : w;
-    const part = rows > 4 && (1 - u) * rows < LIP ? 0 : u < 0.2 && rows > 7 ? 1 : 2;
+    const part = seen > 4 && (1 - u) * seen < LIP ? 0 : u < 0.2 && seen > 7 ? 1 : 2;
     let q = PARTS_OF[part];
     if (q === 0) {
       q = inkFor(3, own, part, code, sun);
@@ -1486,7 +1494,10 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
     }
     return q;
   });
+  WALL_ON.is = 0;
 }
+/** The ground's own ink under the wall in hand: what is left of it if it turns out a crumb (`tidyWalls`); 0: no wall is in hand. */
+const WALL_ON = { is: 0 };
 /** A wall's lip is so many rows. */
 const LIP = 2.3;
 const WALL_LABEL = 200;
@@ -1539,7 +1550,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
+const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; wallLean: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const KINDS_CUT = 3;
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
@@ -1650,6 +1661,12 @@ const RISES = new Float64Array(24);
 const UPS = new Float64Array(24);
 /** A ledge, or the wall over it. */
 function giveStep(A: Float64Array, count: number, k: number): void {
+  CUT.piece = k;
+  if ((k & 1) === 1) giveWall(A, count, CUT.lean, stepPiece);
+  else stepPiece(A, count);
+}
+const stepPiece: Next = (A, count) => {
+  const k = CUT.piece;
   let tall = 0;
   const wall = (k & 1) === 1;
   for (let n = 0, a = 0; n < count; n += 1, a += VERT) {
@@ -1659,10 +1676,11 @@ function giveStep(A: Float64Array, count: number, k: number): void {
       tall += ((GREAT / 2) * (A[a + UP_BY] + A[a + DOWN_BY])) / count;
     }
   }
-  giveRisen(A, count, wall && tall > 0.02 ? tall : 0, CUT.lean);
-}
+  giveRisen(A, count, wall && tall > 0.02 ? tall : 0, CUT.wallLean);
+};
 /** The bank along water: what a step lifts there comes down to it in a wall. */
-const shoreBank: Next = (A, count) => {
+const shoreBank: Next = (A, count) => giveWall(A, count, CUT.shoreLean, shorePiece);
+const shorePiece: Next = (A, count) => {
   let tall = 0;
   for (let n = 0, a = 0; n < count; n += 1, a += VERT) {
     const e = standsOver(pieceAt(A[a + SIDE_AT]), A[a + SIDE_AT], A[a + UP_BY], A[a + DOWN_BY]);
@@ -1671,8 +1689,16 @@ const shoreBank: Next = (A, count) => {
     RISES[n] = e * u;
     if (e > 0) tall += e / count;
   }
-  giveRisen(A, count, tall > 0.02 ? tall : 0, CUT.shoreLean);
+  giveRisen(A, count, tall > 0.02 ? tall : 0, CUT.wallLean);
 };
+/** A wall: rock and soil are parted by a cut across it, like every other border. */
+function giveWall(A: Float64Array, count: number, lean: number, own: Next): void {
+  let lo = 9, hi = -9;
+  for (let k = 0; k < count; k += 1) { const h = A[k * VERT + HARD]; if (h < lo) lo = h; if (h > hi) hi = h; }
+  CUT.wallLean = lean;
+  if (lo < IS_ROCK && hi > IS_ROCK) both(A, count, HARD, IS_ROCK, own, own);
+  else own(A, count);
+}
 /** A piece of land each of whose corners stands so much over it (`RISES`); `tall`: it is a wall so high (0: it is ground), and how far up it each corner lies (`UPS`). */
 function giveRisen(A: Float64Array, count: number, tall: number, lean: number): void {
   if (CUT.at + HEAD + count * CORNER > CUT.to.length) {
@@ -2174,7 +2200,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const lake = flat ? level : (pool & 1) === 0 ? pool * thin : (pool - 1) * thin;
   const lakeMore = (pool & 1) === 0 ? 0 : thin;
   const great = b.great[p];
-  PATCH.great = great > 0 ? tGreat[n] : 0;
+  PATCH.great = great > 0 ? Math.max(1e-6, tGreat[n]) : 0;
   if (b.edges[p] !== 2 && how !== 0 && great < 2 && (mask & (mask - 1)) === 0) {
     // (Nothing in it: one piece.)
     const s0 = flat || low < 0 ? 0 : (low / thin) | 0;

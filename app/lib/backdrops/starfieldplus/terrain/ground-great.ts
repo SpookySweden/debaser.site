@@ -20,7 +20,7 @@ export const GREAT = 0.36;
 export const HALF_WALL = 0.0008;
 export const GREAT_LEVEL = 6;
 /** How far past its tile's edges the map is worked out (samples), and what it says at each: the land's height; how far a step stands that lifts, and one that lets down; how hard the ground is; how steep it lies; whether water is there. */
-const REACH = 4;
+const REACH = 10;
 export const WIDE = TILE + 2 * REACH;
 export const SAYS = 6;
 /** Which of them says how much water there is about. */
@@ -64,6 +64,8 @@ const HALF = MARGIN / 2;
 const SIDE = TILE + 2 * HALF;
 const WET_AT = new Uint8Array(SIDE * SIDE);
 const KIND_AT = new Uint8Array(WIDE * WIDE);
+const SPREAD = new Float32Array(WIDE * WIDE);
+const TOPS = new Float32Array(WIDE * WIDE);
 const P = new Float64Array(3);
 
 /** What one map says of tile `t` (of level GREAT_LEVEL); kept with its smooth ground. */
@@ -71,7 +73,7 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   const s = sheetOf(wt, t, family, frame, clock);
   if (s.great !== undefined) return s.great;
   const w = wt.world, steps = TILE - 1, at = new Float32Array(WIDE * WIDE * SAYS);
-  let any = false, water = false;
+  let any = false;
   const middle = middleOf(w), cold = w.kind === 'ice';
   // The land itself, and how steep: its own samples, and past its edges the next tiles'.
   for (let j = 0, o = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS, k += 1) {
@@ -90,8 +92,17 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     at[o] = mix4(H, 1, 0);
     at[o + 4] = Math.hypot(mix4(S, 3, 0), mix4(S, 3, 1), mix4(S, 3, 2));
     KIND_AT[k] = family[q.biome[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
-    const kind = KIND_AT[k] % BIOMES, slope = at[o + 4], h = at[o];
-    if (WATER[kind] === 1 && kind !== BIOME.SEA_ICE) { water = true; at[o + WATERY] = 1; }
+    if (WATER[KIND_AT[k]] === 1 && KIND_AT[k] % BIOMES !== BIOME.SEA_ICE) at[o + WATERY] = 1;
+  }
+  // HOW STEEP the land lies about each: the middle of the five by five samples round it (0.004 radii to every side). Sample by sample a wall was cut in short bits, one to every little rise.
+  for (let j = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, k += 1) {
+    let sum = 0, many = 0;
+    for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) { sum += at[(y * WIDE + x) * SAYS + 4]; many += 1; }
+    SPREAD[k] = sum / many;
+  }
+  for (let k = 0, o = 0; k < WIDE * WIDE; k += 1, o += SAYS) {
+    at[o + 3] = -1;
+    const kind = KIND_AT[k] % BIOMES, slope = SPREAD[k], h = at[o];
     if (h <= 0 || kind === BIOME.SNOW || WATER[kind] === 1) continue;
     const loose = LOOSE.has(kind), ice = COLD.has(kind);
     const limit = (least: number, times: number): number => Math.max(least, times * middle);
@@ -114,10 +125,9 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     TOPS[j * WIDE + i] = alone;
   }
   if (any) for (let k = 0; k < WIDE * WIDE; k += 1) if (at[k * SAYS + 1] > 0) { at[k * SAYS + 1] *= TOPS[k]; at[k * SAYS + 2] *= TOPS[k]; }
-  if (any && !water) water = nearWater(wt, t, family, frame);
-  if (any && water) {
+  if (any) longOnly(at);
+  if (any && readWater(wt, t, family, frame)) {
     // THE ROOM: water at the samples, HALF of them past the tile's edges; between them on the finer net; the dry land shrunk, and grown back.
-    readWater(wt, t, family, frame);
     for (let j = 0; j < NET; j += 1) for (let i = 0; i < NET; i += 1) {
       const a = Math.min(SIDE - 2, i >> 1), b = Math.min(SIDE - 2, j >> 1), k = b * SIDE + a, fx = i / 2 - a, fy = j / 2 - b;
       LAND[j * NET + i] = (WET_AT[k] * (1 - fx) + WET_AT[k + 1] * fx) * (1 - fy) + (WET_AT[k + SIDE] * (1 - fx) + WET_AT[k + SIDE + 1] * fx) * fy >= 0.5 ? 0 : 1;
@@ -152,12 +162,70 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       for (let k = 0; k < WIDE * WIDE; k += 1) if (SPREAD[k] > at[k * SAYS + 1]) at[k * SAYS + 1] = SPREAD[k];
     }
   }
+  // WHAT A WALL IS MADE OF is said once for a long stretch of it: how hard the ground is, evened out over some 0.006 radii. (Sample by sample, rock and soil took turns along one cliff.)
+  if (any) for (let turn = 0; turn < 1; turn += 1) {
+    for (let j = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1) {
+      let sum = 0, many = 0;
+      for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) { const h = at[(y * WIDE + x) * SAYS + 3]; if (h >= 0) { sum += h; many += 1; } }
+      // (Water and snow have no say in it: only the land about.)
+      SPREAD[j * WIDE + i] = many > 0 ? sum / many : -1;
+    }
+    for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = Math.max(0, SPREAD[k]);
+  }
   const out = { of: at, any };
   s.great = out;
   return out;
 }
-const SPREAD = new Float32Array(WIDE * WIDE);
-const TOPS = new Float32Array(WIDE * WIDE);
+/**
+ * NO SHORT WALLS. Where a step's cut crosses the map, as far as the steps stand there: a bit of it that goes on for less than LONG samples within REACHES of a place stands on nothing one could name, and is taken out; every
+ * place asks it for itself, off what lies close round it, so two tiles say the same of a wall they share.
+ */
+const LONG = 7;
+const REACHES = 4;
+const CUT_BY = new Uint8Array(WIDE * WIDE);
+const FOUND = new Uint8Array(WIDE * WIDE);
+const QUEUE = new Int32Array((2 * REACHES + 1) ** 2);
+function longOnly(at: Float32Array): void {
+  CUT_BY.fill(0);
+  for (let j = 0; j < WIDE - 1; j += 1) for (let i = 0; i < WIDE - 1; i += 1) {
+    const k = j * WIDE + i, of = (n: number): number => Math.floor(at[n * SAYS] / GREAT + 0.5), s = of(k);
+    // (Along water a step that lifts the land ends in a wall too, wherever its cut runs.)
+    const wet = at[k * SAYS + WATERY] > 0, lifts = (n: number): boolean => at[n * SAYS + WATERY] === 0 && at[n * SAYS + 1] > 0.5 && of(n) * GREAT - at[n * SAYS] > 0.06;
+    if (wet !== at[(k + 1) * SAYS + WATERY] > 0 && lifts(wet ? k + 1 : k)) CUT_BY[wet ? k + 1 : k] = 1;
+    if (wet !== at[(k + WIDE) * SAYS + WATERY] > 0 && lifts(wet ? k + WIDE : k)) CUT_BY[wet ? k + WIDE : k] = 1;
+    if (at[k * SAYS + 1] > 0.5 && (of(k + 1) !== s || of(k + WIDE) !== s || of(k + WIDE + 1) !== s)) CUT_BY[k] = 1;
+  }
+  SPREAD.fill(0);
+  for (let j = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1) {
+    const from = j * WIDE + i;
+    if (CUT_BY[from] === 0) continue;
+    let n = 1;
+    QUEUE[0] = from;
+    FOUND[from] = 1;
+    for (let q = 0; q < n; q += 1) {
+      const x = QUEUE[q] % WIDE, y = (QUEUE[q] / WIDE) | 0;
+      for (let v = Math.max(0, j - REACHES, y - 1); v <= Math.min(WIDE - 1, j + REACHES, y + 1); v += 1) for (let u = Math.max(0, i - REACHES, x - 1); u <= Math.min(WIDE - 1, i + REACHES, x + 1); u += 1) {
+        const k = v * WIDE + u;
+        if (CUT_BY[k] === 0 || FOUND[k] === 1) continue;
+        FOUND[k] = 1;
+        QUEUE[n++] = k;
+      }
+    }
+    for (let q = 0; q < n; q += 1) FOUND[QUEUE[q]] = 0;
+    SPREAD[from] = n >= LONG ? 1 : 2;
+  }
+  // (Taken out for two samples round, but not where a longer one passes.)
+  for (let j = 0, o = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS) {
+    if (at[o + 1] <= 0) continue;
+    let short = 9, long = 9;
+    for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) {
+      const is = SPREAD[y * WIDE + x], d = Math.hypot(x - i, y - j);
+      if (is === 1 && d < long) long = d;
+      if (is === 2 && d < short) short = d;
+    }
+    if (short < long) { at[o + 1] = 0; at[o + 2] = 0; }
+  }
+}
 /** The places round one that say whether it stands alone: 0.005 to 0.006 radii off. */
 const ROUND = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]] as const;
 function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array, frame: number): number {
@@ -172,13 +240,11 @@ function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array
   const kind = family[q.biome[v * TILE + u]];
   return WATER[kind] === 1 && kind % BIOMES !== BIOME.SEA_ICE ? 1 : 0;
 }
-function readWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): void {
-  for (let j = 0, k = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1, k += 1) WET_AT[k] = wetIn(wt, t, i - HALF, j - HALF, family, frame);
-}
-/** Whether there is water a little farther off than the map itself reaches. */
-function nearWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): boolean {
-  for (let n = 0; n < SIDE; n += 2) for (const m of [0, 2, SIDE - 3, SIDE - 1]) if (wetIn(wt, t, n - HALF, m - HALF, family, frame) === 1 || wetIn(wt, t, m - HALF, n - HALF, family, frame) === 1) return true;
-  return false;
+/** Where water lies on the map and HALF samples past it; whether there is any. (All of it asked: looked for here and there, one tile knew of a pond and the next didn't, and the steps ended along the line between them.) */
+function readWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): boolean {
+  let any = 0;
+  for (let j = 0, k = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1, k += 1) any |= WET_AT[k] = wetIn(wt, t, i - HALF, j - HALF, family, frame);
+  return any === 1;
 }
 /** Which piece of a stepped slope a height lies on: even, the ledge of that step (half of it); odd, the wall over it. */
 export function pieceAt(side: number): number {
