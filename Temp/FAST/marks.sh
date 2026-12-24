@@ -1,0 +1,2 @@
+# The three marks on two kinds of computer, side by side: bash Temp/FAST/marks.sh
+for os in linux windows; do (timeout 560 node scripts/fleet.cjs FASTM$os --os $os --minutes 8 -- "node Temp/FAST/marks.cjs web" "node Temp/FAST/marks.cjs gas" "node Temp/FAST/marks.cjs fall" > Temp/shots/marks-$os.txt 2>&1; id=$(grep -oE "actions/runs/[0-9]+" Temp/shots/marks-$os.txt | tail -1 | grep -oE "[0-9]+"); gh run view $id --log | grep -oE "MARK .*" | cut -c1-200) & done; wait
