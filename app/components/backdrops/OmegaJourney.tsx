@@ -40,6 +40,8 @@ function Journey() {
     const root = document.documentElement;
     root.setAttribute('data-site-hidden', 'on');
     root.setAttribute('data-sandbox', 'on');
+    // (The corner's words are the map's: a width and a click that are not so here.)
+    root.setAttribute('data-web-depth', 'on');
     const tick = () => {
       if (!answered.current || isStill()) send(WEB.on);
       if (!isStill()) return;
@@ -54,6 +56,7 @@ function Journey() {
       send(WEB.off);
       endWebHere();
       root.removeAttribute('data-sandbox');
+      root.removeAttribute('data-web-depth');
       if (!siteHidden()) root.removeAttribute('data-site-hidden');
     };
   }, []);
@@ -109,7 +112,7 @@ function Journey() {
   const words = atShape && line < SAID.length ? SAID[line] : says?.view === 'wait' ? 'GATHERING THE WEB' : says?.view === 'room' ? acrossWords(says.across) : '';
   if (words === '') return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-paper" data-omega-journey={says?.view} aria-live="polite">
+    <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view} aria-live="polite">
       {words}
     </div>
   );

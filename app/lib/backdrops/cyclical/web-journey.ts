@@ -1,4 +1,4 @@
-import type { Engine, EngineEnv, Palette } from '../engine';
+import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
@@ -135,8 +135,9 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (web.to !== null && web.going !== 0) {
     const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
-    web.stand = zoomed(stand, web.to, Math.exp(by), before.centre.place);
-    if ((by < 0 && web.stand.size <= SIZES.least) || (by > 0 && web.stand.size >= SIZES.far)) web.going = 0;
+    Object.assign(web, zoomed(stand, web.to, Math.exp(by), before.centre.place));
+    const { size } = web.stand as Stand;
+    if ((by < 0 && size <= SIZES.least) || (by > 0 && size >= SIZES.far)) web.going = 0;
   }
   if (web.spin !== null && web.held === null) {
     const { spin } = web;
@@ -145,6 +146,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
 }
 
+/** What the web hangs in, whatever the page's own ground: the dark of the site's darkest one (`pixel(3, 7, 5)`). */
+const BLACK = pixel(3, 7, 5);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const web = WEBS.get(state);
@@ -152,13 +155,12 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   if (web === undefined || web.come <= 0 || web.stand === null || web.before === null || web.caster === null) return;
   const { w, h } = env;
   const { stand } = web;
-  const ground = env.ground === undefined || env.ground === 0 ? 0xff000000 : env.ground;
-  const of = `${stand.at.join()} ${stand.turn} ${stand.tip} ${stand.size} ${JSON.stringify(web.cut)} ${w} ${h} ${ground} ${palette.orchid}`;
+  const of = `${stand.at.join()} ${stand.turn} ${stand.tip} ${stand.size} ${JSON.stringify(web.cut)} ${w} ${h} ${palette.orchid}`;
   web.age += 1;
   // (At rest one picture in so many is made afresh, for what the web itself does.)
   if (of !== web.of || web.age >= TURNS.again) {
     if (web.picture.length !== w * h) web.picture = new Uint32Array(w * h);
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand), lookOf(stand, web.cut), web.before.scale, palette, ground, minuteOf(state));
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand), lookOf(stand, web.cut), web.before.scale, palette, BLACK, minuteOf(state));
     web.of = of;
     web.age = 0;
   }

@@ -1,7 +1,7 @@
 import { nearest } from './web-cloth';
 import { MUCH, PLACES } from './web-grains';
 import { eyeAt, type Eye, type Look, type Shown } from './web-paint';
-import { ease, SIDE } from './web-ripples';
+import { ease, MIDDLE, SIDE } from './web-ripples';
 
 /**
  * THE WEB IN DEPTH, the hand and the eye. TWO LAWS: letting go changes nothing; and what one took hold of stands still on the screen while everything
@@ -20,6 +20,8 @@ export const LENS = 0.42;
 /** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. */
 export const SIZES = { far: 3.9, web: 1.25, room: 0.75, least: 0.24 };
 const TIP = 1.45;
+/** The map's own piece: how far it reaches from its middle (map widths). */
+const PIECE = [0.49, 0.24, 0.24];
 
 export const eyeOf = (s: Stand): Eye => {
   const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, LENS);
@@ -52,10 +54,26 @@ export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
 }
 
 /** Nearer to `to` (`by` under 1) or farther from it: it stays where it is on the screen. Out at the last the shape's middle comes to the middle. */
-export function zoomed(s: Stand, to: V3, by: number, middle: V3): Stand {
+export function zoomed(s: Stand, to: V3, by: number, middle: V3): { stand: Stand; /** The place gone to from here on: another, if the way bent. */ to: V3 } {
+  let on = to;
   const size = Math.max(SIZES.least, Math.min(SIZES.far, s.size * by));
   const k = size / s.size;
   let at: V3 = [to[0] + (s.at[0] - to[0]) * k, to[1] + (s.at[1] - to[1]) * k, to[2] + (s.at[2] - to[2]) * k];
+  if (k < 1) {
+    // (Only the map's own piece is fine enough to stand in. Pointed at a place beside it, the way in bends to its nearest place, little by little: from the web that fills the screen on, and wholly by the room.)
+    const near = (v: number): number => ease(Math.log((SIZES.web * 1.25) / v) / Math.log((SIZES.web * 1.25) / SIZES.room));
+    const left = 1 - near(s.size);
+    const part = left <= 1e-6 ? 1 : 1 - (1 - near(size)) / left;
+    const way = [0, 1, 2].map((q) => {
+      const off = nearest(to[q] - MIDDLE[q]);
+      return (Math.max(-PIECE[q], Math.min(PIECE[q], off)) - off) * part;
+    });
+    // (And never by a leap.)
+    const long = Math.sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+    const by1 = long > 0 ? Math.min(1, (0.04 * size) / long) : 0;
+    at = [0, 1, 2].map((q) => at[q] + way[q] * by1) as unknown as V3;
+    on = [0, 1, 2].map((q) => to[q] + way[q] * by1) as unknown as V3;
+  }
   if (k > 1) {
     const whole = (v: number): number => ease(Math.log(v / SIZES.web) / Math.log(SIZES.far / SIZES.web));
     const left = 1 - whole(s.size);
@@ -65,7 +83,7 @@ export function zoomed(s: Stand, to: V3, by: number, middle: V3): Stand {
     const back = SIZES.far - size;
     at = [0, 1, 2].map((q) => at[q] + nearest(home[q] + ahead[q] * back - at[q]) * part) as unknown as V3;
   }
-  return { ...s, at, size };
+  return { stand: { ...s, at, size }, to: on };
 }
 /** Turned about `held`, which does not move on the screen. */
 export function turned(s: Stand, held: V3, dTurn: number, dTip: number): Stand {

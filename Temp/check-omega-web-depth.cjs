@@ -4,6 +4,8 @@
  *  walls: threads run through the block's faces, no wall stands there;
  *  centre: nothing tells it before 20:00;  twice: no part of the box is twice in a picture;  seam: no line or band;  near: near hides far at every angle;  round: a full turn gives every cell back;
  *  light: it never jumps more than 5 in 100 from picture to picture;  hand: what is held stands still, letting go changes nothing, it never leans;  kernel: the kernel does the written sums;
+ *  same: the same web in every browser;
+ *  piece: in the room one is always in the map's own piece;
  *  blank: today's picture until the web is there, and where it can't be;  off: with the switch off, main's picture and not a file fetched;  scale: the scale of light is one for the cycle.
  *   --only a,b    --plant name: a fault put in on purpose, it ends well only if a claim goes red    --plants: each in turn (three at a time)
  */
@@ -22,6 +24,8 @@ const PLANTS = {
   slip: ['round', 'web-eye.ts', 'turn: s.turn + dTurn,', 'turn: s.turn + dTurn * 1.001,'],
   jump: ['light', 'web-eye.ts', 'const open = 1 - ease((s.size - 1.05) / 0.75);', 'const open = s.size < 1.5 ? 1 : 0;'],
   loose: ['hand', 'web-eye.ts', 'const d = [held[0] - s.at[0], held[1] - s.at[1], held[2] - s.at[2]];', 'const d = [0, 0, 1];'],
+  digit: ['same', '', '', ''],
+  astray: ['piece', 'web-eye.ts', 'if (k < 1) {', 'if (k < 0) {'],
   dull: ['kernel', 'web-cast.ts', 'real(PAINT.finer[0].full, PAINT.finer[0].gone,', 'real(PAINT.finer[0].gone, PAINT.finer[0].gone + 1,'],
   black: ['blank', 'web-journey.ts', 'if (web === undefined || web.come < 1 || web.stand === null || web.before === null || web.caster === null) omegaDoor.render', 'if (web === undefined) omegaDoor.render'],
   leak: ['off', 'web-door.ts', "if (name === WEB.on) fetchWeb();\n      return;", "fetchWeb();\n      globalThis.fetchedWeb += 1;\n      return;"],
@@ -100,13 +104,14 @@ part('round', () => { const held2 = centre().place, s = at(held2, 0.4, 0.2, E.SI
 part('light', () => {
   const sum = (px) => lum(px).reduce((a, b) => a + b, 0), run = (name, pics) => { let [last, worst] = [null, 0]; for (const s of pics) { const v = sum(paint(s)); if (last !== null) worst = Math.max(worst, Math.abs(v - last) / Math.max(v, last)); last = v; } ok(worst < 0.05, `${name}: at most ${(100 * worst).toFixed(1)} in 100 from picture to picture`); };
   run('a quarter turn of the shape', Array.from({ length: 90 }, (_, i) => at(centre().place, i * Math.PI / 180, 0.2, E.SIZES.far))); run('a quarter turn in the room', Array.from({ length: 90 }, (_, i) => at(block(), i * Math.PI / 180, 0.1, 0.7)));
-  let s = at(centre().place, 0.3, 0.15, E.SIZES.far); const way = [s]; while (s.size > 0.26) { s = E.zoomed(s, block(), Math.exp(-lib('web-journey.ts').TURNS.most), centre().place); way.push(s); } run('all the way in', way);
+  let s = at(centre().place, 0.3, 0.15, E.SIZES.far); const way = [s]; while (s.size > 0.26) { s = E.zoomed(s, block(), Math.exp(-lib('web-journey.ts').TURNS.most), centre().place).stand; way.push(s); } run('all the way in', way);
 });
 part('hand', () => {
   const s = at(block(), 0.3, 0.15, 0.9), p = E.pointed(shown(), s, 250, 90, w, h), on = (t) => { const f = E.eyeOf(t), d = [0, 1, 2].map((q) => p[q] - t.at[q]), dot = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], z = dot(f.ahead); return [(dot(f.right) / z / f.lens) * w / 2 + w / 2, (dot(f.down) / z / f.lens) * w / 2 + h / 2]; }, a = on(s); let t = s, far = 0, lean = 0;
-  for (let k = 0; k < 200; k += 1) { t = k % 3 ? E.turned(t, p, 0.02, 0.006 * Math.sin(k)) : E.zoomed(t, p, k < 100 ? 0.99 : 0.995, centre().place); const b = on(t); far = Math.max(far, Math.hypot(a[0] - b[0], a[1] - b[1])); lean = Math.max(lean, Math.abs(E.eyeOf(t).right[1])); }
-  ok(Math.hypot(a[0] - 250, a[1] - 90) < 1e-6 && far < 1e-6, `what one took hold of stands still on the screen, turned and gone in to (${far.toExponential(0)} cells)`); ok(lean === 0, 'it never tips sideways'); let out = t; for (let k = 0; k < 400; k += 1) out = E.zoomed(out, p, 1.02, centre().place); const home = E.atShape(centre().place, out.turn, out.tip); ok(dist(out.at.map((v, q) => Q.nearest(v - home.at[q])), [0, 0, 0]) < 1e-6 && out.size === E.SIZES.far, 'the last step out is the shape, its middle in the middle');
+  for (let k = 0; k < 200; k += 1) { t = k % 3 ? E.turned(t, p, 0.02, 0.006 * Math.sin(k)) : E.zoomed(t, p, k < 100 ? 0.99 : 0.995, centre().place).stand; const b = on(t); far = Math.max(far, Math.hypot(a[0] - b[0], a[1] - b[1])); lean = Math.max(lean, Math.abs(E.eyeOf(t).right[1])); }
+  ok(Math.hypot(a[0] - 250, a[1] - 90) < 1e-6 && far < 1e-6, `what one took hold of stands still on the screen, turned and gone in to (${far.toExponential(0)} cells)`); ok(lean === 0, 'it never tips sideways'); let out = t; for (let k = 0; k < 400; k += 1) out = E.zoomed(out, p, 1.02, centre().place).stand; const home = E.atShape(centre().place, out.turn, out.tip); ok(dist(out.at.map((v, q) => Q.nearest(v - home.at[q])), [0, 0, 0]) < 1e-6 && out.size === E.SIZES.far, 'the last step out is the shape, its middle in the middle');
 });
+part('piece', () => { const M = [0.5, 0.25, 0], off = (p) => Math.max(...[0, 1, 2].map((q) => Math.abs(Q.nearest(p[q] - M[q])) - [0.5, 0.25, 0.25][q])); let worst = -1, step = 0; for (let k = 0; k < 24; k += 1) { let s = E.atShape(centre().place, k, 0.2); const p0 = E.pointed(shown(), s, 80 + ((k * 53) % 230), 30 + ((k * 31) % 150), w, h); let p = p0; while (s.size > E.SIZES.room) { const t = E.zoomed(s, p, Math.exp(-0.016), centre().place); step = Math.max(step, dist(s.at, t.stand.at) / s.size); s = t.stand; p = t.to; } worst = Math.max(worst, off(p)); } ok(worst < 0.01, `from the shape in to any of 24 places: what one comes to is in the map's own piece (${worst.toFixed(2)} outside it at most)`); ok(step < 0.08, `and never by a leap (${(100 * step).toFixed(1)} in 100 of what one sees at most, from picture to picture)`); });
 part('kernel', () => {
   ok((caster ??= C.newCaster()).kernel, 'the kernel runs here'); ok(lib('web-kernel.ts').KERNEL_OF === createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../scripts/web-kernel/kernel.c'), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16), 'it is made from the kernel.c that is here');
   for (const [name, s] of [['the shape', at(centre().place, 0.4, 0.2, E.SIZES.far)], ['the filled screen', at(block(), 0.4, 0.2, 1.15)], ['the room', at(block(), 1, 0.1, 0.6)]]) { const [a, b] = [lum(paint(s)), lum(paint(s, null, true))]; let [off, far] = [0, 0]; for (let i = 0; i < a.length; i += 1) { if (a[i] !== b[i]) off += 1; far = Math.max(far, Math.abs(a[i] - b[i])); } ok(off < a.length * 0.02, `${name}: the kernel's picture is the written sums' (${off} cells of ${a.length} a shade apart)`); }
@@ -126,6 +131,12 @@ part('off', () => {
   ok(/import \{ webDoor \}/.test(fs.readFileSync(path.join(__dirname, '../app/lib/backdrops/backdrop.worker.ts'), 'utf8')), 'the sky\'s thread goes in by the web\'s door');
 });
 part('scale', () => { const M = lib('web-moment.ts').makeMoments(), a = M({ u: 0, n: N, spread: 0.5, minute: 6 }), b = M({ u: 0, n: N, spread: 0.5, minute: 26 }); ok(a.scale.thick === b.scale.thick && a.scale.hot === b.scale.hot, `one scale of light for the whole hour (${a.scale.thick.toFixed(2)}, ${a.scale.hot.toFixed(2)})`); });
+
+part('same', () => {
+  // The helper in an engine whose own sums differ in the last digit, as browsers' do: the web's ripples must be the same, bit for bit. (In real browsers: Temp/WEB-DEPTH/browser.cjs.)
+  const tool = path.join(__dirname, 'WEB-DEPTH/other-engine.cjs'), run = (...a) => require('node:child_process').execFileSync(process.execPath, [tool, '--ripples', ...a], { encoding: 'utf8' }).trim(), a = run(), b = run('--math', '--power', ...(plant === 'digit' ? ['--raw'] : []));
+  ok(a === b && a.length > 40, 'an engine whose sines and powers differ in the last digit makes the same web'); ok(/"block-fields\.ts": \{ loaders: \["\.\/scripts\/web-kernel\/same-power\.cjs"\]/.test(fs.readFileSync(path.join(__dirname, '../next.config.ts'), 'utf8')), 'and the site is built with the step that makes it so');
+});
 
 for (const [name, run] of late) { const t = Date.now(); run(); console.log(`  (${name}: ${((Date.now() - t) / 1000).toFixed(1)} s)`); }
 console.log(`${claims - wrong.length} of ${claims} claims hold`);

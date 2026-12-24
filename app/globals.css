@@ -487,6 +487,11 @@ html[data-sandbox] .cyclical-readout-label {
   bottom: auto;
 }
 
+/* THE WEB IN DEPTH (OmegaJourney.tsx) has words of its own: the map's corner is not true of it. */
+html[data-web-depth] .cyclical-readout-label {
+  visibility: hidden;
+}
+
 /* The block's strip (OmegaBlock.tsx): right across the foot, its large words over a row of keys. The first words hold their room, so the
    second ones stay where they are as the number changes. */
 .omega-block {
