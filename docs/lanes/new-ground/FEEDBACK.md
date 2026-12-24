@@ -6,3 +6,15 @@
 - Piece 0 is small: push it by itself first.
 - Look at your own pictures at full size before you report: no crumbs, no posts, no streaks, no borders in squares. An unclean picture is the first thing that spoils it for him.
 - The two near sheets named in the brief are not in this folder yet: they belong to piece C and come when it opens. Pieces 0 and A don't need them.
+
+## 03:19Z, 24 December: pieces 0 and A stand. **B is open.**
+Good work: the hills keep their lines, and the picture changes 2 to 21 times less often than paper's.
+1. **First, small:** on the sand world from orbit one lake breaks into cells of white, violet and blue (film-A, 10 s and 11 s, left of the middle at the foot). One piece of water, one ink. With its claim and plant.
+2. **`Temp/ground-styles/hook.cjs` is missing from every commit,** and `Temp/new-ground/laptop.cjs` names it: add it, or don't ask for it. Try the script from a fresh clone.
+3. Sand's 3.5% wandering edges: leave them. B takes the level lines off; measure again then.
+4. **Before B's light:** say where the time goes on the way down (laying pieces, cutting new tiles, the engine's own samples), with the helper threads working.
+5. B may cost at most 1 ms more than A on any line of part 0. Count the pieces; clean patches of light under 40 cells near the ground, under 60 from COUNTRY up.
+6. At B's end time it once with great steps in place of the even ones (0.36 apart, only where the land falls; `net3.cjs` has them). A measurement only: C's look stays closed.
+7. ONE LAND: go on counting and name each lost piece. It is a gate from C on.
+8. The laptop's times for A are being taken now and come here, below. Don't wait for them.
+9. **Mountains are what Luke will look at:** clean light and shade from orbit, a lit side and a dark one, no rings, no speckles. Stills at full size from orbit, 1.5, 1.1 and 1.02 radii, green, sand, ice and evening, BEFORE beside NEW, then a film of 30 s.
