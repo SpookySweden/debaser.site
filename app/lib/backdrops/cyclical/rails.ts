@@ -83,6 +83,18 @@ export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpre
  */
 export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 
+/**
+ * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): how far things are carried along their way. A place is worked out at `movesAt`,
+ * not at the web's own growth: `share` of it, and `open` of that already there as the cycle opens, so the galaxies come to stand in their
+ * threads and stay there. WHEN each lights is not touched: the folds are still read against `growthAt`. `from`: the first cycle that goes by
+ * it (as `SCARS.from`), so nobody's universe changes under them. Set it to an hour not yet begun when it is switched on. Off: cell for cell as before.
+ */
+export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4 };
+/** Whether cycle `n` gathers gently. */
+export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
+/** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
+export const movesAt = (n: number, t: number): number => (gentleFrom(n) ? GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(t)) : growthAt(t));
+
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
@@ -640,7 +652,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const endY = new Float64Array(holeCount);
   const weight = new Float64Array(holeCount);
   for (let h = 0; h < holeCount; h += 1) {
-    const end = holeAt(push, amp, holes[h], 1);
+    const end = holeAt(push, amp, holes[h], movesAt(n, STILL_FROM));
     endX[h] = wrapX(end.x);
     endY[h] = wrapY(end.y);
     weight[h] = holes[h].mass0 + 0.5;
@@ -715,7 +727,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       }
     }
     for (let i = 0; i < goo.n; i += 1) {
-      webAt(goo, i, 1);
+      webAt(goo, i, movesAt(n, STILL_FROM));
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
       const h = map[r * OWN_W + c];
@@ -901,8 +913,8 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
 // With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
 // cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
 function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1): void {
-  const g = growthAt(t);
-  const gm = growthAt(Math.max(0, t - LAG));
+  const g = movesAt(cycle.n, t);
+  const gm = movesAt(cycle.n, Math.max(0, t - LAG));
   for (let h = 0; h < cycle.holes.length; h += 1) {
     state.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
     state.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
@@ -1126,11 +1138,11 @@ function pushOf(cycle: Pick<Cycle, 'ripples'>): ReturnType<typeof makePush> {
 }
 
 /** Where what started at (`x`, `y`) stands on the web at universe time `t`: the same at every DETAIL (a dot there is not). */
-export function webPlaceAt(cycle: Pick<Cycle, 'ripples' | 'constants'>, x: number, y: number, t: number): { x: number; y: number } {
+export function webPlaceAt(cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>, x: number, y: number, t: number): { x: number; y: number } {
   const one = (): Float32Array => new Float32Array(1);
   const s: Species = { n: 1, cols: 1, rows: 1, qx: one(), qy: one(), px: one(), py: one(), d1: one(), d2: one(), ex: one(), ey: one(), slide: one() };
   railInto(s, 0, x, y, pushOf(cycle), AMP.base * cycle.constants.gravity);
-  webAt(s, 0, growthAt(t));
+  webAt(s, 0, movesAt(cycle.n, t));
   return { x: wrapX(atX), y: wrapY(atY) };
 }
 
@@ -1197,17 +1209,18 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     return s;
   }
   const spacing = Math.sqrt((W * H) / holes.length);
-  const endGrowth = growthAt(STILL_FROM - LAG);
+  const ends = movesAt(cycle.n, STILL_FROM - LAG);
+  const holesEnd = movesAt(cycle.n, STILL_FROM);
   for (let i = 0; i < n; i += 1) {
-    webAt(s, i, endGrowth);
+    webAt(s, i, ends);
     const x = wrapX(atX);
     const y = wrapY(atY);
     let best = 0;
     let bestPull = -1;
     let bestD2 = 0;
     for (let h = 0; h < holes.length; h += 1) {
-      const dx = nearX(wrapX(cycle.hx[h * 2] + cycle.hx[h * 2 + 1]) - x);
-      const dy = nearY(wrapY(cycle.hy[h * 2] + cycle.hy[h * 2 + 1]) - y);
+      const dx = nearX(wrapX(cycle.hx[h * 2] + holesEnd * cycle.hx[h * 2 + 1]) - x);
+      const dy = nearY(wrapY(cycle.hy[h * 2] + holesEnd * cycle.hy[h * 2 + 1]) - y);
       const d2 = dx * dx + dy * dy;
       const pull = (holes[h].mass0 + 0.5) / (d2 + 1e-5);
       if (pull > bestPull) {
@@ -1230,10 +1243,10 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
 export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
 
-export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
+export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
   const t = universeTime(f);
-  const g = growthAt(t);
-  const gm = growthAt(Math.max(0, t - LAG));
+  const g = movesAt(cycle.n, t);
+  const gm = movesAt(cycle.n, Math.max(0, t - LAG));
   const holes = cycle.holes;
   const out: PatchPlaces = {
     f,
@@ -1295,4 +1308,4 @@ export function highStarts(cycle: Pick<Cycle, 'u' | 'n'>, patches: Iterable<numb
   return out;
 }
 /** Where such a dot stands at the universe's time `t`, as `place` has it (a dot runs a little behind the web, `LAG`). */
-export const highPlaceAt = (cycle: Pick<Cycle, 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));
+export const highPlaceAt = (cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));
