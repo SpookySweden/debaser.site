@@ -4957,6 +4957,8 @@ const WARM_SUN = new Float64Array(3);
 /** One small picture in so many true ones: on the flight there; in orbit, over ground that shows; on the way down (the first WARM_SLOW, the dear ones, every other). */
 const WARM_EVERY = { there: 4, here: 30, down: 1 };
 const WARM_SLOW = 16;
+/** Not sooner than so many seconds before he is there: what has not run for some seconds is thrown away again. */
+const WARM_FROM = 3;
 let warmed = 0;
 let warming = false;
 let waited = 0;
@@ -4968,9 +4970,9 @@ let standIn: { steps: Generator<undefined, World>; w: World | null; ts: TerrainS
 const STAND_IN = { id: 'practice', kind: 'rocky' as const, radius: 0.3, air: 0.012, spin: 0.1, axis: 0.3, starDistance: 6 };
 const STAND_IN_SUN = { heat: 0.3 };
 
-/** A picture's share of the practice, before it is drawn (`sim.ts`). `down`: the wheel is taking him down to the ground he sees. */
-export function practise(ts: TerrainState, palette: Palette, width: number, height: number, down: boolean): void {
-  if (warmed >= WARMS || ts.whole === true || width * height <= EVERY_OTHER) return;
+/** A picture's share of the practice, before it is drawn (`sim.ts`). `left`: seconds till he is there. `down`: the wheel is taking him down to the ground he sees. */
+export function practise(ts: TerrainState, palette: Palette, width: number, height: number, left: number, down: boolean): void {
+  if (warmed >= WARMS || left > WARM_FROM || ts.whole === true || width * height <= EVERY_OTHER) return;
   // (Whether the last picture had true ground in it.)
   const shown = ts.frame !== shownAt;
   shownAt = ts.frame;
