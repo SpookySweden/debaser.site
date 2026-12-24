@@ -1564,8 +1564,7 @@ function claims(L) {
       // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
       // the sun touched the horizon, and jumped to 54 the moment it was under.)
       // THE NEW EVENING SKY (`EVENING.on`): the old limits are held with it off. On, from 25 degrees down, where the evening begins:
-      //   SUNSET, toward the sun: gold comes up in place of the day's blue, never a second noon: no lighter than a tenth over that sky's own light at 25 degrees (the tenth was chosen after the numbers, 24 December 2026: 1.03 in deep air,
-      //     1.08 in air 0.7 deep; it is room for the dots), brightest while the sun is up, and no flash.
+      //   SUNSET, toward the sun: it may grow lighter, for a low sun stands in that part of the sky and the haze throws its light forward (the whole dome together may not: check-terrain-evening-dome); brightest while the sun is up, and no flash.
       //   AWAY, the half turned from the sun: it has no glow of its own, so it only grows darker, but for the small unevenness the old sky has too (the old limits; measured 3.0 at most in all, 1.9 in the old sky).
       {
         const g = rig(EQ);
@@ -1604,7 +1603,7 @@ function claims(L) {
               }
               const high = (at * 180) / Math.PI;
               if (process.env.TERM_DEBUG) console.log('SUNSET on', back, depth, 'first', first.toFixed(1), 'most', most.toFixed(1), 'rise', rise.toFixed(1), 'at', high.toFixed(1), 'step', step.toFixed(2));
-              if (back === 1) claim('SUNSET', step < 3 && most <= 1.1 * first && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that, at ${((mostAt * 180) / Math.PI).toFixed(1)} degrees: ${(most / first).toFixed(2)} of it (1.1 at most: gold for blue, no second noon), brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
+              if (back === 1) claim('SUNSET', step < 3 && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that, at ${((mostAt * 180) / Math.PI).toFixed(1)} degrees: ${(most / first).toFixed(2)} of it, brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
               else claim('AWAY', step < 3 && rise < 5, `the new evening on, one's back to the sun setting under air ${depth} deep: the sky rises by ${rise.toFixed(1)} of 255 at most above its darkest so far (under 5: there is no glow there), ${step.toFixed(1)} in a third of a degree (under 3)`);
             }
             continue;
@@ -3090,9 +3089,8 @@ const MUTATIONS = [
   { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
   { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /Math\.max\(lightAt\(air, mu\), duskAt\(mu\)\)/, to: 'lightAt(air, mu)', red: ['COVER'] },
   { name: 'the sky flashes as its one sun sets', file: 'globe.js', from: /mu >= 0 \? 0\.5 :/, to: 'mu >= 0 ? 0 :', red: ['SUNSET'] },
-  { name: 'the new evening glows twice as strong', evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft, 0\.05 \* soft\), wide: grown\(0,/, to: 'lift: 2 * grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: 2 * grown(0,', red: ['SUNSET'] },
   { name: 'the new evening is brightest when the sun has set', evening: true, file: 'sunair.js', from: /const lit = f\.within \* s\.lit \* \(over >= 0 \? 1 :/, to: 'const lit = f.within * s.lit * (over >= 0 ? 0.5 :', red: ['SUNSET'] },
-  { name: "the new evening's glow added everywhere, the sky at one's back too", evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft,/, to: 'lift: grown(0, 0.75,', red: ['AWAY'] },
+  { name: "the new evening's glow added everywhere, the sky at one's back too", evening: true, file: 'sunair.js', from: /const lit = g\.lit \* thrown\(c\);/, to: 'const lit = g.lit;', red: ['AWAY'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },

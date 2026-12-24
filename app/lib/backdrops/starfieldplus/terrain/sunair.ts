@@ -295,6 +295,19 @@ function layers(x: number, y: number, z: number, over: number): number {
   return smooth((cut - 0.35) / 0.7) * (1 - smooth((over - 0.05) / 0.19));
 }
 
+/**
+ * THE GOLD OF AN EVENING IS THE SUN'S OWN LIGHT, THROWN FORWARD BY THE HAZE (the coordinator, 2026-12-24: caused, never laid over): how much of it comes from a piece of sky by how far that is from the sun (`c`, its cosine): 1
+ * toward the sun, less with every degree away from it, nothing at one's back (Henyey and Greenstein's curve, less what it throws straight back). What the low sun gives one side the rest of the sky has less of: the whole dome
+ * together only loses light as it goes down (`check-terrain-evening-dome`). `FORWARD`: how much forward, 0 every way alike to 1. (Till then a third of it lay over all of the sky alike, and the dome grew lighter by 10 of 255.)
+ */
+const FORWARD = 0.5;
+const STRAIGHT_BACK = ((1 - FORWARD) / (1 + FORWARD)) ** 3;
+function thrown(c: number): number {
+  const q = (1 - FORWARD) ** 2 / (1 + FORWARD * FORWARD - 2 * FORWARD * c);
+  const by = (q * Math.sqrt(q) - STRAIGHT_BACK) / (1 - STRAIGHT_BACK);
+  return by > 0 ? by : 0;
+}
+
 /** How strong the glow of sun `g` is toward the unit way (x, y, z), `v` its height, 0 to 1, without the core; `streak` how much the haze's layers cut there. */
 function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: number): number {
   const c = x * g.x + y * g.y + z * g.z;
@@ -310,8 +323,7 @@ function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: num
     near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
-  // (What it lays over the whole sky is the sun's own light: all of it within 45 degrees of the sun, less to the side, none at one's back, which only grows darker as the sun goes down.)
-  const lit = g.lit * (c >= 0.7 ? 1 : c <= -0.1 ? 0 : smooth((c + 0.1) / 0.8));
+  const lit = g.lit * thrown(c);
   return 1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
 }
 /** ...of sun `n`, toward one way. */

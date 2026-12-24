@@ -3,12 +3,12 @@
    It says, every two degrees from 25 to 9 under: the dome's light (of 255, and as light adds up: linear, in thousandths), the evening off and on; and by how far from the sun. Then what each rule asks. */
 'use strict';
 const { load, fly } = require('../terrain-readable/lib.cjs');
-const depth = Number(process.argv[2]), law = process.argv[3] ?? 'now', [W, H] = [240, 136], S = 'sunair.ts';
-const { LAWS } = require('./dome-laws.cjs');
+const [W, H] = [240, 136], S = 'sunair.ts', { LAWS } = require('./dome-laws.cjs');
 const un = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const eye = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255), LIN = Float64Array.from({ length: 256 }, (_, n) => (n / 255) ** 2.2), lin = (c) => 1000 * (0.2126 * LIN[c & 255] + 0.7152 * LIN[(c >>> 8) & 255] + 0.0722 * LIN[(c >>> 16) & 255]);
-if (law !== 'now' && LAWS[law] === undefined) throw new Error(`no law ${law}`);
-const L = load({ plants: law === 'now' ? [] : LAWS[law].map(([from, to]) => [S, from, to]) });
+/** The dome at one depth of air, every two degrees, evening off and on: { ups, seen: { 'on?/degrees': { all, light, full, bands } } }. */
+function domeOf(depth, edits = []) {
+const L = load({ plants: edits.map(([from, to]) => [S, from, to]) });
 const g = un([0.3, 0.5, 0.81]), over = { g, t: un(cross(g, [0, 0, 1])) }, ups = Array.from({ length: 18 }, (_, k) => 25 - 2 * k);
 // The looks that cover it: six round at 24 degrees up, three at 74.
 const LOOKS = [...[0, 60, 120, 180, 240, 300].map((a) => [a, 24]), ...[0, 120, 240].map((a) => [a, 74])].map((q) => q.map((v) => (v * Math.PI) / 180));
@@ -43,7 +43,15 @@ for (const on of [false, true]) for (const up of ups) {
   }
   seen[`${on}/${up}`] = { all: all / n, light: light / n, full: n / (AZ * EL), bands: bands.map(([s, m]) => (m > 0 ? s / m : NaN)) };
 }
+return { ups, seen, BANDS };
+}
+module.exports = { domeOf };
+if (require.main === module) {
+const depth = Number(process.argv[2]), law = process.argv[3] ?? 'now';
+if (law !== 'now' && LAWS[law] === undefined) throw new Error(`no law ${law}`);
+const { ups, seen, BANDS } = domeOf(depth, law === 'now' ? [] : LAWS[law]);
 const rise = (get) => { let [least, most, at] = [Infinity, 0, 0]; for (const up of ups) { const v = get(seen[`true/${up}`]); if (v - least > most) [most, at] = [v - least, up]; least = Math.min(least, v); } return `${most.toFixed(1)} (at ${at})`; };
 console.log(`DOME ${law} air ${depth}: ${(100 * seen['true/25'].full).toFixed(0)}% of the dome seen; by degrees from the sun ${BANDS.map((b) => b.join('-')).join(' ')}`);
 for (const up of ups) { const [a, b] = [seen[`false/${up}`], seen[`true/${up}`]]; console.log(`DOME ${law} air ${depth} ${String(up).padStart(3)} up: off ${a.all.toFixed(1)} / ${a.light.toFixed(1)}, on ${b.all.toFixed(1)} / ${b.light.toFixed(1)} | on, by distance ${b.bands.map((v) => v.toFixed(0)).join(' ')} | off ${a.bands.map((v) => v.toFixed(0)).join(' ')}`); }
 console.log(`RULE ${law} air ${depth}: the whole dome rises by ${rise((q) => q.all)} of 255, ${rise((q) => q.light)} thousandths as light adds up; beyond 90 degrees from the sun ${rise((q) => q.bands[4])}, beyond 120 ${rise((q) => q.bands[5])}; the old sky's own dome ${['all', 'light'].map((key) => { let [least, most] = [Infinity, 0]; for (const up of ups) { const v = seen[`false/${up}`][key]; most = Math.max(most, v - least); least = Math.min(least, v); } return most.toFixed(1); }).join(' and ')}; at 5 up ${seen['true/5'].bands.map((v) => v.toFixed(0)).join(' ')}, its light ${seen['true/5'].light.toFixed(1)}`);
+}
