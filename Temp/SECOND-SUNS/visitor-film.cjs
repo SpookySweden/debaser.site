@@ -14,7 +14,7 @@ const OUT = path.resolve(opt('out', path.join('Temp', 'shots')));
 const [W, H, CELL, FPS] = [480, 270, 2, 30];
 const REELS = [
   { name: 'evening', place: PLACES[2], from: -0.9, to: 1.3, secs: 20 },
-  { name: 'noon', place: { ...PLACES[2], up: 60 }, from: 0, to: 0.1, secs: 10 },
+  { name: 'noon', place: { ...PLACES[2], up: 60 }, from: 0, to: 0.1, secs: 10, same: true }, // (Since SECOND SUNS 7 a high sun has no glow in the open sky: noon is the picture there was, to the dot.)
 ];
 
 (async () => {
@@ -57,7 +57,7 @@ const REELS = [
     }
     ff.stdin.end();
     await new Promise((done, bad) => ff.on('close', (code) => (code === 0 ? done() : bad(new Error('ffmpeg')))));
-    if (other === 0) throw new Error(`${reel.name}: before and new are the same picture all the way through`);
+    if ((other === 0) !== (reel.same === true)) throw new Error(`${reel.name}: before and new are ${other === 0 ? 'the same picture all the way through' : `not the same picture (${(100 * other).toFixed(2)}% of the cells at the most)`}`);
     console.log(`FILM ${file} ${(fs.statSync(file).size / 1e6).toFixed(1)} MB`);
   }
 })();
