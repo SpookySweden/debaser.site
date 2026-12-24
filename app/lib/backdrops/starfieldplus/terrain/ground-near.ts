@@ -189,7 +189,10 @@ function landed(q: Float64Array, fp: number): number {
   const near = smooth(2.5, 5, (GREAT * S.tall) / fp);
   const breaks = 1 - smooth(1e-4, 4e-4, fp);
   // (Not at the water's edge: there the land lies as it is, or a step could stand lower than the lake beside it.)
-  const falls = near * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, shore));
+  const sided = heightOn(face, a, b, 1.4e-3);
+  // (A knob or a pit narrower than a step or two keeps the land's own shape: cut, it stood alone in a meadow as a tower.)
+  const lone = smooth(0.04, 0.1, Math.abs(sided - heightOn(face, a, b, 5e-3)));
+  const falls = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, shore));
   const crag = near * smooth(0.34, 0.56, h) * smooth(3.5, 7, slope);
   AT.falls = falls;
   AT.crag = crag;
@@ -203,9 +206,8 @@ function landed(q: Float64Array, fp: number): number {
     return Math.max(0, h - 0.014 * smooth(0.3, 0.5, wet));
   }
   // The step: its wall at the middle, a ledge over and under it where rock is hard enough to hold one.
-  // (Which side of it a place lies on is ONE function of the place, for every height one looks from: the land read at 0.0014, and rock's blocks may bend that edge by a little. Asked of the
-  // block itself, one block over the line stood alone in a meadow as a tower.)
-  const f = Math.max(0, heightOn(face, a, b, 1.4e-3) + Math.max(-0.04, Math.min(0.04, h - whole))) / GREAT;
+  // (Which side of it a place lies on is ONE function of the place, for every height one looks from: the land read at 0.0014, and in hard rock its block.)
+  const f = Math.max(0, sided + (h - sided) * hard * breaks) / GREAT;
   const n = Math.floor(f);
   const g = f - n;
   setPre(f);
@@ -334,7 +336,7 @@ export const NEAR_GROUND: Look = {
     const lie = Math.max(1e-6, Math.hypot(mx, my, mz));
     const turned = -(FROM.x * (by * c.gp[0] / gp + (1 - by) * mx / lie) + FROM.y * (by * c.gp[1] / gp + (1 - by) * my / lie) + FROM.z * (by * c.gp[2] / gp + (1 - by) * mz / lie)) / flat;
     const wallFace = turned > 0.55 ? 1 : turned > 0.12 ? 0.5 : turned > -0.2 ? -0.45 : -1;
-    const stone = cold ? mix(INK.ice, INK.snow, 0.3) : LOOSE.has(b) ? mix(INK.soil, INK.sand, 0.42) : mix(INK.rock, INK.soil, 0.34);
+    const stone = cold ? mix(INK.ice, INK.snow, 0.3) : LOOSE.has(b) ? mix(INK.soil, INK.sand, 0.42) : mix(INK.rock, INK.soil, 0.55);
     /** Bare rock, wherever it is steep: its beds, so it can be named. */
     const rock = (): number => {
       const bed = hardBed(c.met, c.q, (2 * c.fp) / S.tall);
