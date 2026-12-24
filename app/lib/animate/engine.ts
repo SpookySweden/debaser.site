@@ -273,10 +273,15 @@ export class AnimateEngine {
 
   private contexts = new Map<HTMLCanvasElement, CanvasRenderingContext2D>();
 
-  private ctxOf(canvas: HTMLCanvasElement, desynchronized = false): CanvasRenderingContext2D | null {
+  /**
+   * Never asks for `desynchronized` (low latency): on Windows with a graphics card the browser lays such a canvas on the screen by itself,
+   * and a see-through one under other things comes out solid black over the whole sheet (Luke, 2026-12-23: "when i drew the whole thing just
+   * went black"). The browser's own screenshots don't show it; `scripts/drive-animate-black.cjs` photographs the screen.
+   */
+  private ctxOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
     let ctx = this.contexts.get(canvas) ?? null;
     if (ctx === null) {
-      ctx = canvas.getContext('2d', { desynchronized });
+      ctx = canvas.getContext('2d');
       if (ctx !== null) this.contexts.set(canvas, ctx);
     }
     return ctx;
@@ -636,7 +641,7 @@ export class AnimateEngine {
   drawLiveMarks(marks: PixelMark[] | null): void {
     const stage = this.stage;
     if (stage === null) return;
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     if (marks === null) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -685,7 +690,7 @@ export class AnimateEngine {
     if (ctx === null) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, stage.ui.width, stage.ui.height);
-    // Hidden during a stroke, so the browser can put `live` on the screen with nothing on top of it.
+    // Hidden during a stroke: the ring and the grid would only be in the way of the mark.
     stage.ui.style.visibility = this.live === null ? 'visible' : 'hidden';
     if (this.live !== null) return;
     const m = this.viewMatrix();
@@ -906,7 +911,7 @@ export class AnimateEngine {
       return;
     }
 
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     ctx.save();
     this.prepare(ctx, stage.live);
@@ -922,7 +927,7 @@ export class AnimateEngine {
   private clearLiveCanvas(): void {
     const stage = this.stage;
     if (stage === null) return;
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, stage.live.width, stage.live.height);
