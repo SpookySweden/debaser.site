@@ -157,7 +157,7 @@ const PLACES = {
     return p;
   } },
   galaxy: { bends: ['hole', 'cloud'], minute: 24, go: (p) => {
-    into(p, { kind: 'spiral', nth: Number(process.env.NTH ?? 6) });
+    into(p, { kind: 'spiral', nth: Number(process.env.NTH ?? 11) });
     const g = p.sky;
     stand(p, best(g, (s) => -Math.hypot(s.x, s.z) / 400 - Math.abs(s.y) / 200), 1, HUB);
     g.visit.pitch = Number(process.env.PITCH ?? -0.95);
@@ -171,23 +171,29 @@ const PLACES = {
     const near = g.systems.map((s, k) => [Math.hypot(s.x, s.y, s.z), k]).filter(([, k]) => shines(g, k)).sort((a, b) => a[0] - b[0]);
     const [off, k] = near[Number(process.env.FROM ?? 0)];
     p.said = `${near.length} suns; from the ${Number(process.env.FROM ?? 0) + 1}th nearest, ${(off * p.S.LY_PER_UNIT).toFixed(0)} light-years off the heart`;
-    return stand(p, k, Number(process.env.ZOOM ?? 0.02), HUB, Number(process.env.TURN ?? -0.42), Number(process.env.RISE ?? 0.06));
+    return stand(p, k, Number(process.env.ZOOM ?? 0.02), HUB, Number(process.env.TURN ?? -0.24), Number(process.env.RISE ?? 0.06));
   } },
   gulf: { bends: ['hole', 'cloud'], minute: 24, go: (p) => {
     into(p);
     const g = p.sky;
-    return stand(p, best(g, (s) => -Math.abs(Math.hypot(s.x, s.z) / g.portrait.radius - 0.55) - Math.abs(s.y) / 2000), Number(process.env.ZOOM ?? 250), HUB, 0.9, 0.05);
+    return stand(p, best(g, (s) => -Math.abs(Math.hypot(s.x, s.z) / g.portrait.radius - 0.55) - Math.abs(s.y) / 2000), Number(process.env.ZOOM ?? 250), HUB, Number(process.env.TURN ?? 2.5), 0.05);
   } },
   system: { bends: ['world', 'thin', 'cloud', 'hole'], minute: 24, go: (p) => {
     into(p);
     const g = p.sky;
     const k = best(g, (s) => (s.companions?.length ? -1e9 : Math.min(6, s.planets.length) * 0.3 + (s.planets.some((q) => q.ring) ? 0.3 : 0) - Math.abs(Math.hypot(s.x, s.z) / g.portrait.radius - 0.5)));
-    stand(p, k, Number(process.env.ZOOM ?? 1), HUB, 1.2, -0.45);
+    // Seen from well over the plane its worlds go round in, so that their ways round are open.
+    const q = g.systems[k].planets[0], up = [q.py * q.qz - q.pz * q.qy, q.pz * q.qx - q.px * q.qz, q.px * q.qy - q.py * q.qx], l = Math.hypot(...up) * (up[1] < 0 ? -1 : 1);
+    const [n, a] = [up.map((c) => c / l), Number(process.env.OPEN ?? 0.95)], side = Math.hypot(q.px, q.py, q.pz);
+    const look = [q.px, q.py, q.pz].map((c, i) => -(n[i] * Math.cos(a) + (c / side) * Math.sin(a)));
+    const s = g.systems[k];
+    stand(p, k, Number(process.env.ZOOM ?? 0.8), { x: s.x + look[0], y: s.y + look[1], z: s.z + look[2] });
+    p.said = `${s.planets.length} worlds; the biggest ${(Math.max(...s.planets.map((w) => w.radius)) * 12.5).toFixed(1)} Earths`;
     return p;
   } },
   arrive: { bends: ['world', 'thin', 'cloud', 'hole'], minute: 24, go: (p) => {
     into(p);
-    const all = worlds(p).filter((o) => o.q.moons.length > 0 && /temperate|ocean|ice/.test(o.kind));
+    const all = worlds(p).filter((o) => o.q.moons.length > 0 && /temperate|ocean/.test(o.kind));
     const it = all.sort((a, b) => b.q.moons.length - a.q.moons.length || b.q.radius - a.q.radius)[Number(process.env.NTH ?? 0)] ?? worlds(p)[0];
     p.said = `a ${it.kind} world, ${(it.q.radius * 12.5).toFixed(1)} Earths across, ${it.q.moons.length} moons`;
     p.P.goTo(p.sky, it.k, p.gv(), it.n);
@@ -196,13 +202,13 @@ const PLACES = {
   } },
   orbit: { bends: ['deck'], minute: 24, go: (p) => {
     into(p);
-    const it = worlds(p).filter((o) => o.kind === (process.env.WORLD ?? 'temperate'))[Number(process.env.NTH ?? 0)];
+    const it = worlds(p).filter((o) => o.kind === (process.env.WORLD ?? 'temperate'))[Number(process.env.NTH ?? 4)];
     const t = down(p, it.k, it.n);
     const sun = p.L.of('starfieldplus/step-ground.ts').sunOver(p.sky, t);
     // Over the day side, a third of the way round from under the sun, looking along the ground.
     const side = Math.abs(sun[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const q = cross(sun, side), l = Math.hypot(...q), a = Number(process.env.ROUND ?? 0.8);
+    const q = cross(sun, side), l = Math.hypot(...q), a = Number(process.env.ROUND ?? -0.82);
     const at = sun.map((c, i) => c * Math.cos(a) + (q[i] / l) * Math.sin(a));
     pose(p, at, cross(q, at), Number(process.env.HIGH ?? 0.0157), Number(process.env.TILT ?? 0));
     p.said = `a ${it.kind} world, ${(it.q.radius * 12.5 * 6371 * Number(process.env.HIGH ?? 0.0157)).toFixed(0)} km up`;
@@ -211,7 +217,7 @@ const PLACES = {
   } },
   ground: { bends: ['tall', 'lit'], minute: 24, go: (p) => {
     into(p);
-    const it = worlds(p).filter((o) => o.kind === (process.env.WORLD ?? 'temperate'))[Number(process.env.NTH ?? 0)];
+    const it = worlds(p).filter((o) => o.kind === (process.env.WORLD ?? 'temperate'))[Number(process.env.NTH ?? 4)];
     const t = down(p, it.k, it.n);
     const sun = p.L.of('starfieldplus/step-ground.ts').sunOver(p.sky, t);
     const { sample, fibonacci } = p.L.of('starfieldplus/terrain/index.ts');
@@ -239,17 +245,21 @@ const PLACES = {
 /** The picture as the page shows it: an empty cell is the page. */
 function picture(p, frames = 24) {
   p.st.passage = undefined;
+  // (In a galaxy: until its suns' book is written, its clouds dealt and their pictures made.)
+  if (p.sky && !p.sky.visit?.terrain) for (let k = 0; k < 70; k += 1) { p.skip(2); p.draw(); }
   for (let k = 0; k < frames; k += 1) { p.skip(1); globalThis.__TS?.fresh?.(); p.draw(); }
   return p.px;
 }
 /** One place, one way, one page: where everything is, and its cells. */
 function take(copy, place, way, page) {
   const it = PLACES[place];
-  globalThis.__TS = undefined;
-  const s = start(copy, { way, page });
-  globalThis.__TS = flags(way, s.S, it.bends);
   const R = require('./readable.cjs');
-  if (way !== 'today') R.ways[place]?.(globalThis.__TS, way, s);
+  // (Set before the code is read: some of its sizes are worked out as it loads. Then held to the engine's own numbers.)
+  const WORLD = 12.5 / 109.2;
+  globalThis.__TS = flags(way, { world: WORLD }, it.bends);
+  if (way !== 'today') R.ways[place]?.(globalThis.__TS, way);
+  const s = start(copy, { way, page });
+  if (Math.abs(s.S.world - WORLD) > 1e-9) throw new Error(`a world against its sun is ${s.S.world} now, not ${WORLD}`);
   const p = it.go(s.open(it.minute));
   picture(p);
   R.after[place]?.(p, way);

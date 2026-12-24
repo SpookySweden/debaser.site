@@ -23,6 +23,7 @@ const BENDS = [
   // A GALAXY: its great hole's disc, and how wide a cloud is.
   ['starfieldplus/grand.ts', 'export const grandRadius = (r: number): number => 5.6 * r;', `export const grandRadius = (r: number): number => 5.6 * r * (${T}?.hole ?? 1);`],
   ['starfieldplus/draw-holes.ts', 'Math.min((hole.r * (hole.giant === true ? heartShare : 1) * focal)', `Math.min((hole.r * (${T}?.hole ?? 1) * (hole.giant === true ? heartShare : 1) * focal)`],
+  ['starfieldplus/heart.ts', 'put(x, y, knot >= KNOT_DARK ? black :', `put(x, y, knot >= KNOT_DARK && ${T}?.hole === undefined ? black :`],
   ['cyclical/nebula-hookup.ts', 'z: n.z, size: n.size, ageAt', `z: n.z, size: n.size * (${T}?.cloud ?? 1), ageAt`],
   ['cyclical/nebula-hookup.ts', '    return { f: mine.f, clouds: stand.map(', `    ${T}?.told?.(stand);\n    return { f: mine.f, clouds: stand.map(`],
   // A SYSTEM: how big a world and a moon are against their sun, and the least width of a sun's glow.
@@ -37,6 +38,9 @@ const BENDS = [
   // A WORLD: how high its cloud deck stands (and how far its clouds' shadows fall), and how tall its mountains.
   ['starfieldplus/terrain/globe.ts', 'const DECK = 0.022;', `const DECK = 0.022 * (${T}?.deck ?? 1);`],
   ['starfieldplus/terrain/globe.ts', 'const DECK_FADE = 0.005;', `const DECK_FADE = 0.005 * (${T}?.deck ?? 1);`],
+  ['starfieldplus/terrain/globe.ts', 'const weather = closeIn >= 1 || !cloudy', `const weather = (closeIn >= 1 && !(${T}?.deck !== undefined && D - 1 > DECK)) || ${T}?.noCloud || !cloudy`],
+  ['starfieldplus/terrain/globe.ts', 'sunLon, drift)) - closeIn * 0.8;', `sunLon, drift)) - (${T}?.deck !== undefined ? 0 : closeIn * 0.8);`],
+  ['starfieldplus/terrain/globe.ts', 'sQz[s], sunLon, drift) - closeIn * 0.8;', `sQz[s], sunLon, drift) - (${T}?.deck !== undefined ? 0 : closeIn * 0.8);`],
   ['starfieldplus/terrain/globe.ts', 'const SHADOW_STEP = 0.035;', `const SHADOW_STEP = 0.035 * (${T}?.shadow ?? ${T}?.deck ?? 1);`],
   ['starfieldplus/terrain/globe.ts', 'rayLift = rs * RELIEF * RELIEF_NEAR;', `rayLift = rs * RELIEF * (${T}?.tall ?? RELIEF_NEAR);`],
   ['starfieldplus/terrain/globe.ts', 'const kRelief = RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);', `const kRelief = ${T}?.lit !== undefined ? RELIEF * ${T}.lit : RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);`],

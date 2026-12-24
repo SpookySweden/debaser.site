@@ -17,6 +17,8 @@ function lay(p, x, y, ink, k) {
   const i = y * p.W + x, was = (p.px[i] & 0xffffff) === 0 ? p.ground : p.px[i], now = mix(was, ink, Math.min(1, k));
   if (lum(now) >= lum(was)) p.px[i] = now;
 }
+/** A mark: whatever is there. */
+function put(p, x, y, ink) { if (x >= 0 && y >= 0 && x < p.W && y < p.H) p.px[y * p.W + x] = ink; }
 /** A soft light in dither: `k` (0 to 1) of this cell's, in four steps, so it reads as light and not as a disc. */
 function soft(p, x, y, ink, k, steps = 5) {
   if (k <= 0) return;
@@ -83,7 +85,7 @@ after.deep = (p, way) => {
   }
   // The one you go to: a small soft light, its middle nearly white, alone in the dark; and the marks that say this one.
   const [cx, cy, ink] = mid;
-  for (let dy = -7; dy <= 7; dy += 1) for (let dx = -9; dx <= 9; dx += 1) soft(p, Math.floor(cx) + dx, Math.floor(cy) + dy, ink, 0.95 * Math.exp(-((dx * 0.94 + dy * 0.34) ** 2 / 10 + (dy * 0.94 - dx * 0.34) ** 2 / 2.6)), 6);
+  for (let dy = -7; dy <= 7; dy += 1) for (let dx = -9; dx <= 9; dx += 1) soft(p, Math.floor(cx) + dx, Math.floor(cy) + dy, mix(ink, rgb(255, 255, 255), 0.35), 0.98 * Math.exp(-((dx * 0.94 + dy * 0.34) ** 2 / 10 + (dy * 0.94 - dx * 0.34) ** 2 / 2.6)), 6);
   lay(p, Math.floor(cx), Math.floor(cy), rgb(255, 255, 255), 1);
   corners(p, Math.floor(cx), Math.floor(cy), 13, p.dye('white'), 0.75);
   void near; void holes;
@@ -121,8 +123,8 @@ after.galaxy = (p, way) => {
     const at = see(n.x, n.y, n.z);
     if (at === null) continue;
     const [x, y] = [Math.floor(at.x), Math.floor(at.y)];
-    lay(p, x, y, p.dye('candy'), 1);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) lay(p, x + dx, y + dy, p.dye('brilliant-pink'), 0.6);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(p, x + dx, y + dy, p.dye('brilliant-pink'));
+    put(p, x, y, p.dye('white'));
   }
   crowd(p, { n: 1700, reach: 700, flat: 0.6, light: 0.6 });
   // The light of the crowd, climbing to a point with no edge anywhere.
@@ -184,11 +186,68 @@ after.system = (p, way) => {
   s.planets.forEach((q, n) => { if (Number.isFinite(pickX[n])) glint(p, Math.floor(pickX[n]), Math.floor(pickY[n]), inkOfWorld(q, p), q.radius > 0.36 ? 2 : 1, 1); });
   void s;
 };
+/** A place in the camera's own numbers, in cells. */
+const cellOf = (p, x, y, z) => { const c = p.sky.camera, [dx, dy, dz] = [x - c.x, y - c.y, z - c.z], d = dx * c.fx + dy * c.fy + dz * c.fz; return d <= 1e-9 ? null : { x: p.W / 2 + ((dx * c.rx + dy * c.ry + dz * c.rz) * c.focal) / d, y: p.H / 2 - ((dx * c.ux + dy * c.uy + dz * c.uz) * c.focal) / d, d }; };
 after.arrive = (p, way) => {
   if (way !== 'readable') return;
-  const { visit, systems, pickX, pickY, pickR } = p.sky, n = visit.planet, q = systems[visit.system].planets[n];
-  wake(p, visit.system, n, inkOfWorld(q, p), 0.8);
-  corners(p, Math.floor(pickX[n]), Math.floor(pickY[n]), Math.ceil(pickR[n]) + 5, p.dye('white'), 0.8);
+  const { visit, systems, pickX, pickY, pickR, camera: c, sb } = p.sky, k = visit.system, n = visit.planet, q = systems[k].planets[n];
+  const W = p.L.of('starfieldplus/whereabouts.ts'), U = p.L.of('starfieldplus/universe.ts'), T = p.L.of('starfieldplus/state.ts');
+  const [X, Y, R] = [pickX[n], pickY[n], pickR[n]], ink = inkOfWorld(q, p), here = W.planetPlace(p.sky, k, n, { x: 0, y: 0, z: 0 }), at = { x: 0, y: 0, z: 0 };
+  U.placeOnOrbit(q, T.simTime(p.sky), at);
+  const l = Math.hypot(at.x, at.y, at.z), sun = [-at.x / l, -at.y / l, -at.z / l], dot = (a, b, d) => sun[0] * a + sun[1] * b + sun[2] * d;
+  const [lx, ly, lz] = [dot(c.rx, c.ry, c.rz), -dot(c.ux, c.uy, c.uz), -dot(c.fx, c.fy, c.fz)];
+  // Its moons' ways round, as far out from it as they are from a world its true size; and each moon a point of light.
+  const { moonPick } = p.L.of('starfieldplus/draw-lists.ts');
+  for (let m = 0; m < moonPick.n; m += 1) {
+    const [mk, mp, no, mx, my, off] = moonPick.at.slice(m * 6, m * 6 + 6);
+    if (mk !== k || mp !== n) continue;
+    const moon = q.moons[no], v = { x: 0, y: 0, z: 0 };
+    for (let a = 0; a < 1; a += 0.004) {
+      U.placeOnOrbit(moon, (a * 2 * Math.PI) / Math.abs(moon.n), v);
+      const s = off / Math.max(1e-9, Math.hypot(v.x, v.y, v.z)), o = cellOf(p, here.x + v.x * s, here.y + v.y * s, here.z + v.z * s);
+      if (o !== null && (Math.round(a * 250) & 1) === 0) lay(p, Math.floor(o.x), Math.floor(o.y), ink, 0.55);
+    }
+    glint(p, Math.floor(mx), Math.floor(my), p.dye('white'), 1, 0.9);
+  }
+  // Small, but lit as hard as it is: a white day, a black night, and its air alight along the edge toward its sun.
+  const r = Math.max(2, R);
+  for (let y = Math.floor(Y - r - 3); y <= Y + r + 3; y += 1) for (let x = Math.floor(X - r - 3); x <= X + r + 3; x += 1) {
+    const [dx, dy] = [(x + 0.5 - X) / r, (y + 0.5 - Y) / r], d2 = dx * dx + dy * dy;
+    if (d2 <= 1) { const mu = dx * lx + dy * ly + Math.sqrt(1 - d2) * lz; put(p, x, y, mu > 0.25 ? mix(ink, rgb(255, 255, 255), Math.min(0.5, mu)) : mu > 0 ? mix(rgb(10, 12, 24), ink, 0.6) : rgb(10, 12, 24)); }
+    else { const d = Math.sqrt(d2), side = (dx * lx + dy * ly) / d / Math.max(0.2, Math.hypot(lx, ly)); soft(p, x, y, p.dye('light-blue'), (0.35 + 0.65 * Math.max(0, side)) * Math.exp(-(d - 1) * r / 1.3)); }
+  }
+  corners(p, Math.floor(X), Math.floor(Y), Math.ceil(r) + 7, p.dye('white'), 0.8);
 };
-ways.orbit = (TS, way) => { if (way === 'readable') TS.shadow = 1; };
+/** Low over a world: its clouds where they truly are, some ten kilometres up, told by the shadow each lays beside itself and by its lit and its dark edge. */
+after.orbit = (p, way) => {
+  if (way !== 'readable') return;
+  const TS = globalThis.__TS, { W, H } = p, whole = Uint32Array.from(p.px), t = p.sky.visit.terrain, C = p.L.of('starfieldplus/terrain/camera.ts');
+  TS.noCloud = true; p.draw(); const bare = Uint32Array.from(p.px); TS.noCloud = undefined;
+  const sun = p.L.of('starfieldplus/step-ground.ts').sunOver(p.sky, t), b = C.cameraBasis(t.c, { px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 }), f = p.sky.camera.focal;
+  const cloud = new Float32Array(W * H);
+  for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { let n = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (whole[(y + j) * W + x + i] !== bare[(y + j) * W + x + i]) n += 1; cloud[y * W + x] = n / 9; }
+  /** How much cloud stands `far` (radii along the ground, toward the sun) from what is seen at a cell; -1: that is sky. */
+  const look = (x, y, high) => {
+    const [u, v] = [(x + 0.5 - W / 2) / f, (y + 0.5 - H / 2) / f], d = [0, 1, 2].map((i) => b[['fx', 'fy', 'fz'][i]] + u * b[['rx', 'ry', 'rz'][i]] + v * b[['dx', 'dy', 'dz'][i]]), l = Math.hypot(...d), o = [b.px, b.py, b.pz];
+    const e = d.map((c) => c / l), m = e[0] * o[0] + e[1] * o[1] + e[2] * o[2], q = m * m - (o[0] ** 2 + o[1] ** 2 + o[2] ** 2) + 1;
+    if (q < 0 || m > 0) return -1;
+    const s = -m - Math.sqrt(q), g = o.map((c, i) => c + e[i] * s), up = Math.max(0.12, g[0] * sun[0] + g[1] * sun[1] + g[2] * sun[2]);
+    const to = g.map((c, i) => c + ((sun[i] - up * c) / up) * high - o[i]), z = to[0] * b.fx + to[1] * b.fy + to[2] * b.fz;
+    if (z <= 0) return 0;
+    const [sx, sy] = [Math.floor(W / 2 + ((to[0] * b.rx + to[1] * b.ry + to[2] * b.rz) * f) / z), Math.floor(H / 2 + ((to[0] * b.dx + to[1] * b.dy + to[2] * b.dz) * f) / z)];
+    return sx < 1 || sy < 1 || sx >= W - 1 || sy >= H - 1 ? cloud[y * W + x] : cloud[sy * W + sx];
+  };
+  const high = 0.022 / 11;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const i = y * W + x, own = cloud[i], over = look(x, y, high);
+    p.px[i] = whole[i];
+    if (over < 0) continue;
+    const isCloud = whole[i] !== bare[i];
+    // (A lone cell that differs is the sea's own glitter, moved on by a picture.)
+    if (isCloud && own < 0.25) continue;
+    if (!isCloud) { if (over > 0.45 && own < 0.75) p.px[i] = mix(whole[i], rgb(6, 10, 26), 0.6 * over); }
+    else if (look(x, y, high * 0.8) < 0.3) p.px[i] = rgb(255, 255, 255);
+    else if (look(x, y, -high * 0.8) < 0.3) p.px[i] = mix(whole[i], rgb(70, 88, 130), 0.55);
+  }
+};
 ways.ground = (TS, way) => { if (way === 'readable') TS.lit = 5; };
