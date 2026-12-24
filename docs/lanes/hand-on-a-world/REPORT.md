@@ -32,10 +32,11 @@ Also: a stroke is whole numbers (86 bytes packed), nothing with a letter in it i
 
 - **Two real windows** (`Temp/hand/two-windows.cjs`, development server, the browser's own store and threads): all seven hold. His rock stood in the other window about a second after he let go; all taken back in 8 s; both closed, the land was there on coming back.
 - **Off is `main`:** `same-sky.cjs` against today's `main`, 27 scenes, 1,604 pictures, cell for cell.
-- **Built with the switch on** (`switch-on.cjs`, in a copy): builds, starts, 30 pictures, no error. That start does not open the hand. It was made before the last mends.
+- **Built with the switch on** (`switch-on.cjs`, in a copy): builds, starts, 30 pictures, no error, on the final code. That start does not open the hand; the hand itself was driven on the development server only.
 - **A fresh reader** found two must-fix faults, both proved by it and mended, each with a claim and a fault now: a window whose timers come late took a few steps too many after all had come to rest, and another land grew from it after a long pause; and a first sight on a slow machine was shown half done. The mends have had no second reader.
 - The browser drive found one more: the easing went by pictures and not by the clock, so on a slow machine land took minutes to heal.
-VERIFYLINE
+- **In a fresh clone of the pushed branch:** all 27 parts and all 30 faults (one fault no longer found its line after a mend; the check said so, it finds it again and is caught); `npm run verify` passes (after `next typegen`, which a fresh machine needs first). `checks:changed`: 145 of 148. `check-floating-player` and `check-starfieldplus-descent` are red on the newest `main` in the same words. `check-starfieldplus` missed its speed limit once under load and is green alone, as `main` is. The whole suite was not run (it says FULL RUN DUE, as on any new machine).
+- After that the newest `main` came in once more (no file of the hand's or the ground's): the claims, the build with the switch on and `same-sky.cjs` were run again on that.
 
 ## 3. Heights through one door, tried on grown land
 In a throwaway copy of `claude/lands-together` with `GROWN.rain` on: the hand's ground is a tile baked beside it, **off by 0**; untouched it lies still under every law; a dam there gathered 37,000 places of lake, for that land has real valleys (today's: 1,500). It takes two lines in the hand's helper: `readGrownLand()`, then `landFirst.ready = landFor.country` (`ground.ts`; also `landFirst.name`, so that kept land is not mistaken).
