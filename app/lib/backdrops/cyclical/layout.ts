@@ -1,3 +1,4 @@
+import { allOf, type Steps } from '../shared/slices';
 import { seeded } from '../starfieldplus/universe';
 import type { Hole, StarSystem } from '../starfieldplus/universe';
 import type { Skeleton } from './skeleton';
@@ -230,12 +231,13 @@ export const BALLS = { share: 0.4, least: 5, most: 9, scatter: 200 };
  * Places a galaxy. `opts.heartR` sets the heart's radius (a knot's seat, or home's 10); `opts.count` the number of systems
  * (default the kind's; never more than the input has).
  */
-export function layoutGalaxy(
-  kind: Kind,
-  seed: number,
-  input: readonly StarSystem[],
-  opts: { heartR?: number; count?: number; field?: PlaceField; rich?: number; seated?: Seated } = {},
-): Layout {
+export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: LayoutOpts = {}): Layout {
+  return allOf(layoutSteps(kind, seed, input, opts));
+}
+type LayoutOpts = { heartR?: number; count?: number; field?: PlaceField; rich?: number; seated?: Seated };
+
+/** The same, a sun or so at a time (NO HITCH: a galaxy is made ahead, over pictures). */
+export function* layoutSteps(kind: Kind, seed: number, input: readonly StarSystem[], opts: LayoutOpts = {}): Steps<Layout> {
   const SK = opts.seated?.skeleton;
   const PLACES = opts.seated?.places;
   const random = seeded((seed ^ 0x51ed270b) >>> 0);
@@ -554,12 +556,16 @@ export function layoutGalaxy(
         }
       }
       if (best !== null) centres.push(best);
+      yield;
     }
-    centres.forEach((c) => {
+    for (const c of centres) {
       knots.push({ x: c.p.x, y: c.p.y, z: c.p.z, n: c.n });
       const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(c.n));
-      for (let m = 0; m < c.n; m += 1) place(around(c.p, scatter, 0.3, c.dir, CLUSTER.stretch), ROLE.cluster, c.arm, minApart, false);
-    });
+      for (let m = 0; m < c.n; m += 1) {
+        place(around(c.p, scatter, 0.3, c.dir, CLUSTER.stretch), ROLE.cluster, c.arm, minApart, false);
+        yield;
+      }
+    }
     // The spines.
     const weight = arms.each.map((e, k) => e.bright * spanOf(k));
     const weightSum = weight.reduce((a, b) => a + b, 0);
@@ -598,9 +604,10 @@ export function layoutGalaxy(
         minApart,
         true,
       );
+      yield;
     }
     // Spurs: short branches peeling off an arm's outer edge, fading outward; some with a knot at the root.
-    arms.spurs.forEach((s, n) => {
+    for (const [n, s] of arms.spurs.entries()) {
       const mine = Math.round(((n + 1) * nSpur) / arms.spurs.length) - Math.round((n * nSpur) / arms.spurs.length);
       const root = s.knot ? Math.min(6, Math.max(0, mine - 2)) : 0;
       const ra = armAngle(arms, s.arm, s.from * g, g);
@@ -621,9 +628,13 @@ export function layoutGalaxy(
           minApart,
           true,
         );
+        yield;
       }
-    });
-    for (let m = 0; m < nBulge; m += 1) place(() => inBulge(g), ROLE.bulge, -1);
+    }
+    for (let m = 0; m < nBulge; m += 1) {
+      place(() => inBulge(g), ROLE.bulge, -1);
+      yield;
+    }
     // Loners: half way between two arms, far from everything.
     for (let m = 0; m < nLoner; m += 1) {
       const k = Math.floor(random() * arms.arms);
@@ -635,6 +646,7 @@ export function layoutGalaxy(
         false,
         LONER_LEAST,
       );
+      yield;
     }
     // Loners OUT (with a field): out past the rim in the plane, or high over (or under) the disc, nothing near.
     for (let m = 0; m < nFar; m += 1) {
@@ -655,6 +667,7 @@ export function layoutGalaxy(
         false,
         BY_PLACE.farFloor,
       );
+      yield;
     }
   } else if (kind === 'giant') {
     // 40% in five to nine tight balls anywhere in the swarm; the rest as the swarm was.
@@ -669,11 +682,17 @@ export function layoutGalaxy(
       if (Math.hypot(p.x, p.y, p.z) >= gulf + BALLS.scatter) centres.push(p);
     }
     const sizes = split(nBall, balls);
-    centres.forEach((c, i) => {
+    for (const [i, c] of centres.entries()) {
       knots.push({ x: c.x, y: c.y, z: c.z, n: sizes[i] });
-      for (let m = 0; m < sizes[i]; m += 1) place(around(c, Math.max(BALLS.scatter, 100 * Math.cbrt(sizes[i])), 0.6), ROLE.ball, -1, minApart, false);
-    });
-    for (let m = nBall; m < left; m += 1) place(() => shape(g), ROLE.swarm, -1);
+      for (let m = 0; m < sizes[i]; m += 1) {
+        place(around(c, Math.max(BALLS.scatter, 100 * Math.cbrt(sizes[i])), 0.6), ROLE.ball, -1, minApart, false);
+        yield;
+      }
+    }
+    for (let m = nBall; m < left; m += 1) {
+      place(() => shape(g), ROLE.swarm, -1);
+      yield;
+    }
   } else {
     // A dwarf: one or two knots on the smear, then the smear.
     let rest = left;
@@ -685,10 +704,16 @@ export function layoutGalaxy(
       const c = clumpSeats[i] ?? own;
       const n = Math.min(rest, 10 + Math.floor(random() * 6));
       knots.push({ x: c.x, y: c.y, z: c.z, n });
-      for (let m = 0; m < n; m += 1) place(around(c, 140, 0.5), ROLE.ball, -1, minApart, false);
+      for (let m = 0; m < n; m += 1) {
+        place(around(c, 140, 0.5), ROLE.ball, -1, minApart, false);
+        yield;
+      }
       rest -= n;
     }
-    for (let m = 0; m < rest; m += 1) place(() => shape(g), ROLE.swarm, -1);
+    for (let m = 0; m < rest; m += 1) {
+      place(() => shape(g), ROLE.swarm, -1);
+      yield;
+    }
   }
 
   // Dealt to the systems by a seeded shuffle, so SYSTEMS (and a phase's thinning) thins the whole shape evenly.
@@ -730,6 +755,7 @@ export function layoutGalaxy(
   if (heart !== null) holes.push(heart);
   const small = hasHeart ? SMALL_HOLES : SMALL_HOLES + 1;
   for (let n = 0; n < small; n += 1) {
+    yield;
     // GALAXY MEANING M2: in a galaxy whose uncharted part is ROGUE HOLES, the first small holes are the skeleton's own (suns kept clear of them above).
     const rogue = SK !== undefined && SK.cause === 'holes' ? SK.rogue[n] : undefined;
     if (rogue !== undefined) {
@@ -756,6 +782,7 @@ export function layoutGalaxy(
   // How lonely each is: the mean distance to its three nearest, 250 giving 0 and 1,750 giving 1.
   const lonely = new Float32Array(slots.length);
   for (let i = 0; i < slots.length; i += 1) {
+    if (i % 40 === 0) yield;
     let a = Infinity;
     let b = Infinity;
     let c = Infinity;
@@ -782,6 +809,7 @@ export function layoutGalaxy(
   const wantMore = Math.max(0, Math.min(input.length, Math.floor(opts.rich ?? 0)) - core);
   const more: Pt[] = [];
   for (let fails = 0; more.length < wantMore && fails < 20000; ) {
+    if ((fails + more.length) % 8 === 0) yield;
     const p = shape(g * (1 + Math.min(0.3, fails / 4000)));
     const fits = Math.hypot(p.x, p.y, p.z) >= gulf && clear(p, minApart) && holes.every((h) => h === heart || Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) >= HOLE_CLEAR);
     if (fits && (field === undefined || random() < Math.min(1, seen(p).stars / 0.1))) {
@@ -799,6 +827,7 @@ export function layoutGalaxy(
   richLonely.set(lonely);
   const every = slots.concat(more);
   for (let i = core; i < total; i += 1) {
+    if (i % 40 === 0) yield;
     let a = Infinity;
     let b = Infinity;
     let c = Infinity;
@@ -818,7 +847,10 @@ export function layoutGalaxy(
   const radius = RADIUS[kind] * g;
   // GALAXY MEANING M2: which suns lie on the charted side (the skeleton's uncharted part reads under 0.5 there), and which sun sits on each seat.
   const charted = new Uint8Array(total).fill(1);
-  if (SK !== undefined) for (let i = 0; i < total; i += 1) charted[i] = SK.roughAt(every[i].x, every[i].y, every[i].z) < 0.5 ? 1 : 0;
+  if (SK !== undefined) for (let i = 0; i < total; i += 1) {
+    if (i % 100 === 0) yield;
+    charted[i] = SK.roughAt(every[i].x, every[i].y, every[i].z) < 0.5 ? 1 : 0;
+  }
   const seats = new Int16Array(PLACES === undefined ? 0 : PLACES.length);
   for (let i = 0; i < seats.length; i += 1) seats[i] = PLACES !== undefined && PLACES[i] >= 0 && PLACES[i] < core && taken[PLACES[i]] === 1 ? PLACES[i] : -1;
   return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles: richRoles, armOf: richArm, lonely: richLonely, core, seats, charted, knots };

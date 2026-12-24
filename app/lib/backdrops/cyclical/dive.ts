@@ -10,7 +10,7 @@ import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/passage';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
-import { bandStars, farSky } from '../starfieldplus/galaxy';
+import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { visitDistance } from '../starfieldplus/framing';
@@ -337,7 +337,7 @@ export const WARM = { most: 8, drawn: 0 };
  */
 function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
   const small = smallOf(env);
-  bandStars();
+  yield* bandSteps();
   yield;
   const home = homeBuilt(HOME_HEART);
   const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };

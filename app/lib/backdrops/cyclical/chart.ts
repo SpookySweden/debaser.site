@@ -204,6 +204,7 @@ export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): Chart
   const within: number[][] = [];
   const gaps: number[] = [];
   for (let k = 0; k < n; k += 1) {
+    if (k % 40 === 39) yield;
     const found: number[] = [];
     if (ok(k)) {
       const p = systems[k];
@@ -239,6 +240,7 @@ export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): Chart
   const taken = new Set<number>();
   const pair = (a: number, b: number): number => Math.min(a, b) * n + Math.max(a, b);
   for (const run of skeleton.trunks) {
+    yield;
     for (let i = 0; i + 1 < run.length; i += 1) {
       const [a, b] = [seats[run[i]] ?? -1, seats[run[i + 1]] ?? -1];
       if (a < 0 || b < 0 || a === b || !ok(a) || !ok(b) || taken.has(pair(a, b))) continue;
@@ -261,7 +263,9 @@ export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): Chart
     }
   }
   const lanes: { a: number; b: number; length: number }[] = [];
+  let read = 0;
   for (const key of [...asked].sort((p, q) => p - q)) {
+    if ((read += 1) % 8 === 0) yield;
     const [a, b] = [Math.floor(key / n), key % n];
     const [u, v] = [systems[a], systems[b]];
     const mid = { x: (u.x + v.x) / 2, y: (u.y + v.y) / 2, z: (u.z + v.z) / 2 };
@@ -371,6 +375,7 @@ export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): Chart
   const islandOf = new Int32Array(n).fill(-1);
   for (let k = 0; k < n; k += 1) {
     if (!ok(k) || reached[k] === 1 || islandOf[k] >= 0) continue;
+    yield;
     if (!laned(k)) {
       const lead = leadFrom(k, laned);
       if (lead !== null) traces.push({ a: k, b: lead.c });

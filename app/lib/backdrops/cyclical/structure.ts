@@ -1,19 +1,19 @@
 import { RICH_SUNS, setCore } from '../starfieldplus/skydial';
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
-import { COUNTS, heartRadius, layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { COUNTS, heartRadius, layoutSteps, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
 import { skeletonOf } from './skeleton';
 import { seatPlaces } from './seats';
 import { chartSteps, type Chart } from './chart';
 import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
 import { RED_AGE } from './phase-layer';
-import { dealVariety } from './variety';
+import { varietySteps } from './variety';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import type { Cloud } from '../starfieldplus/nebulae';
 import type { SkyField } from '../starfieldplus/starsky';
-import { makeClouds, makeMoreClouds } from './clouds';
-import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
+import { cloudSteps, makeClouds, makeMoreClouds } from './clouds';
+import { grainSteps, lightSteps, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
 /**
@@ -73,7 +73,7 @@ export function tiltOf(patch: number): number {
 }
 
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR), clouds = makeClouds(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.
   // The age asked with is its suns', which stops at RED_AGE of that (`phase-layer.ts`); an age moves in small steps, so the last may stop just short.)
@@ -81,7 +81,6 @@ export function portraitOf(kind: Kind, seed: number, radius: number, heartR: num
     const lived = age === undefined ? 0 : age / RED_AGE;
     return fieldFor(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent');
   };
-  const clouds = makeClouds(kind, seed, radius, heartR);
   // (The SKY dial's extra ones are dealt only when it is first turned past 50.)
   let more: readonly Cloud[] | undefined;
   const moreClouds = (): readonly Cloud[] => (more ??= makeMoreClouds(kind, seed, radius, heartR, clouds.length));
@@ -110,10 +109,12 @@ export function finishBuild(steps: Building): Built {
 export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   // A spiral's suns follow its field (LIVING SKY part 5): knots where the arm is rich, loners out in the dark.
+  yield;
   const field = spec.kind === 'spiral' ? fieldFor('spiral', seed, RADIUS.spiral, 'young') : undefined;
   // GALAXY MEANING M2: the skeleton (from the kind, seed and heart alone), and the sun that sits on each of its seats (fixed list places).
   const heartR = spec.kind === 'dwarf' ? 0 : (spec.heart?.r ?? heartRadius(spec.kind, seed));
   const skeleton = skeletonOf(spec.kind, seed, RADIUS[spec.kind], heartR);
+  yield;
   const count = spec.home === true ? input.length : Math.min(input.length, COUNTS[spec.kind]);
   const seated = { skeleton, places: seatPlaces(skeleton, count) };
   // GALAXY MEANING M3 hook-up: the sorts (most suns poor, a few rich, the richest on the anchor seats), between the universe's
@@ -130,13 +131,13 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
     const sorted = sortSystems(input, { seed, count, wealth: skeleton.wealth, anchors: anchorPlaces(skeleton.anchors.length, hidden), unknown });
     sortedInput = [...sorted.systems.map((s, place) => (sorted.from[place] !== place ? { ...s, from: sorted.from[place] } : s)), ...input.slice(count)];
   }
-  const placed = layoutGalaxy(spec.kind, seed, sortedInput, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
+  const placed = yield* layoutSteps(spec.kind, seed, sortedInput, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
   // SCALE STRETCH V1: the galaxy's born variety (pairs, triples, many moons, tight cold systems), dealt on the placed copies:
   // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). HOME is not dealt: it is THE
   // universe's own systems, worlds and all, the same with its islands on or off (the coordinator, 2026-12-13). A piece of its
   // own (about 1 to 6 ms a galaxy), so a galaxy made ahead over frames doesn't add it to the layout's frame.
   yield;
-  const lay = spec.home === true ? placed : { ...placed, systems: dealVariety(placed.systems, { seed, count: placed.core }).systems };
+  const lay = spec.home === true ? placed : { ...placed, systems: (yield* varietySteps(placed.systems, { seed, count: placed.core })).systems };
   setCore(lay.systems, lay.core); // SKY: the first `core` are the galaxy's own
   yield;
   // GALAXY MEANING M4 hook-up: the chart, from the layout (the galaxy's own suns, the sun on each seat, which are charted) and the
@@ -146,8 +147,11 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
     { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt },
   );
   yield;
-  const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains);
+  const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
+  yield;
+  const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
+  yield;
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds);
   return {
     systems: lay.systems,
     holes: lay.holes,
