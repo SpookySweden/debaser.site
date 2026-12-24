@@ -112,6 +112,8 @@ if (process.argv.includes('--plants')) {
   }
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
   const B = L.T.BIOME;
+  // (THIRST=1: seen from afar grass and bare ground by turns are one in-between kind, thirst.ts: it is either of the two.)
+  const alike = (a, b) => a === b || L.G_BELTS.some(([k, green, bare]) => (k === a && (b === green || b === bare)) || (k === b && (a === green || a === bare)) || (L.G_BELTS.some(([o, g]) => o === b && g === green) && k === a));
   const GREEN = new Set([B.GRASS, B.SAVANNA, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND]);
   const WOODS = new Set([B.FOREST, B.BOREAL, B.JUNGLE]);
   const pct = (a, b) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
@@ -123,6 +125,8 @@ if (process.argv.includes('--plants')) {
     claim('OFF', shipped === false && w.grown === false && net.over.length + net.away.length + net.fed.length === 0, `the switch ships ${shipped ? 'ON' : 'off'}; a world made then is ${w.grown ? 'grown' : 'as it was'}, its river net carries ${net.over.length + net.away.length + net.fed.length} numbers more`);
   }
   L.LIFE.GROWN.on = true;
+  // (THIRST=1: every claim again with thirst.ts's switch on too.)
+  if (process.env.THIRST === '1') L.LIFE.GROWN.thirst.on = true;
   const made = new Map();
   const grown = (kind, nth) => {
     const key = `${kind}:${nth}`;
@@ -164,9 +168,9 @@ if (process.argv.includes('--plants')) {
         const orbit = g.at(...p, 3);
         if (L.T.isSea(orbit) || orbit === B.SAND) continue;
         n += 1;
-        if (orbit === close) { same += 1; near += 1; continue; }
+        if (alike(orbit, close)) { same += 1; near += 1; continue; }
         let found = false;
-        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { L.TL.facePoint(f, ra + dx / 64, rb + dy / 64, P); found = g.at(...P, 3) === close || g.at(...P, 8) === orbit; }
+        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { L.TL.facePoint(f, ra + dx / 64, rb + dy / 64, P); found = alike(g.at(...P, 3), close) || alike(g.at(...P, 8), orbit); }
         if (found) near += 1;
       }
       void net; void w;

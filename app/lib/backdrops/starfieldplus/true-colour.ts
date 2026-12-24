@@ -19,8 +19,9 @@ import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
-import { hueOf, huesApart, shareAt } from './terrain/hue';
+import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
 import { hash32, stream } from './terrain/noise';
+import { GROWN } from './terrain/grown/dry';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
 import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
 import { UNIVERSE_SEED, type StarSystem } from './universe';
@@ -36,8 +37,14 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   metal: [[[BIOME.METAL, 0.6], [BIOME.MIRROR, 0.4]]],
   // (EYE WORLDS: the scorched middle is what its lit side shows most of.)
   eye: [[[BIOME.DUNES, 1]]],
+  drowned: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]]],
+  salt: [[[BIOME.SALT, 1]]],
+  // (SHATTERED WORLDS: their one rock: its bare slabs are the same, paler: read.ts.)
+  shattered: [[[BIOME.BASALT, 1]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
+/** ...and a SALT world whose pans are dried seas (terrain/grown/dry.ts): more mud than salt. */
+const DRIED: readonly Face[] = [[[BIOME.MUD, 0.65], [BIOME.SALT, 0.35]]];
 /** The land a world with seas shows beside them when the hue rule colours it. */
 const LAND_OF: Partial<Record<WorldKind, number>> = { ocean: BIOME.FOREST, temperate: BIOME.FOREST, ice: BIOME.ICE };
 /** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
@@ -61,7 +68,7 @@ export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k:
   if (body === undefined) return 'gas';
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
-  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))());
+  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))(), hueAge({ key: `${UNIVERSE_SEED}:${body.id}`, age: 0.5 }));
 }
 
 /** What the hue rule reads of planet `p` of system `k` (null for a gas giant or a missing body), as TERRAIN makes it. */
@@ -77,10 +84,10 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * its land may be drawn in its own colour.
  */
 export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null): number {
-  const faces = FACES[kind];
+  const faces = kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
-  const land = look === 'not' || hw === null ? paletteOf({ seed: 0 } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
+  const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
@@ -91,7 +98,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
     // fully hued, half and half when graded; water is natural in either half.)
     const natural = mix(land[biome * TONES + 2], land[biome * TONES + 3], 0.5);
     const hued = mix(land[(biome + BIOMES) * TONES + 2], land[(biome + BIOMES) * TONES + 3], 0.5);
-    const c = look === 'not' ? natural : look === 'fully' ? hued : mix(natural, hued, 0.5);
+    const c = look === 'not' ? natural : look === 'fully' || kind === 'shattered' ? hued : mix(natural, hued, 0.5);
     r += red(c) * share;
     g += green(c) * share;
     b += blue(c) * share;

@@ -2020,7 +2020,7 @@ const sameNumbers = (a, b, what) => {
 
   // f. KINDS: over all the site's systems the card's line, and its TYPE, name the ground the world has.
   {
-    const WORD = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', eye: 'EYE WORLD', gas: 'GAS GIANT', anomaly: 'ANOMALY' };
+    const WORD = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', eye: 'EYE WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', shattered: 'SHATTERED WORLD', gas: 'GAS GIANT', anomaly: 'ANOMALY' };
     const TYPE = { ice: 'ice', metal: 'metal', gas: 'gas', anomaly: 'anomaly' };
     const seen = new Set();
     let worlds = 0;
@@ -2035,7 +2035,8 @@ const sameNumbers = (a, b, what) => {
         worlds += 1;
       }
     }
-    assert.equal(seen.size, 10, `14f. every kind of ground met (${[...seen].join(', ')})`);
+    const { NEW_KINDS } = require(path.join(OUT, 'lib/backdrops/starfieldplus/terrain/planet.js'));
+    assert.equal(seen.size, 10 + Object.values(NEW_KINDS).filter(Boolean).length, `14f. every kind of ground met (${[...seen].join(', ')})`);
     // An edit that makes another ground says so: air taken off, a sun gone hot, a world moved out.
     const airy = (one) => one.bodies.find((b) => b.role === 'planet' && b.type === 'rock' && b.air > 0);
     let j = 0;
@@ -2045,7 +2046,7 @@ const sameNumbers = (a, b, what) => {
     const airless = E.applyEdit(s0, mild.id, 'air', 0);
     assert.match(E.cardOf(E.applyEdit(s0, mild.id, 'type', 'ice'), mild.id).line, / · MADE OF ICE · /, '14f. ICE pressed on a world whose ground is not: the ground, and what it is made of');
     assert.ok(E.cardOf(airless, mild.id).line.startsWith('AIRLESS WORLD'), '14f. its air taken: AIRLESS');
-    console.log(`14f. the card names the ground of all ${worlds} worlds of ${systems.length} systems, ten kinds`);
+    console.log(`14f. the card names the ground of all ${worlds} worlds of ${systems.length} systems, ${seen.size} kinds`);
   }
 }
 

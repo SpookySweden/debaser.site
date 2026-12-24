@@ -60,7 +60,7 @@ const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA
 const iced = (w: World, x: number, y: number, z: number, biome: number): boolean => FROZEN.has(biome) && frozenAt(w, biome, x, y, z, HERE.h);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT]);
+const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM, BIOME.CRUST, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND, BIOME.BELT_HOT_1]);
 
 const river = makeRiverOut();
 /** The river net once it is made; none on a world that has none. */
@@ -187,7 +187,7 @@ function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
 export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   read(w, net, p);
   const { h, biome } = HERE;
-  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   if (biome === BIOME.LAVA) return LAVA;
   if (lakeAt(w, net, p, h, biome)) return iced(w, p[0], p[1], p[2], biome) || w.kind === 'ice' ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
@@ -253,7 +253,7 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   read(w, net, q);
   const { h, slope, biome } = HERE;
   let kind: number;
-  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
+  if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : w.hasSea ? SEA : LAKE;
   else if (wanted.includes(LAND)) kind = LAND;
   // (By its real line, and as wide as `wordAt` will have it.)
   else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome) && riverHere(w, net, q, FP, biome)) kind = RIVER;
