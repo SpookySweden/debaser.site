@@ -101,6 +101,8 @@ export type World = {
   grown: boolean;
   /** Made with THE SEAS THAT SHRINK's switch on (grown/seas.ts): how far each of its seas has fallen, which `sample` moves every height by. */
   seas?: Seas;
+  /** ...and that its old seas wore their floors smooth: no crater under them, or each is a round pool once the sea has gone. */
+  worn?: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -309,7 +311,8 @@ export function* worldSteps(
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
-  if (SHRUNK.seas && canShrink(world)) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
+  if (SHRUNK.seas && canShrink(world)) world.worn = true;
+  if (world.worn === true) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
   return world;
 }
 
@@ -373,6 +376,8 @@ const CRATER_STEP = 1.9;
  * drew as small white lozenges on a mountain's face). The big ones stay.
  */
 const CRATER_WORN = 40;
+/** No crater is left on an old sea's floor from this depth down (`World.worn`). */
+const WORN_UNDER = 0.06;
 
 /**
  * An octave of frequency `f` seen with footprint `fp`: 1 while it can be shown, fading to 0 over the next doubling.
@@ -851,8 +856,18 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
 
   // CRATERS (at the point itself, not the warped one).
   const cratered = w.craterDensity > 0;
-  if (cratered) height += craters(w, x, y, z, fp, slope);
-  if (slope) throughWarp(w, gx, gy, gz, hx + (cratered ? C[0] : 0), hy + (cratered ? C[1] : 0), hz + (cratered ? C[2] : 0));
+  let more = 1;
+  if (cratered) {
+    const deep = craters(w, x, y, z, fp, slope);
+    if (w.worn === true && height < w.sea) {
+      const under = (height - w.sea) * w.seaScale;
+      const whole = smooth(-WORN_UNDER, 0, under);
+      more += deep * smoothSlope(-WORN_UNDER, 0, under) * w.seaScale;
+      height += deep * whole;
+      for (let n = 0; n < 3; n += 1) C[n] *= whole;
+    } else height += deep;
+  }
+  if (slope) throughWarp(w, gx * more, gy * more, gz * more, hx * more + (cratered ? C[0] : 0), hy * more + (cratered ? C[1] : 0), hz * more + (cratered ? C[2] : 0));
   return height;
 }
 

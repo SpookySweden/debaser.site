@@ -68,8 +68,10 @@ export const BIOME = {
   SILT: 31,
   BRINE: 32,
   BRINE_DEEP: 33,
+  // ...and a crack in that mud (RUST is a desert's cliffs).
+  CRACK: 34,
 } as const;
-export const BIOMES = 34;
+export const BIOMES = 35;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 

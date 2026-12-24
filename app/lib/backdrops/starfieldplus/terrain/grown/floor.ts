@@ -9,7 +9,7 @@ import { sampleBefore, OUT, type World } from '../planet';
 import { LAID, RELIEF_LAID, layAt, type LaidKind } from './dry';
 import { EACH, FALLEN, IS, LIP, fallAt } from './seas';
 
-export type LeftKind = LaidKind | 'SILT' | 'BRINE' | 'BRINE_DEEP' | 'COLD_DESERT';
+export type LeftKind = LaidKind | 'CRACK' | 'SILT' | 'BRINE' | 'BRINE_DEEP' | 'COLD_DESERT';
 const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -89,5 +89,5 @@ export function leftAt(w: World, x: number, y: number, z: number, h: number, fp:
   LAID.salty = true;
   LAID.thin = false;
   // (Dried mud has cracks a little darker than itself where they are only just wide enough to be seen.)
-  return kind === 'MUD' ? (silt ? 'SILT' : 'MUD') : kind === 'DUNES' ? (silt ? 'RUST' : 'SILT') : kind;
+  return kind === 'MUD' ? (silt ? 'SILT' : 'MUD') : kind === 'RUST' || (kind === 'DUNES' && silt) ? 'CRACK' : kind === 'DUNES' ? 'SILT' : kind;
 }

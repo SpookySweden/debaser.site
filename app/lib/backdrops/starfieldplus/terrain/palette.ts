@@ -88,6 +88,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
   [BIOME.BLOOM]: ['deep-red', 'light-red', 0.45, 'sepia-paper', 0.36],
   [BIOME.SILT]: ['sepia-paper', 'sepia-ink', 0.6, 'tangerine', 0.05],
+  [BIOME.CRACK]: ['sepia-ink', 'nigrosine', 0.32, 'moon-ink', 0.1],
   [BIOME.BRINE]: ['light-blue', 'emerald', 0.4, 'nigrosine', 0.3],
   [BIOME.BRINE_DEEP]: ['royal-blue', 'emerald', 0.45, 'nigrosine', 0.48],
 };
@@ -111,7 +112,7 @@ export const hasFloors = (w: Pick<World, 'kind' | 'dry' | 'seas'>): boolean => i
 /** What a kind of ground is made of on this world. (A world known only by its first facts is asked for its colour from afar, which has no rim in it.) */
 const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
   // (A SALT world's one rock, RUST there, and a crack in dried mud are bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
-  if (b === BIOME.RUST && (w.kind === 'salt' || hasFloors(w))) return NATURAL[BIOME.ROCK];
+  if (b === BIOME.RUST && (w.kind === 'salt' || isDried(w))) return NATURAL[BIOME.ROCK];
   if (!hasFloors(w)) return NATURAL[b];
   if (b === BIOME.MUD && !isDried(w)) return FLOOR_MUD;
   if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
@@ -333,7 +334,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   // (THE SEAS THAT SHRINK: salt, brine and what lives in it have their own colour on any world: they are no part of its rock.)
   if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM, BIOME.BRINE, BIOME.BRINE_DEEP]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];
   // (Its mud half: all in a green world's own green, a dried floor was a meadow.)
-  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.MUD, BIOME.SILT]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = mix(a[k], b[k], 0.4);
+  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.MUD, BIOME.SILT, BIOME.CRACK]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = mix(a[k], b[k], 0.4);
   // (SHATTERED WORLDS: dark rock with a breath of the world's own colour, so the scarps and the seams are the loudest things; lava and its crust in their own.)
   if (w.kind === 'shattered') for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) {
     const glow = Math.floor(k / TONES) === BIOME.LAVA || Math.floor(k / TONES) === BIOME.RUST;

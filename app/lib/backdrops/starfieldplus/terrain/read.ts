@@ -150,7 +150,8 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
       // (Its floor is level, so toward evening all of it turns to its shaded tone along one straight line: that tone is near the lit one here, or the line reads as a great shadow.)
       for (const b of [BIOME.MUD, BIOME.SILT, ...(isDried(w) ? [BIOME.DUNES] : []), BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM]) out[at(b) + 1] = shade(out[at(b) + 2], EVENING);
       for (const b of [BIOME.MUD, BIOME.SILT]) for (const n of [3, 4]) out[at(b) + n] = shade(out[at(b) + 2], 1.07);
-      out[at(BIOME.RUST) + 4] = out[at(BIOME.RUST) + 3];
+      const crack = isDried(w) ? BIOME.RUST : BIOME.CRACK;
+      out[at(crack) + 4] = out[at(crack) + 3];
     }
     if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
       out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
