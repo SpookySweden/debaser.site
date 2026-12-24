@@ -18,7 +18,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
       if (hairs !== undefined) {
         patchOf ??= makeHairs();
         const patch = patchOf(hairs);
-        return { reply: { type: 'patch', id, patch }, transfer: listsOf(patch.grains) };
+        return { reply: { type: 'patch', id, patch }, transfer: [...listsOf(patch.grains), ...Object.values(patch.galaxies).map((list) => list.buffer as ArrayBuffer)] };
       }
       if (once === true) {
         const made = makeOnce(asked);

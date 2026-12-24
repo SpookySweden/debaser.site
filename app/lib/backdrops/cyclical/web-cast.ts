@@ -14,12 +14,14 @@ export type Caster = {
   /** The finer runs' points (`web-hairs.ts`), held beside. */
   strands: (shown: readonly Shown[]) => void;
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
-  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[]) => number;
+  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[], stars?: Stars | null) => number;
   kernel: boolean;
 };
 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). `light`: against the web's own. */
 export type Layer = { shown: Shown; eye: Eye; look: Look; much: number; there: number; light: number };
+/** Galaxies in the picture: where (cells) and how much light, three each. */
+export type Stars = { at: Float32Array; count: number };
 /** The inks of a strand by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
 export const STRAND = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 300_000, hide: 0.02, dot: 1.6 };
 
@@ -166,7 +168,7 @@ export function newCaster(): Caster {
     whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0);
   }
 
-  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = []): number {
+  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = [], stars: Stars | null = null): number {
     size(w, h);
     inkTables();
     thickTable();
@@ -192,6 +194,16 @@ export function newCaster(): Caster {
       tell([layer.shown], w, h, 0, layer.eye, layer.look, scale.light * layer.light, [...as(layer.much), ...as(layer.there)], true, true);
       its.look(HEAD);
       drawn += its.lay(HEAD);
+    }
+    if (stars !== null) {
+      // Each adds its light to the one cell it is in, and what stands before it hides its share: so it is seen where it outshines what is about it, and nowhere is one switched on.
+      const net = new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4);
+      for (let i = 0; i < stars.count * 3; i += 3) {
+        const o = (((stars.at[i + 1] | 0) + 1) * (w + 2) + (stars.at[i] | 0) + 1) * 4;
+        const v = stars.at[i + 2] * Math.max(0, 1 - net[o + 2]);
+        net[o] += v;
+        net[o + 1] += v;
+      }
     }
     its.ink(HEAD);
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));

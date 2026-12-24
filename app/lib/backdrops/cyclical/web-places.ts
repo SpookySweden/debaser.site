@@ -6,12 +6,12 @@ import { movedBy, type Cloth } from './web-cloth';
  * drawn by it yet: the next lane's galaxies go through the page's caster as a list of their own (`READINGS_MOST` in `web-cast.ts`), so that what hides a grain hides a galaxy.
  */
 /** What is asked for. `id`: another number for another list, so that two moments are never read as one. */
-export type Asked = { id: number; q: Float32Array };
+export type Asked = { id: number; q: Float32Array; /** Their light goes by how far the cloth has fallen in there: a galaxy in a hollow is a faint one. */ weigh?: boolean };
 /** Where they are at one moment: x, y, z and how much of their light there is (`web-life.ts`), four each. UNFOLDED: a place that has left the box or the map's block is told beyond its side and does not come in at the other. */
 export type Places = { id: number; at: Float32Array };
 
 /** The helper's side. */
-export function placesAt(cloth: Cloth, { id, q }: Asked): Places {
+export function placesAt(cloth: Cloth, { id, q, weigh }: Asked): Places {
   const at = new Float32Array((q.length / 3) * 4);
   const by = new Float64Array(5);
   for (let i = 0, o = 0; i < q.length; i += 3, o += 4) {
@@ -19,7 +19,8 @@ export function placesAt(cloth: Cloth, { id, q }: Asked): Places {
     at[o] = q[i] + by[0];
     at[o + 1] = q[i + 1] + by[1];
     at[o + 2] = q[i + 2] + by[2];
-    at[o + 3] = by[4];
+    const fell = Math.min(1, by[3] / 0.012);
+    at[o + 3] = weigh === true ? by[4] * (0.02 + 0.98 * fell * fell) : by[4];
   }
   return { id, at };
 }
