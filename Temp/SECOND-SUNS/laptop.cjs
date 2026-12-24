@@ -3,6 +3,7 @@
  *   node Temp/SECOND-SUNS/laptop.cjs                      builds main's and this tree's code (12 s), then times the three places at both sizes, moving and at rest (about two minutes; nothing beside it)
  *   ... --kept            the builds of last time          --read    with the readable ground on (visitors have it off)
  *   ... --also part5      part 5's sky beside them, or any commit     --main origin/main   which one main is
+ *   ... --also was       the evening's sky as it was on main (e6fb2f76), switched on too: this one's cost beside it
  *   ... --size 480x270    one size                         --place 0  one place        --rounds 3  --frames 40
  *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
  *   ... --parts           where the time goes: this tree with one thing after another left out
@@ -29,7 +30,7 @@ function build(rev, out) {
     fs.rmSync(cwd, { recursive: true, force: true });
     fs.mkdirSync(cwd, { recursive: true });
     const tar = path.join(cwd, 'app.tar');
-    execFileSync('git', ['archive', '-o', tar, rev === 'part5' ? 'HEAD' : rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
+    execFileSync('git', ['archive', '-o', tar, rev === 'part5' ? 'HEAD' : rev === 'was' ? 'e6fb2f76' : rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
     execFileSync('tar', ['-xf', 'app.tar'], { cwd });
     fs.rmSync(tar);
     if (rev === 'part5') for (const f of PART5.files) fs.writeFileSync(path.join(cwd, f), execFileSync('git', ['show', `${PART5.rev}:${f}`], { cwd: T.ROOT, maxBuffer: 1e8 }));
@@ -54,7 +55,7 @@ function open(out, patches = []) {
   };
   const M = T.open(out);
   M.at0 = (f) => require(`${out}/backdrops/starfieldplus/${f}.js`);
-  M.TE = M.at0('terrain/index'); M.GR = M.at0('step-ground'); M.FIN = M.at0('terrain/finish'); M.G1 = M.at0('terrain/globe');
+  M.TE = M.at0('terrain/index'); M.GR = M.at0('step-ground'); M.FIN = M.at0('terrain/finish'); M.G1 = M.at0('terrain/globe'); M.AIR = M.at0('terrain/sunair');
   require.extensions['.js'] = own;
   return M;
 }
@@ -170,8 +171,8 @@ if (require.main === module) (async () => {
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
   const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
   let over = 0;
-  // (The new evening sky is switched off for visitors till Luke has seen it, EVENING in sunair.ts: on here for this tree's code, left as it is in the one it is timed against.)
-  for (const c of codes) { c.M = open(c.out, c.patches); const air = c.name === 'main' || c.rev !== null ? null : c.M.at0('terrain/sunair'); if (air?.EVENING !== undefined) air.EVENING.on = true; }
+  // (The evening's sky is off for visitors: on for all but main's own, or the new one would be main's.)
+  for (const c of codes) { c.M = open(c.out, c.patches); if (c.M.AIR.EVENING !== undefined) c.M.AIR.EVENING.on = c.name !== 'main'; }
   for (const [i, p] of PLACES.entries()) {
     if (opt('place', '') !== '' && !opt('place', '').split(',').map(Number).includes(i)) continue;
     for (const [W, H] of sizes) {
