@@ -236,11 +236,12 @@ static inline int corners(const int *beside, int i, int r, int x, int y, int z, 
   }
   return 1;
 }
-/** `eye`: at 3, right 3, down 3, ahead 3, focal (cells), near, from, haze, round (points farther than this from the middle thin away), middle 3. Into `lit` three numbers a cell: matter, its heat, bright ones. Hands how many points. */
+/** `eye`: at 3, right 3, down 3, ahead 3, focal (cells), near, from, haze, round (points farther than this from the middle thin away), middle 3; a finer run's middle 3, its round, how much of it is there; how much of this one. Into `lit` three numbers a cell: matter, its heat, bright ones. Hands how many points. */
 OUT int cast(const float *at, const int *beside, int n, int r, int many, float share, const float *e, int w, int h, float *lit, const float *fade, float bright, int seed) {
   const V E = wasm_f32x4_make(e[0], e[1], e[2], 0); int c[8], drawn = 0;
   for (int i = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1) {
     if (!corners(beside, i, r, x, y, z, c)) continue;
+    if (e[25] <= 0) return 0;
     const u32 id = (u32)(((i * r + z) * r + y) * r + x) + (u32)seed;
     V p[8]; for (int q = 0; q < 8; q += 1) p[q] = GET(at + c[q] * 4);
     for (int k = 0; k < many; k += 1) {
@@ -254,8 +255,10 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
       const float D = qx * e[9] + qy * e[10] + qz * e[11]; if (D <= e[13]) continue;
       const float s = e[12] / D, u = (qx * e[3] + qy * e[4] + qz * e[5]) * s + w * 0.5f, v = (qx * e[6] + qy * e[7] + qz * e[8]) * s + h * 0.5f;
       if (!(u >= 0 && v >= 0 && u < w && v < h)) continue;
-      const float t = (D - e[14]) * e[15]; const float g = share / many * s * s * fade[t <= 0 ? 0 : t >= 255 ? 255 : (int)t] * (off > 0.6f ? (1 - off) * 2.5f : 1);
-      float *o = lit + ((int)v * w + (int)u) * 3; o[0] += g; o[1] += g * hot; if (unit(dice(id, k * 5 + 3)) < bright) o[2] += 1; drawn += 1;
+      float there = e[25] * (off > 0.6f ? (1 - off) * 2.5f : 1);
+      if (e[24] > 0) { const float fx = X - e[20], fy = Y - e[21], fz = Z - e[22], in = (fx * fx + fy * fy + fz * fz) / (e[23] * e[23]); if (in < 1) there *= 1 - e[24] * (in > 0.6f ? (1 - in) * 2.5f : 1); }
+      const float t = (D - e[14]) * e[15]; const float g = share / many * s * s * fade[t <= 0 ? 0 : t >= 255 ? 255 : (int)t] * there;
+      float *o = lit + ((int)v * w + (int)u) * 3; o[0] += g; o[1] += g * hot; if (unit(dice(id, k * 5 + 3)) < bright) o[2] += there; drawn += 1;
     }
   }
   return drawn;

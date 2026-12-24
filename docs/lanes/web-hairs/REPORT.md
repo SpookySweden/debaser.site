@@ -20,3 +20,6 @@ Memory: 308 MB at most in the kernel (WebAssembly, one thread, a slow machine), 
 ## 2. The five depths, one place (`stills/five.png`)
 **What falls short:** at depths 1 and 2 the hollows are emptier than the target's: its fine net between the ropes is only hinted at, since a whole block in depth has fewer dots to a map's width than a flat sheet. Depth 1 has fewer bright knots. At depth 5 there is one bundle of hairs and few others about it, and its light burns out along the middle.
 **What is there:** rope, then strands, then hairs, in the same place, each depth gathered anew out of the one before. 1.9 to 3.3 million dots a depth, 7 to 9 s each here.
+
+## 3. The way in (`film/the-way-in.mp4`, 25 s)
+Depth 1 to 5 at one place; at the fourth depth the view turns by 75 degrees. **Nothing pops:** measured from picture to picture over all 500, no step stands out from its neighbours (a first cut had one, at 19.0 s, where a coarser run was let go at once; it now thins away). A finer run comes in by its points joining, inside its own ball, while the coarser one thins there. **What falls short:** where the ball ends, near the picture's corners, one sees a fine grain in the hollows for a second or two while the next depth comes.

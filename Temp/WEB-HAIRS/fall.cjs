@@ -12,6 +12,7 @@ for (const turn of opt('turns', '0').split(',').map(Number)) { const p = K.paint
 for (let k = 2; k <= deep; k += 1) {
   wide /= 4; const t = Date.now();
   run = Z.nearer(law, run, place, 0.66 * wide, top, budget, [mesh, mesh, mesh], k < deep);
+  run.ball = 0.62 * wide;
   say(`${k}: ${wide.toFixed(4)} of a map across; ${run.q.length / 3} parents, ${run.r} each way, ${run.count} dots, one in ${(1 / run.d).toFixed(0)}; ${run.ms.toFixed(0)} ms (${Date.now() - t}); mesh ended at ${(wide / (run.low.at(-1)?.cell ?? NaN)).toFixed(0)} to a width; ${(room.most() / 1e6).toFixed(0)} MB`);
   if (bad(run.dots)) throw new Error(`${bad(run.dots)} dots nowhere; ${run.low.map((l) => bad(l.at)).join()} ${place}`);
   const next = go(run, place, 0.2 * wide, wide * 0.022);

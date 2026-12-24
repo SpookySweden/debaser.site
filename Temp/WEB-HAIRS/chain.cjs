@@ -7,10 +7,10 @@ const LOW = [0.11, 0.2, 0.32, 0.7, 5], FULL = [5, 16, 70, 220, 420], CROWD = 3.4
 /** Between two depths: `at` 1 to 5, any number. */
 const between = (list, at) => { const i = Math.max(0, Math.min(3, Math.floor(at) - 1)), t = Math.max(0, Math.min(1, at - 1 - i)); return list[i] > 0 && list[i + 1] > 0 ? list[i] ** (1 - t) * list[i + 1] ** t : list[i] * (1 - t) + list[i + 1] * t; };
 function chain({ n = 456, which = 1, minute = 27, budget = 1.8e6, M = 128, seat = 0 } = {}) {
-  return K.keep(['chain 4', n, which, minute, budget, M, seat], () => {
+  return K.keep(['chain 5', n, which, minute, budget, M, seat], () => {
     const room = Z.newRoom(), law = K.lawFor(n, room), top = C.movesAt(minute), whole = K.keptWhole(law, top, 256, n), dim = [M, M, M], says = [], go = (many, first, goals) => {
       let run = whole, place = first; const runs = [];
-      for (let k = 1; k < 5; k += 1) { if (goals && k < 4) place = goals; else if (k > 1 || !first) { const f = K.rope(run, place ?? [0.5, 0.25, 0], (k === 4 ? 0.3 : 0.2) * WIDE[k - 1], WIDE[k - 1] * (k === 1 ? 0.012 : 0.022), k === 1 ? which : k === 4 ? seat : 0, k === 4 ? 0.5 : 0); place = f.place; } run = Z.nearer(law, run, place, 0.68 * WIDE[k], top, many, k === 4 && !goals ? [64, 64, 64] : dim, k < 4); if (goals) { runs.push(run); says.push(`${k + 1}: ${run.count} dots, one in ${Math.round(1 / run.d)}, ${(run.ms / 1000).toFixed(1)} s`); } else if (k === 3) return { place }; }
+      for (let k = 1; k < 5; k += 1) { if (goals && k < 4) place = goals; else if (k > 1 || !first) { const f = K.rope(run, place ?? [0.5, 0.25, 0], (k === 4 ? 0.3 : 0.2) * WIDE[k - 1], WIDE[k - 1] * (k === 1 ? 0.012 : 0.022), k === 1 ? which : k === 4 ? seat : 0, k === 4 ? 0.5 : 0); place = f.place; } run = Z.nearer(law, run, place, 0.68 * WIDE[k], top, many, k === 4 && !goals ? [64, 64, 64] : dim, k < 4); if (goals) { runs.push(run); says.push(`${k + 1}: ${run.count} dots, one in ${Math.round(1 / run.d)}, ${(run.ms / 1000).toFixed(1)} s`); run.ball = 0.66 * WIDE[k]; } else if (k === 3) return { place }; }
       return { runs, place };
     };
     const { place: goal } = go(8e5, null, null), { runs, place } = go(budget, goal, goal); for (const r of runs) r.low = []; says.push(`${(room.most() / 1e6).toFixed(0)} MB at most in the kernel; the place ${place.map((v) => v.toFixed(6)).join(' ')}`);
