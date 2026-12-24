@@ -48,6 +48,19 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 | `cyclical/hearth-kernel.ts`, `hearth-sums.ts` | its moving part (from `Temp/hearth/gas.c`, by `build-gas.sh`), and sines and exponentials that are the same in every browser: no built-in ones in the gas's files |
 | `starfieldplus/hearth-helper.ts`, `hearth-boot.ts`; `hearth-hand.ts`, `hearth.worker.ts` | the helper thread the gas runs on: the page's side, and the thread's own; with none, the smooth maps stay |
 
+**Its nine ways of seeing** (`docs/lanes/hearth-ways/`): V goes round NATURAL, GASES, HEAT, WEIGHT; I round five more, what a galaxy IS. All off with `HEARTH.on`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/hearth-ways.ts` | pure: the same maps dressed for a way (`dressIn`), the light in the middle, the dark part and the thin hot gas far round it (`drawRound`), the marks of WHAT IS SEALED. No built-in sine, exponential or power |
+| `starfieldplus/hearth-lens.ts` | the five over OMEGA's picture: how much (`lensNow`), and today's view in the layer beside it coming in its place as one goes near (`lensOver`). GASES and HEAT go NATURAL's own way, by `hearth-live.ts` |
+| `seeing/layers.ts` `LENS_UNDER`, `SEEING.lens` | which of the four is under each of the five |
+| `seeing/switch.ts` `LENSES`, `lineNow` | their names and lines; what is said nearer, and where there is nothing |
+| `seeing/passage.ts` `passageFades` | one way going over into the next, evenly, half a second; the old picture stands while the new dress is made |
+| `components/backdrops/WayName.tsx` | the name in large words for two seconds; the I key is `CyclicalReadout.tsx`'s, beside V |
+
+Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/hearth/ways-browser.cjs`, the sheet and the film `Temp/hearth/ways-show.cjs`.
+
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 

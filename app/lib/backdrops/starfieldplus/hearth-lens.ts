@@ -8,7 +8,7 @@ import { SEEING, type LensId } from '../seeing/layers';
 import { END } from '../cyclical/sun-fate';
 import { unitOf } from '../cyclical/hearth-map';
 import type { AddBodies } from './draw-added';
-import { drawnBy, drawnLast } from './draw-lists';
+import { drawnBy, drawnLast, scratch } from './draw-lists';
 import { shareOf } from './draw-marks';
 import { HEARTH } from './hearth';
 import { drawLens, lensShare, nothingIn } from './hearth-live';
@@ -61,6 +61,8 @@ function shutOf(state: StarState): Sealed[] {
 /** The way a galaxy is seen in has nothing to show of this one. */
 export const seesNothing = (state: StarState, values: Values, way: Seeing): boolean => nothingIn(way, kindOf(state.portrait) ?? 'spiral', shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), way === 'sealed' ? holesOf(state, values).length : 1);
 
+/** `k` parts of 256 of `b`, the rest of `a`. */
+const blend = (a: number, b: number, k: number): number => (0xff000000 | ((((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((a & 0xff00) * (256 - k) + (b & 0xff00) * k) >>> 8) & 0xff00)) >>> 0;
 let own = new Uint32Array(0);
 /** The lens over the picture so far, `by` of it (1: nothing is left of what is under). */
 export function lensOver(f: AddBodies, lens: LensId, by: number): void {
@@ -78,11 +80,22 @@ export function lensOver(f: AddBodies, lens: LensId, by: number): void {
     state.bodiesInView = f.bodiesInView;
     return;
   }
+  // (A hole lets no light by, in any way of seeing: over its dark the lens comes last.)
+  for (let n = 0; n < f.drawn; n += 1) {
+    if (scratch.kind[n] < 3) continue;
+    const [X, Y, r] = [scratch.sx[n], scratch.sy[n], scratch.rad[n]];
+    if (r < 1) continue;
+    const late = Math.round(256 * by * by * by);
+    for (let y = Math.max(0, Math.floor(Y - r)); y <= Math.min(h - 1, Y + r); y += 1) for (let x = Math.max(0, Math.floor(X - r)); x <= Math.min(w - 1, X + r); x += 1) {
+      if ((x + 0.5 - X) * (x + 0.5 - X) + (y + 0.5 - Y) * (y + 0.5 - Y) > r * r) continue;
+      const i = y * w + x;
+      own[i] = blend(pixels[i] || farGround, own[i] || farGround, Math.min(256, Math.round((256 * late) / Math.max(1, 256 * by))));
+    }
+  }
   const k = Math.round(256 * by);
   for (let i = 0; i < pixels.length; i += 1) {
     if (pixels[i] === own[i]) continue;
-    const [a, b] = [pixels[i] || farGround, own[i] || farGround];
-    pixels[i] = (0xff000000 | ((((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((a & 0xff00) * (256 - k) + (b & 0xff00) * k) >>> 8) & 0xff00)) >>> 0;
+    pixels[i] = blend(pixels[i] || farGround, own[i] || farGround, k);
   }
 }
 /** The lens this picture is drawn in and how much of it there is; from outside no light is worked out for the rest. (`SEEING.layer` is put back by `sim.ts`.) */
