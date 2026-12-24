@@ -49,3 +49,6 @@ Clean mountains, one lit side, and the way down from 13.4 / 22.2 to 9.5 / 12.4 o
 6. Snow and green meeting in straight borders on a peak, crumbs of light on ridges, ragged shadow ends at evening: with D.
 **For me after each: stills BEFORE beside NEW, then one film of 30 s after D,** the way of the designers' film: from orbit down to a river bank, following one river, a mountain behind it.
 The laptop's times for B come here, below.
+
+## 06:07Z, 24 December: the beds are there
+`claude/canyons` is READY (3dfd366e): `bedAt(land, x, y, z, wide)` in `terrain/grown/ground.ts` gives the bed's number, hard or soft, ink 0 to 3, how bare the rock is and how far the beds show; the shape of ledges and cuts stands behind `GROWN.beds`. On today's ground it is hardly seen, by light alone. **On bare rock the beds make your walls and their colours** (NEAR.md, 2). Don't merge it in now: leave the door in C and D (one function that answers "no bed" until the lands are joined), so that it is one line later.

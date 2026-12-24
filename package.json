@@ -85,7 +85,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -97,9 +96,7 @@
     "tailwindcss": "^4",
     "typescript": "^5"
   },
-  "optionalDependencies": {
-    "better-sqlite3": "^13.2.0"
-  },
+  "optionalDependencies": {},
   "allowScripts": {
     "unrs-resolver@1.12.2": true
   }

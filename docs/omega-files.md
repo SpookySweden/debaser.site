@@ -51,8 +51,9 @@ ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): 
 A galaxy's star-birth and dark clouds are made and looked at on a helper thread; the page only looks up kept pictures. One switch: `NEBULAE.on`
 in `nebula/live.ts` (off, or with no helper thread: the old clouds of `nebulae.ts`, which still draws the dead suns' shells and the near wisps).
 
-How bright a cloud is goes by where you are: bright from outside, a thin veil once you stand in it (`VEILED` in `kept.ts`: the most it may add and hide; `NEAR` in
-`march.ts`: gas close to the eye counts for little). No ink of a cloud is under the page (`on-page.ts`), nor what is seen through
+How bright a cloud is goes by where you are (`VEILED` in `kept.ts`: standing in it, the most it may add and hide, and how far the eye closes; `NEAR` in
+`march.ts`: gas close to the eye counts for little). Its fine shapes are `folds.ts` (one block of stirred gas, read at two sizes); how light becomes dots is `INK` in `kept.ts`
+(by its logarithm, sixteen clear steps, few dots of two tones); `Temp/NEBULA-LOOK/still.cjs` draws one cloud alone, with any of these numbers changed. No ink of a cloud is under the page (`on-page.ts`), nor what is seen through
 one; the shell of a dead sun before one dims it evenly, as they dim each other (`soft` in `nebulae.ts`): in dots it left black specks. What lights a cloud is only in `volume.ts` and `march.ts`, so that can change without touching this.
 
 | File | What it does |

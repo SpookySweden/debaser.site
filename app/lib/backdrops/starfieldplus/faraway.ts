@@ -5,7 +5,7 @@
  * the thing is. Space opens the more the farther it reaches: what is near draws off a little, what is far a great deal.
  *
  * A thing drawn `away` times farther in the same direction keeps its place in the sky and is `away` times smaller: so the great
- * hole, the other galaxies and the clouds draw off and shrink, and what is a point stays a point where it was. One rule for
+ * hole and the other galaxies draw off and shrink (but no cloud: `NIGHT`), and what is a point stays a point where it was. One rule for
  * everything far. So from most stars the galaxy's hole is too far to be seen, and from the few near it, it hangs in the sky,
  * the larger the nearer (Luke, 2026-12-22: "for systems that are close enough to the black hole for it to be relavant it would apply that you can see it").
  *
@@ -49,6 +49,17 @@ export function awayAlong(far: number, arrival: number, heart: number): number {
 
 /** How many times farther a thing `off` units away is drawn (Infinity: outside the galaxy): the same share more every roll in. */
 export const awayBy = (along: number, off: number): number => (along <= 0 ? 1 : Math.max(1, Math.min(AWAY.most, AWAY.near * (off / AWAY.at) ** AWAY.grows)) ** along);
+
+/**
+ * NIGHT DIMS A CLOUD AND NEVER MOVES IT (Luke, 2026-12-23: "they are really buggy and zip around as you zoom"): one is as large from a planet as it is, only fainter to the eye. It
+ * begins once you are really at a star (`from` of the way, so not for one only passed) and leaves `keeps` of its light. (`nebulae.ts` has the same two for today's clouds.)
+ */
+export const NIGHT = { from: 0.5, keeps: 0.4 };
+/** How far on that night is, by how far along the drawing away is (0: none, 1: whole). */
+export const nightOf = (along: number): number => {
+  const t = Math.max(0, Math.min(1, (along - NIGHT.from) / (1 - NIGHT.from)));
+  return t * t * (3 - 2 * t);
+};
 
 /** What this picture is drawn with: how far along (0 to 1). Set once a picture, before anything far is drawn. */
 export const farNow = { along: 0, /** ...and how near each star is by the same reckoning, and the nearest: whose glow is "your own sun's" (`ownSun`). */ each: new Float32Array(0), nearest: 0 };
