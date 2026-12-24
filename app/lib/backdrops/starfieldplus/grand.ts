@@ -13,7 +13,7 @@
  * The dark is as big as it truly looks from there: past a quarter of the sky from near by, and at the last more than the
  * screen. Dots and dithers only (the art rule: a simulated sky). STARFIELDPLUS has no such hole, so nothing here touches it.
  */
-import { allOf, type Steps } from '../shared/slices';
+import type { Steps } from '../shared/slices';
 import { mix } from '../engine';
 import type { Camera } from './universe';
 import { laidOn, overPage } from './on-page';
@@ -582,7 +582,13 @@ const WIDE = Math.log(DISC_OUT / DISC_IN);
 const bandRadius = (b: number): number => DISC_IN * Math.exp((WIDE * (b + 0.5)) / BANDS);
 const ROUND = 1024;
 let matter: Float32Array | null = null;
-const matterOf = (): Float32Array => matter ?? allOf(matterSteps());
+function matterOf(): Float32Array {
+  if (matter !== null) return matter;
+  const steps = matterSteps();
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  return step.value;
+}
 /** The disc's matter made ahead of the first hole seen (NO HITCH). */
 export function* matterSteps(): Steps<Float32Array> {
   if (matter !== null) return matter;
