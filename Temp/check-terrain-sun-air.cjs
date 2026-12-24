@@ -2,7 +2,7 @@
 // and plants on (named in full so checks:changed picks it up): app/lib/backdrops/starfieldplus/terrain/sunair.ts, globe.ts, two.ts. The bench is Temp/terrain-readable/lib.cjs.
 //   AIMED   every plant's target text is still in its file
 //   CORE    by day a sun is white-hot, over many more cells than its disc
-//   LIFT    and its glow lifts the whole sky, most near it
+//   LIFT    its glow by day is narrow: lighter close round it, and the open sky as it is with the sun behind you (SECOND SUNS 7; until then it lifted the whole sky, and noon went lilac)
 //   RED     the lower it stands the redder and the larger its glow, and low down it lies flat along the horizon; high up it is round
 //   LAYERS  layers of haze cut across a low sun's glow, none across a high one's
 //   FIRE    a cloud by a low sun takes its fire
@@ -29,7 +29,7 @@ const [A, G] = ['sunair.ts', 'globe.ts'];
 const PLANTS = [
   { n: 1, red: 'CORE', what: 'no core', at: [[A, 'const core = 0.98 * smooth(', 'const core = 0 * smooth(']] },
   { n: 2, red: 'CORE', what: "a core as small as the disc", at: [[A, 'between(0.007 + 0.011 * soft, 0.008 + 0.007 * soft)', '0.0025']] },
-  { n: 3, red: 'LIFT', what: 'a halo on a dark sky', at: [[A, 'lift: between(0.04 + 0.26 * soft, 0.05 * soft), wide: between(0.08 + 0.42 * soft, 0.2 + 0.55 * soft)', 'lift: 0, wide: 0']] },
+  { n: 3, red: 'LIFT', what: 'the whole sky lifted by day', at: [[A, 'lift: grown(0, ', 'lift: grown(0.04 + 0.26 * soft, ']] },
   { n: 4, red: 'RED', what: 'its light never reddens', at: [[A, 'Math.exp(-TAKEN[i] * mass * depth)', '1']] },
   { n: 5, red: 'RED', what: 'round on the horizon too', at: [[A, 'if (g.low > 0) {', 'if (false) {']] },
   { n: 6, red: 'LAYERS', what: 'no layers', at: [[A, 'const cut = g.low > 0 ? 1 - 0.62 *', 'const cut = g.low > 0 ? 1 - 0 *']] },
@@ -138,8 +138,8 @@ if (process.argv.includes('--plants')) {
     if (wants('CORE')) claim('CORE', hot >= 12 && hot < 400 && mean(ring(s, p, 0, 1.5, lum)) > 235, `${hot} cells white-hot (12 to 400) round a disc of one, its middle ${mean(ring(s, p, 0, 1.5, lum)).toFixed(0)} of 255`);
     const away = shot(UP, [0.5, 180]);
     const more = (r0, r1) => mean(ring(s, p, r0, r1, lum)) - mean(ring(away, p, r0, r1, lum));
-    const [near, mid, far] = [more(12, 20), more(40, 60), more(90, 140)];
-    if (wants('LIFT')) claim('LIFT', near > mid + 8 && mid > far + 4 && far > 3, `with the sun in it the sky is ${near.toFixed(0)} lighter near it, ${mid.toFixed(0)} and ${far.toFixed(0)} farther out, than the same sky with the sun behind you`);
+    const [near, mid, far] = [more(5, 12), more(20, 30), more(100, 140)];
+    if (wants('LIFT')) claim('LIFT', near > mid + 8 && mid < 12 && Math.abs(far) < 0.01, `with the sun in it the sky is ${near.toFixed(0)} lighter near it, ${mid.toFixed(1)} and ${far.toFixed(2)} farther out, than the same sky with the sun behind you`);
   }
   if (wants('RED')) {
     const at = [[0.5, UP], [0.1, {}], [-0.02, {}], [-0.09, {}]].map(([h, conf]) => { const s = shot(conf, [h, 0]); return { s, p: sunAt(s, [h, 0]) }; });

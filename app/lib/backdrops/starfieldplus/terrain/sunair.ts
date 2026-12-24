@@ -177,8 +177,8 @@ function takeSuns(f: AirFrame): void {
     const between = (high: number, down: number): number => high + (down - high) * low;
     /** ...of the glow in the air: `day` with the sun high, then what an evening makes of `high` and `down`. */
     const grown = (day: number, high: number, down: number): number => day + (high + (down - high) * atLow - day) * evening;
-    // (By day: from two thirds of a small glow with the sun overhead to all of it at HIGH.)
-    const day = 0.65 + (0.35 * (airmass(Math.max(up, HIGH)) - airmass(1))) / (airmass(HIGH) - airmass(1));
+    // (By day: a small glow, a little smaller still with the sun overhead.)
+    const day = 0.85 + (0.15 * (airmass(Math.max(up, HIGH)) - airmass(1))) / (airmass(HIGH) - airmass(1));
     const ahead = s.x * f.cam[9] + s.y * f.cam[10] + s.z * f.cam[11];
     const coreBy = between(0.007 + 0.011 * soft, 0.008 + 0.007 * soft);
     // (A core goes with its disc: as the disc sinks behind the edge of the world.)
@@ -201,7 +201,7 @@ function takeSuns(f: AirFrame): void {
     GLOWS.push({
       x: s.x, y: s.y, z: s.z, up, flat: Math.sqrt(Math.max(1e-9, 1 - up * up)), low, lit, litMid: f.within * s.lit ** 0.6 * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 3), litCore: f.within * Math.min(1, s.lit * 2.2),
       lift: grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: grown(0, 0.08 + 0.42 * soft, 0.2 + 0.55 * soft), wideBy: grown(0.13 + 0.13 * soft, 0.16 + 0.26 * soft, 0.13 + 0.13 * soft),
-      mid: grown((0.3 + 0.3 * soft) * day, 0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: grown((0.02 + 0.03 * soft) * day, 0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
+      mid: grown((0.68 + 0.2 * soft) * day, 0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: grown((0.02 + 0.026 * soft) * day, 0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
       sx: ahead > 0.05 ? toRight / ahead / f.camK : Infinity, sy: ahead > 0.05 ? toDown / ahead / f.camK : Infinity, reach: (coreBy * 3 + 0.01) / f.camK, ahead, right: toRight * f.camK, down: toDown * f.camK,
       ramp, fire: mix(own, f.white, between(0.6, 0.04) * cool),
     });

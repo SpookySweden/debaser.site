@@ -3,6 +3,14 @@
  *   node Temp/SECOND-SUNS/heights.cjs                 the numbers, and what they must be (exit 1 if not); about a minute
  *   ... --plants                                      today's glow by day put back, and others: each must be seen red
  *   ... --shots [--only deep-one]                     the pictures, three abreast (main's, before, now), 480x270 each at two pixels a cell, into Temp/second-suns-shots
+ *   ... --nights                                     pictures of the live ground by night, main's beside this one's: no moon, a moon to the right, a moon to the left
+ * What it claims:
+ *   OPEN     from 25 degrees up, over 30 degrees from the sun, the picture is main's cell for cell
+ *   BLUE     at 60 degrees the open sky's mean is main's to 2 of 255
+ *   EVENLY   from 80 degrees down to 6 the glow only grows, and no degree brings a jump
+ *   EVENING  from 6 degrees down it is the evening there was, to 2 of 255
+ *   DEEP     deep air's evening begins sooner than thin air's
+ *   SIDES    the live ground (READ off) once its sun has set: no slope is lighter for the way it faces with no moon up; with one up those that face it are, wherever it stands
  * Heights are the sun's over level where one stands, in degrees. Two suns: a white one so high, and a red one 12 degrees lower beside it.
  */
 'use strict';
@@ -16,13 +24,16 @@ const WAS = 'e6fb2f76';
 const HEIGHTS = [80, 60, 40, 25, 12, 6, 2, -2, -6, -12];
 const WORLDS = [['deep', 'temperate', 0.9], ['middling', 'ocean', 0.6], ['thin', 'ice', 0.35]].flatMap(([air, kind, depth]) => [1, 2].map((suns) => ({ name: `${air}-${suns === 1 ? 'one' : 'two'}`, kind, depth, suns })));
 const A = 'sunair.ts';
+const G = 'globe.ts';
 const PLANTS = [
   ['the old glow by day', 'BLUE', [[A, 'grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: grown(0, 0.08', '(0.04 + 0.26 * soft), wide: grown(0.08 + 0.42 * soft, 0.08']]],
-  ['the day’s narrow glow far too wide', 'OPEN', [[A, 'midBy: grown((0.02 + 0.03 * soft) * day', 'midBy: grown(0.3']]],
+  ['the day’s narrow glow far too wide', 'OPEN', [[A, 'midBy: grown((0.02 + 0.026 * soft) * day', 'midBy: grown(0.3']]],
   ['it grows in one step', 'EVENLY', [[A, 'return depth > 0 ? by(airmass(up)) / by(airmass(LOW)) : 0;', 'return up < 0.2 ? 1 : 0;']]],
-  ['most at noon', 'EVENLY', [[A, 'mid: grown((0.3 + 0.3 * soft) * day', 'mid: grown((0.3 + 0.3 * soft) * (2.2 - day)']]],
+  ['most at noon', 'EVENLY', [[A, 'const day = 0.85 + (0.15 *', 'const day = 1.3 - (0.45 *']]],
   ['another evening', 'EVENING', [[A, 'if (up <= LOW) return 1;', 'if (up <= LOW) return 0.8;']]],
   ['the depth of the air counts for nothing', 'DEEP', [[A, '-SOONER * depth *', '-SOONER * 0.5 *']]],
+  ['starlight from the east, as it was', 'SIDES', [[G, 'east * 1.7 * (1 - honest)', 'east * 1.7']]],
+  ['the moon lights no slope', 'SIDES', [[G, 'if (moonSide > 0) star +=', 'if (false) star +=']]],
 ];
 const shots = process.argv.includes('--shots');
 const [W, H] = shots ? [480, 270] : [240, 135];
@@ -67,10 +78,81 @@ function stay(L, w, on) {
   });
   return out;
 }
+/** (Its pictures' size: smaller, too few cells to tell a side by.) */
+const NIGHT = [480, 270];
+/** The live ground by night over the first world: the sun `high` degrees up (under level), a full moon 35 up so far to the right of the way ahead, or none. */
+function night(L, high, moon, on) {
+  const [W, H] = NIGHT;
+  L.Air.EVENING.on = on;
+  L.FIN.READ.on = false;
+  L.T.SKYCOVER.depth = 0.9;
+  let out = null;
+  let place = null;
+  const to = ({ g, t, right }, up, round) => g.map((v, i) => v * Math.sin(up * rad) + (t[i] * Math.cos(round * rad) + right[i] * Math.sin(round * rad)) * Math.cos(up * rad));
+  const world = fly(L, { kind: 'temperate', path: 'still', away: 1.006, frames: 1, W, H, clouds: false, suns: (n, at) => { place = at; const m = moon === null ? [] : to(at, 35, moon); return { first: to(at, high, 0), nights: moon === null ? [] : [{ x: m[0], y: m[1], z: m[2], ink: L.E.pixel(220, 225, 240), strength: 0.9 }] }; } }, (f) => {
+    const { GW, SN } = f.probe.PROBE_AT;
+    out = { px: f.px.slice(), q: (i) => { const s = Math.floor(Math.floor(i / W) / SN) * GW + Math.floor((i % W) / SN); return [f.probe.sQx[s], f.probe.sQy[s], f.probe.sQz[s], f.probe.sBiome[s]]; } };
+    out.at = Array.from({ length: W * H }, (_, i) => out.q(i));
+  });
+  return { ...out, world, right: place.right, g: place.g };
+}
+const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/** How much lighter (percent) land is that leans toward `way` than land of the same kind that leans from it as much. */
+function sideOf(L, s, way, leans) {
+  const kinds = new Map();
+  s.px.forEach((c, i) => {
+    const [x, y, z, biome] = s.at[i];
+    if (biome === 255 || biome % 27 <= 3 || i % 2 !== 0) return;
+    const key = `${x},${y},${z}`;
+    if (!leans.has(key)) {
+      const q = [x, y, z];
+      const k = q[0] * way[0] + q[1] * way[1] + q[2] * way[2];
+      const d = unit(way.map((v, n) => v - k * q[n]));
+      const h = (o) => L.T.sample(s.world, ...unit(q.map((v, n) => v + d[n] * o)), 0.004, false);
+      leans.set(key, (h(-0.003) - h(0.003)) / 0.006);
+    }
+    const lean = leans.get(key);
+    if (Math.abs(lean) <= 3) return;
+    if (!kinds.has(biome)) kinds.set(biome, [0, 0, 0, 0]);
+    const of = kinds.get(biome);
+    of[lean > 0 ? 0 : 2] += lum(c);
+    of[lean > 0 ? 1 : 3] += 1;
+  });
+  let [sum, n] = [0, 0];
+  for (const [face, faces, back, backs] of kinds.values()) { const by = Math.min(faces, backs); if (by < 20) continue; sum += by * Math.log(face / faces / (back / backs)); n += by; }
+  return { more: 100 * (Math.exp(sum / Math.max(1, n)) - 1), n };
+}
+function nightsOf(plant) {
+  const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
+  const [said, bad] = [[], []];
+  const [east, right] = [new Map(), new Map()];
+  for (const high of [-3, -6, -9, -12]) {
+    const one = (moon, on) => night(now, high, moon, on);
+    const [was, none, r, l] = [one(null, false), one(null, true), one(80, true), one(-80, true)];
+    const e = unit([was.g[2], 0, -was.g[0]]);
+    const sides = [sideOf(now, was, e, east), sideOf(now, none, e, east), sideOf(now, none, none.right, right), sideOf(now, r, r.right, right), sideOf(now, l, l.right, right)];
+    said.push(`live ground, sun ${high}: slopes to the east lighter by ${sides[0].more.toFixed(0)}% on main, by ${sides[1].more.toFixed(0)}% now with no moon (to the right ${sides[2].more.toFixed(0)}%); slopes to the right by ${sides[3].more.toFixed(0)}% with a moon on the right, ${sides[4].more.toFixed(0)}% with it on the left (${Math.min(...sides.map((x) => x.n))} cells a side)`);
+    if (process.argv.includes('--nights')) {
+      const [W, H] = NIGHT;
+      const all = new Uint32Array(W * 4 * H);
+      for (let y = 0; y < H; y += 1) [was, none, r, l].forEach((s, k) => all.set(s.px.subarray(y * W, (y + 1) * W), y * W * 4 + k * W));
+      const dir = path.join(T.ROOT, 'Temp', 'second-suns-shots');
+      fs.mkdirSync(dir, { recursive: true });
+      T.png(path.join(dir, `night${high}.png`), T.rgb(all, W * 4, H, 2), W * 8, H * 2);
+    }
+    // (At 3 under level it has not set over the land farther on, toward it: said, not claimed.)
+    if (high > -6) continue;
+    if (Math.min(...sides.map((x) => x.n)) < 60) bad.push(`SIDES: sun ${high}, too little land to tell by`);
+    if (Math.abs(sides[1].more) > 12 || Math.abs(sides[2].more) > 12) bad.push(`SIDES: sun ${high}, no moon: a side is lighter by ${sides[1].more.toFixed(0)}% (east), ${sides[2].more.toFixed(0)}% (right)`);
+    if (sides[3].more < sides[2].more + 12 || sides[4].more > sides[2].more - 12) bad.push(`SIDES: sun ${high}: the moon gives the slopes ${sides[3].more.toFixed(0)}% on the right, ${sides[4].more.toFixed(0)}% on the left`);
+  }
+  return { said, bad };
+}
 const mean3 = (s, pick) => { const c = [0, 0, 0]; let n = 0; s.px.forEach((p, i) => { if (!pick(i)) return; n += 1; for (let k = 0; k < 3; k += 1) c[k] += (p >>> (k * 8)) & 255; }); return n === 0 ? null : c.map((x) => x / n); };
 const apart = (a, b) => (a === null || b === null ? 0 : Math.max(...a.map((x, i) => Math.abs(x - b[i]))));
 
 function look({ w, plant }) {
+  if (w === null) return nightsOf(plant);
   const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
   const was = load({ rev: WAS });
   const said = [];
@@ -121,21 +203,23 @@ function look({ w, plant }) {
   }
   return { said, bad };
 }
-if (!isMainThread) parentPort.postMessage(look(workerData));
-else (async () => {
+if (!isMainThread && workerData?.heights === true) parentPort.postMessage(look(workerData));
+async function main() {
   const only = process.argv.indexOf('--only');
   const worlds = WORLDS.filter((w) => only < 0 || process.argv[only + 1].split(',').includes(w.name));
-  const run = async (jobs) => { const out = []; let next = 0; await Promise.all(Array.from({ length: Math.min(jobs.length, 4) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await new Promise((done, bad) => new Worker(__filename, { workerData: jobs[i], argv: process.argv.slice(2) }).on('message', done).on('error', bad)); } })); return out; };
+  const run = async (jobs) => { const out = []; let next = 0; await Promise.all(Array.from({ length: Math.min(jobs.length, 4) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await new Promise((done, bad) => new Worker(__filename, { workerData: { heights: true, ...jobs[i] }, argv: process.argv.slice(2) }).on('message', done).on('error', bad)); } })); return out; };
   if (process.argv.includes('--plants')) {
-    const seen = await run(PLANTS.map((_, plant) => ({ w: WORLDS[0], plant })));
+    const seen = await run(PLANTS.map(([, claim], plant) => ({ w: claim === 'SIDES' ? null : WORLDS[0], plant })));
     let missed = 0;
     PLANTS.forEach(([name, claim], i) => { const red = seen[i].bad.find((x) => x.startsWith(claim)); if (red === undefined) missed += 1; console.log(`${red === undefined ? 'NOT SEEN' : 'seen red'}: ${name}${red === undefined ? ` (${seen[i].bad.join('; ')})` : ` (${red})`}`); });
     process.exit(missed === 0 ? 0 : 1);
   }
-  const all = await run(worlds.map((w) => ({ w, plant: null })));
+  const all = await run([...(process.argv.includes('--nights') ? [] : worlds.map((w) => ({ w, plant: null }))), ...(shots || only >= 0 ? [] : [{ w: null, plant: null }])]);
   for (const a of all) for (const s of a.said) console.log(s);
   const bad = all.flatMap((a) => a.bad);
   for (const b of bad) console.log(`FAIL ${b}`);
   if (!shots) console.log(bad.length === 0 ? 'heights: ok' : `heights: ${bad.length} failed`);
   process.exit(bad.length === 0 ? 0 : 1);
-})();
+}
+module.exports = { main };
+if (isMainThread && require.main === module) main();
