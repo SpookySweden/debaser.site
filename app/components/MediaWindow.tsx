@@ -492,8 +492,6 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           YOURS
         </button>
       </div>
-      {/* The parts choose what the grid holds. FILTERS, YOURS, WATCHING, a TITLE and STREAM ART take its place or its height, so they stand down then. */}
-      {filtersOpen || yoursOpen || watched !== null || titled !== null || art ? null : <MediaParts on={partNow} onPart={choosePart} compact />}
       <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} art={art} onArt={openArt} />
 
       {yoursOpen ? (
@@ -527,6 +525,10 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         className="dock-gap-foot min-h-32 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
         data-media-window-scroll
       >
+        {/* The parts head the list and scroll with it, as on the page: a row of their own above took height WATCHING and FILTERS need. */}
+        <div className="pb-2">
+          <MediaParts on={partNow} onPart={choosePart} compact />
+        </div>
         {films === null ? null : (
           <FilmSections
             part={films}
