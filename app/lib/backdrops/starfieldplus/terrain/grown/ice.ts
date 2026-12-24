@@ -160,6 +160,9 @@ const OWN_FAR = [7, 13];
 const TONGUE_THICK = 1.05;
 /** Its trough: so much of `deepOf`; the wall of rubble along each edge, how high (heights) and how wide (halves of its width). */
 const TROUGH = 0.95;
+/** Its trough's sides are gentler than a river valley's that ice has cut: so wide that our samples show one of them lit and the other in shade, and no row of dots. */
+const WALL_SIDE = 9;
+const WALL_STEEPENS = 700;
 const RIDGE = 0.016;
 const RIDGE_WIDE = 0.55;
 
@@ -826,7 +829,7 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     const [x1, y1, low1] = [list[to + 1], list[to + 2], list[to + 3]];
     const [a, c] = [o * POINT, list[to] * POINT];
     const [w0, w1] = [lines[a + 3] / s, lines[c + 3] / s];
-    const r = Math.max(w0, w1) * 1.7 + 4;
+    const r = Math.max(w0, w1) * 1.7 + 6;
     // (A sample is less than `s` toward a face's corner: ours are counted at the face's middle.)
     const [ua, ub] = [a0 + ((x0 - PAD) / CORE) * side, b0 + ((y0 - PAD) / CORE) * side];
     const m = 1 + ua * ua + ub * ub;
@@ -865,7 +868,7 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     const half0 = wide[i];
     const floor = Math.max(0.003, at[i]);
     const past = Math.max(0, a - 1.1) * half0 * s;
-    const side0 = floor + FLOOR * Math.min(1, a) + past * SIDE + past * past * STEEPENS;
+    const side0 = floor + FLOOR * Math.min(1, a) + past * WALL_SIDE + past * past * WALL_STEEPENS;
     if (h[i] <= 0) b[i] = floor;
     else if (bal[i] <= 0 || a < 1.1) b[i] = Math.min(b[i], side0);
     // (A wall of rubble along each edge.)
@@ -1101,8 +1104,8 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
 /** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; it grows in from where a sample is so much of half its width, and is whole where one is so much. */
 const RUBBLE = 0.86;
 const SEAM = 0.085;
-const RUBBLE_SEEN = 0.34;
-const RUBBLE_WHOLE = 0.07;
+const RUBBLE_SEEN = 0.15;
+const RUBBLE_WHOLE = 0.085;
 /** The bands across a tongue: one every so far (radians), so much of that white; how far they are bent down its middle (halves of its width); they grow in from samples so wide, and are whole at such (radians). */
 const BAND_EVERY = 0.0125;
 const BAND_SHARE = 0.34;
