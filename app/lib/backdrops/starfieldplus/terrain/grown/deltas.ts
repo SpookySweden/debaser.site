@@ -68,8 +68,8 @@ const OWN_BED = [0.008, 0.02] as const;
 /** The edge and the arms are bent aside together, by the world's own noise, longest wave first (samples), so much of a wave: too little to fold, so nothing is torn off and no arm is cut. */
 const WAVE = 7;
 const BENT = 0.075;
-/** An arm is drawn from where half of it is so much of a sample: two samples across. */
-export const ARM_FROM = 1;
+/** An arm comes in from where half of it is so much of a sample, as a thin line (no thinner than any river, tiles.ts RIVER_LEAST): the broad ones first, by nearness alone. From nearer it is as wide as it is. */
+export const ARM_FROM = 0.55;
 
 /** The two fields at (x, y) by a smooth curve through nine samples: 0 the land, 1 and 2 how it changes, 3 the rim. */
 export const F = new Float64Array(4);

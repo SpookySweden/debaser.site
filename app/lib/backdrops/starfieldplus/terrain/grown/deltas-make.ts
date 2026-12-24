@@ -192,7 +192,7 @@ const ARMS = 9;
 const ARMS_LEAST = 4;
 const ENDS_APART = [13, 11, 9.5];
 /** An arm's half width at the least (samples). */
-const THIN = 1.35;
+const THIN = 1.7;
 /** Crumbs of land and water under so many samples go. */
 const CRUMB = 24;
 /** The new land lies on the old for so many samples: the grown land's shore isn't the world's to the last hair. */
@@ -204,6 +204,8 @@ const BEFORE = 10;
 const BANKS = 3.2;
 const HAIR = 0.3;
 const SLOPE = new Float64Array(3);
+/** Open sea is a water of so many samples in the square, on whichever side of the new land. */
+const OPEN = 1200;
 /** Of the 169 places about an arm's end so many at the least are open sea. */
 const ROOM = 50;
 /** Turned aside by so much, one way and the other (cosine and sine). */
@@ -600,19 +602,18 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   yield;
   const edge: number[] = [];
   const firstSea = partsOf((i) => is[i] === 0 && h[i] <= 0);
-  let firstOpen = 0;
-  for (let m = 1; m < firstSea.many.length; m += 1) if (firstSea.many[m] > firstSea.many[firstOpen]) firstOpen = m;
+  const isOpen = (j: number): boolean => firstSea.of[j] >= 0 && firstSea.many[firstSea.of[j]] >= OPEN;
   for (let c = 0; c < M * M; c += 1) {
     if (is[c] !== 1 || way.done[c] === 0 || near(c) < 12 || c % M < 10 || c % M > M - 11 || c < 10 * M || c > M * (M - 10)) continue;
     let by = false;
     for (let d = 0; d < 8; d += 1) {
       const j = c + DX[d] + DY[d] * M;
-      if (firstSea.of[j] === firstOpen) by = true;
+      if (isOpen(j)) by = true;
     }
     if (!by) continue;
     // (With room before it: an end in a corner of a bay reaches no open sea.)
     let room = 0;
-    for (let b = -6; b <= 6; b += 1) for (let a = -6; a <= 6; a += 1) if (firstSea.of[c + b * M + a] === firstOpen) room += 1;
+    for (let b = -6; b <= 6; b += 1) for (let a = -6; a <= 6; a += 1) if (isOpen(c + b * M + a)) room += 1;
     if (room >= ROOM) edge.push(c);
   }
   edge.sort((a, b) => near(b) - near(a) || a - b);
@@ -710,10 +711,9 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   }
   // (One whose end lies in no open sea after all is none.)
   const seas = partsOf((i) => is[i] === 0 && h[i] <= 0);
-  let open = 0;
-  for (let m = 1; m < seas.many.length; m += 1) if (seas.many[m] > seas.many[open]) open = m;
+  const stillOpen = (i: number): boolean => seas.of[i] >= 0 && seas.many[seas.of[i]] >= OPEN;
   const live = out.filter((t) => {
-    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (seas.of[Math.floor(nodes[t].y + b + 0.5) * M + Math.floor(nodes[t].x + a + 0.5)] === open) return true;
+    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (stillOpen(Math.floor(nodes[t].y + b + 0.5) * M + Math.floor(nodes[t].x + a + 0.5))) return true;
     return false;
   });
   if (live.length < ARMS_LEAST) return none(`${live.length} of ${out.length} ends in the open sea`);
@@ -749,7 +749,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   yield;
   if (begin.length > 0) {
     const goal: number[] = [];
-    for (let i = 0; i < M * M; i += 1) if (wet[i] === 1 || seas.of[i] === open) goal.push(i);
+    for (let i = 0; i < M * M; i += 1) if (wet[i] === 1 || stillOpen(i)) goal.push(i);
     const run = spread(goal, (j) => 1 + (is[j] === 2 ? 2 : 0) + 0.5 * clamp(soft[j], -1, 1), (j) => is[j] > 0, () => false);
     for (const g of begin) {
       const path: number[][] = [[g.x - g.dx * 2, g.y - g.dy * 2], [g.x, g.y]];
