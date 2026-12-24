@@ -97,7 +97,8 @@ export function goesOf(cycle: Cycle & HolePlaces): Float32Array | null {
     const { coast, heaviest } = drawn;
     const mass = Float64Array.from(cycle.holes, (hole) => hole.mass0);
     for (const h of owner) mass[h] += unit / 0.15;
-    goes = drawn.joins.map((at, h) => {
+    // (THE DRAWING OUT: every hole goes into the edge; none is its own.)
+    goes = heaviest < 0 ? drawn.joins.slice() : drawn.joins.map((at, h) => {
       const away = apart(coast.x[h], coast.y[h], coast.x[heaviest], coast.y[heaviest]);
       return away <= discAcross(mass[h]) + discAcross(mass[heaviest]) ? Infinity : at;
     });
