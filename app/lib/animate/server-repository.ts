@@ -82,9 +82,15 @@ export interface AnimateServerRepository {
   readonly kind: 'mock' | 'supabase';
   readonly owner: string;
   listProjects(): Promise<Saved<ServerProject[]>>;
+  /** The project's row by its browser id, or null when the server hasn't got it. */
+  projectOf(localId: string): Promise<Saved<ServerProject | null>>;
   /** The project's row, made the first time (by its browser id) and brought up to date after. */
   upsertProject(facts: ProjectFacts): Promise<Saved<ServerProject>>;
-  changeProject(id: string, change: ProjectChange): Promise<Saved<ServerProject>>;
+  /**
+   * With `expectedHead` the change is made only while that is still the project's newest version, in one step with the change itself, so two
+   * browsers can't both move it. Somebody else moved it: SERVER_WORDS.newer, and nothing changed.
+   */
+  changeProject(id: string, change: ProjectChange, expectedHead?: string | null): Promise<Saved<ServerProject>>;
   /** The row, its versions and its links go; its files are removed by the caller (`deleteFiles`). */
   deleteProject(id: string): Promise<Saved<true>>;
   listVersions(project: string): Promise<Saved<ServerVersion[]>>;
@@ -133,5 +139,7 @@ export const SERVER_WORDS = {
   failed: 'COULD NOT KEEP IT ON THE SERVER: YOUR WORK IS SAFE IN THIS BROWSER',
   signedOut: 'SIGN IN TO KEEP IT ON THE SERVER',
   gone: 'THAT IS GONE FROM THE SERVER',
+  newer: 'THERE IS NEWER WORK ON THE SERVER: OPEN IT, OR STAY HERE',
+  linked: 'A LINK SHOWS THAT VERSION: UPDATE THE LINK OR TURN IT OFF FIRST',
   tooBig: 'ONE PART IS OVER 64 MB, SO THE SERVER CAN\'T TAKE IT: SAVE A FILE',
 } as const;

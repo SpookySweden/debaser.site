@@ -3,7 +3,7 @@
  * frames share one picture. Then a clock picks which picture is on screen, and a slow machine drops frames rather than slowing the time.
  */
 import { composite, frameSignature } from './composite';
-import { frameAtTick, playRange } from './project';
+import { frameAtTick, lastFrameOf, playRange } from './project';
 import { planeKey } from './planes';
 import { useStudio } from './store';
 import type { AnimateEngine } from './engine';
@@ -16,10 +16,13 @@ type Cache = { project: Project; pictures: Map<string, ImageBitmap>; scale: numb
 
 let cache: Cache | null = null;
 let running = 0;
-/** The sound follows the picture: started, restarted where the picture jumps, and stopped. */
-export const clockHooks: { start: (frame: number) => void; stop: () => void } = {
+/** The frame PLAY was pressed on, which STOP goes back to; null when nothing is playing. */
+let pressedOn: number | null = null;
+/** The sound follows the picture: started, restarted where the picture jumps, and stopped. `end` is the frame after its last one. */
+export const clockHooks: { start: (frame: number) => void; stop: () => void; end: (project: Project) => number } = {
   start: () => undefined,
   stop: () => undefined,
+  end: () => 0,
 };
 
 function dropCache(): void {
@@ -53,7 +56,7 @@ async function prepare(engine: AnimateEngine, token: number): Promise<boolean> {
   const { project } = state;
   if (cache !== null && cache.project === project && cache.layerId === state.layerId && cache.lightTable === state.lightTable) return true;
   dropCache();
-  const { start, end } = playRange(project);
+  const { start, end } = playRange(project, clockHooks.end(project));
   const distinct = new Set<string>();
   for (let f = start; f <= end; f += 1) distinct.add(frameSignature(project, f));
   const scale = Math.min(1, Math.sqrt(CACHE_BYTES / Math.max(1, distinct.size * project.width * project.height * 4)));
@@ -95,10 +98,14 @@ async function prepare(engine: AnimateEngine, token: number): Promise<boolean> {
   return true;
 }
 
-export function stopPlaying(engine: AnimateEngine): void {
+/** Stops, and goes back to the frame PLAY was pressed on, so the drawing in hand is still there; `stayOn` is where ONCE ended by itself. */
+export function stopPlaying(engine: AnimateEngine, stayOn: number | null = pressedOn): void {
   running += 1;
   clockHooks.stop();
   engine.playbackPicture = null;
+  pressedOn = null;
+  // While it still counts as playing, or the sound's slice for that frame would sound.
+  if (stayOn !== null) useStudio.setState({ frame: stayOn });
   useStudio.setState({ playing: false, readying: null });
   engine.invalidate();
   dropCacheSoon();
@@ -109,19 +116,21 @@ export async function startPlaying(engine: AnimateEngine): Promise<void> {
   if (!hooked) {
     hooked = true;
     engine.onProjectSwap.push(() => {
-      if (useStudio.getState().playing) stopPlaying(engine);
+      // The new project opens on its own frame.
+      if (useStudio.getState().playing) stopPlaying(engine, null);
       dropCache();
     });
   }
   if (dropTimer !== null) clearTimeout(dropTimer);
   running += 1;
   const token = running;
+  pressedOn = useStudio.getState().frame;
   useStudio.setState({ playing: true });
   const ready = await prepare(engine, token);
   if (!ready || running !== token || cache === null) return;
 
   const { project } = useStudio.getState();
-  const { start, end } = playRange(project);
+  const { start, end } = playRange(project, clockHooks.end(project));
   const here = useStudio.getState().frame;
   const from = here >= start && here <= end ? here : start;
   const pictures = cache.pictures;
@@ -137,8 +146,8 @@ export async function startPlaying(engine: AnimateEngine): Promise<void> {
     const tick = Math.floor(seconds * project.fps) + offset;
     const frame = frameAtTick(tick, start, end, project.playMode);
     if (frame === null) {
-      useStudio.setState({ frame: end });
-      stopPlaying(engine);
+      // On the last drawing, even where the sound ran on past it.
+      stopPlaying(engine, project.range === null ? Math.max(0, lastFrameOf(project) - 1) : end);
       return;
     }
     if (frame !== shown) {
