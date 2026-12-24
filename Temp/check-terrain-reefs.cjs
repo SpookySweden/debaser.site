@@ -35,9 +35,9 @@ const PLANTS = [
   { n: 8, red: 'COAST', at: [[R, 'const TOP = -0.004;', 'const TOP = 0.004;']] },
   { n: 9, red: 'SLOPE', at: [[R, 'const d = (much * -0.1 * off) / DEEP_GIVE;', 'const d = (much * -0.05 * off) / DEEP_GIVE;']] },
   { n: 10, red: 'SLOPE', at: [[R, 'sx = a * (dx + e * lean * I[o + F.ax]) + b * FB[1];', 'sx = a * (dx + e * lean * I[o + F.ax]);']] },
-  { n: 11, red: 'SPECKS', at: [[R, 'const COAST_SEEN = 3.4;', 'const COAST_SEEN = 0.8;'], ['tiles.ts', 'tidy(t.biome, TILE, REEFY, BIOME.REEF, 8);', '']] },
-  { n: 12, red: 'STAYS', at: [[R, '  const dx = x - I[o];', '  const dx = x - I[o] + 2 * fp;']] },
-  { n: 13, red: 'FALL', at: [[R, '  const dx = x - I[o];', '  const dx = x - I[o] + 0.03 * (Math.floor(Math.log2(1 / fp)) & 1);']] },
+  { n: 11, red: 'SPECKS', at: [[R, 'const COAST_SEEN = 3.4;', 'const COAST_SEEN = 0.8;'], ['tiles.ts', 'tidy(t.biome, TILE, REEFY, BIOME.REEF, 2);', '']] },
+  { n: 12, red: 'STAYS', at: [[R, '  const dx = x - I[o];\n  const dy', '  const dx = x - I[o] + 2 * fp;\n  const dy']] },
+  { n: 13, red: 'FALL', at: [[R, '  const dx = x - I[o];\n  const dy', '  const dx = x - I[o] + 0.03 * (Math.floor(Math.log2(1 / fp)) & 1);\n  const dy']] },
   { n: 14, red: 'HEAT', at: [[R, 'const physics = 14 + 38', 'const physics = 13 + 38']] },
   { n: 15, red: 'ROADS', at: [[R, 'ask(w, cx / l, cy / l, cz / l, GRID_READ)', 'ask(w, cx / l, cy / l, cz / l, GRID_READ * (1 + (kept.corners.size % 3)))']] },
 ];

@@ -469,7 +469,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   }
   if (fine) streams(t, net);
   if (w.grown) tidy(t.biome, TILE, LIVING);
-  if (w.reefs !== undefined) tidy(t.biome, TILE, REEFY, BIOME.REEF, 8);
+  if (w.reefs !== undefined) tidy(t.biome, TILE, REEFY, BIOME.REEF, 2);
   t.kinds = null;
   t.born = clock;
   t.asked = false;
