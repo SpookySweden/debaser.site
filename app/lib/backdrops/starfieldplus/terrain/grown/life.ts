@@ -177,45 +177,135 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
 export const CRUMB = 4;
 const seen = new Uint8Array(17 * 17);
 const patch = new Int32Array(17 * 17);
-/**
- * No crumbs: in a tile's `side` x `side` kinds of ground a patch of life too small to be one goes to whichever life round it there is most of. Only
- * `living` kinds give way or take over (never water, snow, rock or sand), and none that reaches the tile's edge: those samples are the neighbour's too.
- */
-export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number>): void {
-  seen.fill(0);
-  for (let s = 0; s < side * side; s += 1) {
-    const own = kinds[s];
-    if (seen[s] === 1 || !living.has(own)) continue;
-    seen[s] = 1;
-    patch[0] = s;
-    let size = 1;
-    let edge = false;
-    let best = -1;
-    let most = 0;
-    const round = new Map<number, number>();
-    for (let n = 0; n < size; n += 1) {
-      const x = patch[n] % side;
-      const y = (patch[n] - x) / side;
-      if (x === 0 || y === 0 || x === side - 1 || y === side - 1) edge = true;
-      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
-        if (x + dx < 0 || y + dy < 0 || x + dx >= side || y + dy >= side) continue;
-        const c = patch[n] + dy * side + dx;
-        const kind = kinds[c];
-        if (kind === own) {
-          if (seen[c] === 1) continue;
-          seen[c] = 1;
-          patch[size] = c;
+/** Past a tile's edge a patch is followed no farther than this (a crumb's own size, and one more to see what lies round it, and as much again for a neighbour's). */
+const PAST = 2 * CRUMB;
+const WIDE = 17 + 2 * PAST;
+/** The kinds as they were before anything was tidied, the tile and round it (NOT_ASKED: not known yet; FACE_END: past the face); and of a patch what is known: 1 it stays, 2 it is a crumb. */
+const whole = new Int16Array(WIDE * WIDE);
+const stays = new Uint8Array(WIDE * WIDE);
+const NOT_ASKED = -2;
+const FACE_END = -1;
+const small = new Int32Array(CRUMB);
+const ROUND = [-WIDE - 1, -WIDE, -WIDE + 1, -1, 1, WIDE - 1, WIDE, WIDE + 1];
+let outside: ((i: number, j: number) => number) | null = null;
+function kindOf(c: number): number {
+  let kind = whole[c];
+  if (kind === NOT_ASKED) {
+    const x = c % WIDE;
+    whole[c] = kind = outside === null || x === 0 || x === WIDE - 1 || c < WIDE || c >= WIDE * (WIDE - 1) ? FACE_END : outside(x - PAST, (c - x) / WIDE - PAST);
+  }
+  return kind;
+}
+/** Whether the patch a sample lies in stays (it is no crumb itself, or runs on where nobody looks): a crumb goes to life that stays before any other, or two crumbs would trade places. */
+function stay(from: number): boolean {
+  if (stays[from] !== 0) return stays[from] === 1;
+  const own = kindOf(from);
+  small[0] = from;
+  let size = 1;
+  let yes = false;
+  for (let n = 0; n < size && !yes; n += 1) {
+    for (let d = 0; d < 8 && !yes; d += 1) {
+      const c = small[n] + ROUND[d];
+      let had = false;
+      for (let m = 0; m < size; m += 1) if (small[m] === c) had = true;
+      if (had) continue;
+      const kind = kindOf(c);
+      if (kind === FACE_END) yes = true;
+      else if (kind === own) {
+        if (size + 1 >= CRUMB) yes = true;
+        else {
+          small[size] = c;
           size += 1;
-        } else if (size < CRUMB && living.has(kind)) {
-          const many = (round.get(kind) ?? 0) + 1;
-          round.set(kind, many);
-          if (many > most) {
-            most = many;
-            best = kind;
-          }
         }
       }
     }
-    if (!edge && size < CRUMB && best >= 0) for (let n = 0; n < size; n += 1) kinds[patch[n]] = best;
   }
+  for (let n = 0; n < size; n += 1) stays[small[n]] = yes ? 1 : 2;
+  return yes;
+}
+const mine = new Int32Array(CRUMB);
+const kindsRound = new Int32Array(8 * CRUMB);
+const countRound = new Int32Array(8 * CRUMB);
+/**
+ * No crumbs: in a tile's `side` x `side` kinds of ground a patch of life too small to be one goes to whichever life round it there is most of. Only `living` kinds give way or take over (never water, snow, rock
+ * or sand). Every patch is judged on the kinds as they were, never on what another has just become; and one that touches the tile's edge is looked at past it (`past`: the kind at a sample out there; -1: past
+ * the face, where the patch is let be). So the tile beside, which has some of the same samples, judges as this one does, and no small lone patches stand along the seams. (With no `past`, those are let be.)
+ */
+export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number>, past: ((i: number, j: number) => number) | null = null): void {
+  seen.fill(0);
+  let begun = false;
+  for (let s = 0; s < side * side; s += 1) {
+    if (seen[s] === 1) continue;
+    const its = begun ? whole[(((s / side) | 0) + PAST) * WIDE + PAST + (s % side)] : kinds[s];
+    if (!living.has(its)) continue;
+    // First within the tile: most patches are large, and nothing outside is asked for them.
+    seen[s] = 1;
+    patch[0] = s;
+    let size = 1;
+    for (let n = 0; n < size; n += 1) {
+      const x = patch[n] % side;
+      const y = (patch[n] - x) / side;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        if (x + dx < 0 || y + dy < 0 || x + dx >= side || y + dy >= side) continue;
+        const c = patch[n] + dy * side + dx;
+        if (seen[c] === 1 || (begun ? whole[(y + dy + PAST) * WIDE + PAST + x + dx] : kinds[c]) !== its) continue;
+        seen[c] = 1;
+        patch[size] = c;
+        size += 1;
+      }
+    }
+    if (size >= CRUMB) continue;
+    if (!begun) {
+      begun = true;
+      outside = past;
+      whole.fill(NOT_ASKED);
+      stays.fill(0);
+      for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) whole[(y + PAST) * WIDE + x + PAST] = kinds[y * side + x];
+    }
+    // Then past its edge: is it still too small?
+    const inside = size;
+    let blind = false;
+    for (let n = 0; n < size; n += 1) mine[n] = (((patch[n] / side) | 0) + PAST) * WIDE + PAST + (patch[n] % side);
+    for (let n = 0; n < size && size < CRUMB && !blind; n += 1) {
+      for (let d = 0; d < 8 && size < CRUMB; d += 1) {
+        const c = mine[n] + ROUND[d];
+        let had = false;
+        for (let m = 0; m < size; m += 1) if (mine[m] === c) had = true;
+        if (had) continue;
+        const kind = kindOf(c);
+        if (kind === FACE_END) blind = true;
+        else if (kind === its) {
+          mine[size] = c;
+          size += 1;
+        }
+      }
+    }
+    if (size >= CRUMB || blind) continue;
+    let many = 0;
+    let best = -1;
+    let most = 0;
+    for (let n = 0; n < size; n += 1) {
+      for (let d = 0; d < 8; d += 1) {
+        const c = mine[n] + ROUND[d];
+        const kind = kindOf(c);
+        if (kind === its || !living.has(kind)) continue;
+        let at = 0;
+        while (at < many && kindsRound[at] !== kind) at += 1;
+        if (at === many) {
+          kindsRound[at] = kind;
+          countRound[at] = 0;
+          many += 1;
+        }
+        countRound[at] += stay(c) ? 100 : 1;
+      }
+    }
+    // (Of two as good as each other the first by number, whoever looks.)
+    for (let at = 0; at < many; at += 1) {
+      if (countRound[at] < most || (countRound[at] === most && kindsRound[at] > best)) continue;
+      most = countRound[at];
+      best = kindsRound[at];
+    }
+    if (best >= 0) for (let n = 0; n < inside; n += 1) kinds[patch[n]] = best;
+  }
+  outside = null;
 }
