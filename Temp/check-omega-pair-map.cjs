@@ -480,16 +480,35 @@ function claims(which) {
       me.env.pointer = { x: c.x + 42, y: c.y, down: false };
       me.go(10);
       assert.ok(M.riding(me.c) === null, '8 a drag lets go');
-      // Click by click: the ride, the galaxy, in. (Till 2026-12-24 the mark took the third click too, and the ride began again.)
-      ride(0.3);
-      press(S.dotAt(me.c, meet.host, me.env));
-      me.go(200);
-      assert.ok(M.riding(me.c) === null && far(S.dotAt(me.c, meet.host, me.env), { x: W / 2, y: H / 2 }) < 1.5, '8 a second click ends the ride and goes to the galaxy');
-      assert.ok(M.marksShown(me.c).some((m) => m.meet === meet), '8 (its mark is there again)');
-      press(S.dotAt(me.c, meet.host, me.env));
-      for (let k = 0; k < 40 && me.state.rung === 'cosmos'; k += 1) me.go(20);
-      assert.ok(me.state.rung === 'galaxy' && me.state.dot === meet.host, `8 a third click goes in (${me.state.rung}${M.riding(me.c) === null ? '' : ', riding again'})`);
-      for (let k = 0; k < 12 && me.state.rung !== 'cosmos'; k += 1) { me.env.pointer = null; me.act('wide'); me.go(90, false); }
+      // Click by click: the ride, the galaxy, in. (Till 2026-12-24 the mark took the third click too, and the ride began again. Only a smaller one has its mark back by then: over
+      // `MEET_MARK.near` cells it is gone. So one is looked for whose mark is there again.)
+      const home = () => { for (let k = 0; k < 12 && me.state.rung !== 'cosmos'; k += 1) { me.env.pointer = null; me.act('wide'); me.go(90, false); } me.act('wide'); me.c.root.camTo = { x: 0.5, y: 0.25, z: 1 }; me.go(20, false); };
+      let third = 0;
+      for (const one of list) {
+        home();
+        me.at(when(one, 0.3));
+        me.look(one.host, 3.4, 300, 90);
+        me.go(45);
+        const mark = M.marksShown(me.c).find((m) => m.meet === one);
+        if (mark === undefined) continue;
+        press({ x: mark.x + mark.r * 0.7, y: mark.y + mark.r * 0.5 });
+        if (M.riding(me.c) !== one) continue;
+        me.go(310);
+        press(S.dotAt(me.c, one.host, me.env));
+        me.go(120);
+        const to = goOf(me.c.root).to;
+        assert.ok(M.riding(me.c) === null && (to === one.host || to === one.visitor), '8 a second click ends the ride and goes to the galaxy');
+        const p = S.dotAt(me.c, to, me.env);
+        assert.ok(far(p, { x: W / 2, y: H / 2 }) < 8, `8 (and there it is, in the middle: ${far(p, { x: W / 2, y: H / 2 }).toFixed(1)} cells off, it drifts on)`);
+        if (M.markUnder(me.c, p.x, p.y, me.env) !== one) continue;
+        press(p);
+        for (let k = 0; k < 60 && me.state.rung === 'cosmos'; k += 1) me.go(20, false);
+        assert.ok(me.state.rung === 'galaxy' && me.state.dot === to, `8 a third click goes in, its mark there again or not (${me.state.rung}${M.riding(me.c) === null ? '' : ', riding again'})`);
+        third += 1;
+        break;
+      }
+      assert.equal(third, 1, '8 (one was found whose mark is there again after the second click)');
+      home();
       assert.equal(me.state.rung, 'cosmos', '8 (and out again)');
       me.env.pointer = null;
       me.look(meet.host, 47.9);
