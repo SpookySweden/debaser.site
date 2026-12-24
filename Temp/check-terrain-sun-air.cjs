@@ -185,7 +185,8 @@ if (process.argv.includes('--plants')) {
     const [white, red, was] = [mean(ring(both, p, 0, 9, warm)), mean(ring(both, q, 3, 12, warm)), mean(ring(one, q, 3, 12, warm))];
     const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     const cross = [mean(ring(both, mid, 0, 12, warm)), mean(ring(one, mid, 0, 12, warm))];
-    claim('BOTH', red > white + 0.12 && red > was + 0.1 && cross[0] > cross[1] + 0.03 && cross[0] < red - 0.03, `red over blue ${white.toFixed(2)} round the white one, ${red.toFixed(2)} round the red one (${was.toFixed(2)} there without it), ${cross[0].toFixed(2)} between them (${cross[1].toFixed(2)}); the glows add ${byWhite.map((v) => v.toFixed(0)).join('/')} round the white one, ${byRed.map((v) => v.toFixed(0)).join('/')} round the red one (its red over its blue ${(tilt(byRed) - tilt(byWhite)).toFixed(0)} more)`);
+    // (Measured: the red one's glow is redder than the white one's by 78 of 255; by 30 in the first one's colours, by -20 with one glow only.)
+    claim('BOTH', tilt(byRed) - tilt(byWhite) > 55 && byRed[0] > 20 && red > white + 0.12 && red > was + 0.1 && cross[0] > cross[1] + 0.03 && cross[0] < red - 0.03, `red over blue ${white.toFixed(2)} round the white one, ${red.toFixed(2)} round the red one (${was.toFixed(2)} there without it), ${cross[0].toFixed(2)} between them (${cross[1].toFixed(2)}); the glows add ${byWhite.map((v) => v.toFixed(0)).join('/')} round the white one, ${byRed.map((v) => v.toFixed(0)).join('/')} round the red one (its red over its blue ${(tilt(byRed) - tilt(byWhite)).toFixed(0)} more)`);
   }
   if (wants('THREE')) {
     const [b, c] = [[0.02, -28], [0.02, 28]];

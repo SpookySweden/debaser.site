@@ -1593,17 +1593,20 @@ function claims(L) {
               const first = skyAt(FROM, 400, back).light;
               if (process.env.TERM_DEBUG) for (let up = 25; up >= -5; up -= 2) { const s1 = skyAt((up * Math.PI) / 180, 400, back); console.log(`PIECES ${back === 1 ? 'toward' : 'away'} air ${depth} ${String(up).padStart(3)} up: the claim's ${s1.light.toFixed(1)}, whole ${s1.whole.toFixed(1)}, strip ${s1.strip.toFixed(1)}`); }
               let [least, rise, step, was, most, at, mostAt] = [first, 0, 0, first, first, FROM, FROM];
+              // (Once the sun is under level the sky only loses light: from up here it goes behind the edge of the world eight degrees lower.)
+              let [leastSet, late] = [Infinity, 0];
               for (let k = 1; k <= 100; k += 1) {
                 const el = FROM - k * 0.006;
                 const { light } = skyAt(el, 400, back);
                 // (Its brightest since it was darkest: the evening's own.)
                 if (light - least > rise) [rise, at] = [light - least, el];
                 if (light > most) mostAt = el;
+                if (el < 0) [late, leastSet] = [Math.max(late, light - leastSet), Math.min(leastSet, light)];
                 [least, most, step, was] = [Math.min(least, light), Math.max(most, light), Math.max(step, light - was), light];
               }
               const high = (at * 180) / Math.PI;
-              if (process.env.TERM_DEBUG) console.log('SUNSET on', back, depth, 'first', first.toFixed(1), 'most', most.toFixed(1), 'rise', rise.toFixed(1), 'at', high.toFixed(1), 'step', step.toFixed(2));
-              if (back === 1) claim('SUNSET', step < 3 && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that, at ${((mostAt * 180) / Math.PI).toFixed(1)} degrees: ${(most / first).toFixed(2)} of it, brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
+              if (process.env.TERM_DEBUG) console.log('SUNSET on', back, depth, 'first', first.toFixed(1), 'most', most.toFixed(1), 'late', late.toFixed(2), 'rise', rise.toFixed(1), 'at', high.toFixed(1), 'step', step.toFixed(2));
+              if (back === 1) claim('SUNSET', step < 3 && late < 1 && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that, at ${((mostAt * 180) / Math.PI).toFixed(1)} degrees: ${(most / first).toFixed(2)} of it, brightest again at ${high.toFixed(1)} degrees (never after it has set), lighter by ${late.toFixed(2)} once it is under level (1), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
               else claim('AWAY', step < 3 && rise < 5, `the new evening on, one's back to the sun setting under air ${depth} deep: the sky rises by ${rise.toFixed(1)} of 255 at most above its darkest so far (under 5: there is no glow there), ${step.toFixed(1)} in a third of a degree (under 3)`);
             }
             continue;
