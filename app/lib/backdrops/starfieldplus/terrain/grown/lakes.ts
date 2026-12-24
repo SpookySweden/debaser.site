@@ -110,7 +110,7 @@ export function lakesIn(w: World, h: Float32Array, heat: Float32Array, wet: Floa
 }
 
 /** How ragged a shore is (of a cell's share), and its longest wave (radians). */
-const RAGGED = 0.16;
+const RAGGED = 0.1;
 const WAVE = 0.035;
 /** Of the last `lakeAt`: how far in from the shore a place is (0 on it, 0.5 and more well inside, under 0 outside), and the lake's level. */
 export const LAKE = new Float64Array(2);
@@ -138,7 +138,7 @@ export function lakeAt(w: World, lakes: Lakes, x: number, y: number, z: number, 
       const f = 1 / wave;
       m += much * 4 * m * (1 - m) * snoise(w.hillNoise, x * f + 3.1 * k, y * f - 8.3, z * f + 5.9);
       wave /= 2.3;
-      much *= 0.6;
+      much *= 0.45;
     }
   }
   LAKE[0] = m - 0.5;
