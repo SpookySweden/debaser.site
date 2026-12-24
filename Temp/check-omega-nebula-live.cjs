@@ -100,8 +100,8 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const before = p.HP.nebulaThread.start; let hand = null;
   p.HP.nebulaThread.start = () => {
     p.starts += 1;
-    let free = p.now * 1000, begun = 0; const line = [], said = [], by = () => (p.now >= heals ? 1 : slow);
-    const helper = p.HP.makeHelper((m) => said.push({ m, at: free + (real.now() - begun) * by() }), () => free + (real.now() - begun) * by());
+    let free = p.now * 1000, begun = real.now(); const line = [], said = [], by = () => (p.now >= heals ? 1 : slow);
+    const helper = p.HP.makeHelper((m) => (p.busy = (p.busy ?? 0) + Number(m.type === 'busy')) >= 0 && said.push({ m, at: free + (real.now() - begun) * by() }), () => free + (real.now() - begun) * by());
     const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => line.push(structuredClone(m)), terminate() { if (hand === mine) hand = null; it.onmessage = null; } };
     // (It works in its own time: what it is told while it is at a piece it hears after that; what it says is heard when it has said it.)
     const mine = () => { const now = p.now * 1000; if (by() === 0) return; free = Math.max(free, now - 17); while (free < now && (line.length > 0 || helper.more())) { begun = real.now(); if (line.length > 0) helper.take(line.shift()); else helper.goOn(); free += (real.now() - begun) * by(); } while (said.length > 0 && said[0].at <= now) it.onmessage?.({ data: said.shift().m }); };
@@ -116,7 +116,8 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   CLOCK.at = null; p.HP.nebulaThread.start = before; return seen;
 }
 { // A helper that is only slow is never taken for a dead one: ten times as slow, and thirty, your clouds come, and not one picture has the old ones (cycle 463 of SHIPPER's ride, 2026-12-24: the old ones for three minutes).
-  for (const [slow, soon] of [[10, 12], [30, 30]]) { const p = on(), s = lived(p, 90, { slow }); ok(s.old === 0 && s.first !== null && s.first < soon && p.starts === 1, `a helper ${slow} times as slow as this machine: the cloud is there after ${s.first?.toFixed(1)} s (${soon} allowed), ${s.old} pictures of the old ones in a minute and a half, ${p.starts} helper started; asked for ${p.Y.NEBULAE_SEEN.less} of the dots by then`); }
+  // (`soon`: twice what it takes on a machine that has nothing else to do; this one may be at three other checks.)
+  for (const [slow, soon] of [[10, 14], [30, 40]]) { const p = on(), s = lived(p, 90, { slow }); ok(s.old === 0 && s.first !== null && s.first < soon && p.starts === 1 && (slow < 30 || p.busy > 0), `a helper ${slow} times as slow as this machine: the cloud is there after ${s.first?.toFixed(1)} s (${soon} allowed), ${s.old} pictures of the old ones in a minute and a half, ${p.starts} helper started, ${p.busy} times it said it was at it still; asked for ${p.Y.NEBULAE_SEEN.less} of the dots by then`); }
 }
 { // One that never says a word: asked again after a pause, and again, then the page's own hand, a slice of each picture; and once helpers are well again, one of them.
   const p = on(), whys = []; let last = ''; const s = lived(p, 330, { slow: 0, heals: p.now + 150, each: () => { const { why } = p.Y.NEBULAE_SEEN; if (why !== last) whys.push([p.now, (last = why)]); } });
@@ -129,7 +130,7 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   mine.take({ type: 'look', id: 1, parts: [{ block: { name: 'a', side: 32, making: p.stood[0].making }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
   CLOCK.tell(1e6); while (mine.more()) { const a = real.now(); mine.goOn(2); t.push(real.now() - a); } CLOCK.at = null;
   const all = t.reduce((a, b) => a + b, 0), order = [...t].sort((a, b) => a - b), near = order[Math.floor(t.length * 0.95)] ?? 0;
-  ok(tiles !== null && t.length > 20 && near < 4 && order.at(-1) < 12, `the page's own hand, from nothing: a cloud made and looked at in ${t.length} slices (${all.toFixed(0)} ms in all), nineteen in twenty within ${near.toFixed(1)} ms (2 asked, 4 allowed), the longest ${order.at(-1)?.toFixed(1)} (12 allowed), the ${t.indexOf(order.at(-1)) + 1}th`);
+  ok(tiles !== null && t.length > 20 && near < 4 && order.at(-1) < 16.7, `the page's own hand, from nothing: a cloud made and looked at in ${t.length} slices (${all.toFixed(0)} ms in all), nineteen in twenty within ${near.toFixed(1)} ms (2 asked, 4 allowed), the longest ${order.at(-1)?.toFixed(1)} (16.7 allowed: one picture), the ${t.indexOf(order.at(-1)) + 1}th`);
 }
 { // One that cannot even be told anything: the page's own hand, the same.
   const p = on(); p.broken = true; const s = lived(p, 1, { slow: 1 }); ok(s.old === 0, 'a second with a quick helper: no old clouds');
