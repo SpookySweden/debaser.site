@@ -5,10 +5,12 @@
  * neighbour that is not in yet it goes out again over `FADE` samples, so that no joint between a fine and a coarse piece is a line in the picture. Nothing is grown by asking.
  */
 import { snoise } from '../noise';
+import type { World } from '../planet';
 import { faceOf, facePoint, FA, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { smooth } from './grid';
+import { DRAWN, OFF, bedsOf, drawn, offShore } from './strata';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
 /** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
@@ -68,7 +70,7 @@ function curve(g: Float32Array, o: number, n: number, u: number, v: number, to: 
 }
 
 /** The whole world's coarse land made ready to be read: its net with rims, and its great rivers as lines on the ball. */
-type Ready = { h: Float32Array; lines: Float64Array; near: Map<number, number[]> };
+type Ready = { h: Float32Array; /** Its beds (`strata.ts`; null: none): how much of them shows, and their tilt. */ open: Float32Array | null; tilt: Float32Array | null; lines: Float64Array; near: Map<number, number[]> };
 const readied = new WeakMap<WorldLand, Ready>();
 /** Water in radians of ground squared, times rain (`pieces.ts`): what a REGION piece needs to draw a river, and what counts as a great one. */
 const UNIT = 1300 * 2.35e-4 * 2.35e-4;
@@ -88,11 +90,17 @@ function readyOf(land: Land, world: WorldLand): Ready {
   const had = readied.get(world);
   if (had !== undefined) return had;
   const h = new Float32Array(6 * WIDE * WIDE);
+  const open = world.open === undefined ? null : new Float32Array(h.length);
+  const tilt = world.tilt === undefined ? null : new Float32Array(h.length);
   for (let f = 0; f < 6; f += 1) {
     for (let y = 0; y < WIDE; y += 1) {
       for (let x = 0; x < WIDE; x += 1) {
         facePoint(f, ((x - RIM + 0.5) / NET) * 2 - 1, ((y - RIM + 0.5) / NET) * 2 - 1, P);
-        h[(f * WIDE + y) * WIDE + x] = world.h[cellAt(P[0], P[1], P[2])];
+        const c = cellAt(P[0], P[1], P[2]);
+        const k = (f * WIDE + y) * WIDE + x;
+        h[k] = world.h[c];
+        if (open !== null) open[k] = (world.open as Float32Array)[c];
+        if (tilt !== null) tilt[k] = (world.tilt as Float32Array)[c];
       }
     }
   }
@@ -135,7 +143,7 @@ function readyOf(land: Land, world: WorldLand): Ready {
       else l.push(n);
     }
   }
-  const made = { h, lines: Float64Array.from(list), near };
+  const made = { h, open, tilt, lines: Float64Array.from(list), near };
   readied.set(world, made);
   return made;
 }
@@ -228,7 +236,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
   UNDER[5] = 0;
   UNDER[6] = 0;
   const want = levelFor(wide);
-  let drawn = 0;
+  let seen = 0;
   for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
     const n = whoAt(l, x, y, z);
     const own = kept.get(WHO.name[0]);
@@ -260,12 +268,47 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
     if (t >= 0.5 && wide <= RIVERS_FROM[l]) {
-      drawn = l;
+      seen = l;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
       // (Nor is a river drawn that most of the say here knows nothing of: it would stand in their land alone.)
       UNDER[5] = half <= 0.15 || agree < 0.49 ? 0 : half * PER[l];
     }
   }
-  if (drawn === 0) greatRiver(ready, x, y, z, wide);
+  if (seen === 0) greatRiver(ready, x, y, z, wide);
+  if (ready.open !== null && ready.tilt !== null) throughBeds(land.w, ready.open, ready.tilt, x, y, z, wide);
   return true;
+}
+
+/** A step of the beds is as wide as a sample of the picture (three of its cells) or it is only a slope: seen half of one to either side. */
+const CELLS = 0.5;
+/** The land in `UNDER` drawn through its beds: the last thing done to it, whatever it was read from. `UNDER[7]` keeps how steep it was without. */
+function throughBeds(w: World, open: Float32Array, tilt: Float32Array, x: number, y: number, z: number, wide: number): void {
+  const h = UNDER[0];
+  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  UNDER[7] = steep;
+  if (h <= 0) return;
+  faceOf(x, y, z);
+  const [f, a, b] = FA;
+  const u = ((a + 1) / 2) * NET - 0.5 + RIM;
+  const v = ((b + 1) / 2) * NET - 0.5 + RIM;
+  const o = f * WIDE * WIDE;
+  S[0] = S[1] = S[2] = S[3] = 0;
+  curve(open, o, WIDE, u, v, NET / 2, f, x, y, z, 1);
+  if (S[0] <= 0) return;
+  offShore(h);
+  const share = S[0] < 1 ? S[0] : 1;
+  const much = share * OFF[0];
+  const [mx, my, mz] = S[0] < 1 ? [S[1], S[2], S[3]] : [0, 0, 0];
+  S[0] = S[1] = S[2] = S[3] = 0;
+  curve(tilt, o, WIDE, u, v, NET / 2, f, x, y, z, 1);
+  drawn(bedsOf(w), h + S[0], steep * wide * CELLS);
+  const [add, more] = DRAWN;
+  UNDER[0] = h + much * add;
+  // (Its slope: the curve's own steepness times the land's, and a little for whatever else goes over from place to place.)
+  const by = much * more;
+  const low = share * OFF[1] * add;
+  const k = OFF[0] * add;
+  UNDER[1] += by * (UNDER[1] + S[1]) + low * UNDER[1] + k * mx;
+  UNDER[2] += by * (UNDER[2] + S[2]) + low * UNDER[2] + k * my;
+  UNDER[3] += by * (UNDER[3] + S[3]) + low * UNDER[3] + k * mz;
 }

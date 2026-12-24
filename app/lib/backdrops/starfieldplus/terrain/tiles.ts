@@ -15,6 +15,7 @@
 import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { tidy } from './grown/life';
+import { GROWN as BEDS } from './grown/strata';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
@@ -129,8 +130,8 @@ export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } =
  * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
 export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); how steep it is without the beds in its rock (`grown/strata.ts`; only while they are on). */
+export const UNDER = new Float64Array(8);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -162,13 +163,15 @@ const GROWN_KINDS = 0.0014;
 
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
-  if (fp >= GROWN_KINDS || landUnder.read === null) return own;
+  const tall = RELIEF * (w.eight ? 3 : 1);
+  // (Beds in the rock change no kind of ground: their cliffs show by their light alone.)
+  if (fp >= GROWN_KINDS || landUnder.read === null) return BEDS.beds ? UNDER[7] * tall : own;
   const [off, half] = [UNDER[4], UNDER[5]];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
-  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const steep = BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
-  return steep * RELIEF * (w.eight ? 3 : 1);
+  return steep * tall;
 }
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
