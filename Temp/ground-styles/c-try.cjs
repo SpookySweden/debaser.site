@@ -49,6 +49,7 @@ const BEDS = [
 // 4. Bare rock wherever the land is steep, not in the walls alone (asked of the light's own map, level 6); and a wall's stone is part of the ground it stands in.
 const S = 'paper-sheet.ts';
 const ROCKY = [
+  [S, "import { BIOMES, isSea } from './biome';", "import { BIOME, BIOMES, isSea } from './biome';"],
   [S, 'export function sheetOf(', `const rockFrom = Number((globalThis as any).ROCK_FROM ?? 9);
 function rocky(t: Tile, a: number, b: number, kind: number, family: Uint8Array): number {
   const own = kind % BIOMES;
