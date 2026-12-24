@@ -69,7 +69,116 @@ export function sheetOf(`],
 ];
 // 5. The pale tops of a world that is no ice world are land ice, not snow: they lie on things too, and are never cut.
 const TOPS = [[G, 'if (h <= 0 || kind === BIOME.SNOW || WATER[kind] === 1) continue;', "if (h <= 0 || kind === BIOME.SNOW || (kind === BIOME.ICE && w.kind !== 'ice') || WATER[kind] === 1) continue;"]];
-const WAYS = { tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
+// 6. A WALL IS AS TALL AS THE LAND CLIMBS THERE (on piece D's files): from every place to its wall over the land read broadly, and from there on, uphill and downhill, only what is climbed on steep ground counts.
+const CLIMB = [
+  [G, '  const out = { of: at, any, baking, said:', '  if (any) climbs(wt, t, family, frame, clock, at, w.kind === "desert" ? [sand0, sand1] : [from0, from1], [sand0, sand1]);\n  const out = { of: at, any, baking, said:'],
+  [G, '/** Which piece of a stepped slope', `const G2 = 2, OFF = 28, GN = (TILE - 1 + 2 * OFF) / G2 + 1;
+const HG = new Float32Array(GN * GN), HS = new Float32Array(GN * GN), HR = new Float32Array(GN * GN), HL = new Uint8Array(GN * GN), HW = new Uint8Array(GN * GN);
+const RAN = new Float32Array(WIDE * WIDE * 2);
+const over3 = (A: Float32Array): void => {
+  HR.set(A);
+  for (let j = 1; j < GN - 1; j += 1) for (let i = 1; i < GN - 1; i += 1) { const k = j * GN + i; A[k] = (4 * HR[k] + 2 * (HR[k - 1] + HR[k + 1] + HR[k - GN] + HR[k + GN]) + HR[k - GN - 1] + HR[k - GN + 1] + HR[k + GN - 1] + HR[k + GN + 1]) / 16; }
+};
+const inG = (A: Float32Array, x: number, y: number): number => {
+  const u = Math.min(GN - 1.001, Math.max(0, (x + OFF) / G2)), v = Math.min(GN - 1.001, Math.max(0, (y + OFF) / G2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GN + i;
+  return (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + GN] * (1 - a) + A[k + GN + 1] * a) * b;
+};
+const cellG = (x: number, y: number): number => Math.min(GN - 1, Math.max(0, Math.round((y + OFF) / G2))) * GN + Math.min(GN - 1, Math.max(0, Math.round((x + OFF) / G2)));
+const sharp = (v: number): number => smooth(0.2, 0.75, v);
+/** How far a walk may go (samples: 0.05 radii), and its stride. */
+const FAR = 25, STRIDE = 1;
+const AT_END = { x: 0, y: 0, h: 0, wet: false, there: false };
+/** From x, y (its height h) up or down the land until height to is met, water, or the way is spent; what is climbed on steep ground on the way. */
+function walk(x: number, y: number, h: number, to: number, soft: number[], loose: number[]): number {
+  const up = to > h ? 1 : -1;
+  let got = 0;
+  AT_END.wet = AT_END.there = false; AT_END.x = x; AT_END.y = y;
+  for (let n = 0; n < FAR / STRIDE; n += 1) {
+    const gx = inG(HG, x + 1, y) - inG(HG, x - 1, y), gy = inG(HG, x, y + 1) - inG(HG, x, y - 1), g = Math.hypot(gx, gy);
+    if (g < 1e-6) break;
+    x += (up * gx * STRIDE) / g; y += (up * gy * STRIDE) / g;
+    const k = cellG(x, y), next = inG(HG, x, y);
+    if (HW[k] === 1) { AT_END.wet = true; x = AT_END.x; y = AT_END.y; break; }
+    let d = (next - h) * up;
+    if (d <= 0) break;
+    const met = (next - to) * up >= 0;
+    if (met) d = (to - h) * up;
+    const lim = HL[k] === 1 ? loose : soft;
+    got += d * smooth(lim[0], lim[1], inG(HS, x, y));
+    h = next; AT_END.x = x; AT_END.y = y;
+    if (met) { AT_END.there = true; break; }
+  }
+  AT_END.x = x; AT_END.y = y; AT_END.h = h;
+  return got;
+}
+function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number, at: Float32Array, soft: number[], loose: number[]): void {
+  const steps = TILE - 1;
+  for (let j = 0, k = 0; j < GN; j += 1) for (let i = 0; i < GN; i += 1, k += 1) {
+    const x = i * G2 - OFF, y = j * G2 - OFF;
+    let q: Tile = t, u = x, v = y;
+    const by = x >= -steps && y >= -steps && x <= 2 * steps && y <= 2 * steps ? besideAt(x, y) : null;
+    if (by !== null) { q = by; u = x - (x < 0 ? -1 : x > steps ? 1 : 0) * steps; v = y - (y < 0 ? -1 : y > steps ? 1 : 0) * steps; }
+    else if (x < 0 || y < 0 || x > steps || y > steps) {
+      facePoint(t.face, t.a0 + (x / steps) * t.side, t.b0 + (y / steps) * t.side, P);
+      faceOf(P[0], P[1], P[2]);
+      q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
+      u = Math.min(steps, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * steps)));
+      v = Math.min(steps, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * steps)));
+    }
+    const n = v * TILE + u, kind = family[kindsOf(wt, q, frame, clock)[n]], own = kind % BIOMES;
+    HG[k] = Math.max(0, q.height[n]);
+    HS[k] = Math.hypot(q.slope[n * 3], q.slope[n * 3 + 1], q.slope[n * 3 + 2]);
+    HW[k] = WATER[kind] === 1 && own !== BIOME.SEA_ICE ? 1 : 0;
+    HL[k] = LOOSE.has(own) ? 1 : 0;
+  }
+  over3(HG); over3(HS);
+  const half = GREAT / 2, from = REACH - 2, to = REACH + TILE + 1;
+  for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) {
+    const k = j * WIDE + i, o = k * SAYS;
+    RAN[k * 2] = RAN[k * 2 + 1] = 0;
+    let x = i - REACH, y = j - REACH;
+    const s = at[o], m = (Math.floor(s / GREAT) + 0.5) * GREAT, wetHere = HW[cellG(x, y)] === 1;
+    // To the wall itself (or the water before it).
+    let h = inG(HG, x, y);
+    if (wetHere) { RAN[k * 2] = -1; continue; }
+    {
+      walk(x, y, h, m, soft, loose);
+      if (!AT_END.there && !AT_END.wet) continue;
+      x = AT_END.x; y = AT_END.y; h = AT_END.wet ? Math.max(m, AT_END.h) : m;
+    }
+    const near = AT_END.wet;
+    let lift = 0, drop = 0;
+    for (let v = Math.round(y) - 1; v <= Math.round(y) + 1; v += 1) for (let u = Math.round(x) - 1; u <= Math.round(x) + 1; u += 1) {
+      const e = (Math.min(WIDE - 1, Math.max(0, v + REACH)) * WIDE + Math.min(WIDE - 1, Math.max(0, u + REACH))) * SAYS;
+      lift = Math.max(lift, at[e + 1]); drop = Math.max(drop, at[e + 2]);
+    }
+    if (lift <= 0 && drop <= 0) continue;
+    const base = near ? Math.min(half, Math.max(0, h - m)) : 0;
+    RAN[k * 2] = sharp(lift) * Math.min(1, (base + (h >= m + half ? 0 : walk(x, y, h, m + half, soft, loose))) / half);
+    RAN[k * 2 + 1] = sharp(drop) * Math.min(1, walk(x, y, h, m - half, soft, loose) / half);
+  }
+  // (Over the water beside it a step stands as on its bank.)
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) { const k = j * WIDE + i; SPREAD[k] = RAN[k * 2]; }
+    for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) {
+      const k = j * WIDE + i;
+      if (SPREAD[k] >= 0) continue;
+      const m = Math.max(i > from ? SPREAD[k - 1] : -1, i < to ? SPREAD[k + 1] : -1, j > from ? SPREAD[k - WIDE] : -1, j < to ? SPREAD[k + WIDE] : -1);
+      RAN[k * 2] = m;
+    }
+  }
+  for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) { const k = j * WIDE + i; if (RAN[k * 2] < 0) RAN[k * 2] = 0; }
+  for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) { const k = j * WIDE + i; at[k * SAYS + 1] = RAN[k * 2]; at[k * SAYS + 2] = RAN[k * 2 + 1]; }
+}
+/** Which piece of a stepped slope`],
+  // (A place goes to the lip's height or the foot's, no further: behind a low lip the land goes on as it lies.)
+  [G, 'if ((k & 1) === 0) { const e = n * GREAT - s; return e > 0 ? e * up : e * down; }\n  const half = GREAT / 2 - HALF_WALL,', 'const half = GREAT / 2 - HALF_WALL;\n  if ((k & 1) === 0) { const e = n * GREAT - s; return e > 0 ? Math.max(0, e - half * (1 - up)) : Math.min(0, e + half * (1 - down)); }\n  const'],
+  [N, 'A[o + 1] = smooth((A[o + 1] - 0.2) / 0.55);', 'A[o + 1] = A[o + 1] < 0 ? 0 : A[o + 1] > 1 ? 1 : A[o + 1];'],
+  [N, 'A[o + 2] = smooth((A[o + 2] - 0.2) / 0.55);', 'A[o + 2] = A[o + 2] < 0 ? 0 : A[o + 2] > 1 ? 1 : A[o + 2];']];
+// (On D's files the kinds are asked in another way.)
+const onD = (list) => list.map(([f, a, b]) => f !== S ? [f, a, b] : a.startsWith('        kinds[n] = family[t.biome') ? [f, '        kinds[n] = family[own[k]];', b.replace('family[t.biome[k]]', 'family[own[k]]')] : a.startsWith('kinds[n] = family[q.biome') ? [f, a.replace('q.biome[', 'kindsOf(wt, q, frame, clock)['), b.replace('q.biome[', 'kindsOf(wt, q, frame, clock)[')] : [f, a, b]);
+const BENT = FACE.filter(([, a]) => !a.startsWith('  const up = own.slice')), D_MENDS = [...onD(ROCKY), ...BENT, ...BEDS];
+const WAYS = { D: [], climb: CLIMB, mends: D_MENDS, both: [...CLIMB, ...D_MENDS],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
 const VIEWS = { green: ['temperate', 0, 1.006, 0.38], stand: ['temperate', 0, 1.0009, 0.95, 0.0125], sand: ['desert', 4, 1.006, 0.38], sandhigh: ['desert', 4, 1.02, 0.62], ice: ['ice', 2, 1.006, 0.38], high: ['temperate', 0, 1.02, 0.62], place: ['temperate', 0, 1.01, 0.62], down: ['temperate', 0, 1.006, 0.62] };
 const [name, asked = 'C,tops,rocky,best'] = process.argv.slice(2);
 const OUT = path.resolve('Temp/ground-styles/out');
