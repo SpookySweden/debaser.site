@@ -513,7 +513,8 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   const ease = Number.isNaN(inside.way[0]) ? 1 : Math.min(1, Math.abs(gone) * 0.5) || 0;
   if (speed > 1e-4) for (let n = 0; n < 3; n += 1) inside.way[n] = Number.isNaN(inside.way[n]) ? wind[n] / speed : inside.way[n] + (wind[n] / speed - inside.way[n]) * ease;
   const high = D - 1;
-  const under = low ? 1 - smooth(0.72, 1.12, high / tall) : 0;
+  // (TRUE SIZES 3: one comes out of its top where that is, not a little over it: from there on it is seen from above, as cloud.)
+  const under = low ? 1 - (TRUE_DECK.on && !gas ? smooth(0.6, 0.95, high / tall) : smooth(0.72, 1.12, high / tall)) : 0;
   let round = 0;
   for (const c of clouds) round = Math.max(round, c.worst * standing(c, c.off));
   // THE CLOUD GOES WITH ITS STORM over the ground (the one most round you), and the wind blows it on from there: else, riding one across a turning world, all of it would stream past.

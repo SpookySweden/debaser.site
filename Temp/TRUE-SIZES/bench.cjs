@@ -116,7 +116,7 @@ function pose(p, at, toward, height, user = 0) {
   const g = p.sky, c = g.visit.terrain.c, C = p.L.of('starfieldplus/terrain/camera.ts');
   const made = C.makeCamera(at[0], at[1], at[2], toward[0], toward[1], toward[2], 1 + height, 1e-4);
   for (const key of ['g', 't', 'gAim', 'tAim']) c[key].set(made[key]);
-  c.gVel.fill(0); c.tVel.fill(0); c.lhVel = 0; c.userVel = 0; c.floor = 1e-4;
+  c.gVel.fill(0); c.tVel.fill(0); c.lhVel = 0; c.userVel = 0;
   c.lh = c.lhAim = Math.log(height); c.user = c.userAim = user;
   g.visit.terrain.sun = null;
 }

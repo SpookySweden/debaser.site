@@ -19,8 +19,8 @@ export const TRUE_DECK = {
   storms: 1 / 11,
 };
 
-/** The deck is seen over the horizon's line from as high as this (radii): farther up it is under a cell. */
-export const DECK_SEEN = 0.05;
+/** The deck is seen over the horizon's line from as high as this (radii): farther up it is a cell or two. */
+export const DECK_SEEN = 0.022;
 /** The lowest the sun is taken to stand (its sine) for a shadow's length: the shadow itself is gone by then (`SHADOW_LOW`). */
 const SUN_LEAST = 0.05;
 /** How far along the ground a cloud's shadow falls, in shares of `step`, with the sun's height (sine) `mu`. */

@@ -143,14 +143,16 @@ function layAll(on: TrailOn, n: number, first: number, round: boolean): void {
 }
 
 const put = (on: TrailOn, d: number, x: number, y: number, z: number): void => {
-  const { camera, w, h } = on;
-  const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+  const camera = on.camera;
+  const dx = x - camera.x;
+  const dy = y - camera.y;
+  const dz = z - camera.z;
   const depth = dx * camera.fx + dy * camera.fy + dz * camera.fz;
   Z[d] = depth;
   if (!(depth > NEAR_PLANE)) return;
   const by = camera.focal / depth;
-  X[d] = w / 2 + (dx * camera.rx + dy * camera.ry + dz * camera.rz) * by + on.bentX;
-  Y[d] = h / 2 - (dx * camera.ux + dy * camera.uy + dz * camera.uz) * by + on.bentY;
+  X[d] = on.w / 2 + (dx * camera.rx + dy * camera.ry + dz * camera.rz) * by + on.bentX;
+  Y[d] = on.h / 2 - (dx * camera.ux + dy * camera.uy + dz * camera.uz) * by + on.bentY;
 };
 
 /**
@@ -160,20 +162,31 @@ const put = (on: TrailOn, d: number, x: number, y: number, z: number): void => {
 export function railTrail(on: TrailOn, orbit: Orbit, m: number, cx: number, cy: number, cz: number, wide: number, sunR: number, cells: number): void {
   if (on.light <= 0.02) return;
   let n = 16;
-  while (n < MOST && (n * GAP.head) / TURN < cells) n *= 2;
+  // (So near that the way round is many screens long, few of its dots are in view, however many there are.)
+  const most = cells > on.w * 6 ? MOST / 4 : MOST;
+  while (n < most && (n * GAP.head) / TURN < cells) n *= 2;
   const { a, e } = orbit;
   const b = a * Math.sqrt(1 - e * e);
+  const sunk = orbit.sunk;
+  const pace = TURN / Math.abs(orbit.n);
+  const near2 = 2 * sunR;
   for (let d = 0; d < n; d += 1) {
     const E = (d / n) * TURN;
     const cos = Math.cos(E);
-    const behind = behindOf(m, E, e);
-    B[d] = behind;
     // (One that sinks was farther out then.)
-    const was = orbit.sunk === undefined ? 1 : orbit.sunk((behind * TURN) / Math.abs(orbit.n));
-    const by = was * (sunR > 0 ? sunRamp(was * a * (1 - e * cos), sunR, wide) : wide);
-    const [x, y] = [a * (cos - e) * by, b * Math.sin(E) * by];
-    put(on, d, cx + orbit.px * x + orbit.qx * y, cy + orbit.py * x + orbit.qy * y, cz + orbit.pz * x + orbit.qz * y);
-    if (on.world !== undefined && Z[d] < on.world.depth && hiddenByFollowed(on.camera, cx + orbit.px * x + orbit.qx * y, cy + orbit.py * x + orbit.qy * y, cz + orbit.pz * x + orbit.qz * y)) Z[d] = -1;
+    const was = sunk === undefined ? 1 : sunk(behindOf(m, E, e) * pace);
+    const out = was * a * (1 - e * cos);
+    const by = was * (sunR > 0 && out < near2 ? sunRamp(out, sunR, wide) : wide);
+    const x = a * (cos - e) * by;
+    const y = b * Math.sin(E) * by;
+    const px = cx + orbit.px * x + orbit.qx * y;
+    const py = cy + orbit.py * x + orbit.qy * y;
+    const pz = cz + orbit.pz * x + orbit.qz * y;
+    put(on, d, px, py, pz);
+    // (How far behind only where it is in view: near a world most of a round is not.)
+    if (!(Z[d] > NEAR_PLANE) || X[d] < 0 || X[d] >= on.w || Y[d] < 0 || Y[d] >= on.h) continue;
+    B[d] = behindOf(m, E, e);
+    if (on.world !== undefined && Z[d] < on.world.depth && hiddenByFollowed(on.camera, px, py, pz)) Z[d] = -1;
   }
   layAll(on, n, 0, true);
 }

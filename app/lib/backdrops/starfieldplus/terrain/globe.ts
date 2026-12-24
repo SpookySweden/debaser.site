@@ -823,7 +823,8 @@ const DECK_SOLID = 1.001 / DECK_PER;
 const EDGE_WIDE = 0.34;
 /** ...and its shadow takes this many of the ground's tones. */
 const DECK_SHADE = 1.7;
-const EDGE_INK = new Uint32Array(3);
+const EDGE_INK = new Uint32Array(17 * 3);
+const EDGE_KNOWN = new Uint8Array(17);
 const DECK_INK = new Uint32Array(DECK_TONES * DECK_HAZES);
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
@@ -2585,20 +2586,25 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
       let cover = -1;
       let fury = 0;
-      if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
+      if (weather !== null && (deckTrue ? ((gi + gj) & 1) === 0 : !cloudCoarse || ((gi | gj) & 1) === 0)) {
         if (deckTrue) {
           // (Where this line of sight goes through the deck on its way to the ground; none: the deck is over the camera, or under this ridge.)
-          const [gx, gy, gz] = [CE[0] + dx * dist, CE[1] + dy * dist, CE[2] + dz * dist];
+          const gx = CE[0] + dx * dist;
+          const gy = CE[1] + dy * dist;
+          const gz = CE[2] + dz * dist;
           const b = gx * dx + gy * dy + gz * dz;
           const out = b * b - (gx * gx + gy * gy + gz * gz) + shell * shell;
           const back = out < 0 ? -1 : b + Math.sqrt(out);
           STORM[0] = 0;
           if (back > 0 && back < dist) {
-            const [px, py, pz] = [(gx - dx * back) / shell, (gy - dy * back) / shell, (gz - dz * back) / shell];
+            const px = (gx - dx * back) / shell;
+            const py = (gy - dy * back) / shell;
+            const pz = (gz - dz * back) / shell;
             cover = shellCover(weather, detail, M[0] * px + M[1] * py + M[2] * pz, M[3] * px + M[4] * py + M[5] * pz, M[6] * px + M[7] * py + M[8] * pz, dist - back, sunLon, drift);
           } else cover = -1.5;
         } else cover = (read ? cloudNear(weather, detail, qx, qy, qz, sunLon, drift, true) : cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - thinned;
-        fury = STORM[0];
+        // (TRUE SIZES 3: a breath of storm is no storm: it laid a net of dark dots over whole clouds.)
+        fury = deckTrue ? (STORM[0] > 0.12 ? STORM[0] - 0.07 : 0) : STORM[0];
       }
       // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
       if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = main === null ? sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift, deckTrue ? thrown(mu, SHADOW_STEP) : 1, deckTrue ? dist : -1) : shadeTwo(cast, detail, qx, qy, qz, main, mainK, sunLon, drift, deckTrue);
@@ -2649,11 +2655,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         sLevel[s] = LIT.level * bare;
         sLight[s] = 1 - (1 - LIT.light) * bare;
       }
-      // TRUE SIZES 3: the shadow of the cloud between here and its sun, where that truly stands: on land and sea alike, fading out as the sun sets.
-      if (deckTrue && !read && weather !== null && mu > 0) {
-        const shut = sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift, thrown(mu, SHADOW_STEP), dist);
-        if (shut > 0.02) tv -= DECK_SHADE * (shut < 0.07 ? 0.6 : 1) * (mu < SHADOW_LOW ? mu / SHADOW_LOW : 1);
-      }
+      // TRUE SIZES 3: how much of the cloud between here and its sun, where that truly stands, is over this place: asked at every other sample each way (`shutRow`).
+      if (deckTrue && !read && weather !== null && ((gi | gj) & 1) === 0) sShade[s] = mu > 0 ? sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift, thrown(mu, SHADOW_STEP), dist) : -1;
       sMu[s] = mu;
       sTv[s] = tv;
       sCloud[s] = cover;
@@ -2711,6 +2714,50 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
     };
     for (let gj = 0; gj < GH; gj += 1) betweenRow(gj);
+  }
+  // TRUE SIZES 3: every second sample has asked for its cloud, as a chessboard's black squares; the white ones take the middle of the four beside them.
+  if (deckTrue && weather !== null && ends) {
+    const coverRow = (gj: number): void => {
+      const cover = sCloud;
+      const wild = sStorm;
+      const kinds = sBiome;
+      const wide = GW | 0;
+      for (let gi = (gj + 1) & 1; gi < wide; gi += 2) {
+        const s = gj * wide + gi;
+        if (kinds[s] === OFF) continue;
+        let [n, c, f] = [0, 0, 0];
+        if (gi > 0 && kinds[s - 1] !== OFF) [n, c, f] = [n + 1, c + cover[s - 1], f + wild[s - 1]];
+        if (gi + 1 < wide && kinds[s + 1] !== OFF) [n, c, f] = [n + 1, c + cover[s + 1], f + wild[s + 1]];
+        if (gj > 0 && kinds[s - wide] !== OFF) [n, c, f] = [n + 1, c + cover[s - wide], f + wild[s - wide]];
+        if (gj + 1 < GH && kinds[s + wide] !== OFF) [n, c, f] = [n + 1, c + cover[s + wide], f + wild[s + wide]];
+        cover[s] = n === 0 ? -1.5 : c / n;
+        wild[s] = n === 0 ? 0 : f / n;
+      }
+    };
+    for (let gj = 0; gj < GH; gj += 1) coverRow(gj);
+  }
+  // TRUE SIZES 3: the shadows, on land and sea alike, fading out as the sun sets; the samples between take the middle of those beside them.
+  if (deckTrue && !read && weather !== null && ends) {
+    const shutRow = (gj: number): void => {
+      const down = gj & 1;
+      for (let gi = 0; gi < GW; gi += 1) {
+        const s = gj * GW + gi;
+        const mu = sMu[s];
+        if (sBiome[s] === OFF || mu <= 0) continue;
+        const across = gi & 1;
+        let shut = sShade[s];
+        if ((down | across) !== 0) {
+          const [l, r] = [s - across, gi + across < GW ? s + across : s - across];
+          const [u, d] = [down * GW, gj + down < GH ? down * GW : -down * GW];
+          const [a, b, c, e] = [l - u, r - u, l + d, r + d];
+          const n = (sBiome[a] === OFF ? 0 : 1) + (sBiome[b] === OFF ? 0 : 1) + (sBiome[c] === OFF ? 0 : 1) + (sBiome[e] === OFF ? 0 : 1);
+          if (n === 0) continue;
+          shut = ((sBiome[a] === OFF ? 0 : sShade[a]) + (sBiome[b] === OFF ? 0 : sShade[b]) + (sBiome[c] === OFF ? 0 : sShade[c]) + (sBiome[e] === OFF ? 0 : sShade[e])) / n;
+        }
+        if (shut > 0.02) sTv[s] -= DECK_SHADE * (shut < 0.07 ? 0.6 : 1) * (mu < SHADOW_LOW ? mu / SHADOW_LOW : 1);
+      }
+    };
+    for (let gj = 0; gj < GH; gj += 1) shutRow(gj);
   }
   // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
   // it as the screen shows that step), by day.
@@ -4219,50 +4266,85 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** How the edge of a cloud crossing a block (its cover at the corners) is turned to the sun. */
   const turnOf = (s00: number, xs: number, ys: number): number => {
     // (From the samples a step wider than the block, so one edge has one side and not a patchwork.)
+    const last = GW * GH - 1;
     const up = s00 >= GW ? s00 - GW : s00;
-    const down = s00 + 2 * GW < GW * GH ? s00 + 2 * GW : s00 + GW;
-    const at = (s: number): number => (sCloud[s] < -0.3 ? -0.3 : sCloud[s] > 0.6 ? 0.6 : sCloud[s]);
-    const [l0, l1, r0, r1] = [at(s00 - (s00 > 0 ? 1 : 0)), at(s00 + GW - 1), at(s00 + 2), at(s00 + GW + 2 < GW * GH ? s00 + GW + 2 : s00 + GW + 1)];
-    const [ax, ay] = [r0 + r1 - l0 - l1, at(down) + at(down + 1) - at(up) - at(up + 1)];
-    const steep = Math.sqrt(ax * ax + ay * ay);
-    if (steep < 0.06) return 0;
-    const [tx, ty] = [sunRight - (sunAhead * (xs + SN / 2 - cx) * camK) / r, sunDown - (sunAhead * (ys + SN / 2 - cy) * camK) / r];
-    const long = Math.sqrt(tx * tx + ty * ty);
-    const cos = long > 1e-6 ? -(ax * tx + ay * ty) / (steep * long) : 0;
-    return Math.abs(cos) < 0.25 ? 0 : cos;
+    const down = s00 + 2 * GW < last ? s00 + 2 * GW : s00 + GW;
+    const ax = coverIn(s00 + 2) + coverIn(s00 + GW + 2 <= last ? s00 + GW + 2 : last) - coverIn(s00 > 0 ? s00 - 1 : 0) - coverIn(s00 + GW - 1);
+    const ay = coverIn(down) + coverIn(down + 1) - coverIn(up) - coverIn(up + 1);
+    const steep = ax * ax + ay * ay;
+    if (steep < 0.0036) return 0;
+    const tx = sunRight - (sunAhead * (xs + SN / 2 - cx) * camK) / r;
+    const ty = sunDown - (sunAhead * (ys + SN / 2 - cy) * camK) / r;
+    const long = tx * tx + ty * ty;
+    const cos = long > 1e-12 ? -(ax * tx + ay * ty) / Math.sqrt(steep * long) : 0;
+    return cos < 0.35 && cos > -0.35 ? 0 : cos;
+  };
+  const coverIn = (s: number): number => {
+    const c = sCloud[s];
+    return c < -0.3 ? -0.3 : c > 0.6 ? 0.6 : c;
   };
   /** ...and a row of blocks' edges laid over their clouds as they were drawn, where the ground is not the readable one (there `cloudRow` has them). */
   const edgeRow = (bj: number): void => {
-    const ys = y0 + bj * SN;
-    const ye = Math.min(ys + SN - 1, y1);
-    for (let bi = 0; bi < GW - 1; bi += 1) {
-      const s00 = bj * GW + bi;
-      const c00 = sCloud[s00], c10 = sCloud[s00 + 1], c01 = sCloud[s00 + GW], c11 = sCloud[s00 + GW + 1];
+    // (Speed: its own hold on what it reads for every cell.)
+    const cover = sCloud;
+    const hit = sHit;
+    const biomes = sBiome;
+    const light = sMu;
+    const hazed = sPart;
+    const cells = pixels;
+    const dither = BAYER4;
+    const inks = EDGE_INK;
+    const wide = GW | 0;
+    const stride = SN | 0;
+    const per = 1 / stride;
+    const left = x0 | 0;
+    const right = x1 | 0;
+    const across = width | 0;
+    const all = EDGE_WIDE * 4.5;
+    const ys = (y0 + bj * stride) | 0;
+    const ye = Math.min(ys + stride - 1, y1) | 0;
+    // (The colours of a row, by how far an edge is turned, in eighths: worked out once each.)
+    EDGE_KNOWN.fill(0);
+    for (let bi = 0; bi < wide - 1; bi += 1) {
+      const s00 = bj * wide + bi;
+      const c00 = cover[s00];
+      const c10 = cover[s00 + 1];
+      const c01 = cover[s00 + wide];
+      const c11 = cover[s00 + wide + 1];
       if (c00 <= 0 && c10 <= 0 && c01 <= 0 && c11 <= 0) continue;
       if (c00 >= EDGE_WIDE && c10 >= EDGE_WIDE && c01 >= EDGE_WIDE && c11 >= EDGE_WIDE) continue;
-      if (sHit[s00] + sHit[s00 + 1] + sHit[s00 + GW] + sHit[s00 + GW + 1] !== 4 || sBiome[s00] === OFF || sBiome[s00 + 1] === OFF || sBiome[s00 + GW] === OFF || sBiome[s00 + GW + 1] === OFF) continue;
-      const mu = sMu[s00];
-      if (mu <= 0.03) continue;
-      const xs = x0 + bi * SN;
-      turnedTo = turnOf(s00, xs, ys);
-      if (turnedTo === 0) continue;
-      const part = sPart[s00];
-      // (Three steps of it, going out into the cloud's own colour.)
-      const own = cloudInk(mu, sStorm[s00], 0.5);
-      const sky = part < 0.04 ? 0 : hazeAt(s00, mu, part);
-      for (let n = 0; n < 3; n += 1) {
-        const ink = edgeOf(own, ((2 - n) * EDGE_WIDE) / 3);
-        EDGE_INK[n] = part < 0.04 ? ink : veil(ink, sky, part);
+      if (hit[s00] + hit[s00 + 1] + hit[s00 + wide] + hit[s00 + wide + 1] !== 4 || biomes[s00] === OFF || biomes[s00 + 1] === OFF || biomes[s00 + wide] === OFF || biomes[s00 + wide + 1] === OFF) continue;
+      const mu = light[s00];
+      // (Nor in the far haze, where a cloud is the sky's colour.)
+      if (mu <= 0.03 || hazed[s00] > 0.4) continue;
+      const xs = left + bi * stride;
+      const turn = turnOf(s00, xs, ys);
+      if (turn === 0) continue;
+      const eighth = Math.round(turn * 8) + 8;
+      const at = eighth * 3;
+      if (EDGE_KNOWN[eighth] === 0) {
+        // (Three steps of it, going out into the cloud's own colour.)
+        EDGE_KNOWN[eighth] = 1;
+        turnedTo = (eighth - 8) / 8;
+        const part = hazed[s00];
+        const own = cloudInk(mu, sStorm[s00], 0.5);
+        const sky = part < 0.04 ? 0 : hazeAt(s00, mu, part);
+        for (let n = 0; n < 3; n += 1) {
+          const ink = edgeOf(own, ((2 - n) * EDGE_WIDE) / 3);
+          inks[at + n] = part < 0.04 ? ink : veil(ink, sky, part);
+        }
       }
-      const xe = Math.min(xs + SN - 1, x1);
+      const xe = Math.min(xs + stride - 1, right) | 0;
       for (let y = ys; y <= ye; y += 1) {
-        const fv = (y - ys) * perSN;
-        let c = c00 + (c01 - c00) * fv;
-        const dc = (c10 + (c11 - c10) * fv - c) * perSN;
+        const fv = (y - ys) * per;
+        let c = (c00 + (c01 - c00) * fv) * 4.5;
+        const dc = ((c10 + (c11 - c10) * fv) * 4.5 - c) * per;
         const by = (y & 3) << 2;
-        for (let x = xs; x <= xe; x += 1, c += dc) if (c < EDGE_WIDE && c * 4.5 > BAYER4[(x & 3) + by]) {
-          const n = (EDGE_WIDE - c) * (3 / EDGE_WIDE) + BAYER4[(x & 3) + by] - 0.5;
-          if (n >= 0) pixels[y * width + x] = EDGE_INK[n >= 2 ? 2 : n | 0];
+        for (let i = y * across + xs, x = xs; x <= xe; x += 1, i += 1, c += dc) {
+          const bayer = dither[(x & 3) + by];
+          if (c >= all || c <= bayer) continue;
+          const n = 2.5 + bayer - (c * 3) / all;
+          if (n >= 0) cells[i] = inks[at + (n >= 2 ? 2 : n | 0)];
         }
       }
     }
@@ -5230,7 +5312,9 @@ function shellAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: n
   if (out < 0) return -1.5;
   const t = D < R ? Math.sqrt(out) - b : -b - Math.sqrt(out);
   if (t <= 0) return -1.5;
-  const [x, y, z] = [(CE[0] + dx * t) / R, (CE[1] + dy * t) / R, (CE[2] + dz * t) / R];
+  const x = (CE[0] + dx * t) / R;
+  const y = (CE[1] + dy * t) / R;
+  const z = (CE[2] + dz * t) / R;
   return shellCover(g, detail, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, t, sunLon, drift);
 }
 

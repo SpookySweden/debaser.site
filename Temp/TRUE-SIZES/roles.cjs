@@ -23,3 +23,13 @@ module.exports[2] = { on: ['trails', 'bodies'],
     if (every(f, 10, 19, 8)) p.act('wheel-out');
   },
   words: (s) => (s < 1 ? 'A CLICK ON A WORLD' : s < 4.5 ? 'NEARER, EVENLY: FIRST IT IS A SPARK' : s < 10 ? 'THEN IT GROWS, AS LARGE AS TODAY' : 'OUT AGAIN BY THE WHEEL, THE SAME STEPS') };
+/* From high over a world down through its clouds by the wheel, along under them, and up again. */
+module.exports[3] = { on: ['deck'],
+  go: (p) => { const { over } = require('./low.cjs'), it = over(p, { nth: 4 }); p.v.time = 0.2; if (p.st.phase) p.st.phase.own = null; it.to(0.0035, 0.75, 0, 0.6); it.to(0.03, 0.75); p.skip(20); return it; }, // (TIME at a fifth: at its own pace the place turns into the night in ten seconds.)
+  at: (p, s, f) => {
+    // (Before, the wheel ends at its old floor.)
+    if (every(f, 4, 10, 13)) p.act('wheel-in');
+    if (every(f, 15.5, 20, 11)) p.act('wheel-out');
+    if (s >= 11 && s < 15 && f % 24 === 0) p.act('up');
+  },
+  words: (s) => (s < 4 ? 'HIGH UP: THE CLOUDS LIE BELOW, WITH THEIR SHADOWS' : s < 8.6 ? 'COMING DOWN TO THEM' : s < 11 ? 'THROUGH THE CLOUDS, THEN THE LAND' : s < 15.5 ? 'ONLY NOW ARE THEY OVERHEAD' : 'AND UP AGAIN') };
