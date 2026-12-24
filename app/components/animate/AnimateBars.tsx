@@ -1,6 +1,6 @@
 'use client';
 
-import { toggleFramesMenu, toggleMenu, toggleTools } from '../../lib/animate/actions';
+import { toggleFramesMenu, toggleFull, toggleMenu, toggleTools } from '../../lib/animate/actions';
 import { BRUSH_LABELS } from '../../lib/animate/brushes';
 import { getEngine } from '../../lib/animate/engine';
 import { togglePlaying } from '../../lib/animate/playback';
@@ -112,6 +112,15 @@ export function MenuKey() {
   return (
     <button type="button" className={PLATE_MEDIUM} title="?" onClick={toggleMenu} data-animate-menu-key {...explain('Opens or closes the menu of everything the studio can do, with its keys (?).', 'For finding anything that has no key of its own on screen.')}>
       [ MENU ]
+    </button>
+  );
+}
+
+/** The way out of full screen, the one key that stands over the sheet there. */
+export function LeaveFullKey() {
+  return (
+    <button type="button" className={PLATE_MEDIUM} title="`" onClick={toggleFull} data-animate-leave-full {...explain('Leaves full screen and brings the keys back (`).', 'Full screen is just the sheet and the timeline.')}>
+      [ LEAVE FULL ]
     </button>
   );
 }

@@ -103,7 +103,8 @@ function loadSettings(): Settings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw !== null) {
       const stored = JSON.parse(raw) as Partial<Settings>;
-      return { ...DEFAULT_SETTINGS, ...stored, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
+      // Full screen is for the visit it was asked for in: ANIMATE never opens in it, with no keys in sight.
+      return { ...DEFAULT_SETTINGS, ...stored, full: false, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
     }
   } catch {
     // A blocked store: the defaults do.
