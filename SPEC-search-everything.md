@@ -37,6 +37,14 @@ out"). Earlier specs built on: SPEC-web-search.md, SPEC-forum-search.md, SPEC-br
    LATER keys).
 7. Results while typing, with recent and suggested searches under the box.
 
+## SearXNG's setting (push 5)
+- `SEARXNG_URL` (in the site's settings on SERVER, `G:\DEBASER-HOST\site.env`; value: `http://127.0.0.1:8888`) tells the
+  site where SearXNG is. Only an address on this machine is accepted. Without it, or with SearXNG paused (a match, the file
+  `I:\DEBASER\sessions\MATCH-ON`), stopped or removed, SITES answers from Marginalia, then Wiby, as before; without it
+  everybody's daily limit is 2,000, with it 600.
+- Install or replace: `node scripts/host/searxng/install.cjs` (`--remove` takes it away). The task `DebaserSearxng` pauses
+  it during a match.
+
 ## Fixed
 - Reuse first (`reuse-first` skill, REUSE CARD): MEDIA's providers (app/lib/web/search/providers/*), the picture
   helper (app/lib/web/pictures/*, its daily caps and guard), BROWSER, HISTORY, WATCH LATER, QUEUE already exist.
