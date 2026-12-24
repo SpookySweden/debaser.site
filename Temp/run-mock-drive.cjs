@@ -42,6 +42,8 @@ function mockEnv() {
   for (const name of switches.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
   // A drive that goes to OMEGA's HOME says so in its own first lines (HOME is switched off on the site: home-switch.ts).
   if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_OMEGA_HOME = 'on'")) env.NEXT_PUBLIC_OMEGA_HOME = 'on';
+  // Members' projects the same way: off on the site until the database holds them (app/lib/project-space/repository.ts).
+  if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_PROJECTS_DATA_SOURCE = 'mock'")) env.NEXT_PUBLIC_PROJECTS_DATA_SOURCE = 'mock';
   return env;
 }
 

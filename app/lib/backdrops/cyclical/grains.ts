@@ -1,3 +1,4 @@
+import { allOf, type Steps } from '../shared/slices';
 import { seeded } from '../starfieldplus/universe';
 import { drawnIn, HOLE_FAR } from '../starfieldplus/hole-far';
 import { thickOf } from '../starfieldplus/portrait';
@@ -152,7 +153,7 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
 }
 
 /** How many grains are made at a time, where they are made over frames. */
-const AT_A_TIME = 3000;
+const AT_A_TIME = 300;
 
 /** The same, a small piece at a time (a galaxy is made ahead, over frames). */
 export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: number): Generator<void, Grains, void> {
@@ -245,7 +246,9 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   // The clusters: where a kind's stars are, only fewer and bigger. Most are small; a few hold a great many.
   const clusters: Cluster[] = [];
   let total = 0;
+  let tried = 0;
   while (clusters.length < CLUSTERS[kind]) {
+    if ((tried += 1) % 100 === 0) yield;
     let at: [number, number, number] | null;
     let heat: number;
     if (kind === 'giant') {
@@ -433,6 +436,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   const many = (LANE_CLOUDS + DISC_CLOUDS) * CLOUD_POINTS;
   const dust = { n: many, x: new Float32Array(many), y: new Float32Array(many), z: new Float32Array(many), size: new Float32Array(many) };
   for (let c = 0; c < LANE_CLOUDS + DISC_CLOUDS; c += 1) {
+    if (c % 16 === 0) yield;
     const lane = c < LANE_CLOUDS;
     const way = lane ? 0.24 + 0.7 * random() ** 1.2 : 0.2 + 0.34 * random();
     const r0 = radius * way;
@@ -460,7 +464,13 @@ export const LIT_REACH = 300;
 export const NO_SUN = 0xffff;
 
 /** The grains, each knowing the system nearest it and how near (`Grains.sun`, `glow`): once a galaxy. */
-export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>): Grains {
+export function lightGrains(grains: Grains, systems: Suns): Grains {
+  return allOf(lightSteps(grains, systems));
+}
+type Suns = ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>;
+
+/** The same, a few suns at a time (NO HITCH). */
+export function* lightSteps(grains: Grains, systems: Suns): Steps<Grains> {
   const { n, x, y, z } = grains;
   const sun = new Uint16Array(n).fill(NO_SUN);
   const glow = new Uint8Array(n);
@@ -478,10 +488,12 @@ export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x:
     start[of[i] + 1] += 1;
   }
   for (let c = 0; c < wide ** 3; c += 1) start[c + 1] += start[c];
+  yield;
   const next = start.slice(0, wide ** 3);
   const list = new Int32Array(n);
   for (let i = 0; i < n; i += 1) list[next[of[i]]++] = i;
   for (let k = 0; k < systems.length && k < NO_SUN; k += 1) {
+    if (k % 8 === 0) yield;
     const { x: kx, y: ky, z: kz } = systems[k];
     const [cx, cy, cz] = [cell(kx), cell(ky), cell(kz)];
     for (let a = Math.max(0, cx - 1); a <= cx + 1 && a < wide; a += 1) {
@@ -500,6 +512,7 @@ export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x:
       }
     }
   }
+  yield;
   for (let i = 0; i < n; i += 1) if (sun[i] !== NO_SUN) glow[i] = Math.min(4, Math.ceil(5 * (1 - Math.sqrt(best[i]) / LIT_REACH) ** 2));
   return { ...grains, sun, glow };
 }

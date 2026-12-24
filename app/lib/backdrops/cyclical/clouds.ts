@@ -1,4 +1,5 @@
-import { cloudNoise, type Cloud, type CloudKind } from '../starfieldplus/nebulae';
+import { allOf, type Steps } from '../shared/slices';
+import { cloudNoise, cloudNoiseSteps, type Cloud, type CloudKind } from '../starfieldplus/nebulae';
 import { seeded } from '../starfieldplus/universe';
 import { FIELD, fieldFor, type FieldAt } from './field';
 import { armsOf, gulfOf, type Kind } from './layout';
@@ -65,7 +66,13 @@ export const MORE_SHARE = 0.3;
  * orbits.
  */
 export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0): Cloud[] {
-  return dealt(kind, seed, seed ^ 0x4e6b1d73, radius, heartR, CLOUD_COUNT[kind], DEAL.great);
+  return allOf(cloudSteps(kind, seed, radius, heartR));
+}
+
+/** The same, a few at a time (NO HITCH), and the gas's noise with the first. */
+export function* cloudSteps(kind: Kind, seed: number, radius: number, heartR = 0): Steps<Cloud[]> {
+  yield* cloudNoiseSteps();
+  return yield* dealt(kind, seed, seed ^ 0x4e6b1d73, radius, heartR, CLOUD_COUNT[kind], DEAL.great);
 }
 
 /**
@@ -73,11 +80,15 @@ export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0)
  * own (so its own are dot for dot what they were), none of them great.
  */
 export function makeMoreClouds(kind: Kind, seed: number, radius: number, heartR: number, have: number): Cloud[] {
+  return allOf(moreCloudSteps(kind, seed, radius, heartR, have));
+}
+/** The same, a few at a time (NO HITCH). */
+export function* moreCloudSteps(kind: Kind, seed: number, radius: number, heartR: number, have: number): Steps<Cloud[]> {
   const n = Math.ceil(have * MORE_SHARE);
-  return n <= 0 ? [] : dealt(kind, seed, seed ^ 0x2b992ddf, radius, heartR, [n, n], 0).map((cloud) => ({ ...cloud, extra: true }));
+  return n <= 0 ? [] : (yield* dealt(kind, seed, seed ^ 0x2b992ddf, radius, heartR, [n, n], 0)).map((cloud) => ({ ...cloud, extra: true }));
 }
 
-function dealt(kind: Kind, seed: number, stream: number, radius: number, heartR: number, count: readonly [number, number], greatest: number): Cloud[] {
+function* dealt(kind: Kind, seed: number, stream: number, radius: number, heartR: number, count: readonly [number, number], greatest: number): Steps<Cloud[]> {
   cloudNoise();
   const random = seeded(stream >>> 0);
   const normal = (): number => {
@@ -97,6 +108,7 @@ function dealt(kind: Kind, seed: number, stream: number, radius: number, heartR:
 
   const kept: Kept[] = [];
   for (let n = 0; kept.length < most && (n < CANDIDATES || (kept.length < least && n < CANDIDATES * 4)); n += 1) {
+    if (n % 200 === 199) yield;
     const turn = random() * Math.PI * 2;
     const r = Math.sqrt(random()) * reach;
     const y = kind === 'spiral' ? between(-60, 60) : normal() * (kind === 'dwarf' ? 110 : 260);
@@ -135,7 +147,9 @@ function dealt(kind: Kind, seed: number, stream: number, radius: number, heartR:
   );
   const gulf = heartR > 0 ? gulfOf(heartR) : 0;
   const clouds: Cloud[] = [];
+  yield;
   for (const k of kept) {
+    if (clouds.length % 20 === 19) yield;
     const { what, x, y, z } = k;
     const middle = Math.hypot(x, z);
     // Which way it is drawn out: along its arm (round its heart near one).

@@ -1,4 +1,5 @@
 /* OMEGA's picture, 2, BEHIND EVERYTHING: the galaxy's own body, its jets, the far stars, the old nebulae, the moments. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
@@ -320,7 +321,8 @@ function someStars(now: FarStars, from: number, to: number, drawn: number): numb
 }
 
 /** What lies behind every system. */
-export function drawBehind(f: OpenFrame) {
+/** (The pauses are for a picture nobody sees, drawn in pieces: `renderSteps` in `sim.ts`.) */
+export function* drawBehind(f: OpenFrame) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, camera, picked, chosen, fromSet, cool, sunColour, white, size, twinkle, focal,
     rush, portrait, wave, still, farGround, starless, heartShare,
@@ -413,6 +415,7 @@ export function drawBehind(f: OpenFrame) {
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
   if (!shut) drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
+  yield;
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
   if (along > 0 && state.sky !== null && !shut) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * (farSky.share ?? hour.galaxies), real: farSky.near, shown: along, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
@@ -435,6 +438,7 @@ export function drawBehind(f: OpenFrame) {
       grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
     }
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || sunHere(state, k)?.light === 0 || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF && sunHere(state, k) === null ? white : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k);
+    yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
@@ -473,6 +477,7 @@ export function drawBehind(f: OpenFrame) {
     }
   }
 
+  yield;
   // The far stars: directions only, so they turn with the camera and never come nearer.
   // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
   const { sky } = state;
@@ -481,6 +486,7 @@ export function drawBehind(f: OpenFrame) {
   const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
   if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
+  yield;
   const skyOn = sky !== null && skyField !== undefined;
   // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.
   const gasTwinkle = skyOn && !still ? twinkle * shareOf(values, 'gasShare') : 0;
@@ -500,6 +506,7 @@ export function drawBehind(f: OpenFrame) {
     const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen };
     for (let word = 0; word < ways.seen.length; word += 16) skyDrawn = someStars(now, word, Math.min(ways.seen.length, word + 16), skyDrawn);
   }
+  yield;
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless && !shut) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
@@ -547,4 +554,4 @@ export function drawBehind(f: OpenFrame) {
   return { galaxy, grandHole, from, holed, drawWhole, shut };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawBehind = OpenFrame & ReturnType<typeof drawBehind>;
+export type DrawBehind = OpenFrame & Made<typeof drawBehind>;

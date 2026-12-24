@@ -5,6 +5,7 @@
  *
  * A lump is let go only where every one of it is passed over by the drawing's own rules (`body.ts`, `draw-behind.ts`), with a little to spare.
  */
+import { allOf, type Steps } from '../shared/slices';
 import { grand } from './grand';
 import type { PortraitGrains } from './portrait';
 import type { Camera } from './universe';
@@ -15,10 +16,14 @@ export const IN_VIEW = { lumps: 0, grains: 0, ways: 0 };
 /** `which`: the lumps' own, one lump after another (each in rising order); `from`: where each begins; `at`: each one's middle and how far it reaches. */
 type Lumps = { readonly which: Uint32Array; readonly from: Uint32Array; readonly at: Float64Array; readonly rank: Uint8Array; readonly seen: Uint32Array };
 
-function lumpsOf(n: number, keyOf: (k: number) => number, keys: number, place: (k: number) => readonly [number, number, number], rankOf: (key: number) => number): Lumps {
+/** (In pieces: NO HITCH, it takes ten to thirty ms the first time.) */
+function* lumpsOf(n: number, keyOf: (k: number) => number, keys: number, place: (k: number) => readonly [number, number, number], rankOf: (key: number) => number): Steps<Lumps> {
   const many = new Uint32Array(keys + 1);
   const key = new Uint32Array(n);
-  for (let k = 0; k < n; k += 1) many[(key[k] = keyOf(k)) + 1] += 1;
+  for (let k = 0; k < n; k += 1) {
+    if (k % 3000 === 2999) yield;
+    many[(key[k] = keyOf(k)) + 1] += 1;
+  }
   const used: number[] = [];
   for (let q = 0; q < keys; q += 1) if (many[q + 1] > 0) used.push(q);
   const next = new Uint32Array(keys);
@@ -27,7 +32,12 @@ function lumpsOf(n: number, keyOf: (k: number) => number, keys: number, place: (
   const which = new Uint32Array(n);
   for (let k = 0; k < n; k += 1) which[next[key[k]]++] = k;
   const at = new Float64Array(used.length * 4);
+  let done = 0;
   for (let l = 0; l < used.length; l += 1) {
+    if (from[l] - done >= 1000) {
+      done = from[l];
+      yield;
+    }
     const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
     for (let i = from[l]; i < from[l + 1]; i += 1) place(which[i]).forEach((v, d) => ([low[d], high[d]] = [Math.min(low[d], v), Math.max(high[d], v)]));
     const middle = low.map((v, d) => (v + high[d]) / 2);
@@ -44,12 +54,14 @@ function lumpsOf(n: number, keyOf: (k: number) => number, keys: number, place: (
 /** A grain wheels round the heart by its `rank`, so a lump is of one rank, and turns as one. */
 const ROUND = 10;
 const grainLumps = new WeakMap<PortraitGrains, Lumps>();
-function lumpsOfGrains(grains: PortraitGrains): Lumps {
+const lumpsOfGrains = (grains: PortraitGrains): Lumps => grainLumps.get(grains) ?? allOf(grainLumpSteps(grains));
+/** A galaxy's grains put in lumps ahead of its first picture (NO HITCH). */
+export function* grainLumpSteps(grains: PortraitGrains): Steps<Lumps> {
   let lumps = grainLumps.get(grains);
   if (lumps === undefined) {
     const { x, y, z, rank } = grains;
     const way = (n: number): number => Math.min(ROUND - 1, Math.floor((Math.atan2(z[n], x[n]) / (Math.PI * 2) + 0.5) * ROUND));
-    lumps = lumpsOf(grains.n, (n) => rank[n] * ROUND + way(n), 256 * ROUND, (n) => [x[n], y[n], z[n]], (key) => Math.floor(key / ROUND));
+    lumps = yield* lumpsOf(grains.n, (n) => rank[n] * ROUND + way(n), 256 * ROUND, (n) => [x[n], y[n], z[n]], (key) => Math.floor(key / ROUND));
     grainLumps.set(grains, lumps);
   }
   return lumps;
@@ -136,6 +148,11 @@ const SIDE = 5;
 const wayLumps = new WeakMap<object, Lumps & { readonly count: number }>();
 export function waysOf(stars: Float32Array, count: number): Lumps {
   const kept = wayLumps.get(stars);
+  return kept !== undefined && kept.count === count ? kept : allOf(waySteps(stars, count));
+}
+/** The far stars put in lumps ahead of their first picture (NO HITCH). */
+export function* waySteps(stars: Float32Array, count: number): Steps<Lumps> {
+  const kept = wayLumps.get(stars);
   if (kept !== undefined && kept.count === count) return kept;
   const side = (v: number): number => Math.min(SIDE - 1, Math.max(0, Math.floor(((v + 1) / 2) * SIDE)));
   const keyOf = (n: number): number => {
@@ -144,7 +161,7 @@ export function waysOf(stars: Float32Array, count: number): Lumps {
     const [face, a, b, c] = ax >= ay && ax >= az ? [x > 0 ? 0 : 1, y, z, ax] : ay >= az ? [y > 0 ? 2 : 3, x, z, ay] : [z > 0 ? 4 : 5, x, y, az];
     return (face * SIDE + side(a / Math.max(1e-9, c))) * SIDE + side(b / Math.max(1e-9, c));
   };
-  const lumps = { ...lumpsOf(count, keyOf, 6 * SIDE * SIDE, (n) => [stars[n * 3], stars[n * 3 + 1], stars[n * 3 + 2]], () => 0), count };
+  const lumps = { ...(yield* lumpsOf(count, keyOf, 6 * SIDE * SIDE, (n) => [stars[n * 3], stars[n * 3 + 1], stars[n * 3 + 2]], () => 0)), count };
   wayLumps.set(stars, lumps);
   return lumps;
 }

@@ -65,6 +65,21 @@ function keptStore(): UseStore | null {
 
 const keyOf = (account: string, name: string) => `${account}:${name}`;
 
+/**
+ * What a page's list showed last, in memory only while the tab is open, so coming back to it draws it at once and it is read
+ * again behind (Luke, 2026-12-23: "look into decreasing the loading delay switching between top bar tabs"). Per account and
+ * forgotten on sign-out, as the stored copies are; nothing is written to the browser's storage.
+ */
+const shownLast = new Map<string, unknown>();
+
+export function recall<T>(account: string, name: string): T | null {
+  return (shownLast.get(keyOf(account, name)) as T | undefined) ?? null;
+}
+
+export function remember<T>(account: string, name: string, data: T): void {
+  shownLast.set(keyOf(account, name), data);
+}
+
 /** The copy kept under that account and name, or null (none, another version, or a refusing browser). */
 export async function readKept<T>(account: string, name: string, version: number): Promise<KeptValue<T> | null> {
   const db = keptStore();
@@ -113,6 +128,7 @@ export async function dropKept(account: string, name: string): Promise<void> {
 
 /** Forgets every copy kept under that account. Never throws. */
 export async function forgetKept(account: string): Promise<void> {
+  for (const key of shownLast.keys()) if (key.startsWith(`${account}:`)) shownLast.delete(key);
   const db = keptStore();
   if (db === null) return;
   try {

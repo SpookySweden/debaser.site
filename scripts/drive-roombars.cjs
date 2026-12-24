@@ -7,8 +7,8 @@
  *
  *   1. Fullscreen from the bar's FULL key, the pointer left resting on the bar: the bar goes after 3 s all the same, the pointer
  *      with it; a key press brings it back at once.
- *   2. MEDIA: a press on a card's picture is PLAY (its key turns to CLOSE, the player opens); the picture's `i` still opens
- *      DETAILS and plays nothing; a playing card's picture no longer plays or closes anything.
+ *   2. MEDIA: a press on a card's picture is PLAY, into your own room, as the PLAY key behind the card's three dots is; DETAILS
+ *      behind the same dots opens the window and plays nothing (the picture's `i` went on 2026-12-17).
  *   3. `[ KEYS IN THE PICTURE ]` in the player bar's options: off by default (no keys over the picture); on, the picture carries
  *      the playback keys along its foot (FULL, PIP, the sound, where it is) as well as the bar under it; they go after 3 s still
  *      and come back on a move; FULL there fullscreens the room, where only the room's own bar lies over the picture; the
@@ -263,17 +263,19 @@ const barState = (page, sel) =>
       await dismissAsks(page);
       await page.waitForSelector('li [data-thumb-play]', { timeout: 120000 });
       await dismissAsks(page);
-      // A card whose PLAY plays a player (not the music bar): its key's play half reads PLAY.
-      const index = await page.evaluate(() => [...document.querySelectorAll('li:has([data-thumb-play])')].findIndex((li) => li.querySelector('[data-split-half="play"]')?.textContent.includes('PLAY')));
-      assert.ok(index >= 0, 'a card with a picture and a PLAY key');
-      const card = page.locator('li:has([data-thumb-play])').nth(index);
+      // A card whose picture plays (a video or a sound in a player), with its keys behind the three dots.
+      const card = page.locator('li:has(button[data-thumb-play]):has([data-card-dots])').first();
+      assert.ok((await card.count()) > 0, 'a card with a picture that plays and its three dots');
       const title = await card.locator('p[id]').first().textContent();
-      await card.locator('[data-thumb-info]').click();
-      await page.waitForSelector('[role="dialog"]:not([data-nextjs-dialog])', { timeout: 5000 });
-      assert.match(await card.locator('[data-split-half="play"]').textContent(), /PLAY/, 'the `i` played nothing');
-      pass(`the picture's i opens DETAILS and plays nothing ("${title.trim().slice(0, 40)}")`);
+      assert.equal(await card.locator('[data-thumb-info]').count(), 0, 'no `i` on the picture');
+      await card.locator('[data-card-dots]').click();
+      assert.match(await card.locator('[data-row-more] [data-split-half="play"]').textContent(), /PLAY/, 'the dots hold PLAY, and opening them played nothing');
+      await card.locator('[data-row-more]').getByRole('button', { name: /^Details of/ }).click();
+      await page.waitForSelector('[data-details]', { timeout: 10000 });
+      assert.equal(await page.locator('[data-floating-player]').count(), 0, 'DETAILS played nothing');
+      pass(`DETAILS behind the three dots opens the window and plays nothing ("${title.trim().slice(0, 40)}")`);
       await page.keyboard.press('Escape');
-      await page.waitForSelector('[role="dialog"]:not([data-nextjs-dialog])', { state: 'detached', timeout: 5000 });
+      await page.waitForSelector('[data-details]', { state: 'detached', timeout: 10000 });
       const thumb = await card.locator('[data-thumb-play]').boundingBox();
       // PLAY on a video MEDIA can put in a room puts it on in your own room (SPEC-rooms-perpetual.md): the room opens with it on.
       const start = title.trim().slice(0, 18);
@@ -291,7 +293,8 @@ const barState = (page, sel) =>
       await sleep(1500);
       await dismissAsks(page2);
       const card2 = page2.locator('li:has([data-thumb-play])').filter({ hasText: start }).first();
-      await card2.locator('[data-split-half="play"]').click();
+      await card2.locator('[data-card-dots]').click();
+      await card2.locator('[data-row-more] [data-split-half="play"]').click();
       await page2.waitForFunction((words) => [...document.querySelectorAll('[data-stream-bar-screen], [data-dock-window="stream"]')].some((el) => el.textContent.includes(words)), start, { timeout: 20000 });
       pass('its PLAY key does the same: the room opens with it on');
       await page2.context().close();

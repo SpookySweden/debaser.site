@@ -71,6 +71,8 @@ export type Settings = {
   hintSeen: boolean;
   /** PIXEL MODE's tools. */
   pixelTools: PixelToolSettings;
+  /** The colour strip and the tool words beside a pixel sheet. */
+  pixelBars: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timelineRows: 1,
   hintSeen: false,
   pixelTools: DEFAULT_PIXEL_TOOLS,
+  pixelBars: true,
 };
 
 const SETTINGS_KEY = 'debaser.animate.settings';
@@ -103,7 +106,8 @@ function loadSettings(): Settings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw !== null) {
       const stored = JSON.parse(raw) as Partial<Settings>;
-      return { ...DEFAULT_SETTINGS, ...stored, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
+      // Full screen is for the visit it was asked for in: ANIMATE never opens in it, with no keys in sight.
+      return { ...DEFAULT_SETTINGS, ...stored, full: false, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
     }
   } catch {
     // A blocked store: the defaults do.
@@ -120,8 +124,8 @@ export function saveSettings(settings: Settings): void {
 }
 
 export type SaveState = 'saved' | 'saving' | 'failed' | 'waiting';
-/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. */
-export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'full' | 'failed';
+/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. newer: another browser has kept newer work, so this one waits to be told. */
+export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'newer' | 'full' | 'failed';
 export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server' | 'replace' | 'hue' | 'opened';
 
 export type StudioState = {
@@ -150,6 +154,8 @@ export type StudioState = {
   serverKeptAt: number | null;
   /** True when something has changed since the last project file was saved. */
   fileDirty: boolean;
+  /** The choice ANIMATE opens with (PIXEL ART, DRAWING, OPEN A FILE, the last projects) is wanted: see `startShown`. */
+  startOpen: boolean;
   /** The one line of feedback under the stage. Faults stay until the next thing happens. */
   notice: { text: string; fault: boolean } | null;
   panel: Panel;
@@ -193,6 +199,7 @@ export const useStudio = create<StudioState>(() => ({
   serverState: 'off',
   serverKeptAt: null,
   fileDirty: false,
+  startOpen: false,
   notice: null,
   panel: 'none',
   zoomPercent: 100,
@@ -206,6 +213,16 @@ export const useStudio = create<StudioState>(() => ({
   soundReady: 0,
   openedNotes: [],
 }));
+
+/** Nothing has been drawn in it, and it has no sound. */
+export function isBlank(project: Project): boolean {
+  return project.audio === null && Object.values(project.drawings).every((drawing) => drawing.planes.line.length === 0 && drawing.planes.colour.length === 0);
+}
+
+/** The opening choice shows only over a blank sheet, so nothing that puts something on the sheet has to remember to close it. */
+export function startShown(state: StudioState): boolean {
+  return state.startOpen && isBlank(state.project);
+}
 
 export function loadStoredSettings(): void {
   useStudio.setState({ settings: loadSettings() });

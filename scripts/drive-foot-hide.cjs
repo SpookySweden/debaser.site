@@ -128,8 +128,10 @@ async function underTheFoot(browser) {
   let taken = await covered(page);
   want(taken.length === 0, `/forum, hidden: nothing of the foot lies ${ABOVE} px above the edge (${taken.length} spot(s) taken)`);
   const link = await page.evaluateHandle(([y, foot]) => {
-    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
-      if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
+    // The board's own links first, then its own keys: never the top strip's, which stands above the bars and would pass without the fix.
+    const own = () => ['a[href]', 'button:not(:disabled)'].flatMap((what) => [...document.querySelectorAll(`[data-scroll-pane="page"] ${what}`)]);
+    for (const anchor of own()) {
+      if (anchor.closest(`nav, [data-top-bar], ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
       let roller = anchor.parentElement;
       while (roller !== null && !(roller.scrollHeight > roller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(roller).overflowY))) roller = roller.parentElement;
       const pane = roller ?? document.scrollingElement;
@@ -139,8 +141,8 @@ async function underTheFoot(browser) {
       if (Math.abs(box.top + box.height / 2 - y) < 12 && box.width > 4) return anchor;
     }
     // A short board has nothing that scrolls that far: one of its own links is set down there instead, unlayered, as page words are.
-    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
-      if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
+    for (const anchor of own()) {
+      if (anchor.closest(`nav, [data-top-bar], ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
       Object.assign(anchor.style, { position: 'fixed', left: '200px', top: `${y - 8}px`, height: '16px', overflow: 'hidden' });
       const box = anchor.getBoundingClientRect();
       if (Math.abs(box.top + box.height / 2 - y) < 12 && box.width > 4) return anchor;
@@ -148,7 +150,7 @@ async function underTheFoot(browser) {
     }
     return null;
   }, [HEIGHT - ABOVE, FOOT]);
-  assert.ok(link.asElement(), `a forum link can be put ${ABOVE} px above the edge`);
+  assert.ok(link.asElement(), `a link or key of the forum page can be put ${ABOVE} px above the edge`);
   console.log(`      the link: ${await link.asElement().evaluate((anchor) => {
     const box = anchor.getBoundingClientRect();
     const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -159,7 +161,7 @@ async function underTheFoot(browser) {
     }
     return `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} "${anchor.textContent.trim().slice(0, 24)}"; on top there: ${anchor.contains(at) ? 'the link' : at?.getAttributeNames().join(' ')}; layers: ${layers.join(' < ') || 'none'}`;
   })}`);
-  want(await pressLands(page, link.asElement()), '/forum, hidden: a press on a link there reaches the link');
+  want(await pressLands(page, link.asElement()), '/forum, hidden: a press on the forum page there reaches it');
 
   await page.goto(`${BASE}/animate`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-animate-frames-key]', { timeout: 120000 });

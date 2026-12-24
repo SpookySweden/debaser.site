@@ -26,9 +26,9 @@ function Choice({ title, value, named, palette, onPick }: { title: string; value
         )}
       </div>
       <div className="flex flex-wrap gap-1">
-        {palette.map((swatch) => (
+        {palette.map((swatch, at) => (
           <button
-            key={swatch.name}
+            key={`${swatch.colour} ${at}`}
             type="button"
             aria-label={`${title} ${swatch.name}`}
             title={swatch.name}
