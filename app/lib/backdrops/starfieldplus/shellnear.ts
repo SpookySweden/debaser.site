@@ -333,10 +333,10 @@ function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: nu
   for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y += 1) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x += 1) {
     const q = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
     if (q >= 1) continue;
-    // (A spark: its heart in one cell, its rim in the four round it, no dots.)
+    // (A spark: its heart in one cell, its rim in the four round it, no dots. A ring's in the four corners too: its ember's own twinkle lies over the others.)
     const spark = r < 2.4;
     const out = spark ? (q < 0.3 ? 0 : 1) : smooth(0.45, 0.8, q);
-    const light = much * lit * (1 - 0.6 * moment.age) * (spark ? (q < 0.3 ? 2.8 : q < 0.8 ? 1.6 : 0) : (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q)));
+    const light = much * lit * (1 - 0.6 * moment.age) * (spark ? (q < 0.3 ? 2.8 : q < (form.kind === 'ring' ? 0.95 : 0.8) ? 1.6 : 0) : (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q)));
     const steps = light * 6;
     const by = spark ? Math.min(1, light) : (Math.floor(steps) + (steps % 1 > BAYER[((y & 3) << 2) + (x & 3)] ? 1 : 0)) / 6;
     if (by <= 0) continue;

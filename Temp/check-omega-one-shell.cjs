@@ -182,8 +182,8 @@ if (on('3')) {
   const ways = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 }, px = new Uint32Array(400);
   SH.shellsMayBeMade(1);
   SH.drawShell(px, 20, 20, 10.3, 9.8, EN.GLIDE.spark, 41, 0, { seed: 11, kind: 'ring', axis: [0.3, 0.9, 0.3], waist: 0.2, uneven: 0.2 }, { lit: 1, age: 0.4 }, 1, ways, K.ground);
-  const of = (x, y) => [0, 8, 16].map((c) => ((px[y * 20 + x] || K.ground) >>> c) & 255), heart = of(10, 9), rim = [of(9, 9), of(11, 9), of(10, 8), of(10, 10)];
-  ok(heart[2] > heart[0] + 40 && rim.every((c) => c[0] > c[2] + 40) && px.filter((c) => c !== 0).length === 5, `3: a ring's spark: a blue heart (${heart}) and four warm cells round it (${rim[0]})`);
+  const of = (x, y) => [0, 8, 16].map((c) => ((px[y * 20 + x] || K.ground) >>> c) & 255), heart = of(10, 9), rim = [9, 10, 11].flatMap((x) => [8, 9, 10].filter((y) => x !== 10 || y !== 9).map((y) => of(x, y)));
+  ok(heart[2] > heart[0] + 40 && rim.every((c) => c[0] > c[2] + 40) && px.filter((c) => c !== 0).length === 9, `3: a ring's spark: a blue heart (${heart}) and eight warm cells round it (${rim[0]})`);
 }
 if (on('4')) {
   const [w, h, r] = [240, 240, 84], f = { rx: 0.825, ry: 0, rz: -0.565, ux: 0.246, uy: 0.9, uz: 0.359, fx: 0.508, fy: -0.435, fz: 0.743 };
