@@ -271,9 +271,38 @@ export const LIES = { hill: 1, rim: 2, lagoon: 3, coast: 4 } as const;
 /** ...and whether it is the rim of one: sand lying low, no rock to be cut in planes (finish.ts). */
 export const onRim = (w: World): boolean => w.reefs !== undefined && LAID[0] === LIES.rim;
 export const onIsle = (w: World): boolean => w.reefs !== undefined && LAID[0] !== 0 && LAID[0] !== LIES.coast;
+/** The cube round a world in this many boxes a side: which of them any island reaches into. Most places are far from all of them, and learn it from one look. */
+const BOXES = 24;
+const BOXED = new WeakMap<Float64Array, Uint8Array>();
+let boxedFor: Float64Array | null = null;
+let boxes: Uint8Array = new Uint8Array(0);
+const boxOf = (v: number): number => Math.min(BOXES - 1, Math.max(0, Math.floor((v + 1) * (BOXES / 2))));
+function boxesOf(isles: Float64Array): void {
+  let out = BOXED.get(isles);
+  if (out === undefined) {
+    out = new Uint8Array(BOXES * BOXES * BOXES);
+    for (let o = 0; o < isles.length; o += STRIDE) {
+      const r = Math.sqrt(isles[o + F.reach]) + 1e-6;
+      for (let k = boxOf(isles[o + 2] - r); k <= boxOf(isles[o + 2] + r); k += 1) {
+        for (let j = boxOf(isles[o + 1] - r); j <= boxOf(isles[o + 1] + r); j += 1) out.fill(1, (k * BOXES + j) * BOXES + boxOf(isles[o] - r), (k * BOXES + j) * BOXES + boxOf(isles[o] + r) + 1);
+      }
+    }
+    BOXED.set(isles, out);
+  }
+  boxedFor = isles;
+  boxes = out;
+}
+/** Whether any island may be near a place at all. */
+function mayBeNear(isles: Float64Array, x: number, y: number, z: number): boolean {
+  if (isles.length === 0) return false;
+  if (isles !== boxedFor) boxesOf(isles);
+  return boxes[(boxOf(z) * BOXES + boxOf(y)) * BOXES + boxOf(x)] === 1;
+}
+
 /** Whether a place is near enough to a string's island to be part of it. */
 export function nearIsle(R: Reefs, x: number, y: number, z: number): boolean {
   const I = R.isles;
+  if (!mayBeNear(I, x, y, z)) return false;
   for (let o = 0; o < I.length; o += STRIDE) {
     const dx = x - I[o];
     const dy = y - I[o + 1];
@@ -584,7 +613,7 @@ export function reefsAt(w: World, R: Reefs, x: number, y: number, z: number, fp:
   T[0] = -9;
   what = 0;
   const { isles } = R;
-  for (let o = 0; o < isles.length; o += STRIDE) isleAt(w, isles, o, x, y, z, fp, slope);
+  if (mayBeNear(isles, x, y, z)) for (let o = 0; o < isles.length; o += STRIDE) isleAt(w, isles, o, x, y, z, fp, slope);
   coastal = 0;
   let h = -9;
   if (T[0] < HIDES) {

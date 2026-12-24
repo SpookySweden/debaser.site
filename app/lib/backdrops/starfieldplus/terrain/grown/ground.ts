@@ -270,35 +270,44 @@ function onDelta(w: World, x: number, y: number, z: number, wide: number): void 
   if (UNDER[0] !== BEFORE[0]) UNDER[17] = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
 }
 
+/** Whether a fineness has all the say at a place: its own piece is kept, and no neighbour missing near by. */
+function hasAll(kept: ReadonlyMap<number, Piece>, l: number, x: number, y: number, z: number): boolean {
+  whoAt(l, x, y, z);
+  const own = kept.get(WHO.name[0]);
+  return own !== undefined && sayOf(kept, own.name, WHO.x[0] - EDGE, WHO.y[0] - EDGE) >= 1;
+}
+
 /** The grown land under a unit point, seen with samples `wide` radians apart, into `UNDER` (tiles.ts); false where this world has none yet. */
 export function groundAt(land: Land, x: number, y: number, z: number, wide: number): boolean {
   const { world, kept } = land;
   if (land.w.deltas !== undefined) FAN[0] = NOWHERE;
   if (world === null) return false;
   const ready = readyOf(land, world);
+  const want = levelFor(wide);
+  // (Where a finer land has the whole say, what lies under it is not read at all: `from` is the first that has.)
+  const from = want >= FINEST && wide <= RIVERS_FROM[FINEST] && hasAll(kept, FINEST, x, y, z) ? FINEST : want >= 1 && hasAll(kept, 1, x, y, z) ? 1 : 0;
   faceOf(x, y, z);
   S[0] = S[1] = S[2] = S[3] = 0;
-  curve(ready.h, FA[0] * WIDE * WIDE, WIDE, ((FA[1] + 1) / 2) * NET - 0.5 + RIM, ((FA[2] + 1) / 2) * NET - 0.5 + RIM, NET / 2, FA[0], x, y, z, 1);
+  if (from === 0) curve(ready.h, FA[0] * WIDE * WIDE, WIDE, ((FA[1] + 1) / 2) * NET - 0.5 + RIM, ((FA[2] + 1) / 2) * NET - 0.5 + RIM, NET / 2, FA[0], x, y, z, 1);
   UNDER[0] = S[0];
   UNDER[1] = S[1];
   UNDER[2] = S[2];
   UNDER[3] = S[3];
   UNDER[4] = 9;
   UNDER[5] = 0;
-  UNDER[6] = 0;
+  UNDER[6] = from > 1 ? from - 1 : 0;
   SHOWN[0] = SHOWN[1] = SHOWN[2] = SHOWN[3] = 0;
-  UNDER[7] = UNDER[9] = 0;
+  UNDER[7] = UNDER[8] = UNDER[9] = 0;
   UNDER[11] = 9;
   UNDER[10] = world.sky === undefined ? 0 : 1;
-  if (world.ice !== undefined && world.bal !== undefined) {
+  if (from === 0 && world.ice !== undefined && world.bal !== undefined) {
     netAt(x, y, z);
     UNDER[7] = onNet(world.ice);
     UNDER[8] = onNet(world.bal);
   }
   if (world.flow !== undefined) tongueUnder(world, x, y, z, wide);
-  const want = levelFor(wide);
   let seen = 0;
-  for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
+  for (let l = from > 1 ? from : 1; l <= FINEST && want > l - 1; l += 1) {
     const n = whoAt(l, x, y, z);
     const own = kept.get(WHO.name[0]);
     if (own === undefined) break;

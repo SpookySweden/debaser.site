@@ -284,7 +284,14 @@ class GrownPage implements Page {
     const fp = this.point(bx + BLOCK / 2, by + BLOCK / 2, LEVEL);
     const cell = fp / GAP;
     read(w, P[0], P[1], P[2], fp);
-    if (UNDER[5] <= 0 || UNDER[4] - Math.max(UNDER[5], fp * RIVER_LEAST) > BLOCK * cell) return;
+    let near = UNDER[5] > 0 && UNDER[4] - Math.max(UNDER[5], fp * RIVER_LEAST) <= BLOCK * cell;
+    // (Its line may be told at one side of the block and not in its middle: LANDS TOGETHER 2.)
+    for (let q = 0; q < 4 && !near; q += 1) {
+      this.point(bx + BLOCK * ((q & 1) === 0 ? 0.15 : 0.85), by + BLOCK * (q < 2 ? 0.15 : 0.85), LEVEL);
+      read(w, P[0], P[1], P[2], fp);
+      near = UNDER[5] > 0;
+    }
+    if (!near) return;
     for (let v = 0; v < BLOCK; v += 1) for (let u = 0; u < BLOCK; u += 1) {
       const k = (by + v) * SIDE + bx + u;
       if (this.take[k] === 0) continue;

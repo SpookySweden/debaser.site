@@ -14,7 +14,7 @@ import { UNDER, facePoint } from '../tiles';
 import { CORE, EDGE, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, cellAt, netAt, onFace, onNet, whoAt, type Where } from './ball';
 import { GORGE, POINT, TONGUE, tongueAt, tonguesOf } from './flow';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
-import type { Piece, WorldLand } from './pieces';
+import { parentsOf, type Piece, type WorldLand } from './pieces';
 import { makeWay, wayOver, type Way } from './way';
 
 // (Its one switch, `GROWN.ice`, is in `frost.ts`, with the colour of an ice world's rock: the page needs those two before any land is grown.)
@@ -171,10 +171,13 @@ const RIDGE = 0.016;
 const RIDGE_WIDE = 0.55;
 
 /** The whole world's ice, on its own rivers: `order` its cells lowest first; `next` and `far` each cell's eight neighbours and how far they are (steps). */
-export function worldIce(w: World, world: WorldLand, order: Int32Array, count: number, size: Float32Array, next: Int32Array, far: Float32Array): void {
+export function* worldIce(w: World, world: WorldLand, order: Int32Array, count: number, size: Float32Array, next: Int32Array, far: Float32Array): Generator<undefined, void> {
   const { h, heat, at, rec } = world;
   const wet = new Float32Array(h.length);
-  for (let c = 0; c < h.length; c += 1) if (h[c] > 0) wet[c] = snowAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
+  for (let c = 0; c < h.length; c += 1) {
+    if ((c & 2047) === 2047) yield;
+    if (h[c] > 0) wet[c] = snowAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
+  }
   const cells = h.length;
   const s = SIZE[0];
   const sky = skyOf(h, wet, heat);
@@ -187,10 +190,13 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
   const large = new Float32Array(frozen ? cells : 0);
   if (frozen) {
     for (let c = 0; c < cells; c += 1) {
+      if ((c & 2047) === 2047) yield;
       const t = heat[c] - LAPSE * Math.max(0, h[c]);
       large[c] = budget(t, h[c] > 0 ? wet[c] : snowAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]), sky);
     }
+    yield;
     calmer(large, next, AT_LARGE_OVER);
+    yield;
   }
   for (let k = count - 1; k >= 0; k -= 1) {
     const c = order[k];
@@ -204,8 +210,10 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     iceWas[rec[c]] += iceWas[c];
   }
   if (frozen) {
-    const flow = tonguesOf(w, h, at, rec, bal, iceQ);
+    const flow = yield* tonguesOf(w, h, at, rec, bal, iceQ);
+    yield;
     const { deep, base } = sheetOf(h, bal, next, far);
+    yield;
     for (let c = 0; c < cells; c += 1) {
       if (h[c] <= 0) continue;
       const t = domeOf(deep[c]);
@@ -215,7 +223,7 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     return;
   }
   // (LANDS TOGETHER 2: a green world's tongues are lines too, the same law's: cell by cell they were straight strips with corners. What runs where no line lies is no tongue.)
-  const flow = tonguesOf(w, h, at, rec, bal, iceQ);
+  const flow = yield* tonguesOf(w, h, at, rec, bal, iceQ);
   for (let k = 0; k < count; k += 1) {
     const c = order[k];
     if (h[c] <= 0 || rec[c] < 0 || bal[c] <= 0) continue;
@@ -367,6 +375,8 @@ function ease(g: Float32Array, old: Float32Array, times: number, on: (i: number)
 export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: ReadonlyMap<number, Piece>, h: Float32Array, way: Way, inflow: Float64Array, heat: Float32Array, wide: number, every: number): Generator<undefined, void> {
   const { l, f, a0, b0, side } = here;
   const { rec, order, count } = way;
+  // (No ice where the coarser land has none, nor ever had: a patch that only this piece knew of would come from nowhere.)
+  if (l === 2 && world.deep === undefined && !parentsOf(p.name).some((n) => kept.get(n)?.top !== undefined)) return;
   const s = SIZE[l];
   const cells = N * N;
   const room = rooms.pop() ?? makeRoom();

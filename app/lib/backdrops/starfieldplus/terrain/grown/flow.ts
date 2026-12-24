@@ -70,27 +70,64 @@ function valleyAt(h: Float32Array, at: Float32Array, c: number, to: number): num
 }
 
 /** One line's places smoothed: each toward the middle of its two neighbours, its ends held. */
-function relax(q: Float64Array, n: number, on: ((k: number) => boolean) | null): boolean {
-  let moved = false;
+function relax(q: Float64Array, n: number): void {
   let [ax, ay, az] = [q[0], q[1], q[2]];
   for (let k = 1; k < n - 1; k += 1) {
     const o = k * 3;
     const [x, y, z] = [q[o], q[o + 1], q[o + 2]];
-    if (on === null || on(k)) {
-      q[o] = x * 0.5 + (ax + q[o + 3]) * 0.25;
-      q[o + 1] = y * 0.5 + (ay + q[o + 4]) * 0.25;
-      q[o + 2] = z * 0.5 + (az + q[o + 5]) * 0.25;
-      moved = true;
-    }
+    q[o] = x * 0.5 + (ax + q[o + 3]) * 0.25;
+    q[o + 1] = y * 0.5 + (ay + q[o + 4]) * 0.25;
+    q[o + 2] = z * 0.5 + (az + q[o + 5]) * 0.25;
     [ax, ay, az] = [x, y, z];
   }
-  return moved;
+}
+/**
+ * A line's bends eased till none is tighter than its width allows (900 rounds at the most): each place that is, toward the middle of its two neighbours. A place is looked at again only once one of the three it is told by has
+ * moved: the same line to the last digit, in a fraction of the time.
+ */
+let ASKS = new Uint8Array(0);
+function easeBends(q: Float64Array, n: number, half: Float64Array): void {
+  if (ASKS.length < n) ASKS = new Uint8Array(n);
+  ASKS.fill(1, 0, n);
+  const last = n - 1;
+  for (let r = 0, moved = true; r < 900 && moved; r += 1) {
+    moved = false;
+    let ax = q[0];
+    let ay = q[1];
+    let az = q[2];
+    for (let k = 1; k < last; k += 1) {
+      const o = k * 3;
+      const x = q[o];
+      const y = q[o + 1];
+      const z = q[o + 2];
+      if (ASKS[k] === 1) {
+        ASKS[k] = 0;
+        if (bendAt(q, n, k, AT_ONCE) < half[k] * BEND * 1.15) {
+          q[o] = x * 0.5 + (ax + q[o + 3]) * 0.25;
+          q[o + 1] = y * 0.5 + (ay + q[o + 4]) * 0.25;
+          q[o + 2] = z * 0.5 + (az + q[o + 5]) * 0.25;
+          moved = true;
+          // (It, and whoever is told by it: `AT_ONCE` places off, or nearer by an end of the line.)
+          ASKS[k] = 1;
+          if (k > AT_ONCE) ASKS[k - AT_ONCE] = 1;
+          if (k + AT_ONCE < last) ASKS[k + AT_ONCE] = 1;
+          if (k < AT_ONCE * 2 && (k & 1) === 0) ASKS[k >> 1] = 1;
+          if (last - k < AT_ONCE * 2 && ((last - k) & 1) === 0) ASKS[last - ((last - k) >> 1)] = 1;
+        }
+      }
+      ax = x;
+      ay = y;
+      az = z;
+    }
+  }
 }
 /** How round a bend is at a place (its radius, radians), told over `r` places to either side. */
 function bendAt(q: Float64Array, n: number, k: number, r: number): number {
   const s = Math.min(r, k, n - 1 - k);
   if (s < 1) return 9;
-  const [a, b, c] = [(k - s) * 3, k * 3, (k + s) * 3];
+  const a = (k - s) * 3;
+  const b = k * 3;
+  const c = (k + s) * 3;
   let one = 0;
   let two = 0;
   let turn = 0;
@@ -106,9 +143,9 @@ function bendAt(q: Float64Array, n: number, k: number, r: number): number {
 
 /**
  * The tongues of a world: `bal` what each cell of the net wins or loses, `iceQ` what runs through it, `rec` where its water goes. Given back as points, line by line. `iceQ` is put to nothing where
- * no ice runs after all: past a tongue's end, and on a plain.
+ * no ice runs after all: past a tongue's end, and on a plain. In small steps.
  */
-export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int32Array, bal: Float32Array, iceQ: Float32Array): Float32Array {
+export function* tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int32Array, bal: Float32Array, iceQ: Float32Array): Generator<undefined, Float32Array> {
   const cells = h.length;
   const s = SIZE[0];
   const least = UNIT * 0.04;
@@ -117,6 +154,7 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
   for (let c = 0; c < cells; c += 1) if (rec[c] >= 0 && h[c] > 0 && iceQ[c] > 0 && (from[rec[c]] < 0 || iceQ[c] > iceQ[from[rec[c]]])) from[rec[c]] = c;
   const deep = new Float32Array(cells);
   for (let c = 0; c < cells; c += 1) if (runs(c) && rec[c] >= 0) deep[c] = valleyAt(h, at, c, rec[c]);
+  yield;
 
   /* 1. the lines, cell by cell: each from its sheet down to where its book is used up, its valley ends, or it meets a greater */
   type Line = { cells: number[]; meets: number; most: number; /** How much of the last step it gets. */ part: number; flat: boolean };
@@ -171,6 +209,7 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
     return [q[0] + 0.55 * s * snoise(w.warpNoise, a, b, g), q[1] + 0.55 * s * snoise(w.contNoise, a, b, g), q[2] + 0.55 * s * snoise(w.ridgeNoise, a, b, g)];
   };
   for (const line of lines) {
+    if ((made.length & 7) === 7) yield;
     const m = line.cells.length;
     const joins = line.meets >= 0 ? where.get(line.meets) : undefined;
     const nodes = line.cells.map(place);
@@ -205,7 +244,7 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       const opens = 1 + OPENS * (1 - smooth(0, 5 * full, gone - (FROM_IN - 1) * s));
       half[k] = clamp(full * (NARROWS + (1 - NARROWS) * share * share) * (1 + VARIES * odd) * opens, HALF_LEAST, HALF_MOST);
     }
-    for (let r = 0; r < 60; r += 1) relax(q, n, null);
+    for (let r = 0; r < 60; r += 1) relax(q, n);
     // (Its free end goes on as it came: held where the net has it, it was a hook.)
     if (joins === undefined && n > PARTS * 2) {
       const k0 = n - 1 - PARTS;
@@ -231,7 +270,7 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
         to += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
       }
     }
-    for (let r = 0; r < 900; r += 1) if (!relax(q, n, (k) => bendAt(q, n, k, AT_ONCE) < half[k] * BEND * 1.15)) break;
+    easeBends(q, n, half);
     for (let k = 0; k < n; k += 1) {
       const l = away(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]);
       for (let v = 0; v < 3; v += 1) q[k * 3 + v] /= l;

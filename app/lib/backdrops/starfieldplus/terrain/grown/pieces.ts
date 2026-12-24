@@ -250,7 +250,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     mouths = mouthsIn(own, h, water, rec, wet, heat, at, size, next, order, way.count, held === null ? null : held.level);
   }
   const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: water, fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, mouths, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
-  if (isIced(w)) worldIce(w, land, order, way.count, size, next, far);
+  if (isIced(w)) yield* worldIce(w, land, order, way.count, size, next, far);
   return land;
 }
 
