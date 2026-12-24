@@ -91,13 +91,14 @@ for (let s = 1; s <= steps; s += 1) { step(all, growth[s - 1], growth[s], follow
 const c = (() => { const L = all[Math.min(1, all.length - 1)], m = [0, 1, 2].map((k) => { let v = 0; for (const i of followed) v += all[0].P[k][i]; return v / followed.length; }), a = new Map(), cell = 1 / 400; for (let i = 0; i < L.n; i += 1) { const d = [L.P[0][i] - m[0], L.P[1][i] - m[1], L.P[2][i] - m[2]]; if (Math.hypot(...d) > 0.03) continue; const k = d.map((v) => Math.round(v / cell)).join(); const t = a.get(k) ?? [0, 0, 0, 0]; t[0] += 1; for (let q = 0; q < 3; q += 1) t[q + 1] += L.P[q][i]; a.set(k, t); } let best = [0]; for (const t of a.values()) if (t[0] > best[0]) best = t; return best.slice(1).map((v) => v / best[0]); })();
 say(`the knot stands at ${c.map((v) => v.toFixed(4)).join(' ')}`);
 const inside = (j, i) => { if (j + 1 >= all.length) return false; const q = Q(all[j], i), s = SIDES[j] / 2; return Math.abs(B.near(q[0] - place[0], 1)) < s && Math.abs(B.near(q[1] - place[1], 0.5)) < s && Math.abs(B.near(q[2] - place[2], 0.5)) < s; };
-function lay(name, wide, half, [ax, ay, az]) {
+function lay(name, wide, half, [ax, ay, az], w) {
+  const h = Math.round((w * 9) / 16);
   const mass = new Float32Array(w * h), heat = new Float32Array(w * h), lit = new Float32Array(w * h), s = w / wide, high = (wide * h) / w;
   all.forEach((L, j) => {
     const [X, Y] = L.dim, e = [1, X, X * Y], U = L.P[ax], V = L.P[ay], D = L.P[az], share = (L.cell ** 3 * s * s) / (2 * half);
     for (let i = 0; i < L.n; i += 1) {
       const u0 = U[i] - c[ax], v0 = V[i] - c[ay], d0 = D[i] - c[az]; if (Math.abs(d0) > half * 1.6 || Math.abs(u0) > wide * 0.54 || Math.abs(v0) > high * 0.56) continue; const x = i % X, y = ((i / X) | 0) % Y; if (x === X - 1 || y === Y - 1 || i + e[2] >= L.n || inside(j, i)) continue;
-      const g = e.map((k) => [U[i + k] - U[i], V[i + k] - V[i], D[i + k] - D[i]]), big = Math.max(...g.map((p) => Math.abs(p[0]) + Math.abs(p[1]))) * s, m = Math.min(j === all.length - 1 ? 8 : 14, Math.max(2, Math.ceil(big * 0.8))), part = share / m ** 3; if (Math.max(...g.map((p) => Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]))) > 0.2) continue;
+      const g = e.map((k) => [U[i + k] - U[i], V[i + k] - V[i], D[i + k] - D[i]]), big = Math.max(...g.map((p) => Math.abs(p[0]) + Math.abs(p[1]))) * s, m = Math.min(j === all.length - 1 ? 7 : 9, Math.max(L.cell * s < 0.7 ? 1 : 2, Math.ceil(big * 0.8))), part = share / m ** 3; if (Math.max(...g.map((p) => Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]))) > 0.2) continue;
       for (let r = 0; r < m ** 3; r += 1) { const a = ((r % m) + 0.5) / m, b = ((((r / m) | 0) % m) + 0.5) / m, t = (((r / m / m) | 0) + 0.5) / m, d = d0 + a * g[0][2] + b * g[1][2] + t * g[2][2]; if (Math.abs(d) > half) continue; const px = Math.floor((u0 + a * g[0][0] + b * g[1][0] + t * g[2][0]) * s + w / 2), py = Math.floor((v0 + a * g[0][1] + b * g[1][1] + t * g[2][1]) * s + h / 2); if (px < 0 || py < 0 || px >= w || py >= h) continue; const k = py * w + px, p = part * (1 - Math.abs(d / half) ** 3); mass[k] += p; heat[k] += p * L.hot[i]; }
     }
   });
@@ -105,5 +106,5 @@ function lay(name, wide, half, [ax, ay, az]) {
   const b = Buffer.alloc(8 + w * h * 8); b.writeUInt32LE(w, 0); b.writeUInt32LE(h, 4); [mass, heat, lit, lit].forEach((a, z) => { for (let i = 0; i < a.length; i += 1) b.writeUInt16LE(a[i] <= 0 ? 0 : Math.max(1, Math.min(65535, Math.round((Math.log2(a[i]) + 20) * 1638))), 8 + (z * a.length + i) * 2); });
   fs.writeFileSync(path.join(out, `${name}.map.gz`), zlib.gzipSync(b, { level: 6 }));
 }
-const views = opt('wide', '0.2,0.05').split(',').map(Number); for (const wide of views) for (const [side, axes] of [['front', [0, 1, 2]], ['top', [0, 2, 1]], ['side', [2, 1, 0]]]) for (const [kind, half] of [['thin', Math.min(1 / 32, wide / 5)], ['deep', Math.min(0.12, wide / 1.6)]]) lay(`w${String(wide).replace('.', '_')}-${side}-${kind}`, wide, half, axes);
+const views = opt('wide', '0.2,0.05').split(',').map(Number); for (const wide of views) for (const [side, axes] of [['front', [0, 1, 2]], ['top', [0, 2, 1]], ['side', [2, 1, 0]]]) for (const [kind, half] of [['thin', Math.min(1 / 32, wide / 5)], ['deep', Math.min(0.12, wide / 1.6)]]) if (opt('kinds', 'front-thin,front-deep,side-thin,side-deep,top-thin').includes(`${side}-${kind}`)) { lay(`w${String(wide).replace('.', '_')}-${side}-${kind}`, wide, half, axes, wide < 0.1 ? w / 2 : w); say(`laid ${wide} ${side} ${kind}`); }
 say('laid');
