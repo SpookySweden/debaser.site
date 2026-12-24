@@ -221,6 +221,12 @@ export function coresNear(u: number, v: number, more: number): number {
 /** Whether any does anywhere along that row of it. */
 export const coreAcross = (v: number, more: number): boolean => GLOWS.some((g) => Math.abs(v - g.sy) < g.reach + more);
 
+/** Whether any does anywhere between `from` and `to` of that row (it may say so where one only comes near). */
+export function coreBetween(from: number, to: number, v: number, more: number): boolean {
+  for (const g of GLOWS) if (Math.abs(v - g.sy) < g.reach + more && to > g.sx - g.reach - more && from < g.sx + g.reach + more) return true;
+  return false;
+}
+
 /** How strong the core of sun `n` alone is at (u, v) on the screen. */
 export function coreAt(u: number, v: number, n: number): number {
   const g = GLOWS[n];
@@ -261,13 +267,32 @@ export function glowAt(n: number, x: number, y: number, z: number): number {
   const v = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
   return glowOf(GLOWS[n], x, y, z, v, GLOWS[n].low > 0 ? layers(x, y, z, v - LOOK.dip) : 0);
 }
-/** ...of every sun, into `out` from `at` on: a place of the sky's net (globe.ts). Under the horizon the layers go on as they are on it, so that between two places on either side of it nothing jumps. */
-export function glowsAt(x: number, y: number, z: number, out: Float32Array, at: number): void {
-  const v = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
-  let streak = -1;
-  for (let n = 0; n < GLOWS.length; n += 1) {
-    if (streak < 0 && GLOWS[n].low > 0) streak = layers(x, y, z, Math.max(1e-9, v - LOOK.dip));
-    out[at + n] = glowOf(GLOWS[n], x, y, z, v, streak);
+/** A row of the sky's net (globe.ts): where its first place lies from the picture's middle, so many cells from one to the next, half a height of it, and how far down the row lies (`v`, half heights). */
+export type NetRow = { x0: number; size: number; cx: number; r: number; v: number; cam: ArrayLike<number>; camK: number };
+/**
+ * ...of every sun, into `out`: the places `gi`, `gi + step`, ... to `until` of a row of the net whose first is at `row`, those that have none yet (NaN), the numbers of a place side by side. Under the horizon the
+ * layers go on as they are on it, so that between two places on either side of it nothing jumps. (A row at a time: asked for one by one, through the ground's own code, the asking cost more than the answer.)
+ */
+export function glowsRow(out: Float32Array, row: number, gi: number, until: number, step: number, n: NetRow): void {
+  const suns = GLOWS.length;
+  const { x0, size, cx, r, v: down, cam, camK } = n;
+  const [rx, ry, rz, dx0, dy0, dz0, ax, ay, az] = [cam[3], cam[4], cam[5], cam[6], cam[7], cam[8], cam[9], cam[10], cam[11]];
+  const { ux, uy, uz, dip } = LOOK;
+  let low = false;
+  for (let m = 0; m < suns; m += 1) if (GLOWS[m].low > 0) low = true;
+  for (let at = (row + gi) * suns; gi <= until; gi += step, at += step * suns) {
+    if (out[at] === out[at]) continue;
+    const u = (x0 + gi * size + 0.5 - cx) / r;
+    const dx = ax + (u * rx + down * dx0) * camK;
+    const dy = ay + (u * ry + down * dy0) * camK;
+    const dz = az + (u * rz + down * dz0) * camK;
+    const k = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const x = dx * k;
+    const y = dy * k;
+    const z = dz * k;
+    const v = x * ux + y * uy + z * uz;
+    const streak = low ? layers(x, y, z, Math.max(1e-9, v - dip)) : 0;
+    for (let m = 0; m < suns; m += 1) out[at + m] = glowOf(GLOWS[m], x, y, z, v, streak);
   }
 }
 
@@ -310,68 +335,109 @@ function laidOnce(c: number, key: number): number {
 const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
 /** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
+/** For each of a block's rows (eight at the most) and of the dither's four columns: the steps its last cell was in, its colour before the glows, and what came of the two. */
+const RUN_KEY = new Int32Array(8 * 4);
+const RUN_BARE = new Int32Array(8 * 4);
+const RUN_INK = new Int32Array(8 * 4);
 /**
- * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
- * sun, from `at` on, and at its lower ones from `under` on; the row lies `part` of the way down. `wide`: over how many blocks,
- * from every so-manieth on, the glows go in one straight line (1: not known): those of one plain sky are laid at one go. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
- * which dither on a cell is of the second.
+ * Cells of sky, in their suns' glows: a run of blocks `size` cells wide, their rows `ys` to `ye`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
+ * sun, from `at` on, and at its lower ones from `under` on. `wide`: over how many blocks,
+ * from every so-manieth on, the glows go in one straight line (1: not known): those of one plain sky are laid at one go. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi`
+ * on), and what it is: its two colours and from which dither on a cell is of the second.
+ * (What a run of blocks is, is asked once and not for each of its rows; and in a plain sky a cell has the colour of the last one in its column of the dither till its steps are others: most are as that one was.)
  */
-export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, part: number, plain: PlainSky, bi: number, wide: number): void {
-  const row = (y & 3) << 2;
+export function litRows(pixels: Uint32Array, width: number, ys: number, ye: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, plain: PlainSky, bi: number, wide: number): void {
   const suns = GLOWS.length;
   const offs = OFFS;
   const known = LAID;
-  let i = y * width + x;
+  const [keys, bare, inks] = [RUN_KEY, RUN_BARE, RUN_INK];
+  const [is, ones, twos, froms] = [plain.is, plain.one, plain.two, plain.from];
+  let [wasOne, wasTwo, wasFrom] = [0, 0, -1];
   let blocks = 1;
   for (let xs = x; xs <= xe; xs += size * blocks, at += suns * blocks, under += suns * blocks, bi += blocks) {
-    const later = plain.is[bi] === 3;
-    const one = plain.one[bi];
-    const two = plain.two[bi];
-    const turns = plain.from[bi];
+    const later = is[bi] === 3;
+    const one = ones[bi];
+    const two = twos[bi];
+    const turns = froms[bi];
     blocks = 1;
     if (wide > 1 && later && bi % wide === 0 && xs + size * wide - 1 <= xe) {
-      while (blocks < wide && plain.is[bi + blocks] === 3 && plain.one[bi + blocks] === one && plain.two[bi + blocks] === two && plain.from[bi + blocks] === turns) blocks += 1;
+      while (blocks < wide && is[bi + blocks] === 3 && ones[bi + blocks] === one && twos[bi + blocks] === two && froms[bi + blocks] === turns) blocks += 1;
       if (blocks < wide) blocks = 1;
+    }
+    if (later && (one !== wasOne || two !== wasTwo || turns !== wasFrom)) {
+      [wasOne, wasTwo, wasFrom] = [one, two, turns];
+      for (let y = ys, o = 0; y <= ye; y += 1) for (let d = 0; d < 4; d += 1, o += 1) {
+        bare[o] = BAYER4[d + ((y & 3) << 2)] >= turns ? two : one;
+        keys[o] = -1;
+      }
     }
     const end = xs + size * blocks - 1 < xe ? xs + size * blocks - 1 : xe;
     const next = suns * blocks;
     const per = STEPS / (size * blocks);
-    const first = net[at] + (net[under] - net[at]) * part;
-    let a = first * STEPS;
-    const da = (net[at + next] + (net[under + next] - net[at + next]) * part - first) * per;
-    if (suns === 1) {
-      // (One sun, as nearly every world has: the same, with nothing asked about another.)
-      for (let q = xs; q <= end; q += 1, i += 1, a += da) {
-        const d = (q & 3) + row;
-        let key = (a + offs[d]) | 0;
-        if (key > STEPS) key = STEPS;
-        const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
-        const place = placeOf(c, key);
-        pixels[i] = key === 0 ? c : known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+    const [a00, a10, a01, a11] = [net[at], net[at + next], net[under], net[under + next]];
+    for (let y = ys; y <= ye; y += 1) {
+      const part = (y - ys) / size;
+      const row = (y & 3) << 2;
+      const mine = (y - ys) << 2;
+      let i = y * width + xs;
+      const first = a00 + (a01 - a00) * part;
+      let a = first * STEPS;
+      const da = (a10 + (a11 - a10) * part - first) * per;
+      if (suns === 1) {
+        // (One sun, as nearly every world has: the same, with nothing asked about another.)
+        if (later) {
+          for (let q = xs; q <= end; q += 1, i += 1, a += da) {
+            const d = q & 3;
+            let key = (a + offs[d + row]) | 0;
+            if (key > STEPS) key = STEPS;
+            const o = mine + d;
+            if (keys[o] !== key) {
+              keys[o] = key;
+              inks[o] = key === 0 ? bare[o] : laidOnce(bare[o], key);
+            }
+            pixels[i] = inks[o];
+          }
+          continue;
+        }
+        for (let q = xs; q <= end; q += 1, i += 1, a += da) {
+          let key = (a + offs[(q & 3) + row]) | 0;
+          if (key > STEPS) key = STEPS;
+          if (key === 0) continue;
+          const c = pixels[i] | 0;
+          const place = placeOf(c, key);
+          pixels[i] = known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+        }
+        continue;
       }
-      continue;
-    }
-    const other = net[at + 1] + (net[under + 1] - net[at + 1]) * part;
-    let b = other * STEPS;
-    const db = (net[at + next + 1] + (net[under + next + 1] - net[at + next + 1]) * part - other) * per;
-    const third = suns > 2 ? net[at + 2] + (net[under + 2] - net[at + 2]) * part : 0;
-    for (let q = xs; q <= end; q += 1) {
-      const d = (q & 3) + row;
-      const off = offs[d];
-      let key = (a + off) | 0;
-      if (key > STEPS) key = STEPS;
-      a += da;
-      const p = (b + off) | 0;
-      key |= (p > STEPS ? STEPS : p) << 4;
-      b += db;
-      if (suns > 2) key |= Math.min(STEPS, ((third + ((net[at + next + 2] + (net[under + next + 2] - net[at + next + 2]) * part - third) * (q - xs)) / (size * blocks)) * STEPS + off) | 0) << 8;
-      const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
-      if (key === 0) pixels[i] = c;
-      else {
+      const other = net[at + 1] + (net[under + 1] - net[at + 1]) * part;
+      let b = other * STEPS;
+      const db = (net[at + next + 1] + (net[under + next + 1] - net[at + next + 1]) * part - other) * per;
+      const third = suns > 2 ? net[at + 2] + (net[under + 2] - net[at + 2]) * part : 0;
+      const beyond = suns > 2 ? net[at + next + 2] + (net[under + next + 2] - net[at + next + 2]) * part - third : 0;
+      for (let q = xs; q <= end; q += 1, i += 1) {
+        const d = q & 3;
+        const off = offs[d + row];
+        let key = (a + off) | 0;
+        if (key > STEPS) key = STEPS;
+        a += da;
+        const p = (b + off) | 0;
+        key |= (p > STEPS ? STEPS : p) << 4;
+        b += db;
+        if (suns > 2) key |= Math.min(STEPS, ((third + (beyond * (q - xs)) / (size * blocks)) * STEPS + off) | 0) << 8;
+        if (later) {
+          const o = mine + d;
+          if (keys[o] !== key) {
+            keys[o] = key;
+            inks[o] = key === 0 ? bare[o] : laidOnce(bare[o], key);
+          }
+          pixels[i] = inks[o];
+          continue;
+        }
+        if (key === 0) continue;
+        const c = pixels[i] | 0;
         const place = placeOf(c, key);
         pixels[i] = known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
       }
-      i += 1;
     }
   }
 }
@@ -459,48 +525,56 @@ export function alight(c: number, id: number, tone: number, k: Float64Array, at:
   const place = key << 1;
   return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
 }
-/** Each sun's glow at a block's edge, in steps of fire but for the cloud's tone, and how much more by the cell (`fireRun`). */
+/** Each sun's glow at a block's edge, in steps of fire but for the cloud's tone, and how much more by the cell (`fireRows`). */
 const FIRE_FROM = new Float64Array(MOST_SUNS);
 const FIRE_STEP = new Float64Array(MOST_SUNS);
 /**
- * Clouds before their sky, `alight`: a run of blocks `size` cells wide along row `y`, from cell `x` to `xe`. `deck`: how thick they are at the blocks' upper corners, from `up` on, and at the lower ones
- * from `low` on, `per` tones to one of it; the row lies `part` of the way down. `far`, from `bi` on: how much of the horizon's haze is in each block's; their `inks`, four hazes a tone. `net`: the glows
+ * Clouds before their sky, `alight`: a run of blocks `size` cells wide, their rows `ys` to `ye`, from cell `x` to `xe`. `deck`: how thick they are at the blocks' upper corners, from `up` on, and at the lower
+ * ones from `low` on, `per` tones to one of it. `far`, from `bi` on: how much of the horizon's haze is in each block's; their `inks`, four hazes a tone. `net`: the glows
  * at the same corners, a number a sun.
  */
-export function fireRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, deck: Float32Array, up: number, low: number, per: number, part: number, far: Float64Array, bi: number, inks: Uint32Array, net: Float32Array): void {
-  const row = (y & 3) << 2;
+export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: number, x: number, xe: number, size: number, deck: Float32Array, up: number, low: number, per: number, far: Float64Array, bi: number, inks: Uint32Array, net: Float32Array): void {
   const suns = GLOWS.length;
   const from = FIRE_FROM;
   const step = FIRE_STEP;
   for (let xs = x; xs <= xe; xs += size, up += 1, low += 1, bi += 1) {
-    const left = (deck[up] + (deck[low] - deck[up]) * part) * per;
-    const by = ((deck[up + 1] + (deck[low + 1] - deck[up + 1]) * part) * per - left) / size;
-    for (let n = 0; n < suns; n += 1) {
-      const a = up * suns + n;
-      const b = low * suns + n;
-      const glow = net[a] + (net[b] - net[a]) * part;
-      from[n] = glow;
-      step[n] = (net[a + suns] + (net[b + suns] - net[a + suns]) * part - glow) / size;
-    }
+    const [d00, d10, d01, d11] = [deck[up], deck[up + 1], deck[low], deck[low + 1]];
     const haze = far[bi];
-    const i = y * width + xs;
     const many = xs + size - 1 <= xe ? size : xe - xs + 1;
-    for (let j = 0; j < many; j += 1) {
-      const d = ((xs + j) & 3) + row;
-      const t = left + by * j + BAYER4[d];
-      if (t < 1) continue;
-      const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
-      const id = tone * 4 + ((haze + BAYER4[d]) | 0);
-      let key = id;
+    for (let y = ys; y <= ye; y += 1) {
+      const part = (y - ys) / size;
+      const left = (d00 + (d01 - d00) * part) * per;
+      const by = ((d10 + (d11 - d10) * part) * per - left) / size;
+      // (Its thinnest dither and its thickest end give no cloud: nothing of it on this row.)
+      if (left < CLOUD_NONE && left + by * size < CLOUD_NONE) continue;
+      const row = (y & 3) << 2;
       for (let n = 0; n < suns; n += 1) {
-        const p = ((from[n] + step[n] * j) * COMES[n * TONES + tone] + OFFS[d]) | 0;
-        key = (key * 9 + (p > 8 ? 8 : p)) | 0;
+        const a = up * suns + n;
+        const b = low * suns + n;
+        const glow = net[a] + (net[b] - net[a]) * part;
+        from[n] = glow;
+        step[n] = (net[a + suns] + (net[b + suns] - net[a + suns]) * part - glow) / size;
       }
-      const c = inks[id];
-      pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+      const i = y * width + xs;
+      for (let j = 0; j < many; j += 1) {
+        const d = ((xs + j) & 3) + row;
+        const t = left + by * j + BAYER4[d];
+        if (t < 1) continue;
+        const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
+        const id = tone * 4 + ((haze + BAYER4[d]) | 0);
+        let key = id;
+        for (let n = 0; n < suns; n += 1) {
+          const p = ((from[n] + step[n] * j) * COMES[n * TONES + tone] + OFFS[d]) | 0;
+          key = (key * 9 + (p > 8 ? 8 : p)) | 0;
+        }
+        const c = inks[id];
+        pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+      }
     }
   }
 }
+/** Thinner than this (in tones) a cloud reaches no cell: the highest place of the dither is 31 of 32. */
+const CLOUD_NONE = 1 / 32;
 /** ...worked out: an ink with each sun's fire over it, in turn. */
 function fire(c: number, key: number): number {
   let ink = c >>> 0;

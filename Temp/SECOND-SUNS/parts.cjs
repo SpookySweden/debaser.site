@@ -9,7 +9,7 @@ const streaks = ['no streaks', [A, 'function layers(x, y, z, over) {', 'function
 module.exports = {
   now: [
     ['no glow laid on the sky', [A, 'plain, bi, wide) {', 'plain, bi, wide) {\n return;']],
-    ['no net worked out', [G, 'const netAt = (s) => {', 'const netAt = (s) => {\n for (let n = 0; n < glowing; n += 1) GLOW[s * glowing + n] = 0.3;\n return;']],
+    ['no net worked out', [A, 'function glowsRow(out, row, gi, until, step, n) {', 'function glowsRow(out, row, gi, until, step, n) {\n for (let at = (row + gi) * GLOWS.length; gi <= until; gi += step, at += step * GLOWS.length) for (let m = 0; m < GLOWS.length; m += 1) out[at + m] = 0.3;\n return;']],
     streaks,
     ['no glow in the clouds', [A, 'for (let n = 0; n < suns; n += 1) {\n                const p = ((from[n]', 'for (let n = 0; n < 0; n += 1) {\n                const p = ((from[n]']],
     ['none by the cell (horizon, core)', [A, 'function litNear(c, d, k, at, t, cores, u, v) {', 'function litNear(c, d, k, at, t, cores, u, v) {\n return c;']],
