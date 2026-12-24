@@ -35,7 +35,7 @@ export const BAND_OUT = {
  * edge it lies each way for the last born and the first, how many grains at most. In minutes of an hour and widths of the map.
  * `bend`: its ring of bent light, in discs; `glow`: how strongly a big meal glows (0: neither, for the check).
  */
-export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, stays: 0.45, longer: 0.5, short: 0.02, long: 0.1, grains: 60, bend: 1.75, glow: 1 };
+export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, stays: 0.45, longer: 0.5, short: 0.02, long: 0.1, grains: 50, bend: 1.75, glow: 1 };
 /** The glow of a meal: a flat ring, tilted (`flat`; its far half, bent up over the hole, `far`), from `inner` to `outer` discs; how much of a meal (in galaxies' worth in 45 seconds, 0 to 1) begins to show and shows whole. */
 const MEAL = { flat: 0.5, far: 0.74, inner: 1.42, outer: 2.9, from: 0.35, full: 1 };
 /** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. */
@@ -513,7 +513,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
     // (Thickest at the spot itself: two throws together.)
     const y = Math.round(m.y + m.half * (luck(q, m.k, 62) + luck(q, m.k, 63) - 1));
     if (y < 0 || y >= h) continue;
-    const x = Math.floor(line[y] + 1 + 0.05 * now.s * luck(q, m.k, 64) ** 1.3);
+    const x = Math.floor(line[y] + 1 + 0.1 * now.s * luck(q, m.k, 64) * luck(q, m.k, 65) * luck(q, m.k, 66));
     // (None on a hole that stands there, nor in the dark.)
     if (x < 0 || x >= w || pixels[y * w + (now.side === 1 ? x : w - 1 - x)] === BLACK) continue;
     for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, 0.95);

@@ -1,6 +1,6 @@
 # The drawing out, counted
 
-By `node Temp/drawing-out/count.cjs` (cycles 456 to 475, HIGH), `node Temp/drawing-out/threads.cjs` and the two checks.
+By `node Temp/drawing-out/count.cjs` (cycles 456 to 475, HIGH) and the two checks.
 
 ## Great meetings
 
@@ -22,10 +22,6 @@ They are the same meetings in every one of the 20, not only as many. Who meets w
 The edge takes 25.8 in 100 of them; today 55.5. These are the map's own; its copies behind go on coming in after 49:11.
 Universe 456, lit and in no hole: 8,397 of 16,026 at 44:00 and 6,433 of 16,040 at 46:00, the brief's numbers exactly.
 
-## Threads on the edge (whole view, universe 456, 47:30 to 50:48)
-
-17.6 in the picture at once in the mean, 26 at most. The most crowded of them has 13.1 others over it in the mean, 23 at most.
-
 ## The flare against its cause
 
-Rank for rank 0.96 at 47:28 (100 galaxies) and 0.93 at 47:48 (80). Of the 200 brightest cells, 176 and 196 are the flare's (holes' rings and the edge left out); the rest are single white galaxies.
+Rank for rank 0.95 at 47:28 (105 galaxies) and 0.93 at 47:48 (83). Of the 200 brightest cells, 176 and 196 are the flare's (holes' rings and the edge left out); the rest are single white galaxies.

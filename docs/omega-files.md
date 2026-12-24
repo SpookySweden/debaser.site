@@ -117,7 +117,7 @@ From the turn the whole map falls towards one side, and one straight edge of dar
 |---|---|
 | `../cyclical/drawing-in.ts`, its second half | the law: `massSide`, `fallen`, `drawnOut` (a place's way along the fall, and the share left of its ways across), `massEdge`, `massDate`. Who meets whom goes on by the dates without it (`meetRailsOf` in `rails.ts`) |
 | `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant |
-| `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks, the edge, their threads |
+| `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks (bent light, and what they eat), the dark with no line, the dust where a hole went in |
 | `../cyclical/sheet.ts` | whether the map goes round: every place of it is folded and measured by `foldOn` and `wayOn` |
 
 Proof: `Temp/check-omega-drawing-out.cjs` (the law) and `Temp/check-omega-drawing-out-look.cjs` (the pictures); stills and films: `Temp/drawing-out/`.
