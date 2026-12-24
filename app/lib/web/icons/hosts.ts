@@ -4,7 +4,7 @@
  */
 import type { WebPlatform } from '../types';
 
-export type RowLogo = { host: string; letters: string };
+export type RowLogo = { host: string; letters: string; /** A web site's: the search's proof it sent this host. */ pass?: string };
 
 export const PLATFORM_LOGOS: Partial<Record<WebPlatform, RowLogo>> = {
   youtube: { host: 'www.youtube.com', letters: 'YT' },
@@ -25,12 +25,12 @@ export const PLATFORM_ICON_HOSTS: ReadonlySet<string> = new Set(Object.values(PL
 export const ICON_HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
 
 /** A web site's logo: its own host, and the first two letters of its name until the icon is there. Null when it has none. */
-export function siteLogo(address: string): RowLogo | null {
+export function siteLogo(address: string, pass?: string): RowLogo | null {
   let host: string;
   try {
     host = new URL(address).hostname.toLowerCase();
   } catch {
     return null;
   }
-  return ICON_HOST.test(host) ? { host, letters: host.replace(/^www\./, '').slice(0, 2).toUpperCase() } : null;
+  return ICON_HOST.test(host) ? { host, letters: host.replace(/^www\./, '').slice(0, 2).toUpperCase(), ...(typeof pass === 'string' ? { pass } : {}) } : null;
 }

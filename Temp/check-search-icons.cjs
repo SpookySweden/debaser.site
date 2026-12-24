@@ -5,9 +5,9 @@
  *   node Temp/check-search-icons.cjs --prove   breaks the code one way at a time: each must go red
  *
  * Holds: a house address (the first hop or a redirect), SVG (packed or not), a page, a huge file, an .ico that lies or lays
- * its pictures over one another, and a host nobody here sent are all refused; only the owner makes SERVER visit a web site or
- * learns which have icons; icons come from the site itself over https; a PNG is preferred; the day's cap (every hop counted)
- * and a refusing site's rest hold.
+ * its pictures over one another, and a host this server never sent (no pass) are all refused; every reader gets logos; a
+ * site is visited at most once, whatever it answers, and after months or a restart; icons come from the site itself over
+ * https; a PNG is preferred; the day's cap (every hop counted), one visitor's share and a refusing site hold.
  */
 const assert = require('node:assert/strict');
 const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
@@ -23,14 +23,16 @@ const LINKS = 'lib/web/icons/page-links.js';
 
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
-  unsent: [HELPER, '(platform || sent.has(host)) &&', ''],
-  owner: [HELPER, 'if (!platform && !owner)', 'if (false)'],
+  pass: [HELPER, '!platform && passes[host] !== passOf(host)', 'false'],
+  once: [HELPER, '!store.notes.has(host)', 'true'],
+  forgets: [HELPER, ', Number.POSITIVE_INFINITY', ''],
+  share: [HELPER, '(platform || mayVisit())', 'true'],
   secretname: ['lib/web/pictures/store.js', '.update(salt)', ''],
   ending: [HELPER, "rest.includes('.') &&", ''],
   elsewhere: [HELPER, 'to !== own &&', 'false &&'],
   signature: [JUDGE, '!(isIco(body) || isPicture(body))', 'false'],
   overlap: [JUDGE, 'from >= spans[n - 1][1]', 'true'],
-  cap: [HELPER, "into.asksToday('icon', now()) >= cap", 'false'],
+  cap: [HELPER, "store.asksToday('icon', now()) >= cap", 'false'],
   rest: [HELPER, 'REFUSALS.includes(answer.status)', 'false'],
   big: [JUDGE, 'body.length > exports.ICON_BYTES ||', ''],
   bomb: [JUDGE, 'width > ICO_SIDE_MOST ||', ''],
@@ -176,36 +178,55 @@ async function main() {
   const make = (cap) => createIconHelper({ way, dir, cap, now: () => clock, sleep: async () => undefined });
   const helper = make();
   const hosts = ['synth.museum', 'house.org', 'bounce.org', 'bounce2.org', 'big.org', 'vector.org', 'shut.org', 'points.org', 'plain.org'];
-  helper.noteHosts(hosts);
-  // Somebody who is not the owner: no web site is visited for them, whatever a search sent.
-  await helper.asked(hosts);
+  const passes = await helper.passes(hosts);
+  assert.equal(Object.keys(passes).length, hosts.length, 'a pass for each host a search sends');
+  // Without the pass (or with another host's), a web site is neither visited nor answered.
+  await helper.asked([...hosts, 'unsent.org']);
+  await helper.asked(['unsent.org'], { 'unsent.org': passes['synth.museum'] });
   await helper.idle();
-  assert.equal(calls.length, 0, 'no web site is visited for anybody but the owner');
-  assert.deepEqual(await helper.asked([...hosts, 'unsent.org'], true), {}, 'nothing held yet, and nobody waits');
+  assert.equal(calls.length, 0, 'no pass, no visit');
+  assert.deepEqual(await helper.asked([...hosts, 'unsent.org'], passes), {}, 'nothing held yet, and nobody waits');
   await helper.idle();
-  const held = await helper.asked([...hosts, 'unsent.org'], true);
+  const held = await helper.asked([...hosts, 'unsent.org'], passes);
   assert.deepEqual(Object.keys(held), ['synth.museum'], 'only the good one is held');
-  assert.deepEqual(await helper.asked(['synth.museum']), {}, "and only the owner learns a web site's icon is held");
-  assert.ok(!calls.some((url) => url.includes('victim.org')), "a page can't send SERVER to another site, by a link or a redirect");
-  assert.ok(!calls.some((url) => url.startsWith('http://')), 'https only, redirects too');
-  await helper.asked(['www.youtube.com']);
-  await helper.idle();
-  assert.deepEqual(Object.keys(await helper.asked(['www.youtube.com'])), ['www.youtube.com'], "a platform's logo is anybody's");
-  assert.ok(!calls.some((url) => url.includes('unsent.org')), 'a host nobody sent is never visited');
+  assert.deepEqual(await helper.asked(['synth.museum']), {}, 'and nobody learns it is held without its pass');
+  assert.ok(!calls.some((url) => url.includes('unsent.org')), 'a host no search sent is never visited');
   assert.ok(!calls.some((url) => /127\.0\.0\.1|192\.168\./.test(url)), 'no house address is ever asked, by name or by redirect');
   assert.ok(!calls.includes('https://house.org/favicon.ico'), 'a name that resolves into the house is not asked');
   assert.ok((await sharp(await helper.copy(held['synth.museum'])).metadata()).format === 'webp', 'our own copy, as WebP');
   assert.equal(await helper.copy('../../x'), null, 'only names of ours');
   const plain = require('node:crypto').createHash('sha256').update(await keepableIcon(good)).digest('hex').slice(0, 32);
   assert.notEqual(held['synth.museum'], plain, "a copy's name can't be worked out from the icon");
-  assert.ok(!calls.includes('https://shut.org/favicon.ico'), 'a site that refused rests: not asked again today');
+  assert.ok(!calls.includes('https://shut.org/favicon.ico'), 'a site that said go away is asked nothing more');
+  assert.ok(!calls.some((url) => url.includes('victim.org')), "a page can't send SERVER to another site, by a link or a redirect");
+  assert.ok(!calls.some((url) => url.startsWith('http://')), 'https only, redirects too');
+  await helper.asked(['www.youtube.com']);
+  await helper.idle();
+  assert.deepEqual(Object.keys(await helper.asked(['www.youtube.com'])), ['www.youtube.com'], "a platform's logo needs no pass");
+
+  // Once, for good: asked again months later, by a restarted site, nobody is visited again.
+  calls.length = 0;
+  clock += 100 * 86_400_000;
+  const later = make();
+  await later.asked(hosts, passes);
+  await later.idle();
+  assert.equal(calls.length, 0, 'every site was visited at most once');
+  assert.deepEqual(Object.keys(await later.asked(['synth.museum'], passes)), ['synth.museum'], 'and its copy is still here');
+
+  // One visitor's share: the rest of their new sites wait for another day.
+  let share = 1;
+  const limited = make();
+  const two = await limited.passes(['one.org', 'two.org']);
+  await limited.asked(['one.org', 'two.org'], two, () => share-- > 0);
+  await limited.idle();
+  assert.ok(calls.some((url) => url.includes('one.org')) && !calls.some((url) => url.includes('two.org')), "a visitor's share is held");
 
   // The day's cap holds through a restart.
   calls.length = 0;
   clock += 1000;
   const small = make(1);
-  small.noteHosts(['fresh.org', 'fresh2.org']);
-  await small.asked(['fresh.org', 'fresh2.org'], true);
+  const fresh = await small.passes(['fresh.org', 'fresh2.org']);
+  await small.asked(['fresh.org', 'fresh2.org'], fresh);
   await small.idle();
   assert.equal(calls.length, 0, "today's cap is spent: nothing more is fetched");
 

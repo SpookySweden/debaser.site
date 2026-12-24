@@ -70,7 +70,8 @@ export async function POST(request: Request): Promise<Response> {
   if (over !== null) return json({ problem: over }, 429);
   // `no-store`: Next keeps no copy of an address with somebody's words in it.
   const found = await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal });
-  // Their logos may now be looked for (lib/web/icons/): only hosts this server has just sent ever are.
-  if ('sites' in found) iconHelper().noteHosts(found.sites.flatMap((site) => siteLogo(site.address)?.host ?? []));
-  return json(found);
+  if (!('sites' in found)) return json(found);
+  // Each site goes out with the pass that lets its logo be asked for (lib/web/icons/helper.ts).
+  const passes = await iconHelper().passes(found.sites.flatMap((site) => siteLogo(site.address)?.host ?? []));
+  return json({ ...found, sites: found.sites.map((site) => ({ ...site, pass: passes[siteLogo(site.address)?.host ?? ''] })) });
 }

@@ -316,11 +316,13 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const inBrowser = useSitesInBrowser();
   const found = sites.answer !== null && 'sites' in sites.answer ? sites.answer : null;
   const problem = sites.answer !== null && 'problem' in sites.answer ? sites.answer.problem : null;
-  const siteRows: Row[] = (found?.sites ?? []).map((site) =>
-    inBrowser
-      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo: siteLogo(site.address) ?? undefined, about: { words: site.says } }
-      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo: siteLogo(site.address) ?? undefined, about: { words: site.says } },
-  );
+  const siteRows: Row[] = (found?.sites ?? []).map((site) => {
+    // The route sends each site with the pass for its logo (api/web/sites).
+    const logo = siteLogo(site.address, (site as { pass?: string }).pass) ?? undefined;
+    return inBrowser
+      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo, about: { words: site.says } }
+      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo, about: { words: site.says } };
+  });
   // The shared words for a slow search speak of MEDIA's results, which this window does not call that.
   const siteLine = problem === 'slow' ? 'THE WEB SEARCH TOOK TOO LONG.' : problem !== null ? PROBLEM_WORDS[problem] : found !== null ? 'NO SITES FOUND.' : sites.slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...';
 
@@ -396,7 +398,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
   const limit = tab === 'all' ? GROUP_LIMIT : shown;
   // The logos of the rows on screen, filled in as SERVER has them.
-  const icons = useIcons(drawn.flatMap((section) => section.rows.slice(0, limit).flatMap((row) => row.logo?.host ?? [])));
+  const icons = useIcons(drawn.flatMap((section) => section.rows.slice(0, limit).flatMap((row) => row.logo ?? [])));
   const rowsOf = (section: Section) => section.rows.slice(0, limit).map((row) => (row.logo === undefined ? row : { ...row, logo: { ...row.logo, src: icons[row.logo.host] } }));
   const rowId = (section: Section, row: Row) => `${section.title}|${row.key}`;
   const onScreen = drawn.flatMap((section) => rowsOf(section).map((row) => ({ id: rowId(section, row), row })));

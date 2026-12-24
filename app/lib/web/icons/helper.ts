@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,22 +13,16 @@ import { ICON_BYTES, ICON_TYPES, keepableIcon } from './judge';
 import { iconCandidates } from './page-links';
 
 /**
- * THE ICON HELPER (SPEC-search-everything.md, "Logos and channel icons"): each site's own logo, fetched once by SERVER and kept
- * as a small copy of our own, the way the picture helper keeps pictures. Nobody waits for it: an ask answers what is held and
- * the rest join a line. The browser names hosts, never an address. Anybody gets the platforms' logos; a web site's is looked
- * for, and answered, only for the OWNER, and only for a host a search here just sent: SERVER fetches from the house, and a
- * stranger must not be able to make it visit their site (they would read the home address), nor ask which sites others found.
- * Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too), over https, on that site alone.
- * SERVER ONLY.
+ * THE ICON HELPER (SPEC-search-everything.md, "Logos and channel icons"): each site's own logo, fetched ONCE by SERVER and kept
+ * for good as a small copy of our own, the way the picture helper keeps pictures. Nobody waits for it: an ask answers what is
+ * held and the rest join a line. The browser names hosts, never an address. Logos are for every reader (Luke, 2026-12-24,
+ * told that a site then sees the home address: "logos for everyone"), but a web site's only with the pass this server gave
+ * when a search here found it, so nobody can ask which sites others found. A site is visited at most once, whatever it
+ * answers. Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too), over https, on that site
+ * alone. SERVER ONLY.
  */
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-/** A kept icon is looked at again after this; a site with none, after `NONE_AGAIN`. */
-const KEPT_FOR = 30 * DAY;
-const NONE_AGAIN = 7 * DAY;
-/** A site that did not answer. */
-const DOWN_AGAIN = 6 * HOUR;
+const DAY = 24 * 3_600_000;
 /** Every fetch this helper makes in a day, pages and icons together. */
 export const FETCHES_A_DAY = 1_500;
 const BETWEEN_VISITS_MS = 2_000;
@@ -36,7 +30,6 @@ const TIMEOUT_MS = 5_000;
 const REDIRECTS = 3;
 const PAGE_ENOUGH = 256 * 1024;
 const REFUSALS = [401, 402, 403, 429, 451];
-const SENT_MOST = 2_000;
 const WAITING_MOST = 200;
 
 /** The name a site's subdomains hang from: without `www.`, unless that would leave a public ending (`www.com`, `www.co.uk`). */
@@ -68,8 +61,9 @@ export function createIconHelper(deps: IconDeps) {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms).unref()));
   let store: PictureStore | null = null;
   let opening: Promise<PictureStore | null> | null = null;
-  /** Hosts this server just sent, oldest dropped first. */
-  const sent = new Set<string>();
+  let salt = '';
+  /** Proof that this server sent somebody this host, so asking for its logo tells them nothing they didn't know. */
+  const passOf = (host: string): string => createHmac('sha256', salt).update(`pass:${host}`).digest('hex').slice(0, 32);
   const waiting = new Set<string>();
   let working: Promise<void> | null = null;
 
@@ -82,24 +76,20 @@ export function createIconHelper(deps: IconDeps) {
   }
   const open = (): Promise<PictureStore | null> =>
     (opening ??= secret()
-      .then((salt) => openStore(deps.dir, now, salt))
+      .then((made) => openStore(deps.dir, now, (salt = made), Number.POSITIVE_INFINITY))
       .then(
         (opened) => (store = opened),
         () => null,
       ));
 
-  const due = (host: string): boolean => {
-    const note = store?.notes.get(host);
-    if (note === undefined) return true;
-    if (note.key !== undefined) return now() - note.at >= KEPT_FOR;
-    return note.next !== null && note.next !== undefined && note.next <= now();
-  };
+  /** Never visited: a note, with a copy or without, means it has been. */
+  const due = (host: string): boolean => store !== null && !store.notes.has(host);
 
-  /** One visit for a site's icon: every hop counted, so the day's cap holds; null when it is spent or the site is resting. */
+  /** One request for a site's icon: every hop counted, so the day's cap holds; null once the site has said to go away. */
   async function visit(site: string, address: string, types: RegExp, maxBytes: number, enough: boolean): Promise<AnySiteAnswer | null> {
     const into = store as PictureStore;
     const host = new URL(address).hostname;
-    if ((into.rests.get(host) ?? 0) > now() || into.asksToday('icon', now()) >= cap) return null;
+    if ((into.rests.get(host) ?? 0) > now()) return null;
     const barred = refusesFor(site);
     const refuses = (url: URL): string | null => {
       const why = barred(url);
@@ -117,11 +107,10 @@ export function createIconHelper(deps: IconDeps) {
     }
   }
 
-  /** The site's front page names its icons; then they are tried in turn. */
+  /** The site's front page names its icons; then they are tried in turn. One visit: what comes of it stands for good. */
   async function look(host: string): Promise<void> {
     const into = store as PictureStore;
     let candidates = [`https://${host}/favicon.ico`];
-    let quiet = false;
     try {
       const page = await visit(host, `https://${host}/`, /^(?:text\/html|application\/xhtml\+xml)$/, PAGE_ENOUGH, true);
       if (page !== null && page.status === 200) candidates = iconCandidates(wordsOf(page.body, page.charset), page.url);
@@ -131,20 +120,18 @@ export function createIconHelper(deps: IconDeps) {
     for (const address of candidates) {
       try {
         const answer = await visit(host, address, ICON_TYPES, ICON_BYTES, false);
-        if (answer === null) {
-          // The cap or a rest: no verdict, so no note; it is asked again another time.
-          return;
-        }
+        // The site said to go away: nothing more is asked of it.
+        if (answer === null) break;
         const copy = answer.status === 200 ? await keepableIcon(answer.body) : null;
         if (copy !== null) {
           await into.write({ id: host, method: 'icon', at: now(), key: await into.put(copy) });
           return;
         }
-      } catch (error) {
-        if (!(error instanceof AnySiteRefusal) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message)) quiet = true;
+      } catch {
+        // Not this one.
       }
     }
-    await into.write({ id: host, method: 'icon', at: now(), next: now() + (quiet ? DOWN_AGAIN : NONE_AGAIN) });
+    await into.write({ id: host, method: 'icon', at: now(), next: null });
   }
 
   /** One at a time, so no site is visited twice at once. */
@@ -156,6 +143,8 @@ export function createIconHelper(deps: IconDeps) {
         if (host === undefined) break;
         waiting.delete(host);
         if (!due(host)) continue;
+        // The day's fetches are spent: nobody is visited, and nothing is noted, so it is looked for another day.
+        if ((store as PictureStore).asksToday('icon', now()) >= cap) continue;
         await look(host).catch(() => undefined);
         await sleep(BETWEEN_VISITS_MS);
       }
@@ -166,29 +155,26 @@ export function createIconHelper(deps: IconDeps) {
   }
 
   return {
-    /** A search here has just sent these: their icons may be looked for. */
-    noteHosts(hosts: readonly string[]): void {
-      for (const host of hosts) {
-        sent.delete(host);
-        sent.add(host);
-      }
-      for (const host of sent) {
-        if (sent.size <= SENT_MOST) break;
-        sent.delete(host);
-      }
+    /** The passes for the hosts a search here is sending out. None while the folder can't be opened. */
+    async passes(hosts: readonly string[]): Promise<Record<string, string>> {
+      await open();
+      return store === null ? {} : Object.fromEntries(hosts.filter((host) => ICON_HOST.test(host)).map((host) => [host, passOf(host)]));
     },
-    /** The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. `owner`: whose account asks. */
-    async asked(hosts: readonly string[], owner = false): Promise<Record<string, string>> {
+    /**
+     * The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. A web site's needs its pass;
+     * `mayVisit` is asked before a site nobody has visited joins the line (one visitor's share of the day).
+     */
+    async asked(hosts: readonly string[], passes: Readonly<Record<string, string>> = {}, mayVisit: () => boolean = () => true): Promise<Record<string, string>> {
       await open();
       const held: Record<string, string> = {};
       if (store === null) return held;
       for (const host of hosts) {
         if (!ICON_HOST.test(host)) continue;
         const platform = PLATFORM_ICON_HOSTS.has(host);
-        if (!platform && !owner) continue;
+        if (!platform && passes[host] !== passOf(host)) continue;
         const key = store.notes.get(host)?.key;
         if (key !== undefined) held[host] = key;
-        if ((platform || sent.has(host)) && due(host) && waiting.size < WAITING_MOST) waiting.add(host);
+        if (due(host) && !waiting.has(host) && waiting.size < WAITING_MOST && (platform || mayVisit())) waiting.add(host);
       }
       start();
       return held;
