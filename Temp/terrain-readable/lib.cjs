@@ -132,7 +132,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null, runUp = 30 }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth, id);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -189,7 +189,7 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
   for (let n = 0; n < frames + skip; n += 1) {
     if (n - skip >= upto) break;
     clock += (1 / 60) * speed;
-    // (`steer`: the way flown by the caller, picture by picture.)
+    // (`steer`: the way flown by the caller, picture by picture. `runUp`: so many pictures before the first wanted one are drawn whole.)
     if (steer !== null) steer(cam, n, L.T);
     else if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
@@ -199,7 +199,7 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;
     if (noon) keepSun();
-    if (n < skip) { if (n % 10 !== 0 && n < skip - 30) continue; }
+    if (n < skip) { if (n % 10 !== 0 && n < skip - runUp) continue; }
     if (n >= skip && (n - skip) % every !== 0) continue;
     px.fill(0);
     shown = n - skip;
