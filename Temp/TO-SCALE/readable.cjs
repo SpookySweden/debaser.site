@@ -99,10 +99,10 @@ function eye(p) {
 }
 const heartOf = (p) => p.sky.holes.find((h) => h.giant === true) ?? { x: 0, y: 0, z: 0 };
 /** The crowd of suns that thickens to a point: how far from the middle they lie goes as a real bulge's do (as many again in each step of distance), so it has no edge and no size. */
-function crowd(p, { n, reach, flat, light, seed = 5 }) {
+function crowd(p, { n, reach, flat, light, seed = 5, thick = 5.2 }) {
   const see = eye(p), at = heartOf(p), random = seeded(seed), inks = ['vellum', 'salmon', 'white', 'candy', 'vellum'].map((d) => p.dye(d));
   for (let k = 0; k < n; k += 1) {
-    const r = reach * Math.exp(-5.2 * random()), th = random() * Math.PI * 2, u = random() * 2 - 1, s = Math.sqrt(1 - u * u);
+    const r = reach * Math.exp(-thick * random()), th = random() * Math.PI * 2, u = random() * 2 - 1, s = Math.sqrt(1 - u * u);
     const c = see(at.x + r * s * Math.cos(th), at.y + r * u * flat, at.z + r * s * Math.sin(th)), tone = random(), own = random();
     if (c !== null) lay(p, Math.floor(c.x), Math.floor(c.y), inks[Math.floor(tone * inks.length)], light * (0.25 + 0.75 * own * own));
   }
@@ -141,14 +141,14 @@ after.heart = (p, way) => {
     const dx = x - c.x, dy = y - c.y - lean * dx, far = Math.abs(dx);
     const thick = 5 + 13 * Math.exp(-((far / 46) ** 2)) + 3 * wave(x / 17, 3);
     const river = (0.13 + 0.3 * Math.exp(-far / 62)) * Math.exp(-((dy / thick) ** 2));
-    const swell = 0.42 / (1 + (dx * dx * 0.55 + dy * dy * 1.5) / 60), core = 0.75 / (1 + (dx * dx + dy * dy * 1.6) / 2.2);
+    const swell = 0.4 / (1 + (dx * dx * 0.55 + dy * dy * 1.5) / 45), core = 0.6 / (1 + (dx * dx + dy * dy * 1.6) / 0.8);
     // The dust of all the arms between, in front of it: a ragged gap along the middle where the light does not come through.
     const lane = dy - 2.5 + 5 * (wave(x / 23, 9) - 0.5) + 2 * (wave(x / 7, 11) - 0.5), gap = Math.exp(-((lane / (1.3 + 1.6 * wave(x / 13, 5))) ** 2)) * (1 - 0.75 * Math.exp(-((far / 3) ** 2)));
     // (Redder the more dust it has come through, white only at the very middle.)
     const ink = mix(p.dye('salmon'), p.dye('vellum'), Math.min(1, swell * 1.6 + core + 0.25));
     soft(p, x, y, ink, (river + swell) * (1 - 0.92 * gap) + core, 8);
   }
-  crowd(p, { n: 2600, reach: 190, flat: 0.5, light: 0.5 });
+  crowd(p, { n: 2600, reach: 190, flat: 0.5, light: 0.42, thick: 3 });
   lay(p, X, Y, rgb(255, 255, 255), 1);
   // The bending: a few suns right behind it drawn into threads round it, three cells off, no more.
   for (const [from, to, r] of [[0.5, 1.5, 3.2], [3.5, 4.7, 3.2], [2.2, 2.7, 4.6]]) for (let a = from; a <= to; a += 0.12) lay(p, Math.round(X + r * Math.cos(a)), Math.round(Y + r * Math.sin(a)), rgb(255, 255, 255), 0.75);
@@ -192,7 +192,7 @@ after.arrive = (p, way) => {
   if (way !== 'readable') return;
   const { visit, systems, pickX, pickY, pickR, camera: c, sb } = p.sky, k = visit.system, n = visit.planet, q = systems[k].planets[n];
   const W = p.L.of('starfieldplus/whereabouts.ts'), U = p.L.of('starfieldplus/universe.ts'), T = p.L.of('starfieldplus/state.ts');
-  const [X, Y, R] = [pickX[n], pickY[n], pickR[n]], ink = inkOfWorld(q, p), here = W.planetPlace(p.sky, k, n, { x: 0, y: 0, z: 0 }), at = { x: 0, y: 0, z: 0 };
+  const [X, Y, R] = [pickX[n], pickY[n], pickR[n]], ink = p.px[Math.floor(Y) * p.W + Math.floor(X)], here = W.planetPlace(p.sky, k, n, { x: 0, y: 0, z: 0 }), at = { x: 0, y: 0, z: 0 };
   U.placeOnOrbit(q, T.simTime(p.sky), at);
   const l = Math.hypot(at.x, at.y, at.z), sun = [-at.x / l, -at.y / l, -at.z / l], dot = (a, b, d) => sun[0] * a + sun[1] * b + sun[2] * d;
   const [lx, ly, lz] = [dot(c.rx, c.ry, c.rz), -dot(c.ux, c.uy, c.uz), -dot(c.fx, c.fy, c.fz)];
@@ -226,6 +226,8 @@ after.orbit = (p, way) => {
   const sun = p.L.of('starfieldplus/step-ground.ts').sunOver(p.sky, t), b = C.cameraBasis(t.c, { px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 }), f = p.sky.camera.focal;
   const cloud = new Float32Array(W * H);
   for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { let n = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (whole[(y + j) * W + x + i] !== bare[(y + j) * W + x + i]) n += 1; cloud[y * W + x] = n / 9; }
+  // (A few lone cells that differ are the sea's own glitter, moved on by a picture.)
+  const lone = (x, y) => { let n = 0, of = 0; for (let j = -5; j <= 5; j += 1) for (let i = -5; i <= 5; i += 1) if (x + i >= 0 && y + j >= 0 && x + i < W && y + j < H) { of += 1; if (whole[(y + j) * W + x + i] !== bare[(y + j) * W + x + i]) n += 1; } return n / of < 0.14; };
   /** How much cloud stands `far` (radii along the ground, toward the sun) from what is seen at a cell; -1: that is sky. */
   const look = (x, y, high) => {
     const [u, v] = [(x + 0.5 - W / 2) / f, (y + 0.5 - H / 2) / f], d = [0, 1, 2].map((i) => b[['fx', 'fy', 'fz'][i]] + u * b[['rx', 'ry', 'rz'][i]] + v * b[['dx', 'dy', 'dz'][i]]), l = Math.hypot(...d), o = [b.px, b.py, b.pz];
@@ -243,8 +245,7 @@ after.orbit = (p, way) => {
     p.px[i] = whole[i];
     if (over < 0) continue;
     const isCloud = whole[i] !== bare[i];
-    // (A lone cell that differs is the sea's own glitter, moved on by a picture.)
-    if (isCloud && own < 0.25) continue;
+    if (isCloud && lone(x, y)) { p.px[i] = bare[i]; continue; }
     if (!isCloud) { if (over > 0.45 && own < 0.75) p.px[i] = mix(whole[i], rgb(6, 10, 26), 0.6 * over); }
     else if (look(x, y, high * 0.8) < 0.3) p.px[i] = rgb(255, 255, 255);
     else if (look(x, y, -high * 0.8) < 0.3) p.px[i] = mix(whole[i], rgb(70, 88, 130), 0.55);

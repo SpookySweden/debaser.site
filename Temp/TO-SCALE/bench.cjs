@@ -114,6 +114,7 @@ const best = (g, want) => { let [k, top] = [-1, -Infinity]; g.systems.forEach((s
 const HUB = { x: 0, y: 0, z: 0 };
 /** Every world of the galaxy the ground can be seen on, and what it is. */
 function worlds(p) {
+  sunNow ??= p.L.of('starfieldplus/sun-now.ts').sunHere;
   const T = p.L.of('starfieldplus/terrain/index.ts'), out = [];
   p.sky.systems.slice(0, 260).forEach((s, k) => { if (!shines(p.sky, k) || s.companions?.length) return; s.planets.forEach((q, n) => { if (q.radius > 0.36) return; const w = T.terrainWorld(p.sky.terrain, p.sky.systems, k, n); if (w !== null) out.push({ k, n, q, w, kind: w.kind }); }); });
   return out;

@@ -44,6 +44,10 @@ const BENDS = [
   ['starfieldplus/terrain/globe.ts', 'const SHADOW_STEP = 0.035;', `const SHADOW_STEP = 0.035 * (${T}?.shadow ?? ${T}?.deck ?? 1);`],
   ['starfieldplus/terrain/globe.ts', 'rayLift = rs * RELIEF * RELIEF_NEAR;', `rayLift = rs * RELIEF * (${T}?.tall ?? RELIEF_NEAR);`],
   ['starfieldplus/terrain/globe.ts', 'const kRelief = RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);', `const kRelief = ${T}?.lit !== undefined ? RELIEF * ${T}.lit : RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);`],
+  // THE LADDER only asks how big things are drawn: `note` is told, and nothing changes.
+  ['cyclical/sim.ts', 'function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, part = 0, trait = 0): void {', `function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, part = 0, trait = 0): void {\n  ${T}?.note?.('galaxy', cx, cy, r);`],
+  ['cyclical/sim.ts', 'long = 1, part = 1, body = true, stroke: Stroke | null = null): void {', `long = 1, part = 1, body = true, stroke: Stroke | null = null): void {\n  ${T}?.note?.('galaxy', cx, cy, (trait & 3) === 1 ? r * long : r);`],
+  ['cyclical/sim.ts', '  if (rippling && wave.strength > 0) drawWave', `  ${T}?.note?.('hole', cx, cy, r);\n  if (rippling && wave.strength > 0) drawWave`],
 ];
 
 function tree(to) {
