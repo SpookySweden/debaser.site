@@ -1136,6 +1136,10 @@ async function archiveOn(browser, who, { clip = 'short', meta = () => ({ wait: 0
   if ((await page.locator(`${ROOM} video[data-watch-video]`).count()) === 0) await page.locator('[data-room-shelf-key] button').click().catch(() => undefined);
   // It runs in the room's own player, and to its end.
   await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('archive.org/download/drive-tape'), ROOM, { timeout: 60000 });
+  // After a reload a room waits paused, as it was left: play is pressed, on the player itself.
+  await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.readyState ?? 0) > 0, ROOM, { timeout: 60000 });
+  await page.mouse.click(5, 5).catch(() => undefined);
+  await page.evaluate((room) => document.querySelector(`${room} video[data-watch-video]`).play(), ROOM);
   await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 90000 });
   return { context, page, asks, ended: Date.now() };
 }
