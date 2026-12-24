@@ -70,3 +70,7 @@ Gathering (small, ragged, blue) · settling (a disc, arms begin) · grown (clean
 ## Words
 
 Say the record, the goo, the one horizon, drawing in. Don't say: bounce, primordial black holes for the goo, evaporation.
+
+## Five lenses, the same at every size
+
+WHAT IS LEFT (potential) · WHAT IS HAPPENING (friction) · THE GOO (where it hangs) · WHAT IS SEALED (the record kept: black holes) · HOW HOT (temperature). One at a time, its name in large words. They stand beside the four ways of seeing the site has (NATURAL, GASES, HEAT, WEIGHT), which show what an instrument would catch.
