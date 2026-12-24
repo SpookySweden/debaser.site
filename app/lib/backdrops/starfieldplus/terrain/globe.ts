@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -841,8 +841,9 @@ const GLOW_NET = new Float64Array(7);
 /** Which places of each of its rows are known, from the one to the other (`netRow`). */
 let NET_LO = new Int32Array(0);
 let NET_HI = new Int32Array(0);
-/** Which suns' cores reach into each block of the row in hand (`coresIn`). */
+/** Which suns' cores reach into each block of the row in hand (`coresIn`); and in which of the net's steps along both its rows the glows go straight. */
 let CORES = new Uint8Array(0);
+const STRAIGHT = new Uint8Array(4096);
 /** The glows on the cells' own rows of the row of blocks in hand: at each sample's column, a number a sun; and which of its blocks are all sky (1; 2: and all cloud before it; 3: not drawn yet, `litRows`; 4: as SKY_KEPT has it). */
 let GLOW_ROWS = new Float64Array(0);
 /**
@@ -2980,8 +2981,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const ye = Math.min(ys + SN - 1, y1);
     const last = GW - 1;
     const coreHere = coreAcross((ys + SN / 2 - cy) / r, SN / r);
-    // (No sun near its two rows of the net: `netRow` has drawn a straight line from every NET_WIDEth place of them to the next.)
-    const wide = coreAcross((ys + 0.5 - cy) / r, (NET_FINE * SN) / r) || coreAcross((ys + SN + 0.5 - cy) / r, (NET_FINE * SN) / r) ? 1 : NET_WIDE;
+    // (Where no sun's core is near its two rows of the net, `netRow` has drawn a straight line from every NET_WIDEth place of them to the next: everywhere but for a short piece of a few rows.)
+    const reach = (NET_FINE * SN) / r;
+    const [v0, v1] = [(ys + 0.5 - cy) / r, (y0 + (bj + 1) * SN + 0.5 - cy) / r];
+    const bends = coreAcross(v0, reach) || coreAcross(v1, reach);
+    if (bends) for (let q = 0, g0 = 0; g0 < last; q += 1, g0 += NET_WIDE) {
+      const [u0, u1] = [(x0 + (g0 + 1) * SN + 0.5 - cx) / r, (x0 + (g0 + NET_WIDE - 1) * SN + 0.5 - cx) / r];
+      STRAIGHT[q] = g0 + NET_WIDE >= GW || coreBetween(u0, u1, v0, reach) || coreBetween(u0, u1, v1, reach) ? 0 : 1;
+    }
     for (let from = 0; from < last; from += 1) {
       if (SKY_ROW.is[from] === 0) continue;
       let to = from;
@@ -3006,9 +3013,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       netRow(bj * GW, from, to + 1);
       netRow((bj + 1) * GW, from, to + 1);
       if (coreHere) for (let bi = from; bi <= to; bi += 1) CORES[bi] = coresIn(x0 + bi * SN, ys);
-      // (By the row only where a sun's core is: the rest is read from the net itself.)
+      // (By the row, for the clouds before a sun's core (`deckBlock`).)
       if (coreHere) for (let gi = from; gi <= to + 1; gi += 1) {
-        if ((gi > to || CORES[gi] === 0) && (gi === from || CORES[gi - 1] === 0)) continue;
+        if (deckIn <= 0 || ((gi > to || CORES[gi] === 0) && (gi === from || CORES[gi - 1] === 0))) continue;
         const s = bj * GW + gi;
         const at = s * glowing;
         for (let n = 0; n < glowing; n += 1) {
@@ -3029,19 +3036,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           continue;
         }
         const cores = coreHere ? CORES[bi] : 0;
-        const plain = is[bi] === 3;
         if (cores > 0) {
-          for (let y = ys; y <= ye; y += 1) {
-            const row = (y & 3) << 2;
-            const v = (y + 0.5 - cy) / r;
-            const at = ((y - ys) * GW + bi) * glowing;
-            for (let x = xs, i = y * width + xs; x < xs + SN && x <= x1; x += 1, i += 1) pixels[i] = litNear(plain ? (BAYER4[(x & 3) + row] >= SKY_ROW.from[bi] ? SKY_ROW.two[bi] : SKY_ROW.one[bi]) >>> 0 : pixels[i], (x & 3) + row, rows, at, (x - xs) / SN, cores, (x + 0.5 - cx) / r, v);
-          }
+          nearRows(pixels, width, ys, ye, xs, Math.min(xs + SN - 1, x1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, SKY_ROW, bi, cores, cx, cy, r);
           continue;
         }
         let end = bi;
         while (end + 1 <= to && (is[end + 1] & 1) === 1 && (!coreHere || CORES[end + 1] === 0)) end += 1;
-        litRows(pixels, width, ys, ye, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, SKY_ROW, bi, wide);
+        litRows(pixels, width, ys, ye, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, net, (bj * GW + bi) * glowing, (bj * GW + bi) * glowing + under, SKY_ROW, bi, NET_WIDE, bends ? STRAIGHT : null);
         bi = end;
       }
       if (rest !== null) {

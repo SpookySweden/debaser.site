@@ -275,6 +275,15 @@ function sine(t: number): number {
   return SINES[k] + (SINES[k + 1] - SINES[k]) * (at - n);
 }
 
+/** `Math.exp(-t)` for t from 0 up: a sixteenth of the way from a table, the rest by its series: right to some billionths, and a quarter of the time. */
+const FALLS = Float64Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 16));
+function fall(t: number): number {
+  if (!(t < 64)) return 0;
+  const n = (t * 16) | 0;
+  const f = t - n * 0.0625;
+  return FALLS[n] * (1 - f * (1 - f * (0.5 - f * (1 / 6 - f * (1 / 24 - f / 120)))));
+}
+
 /** How much the haze's layers cut out of a low sun's glow, the way (x, y, z), `over` the horizon: long flat streaks, standing over the land. */
 function layers(x: number, y: number, z: number, over: number): number {
   if (over <= 0 || over > 0.24) return 0;
@@ -301,7 +310,7 @@ function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: num
     near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
-  return 1 - (1 - g.lit * g.lift) * (1 - g.lit * g.wide * Math.exp(-Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * Math.exp(-Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
+  return 1 - (1 - g.lit * g.lift) * (1 - g.lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
 }
 /** ...of sun `n`, toward one way. */
 export function glowAt(n: number, x: number, y: number, z: number): number {
@@ -411,12 +420,13 @@ const shaded = (at: number, bits: number): number => (SHADE[at] = laid(SHADE_INK
 const LEVELS = Int32Array.from(BAYER4, (bayer) => Math.round(bayer * 16 - 0.5));
 /**
  * Cells of sky, in their suns' glows: a run of blocks `size` cells wide, their rows `ys` to `ye`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
- * sun, from `at` on, and at its lower ones from `under` on. `wide`: over how many blocks, from every so-manieth on, the glows go in one straight line (1: not known): those are laid at one go, whatever
- * their sky is. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), and what it is: its two colours and from which dither on a cell is of
+ * sun, from `at` on, and at its lower ones from `under` on. `wide`: over how many blocks, from every so-manieth on, the glows go in one straight line: those are laid at one go, whatever
+ * their sky is; `straight`: which of those they do go so in (null: all). No sun's core is in them (`nearRows`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), and what it is: its two colours and from which dither on a cell is of
  * the second.
  */
-export function litRows(pixels: Uint32Array, width: number, ys: number, ye: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, plain: PlainSky, bi: number, wide: number): void {
+export function litRows(pixels: Uint32Array, width: number, ys: number, ye: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, plain: PlainSky, bi: number, wide: number, straight: Uint8Array | null): void {
   const suns = GLOWS.length;
+  const most = STEPS;
   const offs = OFFS;
   const levels = LEVELS;
   const known = SHADE;
@@ -433,7 +443,7 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
     // (Taken one by one, all of these: several at once through a list costs more in here than the cells do.)
     const later = suns < 3 && is[bi] === 3;
     blocks = 1;
-    if (wide > 1 && later && bi % wide === 0 && xs + size * wide - 1 <= xe) {
+    if (later && bi % wide === 0 && xs + size * wide - 1 <= xe && (straight === null || straight[bi / wide] === 1)) {
       while (blocks < wide && is[bi + blocks] === 3) blocks += 1;
       if (blocks < wide) blocks = 1;
     }
@@ -467,10 +477,11 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
             const one = first[k];
             const two = second[k];
             const turns = turn[k];
-            for (const stop = Math.min(xe + 1, q + size); q < stop; q += 1, i += 1, a += da) {
+            const stop = q + size <= xe ? q + size : xe + 1;
+            for (; q < stop; q += 1, i += 1, a += da) {
               const d = (q & 3) + row;
               const key = (a + offs[d]) | 0;
-              const place = (levels[d] >= turns ? two : one) + (key > STEPS ? STEPS : key);
+              const place = (levels[d] >= turns ? two : one) + (key > most ? most : key);
               const c = known[place];
               pixels[i] = c === 0 ? shaded(place, bits) : c;
             }
@@ -496,12 +507,13 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
           const one = first[k];
           const two = second[k];
           const turns = turn[k];
-          for (const stop = Math.min(xe + 1, q + size); q < stop; q += 1, i += 1, a += da, b += db) {
+          const stop = q + size <= xe ? q + size : xe + 1;
+          for (; q < stop; q += 1, i += 1, a += da, b += db) {
             const d = (q & 3) + row;
             const off = offs[d];
             const key = (a + off) | 0;
             const p = (b + off) | 0;
-            const place = (levels[d] >= turns ? two : one) + (key > STEPS ? STEPS : key) + ((p > STEPS ? STEPS : p) << 4);
+            const place = (levels[d] >= turns ? two : one) + (key > most ? most : key) + ((p > most ? most : p) << 4);
             const c = known[place];
             pixels[i] = c === 0 ? shaded(place, bits) : c;
           }
@@ -548,6 +560,42 @@ export function litNear(c: number, d: number, k: Float64Array, at: number, t: nu
   }
   return key === 0 ? c : laidOnce(c, key);
 }
+/**
+ * A block of sky a sun's core reaches into (`cores`: which), its rows `ys` to `ye`, cells `xs` to `xe`: each cell as `litNear` has it. The net's numbers of its corners as in `litRows`; (`cx`, `cy`) the picture's
+ * middle and `r` half its height, in cells.
+ */
+export function nearRows(pixels: Uint32Array, width: number, ys: number, ye: number, xs: number, xe: number, size: number, net: Float32Array, at: number, under: number, plain: PlainSky, bi: number, cores: number, cx: number, cy: number, r: number): void {
+  const suns = GLOWS.length;
+  const later = plain.is[bi] === 3;
+  const one = plain.one[bi];
+  const two = plain.two[bi];
+  const turns = plain.from[bi];
+  for (let n = 0; n < suns; n += 1) {
+    const g = GLOWS[n];
+    const core = ((cores >>> n) & 1) === 1;
+    const left = net[at + n];
+    const right = net[at + suns + n];
+    const [down, down1] = [(net[under + n] - left) / size, (net[under + suns + n] - right) / size];
+    for (let y = ys, o = 0; y <= ye; y += 1) {
+      const from = left + down * (y - ys);
+      const more = right + down1 * (y - ys) - from;
+      const v = (y + 0.5 - cy) / r;
+      const row = (y & 3) << 2;
+      for (let x = xs; x <= xe; x += 1, o += 1) {
+        let glow = from + (more * (x - xs)) / size;
+        if (core) glow = nearGlow(g, glow, (x + 0.5 - cx) / r, v);
+        const p = (glow * STEPS + OFFS[(x & 3) + row]) | 0;
+        NEAR_KEY[o] = (n === 0 ? 0 : NEAR_KEY[o]) | ((p > STEPS ? STEPS : p) << (n * 4));
+      }
+    }
+  }
+  for (let y = ys, o = 0; y <= ye; y += 1) for (let x = xs, i = y * width + xs; x <= xe; x += 1, i += 1, o += 1) {
+    const c = later ? (BAYER4[(x & 3) + ((y & 3) << 2)] >= turns ? two : one) >>> 0 : pixels[i];
+    const key = NEAR_KEY[o];
+    pixels[i] = key === 0 ? c : laidOnce(c, key);
+  }
+}
+const NEAR_KEY = new Int32Array(64);
 /** The way of the cell in hand, in the facing frame (`nearGlow`). */
 const CAM = new Float64Array(9);
 /** How far from a sun its glow is worked out for every cell (the square of it, in its core's widths). */
