@@ -1,0 +1,3 @@
+# Jobs on GitHub under a name of their own, what they say printed: bash Temp/FAST/fl.sh <NAME> <minutes> <what to look for> "<command>" ...
+n=$1; m=$2; g=$3; shift 3; o=Temp/shots/fl-$n.txt; timeout 580 node scripts/fleet.cjs FAST$n --minutes $m --keep Temp/shots -- "$@" > $o 2>&1; id=$(grep -oE "actions/runs/[0-9]+" $o | tail -1 | grep -oE "[0-9]+"); [ -z "$id" ] && { tail -5 $o; exit 1; }
+grep -E "^(ok|FAIL)|passed" $o | cut -c1-160; d=Temp/shots/fleet-$id; mkdir -p $d; gh run download $id -D $d 2>/dev/null; for a in $d/*/; do [ -d "$a" ] && cp -r "$a". Temp/shots/; done; rm -rf $d; gh run view $id --log 2>/dev/null | sed -E 's/^([^\t]*)\t[^\t]*\t[^ ]* /[\1] /' | grep -E "$g" | cut -c1-420
