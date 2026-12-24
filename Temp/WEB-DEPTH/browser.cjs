@@ -26,7 +26,7 @@ const run = async ({ minutes, n }) => {
   for (const [name, size, to] of [['shape', 7, got.centre.place], ['fill', 2.2, block], ['room', 0.62, block]]) { const t = []; for (let i = 0; i < 150; i += 1) { const s0 = { at: [0, 0, 0], turn: 0.3 + i * 0.01, tip: 0.2, size }, a = E.eyeOf(s0).ahead, s = { ...s0, at: to.map((v, q) => v - a[q] * size) }, from = performance.now(); C.paint(px, 384, 216, 0, E.eyeOf(s), E.lookOf(s), got.scale, palette, 0xff050703, 27); t.push(performance.now() - from); } for (const v of px) hash = Math.imul(hash ^ v, 16777619); t.splice(0, 30); t.sort((a, b) => a - b); times[name] = `${t[60].toFixed(1)} / ${t[114].toFixed(1)}`; }
   for (const o of out) delete o.got; return { kernel: C.kernel, out, pictures: { idle: Math.max(...idle).toFixed(1), whileMade: own, seen: gaps.length }, times, painted: (hash >>> 0).toString(16) };
 };
-setTimeout(() => { console.log('OUT OF TIME'); process.exit(2); }, 110000).unref();
+setTimeout(() => { console.log('OUT OF TIME'); process.exit(2); }, Number(opt('limit', 110)) * 1000).unref();
 (async () => {
   const server = http.createServer((q, r) => { const js = q.url === '/worker.js' ? worker : q.url === '/page.js' ? page : null; r.setHeader('content-type', js === null ? 'text/html' : 'text/javascript'); r.end(js ?? '<!doctype html><body><script src="/page.js"></script>'); }).listen(0); await new Promise((ok) => server.once('listening', ok));
   const marks = new Set(); let bad = false;
