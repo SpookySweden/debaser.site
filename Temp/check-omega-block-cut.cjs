@@ -302,12 +302,19 @@ part('room', () => {
         }
       }
       // (The strip below the chart against the chart's own top: were it the chart again, they would be alike.)
-      let [alike, lit] = [0, 0];
-      for (let y = at.y0 + at.bh; y < h; y += 1) for (let x = 0; x < w; x += 1) if (shown[y * w + x] !== 0) {
+      // (As many as are lit in those rows of the chart are alike by chance alone; a copy would have them all.)
+      let [alike, lit, all, cells] = [0, 0, 0, 0];
+      for (let y = at.y0 + at.bh; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+        const up = shown[(y - at.bh) * w + x] !== 0;
+        cells += 1;
+        if (up) all += 1;
+        if (shown[y * w + x] === 0) continue;
         lit += 1;
-        if (shown[(y - at.bh) * w + x] !== 0) alike += 1;
+        if (up) alike += 1;
       }
-      ok(Math.min(...rims) > middle * 0.12 && run < 8 && (lit < 50 || alike / lit < 0.6), `${w} by ${h}, ${rest ? 'at rest' : 'turning'}: lit to every edge (${rims.map((one) => (100 * one).toFixed(0)).join(', ')} in 100 cells at the rims, ${(100 * middle).toFixed(0)} in the middle), no line (${run} alike in a row), and below it no second chart (${lit === 0 ? 'there are none' : `${((100 * alike) / lit).toFixed(0)} in 100 alike`})`);
+      const chance = all / Math.max(1, cells);
+      const over = lit === 0 ? 0 : (alike / lit - chance) / (1 - chance);
+      ok(Math.min(...rims) > middle * 0.12 && run < 8 && (lit < 50 || over < 0.25), `${w} by ${h}, ${rest ? 'at rest' : 'turning'}: lit to every edge (${rims.map((one) => (100 * one).toFixed(0)).join(', ')} in 100 cells at the rims, ${(100 * middle).toFixed(0)} in the middle), no line (${run} alike in a row), and below it no second chart (${lit === 0 ? 'there are none' : `${((100 * alike) / lit).toFixed(0)} in 100 alike, ${(100 * chance).toFixed(0)} by chance`})`);
     }
   }
 });
