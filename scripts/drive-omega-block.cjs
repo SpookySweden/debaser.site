@@ -172,8 +172,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   });
   const bare = await laid();
   await slim.page.keyboard.down('m');
-  await sleep(3000);
+  await sleep(4000);
   await slim.page.keyboard.up('m');
+  await sleep(900);
   const quiet = await words(slim.page);
   await slim.page.keyboard.down('t');
   await sleep(1500);
