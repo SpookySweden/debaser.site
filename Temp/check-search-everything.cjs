@@ -158,8 +158,9 @@ assert.equal(moreWords(0, true), '[ MORE ]', 'the source has another page, of a 
 
 /* Q and + QUEUE ------------------------------------------------------------------------------------------ */
 const { queueLink } = require(path.join(OUT, 'lib/search/row-actions.js'));
-const yt = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-assert.equal(queueLink(item({ platform: 'youtube', url: yt, canonicalUrl: yt }))?.url, yt, 'a video can be queued');
+// Shaped as the YouTube source gives them (youtube.ts `youtubeItem`).
+const yt = 'https://youtu.be/dQw4w9WgXcQ';
+assert.equal(queueLink(item({ platform: 'youtube', url: yt, canonicalUrl: yt, embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' }))?.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'a video can be queued');
 assert.equal(queueLink(item({ platform: 'books', kind: 'text' })), null, 'a book cannot');
 assert.equal(queueLink(item({ platform: 'kino', media: film })), null, 'nor a film page');
 assert.ok(queueLink(item({ platform: 'openverse', kind: 'image', url: 'https://openverse.org/image/0aff3595-8168-440b-83ff-7a80b65dea42', thumbnailUrl: 'https://api.openverse.org/v1/images/0aff3595-8168-440b-83ff-7a80b65dea42/thumb/' })) !== null, 'a picture goes in as a picture');

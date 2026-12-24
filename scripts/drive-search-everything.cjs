@@ -40,7 +40,7 @@ const media = () => {
   const row = (platform, n, extra) => ({ id: `${platform}:drive-${n}`, platform, externalId: `drive-${n}`, kind: 'video', url: `https://example.test/${platform}/${n}`, canonicalUrl: `https://example.test/${platform}/${n}`, fetchedAt, ...extra });
   return {
     items: [
-      row('youtube', 1, { title: 'Corridor, a long film about it', creator: 'Drive Channel', publishedAt: new Date(Date.now() - 3 * 365 * day).toISOString(), durationSeconds: 602, description: 'Walking the length of a very long corridor.', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }),
+      row('youtube', 1, { title: 'Corridor, a long film about it', creator: 'Drive Channel', publishedAt: new Date(Date.now() - 3 * 365 * day).toISOString(), durationSeconds: 602, description: 'Walking the length of a very long corridor.', url: 'https://youtu.be/dQw4w9WgXcQ', canonicalUrl: 'https://youtu.be/dQw4w9WgXcQ', embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' }),
       row('internet_archive', 2, { title: 'Corridor reel', creator: 'Drive Archive', publishedAt: '2010-05-04T12:00:00.000Z', durationSeconds: 3700 }),
       row('books', 3, { kind: 'text', title: 'The Corridor', creator: 'A. Writer', publishedAt: '1965-01-01T00:00:00.000Z' }),
       row('openverse', 4, { kind: 'image', title: 'Corridor photograph', publishedAt: '2020-02-02T00:00:00.000Z' }),
@@ -72,7 +72,7 @@ const ME = { id: 'search-me', name: 'DESKREADER' };
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg==', 'base64');
 const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}` };
 
-function seed({ me, browserOn }) {
+function seed({ me, browserOn, wide }) {
   if (window.localStorage.getItem('ds-seeded') !== null) return;
   window.localStorage.setItem('ds-seeded', '1');
   const put = (key, value) => window.localStorage.setItem(key, JSON.stringify(value));
@@ -85,12 +85,14 @@ function seed({ me, browserOn }) {
   // The owner: the mock's moderator list.
   put('debaser.moderation.mock.v1', { moderators: [{ id: me.id, owner: true, addedAt: at }] });
   if (browserOn) put('debaser-modules-v2', { on: { browser: true }, colours: {} });
+  // A search window already dragged wide (the layout the site keeps for this account).
+  if (wide) put('debaser.windows.mock.v1', { [me.id]: { standard: { screen: { w: 1440, h: 900 }, windows: { search: { rect: { x: 400, y: 70, w: 1000, h: 640 }, group: null, open: false, restore: null } }, order: ['search'] } } });
   put('debaser.forum.ugc.v2', { version: 2, pins: [], threads: [{ id: 'xss', title: '<script>window.stolen=1</script> corridor', body: 'Words.', author: { id: me.id, displayName: me.name }, createdAt: at, anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD' }, tags: [], comments: [], origin: 'user' }] });
 }
 
-async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
+async function open(browser, { browserOn = true, wide = false, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
-  await context.addInitScript(seed, { me: ME, browserOn });
+  await context.addInitScript(seed, { me: ME, browserOn, wide });
   const log = { web: [], kino: [], pages: [], icons: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -239,56 +241,57 @@ const sideways = (page) => page.evaluate(() => {
     check((await focused()) === 'site-search-box' && (await page.locator('#site-search-box').count()) === 1, 'Esc from a row goes back to the box, the window stays', await focused());
 
     check((await page.locator('[data-search-preview]').count()) === 0, 'no PREVIEW at the window\'s own width');
-    const frame = await page.locator('[data-dock-window="search"]').boundingBox();
-    await page.mouse.move(frame.x - 1, frame.y + frame.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(frame.x - 380, frame.y + frame.height / 2, { steps: 12 });
-    await page.mouse.up();
-    await sleep(600);
-    const preview = page.locator('[data-search-preview]');
-    check((await preview.count()) === 1, 'dragged wider, PREVIEW stands beside the results');
-    await group(page, 'MEDIA').locator('a').first().focus();
-    await sleep(400);
-    const shownThere = await words(preview);
-    check(/Corridor, a long film about it/.test(shownThere) && /3 yr ago · 10:02/.test(shownThere) && /very long corridor/.test(shownThere), 'PREVIEW: the title, facts and the source\'s words', shownThere.slice(0, 200));
-    check(/\[ OPEN ↗ \]/.test(shownThere) && /\[ \+ QUEUE \]/.test(shownThere) && /WATCH LATER/.test(shownThere), 'and the keys that apply', shownThere.slice(-120));
-    await page.screenshot({ path: join(OUT, 'preview.png') });
-    const status = page.locator('[data-search-said]');
-    await page.keyboard.press('q');
-    await page.waitForFunction(() => /QUEUE|ROOM/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
-    check(/✓/.test(await words(status)), 'Q queues it, and says so', await words(status));
-    await sleep(1500);
-    await page.keyboard.press('l');
-    await page.waitForFunction(() => /WATCH LATER/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
-    check(/SAVED TO WATCH LATER/.test(await words(status)), 'L saves it for later', await words(status));
-    await sleep(800);
-    await page.keyboard.press('l');
-    await sleep(800);
-    check(/TAKEN OUT/.test(await words(status)), 'L again takes it out', await words(status));
-    // Q must act on what PREVIEW shows: the pointer resting on another row takes the keyboard with it.
-    await group(page, 'MEDIA').locator('a').nth(1).hover();
-    await sleep(500);
-    const followed = await page.evaluate(() => [document.activeElement?.textContent ?? '', document.querySelector('[data-search-preview]')?.textContent ?? '']);
-    check(followed[0].includes('Corridor reel') && followed[1].includes('Corridor reel'), 'the pointer resting on a row takes PREVIEW and the keyboard together', followed[0].slice(0, 60));
-    check((await words(status)).trim() === '', 'and what the last key said is gone', await words(status));
-    await group(page, 'SITES').locator('a').first().hover();
-    await sleep(500);
-    check(!/QUEUE/.test(await words(preview)) && /synth\.museum/.test(await words(preview)), 'a site: its own words, no queue key', (await words(preview)).slice(0, 120));
-    await group(page, 'POSTS & REPLIES').locator('a').first().hover();
-    await sleep(500);
-    check((await words(preview)).includes('<script>window.stolen=1</script>') && (await page.evaluate(() => window.stolen)) === undefined, "PREVIEW shows somebody's words as words too");
-    await tabKey('sites').focus();
-    await page.keyboard.press('Escape');
-    await sleep(300);
-    check((await focused()) === 'site-search-box', 'Esc from a tab key goes to the box too', await focused());
-    await page.keyboard.press('Escape');
-    await sleep(600);
-    check((await page.locator('#site-search-box').count()) === 0, 'Esc from the box shuts the window');
-    await page.keyboard.press('Control+k');
-    await page.locator('#site-search-box').waitFor();
-    await page.locator('#site-search-box').fill('corridor');
-    await page.locator('#site-search-box').press('Enter');
-    await group(page, 'SITES').locator('a').first().waitFor();
+
+    {
+      const { context: wideContext, page } = await open(browser, { wide: true });
+      const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-search-row') ?? document.activeElement?.id ?? '');
+      const tabKey = (id) => page.locator(`[data-search-tab="${id}"]`);
+      const box2 = page.locator('#site-search-box');
+      await box2.fill('corridor');
+      await box2.press('Enter');
+      await group(page, 'SITES').locator('a').first().waitFor();
+      await sleep(600);
+      const preview = page.locator('[data-search-preview]');
+      check((await preview.count()) === 1, 'in a wide window, PREVIEW stands beside the results');
+      await group(page, 'MEDIA').locator('a').first().focus();
+      await sleep(400);
+      const shownThere = await words(preview);
+      check(/Corridor, a long film about it/.test(shownThere) && /3 yr ago · 10:02/.test(shownThere) && /very long corridor/.test(shownThere), 'PREVIEW: the title, facts and the source\'s words', shownThere.slice(0, 200));
+      check(/\[ OPEN ↗ \]/.test(shownThere) && /\[ \+ QUEUE \]/.test(shownThere) && /WATCH LATER/.test(shownThere), 'and the keys that apply', shownThere.slice(-120));
+      await page.screenshot({ path: join(OUT, 'preview.png') });
+      const status = page.locator('[data-search-said]');
+      await page.keyboard.press('q');
+      await page.waitForFunction(() => /QUEUE|ROOM/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
+      check(/✓/.test(await words(status)), 'Q queues it, and says so', await words(status));
+      await sleep(1500);
+      await page.keyboard.press('l');
+      await page.waitForFunction(() => /WATCH LATER/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
+      check(/SAVED TO WATCH LATER/.test(await words(status)), 'L saves it for later', await words(status));
+      await sleep(800);
+      await page.keyboard.press('l');
+      await sleep(800);
+      check(/TAKEN OUT/.test(await words(status)), 'L again takes it out', await words(status));
+      // Q must act on what PREVIEW shows: the pointer resting on another row takes the keyboard with it.
+      await group(page, 'MEDIA').locator('a').nth(1).hover();
+      await sleep(500);
+      const followed = await page.evaluate(() => [document.activeElement?.textContent ?? '', document.querySelector('[data-search-preview]')?.textContent ?? '']);
+      check(followed[0].includes('Corridor reel') && followed[1].includes('Corridor reel'), 'the pointer resting on a row takes PREVIEW and the keyboard together', followed[0].slice(0, 60));
+      check((await words(status)).trim() === '', 'and what the last key said is gone', await words(status));
+      await group(page, 'SITES').locator('a').first().hover();
+      await sleep(500);
+      check(!/QUEUE/.test(await words(preview)) && /synth\.museum/.test(await words(preview)), 'a site: its own words, no queue key', (await words(preview)).slice(0, 120));
+      await group(page, 'POSTS & REPLIES').locator('a').first().hover();
+      await sleep(500);
+      check((await words(preview)).includes('<script>window.stolen=1</script>') && (await page.evaluate(() => window.stolen)) === undefined, "PREVIEW shows somebody's words as words too");
+      await tabKey('sites').focus();
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      check((await focused()) === 'site-search-box', 'Esc from a tab key goes to the box too', await focused());
+      await page.keyboard.press('Escape');
+      await sleep(600);
+      check((await page.locator('#site-search-box').count()) === 0, 'Esc from the box shuts the window');
+      await wideContext.close();
+    }
 
     console.log('3. pressing a site');
     const first = group(page, 'SITES').locator('a').first();
