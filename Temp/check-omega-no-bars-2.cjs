@@ -131,7 +131,8 @@ part('light', () => {
     const run = whole(f, 400, 216);
     const { y0, bw, bh } = run.box;
     // (Flying out of the middle, it is another picture slid: there the glowing places are asked, below.)
-    if (f < 0.012) continue;
+    // (At 0.012 too: of eight hours of today's map seven differ so there, 460 by luck had not, and on the map that gathers gently it does.)
+    if (f <= 0.012) continue;
     run.env.still = true;
     const a = run.draw();
     const spared = f < 0.1 ? new Uint8Array(400 * 216) : spare(run);
