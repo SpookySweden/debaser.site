@@ -109,7 +109,7 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: F
         const was = known.get(name);
         if (was !== undefined && was.made === made) return { ...was, n };
         const lasts = (all as Standing[]).find((s) => s.kind === n.kind && s.seed === n.seed)?.lasts ?? Infinity;
-        return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(crowdAt(n, k) ? { ...systems[k], heat: 1 } : systems[k], n)), ...(n.kind === 'dark' ? { sky: skyLightOn(n, systems, radius) } : {}) } };
+        return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(crowdAt(n, k) ? { ...systems[k], heat: 1 } : systems[k], n)), sky: skyLightOn(n, n.kind === 'dark' ? systems : systems.filter((_, k) => !n.suns.includes(k)), radius) } };
       });
     }
     const { how } = sky.sb;

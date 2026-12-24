@@ -36,7 +36,6 @@ export type GasMaker = (x: number, y: number, z: number) => number;
 export type SkyLight = readonly [x: number, y: number, z: number, kelvin: number, much: number];
 export type Volume = {
   readonly kind: NebulaKind;
-  /** (A dark one's only.) */
   sky?: SkyLight;
   /** Samples along a side. */
   readonly n: number;

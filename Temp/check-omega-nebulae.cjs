@@ -26,7 +26,7 @@ const PLANTS = {
   wall: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'smooth(0.55, 0.95, off)', 'smooth(0.72, 0.98, off)'],
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
   rows: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const scattered = how.scattered === true;', 'const scattered = false;'],
-  bare: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'SKYLIT = { much: 1500,', 'SKYLIT = { much: 0,'],
+  bare: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'SKYLIT = { much: 2000,', 'SKYLIT = { much: 0,'],
   crumbs: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'jitter: 0 }', 'jitter: 0.4 }'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };

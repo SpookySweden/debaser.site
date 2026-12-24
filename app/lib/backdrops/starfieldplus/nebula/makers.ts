@@ -180,7 +180,7 @@ export type Making = {
   waist?: number;
   axis?: readonly [number, number, number];
   side?: number;
-  /** What the galaxy's suns round it shine on it (a dark one). */
+  /** What the galaxy's suns round it shine on its cold dust. */
   sky?: SkyLight;
 };
 
@@ -200,5 +200,5 @@ export function makeNebula(m: Making): Generator<void, Volume, void> {
   const drawn = Math.max(0, Math.min(1, ((m.long ?? 1.5) - 1) / 1.5));
   const gas = Math.max(0, Math.min(1, m.thick ?? 0.5));
   const shape = { long: 0.95 + 0.5 * drawn, thick: 0.9 - 0.3 * drawn, threads: 2 + 2.5 * drawn, sharp: 14 + 5 * gas };
-  return under(m.kind === 'dark' ? m.sky : undefined, makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side));
+  return under(m.sky, makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side));
 }
