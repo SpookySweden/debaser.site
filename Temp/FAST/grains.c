@@ -91,7 +91,7 @@ static void bow(f32 sx, f32 sy, f32 spread, f32 light, int t) {
   if (sx < -20 || sx > F[WW] + 20 || sy < -20 || sy > F[HH] + 20) return;
   f32 ox = sx - F[HX], oy = sy - F[HY], o2 = ox * ox + oy * oy; if (o2 < 9) return; f32 far = __builtin_sqrtf(o2), half = 2 + spread * 2.5f; if (half > far * 0.5f) half = far * 0.5f; if (half > 26) half = 26;
   f32 a = 1 / far, a2 = a * a, c = 1 - a2 * 0.5f + a2 * a2 / 24, s1 = a * (1 - a2 / 6 + a2 * a2 / 120), less = 0.7f / half;
-  for (int way = -1; way <= 1; way += 2) { f32 s = way * s1, x = ox, y = oy; for (int n = 0; n <= half; n++) { if (n > 0 || way < 0) cell(F[HX] + x, F[HY] + y, toneOf(t, light * (1 - less * n)), 0); f32 q = x * c - y * s; y = x * s + y * c; x = q; } }
+  for (int way = -1; way <= 1; way += 2) { f32 s = way * s1, x = ox, y = oy; for (int n = way < 0 ? 0 : 1; n <= half; n++) { cell(F[HX] + x, F[HY] + y, toneOf(t, light * (1 - less * n)), 0); f32 q = x * c - y * s; y = x * s + y * c; x = q; } }
 }
 /* the arc a bright one is drawn out to: said, not laid (it mixes with what is there): x, y, spread, light for JS */
 static f32 arcs[4 * 4096]; static int arcMany; EX(arcList) f32 *arcList(void) { return arcs; } EX(arcCount) int arcCount(void) { return arcMany; } EX(arcBegin) void arcBegin(void) { arcMany = 0; }
