@@ -5,6 +5,7 @@
  *   2. it comes little by little after its sun's end, is all there from outside, thins away as you come into it, and from within there is nothing of it, at any age; every other kind is as it was;
  *   3. on the page, in a real galaxy: at the dead sun its shell is drawn and its cloud is not handed over; from outside it is, as far off as it truly is; the camera of the picture is left as it was; and the cloud is
  *      in the picture, where without it (DEAD off) there is none; and it has the order of its sun's own ring: blue by the ember, warm round it.
+ *      And it is only ever looked at from outside: never one of the clouds round you as you come close, nor in the sky made ready for the star you go to.
  * Plants (DEAD_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-dead-clouds.cjs [--plants]
  */
@@ -21,6 +22,7 @@ const PLANTS = {
   'at-a-stroke': ['2', DEAL, 'planetary: { comes: [3, 12]', 'planetary: { comes: [3, 3.01]'],
   'twice-to-the-galaxy': ['3', HOOK, '    const { how } = sky.sb;\n', '    const { how } = sky.sb;\n    const mid = sky.systems[sky.ruler.of];\n    if (mid !== undefined) Object.assign(eye, { x: mid.x + (eye.x - mid.x) / sky.ruler.g, y: mid.y + (eye.y - mid.y) / sky.ruler.g, z: mid.z + (eye.z - mid.z) / sky.ruler.g });\n'],
   'burnt-through': ['3', HOOK, 'EMBER = { power: 0.7, from: 0.12, to: 0.66 }', 'EMBER = { power: 5.57, from: 0.03, to: 0.95 }'],
+  'in-the-sky-round-you': ['3', 'starfieldplus/nebula/live.ts', 'c.stood.shown !== undefined;', 'false;'],
   'never-handed': ['3', HOOK, 'DEAD.on && LEFT.includes(s.kind)', 'DEAD.on && LEFT.includes(`${s.kind}?`)'],
 };
 if (process.argv.includes('--plants')) {
@@ -100,8 +102,8 @@ if (on('3')) {
   let page = 100_000;
   performance.now = () => page;
   let line = [], hand = null, it = null;
-  const out = [];
-  HP.nebulaThread.start = () => { hand = HP.makeHelper((m) => out.push(m), () => 0); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => line.push(structuredClone(m)), terminate: () => { line = []; it = null; } }); };
+  const out = [], looks = [];
+  HP.nebulaThread.start = () => { hand = HP.makeHelper((m) => out.push(m), () => 0); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => { if (m.type === 'look') looks.push({ sky: m.frames.length > 1, dead: m.parts.some((p) => /^(planetary|remnant) /.test(p.block.name)) }); line.push(structuredClone(m)); }, terminate: () => { line = []; it = null; } }); };
   const pump = () => { while (line.length > 0) hand.take(line.shift()); while (hand !== null && hand.more()) hand.goOn(); while (out.length > 0 && it !== null) it.onmessage?.({ data: out.shift() }); };
   const stand = L.standNebulae, met = { last: null, touched: 0, asked: 0 };
   L.standNebulae = (sky, source) => stand(sky, (helper, camera) => { const before = JSON.stringify(camera), got = source(helper, camera); met.asked += 1; if (JSON.stringify(camera) !== before) met.touched += 1; met.last = got; return got; });
@@ -110,6 +112,7 @@ if (on('3')) {
   S.CYCLICAL_CLOCK.now = () => moment;
   NOW.SUNS_LIVE.on = true;
   L.NEBULAE.on = true;
+  let g0 = null;
   const stops = (dead, zooms) => {
     HK.DEAD.on = dead;
     const values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes: CYCLE, detail: 'high', cell: 4, pointer: 'ignore', moments: 0, spin: 0, drift: 0, flybys: 0 };
@@ -119,7 +122,7 @@ if (on('3')) {
     go(1); D.dive(state, dot, values, env);
     for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) go(1);
     for (let k = 0; k < 400 && NOW.livedBy(state.galaxy) === null; k += 1) go(1);
-    const g = state.galaxy, s = g.systems[sun];
+    const g = state.galaxy, s = (g0 = g.systems[sun]);
     St.goTo(g, sun, D.galaxyValues(state, values), -1);
     return zooms.map((zoom) => {
       const hold = () => { if (g.visit !== null) Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5, pitch: -0.42 }); };
@@ -132,16 +135,20 @@ if (on('3')) {
       for (let k = 0; k < 160; k += 1) { page += 1000 / 60; pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); pump(); }
       const eye = W.galaxyCameraOf(g), far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z);
       const mine = (met.last?.clouds ?? []).filter((c) => (c.making.kind === 'planetary' || c.making.kind === 'remnant') && c.x === s.x && c.y === s.y && c.z === s.z);
-      return { zoom, far, mine, clouds: met.last?.clouds ?? null, touched: met.touched, asked: met.asked, shells: endsDrawn.shells, pixels };
+      return { zoom, far, mine, clouds: met.last?.clouds ?? null, touched: met.touched, asked: met.asked, shells: endsDrawn.shells, within: L.NEBULAE_SEEN.within, pixels };
     });
   };
-  const seen = stops(true, [1.25, 420, 1500]);
+  const seen = stops(true, [1.25, 420, 1500, 311]);
   for (const q of seen) {
     const at = `3: ${q.far.toFixed(1)} units off`;
     ok(q.asked > 100 && q.clouds !== null, `${at}: the clouds are known (asked ${q.asked} times)`);
     ok(q.touched === 0, `${at}: the picture's own camera is left as it was (touched in ${q.touched} of ${q.asked})`);
   }
-  const [by, ...away] = seen;
+  const near = seen.pop(), [by, ...away] = seen, own = near.mine[0];
+  ok(own !== undefined && near.far / own.size > 1.15 && near.far / own.size < 1.32 && own.shown < 0.3, `3: ${near.far.toFixed(1)} units off, all but in it, there is a breath of it (${own?.shown.toFixed(2)})`);
+  ok(near.within === near.clouds.filter((c) => c.shown === undefined && Math.hypot(c.x - g0.x, c.y - g0.y, c.z - g0.z) < c.size).length, `3: and it is not one of the clouds round you (${near.within} are)`);
+  const [outside, sky] = [looks.filter((q) => q.dead && !q.sky).length, looks.filter((q) => q.dead && q.sky).length];
+  ok(outside > 0 && sky === 0, `3: a dead sun's cloud was looked at ${outside} times from outside, and ${sky} times as a sky round you`);
   ok(by.far < 1 && by.shells === 1 && by.mine.length === 0, `3: at the dead sun (${by.far.toFixed(2)} units off): its shell is drawn (${by.shells}), its cloud is not handed over (${by.mine.length})`);
   for (const q of away) {
     ok(q.far > 40 && q.mine.length === 1, `3: ${q.far.toFixed(1)} units off, its cloud is handed over (${q.mine.length})`);
