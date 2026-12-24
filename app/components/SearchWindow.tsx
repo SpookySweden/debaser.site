@@ -12,7 +12,8 @@ import type { DocSummary } from '../lib/docs/types';
 import { commentDomId, threadDomId } from '../lib/forum/anchors';
 import { displayTitle } from '../lib/forum/site-author';
 import { useCatalogue } from '../lib/media/catalogue';
-import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
+import { detailsLine, fileDetails, itemDetails, withFacts } from '../lib/search/row-details';
+import type { SourceFacts } from '../lib/web/source-facts';
 import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
 import { useIcons } from '../lib/search/use-icons';
 import { setSearchPictures, useSearchPictures } from '../lib/search/pictures-setting';
@@ -343,7 +344,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           {
             title: 'MEDIA',
             tab: 'media',
-            rows: media.items.map(mediaRow),
+            rows: media.items.map((item) => mediaRow(item, media.facts[item.id])),
             empty: media.asking ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
             more: media.more,
             asking: media.asking,
@@ -398,8 +399,14 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
   const limit = tab === 'all' ? GROUP_LIMIT : shown;
   // The logos of the rows on screen, filled in as SERVER has them.
-  const icons = useIcons(drawn.flatMap((section) => section.rows.slice(0, limit).flatMap((row) => row.logo ?? [])));
-  const rowsOf = (section: Section) => section.rows.slice(0, limit).map((row) => (row.logo === undefined ? row : { ...row, logo: { ...row.logo, src: icons[row.logo.host] } }));
+  const onShow = drawn.flatMap((section) => section.rows.slice(0, limit));
+  const icons = useIcons(onShow.flatMap((row) => row.logo ?? []), onShow.flatMap((row) => row.makerIcon?.ref ?? []));
+  const rowsOf = (section: Section) =>
+    section.rows.slice(0, limit).map((row) => ({
+      ...row,
+      ...(row.logo === undefined ? {} : { logo: { ...row.logo, src: icons[row.logo.host] } }),
+      ...(row.makerIcon === undefined ? {} : { makerIcon: { ...row.makerIcon, src: icons[row.makerIcon.ref] } }),
+    }));
   const rowId = (section: Section, row: Row) => `${section.title}|${row.key}`;
   const onScreen = drawn.flatMap((section) => rowsOf(section).map((row) => ({ id: rowId(section, row), row })));
   // The picked row, or the first when nothing is picked or what was picked has gone.
@@ -523,9 +530,10 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   );
 }
 
-/** One of MEDIA's results as a row. */
-function mediaRow(item: WebStreamItem): Row {
-  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(itemDetails(item)), outside: true, about: { words: item.description, item } };
+/** One of MEDIA's results as a row, with what its source also said. */
+function mediaRow(item: WebStreamItem, facts: SourceFacts = {}): Row {
+  const makerIcon = facts.makerIcon === undefined ? undefined : { ref: facts.makerIcon };
+  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, makerIcon, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(withFacts(itemDetails(item), item, facts)), outside: true, about: { words: item.description, item } };
 }
 
 /** A film or show: its row opens MEDIA's KINO search for the title, where the WATCH key lists every way to watch it. */

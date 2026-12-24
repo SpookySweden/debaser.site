@@ -46,6 +46,9 @@ paths:
 - Changes go through the house loop in core.md (verify, checks:changed, commit, push to main, `npm run read`).
 - Metadata only: title, creator, plain-text description, thumbnail, date, kind, licence, duration.
   Never store or show likes, views, downloads, ratings, follower counts or comments.
+  SEARCH's rows are the one place that shows views, watching and downloads, with size and quality (Luke's choice,
+  2026-12-23, SPEC-search-everything.md): read from the answer already sent, beside the item (`WebItem` still has none),
+  sent only for `details=1` (`providers/facts.ts`). MEDIA's own answers and rows are unchanged.
   Sorting a search (SPEC-web-sort.md, Luke 2026-11-02): a platform's own popularity order may be asked for, and TMDB's
   rating may order KINO titles. Counts and ratings stay on the server and decide order only: never shown, saved or
   sent to the browser.

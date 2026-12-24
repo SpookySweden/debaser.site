@@ -7,9 +7,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { WebStreamItem } from '../web/dedupe';
 import { searchEverywhere, type EverywherePage } from '../web/everywhere-client';
+import type { SourceFacts } from '../web/source-facts';
 import { matchesWords, searchWords } from './site-search';
 
-type Held = { for: string; items: WebStreamItem[]; cursor: string | null; failed: boolean };
+type Held = { for: string; items: WebStreamItem[]; facts: Record<string, SourceFacts>; cursor: string | null; failed: boolean };
+
+/** Every ask of SEARCH's says it wants the sources' facts (`details=1`). */
+const ASK = { details: true } as const;
+const search = (query: string, cursor: string | null, provider?: 'kino') => searchEverywhere(query, cursor, provider, null, 'all', ASK);
 
 /**
  * MEDIA's search mixes live streams in; here one is listed only when the words are in its title or game (SPEC-live-streams.md,
@@ -23,6 +28,8 @@ function listed(page: EverywherePage, query: string): WebStreamItem[] {
 
 export type Outside = {
   items: WebStreamItem[];
+  /** What their sources also said, by item id. */
+  facts: Readonly<Record<string, SourceFacts>>;
   asking: boolean;
   failed: boolean;
   /** The platforms have another page. */
@@ -38,13 +45,13 @@ export function useOutside(query: string, provider?: 'kino'): Outside {
   useEffect(() => {
     if (query === '') return;
     let live = true;
-    searchEverywhere(query, null, provider)
+    search(query, null, provider)
       .then((page) => {
         // One source alone that could not answer says so; among many, the others' answers stand.
         const failed = provider !== undefined && page.items.length === 0 && page.problems.length > 0;
-        if (live) setHeld({ for: query, items: listed(page, query), cursor: page.nextCursor, failed });
+        if (live) setHeld({ for: query, items: listed(page, query), facts: page.facts ?? {}, cursor: page.nextCursor, failed });
       })
-      .catch(() => live && setHeld({ for: query, items: [], cursor: null, failed: true }));
+      .catch(() => live && setHeld({ for: query, items: [], facts: {}, cursor: null, failed: true }));
     return () => {
       live = false;
     };
@@ -56,12 +63,12 @@ export function useOutside(query: string, provider?: 'kino'): Outside {
   const askMore = useCallback(() => {
     if (cursor === null || askingMore) return;
     setBusyFor(query);
-    searchEverywhere(query, cursor, provider)
+    search(query, cursor, provider)
       .then((page) =>
         setHeld((was) => {
           if (was === null || was.for !== query) return was;
           const seen = new Set(was.items.map((item) => item.id));
-          return { ...was, items: [...was.items, ...listed(page, query).filter((item) => !seen.has(item.id))], cursor: page.nextCursor };
+          return { ...was, items: [...was.items, ...listed(page, query).filter((item) => !seen.has(item.id))], facts: { ...was.facts, ...page.facts }, cursor: page.nextCursor };
         }),
       )
       // What is shown stays, and the key can be pressed again.
@@ -69,5 +76,5 @@ export function useOutside(query: string, provider?: 'kino'): Outside {
       .finally(() => setBusyFor(null));
   }, [query, cursor, provider, askingMore]);
 
-  return { items: now?.items ?? [], asking: query !== '' && now === null, failed: now?.failed ?? false, more: cursor !== null, askMore, askingMore };
+  return { items: now?.items ?? [], facts: now?.facts ?? {}, asking: query !== '' && now === null, failed: now?.failed ?? false, more: cursor !== null, askMore, askingMore };
 }

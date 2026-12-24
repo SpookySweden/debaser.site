@@ -15,6 +15,8 @@ export type Row = {
   text: string;
   /** Who made it, or the site it is on. */
   maker?: string;
+  /** The maker's own picture (SERVER's copy): its room is held from the start. */
+  makerIcon?: { ref: string; src?: string };
   /** Where it is from (YOUTUBE, INTERNET ARCHIVE): never cut off by a long title. */
   source?: string;
   /** The site's own logo (SERVER's copy), or its letters until there is one. It stands for `source`, which is then only heard. */
@@ -77,7 +79,14 @@ export default function SearchRow({ row, onLeave, pick, pictures = false }: { ro
         <span className="min-w-0 truncate">{row.text}</span>
         {row.maker ? (
           <span className="max-w-1/4 min-w-0 shrink-0 truncate" data-row-maker>
-            · {row.maker}
+            ·{' '}
+            {row.makerIcon === undefined ? null : (
+              <span aria-hidden="true" className="inline-block h-4 w-4 align-text-bottom" data-row-maker-icon>
+                {/* eslint-disable-next-line @next/next/no-img-element -- our own small copy */}
+                {row.makerIcon.src ? <img src={row.makerIcon.src} alt="" className="h-4 w-4 object-cover" /> : null}
+              </span>
+            )}{' '}
+            {row.maker}
           </span>
         ) : null}
         {row.source ? <span className={row.logo ? 'sr-only' : 'shrink-0'}>· {row.source}</span> : null}

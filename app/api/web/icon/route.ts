@@ -5,8 +5,8 @@ import { clientAddress, makeRateLimiter } from '../../../lib/web/search/rate-lim
 /**
  * The logos SERVER keeps for SEARCH's rows (lib/web/icons/helper.ts):
  *
- *   POST /api/web/icon { hosts: [host name, ...], passes: { [host]: pass } }   (up to 40)
- *     -> { icons: { [host]: this site's own address of the copy } }
+ *   POST /api/web/icon { hosts: [host name, ...], passes: { [host]: pass }, refs: [channel code, ...] }   (up to 40 of each)
+ *     -> { icons: { [host or code]: this site's own address of the copy } }
  *
  * Only host names travel, never an address. Every reader gets logos: the platforms' for anybody, a web site's with the pass a
  * search here gave for it (lib/web/icons/helper.ts). A host with nothing yet is simply not in the answer, and is looked for
@@ -26,10 +26,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!perAddress.allow(clientAddress(request.headers))) return Response.json({ error: 'Too many requests. Wait a minute and try again.' }, { status: 429, headers: HEADERS });
   let hosts: unknown = null;
   let passes: unknown = null;
+  let refs: unknown = null;
   try {
-    const body = JSON.parse((await bodyText(request, 16 * 1024)) ?? 'null') as { hosts?: unknown; passes?: unknown } | null;
+    const body = JSON.parse((await bodyText(request, 16 * 1024)) ?? 'null') as { hosts?: unknown; passes?: unknown; refs?: unknown } | null;
     hosts = body?.hosts;
     passes = body?.passes;
+    refs = body?.refs;
   } catch {
     // Not JSON: nothing is asked for, below.
   }
@@ -37,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
   const asked = hosts.filter((host): host is string => typeof host === 'string' && host.length <= 253).slice(0, HOSTS_MOST);
   const given = Object.fromEntries(Object.entries(typeof passes === 'object' && passes !== null ? passes : {}).filter((each): each is [string, string] => typeof each[1] === 'string').slice(0, HOSTS_MOST));
   const visitor = clientAddress(request.headers);
-  const held = await iconHelper().asked(asked, given, () => newPerAddress.allow(visitor));
+  const codes = (Array.isArray(refs) ? refs : []).filter((ref): ref is string => typeof ref === 'string' && ref.length === 32).slice(0, HOSTS_MOST);
+  const held = await iconHelper().asked(asked, given, () => newPerAddress.allow(visitor), codes);
   return Response.json({ icons: Object.fromEntries(Object.entries(held).map(([host, key]) => [host, `/api/web/icon/${key}`])) }, { headers: HEADERS });
 }
