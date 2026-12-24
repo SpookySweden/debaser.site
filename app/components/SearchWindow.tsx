@@ -14,6 +14,7 @@ import { displayTitle } from '../lib/forum/site-author';
 import { useCatalogue } from '../lib/media/catalogue';
 import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
 import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
+import { useIcons } from '../lib/search/use-icons';
 import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
 import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
@@ -42,6 +43,7 @@ import { MODULES, moduleIsOn } from '../lib/ui/modules';
 import { modulesState, serverModules, subscribeToModules } from '../lib/ui/modules-slot';
 import { getCanvasRepository, type StreamArtPiece } from '../lib/watch/canvas-repository';
 import type { WebStreamItem } from '../lib/web/dedupe';
+import { PLATFORM_LOGOS, siteLogo } from '../lib/web/icons/hosts';
 import { holdsAddress } from '../lib/web/link-shape';
 import { PLATFORM_LABELS } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
@@ -311,8 +313,8 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const problem = sites.answer !== null && 'problem' in sites.answer ? sites.answer.problem : null;
   const siteRows: Row[] = (found?.sites ?? []).map((site) =>
     inBrowser
-      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, about: { words: site.says } }
-      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, about: { words: site.says } },
+      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo: siteLogo(site.address) ?? undefined, about: { words: site.says } }
+      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo: siteLogo(site.address) ?? undefined, about: { words: site.says } },
   );
   // The shared words for a slow search speak of MEDIA's results, which this window does not call that.
   const siteLine = problem === 'slow' ? 'THE WEB SEARCH TOOK TOO LONG.' : problem !== null ? PROBLEM_WORDS[problem] : found !== null ? 'NO SITES FOUND.' : sites.slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...';
@@ -387,7 +389,10 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   };
 
   const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
-  const rowsOf = (section: Section) => section.rows.slice(0, tab === 'all' ? GROUP_LIMIT : shown);
+  const limit = tab === 'all' ? GROUP_LIMIT : shown;
+  // The logos of the rows on screen, filled in as SERVER has them.
+  const icons = useIcons(drawn.flatMap((section) => section.rows.slice(0, limit).flatMap((row) => row.logo?.host ?? [])));
+  const rowsOf = (section: Section) => section.rows.slice(0, limit).map((row) => (row.logo === undefined ? row : { ...row, logo: { ...row.logo, src: icons[row.logo.host] } }));
   const rowId = (section: Section, row: Row) => `${section.title}|${row.key}`;
   const onScreen = drawn.flatMap((section) => rowsOf(section).map((row) => ({ id: rowId(section, row), row })));
   // The picked row, or the first when nothing is picked or what was picked has gone.
@@ -507,7 +512,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
 
 /** One of MEDIA's results as a row. */
 function mediaRow(item: WebStreamItem): Row {
-  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, source: PLATFORM_LABELS[item.platform], details: detailsLine(itemDetails(item)), outside: true, about: { words: item.description, item } };
+  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(itemDetails(item)), outside: true, about: { words: item.description, item } };
 }
 
 /** A film or show: its row opens MEDIA's KINO search for the title, where the WATCH key lists every way to watch it. */

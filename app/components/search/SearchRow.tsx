@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
 import { KEY_FOCUS } from '../../lib/ui/controls';
+import type { RowLogo } from '../../lib/web/icons/hosts';
 import type { WebStreamItem } from '../../lib/web/dedupe';
 
 export type Row = {
@@ -15,6 +16,8 @@ export type Row = {
   maker?: string;
   /** Where it is from (YOUTUBE, INTERNET ARCHIVE): never cut off by a long title. */
   source?: string;
+  /** The site's own logo (SERVER's copy), or its letters until there is one. It stands for `source`, which is then only heard. */
+  logo?: RowLogo & { src?: string };
   /** The facts at the right edge (row-details.ts); empty or absent draws nothing. */
   details?: string;
   /** Leaves the site, in a new tab. */
@@ -63,13 +66,20 @@ export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: (
   const words = (
     <>
       <span className="flex min-w-0 flex-1 basis-96 items-baseline gap-x-1 whitespace-nowrap">
+        {row.logo ? (
+          // Its room is held with or without the icon, so nothing moves when one arrives.
+          <span aria-hidden="true" title={row.source} className="flex h-4 w-6 shrink-0 items-center justify-center self-center text-label text-ink-quiet" data-row-logo={row.logo.host}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- our own small copy */}
+            {row.logo.src ? <img src={row.logo.src} alt="" className="h-4 w-4 object-contain" /> : row.logo.letters}
+          </span>
+        ) : null}
         <span className="min-w-0 truncate">{row.text}</span>
         {row.maker ? (
           <span className="max-w-1/4 min-w-0 shrink-0 truncate" data-row-maker>
             · {row.maker}
           </span>
         ) : null}
-        {row.source ? <span className="shrink-0">· {row.source}</span> : null}
+        {row.source ? <span className={row.logo ? 'sr-only' : 'shrink-0'}>· {row.source}</span> : null}
         {row.outside ? <span className="shrink-0">↗</span> : null}
       </span>
       {row.details ? (

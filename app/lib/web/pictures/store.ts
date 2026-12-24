@@ -9,7 +9,8 @@ import path from 'node:path';
  * notes are only ever what could be found again (THUMBNAILS plan 5.5). SERVER ONLY.
  */
 
-export type Method = 'share-page' | 'freesound' | 'peertube' | 'tvmaze' | 'tmdb' | 'book';
+/** `icon`: a site's logo (lib/web/icons/), kept the same way in its own folder. */
+export type Method = 'share-page' | 'freesound' | 'peertube' | 'tvmaze' | 'tmdb' | 'book' | 'icon';
 export type Note = {
   id: string;
   method: Method;

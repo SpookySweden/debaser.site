@@ -1,3 +1,5 @@
+import { iconHelper } from '../../../lib/web/icons/helper';
+import { siteLogo } from '../../../lib/web/icons/hosts';
 import { holdsAddress } from '../../../lib/web/link-shape';
 import { searchText } from '../../../lib/web/search';
 import { clientAddress } from '../../../lib/web/search/rate-limit';
@@ -67,5 +69,8 @@ export async function POST(request: Request): Promise<Response> {
   const over = await overLimit(clientAddress(request.headers));
   if (over !== null) return json({ problem: over }, 429);
   // `no-store`: Next keeps no copy of an address with somebody's words in it.
-  return json(await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal }));
+  const found = await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal });
+  // Their logos may now be looked for (lib/web/icons/): only hosts this server has just sent ever are.
+  if ('sites' in found) iconHelper().noteHosts(found.sites.flatMap((site) => siteLogo(site.address)?.host ?? []));
+  return json(found);
 }

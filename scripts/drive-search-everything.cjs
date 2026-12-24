@@ -68,6 +68,9 @@ const kino = () => {
 };
 
 const ME = { id: 'search-me', name: 'DESKREADER' };
+/** A made-up icon SERVER would hold: one red dot. */
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGElEQVR4nGP4z8BAEiJN9aiGUQ1DSgMAkPn/AaBlCrgAAAAASUVORK5CYII=', 'base64');
+const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}` };
 
 function seed({ me, browserOn }) {
   if (window.localStorage.getItem('ds-seeded') !== null) return;
@@ -88,7 +91,7 @@ function seed({ me, browserOn }) {
 async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
   await context.addInitScript(seed, { me: ME, browserOn });
-  const log = { web: [], kino: [], pages: [], outside: [], answer: 'found' };
+  const log = { web: [], kino: [], pages: [], icons: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -100,6 +103,11 @@ async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
       log.web.push(request.postData());
       return route.fulfill({ json: log.answer === 'busy' ? { problem: 'busy' } : { source: 'MARGINALIA', sites: SITES } }).catch(() => {});
     }
+    if (url.pathname === '/api/web/icon') {
+      log.icons.push(JSON.parse(request.postData() ?? '{}').hosts ?? []);
+      return route.fulfill({ json: { icons: ICONS } }).catch(() => {});
+    }
+    if (url.pathname.startsWith('/api/web/icon/')) return route.fulfill({ body: DOT, contentType: 'image/png' }).catch(() => {});
     if (url.pathname === '/api/web/search') {
       const only = url.searchParams.get('provider');
       if (only === 'kino') log.kino.push(url.searchParams.get('q'));
@@ -151,6 +159,10 @@ const sideways = (page) => page.evaluate(() => {
     const photo = group(page, 'MEDIA').locator('a', { hasText: 'Corridor photograph' });
     check((await photo.locator('[data-row-details]').count()) === 0, 'a thing with nothing to say says nothing');
     check(!/unknown|undefined|NaN| — /i.test(outside), 'no dash, no "unknown"');
+    const logoOf = (name, text) => group(page, name).locator('a', { hasText: text }).locator('[data-row-logo]');
+    check((await logoOf('SITES', 'The Moog').locator('img').count()) === 1 && (await logoOf('MEDIA', 'long film').locator('img').count()) === 1, "a site's and a platform's own logo on its row");
+    check((await logoOf('MEDIA', 'Corridor reel').textContent()) === 'IA', 'letters where there is no logo');
+    check(log.icons.flat().every((host) => /^[a-z0-9.-]+$/.test(host)) && log.icons.flat().includes('synth.museum'), 'only host names are sent', log.icons.flat().join(',').slice(0, 120));
     const films = await words(group(page, 'FILMS & SHOWS'));
     check(/The Corridor Film· FILM1999 · 2:16:00/.test(films), 'a film: its release year and length', films.slice(0, 200));
     check(/Corridor· SHOW2004 · 2 SEASONS · 41 EPISODES/.test(films), 'a show: its year, seasons and episodes');
@@ -162,7 +174,7 @@ const sideways = (page) => page.evaluate(() => {
     check((await page.evaluate(() => window.stolen)) === undefined, 'and nothing of it, or of a site title, ran');
     // A long source and date must not squeeze a short title away (seen on the first pictures: "Co…").
     const cut = await group(page, 'MEDIA').locator('a', { hasText: 'Corridor reel' }).evaluate((row) => {
-      const title = row.querySelector('span > span');
+      const title = row.querySelector('span > span.truncate');
       return title.scrollWidth - title.clientWidth;
     });
     check(cut <= 0, 'a short title is shown whole beside a long source and date', `${cut}px cut`);

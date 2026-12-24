@@ -140,6 +140,10 @@ assert.equal(detailsLine(fileDetails({ source: 'sheet', createdAt: '2026-09-21T0
 const bare = renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: '<script>alert(1)</script>', details: '' }, onLeave: () => undefined }));
 assert.ok(bare.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && !bare.includes('<script>'), "somebody's words stay words");
 assert.doesNotMatch(bare, /data-row-details|data-row-maker|—|unknown/i, 'a missing detail leaves no gap, dash or word');
+const logoRow = (src) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: 'T', source: 'YOUTUBE', logo: { host: 'www.youtube.com', letters: 'YT', src } }, onLeave: () => undefined }));
+assert.match(logoRow(undefined), /data-row-logo="www\.youtube\.com"[^>]*>YT</, 'letters until the logo is here');
+assert.match(logoRow('/api/web/icon/abc'), /<img src="\/api\/web\/icon\/abc"/, 'then the logo, our own copy');
+assert.match(logoRow(undefined), /class="sr-only">· (<!-- -->)?YOUTUBE/, 'and the source is still read out');
 
 /* The tabs' rules ---------------------------------------------------------------------------------------- */
 const { countOf, countWords, isEmpty, moreWords } = require(path.join(OUT, SECTIONS));
@@ -190,6 +194,7 @@ assert.equal((drawn.match(/data-search-row="[^"]*" tabindex="0"/gi) ?? []).lengt
 assert.ok((drawn.match(/tabindex="-1"/gi) ?? []).length > 3, 'the others are walked to');
 assert.doesNotMatch(drawn, /data-search-preview/, 'no PREVIEW until the window is wide');
 assert.match(sitesPart(drawn), /VIA <!-- -->MARGINALIA|VIA MARGINALIA/, 'and which search found them');
+assert.match(sitesPart(drawn), /data-row-logo="site0\.org"[^>]*>SI</, "a site's letters until its logo is here");
 assert.match(sitesPart(drawn), /target="_blank"[^>]*href="https:\/\/site0\.org\/a"|href="https:\/\/site0\.org\/a"[^>]*target="_blank"/, 'BROWSER not on the bar: a new tab');
 assert.match(sitesPart(drawn), /↗/, 'marked as leaving');
 
