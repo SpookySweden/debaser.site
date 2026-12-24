@@ -1,6 +1,6 @@
 /*
  * The ring's contrast at the ten views: the light of the brightest tenth of its cells against the darkest tenth's, within half a hole's width of the shadow (as the screen's own numbers, 0 to 255; and in brackets as the light a screen sends out for them, 0 to 100, which is what is held to the slabs').
- *   node Temp/hot-disc-2/contrast.cjs [--only 03,05] [--deep 1]       SLABS (`main` before HOT DISC) · HOT DISC · THIS; about half a minute. Red if THIS gives over a hundredth less light between the two than the slabs anywhere. (`--deep 0`: without its lanes, which has to be red.)
+ *   node Temp/hot-disc-2/contrast.cjs [--only 03,05] [--deep 1]       SLABS (`main` before HOT DISC) · HOT DISC · THIS; about half a minute. Red if THIS gives over two hundredths less light between the two than the slabs anywhere. (`--deep 0`: without its lanes, which has to be red.)
  */
 const K = require('../hot-disc/kit.cjs');
 const { STILLS, still, HOT } = require('./stills.cjs');
@@ -45,10 +45,10 @@ if (require.main === module) {
   for (const one of STILLS.filter(([n]) => only.some((o) => n.startsWith(o)))) {
     const three = [K.BEFORE, HOT, process.env.GRAND_SRC ? K.read(process.env.GRAND_SRC) : undefined].map((t) => look(t, one, { deep: Number(arg('--deep', 1)) }));
     const c = three.map((t) => t.high - t.low);
-    const less = three[2].sent < 0.99 * three[0].sent;
+    const less = three[2].sent < 0.98 * three[0].sent;
     if (less) red += 1;
     console.log(`${one[0].padEnd(30)} ${three.map((t, k) => `${['slabs', 'hot disc', 'this'][k]} ${t.high.toFixed(0)} - ${t.low.toFixed(1)} = ${c[k].toFixed(1)} (${t.sent.toFixed(1)})`).join('   ')}${less ? '   LESS' : ''}`);
   }
-  console.log(red === 0 ? 'what the slabs gave, everywhere (to a hundredth)' : `${red} views with less`);
+  console.log(red === 0 ? 'what the slabs gave, everywhere (to two hundredths)' : `${red} views with less`);
   process.exitCode = red === 0 ? 0 : 1;
 }

@@ -93,8 +93,9 @@ function broken(text) {
   const cover = (hole) => { const t = I.strandsOf(...SEEDS[hole]); const by = I.RINGS.map(() => [0, 0]); for (let b = 0; b < I.BANDS; b += 1) for (let a = 0; a < I.ROUND; a += 1) { const r = by[I.ringOf[b]]; if (r) { r[1] += 1; if (t[b * I.ROUND + a] > 40) r[0] += 1; } else if (t[b * I.ROUND + a] !== 0) say(5, 'a lane past the last ring'); } return by.map(([x, y]) => x / y); };
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const [small, middling, giant] = ['small', 'middling', 'giant'].map(cover);
-  if (!(mean(small) < mean(middling) && mean(middling) < mean(giant))) say(5, `a smaller hole has no fewer (${[small, middling, giant].map((c) => mean(c).toFixed(3)).join(', ')})`);
+  if (!(mean(small) < 0.9 * mean(middling) && mean(middling) < 0.9 * mean(giant))) say(5, `a smaller hole has no fewer (${[small, middling, giant].map((c) => mean(c).toFixed(3)).join(', ')})`);
   for (const c of [middling, giant]) if (!(mean(c.slice(0, 3)) > 1.5 * mean(c.slice(-3)))) say(5, `no more of them close to the hole (${mean(c.slice(0, 3)).toFixed(3)} against ${mean(c.slice(-3)).toFixed(3)})`);
+  if (process.env.WHERE) console.log('how much of the rings is lane:', small, middling, giant);
   let [near, far] = [0, 0];
   C.drawn(G, views[2], { share: 1, page: views[2].page, seed: SEEDS.giant[0], big: 1 });
   for (let k = 0; k < 4000; k += 1) { const u = 1 / (3 + (k % 40) * 0.08), turn = -3 + (k * 0.618) % 6; near += Math.max(0, I.strandAt(u, turn, 1.6)); far += Math.max(0, I.strandAt(u, turn, 0.3)); }
@@ -108,12 +109,12 @@ const PLANTS = {
   'lanes that end where their ring is cut off': ['const thin = (1 - t * t) ** 0.8;', 'const thin = 1;', 2],
   'lanes in the shadow too': ['    const thins = veiled && !ray.dark;', '    const thins = veiled;', 3],
   'lanes in STARFIELDPLUS': ['  const veiled = page !== undefined;', '  const veiled = true;', 3],
-  'another dither each picture': ['const thick = (', 'const thick = Math.sin(strandTurned[0] * 9999 + u * 9999) * (', 4],
+  'lanes that jump from picture to picture': ['look.clock * 1.1 * ringSpeed', 'look.clock * 101.1 * ringSpeed', 4],
   'all rings at one pace': ['many / 2 - 0.5)) ** 1.5)', 'many / 2 - 0.5)) ** 0)', 4],
   'as many round a small hole': ['** 1.1 * big * Math.PI', '** 1.1 * Math.PI', 5],
   'as many far out as near': ['(1 - far) ** 1.1', '1.2 * far', 5],
   'as strong on both sides': ['* glow - LANE.from) * LANE.rise', '- LANE.from) * LANE.rise', 5],
-  'the matter beside a lane dimmer': ['lit: 2.4 }', 'lit: -0.6 }', 6],
+  'the matter beside a lane dimmer': ['lit: 2.8 }', 'lit: -0.6 }', 6],
 };
 const from = Date.now();
 const { bad, sky, lane, lanes, moved } = broken(NOW);

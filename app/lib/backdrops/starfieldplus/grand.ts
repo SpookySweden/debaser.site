@@ -723,6 +723,14 @@ const VEILED_AT = Float32Array.from({ length: VEIL * VEIL }, (_, n) => {
 const ASKS = 1.5 * (WIDE / BANDS);
 const VEILED_BY = Float32Array.from({ length: VEIL * VEIL }, (_, n) => ((0.7548777 * (n % VEIL) + 0.5698403 * Math.floor(n / VEIL)) % 1) - 0.5);
 
+/** The same for a pair of cells in the matter with lanes, and what hides there: even steps along a row, each row begun by chance, since in step with `VEILED_AT` from row to row it wove a slant across the lanes. */
+let lean = 7;
+const LEANS_FROM = Float32Array.from({ length: 32 }, () => {
+  lean = (Math.imul(lean, 1664525) + 1013904223) >>> 0;
+  return lean / 4294967296;
+});
+const LEANS = Float32Array.from({ length: 1024 }, (_, n) => ((0.7548777 * (n & 31) + LEANS_FROM[n >> 5]) % 1) - 0.5);
+
 /** A quick angle of (x, y), -pi to pi, to a thousandth. */
 function turnOf(y: number, x: number): number {
   const ax = x < 0 ? -x : x;
@@ -893,7 +901,7 @@ export const LANES = { on: true, deep: 1 };
 /** Their ink in the last picture, 0 where there were none: what lights the faint and the empty (`bloom.ts`) leaves it, as it leaves the hole. */
 export const LANE_INK = { is: 0 };
 /** Matter thinner than `from` (its lane's light, without its grains) holds none; from `from` + 1 / `rise` on they are whole. The side that comes toward us is the brighter, so they are strongest there. */
-const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is. */ lit: 2.4 };
+const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is. */ lit: 2.8 };
 /** Their rings: how many bands each has, from the disc's inner edge out; past the last there are none. */
 const RINGS = [6, 8, 7, 9, 10, 9, 12, 11];
 const ringOf = new Uint8Array(BANDS).fill(RINGS.length);
@@ -1235,6 +1243,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const uDown = (share[2] + share[3] * 0.5) / size;
     const vDown = (share[14] + share[15] * 0.5) / size;
     const loose = Math.max(ASKS, (hits & 1) !== 0 ? (3 * Math.abs(uDown)) / Math.max(UOUT, share[0]) : 0, (hits & 2) !== 0 ? (3 * Math.abs(vDown)) / Math.max(UOUT, share[12]) : 0);
+    // (A third of a row and a half is enough for the lanes: more dissolves them where the disc is seen so flat that they are a cell or two wide.)
+    const leaning = coarse ? loose : Math.max(ASKS, 0.35 * loose);
     let asked = 0;
     for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
       const v = (y - by) / size;
@@ -1295,10 +1305,10 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
               if (bright < 0) bright = 0;
             }
             if (matter > LANE.from) {
-              // (Asked a little nearer or farther than it is, as what hides is (`VEILED_BY`): no edge of a lane runs straight. Without a question more than it takes: whether a lane is here, beside or neither is three ways to guess wrong.)
+              // (Asked a little nearer or farther than it is (`LEANS`): no edge of a lane runs straight. Without a question more than it takes: whether a lane is here, beside or neither is three ways to guess wrong.)
               const at = rowAt + (x & (VEIL - 1));
               const after = rowAt + ((x + 1) & (VEIL - 1));
-              const by = (u0 * (1 + VEILED_BY[rowAt + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
+              const by = (u0 * (1 + LEANS[((y & 31) << 5) + ((x >> 1) & 31)] * leaning) - UOUT) * U_STEP;
               own = bandOfU[by < 0 ? 0 : by > BY_U ? BY_U : by | 0];
               // (Past the last ring there are none.)
               if (band < LANED) {
@@ -1311,7 +1321,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
                 if (dark > VEILED_AT[after] && x < xEnd) shut |= 2;
                 if (under >= 0) {
                   const low = ((y + 1) & (VEIL - 1)) * VEIL;
-                  const lowBy = ((u0 + uDown) * (1 + VEILED_BY[low + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
+                  const lowBy = ((u0 + uDown) * (1 + LEANS[(((y + 1) & 31) << 5) + ((x >> 1) & 31)] * leaning) - UOUT) * U_STEP;
                   const next = bandOfU[lowBy < 0 ? 0 : lowBy > BY_U ? BY_U : lowBy | 0];
                   const deeper = held * darkBy[strands[next * ROUND + (((grain - strandTurned[next]) | 0) & (ROUND - 1))] + 128] - LANE.shine * REACH * bright + HIDES_FROM;
                   if (deeper > VEILED_AT[low + (x & (VEIL - 1))]) shut |= 4;
