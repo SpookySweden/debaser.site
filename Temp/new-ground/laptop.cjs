@@ -8,8 +8,8 @@ const { makeShim } = require('../terrain-bake2/shim.cjs');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const [W, H] = opt('size', '384x216').split('x').map(Number);
 const VIEWS = [['green 1.012', 'temperate', 0, 1.012], ['green 1.05', 'temperate', 0, 1.05], ['green 2.2', 'temperate', 0, 2.2], ['sand 1.012', 'desert', 4, 1.012], ['sand 1.5', 'desert', 4, 1.5], ['coming down, green', 'temperate', 0, 1.006, true]];
-const WAYS = { net: { ground: true }, B: { ground: true, off: ['great', 'folds', 'inks'] }, C: { ground: true, off: ['inks'] }, A: { ground: true, light: false, off: ['great', 'folds', 'inks'] }, paper: { paper: true }, readable: {} };
-const ways = opt('ways', 'net,B,readable').split(','), views = opt('views', '0,1,2,3,4,5').split(',').map(Number);
+const WAYS = { net: { ground: true }, D: { ground: true, tree: process.env.D_TREE }, B: { ground: true, off: ['great', 'folds', 'inks'] }, C: { ground: true, off: ['inks'] }, A: { ground: true, light: false, off: ['great', 'folds', 'inks'] }, paper: { paper: true }, readable: {} };
+const ways = opt('ways', process.env.D_TREE ? 'net,D' : 'net,B,readable').split(','), views = opt('views', '0,1,2,3,4,5').split(',').map(Number);
 const at = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], fine = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const Shim = makeShim();
@@ -26,14 +26,16 @@ const MARKED = [
   [N, '  const began = c.now();', `  ${AT('snipping patches')} = 0;\n  const began = c.now();`],
 ];
 function open(way) {
-  const L = load({ bare: true, plants: [...(way === 'net' && PARTS ? MARKED : []), ...(WAYS[way].plant ? require('./plants.cjs')[WAYS[way].plant] : []), ...(way === 'net' ? require('./plants.cjs')[opt('plant', '')] ?? [] : [])] });
+  // (D: the ground as it was, from a checkout of b54dd7c8 beside this one: D_TREE.)
+  const at = WAYS[way].tree, own = at ? { ...require(`${at}/Temp/terrain-readable/lib.cjs`), Shim: require(`${at}/Temp/terrain-bake2/shim.cjs`).makeShim() } : { load, Shim };
+  const L = own.load({ bare: true, plants: [...(way === 'net' && PARTS ? MARKED : []), ...(WAYS[way].plant ? require('./plants.cjs')[WAYS[way].plant] : []), ...(way === 'net' ? [...(require('./plants.cjs')[opt('plant', '')] ?? []), ...JSON.parse(process.env.PLANT ?? '[]')] : [])] });
   L.FIN.READ.on = true;
   L.PAPER.on = WAYS[way].paper === true;
   if (WAYS[way].ground) L.GROUND.on = true;
   for (const n of WAYS[way].off ?? []) L.GROUND[n] = false; // (The pieces as they were before.)
   if (WAYS[way].light === false) L.GROUND.light = false; // (The net as it was before the three lights: piece A.)
   globalThis.Worker ??= Shim;
-  L.BAKE.registerBakeThreads({ bake: () => new Shim() });
+  L.BAKE.registerBakeThreads({ bake: () => new own.Shim() });
   return L;
 }
 /** Whether the world's list (ground-kinds.ts) is still being made: by a helper thread some seconds, once for a world. */
@@ -76,6 +78,7 @@ function say(rows) {
   for (let r = 0; r < Number(opt('rounds', 2)); r += 1) for (const v of views) for (const w of r % 2 ? ways.slice().reverse() : ways) { const f = await flight(lib[w], VIEWS[v]), k = (got[v] ??= {})[w] ??= { times: [], pieces: [], late: [], nets: [], draws: [] }; for (const n of Object.keys(k)) k[n].push(...f[n]); }
   const two = (x) => `${at(x, 0.5).toFixed(1)} / ${at(x, 0.95).toFixed(1)}`;
   console.log(`${require('node:os').cpus()[0].model}; ${W} x ${H}; ms a whole picture, the middle one / one in twenty`);
+  for (const w of ways) if (process.argv.includes('--late')) console.log(w, views.map((v) => `${VIEWS[v][0]}: late ${got[v][w].late.reduce((a, b) => a + b, 0)}, setting down ${two(got[v][w].draws)}, cutting ${two(got[v][w].nets)}, pieces ${at(got[v][w].pieces, 0.5)}`).join('; '));
   console.table(views.map((v) => ({ view: VIEWS[v][0], ...Object.fromEntries(ways.map((w) => [w, two(got[v][w].times)])), ...(got[v].net ? { 'pieces, middle / most': `${at(got[v].net.pieces, 0.5)} / ${at(got[v].net.pieces, 1)}`, 'of it setting the net down': two(got[v].net.draws), 'cutting new tiles': two(got[v].net.nets), 'late tiles': got[v].net.late.reduce((a, b) => a + b, 0), aim: at(got[v].net.times, 0.5) <= 9 && at(got[v].net.times, 0.95) <= 13 ? 'inside' : 'OVER' } : {}) })));
   process.exit(0);
 })();

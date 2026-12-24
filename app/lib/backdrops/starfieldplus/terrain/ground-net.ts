@@ -22,7 +22,7 @@ import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
 import { FRESH_AT, inksOf } from './ground-inks';
-import { DENSE, SETTLE, kindsOf, listSome } from './ground-kinds';
+import { DENSE, LISTED, SETTLE, kindsOf, listSome } from './ground-kinds';
 import { TONES } from './palette';
 import { BED, blockAt, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
@@ -269,6 +269,8 @@ const LIVE: Net[] = [];
 const has = (t: Tile): boolean => t.sheet !== null && t.sheet.net !== undefined;
 /** A tile's net: kept with its smooth ground, laid again when that is. */
 function netOf(t: Tile): Net {
+  // (Cut already, but the ground round it has changed since, and this picture has no time left: as it is, one picture more.)
+  if (t.sheet !== null && t.sheet.net !== undefined && t.sheet.seen !== STAMP.is && !timeLeft()) return t.sheet.net;
   const s = sheetOf(V.wt, t, FAMILY, V.frame, V.clock);
   let b = s.net;
   if (b !== undefined) {
@@ -282,6 +284,8 @@ function netOf(t: Tile): Net {
     s.net = undefined;
   }
   const from = C.now();
+  if (cutting === cutting) cutting = Math.min(cutting, from);
+  else cutting = from;
   const o = t.parent;
   const os = o === null ? s : sheetOf(V.wt, o, FAMILY, V.frame, V.clock);
   const H = s.height;
@@ -469,6 +473,7 @@ function netOf(t: Tile): Net {
   if (LIVE.length > MOST_NETS) letNetsGo();
   COUNT.baked += 1;
   COUNT.bakeMs += C.now() - from;
+  cutting = NaN;
   return b;
 }
 const NONE = new Float32Array(0);
@@ -492,7 +497,12 @@ function mapOf(t: Tile, n: number): Great | null {
     if (q.asked) return null;
     q.used = V.frame;
   } else while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
-  return greatOf(V.wt, q, FAMILY, V.frame, V.clock);
+  // (No time to work it out: as it was, or not yet, one picture more. A broad tile's four at once cost 10 to 28 ms: the slowest pictures there were.)
+  if (!timeLeft() && (q.great !== undefined || t.level < GREAT_LEVEL)) return q.great ?? null;
+  const from = C.now(), g = greatOf(V.wt, q, FAMILY, V.frame, V.clock);
+  // (Part of the net in hand; where none is, counted by itself.)
+  if (cutting !== cutting) COUNT.bakeMs += C.now() - from;
+  return g;
 }
 /** Whether a tile's net can be cut now: what the great steps ask of the one map is worked out first, a map at a time and within the picture's time for cutting, for it takes about as long as the net itself. */
 function mapsReady(t: Tile): boolean {
@@ -502,15 +512,19 @@ function mapsReady(t: Tile): boolean {
     while (q !== null && q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
     if (q === null || q.asked || q.great !== undefined) continue;
     if (!timeLeft()) return false;
-    const from = C.now();
     mapOf(t, n);
-    COUNT.bakeMs += C.now() - from;
   }
   return timeLeft();
 }
 function sameMaps(t: Tile, was: (Great | null)[]): boolean {
-  for (let n = 0; n < was.length; n += 1) if (mapOf(t, n) !== was[n]) return false;
-  return true;
+  let same = true, all = true;
+  for (let n = 0; n < was.length; n += 1) {
+    const m = mapOf(t, n);
+    if (m !== was[n]) same = false;
+    if (m === null) all = false;
+  }
+  // (Cut again once all four are there, not at each.)
+  return same || !all;
 }
 const SAID = new Float64Array(WIDE * N * SAYS);
 /** THE GREAT STEPS of a tile's net: the one map read at its places, by the smooth ground's own weights; and what each patch has of them. */
@@ -634,6 +648,8 @@ function foldIn(A: Float32Array, F: Float32Array, waves: Float32Array, thin: num
 const BANK_WET = 62;
 /** Whether sheets stand as steps anywhere (off with the three lights, until the great ones come). */
 const stepped = (): boolean => !GROUND.light || GROUND.steps;
+/** How much broader (levels). */
+const DENSER = 0.15;
 /** How far past a tile's edges its light is worked out (places), so that a crumb of it is judged whole on both sides of a joint; and for that, how far its climbs reach (samples). */
 const PAST = 7;
 const M2 = N + 2 * PAST;
@@ -1182,7 +1198,7 @@ function stoneOf(at: number): number {
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
   if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, 0.12) : ground;
-  if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.3) : C.blend(ground, ICE_DEEP, part === 1 ? 0.5 : 0.3); // (Bluer downward.)
+  if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.3) : C.blend(ground, inks !== null ? inks[FRESH_AT] : ICE_DEEP, part === 1 ? 0.5 : 0.3); // (Bluer downward.)
   // (One rock for a whole world, whatever lies on top of it.)
   if (part === 0) return C.blend(ground, V.white, 0.12);
   const rock = stoneOf(PLAIN), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
@@ -2283,7 +2299,9 @@ function inView(x: number, y: number, z: number, r: number): boolean {
 const DRAWN: Tile[] = [];
 const SOON: Tile[] = [];
 /** (Only the cutting counts: the drawing between two nets is no part of it.) */
-const timeLeft = (): boolean => COUNT.bakeMs < C.ms;
+const timeLeft = (): boolean => COUNT.bakeMs + (cutting === cutting ? C.now() - cutting : 0) < C.ms;
+/** When the net in hand was begun (NaN: none is). */
+let cutting = NaN;
 
 /** How far off the nearest of a tile lies, or -1 where none of it can be in the picture. */
 function offOf(t: Tile): number {
@@ -2795,6 +2813,8 @@ export function netDraw(v: PaperView, c: NetView): void {
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
     tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(flattest, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(flatCap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    // (From orbit a tile's kinds are the next finer map's, as they lie (ground-kinds.ts `denser`): there its land may be read broader, for the same borders and a third fewer pieces.)
+    if (SETTLE.on && v.wt.listing?.list) tL[n] = Math.max(0, tL[n] - DENSER * (1 - smooth((tL[n] - LISTED + 0.9) / 1.2)));
     tLong[n] = long;
     tStand[n] = !GROUND.light ? 1 : !GROUND.steps ? 0 : smooth(Math.log2(STANDS_NONE / wide) / Math.log2(STANDS_NONE / STANDS_WHOLE));
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));

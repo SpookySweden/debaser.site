@@ -40,6 +40,7 @@ if (isMainThread) {
         return tileToo ? { t, wt } : greatOf(wt, t, PAPERS.FAMILY, 1, 1);
       };
     };
+    NET.GREATS.whole = true;
     PAPERS.FAMILY.set(PAPERS.FAMILY.map((_, k) => k));
     const SPOTS = [['temperate', 0], ['temperate', 9], ['desert', 4], ['ice', 0]], places = [];
     for (let m = 0; m < 14; m += 1) places.push([m % 6, 6 + ((m * 37) % 52), 6 + ((m * 23) % 52)]);

@@ -89,6 +89,19 @@ function evened(A: Float32Array, say: Float32Array, by: number[], out: Float32Ar
 }
 const P = new Float64Array(3);
 
+const NOWHERE = new Float32Array(0);
+/** For the checks: every map worked out whole, the gentle ones too. */
+export const GREATS = { whole: false };
+/** Whether the land of the tile in hand and the eight round it is nowhere as steep as steps begin. */
+function gentle(from: number): boolean {
+  const most = from * from;
+  for (const q of BESIDE) {
+    if (q === null) return false;
+    const S = q.slope;
+    for (let k = 0; k < S.length; k += 3) if (S[k] * S[k] + S[k + 1] * S[k + 1] + S[k + 2] * S[k + 2] > most) return false;
+  }
+  return true;
+}
 /** What one map says of tile `t` (of level GREAT_LEVEL); kept with it. */
 export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Great {
   const was = t.great, baking = bakingOf(wt);
@@ -104,6 +117,13 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   const [ice0, ice1, sand0, sand1, hard0, hard1] = [limit(2.4, 0.9), limit(4, 1.5), limit(3.4, 1.9), limit(6.5, 3.7), limit(3.8, 1.1), limit(6.2, 1.7)];
   const [from0, from1, peak0, peak1] = cold ? [limit(2.1, 0.8), limit(3.6, 1.3), limit(3.5, 1.3), limit(7, 2.6)] : [limit(2.1, 0.6), limit(3.6, 1), limit(3.5, 1), limit(7, 2)];
   about(wt, t, frame);
+  // (Gentle ground all over it and round it: no step stands, and nothing more is asked. Most maps are so.)
+  if (!GREATS.whole && gentle(from0)) {
+    const none = { of: NOWHERE, any: false, baking, said: kindsOf(wt, t, frame, clock), family: FAMILIES.id, rough: ROUGH.is, tries: (was?.tries ?? 0) + 1, at: clock };
+    t.great = none;
+    return none;
+  }
+  let lastRead: Tile | null = null, lastKinds: Uint8Array = NO_KINDS;
   // The land itself, and how steep: its own samples, and past its edges the next tiles'.
   for (let j = 0, o = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS, k += 1) {
     const x = i - REACH, y = j - REACH;
@@ -123,7 +143,8 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     at[o] = H[n] * w0 + H[n + 1] * w1 + H[d] * w2 + H[d + 1] * w3;
     const sx = S[n * 3] * w0 + S[n * 3 + 3] * w1 + S[d * 3] * w2 + S[d * 3 + 3] * w3, sy = S[n * 3 + 1] * w0 + S[n * 3 + 4] * w1 + S[d * 3 + 1] * w2 + S[d * 3 + 4] * w3, sz = S[n * 3 + 2] * w0 + S[n * 3 + 5] * w1 + S[d * 3 + 2] * w2 + S[d * 3 + 5] * w3;
     TOPS[k] = at[o + 4] = Math.sqrt(sx * sx + sy * sy + sz * sz);
-    KIND_AT[k] = family[kindsOf(wt, q, frame, clock)[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
+    if (q !== lastRead) { lastRead = q; lastKinds = kindsOf(wt, q, frame, clock); }
+    KIND_AT[k] = family[lastKinds[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
     if (WATER[KIND_AT[k]] === 1 && KIND_AT[k] % BIOMES !== BIOME.SEA_ICE) at[o + WATERY] = 1;
   }
   // HOW STEEP the land lies about each: the middle of the five by five samples round it (0.004 radii to every side). Sample by sample a wall was cut in short bits, one to every little rise.
@@ -338,8 +359,10 @@ function walk(x: number, y: number, h: number, to: number, soft: number[], loose
   AT_END.x = x; AT_END.y = y; AT_END.h = h;
   return got;
 }
+const NO_KINDS = new Uint8Array(0);
 function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number, at: Float32Array, soft: number[], loose: number[]): void {
   const steps = TILE - 1;
+  let last: Tile | null = null, kinds: Uint8Array = NO_KINDS;
   for (let j = 0, k = 0; j < GN; j += 1) for (let i = 0; i < GN; i += 1, k += 1) {
     const x = i * G2 - OFF, y = j * G2 - OFF;
     let q: Tile = t, u = x, v = y;
@@ -352,7 +375,8 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
       u = Math.min(steps, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * steps)));
       v = Math.min(steps, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * steps)));
     }
-    const n = v * TILE + u, kind = family[kindsOf(wt, q, frame, clock)[n]], own = kind % BIOMES;
+    if (q !== last) { last = q; kinds = kindsOf(wt, q, frame, clock); }
+    const n = v * TILE + u, kind = family[kinds[n]], own = kind % BIOMES;
     HG[k] = Math.max(0, q.height[n]);
     HS[k] = Math.hypot(q.slope[n * 3], q.slope[n * 3 + 1], q.slope[n * 3 + 2]);
     HW[k] = WATER[kind] === 1 && own !== BIOME.SEA_ICE ? 1 : 0;
@@ -360,7 +384,8 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
   }
   over3(HG); over3(HS);
   const half = GREAT / 2, from = REACH - 2, to = REACH + TILE + 1;
-  for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) {
+  // (At every second sample, sides and all: how far a wall stands goes slowly along it. Between them the middle, further on.)
+  for (let j = from; j <= to; j += 2) for (let i = from; i <= to; i += 2) {
     const k = j * WIDE + i, o = k * SAYS;
     RAN[k * 2] = RAN[k * 2 + 1] = 0;
     let x = i - REACH, y = j - REACH;
@@ -383,6 +408,16 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
     const base = near ? Math.min(half, Math.max(0, h - m)) : 0;
     RAN[k * 2] = sharp(lift) * Math.min(1, (base + (h >= m + half ? 0 : walk(x, y, h, m + half, soft, loose))) / half);
     RAN[k * 2 + 1] = sharp(drop) * Math.min(1, walk(x, y, h, m - half, soft, loose) / half);
+  }
+  for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) {
+    if (((i | j) & 1) === 0) continue;
+    const k = j * WIDE + i, a = i & 1, b = (j & 1) * WIDE;
+    // (Water where the land says water; else by those of its neighbours that are land.)
+    if (HW[cellG(i - REACH, j - REACH)] === 1) { RAN[k * 2] = -1; RAN[k * 2 + 1] = 0; continue; }
+    let up = 0, down = 0, n = 0;
+    for (let c = 0; c < 4; c += 1) { const q = (k + (c & 1 ? a : -a) + (c & 2 ? b : -b)) * 2; if (RAN[q] < 0) continue; up += RAN[q]; down += RAN[q + 1]; n += 1; }
+    RAN[k * 2] = n > 0 ? up / n : 0;
+    RAN[k * 2 + 1] = n > 0 ? down / n : 0;
   }
   // (A wall that would stand under a third of a step is none, and it is whole as it is from three fifths up: lower ones ran over the plains as kerbs and ropes, everywhere of one height.)
   for (let j = from; j <= to; j += 1) for (let i = from; i <= to; i += 1) {

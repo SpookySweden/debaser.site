@@ -418,6 +418,17 @@ function reads(wt: WorldTiles, t: Tile, by: Round, x: number, y: number, frame: 
   if (r.level < t.level) ROUGH.is = true;
   return say(r)[Math.min(steps, Math.max(0, Math.round(((b - r.b0) / r.side) * steps))) * TILE + Math.min(steps, Math.max(0, Math.round(((a - r.a0) / r.side) * steps)))];
 }
+/** Whether the ground round a tile is there as fine as it (asked for, where it isn't). */
+function beside(wt: WorldTiles, t: Tile, frame: number): boolean {
+  let all = true;
+  for (let n = 0; n < 9; n += 1) {
+    if (n === 4) continue;
+    facePoint(t.face, t.a0 + ((n % 3) - 0.5) * t.side, t.b0 + (((n / 3) | 0) - 0.5) * t.side, P);
+    faceOf(P[0], P[1], P[2]);
+    if (finest(wt, FA[0], FA[1], FA[2], t.level, frame).level < t.level) all = false;
+  }
+  return all;
+}
 /** The kinds at a tile's samples, as they are drawn. */
 export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): Uint8Array {
   if (!SETTLE.on) return t.biome;
@@ -433,7 +444,12 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
     return kind;
   }
   const o = t.parent as Tile, K = kindsOf(wt, o, frame, clock);
-  if (baking && was!.from === K && !(was!.rough && was!.tries < 12 && clock - was!.at > 0.4)) { was!.seen = SETTLE.is; return was!.kind; }
+  if (baking && was!.from === K) {
+    // (Laid with ground beside it that was not there yet: again once it is, and not before.)
+    const again = was!.rough && was!.tries < 6 && clock - was!.at > 0.4;
+    if (again) was!.at = clock;
+    if (!again || !beside(wt, t, frame) || !beside(wt, o, frame)) { was!.seen = SETTLE.is; return was!.kind; }
+  }
   // (The broader map's first, for that may settle tiles of its own.)
   const x0 = ((t.i & 1) * steps) / 2 - OVER, y0 = ((t.j & 1) * steps) / 2 - OVER, there = new Uint8Array(Q * Q), say = (q: Tile): Uint8Array => kindsOf(wt, q, frame, clock);
   const by: Round = new Array<Tile | null>(9).fill(null);
