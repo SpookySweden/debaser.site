@@ -16,4 +16,4 @@ export const SAID = ['WEB DRAWN LARGER THAN LIFE', 'A MODEL. NOBODY CAN STAND HE
 /** What it says of itself: `wait`: the web is being made, `failed`: it can't be, `rest`: this part of the hour is the map's. `across`: how wide the picture is, in light-years, or 0 where no true width can be told. */
 export type WebSays = { view: 'wait' | 'failed' | 'rest' | 'shape' | 'web' | 'room'; across: number };
 /** The corner's words. */
-export const acrossWords = (across: number): string => (across <= 0 ? '' : across >= 1e9 ? `${(across / 1e9).toFixed(1)} BILLION LIGHT-YEARS ACROSS` : `${Math.round(across / 1e7) * 10} MILLION LIGHT-YEARS ACROSS`);
+export const acrossWords = (across: number): string => (across <= 0 ? '' : `${Number((across >= 9.5e8 ? across / 1e9 : across / 1e6).toPrecision(2))} ${across >= 9.5e8 ? 'BILLION' : 'MILLION'} LIGHT-YEARS ACROSS`);

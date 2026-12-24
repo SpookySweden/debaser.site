@@ -33,6 +33,8 @@ export type Look = {
   /** How far one sees: light falls to a third in this. `from`: where that begins. */
   haze: number;
   from: number;
+  /** How bright the thickest may get (0 to 1): from far, deep in all that lies before it, a knot is no brighter than its like. */
+  cap: number;
   /** A piece cut out by the hand: all on this side of a plane is gone (`n` · p > `d`). */
   cut: { n: readonly [number, number, number]; d: number } | null;
 };
@@ -43,8 +45,8 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 3, hide: 0.9, least: [1.2, 0.6, 0.5], power: 1.9, hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
-  finer: [{ full: 1.7, gone: 2.7 }, { full: 0.9, gone: 1.5 }] as const,
+  gain: 3, hide: 0.9, least: [0.9, 0.7, 0.5], power: [2.3, 2.1, 1.9], hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
+  finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
 export const DEEP = 3;
 export const NETS = 6;
@@ -65,8 +67,8 @@ export function newCanvas(w: number, h: number): Canvas {
 /** A grain's light, hiding and warmth by its two bytes, for cubes of a size. */
 export type Tables = { of: string; light: Float32Array; hide: Float32Array; ink: Float32Array; heat: Float32Array };
 const TABLES = new Map<number, Tables>();
-export function tablesOf(level: number, cube: number, scale: Scale): Tables {
-  const of = `${scale.thick} ${scale.hot} ${JSON.stringify(PAINT)}`;
+export function tablesOf(level: number, cube: number, scale: Scale, cap = 1): Tables {
+  const of = `${cap.toFixed(3)} ${scale.thick} ${scale.hot} ${JSON.stringify(PAINT)}`;
   const had = TABLES.get(cube);
   if (had !== undefined && had.of === of) return had;
   // (The first 256 for grains of their own, the next for haze.)
@@ -74,8 +76,8 @@ export function tablesOf(level: number, cube: number, scale: Scale): Tables {
   for (let i = 0; i < 256; i += 1) {
     const thick = MUCH.from + i / MUCH.steps;
     // (Against cubes of a sixty-fourth: a thread has the same light however fine it is read.)
-    const t = Math.max(0, Math.min(1, (thick + Math.log2(cube * 64) - PAINT.least[level]) / (scale.thick - PAINT.least[level])));
-    const part = Math.pow(t, PAINT.power);
+    const t = Math.max(0, Math.min(cap, (thick + Math.log2(cube * 64) - PAINT.least[level]) / (scale.thick - PAINT.least[level])));
+    const part = Math.pow(t, PAINT.power[level]);
     out.light[i] = PAINT.gain * (0.03 + part);
     out.hide[i] = PAINT.hide * Math.min(1, 0.03 + 1.3 * part);
     out.ink[i] = 0.1 + 0.78 * Math.pow(t, 1.15);
@@ -114,7 +116,10 @@ export function diceOf(x: number, y: number, z: number, brick: number): number {
   const [a, b, c] = [x, y, z].map((v) => Math.round(v / brick) & n);
   return (Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 0x9e3779b1) >>> 20) / 4096;
 }
-const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
+/** Nothing out there is out of focus: what is so near that its grains would show (a grain this share of half the picture wide) thins away. */
+export const SOFT = { from: 0.016, gone: 0.027 };
+const keenOf = (cube: number, d: number, lens: number): number => 1 - ease((cube / (Math.max(0.02, d) * lens) - SOFT.from) / (SOFT.gone - SOFT.from));
+const partOf = (level: number, held: number, d: number, cube: number, lens: number): number => keenOf(cube, d, lens) * (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
 /** Lays the web into `canvas.light` and `canvas.warm`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
 export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {
@@ -127,7 +132,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
   fadesOf(look);
-  const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale));
+  const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale, look.cap));
   // The boxes in sight, near ones first.
   let boxes = 0;
   for (const { grains } of shown) boxes += grains.dense.length;
@@ -152,7 +157,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       if (u - d * eye.lens > round * sideX) continue;
       const v = Math.abs(x * d0 + y * d1 + z * d2);
       if (v - d * lensY > round * sideY) continue;
-      const part = partOf(level, g.held[b], d);
+      const part = partOf(level, g.held[b], d, g.cube, eye.lens);
       if (part <= 0.004) continue;
       nearestBox = Math.min(nearestBox, d);
       farthestBox = Math.max(farthestBox, d);
@@ -178,7 +183,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
     const d = (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2;
-    const part = partOf(level, g.held[b], d);
+    const part = partOf(level, g.held[b], d, g.cube, eye.lens);
     const deep = Math.max(0, Math.min(DEEP - 1, Math.floor((Math.log(Math.max(0.05, d)) - low) * parts)));
     // (The corner and the three edges as the eye has them.)
     const U = X * r0 + Y * r1 + Z * r2;
@@ -382,11 +387,13 @@ export function inksAt(palette: Palette, ground: number, minute: number): Uint32
   return table;
 }
 /** What was laid, in the site's dyes and dots. */
+/** Before the web has gathered it is cold and thin: it is seen all the same (more than twice the light at 5:00, its own from 15:00 on). */
+const youngAt = (minute: number): number => 1 + 1.8 * (1 - ease((minute - 4) / 11));
 export function ink(canvas: Canvas, pixels: Uint32Array, palette: Palette, ground: number, minute: number): void {
   const table = inksAt(palette, ground, minute);
   const { w, h, light, warm } = canvas;
   const { tones } = PAINT;
-  const ROLL = rollOf();
+  const ROLL = rollOf(minute);
   for (let y = 0, i = 0; y < h; y += 1) {
     const row = (y & 3) * 4;
     for (let x = 0; x < w; x += 1, i += 1) {
@@ -398,21 +405,22 @@ export function ink(canvas: Canvas, pixels: Uint32Array, palette: Palette, groun
   }
 }
 let rolled: { of: string; table: Float32Array } | null = null;
-export function rollOf(): Float32Array {
-  const of = `${PAINT.tones} ${PAINT.roll}`;
-  if (rolled === null || rolled.of !== of) rolled = { of, table: Float32Array.from({ length: 2048 }, (_, i) => (1 - Math.exp((-PAINT.roll * i) / 256)) * PAINT.tones) };
+export function rollOf(minute: number): Float32Array {
+  const roll = PAINT.roll * youngAt(minute);
+  const of = `${PAINT.tones} ${roll.toFixed(3)}`;
+  if (rolled === null || rolled.of !== of) rolled = { of, table: Float32Array.from({ length: 2048 }, (_, i) => (1 - Math.exp((-roll * i) / 256)) * PAINT.tones) };
   return rolled.table;
 }
 
 /** The shape: how much of the cloth is drawn falls off softly with distance from its middle, by an uneven measure: no rim, no line, sharp nowhere, on no side. */
-export const SHAPE = { full: 0.45, out: 1.72, uneven: 0.16 };
+export const SHAPE = { full: 0.6, out: 0.82, uneven: 0.16 };
 export function fallingAt(x: number, y: number, z: number, u: number): number {
   const r = Math.sqrt(x * x + y * y + z * z);
   const [a, b, c] = r < 1e-6 ? [0, 0, 0] : [x / r, y / r, z / r];
   // (A few slow waves over the directions.)
   const wave = 0.5 * Math.sin(2.3 * a + 1.7 * b + u) + 0.35 * Math.sin(3.1 * b - 2.2 * c + 2 * u) + 0.3 * Math.sin(2.7 * c + 1.9 * a + 3.3 * u) + 0.22 * Math.sin(4.9 * a - 3.8 * c + 5 * u) + 0.18 * Math.sin(5.3 * b + 4.1 * a + 7 * u);
   const reach = SHAPE.out * (1 + SHAPE.uneven * wave);
-  return 1 - ease((r / Math.min(1.92, reach) - SHAPE.full) / (1 - SHAPE.full));
+  return 1 - ease((r / Math.min(0.94, reach) - SHAPE.full) / (1 - SHAPE.full));
 }
 /** That, for every box of a reading, about the shape's middle: straight along each box. */
 export function fallingOf(g: Grains, middle: readonly [number, number, number], u: number): Falling {

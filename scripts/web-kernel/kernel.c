@@ -10,7 +10,7 @@ typedef struct { u32 *at; u8 *much, *warm; float *box; u32 *first, *dense; float
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
   float focal, lens, lensY, sideX, sideY, near, last, open, side, wide, steps;
-  float full0, gone0, full1, gone1, bound1, bound2, found_near, found_far, inks;
+  float full0, gone0, full1, gone1, soft0, soft1, bound1, bound2, found_near, found_far, inks;
   float turned;
   int w, h, readings, has_cut, tones, count;
   Reading r[6];
@@ -42,7 +42,8 @@ OUT int look(All *a) {
       if (__builtin_fabsf(x * a->right[0] + y * a->right[1] + z * a->right[2]) - d * a->lens > round * a->sideX) continue;
       if (__builtin_fabsf(x * a->down[0] + y * a->down[1] + z * a->down[2]) - d * a->lensY > round * a->sideY) continue;
       const float f0 = 1 - ease((d - a->full0) / (a->gone0 - a->full0)), f1 = 1 - ease((d - a->full1) / (a->gone1 - a->full1));
-      const float part = g->level == 0 ? 1 - g->held[b] * f0 : g->level == 1 ? f0 * (1 - g->held[b] * f1) : f0 * f1;
+      const float keen = 1 - ease((g->cube / (maxf(0.02f, d) * a->lens) - a->soft0) / (a->soft1 - a->soft0));
+      const float part = keen * (g->level == 0 ? 1 - g->held[b] * f0 : g->level == 1 ? f0 * (1 - g->held[b] * f1) : f0 * f1);
       if (part <= 0.004f) continue;
       if (d < lo) lo = d;
       if (d > hi) hi = d;

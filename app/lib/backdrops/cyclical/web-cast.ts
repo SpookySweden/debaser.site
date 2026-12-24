@@ -1,6 +1,6 @@
 import type { Palette } from '../engine';
 import { KERNEL } from './web-kernel';
-import { COOL, DEEP, FADE, FARTHEST, fadesOf, ink, INKS, inksAt, lay, LOST, NETS, newCanvas, PAINT, rollOf, STEPS, tablesOf, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
+import { COOL, DEEP, FADE, FARTHEST, fadesOf, ink, INKS, inksAt, lay, LOST, NETS, newCanvas, PAINT, rollOf, SOFT, STEPS, tablesOf, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
 import { SIDE } from './web-ripples';
 
 /**
@@ -119,7 +119,7 @@ export function newCaster(): Caster {
     const I = new Int32Array(memory.buffer);
     F.set(FADE, fade / 4);
     F.set(COOL, cool / 4);
-    F.set(rollOf(), roll / 4);
+    F.set(rollOf(minute), roll / 4);
     new Uint32Array(memory.buffer).set(inks, table / 4);
     const lensY = (eye.lens * h) / w;
     const last = Math.min(FARTHEST - 0.5, look.from - Math.log(LOST) * look.haze);
@@ -132,7 +132,7 @@ export function newCaster(): Caster {
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, PAINT.wide, STEPS / FARTHEST);
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone);
+    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from, SOFT.gone);
     const bounds = at;
     real(0, 0, 0, 0, INKS, turned);
     whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
@@ -147,7 +147,7 @@ export function newCaster(): Caster {
         whole(from);
         from += Math.ceil(list.byteLength / 16) * 16;
       }
-      const its4 = tablesOf(level, g.cube, scale);
+      const its4 = tablesOf(level, g.cube, scale, look.cap);
       const slot = tables[level];
       if (slot.of !== its4.of) {
         slot.of = its4.of;

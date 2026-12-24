@@ -1,7 +1,7 @@
 import { nearest } from './web-cloth';
 import { MUCH, PLACES } from './web-grains';
 import { eyeAt, type Eye, type Look, type Shown } from './web-paint';
-import { ease } from './web-ripples';
+import { ease, SIDE } from './web-ripples';
 
 /**
  * THE WEB IN DEPTH, the hand and the eye. TWO LAWS: letting go changes nothing; and what one took hold of stands still on the screen while everything
@@ -18,7 +18,7 @@ export type Stand = {
 };
 export const LENS = 0.42;
 /** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. */
-export const SIZES = { far: 7, web: 2.4, room: 0.95, least: 0.24 };
+export const SIZES = { far: 3.9, web: 1.25, room: 0.75, least: 0.24 };
 const TIP = 1.45;
 
 export const eyeOf = (s: Stand): Eye => {
@@ -33,17 +33,20 @@ export function atShape(middle: V3, turn: number, tip: number): Stand {
 /** How it is seen from there: all of it goes by `size` alone, so nothing changes but by the wheel. */
 export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
   const { ahead } = eyeOf(s);
-  const open = 1 - ease((s.size - 1.9) / 1.3);
-  const from = (0.65 + 0.2 * (1 - open)) * s.size;
+  const open = 1 - ease((s.size - 1.05) / 0.75);
+  const reach = 0.95 * (SIDE / 2);
+  const from = (0.65 + 0.25 * (1 - open)) * s.size;
   return {
     about: [s.at[0] + ahead[0] * s.size, s.at[1] + ahead[1] * s.size, s.at[2] + ahead[2] * s.size],
     open,
-    near: Math.min(0.24 * s.size, 1.6),
-    clear: Math.min(0.72 * s.size, 4.9),
+    near: 0.24 * s.size,
+    clear: 0.74 * s.size,
+    // (Cut open, all there is to see is seen.)
+    cap: cut === null ? 0.46 + 0.54 * open : 1,
     from,
     // (Nothing is seen from farther than the box reaches: its sides never show.)
     // (The shape falls off by itself: it needs none of that.)
-    haze: (s.size + 1.9 - from) / 3 + 3 * (1 - open),
+    haze: (s.size + reach - from) / 3 + 1.6 * (1 - open),
     cut,
   };
 }

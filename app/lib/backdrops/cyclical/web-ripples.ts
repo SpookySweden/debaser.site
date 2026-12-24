@@ -11,8 +11,8 @@ import { CYCLICAL_SEED, H, hash, power, W, type Cycle, type HolePlaces } from '.
  * `SEAM` of it. A place is in map widths, as the site has it: the map is x 0 to 1, y 0 to 0.5 at depth z = 0.
  */
 
-/** The box, in map widths. */
-export const SIDE = 4;
+/** The box, in map widths. (At 4 and at 3 the shape has so many hollows that it is a busy haze: looked at, 24 December.) */
+export const SIDE = 2;
 /** The middle of the box: the block's own middle. */
 export const MIDDLE = [W / 2, H / 2, 0] as const;
 /** From the block's ripples to the free ones. */
@@ -21,8 +21,8 @@ export const SEAM = 0.07;
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
 export type Lattice = { name: 'A' | 'B' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
 export const LATTICES: readonly [Lattice, Lattice, Lattice] = [
-  { name: 'A', dim: [128, 128, 128], cell: SIDE / 128, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 12, edge: 0 },
-  { name: 'B', dim: [256, 128, 128], cell: 1 / 128, from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], round: false, reach: 24, edge: 0.13 },
+  { name: 'A', dim: [128, 128, 128], cell: SIDE / 128, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 20, edge: 0 },
+  { name: 'B', dim: [256, 128, 128], cell: 1 / 128, from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], round: false, reach: 28, edge: 0.13 },
   { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 40, edge: 0.05 },
 ];
 export const sizeOf = ({ dim }: Lattice): number => dim[0] * dim[1] * dim[2];

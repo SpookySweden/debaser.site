@@ -17,8 +17,8 @@ export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** How wide i
 /** A grain's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 64, brick: 1 / 8, tall: 3, wide: 8, least: 2.6 },
-  { of: 1, per: 2, cube: 1 / 160, brick: 1 / 16, tall: 2, wide: 5, least: 4 },
+  { of: 0, per: 3, cube: 1 / 128, brick: 1 / 16, tall: 8, wide: 8, least: 4 },
+  { of: 1, per: 2, cube: 1 / 192, brick: 1 / 16, tall: 2, wide: 6, least: 4.5 },
   { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 2, wide: 10, least: 7.5 },
 ];
 
@@ -32,7 +32,7 @@ const THIN = 0.25;
 export type Grains = { cube: number; brick: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
 
 /** Cloth stretched over more than this many cubes to a sample is read closer. */
-const STRETCH = 2;
+const STRETCH = 1.4;
 export const MUCH = { from: -4, steps: 16 };
 export const WARM = { from: -14, steps: 20 };
 const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
@@ -213,20 +213,33 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
       const at8 = [i, z * nx * ny + y * nx + xu, z * nx * ny + yu + x, z * nx * ny + yu + xu, zu + y * nx + x, zu + y * nx + xu, zu + yu + x, zu + yu + xu];
       const k = more[i];
       const own = (each * each * each * (lit === undefined ? 1 : lit[i] / 255)) / (k * k * k);
-      for (let c = 0; c < k; c += 1) for (let b = 0; b < k; b += 1) for (let a = 0; a < k; a += 1) {
-        const [fx, fy, fz] = [(a + 0.5) / k, (b + 0.5) / k, (c + 0.5) / k];
-        let [gx, gy, gz] = [0, 0, 0];
-        for (let q = 0; q < 8; q += 1) {
-          const w8 = (q & 1 ? fx : 1 - fx) * ((q >> 1) & 1 ? fy : 1 - fy) * (q >> 2 ? fz : 1 - fz);
-          const j = at8[q] * 3;
-          gx += w8 * off[j];
-          gy += w8 * off[j + 1];
-          gz += w8 * off[j + 2];
+      const h = hot[i];
+      const U = (l.from[0] - ox) / cube + x * each;
+      const V = (l.from[1] - oy) / cube + y * each;
+      const [p0, p1, p2, p3, p4, p5, p6, p7] = at8.map((j) => j * 3);
+      const face = l.edge === 0 ? 1 : heldOf(l, l.from[0] + (x + 0.5) * l.cell, l.from[1] + (y + 0.5) * l.cell, l.from[2] + (z + 0.5) * l.cell);
+      if (face === 0) continue;
+      for (let c = 0; c < k; c += 1) {
+        const fz = (c + 0.5) / k;
+        for (let b = 0; b < k; b += 1) {
+          const fy = (b + 0.5) / k;
+          const w0 = (1 - fy) * (1 - fz) * turn;
+          const w1 = fy * (1 - fz) * turn;
+          const w2 = (1 - fy) * fz * turn;
+          const w3 = fy * fz * turn;
+          const z0 = baseZ + fz * each + w0 * off[p0 + 2] + w1 * off[p2 + 2] + w2 * off[p4 + 2] + w3 * off[p6 + 2];
+          const z1 = baseZ + fz * each + w0 * off[p1 + 2] + w1 * off[p3 + 2] + w2 * off[p5 + 2] + w3 * off[p7 + 2];
+          if ((z0 < 0 && z1 < 0) || (z0 >= deep && z1 >= deep)) continue;
+          const x0 = U + w0 * off[p0] + w1 * off[p2] + w2 * off[p4] + w3 * off[p6];
+          const x1 = U + each + w0 * off[p1] + w1 * off[p3] + w2 * off[p5] + w3 * off[p7];
+          const y0 = V + fy * each + w0 * off[p0 + 1] + w1 * off[p2 + 1] + w2 * off[p4 + 1] + w3 * off[p6 + 1];
+          const y1 = V + fy * each + w0 * off[p1 + 1] + w1 * off[p3 + 1] + w2 * off[p5 + 1] + w3 * off[p7 + 1];
+          for (let a = 0; a < k; a += 1) {
+            const fx = (a + 0.5) / k;
+            const Z = z0 + (z1 - z0) * fx;
+            if (Z >= 0 && Z < deep) put(x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fx, Z, own * face, h);
+          }
         }
-        const Z = baseZ + fz * each + gz * turn;
-        if (Z < 0 || Z >= deep) continue;
-        const face = l.edge === 0 ? 1 : heldOf(l, l.from[0] + (x + fx) * l.cell, l.from[1] + (y + fy) * l.cell, l.from[2] + (z + fz) * l.cell);
-        put((l.from[0] - ox) / cube + (x + fx) * each + gx * turn, (l.from[1] - oy) / cube + (y + fy) * each + gy * turn, Z, own * face, hot[i]);
       }
     }
     // The slice's boxes, one after another.

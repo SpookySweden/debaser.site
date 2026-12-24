@@ -16,8 +16,8 @@ import { HOUR, WEB, type WebSays } from './web-words';
  * The wheel goes in to where one points, and out again; the last step out is the shape. The right button turns, about what one points at, with a
  * little glide; with SHIFT it moves a plane that cuts all before it away.
  */
-/** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next. */
-export const TURNS = { step: 0.25, roll: 0.8, soft: 0.09, glide: 0.93, come: 45, over: 180, wait: 900, again: 12 };
+/** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `most`: the farthest a picture goes, however the wheel is spun (on the logarithm): so the light never jumps. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next. */
+export const TURNS = { step: 0.25, roll: 0.8, soft: 0.12, most: 0.016, glide: 0.93, come: 45, over: 180, wait: 900, again: 12 };
 type Web = {
   helper: WebHelper | null;
   waited: number;
@@ -133,7 +133,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const { stand, before } = web;
   if (stand === null || before === null) return;
   if (web.to !== null && web.going !== 0) {
-    const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : web.going * TURNS.soft;
+    const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
     web.stand = zoomed(stand, web.to, Math.exp(by), before.centre.place);
     if ((by < 0 && web.stand.size <= SIZES.least) || (by > 0 && web.stand.size >= SIZES.far)) web.going = 0;

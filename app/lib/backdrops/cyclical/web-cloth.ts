@@ -15,7 +15,7 @@ export const KEEP = { far: 0.12, room: 0.33 };
 export const movesAt = (minute: number): number => 0.2 * (0.4 + 0.6 * growthAt(minute / 60));
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
-export const CENTRE = { from: 20, seen: 27, part: 0.36, full: 36, mass: 0.007, soft: 0.07, wide: 0.5, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.7, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 1.35 };
+export const CENTRE = { from: 20, seen: 27, part: 0.1, full: 36, mass: 0.0025, soft: 0.05, wide: 0.08, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.38, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 0.84 };
 export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** How many threads lead to it. */ threads: number };
 export function strengthAt(minute: number): number {
   if (minute <= CENTRE.from) return 0;
@@ -49,13 +49,13 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
   for (let z = 0, i = 0; z < nz; z += 1) {
     for (let y = 0; y < ny; y += 1) {
       const far = DZ[z] + DY[y];
-      if (far >= 3) {
+      if (far >= 0.6) {
         i += nx;
         continue;
       }
       for (let x = 0; x < nx; x += 1, i += 1) {
         const q = far + DX[x];
-        if (q < 3) extra[i] = (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
+        if (q < 0.6) extra[i] = (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
       }
     }
   }
@@ -199,7 +199,7 @@ export function liesOf({ off }: Gathered): Float32Array {
 }
 
 /** On balls of these sizes about a knot its threads are counted (map widths): the farther out they still are, the more they count. */
-const BALLS = [0.12, 0.18, 0.26, 0.36];
+const BALLS = [0.07, 0.11, 0.16, 0.22];
 const WAYS = 700;
 /**
  * THE KNOT MOST THREADS LEAD TO, in the box's own cloth without any centre: round each of the heaviest, how many separate thick places there are on balls of growing size.
