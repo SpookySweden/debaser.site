@@ -101,7 +101,11 @@ const covered = (page) =>
     return found;
   }, [HEIGHT - ABOVE, FOOT]);
 
+/** The dev server's own round badge sits in the bottom left corner, over ANIMATE's PLAY; the built site has none. */
+const noDevBadge = (page) => page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+
 async function underTheFoot(page) {
+  await noDevBadge(page);
   const faults = [];
   const want = (ok, what) => {
     console.log(`  ${ok ? 'ok ' : 'NO '} ${what}`);
@@ -113,7 +117,7 @@ async function underTheFoot(page) {
   let taken = await covered(page);
   want(taken.length === 0, `/forum, hidden: nothing of the foot lies ${ABOVE} px above the edge (${taken.length} spot(s) taken)`);
   const link = await page.evaluateHandle(([y, foot]) => {
-    for (const anchor of document.querySelectorAll('a[href]')) {
+    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
       if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
       let roller = anchor.parentElement;
       while (roller !== null && !(roller.scrollHeight > roller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(roller).overflowY))) roller = roller.parentElement;
@@ -124,7 +128,7 @@ async function underTheFoot(page) {
       if (Math.abs(box.top + box.height / 2 - y) < 12 && box.width > 4) return anchor;
     }
     // A short board has nothing that scrolls that far: one of its own links is set down there instead, unlayered, as page words are.
-    for (const anchor of document.querySelectorAll('a[href]')) {
+    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
       if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
       Object.assign(anchor.style, { position: 'fixed', left: '200px', top: `${y - 8}px`, height: '16px', overflow: 'hidden' });
       const box = anchor.getBoundingClientRect();
@@ -140,6 +144,7 @@ async function underTheFoot(page) {
   await page.waitForSelector('[data-animate-frames-key]', { timeout: 120000 });
   await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
   await dismissAsks(page);
+  await noDevBadge(page);
   await page.mouse.move(600, 300);
   await sleep(1200);
   taken = await covered(page);
@@ -152,6 +157,7 @@ async function underTheFoot(page) {
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
   await dismissAsks(page);
+  await noDevBadge(page);
   await page.mouse.move(EDGE_X, EDGE_Y);
   await sleep(900);
   assert.equal((await state(page)).up, true, 'resting on the edge still brings the foot back');
