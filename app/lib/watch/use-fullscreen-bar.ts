@@ -23,16 +23,25 @@ import { ROOM_BAR_AWAKE_MS } from './room-frame';
  * Another site's player (Vimeo, Twitch) keeps the pointer's moves inside its frame, so over it only the bar's own strip
  * feels them: moving to the foot of the picture wakes it. YouTube's has the room's clear cover over it, which feels them all.
  */
-export function useIdleBar(area: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>, active: boolean): boolean {
+export function useIdleBar(
+  area: RefObject<HTMLElement | null>,
+  bar: RefObject<HTMLElement | null> | null,
+  active: boolean,
+  /** In place of the bar's own rule: whether something is in use, so it must not go (the top keys' `topKeysInUse`). */
+  held?: (area: HTMLElement, byKeyboard: boolean) => boolean,
+): boolean {
   const [awake, setAwake] = useState(true);
 
   useEffect(() => {
     const element = area.current;
     if (!active || element === null) return;
     let timer = 0;
+    /** Tab was the last way the focus moved; a press with the mouse or a finger ends that. */
+    let byKeyboard = false;
     /** Something on the bar is in use: a list open from it. */
     const inUse = () => {
-      const keys = bar.current;
+      if (held !== undefined) return held(element, byKeyboard);
+      const keys = bar?.current ?? null;
       return keys !== null && keys.querySelector('[aria-expanded="true"]') !== null;
     };
     const sleep = () => {
@@ -58,24 +67,48 @@ export function useIdleBar(area: RefObject<HTMLElement | null>, bar: RefObject<H
     for (const type of wakers) element.addEventListener(type, wake, { passive: true });
     // A key anywhere: the focus may be outside the area (fullscreen started from the keyboard, a press on the page).
     const key = (event: KeyboardEvent) => {
-      // Writing (the chat, a search box, a name) is not reaching for the picture's keys.
+      // Writing (the chat, a search box, a name) is not reaching for the picture's keys, and nor is typing on another
+      // machine's screen (REMOTE).
       const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input:not([type="range"]), textarea, select') !== null)) return;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input:not([type="range"]), textarea, select, [data-room-keys-elsewhere]') !== null)) return;
+      if (event.key === 'Tab') byKeyboard = true;
       wake();
     };
+    const pressed = () => {
+      byKeyboard = false;
+    };
     document.addEventListener('keydown', key);
+    element.addEventListener('pointerdown', pressed, true);
     element.addEventListener('pointerleave', left);
     return () => {
       window.clearTimeout(timer);
       for (const type of wakers) element.removeEventListener(type, wake);
       document.removeEventListener('keydown', key);
+      element.removeEventListener('pointerdown', pressed, true);
       element.removeEventListener('pointerleave', left);
       // Inactive, the bar shows, and the next time starts with it showing.
       setAwake(true);
     };
-  }, [area, bar, active]);
+  }, [area, bar, active, held]);
 
   return active ? awake : true;
+}
+
+/**
+ * Whether the keys along the top of a fullscreen room are in use (Luke, 2026-12-23: "make it so that the buttons on the top of a
+ * fullscreen room dissapear after the mouse isnt moved for a while, and come back when it is"): the pointer is on them, a list or
+ * panel of theirs is open, a field in them is being written in, or the keyboard is on one of them, reached with Tab. A key
+ * pressed with the mouse keeps the focus too, and does not count (the 2026-12-22 fault above). Each set of them is marked
+ * `data-room-top-keys`.
+ */
+export function topKeysInUse(area: HTMLElement, byKeyboard: boolean): boolean {
+  const focused = document.activeElement;
+  return [...area.querySelectorAll('[data-room-top-keys]')].some(
+    (keys) =>
+      keys.matches(':hover') ||
+      keys.querySelector('[aria-expanded="true"]') !== null ||
+      (focused !== null && keys.contains(focused) && (byKeyboard || focused.matches('input:not([type="range"]), textarea, select'))),
+  );
 }
 
 /** The room's bar of keys over a fullscreen picture: out of fullscreen it sits under the picture and always shows. */

@@ -28,9 +28,9 @@ function Colours() {
   const palette = useStudio((state) => state.project.palette);
   return (
     <div role="group" aria-label="Colours" className="grid grid-cols-8 gap-1">
-      {palette.map((swatch) => (
+      {palette.map((swatch, at) => (
         <button
-          key={swatch.name}
+          key={`${swatch.colour} ${at}`}
           type="button"
           aria-label={swatch.name}
           aria-pressed={colour === swatch.colour}

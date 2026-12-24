@@ -1,0 +1,1 @@
+S=Temp/shots/neblight; node Temp/NEBULA-LIGHT/pc.cjs --host gaming-pc -- ../NEBULA-LIGHT/claim.cjs > $S/claim-new.log 2>&1; bash Temp/NEBULA-LIGHT/go.sh f 2 > $S/f.log 2>&1; cat $S/claim-new.log; tail -3 $S/f.log

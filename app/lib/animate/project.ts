@@ -75,9 +75,9 @@ export function createProject(id: string, name = 'UNTITLED', width = DEFAULT_WID
   };
 }
 
-/** A new pixel project's frame speed and length (SPEC-pixel-mode.md, settled: 12 frames a second). */
+/** A new pixel project's frame speed (SPEC-pixel-mode.md, settled: 12 frames a second) and length: one frame, and drawing on the next adds it. */
 export const PIXEL_FPS = 12;
-export const PIXEL_FRAMES = 12;
+export const PIXEL_FRAMES = 1;
 
 /**
  * A PIXEL project (SPEC-pixel-mode.md): small, whole pixels, a see-through sheet (the stage shows a checkerboard behind it), and a slot
@@ -344,10 +344,13 @@ export function neighbourFrame(node: LayerNode, frame: number, direction: -1 | 1
 
 // ── playback ─────────────────────────────────────────────────────────────────────────────
 
-/** The range playback runs over, clamped to the shot. */
-export function playRange(project: Project): { start: number; end: number } {
+/**
+ * What PLAY and EXPORT run over: the range if one is set, clamped to the shot; otherwise from the start to the end of the last drawing, or of
+ * the sound (`soundEnd`, the frame after its last) if that runs longer. Never the empty frames after them, where a drawing would seem to vanish.
+ */
+export function playRange(project: Project, soundEnd = 0): { start: number; end: number } {
+  if (project.range === null) return { start: 0, end: Math.max(0, lastFrameOf(project) - 1, soundEnd - 1) };
   const last = Math.max(0, project.frames - 1);
-  if (project.range === null) return { start: 0, end: last };
   const start = Math.min(Math.max(0, project.range.in), last);
   return { start, end: Math.max(start, Math.min(project.range.out, last)) };
 }
