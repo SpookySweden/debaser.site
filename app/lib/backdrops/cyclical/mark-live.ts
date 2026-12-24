@@ -698,6 +698,8 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
   }
   if (go.arrived) return;
   galaxy.visit = go.far ? go.there : go.home;
+  // (A flight begun in this step, a click's or the sky's own, sets off from the view as it is drawn, not from where the visit he left last looked: up to 80 degrees off.)
+  if (go.t > 0 && galaxy.visit !== null && galaxy.visit.behind !== true) delete galaxy.visit.looked;
   if (!go.far && go.home !== null && go.pose !== null) Object.assign(go.home.from, go.pose);
   live.left = galaxy.visit;
 }
@@ -839,8 +841,6 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   live.left = galaxy.visit;
   syncRuler(galaxy);
   setGalaxyCamera(galaxy, { ...pose });
-  // (A flight from here, a click's or the sky's own, sets off from the view as it is drawn, not from where the visit he left last looked: up to 80 degrees off.)
-  if (go.home !== null) delete go.home.looked;
   [go.look.x, go.look.y, go.look.z] = [pose.fx, pose.fy, pose.fz];
   go.last = pick(pose);
   // How far out toward the galaxy's far end the picture is drawn: from his view's own down to the star's, none.

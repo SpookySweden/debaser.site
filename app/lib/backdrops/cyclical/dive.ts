@@ -75,7 +75,7 @@ import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
-import { fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
+import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight, skyLit } from './nightmap';
@@ -1351,7 +1351,11 @@ function pastFarEnd(state: OmegaState, values: Values): boolean {
   const visit = state.galaxy?.visit ?? null;
   if (state.galaxy === null || visit === null || visit.planet >= 0 || visit.arrive < 1) return false;
   const far = zoomMost(state.galaxy, visit, galaxyValues(state, values));
-  return visit.zoom > far * 1.0001 && visit.shown >= far;
+  if (!(visit.zoom > far * 1.0001 && visit.shown >= far)) return false;
+  // (Not while the view still comes round to what a flight cut short was going to: it stands at the far end till it has.)
+  if (!comingRound(visit)) return true;
+  visit.shown = far;
+  return false;
 }
 
 /** Whether the web is drawn as far in as it goes. */

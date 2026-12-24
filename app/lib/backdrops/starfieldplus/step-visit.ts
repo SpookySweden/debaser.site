@@ -114,7 +114,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   camera.x = from.x + (target.x - fx * distance - from.x) * k;
   camera.y = from.y + (target.y - fy * distance - from.y) * k;
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
-  if (k < 1 && state.features.omega) {
+  // (One held back on its way comes in by that same way to the last: put there as its time was up, it leapt the rest.)
+  const held = WAYS.get(visit);
+  const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
+  if ((k < 1 || landing) && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
@@ -159,7 +162,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (state.features.omega) {
     const was = visit.looked;
     if (env.still === true) visit.behind = false;
-    else if (k < 1 || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
+    else if (k < 1 || landing || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
     visit.looked = [camera.fx, camera.fy, camera.fz];
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
@@ -261,6 +264,8 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
   const [ex, ey, ez] = [target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz];
   const start = Math.hypot(ax, ay, az);
   const end = Math.hypot(ex, ey, ez);
+  const kept = WAYS.get(visit);
+  if (kept !== undefined && kept.round) return goRound(visit, kept, camera, target, fx, fy, fz, distance);
   if (start < 1e-3 || end < 1e-3) return;
   const [ux, uy, uz] = [ax / start, ay / start, az / start];
   const cos = Math.max(-1, Math.min(1, (ux * ex + uy * ey + uz * ez) / end));
@@ -272,8 +277,7 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     side = Math.hypot(px, py, pz);
   }
   const angle = Math.acos(cos);
-  const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
-  const kept = WAYS.get(visit);
+  const before = kept !== undefined && (kept.slowed || kept.onward) ? kept.arrive : Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
   const goal: Vec = { x: ex / end, y: ey / end, z: ez / end };
   let onward = kept !== undefined && kept.onward ? { ...kept.place } : null;
   const at = (a: number, out: Vec): Vec => {
@@ -353,21 +357,31 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     visit.arrive = held;
   }
   at(visit.arrive, camera);
-  // (One held so goes by no nearer than it ends: grazed, the world would sweep the view round by its own going.)
-  const passing = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z);
-  const least = kept !== undefined && slowed ? Math.min(distance, kept.away) : 0;
-  if (passing < least && passing > 1e-9) {
-    const by = least / passing;
-    [camera.x, camera.y, camera.z] = [target.x + (camera.x - target.x) * by, target.y + (camera.y - target.y) * by, target.z + (camera.z - target.z) * by];
-  }
+  // (One held so comes no nearer than it ends: from there it goes round the world to its day side, as fast as the view can turn, and is there once it is round.)
+  if (kept !== undefined && slowed && Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z) <= distance) return goRound(visit, kept, camera, target, fx, fy, fz, distance);
   const line = (x: number, y: number, z: number): Vec => {
     const l = Math.max(1e-9, Math.hypot(x, y, z));
     return { x: x / l, y: y / l, z: z / l };
   };
-  WAYS.set(visit, { onward: onward !== null, slowed, away: Math.max(passing, least), place: line(camera.x - sx, camera.y - sy, camera.z - sz), goal, look: line(target.x - camera.x, target.y - camera.y, target.z - camera.z) });
+  if (visit.arrive >= 1) WAYS.delete(visit);
+  else WAYS.set(visit, { arrive: visit.arrive, onward: onward !== null, slowed, round: false, away: Math.hypot(target.x - camera.x, target.y - camera.y, target.z - camera.z), place: line(camera.x - sx, camera.y - sy, camera.z - sz), goal, look: line(target.x - camera.x, target.y - camera.y, target.z - camera.z) });
 }
-/** Each flight to a planet as the last picture had it: the camera's side of the sun and the side it ends on, the line to the planet and how far off it is; whether it goes on from where it is, and whether it was held back so the view keeps up. */
-const WAYS = new WeakMap<Visit, { onward: boolean; slowed: boolean; away: number; place: Vec; goal: Vec; look: Vec }>();
+/** The last of such a flight: round the world, as near as it ends, to the side it ends on (looking along `fx`, `fy`, `fz`). */
+function goRound(visit: Visit, kept: Way, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
+  const to: Vec = { x: fx, y: fy, z: fz };
+  const cos = kept.look.x * fx + kept.look.y * fy + kept.look.z * fz;
+  const left = Math.acos(Math.max(-1, Math.min(1, cos)));
+  const most = MOST_TURN * 0.95;
+  const away = Math.max(distance, kept.away / CLOSING);
+  const look = roundTo(kept.look, to, left <= most ? 1 : most / left, { x: 0, y: 0, z: 0 });
+  [camera.x, camera.y, camera.z] = [target.x - look.x * away, target.y - look.y * away, target.z - look.z * away];
+  visit.arrive = left <= most && away === distance ? 1 : Math.min(visit.arrive, 1 - 1e-6);
+  if (visit.arrive >= 1) WAYS.delete(visit);
+  else WAYS.set(visit, { ...kept, arrive: visit.arrive, slowed: true, round: true, away, look });
+}
+/** Each flight to a planet as the last picture had it: how far along; the camera's side of the sun and the side it ends on, the line to the planet and how far off it is; whether it goes on from where it is, whether it was held back so the view keeps up, and whether it is round the world by now. */
+type Way = { arrive: number; onward: boolean; slowed: boolean; round: boolean; away: number; place: Vec; goal: Vec; look: Vec };
+const WAYS = new WeakMap<Visit, Way>();
 /** `part` of the way round from the line `from` to the line `to`, the short way (lengths 1), into `out`. */
 function roundTo(from: Vec, to: Vec, part: number, out: Vec): Vec {
   const cos = Math.max(-1, Math.min(1, from.x * to.x + from.y * to.y + from.z * to.z));

@@ -378,6 +378,9 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
 
 /** Stopped before the view had come round to what it flew to: that is brought to the middle, gently (`Visit.carry`). */
 const TO_COME = {} as Visit;
+const COMING = new WeakSet<Visit>();
+/** Whether what is followed is still being brought so: the web waits for it (`dive.ts`), or it would take over with the galaxy out of sight. */
+export const comingRound = (visit: Visit): boolean => COMING.has(visit) && (visit.carry === true || visit.carrying === true);
 /** Whether a place is drawn in the picture, or behind you (`follow` takes nothing up from there). */
 function inPicture(galaxy: StarState, k: number, p: Vec): boolean {
   const { w, h } = galaxy;
@@ -393,7 +396,8 @@ export function stopFlight(galaxy: StarState, visit: Visit, values: Values, from
   const spot = visit.heart === undefined ? visit.spot : followed(galaxy, visit);
   // (Its own zoom, where it was flying to, is let go with it.)
   visit.zoom = visit.shown;
-  follow(galaxy, visit, visit.system, spot, values, from ?? (inPicture(galaxy, spot === undefined ? visit.system : -1, spot ?? sunAt(galaxy, visit.system)) ? undefined : TO_COME));
+  const comes = from === undefined && !inPicture(galaxy, spot === undefined ? visit.system : -1, spot ?? sunAt(galaxy, visit.system));
+  if (follow(galaxy, visit, visit.system, spot, values, comes ? TO_COME : from) && comes) COMING.add(visit);
 }
 
 /** What a roll in at the pointer goes to, chosen: nothing moves. */
@@ -413,7 +417,7 @@ function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { 
   const near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
   const sun = near >= 0 ? near : sunNearest(galaxy, values, spot);
   // (The one still coming to the middle goes on coming.)
-  if (sun === visit.system && visit.spot === undefined && visit.off === undefined && (visit.carry === true || visit.carrying === true)) return true;
+  if (sun === visit.system && visit.spot === undefined && visit.off === undefined && comingRound(visit)) return true;
   return follow(galaxy, visit, sun, undefined, values);
 }
 
