@@ -146,6 +146,6 @@ async function beside(pairs, file, cell = 4) {
   const [w, h, bar] = [W * cell, H * cell, 84], n = pairs.length;
   const words = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${n * w + (n - 1) * 12}" height="${bar}"><rect width="100%" height="100%" fill="#101010"/>${pairs.map(([t], i) => `<text x="${i * (w + 12) + 20}" y="60" font-family="DejaVu Sans" font-weight="bold" font-size="48" fill="#ffffff">${t}</text>`).join('')}</svg>`);
   await sharp({ create: { width: n * w + (n - 1) * 12, height: h + bar, channels: 3, background: '#ffffff' } })
-    .composite([{ input: words, left: 0, top: 0 }, ...pairs.map(([, px], i) => ({ input: rgb(px, cell), raw: { width: w, height: h, channels: 3 }, left: i * (w + 12), top: bar }))]).png({ compressionLevel: 9, palette: true, colours: 256 }).toFile(file);
+    .composite([{ input: words, left: 0, top: 0 }, ...pairs.map(([, px], i) => ({ input: rgb(px, cell), raw: { width: w, height: h, channels: 3 }, left: i * (w + 12), top: bar }))]).png({ compressionLevel: 9, palette: true, colours: 256, dither: 0 }).toFile(file);
 }
 module.exports = { start, into, stand, best, shines, worlds, down, pose, shown, settle, png, rgb, beside, W, H, HUB, ROOT, SWITCHES };

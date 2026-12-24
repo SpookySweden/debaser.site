@@ -27,6 +27,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
 | `draw-moons.ts` | a world's moons, their rails, their halo | the ring at a family's edge (RT5) |
+| `trails.ts` | TRAILS (`TRAILS.on`: its one switch, off): where each world, moon and thrown thing has been, in dots, brightest at it; a small spark where it is. In place of the dotted orbit and its wake (`docs/lanes/true-sizes/REPORT.md`) | |
 | `draw-added.ts` | loose bodies, the crowd's dots, sparks, flashes | crashes |
 | `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
 | `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
