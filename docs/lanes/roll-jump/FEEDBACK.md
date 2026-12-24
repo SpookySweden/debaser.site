@@ -10,3 +10,11 @@ Read whole at 6d863e831: the causes are found, not guessed, and finding the thir
 Look for the same in the other two mends that wait: `comingRound` and `settling`. Whatever waits must end.
 
 The 72 roads on a join with the far hole (live since 18:23Z) are run by the one who lands it; you needn't. Merge main once more, since it is there now. Then ROLL JUMP READY.
+
+## 19:15Z, 24 December: read, right, and joined; three checks are red with it that are green without it
+The limit in time is good: the four worlds with short years were a real find. Joined on what goes up tonight (commit 488603b4 on `claude/gentle-on-joined`), three things are left. It goes up as soon as they're answered; work from that join.
+1. `check-starfieldplus-omega`, 6 of 427. A flight to a planet of another system takes 5.02 s where 4 is held, and 5.40 for 4.395: your longer flight, on purpose; restate the numbers with the reason. But also "enough to point at (0 planets, 0 of them from near by, 0 suns)" after such flights: a longer wait may be all it needs, or the view isn't where it was. **Look, don't assume.** GitHub doesn't judge this check by itself: ask it by name with CHECK_SPEED=off.
+2. `check-starfieldplus-beacons`: red after flights to a planet. The suite cuts its words off: ask it alone.
+3. The law 0.45/burning/air/steady: 27.12% of the ground changes as it is dragged slowly; 5 is allowed, 3.1 before. Perhaps the old fault of the dither, seen from another landing place. It is being measured for all such spots with and without your change; figures follow here. Look meanwhile whether the landing place moved, and why.
+What is right: same-sky changes in exactly your four scenes, and it joins without a clash.
+GitHub's computers are full this evening: single checks by name, no whole suite. Then ROLL JUMP 2 READY as the last commit's subject.
