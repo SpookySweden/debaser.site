@@ -7,6 +7,7 @@
  *   3. a site opens in BROWSER for its owner; with BROWSER off the bar it is a plain new-tab link
  *   4. a busy search says so and TRY AGAIN asks again; an address is never sent
  *   5. a post titled <script> stays words; 390 wide has no sideways scroll
+ *   6. the tabs' counts equal their rows; MORE opens a section's tab, then asks MEDIA for its next page
  */
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -42,11 +43,14 @@ const media = () => {
       row('internet_archive', 2, { title: 'Corridor reel', creator: 'Drive Archive', publishedAt: '2010-05-04T12:00:00.000Z', durationSeconds: 3700 }),
       row('books', 3, { kind: 'text', title: 'The Corridor', creator: 'A. Writer', publishedAt: '1965-01-01T00:00:00.000Z' }),
       row('openverse', 4, { kind: 'image', title: 'Corridor photograph', publishedAt: '2020-02-02T00:00:00.000Z' }),
+      ...[5, 6, 7, 8].map((n) => row('peertube', n, { title: `Corridor film ${n}`, publishedAt: '2024-03-01T00:00:00.000Z' })),
     ],
-    nextCursor: null,
+    nextCursor: 'page-2',
     statuses: [],
   };
 };
+/** MEDIA's second page, three more. */
+const mediaMore = () => ({ items: [9, 10, 11].map((n) => ({ ...media().items[4], id: `peertube:drive-${n}`, externalId: `drive-${n}`, title: `Corridor film ${n}` })), nextCursor: null, statuses: [] });
 
 /** KINO's answer: a film and a show, shaped as TMDB's details come. */
 const kino = () => {
@@ -83,7 +87,7 @@ function seed({ me, browserOn }) {
 async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
   await context.addInitScript(seed, { me: ME, browserOn });
-  const log = { web: [], kino: [], outside: [], answer: 'found' };
+  const log = { web: [], kino: [], pages: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -98,7 +102,9 @@ async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
     if (url.pathname === '/api/web/search') {
       const only = url.searchParams.get('provider');
       if (only === 'kino') log.kino.push(url.searchParams.get('q'));
-      return route.fulfill({ json: only === 'kino' ? kino() : media() }).catch(() => {});
+      const cursor = url.searchParams.get('cursor');
+      if (cursor !== null) log.pages.push(cursor);
+      return route.fulfill({ json: only === 'kino' ? kino() : cursor === null ? media() : mediaMore() }).catch(() => {});
     }
     if (url.pathname.startsWith('/api/web/')) return route.fulfill({ json: { items: [], hosts: [] } });
     return route.continue().catch(() => {});
@@ -137,11 +143,11 @@ const sideways = (page) => page.evaluate(() => {
     console.log('2. what the rows say');
     check((await group(page, 'SITES').locator('a').count()) === 6, 'six sites at a glance');
     check(/SITES · VIA MARGINALIA/.test(await words(group(page, 'SITES'))), 'and which search found them');
-    const outside = await words(group(page, 'OUTSIDE'));
+    const outside = await words(group(page, 'MEDIA'));
     check(/3 yr ago · 10:02/.test(outside), 'YouTube: how old, and how long', outside.slice(0, 300));
     check(/ADDED 2010-05-04 · 1:01:40/.test(outside), 'the Archive: when it was added');
     check(/BOOKS↗1965/.test(outside), 'a book: its year');
-    const photo = group(page, 'OUTSIDE').locator('a', { hasText: 'Corridor photograph' });
+    const photo = group(page, 'MEDIA').locator('a', { hasText: 'Corridor photograph' });
     check((await photo.locator('[data-row-details]').count()) === 0, 'a thing with nothing to say says nothing');
     check(!/unknown|undefined|NaN| — /i.test(outside), 'no dash, no "unknown"');
     const films = await words(group(page, 'FILMS & SHOWS'));
@@ -154,7 +160,7 @@ const sideways = (page) => page.evaluate(() => {
     check(posts.includes('<script>window.stolen=1</script> corridor'), 'a post titled <script> is shown as words', posts.slice(0, 120));
     check((await page.evaluate(() => window.stolen)) === undefined, 'and nothing of it, or of a site title, ran');
     // A long source and date must not squeeze a short title away (seen on the first pictures: "Co…").
-    const cut = await group(page, 'OUTSIDE').locator('a', { hasText: 'Corridor reel' }).evaluate((row) => {
+    const cut = await group(page, 'MEDIA').locator('a', { hasText: 'Corridor reel' }).evaluate((row) => {
       const title = row.querySelector('span > span');
       return title.scrollWidth - title.clientWidth;
     });
@@ -164,6 +170,37 @@ const sideways = (page) => page.evaluate(() => {
     await page.screenshot({ path: join(OUT, 'search-desktop.png') });
     const win = page.locator('[data-dock-window="search"]');
     await win.screenshot({ path: join(OUT, 'search-window.png') }).catch(() => undefined);
+
+    console.log('2b. the tabs and MORE');
+    const tabKey = (id) => page.locator(`[data-search-tab="${id}"]`);
+    const rowsDrawn = () => page.locator('[data-site-search] [data-search-group] a').count();
+    const says = async (id) => (await words(tabKey(id))).trim();
+    check((await says('media')) === '[ MEDIA 10+ ]', 'MEDIA counts both its sections, with a + while there is more', await says('media'));
+    check((await says('sites')) === '[ SITES 9 ]', 'SITES counts what was found', await says('sites'));
+    check((await tabKey('people').isDisabled()) && (await tabKey('yours').isDisabled()), 'tabs with nothing are greyed');
+    for (const id of ['posts', 'docs', 'sites']) {
+      const count = Number(/(\d+)/.exec(await says(id))?.[1]);
+      await tabKey(id).click();
+      await sleep(300);
+      check((await rowsDrawn()) === count, `${id}: as many rows as its tab says`, `${await rowsDrawn()} of ${count}`);
+    }
+    await tabKey('all').click();
+    await sleep(300);
+    await group(page, 'SITES').locator('[data-search-more]').click();
+    await sleep(400);
+    check((await tabKey('sites').getAttribute('aria-pressed')) === 'true' && (await rowsDrawn()) === 9, 'MORE opens the SITES tab, all nine', String(await rowsDrawn()));
+    await tabKey('media').click();
+    await sleep(300);
+    check((await rowsDrawn()) === 10, 'MEDIA shows its eight and the two films and shows', String(await rowsDrawn()));
+    await group(page, 'MEDIA').locator('[data-search-more]').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-search-group="MEDIA"] a').length === 11, null, { timeout: 15_000 }).catch(() => null);
+    check(log.pages.join(',') === 'page-2' && (await rowsDrawn()) === 13, "MORE asks MEDIA's next page and adds it", `${log.pages} ${await rowsDrawn()}`);
+    check((await says('media')) === '[ MEDIA 13 ]', 'and the count is whole, with no + left', await says('media'));
+    check((await group(page, 'MEDIA').locator('[data-search-more]').count()) === 0, 'no MORE once there is none');
+    await page.screenshot({ path: join(OUT, 'media-tab.png') });
+    await tabKey('all').click();
+    await sleep(300);
+    await page.screenshot({ path: join(OUT, 'all-tabs.png') });
 
     console.log('3. pressing a site');
     const first = group(page, 'SITES').locator('a').first();
