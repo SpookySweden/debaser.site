@@ -7,7 +7,7 @@
 //   MOVES   over a second some of its cells change, and not most of them; from one picture to the next hardly any; with the air's clock stopped none
 //   FAR     toward the horizon it is even; near by there are waves
 //   PATH    under each low sun a broken path of light, and nowhere else
-//   DAY     by day land and sea are the same to the bit as before this lane (163c7a95); of the sky, whose glow is read from a net since SECOND SUNS 6, hardly a cell is another
+//   DAY     by day land and sea are the same to the bit as before this lane (163c7a95) with no glow in its air, and the sky, no sun being in view, but for a hair (SECOND SUNS 7: until then the day's glow lay over all of it, and noon was lilac)
 //   COLOUR  in failing light the woods lose their colour as the sand does, and stay darker than it
 //   LAND    by night the land is no brighter than the water that mirrors the brighter part of the sky
 // Run: npm run checks -- --names check-terrain-dusk-sea.cjs   (or: node Temp/check-terrain-dusk-sea.cjs; --plants runs every plant, four at a time)
@@ -65,6 +65,8 @@ if (process.argv.includes('--plants')) {
   const L = load({ plants: [[G, '  const levelL = Math.hypot(', '  globalThis.SKY_TOWARD = skyToward;\n  const levelL = Math.hypot('], ...(PLANTS.find((p) => p.n === PLANT)?.at ?? [])] });
   let was = null;
   const before = () => (was ??= load({ rev: OLD }));
+  let bare = null;
+  const glowless = () => (bare ??= load({ rev: OLD, plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] }));
   const WHITE = L.E.pixel(255, 250, 240);
   const RED = L.E.pixel(255, 120, 60);
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
@@ -222,15 +224,16 @@ if (process.argv.includes('--plants')) {
     claim('PATH', a > 200 && b > 120 && a + b > 0.95 * all, `${a} glints under the one sun and ${b} under the other, ${all - a - b} anywhere else`);
   }
   if (wants('DAY')) {
+    const ROUND = 0.001;
     const said = []; let bad = 0;
     for (const [name, first, more] of [['open sea', [0.5, 30], {}], ['a coast, the sun lower', [0.42, 10], { kind: 'temperate', place: null }], ['open sea, two suns', [0.7, -20], { second: [0.6, 40] }], ['a coast under clouds', [0.6, 60], { kind: 'temperate', place: null, clouds: true }], ['from higher up', [0.75, 20], { kind: 'temperate', place: null, away: 1.05 }]]) {
-      const [[a], [b]] = [sea(L, first, more), sea(before(), first, more)];
+      const [[a], [b]] = [sea(L, first, more), sea(glowless(), first, more)];
       let [off, sky] = [0, 0];
       a.px.forEach((c, i) => { if (c === b.px[i]) return; if (a.kind[i] === 255) sky += 1; else off += 1; });
-      if (off > 0 || sky > 0.001 * W * H) bad += 1;
+      if (off > 0 || sky > ROUND * W * H) bad += 1;
       said.push(`${name} ${off} and ${sky}`);
     }
-    claim('DAY', bad === 0, `cells of the ground, and of the sky (${0.001 * W * H | 0} at most), other than before by day: ${said.join(', ')}`);
+    claim('DAY', bad === 0, `cells of the ground, and of the sky (${ROUND * W * H | 0} at most), other than with no glow by day: ${said.join(', ')}`);
   }
   if (wants('COLOUR')) {
     const Ni = L.Night;

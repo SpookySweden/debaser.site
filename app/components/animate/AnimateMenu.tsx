@@ -119,6 +119,7 @@ export default function AnimateMenu() {
   const saveState = useStudio((state) => state.saveState);
   const fileDirty = useStudio((state) => state.fileDirty);
   const zoomPercent = useStudio((state) => state.zoomPercent);
+  const pixel = useStudio((state) => state.project.pixel !== undefined);
   const uiScale = useStudio((state) => state.settings.uiScale);
   // OUTLINE's two rows say how they are set, so the menu draws again when that changes.
   useStudio((state) => state.settings.pixelTools);
@@ -136,7 +137,7 @@ export default function AnimateMenu() {
           className="frame w-56 max-w-full bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
         />
         <span role="status">{saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : 'SAVING SOON'}</span>
-        <span>{`SHEET ${zoomPercent}%`}</span>
+        <span>{pixel ? `SHEET ${zoomPercent / 100}X` : `SHEET ${zoomPercent}%`}</span>
         <span>{`INTERFACE ${Math.round(uiScale * 100)}%`}</span>
       </div>
       <p className="mb-2 text-title">HOLD SPACE OR THE MIDDLE BUTTON TO PAN. WHEEL TO ZOOM. SHIFT + WHEEL TO TURN. ALT + PEN PICKS A COLOUR. THE RIGHT BUTTON OPENS THE TOOLS, AND DROPS A STROKE MID-LINE.</p>

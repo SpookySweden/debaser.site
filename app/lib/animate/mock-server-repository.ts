@@ -125,6 +125,10 @@ export function createMockServerRepository(owner: string, shelf: Shelf = typeof 
       const rows = await Promise.all((await shelf.keys(`p/${owner}/`)).map((key) => shelf.get(key) as Promise<ServerProject>));
       return { ok: true, value: rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
     },
+    async projectOf(localId: string) {
+      const rows = await Promise.all((await shelf.keys(`p/${owner}/`)).map((key) => shelf.get(key) as Promise<ServerProject>));
+      return { ok: true, value: rows.find((row) => row.localId === localId) ?? null };
+    },
     async upsertProject(facts: ProjectFacts) {
       const rows = await Promise.all((await shelf.keys(`p/${owner}/`)).map((key) => shelf.get(key) as Promise<ServerProject>));
       const found = rows.find((row) => row.localId === facts.localId);
@@ -135,9 +139,10 @@ export function createMockServerRepository(owner: string, shelf: Shelf = typeof 
       await shelf.put(projectKey(row.id), row);
       return { ok: true, value: row };
     },
-    async changeProject(id: string, change: ProjectChange) {
+    async changeProject(id: string, change: ProjectChange, expectedHead?: string | null) {
       const row = await mine(id);
       if (!row) return gone;
+      if (expectedHead !== undefined && row.headVersion !== expectedHead) return { ok: false, why: SERVER_WORDS.newer };
       if (change.headVersion != null) {
         const head = (await shelf.get(versionKey(change.headVersion))) as ServerVersion | undefined;
         if (!head || head.project !== id) return { ok: false, why: 'THE SERVER REFUSED THAT VERSION' };

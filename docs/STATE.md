@@ -292,8 +292,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   LINKS ARE NOT ON YET. Built behind it: every ANIMATE project kept on the server by itself when signed in, VERSIONS, MY PALETTES following
   you, SHARE LINK with a bare player (`X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`, read live). Its tables and
   private folder are live since 2026-12-06 (20261206185736). 98 database checks were not run before the push (no database change in it).
-  Check `Temp/check-animate-server.cjs`, drive `--only server5,palettes5,share5`. Next: the Supabase side (built on
-  `claude/pixel-door-2ea0b4`, unpushed), then the switch-on.
+  Check `Temp/check-animate-server.cjs`, drive `--only server5,palettes5,share5`. The Supabase side is live too, 5f8526cf (read
+  2026-12-11 07:35Z), behind the same switch, its check `Temp/check-animate-door.cjs`. Next: its live proof (`Temp/live-animate-door.cjs`,
+  only with Luke's own yes), then the switch-on.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
@@ -715,7 +716,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
   (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
   ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
-  SECOND SUNS 4 to 6, THE NEW EVENING SKY (on `main` 2026-12-24, SWITCHED OFF: `EVENING.on`, `starfieldplus/terrain/sunair.ts`; waits for Luke to judge its film): each sun's glow, streaks of haze, light in the clouds. Off, the sky is cell for cell
+  SECOND SUNS 4 to 7, THE NEW EVENING SKY (on `main` 2026-12-24, SWITCHED OFF: `EVENING.on`, `starfieldplus/terrain/sunair.ts`; waits for Luke's word on its film and for the laptop's number): each sun's glow, streaks of haze, light in the clouds; since 7 a glow only where the air makes one (none in the open sky from 25 degrees up, so noon stays blue), and by night a slope has a lit side only from a moon that is up (`docs/lanes/second-suns/REPORT-7.md`). The evening's GROUND (`darkens`, `globe.ts`) hangs on `READ.on` alone: from 38 degrees of sun down it evens gentle slopes. Off, the sky is cell for cell
   the one there was (`check-terrain-evening-off`). A second sun low in the sky, the night's own light and the dusk sea need the new ground (`READ.on`) as well.
   V4b SECOND SUNS (on `main` 2026-12-22, the PASS and the CAUGHT sun switched OFF: `BRIEF` in `cyclical/fated.ts`; they wait for Luke): a
   PASS (3 minutes) or a CAUGHT sun (8 to 20; leaves, stays or sinks) is put on its system as one of its `companions` at its

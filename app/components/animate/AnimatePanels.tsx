@@ -155,6 +155,11 @@ function ProjectsPanel() {
   }, [currentId]);
 
   const reload = () => void getEngine().listProjects().then(setList);
+  /** A new project was asked for: once it is there, the panel is out of its way. If the open one couldn't be saved first, nothing was made. */
+  const made = () => {
+    if (getEngine().project.id === currentId) reload();
+    else useStudio.setState({ panel: 'none' });
+  };
 
   return (
     <AnimatePanelFrame title="PROJECTS">
@@ -167,12 +172,12 @@ function ProjectsPanel() {
           [ PIXEL ]
         </button>
       </div>
-      {kind === 'pixel' && <AnimateNewPixel onMade={reload} />}
+      {kind === 'pixel' && <AnimateNewPixel onMade={made} />}
       <form
         className={`mb-2 flex-wrap items-end gap-2 ${kind === 'drawing' ? 'flex' : 'hidden'}`}
         onSubmit={(event) => {
           event.preventDefault();
-          void getEngine().newProject(undefined, size.width, size.height, size.fps).then(reload);
+          void getEngine().newProject(undefined, size.width, size.height, size.fps).then(made);
         }}
       >
         <SizeField label="WIDE" value={size.width} min={16} max={7680} onChange={(width) => setSize({ ...size, width })} />

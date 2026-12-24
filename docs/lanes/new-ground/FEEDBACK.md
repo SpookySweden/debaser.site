@@ -52,3 +52,50 @@ The laptop's times for B come here, below.
 
 ## 06:07Z, 24 December: the beds are there
 `claude/canyons` is READY (3dfd366e): `bedAt(land, x, y, z, wide)` in `terrain/grown/ground.ts` gives the bed's number, hard or soft, ink 0 to 3, how bare the rock is and how far the beds show; the shape of ledges and cuts stands behind `GROWN.beds`. On today's ground it is hardly seen, by light alone. **On bare rock the beds make your walls and their colours** (NEAR.md, 2). Don't merge it in now: leave the door in C and D (one function that answers "no bed" until the lands are joined), so that it is one line later.
+
+## 07:50Z, 24 December: D stands, looked at whole. **Next: D2, three things, before E and F**
+From orbit it is one planet at last: seas, green, sand and snow in calm shapes. The lake with the two white mountains is the best near view so far, and the film has gone to Luke. The loud worlds may go.
+**D2, in this order:**
+1. **ONE LAND by one list.** The real cure you named: every world's lakes, mountains, woods and kinds worked out ONCE, broad ones first, each with its place, its size and its kind; every height reads that list, and none asks the land again. Your counts (23 of 378, 24 of 348, 13 of 147 lost; 8, 1, 2 come from nowhere) have to come to none for everything wider than three cells of the picture. In slices, in orbit, off the page's own thread where it can be.
+2. **Cliffs that belong to the land.** On sand they are lone slabs with cut ends, set on the plain like walls; at the lake a dark block lies in the corner. A step's ends must run out into the slope, lose height and go under; behind a step the land stands higher than before it, over its whole width; no even bands from end to end. THINK GROUND's page of mends comes into this file: read it before you begin on this one.
+3. **Time:** 9 / 13 on every line, and the way down (11.4 / 21.2) first of all. Then stop before the graphics card.
+**Small, with 1:** pale blue blots lie in the snow like puddles; the mountain of bare rock on the orange sun's world stands there like a block; snow's teeth at dusk; stairs along some lake shores. **Evening looks like noon:** only the sky goes dark; that is E's, right after D2.
+A last commit **NEW GROUND D2 READY**, with `before-and-new` stills and one film of 30 s along ONE river from orbit to its bank.
+
+## D2, 2: cliffs that belong to the land (from the design's bench; looked at beside D's stills and film sheet)
+Marked TRIED: put into C's own code, in memory, and looked at beside it (`Temp/ground-styles/c-try.cjs` on `claude/ground-styles-1223-164dbc` has the lines: read, don't merge). Costs are C against the change in one run at 384 x 216 without helper threads. NOT TRIED means a design, no more.
+
+**Wrong in D's pictures.** On sand each cliff is a slab on a level plain, cut off at both ends. At the lake a near-black block lies in the corner, with wood or lawn right up to it. The far lake cliff is in pieces since snow lies above it. One pale band runs from end to end of every wall.
+
+**1. A WALL IS AS TALL AS THE LAND CLIMBS THERE, never taller. NOT TRIED; it is the cure for slabs and cut ends.** Today every wall is 0.36 tall. Where only a narrow strip is steep the land climbs far less than that. So the step pushes the plain down before the wall and lifts it behind, and both come back to where they were: a slab.
+*How:* on the one map go uphill from the wall until the land read broadly is gentler than where steps begin, or half a step is climbed; the same downhill; at most 0.05 radii each way. The lip stands at the height found above, the foot at the height found below. So in `greatOf` a step's two strengths are (above - the wall's line) / 0.18 and (the wall's line - below) / 0.18, at most 1. Toward its ends a steep strip climbs less and less, so the wall sinks into the slope by itself. For this the sharp end in `greatNet` (from 0.2 to 0.75) has to go: strength counts as it is, and sharp stays only the rule of the land's WIDTH beside water. A wall under two cells tall takes the ground's ink.
+**2. ALL STEEP GROUND IS BARE ROCK, not the walls alone. TRIED: it does the most of what I tried.** Grass, wood and sand hold up to a slope of 10 (heights a radian, or 2.8 times the land's middle slope, whichever is more); over that lies rock, in the same three lights and shades as all ground, read off the one map. Never on snow, ice, dunes or water. A kind like any other, so it goes into your one list. *Costs* 0.15 to 0.25 ms on green, 0.4 to 0.5 on sand.
+**3. ONE STONE FOR A WORLD, open or in a wall; on a sand world half of it is the sand's colour. TRIED.** The dark slabs become sandstone. In shade a wall keeps at least 0.6 of its stone's light: that is the black block in the corner (this last NOT TRIED in your code). No cost.
+**4. ROCK AND ICE IN FACES. TRIED: the ice cliff comes alive.** Uneven blocks fixed to the ground, about 0.006 radii each; a block turns its wall's light by one of the five steps, on ice by two. It goes into `b.lean`, once a tile. *Costs* under 0.2 ms. Don't bend the wall's line with it: beside a soft bank that left upright stripes.
+**5. BEDS half as strong, and broken at the blocks' joints. TRIED.** Every wall runs between the same two heights, so the same bands lie at the same place in all: that is the cake. Tones 0.08, 0.13, 0.17 (now 0.13, 0.24, 0.30); each block shifts its beds by up to 0.035 of height. No cost.
+**6. SNOW LIES ON A CLIFF'S LAND, it doesn't unmake the cliff. NOT TRIED.** "Never cut" is meant for snow slopes high up. Under 0.36 of height, and where the ground under the snow is as steep as rock, a wall stands and snow lies on its lip. On worlds that are no ice worlds count land ice as snow in the same way: calling it uncut at every height took the brown scraps off the peaks (TRIED), but most of the lake's cliff with them.
+
+**Tried, no good:** letting a step's strength fade slowly with steepness, without rule 1. The slabs stayed, and evened out carelessly it cut the mountains into drums. Peaks say no AFTER everything else.
+
+**In the bench:** faces `broken`, beds `hardBed`, the land's width `tooNarrow`, rock on steep ground the last part of `ink`, all in `terrain/ground-near.ts`. It has no rule 1: its cliffs mostly stand on broad slopes, where it isn't missed.
+
+**Proof, each with its plant:**
+- *No slab:* across every wall, 0.03 radii behind the lip the land lies no more than 0.03 of height under the lip, and as far before the foot no more than that over it. Plant: every wall 0.36 tall.
+- *No cut end:* over its last 0.02 radii a wall loses height evenly; none ends over three cells tall, but at water or behind a nearer hill. Plant: the sharp end back.
+- *No cake:* no band runs unbroken for more than 0.02 radii. Plant: the joints' shift at nought.
+- *Rock:* no grass, wood or sand on ground over the limit, and the same places are rock at every height. Say how much of a world it is.
+- *By eye:* sand at 0.02 and 0.004 radii up, the lake's corner, the ice cliff: before beside new, at full size.
+**Order:** 1, then 2 and 3 with the one list, then 4 and 5, then 6. If 1 doesn't look right after an honest try, say so with a still, and go on with 2.
+
+## 08:28Z, 24 December: FITS.md has a new part 8 (and a changed part 2): everything one sees is lit by its sun
+Sky, water, snow, sand, rock, shade and the haze between hills, by one table with twelve columns for the sun's heat; the old fixed water table is gone. **Not in D2: it comes with E,** which opens after D2 READY. For D2 only this: don't build anything on the old fixed inks for water, snow and ice; let every ink be asked by kind AND sun at one door, so that the table can go in by itself.
+Salt water and fresh water under a red sun are both rose: salt water is the dark pool inside a white ring, with nothing green beside it.
+
+## 08:42Z, 24 December: point 1 of the cliffs: don't WALK up and down from the wall
+Tried in D's own code by the designers: the law is right (sand slabs half as tall, the lake cliff longer and whole), the way of measuring was not. **Going uphill and downhill step by step gets stuck in rough land and jumps at the edge between two tiles;** the strength of the walls came out patchy, and probably that is what cuts the long sand cliff's end. If your cec23270 walks, look at its walls from straight above: patches or leaps at tiles' edges say so. The better way, being tried now: no walk, but the amount of steep ground around the wall, the nearest counting most, above and below it apart; a wall then sinks evenly toward its ends, and it costs less. Lines and stills follow here. Also found: rock on steep ground (point 2) leaves many small scraps on sand: none there; elsewhere only on steeper ground; a block turns its light by ONE step, never two.
+Go on with the one list of kinds and the time meanwhile.
+
+## 09:02Z, 24 December: the times for D on a real machine, and what they ask of D2
+Scaled to Luke's laptop, 384 x 216, middle / one in twenty (limit 14 / 18): green close by **17.2 / 28.5** · green a little up 13.5 / **24.0** · green from orbit 9.5 / 13.7 (inside) · sand close by 11.7 / **19.3** · sand higher 12.1 / **21.9** · **coming down 19.7 / 33.5**. D costs what C does; the dear step was B to C, close to the ground (+3 ms), and even B wasn't inside on the way down (about 19 / 31).
+**Close to green, laying the ground's pieces takes about 9 of the 13 ms: look there first.** Then the way down; it is what he does most. Think about what a picture on the move needs at all: fewer, larger pieces while the ground goes by fast, laid once and shifted, not laid anew every picture; the walls and rock faces only where they are over two cells tall. Time is now as important as the list of kinds: nothing of the new ground goes live before it is inside.
+**Cliffs:** the way without a walk works on sand: two lone slabs turned out to be ONE cliff, half as tall, unbroken across the land. Two side effects are being mended (dunes gone beside it; the rock's colour stops partway). Lines and stills follow here; its maps belong on the helper threads.
