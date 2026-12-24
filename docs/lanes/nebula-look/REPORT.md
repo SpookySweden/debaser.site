@@ -1,0 +1,83 @@
+# NEBULA LOOK: the clouds as rich as the great photographs, one solid thing at every zoom, out of the same laws
+
+Branch `claude/nebula-look-1223-ec32a9`, joined with `main` of 2026-12-24 (SUNS LIVE AND DIE, SOUP, the pause mend). NEBULA LIGHT's light and NEBULA BODY's solid body are in it.
+Luke, 2026-12-23: "for the nebula, it isnt quiete close enough to the referance pictures, it is a bit fizzled and messy, we can work on the nebula"; and of the live ones: "they are really buggy and zip around as you zoom and dont look cohesive at all".
+
+## THE SWITCH (for whoever lands it)
+`NEBULAE` near the top of `app/lib/backdrops/starfieldplus/nebula/live.ts`: `true` on this branch. ON for visitors only with Luke's yes. Landed OFF: `false` there, and the line for `0.3/burning/gulf/still` goes back into
+`Temp/omega-laws/known.cjs` (two old near wisps drift while paused; they are not drawn beside these clouds: 0.029% of the picture against 0.843%).
+
+## What was mended last (2026-12-23 and 24), and where
+| What was seen | Why | Now |
+|---|---|---|
+| Dots scattered as one picture gave way to another | Cell by cell, by chance | In brightness, all of it at once (`kept.ts` `crossOver`) |
+| Another outline going out than coming in | The picture for the way out was seen from too near | Two pictures from outside and the sky round your star, made ready on the line to it, the same both ways (NEBULA BODY) |
+| Level hairs across the cloud as you left it | Every other row was still a picture behind | All of it every picture while one gives way and you fly (`live.ts` `big`). The check "flight in and out" had been red for this: 8.1% before, 2.6 and 2.7% now, 6.5 allowed |
+| Smooth smoke in dark crumbs | Each line of sight began a little deeper or shallower than the next, and met a thin veil or missed it | All begin alike (`kept.ts` `ALIKE.jitter` 0) |
+| Straight upright edges in the soft sky round you | Wide dots run into each other, but not over a tile's edge | Each tile one dot wider all round (`kept.ts` `within`) |
+| Dark clouds like holes, and only on the way out | Their dust was so thick that all of the gas was black to its rim; and they had no picture of the right side as you set off | Dust 1.2, 20 before (`makers.ts` `DUST`): veils and a black heart; a first small picture in a roll |
+| The sky went dark on the way through a dark cloud | Its whole outside picture stayed before you, what was behind you too | Only what is still before you hides (`live.ts` `passedBy`) |
+
+## Which law was missing, for each thing that was not like them
+| What was seen | The law that was wrong | Now | Where |
+|---|---|---|---|
+| Only a thin skin shone | Gas a sun had torn lost 94% of its glow at once | It spreads into the hollow beside it and glows there, as the square of how thick it is, until the sun's own wind has swept it out (so an old cloud is a bubble) | `volume.ts` `tearing`, `WIND`; `march.ts` `hollow` |
+| Dark things on black | There was no bright gas behind them | Nothing was added: cold lumps before the glow are dark lanes by themselves. From outside the eye is set by the bright gas, so they stay dark | `kept.ts` `DUSTY` |
+| Smooth lumps | The finest shapes were a cloud's own block, and grain at its front | Stirred gas, folded over itself at every size, read at two sizes (three on a wall right before you). It tears the front, thickens the threads and lights them | new `folds.ts`; `march.ts` `folds`, `threads`, `close` |
+| One pink, one grey | Oxygen only shone in a corner; light through dust kept its colour | Oxygen where the light is hard, by how near a hot sun is; dust takes the blue out of what gets through it; a thread's sunny side is warm and its shade blue | `march.ts` `hard`, `oxygen`, `faces`; `volume.ts` `REDDENS` |
+| Little light in all | Brightness was cut off early | An ink goes by the logarithm of the light, and what is very bright goes pale | `kept.ts` `INK` |
+| "Fizzled" | Ten tones, every dot between two of them by chance, and lines begun at random places | Sixteen clear steps, and only one dot in six is two tones by turns. A wall is entered by short steps. Dots between two alike are what lies between them | `kept.ts` `INK.clear`, `paint` |
+| A small thing in the middle | A cloud was as big as its cold gas | Torn gas reaches 1.3 times as far | `nebula-deal.ts` `BIRTH` |
+| Inside: one flat veil | At most 30% of a full ink was allowed in there | 80%, and at most 90% of what is behind hidden, with an eye that closes a little: walls, hollows and lit ridges all round, black between | `kept.ts` `VEILED` |
+
+Two of these are choices and not laws, and are marked so in the code: how far the eye closes inside, and how much dimmer it takes dust from outside than among the walls.
+
+GASES and HEAT follow by themselves: GASES is gold, sulphur red and teal; HEAT shows the dust red to gold with the gas blue behind it. In HEAT and NATURAL a cloud's dust is taken brighter
+than elsewhere (`Eye.dusty`); everything else that asks `seeing/layers.ts` is as it was.
+
+## What it costs now
+On Luke's laptop, DOT SIZE 5, a zoom into the star cloud (galaxy 3, 3329552733) after a short stand, pictures over 16.7 ms of about 510 (NEBULA BODY, at 4c572c09c; today / allowed / these): in 17/42/12, 31/56/7, 4/29/90 (over; the whole page was slower in that run, why is not proved); out 4/29/7, 2/27/8, 7/32/27. The middle run counts.
+
+## What it cost at 542ebd6e (older)
+On Luke's laptop, alone, DOT SIZE 5 (480 x 258), CYCLE 10, DETAIL HIGH, ms a picture, middle of 3 rounds; the old coloured gas, the new clouds, the old again (measured at 542ebd6e; after it only the helper's work and the look changed):
+
+| Place | Middle | Slow 1 in 20 | Over 16.7, of 420 |
+|---|---|---|---|
+| beside one | 6.3, 6.9, 6.2 | 7.6, 9.0, 7.3 | 0, 1, 0 |
+| in one | 6.2, 9.2, 6.4 | 7.6, 12.9, 7.6 | 0, 3, 0 |
+| turning in one | 6.4, 8.7, 6.3 | 8.4, 11.9, 8.2 | 0, 2, 0 |
+| star to star | 11.8, 12.4, 12.0 | 19.6, 19.3, 19.6 | 56, 57, 50 |
+
+So +0.6 beside, **+2.9 in one** (4 was allowed), +2.3 turning, +0.5 in flight. It is more than the clouds before because they now cover the view.
+The helper thread, the same laptop, the clouds before against these (`Temp/NEBULA-LOOK/cost.cjs`, on the last code), ms:
+
+| | before | now |
+|---|---|---|
+| a picture from outside, 320 dots across | 702 | 588 |
+| ...at 480, which it now asks for | 1487 | 994 |
+| all round, four clouds, the worst there is | 3298 | 5477 (half as many dots again each way) |
+| a cloud made | 902 | 750 |
+| its table of folds, once | 397 | 748 |
+
+## Is it calm (`Temp/NEBULAE/landing.cjs`, DOT SIZE 4, 5 and 6)
+- Held still: 0.00% of the dots flicker. Turning, at five speeds: 0.33% at the worst up to a hundredth of a turn's radian a picture; 1.05% in one picture at the wildest (3 times that) at DOT SIZE 6. Rolling: 0.56%.
+- Flying in: for about eight pictures as you arrive, the picture made in flight and the new one stand dot beside dot, and that is a short fizz (8,000 to 9,000 dots of 193,000 at the worst; 1,100 with the dimmer clouds before).
+- The most the light changes in one picture of a flight: 482%, 497% on the branch this was cut from. Not from the clouds.
+
+## The claims that were restated, and why
+- Standing in a cloud: 80% of a full ink and 90% hidden, 30 and 50 before. Luke wants walls round him in there.
+- Dimming as you come in: to under 0.8 of what it was, 0.6 before, for the same reason.
+- Between two ticks a quick and a slow machine may differ in 13% of the cells, 10 before: a cloud covers more of the view. At a tick they share: none, as ever.
+- The sky round you is there when it has 85% of the cells it will have, 95 before: the finer look that follows finds threads the first is too coarse for.
+- Straight cuts: 14 of 90 allowed, 20 before; there are 11. The fine folds tear cuts by themselves, so the planted fault now makes 19.
+- "Drawn out" is asked of the gas without the fine folds (0.378; 0.373 asked): with them the same clouds say 0.33, for so many small threads run every way.
+- New: the gas glows through and through; clear steps of tone; no wrong guesses between looked-at dots; no gas at a cloud's wall. Each with a planted fault that turns it red.
+
+## Not done, and open
+- **Dead suns' clouds** seen from far off are SUNS' next push (`claude/suns-ring-1223`), after these are live. In HOME, whose suns live by no book, no dead sun has a shell once these are on.
+- Between two ticks one moment gives way to the next cell by cell; on a blast's edge that shows as slanted rows of dots. By brightness, for all clouds: next.
+- On the way in a dark cloud can stand before the star cloud, and it is dim for about two fifths of a second. It is really in the way.
+- On a slow machine the inside is soft for some seconds before it sharpens.
+- With the suns' book far fewer clouds stand than before: at one moment 6, 2, 1 and 2 in four galaxies.
+- Reflection clouds (switched off on the site) were not worked on. DOT SIZE 4 was not timed since the last changes.
+- Dark clouds' gas laid out otherwise: four ways tried, none plainly finer; dropped.

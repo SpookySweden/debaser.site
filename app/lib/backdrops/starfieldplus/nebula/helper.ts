@@ -20,27 +20,34 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
-import { grainTable } from './march';
-import { finish, lightVolume, type NebulaKind, type Volume } from './volume';
-import { paint, type Frame, type Inks, type Tile } from './kept';
+import { AIR, grainTable } from './march';
+import { lightVolume, type NebulaKind, type Volume } from './volume';
+import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number; /** Its suns' whole book, where they live by one: its gas is spent as they are born, and its clouds are its crowds' (`cyclical/purse.ts`). */ readonly told?: { readonly book: Book; readonly fate: Fate } };
 export type ToHelper =
   | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
   | { type: 'hush'; on: boolean }
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number };
-export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
+  /** The patient looks are not wanted any more: you have set off. */
+  | { type: 'drop' }
+  /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean };
+export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed' };
 
-/** The most bytes of blocks kept. */
-const KEEP = 40e6;
+/** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
+const KEEP = 100e6;
+/** How long it may be at a look without a word (ms). */
+const BUSY_MS = 2000;
 /** How long a piece of making goes on before the messages are looked at again (ms). */
 const PIECE = 12;
+/** ...and of a patient look: somebody stands there waiting for it. */
+const PATIENT = 40;
 
 type Kept = { block: Volume; bytes: number; lit: string };
 
@@ -59,24 +66,99 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   const nameOf = (b: Block): string => `${b.name}/${b.side}`;
   let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
-  const put = (name: string, block: Volume): Kept => {
-    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
+  const patient: { id: number; work: Generator<void, Tile[], void> }[] = [];
+  let word = now();
+  /** A word now and then, or the page would take so long a silence for a helper that has failed, for good. */
+  const still = (): void => {
+    if (now() - word <= BUSY_MS) return;
+    word = now();
+    say({ type: 'busy' }, []);
+  };
+  /** (`wanted`: what the look in hand needs. Those are never let go, or many fine clouds in one look would each be made anew every time.) */
+  const put = (name: string, block: Volume, wanted?: ReadonlySet<string>): Kept => {
+    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.torn.byteLength + 2 * block.bare.byteLength + block.hard.byteLength + block.falls.byteLength + block.ways.byteLength + AIR * 4 * block.m ** 3, lit: '' };
     kept.set(name, made);
     let all = 0;
     for (const k of kept.values()) all += k.bytes;
     for (const [old, k] of kept) {
       if (all <= KEEP || old === name) break;
+      if (wanted?.has(old) === true) continue;
       kept.delete(old);
       all -= k.bytes;
     }
     return made;
   };
+  /** A piece of work to its end, with a word now and then. */
+  function toEnd<T>(work: Generator<void, T, void>): T {
+    for (;;) {
+      const step = work.next();
+      if (step.done === true) return step.value;
+      still();
+    }
+  }
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
-  /** Goes on with the making for so long (ms). */
+  const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
+  /** The blocks of a look, there and lit. (In one go: two lightings would write over each other.) */
+  const readyFor = (msg: Extract<ToHelper, { type: 'look' }>): Seen[] => {
+    grainTable();
+    still();
+    const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
+    return msg.parts.map(({ block, age, on, x, y, z, size }) => {
+      const name = nameOf(block);
+      const mine = kept.get(name) ?? put(name, toEnd(making(block)), wanted);
+      // (Asked for: to the end of the line of those that may go.)
+      kept.delete(name);
+      kept.set(name, mine);
+      const lit = `${age}/${on.map(Number).join('')}`;
+      if (mine.lit !== lit) {
+        toEnd(lightVolume(mine.block, age, (k) => on[k]));
+        mine.lit = lit;
+      }
+      still();
+      return { v: mine.block, on, x, y, z, size };
+    });
+  };
+  let lookedLast = 0;
+  /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
+  function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
+    let parts = readyFor(msg);
+    let mine = lookedLast;
+    const tiles: Tile[] = [];
+    for (const f of msg.frames) {
+      const work = paint(parts, f, msg.inks, msg.long);
+      for (;;) {
+        const step = work.next();
+        if (step.done === true) {
+          tiles.push(step.value);
+          break;
+        }
+        yield;
+        still();
+        if (lookedLast !== mine) {
+          parts = readyFor(msg);
+          mine = lookedLast;
+        }
+      }
+    }
+    return joined(tiles);
+  }
+  /** Goes on with a patient look, or else the making, for so long (ms). */
   const goOn = (ms: number): void => {
+    const first = patient[0];
+    const until = now() + (first === undefined ? ms : Math.max(ms, PATIENT));
+    if (first !== undefined) {
+      for (;;) {
+        const step = first.work.next();
+        if (step.done === true) {
+          patient.shift();
+          answer(first.id, step.value);
+          break;
+        }
+        if (now() >= until) return;
+      }
+    }
     const job = line[0];
     if (job === undefined || hushed) return;
-    const until = now() + ms;
     if (!kept.has(nameOf(job.block))) {
       job.work ??= making(job.block);
       for (;;) {
@@ -92,11 +174,19 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     say({ type: 'made', id: job.id }, []);
   };
   return {
-    more: () => line.length > 0 && !hushed,
+    more: () => patient.length > 0 || (line.length > 0 && !hushed),
     goOn: () => goOn(PIECE),
     take(msg) {
       if (msg.type === 'hush') {
         hushed = msg.on;
+        return;
+      }
+      if (msg.type === 'drop') {
+        patient.length = 0;
+        return;
+      }
+      if (msg.type === 'look' && msg.patient === true) {
+        patient.push({ id: msg.id, work: patiently(msg) });
         return;
       }
       if (msg.type === 'make') {
@@ -114,23 +204,15 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
         return;
       }
-      grainTable();
-      const parts = msg.parts.map(({ block, age, on, x, y, z }) => {
-        const name = nameOf(block);
-        const mine = kept.get(name) ?? put(name, finish(making(block)));
-        // (Asked for: to the end of the line of those that may go.)
-        kept.delete(name);
-        kept.set(name, mine);
-        const lit = `${age}/${on.map(Number).join('')}`;
-        if (mine.lit !== lit) {
-          finish(lightVolume(mine.block, age, (k) => on[k]));
-          mine.lit = lit;
-        }
-        return { v: mine.block, on, x, y, z };
-      });
+      const parts = readyFor(msg);
+      lookedLast = msg.id;
       const began = now();
-      const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks, msg.long)));
-      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
+      const tiles = joined(msg.frames.map((f) => {
+        const tile = toEnd(paint(parts, f, msg.inks, msg.long));
+        still();
+        return tile;
+      }));
+      answer(msg.id, tiles);
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
       goOn(Math.min(400, (now() - began) * 0.5));
     },
@@ -146,7 +228,10 @@ export type Helper = {
   /** Looks asked and not answered yet; makings the same. */
   looks(): number;
   makes(): number;
-  look(ask: Omit<Extract<ToHelper, { type: 'look' }>, 'type' | 'id'>, then: (tiles: Tile[]) => void): void;
+  /** (`null`: it was dropped.) */
+  look(ask: Omit<Extract<ToHelper, { type: 'look' }>, 'type' | 'id'>, then: (tiles: Tile[] | null) => void): void;
+  /** Drops the patient looks. */
+  drop(): void;
   make(block: Block, then: () => void): void;
   deal(galaxy: Galaxy, then: (all: Standing[]) => void): void;
   /** Lets the making rest, or go on. (Only told to a helper that is there.) */
@@ -171,7 +256,8 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
   /** (Judged from the last time the page itself was awake: a long sleep of the tab is no silence.) */
   let asked = 0;
   let resting = false;
-  const looks = new Map<number, (tiles: Tile[]) => void>();
+  const looks = new Map<number, (tiles: Tile[] | null) => void>();
+  const patient = new Set<number>();
   const makes = new Map<number, () => void>();
   const deals = new Map<number, (all: Standing[]) => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -187,6 +273,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     }
     worker = null;
     looks.clear();
+    patient.clear();
     makes.clear();
     deals.clear();
   }
@@ -213,6 +300,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
           heard = now();
           const said = e.data;
           if (said.type === 'failed') fail();
+          else if (said.type === 'busy') return;
           else if (said.type === 'dealt') {
             const then = deals.get(said.id);
             deals.delete(said.id);
@@ -224,6 +312,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
           } else {
             const then = looks.get(said.id);
             looks.delete(said.id);
+            patient.delete(said.id);
             then?.(said.tiles);
           }
         };
@@ -257,7 +346,18 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     makes: () => makes.size,
     look(ask, then) {
       const id = (next += 1);
-      if (send({ type: 'look', id, ...ask })) looks.set(id, then);
+      if (send({ type: 'look', id, ...ask })) {
+        looks.set(id, then);
+        if (ask.patient === true) patient.add(id);
+      }
+    },
+    drop() {
+      if (patient.size === 0) return;
+      const gone = [...patient].map((id) => looks.get(id));
+      for (const id of patient) looks.delete(id);
+      patient.clear();
+      send({ type: 'drop' });
+      for (const then of gone) then?.(null);
     },
     make(block, then) {
       const id = (next += 1);

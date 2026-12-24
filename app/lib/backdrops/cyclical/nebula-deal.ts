@@ -67,6 +67,9 @@ export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
 const GATHERED = 0.12;
 
+/** How many times wider than the gathering of gas it stands in a star-birth cloud is, cold walls and all: what its sun has torn is hot, and pushes the rest out before it (and so it fills the sky of the stars beside it, as a great nebula does). */
+export const BIRTH = { wide: 1.3 };
+
 const hold = (v: number, least: number, most: number): number => Math.max(least, Math.min(most, v));
 
 /** What a sun of this heat gives, 1 at the hottest. */
@@ -105,7 +108,7 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
   const { crowd, end } = lives;
   const order = suns.map((_, k) => k);
   if (crowd !== undefined) order.sort((a, b) => (lives.of(a)[0]?.born ?? 9) - (lives.of(b)[0]?.born ?? 9) || a - b);
-  const joins = (s: DealSun, at: number): boolean => made.some((m) => m.kind === 'birth' && m.from <= at && at < m.to && Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z) < 0.95 * m.size);
+  const joins = (s: DealSun, at: number): boolean => made.some((m) => m.kind === 'birth' && m.from <= at && at < m.to && Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z) < (0.95 * m.size) / BIRTH.wide);
   order.forEach((k) => {
     const s = suns[k];
     lives.of(k).forEach((life, n) => {
@@ -115,11 +118,11 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
         // Its cloud is the gas it stands in: as big as that reaches, its middle up the slope from the sun, toward the thick of it.
         const shape = shapeAt(gas, s.x, s.z, life.born);
         const reach = Math.sqrt(shape.long * shape.wide);
-        const size = kind === 'birth' ? hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100);
+        const size = kind === 'birth' ? BIRTH.wide * hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100);
         const middle = uphill(gas, s.x, s.z, life.born, size * 0.4);
         const thick = Math.min(1, gas.cold(middle.x, 0, middle.z, life.born));
         // (A sun that dies first leaves off: nothing lights its cloud any more.) How long it takes to eat: all the gas there is, by the light there is to eat it.
-        const lasts = crowd !== undefined ? STANDS.eaten * hold(thick / Math.max(0.05, there), 0.4, EATEN.most) : STANDS.eaten * hold(((thick / 0.4) * (size / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, EATEN.most);
+        const lasts = crowd !== undefined ? STANDS.eaten * hold(thick / Math.max(0.05, there), 0.4, EATEN.most) : STANDS.eaten * hold(((thick / 0.4) * (size / BIRTH.wide / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, EATEN.most);
         made.push({ kind, seed: own(k, n), sun: k, x: middle.x, y: s.y * 0.7, z: middle.z, size, along: shape.along, long: shape.long / shape.wide, thick, ...plain, from: life.born, to: crowd !== undefined ? life.born + lasts : Math.min(life.born + lasts, life.dies), lasts });
       }
       if (!Number.isFinite(life.dies)) return;
