@@ -415,7 +415,9 @@ export const NEAR_GROUND: Look = {
       return bed === -2 ? shade(stone, 0.84) : bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.4) : shade(stone, 0.68);
     };
     const grassy = GREEN.has(b) && b !== BIOME.TUNDRA;
-    if (steepHere > 0.3 && at.falls > 0.15 && at.crag < 0.5 && at.wood < 0.5) {
+    // (A wood lies on the flat over a wall and at its foot, never on the wall: draped over it, two of them stood in the meadow as a table.)
+    const part = (c.met - at.base) / Math.max(1e-6, at.top - at.base);
+    if (steepHere > 0.3 && at.falls > 0.15 && at.crag < 0.5 && (at.wood < 0.5 || (part > 0.09 && part < 0.91))) {
       const tall = ((at.top - at.base) * S.tall) / c.fp;
       const u = Math.min(1, Math.max(0, (c.met - at.base) / Math.max(1e-6, at.top - at.base)));
       const lip = (1 - u) * tall < 2.3;
