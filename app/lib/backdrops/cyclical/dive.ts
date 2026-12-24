@@ -57,6 +57,7 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
+import { drawMeetMarks, inMeeting, lensOf, MEET, railsSeen, riding } from './pair-map';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
@@ -1040,7 +1041,9 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   if (galaxy === null || dot < 0) return null;
   const cam = cosmos.root.cam;
   const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: spreadAt(cosmos.rails.f) };
-  const sky = skyOf(cosmos.cycle, cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
+  // (GALAXIES MEET: the two of a meeting where they were drawn.)
+  const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
+  const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
   return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 
@@ -1067,11 +1070,16 @@ function standOf({ cosmos, line }: OmegaState, dot: number, seed: number, values
   return { galaxy, dot, seed, place, age, own: values, laid, steps: 0, ready: 0 };
 }
 
+/** GALAXIES MEET: a galaxy in a meeting is seen in the meeting's own grains nearly all the way in; its own sky comes only on the way into it. */
+const STAND_MET = { from: 41, full: 47 };
+const standBand = (cosmos: CyclicalState, dot: number): { from: number; full: number } => (MEET.on && inMeeting(cosmos, dot) ? STAND_MET : STAND);
+
 /** How much of its galaxy on the web is drawn from its own sky, 0 to 1, by the zoom its dot is drawn at. */
 export function standShare(state: OmegaState): number {
   const stand = state.stand ?? null;
   if (stand === null || stand.steps <= DIVE.unseen) return 0;
-  const u = Math.min(1, Math.max(0, (dotZoom(state.cosmos, stand.dot) - STAND.from) / (STAND.full - STAND.from)));
+  const { from, full } = standBand(state.cosmos, stand.dot);
+  const u = Math.min(1, Math.max(0, (dotZoom(state.cosmos, stand.dot) - from) / (full - from)));
   return (u * u * (3 - 2 * u) * stand.ready) / STAND.ease;
 }
 
@@ -1082,6 +1090,8 @@ function standWanted(state: OmegaState, env: EngineEnv): number {
   const { matterIn } = cosmos.rails;
   if (env.still === true || panesShown(cosmos) !== 1 || scaleAt(cosmos.rails.f) < 1) return -1;
   const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > STAND.made;
+  // (Riding a meeting, the two are seen in it, however near one goes by, till you roll in.)
+  if (MEET.on && riding(cosmos) !== null && cam.z < STAND_MET.from) return -1;
   if (aim !== null && aim.dot >= 0 && near(aim.dot)) return aim.dot;
   const had = state.stand ?? null;
   if (had !== null && dotHeld({ cosmos, dot: had.dot, seed: had.seed }) && near(had.dot)) return had.dot;
@@ -1101,7 +1111,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
     state.stand = null;
   }
   let stand = state.stand ?? null;
-  const far = dotZoom(cosmos, stand?.dot ?? dot) <= STAND.from;
+  const far = dotZoom(cosmos, stand?.dot ?? dot) <= standBand(cosmos, stand?.dot ?? dot).from;
   if (stand !== null && (dot < 0 || dot !== stand.dot || far)) {
     // (Another's turn: this one goes first, unless it is too far off to tell.)
     stand.ready -= 1;
@@ -1122,7 +1132,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
       if (!state.odd && env.pointer === null) workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf);
       return;
     }
-    if (dotZoom(cosmos, dot) > STAND.from) state.stand = standOf(state, dot, seed, values, env);
+    if (dotZoom(cosmos, dot) > standBand(cosmos, dot).from) state.stand = standOf(state, dot, seed, values, env);
     return;
   }
   if (stand.own !== values) Object.assign(stand, { own: values, laid: layFor(stand.place, stand.seed, values).laid });
@@ -1270,7 +1280,7 @@ function pastFarEnd(state: OmegaState, values: Values): boolean {
 }
 
 /** Whether the web is drawn as far in as it goes. */
-const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= ZOOM.most * 0.999;
+const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= ZOOM.most * 0.999 && lensOf(state.cosmos) < 1.01;
 
 /** The dot nearest the pointer (`aimed`: a roll), or nearest the middle of the screen (the + key, which has nothing to aim with: anywhere on it); -1: none. */
 function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
@@ -1460,6 +1470,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
+    // GALAXIES MEET: the marks of the great collisions going on (none while a galaxy is entered).
+    if (MEET.on && state.rung === 'cosmos') drawMeetMarks(state.cosmos, pixels, palette, env);
     // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
     if (state.rung === 'cosmos') drawGoBracket(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);

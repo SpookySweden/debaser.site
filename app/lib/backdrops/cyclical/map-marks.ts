@@ -5,6 +5,7 @@ import { HOME } from './home-switch';
 import { OMEGA_VISITS } from './omega-atlas';
 import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
 import { clickedTo } from './click-go';
+import { markUnder, riding } from './pair-map';
 import { drawLightWay } from './light-way';
 import { shownScale as scaleAt } from './darkmatter';
 import { blackAt } from './rim-look';
@@ -218,9 +219,11 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
  */
 export function drawGoBracket(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  if (riding(state) !== null) return; // (GALAXIES MEET: the two fill the view, nothing else is meant)
   const p = env.pointer;
   let i = clickedTo(state.root);
-  if (i < 0 && p !== null && !p.down) i = goDotAt(state, p.x, p.y, env);
+  // (On a meeting's mark a click rides it: no one galaxy is meant.)
+  if (i < 0 && p !== null && !p.down && markUnder(state, p.x, p.y, env) === null) i = goDotAt(state, p.x, p.y, env);
   if (i < 0 || state.rails.matterIn[i] === 1) return;
   const { w, h } = env;
   const at = dotAt(state, i, env);
