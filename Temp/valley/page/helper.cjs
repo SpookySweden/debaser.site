@@ -17,7 +17,7 @@ const DO = {
   take: ({ no, state }) => { plots[no].take(state); return {}; },
   land: ({ L }) => { land = makeLand(L); G = lists(land); return {}; },
   tile: ({ a }) => G.tile(...a), stones: ({ a }) => G.stones(...a), wall: ({ a }) => G.wall(...a), rolled: ({ a }) => G.rolled(...a), tufts: ({ a }) => G.tufts(...a),
-  water: () => G.water(),
+  water: () => G.water(), trees: ({ a }) => G.trees(...a), stand: () => ({ S: require('../trees.cjs').stand(land) }), standing: ({ S }) => { land.trees = S; return {}; },
   carved: () => ({ Z: land.carved() }), columns: () => fields.columns(land),
   tone: () => { tones = fields.tone(land); return { near: tones.near.slice(), far: tones.far.slice() }; },
   sun: ({ sun }) => { tones ??= fields.tone(land); const s = fields.shadows(land, sun); return { near: s.near, far: s.far, back: fields.bounce(land, sun, tones, s) }; },

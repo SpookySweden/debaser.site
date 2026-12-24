@@ -45,9 +45,11 @@ function shadows(land, sun) {
     return S;
   };
   const W = run(L.wide.Z, WIDE, WD, null), Z = land.carved(), F = run(Z, FINE, 1, (i, j) => W[clamp(Math.round((j - HALF + L.oy) / WD), 0, WIDE - 1) * WIDE + clamp(Math.round((i - HALF + L.ox) / WD), 0, WIDE - 1)]);
-  const far = new Float32Array(WIDE * WIDE), near = new Float32Array(FINE * FINE);
+  // (And with the trees standing on it, for where they are too far off to throw shadows of their own shape.)
+  const T = land.trees ?? [], C = Z.slice(); for (let q = 0; q < T.length; q += 9) { if (T[q + 7]) continue; const r = T[q + 5] * 0.85, ci = T[q] + HALF, cj = T[q + 1] + HALF, R = Math.ceil(r); for (let j = Math.floor(cj) - R; j <= cj + R; j += 1) for (let i = Math.floor(ci) - R; i <= ci + R; i += 1) { if (i < 0 || j < 0 || i >= FINE || j >= FINE) continue; const d = ((i - ci) * (i - ci) + (j - cj) * (j - cj)) / (r * r); if (d > 1) continue; const k = j * FINE + i; C[k] = Math.max(C[k], T[q + 2] + T[q + 4] * (0.55 + 0.42 * Math.sqrt(1 - d))); } }
+  const FT = T.length ? run(C, FINE, 1, () => -1e9) : F, far = new Float32Array(WIDE * WIDE), near = new Float32Array(FINE * FINE * 2);
   for (let k = 0; k < far.length; k += 1) far[k] = Math.max(-60, W[k] - L.wide.Z[k]);
-  for (let k = 0; k < near.length; k += 1) near[k] = Math.max(-60, F[k] - Z[k]);
+  for (let k = 0; k < F.length; k += 1) { near[k * 2] = Math.max(-60, F[k] - Z[k]); near[k * 2 + 1] = Math.max(near[k * 2], FT[k] - Z[k]); }
   return { near, far };
 }
 
@@ -63,7 +65,7 @@ function tone(land) {
 /** The light bright ground throws back into the shade beside it: what the sun gives it there, times its ink, spread over some twelve metres. */
 function bounce(land, sun, tones, shade) {
   const Z = land.carved(), n = TN, a = new Float32Array(n * n * 3), b = new Float32Array(n * n * 3), out = new Uint8Array(n * n * 4);
-  for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) { const k = clamp(j * TONE + 2, 1, FINE - 2) * FINE + clamp(i * TONE + 2, 1, FINE - 2), gx = (Z[k - 1] - Z[k + 1]) / 2, gy = (Z[k - FINE] - Z[k + FINE]) / 2, l = Math.max(0, (gx * sun[0] + gy * sun[1] + sun[2]) / Math.sqrt(1 + gx * gx + gy * gy)) * smooth((0.35 - shade.near[k]) / 0.7), o = (j * n + i) * 3, t = (j * n + i) * 4; for (let c = 0; c < 3; c += 1) a[o + c] = tones.near[t + c] * l; }
+  for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) { const k = clamp(j * TONE + 2, 1, FINE - 2) * FINE + clamp(i * TONE + 2, 1, FINE - 2), gx = (Z[k - 1] - Z[k + 1]) / 2, gy = (Z[k - FINE] - Z[k + FINE]) / 2, l = Math.max(0, (gx * sun[0] + gy * sun[1] + sun[2]) / Math.sqrt(1 + gx * gx + gy * gy)) * smooth((0.35 - shade.near[k * 2 + 1]) / 0.7), o = (j * n + i) * 3, t = (j * n + i) * 4; for (let c = 0; c < 3; c += 1) a[o + c] = tones.near[t + c] * l; }
   let [p, q] = [a, b]; for (let t = 0; t < 8; t += 1) { for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) { const e = i > 0 ? -3 : 0, w = i < n - 1 ? 3 : 0, s = j > 0 ? -3 * n : 0, u = j < n - 1 ? 3 * n : 0, o = (j * n + i) * 3; for (let c = 0; c < 3; c += 1) q[o + c] = (p[o + c] * 2 + p[o + e + c] + p[o + w + c] + p[o + s + c] + p[o + u + c]) / 6; } [p, q] = [q, p]; }
   for (let k = 0; k < n * n; k += 1) { for (let c = 0; c < 3; c += 1) out[k * 4 + c] = Math.min(255, p[k * 3 + c]); out[k * 4 + 3] = 255; }
   return out;

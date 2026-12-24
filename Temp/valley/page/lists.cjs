@@ -3,7 +3,7 @@
 //   stones(c, i, j)   the stones of one size in a square; `rolled` the great ones; `wall` those that look out of a cut bank
 //   tufts(r, i, j)    what grows, by rank: each tuft has its own number, and the lower it is the farther off it is still drawn. Rank r holds the numbers from 4^-(r+1) to 4^-r, on squares that double, so no tuft is in two lists.
 const { rnd, hash, clamp, smooth, noise } = require('../num.cjs');
-const { ON } = require('../land.cjs');
+const { ON } = require('../land.cjs'), { grow, T } = require('../trees.cjs');
 
 const TL = 32, TN = TL + 1, FINEST = 1 / 16, TOPL = 10, TILE = 28; // (bytes a corner)
 const SIZES = [0.035, 0.065, 0.12, 0.23, 0.45, 0.85], SCH = 64, SNET = SIZES.map((s) => s * 1.55), STONE = 8, GROUPS = 4; // (numbers a stone)
@@ -110,6 +110,22 @@ function lists(land) {
     return done(a);
   }
 
+  /** THE TREES of a square of 32 m (`thin` 0) or 128 m (1: the thicker wood, and of the leaves one in sixteen, for far off). Its wood the thickest first, its leaves by their own number, the lowest first: so the first so many of
+   *  either are what is left of them from farther away, and no more need be looked at. */
+  const TREES = 32, grid = new Map(); let known = null;
+  function standing() { if (known === land.trees) return; known = land.trees; grid.clear(); for (let k = 0; k < known.length; k += T) { const key = `${Math.floor(known[k] / TREES)},${Math.floor(known[k + 1] / TREES)}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(k); } }
+  const grown = new Map(); const treeAt = (k) => { let g = grown.get(k); if (g) return g; const t = { x: known[k], y: known[k + 1], z: known[k + 2], years: known[k + 3], high: known[k + 4], wide: known[k + 5], no: known[k + 6], dead: known[k + 7], wet: known[k + 8] }, near = [], I = Math.floor(t.x / TREES), J = Math.floor(t.y / TREES); for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) for (const q of grid.get(`${I + a},${J + b}`) ?? []) { const dx = known[q] - t.x, dy = known[q + 1] - t.y, r = known[q + 5] + t.wide + 0.8; if (q !== k && dx * dx + dy * dy < r * r && !known[q + 7]) near.push([dx, dy, known[q + 4], known[q + 5]]); } g = { t, ...grow(t, near) }; if (grown.size > 400) grown.clear(); grown.set(k, g); return g; };
+  function trees(thin, i, j) {
+    standing(); const many = thin ? 4 : 1, wood = [], leaves = [], x0 = i * TREES * many, y0 = j * TREES * many; let [lo, hi] = [1e9, -1e9];
+    for (let b = 0; b < many; b += 1) for (let a = 0; a < many; a += 1) for (const k of grid.get(`${i * many + a},${j * many + b}`) ?? []) {
+      const { t, wood: w, leaves: l } = treeAt(k), ox = t.x - x0, oy = t.y - y0; lo = Math.min(lo, t.z - 0.5); hi = Math.max(hi, t.z + t.high * 1.2 + 0.5);
+      for (let q = 0; q < w.length; q += 8) if (!thin || w[q + 3] > 0.045) wood.push([w[q] + ox, w[q + 1] + oy, w[q + 2] + t.z, w[q + 3] * (t.dead ? -1 : 1), w[q + 4] + ox, w[q + 5] + oy, w[q + 6] + t.z, w[q + 7]]);
+      for (let q = 0; q < l.length; q += 8) { const h = l[q + 7], rank = rnd(h, t.no, 741); if (thin && rank > 1 / 16) continue; leaves.push([l[q] + ox, l[q + 1] + oy, l[q + 2] + t.z, rank, l[q + 3], l[q + 4], l[q + 6] * (l[q + 5] < 0 ? -1 : 1), h]); }
+    }
+    wood.sort((p, q) => Math.abs(q[3]) - Math.abs(p[3])); leaves.sort((p, q) => p[3] - q[3]); const thick = [0.12, 0.06, 0.03, 0.015, 0.0075].map((r) => { let n = 0; while (n < wood.length && Math.abs(wood[n][3]) > r) n += 1; return n; });
+    return { wood: Float32Array.from(wood.flat()).buffer, leaves: Float32Array.from(leaves.flat()).buffer, thick, lo, hi };
+  }
+
   /** The running water's own face, every reach: 7 corners across at each step; x, y, z, how far along, how far across, its fall, how deep it is there. In stretches of 32 steps, each with its middle, so what is out of sight is left out. */
   function water() {
     const v = [], parts = [];
@@ -129,6 +145,6 @@ function lists(land) {
     });
     return { buf: Float32Array.from(v).buffer, parts };
   }
-  return { tile, stones, wall, rolled, tufts, water };
+  return { tile, stones, wall, rolled, tufts, trees, water };
 }
 module.exports = { lists, TL, TN, FINEST, TOPL, TILE, SIZES, SCH, SNET, STONE, GROUPS, TNET, TSQ, RANKS, TUFT, GROW };

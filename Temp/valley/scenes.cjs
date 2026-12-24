@@ -10,9 +10,10 @@ function path(land, points) {
   const even = (A, times) => { for (let t = 0; t < times; t += 1) A = A.map((v, n) => (n === 0 || n === A.length - 1 ? v : Array.isArray(v) ? v.map((c, k) => (A[n - 1][k] + 2 * c + A[n + 1][k]) / 4) : (A[n - 1] + 2 * v + A[n + 1]) / 4)); return A; };
   // (Round the great stones, not through them.)
   const R = land.L.rolled, near = []; for (let k = 0; k < R.length; k += 4) if (R[k + 2] > 0.55 && Math.hypot(R[k] - P[0][0], R[k + 1] - P[0][1]) < 80) near.push([R[k], R[k + 1], R[k + 2] * 0.55 + 0.6]);
+  const T = land.trees ?? []; for (let k = 0; k < T.length; k += 9) if (Math.hypot(T[k] - P[0][0], T[k + 1] - P[0][1]) < 120) near.push([T[k], T[k + 1], 0.75 + 0.35 * T[k + 5]]); // (...and round trees.)
   const apart = (p) => { for (const [x, y, r] of near) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < r) { const g = (r - d) / (d || 1); p[0] += (p[0] - x) * g; p[1] += (p[1] - y) * g; } } };
   for (let t = 0; t < 6; t += 1) { P = even(P, 120); for (let m = 0; m < 3; m += 1) P.forEach(apart); } P = even(P, 40);
-  const close = Math.min(9, ...P.flatMap((p) => near.map(([x, y, r]) => Math.hypot(p[0] - x, p[1] - y) - r))); if (close < -0.45) throw new Error(`the walk goes through a stone (${close.toFixed(2)})`);
+  let close = 9; for (const p of P) for (const [x, y, r] of near) close = Math.min(close, Math.hypot(p[0] - x, p[1] - y) - r); if (close < -0.45) throw new Error(`the walk goes through a stone (${close.toFixed(2)})`);
   const at = [0]; for (let n = 1; n < P.length; n += 1) at.push(at[n - 1] + Math.hypot(P[n][0] - P[n - 1][0], P[n][1] - P[n - 1][1]));
   const Z = even(P.map((p) => land.ground(p[0], p[1]).z), 160);
   const read = (A, s) => { let n = 0, m = at.length - 1; if (s <= 0) return A[0]; if (s >= at[m]) return A[m]; while (m - n > 1) { const h = (n + m) >> 1; if (at[h] <= s) n = h; else m = h; } const t = (s - at[n]) / (at[m] - at[n] || 1); return Array.isArray(A[0]) ? A[n].map((v, k) => lerp(v, A[m][k], t)) : lerp(A[n], A[m], t); };
@@ -28,6 +29,11 @@ const SCENES = {
       const s = 1.4 * t + 0.6, [x, y] = W.xy(s), back = smooth((t - 6) / 18);
       return { cam: { x, y, z: W.z(s) + 1.7, yaw: lerp(first, last, back) * DEG, pitch: (-8 - 5 * back) * DEG, wide: 74 }, sun: toSun(238, 46) };
     };
+  } },
+  // 40 s, from the river's gravel up its western side to a view over the whole valley: 95 m of way at a brisk walk, slower at both ends.
+  climb: { seconds: 40, make: (land) => {
+    const L = land.L, a = by(L, 2392, -5.6), b = by(L, 2386, -9), up = [Math.cos(225 * DEG), Math.sin(225 * DEG)], W = path(land, [a, b, [b[0] + up[0] * 26, b[1] + up[1] * 26], [b[0] + up[0] * 50 + 3, b[1] + up[1] * 50 - 3], [b[0] + up[0] * 90, b[1] + up[1] * 90]]);
+    return (t) => { const u = clamp(t / 40), s = W.long * (0.004 + 0.99 * lerp(u, smooth(u), 0.55)), [x, y] = W.xy(s), g = smooth((t - 3) / 34), h = smooth((t - 15) / 22); return { cam: { x, y, z: W.z(s) + 1.7, yaw: lerp(118, 20, g) * DEG, pitch: lerp(-13, -11, h) * DEG, wide: 74 }, sun: toSun(200, 48) }; };
   } },
   // A ditch from the river into the meadow, 10 seconds; the valley goes eight times as fast as we look.
   dig: { seconds: 10, make: (land, given = null) => { // (`given`: the page works its ditch in a helper and hands it over.)

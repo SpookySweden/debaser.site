@@ -35,7 +35,7 @@ uniform sampler2DShadow uSh0, uSh1; uniform sampler2D uFarN, uFarW, uBounce, uHa
 uniform vec3 uSunInk, uSkyInk; uniform vec4 uGlow; /* the sun's strength, the sky's, how far one sees, the day */
 float share(vec2 p) { return smooth1((uLand.x - 12.0 - max(abs(p.x), abs(p.y))) / 110.0); }
 /** The land's own shadow, over kilometres. up: how high over the land. */
-float farLit(vec2 p, float up) { float s = share(p), v = 0.0; if (s > 0.0) v += s * smooth1((up + 0.35 - texture(uFarN, (p + uLand.x + 0.5) / (2.0 * uLand.x)).r) / 0.7); if (s < 1.0) v += (1.0 - s) * smooth1((up + 6.0 - texture(uFarW, (p + uLand.yz + 6.0) / uLand.w).r) / 9.0); return v; }
+float farLit(vec2 p, float up) { float s = share(p), v = 0.0; if (s > 0.0) { vec2 h = texture(uFarN, (p + uLand.x + 0.5) / (2.0 * uLand.x)).rg; float k = smooth1((length(p - uEye.xy) - 48.0) / 24.0); v += s * mix(smooth1((up + 0.35 - h.r) / 0.7), 0.25 * smooth1((up + 0.35 - h.r) / 0.7) + 0.75 * smooth1((up + 0.35 - h.g) / 0.7), k); } if (s < 1.0) v += (1.0 - s) * smooth1((up + 6.0 - texture(uFarW, (p + uLand.yz + 6.0) / uLand.w).r) / 9.0); return v; }
 float square(sampler2DShadow m, vec4 s, vec3 r, float more, out float edge) {
   vec3 q = vec3((dot(r, uSU) - s.x) * s.w, (dot(r, uSV) - s.y) * s.w, -(dot(r, uSun) - s.z + more / s.w) / 220.0); edge = smooth1((1.0 - max(abs(q.x), abs(q.y))) / 0.12); if (edge <= 0.0) return 1.0;
   vec3 t = q * 0.5 + 0.5; return texture(m, t);
@@ -242,6 +242,33 @@ void main() {
   if (uMode == 1) c = LEVEL[levelOf(d, 1.0 - vOwn)] * (0.45 + 0.55 * c.g / 0.45); else if (uMode == 2) { oC = vec4(3.0, d, vOwn, 1); return; } else c = hazed(c, d, vR.xy); oC = vec4(c, 1);
 }`;
 
+/** A branch: a face turned to the eye, round by its light. The thinnest are let go before they are a third of a cell wide. */
+const woodV = `
+uniform vec2 uSwap; uniform vec3 uTile; uniform vec2 uAt2; layout(location=1) in vec4 aA; layout(location=2) in vec4 aB; out vec3 vR; out vec2 vP; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; out float vAlong;
+void main() { float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = vec3(uTile.xy + aA.xy, aA.z - uEye.z), b = vec3(uTile.xy + aB.xy, aB.z - uEye.z), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); if (uLight < 0.5 && (uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w, k), cells = 2.0 * abs(aA.w) * uLens.w / uCell / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uLens.w : 0.0); vec2 P0 = uAt2 + mix(aA.xy, aB.xy, k); r += side * e * w; vR = r; vP = P0; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = r.z + uEye.z; gl_Position = place(r); }`;
+const woodF = `
+in vec3 vR; in vec2 vP; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; in float vAlong; layout(location=0) out vec4 oC;
+void main() { float d = length(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), lit = nl > 0.0 ? farLit(vP, 0.3) * nearLit(vR + n * 0.03, nl) : 0.0, px = d / uLens.w * 1.3, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0 + vP.x * 9.0, vAlong / 0.16), SEED + 751) : 0.0; Matter m = matterAt(vP);
+  vec3 ink = mix(vec3(0.36, 0.31, 0.27), vec3(0.58, 0.55, 0.51), vDead); ink = mix(ink, vec3(0.38, 0.44, 0.24), 0.6 * smooth1((m.wet - 0.4) / 0.4) * smooth1((-dot(n.xy, uSun.xy) + 0.1) / 0.5)); /* (Moss on the side the sun does not reach.) */
+  vec3 c = inked(ink, nl * lit * 1.15, 0.5 + 0.3 * n.z, g, 5.0, bounced(vP, n.z, 0.4)); if (uMode == 1) c = LEVEL[levelOf(d, 0.5)] * (0.45 + 0.55 * c.g / 0.4); else if (uMode == 2) { oC = vec4(4.0, d, 0, 1); return; } else c = hazed(c, d, vR.xy); oC = vec4(c, 1); }`;
+/** Leaves. Each has its own number: far off only the lowest are left, always the same ones, each as much broader as makes up for those that went; so a crown keeps its shape, its gaps and its tone. */
+const leafV = `
+uniform vec3 uTile; uniform vec2 uAt2; uniform float uSky; uniform vec2 uSwap; /* from how far on the thinned square stands for the whole one, and which this is */ uniform int uSingle; layout(location=1) in vec4 aA; layout(location=2) in vec4 aB; out vec3 vR; out vec2 vP; out float vTip; flat out vec3 vN; flat out vec3 vL; flat out float vOwn;
+const vec2 C[6] = vec2[6](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0.56, -0.1), vec2(0, 1), vec2(-0.56, -0.1));
+void main() {
+  gl_Position = vec4(0, 0, -9, 1); vec3 r = vec3(uTile.xy + aA.xy, aA.z - uEye.z); float sw = length(uTile.xy + aA.xy); if (uLight < 0.5 && (uSwap.y > 0.5) != (sw >= uSwap.x)) return; float d = max(0.5, length(r)), one = 0.15 * uLens.w / uCell / d, u = min(1.0, one * one / (uLight > 0.5 ? 6.0 : 3.2) * uSky), size = smooth1((u * 1.3 - aA.w) / (0.35 * u)); if (size <= 0.0) return;
+  int h = int(aB.w), l = gl_VertexID / 6, k = gl_VertexID % 6; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 n = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy)))));
+  float s = 0.082 * size / sqrt(u) * (0.8 + 0.5 * a); if (uSingle > 1) { s *= 0.66; r += vec3(rnd(h, l, 3) - 0.5, rnd(h, l, 4) - 0.5, rnd(h, l, 5) - 0.5) * 0.17; }
+  vec2 P0 = uAt2 + aA.xy; if (uWind > 0.0) { float g = uWind * (0.4 + 0.8 * noise(vec2(dot(P0, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(P0, vec2(-0.6, 0.8)) / 26.0), 78)); r.xy += vec2(0.8, 0.6) * g * 0.045 * noise(vec2(P0.x * 0.7 + uTime * 0.9, aA.z * 0.7 + b), 79) * min(1.0, 40.0 / d); }
+  vec3 to = uLight > 0.5 ? uSun : -r / d, x = normalize(cross(to, vec3(0.02, 0.01, 1))), y = cross(x, to); vec2 w = normalize(vec2(b, a - 0.75)); vec2 q = C[k] * s; r += x * (q.x * w.y + q.y * w.x) + y * (q.y * w.y - q.x * w.x);
+  vN = normalize(n + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); vL = vec3(abs(aB.z), a, float(h & 255) / 255.0); vOwn = aA.w; vTip = C[k].y; vR = r; vP = P0; gl_Position = place(r);
+}`;
+const leafF = `
+in vec3 vR; in vec2 vP; in float vTip; flat in vec3 vN; flat in vec3 vL; flat in float vOwn; layout(location=0) out vec4 oC;
+void main() { float d = length(vR), o = vL.y, nl = dot(vN, uSun), thr = max(0.0, dot(vR / d, uSun)); thr *= thr; float open = 0.3 + 0.7 * vL.x, lit = farLit(vP, 2.5) * nearLit(vR + uSun * 0.12, 0.7);
+  vec3 ink = mix(vec3(0.27, 0.40, 0.17), vec3(0.40, 0.52, 0.22), o) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
+  vec3 c = inked(ink, lit * open * (0.30 + 0.85 * max(0.0, nl) + 0.5 * thr), open * (0.62 + 0.38 * vN.z), (vTip * 0.12 + o - 0.5) * 0.5, 5.0, bounced(vP, vN.z, 0.3) * 0.7); if (uMode == 1) c = LEVEL[levelOf(d, 1.0 - vOwn)] * (0.45 + 0.55 * c.g / 0.4); else if (uMode == 2) { oC = vec4(5.0, d, vOwn, 1); return; } else c = hazed(c, d, vR.xy); oC = vec4(c, 1); }`;
+
 /** The running water: its skin over what lies under it. */
 const waterV = `
 layout(location=0) in vec4 aW; layout(location=1) in vec4 aX; /* x, y, z, along; across, fall, how deep, and how far its true edge lies from here */
@@ -292,5 +319,5 @@ void main() { ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = vec4(0); for (int y = 0
 
 const programs = (seed) => { const S = SUMS(seed), F = S + EYE + LIGHT + GROUND; return {
   ground: [S + EYE + groundV, F + groundF], groundS: [S + EYE + groundV, plainF], stone: [S + EYE + STONES + stoneV, F + STONEINK + stoneF], stoneS: [S + EYE + STONES + stoneV, plainF], pebbleS: [S + EYE + STONES + pebbleV, S + pebbleS], pebble: [S + EYE + STONES + pebbleV, F + STONEINK + pebbleF],
-  blade: [S + EYE + bladeV, F + bladeF], bladeS: [S + EYE + bladeV, plainF], water: [S + EYE + waterV, F + SKY + MIRROR + waterF], cell: [cellV, S + EYE + SKY + cellF] }; };
+  blade: [S + EYE + bladeV, F + bladeF], bladeS: [S + EYE + bladeV, plainF], wood: [S + EYE + woodV, F + woodF], woodS: [S + EYE + woodV, plainF], leaf: [S + EYE + leafV, F + leafF], leafS: [S + EYE + leafV, plainF], water: [S + EYE + waterV, F + SKY + MIRROR + waterF], cell: [cellV, S + EYE + SKY + cellF] }; };
 module.exports = { programs, ball };
