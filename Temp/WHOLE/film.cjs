@@ -17,7 +17,7 @@ const FILM = { fps: 24, still: 48, fall: 780, ly: 93e9, from: 8 / 9, to: 1.4e-5,
 const spanAt = (k) => FILM.from * (FILM.to / FILM.from) ** Math.max(0, Math.min(1, (k - FILM.still) / (FILM.fall - 1 - FILM.still)));
 const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 module.exports = { FILM, spanAt, ease };
-if (require.main !== module) return;
+if (require.main !== module) return; // (its times and widths alone, for the others)
 
 const out = process.argv[2], part = Number(opt('part', 0)), parts = Number(opt('parts', 1)), n = 456, f = FILM.minute / 60, patch0 = Number(opt('patch', FILM.patch));
 fs.mkdirSync(out, { recursive: true });
