@@ -895,8 +895,10 @@ export const LANE_INK = { is: 0 };
 /** Matter thinner than `from` (its lane's light, without its grains) holds none; from `from` + 1 / `rise` on they are whole. The side that comes toward us is the brighter, so they are strongest there. */
 const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is. */ lit: 2.4 };
 /** Their rings: how many bands each has, from the disc's inner edge out; past the last there are none. */
-const RINGS = [6, 8, 7, 9, 10, 9, 12, 11, 14];
+const RINGS = [6, 8, 7, 9, 10, 9, 12, 11];
 const ringOf = new Uint8Array(BANDS).fill(RINGS.length);
+/** How many bands have lanes (and the next two, which may ask one of them: `VEILED_BY`). */
+const LANED = 2 + RINGS.reduce((a, b) => a + b, 0);
 RINGS.reduce((from, many, n) => ringOf.fill(n, from, from + many) && from + many, 0);
 const ringSpeed = Float64Array.from(RINGS, (many, n) => (DISC_IN / bandRadius(ringOf.indexOf(n) + many / 2 - 0.5)) ** 1.5);
 /** How far round each band's lanes are, in this picture. */
@@ -953,8 +955,6 @@ function strandsOf(seed: number, big: number): Int8Array<ArrayBuffer> {
   });
   return out;
 }
-/** How much of a lane matter so bright (its grains left out) holds. */
-const thickAt = (matter: number): number => Math.min(1, (matter - LANE.from) * LANE.rise);
 /** By what the table says, from -128: how dark a lane is (`LANES.deep` in it), and how much brighter the matter beside one. */
 const darkBy = new Float64Array(256);
 const litBy = new Float64Array(256);
@@ -966,13 +966,13 @@ function strandAt(u: number, turn: number, glow: number): number {
   const thick = (fallen[band] * wave[band * WAVES + ((((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1))] * glow - LANE.from) * LANE.rise;
   return thick <= 0 ? 0 : ((thick < 1 ? thick : 1) * s * LANES.deep) / 127;
 }
-/** Which cells of a lane so dark are in it. */
-const STRAND_AT = Float32Array.from({ length: VEIL * VEIL }, (_, n) => (52.9829189 * ((0.06711056 * ((n % VEIL) + 23) + 0.00583715 * (Math.floor(n / VEIL) + 41)) % 1)) % 1);
+/** Which cells of a lane so dark are in it: by the dither of what hides (`VEILED_AT`, from `HIDES_FROM` over `HIDES_ALL` - `HIDES_FROM`), so that one table does for both. */
+const REACH = HIDES_ALL - HIDES_FROM;
 /** Whether a cell is in one: asked up to three quarters of a band (or a row and a half: `loose`) to either side, as what hides is (`VEILED_BY`), so that no edge of a lane runs straight. */
 function inLane(x: number, y: number, u: number, turn: number, glow: number, loose: number, bright: number): boolean {
   const at = (y & (VEIL - 1)) * VEIL + (x & (VEIL - 1));
   const by = u * (1 + VEILED_BY[at] * loose);
-  return by > UOUT && by < UIN && strandAt(by, turn, glow) - LANE.shine * bright > STRAND_AT[at];
+  return by > UOUT && by < UIN && HIDES_FROM + REACH * (strandAt(by, turn, glow) - LANE.shine * bright) > VEILED_AT[at];
 }
 
 /** Matter no brighter than this leaves no cell lit and hides nothing: the dither's lowest step (`BAYER`), and less than `HIDES_FROM`. */
@@ -988,7 +988,7 @@ function emptyThere(uLow: number, uHigh: number, turn: number, half: number, glo
   // (A lane shows where the matter could glow so, whether its grains do or not.)
   const lanes = strands.length > 0 ? (NOTHING + THIN) / LANE.from : 0;
   for (let b = bandOfU[uHigh >= UIN ? BY_U : Math.min(BY_U, (((uHigh - UOUT) * U_STEP) | 0) + 1)]; b <= last; b += 1) {
-    if (laneRoof[b * WAVES + lane] * Math.max(lanes, grainRoof[b * ROUND + (((grain - turned[b]) | 0) & (ROUND - 1))]) > enough) return false;
+    if (laneRoof[b * WAVES + lane] * Math.max(b < LANED ? lanes : 0, grainRoof[b * ROUND + (((grain - turned[b]) | 0) & (ROUND - 1))]) > enough) return false;
   }
   return true;
 }
@@ -1080,7 +1080,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   if (strands.length > 0) {
     ink?.add(deep);
     for (let n = -127; n <= 127; n += 1) {
-      darkBy[n + 128] = (Math.max(0, n) * LANES.deep) / 127;
+      darkBy[n + 128] = (Math.max(0, n) * LANES.deep * REACH) / 127;
       litBy[n + 128] = (Math.max(0, -n) * LANES.deep * LANE.lit) / 127;
     }
     LANE_INK.is = deep;
@@ -1300,20 +1300,23 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
               const after = rowAt + ((x + 1) & (VEIL - 1));
               const by = (u0 * (1 + VEILED_BY[rowAt + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
               own = bandOfU[by < 0 ? 0 : by > BY_U ? BY_U : by | 0];
-              near = strands[own * ROUND + (((grain - strandTurned[own]) | 0) & (ROUND - 1))];
-              const thick = (matter - LANE.from) * LANE.rise;
-              const held = thick < 1 ? thick : 1;
-              bright *= 1 + held * litBy[near + 128];
-              const dark = held * darkBy[near + 128] - LANE.shine * bright;
-              if (dark > STRAND_AT[at]) shut = 1;
-              if (dark > STRAND_AT[after] && x < xEnd) shut |= 2;
-              if (under >= 0) {
-                const low = ((y + 1) & (VEIL - 1)) * VEIL;
-                const lowBy = ((u0 + uDown) * (1 + VEILED_BY[low + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
-                const next = bandOfU[lowBy < 0 ? 0 : lowBy > BY_U ? BY_U : lowBy | 0];
-                const deeper = held * darkBy[strands[next * ROUND + (((grain - strandTurned[next]) | 0) & (ROUND - 1))] + 128] - LANE.shine * bright;
-                if (deeper > STRAND_AT[low + (x & (VEIL - 1))]) shut |= 4;
-                if (deeper > STRAND_AT[low + ((x + 1) & (VEIL - 1))] && x < xEnd) shut |= 8;
+              // (Past the last ring there are none.)
+              if (band < LANED) {
+                near = strands[own * ROUND + (((grain - strandTurned[own]) | 0) & (ROUND - 1))];
+                const thick = (matter - LANE.from) * LANE.rise;
+                const held = thick < 1 ? thick : 1;
+                bright *= 1 + held * litBy[near + 128];
+                const dark = held * darkBy[near + 128] - LANE.shine * REACH * bright + HIDES_FROM;
+                if (dark > VEILED_AT[at]) shut = 1;
+                if (dark > VEILED_AT[after] && x < xEnd) shut |= 2;
+                if (under >= 0) {
+                  const low = ((y + 1) & (VEIL - 1)) * VEIL;
+                  const lowBy = ((u0 + uDown) * (1 + VEILED_BY[low + ((x >> 1) & (VEIL - 1))] * loose) - UOUT) * U_STEP;
+                  const next = bandOfU[lowBy < 0 ? 0 : lowBy > BY_U ? BY_U : lowBy | 0];
+                  const deeper = held * darkBy[strands[next * ROUND + (((grain - strandTurned[next]) | 0) & (ROUND - 1))] + 128] - LANE.shine * REACH * bright + HIDES_FROM;
+                  if (deeper > VEILED_AT[low + (x & (VEIL - 1))]) shut |= 4;
+                  if (deeper > VEILED_AT[low + ((x + 1) & (VEIL - 1))] && x < xEnd) shut |= 8;
+                }
               }
             }
             if (shut !== 0) {
