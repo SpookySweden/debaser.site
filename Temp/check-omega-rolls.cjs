@@ -148,8 +148,6 @@ for (const seed of ROADS) {
         // off that way at the most, HOME switched off 2.2; as it was measured, main broke it 5 times in 48 and only the first nine seeds never did. With SMOOTH ROLLS 2, the same 48: once 2.52 in 1,029, the next 1.07. So not back to 2 yet.)
         const along = gap === 0 || was.move === null ? 0 : Math.max(0, Math.min(1, ((at.x - was.at.x) * was.move.x + (at.y - was.at.y) * was.move.y) / Math.max(1e-9, was.move.x ** 2 + was.move.y ** 2)));
         const jump = gap === 0 || was.move === null ? gap : Math.hypot(at.x - was.at.x - along * was.move.x, at.y - was.at.y - along * was.move.y);
-        // (KNOWN, NOT MENDED YET, 24 December 2026: with THE HOLE IS FAR one of the nine roads, seed 3, meets a jump of 4.64 coming out, one picture. The site had it before: seeds 27 and 36 of 72 roads, 2.73 and 3.47, about once in 780
-        // passages, all on a slow machine's roads; `Temp/hole-far/same-road.cjs` shows seed 3's on the code without the piece. The 2.7 stands and this stays red till it is mended: lane ROLL JUMP, `claude/roll-jump`.)
         if (jump > 2.7 && settling === 0) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
@@ -889,6 +887,7 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
     if (process.env.OMEGA_ROLLS_TELL) console.log('18', dot, dy, most.toFixed(1), n, state.rung);
     if (state.rung === 'galaxy') bad('18. picked and dragged near the far end, flicked out, it never got to the web', `galaxy ${dot}`);
     told.settled += 1;
+    if (n > 150) bad('18. picked and dragged near the far end, flicked out, the web waited too long', `galaxy ${dot}: ${n} pictures`);
     if (most > 3.2) bad('18. picked and dragged near the far end, flicked out, the view was thrown round', `galaxy ${dot}, dragged ${dy > 0 ? 'down' : 'up'}: ${most.toFixed(1)} degrees in a picture`);
   }
 }

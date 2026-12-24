@@ -366,28 +366,30 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
   // Nor goes by the world it flies to faster than the view can turn to keep it in the middle (`mostTurn`): it comes in past it, round to its day side, and
   // the last few pictures of a long flight held so much of that way that the world was up to 110 degrees off as it arrived (ROLL JUMP, 2026-12-24).
   let slowed = kept !== undefined && kept.slowed;
+  let late = kept?.late ?? 0;
   if (swung(at(visit.arrive, flownNow))) {
     slowed = true;
+    late += 1;
     let [lo, hi] = [before, visit.arrive];
     for (let n = 0; n < 14; n += 1) {
       const mid = (lo + hi) / 2;
       if (swung(at(mid, flownNow))) hi = mid;
       else lo = mid;
     }
-    // (Straight through its middle no way is slow enough: on by a little all the same.)
-    const held = Math.max(lo, before + (visit.arrive - before) / 64);
+    // (Straight through its middle no way is slow enough: on by a little all the same, and by more and more: by LATEST all of it.)
+    const held = Math.max(lo, before + (visit.arrive - before) * Math.min(1, 2 ** ((6 * late) / LATEST) / 64));
     owed.set(visit, (owed.get(visit) ?? 0) + visit.arrive - held);
     visit.arrive = held;
   }
   at(visit.arrive, camera);
   // (One held so comes no nearer than it ends: from there it goes round the world to its day side, as fast as the view can turn, and is there once it is round.)
-  if (kept !== undefined && slowed && Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z) <= distance) return goRound(visit, kept, camera, target, fx, fy, fz, distance);
+  if (kept !== undefined && slowed && Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z) <= distance) return goRound(visit, { ...kept, late }, camera, target, fx, fy, fz, distance);
   const line = (x: number, y: number, z: number): Vec => {
     const l = Math.max(1e-9, Math.hypot(x, y, z));
     return { x: x / l, y: y / l, z: z / l };
   };
   if (visit.arrive >= 1) WAYS.delete(visit);
-  else WAYS.set(visit, { arrive: visit.arrive, onward: onward !== null, slowed, round: false, away: Math.hypot(target.x - camera.x, target.y - camera.y, target.z - camera.z), place: line(camera.x - sx, camera.y - sy, camera.z - sz), goal, look: line(target.x - camera.x, target.y - camera.y, target.z - camera.z) });
+  else WAYS.set(visit, { arrive: visit.arrive, onward: onward !== null, slowed, round: false, late, away: Math.hypot(target.x - camera.x, target.y - camera.y, target.z - camera.z), place: line(camera.x - sx, camera.y - sy, camera.z - sz), goal, look: line(target.x - camera.x, target.y - camera.y, target.z - camera.z) });
 }
 /** The last of such a flight: round the world, as near as it ends, to the side it ends on (looking along `fx`, `fy`, `fz`). */
 function goRound(visit: Visit, kept: Way, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
@@ -398,12 +400,22 @@ function goRound(visit: Visit, kept: Way, camera: Camera, target: Vec, fx: numbe
   const away = Math.max(distance, kept.away / CLOSING);
   const look = roundTo(kept.look, to, left <= most ? 1 : most / left, { x: 0, y: 0, z: 0 });
   [camera.x, camera.y, camera.z] = [target.x - look.x * away, target.y - look.y * away, target.z - look.z * away];
+  const late = kept.late + 1;
   visit.arrive = left <= most && away === distance ? 1 : Math.min(visit.arrive, 1 - 1e-6);
+  if (visit.arrive < 1 && late >= LATEST) {
+    // (A world whose year is short, time run fast, turns its day side away quicker than the view can follow: he is there, on the side he has come to, and
+    // `keepDay` brings him on from it at its own pace. It never got there: 50 seconds and more.)
+    const day = visit.heading === visit.yaw && visit.lean === visit.pitch;
+    Object.assign(visit, { arrive: 1, yaw: Math.atan2(look.x, look.z), pitch: Math.asin(Math.max(-1, Math.min(1, look.y))) });
+    if (day) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
+  }
   if (visit.arrive >= 1) WAYS.delete(visit);
-  else WAYS.set(visit, { ...kept, arrive: visit.arrive, slowed: true, round: true, away, look });
+  else WAYS.set(visit, { ...kept, arrive: visit.arrive, slowed: true, round: true, late, away, look });
 }
-/** Each flight to a planet as the last picture had it: how far along; the camera's side of the sun and the side it ends on, the line to the planet and how far off it is; whether it goes on from where it is, whether it was held back so the view keeps up, and whether it is round the world by now. */
-type Way = { arrive: number; onward: boolean; slowed: boolean; round: boolean; away: number; place: Vec; goal: Vec; look: Vec };
+/** The most pictures a flight is held back in all (two seconds). */
+const LATEST = 120;
+/** Each flight to a planet as the last picture had it: how far along; the camera's side of the sun and the side it ends on, the line to the planet and how far off it is; whether it goes on from where it is, whether it was held back so the view keeps up, whether it is round the world by now, and for how many pictures it has been held. */
+type Way = { arrive: number; onward: boolean; slowed: boolean; round: boolean; late: number; away: number; place: Vec; goal: Vec; look: Vec };
 const WAYS = new WeakMap<Visit, Way>();
 /** `part` of the way round from the line `from` to the line `to`, the short way (lengths 1), into `out`. */
 function roundTo(from: Vec, to: Vec, part: number, out: Vec): Vec {
