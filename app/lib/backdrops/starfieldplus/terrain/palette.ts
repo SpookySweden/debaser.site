@@ -13,6 +13,7 @@ import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BELTS, BIOME, BIOMES, isSea, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
+import { rockOf } from './grown/frost';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
@@ -359,6 +360,9 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
     b[k] = glow ? a[k] : shade(mix(a[k], b[k], 0.3), YOUNG_ROCK);
     if (!glow) a[k] = shade(a[k], YOUNG_ROCK);
   }
+  // (ICE: a frozen world's bare ground is its own rock, in both halves: each tone as light as it was.)
+  const rock = rockOf(w, palette);
+  if (rock !== null) for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) if (!SOFT.has(Math.floor(k / TONES))) a[k] = b[k] = keepLight(rock, a[k]);
   mixBelts(b);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);

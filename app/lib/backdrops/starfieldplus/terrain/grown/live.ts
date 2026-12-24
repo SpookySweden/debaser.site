@@ -16,7 +16,8 @@ import type { FromLand, ToLand } from './helper';
 import { levelFor } from './ask';
 import { banksAt } from './banks';
 import { groundAt } from './ground';
-import { PIECE_BYTES, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
+import { GROWN, iceKind, lakeFrozen } from './ice';
+import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
 import type { landHand, Over } from './switch';
 
 /** Pieces kept in all, by number and by bytes; the farthest from where the camera is coming to go first. And the worlds whose land is kept. */
@@ -152,8 +153,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   /** The farthest pieces let go, by number and by bytes, but none that is wanted. */
   const limit = (k: Kept): void => {
     const all = [...lands.values()].reduce((n, o) => n + o.land.kept.size, 0);
-    told.bytes = all * PIECE_BYTES;
-    let over = all - Math.min(KEPT_MOST, Math.floor(KEPT_BYTES / PIECE_BYTES));
+    told.bytes = all * bytesOf(k.land);
+    let over = all - Math.min(KEPT_MOST, Math.floor(KEPT_BYTES / bytesOf(k.land)));
     for (const o of lands.values()) {
       if (over <= 0) break;
       const wanted = new Set(o === k ? k.want : []);
@@ -166,7 +167,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         h.post({ type: 'land-forget', names: far });
       }
     }
-    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size, 0) * PIECE_BYTES;
+    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size * bytesOf(o.land), 0);
   };
 
   /** What a helper lacks of a land is sent to it. */
@@ -297,6 +298,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     const k = lands.get(w);
     return k === undefined ? null : banksAt(k.land, x, y, z, h, fp);
   };
+
+  landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
 
   return {
     told,

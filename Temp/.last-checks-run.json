@@ -1,1 +1,1 @@
-{"at":"2026-12-23T13:47:56.648Z","kind":"by name","args":["--names","check-who-lives-where.cjs,check-terrain-readable.cjs,check-terrain-rivers.cjs,check-terrain-subrivers.cjs,check-terrain-snow.cjs,check-terrain-two-suns.cjs"],"total":6,"failed":0,"failedChecks":[],"notJudged":[]}
+{"at":"2026-12-24T07:35:38.465Z","kind":"only","args":["--only","check-cyclical-true"],"total":1,"failed":0,"failedChecks":[],"notJudged":[]}

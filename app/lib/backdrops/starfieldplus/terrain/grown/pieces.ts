@@ -16,6 +16,7 @@ import { cutIn } from './canyon';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
+import { GROWN, iceOn, isIced, worldIce } from './ice';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { EACH, FALLEN, IS, fallAt, floorShare } from './seas';
@@ -23,9 +24,9 @@ import { ON_FLOOR, SKY, STRONG, DRY, ownHeight, rangeOf, roughAt, skyAt } from '
 import { bareAt, rocksOf, shownIn, type Rocks } from './strata';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
-/** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
+/** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (eye, volcanic, metal, airless; and ice worlds while `GROWN.ice` is off) keep today's. */
 const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
-export const isGrown = (w: World): boolean => KINDS.has(w.kind) && w.hasSea;
+export const isGrown = (w: World): boolean => (KINDS.has(w.kind) || (w.kind === 'ice' && GROWN.ice)) && w.hasSea;
 
 /** How often the rain is solved for at each fineness, and how many of its rounds one solve is worth. */
 const SOLVES = [8, 2, 2];
@@ -53,21 +54,30 @@ const DEW = 0.08;
 /** THE SEAS THAT SHRINK: on the floor of a sea that fell no rock rises, rain only cuts: it stands no higher than the world's own by more than this, and beside it, where that floor gives way to the old shore, by so much more. */
 const FLOOR_OVER = 0.0006;
 const SHORE_OVER = 0.2;
+/** Ground that ice lies on so thick, or has let down so far (heights), shows none of its beds. */
+const ICE_TOUCHES = 0.012;
 /** A lake's shore stands over it by this at the least. */
 const SHORE = 0.0015;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null } & Partial<Rocks>;
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null } & Partial<Rocks> & Partial<WorldIce>;
+/** ICE (`ice.ts`), where that law speaks: how thick it lies, what each place wins or loses in a year, the ice that runs there and that ran in the colder time, the world's own sky. */
+export type WorldIce = { ice: Float32Array; bal: Float32Array; iceQ: Float32Array; iceWas: Float32Array; sky: Float32Array; /** On a frozen world: its tongues (`flow.ts`), how far each cell is from its sheet's edge, and the land at large under it. */ flow?: Float32Array; deep?: Float32Array; base?: Float32Array; /** What each place wins or loses by the land at large, before its sheets' lobes. */ large?: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array; /** ...and how much of its beds it shows (`strata.ts`; COUNTRY only). */ shown?: Float32Array };
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array; /** ...and how much of its beds it shows (`strata.ts`; COUNTRY only). */ shown?: Float32Array } & Partial<PieceIce>;
+/** ICE: the ground as it is seen, ice and all (`h` is the ground before it); how thick it lies; what a place wins or loses; a lake's height on it and on its rim (0: none near). REGION has besides, for its children: how far ice has let it down, how deep its lakes are (and less than 0 how high their shores), and what runs and ran. */
+export type PieceIce = { pool: Float32Array; top: Float32Array; ice: Float32Array; bal: Float32Array; level: Float32Array; drop: Float32Array; iceQ: Float32Array; iceWas: Float32Array };
 export const UPS = 16384;
 export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
 export const BROADS = 32;
-export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1 + (BEDS.beds ? 8 : 0)) + SKIES * SKIES * 8;
+export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1) + SKIES * SKIES * 8;
+/** What ICE adds to one, REGION and COUNTRY alike at the most. */
+export const ICE_BYTES = KEEPS * KEEPS * 4 * 4;
+export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.tilt === undefined ? 0 : KEEPS * KEEPS * 8) + (land.world?.sky === undefined ? 0 : ICE_BYTES);
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };
@@ -232,7 +242,9 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   }
   const fed = Float32Array.from(area, (v, c) => (all[c] > 0 ? Math.max(0, v / all[c] - DEW) : 0));
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
+  const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
+  if (isIced(w)) worldIce(w, land, order, way.count, size, next, far);
+  return land;
 }
 
 /* ------------------------------------------------------------------ a piece */
@@ -575,6 +587,14 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       p.heat[y * SKIES + x] = cHeat[(y + from) * WIDE + x + from];
       p.wet[y * SKIES + x] = cWet[(y + from) * WIDE + x + from];
     }
+  }
+  if (world.sky !== undefined) yield* iceOn(w, p, here, world, kept, g, way, inflow, cHeat, WIDE, EVERY);
+  // (ICE comes after the beds and the cuts: where it lies, or has carved, no ledge is left, nor a river's narrow cut.)
+  if (p.top !== undefined && (p.cut !== undefined || p.shown !== undefined)) for (let k = 0; k < K2; k += 1) {
+    const by = p.top[k] - p.h[k];
+    const left = smooth(ICE_TOUCHES, 0, by < 0 ? -by : by);
+    if (p.cut !== undefined) p.cut[k] *= left;
+    if (p.shown !== undefined) p.shown[k] *= left;
   }
   land.spare.push(work);
   kept.set(name, p);

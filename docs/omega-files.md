@@ -80,6 +80,9 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 | `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
 | `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
 | `strata.ts`, `canyon.ts` | CANYONS IN BEDS (off: `GROWN.beds` in `bedded.ts`): hard and soft beds, a curve the height is drawn through (`ground.ts` asks it for each sample), and how much of them a place shows; how far a dry river is cut. Last steps that no rain reads. `bedAt` in `ground.ts` says which bed comes to light. Its check: `Temp/check-canyons.cjs`; `docs/lanes/canyons/REPORT.md` |
+| `frost.ts` | ICE's one switch, `GROWN.ice` (off), and the rock of an ice world's bare ground, by its seed: the one table for it (`palette.ts` and `read.ts` ask it). Apart from `ice.ts`, so that the page's own files don't take that in |
+| `flow.ts` | an ice world's tongues of ice as smooth lines on the ball, worked out once for the whole world: where they run, how wide, where two meet; `tongueAt` says which one a place is in |
+| `ice.ts` | ICE (2026-12-24; off: `GROWN.ice` in `frost.ts`, and it asks for `GROWN.rain`): where ice lies on ice worlds and green ones, what a colder time carved, and the lakes it left; a last step on each piece after its rain. A piece's `h` stays the ground BEFORE ice, for its children; what is seen is its `top`. What lies at a place (snow, ice, tundra, bare rock) is its `iceKind`, asked by `tiles.ts` through `landUnder.ice`. Its check: `Temp/check-ice.cjs`; its tools: `Temp/ice/`, the laptop's stopwatch `Temp/ice-laptop/`; the report: `docs/lanes/ice/REPORT.md` |
 | `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
 
 ## Sand (DUNES, 2026-12-23, off)

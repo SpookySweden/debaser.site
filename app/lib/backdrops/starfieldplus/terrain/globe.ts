@@ -39,6 +39,7 @@ import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
+import { isIced } from './grown/frost';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
@@ -1117,6 +1118,11 @@ for (const b of [BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.J
 const ROCKY_OF = new Uint8Array(256);
 for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) ROCKY_OF[b] = ROCKY_OF[b + BIOMES] = 1;
 /** Snow and ice of every kind (they stay light under a high sun, check-terrain-snow.cjs). */
+/** ICE (`grown/ice.ts`): how steep ice is, as it is drawn, up to where it has no shade, and from where all of it. */
+const ICE_EVEN = 0.05;
+const ICE_FALLS = 0.125;
+/** The sun's height (sine) from which level ice is lit as by day (whole at twice that). */
+const ICE_DUSK = 0.09;
 const COLD_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
 /** Round eight: snow and ice, where its few dark stones lie. */
@@ -1784,10 +1790,12 @@ const CLUMP_OVER = (() => {
 
 /** ...as this frame has it: what grows shows from any height, what only lies on bare ground comes in close to (else a desert from orbit is all specks). */
 const MARKS = new Float32Array(256).fill(9);
-function marksAt(near: number, clean: boolean): void {
+function marksAt(near: number, clean: boolean, icy: boolean): void {
   for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
   // (`clean`: a SHATTERED world's dark slabs, lit and shaded with nothing lying on them; the clumps there were laid anew where the close look begins.)
   if (clean) MARKS[BIOME.BASALT] = MARKS[BIOME.BASALT + BIOMES] = 9;
+  // (`icy`, ICE: nothing lies on snow or ice: near the ground a clump there was a grey blot with a hard edge.)
+  if (icy) for (const b of [BIOME.SNOW, BIOME.ICE]) MARKS[b] = MARKS[b + BIOMES] = 9;
 }
 /**
  * Per kind of ground, the first kind drawn as it is, by day (the same inks, the same clumps) and in the dark (no more than NIGHT_NEAR of 255 apart, which nobody can see):
@@ -1973,6 +1981,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // How tall the relief is drawn: from RELIEF_FAR out past 2.4 radii to RELIEF_NEAR at 1.1.
   const near = persp ? Math.min(1, Math.max(0, (2.4 - D) / 1.3)) : 0;
   const reliefFar = eight ? RELIEF_FAR_EIGHT : RELIEF_FAR;
+  const icedShade = read && isIced(w);
   const kRelief = RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);
   const thick = air.thick;
   // (GRAND part 6: at least the lit edge's cells.)
@@ -2145,7 +2154,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   }
   if (read) {
-    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered');
+    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered', icedShade);
     CL.near = viaCam && D - 1 < CLUMP_NEAR;
     likesOf(pal, nightPal, starPal, starIn > 0, now.manmade, thirst);
   }
@@ -2572,6 +2581,20 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           ny = qy - kRelief * (gy + (ry - gy) * 0.85);
           nz = qz - kRelief * (gz + (rz - gz) * 0.85);
         }
+        let evened = 0;
+        if (icedShade && COLD_OF[biome] === 1) {
+          // (ICE: nearly level ice has no shade of its own: none where it falls less than one in twenty, all of it from one in eight.)
+          const [dx, dy, dz] = [nx - qx, ny - qy, nz - qz];
+          const falls = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (falls < ICE_FALLS) {
+            const u = falls <= ICE_EVEN ? 0 : (falls - ICE_EVEN) / (ICE_FALLS - ICE_EVEN);
+            const much = u * u * (3 - 2 * u);
+            evened = 1 - much;
+            nx = qx + dx * much;
+            ny = qy + dy * much;
+            nz = qz + dz * much;
+          }
+        }
         const up = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
         const lit = (nx * Px + ny * Py + nz * Pz) * up;
         const day = mu > DAY_FROM ? 1 : mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
@@ -2580,6 +2603,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
         const relit = two ? bothLit(nx * up, ny * up, nz * up, qx, qy, qz, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
+        // (Nor is level ice in shade because the sun is low: only well toward the evening does it go dark.)
+        if (evened > 0 && mu > ICE_DUSK && tv < 2.05) tv += (2.05 - tv) * evened * Math.min(1, (mu - ICE_DUSK) / ICE_DUSK);
         if (darkens) {
           // (Level ground's tone there, by its suns as they stand.)
           const cold = COLD_OF[biome] === 1;
@@ -2678,7 +2703,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             if (tv > 3.7) tv += (3.7 - tv) * closeIn;
             // (Rock and snow have their own, a cell at a time, where CRISP draws them.)
             // (The floor of a dried sea is level mud and salt, grown/dry.ts: the grain laid pale spots on it.)
-            const soft = w.dry !== undefined ? 0 : read ? (ROCKY_OF[biome] === 1 ? 1.3 : 0.6) * (1 - crisp) : eight ? (ROCKY_OF[biome] === 1 ? (1 - crisp) * 1.3 : 0.6) : CRISP_OF[biome] === 1 ? 1 - crisp : 1;
+            const soft = w.dry !== undefined || (icedShade && COLD_OF[biome] === 1) ? 0 : read ? (ROCKY_OF[biome] === 1 ? 1.3 : 0.6) * (1 - crisp) : eight ? (ROCKY_OF[biome] === 1 ? (1 - crisp) * 1.3 : 0.6) : CRISP_OF[biome] === 1 ? 1 - crisp : 1;
             if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * (COMBED[biome] === 1 ? 0 : soft);
           }
           tv += shade * closeIn;
@@ -4448,10 +4473,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   let kA1 = 0;
   let kB1 = 0;
   // (`soil`: how much grain lies on what is no rock: none on the level mud and salt of a dried sea, grown/dry.ts, where it was pale spots.)
-  const crispNumbers = { soil: w.dry === undefined ? 0.5 : 0, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4: DITH, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
+  // (`icy`, ICE: no grit on snow or ice: on level ice it was grey blots.)
+  const crispNumbers = { icy: icedShade, soil: w.dry === undefined ? 0.5 : 0, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4: DITH, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
   loosen('crisp', crispNumbers);
   const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, over: number): void => {
-    const { soil, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
+    const { icy, soil, read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -4595,7 +4621,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const under = edges ? KINDS[inRow | (x - xs)] : u0;
             const row = under * TONES;
             const least = GLOW_OF[under] === 1 ? 2 : floor;
-            let tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (ROCKY_ROW[row] === 1 ? grit : grit * soil);
+            let tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (icy && COLD_OF[under] === 1 ? 0 : ROCKY_ROW[row] === 1 ? grit : grit * soil);
             if (stony && steep > -0.3 && LOOSE_ROW[row] === 1 && row !== cliffRow) {
               const fu = (x - xs) * perSN;
               const gu = o00 + ((sGu[s10] - u00) * (1 - fv) * fu + (sGu[s01] - u00) * (1 - fu) * fv + (sGu[s11] - u00) * fu * fv) * g0;

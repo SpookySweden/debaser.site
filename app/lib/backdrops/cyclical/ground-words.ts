@@ -1,6 +1,6 @@
 import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
-import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
+import { type Biome, BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
 import { OUT } from '../starfieldplus/terrain/planet';
 import { RIVER_LEAST, UNDER, landUnder } from '../starfieldplus/terrain/tiles';
@@ -46,8 +46,10 @@ type Point = readonly [x: number, y: number, z: number];
 /** The ground at a place as the tiles have it: where a world's land is grown (`tiles.ts` `landUnder`), that; else the world's own. Its slope is left where `sample` leaves it. */
 function ground(w: World, x: number, y: number, z: number, fp: number, slope: boolean): number {
   if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return sample(w, x, y, z, fp, slope);
-  if (slope) for (let n = 1; n < 4; n += 1) OUT[n] = UNDER[n];
-  return UNDER[0];
+  // (ICE: a lake's face is level, and as high as it stands.)
+  const lake = UNDER[9] > 0 && UNDER[0] > 0 && UNDER[0] < UNDER[9];
+  if (slope) for (let n = 1; n < 4; n += 1) OUT[n] = lake ? 0 : UNDER[n];
+  return lake ? UNDER[9] : UNDER[0];
 }
 /** Whether a grown river runs at a place, as wide as the tiles have it; undefined where the land is not grown. */
 function grownRiver(w: World, [x, y, z]: Point, fp: number): boolean | undefined {
@@ -69,8 +71,8 @@ const wet = (net: RiverNet | null): net is RiverNet => net !== null && net.activ
 /** The lake at a place, if there is one to see (`tiles.ts` `bakeTile`: where its level is over the ground; the scorched middle of an EYE has none). */
 function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, biome: number): boolean {
   if (!wet(net) || h < 0) return false;
-  // (Grown land has its own.)
-  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return UNDER[16] > 0;
+  // (Grown land has its own: those that are paid for, and what stands in the hollows ice has left.)
+  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return UNDER[16] > 0 || (UNDER[9] > 0 && UNDER[0] < UNDER[9]);
   // (Asked only where the coarse grid has one in the cell or beside it: nearly nowhere.)
   faceOf(x, y, z);
   const n = net.n;
@@ -97,8 +99,11 @@ const HERE = { h: 0, slope: 0, biome: 0 };
 function read(w: World, net: RiverNet | null, [x, y, z]: Point): void {
   HERE.h = ground(w, x, y, z, FP, true);
   HERE.slope = slopeOfOut();
+  const steep = HERE.slope * (w.eight ? 3 : 1);
   landUnder.on = landUnder.read !== null && landUnder.read(w, x, y, z, FP);
-  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1), 0.5, !landUnder.on ? waterAt(w, net, x, y, z, HERE.h, FP) : w.grown && landUnder.water !== null ? landUnder.water(w, x, y, z, HERE.h, FP) : null);
+  HERE.biome = biomeAt(w, x, y, z, HERE.h, steep, 0.5, !landUnder.on ? waterAt(w, net, x, y, z, HERE.h, FP) : w.grown && landUnder.water !== null ? landUnder.water(w, x, y, z, HERE.h, FP) : null);
+  // (ICE has its own word on where snow lies.)
+  if (landUnder.on && UNDER[10] > 0 && landUnder.ice !== null) HERE.biome = landUnder.ice.kind(w, x, y, z, HERE.h, steep, FP, HERE.biome as Biome);
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */

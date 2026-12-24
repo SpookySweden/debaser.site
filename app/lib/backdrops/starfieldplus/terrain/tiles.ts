@@ -156,7 +156,7 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const steep = BEDS.beds ? UNDER[17] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
-  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0) * (UNDER[10] === 0 ? 1 : (UNDER[8] > 0 ? 0.4 : 1) / (1 + UNDER[7] * 250));
   UNDER[0] += (h - less) * much;
   UNDER[1] += (gx - OUT[1]) * much;
   UNDER[2] += (gy - OUT[2]) * much;
@@ -177,11 +177,15 @@ function biomeSlopeOn(w: World, fp: number, own: number): number {
   const tall = RELIEF * (w.eight ? 3 : 1);
   // (Beds in the rock change no kind of ground: their cliffs show by their light alone. And what lies on a dried floor hangs on no slope.)
   if (fp >= GROWN_KINDS || landUnder.read === null || onFloor(w)) return BEDS.beds ? UNDER[17] * tall : own;
-  const [off, half, lake] = [UNDER[4], UNDER[5], UNDER[16]];
+  const [, , , , off, half, , ice, bal, pool] = UNDER;
+  const lake = UNDER[16];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
   const steep = BEDS.beds ? UNDER[17] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
+  UNDER[7] = ice;
+  UNDER[8] = bal;
+  UNDER[9] = pool;
   UNDER[16] = lake;
   return steep * tall;
 }
@@ -363,7 +367,9 @@ function shoreAt(w: World, fp: number, jitter: number): number {
 function grownRiver(w: World, t: Tile, k: number, fp: number): void {
   const [, , , , off, half] = UNDER;
   if (half <= 0 || fp > RIVER_COARSE) return;
-  if (frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) {
+  // (ICE has one word for all lakes: the snow's edge runs over none of them.)
+  const frozen = UNDER[16] > 0 && UNDER[10] > 0 && landUnder.ice !== null ? landUnder.ice.frozen(w, P[0], P[1], P[2], t.height[k]) : frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k]);
+  if (frozen) {
     // (A river lies under the snow. A lake is ice, as wide as it is: or the snow's edge cut it off along a line.)
     if (UNDER[16] <= 0) return;
     t.biome[k] = BIOME.SEA_ICE;
@@ -395,6 +401,11 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
   if (grown) {
     if (fp < GROWN_FINE && UNDER[16] <= 0 && !plainFloor(w)) fineOver(w, P[0], P[1], P[2], fp);
     h = UNDER[0];
+    // (ICE: a lake's face is level, whatever its bed.)
+    if (UNDER[9] > 0 && h < UNDER[9]) {
+      h = UNDER[9];
+      UNDER[1] = UNDER[2] = UNDER[3] = 0;
+    } else UNDER[9] = 0;
     for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
   } else h = sample(w, P[0], P[1], P[2], fp, true);
   if (fine) MOVES[k * 5 + 3] = 0;
@@ -427,9 +438,13 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
     const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6, null, fp);
     if (GREEN.has(biome) && GREEN.has(full)) biome = full;
   }
+  // (ICE has its own word on where snow lies, and on what its lakes are.)
+  const lake = grown && UNDER[9] > 0;
+  const floor = w.seas !== undefined && LEFT.floor;
+  // (Not on the floor a sea left, nor in a lake that is paid for: `grownRiver` says whether that is frozen.)
+  if (grown && UNDER[10] > 0 && landUnder.ice !== null && !floor && UNDER[16] <= 0) biome = lake ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
   // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
   // (THE SEAS THAT SHRINK: a dried floor has its own relief, its cracks and ridges, and stays over the water; no dune blows over it.)
-  const floor = w.seas !== undefined && LEFT.floor;
   if (floor) {
     t.height[k] = Math.max(DRY, h + RELIEF_LAID[0]);
     for (let n = 0; n < 3; n += 1) {
@@ -437,7 +452,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
       if (w.eight) t.raw[k * 3 + n] += RELIEF_LAID[n + 1];
     }
   }
-  const sand = floor ? 0 : sandOf(w, h, wall < 0 ? bs : own);
+  const sand = floor || lake ? 0 : sandOf(w, h, wall < 0 ? bs : own);
   if (sand > 0) {
     if (w.dunes) {
       // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)
