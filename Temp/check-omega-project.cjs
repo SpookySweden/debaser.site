@@ -19,12 +19,6 @@ const path = require('node:path');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-const OUT = path.join(__dirname, 'omega-project-out');
-function stub(resolved, exports) {
-  require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
-}
-stub(require.resolve(path.join(OUT, 'components/AuthProvider.js')), { useAuth: () => ({ user: null, status: 'anonymous' }) });
-
 const { ARCHIVE_PROJECTS, CYCLICAL_OMEGA_PROJECT } = require('./omega-project-out/lib/projects/debaser.js');
 const { OMEGA_LINKS, OMEGA_VIDEOS, videoLink } = require('./omega-project-out/lib/projects/omega.js');
 const { queueRefusal, youtubeIdOf } = require('./omega-project-out/lib/watch/links.js');
@@ -63,18 +57,26 @@ assert.equal(projectAddress('Cyclical Omega', () => false), 'cyclical-omega-2');
 assert.equal(isProjectAddress('cyclical-omega'), false);
 
 // 5. Drawn.
-const draw = (name, props) => renderToStaticMarkup(React.createElement(require(`./omega-project-out/components/projects/${name}.js`).default, props));
-const home = draw('OmegaProjectBody');
+// Each required by name: check-structure counts a component as rendered from a plain require of it.
+const OmegaProjectBody = require('./omega-project-out/components/projects/OmegaProjectBody.js').default;
+const OmegaReferenceBody = require('./omega-project-out/components/projects/OmegaReferenceBody.js').default;
+const OmegaLinksBody = require('./omega-project-out/components/projects/OmegaLinksBody.js').default;
+const OmegaSectionNav = require('./omega-project-out/components/projects/OmegaSectionNav.js').default;
+const draw = (type, props) => renderToStaticMarkup(React.createElement(type, props));
+const strip = draw(OmegaSectionNav, { current: 'links' });
+assert.match(strip, /href="\/projects\/cyclical-omega\/reference"/);
+assert.doesNotMatch(strip, /href="\/projects\/cyclical-omega\/links"/, 'the shelf you are on is marked, not linked');
+const home = draw(OmegaProjectBody);
 assert.match(home, /href="\/projects\/cyclical-omega\/reference"/);
 assert.match(home, /href="\/projects\/cyclical-omega\/links"/);
 assert.match(home, /4 VIDEOS/);
 assert.match(home, /1 LINK\b/);
-const reference = draw('OmegaReferenceBody');
+const reference = draw(OmegaReferenceBody);
 for (const video of OMEGA_VIDEOS) assert.ok(reference.includes(video.maker), `${video.maker} is shown`);
 for (const length of ['4:11', '3:00', '6:31', '1:50']) assert.ok(reference.includes(length), `${length} is shown`);
 assert.match(reference, /\[ ▶ PLAY ALL \]/);
 assert.equal((reference.match(/\[ ▶ PLAY \]/g) ?? []).length, 4, 'one PLAY a video');
-const links = draw('OmegaLinksBody');
+const links = draw(OmegaLinksBody);
 assert.ok(links.includes(OMEGA_LINKS[0].href) && links.includes('noopener'));
 
 console.log('ok check-omega-project: the row, the four videos and their one line each, the link, the pages and what they draw');
