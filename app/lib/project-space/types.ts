@@ -99,7 +99,7 @@ export type OpenProject = {
   counts: Partial<Record<ShelfId, number>>;
 };
 
-export type ProjectsDataSource = 'off' | 'mock';
+export type ProjectsDataSource = 'off' | 'mock' | 'supabase';
 
 export interface ProjectRepository {
   /** Every project the reader may see, newest first. */

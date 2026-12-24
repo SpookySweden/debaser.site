@@ -82,7 +82,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           <p className="flex flex-wrap items-center gap-2 text-label font-bold text-ink">
             <span className="border border-ink-plate px-1" title={VISIBILITY_WORDS[project.visibility].says}>{VISIBILITY_WORDS[project.visibility].label}</span>
             <span>
-              BY <ProfileLink author={{ id: project.ownerId, displayName: project.ownerName }}>{project.ownerName}</ProfileLink>
+              BY <ProfileLink author={{ id: project.ownerId || null, displayName: project.ownerName }}>{project.ownerName}</ProfileLink>
             </span>
           </p>
         </div>
