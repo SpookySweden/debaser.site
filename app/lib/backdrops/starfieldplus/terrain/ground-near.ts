@@ -137,10 +137,58 @@ function broken(face: number, a: number, b: number, odd: number): number {
   return block.h + (a - N.a) * block.da + (b - N.b) * block.db + (hash(N.i, N.j, 515) - 0.5) * odd * 2 ** -k * Math.hypot(block.da, block.db);
 }
 
+/**
+ * WHERE THE LAND IS WIDE ENOUGH FOR A STEP (the coordinator's idea): the dry land shrunk by a radius and grown back by the same. Strips between two bends, spits and small islands don't come
+ * back; broad country does, right to its shore. Worked out on a net fixed to the ground, 1/1024 of a face apart, from one reading of the water: so it is the same from every height. 0 broad dry land, 1 water or land too narrow.
+ */
+const NET = 1024;
+const ROOM = 4;
+const WATER = new Map<number, number>();
+const SHRUNK = new Map<number, number>();
+const GROWN = new Map<number, number>();
+const DISC: [number, number][] = [];
+for (let j = -ROOM; j <= ROOM; j += 1) for (let i = -ROOM; i <= ROOM; i += 1) if (i * i + j * j <= ROOM * ROOM + 1) DISC.push([i, j]);
+const nodeOf = (face: number, i: number, j: number): number => (face * 4096 + i + 2048) * 4096 + j + 2048;
+function kept(map: Map<number, number>, face: number, i: number, j: number, make: () => number): number {
+  const key = nodeOf(face, i, j);
+  let v = map.get(key);
+  if (v === undefined) map.set(key, (v = make()));
+  return v;
+}
+const waterAt = (face: number, i: number, j: number): number =>
+  kept(WATER, face, i, j, () => {
+    readOn(face, on(i / NET), on(j / NET), 4.4e-4);
+    return R.wet;
+  });
+const shrunkAt = (face: number, i: number, j: number): number =>
+  kept(SHRUNK, face, i, j, () => {
+    let most = 0;
+    for (const [x, y] of DISC) most = Math.max(most, waterAt(face, i + x, j + y));
+    return most;
+  });
+const grownAt = (face: number, i: number, j: number): number =>
+  kept(GROWN, face, i, j, () => {
+    let least = 1;
+    for (const [x, y] of DISC) least = Math.min(least, shrunkAt(face, i + x, j + y));
+    return least;
+  });
+function tooNarrow(face: number, a: number, b: number): number {
+  const u = a * NET;
+  const v = b * NET;
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const [x, y] = [u - i, v - j];
+  return (grownAt(face, i, j) * (1 - x) + grownAt(face, i + 1, j) * x) * (1 - y) + (grownAt(face, i, j + 1) * (1 - x) + grownAt(face, i + 1, j + 1) * x) * y;
+}
+/** Steps whole or not at all (look 22), or fading toward water (21). */
+let whole22 = false;
+
 function landed(q: Float64Array, fp: number): number {
   if (keptFor !== S.frame) {
     keptFor = S.frame;
     KEPT.clear();
+    WATER.clear();
+    SHRUNK.clear();
+    GROWN.clear();
   }
   B.set(q);
   wander(B);
@@ -200,7 +248,10 @@ function landed(q: Float64Array, fp: number): number {
   const sided = heightOn(face, a, b, 1.4e-3);
   // (A knob or a pit narrower than a step or two keeps the land's own shape: cut, it stood alone in a meadow as a tower.)
   const lone = smooth(0.1, 0.2, Math.abs(sided - heightOn(face, a, b, 5e-3)));
-  const falls = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.3, about));
+  const steepEnough = near * (1 - lone) * smooth(2.1, 3.6, slope) * (loose ? hard : 1);
+  // (Whole or not at all: where there is room for it a step stands at full strength to its own border, and that border is a wall. But it only ever LIFTS there: land let down beside a lake would lie under it.)
+  const lifts = sided / GREAT - Math.floor(sided / GREAT) > 0.5;
+  const falls = steepEnough * (whole22 && lifts ? 1 - smooth(0.36, 0.46, near > 0 ? tooNarrow(face, a, b) : 0) : 1 - smooth(0.03, 0.3, whole22 ? shore : about));
   const crag = near * smooth(0.34, 0.56, h) * smooth(3.5, 7, slope);
   AT.falls = falls;
   AT.crag = crag;
@@ -422,5 +473,19 @@ export const NEAR_GROUND: Look = {
     return done(lit(base, face));
   },
 };
-/** The same, and where one hill hides another the nearer one's edge is darker (THINK PAPER STEADY's and FITS' idea). */
-export const NEAR_GROUND_EDGED: Look = { ...NEAR_GROUND, name: 'THE NEAR GROUND, EDGED', edged: 0.3 };
+const asWhole = <T,>(make: () => T): T => {
+  whole22 = true;
+  try {
+    return make();
+  } finally {
+    whole22 = false;
+  }
+};
+/** The same, but a step stands whole or not at all: only where the dry land is wide enough for one, and there right to the shore. */
+export const NEAR_GROUND_WHOLE: Look = {
+  ...NEAR_GROUND,
+  name: 'THE NEAR GROUND, STEPS WHOLE',
+  shape: (q, fp) => asWhole(() => landed(q, fp)),
+  tell: (q, fp) => asWhole(() => NEAR_GROUND.tell?.(q, fp) ?? {}),
+  ink: (c) => asWhole(() => NEAR_GROUND.ink(c)),
+};
