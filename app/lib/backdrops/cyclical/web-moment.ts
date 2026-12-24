@@ -1,6 +1,7 @@
 import { makeCycle } from './rails';
 import { chooseCentre, clothAt, type Centre, type Cloth } from './web-cloth';
-import { grainsOf, READINGS, type Grains } from './web-grains';
+import { grainsAll } from './web-grains-fast';
+import type { Grains } from './web-grains';
 import type { Scale } from './web-paint';
 import { makeRipples, type Ripples } from './web-ripples';
 
@@ -9,6 +10,11 @@ export type Moment = { u: number; n: number; spread: number; minute: number; gra
 
 /** The light's scale, read once a cycle and never per picture. (Cycle 456's own; others by how strongly they gather.) */
 const SCALE = { thick: 5.5, hot: -5.5, amp: 3.343 };
+
+export function scaleOf(amp: number): Scale {
+  const more = Math.log2(amp / SCALE.amp);
+  return { thick: SCALE.thick + more, hot: SCALE.hot + more };
+}
 
 /** `ripplesOf`: for the checks, which have them ready. */
 export function makeMoments(ripplesOf = (u: number, n: number, spread: number): Ripples => makeRipples(makeCycle(u, n, { detail: 'low', spread }))): (asked: { u: number; n: number; spread: number; minute: number }) => Moment {
@@ -26,8 +32,7 @@ export function makeMoments(ripplesOf = (u: number, n: number, spread: number): 
     const cloth = clothAt(ripples, minute, centre, cloths.length > 1 ? (cloths.shift() as Cloth) : null);
     cloths.push(cloth);
     const t2 = performance.now();
-    const grains = READINGS.map((reading) => grainsOf(cloth, reading)) as [Grains, Grains, Grains];
-    const more = Math.log2(ripples.amp / SCALE.amp);
-    return { u, n, spread, minute, grains, centre, scale: { thick: SCALE.thick + more, hot: SCALE.hot + more }, ms: [t1 - t0, t2 - t1, performance.now() - t2] };
+    const grains = grainsAll(cloth);
+    return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), ms: [t1 - t0, t2 - t1, performance.now() - t2] };
   };
 }

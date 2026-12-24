@@ -21,9 +21,9 @@ export const SEAM = 0.07;
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
 export type Lattice = { name: 'A' | 'B' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
 export const LATTICES: readonly [Lattice, Lattice, Lattice] = [
-  { name: 'A', dim: [128, 128, 128], cell: SIDE / 128, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 20, edge: 0 },
-  { name: 'B', dim: [256, 128, 128], cell: 1 / 128, from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], round: false, reach: 28, edge: 0.13 },
-  { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 40, edge: 0.05 },
+  { name: 'A', dim: [128, 128, 128], cell: SIDE / 128, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 30, edge: 0 },
+  { name: 'B', dim: [256, 128, 128], cell: 1 / 128, from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], round: false, reach: 44, edge: 0.13 },
+  { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 72, edge: 0.05 },
 ];
 export const sizeOf = ({ dim }: Lattice): number => dim[0] * dim[1] * dim[2];
 

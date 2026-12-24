@@ -17,30 +17,78 @@ export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** How wide i
 /** A grain's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 128, brick: 1 / 16, tall: 8, wide: 8, least: 4 },
+  { of: 0, per: 3, cube: 1 / 128, brick: 1 / 16, tall: 4, wide: 8, least: 4 },
   { of: 1, per: 2, cube: 1 / 192, brick: 1 / 16, tall: 2, wide: 6, least: 4.5 },
-  { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 2, wide: 10, least: 7.5 },
+  { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 1, wide: 10, least: 7.5 },
 ];
 
 /** Haze this thin is not kept. */
-const THIN = 0.25;
+export const THIN = 0.25;
 
 /**
  * `at`: a grain's place in its box, three times ten bits. `much`: how thick it lies, sixteen steps to a doubling, from 2 to the -4 on. `warm`: what it gave up where it stopped, likewise from 2 to the -14 (map widths) on.
  * Boxes: `box` their corner (three each), `first` where their grains begin (one more than boxes), `dense` how many of them are grains of their own: these come first, then the haze. `held`: how much a finer reading says of the box.
  */
-export type Grains = { cube: number; brick: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
+export type Grains = { cube: number; brick: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; /** How far its cloth has fallen in (`foldsOf`), 255: all three ways. Haze has none. */ fold: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; /** And how many of these are seen from far, where the whole is a shape: they come first of all. */ seen: Uint32Array; held: Float32Array };
+
+/**
+ * HOW MANY OF ITS THREE DIRECTIONS HAVE FALLEN IN, for every dot, 0 to 255: `FOLD.wall` where none or one has (a wall is hardly seen), 1 where two have (a thread), `FOLD.knot`
+ * more where all three have (a knot). Out of the cloth's own stretch there: a direction that has fallen in is pressed to nearly nothing.
+ */
+export const FOLD = { wall: 0.04, knot: 2, from: 0.12, soft: 0.4 };
+export const FOLD_MOST = FOLD.wall + 1 + FOLD.knot;
+export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number]): Uint8Array {
+  const out = new Uint8Array(nx * ny * nz);
+  const by = 0.5 / FINE;
+  const fell = (v: number): number => 1 - ease((v - FOLD.from) / FOLD.soft);
+  for (let z = 0, i = 0; z < nz; z += 1) {
+    const zu = (((z + 1) % nz) - z) * nx * ny * 3;
+    const zd = (((z + nz - 1) % nz) - z) * nx * ny * 3;
+    for (let y = 0; y < ny; y += 1) {
+      const yu = (((y + 1) % ny) - y) * nx * 3;
+      const yd = (((y + ny - 1) % ny) - y) * nx * 3;
+      for (let x = 0; x < nx; x += 1, i += 1) {
+        const o = i * 3;
+        const xu = o + (x < nx - 1 ? 3 : 3 - nx * 3);
+        const xd = o + (x > 0 ? -3 : nx * 3 - 3);
+        const a = 1 + by * (off[xu] - off[xd]);
+        const d = 1 + by * (off[o + yu + 1] - off[o + yd + 1]);
+        const f = 1 + by * (off[o + zu + 2] - off[o + zd + 2]);
+        const b = (by / 2) * (off[o + yu] - off[o + yd] + off[xu + 1] - off[xd + 1]);
+        const e = (by / 2) * (off[o + zu] - off[o + zd] + off[xu + 2] - off[xd + 2]);
+        const g = (by / 2) * (off[o + zu + 1] - off[o + zd + 1] + off[o + yu + 2] - off[o + yd + 2]);
+        // (The three stretches of an even pull: the usual sum for a square of three. It must be an even one in every browser: `installSame`.)
+        const q = (a + d + f) / 3;
+        const off3 = b * b + e * e + g * g;
+        const p = Math.sqrt(((a - q) * (a - q) + (d - q) * (d - q) + (f - q) * (f - q) + 2 * off3) / 6) + 1e-9;
+        const [A, D, F, B, E, G] = [(a - q) / p, (d - q) / p, (f - q) / p, b / p, e / p, g / p];
+        const half = (A * (D * F - G * G) - B * (B * F - G * E) + E * (B * G - D * E)) / 2;
+        const t = Math.acos(Math.max(-1, Math.min(1, half))) / 3;
+        const most = q + 2 * p * Math.cos(t);
+        const least = q + 2 * p * Math.cos(t + (2 * Math.PI) / 3);
+        out[i] = Math.round((255 * (FOLD.wall + fell(3 * q - most - least) + FOLD.knot * fell(most))) / FOLD_MOST);
+      }
+    }
+  }
+  return out;
+}
 
 /** Cloth stretched over more than this many cubes to a sample is read closer. */
-const STRETCH = 1.4;
+export const STRETCH = 1.4;
 export const MUCH = { from: -4, steps: 16 };
 export const WARM = { from: -14, steps: 20 };
 const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
 
-/** The grains of one reading. The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
-export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least }: Reading): Grains {
+/** Seen as the shape, only what has fallen in is light: a grain that by its thickness and its fold counts for less than this (on the logarithm, against cubes of a sixty-fourth) is not looked at there. */
+export const FAR_LEAST = 0.3;
+/** What a grain's fold adds to its byte of thickness, for cubes of a size. */
+export const farOf = (cube: number): Float32Array => Float32Array.from({ length: 256 }, (_, i) => MUCH.steps * (Math.log2(cube * 64) + Math.log2(Math.max(FOLD.wall, (i / 255) * FOLD_MOST))));
+
+/** The grains of one reading, in plain sums (what the helper runs is `web-grains-fast.ts`: the same, quicker). The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
+export function grainsPlain(cloth: Cloth, { of, per, cube, brick, tall, wide, least }: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, hot, lit } = cloth.at[of];
+  const folds = foldsOf(off, l.dim);
   const [nx, ny, nz] = l.dim;
   const side = Math.round(brick / cube);
   /** How far a dot can go (map widths): the slices read that much more. */
@@ -53,14 +101,15 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
   const deep = side * tall;
   const [cx, cy, cz] = [bx * side, by * side, deep];
   const cubes = cx * cy * cz;
-  const room = roomFor(cubes * 20);
-  const [mass, px, py, pz, heat] = [0, 1, 2, 3, 4].map((q) => new Float32Array(room, q * cubes * 4, cubes));
+  const room = roomFor(cubes * 24);
+  const [mass, px, py, pz, heat, fell] = [0, 1, 2, 3, 4, 5].map((q) => new Float32Array(room, q * cubes * 4, cubes));
   // (Lists of their own kind that grow by half: plain ones that grow a number at a time are slow, and heavy, in Safari.)
   let at = new Uint32Array(400_000);
   let much = new Uint8Array(400_000);
   let warm = new Uint8Array(400_000);
+  let fold = new Uint8Array(400_000);
   let count = 0;
-  const add = (place: number, m: number, h: number): void => {
+  const add = (place: number, m: number, h: number, f: number): void => {
     if (count === at.length) {
       const longer = <L extends Uint32Array | Uint8Array>(from: L, to: L): L => {
         to.set(from);
@@ -70,15 +119,20 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
       at = longer(at, new Uint32Array(size));
       much = longer(much, new Uint8Array(size));
       warm = longer(warm, new Uint8Array(size));
+      fold = longer(fold, new Uint8Array(size));
     }
     at[count] = place;
     much[count] = m;
     warm[count] = h;
+    fold[count] = f;
     count += 1;
   };
   const box: number[] = [];
   const first: number[] = [0];
   const dense: number[] = [];
+  const seen: number[] = [];
+  const far1 = farOf(cube);
+  const others: number[] = [];
   const held: number[] = [];
   const share = (l.cell / per / cube) * (l.cell / per / cube) * (l.cell / per / cube);
   const back = l.cell / FINE;
@@ -102,21 +156,29 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
   const HZ = faces[2];
   const each = l.cell / cube;
   const turn = back / cube;
-  // Where the cloth is stretched wide between its dots (about a knot it is), it is read closer: `more` times each way.
-  const more = new Uint8Array(nx * ny * nz);
+  // Where the cloth is stretched wide between its dots (about a knot it is), it is read closer, along the way it is stretched: `more` times (four bits for each way).
+  const more = new Uint16Array(nx * ny * nz);
   const torn: number[] = [];
   for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < last; x += 1) {
     const i = (z * ny + y) * nx + x;
-    const a = i * 3;
-    let long = 0;
-    for (const b of [((z * ny + y) * nx + ((x + 1) % nx)) * 3, ((z * ny + ((y + 1) % ny)) * nx + x) * 3, ((((z + 1) % nz) * ny + y) * nx + x) * 3]) long = Math.max(long, Math.abs(off[a] - off[b]), Math.abs(off[a + 1] - off[b + 1]), Math.abs(off[a + 2] - off[b + 2]));
-    const wide1 = each + long * turn;
-    if (wide1 < STRETCH * per) continue;
-    more[i] = Math.min(8, Math.ceil(wide1 / 1.1));
+    const [xu, yu, zu] = [(x + 1) % nx, (y + 1) % ny, (z + 1) % nz];
+    const c = [i, (z * ny + y) * nx + xu, (z * ny + yu) * nx + x, (z * ny + yu) * nx + xu, (zu * ny + y) * nx + x, (zu * ny + y) * nx + xu, (zu * ny + yu) * nx + x, (zu * ny + yu) * nx + xu];
+    let packed = 0;
+    let wider = false;
+    for (let w1 = 0; w1 < 3; w1 += 1) {
+      let long = 0;
+      for (let q = 0; q < 8; q += 1) if (((q >> w1) & 1) === 0) for (let d = 0; d < 3; d += 1) long = Math.max(long, Math.abs(off[c[q] * 3 + d] - off[c[q | (1 << w1)] * 3 + d]));
+      const wide1 = each + long * turn;
+      const torn1 = wide1 >= STRETCH * per;
+      wider ||= torn1;
+      packed |= (torn1 ? Math.min(15, Math.ceil(wide1 / 1.1)) : per) << (4 * w1);
+    }
+    if (!wider) continue;
+    more[i] = packed;
     torn.push(i);
   }
   /** One sample laid into the slice's cubes (places in cubes). */
-  const put = (u0: number, v0: number, Z: number, m: number, h: number): void => {
+  const put = (u0: number, v0: number, Z: number, m: number, h: number, f: number): void => {
     const u = whole ? u0 - cx * Math.floor(u0 / cx) : u0;
     const v = whole ? v0 - cy * Math.floor(v0 / cy) : v0;
     const a = Math.floor(u);
@@ -129,6 +191,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
     py[o] += m * (v - b);
     pz[o] += m * (Z - c);
     heat[o] += m * h;
+    fell[o] += m * f;
   };
   for (let slice = 0; slice < bz; slice += tall) {
     mass.fill(0);
@@ -136,6 +199,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
     py.fill(0);
     pz.fill(0);
     heat.fill(0);
+    fell.fill(0);
     const z0 = origin[2] + slice * brick;
     // The rows of dots that can reach this slice.
     const low = Math.floor((z0 - far - l.from[2]) / l.cell) - 1;
@@ -185,6 +249,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
               if ((za < 0 && zb < 0) || (za >= deep && zb >= deep)) continue;
               if (more[rowH + x] > 0) continue;
               const h = hot[rowH + x];
+              const f = folds[rowH + x];
               const own = lit === undefined ? share : (share * lit[rowH + x]) / 255;
               if (own === 0) continue;
               for (let i = 0; i < per; i += 1) {
@@ -211,6 +276,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
                 py[o] += m * (v - b);
                 pz[o] += m * (Z - c);
                 heat[o] += m * h;
+                fell[o] += m * f;
               }
             }
           }
@@ -224,23 +290,24 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
       let baseZ = (l.from[2] + z * l.cell - oz - slice * brick) / cube;
       if (whole) baseZ -= bz * side * Math.round((baseZ - deep / 2) / (bz * side));
       const Za = baseZ + off[i * 3 + 2] * turn;
-      if (Za < -24 - each || Za > deep + 24) continue;
+      if (Za < -40 - each || Za > deep + 40) continue;
       const xu = (x + 1) % nx;
       const yu = ((y + 1) % ny) * nx;
       const zu = ((z + 1) % nz) * nx * ny;
       const at8 = [i, z * nx * ny + y * nx + xu, z * nx * ny + yu + x, z * nx * ny + yu + xu, zu + y * nx + x, zu + y * nx + xu, zu + yu + x, zu + yu + xu];
-      const k = more[i];
-      const own = (each * each * each * (lit === undefined ? 1 : lit[i] / 255)) / (k * k * k);
+      const [ka, kb, kc] = [more[i] & 15, (more[i] >> 4) & 15, more[i] >> 8];
+      const own = (each * each * each * (lit === undefined ? 1 : lit[i] / 255)) / (ka * kb * kc);
       const h = hot[i];
+      const f = folds[i];
       const U = (l.from[0] - ox) / cube + x * each;
       const V = (l.from[1] - oy) / cube + y * each;
       const [p0, p1, p2, p3, p4, p5, p6, p7] = at8.map((j) => j * 3);
       const face = l.edge === 0 ? 1 : heldOf(l, l.from[0] + (x + 0.5) * l.cell, l.from[1] + (y + 0.5) * l.cell, l.from[2] + (z + 0.5) * l.cell);
       if (face === 0) continue;
-      for (let c = 0; c < k; c += 1) {
-        const fz = (c + 0.5) / k;
-        for (let b = 0; b < k; b += 1) {
-          const fy = (b + 0.5) / k;
+      for (let c = 0; c < kc; c += 1) {
+        const fz = (c + 0.5) / kc;
+        for (let b = 0; b < kb; b += 1) {
+          const fy = (b + 0.5) / kb;
           const w0 = (1 - fy) * (1 - fz) * turn;
           const w1 = fy * (1 - fz) * turn;
           const w2 = (1 - fy) * fz * turn;
@@ -252,10 +319,10 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
           const x1 = U + each + w0 * off[p1] + w1 * off[p3] + w2 * off[p5] + w3 * off[p7];
           const y0 = V + fy * each + w0 * off[p0 + 1] + w1 * off[p2 + 1] + w2 * off[p4 + 1] + w3 * off[p6 + 1];
           const y1 = V + fy * each + w0 * off[p1 + 1] + w1 * off[p3 + 1] + w2 * off[p5 + 1] + w3 * off[p7 + 1];
-          for (let a = 0; a < k; a += 1) {
-            const fx = (a + 0.5) / k;
+          for (let a = 0; a < ka; a += 1) {
+            const fx = (a + 0.5) / ka;
             const Z = z0 + (z1 - z0) * fx;
-            if (Z >= 0 && Z < deep) put(x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fx, Z, own * face, h);
+            if (Z >= 0 && Z < deep) put(x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fx, Z, own * face, h, f);
           }
         }
       }
@@ -276,7 +343,9 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
             const Z = z + pz[i] / m;
             if (m >= least) {
               const to = PLACES / side;
-              add(((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0), byteOf(m, MUCH), byteOf((heat[i] / m) * back + 1e-9, WARM));
+              const its = [((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0), byteOf(m, MUCH), byteOf((heat[i] / m) * back + 1e-9, WARM), Math.round(fell[i] / m)] as const;
+              if (its[1] + far1[its[3]] > MUCH.steps * (FAR_LEAST - MUCH.from)) add(...its);
+              else others.push(...its);
               continue;
             }
             const h = (((z / w) | 0) * hs + ((y / w) | 0)) * hs + ((x / w) | 0);
@@ -287,15 +356,21 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
             hm[h * 5 + 4] += heat[i];
           }
         }
+        seen.push(count - before);
+        for (let i = 0; i < others.length; i += 4) add(others[i], others[i + 1], others[i + 2], others[i + 3]);
+        others.length = 0;
         const own = count - before;
         for (let h = 0; h < hs * hs * hs; h += 1) {
           const m = hm[h * 5];
           const v = m / (w * w * w);
           if (v < THIN) continue;
           const to = PLACES / side;
-          add(((Math.min(PLACES - 1, (hm[h * 5 + 3] / m) * to) | 0) << 20) | ((Math.min(PLACES - 1, (hm[h * 5 + 2] / m) * to) | 0) << 10) | (Math.min(PLACES - 1, (hm[h * 5 + 1] / m) * to) | 0), byteOf(v, MUCH), byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM));
+          add(((Math.min(PLACES - 1, (hm[h * 5 + 3] / m) * to) | 0) << 20) | ((Math.min(PLACES - 1, (hm[h * 5 + 2] / m) * to) | 0) << 10) | (Math.min(PLACES - 1, (hm[h * 5 + 1] / m) * to) | 0), byteOf(v, MUCH), byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM), 0);
         }
-        if (count === before) continue;
+        if (count === before) {
+          seen.pop();
+          continue;
+        }
         const corner = [origin[0] + a * brick, origin[1] + b * brick, z0 + e * brick];
         box.push(...corner);
         dense.push(own);
@@ -304,6 +379,6 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
       }
     }
   }
-  return { cube, brick, haze: cube * wide, count, at: at.slice(0, count), much: much.slice(0, count), warm: warm.slice(0, count), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
+  return { cube, brick, haze: cube * wide, count, at: at.slice(0, count), much: much.slice(0, count), warm: warm.slice(0, count), fold: fold.slice(0, count), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), seen: Uint32Array.from(seen), held: Float32Array.from(held) };
 }
-export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.warm, grains.box, grains.first, grains.dense, grains.held].map((list) => list.buffer as ArrayBuffer);
+export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.warm, grains.fold, grains.box, grains.first, grains.dense, grains.seen, grains.held].map((list) => list.buffer as ArrayBuffer);

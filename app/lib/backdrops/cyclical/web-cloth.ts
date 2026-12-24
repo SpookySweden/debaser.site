@@ -11,8 +11,10 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
 
 /** Of the way past its thread a dot still goes: a knot has a body. From far, and in the room. */
 export const KEEP = { far: 0.12, room: 0.33 };
-/** How far places have moved at a minute: the gentle map's law (a fifth of the growth, never quite nothing). */
-export const movesAt = (minute: number): number => 0.2 * (0.4 + 0.6 * growthAt(minute / 60));
+/** How much farther this web gathers than the gentle map does: in three directions the cloth would else fold only once in most places, and there would be walls where the eye wants threads. One number for all three lattices: the whole is one web and one law. */
+export const GROW = 2;
+/** How far places have moved at a minute: the gentle map's law (a fifth of the growth, never quite nothing), `GROW` times. */
+export const movesAt = (minute: number): number => GROW * 0.2 * (0.4 + 0.6 * growthAt(minute / 60));
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
 export const CENTRE = { from: 20, seen: 27, part: 0.1, full: 36, mass: 0.0025, soft: 0.05, wide: 0.08, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.38, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 0.84 };

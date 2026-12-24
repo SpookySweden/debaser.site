@@ -6,17 +6,17 @@
 #include <wasm_simd128.h>
 typedef unsigned int u32;
 typedef unsigned char u8;
-typedef struct { u32 *at; u8 *much, *warm; float *box; u32 *first, *dense; float *held, *fall; float *light, *hide, *ink, *heat; u32 boxes; float cube, haze, brick; int level, late; } Reading;
+typedef struct { u32 *at; u8 *much, *warm, *fold; float *box; u32 *first, *dense; float *held, *fall; u32 *seen; float *light, *hide, *ink, *heat, *gold; u32 boxes; float cube, haze, brick; int level, late; } Reading;
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
   float focal, lens, lensY, sideX, sideY, near, last, open, side, wide, steps;
   float full0, gone0, full1, gone1, soft0, soft1, bound1, bound2, found_near, found_far, inks;
   float turned;
   int w, h, readings, has_cut, tones, count;
-  Reading r[6];
+  Reading r[8];
   float *fade, *cool; u32 *keys, *order, *bins; float *part;
   float *net[3][6]; int nw[6], nh[6]; int used[3][6];
-  float *sum; float *roll; u32 *table; u32 *pixels;
+  float *sum; float *roll; u32 *table; u32 *pixels; int *lift; float *gild; float glow;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -82,7 +82,7 @@ OUT int lay(All *a) {
     O = wasm_f32x4_add(O, wasm_f32x4_mul(wasm_f32x4_splat(0.5f), wasm_f32x4_add(EX, wasm_f32x4_add(EY, EZ))));
     const u32 begin = g->first[b], own = begin + g->dense[b], end = g->first[b + 1];
     for (int pass = 0; pass < 2; pass++) {
-      const u32 from = pass ? own : begin, to = pass ? end : own;
+      const u32 from = pass ? own : begin, to = pass ? end : a->open <= 0 ? begin + g->seen[b] : own;
       if (from == to) continue;
       const float size = pass ? g->haze : g->cube; const int table = pass ? 256 : 0;
       float cells = size * a->focal / maxf(a->near, d - half) / a->wide, shrink = 1; int net = 0;
@@ -90,7 +90,7 @@ OUT int lay(All *a) {
       float *L = a->net[deep][net]; const int nw = a->nw[net], nh = a->nh[net]; a->used[deep][net] = 1;
       const float f = a->focal * shrink, area = size * size * f * f * part, wu = nw - 1, wv = nh - 1;
       const float mu = a->w * 0.5f * shrink + 0.5f, mv = a->h * 0.5f * shrink + 0.5f;
-      const float *light = g->light + table, *hide = g->hide + table, *ink = g->ink + table, *heat = g->heat, *fade = a->fade, *cool = a->cool;
+      const float *light = g->light + table, *hide = g->hide + table, *ink = g->ink + table, *heat = g->heat, *gold = g->gold, *fade = a->fade, *cool = a->cool;
       for (u32 i = from; i < to; i++) {
         const u32 q = g->at[i];
         const float x = (float)(int)(q & 1023), y = (float)(int)((q >> 10) & 1023), z = (float)(int)(q >> 20);
@@ -100,13 +100,21 @@ OUT int lay(All *a) {
         if (z1 < 0.02f || m <= 0) continue;
         const float iz = 1 / z1, fz = iz * f, u = wasm_f32x4_extract_lane(p, 0) * fz + mu, v = wasm_f32x4_extract_lane(p, 1) * fz + mv;
         if (!(u > 0 && v > 0 && u < wu && v < wv)) continue;
-        const int s = (int)(z1 * a->steps), e = g->much[i];
+        const int s = (int)(z1 * a->steps), fold = g->fold[i], raw = g->much[i] + (pass ? 0 : a->lift[fold]), e = raw < 0 ? 0 : raw > 255 ? 255 : raw;
         float there = area * iz * iz * fade[s]; if (m < 1) there *= m;
         const int c = (int)u, r = (int)v; const float fu = u - c, fv = v - r;
-        const float w3 = fu * fv * there, w2 = fv * there - w3, w1 = fu * there - w3, w0 = there - w1 - w2 - w3, li = light[e];
-        const v128_t E = wasm_f32x4_make(li, li * (ink[e] + heat[g->warm[i]]) * cool[s], hide[e], 0);
+        const float w3 = fu * fv * there, w2 = fv * there - w3, w1 = fu * there - w3, w0 = there - w1 - w2 - w3, li = light[e], gilt = pass ? 0 : a->gild[fold] * gold[e], wi = (ink[e] + heat[g->warm[i]] + gilt) * cool[s];
+        const v128_t E = wasm_f32x4_make(li, li * wi, hide[e], 0);
         float *t = L + (r * nw + c) * 4, *n = t + nw * 4;
         #define CELL(at, w) { v128_t have = wasm_v128_load(at); v128_t k1 = wasm_f32x4_mul(wasm_f32x4_splat((1 - wasm_f32x4_extract_lane(have, 2)) * (w)), E); wasm_v128_store(at, wasm_f32x4_pmin(wasm_f32x4_add(have, k1), most)); }
+        // A knot has a small glow about it, on the next coarser net.
+        if (gilt > 0 && net < 5) {
+          a->used[deep][net + 1] = 1;
+          const float gu = (u - 0.5f) * 0.5f + 0.5f, gv = (v - 0.5f) * 0.5f + 0.5f, gl = there * li * gilt * a->glow; const int gc = (int)gu, gr = (int)gv, gw = a->nw[net + 1]; const float gx = gu - gc, gy = gv - gr;
+          float *b0 = a->net[deep][net + 1] + (gr * gw + gc) * 4; const v128_t G = wasm_f32x4_make(gl, gl * wi, 0, 0);
+          #define GLOW(at, w) wasm_v128_store(at, wasm_f32x4_add(wasm_v128_load(at), wasm_f32x4_mul(G, wasm_f32x4_splat(w))));
+          GLOW(b0, (1 - gx) * (1 - gy)) GLOW(b0 + 4, gx * (1 - gy)) GLOW(b0 + gw * 4, (1 - gx) * gy) GLOW(b0 + gw * 4 + 4, gx * gy)
+        }
         CELL(t, w0) CELL(t + 4, w1) CELL(n, w2) CELL(n + 4, w3)
       }
       drawn += to - from;

@@ -1,6 +1,6 @@
 import { nearest } from './web-cloth';
 import { MUCH, PLACES } from './web-grains';
-import { eyeAt, type Eye, type Look, type Shown } from './web-paint';
+import { eyeAt, PAINT, type Eye, type Look, type Shown } from './web-paint';
 import { ease, MIDDLE, SIDE } from './web-ripples';
 
 /**
@@ -44,7 +44,7 @@ export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
     near: 0.24 * s.size,
     clear: 0.74 * s.size,
     // (Cut open, all there is to see is seen.)
-    cap: cut === null ? 0.46 + 0.54 * open : 1,
+    cap: cut === null ? PAINT.cap + (1 - PAINT.cap) * open : 1,
     from,
     // (Nothing is seen from farther than the box reaches: its sides never show.)
     // (The shape falls off by itself: it needs none of that.)

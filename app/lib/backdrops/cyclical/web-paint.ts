@@ -1,6 +1,6 @@
 import { dye, type Palette } from '../engine';
 import { nearest } from './web-cloth';
-import { MUCH, PLACES, WARM, type Grains } from './web-grains';
+import { FOLD, FOLD_MOST, MUCH, PLACES, WARM, type Grains } from './web-grains';
 import { ease, SIDE } from './web-ripples';
 
 /**
@@ -45,6 +45,8 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
+  /** The shape's own: how steeply and how brightly light rises there, how much more of the thin counts, a knot's gold and from how much of a knot on, the mist. */
+  steep: 2, bright: 6, lift: 1, base: 0.08, rise: 0.25, gild: 0.75, knots: 0.45, knotted: 0.8, goldFrom: 0.4, goldOver: 0.4, glow: 0.2, cap: 0.75, mist: 0.06, young: 3,
   gain: 3, hide: 0.9, least: [0.9, 0.7, 0.5], power: [2.3, 2.1, 1.9], hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
   finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
@@ -65,30 +67,50 @@ export function newCanvas(w: number, h: number): Canvas {
 }
 
 /** A grain's light, hiding and warmth by its two bytes, for cubes of a size. */
-export type Tables = { of: string; light: Float32Array; hide: Float32Array; ink: Float32Array; heat: Float32Array };
+export type Tables = { of: string; light: Float32Array; hide: Float32Array; ink: Float32Array; heat: Float32Array; /** How much of a knot's gold a grain so thick takes. */ gold: Float32Array };
 const TABLES = new Map<number, Tables>();
-export function tablesOf(level: number, cube: number, scale: Scale, cap = 1): Tables {
-  const of = `${cap.toFixed(3)} ${scale.thick} ${scale.hot} ${JSON.stringify(PAINT)}`;
+export function tablesOf(level: number, cube: number, scale: Scale, cap: number, open: number, minute: number): Tables {
+  const shut = 1 - Math.max(0, Math.min(1, open));
+  const mist = PAINT.mist * shut * youngMist(minute);
+  const of = `${cap.toFixed(3)} ${open.toFixed(4)} ${mist.toFixed(5)} ${scale.thick} ${scale.hot} ${JSON.stringify(PAINT)}`;
   const had = TABLES.get(cube);
   if (had !== undefined && had.of === of) return had;
   // (The first 256 for grains of their own, the next for haze.)
-  const out: Tables = { of, light: new Float32Array(512), hide: new Float32Array(512), ink: new Float32Array(512), heat: new Float32Array(256) };
+  const out: Tables = { of, light: new Float32Array(512), hide: new Float32Array(512), ink: new Float32Array(512), heat: new Float32Array(256), gold: new Float32Array(256) };
+  const least = PAINT.least[level] - PAINT.lift * shut;
+  const power = PAINT.power[level] + (PAINT.steep - PAINT.power[level]) * shut;
+  const bright = PAINT.gain + (PAINT.bright - PAINT.gain) * shut;
   for (let i = 0; i < 256; i += 1) {
     const thick = MUCH.from + i / MUCH.steps;
     // (Against cubes of a sixty-fourth: a thread has the same light however fine it is read.)
-    const t = Math.max(0, Math.min(cap, (thick + Math.log2(cube * 64) - PAINT.least[level]) / (scale.thick - PAINT.least[level])));
-    const part = Math.pow(t, PAINT.power[level]);
-    out.light[i] = PAINT.gain * (0.03 + part);
-    out.hide[i] = PAINT.hide * Math.min(1, 0.03 + 1.3 * part);
-    out.ink[i] = 0.1 + 0.78 * Math.pow(t, 1.15);
+    const t = Math.max(0, Math.min(cap, (thick + Math.log2(cube * 64) - least) / (scale.thick - PAINT.least[level])));
+    const part = Math.pow(t, power);
+    out.light[i] = bright * (0.03 * open + part);
+    out.hide[i] = PAINT.hide * Math.min(1, 0.03 * open + 1.3 * part);
+    out.ink[i] = open * (0.1 + 0.78 * Math.pow(t, 1.15)) + shut * (PAINT.base + PAINT.rise * Math.pow(t, 1.5));
+    out.gold[i] = ease((t - PAINT.goldFrom) / PAINT.goldOver);
     const v = 2 ** thick;
-    out.light[256 + i] = PAINT.hazeGain * v * cube * 64;
+    out.light[256 + i] = (PAINT.hazeGain + mist) * v * cube * 64;
     out.hide[256 + i] = Math.min(0.5, PAINT.hazeHide * v * cube * 64);
-    out.ink[256 + i] = 0.02 + 0.03 * Math.min(4, v);
-    out.heat[i] = 0.2 * Math.max(0, Math.min(1, (WARM.from + i / WARM.steps - (scale.hot - 5)) / 5));
+    out.ink[256 + i] = 0.02 + 0.03 * Math.min(4, v) * open;
+    out.heat[i] = open * 0.2 * Math.max(0, Math.min(1, (WARM.from + i / WARM.steps - (scale.hot - 5)) / 5));
   }
   TABLES.set(cube, out);
   return out;
+}
+/**
+ * THE SHAPE'S OWN LIGHT: a grain goes by how many of its three directions have fallen in (`foldsOf`). `LIFT`: how many steps thicker (or thinner) it counts for it; `GILD`: its share of gold, which is
+ * the knots' alone. Both are let go of as one comes nearer (`open`): in the room every grain has the light of what lies there.
+ */
+export const LIFT = new Int32Array(256);
+export const GILD = new Float32Array(256);
+export function foldTables(open: number): void {
+  const shut = 1 - Math.max(0, Math.min(1, open));
+  for (let i = 0; i < 256; i += 1) {
+    const f = Math.max(FOLD.wall, (i / 255) * FOLD_MOST);
+    LIFT[i] = Math.round(shut * MUCH.steps * Math.log2(f));
+    GILD[i] = shut * PAINT.gild * ease((f - PAINT.knots) / PAINT.knotted);
+  }
 }
 export const FADE = new Float32Array(STEPS + 1);
 export const COOL = new Float32Array(STEPS + 1);
@@ -122,7 +144,7 @@ const keenOf = (cube: number, d: number, lens: number): number => 1 - ease((cube
 export const partOf = (level: number, held: number, d: number, cube: number, lens: number): number => keenOf(cube, d, lens) * (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
 /** Lays the web into `canvas.light` and `canvas.warm`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
-export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {
+export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale, minute: number): number {
   const { w, h } = canvas;
   const focal = w / 2 / eye.lens;
   const [r0, r1, r2] = eye.right;
@@ -132,7 +154,8 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
   fadesOf(look);
-  const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale, look.cap));
+  foldTables(look.open);
+  const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale, look.cap, look.open, minute));
   // The boxes in sight, near ones first.
   let boxes = 0;
   for (const { grains } of shown) boxes += grains.dense.length;
@@ -177,8 +200,8 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const { grains: g, level, falling: its } = shown[k];
     const half = g.brick / 2;
     const dot = g.brick / PLACES;
-    const { at, much, warm } = g;
-    const { light, hide, ink, heat } = tables[k];
+    const { at, much, warm, fold } = g;
+    const { light, hide, ink, heat, gold } = tables[k];
     const X = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0] - half;
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
@@ -211,10 +234,11 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     }
     const begin = g.first[b];
     const own = begin + g.dense[b];
+    const seen = look.open <= 0 ? begin + g.seen[b] : own;
     const end = g.first[b + 1];
     for (let pass = 0; pass < 2; pass += 1) {
       const from = pass === 0 ? begin : own;
-      const to = pass === 0 ? own : end;
+      const to = pass === 0 ? seen : end;
       if (from === to) continue;
       const size = pass === 0 ? g.cube : g.haze;
       const table = pass === 0 ? 0 : 256;
@@ -241,7 +265,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
         const u = (U + (x * r0 + y * r1 + z * r2) * dot) * iz * f + mu;
         const v = (V + (x * d0 + y * d1 + z * d2) * dot) * iz * f + mv;
         if (!(u > 0 && v > 0 && u < nw - 1 && v < nh - 1)) continue;
-        const e = much[i] + table;
+        const e = pass === 0 ? Math.max(0, Math.min(255, much[i] + LIFT[fold[i]])) : much[i] + table;
         const s = (z1 * (STEPS / FARTHEST)) | 0;
         let there = area * iz * iz * FADE[s];
         const m = m0 + mx * x + my * y + mz * z;
@@ -257,8 +281,25 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
         const w1 = fu * there - w3;
         const w0 = there - w1 - w2 - w3;
         const li = light[e];
+        const gilt = pass === 0 ? GILD[fold[i]] * gold[e] : 0;
         const hi = hide[e];
-        const wi = (ink[e] + heat[warm[i]]) * COOL[s];
+        const wi = (ink[e] + heat[warm[i]] + gilt) * COOL[s];
+        // (A knot has a small glow about it, on the next coarser net: a body, and not one bright cell.)
+        if (gilt > 0 && net < NETS - 1) {
+          const { w: gw, at: M } = canvas.nets[deep][net + 1];
+          canvas.nets[deep][net + 1].used = true;
+          const gu = (u - 0.5) / 2 + 0.5;
+          const gv = (v - 0.5) / 2 + 0.5;
+          const ga = gu | 0;
+          const gc = gv | 0;
+          for (let k2 = 0; k2 < 4; k2 += 1) {
+            const right = k2 & 1;
+            const under1 = k2 >> 1;
+            const g1 = there * li * gilt * PAINT.glow * (right ? gu - ga : 1 - gu + ga) * (under1 ? gv - gc : 1 - gv + gc);
+            M[((gc + under1) * gw + ga + right) * 4] += g1;
+            M[((gc + under1) * gw + ga + right) * 4 + 1] += g1 * wi;
+          }
+        }
         // (`hid`: 1 less what still comes through. No grain hides more than a cell's worth.)
         let l = 1 - L[o + 2];
         let k1 = l * w0;
@@ -388,6 +429,8 @@ export function inksAt(palette: Palette, ground: number, minute: number): Uint32
 }
 /** What was laid, in the site's dyes and dots. */
 /** Before the web has gathered it is cold and thin: it is seen all the same (more than twice the light at 5:00, its own from 15:00 on). */
+/** And the thin cloth itself, dim and even, before threads come out of it (by 10:00). */
+export const youngMist = (minute: number): number => 1 + PAINT.young * (1 - ease((minute - 4.5) / 6));
 const youngAt = (minute: number): number => 1 + 1.8 * (1 - ease((minute - 4) / 11));
 export function ink(canvas: Canvas, pixels: Uint32Array, palette: Palette, ground: number, minute: number): void {
   const table = inksAt(palette, ground, minute);
