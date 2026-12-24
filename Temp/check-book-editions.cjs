@@ -254,7 +254,8 @@ function savedWeb(overrides = {}) {
   // The search URL is on an allow-listed LibGen mirror with the small set of fields.
   const searchUrl = new URL(shadow.libgenSearchUrl('libgen.is', 'dune'));
   same([searchUrl.hostname, searchUrl.pathname, searchUrl.searchParams.get('fields')], ['libgen.is', '/json.php', 'md5,title,author,year,extension,filesize,language'], 'LibGen search: host, path and fields');
-  // openBookEpub for a bare work ref with no free copy but a LibGen match: streams the file in-place, no redirect.
+  // openBookEpub for a bare work ref with no free copy but a LibGen match: redirects to shadow:<md5> so the reader
+  // re-fetches through the proxy path (all direct mirrors are seized/blocked since late 2026).
   let libgenAsked = [];
   const workFetch = async (url) => {
     libgenAsked.push(url);
@@ -266,12 +267,8 @@ function savedWeb(overrides = {}) {
     if (at.hostname === 'cloudflare-ipfs.com') return new Response('PK made-up bytes', { status: 200, headers: { 'content-type': 'application/epub+zip', 'content-length': '15' } });
     return json({}, 404);
   };
-  // Updated on purpose 2026-11-16 (list 3): the site sends shadow copies through shadow-books.ts's own agent, so this fake
-  // web is handed in as openBookEpub's third argument (a check-only seam) instead of riding on epubFetch.
-  const streamed = await books.openBookEpub('books:OL893414W', workFetch, workFetch);
-  ok(streamed && 'body' in streamed && streamed.shadow && streamed.shadow.extension === 'epub', 'Dune streams as an EPUB from LibGen (no redirect)');
-  same(await new Response(streamed.body).text(), 'PK made-up bytes', 'the file passes through as it came');
-  ok(libgenAsked.some((u) => u.startsWith('https://libgen.is/json.php')) && libgenAsked.some((u) => u.startsWith('https://library.lol/main/')), 'LibGen and library.lol are both asked');
+  const redirected2 = await books.openBookEpub('books:OL893414W', workFetch, workFetch);
+  ok(redirected2 && 'redirect' in redirected2 && /^shadow:[0-9a-f]{32}$/.test(redirected2.redirect), 'Dune redirects to shadow:<md5> for the proxy path');
   // Direct `shadow:<md5>` ref: same stream, no redirect.
   libgenAsked = [];
   const direct = await books.openBookEpub(`shadow:${MD5}`, workFetch, workFetch);

@@ -24,6 +24,7 @@ export default function LorePage() {
   return (
     <SiteWindow
       title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / LORE]"
+      active="home"
       tip={section?.note}
     >
       <h1 className="sr-only">DEBASER.SITE // LORE</h1>

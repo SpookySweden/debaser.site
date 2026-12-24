@@ -285,7 +285,6 @@ export default function AnimateSettings() {
       <Group title="PEN">
         <CurveEditor />
         <Check label="LEANING THE PEN WIDENS THE LINE" on={settings.tilt} onChange={(tilt) => updateSettings({ tilt })} />
-        <Check label="LOW-LATENCY DRAWING (TURN OFF IF LINES FLICKER)" on={settings.lowLatency} onChange={(lowLatency) => updateSettings({ lowLatency })} />
       </Group>
       <Group title="SMART TAGS">
         <AnimateSlider label="A NEW TAG'S GAP SIZE" min={1} max={40} step={1} value={settings.defaultGap} unit=" PX" onChange={(defaultGap) => updateSettings({ defaultGap })} />
