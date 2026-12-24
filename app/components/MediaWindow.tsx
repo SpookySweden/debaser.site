@@ -492,7 +492,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           YOURS
         </button>
       </div>
-      <MediaParts on={partNow} onPart={choosePart} />
+      <MediaParts on={partNow} onPart={choosePart} compact />
       <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} art={art} onArt={openArt} />
 
       {yoursOpen ? (

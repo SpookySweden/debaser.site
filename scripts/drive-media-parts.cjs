@@ -302,6 +302,8 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   const gridOf = () => win.$$eval(`${WIN} [data-media-grid] [data-media-card]`, (nodes) => nodes.map((node) => node.dataset.mediaCard));
   const grid = await settle(gridOf, (now) => now.length >= 6);
   check((await parts(win, WIN)).map((part) => part.id).join(' ') === 'all movies shows youtube news papers books' && (await onKey(win, WIN)) === 'all', 'the window has the same keys, ALL on');
+  const rows = () => win.$$eval(`${WIN} [data-media-parts] button`, (keys) => new Set(keys.map((k) => Math.round(k.getBoundingClientRect().top / 4))).size);
+  check((await rows()) === 1, 'on one line at the size it opens at', `${await rows()}`);
   await key(win, 'movies', WIN);
   const inWindow = await settle(() => sections(win, WIN), answered);
   check(inWindow.map((block) => block.heading).join(' | ') === HEADINGS.join(' | ') && inWindow[0].tiles.length === 8 && inWindow[2].cards.length === 4, 'MOVIES in the window: the same four blocks');
@@ -336,6 +338,8 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   await noInvented(camera);
   const pictures = async (name, ready) => {
     await ready();
+    // The pointer out of the way, so no key is drawn as pointed at.
+    await camera.mouse.move(2, 500);
     await sleep(real ? 6000 : 1500);
     await camera.evaluate(() => document.querySelector('[data-media-parts]')?.scrollIntoView({ block: 'start' }));
     await sleep(500);

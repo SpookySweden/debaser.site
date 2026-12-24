@@ -1456,7 +1456,8 @@ export default function WebStream() {
         {/* READ AS, the removable chips and RECENT stand here, under the panels with the SHOWING line, never above them: they come and go with what is typed or pressed
             (a filter written into the box takes RECENT away and brings a chip), so above the keys they moved everything under them. Behind OPTIONS they sit right under the top row. */}
         <div className="mb-1" data-search-state>
-          <ReadAsLine box={draft} />
+          {/* Under MOVIES and SHOWS the words are searched per source, which the line below the keys says. */}
+          {films === null ? <ReadAsLine box={draft} /> : null}
           <SearchChips box={draft} onBox={applyChip} {...(web ? webChips(draft) : {})} />
           {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { setDraft(box); runBox(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
         </div>
