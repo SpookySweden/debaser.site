@@ -16,7 +16,8 @@ import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
-import { GROWN as BEDS, bareAt, rocksOf, shownIn, type Rocks } from './strata';
+import { bareAt, rocksOf, shownIn, type Rocks } from './strata';
+import { GROWN_BEDS } from './switch';
 import { SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
@@ -59,7 +60,7 @@ export const UPS = 16384;
 export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
 export const BROADS = 32;
-export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1 + (BEDS.beds ? 8 : 0)) + SKIES * SKIES * 8;
+export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1 + (GROWN_BEDS.beds ? 8 : 0)) + SKIES * SKIES * 8;
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };
@@ -201,7 +202,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     up[c] = Math.max(0, h[c] - to[c]);
   }
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
+  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at, ...(GROWN_BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
 }
 
 /* ------------------------------------------------------------------ a piece */

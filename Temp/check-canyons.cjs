@@ -26,7 +26,7 @@ const PLANTS = [
   { red: 'HEIGHTS', what: 'the beds another tilt at each fineness', at: [[G, 'drawn(bedsOf(w), h + S[0],', 'drawn(bedsOf(w), h + S[0] + 150 * wide,'], [G, 'drawn(bedsOf(w, false), h + S[0],', 'drawn(bedsOf(w, false), h + S[0] + 150 * wide,']] },
   { red: 'RAIN', what: 'rock bare in half the rain there is', at: [[S, 'const BARE = [0.285, 0.16];', 'const BARE = [0.5, 0.16];']] },
   { red: 'DOOR', what: 'the door asks the height without its tilt', at: [[G, 'rockAt(bedsOf(w), h + tilt)', 'rockAt(bedsOf(w), h)']] },
-  { red: 'OFF', what: 'the cut worked out though off', at: [['grown/pieces.ts', '...(BEDS.beds ? rocksOf(', '...(!BEDS.beds ? rocksOf(']] },
+  { red: 'OFF', what: 'the cut worked out though off', at: [['grown/pieces.ts', '...(GROWN_BEDS.beds ? rocksOf(', '...(!GROWN_BEDS.beds ? rocksOf(']] },
 ];
 const near = (list, s) => { const l = [...list].sort((a, b) => a - b); return l[Math.min(l.length - 1, Math.floor(l.length * s))] ?? 0; };
 /** The same land without its beds (cut and all), and without either. */

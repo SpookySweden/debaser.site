@@ -16,7 +16,7 @@ import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { combedAt, groundUnder } from './grown/dunes';
 import { tidy } from './grown/life';
-import { GROWN as BEDS } from './grown/strata';
+import { GROWN_BEDS } from './grown/switch';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
@@ -150,7 +150,7 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const rock = BRUSH_ROCK[0];
   const less = sample(w, x, y, z, GROWN_FINE, true);
   // (By the land without the beds in its rock: a cliff they made is clean, not rough.)
-  const steep = BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const steep = GROWN_BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
   const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
@@ -168,10 +168,10 @@ const GROWN_KINDS = 0.0014;
 function biomeSlopeOn(w: World, fp: number, own: number): number {
   const tall = RELIEF * (w.eight ? 3 : 1);
   // (Beds in the rock change no kind of ground: their cliffs show by their light alone.)
-  if (fp >= GROWN_KINDS || landUnder.read === null) return BEDS.beds ? UNDER[7] * tall : own;
+  if (fp >= GROWN_KINDS || landUnder.read === null) return GROWN_BEDS.beds ? UNDER[7] * tall : own;
   const [off, half] = [UNDER[4], UNDER[5]];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
-  const steep = BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const steep = GROWN_BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
   return steep * tall;
@@ -371,7 +371,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
       let h: number;
       // (CANYONS IN BEDS: where the beds have made the land steeper, how steep it is without them.)
-      const wall = grown && BEDS.beds && Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]) > UNDER[7] * 1.2 + 2 ? UNDER[7] * RELIEF * (w.eight ? 3 : 1) : -1;
+      const wall = grown && GROWN_BEDS.beds && Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]) > UNDER[7] * 1.2 + 2 ? UNDER[7] * RELIEF * (w.eight ? 3 : 1) : -1;
       if (grown) {
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];

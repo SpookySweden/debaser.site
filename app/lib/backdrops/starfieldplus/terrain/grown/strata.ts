@@ -11,8 +11,8 @@ import { READS, RUNS } from './canyon';
 import { asRead, clamp, read, smooth } from './grid';
 import type { Way } from './way';
 
-/** OFF: the grown land as it is, sample for sample. (Nothing here is asked unless `GROWN.rain` of `switch.ts` is on too.) */
-export const GROWN = { beds: false as boolean };
+/** Its switch (`GROWN.beds`) is in `switch.ts`: what draws the picture reads it there, and loads nothing of this while it is off. */
+export { GROWN_BEDS as GROWN } from './switch';
 
 /** One bed's pair: from this height (in the pile) a soft one so thick, a hard one over it so thick, the hard one's share of the climb, and its ink (0 to 3). */
 type Bed = { z: number; soft: number; hard: number; tall: number; whole: number; ink: number };
