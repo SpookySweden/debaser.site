@@ -55,7 +55,8 @@ const nothing = (problem: FilmProblem | null = null): FilmsAnswer => ({ items: [
 const TMDB_PROPERTY: Readonly<Record<FilmPart, string>> = { movies: 'P4947', shows: 'P4983' };
 /** A shelf holds works known in at least this many Wikipedias (more films than shows are). */
 const KNOWN_IN: Readonly<Record<FilmPart, number>> = { movies: 20, shows: 5 };
-const SHELF_ROWS = 40;
+// The best-known films' links are often trailers or copies for sale, so a page reads deep enough to fill a shelf.
+const SHELF_ROWS = 200;
 const SHELF_PAGES = 25;
 const WIKIDATA_TIMEOUT_MS = 20_000;
 
@@ -235,15 +236,19 @@ async function youtubeShelf(ask: FilmsAsk, key: string, deps: FilmsDeps): Promis
   const rows = await wikidata(wikidataShelfQuery(ask.part, at), deps.fetch);
   const next = rows.length === SHELF_ROWS && at < SHELF_PAGES ? String(at + 1) : null;
   const usable = rows.filter((row) => YT_VIDEO_ID.test(row.value));
-  const [docs, details] = await Promise.all([
-    videoDocs([...new Set(usable.map((row) => row.value))], key, deps.fetch),
-    detailsFor(ask.part, usable.map((row) => row.tmdbId), withTmdbToken(token, deps.fetch)),
-  ]);
+  const ids = [...new Set(usable.map((row) => row.value))];
+  const docs = new Map((await Promise.all(Array.from({ length: Math.ceil(ids.length / 50) }, (_, n) => videoDocs(ids.slice(n * 50, n * 50 + 50), key, deps.fetch)))).flatMap((some) => [...some]));
+  // TMDB is asked only about films with a video that plays here and is long enough to be one.
+  const worth = usable.filter((row) => {
+    const doc = docs.get(row.value);
+    return playsFree(doc, undefined, deps.country) && (isoSeconds(doc.contentDetails?.duration) ?? 0) >= YOUTUBE_LENGTHS[ask.part].from;
+  });
+  const details = await detailsFor(ask.part, worth.map((row) => row.tmdbId), withTmdbToken(token, deps.fetch));
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
   const items: WebItem[] = [];
   const posters: Record<string, string> = {};
   const shown = new Set<number>();
-  for (const { value, tmdbId } of usable) {
+  for (const { value, tmdbId } of worth) {
     const film = details.get(tmdbId);
     const doc = docs.get(value);
     if (film === undefined || shown.has(tmdbId) || !playsFree(doc, film.runtimeMinutes, deps.country)) continue;

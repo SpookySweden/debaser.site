@@ -130,7 +130,7 @@ const ask = (source, words = 'nosferatu', part = 'movies') => ({ source, part, w
   same(shelf.items.map((row) => [row.externalId, row.title, row.creator, row.publishedAt.slice(0, 4), row.durationSeconds]), [['AAAAAAAAAAA', 'Nosferatu', 'Old Films', '1922', 5280]], 'nothing typed: the film once, by the video that is whole and plays; no trailer, no blocked or paid copy');
   ok(!asked.some((url) => url.hostname === 'www.youtube.com'), 'a shelf from Wikidata, not a word search');
   ok(shelf.posters['youtube:AAAAAAAAAAA'].startsWith('https://image.tmdb.org/t/p/'), 'with its poster');
-  ok(/wikibase:sitelinks/.test(wikidataShelfQuery('movies', 1)) && /P4947/.test(wikidataShelfQuery('movies', 1)) && /P4983/.test(wikidataShelfQuery('shows', 2)) && /OFFSET 40/.test(wikidataShelfQuery('shows', 2)), 'best known first, films by their number and shows by theirs, a page at a time');
+  ok(/wikibase:sitelinks/.test(wikidataShelfQuery('movies', 1)) && /P4947/.test(wikidataShelfQuery('movies', 1)) && /P4983/.test(wikidataShelfQuery('shows', 2)) && /OFFSET 200/.test(wikidataShelfQuery('shows', 2)), 'best known first, films by their number and shows by theirs, a page at a time');
   ok(!/"a b"|\\/.test(wikidataNumbersQuery('movies', 'P724', ['ok-id', 'a b', 'x"y'])), 'only what could be an id goes into a query');
   same((await readFilms(ask('youtube', ''), deps({ fail: { 'query.wikidata.org': 500 } }))).problem, 'NO ANSWER', 'Wikidata busy says so');
 
