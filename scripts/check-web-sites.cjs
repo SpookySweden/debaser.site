@@ -181,6 +181,24 @@ function main() {
       assert.equal(found.source, 'MARGINALIA');
     }
   });
+  check('SearXNG paused (takes the call, never answers) or gone (nothing listening): SITES still answers', async () => {
+    // Real sockets and the real fetch for this machine: a paused container holds the call open, a removed one refuses it.
+    const real = globalThis.fetch;
+    const fetch = (url, init) => (new URL(url).hostname === LOCAL ? real(url, init) : Promise.resolve(answer({ results: [good] })));
+    const paused = require('node:net').createServer(() => undefined);
+    const held = new Set();
+    paused.on('connection', (socket) => held.add(socket));
+    await new Promise((done) => paused.listen(0, LOCAL, done));
+    const port = paused.address().port;
+    try {
+      assert.equal((await findSites('moog', { fetch, searxng: `http://127.0.0.1:${port}`, timeoutMs: 300 })).source, 'MARGINALIA', 'paused');
+    } finally {
+      for (const socket of held) socket.destroy();
+      await new Promise((done) => paused.close(done));
+    }
+    assert.ok(held.size > 0, 'the paused one was really asked');
+    assert.equal((await findSites('moog', { fetch, searxng: `http://127.0.0.1:${port}`, timeoutMs: 300 })).source, 'MARGINALIA', 'gone');
+  });
   check('only this machine is ever asked as SearXNG', async () => {
     for (const searxng of ['http://192.168.1.5:8888', 'https://searx.org', 'http://127.0.0.1:8888/x', 'http://localhost:8888', undefined]) {
       const out = outside({ [M]: () => answer({ results: [good] }) });
