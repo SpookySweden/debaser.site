@@ -12,12 +12,12 @@ import { siteHidden } from '../../lib/ui/site-hidden';
 /**
  * CYCLICAL OMEGA's block (`../../lib/backdrops/cyclical/block.ts`) on the page: its switch, its keys and its large words. Off, this
  * is nothing at all. On when the address ends in `?block=1`, until [ LEAVE ]: the windows step aside as they do in SANDBOX (in this
- * tab only, nothing is remembered), the whole universe comes up, and a strip along the foot says how far the cut is turned and how
- * much is let in, in large letters, with a key for each thing. The strip says how much of the foot it takes (`--block-bar`), so the
+ * tab only, nothing is remembered), the whole universe comes up, and a strip along the foot says how far the cut is turned,
+ * in large letters, with a key for each thing. The strip says how much of the foot it takes (`--block-bar`), so the
  * chart stands clear of it.
  *
  * ESC while it is on is the sky's alone: heard here before any window can, since the windows are out of sight and one of them would
- * shut unseen. The sky knows what it means (`block.ts`): turned, or with more let in, back to the map; on the map, or in a galaxy,
+ * shut unseen. The sky knows what it means (`block.ts`): turned, back to the map; on the map, or in a galaxy,
  * what it always means.
  */
 
@@ -36,7 +36,6 @@ const send = (action: string) => fireBackdropAction('cyclical', action);
 /** The keys that are held down: what each starts and stops. With SHIFT, the other way. */
 const HELD: Readonly<Record<string, readonly [string, string, string]>> = {
   t: [BLOCK.turn, BLOCK.turnBack, BLOCK.turnStop],
-  m: [BLOCK.more, BLOCK.less, BLOCK.moreStop],
 };
 const PRESSED: Readonly<Record<string, string>> = { b: BLOCK.map, '1': BLOCK.still, '2': BLOCK.rings };
 
@@ -196,12 +195,6 @@ function Strip({ onLeave }: { onLeave: () => void }) {
         </button>
         <button type="button" className={KEY} data-held="t" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="turn-back" data-explain="TURNS THE CUT THE OTHER WAY WHILE YOU HOLD IT. SHIFT AND THE T KEY TOGETHER DO IT TOO">
           [ BACK ]
-        </button>
-        <button type="button" className={KEY} data-held="m" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="more" data-explain="LETS MORE OF THE UNIVERSE IN WHILE YOU HOLD IT, UNTIL IT IS AS DEEP AS THE WHOLE. THE M KEY DOES IT TOO">
-          [ M LET MORE IN ]
-        </button>
-        <button type="button" className={KEY} data-held="m" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="less" data-explain="LETS LESS IN AGAIN WHILE YOU HOLD IT, DOWN TO ONE THIN CUT. SHIFT AND THE M KEY TOGETHER DO IT TOO">
-          [ LESS ]
         </button>
         <button type="button" className={KEY} onClick={() => send(BLOCK.map)} data-block-key="map" data-explain="TURNS IT BACK BY ITSELF TO THE MAP YOU KNOW. THE B KEY DOES IT TOO, AND ESC">
           [ B YOUR MAP ]

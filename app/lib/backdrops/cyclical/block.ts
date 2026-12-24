@@ -3,10 +3,10 @@ import type { Values } from '../knobs';
 import { fillCut, makeCut, metersOf, type CutMap } from './block-cut';
 import { D } from './block-fields';
 import { HALF_CUT } from './block-life';
-import { clearStrips, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, openWith, paintRoom, seatAt, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
+import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, openWith, paintRoom, seatAt, sheetLaid, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
 import type { Turn } from './block-slice';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
-import { BLOCK, CUTS, SLOWER, type BlockSays } from './block-words';
+import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { forgetGo, goOf } from './click-go';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
 import type { OmegaState } from './dive';
@@ -26,8 +26,9 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
  * - AT REST ON ANOTHER CUT, what lies on that cut is made into a map of its own (`block-cut.ts`) and put in the universe's place
  *   (`takeCut`): WHOLE draws it, names what is pointed at, goes into what is clicked. The room stays behind it, faint. Turned
  *   again, or taken home, the universe is put back first (`giveBack`), so nothing of the first cut ever changes.
- * - LETTING MORE IN is no turning: the map, or the cut that is one, stays as it is and in the hand, and what is let in comes up under it, where it
- *   has nothing (`block-room.ts`, the sheet). WHAT IS LIT STAYS WHERE IT IS, IN ITS OWN COLOUR, while M is pressed, held and let go.
+ * - DEPTH COMES BY ITSELF, as much as the picture bears (`depthOf`): a gentle amount at rest, more while it turns, less where it is crowded. The map, or the cut
+ *   that is one, stays as it is and in the hand; what is let in comes up under it, where it has nothing (the sheet), slowly. WHAT IS LIT STAYS WHERE IT IS, IN ITS
+ *   OWN COLOUR.
  *
  * A place on the cut: `x` across, `v` along the cut (down the screen), `w` off it. Turned by `a` about a middle (y, z):
  * v = dy cos a + dz sin a, w = dz cos a - dy sin a. The block goes round on every side. A galaxy shows while its w is within its own
@@ -35,21 +36,21 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
  */
 
 /**
- * `turn`: degrees a second. `grow`: how fast more is let in (a second, on the logarithm). `soft`: the share of the way to its speed
+ * `turn`: degrees a second. `soft`: the share of the way to its speed
  * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
  * `every`: how often places are asked for (ms), turned and on the map. `wait`: how long a helper is waited for before it is given up
  * (ms). `again`: at rest, one picture in so many is drawn afresh. `rest`: steps at rest before the cut is asked for. `fresh`: how much of the
  * cycle goes by before it is asked for again. `moves`: how fast the room's light comes up and goes as it starts and stops.
  */
 export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, wait: 15_000, still: 15, again: 15, rest: 8, fresh: 0.0006, moves: 0.05 };
-/** What motion off steps the thickness through. */
-const STILL_CUTS = [1, 2, 3, 4, 6, 8, CUTS];
+/** How the depth goes to its measure: `slow`, seconds to go most of the way; `quick`, the most in a second (both on the logarithm); it sets out when it is `off` by so much, and not for less: so it does not breathe. `up`, `down`: seconds until the turning counts wholly, and until it is forgotten. */
+export const DEPTH = { slow: 1.6, quick: 0.55, off: 0.1, there: 0.01, up: 1.2, down: 5 };
 /** The shares of the block's galaxies each DETAIL shows. */
 const SHARE: Record<Detail, number> = { high: 1, medium: 0.5, low: 0.25 };
 
 type Middle = { x: number; y: number; z: number };
 /** A turn that runs by itself: home, or back to where the cut was left. */
-type Way = { at: number; steps: number; angle: [number, number]; cuts: [number, number]; middle: [Middle, Middle] | null };
+type Way = { at: number; steps: number; angle: [number, number]; middle: [Middle, Middle] | null };
 type Places = Extract<FromBlockThread, { type: 'places' }>;
 type Sliced = Extract<FromBlockThread, { type: 'slice' }>;
 type Universe = { cycle: Cycle & HolePlaces; rails: RailState };
@@ -60,14 +61,15 @@ type Taken = { first: Universe; map: CutMap; entered: boolean; leaving: boolean;
 type Painting = { room: Room; of: string; age: number };
 
 export type Block = {
-  /** Degrees turned, and how fast (a second); cuts let in, and how fast (on the logarithm). */
+  /** Degrees turned, and how fast (a second); how many cuts are let in, whether that is on its way to its measure, the measure as last read in the picture, and how much the turning counts (0 to 1). */
   angle: number;
   spin: number;
   cuts: number;
-  growing: number;
+  growing: boolean;
+  bears: Bears | null;
+  stirred: number;
   /** What is held down. */
   turn: -1 | 0 | 1;
-  more: -1 | 0 | 1;
   middle: Middle;
   way: Way | null;
   /** 0: WHOLE's own picture; 1: the points. */
@@ -75,7 +77,7 @@ export type Block = {
   still: BlockSays['still'];
   rings: boolean;
   /** Where the cut was when WHOLE was left. */
-  kept: { angle: number; cuts: number; middle: Middle } | null;
+  kept: { angle: number; middle: Middle } | null;
   was: boolean;
   drag: { x: number; y: number; vx: number; vy: number } | null;
   glide: { vx: number; vy: number } | null;
@@ -101,6 +103,8 @@ export type Block = {
   sheet: Sheet;
   sheetOf: string;
   sheetAt: Places | null;
+  /** The sheet is new, and the picture not yet read by it (`depthOf`). */
+  unread: boolean;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -125,14 +129,12 @@ const fold = (v: number, span: number): number => v - span * Math.floor(v / span
 
 /** The part of the cycle in which the cut can be turned: the web has spread, and it is not yet POINT B. */
 export const turnable = (f: number): boolean => f >= SPREAD_TO && f < STILL_FROM;
-/** On the first cut: neither turned nor thicker nor moved off it. */
-const onMap = (b: Block): boolean => flat(b) && b.cuts <= 1;
-/** On the first cut, whatever is let in: the map is live, and in the hand. */
+/** On the first cut, whatever is let in: neither turned nor moved off it. The map is live, and in the hand. */
 const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9;
 
 const newBlock = (): Block => ({
-  angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', sheetAt: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  angle: 0, spin: 0, cuts: 1, growing: false, bears: null, stirred: 0, turn: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', sheetAt: null, unread: false, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -183,7 +185,7 @@ function ask(b: Block, cosmos: CyclicalState, force = false): void {
   const { f } = cosmos.rails;
   const share = SHARE[cosmos.detail];
   const have = placesOf(b, cosmos);
-  const due = have === null || have.share !== share || Math.abs(have.f - f) > 0.002 || Math.abs(real - b.askedAt) >= (b.cuts <= 1 && (onMap(b) || b.cut !== null) ? TURN.mapEvery : TURN.every);
+  const due = have === null || have.share !== share || Math.abs(have.f - f) > 0.002 || Math.abs(real - b.askedAt) >= TURN.every;
   if (!force && !due) return;
   b.askedAt = real;
   helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f, share });
@@ -258,18 +260,18 @@ function slide(b: Block, dx: number, dy: number, cells: number): void {
   b.middle = { x: fold(b.middle.x - dx / cells, W), y: fold(b.middle.y - v * Math.cos(a), H), z: near(b.middle.z - v * Math.sin(a), D) };
 }
 
-const stepsOf = (angle: number, cuts: number): number => Math.round(60 * (0.7 + Math.abs(angle) / TURN.back + Math.abs(cuts) * 0.7));
+const stepsOf = (angle: number): number => Math.round(60 * (0.7 + Math.abs(angle) / TURN.back));
 
 /** Back to the first cut, the nearer way round. */
 function goHome(b: Block): void {
   const to = b.angle > 180 ? 360 : b.angle < -180 ? -360 : 0;
-  Object.assign(b, { turn: 0, more: 0, spin: 0, growing: 0, glide: null });
-  b.way = { at: 0, steps: stepsOf(to - b.angle, Math.log(b.cuts)), angle: [b.angle, to], cuts: [b.cuts, 1], middle: null };
+  Object.assign(b, { turn: 0, spin: 0, glide: null });
+  b.way = { at: 0, steps: stepsOf(to - b.angle), angle: [b.angle, to], middle: null };
 }
 
 /** At the first cut, at once. */
 function land(b: Block): void {
-  Object.assign(b, { angle: 0, cuts: 1, spin: 0, growing: 0, way: null, glide: null, drag: null });
+  Object.assign(b, { angle: 0, spin: 0, way: null, glide: null, drag: null });
   b.middle = { ...b.middle, z: 0 };
 }
 
@@ -293,7 +295,6 @@ function along(b: Block, way: Way, dt = 1 / 60): void {
   way.at = Math.min(way.steps, way.at + dt * 60);
   const to = ease(way.at / way.steps);
   const angle = way.angle[0] + (way.angle[1] - way.angle[0]) * to;
-  b.cuts = way.cuts[0] * (way.cuts[1] / way.cuts[0]) ** to;
   if (way.middle === null) {
     turnBy(b, angle - b.angle);
     b.middle = { ...b.middle, z: to >= 1 ? 0 : (b.middle.z * (1 - to)) / Math.max(1e-9, 1 - from) };
@@ -306,18 +307,28 @@ function along(b: Block, way: Way, dt = 1 / 60): void {
   if (to >= 1) b.way = null;
 }
 
-/** More let in, or less, while its key is down, and a little on after it. */
-function grow(b: Block, dt: number): void {
-  if (b.more !== 0) b.way = null;
-  b.growing += (b.more * TURN.grow - b.growing) * TURN.soft;
-  if (b.more === 0 && Math.abs(b.growing) < 0.004) b.growing = 0;
-  if (b.growing !== 0 && b.way === null) b.cuts = Math.min(CUTS, Math.max(1, b.cuts * Math.exp(b.growing * dt)));
+/** How many cuts are to be let in now: as the picture bears at rest, and more by how much it has been turned of late. `may`: there is a block to let in. */
+function aimOf(b: Block, may: boolean): number {
+  if (!may || b.bears === null) return 1;
+  return Math.min(CUTS, 1 + (b.bears.rest + (b.bears.turn - b.bears.rest) * ease(b.stirred)) / HALF_CUT);
+}
+/** The depth a step nearer to its measure, slowly. */
+function grow(b: Block, dt: number, may: boolean): void {
+  b.stirred = Math.min(1, Math.max(0, b.stirred + (Math.abs(b.spin) > 0.5 ? dt / DEPTH.up : -dt / DEPTH.down)));
+  const aim = aimOf(b, may);
+  const away = Math.log(aim / b.cuts);
+  if (Math.abs(away) > DEPTH.off) b.growing = true;
+  if (!b.growing) return;
+  b.cuts *= Math.exp(Math.min(DEPTH.quick, Math.max(-DEPTH.quick, away / DEPTH.slow)) * dt);
+  if (Math.abs(Math.log(aim / b.cuts)) > DEPTH.there) return;
+  b.cuts = aim;
+  b.growing = false;
 }
 
 /** What is held down, and the hand. */
 function steer(b: Block, env: EngineEnv, dt: number, cells: number): void {
   if (b.turn !== 0) b.way = null;
-  grow(b, dt);
+  grow(b, dt, true);
   b.spin += (b.turn * TURN.turn - b.spin) * TURN.soft;
   if (b.turn === 0 && Math.abs(b.spin) < 0.05) b.spin = 0;
   if (b.way !== null) along(b, b.way, dt);
@@ -410,7 +421,7 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
     }
   }
   if (cut.leaving) return false;
-  grow(b, stepOf(b));
+  grow(b, stepOf(b), turnable(f));
   b.off = Math.max(0, b.off - 1 / TURN.leave);
   b.moving = Math.max(0, b.moving - TURN.moves);
   if (b.off > 0) {
@@ -442,7 +453,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (stepCut(state, b, values, env, chart)) return;
   if (!chart) {
     // Off WHOLE: where the cut was is kept, and its picture gives way to WHOLE's own.
-    if (b.was && !onMap(b)) b.kept = { angle: b.angle, cuts: b.cuts, middle: b.middle };
+    if (b.was && !flat(b)) b.kept = { angle: b.angle, middle: b.middle };
     b.was = false;
     b.off = Math.max(0, b.off - 1 / TURN.leave);
     if (b.off === 0) land(b);
@@ -457,18 +468,21 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     b.middle = { x: root.cam.x, y: root.cam.y, z: 0 };
   }
   if (b.kept !== null && ready && turnable(f)) {
-    b.way = { at: 0, steps: stepsOf(b.kept.angle, Math.log(b.kept.cuts)), angle: [0, b.kept.angle], cuts: [1, b.kept.cuts], middle: [b.middle, b.kept.middle] };
+    b.way = { at: 0, steps: stepsOf(b.kept.angle), angle: [0, b.kept.angle], middle: [b.middle, b.kept.middle] };
     b.kept = null;
   }
   if (f < SPREAD_TO || f >= RESCALE_FROM) {
     // The universe is drawn small, or about to be: only the map's own picture.
     giveBack(b, state, values, env);
     land(b);
-    b.off = 0;
-  } else if (!onMap(b) && b.way === null && (!turnable(f) || !ready)) goHome(b);
+    Object.assign(b, { off: 0, cuts: 1, growing: false, bears: null });
+  } else if (!flat(b) && b.way === null && (!turnable(f) || !ready)) goHome(b);
   const dt = stepOf(b);
   if (turnable(f) && ready) steer(b, env, dt, chartOf(env).cells);
-  else if (b.way !== null) along(b, b.way, dt);
+  else {
+    if (b.way !== null) along(b, b.way, dt);
+    grow(b, dt, false);
+  }
   const away = !flat(b);
   const going = moved(b);
   b.moving = Math.min(1, Math.max(0, b.moving + (going ? TURN.moves : -TURN.moves)));
@@ -543,8 +557,8 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   const look: Look = { ...lookOf(b, env, true), ...turn, x: cosmos.root.cam.x, thicker, open: openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), moving: 0 };
   // (The first cut may be slid: all that is let in is kept, and laid for each place.)
   const of = `${first ? 'first' : `${turn.a} ${turn.y} ${turn.z} ${look.x}`} ${env.w} ${env.h} ${chart.x0} ${chart.y0} ${chart.bw} ${chart.bh} ${env.ground} ${cosmos.n} ${cosmos.u} ${palette['moon-ink']}`;
-  // (Off the map it waits: at rest on it, it is kept ready for the hand.)
-  const shows = !first || b.cuts > 1;
+  // (Until anything of it shows it is made in parts, and nobody waits for it.)
+  const shows = !first || b.cuts > 1 || env.still === true;
   if (of !== b.sheetOf) {
     b.sheetOf = of;
     Object.assign(b.sheet, { part: 0, ready: false });
@@ -552,12 +566,29 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   const seat = seatAt(cosmos, look.x, look.y, chart);
   // (Made anew when the helper has told where everything is now: all else about it is the same as before.)
   const { places } = b;
-  if (places !== null && (!b.sheet.ready || b.sheetAt !== places) && growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready, first)) b.sheetAt = places;
-  if (!shows) return;
+  if (places !== null && (!b.sheet.ready || b.sheetAt !== places) && growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready, first)) {
+    b.sheetAt = places;
+    b.unread = true;
+  }
   // (The holes off a turned cut first, however much is let in, so that nothing coming up shines through them. On the map there are only its own.)
   if (!first) {
     clearStrips(chart, pixels, env);
     layHoles(things, { ...look, thicker: 0 }, chart, pixels, env);
+  }
+  const most = halfOf(CUTS) - HALF_CUT;
+  if (env.still === true && b.unread && b.sheet.ready) {
+    // (With motion off there is one picture: laid once to be read, and then as it is to be.)
+    laySheet(b.sheet, seat, 0, 0, pixels, env, chart, !first);
+    b.bears = depthOf(b.sheet, pixels, env, most);
+    b.unread = false;
+    b.cuts = aimOf(b, turnable(cosmos.rails.f));
+    laySheet(b.sheet, seat, halfOf(b.cuts) - HALF_CUT, openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), pixels, env, chart, !first);
+    return;
+  }
+  // (How much the picture bears: read when the sheet is new, and wholly laid.)
+  if (b.unread && sheetLaid(b.sheet, first)) {
+    b.bears = depthOf(b.sheet, pixels, env, most);
+    b.unread = false;
   }
   laySheet(b.sheet, seat, thicker, look.open, pixels, env, chart, !first);
 }
@@ -580,11 +611,9 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
 
 /* ------------------------------------------------------------------ the keys and the words */
 
-/** With motion off: one step of the turn or the thickness, at once. */
+/** With motion off: one step of the turn, at once. */
 function stillStep(b: Block, name: string): void {
   if (name === BLOCK.turn || name === BLOCK.turnBack) turnBy(b, name === BLOCK.turn ? TURN.still : -TURN.still);
-  else if (name === BLOCK.more) b.cuts = STILL_CUTS.find((cuts) => cuts > b.cuts) ?? CUTS;
-  else if (name === BLOCK.less) b.cuts = [...STILL_CUTS].reverse().find((cuts) => cuts < b.cuts) ?? 1;
   if (Math.abs(b.angle) >= 360) b.angle = 0;
   b.off = flat(b) ? 0 : 1;
   b.was = true;
@@ -598,20 +627,18 @@ function act(state: OmegaState, b: Block, name: string, values: Values, env: Eng
   if (name === BLOCK.still) b.still = b.still === 'screen' ? 'universe' : 'screen';
   else if (name === BLOCK.rings) b.rings = !b.rings;
   else if (name === BLOCK.turnStop) b.turn = 0;
-  else if (name === BLOCK.moreStop) b.more = 0;
   else if (name === BLOCK.map) {
     b.kept = null;
     if (b.cut !== null) show();
     if (env.still === true) {
       land(b);
       b.off = 0;
-    } else if (!onMap(b)) goHome(b);
-  } else if (name === BLOCK.turn || name === BLOCK.turnBack || name === BLOCK.more || name === BLOCK.less) {
+    } else if (!flat(b)) goHome(b);
+  } else if (name === BLOCK.turn || name === BLOCK.turnBack) {
     show();
     if (env.still === true) {
       if (placesOf(b, cosmos) !== null && turnable(cosmos.rails.f)) stillStep(b, name);
-    } else if (name === BLOCK.turn || name === BLOCK.turnBack) b.turn = name === BLOCK.turn ? 1 : -1;
-    else b.more = name === BLOCK.more ? 1 : -1;
+    } else b.turn = name === BLOCK.turn ? 1 : -1;
   }
   if (env.still === true) {
     // (Nothing else moves its time on while it waits to turn.)
@@ -649,10 +676,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     return;
   }
   if (OURS.has(name)) return act(state, b, name, values, env);
-  if (charted(state) && !onMap(b)) {
-    if (name === 'wide') return act(state, b, BLOCK.map, values, env);
-  }
   if (charted(state) && !flat(b)) {
+    if (name === 'wide') return act(state, b, BLOCK.map, values, env);
     // (On a cut that is a map, a roll goes in as on any map.)
     if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && b.off <= 0 ? surveyEngine.action?.(state, name, values, inChart(b, state, env)) : undefined;
     const arrow = ARROWS[name];
@@ -674,20 +699,17 @@ function saysOf(state: OmegaState, b: Block): BlockSays {
   const { cosmos } = state;
   const { f } = cosmos.rails;
   const can = turnable(f);
-  const view = panesShown(cosmos) !== 1 ? 'panes' : !surveying(state) ? 'away' : onMap(b) ? 'map' : 'cut';
+  const view = panesShown(cosmos) !== 1 ? 'panes' : !surveying(state) ? 'away' : flat(b) ? 'map' : 'cut';
   const until = f < SPREAD_TO ? SPREAD_TO - f : 1 + SPREAD_TO - f;
   return {
     view,
     made: b.failed ? 'failed' : placesOf(b, cosmos) === null ? 'making' : 'yes',
     angle: Math.round(b.angle),
-    cuts: Math.round(b.cuts * 10) / 10,
     can,
     // (The shared clock's; in SANDBOX the time is your own.)
     wait: can || cosmos.root.sandbox.on ? 0 : Math.ceil(until * minutesOf({ minutes: cosmos.minutes }) * 60),
     still: b.still,
     rings: b.rings,
-    // (At rest it is no slower with all of it let in: the sheet.)
-    slow: b.off > 0 && b.cuts > SLOWER,
   };
 }
 

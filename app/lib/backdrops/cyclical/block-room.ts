@@ -571,6 +571,92 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
   }
 }
 
+/**
+ * HOW MUCH DEPTH A PICTURE BEARS, read in the picture itself (Luke, 2026-12-24, of what letting more in brings: "much more structure depth and beauty"; and
+ * not by a button, nor too much of it). The map alone says which places are threads, its brightest quarter, and which are hollows, its darkest. As more is let in
+ * both gain light: first the threads far more, for behind a thread there is often more of it; then both alike, and the hollows only go grey. So
+ *   `turn`: where threads and hollows stand farthest apart. While it turns, depth is what one looks at.
+ *   `rest`: where they do and the hollows are black as well: that distance, times the share of the hollows' cells with nothing in them.
+ * Where it is crowded both come out lower by themselves. In thicknesses, as `laySheet` has them. `map`: the picture before anything is laid under it.
+ */
+export type Bears = { rest: number; turn: number };
+const MEASURE = { tile: 12, /** Thicknesses tried, up to all of it. */ steps: 45, depths: 96, lucks: 16, /** As good as the best: the least that comes so near it. */ near: 0.995 };
+export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
+  const { w, h } = env;
+  const { tile, steps, depths, lucks } = MEASURE;
+  const [cols, rows] = [Math.floor(w / tile), Math.floor(h / tile)];
+  const floor = lightOf(env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground);
+  const tiles = new Float64Array(cols * rows);
+  for (let y = 0; y < rows * tile; y += 1) for (let x = 0; x < cols * tile; x += 1) if (map[y * w + x] !== 0) tiles[Math.floor(y / tile) * cols + Math.floor(x / tile)] += Math.max(0, lightOf(map[y * w + x]) - floor);
+  // (Softened over their neighbours: a thread is more than a tile.)
+  const soft = tiles.map((_, i) => {
+    let [sum, by] = [0, 0];
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const [x, y] = [(i % cols) + dx, Math.floor(i / cols) + dy];
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      const share = dx === 0 && dy === 0 ? 2 : 1;
+      sum += tiles[y * cols + x] * share;
+      by += share;
+    }
+    return sum / by;
+  });
+  const order = Array.from(soft.keys()).sort((a, b) => soft[a] - soft[b]);
+  const quarter = order.length >> 2;
+  if (quarter === 0) return { rest: 0, turn: 0 };
+  const side = new Int8Array(cols * rows).fill(-1);
+  for (let k = 0; k < quarter; k += 1) {
+    side[order[k]] = 0;
+    side[order[order.length - 1 - k]] = 1;
+  }
+  // What each side has by the map, and what could be let in there, by its depth and its luck.
+  const light = [0, 0];
+  let lit = 0;
+  const many = new Float64Array(2 * (2 * depths + 1) * lucks);
+  const bright = new Float64Array(many.length);
+  for (let y = 0; y < rows * tile; y += 1) for (let x = 0; x < cols * tile; x += 1) {
+    const s = side[Math.floor(y / tile) * cols + Math.floor(x / tile)];
+    if (s < 0) continue;
+    const i = y * w + x;
+    if (map[i] !== 0) {
+      light[s] += Math.max(0, lightOf(map[i]) - floor);
+      if (s === 0) lit += 1;
+    } else if (deep[i] !== Infinity && deep[i] !== 0) {
+      const at = (s * (2 * depths + 1) + Math.round((deep[i] / SHEET.depth) * depths) + depths) * lucks + ((luck[i] * lucks) >> 8);
+      many[at] += 1;
+      bright[at] += Math.max(0, lightOf(ink[i]) - floor) * (much[i] / 255);
+    }
+  }
+  const cells = quarter * tile * tile;
+  const curve = Array.from({ length: steps }, (_, k) => {
+    const thicker = (most * k) / (steps - 1);
+    const sum = [light[0], light[1]];
+    let seen = lit;
+    if (k > 0) for (let d = -depths; d <= depths; d += 1) {
+      const shown = lightAt((d / depths) * SHEET.depth, thicker, 1);
+      if (d === 0 || shown <= LEAST) continue;
+      for (let q = 0; q < lucks; q += 1) {
+        if (shown < 1 && (q + 0.5) * (256 / lucks) >= shown * (256 * SPARE)) break;
+        for (let s = 0; s < 2; s += 1) {
+          const at = (s * (2 * depths + 1) + d + depths) * lucks + q;
+          sum[s] += bright[at] * shown;
+          if (s === 0) seen += many[at];
+        }
+      }
+    }
+    const apart = (sum[1] - sum[0]) / cells;
+    return { thicker, apart, black: apart * Math.max(0, 1 - seen / cells) };
+  });
+  const top = (of: (one: (typeof curve)[number]) => number): number => {
+    const best = Math.max(...curve.map(of));
+    return (curve.find((one) => of(one) >= best * MEASURE.near) as (typeof curve)[number]).thicker;
+  };
+  const turn = top((one) => one.apart);
+  return { rest: Math.min(turn, top((one) => one.black)), turn };
+}
+/** Whether every cell of the sheet has what it is to have, now that it is made. (`first`: of the first cut it is laid by the picture after, and not all while the map is slid.) */
+export const sheetLaid = (sheet: Sheet, first: boolean): boolean => sheet.ready && (!first || (sheet.seat !== null && sheet.upTo === Infinity));
+const lightOf = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+
 /** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. `seat`: where the cut lies now. */
 export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, chart: Chart, strips: boolean): void {
   if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
