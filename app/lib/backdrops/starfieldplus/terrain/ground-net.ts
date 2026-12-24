@@ -45,7 +45,7 @@ const OVER = 0.03;
 /** The sun's heights between which the light goes: from here up it is day (shadows are whole too), down there it is night; and in how many steps, none of them to be seen. */
 const DAY = 0.07;
 const NIGHT = -0.07;
-const SUNS = 40;
+const SUNS = 120;
 /** The sun this low, a wall begins to lose what is lit and what is dark of it, and here it has (paper.ts `lowWall`). */
 const SUN_GOES = 0.02;
 const SUN_GONE = 0.06;
