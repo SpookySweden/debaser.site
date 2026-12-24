@@ -99,6 +99,8 @@ export type World = {
   grown: boolean;
   /** Made with GROWN.dunes on: its sand is combed by its own wind (grown/dunes.ts). */
   dunes: boolean;
+  /** And with THIRST's (grown/thirst.ts GROWN.thirst): bands and spots of green where rain falls short. */
+  thirst: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -301,6 +303,7 @@ export function* worldSteps(
     read: R8.on && READ.on,
     grown: GROWN.on,
     dunes: GROWN.dunes,
+    thirst: GROWN.on && GROWN.thirst.on,
   };
   if (kind === 'shattered') calm(world);
   yield;

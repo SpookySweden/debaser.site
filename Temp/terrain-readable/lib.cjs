@@ -14,7 +14,7 @@ const BEFORE = '416c2726'.slice(0, 7);
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
-const PROBE = '\nexport const probe = () => ({ sHit, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
+const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
@@ -55,13 +55,13 @@ function load({ rev, plants = [], more } = {}) {
   const L = {
     get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
-    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), THIRST: over[path.join(TERRAIN, 'grown', 'thirst.ts')] === undefined ? null : get(path.join(TERRAIN, 'grown', 'thirst.ts')), PLANET: get(path.join(TERRAIN, 'planet.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
-    G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, READ: get(path.join(TERRAIN, 'read.ts')), PAL: get(path.join(TERRAIN, 'palette.ts')), HUE: get(path.join(TERRAIN, 'hue.ts')), SALT: fs.existsSync(path.join(TERRAIN, 'salt.ts')) ? get(path.join(TERRAIN, 'salt.ts')) : null, dyes: get(path.join(SF, 'draw-marks.ts')),
+    G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, G_BELTS: get(path.join(TERRAIN, 'biome.ts')).BELTS, READ: get(path.join(TERRAIN, 'read.ts')), PAL: get(path.join(TERRAIN, 'palette.ts')), HUE: get(path.join(TERRAIN, 'hue.ts')), SALT: fs.existsSync(path.join(TERRAIN, 'salt.ts')) ? get(path.join(TERRAIN, 'salt.ts')) : null, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
-  L.PLANET = get(path.join(TERRAIN, 'planet.ts'));
+
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   // (The grown land's laws, which nothing of the terrain loads by itself: before the copies go. Not the two that start threads.)
   for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);

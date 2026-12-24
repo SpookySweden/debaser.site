@@ -9,12 +9,12 @@ import { snoise } from '../noise';
 import type { World } from '../planet';
 
 /** The one switch. A world keeps what it was made with (`World.grown`), so a helper thread's copy settles as the page's does. OFF: Luke sees a film first. */
-export const GROWN = { on: false as boolean, dunes: false as boolean }; // (`dunes`: dunes.ts, by itself.)
+export const GROWN: { on: boolean; dunes: boolean; thirst: { on: boolean } } = { on: false, dunes: false, thirst: { on: false } }; // (`dunes`: dunes.ts, by itself. `thirst`: thirst.ts, whose switch it is.)
 
-/** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `fp`: how fine it is looked at. */
-export type Water = { stream: number; lake: number; sea: number; up: number; fp: number };
+/** The water of a place, as `water.ts` finds it. `stream`, `lake`: how well the one and the other water it, 0 to 1; `sea`: how much sea lies about it; `up`: how high it stands over its water; `run`: asked, how far off the nearest river is (radians; not a thin brook); `fp`: how fine it is looked at. */
+export type Water = { stream: number; lake: number; sea: number; up: number; run: () => number; fp: number };
 /** A place whose water is not known (its rivers not made yet, or a count of a whole world): its rain alone. */
-const UNKNOWN: Water = { stream: 0, lake: 0, sea: 0, up: 1, fp: 1 };
+const UNKNOWN: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: () => 1, fp: 1 };
 
 export const smooth = (a: number, b: number, x: number): number => {
   const v = (x - a) / (b - a);
@@ -85,25 +85,79 @@ export function groundOf(rain: number, slope: number, water: Water): { wet: numb
   return { wet: Math.min(1.6, Math.max(banks, kept)), soil };
 }
 
+/** THIRST's pattern (thirst.ts `bandsAt`): 1 in the middle of a band, -1 midway between two, less where it fades; how whole it is there is left in WHOLE, and how plainly bands can be told apart from so far (0: not at all, 1: wholly). */
+export type Bands = (w: World, x: number, y: number, z: number, fp: number) => number;
+export const WHOLE = new Float64Array(2);
+/** How much of the ground is green where the bands' line stands at `m` (counted over four worlds' whole bands: half where neither lives better, all or none from 0.92 on). */
+const greenOf = (m: number): number => {
+  const share = 0.5 + 0.47 * m + 0.13 * m * m * m;
+  return share < 0 ? 0 : share > 1 ? 1 : share;
+};
+const BELT_COOL = ['COLD_DESERT', 'BELT_1', 'BELT_2', 'BELT_3'] as const;
+const BELT_HOT = ['HOT_DESERT', 'BELT_HOT_1', 'BELT_HOT_2', 'BELT_HOT_3'] as const;
+/** How much better one of grass and bare ground may live than the other for the pattern still to be there: its width on the ground follows the rain. */
+const BELT = 0.7;
+/** The faintest bands, lone dashes far out in the green, are left out. */
+const MOST_OF_IT = 0.92;
+/** No band this near a river (radians from its edge: a wave), and from half as far again they are whole. */
+const BY_WATER = 0.0028;
+
 /**
  * Who lives at a place of a world: `heat` degrees and `rain` 0 to 1 as `climateAt` has them, `slope` as `biomeAt` is handed it. Judged alone, but for
- * its water: what neighbours do to each other is a later card's. The answer is a kind of ground `biome.ts` has today, by name.
+ * its water, and for the pattern plants make where rain falls short (`bands`: thirst.ts, on a world made with it on). The answer is a kind of ground
+ * `biome.ts` has today, by name.
  */
-export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' {
+export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' | (typeof BELT_COOL)[number] | (typeof BELT_HOT)[number] {
   const at = water ?? UNKNOWN;
   const s = (slope * SLOPE) / (w.eight ? 3 : 1);
   const { wet, soil } = groundOf(rain * RAIN, s, at);
   let top = BARE;
   let who = 0;
+  let crust = 0;
+  let grass = 0;
   for (let k = 0; k < KINDS.length; k += 1) {
     const K = KINDS[k];
     const plain = need(heat, K.heat) * need(wet, K.wet) * need(soil, K.soil) * (1 - smooth(K.steep * 0.75, K.steep * 1.25, s)) * (0.55 + 0.45 * K.height);
+    if (k === 0) crust = plain;
+    else if (k === 2) grass = plain;
     // (The ragged edge is asked for only where it can still decide.)
     if (plain * (1 + RAG_MOST) <= top) continue;
     const v = plain * (1 + ragged(w, k, x, y, z, at.fp));
     if (v > top) {
       top = v;
       who = k;
+    }
+  }
+  // THIRST: where grass and bare ground live nearly as well as each other the pattern says which. How much of a wave is green follows the rain: two thirds at the wet end, a half, one third
+  // at the dry, then spots, then none. By a river there is none, and where the pattern fades the plain ragged edge comes back.
+  if (bands !== null && (who === 0 || who === 2)) {
+    const bare = crust > BARE ? crust : BARE;
+    const better = (grass - bare) / (grass + bare);
+    if (Math.abs(better) < BELT) {
+      const pattern = bands(w, x, y, z, at.fp);
+      // (The river is asked for last: most ground too flat for bands never comes to it.)
+      const dry = WHOLE[0] > 0 ? (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;
+      const whole = dry * WHOLE[0];
+      if (whole > 0) {
+        const q = better / BELT;
+        let line = whole * (0.5 * q + 0.5 * q * q * q * q * q);
+        if (whole < 1) {
+          const g = grass * (1 + ragged(w, 2, x, y, z, at.fp));
+          const b = Math.max(BARE, crust * (1 + ragged(w, 0, x, y, z, at.fp)));
+          line += ((1 - whole) * (g - b)) / (g + b) / BELT;
+        }
+        const over = line + MOST_OF_IT * dry * pattern;
+        const plain = WHOLE[1];
+        if (plain >= 1) who = over > 0 ? 2 : 0;
+        else {
+          // ONE LAND AT EVERY HEIGHT: too far off for whole bands the belt has as much green, evenly (`greenOf`), and nearer the bands come out of it, stronger a tile's depth at a time.
+          const even = greenOf(line / whole);
+          const band = 0.5 + 3 * over;
+          const share = Math.round(4 * (even + plain * ((band < 0 ? 0 : band > 1 ? 1 : band) - even)));
+          who = share >= 4 ? 2 : 0;
+          if (share > 0 && share < 4) return heat >= HOT ? BELT_HOT[share] : BELT_COOL[share];
+        }
+      }
     }
   }
   const hot = heat >= HOT;

@@ -10,9 +10,9 @@
  *   - the clouds look as they did (Luke: "the clouds actually look okay"); their shadow is one steady kind of its own.
  */
 import { mix, shade, type Palette } from '../../engine';
-import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
+import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
-import { GLOWS, TONES, isDried } from './palette';
+import { GLOWS, TONES, isDried, mixBelts } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -25,6 +25,9 @@ export const GREENS: ReadonlySet<number> = new Set([...GREEN, BIOME.SAVANNA]);
 /** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
 export const PATTERN_OF = new Uint8Array(256);
 for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 30], [BIOME.TUNDRA, 40], [BIOME.GRASS, 14], [BIOME.COLD_DESERT, 28], [BIOME.HOT_DESERT, 22], [BIOME.BASALT, 34], [BIOME.ASH, 24], [BIOME.METAL, 16], [BIOME.ICE, 18], [BIOME.SNOW, 10]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
+
+// (THIRST's in-between kinds: the clumps of their two, by how much of each there is.)
+for (const [b, green, bare, share] of BELTS) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = Math.round(PATTERN_OF[green] * share + PATTERN_OF[bare] * (1 - share));
 
 const counts = new WeakMap<World, Uint32Array>();
 /** How many points the kinds are counted at, spread evenly over the world. */
@@ -117,6 +120,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
   oldAndYoung(w, out, white);
+  for (const half of [0, BIOMES]) mixBelts(out, half * TONES);
   return out;
 }
 
