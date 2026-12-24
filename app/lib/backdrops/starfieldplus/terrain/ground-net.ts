@@ -132,7 +132,8 @@ export type NetView = {
 export type Net = {
   t: Tile;
   sheet: Sheet;
-  /** What it is on its way to (`Glide`). */
+  /** What it is on its way to (`Glide`); and when it was first cut (-1: long ago, or where all has to be there at once): from its parent's land to its own it goes no faster than COMES_IN. */
+  born: number;
   to?: Glide | null;
   /** Per place: where it lies (the unit ball), its height and its parent's there, how wet it is round it (0 to 255) and its parent's, how far the shadow stands over it. */
   at: Float32Array;
@@ -274,14 +275,16 @@ const has = (t: Tile): boolean => t.sheet !== null && t.sheet.net !== undefined;
 function netOf(t: Tile): Net {
   // (Cut already, but the ground round it has changed since, and this picture has no time left: as it is, one picture more.)
   if (t.sheet !== null && t.sheet.net !== undefined && t.sheet.seen !== STAMP.is && !timeLeft()) return shown(t.sheet.net);
+  // (Its smooth ground has been laid again already, and there is no time left for its net: as it was, one picture more.)
+  if (t.before !== undefined && !has(t) && !timeLeft()) return shown(t.before);
   const old = t.sheet?.net ?? t.before;
-  t.before = undefined;
   const s = sheetOf(V.wt, t, FAMILY, V.frame, V.clock);
   let b = s.net;
   if (b !== undefined) {
     const o = t.parent;
     if (sameMaps(t, b.greatBy)) {
       if (b.cast !== castOf(t, o)) shadeNet(b);
+      t.before = undefined;
       return shown(b);
     }
     // (The one map of the great steps was laid again, with ground that wasn't there before: this net was cut by the old one.)
@@ -304,7 +307,7 @@ function netOf(t: Tile): Net {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, steep: new Float32Array(NN), upSteep: new Float32Array(NN), says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: [], slip: null, rise: null, waves: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
     pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
-    key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame,
+    key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame, born: C.ms < 1e5 && o !== null ? V.clock : -1,
   };
   const { at, h, up, wet, upWet, kinds } = b;
   const f = FACES[t.face];
@@ -473,7 +476,8 @@ function netOf(t: Tile): Net {
   }
   shadeNet(b);
   s.net = b;
-  if (old !== undefined) { const at0 = LIVE.indexOf(old); if (at0 >= 0) LIVE.splice(at0, 1); }
+  t.before = undefined;
+  if (old !== undefined) { b.born = old.born; const at0 = LIVE.indexOf(old); if (at0 >= 0) LIVE.splice(at0, 1); }
   // (Cut anew while it is looked at: the picture goes over to it. Where all has to be there at once, it is.)
   if (old !== undefined && C.ms < 1e5 && old.used > V.frame - 15) goOver(b, old);
   LIVE.push(b);
@@ -1445,6 +1449,8 @@ const far = (d: number): number => {
   return n < TAB ? n : TAB;
 };
 const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
+/** So long a new tile takes at the least from its parent's land to its own (seconds). */
+const COMES_IN = 0.6;
 /** How far a patch at that distance has gone from its parent's map (0) to its own (1), in eighths: an edge moves by a quarter of a cell at a time. */
 const glide = (n: number, level: number): number => {
   const m = smooth((tL[n] - level - 0.2) / 0.6);
@@ -2239,7 +2245,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; wallLean: number; /** A wall's shade, where the border of one crosses its patch. */ wallShade: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, wallShade: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
+const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; great: number; lean: number; shoreLean: number; wallLean: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const KINDS_CUT = 3;
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
@@ -2368,12 +2374,8 @@ const UPS = new Float64Array(24);
 /** A ledge, or the wall over it. */
 function giveStep(A: Float64Array, count: number, k: number): void {
   CUT.piece = k;
-  if ((k & 1) === 0) { stepPiece(A, count); return; }
-  // (A wall is in a shadow, or it isn't, as its patch is for the most part: cut along the shadow's border, that ran up the wall in spikes.)
-  const was = CUT.shaded;
-  if (CUT.edges === 2) CUT.shaded = CUT.wallShade;
-  giveWall(A, count, CUT.lean, stepPiece);
-  CUT.shaded = was;
+  if ((k & 1) === 1) giveWall(A, count, CUT.lean, stepPiece);
+  else stepPiece(A, count);
 }
 const stepPiece: Next = (A, count) => {
   const k = CUT.piece;
@@ -2730,7 +2732,7 @@ function visit(t: Tile): void {
   for (let n = 0; n < 4; n += 1) {
     const q = ((n & 1) ^ e0) + (((n >> 1) ^ e1) << 1);
     const k = t.children[q];
-    if (k !== null && !k.asked && (has(k) || offOf(k) < 0 || (timeLeft() && mapsReady(k)))) { visit(k); continue; }
+    if (k !== null && !k.asked && (has(k) || k.before !== undefined || offOf(k) < 0 || (timeLeft() && mapsReady(k)))) { visit(k); continue; }
     COUNT.late += 1;
     if (!own) { own = true; DRAWN.push(t); }
     tile(netOf(t), q);
@@ -2880,7 +2882,9 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const off = Math.sqrt(x * x + y * y + z * z);
   const n = far(off);
   const { t } = b;
-  const mq = glide(n, t.level);
+  // (Come late, it is its parent's land to begin with, and goes over to its own: a whole quarter of a tile was another in one picture.)
+  let mq = glide(n, t.level);
+  if (b.born >= 0 && mq > 0) { const been = (V.clock - b.born) / COMES_IN; if (been >= 1 || been < 0) b.born = -1; else mq = Math.min(mq, (8 * smooth(been) + 0.5) | 0); }
   const m = mq / 8;
   // THE STEP here: so many rows tall, or so far apart on the ground where a height can't be seen; the thinner of two, and how far its new sheets have risen.
   const how = b.how[p];
@@ -2975,7 +2979,6 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     CUT.isLake = b.lake[p] > 0;
     CUT.edges = b.edges[p];
     CUT.great = great;
-    { const o = k + N + 1; CUT.wallShade = b.over[o] * m + b.upOver[o] * (1 - m) >= 0 ? 1 : 0; }
     CUT.lean = great > 1 ? b.lean[p] : 0;
     CUT.shoreLean = great > 1 ? b.shoreLean[p] : 0;
     // (From above the patches are finer: each is cut whole.)

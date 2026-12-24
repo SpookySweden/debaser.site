@@ -33,7 +33,7 @@ const pct = (list, p) => { const s = list.slice().sort((a, b) => a - b); return 
   for (const name of opt('ways', 'net').split(',')) {
     const L = open(name), keep = [];
     L.G.NOTED.on = true;
-    const { times, cpu } = await flight(L, ['', kind, Number(nth), 1.006, true], (n, took, high, px) => { const { CE, PROBE_AT } = L.G.probe(); keep.push({ n, high: Math.hypot(CE[0], CE[1], CE[2]) - 1, px: px.slice(), lb: L.NET.LAID.what.slice(0, W * H), tall: L.NET.LAID.high.slice(0, W * H), C: Float64Array.from(CE), at: { ...PROBE_AT }, W, H }); }, null, { ...PATHS[way], sun: Number(opt('sun', 0.62)), cold: args.includes('--cold') });
+    const { times } = await flight(L, ['', kind, Number(nth), 1.006, true], (n, took, high, px) => { const { CE, PROBE_AT } = L.G.probe(); keep.push({ n, high: Math.hypot(CE[0], CE[1], CE[2]) - 1, px: px.slice(), lb: L.NET.LAID.what.slice(0, W * H), tall: L.NET.LAID.high.slice(0, W * H), C: Float64Array.from(CE), at: { ...PROBE_AT }, W, H }); }, null, { ...PATHS[way], sun: Number(opt('sun', 0.62)), cold: args.includes('--cold') });
     const png = (k, file) => new Promise((ok) => { const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-i', '-', '-vf', `scale=${W * Z}:${H * Z}:flags=neighbor`, '-frames:v', '1', file], { stdio: ['pipe', 'inherit', 'inherit'] }); ff.on('exit', ok); ff.stdin.end(solid(k.px)); });
     const solid = (px) => { const o = px.slice(); for (let i = 0; i < o.length; i += 1) if (o[i] === 0) o[i] = 0xff000000; return Buffer.from(o.buffer); };
     await Promise.all(opt('stills', '').split(',').filter(Boolean).map((n) => png(keep[Number(n)], path.join(out, `${name}-${String(n).padStart(4, '0')}.png`))));
@@ -46,7 +46,7 @@ const pct = (list, p) => { const s = list.slice().sort((a, b) => a - b); return 
       const worst = all.filter((x) => x.ground > 2000).sort((a, b) => b.pop / b.ground - a.pop / a.ground).slice(0, 5).map((x) => `${x.n}: ${((100 * x.pop) / x.ground).toFixed(1)}`).join(', ');
       rows.push({ way: name, 'orbit to 0.3': part((x) => x.high > 0.3), '0.3 to 0.05': part((x) => x.high <= 0.3 && x.high > 0.05), 'under 0.05, coming down': part((x) => x.high <= 0.05 && x.n <= 200), 'low down': part((x) => x.high <= 0.05 && x.n > 200), 'worst pictures, % of the land': worst });
     }
-    console.log(name, `ms a picture ${pct(times, 0.5).toFixed(1)} / ${pct(times, 0.95).toFixed(1)}, the most ${pct(times, 1).toFixed(0)}; own work ${pct(cpu, 0.5).toFixed(1)} / ${pct(cpu, 0.95).toFixed(1)}, the most ${pct(cpu, 1).toFixed(0)}`);
+    console.log(name, `ms a picture ${pct(times, 0.5).toFixed(1)} / ${pct(times, 0.95).toFixed(1)}, the most ${pct(times, 1).toFixed(0)}`);
   }
   if (rows.length) { console.log('POP / BLINK / WALKED, %'); console.table(rows); }
   process.exit(0);

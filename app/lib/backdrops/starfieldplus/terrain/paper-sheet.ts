@@ -235,6 +235,8 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
   const out: Sheet = { height, kind, flat, pool, about: dense ? near.slice() : kinds.slice(), aboutFine: dense ? FINE / 2 : FINE, aboutWide: dense ? DENSE : PAD, said: own, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
+  // (What was cut from the old one is still what is seen: the new cut takes its place evenly, ground-net.ts `goOver`.)
+  if (was?.net !== undefined) t.before = was.net;
   t.sheet = out;
   return out;
 }

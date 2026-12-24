@@ -274,9 +274,6 @@ for (let y = -FAR; y <= FAR; y += 1) for (let x = -FAR; x <= FAR; x += 1) { cons
 /** What counts as near by for how high the land goes there (0.028 radii), and for whether a place stands alone (0.01). */
 const CLOSE = 0.65;
 const ALONE = 0.95;
-/** So much of the ground near by is snow, and a wall begins to go; and here there is none. */
-const WHITE_FROM = 0.72;
-const WHITE_ALL = 0.88;
 /** From that sum to heights: the net's reach on the ground, evened by its shape; and a little more, for a strip's own sides are gentler. */
 const TO_HEIGHTS = ((FAR * G2 * 0.00195) / 1.7) * 1.1 * (2 / sayAll);
 type Limits = { from0: number; from1: number; sand0: number; sand1: number; hard0: number; hard1: number; ice0: number; ice1: number; peak0: number; peak1: number };
@@ -317,11 +314,9 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
   // (At every second sample, sides and all: it goes slowly over the ground. Between them the middle.)
   for (let j = from; j <= to; j += 2) for (let i = from; i <= to; i += 2) {
     const o = (j * WIDE + i) * SAYS, m = (Math.floor(at[o] / GREAT) + 0.5) * GREAT, c = ((j - REACH + OFF) / G2) * GN + (i - REACH + OFF) / G2;
-    let up = 0, down = 0, hard = 0, high = 0, low = 0, round = 0, all = 0, snow = 0, land = 0;
+    let up = 0, down = 0, hard = 0, high = 0, low = 0, round = 0, all = 0;
     for (let n = 0; n < NEAR_AT.length; n += 1) {
       const k = c + NEAR_AT[n], s = HS[k], d = HG[k] - m, say = NEAR_SAY[n];
-      const b = HK[k] % BIOMES;
-      if (b === BIOME.SNOW) { snow += 1; land += 1; } else if (WATER[b] === 0) land += 1;
       if (say > CLOSE) { if (d > high) high = d; if (d < low) low = d; }
       if (say > ALONE) { round += HG[k]; all += 1; }
       if (s === 0) continue;
@@ -337,7 +332,7 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
     down = Math.min(1, (down * TO_HEIGHTS) / half, (-0.85 * low) / half);
     // (A wall that would stand under a third of a step is none: lower ones ran over the plains as kerbs and ropes.)
     // (Nor on a lone low top or in a pit narrower than a step or two: there it stood in a meadow as a tower.)
-    const least = smooth(0.3, 0.6, (up + down) / 2) * (1 - smooth(WHITE_FROM, WHITE_ALL, land > 0 ? snow / land : 0)) * (1 - smooth(0.1, 0.2, Math.abs(HG[c] - round / all)));
+    const least = smooth(0.3, 0.6, (up + down) / 2) * (1 - smooth(0.1, 0.2, Math.abs(HG[c] - round / all)));
     at[o + 1] = up * least;
     at[o + 2] = down * least;
     if (least > 0) any = true;

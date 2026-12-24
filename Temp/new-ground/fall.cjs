@@ -7,14 +7,13 @@ const PROF = process.argv.includes('--prof'), session = PROF ? new (require('nod
 (async () => {
   const L = open('net'), rows = [];
   let profiling = false;
-  let last = process.threadCpuUsage?.();
-  await flight(L, ['', kind, Number(nth), 1.006, true], (n, took, high) => { const now = process.threadCpuUsage?.(), C = L.NET.COUNT; rows.push([n, high, took, last ? (now.user + now.system - last.user - last.system) / 1000 : 0, C.ms, C.bakeMs, C.pieces, C.flat, C.snipped, C.cut, C.late, C.gliding ?? 0, C.tiles, C.laid ?? 0, C.old ?? 0]); }, () => { if (PROF && rows.length === 0 && !profiling) { profiling = true; session.connect(); session.post('Profiler.enable'); session.post('Profiler.setSamplingInterval', { interval: 200 }); session.post('Profiler.start'); } last = process.threadCpuUsage?.(); });
+  await flight(L, ['', kind, Number(nth), 1.006, true], (n, took, high) => { const C = L.NET.COUNT; rows.push([n, high, took, C.ms, C.bakeMs, C.pieces, C.flat, C.snipped, C.cut, C.late, C.gliding ?? 0, C.tiles, C.laid ?? 0, C.old ?? 0]); }, () => { if (PROF && rows.length === 0 && !profiling) { profiling = true; session.connect(); session.post('Profiler.enable'); session.post('Profiler.setSamplingInterval', { interval: 200 }); session.post('Profiler.start'); } });
   if (PROF) { const { profile } = await ask('Profiler.stop'), id = new Map(profile.nodes.map((n) => [n.id, n])), by = {}; let all = 0; profile.samples.forEach((q, i) => { const f = id.get(q).callFrame, k = `${f.functionName || '(no name)'}:${f.lineNumber}`; if (/\((program|idle)\)/.test(k)) return; all += profile.timeDeltas[i]; by[k] = (by[k] ?? 0) + profile.timeDeltas[i]; }); console.log(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 42).map(([k, v]) => `${((100 * v) / all).toFixed(1)}% ${k}`).join('  ')); }
-  console.log('   n    high   all   cpu  down  cutg  pieces  flat  snip   cut  late  glid tiles  laid   old');
-  for (let n = 0; n < rows.length; n += every) console.log(rows[n].map((v, k) => (k === 1 ? v.toFixed(4) : k > 1 && k < 6 ? v.toFixed(1) : String(v)).padStart(6)).join(''));
+  console.log('   n    high   all  down  cutg  pieces  flat  snip   cut  late  glid tiles  laid   old');
+  for (let n = 0; n < rows.length; n += every) console.log(rows[n].map((v, k) => (k === 1 ? v.toFixed(4) : k > 1 && k < 5 ? v.toFixed(1) : String(v)).padStart(6)).join(''));
   console.log('the slowest:');
-  for (const r of rows.slice(20).sort((a, b) => b[3] - a[3]).slice(0, 14)) console.log(r.map((v, k) => (k === 1 ? v.toFixed(4) : k > 1 && k < 6 ? v.toFixed(1) : String(v)).padStart(6)).join(''));
+  for (const r of rows.slice(20).sort((a, b) => b[2] - a[2]).slice(0, 14)) console.log(r.map((v, k) => (k === 1 ? v.toFixed(4) : k > 1 && k < 5 ? v.toFixed(1) : String(v)).padStart(6)).join(''));
   const at = (k, p) => rows.slice(20).map((r) => r[k]).sort((a, b) => a - b)[Math.floor((rows.length - 20) * p)];
-  console.log('middle / one in twenty / the most:', [[2, 'all'], [3, 'cpu'], [4, 'down'], [9, 'cuts']].map(([k, n]) => `${n} ${at(k, 0.5).toFixed(1)} / ${at(k, 0.95).toFixed(1)} / ${at(k, 0.9999).toFixed(1)}`).join('; '));
+  console.log('middle / one in twenty / the most:', [[2, 'all'], [3, 'down'], [8, 'cuts']].map(([k, n]) => `${n} ${at(k, 0.5).toFixed(1)} / ${at(k, 0.95).toFixed(1)} / ${at(k, 0.9999).toFixed(1)}`).join('; '));
   process.exit(0);
 })();

@@ -148,8 +148,6 @@ function settle(out: Uint8Array, noise: Noise, face: number, a0: number, b0: num
     }
     const share = all > 0 ? votes[own] / all : 1;
     for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) votes[its[(y0 + y) * Q + x0 + x]] = 0;
-    // (Bare rock in the middle of snow is snow, as in the list: a finer map brings none.)
-    if (past && own === BIOME.ROCK && (top === BIOME.SNOW || top === BIOME.ICE)) { out[k] = top; continue; }
     if (own === top || share >= held + wanders || big[m] === 0 || (past && WET[own] === 1)) { out[k] = own; continue; } // (Past the list water always comes: its lakes and its sea are the list's; what is new is a river, and one held back was a chain of pools.)
     if (share > held - wanders) {
       facePoint(face, a0 + (i / steps) * side, b0 + (j / steps) * side, P);
