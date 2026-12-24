@@ -90,7 +90,7 @@ async function till(t) {
 }
 
 /** The whole sky: HOME entered, a world of the kind followed, in orbit over it, its ground made and every tile there. */
-async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90, even = false, flown = null } = {}) {
+async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90, even = false, flown = null, flight = 0 } = {}) {
   // (`even`: a clock that goes on by the same bit each time it is read and nothing left to threads, so two runs draw the same.)
   let ticks = 1000;
   const L = loader(which, plants, even ? { now: () => (ticks += 0.001), mark() {}, measure() {} } : undefined);
@@ -161,6 +161,7 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
   p.found = found;
   g.terrain.sliced = !even; // (As in a browser.)
   SIM.goTo(g, found[0], O.galaxyValues(state, v), found[1]);
+  if (flight > 0) g.visit.seconds = flight;
   // (`flown`: the way there at the screen's own pace too, every picture of it drawn, and each told to it.)
   if (flown !== null) for (let n = 0; n < 900 && (n < 60 || g.visit?.arrive < 1); n += 1) await play(p, 1, undefined, (_, ms) => flown(ms, p));
   else for (let n = 0; n < 900 && (n < 330 || g.visit?.arrive < 1); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }

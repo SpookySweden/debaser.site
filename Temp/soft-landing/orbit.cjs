@@ -2,6 +2,7 @@
  * SOFT LANDING 2: what the practice costs him who is still in orbit, second by second from the first ground shown; old and new in turns in ONE run, each a page of its own.
  *   node Temp/soft-landing/orbit.cjs [--kinds green,ice] [--rounds 4] [--size 384x216] [--seconds 5] [--turn] [--sides old,new] [--fall 2]
  * The flight there is played at the screen's own pace, as he sees it (line `flight`: its last two seconds before the ground). `--turn`: a hand turning the view all the while.
+ * `--flight 1.3`: the way there made so short (seconds), so that some of the practice is left for orbit.
  * Sides: `old` (nothing practised, as `main` on a screen this size), `new`, `first:26` (only so many of the small pictures), `old:again` (what is only noise), `main` and `git:<commit>` (the ground's files as there).
  * `--fall 1`: the wheel rolled down (2 s) so many seconds after the first ground, and what that fall was like. Nothing beside it.
  */
@@ -9,7 +10,7 @@ const { spawnSync } = require('node:child_process');
 const B = require('./lib.cjs');
 const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
 if (process.argv[2] === '--one') {
-  const [, , , which, kind, size, seconds, turn, wait] = process.argv;
+  const [, , , which, kind, size, seconds, turn, wait, short] = process.argv;
   const [W, H] = size.split('x').map(Number);
   (async () => {
     const hits = (globalThis.__practised = []);
@@ -23,7 +24,7 @@ if (process.argv[2] === '--one') {
       shown ||= p.state.galaxy.terrain.seen.size > 0;
       (shown ? orbit : flight).push(ms);
     };
-    const p = await B.orbit({ which, kind, W, H, plants, settle: 0, flown: hear });
+    const p = await B.orbit({ which, kind, W, H, plants, settle: 0, flown: hear, flight: Number(short) });
     const before = hits.length;
     const turned = turn === '1' ? () => { p.state.galaxy.visit.yaw += 0.02; } : undefined;
     // (So many pictures from the first with ground in it: the world is made over some pictures after he is there.)
@@ -45,7 +46,7 @@ if (process.argv[2] === '--one') {
   for (const wait of waits) for (const kind of kinds) {
     const got = Object.fromEntries(sides.map((s) => [s, []]));
     for (let r = 0; r < rounds; r += 1) for (const which of r % 2 === 0 ? sides : [...sides].reverse()) {
-      const c = spawnSync(process.execPath, [__filename, '--one', which, kind, arg('--size', '384x216'), seconds, process.argv.includes('--turn') ? '1' : '0', wait], { encoding: 'utf8', maxBuffer: 1e8 });
+      const c = spawnSync(process.execPath, [__filename, '--one', which, kind, arg('--size', '384x216'), seconds, process.argv.includes('--turn') ? '1' : '0', wait, arg('--flight', '0')], { encoding: 'utf8', maxBuffer: 1e8 });
       if (c.status !== 0) { console.error(c.stderr); process.exit(1); }
       got[which].push(JSON.parse(c.stdout));
       all.push({ kind, wait, which, ...got[which][r] });
