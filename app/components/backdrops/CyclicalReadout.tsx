@@ -10,7 +10,7 @@ import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, 
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
-import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
+import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
@@ -27,13 +27,13 @@ import WhatIsReal from './WhatIsReal';
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
- * cycle and its phase, the time into it, and ENTROPY, POTENTIAL and FRICTION as text-cell bars. Since push 4b (Luke, asked
- * behind the windows or above them: "3b", a small corner label above them) it is a small two-line label in the bottom-left
- * corner, over every docked window (`z-sky-label`) on the player's own black screen field, under the menus, the floating video
- * and dialogues (the same layer number, earlier in the page), letting every click through to the window under it. At POINT B
+ * cycle and its phase, the time into it, and ENTROPY, POTENTIAL and FRICTION as text-cell bars: a small box in the bottom-left
+ * corner on the player's own black screen field. It lies behind every window, the page's own included (`z-sky-corner`; Luke,
+ * 2026-12-24: "needs to sit behind the other windows"; push 4b had put it above them), over the sky and the empty desk alone. Its
+ * words let every press through; its keys take theirs wherever no window covers them. Set out for a room (SHOW) it is over
+ * everything (`z-sky-label`), as the rest of SHOW is. At POINT B
  * the clock reads `TIME —` and the strips hold still with the sky. Shown only while CYCLICAL OMEGA is the background and its
- * READOUT knob is on; while OMEGA's own settings window is open it drops under the docked windows (`z-menu`), so it never
- * lies over a knob (R1205-12). Not under 640 wide (the phone's layout comes in its own pass). Type only: nothing drawn. With
+ * READOUT knob is on. Not under 640 wide (the phone's layout comes in its own pass). Type only: nothing drawn. With
  * PARALLEL on (push 4) the label names the main timeline (the first pane) and panes 2 to 4 each have a line at their own
  * corner, which stays in the sky behind the windows, beside the dividers (`--pane`: how far across the screen it starts).
  *
@@ -83,7 +83,6 @@ export default function CyclicalReadout() {
   const values = useSyncExternalStore(subscribeToBackdropScenes, () => (id === 'cyclical' ? backdropValues('cyclical') : null), () => null);
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
-  const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
   const ours = id === 'cyclical' && values !== null;
   const showing = useShowing();
   // WHAT IS REAL's card, up or not, and the key it gives the keyboard back to.
@@ -185,7 +184,7 @@ export default function CyclicalReadout() {
     <>
       {extras}
       {show}
-      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
+      <div className={`cyclical-readout cyclical-readout-label ${showing ? 'z-sky-label' : 'z-sky-corner'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div aria-hidden="true">
         {showing ? (
           <>

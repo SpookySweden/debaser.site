@@ -97,12 +97,12 @@ assert.equal(SEEN.words, 'SEEN IN PICKED COLOURS', 'and in colours of the reader
 world.values = { readout: 'on', minutes: 60 };
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION, the act (${lines.title})`);
-// Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
-// screen field, hidden under 640 wide.
+// One box in the corner, behind every window (Luke, 2026-12-24; push 4b had it above them), on the player's screen field, hidden
+// under 640 wide.
 // The collapse-lag card (2026-12-13): it carries the moment it shows (`data-cyclical-moment`), which the cosmology drive sets
 // against the frame's own moment.
-const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
-assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide (${html.slice(0, 160)})`);
+const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-corner frame bg-hardware text-label max-sm:hidden" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
+assert.ok(html.startsWith(LABEL), `the label: its class, its layer behind the windows, the screen field, its type, hidden under 640 wide (${html.slice(0, 160)})`);
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
@@ -110,9 +110,9 @@ assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div
 assert.match(lines.age, /^AGE 8\.\d BILLION YEARS$/, `a third of the way round, the universe is 8 billion years old on the slow clock (${lines.age})`);
 assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, the age, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
-// R1205-12: while OMEGA's own settings window is open the label drops under the docked windows, and nothing else changes.
+// OMEGA's own settings window open or shut, it is the same label.
 world.settings = true;
-assert.equal(shown(NOW), html.replace('z-sky-label', 'z-menu'), 'the settings window open: the same label, under the docked windows');
+assert.equal(shown(NOW), html, 'the settings window open: the same label');
 world.settings = false;
 // The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
 const fs = require('node:fs');
@@ -120,8 +120,10 @@ const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'u
 const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
 assert.match(/\.cyclical-readout \{[^}]*\}/.exec(css)?.[0] ?? '', /pointer-events: none;/, 'the readout lets every click through');
 const layer = (name) => Number(new RegExp(`--z-index-${name}: (\\d+);`).exec(tokens)?.[1]);
-assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'the label shares the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over it');
-assert.ok(layer('menu') < layer('dock'), 'with the settings window open the label is under every docked window (70, they start at 90)');
+assert.ok(layer('sky-corner') === 0 && layer('sky-name') === 0, 'the corner\'s words and the storms\' names are on the sky\'s own layer, over the empty desk and under every menu and window');
+assert.match(css, /\n\[data-site-window='frame'\] \{\s*position: relative;\s*\}/, 'the page\'s own window is positioned, with no layer number, so it lies over them and its menus are not shut in');
+assert.ok(!/\[data-site-window='frame'\] \{[^}]*z-index/.test(css), 'and none is given it anywhere');
+assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'OMEGA\'s controls share the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over them');
 
 // The CYCLE knob sets the clock's length; with none, the SPEC's default.
 world.values = { readout: 'on', minutes: 120 };

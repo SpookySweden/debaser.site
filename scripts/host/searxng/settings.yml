@@ -1,0 +1,32 @@
+# SearXNG for SEARCH's SITES (SPEC-search-everything.md, push 5). Copied to I:\DEBASER\searxng\config by trial.cjs.
+# The secret key is never here: it is made on SERVER and passed in as SEARXNG_SECRET.
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - bing
+      - wikipedia
+
+general:
+  debug: false
+  instance_name: "debaser"
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - json
+
+server:
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "POST"
+
+outgoing:
+  request_timeout: 3.0
+
+# Brave and Qwant refused all 20 searches from the house's address in the trial (2026-12-24), so they are not asked.
+engines:
+  - name: bing
+    disabled: false

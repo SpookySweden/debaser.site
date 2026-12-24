@@ -14,6 +14,8 @@ import path from 'node:path';
 import { makeRateLimiter } from './rate-limit';
 
 export const SITES_LIMITS = { minuteEach: 10, dayEach: 150, minuteAll: 60, dayAll: 2_000 } as const;
+/** With SearXNG the searches leave from Luke's home address to DuckDuckGo and Bing: fewer for everybody together. */
+export const sitesLimits = (env: Record<string, string | undefined> = process.env): { minuteEach: number; dayEach: number; minuteAll: number; dayAll: number } => ({ ...SITES_LIMITS, dayAll: env.SEARXNG_URL ? 600 : SITES_LIMITS.dayAll });
 const MINUTE_MS = 60_000;
 export const PLACES = 4_096;
 
@@ -48,7 +50,7 @@ const placeOf = (day: string, address: string): number => createHash('sha256').u
 
 /** Counts one search; which limit it is over, or null when it may go. A person's own limits are asked first, so one over theirs uses up nobody else's. */
 export function makeSitesLimit(
-  limits: { minuteEach: number; dayEach: number; minuteAll: number; dayAll: number } = SITES_LIMITS,
+  limits: { minuteEach: number; dayEach: number; minuteAll: number; dayAll: number } = sitesLimits(),
   dir: string = countsDir(),
 ): (address: string, now?: number) => Promise<'minute' | 'day' | null> {
   const minuteEach = makeRateLimiter(limits.minuteEach, MINUTE_MS);

@@ -30,10 +30,9 @@ function block(planted = null) {
         if (made.quiet) return;
         if (made.broken) return void worker.onmessage({ data: { type: 'failed', id: asked.id, message: 'broken on purpose' } });
         const { reply } = handle(asked);
-        if (reply.type === 'places') {
-          made.ms.push(reply.madeMs);
-          made.placed.push(reply.placedMs);
-        } else throw new Error(reply.message);
+        if (reply.type === 'failed') throw new Error(reply.message);
+        made.ms.push(reply.madeMs);
+        made.placed.push(reply.placedMs);
         worker.onmessage({ data: reply });
       },
     };

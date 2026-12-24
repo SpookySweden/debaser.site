@@ -9,7 +9,8 @@ import path from 'node:path';
  * notes are only ever what could be found again (THUMBNAILS plan 5.5). SERVER ONLY.
  */
 
-export type Method = 'share-page' | 'freesound' | 'peertube' | 'tvmaze' | 'tmdb' | 'book';
+/** `icon`: a site's logo (lib/web/icons/), kept the same way in its own folder. */
+export type Method = 'share-page' | 'freesound' | 'peertube' | 'tvmaze' | 'tmdb' | 'book' | 'icon';
 export type Note = {
   id: string;
   method: Method;
@@ -51,8 +52,12 @@ export type PictureStore = {
   off(): Promise<Set<string>>;
 };
 
-/** Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. */
-export async function openStore(dir: string, now: () => number = Date.now): Promise<PictureStore> {
+/**
+ * Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. `salt`:
+ * mixed into each copy's name, so a name can't be worked out from the picture (the icons' store). `keptFor`: how long a note
+ * stands, and `notesMost` how many (the icons' both for good, so a site is asked once).
+ */
+export async function openStore(dir: string, now: () => number = Date.now, salt = '', keptFor: number = KEPT_FOR, notesMost: number = NOTES_MOST): Promise<PictureStore> {
   const at = (...parts: string[]) => path.join(/* turbopackIgnore: true */ dir, ...parts);
   const list = at('notes.ndjson');
   await mkdir(at('files'), { recursive: true });
@@ -68,7 +73,7 @@ export async function openStore(dir: string, now: () => number = Date.now): Prom
       // A line cut short by a power cut: that item is looked for again.
     }
   }
-  const notes = new Map([...read.values()].filter((note) => now() - note.at < KEPT_FOR).sort((a, b) => a.at - b.at).slice(-NOTES_MOST).map((note) => [note.id, note]));
+  const notes = new Map([...read.values()].filter((note) => now() - note.at < keptFor).sort((a, b) => a.at - b.at).slice(-Math.min(notesMost, read.size)).map((note) => [note.id, note]));
   const counts = new Map<string, number>();
   for (const { key } of notes.values()) if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
 
@@ -135,7 +140,7 @@ export async function openStore(dir: string, now: () => number = Date.now): Prom
       await appendFile(list, `${JSON.stringify(note)}\n`);
     },
     async put(copy) {
-      const key = createHash('sha256').update(copy).digest('hex').slice(0, 32);
+      const key = createHash('sha256').update(salt).update(copy).digest('hex').slice(0, 32);
       await writeFile(at('files', `${key}.webp`), copy);
       return key;
     },
