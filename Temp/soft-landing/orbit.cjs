@@ -15,7 +15,7 @@ if (process.argv[2] === '--one') {
     const hits = (globalThis.__practised = []);
     // (Each small picture's own time, and when: read only, the same line on both sides.)
     const plants = /^(main|git:)/.test(which) ? [] : [['globe.ts', '  const n = warmed;\n', '  const n = warmed;\n  globalThis.__practised.push(n);\n']];
-    if (which.startsWith('first:')) plants.push(['globe.ts', 'const WARMS = WARM_HEIGHTS.length * 4;', `const WARMS = ${Number(which.slice(6))};`]);
+    if (which.startsWith('first:')) plants.push(['globe.ts', 'const WARMS = WARM_HEIGHTS.length * 2 + WARM_NIGHTS.length;', `const WARMS = ${Number(which.slice(6))};`]);
     const flight = [];
     const orbit = [];
     let shown = false;

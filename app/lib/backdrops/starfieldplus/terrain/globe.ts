@@ -4946,8 +4946,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
  * true one is waited for or touched. What a short flight leaves goes on in orbit so seldom that it is not felt, and quickly once the wheel starts down.
  */
 const WARM_HEIGHTS = [1.028, 1.09, 1.04, 1.012, 1.35, 1.075, 1.022, 2.3, 1.017, 1.06, 1.17, 1.085, 1.006];
-/** (By day, dusk and night, and by day once more: what was thrown away along the way is made fast again before it is needed.) */
-const WARMS = WARM_HEIGHTS.length * 4;
+/** By day, by dusk, and by night from these only: the other nights, and a second day, ran nothing that was new and made no fall quicker (52 became 29). */
+const WARM_NIGHTS = [1.028, 1.35, 1.006];
+const WARMS = WARM_HEIGHTS.length * 2 + WARM_NIGHTS.length;
 const WARM_W = 96;
 const WARM_H = 54;
 /** One in three seen through a longer glass, so that what is thin on the horizon (the air's edge, a far slope) is some cells high there too. */
@@ -5010,8 +5011,8 @@ function warmUp(w: World, ts: TerrainState, v: GlobeView, cells: Uint32Array): v
   const flat = Math.sqrt(1 - y * y);
   const gx = Math.cos(n * 2.4) * flat;
   const gz = Math.sin(n * 2.4) * flat;
-  const part = Math.floor(n / WARM_HEIGHTS.length) % 3;
-  const c = makeCamera(gx, y, gz, 0, 1, 0, WARM_HEIGHTS[n % WARM_HEIGHTS.length], 0.00005);
+  const part = Math.floor(n / WARM_HEIGHTS.length);
+  const c = makeCamera(gx, y, gz, 0, 1, 0, (part < 2 ? WARM_HEIGHTS : WARM_NIGHTS)[n % WARM_HEIGHTS.length], 0.00005);
   const fovHalf = 0.5 * (n % 3 === 2 ? WARM_LONG : 1);
   c.fovHalf = fovHalf;
   frameOf(v.spin, v.tilt);
