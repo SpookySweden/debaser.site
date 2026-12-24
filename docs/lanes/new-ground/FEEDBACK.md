@@ -109,3 +109,19 @@ One river from orbit to its bank, and one land all the way: that is what Luke ha
 4. Then the graphics card, by itself, as a trial of half a day at the most, only if 1 can't be had without it: say so and stop.
 **E (light, evening, everything lit by its sun: FITS.md part 8) opens after D3 READY.**
 A last commit **NEW GROUND D3 READY**, the times as in D2's table with D2 beside, and one film of 20 s: a fall at his real pace.
+
+## D2, 2, point 1, after trying it in D's code: A WALL IS AS TALL AS THE LAND CLIMBS THERE
+**This takes the place of point 1's "How" above.** On sand the two lone slabs become one long low cliff, unbroken, about half as tall; on green and ice little changes, and the peaks stay clean. The lines stand in `ROUNDS` in `Temp/ground-styles/c-try.cjs` on `claude/ground-styles-1223-164dbc` (read, don't merge; they go into `greatOf`, `standsOver`, `greatNet` and `foldNet`).
+**Don't walk up and down the slope from each wall** to measure the climb, as the page said: on rough land the walk gets stuck, and strengths came out in patches that jumped at tiles' edges. Count what lies ROUND a place instead:
+1. A coarser grid over the tile and 0.056 radii to every side, a sample every 0.004: height, steepness (both evened over three by three), and the share of it that is steep, by the limits where steps begin today (sand by sand's own). Water has none.
+2. For each place of it in the tile: `m`, the wall of its own step. Over all within 0.048 radii, the near counting most (1 - distance / 0.048), add up steepness x share: what lies from `m` to one step over it is UP, from `m` to one step under it DOWN.
+3. Each divided by what half the round would give if all of it lay at the steepness where a step stands whole today (at most 7.2 heights a radian): that is how far a step lifts, and how far it lets down, at most 1. Under 0.15 there is none: (v - 0.15) / 0.85.
+4. This takes the place of the local steepness in a step's strength. The other rules (peaks, lone tops, the land's width beside water, no short walls) are asked as before and multiplied in. Whether a tile has any step at all is asked of this too.
+5. **The sharp end in `greatNet` (0.2 to 0.75) goes,** and `standsOver` changes: a place goes TO the lip's height or the foot's and no further. On a ledge, with `half` half a step less half a wall's breadth: over a wall max(0, e - half x (1 - up)), under one min(0, e + half x (1 - down)). At full strength that is today's.
+6. **Where a step stands in loose sand there is rock:** hardness at least smooth(0.05, 0.25, strength). Else the rock's colour stops half way along a cliff.
+7. **Dunes keep off steep ground** (`says` 4: all of them up to 3.4, none from 4.2), not off all a step has a say in: strengths reach further now, and the dunes were gone.
+**Proved:** two tiles say the same of the places they share: of some 9,000 on a sand, a green and an ice world none stands more than 0.01 of height apart; the most is 0.002, at a tile whose neighbours were not all there yet (it is read again). Plant: leave out the reading again, or let the round reach past the grid. Keep that as a check. Not looked at: the edges between two faces of the world, evening, the way down in motion.
+**Costs,** D against this in one run: middle picture at most 0.45 ms more, coming down 0.75. It is the maps that cost, on the way down: they belong to the helper threads.
+**Not cured:** the dark wall at the lower left on sand still ends blunt, with a dark scrap past it (perhaps the pond of one sample beside it: not looked into); on ice a thin pale line crosses the far hill (a wall under two cells: the ground's ink); a pale upright line in the far lake cliff, D's own.
+
+(Coordinator, 10:18Z: for D3 this is a reference, not more work: D2 has a way without a walk already. Take from it only what mends a fault you have, and keep the time first.)
