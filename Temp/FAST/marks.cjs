@@ -1,5 +1,7 @@
 /* The same for everybody? One mark each for the fabric, the galaxy and the fall, over their raw numbers: node Temp/FAST/marks.cjs <web|gas|fall> */
 'use strict';
+// --shaken <n>: as if in another browser: the last digit of every sine, cosine, logarithm, power, arc, tanh and length is off by chance.
+if (process.argv.includes('--shaken')) { let s = Number(process.argv[process.argv.indexOf('--shaken') + 1]) || 1; const off = () => { s = (s * 48271) % 2147483647; return 1 + ((s % 3) - 1) * 2.22e-16; }; for (const f of ['sin', 'cos', 'tan', 'exp', 'log', 'log2', 'pow', 'atan', 'atan2', 'asin', 'acos', 'tanh', 'hypot', 'cbrt']) { const was = Math[f]; Math[f] = (...a) => was(...a) * off(); } }
 const crypto = require('node:crypto'), os = require('node:os'), what = process.argv[2], mark = (...a) => { const h = crypto.createHash('sha1'); for (const v of a) h.update(Buffer.from(v.buffer, v.byteOffset, v.byteLength)); return h.digest('hex').slice(0, 12); };
 const say = (m) => console.log(`MARK ${what} ${m} (${process.platform} ${process.arch}, node ${process.version}, ${os.cpus()[0].model.trim()})`), B = require('../WHOLE/fabric.cjs');
 if (what === 'gas') { const m = require('./gasfast.cjs').makeFast(require('../GALAXY/who.cjs').who(456, 5974)); say(`${m.digest} maps ${mark(m.gas, m.blue, m.spark, m.mid)}`); }

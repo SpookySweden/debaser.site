@@ -10,6 +10,8 @@ const G = require('../GALAXY/gas.cjs'), { who } = require('../GALAXY/who.cjs');
 const TAU = Math.PI * 2, { BOX, unitOf, blur } = G, now = () => performance.now();
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const RUN = { M: 256, dots: 40000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05 };
+/* THE SAME FOR EVERYBODY. Browsers may differ in the last digit of a sine. So every beginning is rounded once, to a millionth: far coarser than that digit, far finer than anything seen. */
+const once = process.argv.includes('--unrounded') ? (v) => v : (v) => Math.round(v * 1048576) / 1048576;
 const wasm = () => new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'gas.wasm')))).exports;
 
 /** What stays where it is (once a galaxy): the arms' pull, the old suns, how readily suns are born. As `make` has it, for a spiral. */
@@ -33,9 +35,9 @@ function makeFast(g, opts = {}, took = {}) {
   const f = (k, n) => new Float32Array(mem(), P(k), n), n = M * M;
   // In the kernel's own order: px pz vx vz lies pull still limit luck re im tr ti kr ki tw smooth tmp sx sz svx svz born bub.
   const [px, pz, vx, vz] = [0, 1, 2, 3].map((k) => f(k, N)), still = f(6, 2 * n), limit = f(7, n), luck = f(8, n), kr = f(13, n), ki = f(14, n), tw = f(15, M), normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(rnd() * TAU);
-  for (let i = 0; i < N;) { const r = Math.sqrt(rnd()) * 1.16, a = rnd() * TAU, X = r * Math.cos(a), Z = r * Math.sin(a); if (rnd() > Math.exp(-((r / 0.72) ** 2)) * ease(0.05, 0.2, r) + 0.1 * ease(0.1, 0.3, r) * (1 - ease(1, 1.16, r))) continue; if (rnd() > 0.55 + 0.45 * Math.tanh(1.6 * lump(X, Z))) continue; const R = Math.hypot(X, Z) || 1e-6, v = -speed(R) - W * R; px[i] = X; pz[i] = Z; vx[i] = (-Z / R) * v + normal() * o.cold * 0.5; vz[i] = (X / R) * v + normal() * o.cold * 0.5; i += 1; }
+  for (let i = 0; i < N;) { const r = Math.sqrt(rnd()) * 1.16, a = rnd() * TAU, X = r * Math.cos(a), Z = r * Math.sin(a); if (rnd() > Math.exp(-((r / 0.72) ** 2)) * ease(0.05, 0.2, r) + 0.1 * ease(0.1, 0.3, r) * (1 - ease(1, 1.16, r))) continue; if (rnd() > 0.55 + 0.45 * Math.tanh(1.6 * lump(X, Z))) continue; const R = Math.hypot(X, Z) || 1e-6, v = -speed(R) - W * R; px[i] = once(X); pz[i] = once(Z); vx[i] = once((-Z / R) * v + normal() * o.cold * 0.5); vz[i] = once((X / R) * v + normal() * o.cold * 0.5); i += 1; }
   mark('the gas as it comes');
-  for (let y = 1; y < M - 1; y += 1) for (let u = 1; u < M - 1; u += 1) { const i = y * M + u; still[2 * i] = -(b.pot[i + 1] - b.pot[i - 1]) / (2 * cell); still[2 * i + 1] = -(b.pot[i + M] - b.pot[i - M]) / (2 * cell); }
+  for (let y = 1; y < M - 1; y += 1) for (let u = 1; u < M - 1; u += 1) { const i = y * M + u; still[2 * i] = once(-(b.pot[i + 1] - b.pot[i - 1]) / (2 * cell)); still[2 * i + 1] = once(-(b.pot[i + M] - b.pot[i - M]) / (2 * cell)); }
   for (let k = 0; k < M / 2; k += 1) { tw[2 * k] = Math.cos((TAU * k) / M); tw[2 * k + 1] = -Math.sin((TAU * k) / M); }
   // The pull's kernel where the transform leaves things: both ways scrambled, and lying on its side.
   const bits = Math.log2(M), flip = (i) => { let r = 0; for (let q = 0; q < bits; q += 1) if (i & (1 << q)) r |= 1 << (bits - 1 - q); return r; }, wave = (i) => ((i < M / 2 ? i : i - M) * TAU) / BOX;
@@ -46,7 +48,7 @@ function makeFast(g, opts = {}, took = {}) {
   x.lay(); x.forces();
   const smooth = f(16, n), rings = Math.round(34 * BOX), usual = new Float32Array(rings), many = new Float32Array(rings), ring = (y, u) => Math.min(rings - 1, (Math.hypot((u + 0.5) * cell - BOX / 2, (y + 0.5) * cell - BOX / 2) / (BOX / 2)) * rings) | 0;
   for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const r = ring(y, u); usual[r] += smooth[y * M + u]; many[r] += 1; }
-  for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const i = y * M + u, r = ring(y, u); limit[i] = o.thick * (1.45 - 0.75 * b.rich[i]) * Math.max(0.0015, usual[r] / Math.max(1, many[r])); luck[i] = o.births * o.dt * 0.35 * (0.25 + 1.35 * b.rich[i]); }
+  for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const i = y * M + u, r = ring(y, u); limit[i] = once(o.thick * (1.45 - 0.75 * b.rich[i]) * Math.max(0.0015, usual[r] / Math.max(1, many[r]))); luck[i] = once(o.births * o.dt * 0.35 * (0.25 + 1.35 * b.rich[i])); }
   mark('tables');
   x.go(o.steps); mark(`${o.steps} steps`);
   const born = Math.min(260000, I()[3]), ox = x.room(born * 4), oz = x.room(born * 4); x.suns(ox, oz, o.longest); mark('where the suns have gone');
