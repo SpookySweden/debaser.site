@@ -213,7 +213,8 @@ const closeDeskWindow = async (page) => {
     const docs = await page.locator('[data-search-group="DOCS & LORE"]').textContent().catch(() => '');
     check(/THE GLASS CORRIDOR/.test(docs), 'DOCS & LORE finds a lore page', docs.slice(0, 80));
     const groups = await page.locator('[data-search-group]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-search-group')));
-    check(groups[groups.length - 1] === 'OUTSIDE', 'OUTSIDE comes after the site\'s own groups', groups.join(','));
+    // SITES (SPEC-search-everything.md, 2026-12-23) stands last, after OUTSIDE.
+    check(groups.slice(-2).join(',') === 'OUTSIDE,SITES', 'OUTSIDE comes after the site\'s own groups, then SITES', groups.join(','));
     await page.waitForFunction(() => !/ASKING THE OUTSIDE/.test(document.querySelector('[data-search-group="OUTSIDE"]')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => null);
     const outside = (await page.locator('[data-search-group="OUTSIDE"]').textContent()).replace(/\s+/g, ' ');
     check(!/ASKING THE OUTSIDE/.test(outside), 'and it answers, with results or a plain line', outside.slice(0, 100));
