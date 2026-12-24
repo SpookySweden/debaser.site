@@ -30,6 +30,8 @@ import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState,
 import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
+import { HEARTH } from './hearth';
+import { hearthNow } from './hearth-live';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -246,6 +248,9 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
   return drawnFar;
 }
 
+/** The age at which its suns are as old as they get (`cyclical/phase-layer.ts`'s own number). */
+const RED_AGE = 0.85;
+
 /** How often the far stars' sky has changed (`drawField`), and whose it is. */
 const skyAsked = { of: null as Sky | null, times: 0 };
 
@@ -341,6 +346,8 @@ export function* drawBehind(f: OpenFrame) {
   let grandHole: Hole | null = null;
   let mainHole: Hole | null = null;
   let mainSize = 0;
+  // HEARTH (`./hearth-live.ts`): how much of the galaxy is drawn as one seen from outside.
+  let hearth = 0;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
@@ -404,7 +411,7 @@ export function* drawBehind(f: OpenFrame) {
     }
   };
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
-  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false };
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
   const shut = farSkyShut(state);
   const web = farSky.list;
@@ -440,12 +447,15 @@ export function* drawBehind(f: OpenFrame) {
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
-    drawBody(pixels, w, h, camera, portrait, {
+    // HEARTH: seen from outside in its own light, today's body is what is left of it.
+    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
+    hearth = asked?.by ?? 0;
+    if (hearth < 1) drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
       haze: 1 - NIGHT_BODY.haze * along,
       sun: state.outer.sun,
-      light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (1 - hearth) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
@@ -457,7 +467,10 @@ export function* drawBehind(f: OpenFrame) {
       suns: bodySuns,
       tones: gasBody ? GAS_TONES : undefined,
       care: still ? 1 : state.care.share,
+      tints: asked?.tints ?? undefined,
+      tinted: hearth,
     });
+    asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }); // (NIGHT SKY: they draw off with their hole, and go when it does.)
   }
@@ -536,7 +549,7 @@ export function* drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole, shut };
+  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & Made<typeof drawBehind>;

@@ -1,3 +1,4 @@
+import { hearthAhead } from '../starfieldplus/hearth-live';
 import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
@@ -171,6 +172,7 @@ export function makeAhead(seed: number): boolean {
   if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
   ahead = begun ?? { seed, steps: buildSteps(seed, specOf(seed)) };
   if (begun !== null) return false;
+  hearthAhead(specOf(seed).kind, seed);
   MADE.ahead += 1;
   return true;
 }

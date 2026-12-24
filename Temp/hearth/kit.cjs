@@ -13,6 +13,9 @@ function side(root, { hearth = false, plants = [], f = 0.3, hour = HOUR, w = 384
   S.AUTO.on = false;
   let H = null; try { H = L('starfieldplus/hearth.ts'); } catch (e) { if (hearth) throw e; }
   if (H) H.HEARTH.on = hearth;
+  // (Its helper by hand: the gas a galaxy asks for runs here, at once or when `late` pictures have gone by.)
+  const gas = { late: 0, waits: [] };
+  if (hearth) { const T = L('starfieldplus/hearth-helper.ts'), KEEP = path.join(require('node:os').tmpdir(), 'hearth-gas'); T.hearthThread.start = () => { const it = { onmessage: null, onerror: null, terminate() {}, postMessage({ seed }) { gas.waits.push({ left: gas.late, go: () => { const code = require('node:crypto').createHash('sha1').update(['cyclical/hearth-gas.ts', 'cyclical/hearth-map.ts', 'cyclical/hearth-kernel.ts', 'cyclical/hearth-sums.ts'].map((f) => fs.readFileSync(path.join(ROOT, 'app/lib/backdrops', f))).join('')).digest('hex').slice(0, 12), file = path.join(KEEP, `${code}-${seed}`); let map; if (plants.length === 0 && fs.existsSync(file)) { const b = fs.readFileSync(file); map = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } else { const w = L('cyclical/hearth-gas.ts').gasSteps(seed); let q; do q = w.next(); while (!q.done); map = q.value; if (plants.length === 0) { fs.mkdirSync(KEEP, { recursive: true }); fs.writeFileSync(file, Buffer.from(map.buffer)); } } it.onmessage?.({ data: { seed, map } }); } }); } }; return it; }; }
   let now = C.CYCLE_EPOCH + (hour + f) * MINUTES * 60_000, tick = 0;
   S.CYCLICAL_CLOCK.now = () => now; S.CYCLICAL_CLOCK.perf = () => (tick += 0.02);
   const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8');
@@ -21,9 +24,9 @@ function side(root, { hearth = false, plants = [], f = 0.3, hour = HOUR, w = 384
   // (Near black: what the page is in OBSERVATORY.)
   const ground = E.pixel(3, 7, 5), env = { w, h, pointer: null, solids: [], random: () => 0.5, ground }, px = new Uint32Array(w * h);
   before(L);
-  const me = { L, E, S, O, C, H, env, v, px, palette, ground, state: O.omegaEngine.init(env, v),
+  const me = { gas, L, E, S, O, C, H, env, v, px, palette, ground, state: O.omegaEngine.init(env, v),
     get now() { return now; }, set now(t) { now = t; },
-    step() { now += 1000 / 60; O.omegaEngine.step(me.state, v, env); },
+    step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, v, env); },
     draw() { O.omegaEngine.render(me.state, v, px, palette, env); return px; },
     act(a) { O.omegaEngine.action(me.state, a, v, env); } };
   return me;

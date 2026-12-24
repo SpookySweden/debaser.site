@@ -39,16 +39,23 @@ const mixed = (a: Ink, b: Ink, t: number): Ink => [a[0] + (b[0] - a[0]) * t, a[1
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const inkOf = (cell: number): Ink => [(cell & 255) / 255, ((cell >>> 8) & 255) / 255, ((cell >>> 16) & 255) / 255];
 
-/** The site's dyes the inks are mixed of. */
-type Dyes = 'royal-blue' | 'light-blue' | 'orchid' | 'butter' | 'vellum' | 'rose' | 'light-red' | 'apricot' | 'amber' | 'cream' | 'tangerine';
+/** The dyes a backdrop has at hand that the inks are mixed of. */
+type Dyes = 'royal-blue' | 'light-blue' | 'orchid' | 'vellum' | 'rose' | 'light-red' | 'tangerine' | 'daffodil';
+/** The warm ones it lacks, mixed: apricot, amber, cream and butter, near enough to the site's own by those names. */
+export function warmInks(d: (name: Dyes) => Ink): { apricot: Ink; amber: Ink; cream: Ink; butter: Ink } {
+  const amber = mixed(mixed(d('tangerine'), d('vellum'), 0.45), d('daffodil'), 0.22);
+  return { apricot: mixed(d('tangerine'), d('daffodil'), 0.16), amber, cream: mixed(d('vellum'), d('tangerine'), 0.12), butter: mixed(amber, d('vellum'), 0.2) };
+}
 /** The inks at an age (0 its first suns, 1 burnt out): the old suns' goes from cream over apricot to light red. */
 export function inksAt(dye: (name: Dyes) => number, age: number): Inks {
   const d = (name: Dyes): Ink => inkOf(dye(name));
+  const { apricot, amber, cream, butter } = warmInks(d);
   const a = clamp01(age);
-  const old = a < 0.3 ? mixed(d('cream'), d('apricot'), a / 0.3) : mixed(d('apricot'), d('light-red'), (0.75 * (a - 0.3)) / 0.7);
+  const old = a < 0.3 ? mixed(cream, apricot, 0.4 + (0.6 * a) / 0.3) : mixed(apricot, d('light-red'), (0.75 * (a - 0.3)) / 0.7);
   const [violet, deep] = [mixed(d('royal-blue'), d('orchid'), 0.62), mixed(d('royal-blue'), d('orchid'), 0.25)];
+  const late = Math.max(0, a - 0.4);
   return {
-    old: mixed(old, d('light-red'), 0.35), rim: mixed(d('apricot'), d('light-red'), 0.5 * Math.max(0, a - 0.4)), amber: mixed(d('amber'), d('apricot'), 0.6 * Math.max(0, a - 0.4)), pale: mixed(d('butter'), d('vellum'), 0.6),
+    old: mixed(old, d('light-red'), 0.35), rim: mixed(apricot, d('light-red'), 0.5 * late), amber: mixed(amber, apricot, 0.6 * late), pale: mixed(butter, d('vellum'), 0.6),
     blue: mixed(d('royal-blue'), d('light-blue'), 0.8), white: d('vellum'), birth: mixed(d('rose'), d('light-red'), 0.55),
     cold: [violet[0] * 0.62 + deep[0] * 0.2, violet[1] * 0.62 + deep[1] * 0.2, violet[2] * 0.62 + deep[2] * 0.2],
   };
@@ -69,13 +76,18 @@ const squeeze = (v: number): number => SQUEEZE[Math.min(SQUEEZES - 1, (Math.sqrt
 /** A byte of a dress is worth this much of an ink (room is left over one: births and the heart are brighter than any ink). */
 const BYTE = 200;
 
+/** How much of its gas, and of its young suns and births, a galaxy has left at its age. */
+export type Left = { readonly gas: number; readonly young: number };
+const ALL: Left = { gas: 1, young: 1 };
+
 /** The disc as it looks from a slant (1: from straight above; more, the flatter one looks): `out` is written over when one is given. */
-export function dress(map: Float32Array, n: number, slant: number, inks: Inks, out: Dress = newDress(n)): Dress {
+export function dress(map: Float32Array, n: number, slant: number, inks: Inks, left: Left = ALL, out: Dress = newDress(n)): Dress {
+  const [all, lit] = [left.gas, left.young];
   const p = out.rgb;
   const { old: O, blue: B, white: W, birth: F, cold: C } = inks;
   for (let q = 0, c = 0; q < n * n * MAPS; q += MAPS, c += 4) {
-    const gas = map[q + 4];
-    const young = map[q + 2];
+    const gas = map[q + 4] * all;
+    const young = map[q + 2] * lit;
     if (gas + young + map[q] + map[q + 1] + map[q + 3] < 1e-4) {
       p[c] = p[c + 1] = p[c + 2] = 0;
       p[c + 3] = 255;
@@ -86,7 +98,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, o
     const black = 1 - 0.62 * Math.min(1, tau / 2.4);
     const half = 1 / (1 + 0.5 * tau);
     const y = young * slant * half;
-    const s = map[q + 3] * slant * half;
+    const s = map[q + 3] * lit * slant * half;
     const o = 0.27 * map[q] * slant * black * (0.35 + 0.65 * half);
     const b = 0.5 * y * (0.45 + 0.55 * black);
     const f = 0.121 * s * Math.sqrt(s);
@@ -112,31 +124,37 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, o
   return out;
 }
 
-/** The heart is a ball pressed this flat; a line passing farther from it than the root of `HEART_FAR` has none of its light. */
-const FLAT = 1.612;
+/** A round light in the middle: three numbers for each of `HEARTS` distances a line of sight may pass it at, by the root, out to `reach`; and how flat the ball is pressed. */
+export type Heart = { readonly a: Float32Array; readonly reach: number; readonly flat: number };
 const HEARTS = 1024;
-const HEART_WIDE = 1.44;
-const HEART_FAR = 0.6;
-/** How much of the heart a line of sight has, by how near it passes: once for the page. */
-let through: Float32Array | null = null;
-function heartLight(): Float32Array {
-  if (through !== null) return through;
-  through = new Float32Array(HEARTS);
+/** A disc's heart, and a giant, which is nothing else: how far out each goes, how flat, and how bright it is so far from its middle. */
+const BALLS = {
+  disc: { reach: 0.8, flat: 1.612, much: 1.55, light: (d: number): number => Math.exp(-d / 0.052) * 42 + Math.exp(-d / 0.13) * 5 + Math.exp(-d / 0.011) * 420 },
+  giant: { reach: 1.35, flat: 1, much: 1, light: (d: number): number => (26 / ((d / 0.07) ** 2.05 + 0.1)) * Math.exp(-((d / 0.95) ** 2.2)) },
+} as const;
+/** How much of a heart a line of sight has, by how near it passes: once for the page. */
+const through: Partial<Record<keyof typeof BALLS, Float32Array>> = {};
+function heartLight(kind: keyof typeof BALLS): Float32Array {
+  const kept = through[kind];
+  if (kept !== undefined) return kept;
+  const { reach, light, much } = BALLS[kind];
+  const out = new Float32Array(HEARTS);
   for (let i = 0; i < HEARTS; i += 1) {
-    const b = ((i + 0.5) / HEARTS) ** 2 * HEART_WIDE;
+    const b = (((i + 0.5) / HEARTS) ** 2 * reach) ** 2;
     let s = 0;
+    // (Finer near by, where all of the light is.)
     for (let k = 0; k < 400; k += 1) {
-      const z = ((k + 0.5) / 400) * 1.2;
-      const d = Math.sqrt(b + z * z);
-      s += Math.exp(-d / 0.052) * 42 + Math.exp(-d / 0.13) * 5 + Math.exp(-d / 0.011) * 420;
+      const z = ((k + 0.5) / 400) ** 2 * 1.4;
+      s += light(Math.sqrt(b + z * z)) * 2 * ((k + 0.5) / 400) * (1.4 / 400);
     }
-    through[i] = s * 2 * (1.2 / 400) * 1.55;
+    out[i] = s * 2 * much;
   }
-  return through;
+  return (through[kind] = out);
 }
-/** The heart's light coloured and squeezed: three numbers for each of `HEARTS` distances. `much`: how much of it there is. */
-export function heartTable(inks: Inks, much = 1): Float32Array {
-  const light = heartLight();
+/** The heart's light coloured and squeezed. `much`: how much of it there is. */
+export function heartTable(inks: Inks, kind: keyof typeof BALLS = 'disc', much = 1): Heart {
+  const light = heartLight(kind);
+  const { reach, flat } = BALLS[kind];
   const a = new Float32Array(HEARTS * 3);
   for (let i = 0; i < HEARTS; i += 1) {
     const h = light[i] * much;
@@ -144,10 +162,10 @@ export function heartTable(inks: Inks, much = 1): Float32Array {
     const v = 1.1 * h;
     const k = squeeze(v * (0.35 * ink[0] + 0.45 * ink[1] + 0.2 * ink[2]) + 1e-6);
     // (To nothing where it is cut off, or the cut would show as a rim.)
-    const rim = clamp01((HEART_FAR - ((i + 0.5) / HEARTS) ** 2 * HEART_WIDE) / 0.25);
+    const rim = clamp01((1 - ((i + 0.5) / HEARTS) ** 2) / 0.35);
     for (let q = 0; q < 3; q += 1) a[i * 3 + q] = Math.min(255, ink[q] * v * k * BYTE) * rim;
   }
-  return a;
+  return { a, reach, flat };
 }
 
 /** Twenty steps of the page's 4 x 4 pattern: for each of its 16 places and each brightness, what a channel is taken times, to be the part of a full ink that shows. */
@@ -163,55 +181,106 @@ const STEP = (() => {
   return a;
 })();
 
+/** Where a line that goes on as `a + b x` and `l0 + 2 l1 x + l2 x x` (its square) comes nearer than allowed: from, to; none: from is to. */
+const span = { from: 0, to: 0 };
+function between(A: number, B: number, C: number, w: number): void {
+  // (A x x + 2 B x + C under nothing.)
+  const D = B * B - A * C;
+  if (A <= 1e-15) {
+    span.from = 0;
+    span.to = w;
+    return;
+  }
+  if (D <= 0) {
+    span.from = span.to = 0;
+    return;
+  }
+  const root = Math.sqrt(D);
+  span.from = Math.max(0, Math.ceil((-B - root) / A));
+  span.to = Math.max(span.from, Math.min(w, Math.floor((-B + root) / A) + 1));
+}
+
 /**
  * One picture of the disc and its heart, over what is there (`ground` where nothing is). `unit`: the galaxy's one, in the camera's units; `by`: how much of it there is, 0 to 1.
+ * With no dress there is only the heart (a giant); with no heart only the disc (a dwarf).
  */
-export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, d: Dress, heart: Float32Array | null, by: number, ground: number): void {
+export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, d: Dress | null, heart: Heart | null, by: number, ground: number): void {
   if (by <= 0) return;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz } = camera;
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const inv = 1 / camera.focal;
   const most = (BOX / 2) ** 2 * 0.97;
   const [sx, sy, sz] = [rx * inv, ry * inv, rz * inv];
+  const F2 = heart === null ? 1 : heart.flat * heart.flat;
+  const past = heart === null ? 0 : ox * ox + oy * oy * F2 + oz * oz - heart.reach * heart.reach;
   for (let y = 0; y < h; y += 1) {
     const up = (h / 2 - y - 0.5) * inv;
     const dx = fx + up * ux + (0.5 - w / 2) * sx;
     const dy = fy + up * uy + (0.5 - w / 2) * sy;
     const dz = fz + up * uz + (0.5 - w / 2) * sz;
     // The cells of this row whose line of sight meets the disc, as one stretch: where |its place there| is under the disc's edge, said without a division (so squared, in x).
-    const [ax, az, bx, bz] = [ox * dy - oy * dx, oz * dy - oy * dz, ox * sy - oy * sx, oz * sy - oy * sz];
-    const A = bx * bx + bz * bz - most * sy * sy;
-    const B = ax * bx + az * bz - most * dy * sy;
-    const C = ax * ax + az * az - most * dy * dy;
-    const D = B * B - A * C;
-    let from = 0;
-    let to = w;
-    if (A > 1e-12) {
-      if (D <= 0) continue;
-      const root = Math.sqrt(D);
-      from = Math.max(0, Math.ceil((-B - root) / A));
-      to = Math.min(w, Math.floor((-B + root) / A) + 1);
+    let [from, to] = [0, 0];
+    if (d !== null) {
+      const [ax, az, bx, bz] = [ox * dy - oy * dx, oz * dy - oy * dz, ox * sy - oy * sx, oz * sy - oy * sz];
+      between(bx * bx + bz * bz - most * sy * sy, ax * bx + az * bz - most * dy * sy, ax * ax + az * az - most * dy * dy, w);
+      [from, to] = [span.from, span.to];
+      // (And where it goes down to it, not up from it.)
+      if (Math.abs(sy) > 1e-12) {
+        const edge = -dy / sy;
+        if ((sy > 0) === (oy > 0)) to = Math.min(to, Math.ceil(edge));
+        else from = Math.max(from, Math.floor(edge) + 1);
+      } else if (dy * oy >= 0) to = from;
+      if (from < to) someCells(pixels, d.cells, d.n, heart, by, ground, (y & 3) << 2, y * w, from, to, ox, oy, oz, dx + sx * from, dy + sy * from, dz + sz * from, sx, sy, sz);
+      else from = to = 0;
     }
-    // (And where it goes down to it, not up from it.)
-    if (Math.abs(sy) > 1e-12) {
-      const edge = -dy / sy;
-      if ((sy > 0) === (oy > 0)) to = Math.min(to, Math.ceil(edge));
-      else from = Math.max(from, Math.floor(edge) + 1);
-    } else if (dy * oy >= 0) continue;
-    if (from < to) someCells(pixels, d.cells, d.n, heart, by, ground, (y & 3) << 2, y * w, from, to, ox, oy, oz, dx + sx * from, dy + sy * from, dz + sz * from, sx, sy, sz);
+    if (heart === null) continue;
+    // The heart stands up over the disc: beside its stretch, and over its far edge, it is seen alone.
+    const [a, b] = [ox * dx + oy * dy * F2 + oz * dz, ox * sx + oy * sy * F2 + oz * sz];
+    between(past * (sx * sx + sy * sy * F2 + sz * sz) - b * b, past * (dx * sx + dy * sy * F2 + dz * sz) - a * b, past * (dx * dx + dy * dy * F2 + dz * dz) - a * a, w);
+    const { from: h0, to: h1 } = span;
+    if (h0 >= h1 || a + b * (h0 + h1) * 0.5 > 0) continue;
+    const [e0, e1] = from < to ? [Math.min(h1, from), Math.max(h0, to)] : [h1, h1];
+    if (h0 < e0) heartAlone(pixels, heart, by, ground, (y & 3) << 2, y * w, h0, e0, ox, oy, oz, dx, dy, dz, sx, sy, sz);
+    if (e1 < h1) heartAlone(pixels, heart, by, ground, (y & 3) << 2, y * w, e1, h1, ox, oy, oz, dx, dy, dz, sx, sy, sz);
+  }
+}
+
+/** Cells `from` to `to` of a row where only the heart is. */
+function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
+  const F2 = heart.flat * heart.flat;
+  const OO = ox * ox + oy * oy * F2 + oz * oz;
+  const table = heart.a;
+  const steps = HEARTS / Math.sqrt(heart.reach);
+  for (let x = from; x < to; x += 1) {
+    const [X, Y, Z] = [dx + sx * x, dy + sy * x, dz + sz * x];
+    const at = ox * X + oy * Y * F2 + oz * Z;
+    const near = OO - (at * at) / (X * X + Y * Y * F2 + Z * Z);
+    const H = (Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps) | 0;
+    if (H >= HEARTS) continue;
+    const [r, g, l] = [table[H * 3], table[H * 3 + 1], table[H * 3 + 2]];
+    const top = by * Math.max(r, g, l);
+    if (top < 1) continue;
+    const s = by * STEP[((row + (x & 3)) << 9) + (top >= LEVELS ? LEVELS - 1 : top | 0)];
+    if (s === 0) continue;
+    const i = start + x;
+    const under = pixels[i] === 0 ? ground : pixels[i];
+    const rest = 1 - (top * s) / (by * 255);
+    pixels[i] = (0xff000000 | (Math.min(255, l * s + ((under >>> 16) & 255) * rest) << 16) | (Math.min(255, g * s + ((under >>> 8) & 255) * rest) << 8) | Math.min(255, r * s + (under & 255) * rest)) >>> 0;
   }
 }
 
 /** So many cells of a row between two places in the disc that are worked out whole: between them even steps are right to a tenth of a map's place. */
 const RUN = 8;
 /** Cells `from` to `to` of a row, seen from `o` along `d` (a step a cell `s`). (By itself, so that it is made fast once and stays so.) */
-function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: Float32Array | null, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
+function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: Heart | null, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
   const last = n - 1;
   const k = n / BOX;
   const half = n / 2 - 0.5;
-  const F2 = FLAT * FLAT;
+  const F2 = heart === null ? 1 : heart.flat * heart.flat;
+  const table = heart === null ? STEP : heart.a;
+  const steps = heart === null ? 0 : HEARTS / Math.sqrt(heart.reach);
   const OO = ox * ox + oy * oy * F2 + oz * oz;
-  const past = OO - HEART_FAR;
+  const past = heart === null ? 0 : OO - heart.reach * heart.reach;
   let t = -oy / dy;
   let u = (ox + dx * t) * k + half;
   let v = (oz + dz * t) * k + half;
@@ -249,11 +318,12 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: Fl
         const long = dx * dx + dy * dy * F2 + dz * dz;
         if (at * at > past * long) {
           const near = OO - (at * at) / long;
-          const H = ((Math.sqrt((near > 0 ? near : 0) / HEART_WIDE) * HEARTS) | 0) * 3;
+          const N = (Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps) | 0;
+          const H = (N < HEARTS ? N : HEARTS - 1) * 3;
           const comes = (ag >>> 24) / 255;
-          r += heart[H] * comes * (1 - r / 420);
-          g += heart[H + 1] * comes * (1 - g / 420);
-          l += heart[H + 2] * comes * (1 - l / 420);
+          r += table[H] * comes * (1 - r / 420);
+          g += table[H + 1] * comes * (1 - g / 420);
+          l += table[H + 2] * comes * (1 - l / 420);
         }
       }
       const top = by * (r > g ? (r > l ? r : l) : g > l ? g : l);

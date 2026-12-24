@@ -274,6 +274,8 @@ export function* drawGas(f: OpenSystems) {
   if (SEEING.layer === 'weight' && (portrait?.clouds === undefined || rush)) return unlit();
   const olden = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = olden.length > 0 && !rush;
+  // HEARTH: seen from outside, the galaxy's gas is the disc's own; the clouds one flies among go as it comes (what lies under them is put back).
+  const bare = f.hearth > 0 ? copyOf(pixels) : null;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
   const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
@@ -354,6 +356,7 @@ export function* drawGas(f: OpenSystems) {
       // (Not beside NEBULAE's clouds: with none of the old ones to light them they were flat dotted discs, and the new ones are the gas you fly through.)
       if (!made && !f.shut) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
     }
+    if (bare !== null) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== bare[i]) pixels[i] = f.hearth >= 1 ? bare[i] : mix(pixels[i] === 0 ? farGround : pixels[i], bare[i] === 0 ? farGround : bare[i], f.hearth);
   }
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
   if (starless && !rush && !unlitOff.on) {
