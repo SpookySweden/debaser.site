@@ -94,14 +94,17 @@ export function diceOf(x: number, y: number, z: number, brick: number): number {
 export const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
 /** How many of a box's points are drawn at a distance: `whole` ranks of them, each standing for `worth` of its own; and of the next rank so much (`next`). All of them nearer than `PAINT.all`; a quarter at twice that; and all thinner by `fewer` (on the logarithm to two), where more are in sight than `PAINT.budget`: so every picture costs about as much, and none is patchy. */
-const thinAt = (level: number, d: number): number => 2 * Math.log2(Math.max(1e-6, d) / PAINT.all[level]);
-export function ranksAt(level: number, d: number, fewer: number): { whole: number; worth: number; next: number } {
-  const e = Math.min(RANKS - 1, Math.max(0, thinAt(level, d)) + fewer);
+const thinAt = (level: number, d: number, part: number): number => Math.max(0, 2 * Math.log2(Math.max(1e-6, d) / PAINT.all[level])) - Math.log2(part);
+/** (`part`: how much of this reading is shown there. A half of it is half as many points, each as bright.) */
+export function ranksAt(level: number, d: number, part: number, fewer: number): { whole: number; worth: number; next: number } {
+  const e = Math.min(RANKS - 1, thinAt(level, d, part) + fewer);
   if (e <= 0) return { whole: RANKS, worth: 1, next: 0 };
   const k = Math.floor(e);
   const next = 1 - (e - k);
   return { whole: RANKS - 1 - k, worth: 2 ** (k + 1) / (1 + next), next };
 }
+/** Where the box is unrolled from, half a box off, a piece leaves on one side and comes in on the other: there it has thinned to nothing, so nothing is ever seen to leap. */
+const insideOf = (x: number, y: number, z: number): number => ease((SIDE / 2 - Math.max(Math.abs(x), Math.abs(y), Math.abs(z))) / 0.14);
 /** Lays the web into `canvas.at`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
 export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {
   const { w, h, at: L } = canvas;
@@ -137,8 +140,9 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       if (d < look.near - round || d > last) continue;
       if (Math.abs(x * r0 + y * r1 + z * r2) - d * eye.lens > round * sideX) continue;
       if (Math.abs(x * d0 + y * d1 + z * d2) - d * lensY > round * sideY) continue;
-      if (partOf(level, g.held[b], d) <= 0.004) continue;
-      sum += (g.first[(b + 1) * RANKS] - g.first[b * RANKS]) * 2 ** -Math.max(0, thinAt(level, d));
+      const part = partOf(level, g.held[b], d) * insideOf(x + eye.at[0] - look.about[0], y + eye.at[1] - look.about[1], z + eye.at[2] - look.about[2]);
+      if (part <= 0.004) continue;
+      sum += (g.first[(b + 1) * RANKS] - g.first[b * RANKS]) * 2 ** -thinAt(level, d, part);
       // (The distance to a 65,536th of a width, then which box: sorted as one number.)
       order[n++] = Math.round((d + 1) * 65536) * 524288 + k * 65536 + b;
     }
@@ -158,8 +162,8 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
     const d = (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2;
-    const part = partOf(level, g.held[b], d);
-    const { whole, worth, next } = ranksAt(level, d, fewer);
+    const part = partOf(level, g.held[b], d) * insideOf(X + half + eye.at[0] - look.about[0], Y + half + eye.at[1] - look.about[1], Z + half + eye.at[2] - look.about[2]);
+    const { whole, worth, next } = ranksAt(level, d, part, fewer);
     const begin = g.first[b * RANKS];
     const sure = g.first[b * RANKS + whole];
     const end = next > 0 ? g.first[b * RANKS + whole + 1] : sure;

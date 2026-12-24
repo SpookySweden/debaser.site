@@ -39,7 +39,7 @@ export function atShape(middle: V3, turn: number, tip: number): Stand {
 /** How it is seen from there: all of it goes by `size` alone, so nothing changes but by the wheel. */
 export function lookOf(s: Stand, cut: Look['cut'] = null, middle: V3 | null = null): Look {
   const { ahead } = eyeOf(s);
-  const open = 1 - ease((s.size - 1) / 1.25);
+  const open = 1 - ease((s.size - 0.95) / 1.55);
   const reach = 0.95 * (SIDE / 2);
   const from = (0.65 + 0.18 * (1 - open)) * s.size;
   const at = [0, 1, 2].map((q) => s.at[q] + ahead[q] * s.size);

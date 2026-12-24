@@ -24,7 +24,7 @@ static inline float dice(const float *o, float brick, float side) { const int n 
 static inline float log2of(float v) { union { float f; u32 i; } a = { v }; int e = (int)(a.i >> 23) - 127; a.i = (a.i & 0x7fffff) | 0x3f800000; if (a.f > 1.41421356f) { a.f *= 0.5f; e++; } const float t = (a.f - 1) / (a.f + 1), t2 = t * t; return e + 2.88539008f * t * (1 + t2 * (0.33333333f + t2 * (0.2f + t2 * 0.142857143f))); }
 /** Two to the minus e, for e from 0 to 24. */
 static inline float half_of(float e) { const int n = (int)e; const float t = (e - n) * -0.69314718f; union { u32 i; float f; } a = { (u32)(127 - n) << 23 }; return a.f * (1 + t * (1 + t * (0.5f + t * (0.16666667f + t * 0.041666667f)))); }
-static inline float thin_at(const All *a, int level, float d) { return maxf(0, 2 * log2of(maxf(1e-6f, d) / a->all[level])); }
+static inline float thin_at(const All *a, int level, float d, float part) { return maxf(0, 2 * log2of(maxf(1e-6f, d) / a->all[level])) - (part < 1 ? log2of(part) : 0); }
 OUT u32 size_of(void) { return sizeof(All); }
 
 /** The boxes in sight, sorted by depth (sixteen bits of it; those alike in the order they stand). */
@@ -43,10 +43,11 @@ OUT int look(All *a) {
       if (__builtin_fabsf(x * a->right[0] + y * a->right[1] + z * a->right[2]) - d * a->lens > round * a->sideX) continue;
       if (__builtin_fabsf(x * a->down[0] + y * a->down[1] + z * a->down[2]) - d * a->lensY > round * a->sideY) continue;
       const float f0 = 1 - ease((d - a->full0) / (a->gone0 - a->full0)), f1 = 1 - ease((d - a->full1) / (a->gone1 - a->full1));
-      const float part = g->level == 0 ? 1 - g->held[b] * f0 : g->level == 1 ? f0 * (1 - g->held[b] * f1) : f0 * f1;
+      const float ox = __builtin_fabsf(x + a->eye[0] - a->about[0]), oy = __builtin_fabsf(y + a->eye[1] - a->about[1]), oz = __builtin_fabsf(z + a->eye[2] - a->about[2]);
+      const float part = ease((a->side / 2 - maxf(ox, maxf(oy, oz))) / 0.14f) * (g->level == 0 ? 1 - g->held[b] * f0 : g->level == 1 ? f0 * (1 - g->held[b] * f1) : f0 * f1);
       if (part <= 0.004f) continue;
       u32 q = (u32)((d + 1) * 4681.0f); if (q > 65535) q = 65535;
-      a->keys[n * 2] = q; a->keys[n * 2 + 1] = ((u32)k << 18) | b; a->part[n] = part; sum += (g->first[b * 7 + 7] - g->first[b * 7]) * half_of(thin_at(a, g->level, d)); bins[q + 1]++; n++;
+      a->keys[n * 2] = q; a->keys[n * 2 + 1] = ((u32)k << 18) | b; a->part[n] = part; sum += (g->first[b * 7 + 7] - g->first[b * 7]) * half_of(thin_at(a, g->level, d, part)); bins[q + 1]++; n++;
     }
   }
   for (int i = 0; i < 65536; i++) bins[i + 1] += bins[i];
@@ -79,7 +80,7 @@ OUT int lay(All *a) {
     STEP(right, a->focal) STEP(down, a->focal) STEP(ahead, 1)
     const v128_t M0 = wasm_f32x4_splat(m0 + 0.5f * (m1 + m2 + m3)), M1 = wasm_f32x4_splat(m1), M2 = wasm_f32x4_splat(m2), M3 = wasm_f32x4_splat(m3), C0 = wasm_f32x4_splat(c0 + 0.5f * (c1 + c2 + c3)), C1 = wasm_f32x4_splat(c1), C2 = wasm_f32x4_splat(c2), C3 = wasm_f32x4_splat(c3);
     // From far the first few stand for all (`ranksAt`).
-    const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d) + a->fewer, worthy = 1, next = 0; int whole = 7;
+    const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d, part) + a->fewer, worthy = 1, next = 0; int whole = 7;
     if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
     const float gain = a->gain * worthy;
     const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at; const u8 *much = g->much, *folds = g->fold;

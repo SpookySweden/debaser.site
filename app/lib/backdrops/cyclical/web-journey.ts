@@ -18,7 +18,7 @@ import { HOUR, WEB, type WebSays } from './web-words';
  * little glide; with SHIFT it moves a plane that cuts all before it away.
  */
 /** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `most`: the farthest a picture goes, however the wheel is spun (on the logarithm): so the light never jumps. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next (fewer only where the hour itself runs quicker than that). `far`: moments farther apart than this many minutes are not run between. */
-export const TURNS = { step: 0.25, roll: 0.8, soft: 0.12, most: 0.016, glide: 0.93, come: 45, over: 180, far: 4, wait: 900, again: 12 };
+export const TURNS = { step: 0.25, roll: 0.8, soft: 0.12, most: 0.0135, glide: 0.93, come: 45, over: 180, far: 4, wait: 900, again: 12 };
 type Web = {
   helper: WebHelper | null;
   waited: number;

@@ -10,13 +10,13 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how far apart along a thread its points are (map widths), at most how many to a piece of cloth, and one in how many of the thin pieces is seen. `brick`: how wide its boxes are: nearer ones hide farther ones box by box. */
-export type Reading = { of: 0 | 1 | 2; stroke: number; most: number; thin: number; brick: number };
+export type Reading = { of: 0 | 1 | 2; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number };
 /** A point's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, stroke: 1 / 110, most: 4, thin: 6, brick: 1 / 8 },
-  { of: 1, stroke: 1 / 170, most: 3, thin: 16, brick: 1 / 8 },
-  { of: 2, stroke: 1 / 340, most: 3, thin: 24, brick: 1 / 16 },
+  { of: 0, stroke: 1 / 110, most: 4, thin: 6, brick: 1 / 8, even: 1 },
+  { of: 1, stroke: 1 / 170, most: 3, thin: 16, brick: 1 / 8, even: 0.66 },
+  { of: 2, stroke: 1 / 340, most: 3, thin: 24, brick: 1 / 16, even: 0.47 },
 ];
 
 /**
@@ -109,7 +109,7 @@ export const diceAt = (i: number, k: number): number => {
 
 /** The points of one reading, in plain sums. (What the helper runs is `web-points-fast.ts`: the same, quicker.) */
 export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
-  const { of, stroke, most, thin, brick } = reading;
+  const { of, stroke, most, thin, brick, even } = reading;
   const l: Lattice = LATTICES[of];
   const { off, lit } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
@@ -119,7 +119,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   const wall = wallAt(cloth.minute);
   const cell = l.cell / FINE;
   /** A piece of this cloth against one of the coarsest. */
-  const share = (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell);
+  const share = even * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell);
   const boxes: { at: number[]; much: number[]; fold: number[] }[] = Array.from({ length: bx * by * bz * RANKS }, () => ({ at: [], much: [], fold: [] }));
   const P = new Float64Array(24);
   for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < (whole ? nx : nx - 1); x += 1) {

@@ -28,7 +28,7 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const got = kernel();
   if (got === null) return pointsPlain(cloth, reading);
   const { its, memory } = got;
-  const { of, stroke, most, thin, brick } = reading;
+  const { of, stroke, most, thin, brick, even } = reading;
   const l = LATTICES[of];
   const { off, lit } = cloth.at[of];
   const n = sizeOf(l);
@@ -51,7 +51,7 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     const ints = new Int32Array(memory.buffer);
     for (const v of [offs, folds, lits, next, at, much, fold, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin]) ints[o++] = v;
     const reals = new Float32Array(memory.buffer);
-    for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255]) reals[o++] = v;
+    for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255]) reals[o++] = v;
   };
   say(0, 0, 0);
   its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft);
