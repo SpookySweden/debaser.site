@@ -170,7 +170,8 @@ if (require.main === module) (async () => {
   const sizes = opt('size', '384x216,480x270').split(',').map((s) => s.split('x').map(Number));
   const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
   let over = 0;
-  for (const c of codes) c.M = open(c.out, c.patches);
+  // (The new evening sky is switched off for visitors till Luke has seen it, EVENING in sunair.ts: on here for this tree's code, left as it is in the one it is timed against.)
+  for (const c of codes) { c.M = open(c.out, c.patches); const air = c.name === 'main' || c.rev !== null ? null : c.M.at0('terrain/sunair'); if (air?.EVENING !== undefined) air.EVENING.on = true; }
   for (const [i, p] of PLACES.entries()) {
     if (opt('place', '') !== '' && !opt('place', '').split(',').map(Number).includes(i)) continue;
     for (const [W, H] of sizes) {
