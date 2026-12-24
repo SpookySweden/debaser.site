@@ -3,7 +3,8 @@
 //   LEAST(c)  the smallest river that is drawn at c. It falls evenly with c, and a river only grows on its way down to the sea: so what is drawn is always whole rivers from a spring-side end to the sea.
 //   cells(b, c)  its width in cells: 1.4 where it is just large enough, half a cell more for each doubling, never over 3; or its true width, if that is more.
 const LEAST_AT = 1.15e-3, AT = 4.5e-3; const least = (c) => LEAST_AT * (c / AT) ** 0.75;
-const cells = (b, c) => { const t = b / least(c); if (t <= 0.85) return 0; const line = t < 1 ? 1.4 * (t - 0.85) / 0.15 : Math.min(3, 1.4 + 0.5 * Math.log2(t)); return Math.max(line, (2 * b) / c); };
+/** `slant`: the ground a cell covers with the slant of the look in it: far off, where the land runs away flat, only the greater rivers are drawn, or they go dotted. */
+const cells = (b, c, slant = c) => { const t = b / least(slant); if (t <= 0.85) return 0; const line = t < 1 ? 1.4 * (t - 0.85) / 0.15 : Math.min(3, 1.4 + 0.5 * Math.log2(t)); return Math.max(line, (2 * b) / c); };
 /** Is it wide enough to be water with banks, and not a line, on a map with samples `c` apart? */
 const isBroad = (b, c) => 2 * b >= 2.2 * c && b >= least(c * 1.6);
 module.exports = { least, cells, isBroad };

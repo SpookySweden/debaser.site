@@ -16,7 +16,7 @@ function drawn(q, wide) {
   const l = clamp(Math.log2(0.8 / wide) + 0.35, 6, 15), n = Math.floor(l), mm = smooth(0.15, 0.85, l - n); put(A, n, q); put(B, n + 1, q); const share = new Map(); for (const [o, by] of [[A, 1 - mm], [B, mm]]) for (let e = 0; e < 4; e += 1) { const k = o.t.kind[o.c4[e]]; share.set(k, (share.get(k) || 0) + by * o.w[e]); }
   let best = -1, m = -1; for (const [k, s] of share) if (s > m) { m = s; best = k; } if (best === K.WATER) return 1; if (isWet(best)) return 2; if (best === K.SNOW) return 3; if (!RAIN) return 0;
   let off = 9, half = 0; const v = [0, 0, 0]; for (const [o, by] of [[A, 1 - mm], [B, mm]]) { if (by <= 0) continue; const W = o.t.way; let o1 = 0, near = 9, h1 = 0; for (let e = 0; e < 4; e += 1) { const c = o.c4[e]; for (let i = 0; i < 3; i += 1) v[i] += by * o.w[e] * W.v[c * 3 + i]; o1 += o.w[e] * W.off[c]; if (W.off[c] < near) { near = W.off[c]; h1 = W.half[c]; } } off = Math.min(off, o1); half += by * h1; }
-  let w = LAW.cells(half, wide); if (PLANT === 'oldwidth' && w > 0) w = wide > 0.0012 ? 3 : 1.4; if (PLANT === 'early' && half > 0) w = wide < 0.0012 ? 1.5 : 0; const line = (w / 2) * wide; return w > 0 && Math.hypot(...v) < line && off < line + 0.8 * Math.min(cellOf(n), wide * 2.5) ? 1 : 0;
+  let w = LAW.cells(half, wide); if (PLANT === 'oldwidth' && w > 0) w = wide > 0.0012 ? 3 : 1.4; if (PLANT === 'early' && half > 0) w = wide < 0.0012 ? 1.5 : 0; const line = (w / 2) * wide; return w > 0 && Math.hypot(...v) < line && off < line + 0.4 * Math.min(cellOf(n), wide * 2.5) ? 1 : 0;
 }
 const tell = { cells: 0, stays: 0, mid: 0, thins: 0, stubs: 0, stubCells: 0, rivers: 0, heights: {} }; const where = [];
 for (const [pn, s0] of places.entries()) {
