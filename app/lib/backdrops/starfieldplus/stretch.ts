@@ -38,6 +38,8 @@ export type Ratios = {
    * whole system, sizes included, is divided by STARS x SUN.
    */
   FRAME?: boolean;
+  /** TRUE SIZES 2: how big a world and what hangs on it are drawn against a sun (`true-bodies.ts` `worldShare`). Absent: 1. */
+  WORLD?: number;
 };
 
 /** The three rulers. All 1 for G0; the owning lane sets them (G1 STARS, G2 SUN, G3 MOONS). */
@@ -107,7 +109,7 @@ export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec,
   const ro = Math.sqrt(orbit.x * orbit.x + orbit.y * orbit.y + orbit.z * orbit.z);
   const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);
   const rm = Math.sqrt(moon.x * moon.x + moon.y * moon.y + moon.z * moon.z);
-  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);
+  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS) * (k.WORLD ?? 1);
   const px = sun.x + (orbit.x * s) / shrink;
   const py = sun.y + (orbit.y * s) / shrink;
   const pz = sun.z + (orbit.z * s) / shrink;

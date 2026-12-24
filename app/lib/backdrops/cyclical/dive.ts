@@ -3,7 +3,9 @@ import type { Values } from '../knobs';
 import { canVisit, gone, moonsRound } from '../starfieldplus/loose';
 import { MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
 import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
-import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
+import { MOST_SYSTEMS } from '../starfieldplus/universe';
+import { worldShare } from '../starfieldplus/true-bodies';
+import { visitTarget } from '../starfieldplus/whereabouts'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { SEEING, seeThrough } from '../seeing/looking';
@@ -2134,6 +2136,19 @@ const RULER_AU_PER_UNIT = 0.25;
 const RULER_CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
 const AU_PER_LY = 63_241;
 
+const GROUND_AT = { x: 0, y: 0, z: 0 };
+/** TRUE SIZES 2: how far the camera is over the world it follows, in its system's own ruler; coming from its sun's view, from that distance to this one over the first of the way. */
+function toGround(galaxy: StarState): number | null {
+  const { visit, camera } = galaxy;
+  if (visit === null || visit.planet < 0 || worldShare(galaxy) === 1 || galaxy.ruler.of !== visit.system) return null;
+  visitTarget(galaxy, visit, GROUND_AT);
+  const over = Math.max(1e-7, Math.hypot(camera.x - GROUND_AT.x, camera.y - GROUND_AT.y, camera.z - GROUND_AT.z) - galaxy.systems[visit.system].planets[visit.planet].radius * galaxy.drawnSize * worldShare(galaxy));
+  const part = Math.min(1, visit.arrive * 3);
+  if (part >= 1) return over;
+  const sun = galaxy.systems[visit.system];
+  const far = Math.hypot(camera.x - sun.x, camera.y - sun.y, camera.z - sun.z);
+  return Math.exp(Math.log(Math.max(1e-7, far)) * (1 - part) + Math.log(over) * part);
+}
 /**
  * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one
  * number (`depthOf`, 1 the whole cosmos). Inside a galaxy, from its camera: the view's width at what it looks at (the visited
@@ -2147,7 +2162,8 @@ function rulerReading(state: OmegaState, values: Values): Reading {
   // (G1: inside a system its own numbers, today's AU; between suns the galaxy's, where the gulf is STARS times as far.)
   const camera = scaleOf(state) >= 2 ? galaxy.camera : galaxyCameraOf(galaxy, RULER_CAMERA);
   const sun = visit === null ? undefined : galaxy.systems[visit.system];
-  const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
+  // (TRUE SIZES 2: on the way to a world, at it and on the way out again, by how far off its ground is: the picture's own width there, with no leap as one arrives.)
+  const d = toGround(galaxy) ?? Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
   const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
   // (TRUE BODIES: in a system's own ruler its orbits are drawn SUN times as wide as their numbers, so a unit there is that many times fewer AU; SUN 1: as it was.)
   const wide = galaxy.features.omega === true ? RATIOS.SUN : 1;
@@ -2277,7 +2293,7 @@ function planetOnScreen(galaxy: StarState, k: number, p: number, env: EngineEnv)
   inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
   const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);
   if (where.depth < NEAR_PLANE) return null;
-  return { sx: where.sx, sy: where.sy, r: Math.max(1, (planet.radius * galaxy.camera.focal) / where.depth) };
+  return { sx: where.sx, sy: where.sy, r: Math.max(1, (planet.radius * worldShare(galaxy) * galaxy.camera.focal) / where.depth) };
 }
 const homeAt = { x: 0, y: 0, z: 0 };
 const homeWhere: Projected = { sx: 0, sy: 0, depth: 0 };

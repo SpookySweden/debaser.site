@@ -255,7 +255,8 @@ export function wasOn(state: StarState, k: number, p: number, moon?: Orbit): { r
 
 /** The spark of a world too small to see: four short arms round its cell, longer for a giant; laid by `cell`. */
 export function trailSpark(cell: (x: number, y: number, colour: number) => void, x: number, y: number, ground: number, ink: number, light: number, giant: boolean): void {
-  const [cx, cy] = [Math.floor(x), Math.floor(y)];
+  // (The very cell its world is put in: `dot`.)
+  const [cx, cy] = [Math.round(x - 0.5), Math.round(y - 0.5)];
   for (let arm = 1; arm <= (giant ? 2 : 1); arm += 1) {
     const col = mix(ground, ink, light * (giant && arm === 1 ? 0.9 : 0.65));
     cell(cx - arm, cy, col);

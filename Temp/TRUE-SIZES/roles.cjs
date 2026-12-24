@@ -1,0 +1,25 @@
+/* What each film shows: `go` to the place, `at` second s (called every picture) what a hand does, `words` under it. */
+const { framed } = require('./system.cjs');
+const every = (f, from, to, each) => f >= from * 30 && f < to * 30 && (f - from * 30) % each === 0;
+module.exports = {
+  1: { on: ['trails'],
+    go: (p) => { const k = framed(p, { nth: 5, open: 0.55, zoom: 0.95 }); p.act('none'); for (let n = 0; n < 9; n += 1) { p.act('wheel-out'); p.skip(8); } p.skip(60); return { k }; },
+    at: (p, s, f) => {
+      const g = p.sky;
+      if (every(f, 1, 5.5, 14)) p.act('wheel-in');
+      // The pointer goes to one world, then another.
+      const on = s >= 8 && s < 11 ? 3 : s >= 11 && s < 14 ? 1 : -1;
+      p.env.pointer = on < 0 ? null : { x: g.pickX[on], y: g.pickY[on], down: false };
+      if (f === 14.5 * 30) p.P.goTo(g, g.visit.system, p.gv(), 3);
+    },
+    words: (s) => (s < 6.5 ? 'ROLLING IN: EACH WORLD LEAVES A TRAIL' : s < 8 ? 'BRIGHTEST AT THE WORLD, THINNING BEHIND IT' : s < 14.5 ? 'POINTED AT: ITS TRAIL IS A STEP BRIGHTER' : 'GOING TO A WORLD: ITS TRAIL FADES AS IT GROWS') },
+};
+/* A world gone to by a click, looked at, and out again by the wheel. */
+module.exports[2] = { on: ['trails', 'bodies'],
+  go: (p) => { const { arrive } = require('./world.cjs'), it = arrive(p), g = p.sky; p.P.goTo(g, it.k, p.gv(), -1); p.skip(420); g.visit.zoom = g.visit.shown = 1; g.visit.pitch = -0.8; p.skip(30); return it; },
+  at: (p, s, f, it) => {
+    const g = p.sky;
+    if (f === 30) p.P.goTo(g, it.k, p.gv(), it.n);
+    if (every(f, 10, 19, 8)) p.act('wheel-out');
+  },
+  words: (s) => (s < 1 ? 'A CLICK ON A WORLD' : s < 4.5 ? 'NEARER, EVENLY: FIRST IT IS A SPARK' : s < 10 ? 'THEN IT GROWS, AS LARGE AS TODAY' : 'OUT AGAIN BY THE WHEEL, THE SAME STEPS') };

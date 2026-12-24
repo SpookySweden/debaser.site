@@ -20,6 +20,7 @@ import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
 import { hash } from './sky';
 import { type Storms, type StormView, makeStorms, onGround, project, seen } from './storms';
+import { TRUE_DECK } from './terrain/deck';
 import { heightAt } from './terrain/heights';
 import { type TerrainState, rayLast } from './terrain/globe';
 import { makeRayGrid } from './terrain/raycast';
@@ -481,7 +482,7 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   const sunY = f[3] * view.lx + f[4] * view.ly + f[5] * view.lz;
   const sunZ = f[6] * view.lx + f[7] * view.ly + f[8] * view.lz;
   const gas = view.kind === 'gas';
-  const tall = gas ? TALL_GAS : TALL;
+  const tall = gas ? TALL_GAS : TALL * (TRUE_DECK.on ? TRUE_DECK.storms : 1);
   // THE VIEW: where the eye is and where each cell looks, in the planet's frame.
   takeView();
   const b = view.camera;
@@ -1481,7 +1482,7 @@ function practise(view: InsideView, wide: number, long: number): void {
   const kind = (n >> 2) % 3 === 0 ? 'gas' : 'ocean';
   // In the thick of one; from over it; from beside it; in its eye; under a weak one.
   const [high, worst, off, size, eyed] = ([[0.42, 0.9, 0.022, 0.16, 0.01], [1.06, 0.9, 0.022, 0.16, 0.3], [0.38, 0.8, 0.27, 0.16, 0.01], [0.4, 0.95, 0.011, 0.2, 0.97], [0.7, 0.12, 0.15, 0.21, 0.01]] as const)[n % 5];
-  const tall = kind === 'gas' ? TALL_GAS : TALL;
+  const tall = kind === 'gas' ? TALL_GAS : TALL * (TRUE_DECK.on ? TRUE_DECK.storms : 1);
   const D = 1 + tall * high;
   clouds.length = 0;
   const [sn, cs] = [Math.sin(off), Math.cos(off)];

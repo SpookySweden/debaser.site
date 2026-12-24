@@ -7,6 +7,7 @@ import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
 import type { Planet } from './universe';
 import { type StarState, type Visit, num } from './state';
+import { worldShare } from './true-bodies';
 import { BACK_SECONDS, ease, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
 
 /** TO THE HEART: how much of the view's width its black disc takes on arrival (a spiral's, HOME's: 18%; a giant's: 25%), and at the nearest. */
@@ -52,7 +53,7 @@ export function visitDistance(state: StarState, visit: Visit, values: Values, ro
       // the camera that many times nearer. So the world is as wide on the screen as it always was on arrival, and nothing is drawn bigger than it is.
       const knob = 0.5 + 0.5 * num(values, 'size');
       const rails = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + moonsOut(planet, knob)) * 1.15 : 0;
-      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * state.camera.focal * zoom) / Math.max(8, room);
+      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * worldShare(state) * state.camera.focal * zoom) / Math.max(8, room);
     }
     const moons = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(state, planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
@@ -91,8 +92,15 @@ export function zoomMoons(state: StarState, visit: Visit, values: Values): numbe
   const away = ((outermost(planet) * (1 + (last.loose === undefined ? last.e : 0)) + moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME * room);
   return away / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
 }
+/** TRUE SIZES 2: the zoom at which the camera is as far from the world as SUNWARD of the way to its sun: rolled out it backs away evenly till then, so that stepping out to the sun is no leap. */
+const SUNWARD = 0.6;
+function zoomSunward(state: StarState, visit: Visit, values: Values): number {
+  const planet = state.systems[visit.system].planets[visit.planet];
+  const room = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
+  return (SUNWARD * planet.a * sunIn(state)) / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
+}
 /** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
-export const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0);
+export const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0, worldShare(state) === 1 ? 0 : zoomSunward(state, visit, values));
 
 /** How far out the wheel may take this visit: `planetMost` for a planet, the PULL-BACK's end for a sun. */
 export function zoomMost(state: StarState, visit: Visit, values: Values): number {
@@ -152,7 +160,7 @@ const ZOOM_NEAREST = 0.2;
 export const LIMB_FROM = 4;
 
 /** A planet's radius as drawn (its SIZE knob counted). */
-export const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * sizeOf(state, values);
+export const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * sizeOf(state, values) * worldShare(state);
 
 /** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
 export function zoomLeast(state: StarState, visit: Visit, values: Values): number {

@@ -6,6 +6,7 @@ import { ringside } from './giants';
 import { type StarSystem, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { RATIOS } from './stretch';
 import { gone } from './loose';
+import { flightLeast, worldShare } from './true-bodies';
 import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
 import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
@@ -70,6 +71,12 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
+  // TRUE SIZES 2: nine times nearer is farther to go: long enough that it grows evenly.
+  if (planet >= 0 && worldShare(state) !== 1) {
+    visitTarget(state, state.visit, visitAt);
+    const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+    state.visit.seconds = Math.max(state.visit.seconds, flightLeast(Math.hypot(visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z), visitDistance(state, state.visit, values, room)));
+  }
   // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's
   // leftover turn on it, which the road adds again on top). Not from the ground: the terrain camera held the view there, and
   // `looked` is where the orbit last looked (the first frame then turns from the camera as drawn, `visitStep`).
@@ -139,7 +146,7 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
   // (RT3: at true sizes a world close in to its sun is come to as near as the knob's size always made it, and its sun is as far off as it is drawn.)
   const [nearer, sunOut] = readableIn(state) ? [0.5 + 0.5 * num(values, 'size'), out * RATIOS.SUN] : [1, out];
-  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer);
+  const distance = Math.min(usual, (Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer) * worldShare(state));
   visit.first = visit.zoom = visit.shown = distance / usual;
   visit.swing = 0;
   visit.lean = visit.pitch = dayPitch(out);

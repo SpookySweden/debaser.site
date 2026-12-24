@@ -12,6 +12,7 @@ import {
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
+import { worldShare } from './true-bodies';
 import { TRAILS, pastTrail, pickedAt, railTrail, trailInk, trailLeft, wasOn } from './trails';
 import { sunRadiusOf } from './powers';
 
@@ -170,7 +171,7 @@ export function drawOrbit({
     const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
     const off = Math.hypot(body.x - camera.x, body.y - camera.y, body.z - camera.z);
     const visiting = state.visit !== null && state.visit.system === k;
-    const left = trailLeft((planet.radius * size * focal) / Math.max(NEAR_LEAST, off));
+    const left = trailLeft((planet.radius * size * worldShare(state) * focal) / Math.max(NEAR_LEAST, off));
     const on = {
       pixels, w, h, camera, black, ink: trailInk(planetInk(k, p)), light: shownFor * Math.min(1, fade) * left * (0.4 + 1.5 * orbitsShown), picked: visiting && (state.visit?.planet === p || pickedAt(p)),
       bentX, bentY, farthest: farSys * gearG,
@@ -190,7 +191,7 @@ export function drawOrbit({
       onRing.e = planet.e;
       onRing.ink = planetInk(k, p);
       onRing.light = shownFor * Math.min(1, fade);
-      onRing.disc = (planet.radius * size * focal) / Math.max(NEAR_LEAST, off);
+      onRing.disc = (planet.radius * size * worldShare(state) * focal) / Math.max(NEAR_LEAST, off);
       for (let d = 0; d < dots; d += 1) {
         pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
         stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);

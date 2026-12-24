@@ -40,6 +40,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRun, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type PlainSky } from './sunair';
+import { DECK_SEEN, TRUE_DECK, paleAt, shapesClock, thrown } from './deck';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -802,6 +803,9 @@ const DECK = 0.022;
 const DECK_FADE = 0.005;
 const DECK_FINE = 7;
 const DECK_FINER = 31;
+const DECK_FINEST = 127;
+/** TRUE SIZES 3: the deck's shapes of each size are seen from nearer than this (radii): farther, the picture's samples stand wider apart than they are. */
+const SHAPES = { fine: 0.2, finer: 0.05, finest: 0.011 };
 /** How much stronger the finer shapes are far off (from 0.03 radii to all of it at 0.1). */
 const DECK_WORN = 0.45;
 const NO_DECK = -9;
@@ -815,6 +819,11 @@ const DECK_PER = 9;
 const DECK_LEAST = (1 - 15.5 / 16) / DECK_PER;
 /** From this far into the deck every cell is cloud (its dither's least step on). */
 const DECK_SOLID = 1.001 / DECK_PER;
+/** TRUE SIZES 3: a cloud's edge is this much of its cover (all of it by SOLID): bright toward the sun, dark away from it. */
+const EDGE_WIDE = 0.34;
+/** ...and its shadow takes this many of the ground's tones. */
+const DECK_SHADE = 1.7;
+const EDGE_INK = new Uint32Array(3);
 const DECK_INK = new Uint32Array(DECK_TONES * DECK_HAZES);
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
@@ -1512,10 +1521,10 @@ function grainOf(u: number, v: number, g0: number, rise: number): number {
 }
 /** Whether there is any cloud at all (more than `cloudAt` makes none of). */
 /** SECOND SUNS: `sunward` for the brighter of two (`p`), going as that one sets, whatever the other does; `k` of it. */
-function shadeTwo(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, p: readonly [number, number, number], k: number, sunLon: number, drift: number): number {
+function shadeTwo(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, p: readonly [number, number, number], k: number, sunLon: number, drift: number, low = false): number {
   const mu = qx * p[0] + qy * p[1] + qz * p[2];
   const high = mu <= 0 ? 0 : mu >= 0.1 ? 1 : mu / 0.1;
-  return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;
+  return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift, low ? thrown(mu, SHADOW_STEP) : 1) * high * k;
 }
 /** ...and the second sun's reflection on the sea at (hx, hy, hz), seen along (dx, dy, dz): the first's own (GLINT_MOST). */
 function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz: number): number {
@@ -1560,7 +1569,7 @@ const SHADOW_LOW = 0.24;
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
 const SHADOW_NONE = -0.07;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
-function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number, far = 1): number {
+function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number, far = 1, from = -1): number {
   // (Well into the night none falls: none is looked for.)
   if (mu < SHADOW_NONE) return -1;
   const step = SHADOW_STEP * far;
@@ -1568,7 +1577,7 @@ function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: n
   const y = qy + (py - mu * qy) * step;
   const z = qz + (pz - mu * qz) * step;
   const n = 1 / Math.sqrt(x * x + y * y + z * z);
-  return cloudNear(g, detail, x * n, y * n, z * n, sunLon, drift, false);
+  return from < 0 ? cloudNear(g, detail, x * n, y * n, z * n, sunLon, drift, false) : shellCover(g, detail, x * n, y * n, z * n, from, sunLon, drift);
 }
 /**
  * The angle of (x, y) as Math.atan2 has it, to a hundred-thousandth: a sixtieth of a point of the clouds' map. (TERRAIN READABLE asks for some thousands of places' latitude and
@@ -1765,7 +1774,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const rippleTime = ((now.airClock ?? now.clock) * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
-  const cloudLit = mix(v.colour, white, 0.8);
+  let cloudLit = mix(v.colour, white, 0.8);
   const cloudShade = mix(v.colour, white, 0.5);
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
   let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
@@ -1797,6 +1806,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // ...and of CRISP's.
   let crisp = 0;
   let nearBand = false;
+  // TRUE SIZES 3 (`deck.ts`): the deck's shell, from the world's middle: over the ground under the camera as that is drawn.
+  const deckTrue = TRUE_DECK.on && cam !== undefined;
+  let shell = 1 + TRUE_DECK.high;
   // A stepped-down ground keeps the INKS of the full one: the close ground's cells (CRISP) take the biome's own colours, never the hue rule's
   // hued half, so where CRISP is left out inside its wide band the samples do the same (else the snow goes lime and the shore green).
   let plainInk = false;
@@ -1825,6 +1837,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const hz = CE[2] / d0;
       const under = heightAt(wt, M[0] * hx + M[1] * hy + M[2] * hz, M[3] * hx + M[4] * hy + M[5] * hz, M[6] * hx + M[7] * hy + M[8] * hz, Math.max(h0, 1e-6), frame, v.clock, false);
       const k = (d0 + under * rayLift) / d0;
+      shell += under * rayLift;
       CE[0] *= k;
       CE[1] *= k;
       CE[2] *= k;
@@ -1892,6 +1905,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const aurLat = camLat <= 0.6 ? 0 : camLat >= 0.8 ? 1 : (camLat - 0.6) / 0.2;
   const aurIn = covered && SKYCOVER.aurora ? aurNight * aurLat * skyS * depth * (0.5 + 0.5 * ((hash32(w.seed, 0xa0a) >>> 8) / 16777216)) : 0;
   const dip = viaCam ? -Math.sqrt(Math.max(0, 1 - 1 / (D * D))) : 0;
+  // (TRUE SIZES 3: a low sun lights the cloud tops one looks down on less, and warmer.)
+  if (deckTrue && muCam < 0.35) cloudLit = mix(cloudLit, cloudDusk, 0.6 * Math.min(1, (0.35 - muCam) / 0.35));
   // (What lights the night is read only off the sky over the horizon: never what the ground will cover, a sun set behind
   // the world.)
   if (covered) {
@@ -2008,20 +2023,23 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
   // (TERRAIN READABLE: and where the whole of its weather has no cloud, none is looked for.)
   const cloudy = v.weather !== null && (!read || anyCloud(v.weather));
-  const weather = closeIn >= 1 || !cloudy ? null : v.weather;
+  const weather = (closeIn >= 1 && !deckTrue) || !cloudy ? null : v.weather;
+  const thinned = deckTrue ? 0 : closeIn * 0.8;
   // (TERRAIN READABLE: their shadows stay on the ground all the way down: the clouds are overhead then, not gone.)
   const cast = read && cloudy ? v.weather : null;
-  const drift = (v.airClock ?? v.clock) * 0.004;
+  const drift = (deckTrue && !warming ? shapesClock(w.key, v.airClock ?? v.clock, D - shell + TRUE_DECK.high) : (v.airClock ?? v.clock)) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
   const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
-  const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
+  const deckIn = deckTrue ? (v.weather !== null && cloudy && skyIn > 0 && D - 1 < DECK_SEEN ? 1 : 0) : over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
+  const underIt = !deckTrue || D < shell;
   const deck = deckIn > 0 ? v.weather : null;
   if (deck !== null) {
     const dayK = muCam <= -0.05 ? 0 : muCam >= 0.12 ? 1 : (muCam + 0.05) / 0.17;
     const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
     for (let n = 0; n < DECK_TONES; n += 1) {
-      const thickK = n / (DECK_TONES - 1);
+      // (From over it its lit tops are seen, not its dark underside.)
+      const thickK = underIt ? n / (DECK_TONES - 1) : 0;
       let c = mix(mix(cloudLit, white, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
       c = mix(mix(cloudNight, black, thickK * 0.45), c, dayK);
       c = mix(c, cloudDusk, duskness * (0.75 - 0.35 * thickK));
@@ -2038,7 +2056,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // those over the ground from higher up at any time: they look as they did.)
   const deckWhole = read && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) === 0;
   // (...and over the ground at every other one while the view moves fast, as they were; TERRAIN READABLE: but from orbit, where every other one is too far apart to hold them still.)
-  const cloudCoarse = (viaCam && D - 1 < (read && width * height > BIG_SCREEN ? 0.045 : CLOUD_COARSE)) || (width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 && !(read && D - 1 > 0.7));
+  const cloudCoarse = !deckTrue && (viaCam && D - 1 < (read && width * height > BIG_SCREEN ? 0.045 : CLOUD_COARSE)) || (width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 && !(read && D - 1 > 0.7));
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
   const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
@@ -2221,7 +2239,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           sMu[s] = ((dx * upX + dy * upY + dz * upZ) * n - dip) / (1 - dip);
           sTv[s] = two ? glowWay(dx * n, dy * n, dz * n, twi1, twi2) : (dx * Lx + dy * Ly + dz * Lz) * n;
           sHit[s] = 1;
-          if (deck !== null) sDeck[s] = ((gi | gj) & 1) === 1 && !deckWhole ? DECK_BETWEEN : deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift) - (1 - deckIn) * 0.5;
+          if (deck !== null) sDeck[s] = ((gi | gj) & 1) === 1 && !deckWhole ? DECK_BETWEEN : (deckTrue ? shellAt(deck, detail, dx * n, dy * n, dz * n, D, shell, sunLon, drift) : deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift)) - (1 - deckIn) * 0.5;
           continue;
         }
         if (spaced) {
@@ -2247,7 +2265,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
             const dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
             const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
-            sDeck[s] = deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift) - (1 - deckIn) * 0.5;
+            sDeck[s] = (deckTrue ? shellAt(deck, detail, dx * n, dy * n, dz * n, D, shell, sunLon, drift) : deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift)) - (1 - deckIn) * 0.5;
           }
         }
         if (!met && (RAY[6] <= 0 || (RAY[7] / RAY[6]) * focal > SN * 1.5)) {
@@ -2568,11 +2586,22 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       let cover = -1;
       let fury = 0;
       if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
-        cover = (read ? cloudNear(weather, detail, qx, qy, qz, sunLon, drift, true) : cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - closeIn * 0.8;
+        if (deckTrue) {
+          // (Where this line of sight goes through the deck on its way to the ground; none: the deck is over the camera, or under this ridge.)
+          const [gx, gy, gz] = [CE[0] + dx * dist, CE[1] + dy * dist, CE[2] + dz * dist];
+          const b = gx * dx + gy * dy + gz * dz;
+          const out = b * b - (gx * gx + gy * gy + gz * gz) + shell * shell;
+          const back = out < 0 ? -1 : b + Math.sqrt(out);
+          STORM[0] = 0;
+          if (back > 0 && back < dist) {
+            const [px, py, pz] = [(gx - dx * back) / shell, (gy - dy * back) / shell, (gz - dz * back) / shell];
+            cover = shellCover(weather, detail, M[0] * px + M[1] * py + M[2] * pz, M[3] * px + M[4] * py + M[5] * pz, M[6] * px + M[7] * py + M[8] * pz, dist - back, sunLon, drift);
+          } else cover = -1.5;
+        } else cover = (read ? cloudNear(weather, detail, qx, qy, qz, sunLon, drift, true) : cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - thinned;
         fury = STORM[0];
       }
       // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
-      if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = main === null ? sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift) : shadeTwo(cast, detail, qx, qy, qz, main, mainK, sunLon, drift);
+      if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = main === null ? sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift, deckTrue ? thrown(mu, SHADOW_STEP) : 1, deckTrue ? dist : -1) : shadeTwo(cast, detail, qx, qy, qz, main, mainK, sunLon, drift, deckTrue);
       // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
       let part = 0;
       if (thick > 0) {
@@ -2605,7 +2634,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // (The far ground is the sky's colour already. Nought when no sun is low: a set kept at rest may outlast the hour it was begun in.)
       if (read) {
         // (The night's shadows are its strongest light's: a cloud between it and here.)
-        const clear = moon === null || moonUp <= 0 || cast === null || mu > 0.02 ? 1 : Math.max(0, 1 - 2.2 * Math.max(0, sunward(cast, detail, qx, qy, qz, moonX, moonY, moonZ, moonUp, sunLon, drift, thrownBy(moonUp))));
+        const clear = moon === null || moonUp <= 0 || cast === null || mu > 0.02 ? 1 : Math.max(0, 1 - 2.2 * Math.max(0, sunward(cast, detail, qx, qy, qz, moonX, moonY, moonZ, moonUp, sunLon, drift, deckTrue ? thrown(moonUp, SHADOW_STEP) : thrownBy(moonUp))));
         const sided = moonUp <= -0.02 || moonOn <= 0 ? 0 : Math.min(1, 0.25 + 0.75 * moonOn) * upBy(moonUp) * clear;
         sMoon[s] = moon === null ? 0 : SIDELESS + (sided - SIDELESS) * lead;
         sBase[s] = level < 0 ? tv : Math.max(1, Math.floor(level)) + MIDDLE;
@@ -2620,6 +2649,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         sLevel[s] = LIT.level * bare;
         sLight[s] = 1 - (1 - LIT.light) * bare;
       }
+      // TRUE SIZES 3: the shadow of the cloud between here and its sun, where that truly stands: on land and sea alike, fading out as the sun sets.
+      if (deckTrue && !read && weather !== null && mu > 0) {
+        const shut = sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift, thrown(mu, SHADOW_STEP), dist);
+        if (shut > 0.02) tv -= DECK_SHADE * (shut < 0.07 ? 0.6 : 1) * (mu < SHADOW_LOW ? mu / SHADOW_LOW : 1);
+      }
       sMu[s] = mu;
       sTv[s] = tv;
       sCloud[s] = cover;
@@ -2633,7 +2667,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const tx = Lx - mu * hx;
         const ty = Ly - mu * hy;
         const tz = Lz - mu * hz;
-        const per = (0.035 * focal) / ((dist > 1e-6 ? dist : 1e-6) * SN);
+        const per = ((deckTrue ? thrown(mu, 1) : 0.035) * focal) / ((dist > 1e-6 ? dist : 1e-6) * SN);
         sSx[s] = (tx * CE[3] + ty * CE[4] + tz * CE[5]) * per;
         sSy[s] = (tx * CE[6] + ty * CE[7] + tz * CE[8]) * per;
       }
@@ -2663,10 +2697,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const d = s - (across ? 1 : 0) + (down ? GW : 0);
         if ((across && gi + 1 >= GW) || (down && gj + 1 >= GH) || sBiome[a] === OFF || sBiome[b] === OFF || sBiome[c] === OFF || sBiome[d] === OFF) {
           if (cloudCoarse && weather !== null) {
-            sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
+            sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - thinned;
             sStorm[s] = STORM[0];
           }
-          if (cast !== null) sShade[s] = main === null ? sunward(cast, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift) : shadeTwo(cast, detail, sQx[s], sQy[s], sQz[s], main, mainK, sunLon, drift);
+          if (cast !== null) sShade[s] = main === null ? sunward(cast, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift, deckTrue ? thrown(sMu[s], SHADOW_STEP) : 1) : shadeTwo(cast, detail, sQx[s], sQy[s], sQz[s], main, mainK, sunLon, drift, deckTrue);
         } else {
           if (cast !== null) sShade[s] = (sShade[a] + sShade[b] + sShade[c] + sShade[d]) * 0.25;
           if (cloudCoarse && weather !== null) {
@@ -2680,7 +2714,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   }
   // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
   // it as the screen shows that step), by day.
-  if (weather !== null && ends && !read) {
+  if (weather !== null && ends && !read && !deckTrue) {
     const step = (0.035 * r) / SN;
     const shadowRow = (gj: number): void => {
       for (let gi = 0; gi < GW; gi += 1) {
@@ -4161,9 +4195,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (mu > 0) return bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
     return bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
   };
+  /** TRUE SIZES 3: how a cloud's edge in the block at hand is turned: 1 square to the sun, -1 away from it, 0 where it is neither (or not asked). */
+  let turnedTo = 0;
+  const edgeOf = (c: number, cover: number): number => (turnedTo === 0 || cover > EDGE_WIDE ? c : turnedTo > 0 ? mix(c, EDGE_LIT, 0.95 * turnedTo * (1.15 - cover / EDGE_WIDE)) : mix(c, EDGE_DARK, -0.5 * turnedTo * (1.1 - cover / EDGE_WIDE)));
+  // (White by day, the dusk's own warmth as the sun sinks.)
+  const EDGE_LIT = mix(mix(cloudDusk, white, 0.3), white, Math.min(1, Math.max(0, muCam / 0.35)));
+  const EDGE_DARK = mix(skyIn > 0 ? skyTop : air.sky[AIR_BINS - 1], black, 0.35);
   const cloudCell = (i: number, bayer: number, cover: number, shade: number, mu: number, fury: number, sky: number, part: number, plain: boolean): void => {
     if (cover * 4.5 > bayer) {
-      const c = cloudInk(mu, fury, bayer);
+      const c = turnedTo === 0 || mu <= 0 ? cloudInk(mu, fury, bayer) : edgeOf(cloudInk(mu, fury, bayer), cover);
       // (Over one kind of ground by day a cloud's soft edge took the haze as it is, elsewhere by the hue rule: as it was.)
       pixels[i] = part < 0.04 ? c : plain ? blend(c, sky, part) : veil(c, sky, part);
     } else if (cover <= 0 && shade > SHADOW_FROM && mu > 0) {
@@ -4172,6 +4212,60 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       dim(i, mu < SHADOW_LOW ? 256 - (((256 - k) * shadowBy(mu)) | 0) : k);
     }
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
+  };
+  // (Which way along the ground the sun is, in the camera's own axes.)
+  const [levelX, levelY, levelZ] = [Lx - mu1 * upX, Ly - mu1 * upY, Lz - mu1 * upZ];
+  const [sunRight, sunDown, sunAhead] = [levelX * CE[3] + levelY * CE[4] + levelZ * CE[5], levelX * CE[6] + levelY * CE[7] + levelZ * CE[8], levelX * CE[9] + levelY * CE[10] + levelZ * CE[11]];
+  /** How the edge of a cloud crossing a block (its cover at the corners) is turned to the sun. */
+  const turnOf = (s00: number, xs: number, ys: number): number => {
+    // (From the samples a step wider than the block, so one edge has one side and not a patchwork.)
+    const up = s00 >= GW ? s00 - GW : s00;
+    const down = s00 + 2 * GW < GW * GH ? s00 + 2 * GW : s00 + GW;
+    const at = (s: number): number => (sCloud[s] < -0.3 ? -0.3 : sCloud[s] > 0.6 ? 0.6 : sCloud[s]);
+    const [l0, l1, r0, r1] = [at(s00 - (s00 > 0 ? 1 : 0)), at(s00 + GW - 1), at(s00 + 2), at(s00 + GW + 2 < GW * GH ? s00 + GW + 2 : s00 + GW + 1)];
+    const [ax, ay] = [r0 + r1 - l0 - l1, at(down) + at(down + 1) - at(up) - at(up + 1)];
+    const steep = Math.sqrt(ax * ax + ay * ay);
+    if (steep < 0.06) return 0;
+    const [tx, ty] = [sunRight - (sunAhead * (xs + SN / 2 - cx) * camK) / r, sunDown - (sunAhead * (ys + SN / 2 - cy) * camK) / r];
+    const long = Math.sqrt(tx * tx + ty * ty);
+    const cos = long > 1e-6 ? -(ax * tx + ay * ty) / (steep * long) : 0;
+    return Math.abs(cos) < 0.25 ? 0 : cos;
+  };
+  /** ...and a row of blocks' edges laid over their clouds as they were drawn, where the ground is not the readable one (there `cloudRow` has them). */
+  const edgeRow = (bj: number): void => {
+    const ys = y0 + bj * SN;
+    const ye = Math.min(ys + SN - 1, y1);
+    for (let bi = 0; bi < GW - 1; bi += 1) {
+      const s00 = bj * GW + bi;
+      const c00 = sCloud[s00], c10 = sCloud[s00 + 1], c01 = sCloud[s00 + GW], c11 = sCloud[s00 + GW + 1];
+      if (c00 <= 0 && c10 <= 0 && c01 <= 0 && c11 <= 0) continue;
+      if (c00 >= EDGE_WIDE && c10 >= EDGE_WIDE && c01 >= EDGE_WIDE && c11 >= EDGE_WIDE) continue;
+      if (sHit[s00] + sHit[s00 + 1] + sHit[s00 + GW] + sHit[s00 + GW + 1] !== 4 || sBiome[s00] === OFF || sBiome[s00 + 1] === OFF || sBiome[s00 + GW] === OFF || sBiome[s00 + GW + 1] === OFF) continue;
+      const mu = sMu[s00];
+      if (mu <= 0.03) continue;
+      const xs = x0 + bi * SN;
+      turnedTo = turnOf(s00, xs, ys);
+      if (turnedTo === 0) continue;
+      const part = sPart[s00];
+      // (Three steps of it, going out into the cloud's own colour.)
+      const own = cloudInk(mu, sStorm[s00], 0.5);
+      const sky = part < 0.04 ? 0 : hazeAt(s00, mu, part);
+      for (let n = 0; n < 3; n += 1) {
+        const ink = edgeOf(own, ((2 - n) * EDGE_WIDE) / 3);
+        EDGE_INK[n] = part < 0.04 ? ink : veil(ink, sky, part);
+      }
+      const xe = Math.min(xs + SN - 1, x1);
+      for (let y = ys; y <= ye; y += 1) {
+        const fv = (y - ys) * perSN;
+        let c = c00 + (c01 - c00) * fv;
+        const dc = (c10 + (c11 - c10) * fv - c) * perSN;
+        const by = (y & 3) << 2;
+        for (let x = xs; x <= xe; x += 1, c += dc) if (c < EDGE_WIDE && c * 4.5 > BAYER4[(x & 3) + by]) {
+          const n = (EDGE_WIDE - c) * (3 / EDGE_WIDE) + BAYER4[(x & 3) + by] - 0.5;
+          if (n >= 0) pixels[y * width + x] = EDGE_INK[n >= 2 ? 2 : n | 0];
+        }
+      }
+    }
   };
   const cloudNumbers = { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, SHADOW_FROM, SHADOW_WHOLE, BAYER: BAYER4, perSN: 1 / SN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels };
   loosen('cloud', cloudNumbers);
@@ -4200,7 +4294,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const wild = sStorm[s00] > 0.05 || sStorm[s10] > 0.05 || sStorm[s01] > 0.05 || sStorm[s11] > 0.05;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
-      if (!wild && m00 > SHADOW_LOW && m10 > SHADOW_LOW && m01 > SHADOW_LOW && m11 > SHADOW_LOW) {
+      if (deckTrue) {
+        turnedTo = clouded ? turnOf(s00, xs, ys) : 0;
+      }
+      if (!wild && turnedTo === 0 && m00 > SHADOW_LOW && m10 > SHADOW_LOW && m01 > SHADOW_LOW && m11 > SHADOW_LOW) {
         // (Speed: a day's block, no storm: one cloud colour, one strength of light. What `cloudCell` gives each cell, without its sums.)
         const ink = !clouded || part < 0.04 ? cloudLit : plain ? blend(cloudLit, sky, part) : veil(cloudLit, sky, part);
         const whole = c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID;
@@ -4914,9 +5011,23 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (glowing > 0) glowRow(bj);
     glintRow(bj);
     if (cast !== null) cloudRow(bj);
+    else if (deckTrue && !read && weather !== null) edgeRow(bj);
     if (two) twoRow(bj);
     if (darkens) darkRow(bj);
     if (evening) warmRow(bj);
+  }
+  // TRUE SIZES 3: on the way through the deck, where there is cloud: pale for a few pictures.
+  if (deckTrue && !warming && v.weather !== null && cloudy && skyIn > 0) {
+    const pale = paleAt(D - shell + TRUE_DECK.high, shellCover(v.weather, detail, M[0] * upX + M[1] * upY + M[2] * upZ, M[3] * upX + M[4] * upY + M[5] * upZ, M[6] * upX + M[7] * upY + M[8] * upZ, SHAPES.finer, sunLon, drift));
+    if (pale > 0.01) {
+      const ink = mix(DECK_INK[1], skyLow, 0.25 * skyLit);
+      const k = Math.round(pale * 256);
+      const [rb, g] = [(ink & 0xff00ff) * k, (ink & 0xff00) * k];
+      for (let i = 0; i < width * height; i += 1) {
+        const from = pixels[i];
+        pixels[i] = (0xff000000 | ((((from & 0xff00ff) * (256 - k) + rb) >>> 8) & 0xff00ff) | ((((from & 0xff00) * (256 - k) + g) >>> 8) & 0xff00)) >>> 0;
+      }
+    }
   }
   if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
@@ -5087,6 +5198,40 @@ function deckAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: nu
   // (Far off the deck's edge is seen along it, squeezed into a line: it is worn raggeder the further it is.)
   const rag = worn > 0 ? (detailRead(detail, u * DECK_FINER + 83, mirror(vv * DECK_FINER)) - 0.5) * worn * 0.7 : 0;
   return c + fine * (0.32 + worn) + rag + finer * 0.16 * (1 - t / 0.06);
+}
+
+/**
+ * TRUE SIZES 3: how much cloud the true deck has at a place of the planet's frame (as `cloudAt`), seen from `t` radii away: the climate's own clouds, and the nearer they are the finer
+ * their shapes and the harder their edges. Its shadow asks here too, from as far: so it is its cloud's own shape.
+ */
+function shellCover(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, t: number, sunLon: number, drift: number): number {
+  const own = cloudNear(g, detail, qx, qy, qz, sunLon, drift, true);
+  if (t >= SHAPES.fine) return own;
+  const near = 1 - t / SHAPES.fine;
+  // (Where it storms there is cloud over the rain, seen from above as from below, where the climate's own has a gap.)
+  const wild = (STORM[0] - 0.06) * 5;
+  const over = wild > 0 ? -1 + Math.min(1, near * 2) * (0.75 + 0.5 * Math.min(1, wild)) : -1;
+  const c = over > own ? over : own;
+  if (c <= -0.5) return c;
+  const u = STORM[1];
+  const v = STORM[2];
+  let out = c + (detailRead(detail, u * DECK_FINE + 83, mirror(v * DECK_FINE)) - 0.5) * 0.62 * Math.min(1, near * 2);
+  if (t < SHAPES.finer) out += (detailRead(detail, u * DECK_FINER + 57, mirror(v * DECK_FINER)) - 0.5) * 0.4 * Math.min(1, (1 - t / SHAPES.finer) * 2);
+  if (t < SHAPES.finest) out += (detailRead(detail, u * DECK_FINEST + 211, mirror(v * DECK_FINEST)) - 0.5) * 0.26 * Math.min(1, (1 - t / SHAPES.finest) * 2);
+  out *= 1 + 1.6 * near;
+  // (Whole cloud soon inside its edge: just short of whole it was a net of dots.)
+  return out > 0.16 ? out + 0.09 : out > 0.08 ? out + (out - 0.08) * 1.125 : out;
+}
+
+/** TRUE SIZES 3: as `deckAt`, for the deck where it truly is (a shell `R` from the world's middle), from under it or from over it (its far edge over the horizon). Nearer, so finer shapes. */
+function shellAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: number, D: number, R: number, sunLon: number, drift: number): number {
+  const b = CE[0] * dx + CE[1] * dy + CE[2] * dz;
+  const out = b * b - D * D + R * R;
+  if (out < 0) return -1.5;
+  const t = D < R ? Math.sqrt(out) - b : -b - Math.sqrt(out);
+  if (t <= 0) return -1.5;
+  const [x, y, z] = [(CE[0] + dx * t) / R, (CE[1] + dy * t) / R, (CE[2] + dz * t) / R];
+  return shellCover(g, detail, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, t, sunLon, drift);
 }
 
 /** T7 CLOUDS: the samples that took no deck of their own (DECK_BETWEEN): the middle of the two beside them (or above and below). */

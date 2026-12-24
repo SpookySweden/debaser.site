@@ -60,6 +60,8 @@ export type TerrainCamera = {
   userVel: number;
   /** The lowest height above the ground (radii; SPEC H4: 0.03 today, 0.0015 after T5, 0.00005 after T6). */
   floor: number;
+  /** TRUE SIZES 3: the lowest the wheel goes, where that is under `floor` (its steps are still `floor`'s: `deck.ts`). */
+  low?: number;
   /** The ground point held by a drag (planet frame), or none, and the screen point it is held under. */
   held: Float64Array | null;
   heldU: number;
@@ -380,7 +382,7 @@ export function cameraWheel(c: TerrainCamera, notches: number, u: number, v: num
   const pointed = groundAt(c, u, v, hit2);
   // Aim: the new height; then turn the aimed pose so the point pointed at is under the pointer at the aimed pose.
   const was = { g: Float64Array.from(c.g), t: Float64Array.from(c.t), lh: c.lh };
-  c.lhAim = Math.min(top, Math.max(Math.log(c.floor), c.lhAim - notches * step));
+  c.lhAim = Math.min(top, Math.max(Math.log(c.low ?? c.floor), c.lhAim - notches * step));
   if (!pointed) return;
   // Look from the aimed pose (borrowing the camera for a moment).
   c.g.set(c.gAim);
@@ -433,7 +435,7 @@ export function cameraPan(c: TerrainCamera, right: number, ahead: number): void 
 /** ESC's climb, or any move to a height: aim for `away` radii from the middle. */
 export function cameraClimb(c: TerrainCamera, away: number): void {
   c.idle = 0;
-  c.lhAim = Math.min(Math.log(CAMERA_FROM - 1), Math.max(Math.log(c.floor), Math.log(Math.max(1e-12, away - 1))));
+  c.lhAim = Math.min(Math.log(CAMERA_FROM - 1), Math.max(Math.log(c.low ?? c.floor), Math.log(Math.max(1e-12, away - 1))));
 }
 
 /**

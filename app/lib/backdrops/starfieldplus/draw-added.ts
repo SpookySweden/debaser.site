@@ -15,6 +15,7 @@ import type { DrawSystems } from './draw-systems';
 import { MOST_DRAWN, type StarDots, type StarState } from './state';
 import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, moonDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
 import { overPage } from './on-page';
+import { worldShare } from './true-bodies';
 import { TRAILS, pastTrail, trailInk, trailLeft } from './trails';
 
 /**
@@ -223,7 +224,7 @@ export function addBodies(f: DrawSystems) {
     }
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
-    const rad = (b.r * size * focal) / where.depth;
+    const rad = (b.r * size * (b.kind === PLANET ? worldShare(state) : 1) * focal) / where.depth;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
     [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
     s.sx[drawn] = where.sx;

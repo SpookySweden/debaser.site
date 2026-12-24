@@ -334,8 +334,12 @@ export function aimCamera(camera: Camera): void {
   camera.uz = -cy * sp;
 }
 
-/** Nearer than this to the lens, nothing is drawn. */
-export const NEAR_PLANE = 0.4;
+/** Nearer than this to the lens, nothing is drawn. As made; at a world drawn its true size as much nearer (TRUE SIZES 2: `true-bodies.ts` `setNear`). */
+export const NEAR_AS_MADE = 0.4;
+export let NEAR_PLANE = NEAR_AS_MADE;
+export function setNearPlane(near: number): void {
+  NEAR_PLANE = near;
+}
 
 export type Projected = { sx: number; sy: number; depth: number };
 
