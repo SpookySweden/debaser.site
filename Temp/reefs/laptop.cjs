@@ -17,6 +17,8 @@ if (side === undefined) {
   const N = load(), on = worldOf(N, null, 0, id).w, over = WAYS[way]?.coast ? overCoast(N, on) : overString(N, on, 0, 1);
   D.switchOn(side === 'on');
   const L = load(), { w, body, sun } = worldOf(L, null, 0, id);
+  // (The evening sky waits for Luke: as the site has it today.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false;
   if (way === 'world') {
     const times = [];
     for (let k = 0; k < 12; k += 1) { const t0 = performance.now(); L.T.makeWorld(body, sun); times.push(performance.now() - t0); }
