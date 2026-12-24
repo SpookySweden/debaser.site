@@ -28,6 +28,8 @@ const OPENS = 0.55;
 const VARIES = 0.3;
 const VARIES_OVER = 0.055;
 const FOOT = 0.55;
+/** It widens or narrows by no more than so much of the way. */
+const GROWS = 0.45;
 /** No bend tighter than this (in halves of a width: three widths). */
 const BEND = 6;
 /** A bend is told over so many points to either side. */
@@ -238,9 +240,21 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
     const fits = Float64Array.from(half, (v, k) => Math.min(v, bendAt(q, n, k, AT_ONCE) / (BEND * 1.2)));
     for (let r = 0; r < 8; r += 1) {
       for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], fits[k]);
+    // (And no wider than it can have grown since the place beside it.)
+    const beside = (k: number, j: number): void => {
+      half[k] = Math.min(half[k], half[j] + GROWS * away(q[k * 3] - q[j * 3], q[k * 3 + 1] - q[j * 3 + 1], q[k * 3 + 2] - q[j * 3 + 2]));
+    };
+    for (let k = 1; k < n; k += 1) beside(k, k - 1);
+    for (let k = n - 2; k >= 0; k -= 1) beside(k, k + 1);
       for (let k = 1; k < n - 1; k += 1) half[k] = half[k] * 0.5 + (half[k - 1] + half[k + 1]) * 0.25;
     }
     for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], fits[k]);
+    // (And no wider than it can have grown since the place beside it.)
+    const beside = (k: number, j: number): void => {
+      half[k] = Math.min(half[k], half[j] + GROWS * away(q[k * 3] - q[j * 3], q[k * 3 + 1] - q[j * 3 + 1], q[k * 3 + 2] - q[j * 3 + 2]));
+    };
+    for (let k = 1; k < n; k += 1) beside(k, k - 1);
+    for (let k = n - 2; k >= 0; k -= 1) beside(k, k + 1);
     const number = made.length;
     const seam = new Float64Array(n).fill(9);
     for (let i = 0; i < m; i += 1) {
