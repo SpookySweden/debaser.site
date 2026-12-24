@@ -183,6 +183,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
+| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 848 |
 | `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8846 |
 | `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 3137 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |

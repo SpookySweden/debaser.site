@@ -1,3 +1,4 @@
+import { allOf, type Steps } from '../shared/slices';
 import { KEPLER, orbitOf, seeded, tipped } from '../starfieldplus/universe';
 import type { Moon, Orbit, Planet, StarSystem, Vec } from '../starfieldplus/universe';
 
@@ -135,16 +136,19 @@ function planeOf(sys: StarSystem): Vec {
 }
 
 /** Half the way to each system's nearest neighbour, less the margin: how far it may reach. */
-function roomsOf(systems: readonly StarSystem[]): number[] {
-  return systems.map((s, i) => {
+function* roomsOf(systems: readonly StarSystem[]): Steps<number[]> {
+  const rooms: number[] = [];
+  for (const [i, s] of systems.entries()) {
+    if (i % 20 === 19) yield;
     let nearest = Infinity;
     for (let j = 0; j < systems.length; j += 1) {
       if (j === i) continue;
       const o = systems[j];
       nearest = Math.min(nearest, Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z));
     }
-    return Number.isFinite(nearest) ? nearest * ROOM_SHARE - ROOM_MARGIN : Infinity;
-  });
+    rooms.push(Number.isFinite(nearest) ? nearest * ROOM_SHARE - ROOM_MARGIN : Infinity);
+  }
+  return rooms;
 }
 
 /** The moons a planet of `radius` is dealt (before room cuts it). */
@@ -322,9 +326,13 @@ const orbitMassOf = (sys: VariedSystem): number => sys.mass + (sys.companions ??
 
 /** Deals the galaxy's variety. A few milliseconds a galaxy. */
 export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal {
+  return allOf(varietySteps(input, opts));
+}
+/** The same, a few places at a time (NO HITCH). */
+export function* varietySteps(input: readonly StarSystem[], opts: DealOpts): Steps<Deal> {
   const count = Math.min(input.length, Math.max(0, Math.floor(opts.count)));
   const fixed = new Set(opts.fixed ?? ODD_PLACES);
-  const rooms = roomsOf(input);
+  const rooms = yield* roomsOf(input);
   const systems: VariedSystem[] = input.slice() as VariedSystem[];
   const none: Dealt = { pairing: 'single', tight: false, warm: -1, many: -1 };
   const dealt: Dealt[] = input.map(() => ({ ...none }));
@@ -348,6 +356,7 @@ export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal 
     return true;
   };
   for (let place = 0; place < count; place += 1) {
+    if (place % 8 === 0) yield;
     const d = decisions[place];
     if (d === null) continue;
     // Where the deal cannot be (no worlds to go round a pair, no room): a triple tries a close pair, then born plain (its moons
@@ -358,6 +367,7 @@ export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal 
   }
   if (count === 0) return { systems, dealt };
 
+  yield;
   // THE FLOORS: what must happen, in every galaxy with a core, taken in a seeded order among the places that can.
   const order = Array.from({ length: count }, (_, i) => i).filter((p) => !fixed.has(p));
   const shuffle = seeded((opts.seed ^ FLOORS) >>> 0);

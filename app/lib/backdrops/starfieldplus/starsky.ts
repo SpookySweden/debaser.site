@@ -14,6 +14,7 @@
  * and calls `stepSky` once a picture; at rest nothing is worked. The table is made again when the camera has moved a little
  * (a few directions a picture), and each star's light goes toward its aim by at most `ease` a picture, so nothing pops while you fly.
  */
+import type { Steps } from '../shared/slices';
 import { seeded } from './universe';
 
 /** Every number the sky is made of, in one place. */
@@ -142,11 +143,12 @@ function faceOf(x: number, y: number, z: number, out = { face: 0, u: 0, v: 0 }):
   return z > 0 ? put(4, x / az, y / az) : put(5, -x / az, y / az);
 }
 
-/**
- * The sky for `count` far stars whose unit directions are `dirs` (x, y, z a star): their ranks from `seed`, and where each
- * reads the table. Nothing is lit until the first `stepSky`.
- */
-export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): Sky {
+type Reads = { readonly seed: number; readonly count: number; readonly rank: Float32Array; readonly cell: Uint16Array; readonly weight: Float32Array };
+/** NO HITCH: the far stars are the same ways in every galaxy (`new-stars.ts` `theFar`), and these are never written to: worked out once, not at every way in. */
+const READS = new WeakMap<object, Reads>();
+function readsOf(seed: number, dirs: ArrayLike<number>, count: number): Reads {
+  const kept = READS.get(dirs);
+  if (kept !== undefined && kept.seed === seed && kept.count === count) return kept;
   const random = seeded((seed ^ 0x5a17c0de) >>> 0);
   const rank = new Float32Array(count);
   const cell = new Uint16Array(count * 4);
@@ -172,6 +174,17 @@ export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): S
     weight[n * 4 + 2] = (1 - fu) * fv;
     weight[n * 4 + 3] = fu * fv;
   }
+  const reads = { seed, count, rank, cell, weight };
+  READS.set(dirs, reads);
+  return reads;
+}
+
+/**
+ * The sky for `count` far stars whose unit directions are `dirs` (x, y, z a star): their ranks from `seed`, and where each
+ * reads the table. Nothing is lit until the first `stepSky`.
+ */
+export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): Sky {
+  const { rank, cell, weight } = readsOf(seed, dirs, count);
   return {
     count,
     rank,
@@ -249,6 +262,14 @@ export type SkyStep = {
   /** True for the first picture, a jump or a still frame: everything is made and shown at once. */
   snap?: boolean;
 };
+
+/** NO HITCH: a new sky's table worked out once beforehand, in pieces and for nobody (its first picture makes it whole, 11 ms in a browser that has never run it). */
+export function* practiseSky(sky: Sky, field: SkyField, radius: number): Steps<void> {
+  for (let c = 0; c < TABLE; c += 128) {
+    makeCells(sky, 0, 0, radius / 2, radius, field, c, Math.min(TABLE, c + 128));
+    yield;
+  }
+}
 
 const STARS_A_TIME = 512;
 /** Moves the light and the tint of the stars `from` to `to` on; twice how many are lit, and one more if any is still on its way. */

@@ -1132,6 +1132,17 @@ export const ART_SLOTS = [
     fallback: "no picture: a shared link shows the page's own title and words",
     brief: 'The picture a shared debaser.site link shows in WhatsApp, Discord and the like.',
   },
+  {
+    id: 'project-cover',
+    label: 'PROJECT: NO COVER',
+    kind: 'portrait',
+    path: 'assets/projects/no-cover.png',
+    shown: [[64, 64]],
+    k: 1,
+    fit: 'contain',
+    fallback: 'the empty dithered field (`SpriteSlot`), no file asked for until the build finds it',
+    brief: 'On PROJECTS and a member\'s project page, for a project with no cover picture of its own. 64x64.',
+  },
 ] as const satisfies readonly ArtSlot[];
 
 /**

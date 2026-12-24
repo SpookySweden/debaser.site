@@ -23,6 +23,8 @@ import AnimateFramesMenu from './AnimateFramesMenu';
 import AnimateLayers from './AnimateLayers';
 import AnimateNotice from './AnimateNotice';
 import AnimatePanels from './AnimatePanels';
+import AnimatePixelStrip from './AnimatePixelStrip';
+import AnimatePixelTools from './AnimatePixelTools';
 import AnimatePopup from './AnimatePopup';
 import AnimateStage from './AnimateStage';
 import AnimateStart from './AnimateStart';
@@ -35,6 +37,9 @@ export default function AnimateStudio() {
   const showLayers = useStudio((state) => state.settings.showLayers);
   const hintSeen = useStudio((state) => state.settings.hintSeen);
   const choosing = useStudio(startShown);
+  // Full screen stays the sheet and the timeline; a drawing project keeps its bare sheet.
+  const pixelBars = useStudio((state) => state.project.pixel !== undefined && state.settings.pixelBars && !state.settings.full);
+  const leftHanded = useStudio((state) => state.settings.leftHanded);
   const toolsKey = useActionKey('tools.popup');
   const { user, status, usingMockAuth } = useAuth();
   const userId = user?.id ?? null;
@@ -101,6 +106,7 @@ export default function AnimateStudio() {
       className={full ? 'fixed inset-0 z-overlay flex flex-col bg-paper text-ink select-none' : 'relative flex h-full min-h-[24rem] flex-col text-ink select-none'}
     >
       <div className="relative flex min-h-0 flex-1">
+        {pixelBars && (leftHanded ? <AnimatePixelStrip /> : <AnimatePixelTools />)}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <AnimateStage />
           {/* Full screen is the sheet, the timeline and one key out. Otherwise, the few keys float in the corners, over the grey round the sheet. */}
@@ -138,6 +144,7 @@ export default function AnimateStudio() {
           <AnimatePopup />
           <AnimateFramesMenu />
         </div>
+        {pixelBars && (leftHanded ? <AnimatePixelTools /> : <AnimatePixelStrip />)}
         {showLayers && (
           // On a narrow window it sits over the sheet; on a wide one the sheet gives it room.
           <div className="flex min-h-0 shrink-0 flex-col max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:max-w-full" style={{ zoom: uiScale }} data-animate-layers-fold>

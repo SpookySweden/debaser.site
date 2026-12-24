@@ -488,7 +488,17 @@ function straight(sim, v = low) {
   const poked = count(s);
   assert.ok(s.state.root.pokes.length > 5 && s.state.root.pokes.length <= S.POKE.most, `FRICTION: the stroke is kept as points of heat (${s.state.root.pokes.length})`);
   assert.ok(poked.burning > quiet.burning, `FRICTION: the matter under the stroke burns (${poked.burning} cells bright against ${quiet.burning})`);
-  assert.equal(poked.other, 0, 'and it burns in the matter\'s own colours');
+  // (GALAXIES MEET, on since 2026-12-24: the hour's meetings are asked for from the first picture, so in here too, as on the page long before, a galaxy that has just met another
+  // shines blue, an ink between the matter's own. Those inks are the only others there are; one may stand a few cells off its galaxy, where a hole bends the light.)
+  const LB = require(path.join(OUT, 'cyclical/last-blue.js'));
+  const bursts = LB.lastBlueOf(s.state.cycle);
+  const blue = new Set();
+  let many = 0;
+  for (let i = 0; bursts !== null && i < s.state.cycle.matter.n; i += 1) if (LB.blueAt(bursts, i, s.state.rails.f) > 0) { many += 1; blue.add(S.inkOf(s.state, i, s.state.root.heat)); }
+  const own = new Set([...s.state.gooLut, ...s.state.matterLut, HOLE, 0]);
+  const foreign = s.pixels.reduce((sum, p) => sum + (own.has(p) || blue.has(p) ? 0 : 1), 0);
+  assert.ok(many > 0 && many < s.state.cycle.matter.n * 0.05, `(a few galaxies have just met: ${many})`);
+  assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
   // A minute on it is fading; past its fade it is gone from the timeline: the picture is as it was. (At moments between the
   // realm's pulses, so only the poke changes the picture.)
   const minute = quietAfter(real + S.POKE.fade / 3);

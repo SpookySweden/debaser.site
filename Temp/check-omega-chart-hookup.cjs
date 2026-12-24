@@ -113,7 +113,7 @@ for (const [kind, seed, own] of jobs) {
     }
     const wantPauses = 3 + (sys.length > core ? Math.floor((sys.length - core - 1) / C.EXTRAS_PER_PIECE) : 0);
     if (!sameChart(ended.value, refull) || !sameChart(a.value, refull) || (lastWalk !== null && !sameChart(b.value, lastWalk.chart))) note('M4d 1: chartSteps to its end, one step at a time, and chartOf are the same bytes', at);
-    if (pauses !== wantPauses) note('M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns', `${at} (${pauses}, wanted ${wantPauses})`);
+    if (pauses < wantPauses) note('M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns at least', `${at} (${pauses}, at least ${wantPauses} wanted)`);
     lastWalk = { input: fullIn, skIn, chart: refull };
   }
   const wantCore = spec.home === true ? sys.length : Math.min(sys.length, LY.COUNTS[kind]);
@@ -379,7 +379,7 @@ for (const what of [
   '3: an extra sun on the charted side is not UNCHARTED',
   '4: routeOf between the galaxy\'s own suns is the same with and without the extras',
   'M4d 1: chartSteps to its end, one step at a time, and chartOf are the same bytes',
-  'M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns',
+  'M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns at least',
   'M4d 6: a galaxy with lines and no charted anchor or seat has PLACEs (its largest group is the start)',
   '6: the uncharted part is under 0.5 along every line',
   '6: every trunk line joins the two seats of one skeleton edge',

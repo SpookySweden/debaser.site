@@ -3,7 +3,7 @@
  * own mock server copy, so `carry` copies the server's shelf from one to the other, which is what one real server would show both. The
  * page's clock is moved on a minute between strokes instead of waiting for it.
  *
- *     node Temp/run-mock-drive.cjs scripts/drive-animate-two.cjs --case two|link
+ *     node Temp/run-mock-drive.cjs scripts/drive-animate-two.cjs --case two|link|pictures
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -193,6 +193,25 @@ const says = async (page, start, ms = 20000) => {
   return false;
 };
 
+/** Is there ink on the sheet at this height? */
+const inked = (page, y) => page.evaluate((at) => window.__animate.pickColour(150, at) !== '#ffffff', y);
+/** Are all these strokes on the sheet, once its picture has come from storage? Says what was there at once, and in the end. */
+async function sheet(page, heights) {
+  const t0 = Date.now();
+  const look = async () => {
+    const seen = [];
+    for (const y of heights) if (await inked(page, y)) seen.push(y);
+    return seen;
+  };
+  let seen = await look();
+  const first = seen.join(' ') || 'nothing';
+  while (seen.length < heights.length && Date.now() - t0 < 10_000) {
+    await page.waitForTimeout(100);
+    seen = await look();
+  }
+  return { ok: seen.length === heights.length, first, words: `strokes at ${seen.join(' ') || 'nothing'} after ${Date.now() - t0} ms` };
+}
+
 const cases = {
   async two() {
     const a = await browser('server-pc');
@@ -237,8 +256,8 @@ const cases = {
     await key(b.page, 'OPEN IT').click();
     await b.page.waitForFunction(() => document.querySelector('[data-animate-server-status]')?.getAttribute('data-animate-server-status') === 'kept', null, { timeout: 30000 }).catch(() => undefined);
     check('OPEN IT shows all 5 strokes', (await marks(b.page)) === 5, `${await marks(b.page)} strokes, "${await status(b.page)}"`);
-    const drawn = await b.page.evaluate(() => [70, 130, 160, 200].map((y) => window.__animate.pickColour(150, y)));
-    check('and they are really on the sheet, B\'s own one not', drawn[0] !== '#ffffff' && drawn[1] !== '#ffffff' && drawn[2] !== '#ffffff' && drawn[3] === '#ffffff', drawn.join(' '));
+    const onSheet = await sheet(b.page, [40, 70, 100, 130, 160]);
+    check('and they are really on the sheet, B\'s own one not', onSheet.ok && !(await inked(b.page, 200)), `${onSheet.words}; at once: ${onSheet.first}`);
     now = await server(b.page);
     check("B's own work is kept beside it as an older version", now.versions.filter((v) => v.kept).length === 1 && now.versions.length === before + 1 && now.projects[0].headVersion === good?.id);
     const kept = await pictures(b.page);
@@ -246,7 +265,10 @@ const cases = {
     await shot(b.page, 'opened');
     const next = await drawAndKeep(b.page, 220);
     check('and B goes on from there: its next save is the newest', next !== null && (await marks(b.page)) === 6 && (await server(b.page)).projects[0].headVersion === next.id);
+    check('its sheet has them all', (await sheet(b.page, [40, 70, 100, 130, 160, 220])).ok);
     await reload(b.page);
+    const again = await sheet(b.page, [40, 70, 100, 130, 160, 220]);
+    check('and after a reload, from storage', again.ok, again.words);
     check('opened again, it is all there and its own', (await marks(b.page)) === 6 && (await says(b.page, 'KEPT ON THE SERVER')), `${await marks(b.page)}, ${await status(b.page)}`);
 
     // Back at browser A, with one stroke more than it had kept: STAY HERE.
@@ -260,6 +282,29 @@ const cases = {
     now = await server(a.page);
     const mine = now.versions.find((v) => v.id === now.projects[0].headVersion);
     check("A's work is the newest, and B's version is KEPT", (await marks(a.page)) === 6 && mine !== undefined && mine.id !== next.id && now.versions.find((v) => v.id === next.id)?.kept === true);
+  },
+
+  /** The pictures the server holds, version after version, opened in a browser that has none of its own (S3: never a stale one). */
+  async pictures() {
+    const a = await browser('draws');
+    await signIn(a.page);
+    await a.page.evaluate(() => window.__animate.newProject('ROUND TRIP', 320, 240, 12));
+    await a.page.waitForTimeout(400);
+    const heights = [];
+    for (const y of [40, 60, 80, 100, 120, 140]) {
+      const made = await drawAndKeep(a.page, y);
+      heights.push(y);
+      if (made === null) check(`the save after the stroke at ${y}`, false);
+    }
+    const b = await browser('opens');
+    await signIn(b.page);
+    await carry(a.page, b.page);
+    await setClock(b.page);
+    const box = await panel(b.page);
+    await box.locator('[data-animate-server-projects] li').filter({ hasText: 'ROUND TRIP' }).getByRole('button', { name: '[ OPEN ]' }).click();
+    await b.page.waitForFunction(() => window.__animate.project.name === 'ROUND TRIP', null, { timeout: 30000 });
+    const got = await sheet(b.page, heights);
+    check('six saves in one visit, one stroke each: the server\'s picture has all six', got.ok && !(await inked(b.page, 200)), got.words);
   },
 
   async link() {

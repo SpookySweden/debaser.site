@@ -213,10 +213,10 @@ const closeDeskWindow = async (page) => {
     const docs = await page.locator('[data-search-group="DOCS & LORE"]').textContent().catch(() => '');
     check(/THE GLASS CORRIDOR/.test(docs), 'DOCS & LORE finds a lore page', docs.slice(0, 80));
     const groups = await page.locator('[data-search-group]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-search-group')));
-    // FILMS & SHOWS and SITES (SPEC-search-everything.md, 2026-12-23) stand after OUTSIDE.
-    check(groups.slice(-3).join(',') === 'OUTSIDE,FILMS & SHOWS,SITES', 'OUTSIDE comes after the site\'s own groups, then FILMS & SHOWS and SITES', groups.join(','));
-    await page.waitForFunction(() => !/ASKING THE OUTSIDE/.test(document.querySelector('[data-search-group="OUTSIDE"]')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => null);
-    const outside = (await page.locator('[data-search-group="OUTSIDE"]').textContent()).replace(/\s+/g, ' ');
+    // SPEC-search-everything.md: OUTSIDE is called MEDIA, with FILMS & SHOWS and SITES after it.
+    check(groups.slice(-3).join(',') === 'MEDIA,FILMS & SHOWS,SITES', 'MEDIA comes after the site\'s own groups, then FILMS & SHOWS and SITES', groups.join(','));
+    await page.waitForFunction(() => !/ASKING THE OUTSIDE/.test(document.querySelector('[data-search-group="MEDIA"]')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => null);
+    const outside = (await page.locator('[data-search-group="MEDIA"]').textContent()).replace(/\s+/g, ' ');
     check(!/ASKING THE OUTSIDE/.test(outside), 'and it answers, with results or a plain line', outside.slice(0, 100));
     await page.screenshot({ path: join(OUT, 'search.png') });
     await searchFor('marmalade');
