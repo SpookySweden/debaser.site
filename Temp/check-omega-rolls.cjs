@@ -55,6 +55,7 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
+const FL = require(path.join(OUT, 'starfieldplus/flights.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 S.AUTO.on = false;
 
@@ -140,6 +141,8 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
         // off that way at the most, HOME switched off 2.2; as it was measured, main broke it 5 times in 48 and only the first nine seeds never did. With SMOOTH ROLLS 2, the same 48: once 2.52 in 1,029, the next 1.07. So not back to 2 yet.)
         const along = gap === 0 || was.move === null ? 0 : Math.max(0, Math.min(1, ((at.x - was.at.x) * was.move.x + (at.y - was.at.y) * was.move.y) / Math.max(1e-9, was.move.x ** 2 + was.move.y ** 2)));
         const jump = gap === 0 || was.move === null ? gap : Math.hypot(at.x - was.at.x - along * was.move.x, at.y - was.at.y - along * was.move.y);
+        // (KNOWN, NOT MENDED YET, 24 December 2026: with THE HOLE IS FAR one of the nine roads, seed 3, meets a jump of 4.64 coming out, one picture. The site had it before: seeds 27 and 36 of 72 roads, 2.73 and 3.47, about once in 780
+        // passages, all on a slow machine's roads; `Temp/hole-far/same-road.cjs` shows seed 3's on the code without the piece. The 2.7 stands and this stays red till it is mended: lane ROLL JUMP, `claude/roll-jump`.)
         if (jump > 2.7 && settling === 0) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
@@ -355,7 +358,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170], [270, 110], [200, 150]]) { // (four places of the pointer, two till the map that gathers gently; seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
@@ -451,6 +454,9 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
     if (dead && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
   }
   if (O.scaleOf(go.state) !== 2) bad('10. motion off, never got to a star', `galaxy ${dot}`);
+  // (FOLLOW passes over a world that skims its sun, and a star with no other has none to go to: the next star's, then. Galaxy 1825 of the map that gathers gently.)
+  const none = () => { const { galaxy: g } = go.state; const { systems, visit } = g; const gv = O.galaxyValues(go.state, go.v); return systems[visit.system].planets.every((_, n) => FL.swallowed(g, visit.system, n, gv, 1.1, FL.FOLLOW_SKIM_SIZE)); };
+  for (let n = 0; n < 6 && none(); n += 1) still('next');
   still('follow');
   if (O.scaleOf(go.state) !== 3) bad('10. motion off, a key to a world did not get there', `galaxy ${dot}`);
   // What is followed is in the middle of the bare desk, not still being turned to.

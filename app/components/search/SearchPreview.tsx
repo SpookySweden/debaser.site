@@ -55,7 +55,13 @@ export default function SearchPreview({ row, onLeave, onQueue }: { row: Row | nu
       {/* eslint-disable-next-line @next/next/no-img-element -- one of this site's own files */}
       {item === undefined && row.about?.picture ? <img src={row.about.picture} alt="" className={PICTURE} /> : null}
       <p className="text-title font-strong text-ink wrap-anywhere">{row.text}</p>
-      {row.maker || row.source ? <p className="text-label text-ink-quiet wrap-anywhere">{[row.maker, row.source].filter(Boolean).join(' · ')}</p> : null}
+      {row.maker || row.source ? (
+        <p className="text-label text-ink-quiet wrap-anywhere">
+          {/* eslint-disable-next-line @next/next/no-img-element -- our own small copy */}
+          {row.makerIcon?.src ? <img src={row.makerIcon.src} alt="" className="mr-1 inline-block h-4 w-4 object-cover align-text-bottom" /> : null}
+          {[row.maker, row.source].filter(Boolean).join(' · ')}
+        </p>
+      ) : null}
       {row.details ? <p className="text-label text-ink-quiet">{row.details}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-1">
         {open}

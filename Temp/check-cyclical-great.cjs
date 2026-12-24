@@ -47,11 +47,19 @@ const rails = load(path.join(REAL_DIR, 'rails.ts'), REAL_DIR);
 const placesMod = load(path.join(REAL_DIR, 'places.ts'), REAL_DIR);
 const cosmo = load(path.join(REAL_DIR, 'cosmology.ts'), REAL_DIR);
 const sur = load(path.join(REAL_DIR, 'surroundings.ts'), REAL_DIR);
+// Every claim is asked twice: of the map as it was till GENTLE.from (this run), and of the one that gathers gently (`rails.ts` GENTLE; a run of its own, at the end), which has counts of its own.
+const GENTLY = process.env.GREAT_GENTLY === '1';
+Object.assign(rails.GENTLE, { on: GENTLY, from: 0 });
 
 // count2.cjs's countCycle (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
 // (ONE LIFE, 2026-12-22: a galaxy is taken at a moment of its own, as its dot always was, no longer all those as far from a hole at once; so
 // fewer pairs fall in side by side, and some meetings no longer fit. `--reference` run on these: the second count says the same.)
-const GOLDEN = {
+// (Gathering gently: great.ts's own counts of 2026-12-24, no second count has been made of them.)
+const GOLDEN = GENTLY ? {
+  7: { A: 780, B: 163, C: 3204, flyby: 14327, unfit: 23677, major: 3984, knot: 814, thread: 2710, void: 623 },
+  54: { A: 982, B: 153, C: 3285, flyby: 13572, unfit: 23351, major: 4198, knot: 1037, thread: 2725, void: 658 },
+  101: { A: 775, B: 132, C: 3320, flyby: 12841, unfit: 26085, major: 4016, knot: 884, thread: 2723, void: 620 },
+} : {
   7: { A: 597, B: 26, C: 1391, flyby: 53550, unfit: 36333, major: 1950, knot: 468, thread: 1146, void: 400 },
   54: { A: 766, B: 40, C: 1270, flyby: 57353, unfit: 39051, major: 1988, knot: 537, thread: 1147, void: 392 },
   101: { A: 424, B: 27, C: 1433, flyby: 52448, unfit: 30985, major: 1822, knot: 392, thread: 1148, void: 344 },
@@ -111,6 +119,7 @@ if (process.argv.includes('--time')) {
 {
   // Proof 5: the busiest minute for ALL lit meetings begun (A and B; cycles 7, 54, 101 together) falls after the turn of the
   // gaps (f 0.6, minute 36), and before the half hour when the universe never widens (WIDEST 1).
+  let begun = [];
   const busiestBegun = (widest) => {
     const keep = cosmo.WIDTH.widest;
     cosmo.WIDTH.widest = widest;
@@ -121,16 +130,21 @@ if (process.argv.includes('--time')) {
       cosmo.WIDTH.widest = keep;
     }
     let best = 0;
+    if (widest === 3) begun = bins;
     for (let i = 0; i < 61; i += 1) if (bins[i] > bins[best]) best = i;
     return best;
   };
   const wide = busiestBegun(3);
-  assert.ok(wide >= 36, `proof 5: the busiest minute for lit meetings begun falls after the turn (minute ${wide}; the second count: 37)`);
+  // (Gathering gently they stand close in their threads from the start, so most begin as they light, at 21; the drawing in after the turn still brings a second rise.)
+  if (GENTLY) {
+    const [lull, after] = [begun.slice(30, 36), begun.slice(36, 42)].map((part, k) => (k === 0 ? Math.min(...part) : Math.max(...part)));
+    assert.ok(wide < 30 && after > 3 * lull, `proof 5, gently: busiest as they light (minute ${wide}), and again after the turn (${lull} a minute before it, ${after} after)`);
+  } else assert.ok(wide >= 36, `proof 5: the busiest minute for lit meetings begun falls after the turn (minute ${wide}; the second count: 37)`);
   const flat = busiestBegun(1);
   assert.ok(flat < 30, `proof 5: at WIDEST 1 it falls before the half hour (minute ${flat}; 24 when written)`);
   // A fact of its own (not proof 5): the GREAT ones under way, thinned by GREAT.thin, run about 40 at most at once, busiest near
   // the half hour (minutes 23 to 28 on all 20 cycles; cycle 336 is the busiest, Temp/cyclical/gl2/thin-share2.cjs).
-  const busy = G.keptOf(G.meetingsOf(cycleOf(336)), 'gassy');
+  const busy = G.keptOf(G.meetingsOf(cycleOf(336)), 'gassy', G.thinOf(336));
   let most = 0;
   let at = 0;
   for (let s = 0; s <= 240; s += 1) {
@@ -152,7 +166,7 @@ const t0 = performance.now();
 for (const n of [7, 54, 101]) {
   const cycle = cycleOf(n);
   const got = tuple(G.findMeetings(cycle));
-  assert.deepEqual(got, GOLDEN[n], `cycle ${n} at reach 1: the count is count2.cjs's (got ${JSON.stringify(got)})`);
+  assert.deepEqual(got, GOLDEN[n], `cycle ${n} at reach 1: the count is ${GENTLY ? 'the one pinned' : "count2.cjs's"} (got ${JSON.stringify(got)})`);
   assert.equal(G.meetingsOf(cycle).length, got.A + got.B + got.C, 'meetingsOf is the true meetings');
 }
 
@@ -274,6 +288,10 @@ for (const n of [7, 54, 101]) {
   assert.ok(two.length > one.length * 1.3, `reach 2 finds more than reach 1 (${two.length} against ${one.length})`);
   assert.equal(G.meetingsOf(cycle, 1), one, 'cached per reach: the same list again');
   assert.equal(G.meetingsOf(cycle), one, 'the default reach is 1');
+}
+if (!GENTLY) {
+  const run = require('node:child_process').spawnSync(process.execPath, [__filename], { env: { ...process.env, GREAT_GENTLY: '1' }, encoding: 'utf8' });
+  assert.equal(run.status, 0, `the map that gathers gently: ${/AssertionError[^\n]*/.exec(run.stderr)?.[0] ?? run.stderr.slice(0, 400)}`);
 }
 console.log(`check-cyclical-great: green (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 

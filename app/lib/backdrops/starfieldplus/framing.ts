@@ -2,7 +2,8 @@
 import type { Box } from '../engine';
 import type { Values } from '../knobs';
 import { AIR, AIR_SHARE_LEAST } from './air';
-import { ARRIVE_AT, GRAND, HEART_STEP_TO, HEART_WHEEL, NEAREST_AT, grandRadius, radiiOff } from './grand';
+import { ARRIVE_AT, GRAND, HEART_STEP_TO, HEART_WHEEL, NEAREST_AT, radiiOff } from './grand';
+import { darkOf, heartGear } from './hole-far';
 import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
 import type { Planet } from './universe';
@@ -23,7 +24,8 @@ export const grandly = (state: StarState): boolean => GRAND.on && state.features
  * way a roll in came.
  */
 export function heartStep(state: StarState, visit: Visit): number | null {
-  if (visit.heart === undefined || !grandly(state)) return null;
+  // (THE HOLE IS FAR: every roll of the way is a roll like any other.)
+  if (visit.heart === undefined || visit.heart.truly !== undefined || !grandly(state)) return null;
   const k = Math.min(1, Math.max(0, Math.log(Math.max(1, visit.zoom)) / Math.log(HEART_STEP_TO)));
   return Math.pow(1.22, HEART_WHEEL * (1 - k)) * Math.pow(1.25, k);
 }
@@ -38,7 +40,7 @@ const outermost = (planet: Planet): number => {
 export function visitDistance(state: StarState, visit: Visit, values: Values, room: number, zoom = visit.zoom): number {
   const system = state.systems[visit.system];
   // GRAND (`./grand.ts`): so many of the hole's own radii, farther for a small bare patch of desk.
-  if (visit.heart !== undefined && grandly(state)) return radiiOff(grandRadius(visit.heart.r), ARRIVE_AT) * Math.max(1, Math.min(state.w, state.h) / 2 / Math.max(8, room)) * zoom;
+  if (visit.heart !== undefined && grandly(state)) return radiiOff(darkOf(visit.heart), ARRIVE_AT) * Math.max(1, Math.min(state.w, state.h) / 2 / Math.max(8, room)) * zoom;
   if (visit.heart !== undefined) return ((visit.heart.r * state.camera.focal) / (heartShare(visit.heart.r) * Math.min(state.w / 2, (room * state.w) / Math.min(state.w, state.h)))) * zoom;
   const size = sizeOf(state, values);
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
@@ -103,7 +105,7 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   const farthest = state.portrait !== null ? farEnd(state.portrait, state.camera.focal) : PULL_FAR * state.span;
   // G1: those are galaxy distances; a sun's visit is in its system's ruler, where the galaxy is STARS times as far.
   const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) : 1;
-  return Math.max(ZOOM_SYSTEM, ((state.rushing ? PULL_FAR_RUSH : farthest) * g) / Math.max(1e-6, unit));
+  return Math.max(ZOOM_SYSTEM, ((state.rushing ? PULL_FAR_RUSH : farthest) * g) / Math.max(visit.heart?.truly === undefined ? 1e-6 : 1e-30, unit));
 }
 
 /**
@@ -114,7 +116,8 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
 export function outOf(state: StarState, visit: Visit, shown: number, most: number): number {
   // (Section 24: the gulf is STARS rolls of the zoom, not STARS x SUN: the unit already carries the true sun width (`visitDistance`), so the
   // roll starts as far out in the galaxy as it does with the true width off.)
-  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) / sunIn(state) : 1;
+  // (THE HOLE IS FAR: a visit to it zooms in its own small unit: taken back to the one it had.)
+  const g = visit.heart !== undefined ? heartGear(visit.heart) : visit.spot === undefined ? starsOf(state) / sunIn(state) : 1;
   return outwards(shown / g, ZOOM_SYSTEM, most / g);
 }
 
@@ -159,7 +162,7 @@ export function zoomLeast(state: StarState, visit: Visit, values: Values): numbe
   if (visit.heart !== undefined) {
     // TO THE HEART: in to where its disc is as big as it gets (`HEART_NEAREST` of the height, in radius), and no nearer.
     const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r) / visit.zoom;
-    if (grandly(state)) return Math.min(1, radiiOff(grandRadius(visit.heart.r), NEAREST_AT) / Math.max(1e-6, unit));
+    if (grandly(state)) return Math.min(1, radiiOff(darkOf(visit.heart), NEAREST_AT) / Math.max(visit.heart.truly === undefined ? 1e-6 : 1e-30, unit));
     return Math.min(1, (visit.heart.r * state.camera.focal) / (state.h * HEART_NEAREST) / Math.max(1e-6, unit));
   }
   if (visit.planet < 0) {
@@ -184,7 +187,7 @@ export function skylineZoom(state: StarState, visit: Visit, values: Values): num
 /** How far into the PULL-BACK a visit is, 0 (at ZOOM_SYSTEM or nearer) to 1 (three times as far out and on). */
 export const pulledBack = (visit: Visit | null, drawn = false): number => {
   if (visit === null || visit.planet >= 0) return 0;
-  const zoom = drawn ? visit.shown : visit.zoom;
+  const zoom = (drawn ? visit.shown : visit.zoom) / (visit.heart === undefined ? 1 : heartGear(visit.heart));
   return zoom <= ZOOM_SYSTEM ? 0 : Math.min(1, Math.log(zoom / ZOOM_SYSTEM) / Math.log(3));
 };
 

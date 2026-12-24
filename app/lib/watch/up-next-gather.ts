@@ -22,6 +22,7 @@ import { archiveDownloadPrefix, episodeLink } from './series';
 import { fetchSeries } from './series-client';
 import { songLink } from './songs';
 import type { WatchQueueEntry, WatchRoomRead } from './types';
+import { aboutVideosOf, archiveFactsOf, type About, type ArchiveFacts } from './up-next-facts';
 import { cluesFromEntry, cluesFromItem, cluesFromTrack, readFormat, type FormatClues } from './up-next-format';
 import { followsOn, offerableEpisodes, showCluesFromDetails, showOrder } from './up-next-series';
 import { PLAYED_DAYS, endingTold, pickCards, playedKeys, playedSet, rotated, titleWords, type Candidate, type UpNextJob } from './up-next-pick';
@@ -31,8 +32,9 @@ import { formatTaste, leanOf, NOTHING_LEARNED } from './up-next-taste';
 
 /**
  * UP NEXT: what each browser reads to find its own three cards (SPEC-up-next.md "The three cards"). Reads only, at an
- * ending only, through what the site already reads for the queue search; every read has a time limit and one that
- * fails is simply left out. The rules are `up-next-pick.ts`'s.
+ * ending or just before it, through what the site already reads for the queue search; every read has a time limit and one
+ * that fails is left out. An answer that is empty BECAUSE something failed says so (`unread`), and is asked again
+ * (use-up-next.ts): it is never kept as "nothing". The rules are `up-next-pick.ts`'s.
  */
 
 export type GatherInput = {
@@ -48,47 +50,34 @@ export type GatherInput = {
 const WAIT_MS = 7_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A read that is slow or fails gives `otherwise`. */
-function within<T>(read: () => Promise<T>, otherwise: T): Promise<T> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(otherwise), WAIT_MS);
-    void (async () => {
-      try {
-        resolve(await read());
-      } catch {
-        resolve(otherwise);
-      } finally {
-        clearTimeout(timer);
-      }
-    })();
-  });
+/** One looking's reads: each waited on `waitMs`; one that is slow or fails gives `otherwise` and is remembered. */
+type Reads = { within: <T>(read: () => Promise<T>, otherwise: T) => Promise<T>; failed: () => boolean };
+
+function makeReads(waitMs: number): Reads {
+  let failed = false;
+  return {
+    failed: () => failed,
+    within: <T,>(read: () => Promise<T>, otherwise: T) =>
+      new Promise<T>((resolve) => {
+        const lost = () => {
+          failed = true;
+          resolve(otherwise);
+        };
+        const timer = setTimeout(lost, waitMs);
+        void (async () => {
+          try {
+            resolve(await read());
+          } catch {
+            lost();
+          } finally {
+            clearTimeout(timer);
+          }
+        })();
+      }),
+  };
 }
 
-type About = Record<string, { category: string; channel: string }>;
-
-/** The route takes 50 ids a question; two questions an ending, to spare the allowance. */
-const ABOUT_A_QUESTION = 50;
-const ABOUT_QUESTIONS = 2;
-
-/**
- * YouTube's category and channel for these videos (`/api/web/youtube/about`), the likeliest first: a YouTube video
- * nothing is said about is never offered, as it may be music or not.
- */
-async function aboutVideos(ids: readonly string[]): Promise<About> {
-  const wanted = [...new Set(ids)].slice(0, ABOUT_A_QUESTION * ABOUT_QUESTIONS);
-  const questions: string[][] = [];
-  for (let at = 0; at < wanted.length; at += ABOUT_A_QUESTION) questions.push(wanted.slice(at, at + ABOUT_A_QUESTION));
-  const answers = await Promise.all(
-    questions.map((question) =>
-      within<About>(async () => {
-        const response = await fetch(`/api/web/youtube/about?ids=${question.join(',')}`);
-        const body = response.ok ? ((await response.json()) as { videos?: About }) : {};
-        return body.videos ?? {};
-      }, {}),
-    ),
-  );
-  return Object.assign({}, ...answers) as About;
-}
+const aboutVideos = (reads: Reads, ids: readonly string[]) => reads.within<About>(() => aboutVideosOf(ids), {});
 
 const ARCHIVE_ADDRESS = /^https:\/\/(?:www\.)?archive\.org\/(?:embed|details|download)\/([^/?#]+)/;
 
@@ -98,27 +87,10 @@ function archiveIdOf(url: string): string | null {
   return ARCHIVE_ADDRESS.exec(url)?.[1] ?? null;
 }
 
-type ArchiveFacts = { kind: 'audio' | 'video' | 'text' | null; collections: string[]; creator: string };
-
-function archiveFacts(id: string): Promise<ArchiveFacts> {
-  const none: ArchiveFacts = { kind: null, collections: [], creator: '' };
-  return within(async () => {
-    const response = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`);
-    const { metadata } = (await response.json()) as { metadata?: { mediatype?: unknown; collection?: unknown; creator?: unknown } };
-    const list = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((one): one is string => typeof one === 'string');
-    const type = metadata?.mediatype;
-    return {
-      kind: type === 'audio' ? 'audio' : type === 'movies' ? 'video' : type === 'texts' ? 'text' : null,
-      collections: list(metadata?.collection),
-      creator: list(metadata?.creator)[0] ?? '',
-    } satisfies ArchiveFacts;
-  }, none);
-}
-
 /** What ended, as far as the rules need it. */
 type Ended = { clues: FormatClues; title: string; maker: string; archive: { id: string; kind: ArchiveFacts['kind'] } | null };
 
-async function readEnded({ ended, itemsById, shelf }: GatherInput): Promise<Ended> {
+async function readEnded({ ended, itemsById, shelf }: GatherInput, reads: Reads): Promise<Ended> {
   const link = ended.link;
   if (link === null) {
     const file = ended.mediaItemId === null ? undefined : itemsById.get(ended.mediaItemId);
@@ -131,20 +103,20 @@ async function readEnded({ ended, itemsById, shelf }: GatherInput): Promise<Ende
   const title = link.title;
   const video = youtubeIdOf(link);
   if (video !== null) {
-    const about = (await aboutVideos([video]))[video];
+    const about = (await aboutVideos(reads, [video]))[video];
     const maker = about?.channel ?? '';
     return { clues: cluesFromEntry(ended, { title, maker, youtubeCategory: about?.category ?? null, ref: `youtube:${video}`, source: maker }), title, maker, archive: null };
   }
   const archive = archiveIdOf(link.url);
   if (archive !== null) {
-    const facts = await archiveFacts(archive);
+    const facts = await reads.within(() => archiveFactsOf(archive), { kind: null, collections: [], creator: '' });
     const source = `internet_archive:${archive}`;
     const clues = cluesFromEntry(ended, { title, maker: facts.creator, collections: facts.collections, kind: facts.kind, ref: ended.webRef ?? source, source });
     return { clues, title, maker: facts.creator, archive: { id: archive, kind: facts.kind } };
   }
   const web = parseWebAudioSrc(link.url);
   if (web) {
-    const item = await within(() => getWebRepository().getItemByExternal(web.platform, web.externalId), null);
+    const item = await reads.within(() => getWebRepository().getItemByExternal(web.platform, web.externalId), null);
     const maker = item?.creator ?? '';
     return { clues: cluesFromEntry(ended, { title, maker }), title, maker, archive: null };
   }
@@ -198,11 +170,11 @@ function fileCandidate(file: MediaItem, job: UpNextJob, why: string): Candidate 
 }
 
 /** CARRY ON in an Internet Archive item: its next episode, as step 2's story-or-any rule says. */
-async function archiveEpisode(input: GatherInput, ended: Ended, played: ReadonlySet<string>): Promise<Candidate[]> {
+async function archiveEpisode(reads: Reads, input: GatherInput, ended: Ended, played: ReadonlySet<string>): Promise<Candidate[]> {
   const url = input.ended.link?.url ?? '';
   if (!ended.archive || !url.startsWith(archiveDownloadPrefix(ended.archive.id))) return [];
   const id = ended.archive.id;
-  const series = await within(() => fetchSeries({ source: 'internet_archive', id }), null);
+  const series = await reads.within(() => fetchSeries({ source: 'internet_archive', id }), null);
   if (series === null) return [];
   const current = series.episodes.findIndex((episode) => episode.url === url);
   if (current < 0) return [];
@@ -220,15 +192,15 @@ async function archiveEpisode(input: GatherInput, ended: Ended, played: Readonly
 }
 
 /** CARRY ON in a podcast: the next episode of the same feed in MEDIA's saved stream. */
-async function podcastEpisode(input: GatherInput, ended: Ended, played: ReadonlySet<string>): Promise<Candidate[]> {
+async function podcastEpisode(reads: Reads, input: GatherInput, ended: Ended, played: ReadonlySet<string>): Promise<Candidate[]> {
   const web = parseWebAudioSrc(input.ended.link?.url ?? '');
   if (!web || web.platform !== 'podcast') return [];
   const feed = web.externalId.slice(0, -32);
   const repository = getWebRepository();
   const [current, byMaker, newest] = await Promise.all([
-    within(() => repository.getItemByExternal('podcast', web.externalId), null),
-    ended.maker ? within(async () => (await repository.searchItems({ query: '', from: [ended.maker], oldestFirst: true, limit: 100 })).items, [] as WebItem[]) : Promise.resolve([] as WebItem[]),
-    within(async () => (await repository.listItems({ limit: 100 })).items, [] as WebItem[]),
+    reads.within(() => repository.getItemByExternal('podcast', web.externalId), null),
+    ended.maker ? reads.within(async () => (await repository.searchItems({ query: '', from: [ended.maker], oldestFirst: true, limit: 100 })).items, [] as WebItem[]) : Promise.resolve([] as WebItem[]),
+    reads.within(async () => (await repository.listItems({ limit: 100 })).items, [] as WebItem[]),
   ]);
   if (!current || !feed) return [];
   const episodes = [...new Map([...byMaker, ...newest].map((item) => [item.id, item])).values()]
@@ -241,7 +213,7 @@ async function podcastEpisode(input: GatherInput, ended: Ended, played: Readonly
 }
 
 /** CARRY ON on a friend's server: the next episode it holds, when the address names the season and episode. */
-async function serverEpisode(input: GatherInput, played: ReadonlySet<string>): Promise<Candidate[]> {
+async function serverEpisode(reads: Reads, input: GatherInput, played: ReadonlySet<string>): Promise<Candidate[]> {
   const url = input.ended.link?.url ?? '';
   const server = mediaServerForUrl(url);
   if (!server) return [];
@@ -250,7 +222,7 @@ async function serverEpisode(input: GatherInput, played: ReadonlySet<string>): P
   if (!found) return [];
   const [tmdb, season, episode] = [Number(found.tmdb), Number(found.season), Number(found.episode)];
   const name = showNameOf(input.ended);
-  const item = await within(async () => {
+  const item = await reads.within(async () => {
     const here = (rows: readonly WebItem[]) => rows.find((row) => row.media?.type === 'tv' && row.media.tmdbId === tmdb);
     const searched = here((await searchEverywhere(name, null, 'kino')).items);
     return searched ?? here(await getWebRepository().mediaTitles([`media:tmdb-tv-${tmdb}`])) ?? null;
@@ -280,33 +252,45 @@ const NO_LISTS: Lists = { liked: [], uploads: [], playlistVideos: [], watchLater
 const AUDIO_SEARCH: Partial<Record<string, WebPlatform[]>> = { music: ['openverse', 'internet_archive'], audiobook: ['audiobooks'], podcast: [], audio: ['internet_archive'] };
 
 /** One live search of the sources that hold the ending's format. YouTube is not searched, to spare its allowance. */
-async function searchFor(ended: Ended, words: string, maker: string | null): Promise<WebItem[]> {
+async function searchFor(reads: Reads, ended: Ended, words: string, maker: string | null): Promise<WebItem[]> {
   const format = readFormat(ended.clues);
   const platforms: WebPlatform[] = AUDIO_SEARCH[format] ?? (format === 'video' ? ['internet_archive'] : []);
   const type = format === 'video' ? 'video' : 'audio';
-  const found = await Promise.all(platforms.map((platform) => within(async () => (await searchEverywhere(words, null, platform, maker, type)).items, [] as WebItem[])));
+  const found = await Promise.all(platforms.map((platform) => reads.within(async () => (await searchEverywhere(words, null, platform, maker, type)).items, [] as WebItem[])));
   return found.flat().slice(0, 40);
 }
 
 const holds = (text: string, words: readonly string[]) => words.some((word) => text.toLowerCase().includes(word));
 
-/** This browser's three cards for the ending (fewer when fewer fit). */
-export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
+/** Asks what a thing is, while it plays, so the answer is there at its end (up-next-facts.ts keeps it). */
+export async function learnEnding(input: GatherInput): Promise<void> {
+  await readEnded(input, makeReads(WAIT_MS));
+}
+
+/** `unread`: the cards are none because something could not be read, not because nothing fits. */
+export type Gathered = { cards: Candidate[]; unread: boolean };
+
+/** This browser's three cards for the ending (fewer when fewer fit). `waitMs`: how long each read is waited on. */
+export async function gatherUpNext(input: GatherInput, waitMs = WAIT_MS): Promise<Gathered> {
   const { read, userId, itemsById, shelf } = input;
   const ownRoom = read.room.origin === 'music';
   const since = Date.now() - PLAYED_DAYS * DAY_MS;
+  const reads = makeReads(waitMs);
+  /** The ending's own reads are told apart: without them there is nothing to go on. */
+  const endingReads = makeReads(waitMs);
 
   const [ended, history, lists, stream, thumbs, likes] = await Promise.all([
-    readEnded(input),
-    userId === null ? Promise.resolve([] as Play[]) : within(() => readPlays(300), [] as Play[]),
-    userId === null ? Promise.resolve(NO_LISTS) : within(readMyLists, NO_LISTS),
+    readEnded(input, endingReads),
+    userId === null ? Promise.resolve([] as Play[]) : reads.within(() => readPlays(300), [] as Play[]),
+    userId === null ? Promise.resolve(NO_LISTS) : reads.within(readMyLists, NO_LISTS),
     // MEDIA's saved stream is anybody's to read: it holds nothing about the person.
-    within(async () => (await getWebRepository().listItems({ limit: 80 })).items as WebItem[], [] as WebItem[]),
-    userId === null ? Promise.resolve([]) : within(readThumbs, []),
-    userId === null ? Promise.resolve([] as string[]) : within(async () => (await getMusicRepository().listLikes(userId)).items.map((like) => like.trackId), [] as string[]),
+    reads.within(async () => (await getWebRepository().listItems({ limit: 80 })).items as WebItem[], [] as WebItem[]),
+    userId === null ? Promise.resolve([]) : reads.within(readThumbs, []),
+    userId === null ? Promise.resolve([] as string[]) : reads.within(async () => (await getMusicRepository().listLikes(userId)).items.map((like) => like.trackId), [] as string[]),
   ]);
-  // What ended can't say whether it is music or not: no cards, rather than a mix.
-  if (!endingTold(ended.clues, ended.archive?.kind ?? null)) return [];
+  // What ended can't say whether it is music or not: no cards, rather than a mix. When that is because nobody answered
+  // (a YouTube answer may also simply leave the video out), it is to be asked again.
+  if (!endingTold(ended.clues, ended.archive?.kind ?? null)) return { cards: [], unread: endingReads.failed() || playedKeys(ended.clues.src ?? '').own.startsWith('youtube:') };
 
   const roomRefs: string[] = [];
   for (const row of read.queue) {
@@ -324,7 +308,7 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
   const learned =
     userId === null
       ? NOTHING_LEARNED
-      : await within(
+      : await reads.within(
           () => readLearned(userId, { liked: said(shelf.filter((track) => likes.includes(track.id))), barred: said(shelf.filter((track) => barred.has(track.src))) }, history),
           NOTHING_LEARNED,
         );
@@ -343,15 +327,15 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
   }
 
   const [series, podcast, serverNext, byMaker, searched, related] = await Promise.all([
-    archiveEpisode(input, ended, played),
-    podcastEpisode(input, ended, played),
-    serverEpisode(input, played),
-    ended.maker ? searchFor(ended, '', ended.maker) : Promise.resolve([] as WebItem[]),
+    archiveEpisode(reads, input, ended, played),
+    podcastEpisode(reads, input, ended, played),
+    serverEpisode(reads, input, played),
+    ended.maker ? searchFor(reads, ended, '', ended.maker) : Promise.resolve([] as WebItem[]),
     // Only a word of what just ended goes to another site's search, never one from somebody's history.
-    searchWord ? searchFor(ended, searchWord, null) : Promise.resolve([] as WebItem[]),
+    searchWord ? searchFor(reads, ended, searchWord, null) : Promise.resolve([] as WebItem[]),
     userId === null || (format !== 'video' && format !== 'music')
       ? Promise.resolve([])
-      : within(async () => {
+      : reads.within(async () => {
           const db = getSupabaseBrowserClient();
           const token = db ? ((await db.auth.getSession()).data.session?.access_token ?? null) : null;
           return relatedNow(db ? userId : null, token, seeds, []);
@@ -372,7 +356,7 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
     ...youtube,
     ...stream,
   ];
-  const about = await aboutVideos(likeliest.filter((item) => item.platform === 'youtube').map((item) => item.externalId));
+  const about = await aboutVideos(reads, likeliest.filter((item) => item.platform === 'youtube').map((item) => item.externalId));
   const web = (items: readonly WebItem[], job: UpNextJob, why: (item: WebItem) => string) =>
     items.flatMap((item) => webCandidate(item, job, why(item), ownRoom, about) ?? []);
   const files = [...itemsById.values()].filter((file) => file.kind === 'video');
@@ -417,5 +401,6 @@ export async function gatherUpNext(input: GatherInput): Promise<Candidate[]> {
   ];
   const taste = leanOf(formatTaste(learned.lessons, format));
   const follows = learned.follows.get(playedKeys(input.ended.link?.url ?? `file:${input.ended.mediaItemId}`).own);
-  return pickCards(ended.clues, playable, { played, barred: playedSet(barred), recentMakers, thumbs, taste, follows });
+  const cards = pickCards(ended.clues, playable, { played, barred: playedSet(barred), recentMakers, thumbs, taste, follows });
+  return { cards, unread: cards.length === 0 && (reads.failed() || endingReads.failed()) };
 }

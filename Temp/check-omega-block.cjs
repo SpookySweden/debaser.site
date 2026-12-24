@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,6 +38,8 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // Words longer than the page has room for on one line.
+  long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
   order: ['block-far.ts', "export { surveyEngine } from './survey';\n", ''],
   // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
@@ -97,7 +99,12 @@ part('exact', () => {
   const { seeded } = e.lib('starfieldplus/universe.ts');
   const cycle = R.makeCycle(0, 424);
   const fields = F.makeFields(cycle, { half: false, exact: true });
-  const m = cycle.matter;
+  // (THE MAP GATHERS GENTLY: there a galaxy's folds are of its way, which ends at a thread. The ripples, the push and the folds the lights are read from are asked of the
+  // same cycle without it; which hole takes each, and strangers, below, of the cycle as it is.)
+  const was = R.GENTLE.on;
+  R.GENTLE.on = false;
+  const m = R.makeCycle(0, 424).matter;
+  R.GENTLE.on = was;
   const rails = F.newRails3(m.n, true);
   // (Where each starts, as `makeSpecies` works it out before it is kept in 32 bits.)
   const random = seeded(R.hash(R.CYCLICAL_SEED, 9, 0, 424));
@@ -110,7 +117,8 @@ part('exact', () => {
     F.railAt(fields, rails, i, x, y, 0);
   }
   /** The map's own rule (`rails.ts` webAt). */
-  const onMap = (i, g, m = cycle.matter) => {
+  const onMap = (i, g, by = m) => {
+    const m = by;
     const first = Math.min(g, m.d1[i]);
     const along = Math.max(0, Math.min(g, m.d2[i]) - m.d1[i]) * m.slide[i];
     return [m.qx[i] + first * m.px[i] + along * m.ex[i], m.qy[i] + first * m.py[i] + along * m.ey[i]];
@@ -141,7 +149,8 @@ part('exact', () => {
   // Which hole takes each, with every hole of the block pulling. (A dot lives the life of its patch's galaxy, K1 ONE LIFE 2026-12-22: asked where that one stands, not the dot.)
   const patches = R.patchRailsOf(cycle);
   const life = L.makeLife(cycle);
-  const g = C.growthAt(C.STILL_FROM - R.LAG);
+  const g = R.carriedAt(424, C.STILL_FROM - R.LAG);
+  const whole = R.movesAt(424, C.STILL_FROM);
   for (const detail of ['high', 'medium', 'low']) {
     const shown = detail === 'high' ? cycle : R.makeCycle(0, 424, { detail });
     let taken = 0;
@@ -149,7 +158,7 @@ part('exact', () => {
       const [x, y] = onMap(R.lifePatchOf(R.patchAt(shown.matter.qx[i], shown.matter.qy[i])), g, patches);
       let [best, most] = [-1, -1];
       life.holes.forEach((hole, k) => {
-        const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
+        const pull = hole.pull / (near(hole.x + whole * hole.px - x, W) ** 2 + near(hole.y + whole * hole.py - y, H) ** 2 + near(hole.z + whole * hole.pz, F.D) ** 2 + 1e-5);
         if (pull > most) [best, most] = [k, pull];
       });
       if (best !== shown.owner[i]) taken += 1;
@@ -613,6 +622,14 @@ part('page', () => {
   const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
   const words = e.lib('cyclical/block-words.ts');
   ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
+  // The words stay on one line in any window: the longest they can be, against what the page's style reckons with.
+  let longest = 0;
+  for (let angle = -359; angle <= 359; angle += 1) for (const cuts of [1, 2.4, 3.4, 4, 10.9, 12]) {
+    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, cuts, still: 'screen', rings: true });
+    longest = Math.max(longest, Math.max(11, first.length) + second.length);
+  }
+  const room = Number(/\.omega-block-words \{[^}]*\/ ([\d.]+)\)\);/.exec(read('app/globals.css').replace(/\r\n/g, '\n'))?.[1] ?? 0);
+  ok(longest * 0.6 <= room, `the words, ${longest} letters at the most, have room on one line in any window (${(longest * 0.6).toFixed(1)} of ${room} times their size)`);
   ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');
   ok(/import\('\.\/block-boot'\)/.test(read('app/lib/backdrops/cyclical/block-door.ts')), 'whoever fetches the block knows where its helper is');
   const code = ['block.ts', 'block-life.ts', 'block-fields.ts', 'block-thread.ts', 'block-words.ts'].map((name) => read(`app/lib/backdrops/cyclical/${name}`)).join('\n');

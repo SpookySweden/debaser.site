@@ -36,6 +36,9 @@ const REDIRECTS = 3;
 const PAGE_ENOUGH = 256 * 1024;
 const REFUSALS = [401, 402, 403, 429, 451];
 const WAITING_MOST = 200;
+/** Where the platforms keep their channels' pictures; PeerTube's are on the video's own server. */
+const CHANNEL_HOSTS: ReadonlySet<string> = new Set(['yt3.ggpht.com', 'yt3.googleusercontent.com', 'static-cdn.jtvnw.net', 'sepiasearch.org']);
+const CHANNELS_MOST = 3_000;
 
 /** The name a site's subdomains hang from: without `www.`, unless that would leave a public ending (`www.com`, `www.co.uk`). */
 const bare = (host: string): string => {
@@ -69,6 +72,8 @@ export function createIconHelper(deps: IconDeps) {
   let salt = '';
   /** Proof that this server sent somebody this host, so asking for its logo tells them nothing they didn't know. */
   const passOf = (host: string): string => createHmac('sha256', salt).update(`pass:${host}`).digest('hex').slice(0, 32);
+  /** Channel pictures searches have named, by the code the browser is given: the address never leaves SERVER. */
+  const channels = new Map<string, string>();
   const waiting = new Set<string>();
   let working: Promise<void> | null = null;
 
@@ -96,6 +101,32 @@ export function createIconHelper(deps: IconDeps) {
       ));
 
   /** Never visited, or not reached and its day is up. `www.` or not, it is one site. */
+  /** A channel's picture, like a site's logo, is fetched once and kept; one never reached is tried again a day later. */
+  const channelDue = (ref: string): boolean => {
+    const held = store?.notes.get(`c:${ref}`);
+    return store !== null && channels.has(ref) && (!held || (!held.key && typeof held.next === 'number' && held.next <= now()));
+  };
+
+  /** One channel's picture: that one address, on its own host, nothing else. */
+  async function lookChannel(ref: string): Promise<void> {
+    const into = store as PictureStore;
+    const address = channels.get(ref);
+    if (address === undefined) return;
+    const host = new URL(address).hostname;
+    // A resting host is not asked, and nothing is noted: it is looked for another day.
+    if ((into.rests.get(host) ?? 0) > now()) return;
+    // Written before anything is asked: the one visit.
+    await into.write({ id: `c:${ref}`, method: 'icon', at: now(), next: null });
+    try {
+      const answer = await visit(host, address, ICON_TYPES, ICON_BYTES, false);
+      const copy = answer !== null && answer.status === 200 ? await keepableIcon(answer.body) : null;
+      if (copy !== null) await into.write({ id: `c:${ref}`, method: 'icon', at: now(), key: await into.put(copy) });
+    } catch (error) {
+      if (error instanceof AnySiteRefusal && !UNREACHED.test(error.message)) return;
+      await into.write({ id: `c:${ref}`, method: 'icon', at: now(), next: now() + DAY });
+    }
+  }
+
   const due = (host: string): boolean => {
     const note = store?.notes.get(bare(host));
     return store !== null && (note === undefined || (note.key === undefined && typeof note.next === 'number' && note.next <= now()));
@@ -170,10 +201,13 @@ export function createIconHelper(deps: IconDeps) {
         const host = waiting.values().next().value;
         if (host === undefined) break;
         waiting.delete(host);
-        if (!due(host)) continue;
+        const channel = host.startsWith('c:') ? host.slice(2) : null;
+        if (channel !== null ? !channelDue(channel) : !due(host)) continue;
         // The day's fetches are spent: nobody is visited, and nothing is noted, so it is looked for another day.
-        if ((store as PictureStore).asksToday('icon', now()) >= cap) continue;
-        await look(host).catch(() => undefined);
+        const used = (store as PictureStore).asksToday('icon', now());
+        // Channel pictures stop at two thirds of the day, so web sites' logos always have their share.
+        if (used >= cap || (channel !== null && used >= Math.floor((cap * 2) / 3))) continue;
+        await (channel !== null ? lookChannel(channel) : look(host)).catch(() => undefined);
         await sleep(BETWEEN_VISITS_MS);
       }
     })().finally(() => {
@@ -189,10 +223,37 @@ export function createIconHelper(deps: IconDeps) {
       return store === null ? {} : Object.fromEntries(hosts.filter((host) => ICON_HOST.test(host)).map((host) => [host, passOf(host)]));
     },
     /**
+     * The codes for channel pictures a search here is sending out, by item: only an https address on a platform's picture
+     * host, or (PeerTube) on the video's own server.
+     */
+    async channelRefs(found: readonly { id: string; address: string; itemHost: string }[]): Promise<Record<string, string>> {
+      await open();
+      const refs: Record<string, string> = {};
+      if (store === null) return refs;
+      for (const { id, address, itemHost } of found) {
+        let url: URL;
+        try {
+          url = new URL(address);
+        } catch {
+          continue;
+        }
+        if (url.protocol !== 'https:' || !(CHANNEL_HOSTS.has(url.hostname) || url.hostname === itemHost)) continue;
+        const ref = createHmac('sha256', salt).update(`channel:${url.href}`).digest('hex').slice(0, 32);
+        channels.delete(ref);
+        channels.set(ref, url.href);
+        refs[id] = ref;
+      }
+      for (const ref of channels.keys()) {
+        if (channels.size <= CHANNELS_MOST) break;
+        channels.delete(ref);
+      }
+      return refs;
+    },
+    /**
      * The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. A web site's needs its pass;
      * `mayVisit` is asked before a site nobody has visited joins the line (one visitor's share of the day).
      */
-    async asked(hosts: readonly string[], passes: Readonly<Record<string, string>> = {}, mayVisit: () => boolean = () => true): Promise<Record<string, string>> {
+    async asked(hosts: readonly string[], passes: Readonly<Record<string, string>> = {}, mayVisit: () => boolean = () => true, refs: readonly string[] = [], mayPicture: () => boolean = () => true): Promise<Record<string, string>> {
       await open();
       const held: Record<string, string> = {};
       if (store === null) return held;
@@ -203,6 +264,12 @@ export function createIconHelper(deps: IconDeps) {
         const key = store.notes.get(bare(host))?.key;
         if (key !== undefined) held[host] = key;
         if (due(host) && !waiting.has(host) && waiting.size < WAITING_MOST && (platform || mayVisit())) waiting.add(host);
+      }
+      for (const ref of refs) {
+        if (!/^[0-9a-f]{32}$/.test(ref)) continue;
+        const key = store.notes.get(`c:${ref}`)?.key;
+        if (key !== undefined) held[ref] = key;
+        if (channelDue(ref) && !waiting.has(`c:${ref}`) && waiting.size < WAITING_MOST && mayPicture()) waiting.add(`c:${ref}`);
       }
       start();
       return held;

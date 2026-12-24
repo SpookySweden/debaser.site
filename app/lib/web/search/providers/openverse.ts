@@ -19,6 +19,7 @@ import type { LicPick } from '../../attribute-filters';
 import { SafeFetchError, safeFetchJson } from '../../safe-fetch';
 import { buildUrl } from '../../urls';
 import type { WebItem } from '../../types';
+import { fileFacts, noteFacts } from './facts';
 import { SearchProblemError, type ProviderPage, type SearchDeps, type SearchOrder, type SearchPage, type SearchProvider } from '../types';
 
 const API_HOST = 'api.openverse.org';
@@ -69,12 +70,17 @@ export function parseOvSearch(body: unknown, page: number, fetchedAt: string): S
   const root = body as { results?: unknown; page_count?: unknown } | null;
   if (!root || !Array.isArray(root.results)) throw new Error('unexpected response shape');
   const items: WebItem[] = [];
+  const extra: Pick<SearchPage, 'facts' | 'icons'> = {};
   for (const doc of root.results) {
     const item = toWebItem(doc, 'image', fetchedAt);
-    if (item && !items.some((seen) => seen.id === item.id)) items.push(item);
+    if (item && !items.some((seen) => seen.id === item.id)) {
+      items.push(item);
+      const file = (typeof doc === 'object' && doc !== null ? doc : {}) as { width?: unknown; height?: unknown; filesize?: unknown };
+      noteFacts(extra, item.id, fileFacts(file.width, file.height, file.filesize));
+    }
   }
   const pages = typeof root.page_count === 'number' ? root.page_count : 0;
-  return { items, next: pages > page && page < MAX_PAGE ? page + 1 : null };
+  return { items, next: pages > page && page < MAX_PAGE ? page + 1 : null, ...extra };
 }
 
 export const openverseSearch: SearchProvider = {

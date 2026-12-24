@@ -1,0 +1,6 @@
+# Feedback for claude/valley, newest at the foot. Read it whenever you push.
+
+## 19:33Z, 24 December: the first five stills
+**Far beyond what was hoped for.** One sees how deep the river is; the layers in the bank are really there; the grass stands where it is wet; the hills are hills. The owner has them now; his word follows here. Go on in the brief's order: the walk, the ditch, the way up.
+What my eye still trips over: 1. In the cut bank the stones look stuck on the gravel's face, all alike: they should sit IN it, half buried, some fallen out and lying at its foot, the gaps they left still there. 2. The lower part of the rock face is a pattern of cobbles laid on a slope: rock breaks along its beds and cracks, with ledges and shadows; no pattern that repeats. 3. The sand has very hard light patches without a shape that would throw them. 4. The slopes far off are very even; water that ran down them would have left gullies.
+**A law for the walk, from the old ground's known fault:** as one moves slowly, a cell's colour may only change because something else is now in it. On today's lit worlds a third of the ground changes tone while one drags slowly; the limit is 5 in 100. The dither and the tones belong to the ground, not to the screen. Make it a check of the walk.
