@@ -1,0 +1,133 @@
+// THE VALLEY'S PAGE: what the card is given to draw. Everything here is worked out from the land (land.cjs) on the processor, in helpers, a square at a time; the card is handed plain rows of numbers and decides no place.
+//   tile(l, i, j)     a square of the ground's mesh, 32 x 32 steps of FINEST * 2^l metres, with what the next coarser one says at its corners
+//   stones(c, i, j)   the stones of one size in a square; `rolled` the great ones; `wall` those that look out of a cut bank
+//   tufts(r, i, j)    what grows, by rank: each tuft has its own number, and the lower it is the farther off it is still drawn. Rank r holds the numbers from 4^-(r+1) to 4^-r, on squares that double, so no tuft is in two lists.
+const { rnd, hash, clamp, smooth, noise } = require('../num.cjs');
+const { ON } = require('../land.cjs');
+
+const TL = 32, TN = TL + 1, FINEST = 1 / 16, TOPL = 10, TILE = 28; // (bytes a corner)
+const SIZES = [0.035, 0.065, 0.12, 0.23, 0.45, 0.85], SCH = 64, SNET = SIZES.map((s) => s * 1.55), STONE = 8, GROUPS = 4; // (numbers a stone)
+const TNET = 0.2, TSQ = 4, RANKS = 5, TUFT = 7;
+const LIES = { [ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28, 0.05, 0.004], [ON.SCREE]: [0.8, 0.85, 0.8, 0.62, 0.34, 0.1], [ON.ROCK]: [0.12, 0.15, 0.12, 0.08, 0.03, 0.01], [ON.SAND]: [0.05, 0.04, 0.015, 0.004, 0, 0], [ON.SOIL]: [0.12, 0.09, 0.05, 0.02, 0.004, 0], [ON.HEATH]: [0, 0.02, 0.03, 0.03, 0.025, 0.006], [ON.DRY]: [0, 0, 0.008, 0.008, 0.007, 0.002], [ON.GRASS]: [0, 0, 0.001, 0.001, 0.0015, 0.0006], [ON.SEDGE]: [0, 0, 0, 0.001, 0.002, 0], [ON.REED]: [0, 0, 0, 0, 0, 0], [ON.SNOW]: [0, 0, 0, 0.004, 0.01, 0.01], [ON.MOSS]: [0, 0, 0, 0, 0, 0] };
+/** What grows: how tall, how many of its places are taken. (Its blades, their width and how they lean: the card's, shaders.cjs, by the same number.) */
+const GROW = { [ON.GRASS]: { tall: 0.3, all: 1 }, [ON.DRY]: { tall: 0.38, all: 0.62 }, [ON.HEATH]: { tall: 0.34, all: 0.55 }, [ON.SEDGE]: { tall: 0.62, all: 0.75 }, [ON.REED]: { tall: 1.55, all: 0.7 } };
+
+function lists(land) {
+  const { L, M } = land, seed = land.seed, G = { z: 0, cut: 0, soil: 0, sand: 0, gravel: 0, wet: 0, sun: 0, snow: 0, worn: 0 }, G2 = { ...G };
+  const steepAt = (x, y, z) => { const a = land.ground(x + 0.15, y, G2).z - z, b = land.ground(x, y + 0.15, G2).z - z; return { gx: a / 0.15, gy: b / 0.15 }; };
+  /** How high what grows stands over the ground there, over some metres: the meadow as a body. */
+  const bodyAt = (x, y, cut, steep, q) => { if (cut > 0.3) return 0; land.matter(x, y, G2); const on = land.top(G2, x, y, cut, steep, Math.max(0.3, q)), k = GROW[on]; return k === undefined ? 0 : k.tall * (0.55 + 0.45 * k.all) * (0.85 + 0.3 * noise(x / 3.1, y / 3.1, seed + 407)); };
+  function tile(l, i, j) {
+    const q = FINEST * 2 ** l, m = TN + 2, z = new Float32Array(m * m), c = new Float32Array(m * m), buf = new ArrayBuffer(TN * TN * TILE), f = new Float32Array(buf), s = new Int16Array(buf), u = new Uint16Array(buf), zc = new Float32Array(TN * TN), cc = new Float32Array(TN * TN);
+    let [lo, hi] = [1e9, -1e9];
+    for (let b = 0; b < m; b += 1) for (let a = 0; a < m; a += 1) { land.ground((i * TL + a - 1) * q, (j * TL + b - 1) * q, G, q); z[b * m + a] = G.z; c[b * m + a] = G.cut; }
+    for (let b = 0; b < TN; b += 2) for (let a = 0; a < TN; a += 2) { land.ground((i * TL + a) * q, (j * TL + b) * q, G, 2 * q); zc[b * TN + a] = G.z; cc[b * TN + a] = G.cut; }
+    const nx = (a, b) => (z[(b + 1) * m + a] - z[(b + 1) * m + a + 2]) / (2 * q), ny = (a, b) => (z[b * m + a + 1] - z[(b + 2) * m + a + 1]) / (2 * q);
+    for (let b = 0; b < TN; b += 1) for (let a = 0; a < TN; a += 1) {
+      const k = b * TN + a, o = k * (TILE / 4), o2 = o * 2, zz = z[(b + 1) * m + a + 1], cut = c[(b + 1) * m + a + 1], gx = nx(a, b), gy = ny(a, b), n = 1 / Math.sqrt(1 + gx * gx + gy * gy), da = a & 1, db = b & 1, k1 = (b - db) * TN + a - da, k2 = (b + db) * TN + a + da;
+      if (zz < lo) lo = zz; if (zz > hi) hi = zz;
+      const hx = (nx(a - da, b - db) + nx(a + da, b + db)) / 2, hy = (ny(a - da, b - db) + ny(a + da, b + db)) / 2, h = 1 / Math.sqrt(1 + hx * hx + hy * hy), x = (i * TL + a) * q, y = (j * TL + b) * q, ch = land.channel(x, y);
+      f[o] = zz; f[o + 1] = (zc[k1] + zc[k2]) / 2;
+      s[o2 + 4] = gx * n * 32767; s[o2 + 5] = gy * n * 32767; s[o2 + 6] = hx * h * 32767; s[o2 + 7] = hy * h * 32767;
+      u[o2 + 8] = clamp(cut / 8) * 65535; u[o2 + 9] = clamp((cc[k1] + cc[k2]) / 16) * 65535;
+      u[o2 + 10] = (ch.reach < 0 ? 1 : clamp((zz - ch.ws + 2) / 4)) * 65535; // (Over the running water beside it, from 2 m under it to 2 m over.)
+      u[o2 + 11] = q < 0.2 || q > 40 ? 0 : clamp(bodyAt(x, y, cut, Math.sqrt(gx * gx + gy * gy), q) / 2) * 65535;
+      u[o2 + 12] = M.dug === null ? 0 : clamp(M.dug.damp(x, y, zz)) * 65535; u[o2 + 13] = M.dug === null || !M.dug.has(x, y) ? 0 : clamp(M.dug.matter(x, y, G2).loose * 4) * 65535;
+    }
+    return { buf, lo, hi };
+  }
+
+  /** Whether a square can hold no small stone at all (deep soil everywhere, no water near): asked at a few places, before thousands are. */
+  function grownOver(x0, y0, size) { for (let b = 0; b <= 4; b += 1) for (let a = 0; a <= 4; a += 1) { const x = x0 + (a * size) / 4, y = y0 + (b * size) / 4; if (land.channel(x, y).reach >= 0) return false; land.matter(x, y, G); if (G.soil < 0.3 || (M.dug !== null && M.dug.has(x, y))) return false; } return true; }
+  const out = (a) => ({ buf: Float32Array.from(a).buffer });
+  const ints = new Float32Array(1), bits = new Uint32Array(ints.buffer), asFloat = (h) => h; void bits; void asFloat;
+  /** A stone: x, y from its square's corner, z, how wide, its own number (24 bits, a whole number a float holds), the way of the ground. A round one's width is told with a minus. */
+  const lay = (a, x0, y0, x, y, z, size, round, h, nx, ny) => { let lo = z; if (a.lo > lo) a.lo = lo; if (a.hi < z + size) a.hi = z + size; a.push(x - x0, y - y0, z, round ? -size : size, h & 0xffffff, nx, ny, overOf(x, y, z)); };
+  const overOf = (x, y, z) => { const c = land.channel(x, y); return c.reach < 0 ? 9 : z - c.ws; }; // (how high it lies over the water beside it: what of it is wet)
+  const list = () => Object.assign([], { lo: 1e9, hi: -1e9 }), done = (a) => ({ ...out(a), lo: a.lo, hi: a.hi });
+  function stones(c, i, j) {
+    const size = SIZES[c], net = SNET[c], a = list(), sq = net * SCH, x0 = i * sq, y0 = j * sq;
+    if (c < 2 && sq < 12 && grownOver(x0, y0, sq)) return done(a);
+    // (In sixteen lots of 16 x 16 places, so that only the near ones need be drawn as full shapes.)
+    const per = SCH / GROUPS, lots = [0]; for (let lot = 0; lot < GROUPS * GROUPS; lot += 1, lots.push(a.length / STONE)) for (let b = ((lot / GROUPS) | 0) * per, b1 = b + per; b < b1; b += 1) for (let d = (lot % GROUPS) * per, d1 = d + per; d < d1; d += 1) {
+      const I = i * SCH + d, J = j * SCH + b, r = rnd(I, J, seed + 300 + c); if (r > 0.86) continue;
+      const x = (I + 0.15 + 0.7 * rnd(I, J, seed + 310 + c)) * net, y = (J + 0.15 + 0.7 * rnd(I, J, seed + 320 + c)) * net;
+      const lumps = clamp(1 + 0.9 * noise(x / (size * 14), y / (size * 14), seed + 330 + c)); if (r > 0.85 * lumps) continue;
+      land.ground(x, y, G); const z = G.z, cut = G.cut; land.matter(x, y, G); const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy);
+      if (steep > 1.3) continue;
+      const on = land.top(G, x, y, cut, steep, 0.05);
+      if (r > LIES[on][c] * lumps) continue;
+      const n = 1 / Math.sqrt(1 + gx * gx + gy * gy), round = on === ON.GRAVEL || (cut > 0.05 && G.worn > 0) ? 1 : 0;
+      lay(a, x0, y0, x, y, z, size * (0.62 + 0.75 * rnd(I, J, seed + 340 + c)), round, hash(I, J, seed + 350 + c), -gx * n, -gy * n);
+    }
+    return { ...done(a), lots };
+  }
+  const BK = [0, 0, 0, 0, 0], WALL = 0.1;
+  /** Those that look out of a cut bank, and those that have fallen out of it: 16 m of a river's bank, told from its first place. */
+  function wall(reach, i) {
+    const a = list(), p0 = L.reaches[reach].P[i * 16];
+    for (let I2 = i * 8; I2 < i * 8 + 8; I2 += 1) for (let side = 0; side < 2; side += 1) {
+      for (let d = 0; d < 20; d += 1) for (let b = 0; b < 30; b += 1) {
+        const I = I2 * 20 + d, J = b + side * 40, r = rnd(I, J, seed + 360 + reach); if (r > 0.5) continue;
+        if (!land.bank(reach, (I + rnd(I, J, seed + 361)) * WALL, -0.25 + (b + rnd(I, J, seed + 362)) * WALL, side ? 1 : -1, BK)) continue;
+        land.ground(BK[0] + BK[3] * -0.03, BK[1] + BK[4] * -0.03, G); const cut = G.cut; if (cut < 0.1) continue; land.matter(BK[0], BK[1], G);
+        const under = cut - G.soil - G.sand, many = under > 0 ? 0.5 : cut < G.soil ? 0.02 : 0; if (r > many) continue;
+        if (M.dug !== null && M.dug.has(BK[0] - BK[3] * 0.4, BK[1] - BK[4] * 0.4)) continue;
+        const b2 = rnd(I, J, seed + 363), size = 0.04 + 0.26 * b2 * b2 * b2, sunk = size * (0.05 + 0.3 * rnd(I, J, seed + 365)), clump = noise(I * WALL / 1.3, (J - side * 40) * WALL / 0.35, seed + 366);
+        if (clump < -0.12) continue;
+        lay(a, p0.x, p0.y, BK[0] - BK[3] * sunk, BK[1] - BK[4] * sunk, BK[2] - size * 0.2, size, 1, hash(I, J, seed + 364), BK[3] * 0.35, BK[4] * 0.35);
+      }
+      for (let d = 0; d < 26; d += 1) {
+        const I = I2 * 26 + d; if (rnd(I, side, seed + 367) > 0.62 || !land.bank(reach, I2 * 2 + 2 * rnd(I, side, seed + 368), 0.15, side ? 1 : -1, BK)) continue;
+        const b2 = rnd(I, side, seed + 369), size = 0.06 + 0.3 * b2 * b2, far = 0.05 + 0.75 * rnd(I, side, seed + 370) * rnd(I, side, seed + 371) + size * 0.4, x = BK[0] + BK[3] * far, y = BK[1] + BK[4] * far;
+        land.ground(x, y, G); const z = G.z; if (z > BK[2] + 0.3) continue; lay(a, p0.x, p0.y, x, y, z, size, 1, hash(I, side, seed + 372), 0, 0);
+      }
+    }
+    return done(a);
+  }
+  const rolledIn = new Map(); for (let q = 0; q < L.rolled.length; q += 4) { const k = `${Math.floor(L.rolled[q] / 128)},${Math.floor(L.rolled[q + 1] / 128)}`; if (!rolledIn.has(k)) rolledIn.set(k, []); rolledIn.get(k).push(q); }
+  function rolled(i, j) {
+    const a = list();
+    for (const q of rolledIn.get(`${i},${j}`) ?? []) { const [x, y, size, no] = L.rolled.subarray(q, q + 4); land.ground(x, y, G); const z = G.z, { gx, gy } = steepAt(x, y, z), n = 1 / Math.sqrt(1 + gx * gx + gy * gy); lay(a, i * 128, j * 128, x, y, z, size, 0, hash(no, 7, seed), -gx * n * 0.6, -gy * n * 0.6); }
+    return done(a);
+  }
+
+  /** A tuft: x, y from its square's corner, z, what it is, its rank (0 to 1), how tall, its own number. */
+  function tufts(r, i, j) {
+    const sq = TSQ * 2 ** r, n = Math.round(sq / TNET), hi = 4 ** -r, low = r === RANKS - 1 ? 0 : hi / 4, a = list(), x0 = i * sq, y0 = j * sq;
+    for (let b = 0; b < n; b += 1) for (let d = 0; d < n; d += 1) {
+      const I = i * n + d, J = j * n + b, rank = rnd(I, J, seed + 405); if (rank >= hi || rank < low) continue;
+      const x = (I + rnd(I, J, seed + 401)) * TNET, y = (J + rnd(I, J, seed + 402)) * TNET, taken = rnd(I, J, seed + 403);
+      if (taken > clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
+      land.ground(x, y, G); const z = G.z, cut = G.cut; if (cut > 0.3) continue; land.matter(x, y, G); const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy), on = land.top(G, x, y, cut, steep, 0.05), kind = GROW[on];
+      if (kind === undefined || taken > kind.all * clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
+      const c = land.channel(x, y); if (c.reach >= 0 && c.ws > z + (on === ON.REED ? 0.5 : 0.03)) continue;
+      const tall = kind.tall * (0.7 + 0.6 * rnd(I, J, seed + 406) + 0.25 * noise(x / 3.1, y / 3.1, seed + 407));
+      if (z < a.lo) a.lo = z; if (z + tall > a.hi) a.hi = z + tall;
+      a.push(x - x0, y - y0, z, on, rank, tall, hash(I, J, seed + 408) & 0xffffff);
+    }
+    return done(a);
+  }
+
+  /** The running water's own face, every reach: 7 corners across at each step; x, y, z, how far along, how far across, its fall, how deep it is there. In stretches of 32 steps, each with its middle, so what is out of sight is left out. */
+  function water() {
+    const v = [], parts = [];
+    L.reaches.forEach((r) => {
+      const st = r.step ?? 1, P = r.P;
+      for (let q0 = 0; q0 < P.length - 1; q0 += 32) {
+        const first = v.length / 8, q1 = Math.min(P.length - 1, q0 + 32); let [lx, ly, lz, hx, hy, hz] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+        for (let q = q0; q <= q1; q += 1) {
+          const p = P[q], a = P[Math.max(0, q - 1)], b = P[Math.min(P.length - 1, q + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l, ny = dx / l, w = r.half + (r.half > 2 ? 1.6 : 0.5);
+          // (Where the water truly ends on each side: from far off that is where its face ends too.)
+          const edge = (side) => { let e = w; for (let u = w; u > 0; u -= w / 24) { if (land.wetAt(p.x + nx * u * side, p.y + ny * u * side) > 0.02) { e = u; break; } } return e; }, eL = st === 1 ? edge(-1) : r.half, eR = st === 1 ? edge(1) : r.half;
+          for (let m = 0; m < 7; m += 1) { const t = m / 3 - 1, u = t * w, far = t < 0 ? t * eL : t * eR, X = p.x + nx * u, Y = p.y + ny * u, deep = st === 1 ? Math.max(0.02, land.wetAt(p.x + nx * far, p.y + ny * far)) : 0.7 * (1 - t * t); v.push(X, Y, p.ws, q * st, u, p.fall, deep, far - u); }
+          lx = Math.min(lx, p.x - w); hx = Math.max(hx, p.x + w); ly = Math.min(ly, p.y - w); hy = Math.max(hy, p.y + w); lz = Math.min(lz, p.ws); hz = Math.max(hz, p.ws);
+        }
+        parts.push([first, q1 - q0, lx, ly, lz, hx, hy, hz]);
+      }
+    });
+    return { buf: Float32Array.from(v).buffer, parts };
+  }
+  return { tile, stones, wall, rolled, tufts, water };
+}
+module.exports = { lists, TL, TN, FINEST, TOPL, TILE, SIZES, SCH, SNET, STONE, GROUPS, TNET, TSQ, RANKS, TUFT, GROW };

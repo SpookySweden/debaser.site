@@ -27,5 +27,11 @@ module.exports = function sky(sun, cam) {
     S.HERE[0] = g; return S.lit(c, dither);
   };
   const there = { ink: 0, strength: 0, red: 0 }; S.sunlightAt(S.SUNLIGHT[0], mu, there);
-  return { at, sunInk: [0, 8, 16].map((s) => ((there.ink >>> s) & 255) / 255), sunK: there.strength, low: lowInk, top: topInk, day, screenBayer: D.screenBayer };
+  /** The same as numbers, for a card to draw it by (page/): the plain sky's own, the glow toward a way, the glow's inks a step each (what is laid over the sky, which fades by step / STEPS), and the core. */
+  const parts = () => {
+    const slope = (S.glows() > 0 ? 1 : 0), mid = slope ? [ [cam.right, cam.down, cam.ahead].map((v) => v[0] * sun[0] + v[1] * sun[1] + v[2] * sun[2]) ][0] : [0, 0, -1], su = mid[0] / mid[2] / cam.half, sv = mid[1] / mid[2] / cam.half, seen = slope && mid[2] > 0.05, peak = seen ? S.coreAt(su, sv, 0) : 0, off = 0.004 / cam.half, by = peak > 0 ? Math.log(peak / Math.max(1e-9, S.coreAt(su + off, sv, 0))) / (0.004 * 0.004) : 0;
+    const ramp = []; for (let p = 0; p <= S.STEPS; p += 1) { S.HERE[0] = p / S.STEPS; const c = slope ? S.lit(black, 0.47) : 0; ramp.push(c & 255, (c >>> 8) & 255, (c >>> 16) & 255, 255); }
+    return { strong, lit, pale, twilight, topInk, lowInk, dusk, steps: STEPS, glowSteps: S.STEPS, ramp, peak, by, glow: (x, y, z) => (slope ? S.glowAt(0, x, y, z) : 0) };
+  };
+  return { at, parts, sunInk: [0, 8, 16].map((s) => ((there.ink >>> s) & 255) / 255), sunK: there.strength, low: lowInk, top: topInk, day, screenBayer: D.screenBayer };
 };

@@ -139,7 +139,7 @@ function wideLand(seed, rock, span) {
   }
   return h;
 }
-const KEPT = path.join(__dirname, 'kept'), stampOf = (...parts) => require('node:crypto').createHash('sha1').update(parts.map(String).join()).digest('hex').slice(0, 8);
+const KEPT = path.join ? path.join(__dirname, 'kept') : '', /* (in the browser nothing is kept on a disk) */ stampOf = (...parts) => require('node:crypto').createHash('sha1').update(parts.map(String).join()).digest('hex').slice(0, 8);
 function make(seed = 1, say = () => {}) {
   let was = performance.now();
   const took = {}, tick = (name) => { const now = performance.now(); took[name] = Math.round(now - was); say(`${name}: ${took[name]} ms`); was = now; };
@@ -440,8 +440,11 @@ function bedOf(e, b) {
 }
 
 // ---- Kept on disk between runs (made from the number alone, so it may always be thrown away).
+/** Where a valley made by these very causes is kept; made first if it is not there. */
+const nameOf = (seed) => path.join(KEPT, `${seed}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).digest('hex').slice(0, 10)}.bin`);
+const keptFile = (seed) => { const f = nameOf(seed); if (!fs.existsSync(f)) kept(seed); return f; };
 function kept(seed = 1, say = () => {}) {
-  const stamp = `${seed}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).digest('hex').slice(0, 10)}`, file = path.join(KEPT, `${stamp}.bin`);
+  const file = nameOf(seed);
   if (!fs.existsSync(file)) {
     const L = make(seed, say); fs.mkdirSync(KEPT, { recursive: true });
     const big = [L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.wide.Z, L.wide.soil, L.wide.wet, L.wide.sun, L.wide.snow], head = Buffer.from(JSON.stringify({ ...L, R: 0, G: 0, S: 0, Z: 0, worn: 0, wet: 0, sun: 0, snow: 0, wide: 0, rolled: [...L.rolled] }));
@@ -459,5 +462,5 @@ function kept(seed = 1, say = () => {}) {
   L.rolled = Float64Array.from(L.rolled); fs.closeSync(fd);
   return L;
 }
-module.exports = { make, kept, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
-if (require.main === module) { const t = performance.now(), L = kept(Number(process.argv[2] ?? 1), console.log); console.log({ ox: L.ox, oy: L.oy, km2: (L.water / 1e6).toFixed(1), arms: L.arms, reaches: L.reaches.map((r) => `${r.name} ${r.half.toFixed(2)} ${r.P.length}`), rolled: L.rolled.length / 4, ms: Math.round(performance.now() - t) }); }
+module.exports = { make, kept, keptFile, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
+if (typeof process !== 'undefined' && require.main === module) { const t = performance.now(), L = kept(Number(process.argv[2] ?? 1), console.log); console.log({ ox: L.ox, oy: L.oy, km2: (L.water / 1e6).toFixed(1), arms: L.arms, reaches: L.reaches.map((r) => `${r.name} ${r.half.toFixed(2)} ${r.P.length}`), rolled: L.rolled.length / 4, ms: Math.round(performance.now() - t) }); }
