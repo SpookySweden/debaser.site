@@ -91,7 +91,8 @@ function layLane(pixels: Uint32Array, w: number, h: number, camera: Camera, gulf
   const tall = (focal * (Math.abs(y) + CORE.high * gulf) * 2.5) / Math.max(1e-6, off - lane) + 4;
   for (let sy = Math.max(0, Math.floor(cy - tall)); sy < Math.min(h, cy + tall); sy += 1) {
     for (let sx = Math.max(0, Math.floor(cx - wide)); sx < Math.min(w, cx + wide); sx += 1) {
-      if (pixels[sy * w + sx] !== 0) continue;
+      // (It thins out dot by dot to its ends, as the glow it stands before does.)
+      if (pixels[sy * w + sx] !== 0 || (BAYER[(sx & 3) + ((sy & 3) << 2)] + 0.5) / 16 < 1.4 * ((sx - cx) / wide) ** 2) continue;
       const [a, b] = [(sx + 0.5 - w / 2) / focal, (h / 2 - sy - 0.5) / focal];
       const far = 4 * gulf;
       if (laned(x, y, z, (fx + rx * a + ux * b) * far, (fy + ry * a + uy * b) * far, (fz + rz * a + uz * b) * far, lane, CORE.high * gulf)) pixels[sy * w + sx] = ground;
