@@ -6,7 +6,10 @@
 const path = require('node:path');
 const sides = [path.resolve(process.argv[2]), path.join(__dirname, '..', '..')].map((root) => {
   const { engine, random } = require(path.join(root, 'Temp', 'THE-VIEW', 'load.cjs'));
-  return { e: engine(), random };
+  const e = engine();
+  // (WEIGHT lays its sheet by the machine's own clock, so many ms a picture: here whole at once, or no two runs are alike.)
+  e.lib('seeing/weigh-web.ts').SLICE.now = () => 0;
+  return { e, random };
 });
 let [pictures, wrong, turn] = [0, 0, 0];
 const [mine, of] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1').split('/').map(Number);

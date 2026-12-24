@@ -2418,10 +2418,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
-  if (SEEING.layer === 'weight') {
-    weighLight(pixels, w, palette, state.ground);
-    if (main && state.root.round?.kept === true) weighLight(state.root.round.bare, w, palette, state.ground);
-  }
+  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+  if (main && SEEING.layer === 'weight' && state.root.round?.kept === true) weighLight(state.root.round.bare, w, palette, state.ground);
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */

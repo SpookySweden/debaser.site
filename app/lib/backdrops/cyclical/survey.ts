@@ -21,15 +21,16 @@ import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_
  * with this laid over it (`surveyEngine`), so `dive.ts` knows nothing of it.
  *
  * - FITTED: the web's own furthest zoom FILLS the screen, so what doesn't fit is off its edges (a fourteenth of the width on a
- *   1.86 to 1 screen). Here the universe is drawn into the biggest box of its own shape (`fitBox`), every bit of it, and the
- *   strips left over show the map going round (it is periodic) in a dimmer light, a dotted line at the edge.
- *   The page's own bars along the top and foot cover the sky, so the chart keeps clear of them.
+ *   1.86 to 1 screen). Here the universe is drawn into the biggest box of its own shape (`fitBox`), every bit of it, and round the
+ *   box, to all four edges of the window, the web goes on (it is periodic) in the same light: nothing says where it loops (NO BARS 2,
+ *   2026-12-24). A black hole that would be there twice is there once (`standing`). A window of quite another shape is come nearer to.
+ *   The page's own bars along the top and foot cover the sky, so the chart keeps clear of them; the web goes on behind them.
  * - BACK: the web is looked at through a camera of its own (`Root`), and a galaxy you were in is left as it stands, so going
  *   back is putting back what was never touched: the same place, the same zoom, the same thing picked.
  * - IT STAYS: the chart never moves by itself, however the universe spreads. A drag or an arrow slides it. ESC goes back as W
  *   does; a roll in, or a click on a galaxy, leaves it for that place. Rolling out past the furthest zoom comes here too.
  * - THE CRUNCH AND THE OPENING are drawn as they always were: while the universe shrinks, the whole of it is on the screen
- *   without a box (`shrinkZoom`), and the edge's dimming and line are away until the flight out is over (`edgeAt`).
+ *   without a box (`shrinkZoom`); in the opening each glowing place is there once too, until its light has poured out.
  * - Reduced motion: no way out or back, one still picture fading into the other (the page fades them: `CanvasBackdrop`).
  */
 
@@ -113,7 +114,7 @@ function fitShare(env: EngineEnv): number {
 /** While the universe shrinks (`shownScale` under 1, tiled): the zoom that keeps it fitted until it has shrunk that far by itself, then 1, as ever. */
 export const shrinkZoom = (share: number, scale: number): number => Math.min(1, share / scale);
 
-/** How strongly the chart's edge shows (its strips dimmed, its line): not in the flight out of the open moment, nor in the crunch. */
+/** How much the picture still stands where the chart did, not in the window's middle: it comes there as the crunch begins. */
 export function edgeAt(f: number, share: number): number {
   if (f < OPENING.pour) return ease((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
   if (f < RESCALE_FROM) return 1;
