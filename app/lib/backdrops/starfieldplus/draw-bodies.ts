@@ -9,7 +9,8 @@ import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from '
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
 import { BIGGEST_DISC, bendRim, bendSky } from './lensing';
 import { HEART_LEAST, HEART_REACH, drawHeart } from './heart';
-import { CARE, grand, grandRadius } from './grand';
+import { CARE, grand } from './grand';
+import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
@@ -397,12 +398,12 @@ export function drawBodies(f: AddBodies) {
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r) * heartShare, s.colour[n], 1 - wave);
+        if (grandHole !== null) drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
       }
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave, undark: state.holes.some((hole) => hole.giant === true && hole.truly !== undefined) }, laterAt.length > 0 ? heartInk : undefined);
       if (grand.drawn) giveBack(pixels, w, 1 - wave);
       continue;
     }

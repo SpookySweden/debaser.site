@@ -36,10 +36,10 @@ fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursi
     lines.splice(after ? at + 1 : at, 0, line);
     fs.writeFileSync(f, lines.join('\n'));
   };
-  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`grandRadius(...) * heartShare` is the size it is drawn at).
+  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`darkOf(...) * heartShare` is the size it is drawn at).
   probe('if (near && sunInFront && drawn < MOST_DRAWN) {', `      ${P}('sun');`);
   // (Drawn GRAND: its size in the world; drawn small, far off: minus its radius in cells.)
-  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? grandRadius(grandHole.r) * heartShare : -s.rad[n]);`);
+  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? darkOf(grandHole) * heartShare : -s.rad[n]);`);
   // A clump (none before C8: the plant has no such line, and draws none).
   probe('for (let c = 0; c < CLUMP_X.length; c += 1)', `        ${P}('clump');`, false, false);
 }
@@ -120,7 +120,7 @@ const laid = O.galaxyValues(s, v);
 assert.equal(laid.starless, true, `dot ${DOT} is unlit at this time (the phase layer says starless: ${laid.starless})`);
 const giant = g.holes.find((hole) => hole.giant === true);
 assert.ok(giant !== undefined, 'the galaxy has a giant hole (its heart to be)');
-const full = G.grandRadius(giant.r);
+const full = require(OUT + '/starfieldplus/hole-far.js').darkOf(giant); // (THE HOLE IS FAR: as big as its mass makes it, so the place that sees it is right beside it.)
 // A place that sees its heart: off its middle by 4 times its full size, looking at it (drawn GRAND).
 const cam = g.camera;
 const off = full * 4;

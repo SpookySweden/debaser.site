@@ -160,10 +160,18 @@ for (const [word, where] of doing === 'law' ? [[['a water world', ROUGH], ['a gi
   const { ride } = s.galaxy.storms;
   const ridden = last;
   const a = through(ridden, 0xffc08040);
+  // (With the sky far behind drawn in both. STORM FAST leaves it out of most pictures, and a few faint stars that shine through the cloud go with it: that is no
+  // work of the ride's, and the WORK part below holds how little of it may be told. It was in the first picture here and not in the second: all of the 0.091% this claim
+  // was let off, and of the 0.109% once THE HOLE IS FAR stood more faint stars behind that storm. Drawn in both, not a cell may differ.)
+  const { far } = s.galaxy.storms.inside;
+  const withSky = () => { Object.assign(far, { shut: 0, wait: 99, at: s.galaxy.clock }); const p = draw(s); if (!far.drawn) throw new Error('the sky far behind was left out'); return p; };
+  withSky(); // (The cloud's net is laid anew over the first pictures of a standstill.)
+  withSky();
+  const riding_ = withSky();
   s.galaxy.storms.ride = null;
-  const free = draw(s);
+  const free = withSky();
   // (The water world's own ground goes on being made from picture to picture: there the storm alone is compared.)
-  ok(changed(a, through(ridden, 0xffc08040)) === 0 && (where === ROUGH || changed(dark, free, 2) < 0.001), `${word}: let go of, the very same storm (${(changed(dark, free, 2) * 100).toFixed(3)}% of it)`);
+  ok(changed(a, through(ridden, 0xffc08040)) === 0 && (where === ROUGH || changed(riding_, free) === 0), `${word}: let go of, the very same storm (${changed(riding_, free) * W * H} cells differ)`);
   s.galaxy.storms.ride = ride;
   const args = last;
   // (As if it had no eye, and it alone: the law of its depth.)

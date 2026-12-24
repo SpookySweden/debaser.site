@@ -72,9 +72,16 @@ export function readWeb(web: Web, key: string, dots: Dots, cast?: (x: number, y:
 }
 
 /** NO HITCH: the first reading is whole, in the picture that comes near enough: 8 ms in a browser that has never run it. So it is run beforehand, a slice a picture, for nobody. */
-const practice = { web: { ...newWeb(), key: 'none' }, times: 0 };
+const practice = { web: { ...newWeb(), key: 'none' }, times: 0, drawn: 0, pixels: new Uint32Array(96 * 54) };
 export function practiseWeb(dots: Dots): void {
-  if (practice.times >= 3) return;
+  if (practice.times >= 3) {
+    // (And then drawn small, a few times.)
+    if (practice.drawn >= 6) return;
+    practice.drawn += 1;
+    drawDeepField(practice.pixels, 96, 54, { s: (96 / W) * 6, z: 2 + practice.drawn, cx: W / 2, cy: H / 2 }, practice.web, 0);
+    DEEP_DREW.cells = DEEP_DREW.made = 0;
+    return;
+  }
   const key = `practice ${practice.times}`;
   readWeb(practice.web, key, dots);
   if (practice.web.key === key) practice.times += 1;
