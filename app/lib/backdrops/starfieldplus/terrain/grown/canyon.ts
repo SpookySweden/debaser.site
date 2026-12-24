@@ -5,7 +5,7 @@
  *
  * A last step: how far each sample is cut is kept beside the piece's height (`Piece.cut`), never in it, so that no rain and no finer piece reads it, and all rivers run where they ran.
  */
-import { clamp, smooth } from './grid';
+import { asRead, clamp, smooth } from './grid';
 import { easeOver } from './rain';
 import type { Way } from './way';
 
@@ -22,6 +22,10 @@ const MOST = 0.36;
 /** Half the floor's width by its water (radians). */
 const NARROW = 0.00055;
 const BROAD = 0.0011;
+/** Water falls by so much a sample at the least, where it can (heights). */
+export const RUNS = 4e-4;
+/** So often it is looked at whether water would seem to run up where the land is read between its samples. */
+export const READS = 4;
 /** Less than this is no cut. */
 const LEAST = 0.004;
 /** A small stream's way is the mean of so many samples to either side. */
@@ -101,6 +105,7 @@ export function cutIn(h: Float32Array, way: Way, cell: number, s: number, bareAt
         const to = h[i] - (bed[i0] + (bed[i1] - bed[i0]) * t + (off > 0 ? off * side : 0));
         // (Nor is the ground beside a river cut deeper than the river may be.)
         const by = to > MOST ? MOST : to;
+        if (bareAt(x, y) <= 0) continue;
         if (by > cut[i]) cut[i] = by;
       }
     }
@@ -134,14 +139,36 @@ export function cutIn(h: Float32Array, way: Way, cell: number, s: number, bareAt
     if (j < 0 || bed[i] >= 9 || bed[j] >= 9 || on[i] === 1) continue;
     lay(px[i], py[i], i, px[j], py[j], j);
   }
+  // (Where the water itself runs it is as deep as its bed, though the eased line pass a little beside.)
+  const inBed = (): void => {
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      if (bed[i] < 9 && h[i] - bed[i] >= LEAST && h[i] - bed[i] > cut[i]) cut[i] = h[i] - bed[i];
+    }
+  };
+  inBed();
   easeOver(cut, n, 1, px);
+  inBed();
+  // (And the water keeps running down: no place is cut lower than the one it drains to.)
+  const settle = (): void => {
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      const j = rec[i];
+      if (j < 0 || cut[i] <= 0) continue;
+      const low = h[j] - cut[j] + RUNS;
+      if (h[i] - cut[i] < low) cut[i] = Math.max(0, h[i] - low);
+    }
+  };
+  settle();
+  // (...as the picture reads it, too: between samples a little of the wall beside is read with the floor.)
+  for (let m = 0; m < READS; m += 1) {
+    asRead(h, cut, px, n);
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      const j = rec[i];
+      if (j >= 0 && cut[i] > 0 && px[i] < px[j]) cut[i] = Math.max(0, cut[i] - 2 * (px[j] - px[i]) - RUNS);
+    }
+  }
+  settle();
   return cut;
-}
-/** How much of the beds a place so deeply cut shows, wherever it is: into `WALL`, with how fast that grows with the depth. */
-export const WALL = new Float64Array(2);
-const WALLS = [0.03, 0.1];
-export function wallAt(cut: number): void {
-  const t = clamp((cut - WALLS[0]) / (WALLS[1] - WALLS[0]), 0, 1);
-  WALL[0] = t * t * (3 - 2 * t);
-  WALL[1] = (6 * t * (1 - t)) / (WALLS[1] - WALLS[0]);
 }

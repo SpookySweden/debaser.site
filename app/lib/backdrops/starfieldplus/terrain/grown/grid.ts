@@ -58,3 +58,20 @@ export function calm(from: Float32Array, to: Float32Array, by: Float32Array, n: 
     }
   }
 }
+
+/** Each sample as a smooth curve through the samples reads it there (`ground.ts`: three quarters its own, an eighth each side's, both ways), the rim held: `from` less `less` (null: nothing) into `to`. */
+export function asRead(from: Float32Array, less: Float32Array | null, to: Float32Array, n: number): void {
+  const last = n - 1;
+  for (let y = 0; y < n; y += 1) {
+    const o = y * n;
+    const up = (y === 0 ? 0 : y - 1) * n;
+    const low = (y === last ? last : y + 1) * n;
+    for (let x = 0; x < n; x += 1) {
+      const a = x === 0 ? 0 : x - 1;
+      const b = x === last ? last : x + 1;
+      let v = 0.75 * (0.125 * (from[o + a] + from[o + b]) + 0.75 * from[o + x]) + 0.125 * (0.125 * (from[up + a] + from[up + b] + from[low + a] + from[low + b]) + 0.75 * (from[up + x] + from[low + x]));
+      if (less !== null) v -= 0.75 * (0.125 * (less[o + a] + less[o + b]) + 0.75 * less[o + x]) + 0.125 * (0.125 * (less[up + a] + less[up + b] + less[low + a] + less[low + b]) + 0.75 * (less[up + x] + less[low + x]));
+      to[o + x] = v;
+    }
+  }
+}

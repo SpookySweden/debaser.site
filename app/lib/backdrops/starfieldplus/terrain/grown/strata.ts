@@ -7,7 +7,9 @@
  */
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
-import { clamp, smooth } from './grid';
+import { READS, RUNS } from './canyon';
+import { asRead, clamp, read, smooth } from './grid';
+import type { Way } from './way';
 
 /** OFF: the grown land as it is, sample for sample. (Nothing here is asked unless `GROWN.rain` of `switch.ts` is on too.) */
 export const GROWN = { beds: false as boolean };
@@ -26,8 +28,8 @@ export type Beds = {
 const PAIRS = 6;
 const from = (seed: number, k: number, n: number, least: number, more: number): number => least + (more * (hash32(seed, k, n) >>> 0)) / 4294967296;
 
-/** A world's beds, from its seed: few and unequal. */
-export function makeBeds(seed: number): Beds {
+/** A world's beds, from its seed: few and unequal. `low` false: its great ones alone, the low ones no steeper than the land (what an eye farther off can tell). */
+export function makeBeds(seed: number, low = true): Beds {
   const list: Bed[] = [];
   const at = new Float64Array(PAIRS * 2 + 1);
   const up = new Float64Array(PAIRS * 2 + 1);
@@ -43,21 +45,21 @@ export function makeBeds(seed: number): Beds {
     // (Within a pair the soft bed below takes most of the way and little of the climb, the hard one over it the rest: its cliff stands on the slope and its top is the next ledge.)
     const n = k * 2;
     at[n + 1] = z + soft;
-    up[n + 1] = z + (1 - tall) * whole;
+    up[n + 1] = great || low ? z + (1 - tall) * whole : z + soft;
     at[n + 2] = up[n + 2] = z + whole;
     for (let m = n + 1; m <= n + 2; m += 1) sum[m] = sum[m - 1] + ((up[m] + up[m - 1]) / 2) * (at[m] - at[m - 1]);
     z += whole;
   }
   return { list, all: z, at, up, sum };
 }
-const made = new WeakMap<World, Beds>();
-export function bedsOf(w: World): Beds {
+const made = new WeakMap<World, { all: Beds; great: Beds }>();
+export function bedsOf(w: World, low = true): Beds {
   let b = made.get(w);
   if (b === undefined) {
-    b = makeBeds(w.seed | 0);
+    b = { all: makeBeds(w.seed | 0), great: makeBeds(w.seed | 0, false) };
     made.set(w, b);
   }
-  return b;
+  return low ? b.all : b.great;
 }
 
 /** Which of its beds a height lies in (of the pile: 2 k the soft one of a pair, 2 k + 1 the hard one), and how many whole piles are under it. */
@@ -97,53 +99,140 @@ export function drawn(b: Beds, h: number, wide: number): void {
   DRAWN[1] = (high - low) / (2 * r);
 }
 
-/** How dry a land must be for its rock to lie bare: all of it under the second, none over the first (a little under the brief's 0.30: the rain is read between a net's cells). And none in hard frost. */
+/** How dry a land must be for its rock to lie bare: all of it under the second, none over the first (a hair under the brief's 0.30: the rain is asked at every eighth sample). And none in hard frost. */
 const BARE = [0.285, 0.16];
 const FROST = [-14, -4];
-/** How steeply the land must fall, on the whole (heights a radian, between cells of the world's net, 0.02 radians wide), for its beds to come out of it; and from where they are whole. */
-const FALLS = [2.3, 4.8];
+/** What the land must rise and fall by within so far of a place (radians) for its beds to come out: from this on (heights: no plain has it, 2 heights a radian over 0.02), and whole from as much as a great cliff climbs. */
+const ROUND = 0.0072;
+const FALLS = [0.041, 0.085];
 /** All beds are tilted by so much up or down (heights), in waves so long. */
 const TILT = 0.05;
 const WAVE = 1.6;
-/** The pile begins so far under the sea's height, and over the sea's height the beds come in so slowly (sooner, and low ground would sink under the sea or turn its water round). */
+/** The pile begins so far under the sea's height, and over the sea's height the beds come in so slowly (sooner, and low ground would sink under the sea). */
 const UNDER_SEA = 0.06;
 const SHORE = 0.3;
 /** Green worlds: their beds stand in dry foothills, not in high ranges (the world's own height there). */
 const FOOT = [0.42, 0.26];
+/** So deeply cut (heights), a place shows its beds wherever it is, a plain or not. */
+const WALLS = [0.03, 0.1];
 
-/** What is kept of it with the whole world's land, cell by cell: how much of its beds a place shows (0 to 1), and how far they are tilted there. */
-export type Open = { bare: Float32Array; open: Float32Array; tilt: Float32Array };
-/** `next` and `far`: the net's own eight neighbours and how far each is, in cells; `size` a cell (radians). */
-export function openOf(w: World, h: Float32Array, crest: Float32Array, wet: Float32Array, heat: Float32Array, at: Float32Array, next: Int32Array, far: Float32Array, size: number): Open {
+/** How bare the rock lies, 0 to 1, by rain, warmth and how high the world's own land stands there. */
+export const bareAt = (w: World, wet: number, heat: number, crest: number): number => smooth(BARE[0], BARE[1], wet) * smooth(FROST[0], FROST[1], heat) * (w.kind === 'desert' ? 1 : smooth(FOOT[0], FOOT[1], crest));
+
+/** What is kept of it with the whole world's land, cell by cell: how bare the rock lies, and how far the beds are tilted. */
+export type Rocks = { bare: Float32Array; tilt: Float32Array };
+export function rocksOf(w: World, h: Float32Array, crest: Float32Array, wet: Float32Array, heat: Float32Array, at: Float32Array): Rocks {
   const cells = h.length;
   const bare = new Float32Array(cells);
-  const open = new Float32Array(cells);
   const tilt = new Float32Array(cells);
-  const green = w.kind !== 'desert';
   for (let c = 0; c < cells; c += 1) {
-    const [x, y, z] = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
-    tilt[c] = UNDER_SEA + TILT * clamp(snoise(w.contNoise, x * WAVE + 3.1, y * WAVE - 8.2, z * WAVE + 5.5), -1, 1);
-    if (h[c] <= 0) continue;
-    bare[c] = smooth(BARE[0], BARE[1], wet[c]) * smooth(FROST[0], FROST[1], heat[c]) * (green ? smooth(FOOT[0], FOOT[1], crest[c]) : 1);
-    if (bare[c] <= 0) continue;
-    // (How it falls on the whole: across the cell, both ways.)
-    let sum = 0;
-    for (let d = 0; d < 8; d += 2) {
-      const k = next[c * 8 + d];
-      if (k < 0) continue;
-      const step = (Math.max(0, h[k]) - h[c]) / (far[c * 8 + d] * size);
-      sum += (step * step) / 2;
-    }
-    open[c] = bare[c] * smooth(FALLS[0], FALLS[1], Math.sqrt(sum));
+    tilt[c] = UNDER_SEA + TILT * clamp(snoise(w.contNoise, at[c * 3] * WAVE + 3.1, at[c * 3 + 1] * WAVE - 8.2, at[c * 3 + 2] * WAVE + 5.5), -1, 1);
+    if (h[c] > 0) bare[c] = bareAt(w, wet[c], heat[c], crest[c]);
   }
-  return { bare, open, tilt };
+  return { bare, tilt };
 }
-/** How much of the beds a height so low over the sea shows, and how fast that grows with the height: into `OFF`. */
-export const OFF = new Float64Array(2);
-export function offShore(h: number): void {
-  const t = h <= 0 ? 0 : h >= SHORE ? 1 : h / SHORE;
-  OFF[0] = t * t * (3 - 2 * t);
-  OFF[1] = (6 * t * (1 - t)) / SHORE;
+
+/** What a height is seen with more (to either side, heights) where the beds only begin to come out: no low sharp step, but a slope that turns into a wall. */
+export const SOFT = 0.1;
+/** Every so many samples it is asked how much the land rises and falls round a place. */
+const EACH = 2;
+/**
+ * HOW MUCH OF ITS BEDS EACH SAMPLE OF A FINEST PIECE SHOWS (0 to 1), into a new square; null: none does. `h` its land, `cut` how far that is cut (`canyon.ts`), `way` its water, `s` a sample's size.
+ * Rock lies bare, and the land really falls there, or is cut. And the water keeps running down: the curve only ever lowers the land, so where a place would be drawn under the one it drains to, it
+ * shows less of its beds, as little as it must. (The lowest first: each knows how the one it runs to is drawn.)
+ */
+export function shownIn(w: World, h: Float32Array, cut: Float32Array | null, way: Way, s: number, bare: (x: number, y: number) => number, tilt: (x: number, y: number) => number): Float32Array | null {
+  const { n, rec, order, count } = way;
+  const b = bedsOf(w);
+  const R = Math.floor(ROUND / s);
+  const M = Math.floor((n - 1) / EACH) + 1;
+  const broad = new Float32Array(M * M);
+  const shown = new Float32Array(n * n);
+  const disc: number[] = [];
+  for (let y = -R; y <= R; y += 1) for (let x = -R; x <= R; x += 1) if (x * x + y * y <= R * R && ((x + y) & 1) === 0) disc.push(x, y);
+  for (let j = 0; j < M; j += 1) {
+    for (let i = 0; i < M; i += 1) {
+      const x = i * EACH;
+      const y = j * EACH;
+      if (bare(x, y) <= 0) continue;
+      let low = h[y * n + x];
+      let high = low;
+      for (let k = 0; k < disc.length; k += 2) {
+        const a = x + disc[k];
+        const c = y + disc[k + 1];
+        if (a < 0 || c < 0 || a >= n || c >= n) continue;
+        const v = h[c * n + a];
+        if (v < low) low = v;
+        else if (v > high) high = v;
+      }
+      broad[j * M + i] = smooth(FALLS[0], FALLS[1], high - (low < 0 ? 0 : low));
+    }
+  }
+  let any = false;
+  for (let c = 0; c < n * n; c += 1) {
+    const deep = cut === null ? 0 : cut[c];
+    const g = h[c] - deep;
+    const x = c % n;
+    const y = (c - x) / n;
+    const dry = g <= 0 ? 0 : bare(x, y);
+    if (dry <= 0) continue;
+    shown[c] = dry * (1 - (1 - read(broad, M, x / EACH, y / EACH)) * (1 - smooth(WALLS[0], WALLS[1], deep))) * smooth(0, SHORE, g);
+    if (shown[c] > 0) any = true;
+  }
+  if (!any) return null;
+  const drawnAt = new Float32Array(n * n);
+  const settle = (): void => {
+    for (let k = 0; k < count; k += 1) {
+      const c = order[k];
+      const g = h[c] - (cut === null ? 0 : cut[c]);
+      drawnAt[c] = g;
+      if (shown[c] <= 0) continue;
+      const x = c % n;
+      const z = g + tilt(x, (c - x) / n);
+      const at = (much: number): number => {
+        drawn(b, z, SOFT * (1 - much));
+        return g + much * DRAWN[0];
+      };
+      const down = rec[c] < 0 ? -1 : drawnAt[rec[c]] + RUNS;
+      let to = at(shown[c]);
+      if (to < down) {
+        // (Between none and what it had: halved eight times.)
+        let none = 0;
+        let too = shown[c];
+        for (let m = 0; m < 8; m += 1) {
+          const mid = (none + too) / 2;
+          if (at(mid) < down) too = mid;
+          else none = mid;
+        }
+        shown[c] = none;
+        to = at(none);
+      }
+      drawnAt[c] = to;
+    }
+  };
+  settle();
+  // (...as the picture reads it, too.)
+  const ground = new Float32Array(n * n);
+  const share = new Float32Array(n * n);
+  asRead(h, cut, ground, n);
+  for (let m = 0; m < READS; m += 1) {
+    asRead(shown, null, share, n);
+    for (let k = 0; k < count; k += 1) {
+      const c = order[k];
+      drawnAt[c] = ground[c];
+      if (share[c] <= 0) continue;
+      const x = c % n;
+      drawn(b, ground[c] + tilt(x, (c - x) / n), SOFT * (1 - share[c]));
+      drawnAt[c] += share[c] * DRAWN[0];
+      const j = rec[c];
+      if (j < 0 || drawnAt[c] >= drawnAt[j]) continue;
+      shown[c] *= 0.5;
+      // (A lone sample has little say in what is read there: those beside it give way a little too.)
+      if (x > 0 && x < n - 1 && c >= n && c < n * (n - 1)) for (const d of [-1, 1, -n, n]) shown[c + d] *= 0.8;
+    }
+  }
+  settle();
+  return shown;
 }
 
 /** WHAT ROCK IS AT A HEIGHT, for whoever lays colour on it (`bedAt` in `ground.ts`): the bed's number from below, whether it is a hard one, its ink. */
