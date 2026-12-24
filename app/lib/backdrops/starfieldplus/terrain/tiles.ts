@@ -514,10 +514,12 @@ export function practiceTiles(w: World, born: number): WorldTiles {
   const sets = [0, 1, 2, 3].map((set) => {
     const s = { height: new Float32Array(n), slope: new Float32Array(n * 3), raw: w.eight ? new Float32Array(n * 3) : NO_RAW, biome: new Uint8Array(n), biomeSlope: new Float32Array(n) };
     for (let k = 0; k < n; k += 1) {
-      const patch = ((k % TILE) >> 2) + ((k / TILE) >> 2) * 5 + set * 25;
-      // (One patch in five water, one snow, whose few stones show on some slopes only; then the kinds of land in turn.)
-      const biome = patch % 5 === 0 ? (patch / 5) % 4 : patch % 5 === 3 ? BIOME.SNOW : 4 + (patch % (BIOMES - 4));
-      const steep = biome < 4 ? 0 : PRACTICE_STEEP[patch % PRACTICE_STEEP.length];
+      // (Patches of three samples: one in six water, the others the kinds of land in turn, each time round on another slope.)
+      const patch = Math.floor((k % TILE) / 3) + Math.floor(k / TILE / 3) * 6 + set * 36;
+      const land = patch - Math.floor(patch / 6) - 1;
+      const kinds = BIOMES - 4;
+      const biome = patch % 6 === 0 ? (patch / 6) % 4 : 4 + (land % kinds);
+      const steep = biome < 4 ? 0 : PRACTICE_STEEP[(Math.floor(land / kinds) + biome) % PRACTICE_STEEP.length];
       s.biome[k] = biome;
       s.height[k] = biome < 4 ? -0.02 : 0.02 + 0.03 * ((patch * 5) % 7) + steep * 0.001;
       s.biomeSlope[k] = steep * RELIEF;

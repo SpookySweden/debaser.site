@@ -4938,7 +4938,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
  * T7 SPEED: the way down warmed up. Code run for the first time (the sky, the ground standing up, the night, the clouds
  * overhead) runs slowly for some frames, and on the way down each new thing cost one long frame. So when a world is first
  * drawn, small pictures from every height, by day, dusk and night, are drawn out of sight, one a
- * frame, WARMS of them in all, once a page (about a millisecond each, the first dozen two to six).
+ * frame (the first WARM_SLOW every other), WARMS of them in all, once a page (about a millisecond each, the first dozen two to six).
  * SOFT LANDING: on every screen but a thumbnail (it was only those over BIG_SCREEN, and a laptop at DOT SIZE 5 is under it: a fall had one
  * picture in twenty over 55 ms), and of the practice ground (tiles.ts), which has every kind of land at every slope: over the world itself, whose
  * fine tiles are not there yet, they met little of what the way down does. The samples being drawn stay (a bank of their own).
@@ -4955,11 +4955,17 @@ let warmed = 0;
 let warming = false;
 let warmCells: Uint32Array | null = null;
 let practice: WorldTiles | null = null;
-/** A set of samples is being taken over some frames (rest.ts): what it is taken from must stay till it is whole. */
-const midSet = (ts: TerrainState): boolean => ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of;
+/** A set of samples is being taken over some frames (rest.ts) off one grid of rays, near the ground: that must stay till it is whole. */
+const midSet = (ts: TerrainState): boolean => RAY_LAST.on && ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of;
+/** The world's own first pictures are the dear ones: so many go before, and the first of the small ones, dear too, come one every other picture. */
+const WARM_AFTER = 6;
+const WARM_SLOW = 16;
+let waited = 0;
 function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
+  waited += 1;
+  if (waited <= WARM_AFTER || (warmed < WARM_SLOW && waited % 2 === 0)) return;
+  const n = warmed;
   warmed += 1;
-  const n = warmed - 1;
   // A place of its own each time, and the sun over it, along its horizon or under it.
   const y = 0.8 - 1.6 * ((n * 0.618) % 1);
   const flat = Math.sqrt(1 - y * y);
@@ -4977,7 +4983,8 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   if (warmCells === null) warmCells = new Uint32Array(WARM_W * WARM_H);
   else warmCells.fill(0);
   const camera = cameraBasis(c, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
-  const [hand, owner] = [inHand, whose];
+  // (What a true picture may read from the one before it: the samples, whose they are, and the inks of the last block, which some blocks go on with.)
+  const [hand, owner, inks] = [inHand, whose, TONE_INK.slice()];
   takeBank(2);
   warming = true;
   try {
@@ -4986,6 +4993,7 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
     warming = false;
     takeBank(hand);
     whose = owner;
+    TONE_INK.set(inks);
   }
   if (warmed >= WARMS) {
     warmCells = null;

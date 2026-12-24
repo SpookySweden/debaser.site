@@ -18,7 +18,7 @@ const OLD = path.join(__dirname, 'old');
 const KEEP = path.join(os.tmpdir(), 'soft-landing-js');
 
 /** `which`: 'new' (the files as they are) or 'old' (those in old/ in their place). `plants`: [[file in terrain/, from, to]], in memory. */
-function loader(which, plants = []) {
+function loader(which, plants = [], clock = performance) {
   fs.mkdirSync(KEEP, { recursive: true });
   const cache = new Map();
   const load = (file) => {
@@ -47,7 +47,7 @@ function loader(which, plants = []) {
       for (const f of [base + '.ts', base + '.tsx', path.join(base, 'index.ts'), base]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return f.endsWith('.json') ? JSON.parse(fs.readFileSync(f, 'utf8')) : load(f);
       throw new Error(`cannot find ${spec} from ${file}`);
     };
-    new Function('module', 'exports', 'require', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req);
+    new Function('module', 'exports', 'require', 'performance', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req, clock);
     return mod.exports;
   };
   return (rel) => load(path.join(BACK, ...rel.split('/')));
@@ -83,8 +83,10 @@ async function till(t) {
 }
 
 /** The whole sky: HOME entered, a world of the kind followed, in orbit over it, its ground made and every tile there. */
-async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90 } = {}) {
-  const L = loader(which, plants);
+async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90, even = false } = {}) {
+  // (`even`: a clock that goes on by the same bit each time it is read and nothing left to threads, so two runs draw the same.)
+  let ticks = 1000;
+  const L = loader(which, plants, even ? { now: () => (ticks += 0.001), mark() {}, measure() {} } : undefined);
   const E = L('engine.ts');
   const K = L('knobs.ts');
   const C = L('cyclical/cycle.ts');
@@ -115,7 +117,7 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
   const engine = O.omegaEngine;
   const state = engine.init(env, v);
   const p = {
-    L, O, T, TL, SIM, pool, count, W, H, pixels, state, env, v, engine, pace, took: performance.now() - began,
+    even, L, O, T, TL, SIM, pool, count, W, H, pixels, state, env, v, engine, pace, took: performance.now() - began,
     act: (a) => engine.action(state, a, v, env),
     step: () => { pace.now += FRAME; engine.step(state, v, env); },
     draw: () => engine.render(state, v, pixels, palette, env),
@@ -150,7 +152,7 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
   }
   if (found === null) throw new Error(`no ${kind} world ${nth}`);
   p.found = found;
-  g.terrain.sliced = true; // (As in a browser.)
+  g.terrain.sliced = !even; // (As in a browser.)
   SIM.goTo(g, found[0], O.galaxyValues(state, v), found[1]);
   for (let n = 0; n < 900 && (n < 330 || g.visit?.arrive < 1); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error('never arrived: ' + JSON.stringify([found, g.visit?.arrive, g.visit?.seconds]));
@@ -163,7 +165,7 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
 async function play(p, n, before = () => {}, after = () => {}) {
   let next = performance.now();
   for (let i = 0; i < n; i += 1) {
-    await till(next);
+    if (!p.even) await till(next);
     const from = performance.now();
     before(i);
     p.step();
@@ -177,13 +179,14 @@ async function play(p, n, before = () => {}, after = () => {}) {
 }
 
 /** The wheel rolled evenly over `seconds` from where it stands to `low` radii over the ground, then `rest` pictures below. Each picture: { ms, step, away }. */
-async function fall(p, seconds, { low = 0.012, rest = 60, each = () => {} } = {}) {
+async function fall(p, seconds, { low = 0.012, rest = 60, each = () => {}, before = () => {} } = {}) {
   const g = p.state.galaxy;
   const pictures = [];
   const down = Math.round(seconds * 60);
   const from = Math.log(high(p));
   const to = Math.log(low);
   await play(p, down + rest, (i) => {
+    before(i);
     const f = Math.min(1, (i + 1) / down);
     // Where the wheel has set it going by now, evenly by the logarithm of the height; a hand's notches are finer or coarser, the way is the same.
     const aim = Math.exp(from + (to - from) * f);
