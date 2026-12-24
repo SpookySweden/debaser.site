@@ -7,7 +7,7 @@
 import { BIOMES, isSea } from './biome';
 import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
-import { kindsOf } from './ground-kinds';
+import { DENSE, denser, kindsOf } from './ground-kinds';
 import type { Net } from './ground-net';
 
 const STEPS = TILE - 1;
@@ -25,6 +25,9 @@ export type Sheet = {
   pool: Uint8Array;
   /** THE NEW GROUND: the kinds at its samples and those just past its edges, as they were laid from; and the net cut from it (ground-net.ts), once there is one. */
   about: Uint8Array;
+  /** ...how many places lie between two of those (FINE, or half as many where the kinds are the next finer map's), and how many of them there are a row. */
+  aboutFine: number;
+  aboutWide: number;
   /** ...and what its own kinds were (ground-kinds.ts). */
   said: Uint8Array;
   net?: Net;
@@ -64,6 +67,42 @@ export const FAMILIES = { id: 0 };
 
 /** The one place for a map of what covers the ground (paper.ts says how). */
 export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void) | null } = { at: null };
+
+/** THE NEW GROUND: the kinds, and how wet it is, from samples twice as close as the heights' (ground-kinds.ts `denser`): as below, two places to each. */
+const near = new Uint8Array(DENSE * DENSE);
+const nearLone = new Uint8Array(DENSE * DENSE);
+function denseKinds(kind: Uint8Array, pool: Uint8Array, family: Uint8Array): void {
+  const R = DENSE, two = FINE / 2;
+  for (let k = 0; k < R * R; k += 1) near[k] = family[near[k]];
+  nearLone.set(near);
+  for (let j = 1; j < R - 1; j += 1) for (let i = 1; i < R - 1; i += 1) {
+    const n = j * R + i, own = near[n], a = near[n - 1], b = near[n + 1], c = near[n - R], d = near[n + R];
+    if (own !== a && own !== b && own !== c && own !== d) nearLone[n] = a === b || a === c || a === d ? a : b === c || b === d ? b : c;
+  }
+  near.set(nearLone);
+  for (let y = 0, at = 0; y < PLACES; y += 1) {
+    const j = Math.min(2 * STEPS - 1, (y / two) | 0), g = (y - j * two) * 2;
+    for (let x = 0; x < PLACES; x += 1, at += 1) {
+      const i = Math.min(2 * STEPS - 1, (x / two) | 0), f = (x - i * two) * 2, n = j * R + i, first = near[n + R + 1];
+      let one = true;
+      for (let r = 0; r < 4 && one; r += 1) for (let s = 0; s < 4; s += 1) if (j + r < R && i + s < R && near[n + r * R + s] !== first) { one = false; break; }
+      if (one) { kind[at] = first; pool[at] = WATER[first] * 255; continue; }
+      let best = first, most = 0, wet = 0;
+      for (let r = 0; r < 4; r += 1) for (let s = 0; s < 4; s += 1) {
+        const w = END[g * 4 + r] * END[f * 4 + s];
+        if (w === 0) continue;
+        const b = near[n + r * R + s], sum = (votes[b] += w);
+        wet += WATER[b] * w;
+        if (sum > most) { most = sum; best = b; }
+      }
+      for (let r = 0; r < 4; r += 1) for (let s = 0; s < 4; s += 1) if (j + r < R && i + s < R) votes[near[n + r * R + s]] = 0;
+      kind[at] = best;
+      pool[at] = Math.min(255, Math.round(wet * 255));
+    }
+  }
+}
+/** The spline's weights at each place between two samples, and at the second of them. */
+export const END = Float64Array.from({ length: (FINE + 1) * 4 }, (_, n) => (n < FINE * 4 ? WEIGHTS[n] : [0, 1 / 6, 4 / 6, 1 / 6][n - FINE * 4]));
 
 /** Which baking of its ground a world is at: another while its tiles are baked again (its rivers in, its turning edited) and once they all are, so that a surface laid beside a tile still to come is laid again. */
 export const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
@@ -140,6 +179,8 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       else between[j * PLACES + x] = heights[k] * WEIGHTS[f * 4] + heights[k + 1] * WEIGHTS[f * 4 + 1] + heights[k + 2] * WEIGHTS[f * 4 + 2] + heights[k + 3] * WEIGHTS[f * 4 + 3];
     }
   }
+  const dense = denser(wt, t, near);
+  if (dense) denseKinds(kind, pool, family);
   for (let y = 0; y < PLACES; y += 1) {
     const j = Math.min(STEPS - 1, (y / FINE) | 0);
     const g = y - j * FINE;
@@ -151,6 +192,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       const at = y * PLACES + x;
       const c = j * PLACES + x;
       height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;
+      if (dense) continue;
       const i = Math.min(STEPS - 1, (x / FINE) | 0);
       const f = x - i * FINE;
       // (Its kind: where the sixteen samples round it are of one, that one.)
@@ -192,7 +234,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     const b = kind[k];
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
-  const out: Sheet = { height, kind, flat, pool, about: kinds.slice(), said: own, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
+  const out: Sheet = { height, kind, flat, pool, about: dense ? near.slice() : kinds.slice(), aboutFine: dense ? FINE / 2 : FINE, aboutWide: dense ? DENSE : PAD, said: own, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
   t.sheet = out;
   return out;
 }

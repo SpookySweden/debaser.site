@@ -17,12 +17,12 @@
 import { BIOMES, BIOME } from './biome';
 import { FA, MOST_LEVEL, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
 import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, poolsOnly, reliefOf, risesOf, type PaperView } from './paper';
-import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
+import { END, FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
 import { FRESH_AT, inksOf } from './ground-inks';
-import { SETTLE } from './ground-kinds';
+import { DENSE, SETTLE, kindsOf, listSome } from './ground-kinds';
 import { TONES } from './palette';
 import { BED, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
@@ -248,38 +248,19 @@ let laidHigh: Float32Array = new Float32Array(0);
 
 /* ------------------------------------------------------------------ a tile's net */
 
-/** The spline's four weights (paper-sheet.ts) at each of the FINE places between two samples. */
-const WEIGHTS = Float64Array.from({ length: FINE * 4 }, (_, n) => {
-  const x = ((n / 4) | 0) / FINE;
-  const y = 1 - x;
-  return [(y * y * y) / 6, (3 * x * x * x - 6 * x * x + 4) / 6, (3 * y * y * y - 6 * y * y + 4) / 6, (x * x * x) / 6][n % 4];
-});
-const PAD = TILE + 2;
-const along = new Float32Array(N * PAD);
+const along = new Float32Array(N * DENSE);
 /** One kind's share of the ground (0 to 1) at each of our places, by the smooth ground's own weights: our first lies `i0`, `j0` of its places in, each `step` on. */
-function shareOf(about: Uint8Array, kind: number, i0: number, j0: number, step: number): Float32Array {
-  const out = new Float32Array(NN);
-  const steps = TILE - 1;
-  const from = (j0 / FINE) | 0;
-  const to = Math.min(PAD, (((j0 + (N - 1) * step) / FINE) | 0) + 4);
+function shareOf(s: Sheet, kind: number, i0: number, j0: number, step: number): Float32Array {
+  const out = new Float32Array(NN), { about, aboutFine: fine, aboutWide: wide } = s, most = wide - 3, on = (FINE / fine) * 4;
+  const from = Math.min(most - 1, (j0 / fine) | 0), to = Math.min(wide, Math.min(most - 1, ((j0 + (N - 1) * step) / fine) | 0) + 4);
   for (let j = from; j < to; j += 1) for (let x = 0; x < N; x += 1) {
-    const at = i0 + x * step;
-    const i = Math.min(steps - 1, (at / FINE) | 0);
-    const f = (at - i * FINE) * 4;
-    const k = j * PAD + i;
+    const at = i0 + x * step, i = Math.min(most - 1, (at / fine) | 0), f = (at - i * fine) * on, k = j * wide + i;
     // (The last place of a tile lies on its last sample: the weights there are the next stretch's first.)
-    along[j * N + x] = f === FINE * 4
-      ? ((about[k + 1] === kind ? 1 : 0) + (about[k + 2] === kind ? 4 : 0) + (about[Math.min(k + 3, j * PAD + PAD - 1)] === kind ? 1 : 0)) / 6
-      : (about[k] === kind ? WEIGHTS[f] : 0) + (about[k + 1] === kind ? WEIGHTS[f + 1] : 0) + (about[k + 2] === kind ? WEIGHTS[f + 2] : 0) + (about[k + 3] === kind ? WEIGHTS[f + 3] : 0);
+    along[j * N + x] = (about[k] === kind ? END[f] : 0) + (about[k + 1] === kind ? END[f + 1] : 0) + (about[k + 2] === kind ? END[f + 2] : 0) + (about[k + 3] === kind ? END[f + 3] : 0);
   }
   for (let y = 0; y < N; y += 1) {
-    const at = j0 + y * step;
-    const j = Math.min(steps - 1, (at / FINE) | 0);
-    const f = (at - j * FINE) * 4;
-    const k = j * N;
-    for (let x = 0; x < N; x += 1) out[y * N + x] = f === FINE * 4
-      ? (along[k + N + x] + 4 * along[k + 2 * N + x] + along[k + 3 * N + x]) / 6
-      : along[k + x] * WEIGHTS[f] + along[k + N + x] * WEIGHTS[f + 1] + along[k + 2 * N + x] * WEIGHTS[f + 2] + along[k + 3 * N + x] * WEIGHTS[f + 3];
+    const at = j0 + y * step, j = Math.min(most - 1, (at / fine) | 0), f = (at - j * fine) * on, k = j * N;
+    for (let x = 0; x < N; x += 1) out[y * N + x] = along[k + x] * END[f] + along[k + N + x] * END[f + 1] + along[k + 2 * N + x] * END[f + 2] + along[k + 3 * N + x] * END[f + 3];
   }
   return out;
 }
@@ -363,8 +344,8 @@ function netOf(t: Tile): Net {
     } else for (let k = 0; k < 256; k += 1) if (bits[k] === 1) kinds.push(k);
     for (let n = 0; n < kinds.length; n += 1) bits[kinds[n]] = 1 << n;
     if (kinds.length > 1) {
-      b.share = kinds.map((kind) => shareOf(s.about, kind, 0, 0, EVERY));
-      b.upShare = o === null ? b.share : kinds.map((kind) => asDrawn(shareOf(os.about, kind, oi, oj, 1)));
+      b.share = kinds.map((kind) => shareOf(s, kind, 0, 0, EVERY));
+      b.upShare = o === null ? b.share : kinds.map((kind) => asDrawn(shareOf(os, kind, oi, oj, 1)));
     }
   }
   const { low, top, how, mask, lake, upLake, bend, broad, upBroad, gBend, bBend } = b;
@@ -444,7 +425,7 @@ function netOf(t: Tile): Net {
     upBroad[p] = q2 === q ? broad[p] : Math.max(1e-6, inTile(R2, 1, 0, q2, am, cm));
   }
   if (GROUND.great && GROUND.light && t.level >= GREAT_FROM) greatNet(b);
-  if (GROUND.folds && GROUND.light && t.level >= FOLDS_FROM && t.biome.includes(BIOME.DUNES)) foldNet(b);
+  if (GROUND.folds && GROUND.light && t.level >= FOLDS_FROM && kindsOf(V.wt, t, V.frame, V.clock).includes(BIOME.DUNES)) foldNet(b);
   for (let g = 0; g < N2 / 4; g += 1) gBend[g] = Math.max(bendOver(h, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1), bendOver(up, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1));
   for (let g = 0; g < 16; g += 1) bBend[g] = Math.max(bendOver(h, (g >> 2) * 8 * N + (g & 3) * 8, 2), bendOver(up, (g >> 2) * 8 * N + (g & 3) * 8, 2));
   // (Only sheets that stand ask how far the land comes over their cut.)
@@ -609,7 +590,7 @@ const FOLDS_AT = 0.00017;
  * the crest itself. (GROWN.dunes, once it is on, has its own crests: its law goes in here, in the place of `ridgeAt`.)
  */
 function foldNet(b: Net): void {
-  const { at, t } = b, K = t.biome, on = (N - 1) / (TILE - 1);
+  const { at, t } = b, K = kindsOf(V.wt, t, V.frame, V.clock), on = (N - 1) / (TILE - 1);
   const slip = new Float32Array(NN), rise = new Float32Array(NN), waves = new Float32Array(NN);
   let any = false;
   for (let k = 0; k < NN; k += 1) {
@@ -2697,8 +2678,9 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   SETTLE.on = GROUND.inks;
   familiesOf(v.pal, v.world, v.told, GROUND.water, inks);
   pools = GROUND.water && poolsOnly(v.world);
-  SETTLE.pools = pools;
   STAMP.is += 1;
+  SETTLE.is = STAMP.is;
+  if (SETTLE.on && bakeMs > 0) listSome(v.wt, bakeMs >= 1e5 ? Infinity : LIST_MS, c.now);
   INK.fill(0);
   hueFor(v.world);
   const hue = hueOf(v.world);
@@ -2724,6 +2706,8 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
     castSome(v.wt, [...seen], v.Px, v.Py, v.Pz, v.clock, CAST_MS, c.now, FAMILY, v.frame);
   }
 }
+/** Where there is no helper thread the world's list is made here, so much of it a picture (milliseconds). */
+const LIST_MS = 1.5;
 const DRAWN_OF: { wt: WorldTiles | null } = { wt: null };
 
 /** Draw the ground over the engine's sky. */
@@ -2789,12 +2773,14 @@ export function netDraw(v: PaperView, c: NetView): void {
   horizon = Math.sqrt(D * D - 1);
   dMost = horizon + Math.sqrt(2 * TALLEST * lift);
   tk = TAB / Math.sqrt(dMost - near);
+  // (Land seen flat is read broader, to save pieces; from high up next to nothing: there it was the ball's own rim that was read so, and a lake on it was sand as soon as one came lower.)
+  const slant = 1 - smooth((D - 1.02) / 0.1), flattest = 0.3 - 0.18 * slant, flatCap = SET.cap * slant;
   for (let n = 0; n <= TAB + 1; n += 1) {
     const d = near + (n / tk) ** 2;
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(flattest, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(flatCap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long;
     tStand[n] = !GROUND.light ? 1 : !GROUND.steps ? 0 : smooth(Math.log2(STANDS_NONE / wide) / Math.log2(STANDS_NONE / STANDS_WHOLE));
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));

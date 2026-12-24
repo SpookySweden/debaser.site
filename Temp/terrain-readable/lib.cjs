@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { makeLoader, ROOT, TERRAIN } = require('../terrain-bake2/loader.cjs');
 
@@ -16,6 +17,26 @@ const HOOK = path.join(__dirname, '..', 'ground-styles', 'hook.cjs');
 const hook = () => { if (!fs.existsSync(HOOK)) throw new Error('styles: Temp/ground-styles/hook.cjs was never pushed; only ground-styles/ needs it'); return require(HOOK); };
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
+/** The files that only draw: a world's list is not made from them. */
+const DRAWS = /^(globe|paper|paper-sheet|paper-shadow|ground-net|ground-great|ground-inks|ground-on|camera|index|raycast|palette|hue|sunair|atmosphere|nightlight|seaglass|skycover|two|rest|read|bake-thread|bake-boot|bake-thread\.worker|dither|time|heights)\.ts$/;
+const LISTING = 'l.steps = listSteps(wt.world, wt.rivers);';
+let loads = 0;
+globalThis.KEPT_LIST = function* (from, world, steps) {
+  const file = path.join(os.tmpdir(), 'new-ground-lists', `${crypto.createHash('sha1').update(from + JSON.stringify([world.key, world.kind, world.seed, world.spin, world.axis])).digest('hex')}.bin`);
+  if (fs.existsSync(file)) {
+    const b = fs.readFileSync(file), maps = [];
+    let at = 0;
+    for (let l = 0; at < b.length; l += 1) { const n = (16 * 2 ** l + 1) ** 2; maps.push(Array.from({ length: 6 }, () => { const A = new Uint8Array(b.subarray(at, at + n)); at += n; return A; })); }
+    return { maps };
+  }
+  const list = yield* steps();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const part = `${file}.${process.pid}.${Math.random()}`;
+  fs.writeFileSync(part, Buffer.concat(list.maps.flat().map((A) => Buffer.from(A))));
+  fs.renameSync(part, file);
+  return list;
+};
+
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
 const PROBE = '\nexport const probe = () => ({ sHit, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
@@ -27,6 +48,8 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 function load({ rev, plants = [], bare = false, styles = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
+  // (THE NEW GROUND's list of a world takes seconds: kept between runs, under everything it is made from. In memory and in the system's temporary folder only.)
+  const from = crypto.createHash('sha1');
   // (A commit's own files, which may not be here any more; and the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
   const names = new Set(['', 'grown/'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((n) => n.endsWith('.ts')).map((n) => d + n)));
   if (rev !== undefined) for (const n of execFileSync('git', ['ls-tree', '-r', '--name-only', `${rev}:${REL}/terrain`], { cwd: ROOT, encoding: 'utf8' }).split('\n')) names.add(n);
@@ -77,6 +100,8 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
       if (!t.includes('let warmed = 0;')) throw new Error('globe.ts: the warm-up');
       t = t.replace('let warmed = 0;', 'let warmed = 1e9;');
     }
+    if (!DRAWS.test(f)) from.update(f + t);
+    if (f === 'ground-kinds.ts' && t.includes(LISTING)) t = t.replace(LISTING, 'l.steps = (globalThis as any).KEPT_LIST((globalThis as any).LIST_FROM_@, wt.world, () => listSteps(wt.world, wt.rivers));'.replace('@', String(++loads)));
     const at = path.join(dir, f);
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
@@ -85,6 +110,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     fs.writeFileSync(path.join(dir, f), t);
     over[path.join(TERRAIN, f)] = path.join(dir, f);
   }
+  globalThis[`LIST_FROM_${loads}`] = from.digest('hex');
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {

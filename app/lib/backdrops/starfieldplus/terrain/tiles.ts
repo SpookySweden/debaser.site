@@ -21,7 +21,7 @@ import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import type { Great } from './ground-great';
-import type { Settled } from './ground-kinds';
+import type { List, Listing, Settled } from './ground-kinds';
 import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
@@ -36,7 +36,7 @@ const MOST_TILES = 900;
 export const DISSOLVE = 0.45;
 
 /** The faces: each one's outward axis (N) and its two across (U, V), x y z each. */
-const FACES = [
+export const FACES = [
   [1, 0, 0, 0, 0, -1, 0, 1, 0],
   [-1, 0, 0, 0, 0, 1, 0, 1, 0],
   [0, 1, 0, 1, 0, 0, 0, 0, -1],
@@ -104,6 +104,8 @@ export type WorldTiles = {
   stale: Tile[];
   /** How many times all of it has been put down to be baked again (`bakeAgain`). */
   again?: number;
+  /** THE NEW GROUND: the one list of what lies on it (ground-kinds.ts), once that is asked. */
+  listing?: Listing;
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
   hand?: BakeHand | null;
 };
@@ -125,6 +127,8 @@ export type BakeHand = {
   out(t: Tile): boolean;
   /** Ask a helper to bake this world's river net (once; its answer comes through `land`, which makes the net baked). */
   rivers(wt: WorldTiles): void;
+  /** THE NEW GROUND: have the world's list made (ground-kinds.ts) by a helper of its own, which ends with it; `then` is told it, or null: it failed, or was `left`. False: there is none to ask. */
+  list(wt: WorldTiles, then: (list: List | null, left: boolean) => void): boolean;
   /** Send a tile (its parent is baked) to a helper. */
   send(wt: WorldTiles, t: Tile, clock: number): void;
 };

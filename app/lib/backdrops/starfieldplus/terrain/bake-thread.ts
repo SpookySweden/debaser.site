@@ -17,6 +17,7 @@
  * file): a component or the worker's boot file registers it with `registerBakeThreads({ bake: () => new Worker(...) })`.
  * No helper (no `Worker`, a failed start, an error or a silent helper): `bakeSome` bakes on its own thread as before.
  */
+import { listSteps, type List } from './ground-kinds';
 import type { World } from './planet';
 import { bakeRiversSome, type RiverNet } from './rivers';
 import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
@@ -37,11 +38,13 @@ export type NetData = Omit<RiverNet, 'world' | 'noise'>;
 export type ToBake =
   | { type: 'init'; epoch: number; world: World; net: RiverNet }
   | { type: 'rivers'; epoch: number }
+  | { type: 'list'; epoch: number }
   | { type: 'netin'; epoch: number; net: NetData }
   | { type: 'job'; id: number; face: number; level: number; i: number; j: number; clock: number; parentSlope: Float32Array };
 export type FromBake =
   | { type: 'ready'; epoch: number }
   | { type: 'net'; epoch: number; net: NetData }
+  | { type: 'list'; list: List }
   | { type: 'failed' }
   | { type: 'done'; id: number; height: Float32Array; slope: Float32Array; raw: Float32Array | null; biome: Uint8Array; biomeSlope: Float32Array };
 
@@ -73,6 +76,13 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
         }
       }
       return { reply: { type: 'net', epoch: msg.epoch, net: data as NetData }, transfer };
+    }
+    if (msg.type === 'list') {
+      const steps = listSteps(world, net);
+      for (;;) {
+        const step = steps.next();
+        if (step.done === true) return { reply: { type: 'list', list: step.value }, transfer: step.value.maps.flat().map((A) => A.buffer as ArrayBuffer) };
+      }
     }
     if (msg.type === 'netin') {
       Object.assign(net, msg.net);
@@ -112,6 +122,8 @@ export type BakePool = BakeHand & {
   live(): number;
   /** Ends every helper at once; what is out with them goes back to the page's thread; a late answer changes nothing. */
   end(): void;
+  /** Ends the helper that makes a list, if one is at it. */
+  unlist(): void;
 };
 
 type Pending = { t: Tile; clock: number; helper: number; at: number };
@@ -137,6 +149,18 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   /** When each helper last said anything (a silent helper is one that has said nothing for SILENT_MS, not one whose tile is old). */
   let heard: number[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** THE NEW GROUND: the helper that makes a world's list, by itself (some seconds: a tile sent to it would wait so long), and who waits for it. */
+  let lister: { w: Worker; wt: WorldTiles; then: (list: List | null, left: boolean) => void } | null = null;
+  function listed(list: List | null, left = false): void {
+    if (lister === null) return;
+    const { w, then } = lister;
+    lister = null;
+    w.onmessage = null;
+    w.onerror = (e: ErrorEvent) => e.preventDefault?.();
+    w.onmessageerror = null;
+    w.terminate();
+    then(list, left);
+  }
 
   const touch = (): void => {
     if (timer !== null) clearTimeout(timer);
@@ -183,7 +207,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       if (data.epoch === epoch) readyCount += 1;
     } else if (data.type === 'net') {
       if (data.epoch === epoch) netIn = data;
-    } else inbox.push(data);
+    } else if (data.type === 'done') inbox.push(data);
   };
 
   /** The helpers up (started the first time) and holding this world and its net. */
@@ -326,6 +350,31 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       }
     },
     out: (t) => outNow.has(t),
+    list(wt, then) {
+      if (failed) return false;
+      // (Another world's: that one is told it was left, and asks again if it is ever drawn again.)
+      listed(null, true);
+      try {
+        const w = start();
+        lister = { w, wt, then };
+        w.onmessage = (e: MessageEvent<FromBake>) => {
+          if (lister?.w !== w) return;
+          if (e.data.type === 'list') listed(e.data.list);
+          else if (e.data.type === 'failed') listed(null);
+        };
+        w.onerror = (e: ErrorEvent) => {
+          e.preventDefault?.();
+          if (lister?.w === w) listed(null);
+        };
+        w.onmessageerror = () => { if (lister?.w === w) listed(null); };
+        w.postMessage({ type: 'init', epoch, world: wt.world, net: wt.rivers } satisfies ToBake);
+        w.postMessage({ type: 'list', epoch } satisfies ToBake);
+      } catch {
+        listed(null);
+        return false;
+      }
+      return true;
+    },
     send(wt, t, clock) {
       const load = workers.map((_, n) => (hasNet[n] ? 0 : Infinity));
       for (const p of pending.values()) load[p.helper] += 1;
@@ -344,6 +393,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     },
     live: () => workers.length,
     end,
+    unlist: () => listed(null, true),
   };
 }
 
@@ -365,10 +415,11 @@ export function registerBakeThreads(list: Record<string, () => Worker>): void {
   pool = createBakePool(make);
   bakeHand.start = () => (typeof Worker === 'undefined' ? null : pool);
   const g = globalThis as { addEventListener?: (type: string, fn: () => void) => void };
-  g.addEventListener?.('pagehide', () => pool?.end());
+  g.addEventListener?.('pagehide', () => { pool?.end(); pool?.unlist(); });
 }
 
 /** Ends the helpers now (a world let go, the terrain left): they start again by themselves the next time a tile is wanted. */
 export function endBakeThreads(): void {
   pool?.end();
+  pool?.unlist();
 }
