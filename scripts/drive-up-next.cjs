@@ -1134,7 +1134,10 @@ async function archiveOn(browser, who, { clip = 'short', meta = () => ({ wait: 0
   });
   await other.close();
   await sleep(1500);
-  await page.locator(`${ROOM} [data-bar-key="next"]`).first().click();
+  // NEXT only if the room has not moved on by itself (the key is greyed with nothing left to go to).
+  const next = page.locator(`${ROOM} [data-bar-key="next"]`).first();
+  const moved = await page.evaluate((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('drive-tape'), ROOM);
+  if (!moved && (await next.isEnabled().catch(() => false))) await next.click({ timeout: 5000 }).catch(() => undefined);
   // It runs in the room's own player, and to its end.
   await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('archive.org/download/drive-tape'), ROOM, { timeout: 60000 });
   await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 90000 });
