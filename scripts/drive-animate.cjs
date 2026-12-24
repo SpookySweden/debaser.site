@@ -2361,6 +2361,8 @@ phases.server5 = async (page, shot) => {
   await menuItem(page, 'file.server');
   const panel = page.getByRole('dialog', { name: 'ON THE SERVER' });
   await panel.waitFor();
+  // The list is fetched once the panel is open.
+  await panel.locator('[data-animate-server-version]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
   check('MENU > ON THE SERVER lists this project\'s version', (await panel.locator('[data-animate-server-version]').count()) === 1);
   await panel.locator('[data-animate-server-keep]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-animate-server-version]').length === 2, null, { timeout: 20000 });
