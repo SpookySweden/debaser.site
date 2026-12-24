@@ -7,7 +7,7 @@
  *     light, dot for dot, by no more than 5; and from the same place every dot of it is the same, whichever way one came
  *   4 the gas arriving: no dot leaps by more than a tenth between two pictures
  *   5 the maps are the same to the last place where every built-in sine, exponential and power is a hair off, and at every DETAIL; and the gas's own two files, where a last place grows into
- *     another galaxy, use none of them at all (in those they are off by a ten-thousandth, so that one left in is seen)
+ *     another galaxy, use none of them at all (shaken three ways; in those by up to a ten-thousandth, so that one left in is seen)
  *   (6, no long picture in a real browser: Temp/hearth/browser.cjs; the times: Temp/hearth/laptop.cjs)
  * Run: node Temp/check-omega-hearth.cjs [--only 1,3]    node Temp/check-omega-hearth.cjs --plants (each planted fault must be caught)
  */
@@ -120,11 +120,11 @@ const test = {
     for (const f of [GAS, SUMS]) assert.ok(!/\*\*/.test(require('node:fs').readFileSync(path.join(ROOT, 'app/lib/backdrops', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '')), `${f}: a power by the browser's own hand`);
     const run = (rough) => {
       const real = Object.fromEntries(NAMES.map((k) => [k, Math[k]]));
-      if (rough) { Object.assign(globalThis.ROUGH, off(1e-4)); Object.assign(Math, off(7e-16)); }
-      try { const L = loader(ROOT, [...plants, ...own]); return { gas: hash(steps(L(GAS).gasSteps(seed))), smooth: hash(L('cyclical/hearth-map.ts').coarseMap('spiral', seed)) }; } finally { Object.assign(Math, real); }
+      if (rough) { Object.assign(globalThis.ROUGH, off(rough[0])); Object.assign(Math, off(rough[1])); }
+      try { const L = loader(ROOT, [...plants, ...own]); return { gas: hash(steps(L(GAS).gasSteps(seed))), smooth: hash(L('cyclical/hearth-map.ts').coarseMap('spiral', seed)) }; } finally { Object.assign(Math, real); Object.assign(globalThis.ROUGH, real); }
     };
-    const [a, b] = [run(false), run(true)];
-    assert.deepEqual(b, a, 'another browser would make another galaxy');
+    // (Shaken three ways: one shake alone may change nothing.)
+    const a = run(null); for (const rough of [[1e-4, 7e-16], [-3e-5, -4e-16], [2e-6, 2e-15]]) assert.deepEqual(run(rough), a, `another browser would make another galaxy (shaken by ${rough})`);
     // DETAIL: one galaxy asked of the engine, at both ends of it. (Which galaxies the web holds goes by DETAIL, on main too.)
     const seen = ['low', 'high'].map((detail) => { const me = side(ROOT, { hearth: true, plants, detail }), ask = me.L('starfieldplus/hearth-helper.ts'); let got = null; into(me, dotOf(me, 'spiral', 0)); ask.askGas(4711, (m) => (got = hash(m))); for (let k = 0; k < 4 && got === null; k += 1) me.step(); return got; });
     assert.ok(seen[0] !== null); assert.deepEqual(seen[0], seen[1], `DETAIL changes the maps: ${seen}`);

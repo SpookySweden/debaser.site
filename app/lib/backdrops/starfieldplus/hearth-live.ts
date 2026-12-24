@@ -10,7 +10,7 @@
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, newDress, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
+import { BOX, HEARTH, SIDE, drawDisc, dress, heartTable, inksAt, newDress, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -155,8 +155,8 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
   // (The gas's maps, with the suns' light in them; as they came they are not needed any more.)
   if (look.gas !== null && look.lit === null) look.gas = look.lit = withSuns(look.gas, unit, state.systems);
   look.map ??= look.lit ?? withSuns(look.kind === 'dwarf' ? dwarfMap(look.seed, portrait.radius, portrait.grains) : coarseMap(look.kind, look.seed), unit, state.systems);
-  // (Motion off: the gas is there when one has looked away.)
-  if (ask.still && look.lit !== null && (look.last === 0 || look.comes !== null)) {
+  // (Ready before anybody looked, or while they looked away, the gas is simply there; motion off, only so.)
+  if (look.lit !== null && look.map !== look.lit && (look.last === 0 || (ask.still && look.comes !== null))) {
     look.map = look.lit;
     look.was = look.comes = null;
     look.from = Number.NaN;
