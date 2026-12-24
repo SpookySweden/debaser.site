@@ -18,7 +18,7 @@ import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
 import { installTrace } from '../../lib/animate/trace';
 import '../../lib/animate/timeline';
-import { FilePickers, LayersKey, LeaveFullKey, MenuKey, StatusWords, ToolsKey, WhenItApplies } from './AnimateBars';
+import { FilePickers, LayersKey, LeaveFullKey, MenuKey, NewerKeys, StatusWords, ToolsKey, WhenItApplies } from './AnimateBars';
 import AnimateFramesMenu from './AnimateFramesMenu';
 import AnimateLayers from './AnimateLayers';
 import AnimateNotice from './AnimateNotice';
@@ -111,6 +111,7 @@ export default function AnimateStudio() {
                 <span className="bg-paper px-1">
                   <StatusWords />
                 </span>
+                <NewerKeys />
               </div>
               <div className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
                 <LayersKey />

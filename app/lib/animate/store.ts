@@ -121,8 +121,8 @@ export function saveSettings(settings: Settings): void {
 }
 
 export type SaveState = 'saved' | 'saving' | 'failed' | 'waiting';
-/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. */
-export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'full' | 'failed';
+/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. newer: another browser has kept newer work, so this one waits to be told. */
+export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'newer' | 'full' | 'failed';
 export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server' | 'replace' | 'hue' | 'opened';
 
 export type StudioState = {

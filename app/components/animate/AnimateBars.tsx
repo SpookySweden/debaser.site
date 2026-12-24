@@ -6,7 +6,7 @@ import { getEngine } from '../../lib/animate/engine';
 import { togglePlaying } from '../../lib/animate/playback';
 import { importPicture } from '../../lib/animate/picture';
 import { FILE_EXTENSION } from '../../lib/animate/project-file';
-import { serverWords } from '../../lib/animate/server-keeper';
+import { serverKeeper, serverWords } from '../../lib/animate/server-keeper';
 import { makeSmart } from '../../lib/animate/smart';
 import { updateSettings, useStudio, type ToolId } from '../../lib/animate/store';
 import { snapBack } from '../../lib/animate/trace';
@@ -57,9 +57,25 @@ export function StatusWords() {
         {saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : ''}
       </span>
       {(saveState === 'saved' || saveState === 'failed') && serverWords(serverState, serverKeptAt) !== '' && <span aria-hidden="true">·</span>}
-      <span className={serverState === 'full' || serverState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-server-status={serverState}>
+      <span className={serverState === 'full' || serverState === 'failed' || serverState === 'newer' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-server-status={serverState}>
         {serverWords(serverState, serverKeptAt)}
       </span>
+    </span>
+  );
+}
+
+/** Another browser has kept newer work on this drawing: the two ways on. Nothing is sent to the server until one is pressed. */
+export function NewerKeys() {
+  const newer = useStudio((state) => state.serverState === 'newer');
+  if (!newer) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1 bg-paper" data-animate-newer>
+      <button type="button" className={PLATE_MEDIUM} onClick={() => void serverKeeper.openNewer()} {...explain('Opens the newer work from the server in place of what is here.', 'If what is here is different, it is kept on the server as an older version first.')}>
+        [ OPEN IT ]
+      </button>
+      <button type="button" className={PLATE_MEDIUM} onClick={() => void serverKeeper.stayHere()} {...explain('Carries on with what is here, which becomes the newest on the server.', 'The other version is kept there and never falls out: MENU, ON THE SERVER.')}>
+        [ STAY HERE ]
+      </button>
     </span>
   );
 }
