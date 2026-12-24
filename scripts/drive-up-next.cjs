@@ -1223,9 +1223,18 @@ async function stall(browser) {
     const list = await waitCards(page, 'stall, first will not play', 45000);
     const src = (ref) => VIDEOS.find((one) => `file:${one.id}` === ref).src.split('/').pop();
     BROKEN.add(src(list[0].ref));
-    const on = await playedNext(page, 'stall, first will not play', 60000);
-    assert.equal(`file:${on.mediaItemId}`, list[1].ref, 'the second card plays instead');
-    pass(`the first card (${list[0].ref}) would not play: the second (${list[1].ref}) did, by itself`);
+    // The second pick may be another site's video, which this drive does not let play: what is held is that the room is on it.
+    const refOf = (row) => (row.mediaItemId ? `file:${row.mediaItemId}` : /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.test(row.link?.url ?? '') ? `youtube:${/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(row.link.url)[1]}` : (row.link?.url ?? ''));
+    let onRef = '';
+    for (let i = 0; i < 120 && onRef !== list[1].ref; i += 1) {
+      await sleep(500);
+      const room = await openRoomOf(page);
+      const row = (await rowsOf(page)).find((one) => one.id === room.currentEntryId);
+      onRef = row ? refOf(row) : '';
+    }
+    assert.equal(onRef, list[1].ref, 'the room moved on to the second card');
+    assert.match(await page.locator(ROOM).textContent(), /WOULDN'T PLAY/, 'and says why');
+    pass(`the first card (${list[0].ref}) would not play: the room moved to the second (${list[1].ref}) by itself`);
     BROKEN.clear();
     await context.close();
   });
