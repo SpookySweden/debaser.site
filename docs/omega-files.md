@@ -184,6 +184,13 @@ DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KIN
 | `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
 | `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |
 
+## The whole universe on the screen (WHOLE, the key W)
+
+`cyclical/survey.ts`: the way out and back, and the chart. `fitBox` is the ONE function that says where the whole universe lies on the window (`x0` or `y0` under 0
+where it is larger than the window; `REPEATS`: how much may be there twice before it comes nearer). `drawChart` lays the web round its box to every edge; `standing` and
+`leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
+`darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
