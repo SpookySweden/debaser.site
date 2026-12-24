@@ -80,8 +80,12 @@ export function* cloudSteps(kind: Kind, seed: number, radius: number, heartR = 0
  * own (so its own are dot for dot what they were), none of them great.
  */
 export function makeMoreClouds(kind: Kind, seed: number, radius: number, heartR: number, have: number): Cloud[] {
+  return allOf(moreCloudSteps(kind, seed, radius, heartR, have));
+}
+/** The same, a few at a time (NO HITCH). */
+export function* moreCloudSteps(kind: Kind, seed: number, radius: number, heartR: number, have: number): Steps<Cloud[]> {
   const n = Math.ceil(have * MORE_SHARE);
-  return n <= 0 ? [] : allOf(dealt(kind, seed, seed ^ 0x2b992ddf, radius, heartR, [n, n], 0)).map((cloud) => ({ ...cloud, extra: true }));
+  return n <= 0 ? [] : (yield* dealt(kind, seed, seed ^ 0x2b992ddf, radius, heartR, [n, n], 0)).map((cloud) => ({ ...cloud, extra: true }));
 }
 
 function* dealt(kind: Kind, seed: number, stream: number, radius: number, heartR: number, count: readonly [number, number], greatest: number): Steps<Cloud[]> {

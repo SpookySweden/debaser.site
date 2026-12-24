@@ -6,7 +6,7 @@
 const inspector = require('node:inspector');
 const { side } = require('./kit.cjs');
 const root = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.';
-const me = side(root, { plants: [['cyclical/dive.ts', 'let warm: Generator<void, void, void> | null = null;', 'let warm: Generator<void, void, void> | null = null;\n(globalThis as any).WARMING = (v: any, e: any) => warming(v, e);']] });
+const me = side(root, { plants: [['cyclical/dive.ts', 'let warm: Generator<void, void, void> | null = null;', 'let warm: Generator<void, void, void> | null = null;\n(globalThis as any).WARMING = (v: any, e: any, c: any) => warming(v, e, c);']] });
 for (let k = 0; k < 60; k += 1) me.picture();
 const G = me.L('cyclical/structure.ts');
 G.homeBuilt(me.L('cyclical/places.ts').HOME_HEART);
@@ -15,7 +15,7 @@ const prof = process.argv.includes('--prof');
 if (prof) { s.post('Profiler.enable'); s.post('Profiler.setSamplingInterval', { interval: 100 }); s.post('Profiler.start'); }
 const us = () => Number(process.hrtime.bigint() / 1000n);
 const list = [];
-const run = WARMING(me.v, me.env);
+const run = WARMING(me.v, me.env, me.cosmos);
 for (let n = 0; ; n += 1) { const from = us(); const r = run.next(); list.push({ n, from, to: us() }); if (r.done) break; me.picture(); }
 const ms = (p) => (p.to - p.from) / 1000;
 console.log(`${list.length} pieces, ${list.reduce((a, p) => a + ms(p), 0).toFixed(0)} ms; longest ${[...list].sort((a, b) => ms(b) - ms(a)).slice(0, 14).map((p) => `${ms(p).toFixed(1)} (${p.n})`).join(', ')}`);

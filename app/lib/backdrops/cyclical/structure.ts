@@ -13,7 +13,7 @@ import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import type { Cloud } from '../starfieldplus/nebulae';
 import type { SkyField } from '../starfieldplus/starsky';
-import { cloudSteps, makeClouds, makeMoreClouds } from './clouds';
+import { cloudSteps, makeClouds, makeMoreClouds, moreCloudSteps } from './clouds';
 import { grainSteps, lightSteps, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
@@ -74,7 +74,7 @@ export function tiltOf(patch: number): number {
 }
 
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR), clouds = makeClouds(kind, seed, radius, heartR)): Portrait {
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR), clouds = makeClouds(kind, seed, radius, heartR), extra?: readonly Cloud[]): Portrait {
   const end = ovalOf(kind, size);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.
   // The age asked with is its suns', which stops at RED_AGE of that (`phase-layer.ts`); an age moves in small steps, so the last may stop just short.)
@@ -82,8 +82,8 @@ export function portraitOf(kind: Kind, seed: number, radius: number, heartR: num
     const lived = age === undefined ? 0 : age / RED_AGE;
     return fieldFor(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent');
   };
-  // (The SKY dial's extra ones are dealt only when it is first turned past 50.)
-  let more: readonly Cloud[] | undefined;
+  // (The SKY dial's extra ones: made ahead with the galaxy, `extra`; else dealt when it is first turned past 50.)
+  let more = extra;
   const moreClouds = (): readonly Cloud[] => (more ??= makeMoreClouds(kind, seed, radius, heartR, clouds.length));
   return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds, moreClouds, field: fieldFor(kind, seed, radius, 'young'), skyField };
 }
@@ -153,7 +153,9 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   yield;
   const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
   yield;
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds);
+  const extra = yield* moreCloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, clouds.length);
+  yield;
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds, extra);
   return {
     systems: lay.systems,
     holes: lay.holes,

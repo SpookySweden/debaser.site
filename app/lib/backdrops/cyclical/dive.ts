@@ -296,7 +296,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
     resetPrefetch(a.pf);
     a.px = Number.NaN;
     // (NO HITCH: only the warm-up, once for the page, while the map is looked at: begun with the pointer's first touch, it all fell into the flight after the click.)
-    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM.drawn < WARM.most && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env);
+    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM.drawn < WARM.most && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
     return;
   }
   // Nothing is made ahead while the web is dragged or glides: those frames are all its own.
@@ -306,7 +306,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   const going = clickedTo(cosmos.root);
   if (going >= 0) askAhead(cosmos, going);
   const sure = going >= 0 || (state.due ?? null) !== null;
-  if ((sure || !state.odd) && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env);
+  if ((sure || !state.odd) && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
   for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
   a.cols.n = n;
@@ -367,7 +367,7 @@ export const WARM = { most: 8, drawn: 0 };
  * sees them while the pointer is on the web, a piece a turn: what is made once for the page (the sky's band), a
  * system's weather, a step, a picture.
  */
-function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
+function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Generator<void, void, void> {
   const small = smallOf(env);
   yield* bandSteps();
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
@@ -406,6 +406,12 @@ function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
   if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
   setArms([0, 2, 4]);
   yield;
+  // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
+  for (let k = 0; k < 2; k += 1) {
+    const { cam } = cosmos.root;
+    skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: spreadAt(cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
+    yield;
+  }
   while (WARM.drawn < WARM.most) {
     starfieldplusEngine.step(sky, values, small);
     yield;
@@ -422,9 +428,9 @@ function smallOf(env: EngineEnv): EngineEnv {
 }
 
 let warm: Generator<void, void, void> | null = null;
-function warmUp(values: Values, env: EngineEnv): void {
+function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState): void {
   if (WARM.drawn >= WARM.most) return;
-  if ((warm ??= warming(values, env)).next().done === true) warm = null;
+  if ((warm ??= warming(values, env, cosmos)).next().done === true) warm = null;
 }
 
 /** The moment of the cosmos's cycle, as a share of it: its end once the cycle has turned over, its start before it. */
