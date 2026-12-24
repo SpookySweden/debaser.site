@@ -1117,29 +1117,26 @@ async function archiveOn(browser, who, { clip = 'short', meta = () => ({ wait: 0
   const page = await newPage(context, who);
   await visit(page, '/files?kind=video');
   await pressRow(page, 'KESTREL LIVE', '[+] VIDEOS');
-  await page.waitForFunction((room) => document.querySelector(`${room} video[data-watch-video]`) !== null, ROOM, { timeout: 60000 });
-  await sleep(1000);
-  // What is on becomes the Archive's item; the reload reads it as the room would have been left.
-  await page.evaluate(() => {
+  await page.waitForFunction((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.5;
+  }, ROOM, { timeout: 60000 });
+  // The Archive's video is queued behind what is on, as another tab of yours would add it; NEXT moves the room on to it,
+  // as it moved from one to the next in Luke's room.
+  const other = await newPage(context, `${who}, adding`);
+  await other.goto(`${BASE}/files?kind=video`, { waitUntil: 'domcontentloaded' });
+  await other.evaluate(() => {
     const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
     const room = tables.rooms.find((one) => one.origin === 'music' && one.originalHostId === 'drive-user' && one.endedAt === null);
-    const row = tables.queue.find((one) => one.id === room.currentEntryId);
-    row.mediaItemId = null;
-    row.link = { url: 'https://archive.org/embed/drive-tape', kind: 'embed', title: 'THE DRIVE TAPE' };
-    delete row.webRef;
-    Object.assign(room, { positionSeconds: 0, isPlaying: true });
+    const on = tables.queue.find((one) => one.id === room.currentEntryId);
+    tables.queue.push({ ...on, id: 'drive-tape-row', position: on.position + 1, inQueue: true, playedAt: null, playIndex: null, mediaItemId: null, webRef: undefined, series: null, link: { url: 'https://archive.org/embed/drive-tape', kind: 'embed', title: 'THE DRIVE TAPE' } });
     localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-bar-queue], [data-stream-bar]', { timeout: 180000 });
+  await other.close();
   await sleep(1500);
-  if ((await page.locator(`${ROOM} video[data-watch-video]`).count()) === 0) await page.locator('[data-room-shelf-key] button').click().catch(() => undefined);
+  await page.locator(`${ROOM} button:has-text("▶▶")`).first().click();
   // It runs in the room's own player, and to its end.
   await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('archive.org/download/drive-tape'), ROOM, { timeout: 60000 });
-  // After a reload a room waits paused, as it was left: play is pressed, on the player itself.
-  await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.readyState ?? 0) > 0, ROOM, { timeout: 60000 });
-  await page.mouse.click(5, 5).catch(() => undefined);
-  await page.evaluate((room) => document.querySelector(`${room} video[data-watch-video]`).play(), ROOM);
   await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 90000 });
   return { context, page, asks, ended: Date.now() };
 }
