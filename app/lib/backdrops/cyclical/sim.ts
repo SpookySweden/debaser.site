@@ -2385,7 +2385,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // GL10: a galaxy in its last three minutes, HOME too, is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), MEET.on ? (i) => oneWith(state, i) !== i : undefined);
+  drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), MEET.on ? (i) => oneWith(state, i) !== i : undefined);
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
