@@ -23,7 +23,7 @@ export const WAYS: readonly Way[] = [
 export type Lens = Way & { readonly id: LensId; readonly none: string; readonly near: string };
 export const LENSES: readonly Lens[] = [
   { id: 'left', label: 'WHAT IS LEFT', line: 'BLUE IS FULL, RED IS SPENT', tip: 'BLUE: GAS AND YOUNG SUNS, STILL TO BURN. RED: OLD SUNS AND NO GAS, NEARLY DONE', none: '', near: 'SEEN WHOLE FROM OUTSIDE ONLY. HERE AS NATURAL' },
-  { id: 'happening', label: 'WHAT IS HAPPENING', line: 'BRIGHT IS NOW', tip: 'WHERE SUNS ARE BEING BORN AND GAS RUNS INTO GAS, FROM EMBER TO WHITE. WHERE NOTHING HAPPENS IT IS DARK', none: 'NOTHING: NO GAS LEFT TO MAKE A SUN OF', near: 'CLOSE BY, THE GAS THAT GLOWS: AS GASES' },
+  { id: 'happening', label: 'WHAT IS HAPPENING', line: 'BRIGHT IS NOW', tip: 'WHERE SUNS ARE BEING BORN AND GAS RUNS INTO GAS, FROM EMBER TO WHITE. WHERE NOTHING HAPPENS IT IS DARK', none: 'NEXT TO NOTHING: NO GAS LEFT TO MAKE SUNS OF', near: 'CLOSE BY, THE GAS THAT GLOWS: AS GASES' },
   { id: 'goo', label: 'THE GOO', line: 'THE DARK PART ALONE, FAR WIDER', tip: 'THE DARK MATTER THE GALAXY HANGS IN, ROUND AND FAR WIDER THAN ITS LIGHT, WHICH IS ONLY A GHOST HERE', none: '', near: 'CLOSE BY, WHAT WEIGHS: AS WEIGHT' },
   { id: 'sealed', label: 'WHAT IS SEALED', line: 'KEPT FOR GOOD. THE RINGS SHOW WEIGHT, NOT SIZE', tip: 'ITS BLACK HOLES, AS MARKS ON A CHART. A RING STANDS FOR HOW HEAVY ONE IS: AT TRUE SIZE NONE COULD BE SEEN', none: 'NOTHING: IT HAS NO BLACK HOLE', near: 'SEEN WHOLE FROM OUTSIDE ONLY. HERE AS NATURAL' },
   { id: 'hot', label: 'HOW HOT', line: 'BLUE COLD, GOLD AND WHITE HOT', tip: 'COLD GAS BLUE, NEW SUNS GOLD AND WHITE, AND ROUND IT ALL A THIN GAS HOTTER THAN ANY SUN, TOO THIN TO SHOW BUT RED', none: '', near: 'CLOSE BY, WHAT IS WARM: AS HEAT' },
@@ -53,7 +53,7 @@ export function lineNow(values: Values, meters: readonly { id: string; value: nu
   if (nothingToWeigh(values, meters)) return 'ALL ONE PULL DOWN HERE. SHOWN AS NATURAL';
   if (ownColours(values)) return 'IN PICKED COLOURS';
   const lens = lensIn(values);
-  if (readingOf(meters, NOTHING_READING) > 0) return lens?.none || 'NOTHING HERE GLOWS: ITS GAS IS SPENT';
+  if (readingOf(meters, NOTHING_READING) > 0) return lens?.none || 'HARDLY ANY GAS LEFT TO GLOW';
   if (lens !== undefined && readingOf(meters, OUTSIDE_READING) < 0.5) return lens.near;
   return wayOf(values).line;
 }

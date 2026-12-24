@@ -69,7 +69,7 @@ export function wayInks(dye: (name: Dyes) => number): WayInks {
   const violet = mixed(royal, d('orchid'), 0.5);
   return {
     hydrogen: mixed(mixed(d('daffodil'), d('tangerine'), 0.62), pale, 0.1), oxygen: mixed(mixed(d('mint'), blue, 0.5), royal, 0.1), sulphur: times(mixed(mixed(d('light-red'), gold, 0.25), red, 0.25), 0.82), grey: d('moon-ink'),
-    suns: mixed(blue, d('moon-ink'), 0.3), pale: mixed(d('moon-ink'), white, 0.4), dust: mixed(d('light-red'), d('tangerine'), 0.18), warm: mixed(d('light-red'), pale, 0.45),
+    suns: mixed(blue, d('moon-ink'), 0.3), pale: mixed(d('moon-ink'), white, 0.4), dust: mixed(mixed(d('light-red'), d('tangerine'), 0.18), red, 0.42), warm: mixed(mixed(d('light-red'), d('tangerine'), 0.2), pale, 0.4),
     left: ramp([[0, mixed(red, black, 0.12)], [0.2, crimson], [0.4, mixed(crimson, d('light-red'), 0.7)], [0.52, d('tangerine')], [0.6, mixed(amber, pale, 0.4)], [0.68, mixed(pale, blue, 0.55)], [0.78, full], [1, mixed(full, blue, 0.4)]]),
     fire: ramp([[0, mixed(red, gold, 0.25)], [0.35, mixed(red, gold, 0.48)], [0.64, mixed(mixed(red, d('tangerine'), 0.75), gold, 0.4)], [0.85, amber], [1, mixed(pale, white, 0.4)]]),
     heat: ramp([[0, mixed(royal, blue, 0.1)], [0.34, mixed(mixed(royal, blue, 0.5), d('orchid'), 0.12)], [0.56, mixed(mixed(violet, blue, 0.45), d('orchid'), 0.3)], [0.74, mixed(d('orchid'), amber, 0.6)], [0.86, mixed(gold, amber, 0.7)], [1, mixed(pale, white, 0.3)]]),
@@ -112,7 +112,7 @@ export function dressIn(way: Seeing, map: Float32Array, n: number, slant: number
       const near = young + 0.9 * births;
       const dust = gas * (near / (near + 1.1)) * few;
       const f = bright(1.05 * dust * Math.sqrt(dust)) * 1.02;
-      const hot = clamp01((births - 1) / 9);
+      const hot = clamp01(0.75 * clamp01((births - 1) / 9) + 0.9 * (f - 0.45));
       const rest = 1 - clamp01(0.8 * f);
       r = inks.suns[0] * o * rest + (inks.dust[0] + (inks.warm[0] - inks.dust[0]) * hot) * f;
       g = inks.suns[1] * o * rest + (inks.dust[1] + (inks.warm[1] - inks.dust[1]) * hot) * f;
@@ -266,11 +266,11 @@ export function heartIn(way: Seeing, kind: Kind, inks: WayInks, much: number, ga
       [r, g, b] = [inks.grey[0] * v, inks.grey[1] * v, inks.grey[2] * v];
     } else if (way === 'left') {
       const v = 1.05 * bright(giant ? 9 * h : 2 * h);
-      const t = ((0.12 + 0.24 * clamp01(1 - h / 4)) * (RAMP - 1)) | 0;
+      const t = (0.16 * (RAMP - 1)) | 0;
       [r, g, b] = [inks.left[t * 3] * v, inks.left[t * 3 + 1] * v, inks.left[t * 3 + 2] * v];
     } else if (way === 'hot' && giant) {
       // (A round one's gas is all in this: too hot and thin to fall together, so nothing is born of it.)
-      const v = 0.5 * bright(0.8 * h);
+      const v = 0.85 * bright(1.6 * h);
       const ink = mixed(inks.thin, inks.dust, clamp01(h / 14));
       [r, g, b] = [ink[0] * v, ink[1] * v, ink[2] * v];
     } else {

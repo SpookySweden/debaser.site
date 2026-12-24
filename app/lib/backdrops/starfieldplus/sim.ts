@@ -24,7 +24,8 @@ import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
 import { practise } from './terrain';
 import { SEEING } from '../seeing/layers';
-import { lensNow, lensOver } from './hearth-lens';
+import { lensNow, lensOver, wholeFrom } from './hearth-lens';
+import { hearthSeen } from './hearth-live';
 import { weighGalaxy } from '../seeing/weigh';
 
 /**
@@ -136,6 +137,8 @@ function* drawStages(state: StarState, values: Values, pixels: Uint32Array, pale
     // (As the bodies are drawn: the picture's own camera, not the galaxy's, for whatever asks the state for it.)
     state.camera = all.realCamera;
     if (seenIn === null || seenIn.by < 1) weighGalaxy(all);
+    // (WEIGHT is as it was; but it too goes over evenly to and from the other ways: `../seeing/passage.ts`.)
+    if (seenIn === null) hearthSeen.by = wholeFrom(state, values);
     if (seenIn !== null) lensOver(all, seenIn.lens, seenIn.by);
     // (Marks, not light: the bracket round the sun you follow, and the rings of a hand that pulls.)
     const { w, h } = state;
