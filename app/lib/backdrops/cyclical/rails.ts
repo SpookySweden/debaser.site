@@ -103,7 +103,7 @@ export const GENTLE_FROM = 476;
  * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
  * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
  */
-export const GENTLE = { on: true, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+export const GENTLE = { on: false as boolean, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
