@@ -11,7 +11,7 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BIOME, BIOMES, meansOf } from './biome';
+import { BIOME, BIOMES, isSea, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
@@ -87,6 +87,9 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
   [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
   [BIOME.BLOOM]: ['deep-red', 'light-red', 0.45, 'sepia-paper', 0.36],
+  [BIOME.SILT]: ['sepia-paper', 'sepia-ink', 0.6, 'tangerine', 0.05],
+  [BIOME.BRINE]: ['light-blue', 'emerald', 0.4, 'nigrosine', 0.3],
+  [BIOME.BRINE_DEEP]: ['royal-blue', 'emerald', 0.45, 'nigrosine', 0.48],
 };
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
@@ -101,13 +104,18 @@ const LIFELESS: typeof NATURAL = {
 };
 /** Whether a world is drawn with the dried sea's inks. */
 export const isDried = (w: Pick<World, 'kind' | 'dry'>): boolean => w.dry !== undefined || (w.kind === 'salt' && GROWN.dry);
+/** The mud of a sea that shrank lies beside sand, not salt: darker, or its floor is not seen from afar. */
+const FLOOR_MUD: (typeof NATURAL)[number] = ['sepia-paper', 'sepia-ink', 0.44, 'tangerine', 0.06];
+/** Whether some of a world's ground is what a sea left: a SALT world's pans, or the floors of seas that shrank (grown/seas.ts). */
+export const hasFloors = (w: Pick<World, 'kind' | 'dry' | 'seas'>): boolean => isDried(w) || w.seas !== undefined;
 /** What a kind of ground is made of on this world. (A world known only by its first facts is asked for its colour from afar, which has no rim in it.) */
 const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
   // (A SALT world's one rock, RUST there, and a crack in dried mud are bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
-  if (b === BIOME.RUST && (w.kind === 'salt' || isDried(w))) return NATURAL[BIOME.ROCK];
-  if (!isDried(w)) return NATURAL[b];
+  if (b === BIOME.RUST && (w.kind === 'salt' || hasFloors(w))) return NATURAL[BIOME.ROCK];
+  if (!hasFloors(w)) return NATURAL[b];
+  if (b === BIOME.MUD && !isDried(w)) return FLOOR_MUD;
   if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
-  return BRINE[b] ?? NATURAL[b];
+  return (isDried(w) ? BRINE[b] : undefined) ?? NATURAL[b];
 };
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
@@ -232,7 +240,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 1] = mix(shade(base, 0.62), night, 0.2);
     out[k + 2] = base;
     // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
-    const water = b <= BIOME.SEA_ICE;
+    const water = isSea(b);
     // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
     // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
@@ -243,7 +251,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
     const crust = b === BIOME.CRUST;
-    const salt = (w.kind === 'salt' || isDried(w)) && (b === BIOME.SALT || crust);
+    const salt = (w.kind === 'salt' || hasFloors(w)) && (b === BIOME.SALT || crust);
     const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
@@ -322,6 +330,10 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (THE SEAS THAT SHRINK: salt, brine and what lives in it have their own colour on any world: they are no part of its rock.)
+  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM, BIOME.BRINE, BIOME.BRINE_DEEP]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];
+  // (Its mud half: all in a green world's own green, a dried floor was a meadow.)
+  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.MUD, BIOME.SILT]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = mix(a[k], b[k], 0.4);
   // (SHATTERED WORLDS: dark rock with a breath of the world's own colour, so the scarps and the seams are the loudest things; lava and its crust in their own.)
   if (w.kind === 'shattered') for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) {
     const glow = Math.floor(k / TONES) === BIOME.LAVA || Math.floor(k / TONES) === BIOME.RUST;

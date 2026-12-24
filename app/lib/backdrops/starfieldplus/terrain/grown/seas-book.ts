@@ -25,8 +25,10 @@ const GONE = 0.02;
 const LOWEST = 0.06;
 /** The water left when salt begins to fall; and where the rim begins of a sea that never came so far: one with a third of its water or more left, and one with less (of the way down). */
 const BRINE = 1 / 10;
-const RIM_BLUE = 0.95;
-const RIM_BRINE = 0.86;
+const RIM_BLUE = 0.92;
+const RIM_BRINE = 0.78;
+/** ...and one with less than a tenth has this much of its way down under salt at the least: its rings are to be seen from orbit. */
+const SALT_MOST = 0.7;
 /** A place this many cells past a shore is still that sea's. */
 const PAST = 3;
 /** Country drier than this has no pond the net doesn't know. How deep such a pond may be, and how much of the move it has (its floor is no shore: it lies just dry). */
@@ -276,7 +278,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     each[o + IS.LESS] = less;
     each[o + IS.GONE] = gone ? 1 : 0;
     each[o + IS.LEFT] = gone ? 0 : s.area * s.holds;
-    each[o + IS.SALT] = less * BRINE >= 1 ? Math.min(0.85, hi / level) : less >= 3 ? RIM_BRINE : RIM_BLUE;
+    each[o + IS.SALT] = less * BRINE >= 1 ? Math.min(SALT_MOST, hi / level) : less >= 3 ? RIM_BRINE : RIM_BLUE;
   }
   BOOKS.sun = sun;
   BOOKS.seas = seas;

@@ -15,7 +15,8 @@ import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
-import { SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
+import { EACH, FALLEN, IS, fallAt, floorShare } from './seas';
+import { ON_FLOOR, SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
@@ -45,6 +46,9 @@ const GORGE_FULL = 18;
 const HARD_BY = 5;
 /** The least rain anywhere: a desert has its rivers too. */
 const DEW = 0.08;
+/** THE SEAS THAT SHRINK: on the floor of a sea that fell no rock rises, rain only cuts: it stands no higher than the world's own by more than this, and beside it, where that floor gives way to the old shore, by so much more. */
+const FLOOR_OVER = 0.0006;
+const SHORE_OVER = 0.2;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
 export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
@@ -114,10 +118,16 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   const rain = new Float32Array(cells);
   const lift = new Float32Array(cells);
   const h = new Float32Array(cells);
+  const floor = new Float32Array(cells);
+  // (Where the last of each sunken sea lies: its lowest place on the net.)
+  const lowest = new Int32Array(w.seas === undefined ? 0 : w.seas.each.length / EACH).fill(-1);
   for (let c = 0; c < cells; c += 1) {
     const [x, y, z] = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
     own[c] = ownHeight(w, x, y, z, SIZE[0]);
     crest[c] = own[c];
+    floor[c] = floorShare(w);
+    const sea = floor[c] > 0.5 ? FALLEN[10] : -1;
+    if (sea >= 0 && (lowest[sea] < 0 || own[c] < own[lowest[sea]])) lowest[sea] = c;
     if (own[c] > CRESTS_FROM) {
       let top = own[c];
       for (let k = 0; k < 4; k += 1) {
@@ -130,10 +140,12 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     heat[c] = SKY[0];
     wet[c] = SKY[1];
     rain[c] = size[c] * (DEW + wet[c]);
-    lift[c] = LIFT * clamp(own[c] / 0.36, 0.12, 2);
+    lift[c] = LIFT * clamp(own[c] / 0.36, 0.12, 2) * (1 - floor[c]);
     h[c] = own[c];
     if ((c & 511) === 511) yield;
   }
+  // (Water that is less than a cell wide, or a pan with none left, is still where all that comes down to it ends.)
+  for (let n = 0; n < lowest.length; n += 1) if (lowest[n] >= 0 && w.seas !== undefined && w.seas.each[n * EACH + IS.FELL] > 0 && own[lowest[n]] > 0) own[lowest[n]] = crest[lowest[n]] = h[lowest[n]] = 0;
   const way = makeWay(0, cells);
   for (let c = 0; c < cells; c += 1) way.id[c] = Math.imul(c + 1, 73856093);
   likesRound(way, next);
@@ -181,7 +193,8 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   const tall = clamp((STANDS * was) / Math.max(1e-9, is), 1, TALLEST);
   for (let c = 0; c < cells; c += 1) {
     if (h[c] <= 0) continue;
-    h[c] *= tall;
+    h[c] *= 1 + (tall - 1) * (1 - floor[c]);
+    if (floor[c] > 0) h[c] = Math.min(h[c], own[c] + FLOOR_OVER + SHORE_OVER * (1 - floor[c]));
     // (A range keeps the world's own height; what the rain has cut stays cut where water comes together.)
     const range = rangeOf(crest[c]);
     if (range <= 0) continue;
@@ -204,10 +217,10 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
 
 /* ------------------------------------------------------------------ a piece */
 
-type Work = { at: Float64Array; h: Float32Array; g: Float32Array; /** The ground before the rain. */ first: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; /** How much of a mountain each place is (`rangeOf`), and the world's own land as the coarser one saw it. */ range: Float32Array; seen: Float32Array; /** How steep the parent's land is (heights a sample). */ fall: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
+type Work = { at: Float64Array; h: Float32Array; g: Float32Array; /** The ground before the rain. */ first: Float32Array; old: Float32Array; by: Float32Array; lift: Float32Array; rain: Float32Array; rimUp: Float32Array; half: Float32Array; /** The highest the ground may stand, by the floors of shrunken seas (at every second sample). */ top: Float32Array; /** How much of a mountain each place is (`rangeOf`), and the world's own land as the coarser one saw it. */ range: Float32Array; seen: Float32Array; /** How steep the parent's land is (heights a sample). */ fall: Float32Array; inflow: Float64Array; out: Uint8Array; to: Float32Array; way: Way; lines: Lines };
 const makeWork = (): Work => {
   const f = (): Float32Array => new Float32Array(N * N);
-  return { at: new Float64Array(N * N * 3), h: f(), g: f(), first: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), range: f(), seen: new Float32Array(WAS * WAS), fall: f(), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
+  return { at: new Float64Array(N * N * 3), h: f(), g: f(), first: f(), old: f(), by: f(), lift: f(), rain: f(), rimUp: f(), half: new Float32Array(HALF * HALF), top: new Float32Array(HALF * HALF), range: f(), seen: new Float32Array(WAS * WAS), fall: f(), inflow: new Float64Array(N * N), out: new Uint8Array(N * N), to: f(), way: makeWay(N), lines: makeLines(N * N) };
 };
 const HALF = N / 2 + 1;
 /** The world's own land as the coarser one saw it changes slowly: asked for at every fourth sample. */
@@ -250,7 +263,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const parents = parentsOf(name);
   for (const p of parents) if (!kept.has(p)) yield* pieceSteps(land, p);
   const work = land.spare.pop() ?? makeWork();
-  const { at, h, g, first, old, by, lift, rain, rimUp, half, range, seen, fall, inflow, out, to, way, lines } = work;
+  const { at, h, g, first, old, by, lift, rain, rimUp, half, top, range, seen, fall, inflow, out, to, way, lines } = work;
   const s = SIZE[l];
   const dx = s / FINE;
   const P = new Float64Array(3);
@@ -358,6 +371,15 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     }
     return seen[k];
   };
+  let floors = false;
+  /** No floor of a shrunken sea stands higher than it lay. */
+  const heldDown = (): void => {
+    if (!floors) return;
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
+      const most = read(top, HALF, x / 2, y / 2);
+      if (g[y * N + x] > most) g[y * N + x] = most;
+    }
+  };
   for (let v = 0; v < HALF; v += 1) {
     const y = Math.min(N - 1, v * 2);
     const [y0, y1] = [Math.max(0, y - HARD_BY) * N, Math.min(N - 1, y + HARD_BY) * N];
@@ -374,10 +396,13 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
         const low = seenAt(i, j) * (1 - p) + (p === 0 ? 0 : seenAt(i + 1, j) * p);
         return q === 0 ? low : low * (1 - q) + (seenAt(i, j + 1) * (1 - p) + (p === 0 ? 0 : seenAt(i + 1, j + 1) * p)) * q;
       });
+      top[v * HALF + u] = ON_FLOOR[0] > 0 ? ON_FLOOR[1] + FLOOR_OVER + SHORE_OVER * (1 - ON_FLOOR[0]) : 9;
+      if (ON_FLOOR[0] > 0) floors = true;
     }
     if ((v & 15) === 15) yield;
   }
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) g[y * N + x] += read(half, HALF, x / 2, y / 2);
+  heldDown();
 
   /* 4. the old rivers' beds, its doors, and rain */
   // (Every sample's own number, the same in every piece of this face that holds it.)
@@ -390,14 +415,22 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const beds = bedsIn(g, here, w, before, dx, P, rim);
   yield;
   bankIn(g, beds, here, dx, range, fall);
+  heldDown();
   yield;
   first.set(g);
   // (The sea is what is sea to the whole world's land. A pool that only the finer coast has is a pond: its river runs on.)
   const { used: sea } = lines;
-  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) sea[y * N + x] = g[y * N + x] <= 0 && read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 ? 1 : 0;
+  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
+    const c = y * N + x;
+    // (And the last water of a sea that shrank, however little it is.)
+    sea[c] = g[c] <= 0 && (read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 || (w.seas !== undefined && fallAt(w.seas, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], false) && FALLEN[1] > 0.5)) ? 1 : 0;
+  }
   const doors = openDoors(rim, before, cell, inflow, out, sea);
   yield;
-  yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, range, fall, out, rain, inflow, old, () => heldIn(g, beds));
+  yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, range, fall, out, rain, inflow, old, () => {
+    heldIn(g, beds);
+    heldDown();
+  });
 
   // (Its shape: what the rain cut is eased, held to so much, and its beds opened into valleys. The old beds have the last word each time.)
   easeOver(g, N, 2, old);
@@ -419,6 +452,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   /* 5. its water, and how high each place stands over it */
   wayOver(way, g, out, rain, inflow);
   fillUp(way, g, l);
+  heldDown();
   downhill(way, g);
   yield;
   const stream = Math.max(6, (390 / dx / dx) * (l === 1 ? 3 : 1));

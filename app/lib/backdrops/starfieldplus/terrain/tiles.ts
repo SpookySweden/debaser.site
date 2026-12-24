@@ -14,7 +14,10 @@
  */
 import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { RELIEF_LAID } from './grown/dry';
+import { LEFT } from './grown/floor';
 import { tidy } from './grown/life';
+import { DRY } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
@@ -179,6 +182,8 @@ const FROZEN_STEEP = 80;
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
 
+/** THE SEAS THAT SHRINK: beside a river the mud of a dried floor is green too. Its salt never is. */
+const MUDS: ReadonlySet<number> = new Set([BIOME.MUD, BIOME.SILT]);
 /** The kinds of ground grown/life.ts settles. */
 const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
@@ -347,7 +352,7 @@ function grownRiver(w: World, t: Tile, k: number, fp: number): void {
     t.biome[k] = BIOME.SHELF;
     t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
     if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
-  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && (BANKS.has(t.biome[k]) || MUDS.has(t.biome[k])) && !(w.seas !== undefined && t.biome[k] === BIOME.SALT)) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
 }
 
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
@@ -394,13 +399,22 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, grown ? null : waterAt(w, net, P[0], P[1], P[2], h, fp)); // (`waterAt` knows today's rivers, which do not run on grown land: `grown/ask.ts` has that land's own.)
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, grown ? null : waterAt(w, net, P[0], P[1], P[2], h, fp), fp); // (`waterAt` knows today's rivers, which do not run on grown land: `grown/ask.ts` has that land's own.)
       if (w.eight && !w.read && !w.grown) {
-        const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
+        const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6, null, fp);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
-      const sand = sandOf(w, h, bs);
+      // (THE SEAS THAT SHRINK: a dried floor has its own relief, its cracks and ridges, and stays over the water; no dune blows over it.)
+      const floor = w.seas !== undefined && LEFT.floor;
+      if (floor) {
+        t.height[k] = Math.max(DRY, h + RELIEF_LAID[0]);
+        for (let n = 0; n < 3; n += 1) {
+          t.slope[k * 3 + n] += RELIEF_LAID[n + 1];
+          if (w.eight) t.raw[k * 3 + n] += RELIEF_LAID[n + 1];
+        }
+      }
+      const sand = floor ? 0 : sandOf(w, h, bs);
       if (sand > 0) {
         dunesAt(w, P[0], P[1], P[2], fp, sand);
         t.height[k] = h + DUNE[0];

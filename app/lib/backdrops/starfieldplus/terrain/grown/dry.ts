@@ -580,6 +580,13 @@ const RED = 0.93;
 /** The pool's edge, where the sky lies on it, is this wide of the way from the salt; its darkest, by how much of its depth. */
 const EDGE_LIT = 0.03;
 const DEEP_FROM = 0.5;
+const RIM_WIDER = 4;
+const THIN_PINK = 0.86;
+const THIN_RED = 0.955;
+/** ...where a line of 1.7 samples is more of the way than this, no red; than this, no pink; and the pink alone is so wide at the most. */
+const THIN_BOTH = 0.1;
+const THIN_ONE = 0.5;
+const THIN_WIDE = 0.22;
 /** The floor under the pan's edge and how soon it is level (radians); how much lower the pool's rim lies, and the water under that. */
 const EDGE = 0.03;
 const EDGE_LEVEL = 0.12;
@@ -603,6 +610,10 @@ export const LAID = {
   shoreSlope: new Float64Array(3),
   /** In the water: how much of its greatest depth, 0 to 1. */
   deep: 0,
+  /** Whether its water ever came to a tenth, so that salt fell: then a pink rim and a red one lie by the last of it. Else a pale rim only, as thin as it is told (grown/floor.ts). */
+  salty: true,
+  /** Thinner rims than a SALT pan's, for a sea far smaller than one: from afar the pink alone is drawn, then neither. */
+  thin: false,
 };
 export type LaidKind = 'MUD' | 'RUST' | 'DUNES' | 'SALT' | 'CRUST' | 'BLUSH' | 'BLOOM' | 'SHELF' | 'SEA' | 'DEEP';
 /** How deep the mud is (0 to 1) at another place of the same world: what its plates are split by. */
@@ -617,12 +628,15 @@ export function layAt(w: World, x: number, y: number, z: number, fp: number, mud
   const { way, waySlope, mud, mudSlope, shore, shoreSlope, deep } = LAID;
   RELIEF_LAID.fill(0);
   // (A rim is never narrower than a line may be: the outer one gives way.)
-  const seen = Math.min(0.3, SEEN * fp * Math.sqrt(waySlope[0] * waySlope[0] + waySlope[1] * waySlope[1] + waySlope[2] * waySlope[2]));
+  const wide = SEEN * fp * Math.sqrt(waySlope[0] * waySlope[0] + waySlope[1] * waySlope[1] + waySlope[2] * waySlope[2]);
+  const seen = Math.min(0.3, wide);
   if (way >= 1) return way - 1 < Math.max(EDGE_LIT, seen) ? 'SHELF' : deep > DEEP_FROM ? 'DEEP' : 'SEA';
   const [wx, wy, wz] = waySlope;
-  const red = Math.min(RED, 1 - seen);
-  const pink = Math.min(PINK, red - seen);
-  const from = Math.min(0, pink - seen);
+  const { salty, thin } = LAID;
+  const red = !salty || (thin && wide > THIN_BOTH) ? 2 : Math.min(thin ? THIN_RED : RED, 1 - seen);
+  const pink = !salty || (thin && wide > THIN_ONE) ? 2 : thin && red === 2 ? 1 - Math.min(THIN_WIDE, wide) : Math.min(thin ? THIN_PINK : PINK, red - seen);
+  // (A rim alone is drawn a few times as wide as it is, seen from afar; from farther still it is left out.)
+  const from = salty ? Math.min(0, pink - seen) : wide <= 1 ? 0 : wide <= RIM_WIDER ? 1 - wide : 2;
   LINE.fill(0);
   if (way < from) {
     if (PLATE < PLATE_SEEN * fp) return 'MUD';

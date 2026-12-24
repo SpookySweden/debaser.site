@@ -35,6 +35,8 @@ export type Seas = { fell: Float32Array; has: Float32Array; gone: Float32Array; 
 /** The floor's height at the old shore; and the height from which land isn't moved. */
 export const LIP = 0.012;
 export const FADE = 0.08;
+/** Dry ground is never lower than this. */
+export const DRY = 1e-4;
 
 /** The cube's faces, as tiles.ts has them: the way each looks, and its two sides. */
 export const FACES = [

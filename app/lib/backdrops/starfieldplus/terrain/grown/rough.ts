@@ -9,6 +9,7 @@ import { smooth } from './grid';
 import { CLIMATE, climateAt } from '../biome';
 import { snoise } from '../noise';
 import { sample, type World } from '../planet';
+import { floorShare } from './seas';
 
 /** Rounded to a millionth, or so. */
 const even = (v: number): number => Math.floor(v * 1048576 + 0.5) / 1048576;
@@ -26,6 +27,8 @@ export function skyAt(w: World, x: number, y: number, z: number): void {
 
 /** How near the sea's height a place must stand for the world's own coast to be asked for, at each fineness. */
 const COAST = [0, 0.05, 0.07];
+/** Straight after `roughAt`: how much the place is the floor of a sea that fell (0: none), and the world's own height there. (Such a floor lies wholly within COAST, so its own height was asked for.) */
+export const ON_FLOOR = new Float64Array(2);
 /** HOW STRONG THE LAND IS: the one number for it (Luke judges it in the film). It is found by measuring (`Temp/land-by-rain/relief.cjs`): two thirds of the relief of the page it comes from (SECOND-CHAIN.md). Hills, and what the rock rises under the rain, go by it. */
 export const STRONG = 0.32;
 /** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
@@ -56,11 +59,14 @@ export const DRY = 1e-4;
  * samples' size and its parent's (radians), `up` how high over its water it stands, `range` how much of a mountain it is, `fall` how steep the parent's land is there (heights a sample), `before` the world's own height as the parent saw it.
  */
 export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, g: number, coarse: number, shore: boolean, up: number, range: number, fall: number, before: () => number): number {
+  ON_FLOOR[0] = 0;
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
   const hills = hillsAt(w, x, y, z, l, s, g, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range), SUNK * range);
   // (A range's own ridges and peaks, as fine as we can show them: what the coarser land had of them is in `g`. Less of it toward the water: a hollow of today's beside a river's bed would lead it aside.)
   if (near >= COAST[l] && !shore) return range <= 0 ? hills : Math.max(DRY, g + hills + range * smooth(0, RIBS_FROM, up) * (ownHeight(w, x, y, z, s) - before())) - g;
   const own = ownHeight(w, x, y, z, s);
+  ON_FLOOR[0] = floorShare(w);
+  ON_FLOOR[1] = own;
   const to = g + own - ownHeight(w, x, y, z, was);
   // (The last word on what is sea and what is land is the world's own. Hills only add: they turn no sea to land here, nor land to sea.)
   return (own <= 0 ? Math.min(to, own) : Math.max(to, DRY) + hills) - g;
