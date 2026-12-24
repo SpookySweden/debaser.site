@@ -87,6 +87,8 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
  * THE ONE NUMBER TO SET AS THE MAP THAT GATHERS GENTLY LANDS: the first cycle that goes by it (as `SCARS.from`), counted in hours from `CYCLE_EPOCH`, 5 December 00:00 UTC. It has to
  * begin at least an hour after the site has it, so that nobody's universe changes under them: `node Temp/check-omega-gentle-from.cjs` says which that is now, and is red if this one is too soon.
  * 476: 24 December, 20:00 UTC. Once it has begun it is history: leave it.
+ * That is at CYCLE 60, which everybody has who chose nothing. A cycle's number goes by its own length (`cycleAt`): whoever has a shorter CYCLE is past this number already and has the
+ * new map with the next load, in the middle of a universe (Luke, at 10, is about number 2,850); a longer one comes to it later (at 180: 2 February). One number cannot suit them all.
  */
 export const GENTLE_FROM = 476;
 

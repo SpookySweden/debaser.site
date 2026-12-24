@@ -64,6 +64,11 @@ if (main === mine) {
   if (first !== null) [got, how] = [first, 'main has had it since'];
 }
 const next = Math.ceil((got + HOUR - CYCLE_EPOCH) / HOUR);
+// (Its number goes by a cycle's own length, so only CYCLE 60, what everybody has who chose nothing, is held to the hour; the others are said.)
+for (const minutes of [10, 30, 60, 120, 180]) {
+  const at = CYCLE_EPOCH + from * minutes * 60_000;
+  console.log(`  at CYCLE ${minutes}: ${at <= got ? 'past it already, so the new map comes with the first load, in the middle of a universe' : `begins ${date(at)}`}`);
+}
 const ok = startsAt >= got + HOUR;
 console.log(ok
   ? `check-omega-gentle-from: OK (cycle ${from} begins ${date(startsAt)}; ${how} ${date(got)})`
