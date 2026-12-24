@@ -69,6 +69,13 @@ export const forgetSearch = media.forget;
 export const forgetAllSearches = media.forgetAll;
 export const useRecentSearches = media.use;
 
+/** SEARCH's own list: it searches the whole site, so its words are a list apart. */
+const site = recentList('debaser.search.recent-searches.v1');
+export const rememberSiteSearch = site.remember;
+export const forgetSiteSearch = site.forget;
+export const forgetAllSiteSearches = site.forgetAll;
+export const useSiteRecentSearches = site.use;
+
 /** The QUEUE window's own list: its TYPE words and YOUR YOUTUBE are not MEDIA's. */
 const queue = recentList('debaser.queue.recent-searches.v1');
 export const rememberQueueSearch = queue.remember;
