@@ -21,7 +21,7 @@ import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './pape
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
-import { GREAT, GREAT_LEVEL, SAYS, WATERY, WIDE, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
+import { BED, GREAT, GREAT_LEVEL, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
 
 /** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
@@ -1118,18 +1118,20 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   MEMO[slot] = c;
   return c;
 }
-/** What a wall is made of: `part` 0 its lip, 1 its foot, 2 between; bare rock where `code` says so (8), else the ground's own soil under its grass. */
+/** What a wall is made of: `part` 0 its lip, 1 its foot, 2 between, 3 to 5 the rock's other beds, 6 to 8 the same at its foot; bare rock where `code` says so (8), else the ground's own soil under its grass. */
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
   if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, 0.12) : ground;
   if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.2) : ground;
   // (One rock for a whole world, whatever lies on top of it.)
-  return part === 0 ? C.blend(ground, V.white, 0.12) : raw((BIOME.ROCK * TINTS + PLAIN) * PARTS);
+  if (part === 0) return C.blend(ground, V.white, 0.12);
+  const rock = raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
+  return bed === BED.soft ? rock : bed === BED.other ? C.blend(rock, 0xff000000, 0.13) : bed === BED.pale ? C.blend(rock, V.white, 0.24) : C.blend(rock, 0xff000000, 0.3);
 }
 /** ...and its light: by how it stands to the sun, in five; its foot a fifth darker. */
 function wallLit(c: number, lean: number, part: number, day: number): number {
   const out = lean === 0 ? cool(c, day) : lean === 1 ? cool(c, 0.6 * day) : sunlit(c, (lean === 2 ? 0.3 : lean === 3 ? 0.6 : 1) * day);
-  return part === 1 ? darker2(out) : out;
+  return part === 1 || part >= 6 ? darker2(out) : out;
 }
 const darker2 = (c: number): number => 0xff000000 | (((((c >>> 16) & 255) * 220) >>> 8) << 16) | (((((c >>> 8) & 255) * 216) >>> 8) << 8) | (((c & 255) * 212) >>> 8);
 /** THE SHADE, one tone, and this its one place (piece C makes three of it): how deep it is (a share of `cool`), about twice as dark as plain. */
@@ -1556,7 +1558,7 @@ function cells(from: number, to: number, z: number, what: number, label: number,
  * A WALL set down: a strip of the land that climbs from one ledge to the next. How far up it a cell lies runs straight over the piece, so its lip, its foot and its beds are lines along the whole wall, whatever pieces
  * it is cut in. `tint`: in its world's own colour (1), rock (2), and how it stands to the sun (from 0, turned right away, to 4, turned right to it).
  */
-const PARTS_OF = new Int32Array(8);
+const PARTS_OF = new Int32Array(12);
 function wallPiece(A: Float32Array, at: number, count: number, z: number, from: number, to: number, kind: number, tint: number, shaded: number, tall: number, mu: number): void {
   const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 || shaded > 3 ? 0 : tint >> 2;
   const sun = mu <= NIGHT ? 0 : mu >= DAY ? SUNS : (((mu - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
@@ -1589,13 +1591,31 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
   const seen = Math.min(rows, 1 / Math.max(1e-4, Math.abs(gy))), share = flat || seen <= WALL_FROM ? 0 : seen >= WALL_WHOLE ? 1 : (seen - WALL_FROM) / (WALL_WHOLE - WALL_FROM);
   if (share <= 0) { cells(from, to, z, 0, kind, () => ground); return; }
   WALL_ON.is = ground;
+  const bedded = rock ? smooth((seen - 8) / 4) : 0, perHeight = seen / tall, { beds, all } = bedsOf(V.world.seed | 0);
+  let low = 0;
+  if (bedded > 0) {
+    // (How high the wall's foot lies; all beds of a world tilt together, very slowly over the ground.)
+    for (let n = 0, q = at; n < count; n += 1, q += CORNER) low += (A[q + 3] + A[q + 4] * PATCH.great - A[q + 5] * tall) / count;
+    low += 0.05 * Math.sin(3.7 * A[at] + 2.9 * A[at + 1] - 4.3 * A[at + 2] + (V.world.seed & 63)) + all;
+  }
   PARTS_OF.fill(0);
   cells(from, to, z, 3, WALL_LABEL, (x, y) => {
     const w = g0 + gx * x + gy * y, u = w < least ? least : w > most ? most : w;
-    const part = seen > 4 && (1 - u) * seen < LIP ? 0 : u < 0.2 && seen > 7 ? 1 : 2;
+    const foot2 = u < 0.2 && seen > 7;
+    let part = seen > 4 && (1 - u) * seen < LIP ? 0 : foot2 ? 1 : 2;
+    // (THE BEDS, from nine cells tall: by how high in the rock a cell lies, so they run along a wall and through the next. One too thin to be drawn two cells tall is left out.)
+    if (bedded > 0 && part !== 0) {
+      const h = low + u * tall, z = h - all * Math.floor(h / all);
+      for (let n = 0; n < beds.length; n += 1) if (z < beds[n].to) {
+        const { ink: is, from: b0, to: b1 } = beds[n];
+        if (is === BED.other || (is >= BED.pale && (b1 - b0) * perHeight >= 1.6)) part = foot2 ? is + 5 : is + 2;
+        break;
+      }
+    }
     let q = PARTS_OF[part];
     if (q === 0) {
       q = inkFor(3, own, part, code, sun);
+      if (bedded < 1 && part > 2) q = C.blend(inkFor(3, own, foot2 ? 1 : 2, code, sun), q, bedded);
       if (share < 1) q = C.blend(ground, q, share);
       PARTS_OF[part] = q;
     }

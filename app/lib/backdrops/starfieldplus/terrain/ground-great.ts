@@ -10,7 +10,7 @@
  * - The limits go by the land's own middle slope, and never lie under the numbers given.
  */
 import { BIOME, BIOMES } from './biome';
-import { FA, TILE, faceOf, facePoint, finest, footprintAt, type Tile, type WorldTiles } from './tiles';
+import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
 import { OUT, sample, type World } from './planet';
 import { WATER, sheetOf } from './paper-sheet';
 
@@ -277,5 +277,27 @@ export function standsOver(k: number, side: number, up: number, down: number): n
 }
 /** How far up its wall a place on it lies (0 its foot, 1 its lip). */
 export const upWall = (k: number, side: number): number => Math.min(1, Math.max(0, (side - ((k >> 1) + 0.5) * GREAT) / (2 * HALF_WALL) + 0.5));
-/** A level's footprint, for the checks. */
-export const footprint = footprintAt;
+/**
+ * THE ROCK'S BEDS, by the world's seed, as THINK LIVING GROUND found them (`bedsOf`, Temp/living-ground/canyon.cjs on claude/laughing-tesla-a81b0e), until CANYONS' `bedAt` lands: a great hard bed after much soft rock, then a
+ * low one after little, by turns, never one like the next (equal ones came out as cake). Their colour shows in a cliff alone.
+ */
+export type Beds = { from: number; to: number; ink: number }[];
+/** A bed's inks: soft rock of two near tones by turns, a pale hard bed, a dark one. */
+export const BED = { soft: 0, other: 1, pale: 2, dark: 3 };
+const lists = new Map<number, { beds: Beds; all: number }>();
+export function bedsOf(seed: number): { beds: Beds; all: number } {
+  let list = lists.get(seed);
+  if (list === undefined) {
+    const roll = (k: number, n: number): number => { let h = Math.imul(seed ^ (k * 7919 + n * 104729), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+    const beds: Beds = [];
+    let at = 0;
+    for (let k = 0; k < 6; k += 1) {
+      const great = k % 2 === 0, soft = great ? 0.1 + 0.06 * roll(k, 1) : 0.05 + 0.04 * roll(k, 1), hard = great ? 0.034 + 0.016 * roll(k, 2) : 0.008 + 0.006 * roll(k, 2);
+      beds.push({ from: at, to: at + soft, ink: k % 2 === 0 ? BED.soft : BED.other }, { from: at + soft, to: at + soft + hard, ink: roll(k, 3) < 0.5 ? BED.pale : BED.dark });
+      at += soft + hard;
+    }
+    list = { beds, all: at };
+    lists.set(seed, list);
+  }
+  return list;
+}
