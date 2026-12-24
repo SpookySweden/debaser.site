@@ -35,7 +35,7 @@ if (isMainThread) {
       const wt = TL.makeWorldTiles(w, true);
       const bake = () => { for (let n = 0; n < 400 && (wt.wanted.length > 0 || !wt.rivers.baked || wt.stale.length > 0); n += 1) TL.bakeSome(wt, 1, 1e6, () => 0, 1); };
       return (face, i, j, tileToo = false) => {
-        for (let turn = 0; turn < G + 2; turn += 1) { for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) { const a = -1 + (i + x + 0.5) * 2 / 2 ** G, b = -1 + (j + y + 0.5) * 2 / 2 ** G; if (Math.abs(a) < 1 && Math.abs(b) < 1) TL.finest(wt, face, a, b, G, 1); } bake(); }
+        for (let turn = 0; turn < G + 2; turn += 1) { for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) { const a = -1 + (i + x + 0.5) * 2 / 2 ** G, b = -1 + (j + y + 0.5) * 2 / 2 ** G; if (Math.abs(a) < 1 && Math.abs(b) < 1) TL.finest(wt, face, a, b, G, 1); } bake(); }
         const t = TL.finest(wt, face, -1 + (i + 0.5) * 2 / 2 ** G, -1 + (j + 0.5) * 2 / 2 ** G, G, 1);
         return tileToo ? { t, wt } : greatOf(wt, t, PAPERS.FAMILY, 1, 1);
       };
@@ -47,7 +47,7 @@ if (isMainThread) {
     if (job === 'walls') {
       // NO SLAB: a wall's lip lies no higher than the land it leads to (the highest within 0.024 radii), its foot no lower than the land before it. NO CUT END: from one sample of a wall to the next (0.002 radii) it loses no more than so much of a step.
       let of = 0, slabs = 0, cut = 0, ends = 0;
-      for (const [k, n] of SPOTS) { const map = open(worldOf(L, k, n).w); for (const p of [...places, ...places.map(([f, i, j]) => [(f + 3) % 6, j, i]), [4, 30, 30], [4, 49, 52]]) {
+      for (const [k, n] of SPOTS) { const map = open(worldOf(L, k, n).w); for (const p of [...places, ...places.map(([f, i, j]) => [(f + 3) % 6, j, i]), ...places.map(([f, i, j]) => [(f + 1) % 6, 63 - j, i]), [4, 30, 30], [4, 49, 52]]) {
         const A = map(...p).of, at = (x, y, c) => A[(y * WIDE + x) * SAYS + c], step = (h) => Math.floor(h / GREAT + 0.5);
         for (let y = REACH; y < REACH + 16; y += 1) for (let x = REACH; x < REACH + 16; x += 1) for (const [u, v] of [[1, 0], [0, 1]]) {
           const a = at(x, y, 0), b = at(x + u, y + v, 0), s = Math.max(step(a), step(b));
@@ -59,10 +59,10 @@ if (isMainThread) {
           for (let q = -12; q <= 12; q += 1) for (let r = -12; r <= 12; r += 1) if (q * q + r * r <= 144) { const h = at(x + r, y + q, 0); if (at(x + r, y + q, 5) > 0) near = true; if (h > high) high = h; if (h < low) low = h; }
           if (!near && (wall + (up * GREAT) / 2 > high + 0.03 || wall - (down * GREAT) / 2 < low - 0.03)) slabs += 1;
           // (The next place of the same wall: across the way it is crossed here.)
-          for (const w of [-1, 1]) { const X = x + v * w, Y = y + u * w; if (near || at(X, Y, 5) > 0 || step(at(X, Y, 0)) === step(at(X + u, Y + v, 0))) continue; ends += 1; if (tall - (at(X, Y, 1) + at(X, Y, 2)) / 2 > 0.45) cut += 1; }
+          for (const w of [-1, 1]) { const X = x + v * w, Y = y + u * w; if (near || at(X, Y, 5) > 0 || step(at(X, Y, 0)) === step(at(X + u, Y + v, 0))) continue; ends += 1; if (tall - (at(X, Y, 1) + at(X, Y, 2)) / 2 > 0.25) cut += 1; }
         }
       } }
-      parentPort.postMessage({ bad: of < 100 || slabs > of * 0.02 || cut > ends * 0.05, say: `${of} places of walls: ${slabs} stand taller than the land climbs there; of ${ends} steps along a wall ${cut} lose over half its height at once` });
+      parentPort.postMessage({ bad: of < 100 || slabs > of * 0.02 || cut > ends * 0.05, say: `${of} places of walls: ${slabs} stand taller than the land climbs there; of ${ends} steps along a wall ${cut} lose over a quarter of a step at once` });
     } else if (job === 'joints') {
       let most = 0;
       for (let line = 0; line < 200; line += 1) { const a = line * 2.4, z = 1 - (2 * line + 1) / 200, r = Math.sqrt(1 - z * z); let run = 0, was = NaN; for (let s = 0; s < 400; s += 1) { const b = a + (s * 0.0005) / r, id = NET.blockAt(Math.cos(b) * r, Math.sin(b) * r, z); if (id === was) { run += 0.0005; if (run > most) most = run; } else run = 0; was = id; } }
@@ -70,7 +70,7 @@ if (isMainThread) {
     } else if (job === 'rock') {
       NET.SETTLING.on = true;
       const out = []; let bad = false;
-      for (const [k, n] of SPOTS) { const { w } = worldOf(L, k, n), map = open(w), most = Math.max(10, 2.8 * middleOf(w)); let land = 0, rock = 0, steep = 0, soft = 0;
+      for (const [k, n] of SPOTS) { const { w } = worldOf(L, k, n), map = open(w), most = Math.max(12, 2.8 * middleOf(w)); let land = 0, rock = 0, steep = 0, soft = 0;
         for (const p of [...places, [4, 30, 30], [4, 49, 52]]) { const { t, wt } = map(...p, true), K = (NET.SETTLING.is = 1, NET.kindsOf(wt, t, 1, 1)); for (let q = 0; q < 289; q += 1) { const b = K[q], B = L.G_BIOME; if (b <= B.SEA_ICE) continue; land += 1; if (b === B.ROCK) rock += 1; if (b === B.SNOW || b === B.ICE || b === B.DUNES) continue; if (Math.hypot(t.slope[q * 3], t.slope[q * 3 + 1], t.slope[q * 3 + 2]) > most) { steep += 1; if (b !== B.ROCK) soft += 1; } } }
         out.push(`${k} ${n}: ${((100 * rock) / land).toFixed(1)}% of the land is bare rock; of ${steep} steep places ${soft} are soft`); if (soft > steep * 0.05) bad = true; }
       parentPort.postMessage({ bad, say: out.join('; ') });

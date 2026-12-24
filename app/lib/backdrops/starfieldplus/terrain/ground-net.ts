@@ -38,7 +38,7 @@ const EVERY = (PLACES - 1) / (N - 1);
 const CASTS = (TILE - 1) * 2 + 1;
 
 /** `rows`: how tall a sheet's step is on the screen, about. `floor`: the least step (heights). `flat`, `cap`: how much coarser the land is read where it is seen flat, in levels. `fine`: how fine the patches are, in levels; `finer`: by how much finer far off, where few are cut and an edge that moves is seen at once. */
-export const SET = { rows: 8, floor: 0.04, flat: 0.25, cap: 1.6, straight: 0.25, fine: -0.5, finer: 0.45 };
+export const SET = { rows: 8, floor: 0.04, flat: 0.25, cap: 1.6, straight: 0.25, fine: -0.5, near: 0.2, finer: 0.45 };
 /** The most of a picture spent on cutting new tiles' nets (milliseconds): what is late is drawn from its parent, whose land it lies on. */
 const NET_MS = 1.5;
 /** So many tiles keep their nets; past it those longest unseen let theirs go. */
@@ -612,7 +612,12 @@ function foldNet(b: Net): void {
     const x = (k % N) / on, y = ((k / N) | 0) / on, i = Math.min(TILE - 2, x | 0), j = Math.min(TILE - 2, y | 0), fx = x - i, fy = y - j, o = j * TILE + i;
     const is = (q: number): number => (K[q] === BIOME.DUNES ? 1 : 0);
     // (Sand lies on the gentle ground: none on a wall, nor close under it.)
-    const rock = b.says === null ? 0 : Math.min(1, 2 * Math.max(b.says[k * SAYS + 1], b.says[k * SAYS + 2], b.says[k * SAYS + 3] - 0.2));
+    // (By how near in height the wall runs: how far a step stands goes on for 0.05 radii round it, and all the dunes about were gone.)
+    let rock = 0;
+    if (b.says !== null) {
+      const o = k * SAYS, side = b.says[o];
+      rock = Math.min(1, 2 * Math.max(b.says[o + 1], b.says[o + 2])) * (1 - smooth((Math.abs(side - (Math.floor(side / GREAT) + 0.5) * GREAT) - 0.03) / 0.05));
+    }
     const sand = (1 - rock) * ((is(o) * (1 - fx) + is(o + 1) * fx) * (1 - fy) + (is(o + TILE) * (1 - fx) + is(o + TILE + 1) * fx) * fy);
     if (sand < 0.2) { slip[k] = rise[k] = -0.2; continue; }
     ridgeAt(V.wt.world, at[k * 3], at[k * 3 + 1], at[k * 3 + 2]);
@@ -1114,7 +1119,7 @@ const tNear = new Float32Array(TAB + 2);
 /* ------------------------------------------------------------------ inks */
 
 /** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths), whether all of it is in full day (1), and and which part of the sky it goes off into. */
-const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0, thin: 1, stand: 1, great: 0, near: 0 };
+const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0, thin: 1, stand: 1, great: 0, near: 0, whole: false };
 /** The sun's height each step of the light stands for. */
 const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY - NIGHT) * n) / SUNS);
 const MEMO = new Int32Array(8192);
@@ -1524,14 +1529,17 @@ function tidyWalls(): void {
  * One piece set down: `count` corners from `at` in A. Its columns' rows are found along its sides; then each column is filled from where it has got to, upward: first the gap under the piece, which
  * is a wall if the land's own rise there accounts for half of it (else a column some nearer patch missed, in the piece's own ink: grass had dark posts on it), then the piece itself.
  */
+/** The piece in hand, for the gaps it closes: its ink and what its wall's is made of. (One function for all: made anew at every column of every gap, they were most of what was thrown away.) */
+const GAP_IN = { ink: 0, kind: 0, bed: 0, shaded: 0, sun: 0, wall: 0 };
+const gapInkOf = (_x: number, _y: number, w: number): number => w === 0 ? GAP_IN.ink : GAP_IN.wall === 0 ? (GAP_IN.wall = inkFor(1, GAP_IN.kind, GAP_IN.bed, GAP_IN.shaded, GAP_IN.sun)) : GAP_IN.wall;
 function piece(A: Float32Array, at: number, count: number, rise: number, what: number, kind: number, tint: number, shaded: number, bed: number): void {
   cPieces += 1;
   const M = CAM;
   const xy = XY;
   let z = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, sunLow = 9, sunHigh = -9;
   const m0 = M[0], m1 = M[1], m2 = M[2], focal = M[12];
-  const sx = V.Px, sy = V.Py, sz = V.Pz, day = PATCH.sun === 1, each = PATCH.great > 0;
-  let stand = PATCH.stand;
+  const sx = V.Px, sy = V.Py, sz = V.Pz, day = PATCH.sun === 1, each = PATCH.great > 0 && !PATCH.whole;
+  let stand = PATCH.great > 0 && PATCH.whole ? 1 : PATCH.stand;
   for (let n = 0, o = at; n < count; n += 1, o += CORNER) {
     const X = A[o], Y = A[o + 1], Z = A[o + 2];
     // (How far a great step stands goes by each corner's own distance: by the patch's, two that share a corner had it at two heights, and the far land showed through between.)
@@ -1621,8 +1629,9 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   }
   // (Its wall's ink is asked for only where it stands.)
   let wall = 0;
+  GAP_IN.ink = ink; GAP_IN.kind = k; GAP_IN.bed = bed; GAP_IN.shaded = shaded; GAP_IN.sun = sun; GAP_IN.wall = 0;
   for (let x = from; x <= to; x += 1) {
-    if (gapEnd[x] >= 0 && intoGap(x, z, what, label, (_x, _y, w) => w === 0 ? ink : wall === 0 ? (wall = inkFor(1, k, bed, shaded, sun)) : wall) && rows[x] < tops[x]) continue;
+    if (gapEnd[x] >= 0 && intoGap(x, z, what, label, gapInkOf) && rows[x] < tops[x]) continue;
     let r = rows[x], i = r * W + x;
     if (r - lows[x] > 0.02) {
       let e = Math.ceil(lows[x]);
@@ -2555,6 +2564,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const great = b.great[p];
   PATCH.near = Math.round(tNear[n] * 8) / 8;
   PATCH.great = great > 0 ? Math.max(1e-6, tGreat[n]) : 0;
+  // (Whole here and past its far side: no corner of it need ask how far off it lies.)
+  PATCH.whole = PATCH.great === 1 && tGreat[Math.min(TAB, far(off + t.side * (wide / (N - 1))) + 1)] === 1;
   if (b.edges[p] !== 2 && how !== 0 && great < 2 && (mask & (mask - 1)) === 0) {
     // (Nothing in it: one piece.)
     const s0 = flat || low < 0 ? 0 : (low / thin) | 0;
@@ -2812,7 +2823,7 @@ export function netDraw(v: PaperView, c: NetView): void {
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(flattest, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(flatCap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(flattest, facing))))) + SET.fine - SET.near * (1 - smooth((d - 0.02) / 0.1)) + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(flatCap, SET.flat * (Math.log2(long / wide) - 1.2))));
     // (From orbit a tile's kinds are the next finer map's, as they lie (ground-kinds.ts `denser`): there its land may be read broader, for the same borders and a third fewer pieces.)
     if (SETTLE.on && v.wt.listing?.list) tL[n] = Math.max(0, tL[n] - DENSER * (1 - smooth((tL[n] - LISTED + 0.9) / 1.2)));
     tLong[n] = long;

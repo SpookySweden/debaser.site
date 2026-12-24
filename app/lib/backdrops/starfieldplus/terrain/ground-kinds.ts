@@ -54,9 +54,10 @@ export function middleOf(w: World): number {
 }
 const MIDDLE_OF = 600;
 /** ALL STEEP GROUND IS BARE ROCK: grass, wood and sand hold up to this slope (heights a radian). */
-const HOLDS = 10;
+const HOLDS = 12;
 const HOLDS_TIMES = 2.8;
-const holds = (w: World): number => Math.max(HOLDS, HOLDS_TIMES * middleOf(w));
+/** (None on a world of sand: there it was scraps, and the cliffs say it all.) */
+const holds = (w: World): number => (w.kind === 'desert' ? Infinity : Math.max(HOLDS, HOLDS_TIMES * middleOf(w)));
 /** Never what lies on things or flows: snow, ice, dunes, water. */
 const LIES = Uint8Array.from({ length: BIOMES }, (_, b) => (isSea(b) || b === BIOME.SEA_ICE || b === BIOME.SNOW || b === BIOME.ICE || b === BIOME.DUNES || b === BIOME.LAVA || b === BIOME.MIRROR ? 1 : 0));
 const steepAt = (t: Tile, k: number): number => Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]);
