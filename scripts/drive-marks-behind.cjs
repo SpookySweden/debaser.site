@@ -50,6 +50,17 @@ const shiftClock = (by) => {
 /** The marks the sky's thread tells of, put in a row on the screen: `{ x, y, dx, dy }` in screen pixels, or as they come while there is none. */
 const placeMarks = () => {
   window.__markRow = null;
+  // Each keeps the place it was given while it is told of (the sky ranks them anew at every step), a new one takes the first that is free.
+  let [row, places] = [null, new Map()];
+  const placeOf = (key) => {
+    if (!places.has(key)) {
+      const taken = new Set(places.values());
+      let k = 0;
+      while (taken.has(k)) k += 1;
+      places.set(key, k);
+    }
+    return places.get(key);
+  };
   const own = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
   Object.defineProperty(Worker.prototype, 'onmessage', {
     configurable: true,
@@ -58,11 +69,13 @@ const placeMarks = () => {
     },
     set(hear) {
       own.set.call(this, typeof hear !== 'function' ? hear : (event) => {
-        const row = window.__markRow;
+        if (row !== window.__markRow) [row, places] = [window.__markRow, new Map()];
         const list = event.data?.type === 'drawn' ? event.data.marks?.marks : undefined;
         const cell = Number(document.querySelector('canvas[data-cell]')?.dataset.cell);
         if (row !== null && Array.isArray(list) && cell > 0) {
-          list.forEach((mark, i) => {
+          for (const key of [...places.keys()]) if (!list.some((mark) => mark.key === key)) places.delete(key);
+          list.forEach((mark) => {
+            const i = placeOf(mark.key);
             mark.x = (row.x + i * row.dx) / cell;
             mark.y = (row.y + i * row.dy) / cell;
           });
@@ -214,7 +227,11 @@ const inView = (page) => page.evaluate(() => {
     await page.mouse.move(spot.x - 40, spot.y - 40);
     await page.mouse.move(spot.x, spot.y);
     await sleep(350);
-    words = await page.evaluate(() => document.querySelector('[data-crash-words]')?.textContent ?? '');
+    // (The picture while they are up: one still up after it was up in it.)
+    const said = () => page.evaluate(() => document.querySelector('[data-crash-words]')?.textContent ?? '');
+    if ((await said()) === '') continue;
+    await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
+    words = await said();
   }
   say(spot !== null, 'one is there to be reached');
   say(/TAKE|TOOK|IN \d|AGO/.test(words), `it says its words under the pointer (${words.replace(/\n/g, ' / ').slice(0, 90)})`);
@@ -241,8 +258,6 @@ const inView = (page) => page.evaluate(() => {
     return { same: a.backgroundColor === b.backgroundColor && a.paddingLeft === b.paddingLeft && a.paddingTop === b.paddingTop, colour: a.backgroundColor, solid };
   });
   say(strip !== null && strip.same && strip.solid === 1, `on the strip the ruler's names have (${strip?.colour}, ${strip?.solid} solid)`);
-  await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
-  await page.screenshot({ path: path.join(SHOTS, 'marks-3-words.png'), clip: { x: 150, y: 150, width: 800, height: 180 } });
   const before = await inView(page);
   const target = (await free(page)) ?? spot;
   if (target !== null) {
