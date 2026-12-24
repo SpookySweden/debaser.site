@@ -20,9 +20,7 @@ const pump = (() => {
   return () => { while (line.length > 0) hand.take(line.shift()); while (hand !== null && hand.more()) hand.goOn(); while (out.length > 0 && it !== null) it.onmessage?.({ data: out.shift() }); };
 })();
 NOW.SUNS_LIVE.on = !today;
-if (process.env.HAND === 'mine') K.at('cyclical/nebula-hookup').DEAD.on = false;
-// (EMBER=power,from,to: another lamp for a dead sun's cloud, to look at.)
-if (process.env.EMBER) { const [power, from, to] = process.env.EMBER.split(',').map(Number); Object.assign(K.at('cyclical/nebula-hookup').EMBER, { power, from, to }); }
+if (process.env.HAND === 'mine') K.at('starfieldplus/draw-ends').GLIDE.on = false;
 // (JITTER=0: every line of sight begins as deep as the one beside it, NEBULA LOOK's find.)
 if (process.env.JITTER) Object.assign(K.at('starfieldplus/nebula/kept').ALIKE, { jitter: Number(process.env.JITTER) });
 const { END } = K.at('cyclical/sun-fate');
@@ -36,7 +34,7 @@ const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
 const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.61], [8, 0.61]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.36], [5, 0.36]], pitch: -0.5 }, home: { view: 'whole', of: 'ring', from: 0.4, to: 7.4, secs: 14, near: [[0, 0.58], [14, 0.58]], pitch: -0.95 }, heart: { view: 'within', of: 'ring', from: 1.6, to: 4.4, secs: 8, near: [[0, 0.36], [8, 0.3]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.61], [3, 0.61]], pitch: -0.95 } };
 /** (A cloud comes up over two seconds of the page's own: in stills of clouds those go by with the pictures, a sixtieth each, and enough of them are drawn.) */
-const SLOW = /^hand|^blasttime|^playring|^playblast/.test(want);
+const SLOW = /^hand|^blasttime|^farblast|^play|^roll/.test(want);
 if (SLOW) { let ticks = 0; const from = performance.now(); performance.now = () => from + (ticks += 1) * 0.004; globalThis.__tick = () => { ticks += (mode === 'stills' ? 16.7 : 1000 / FPS) / 0.004; }; globalThis.__debaserDriveSeen = {}; }
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
@@ -45,7 +43,7 @@ function cast() {
     return { ...VIEWS[want], from: lit + VIEWS[want].from, to: lit + VIEWS[want].to, dot, name: want, sun: -1, born: 0, dies: 0 };
   }
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand', 'handfar', 'handtime', 'playring'].includes(want) ? 'ring' : want === 'blasttime' || want === 'playblast' || want === 'handblast' ? 'blast' : want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' || ['life', 'birth', 'quiet', 'hand', 'handfar', 'handtime', 'playring', 'rollring'].includes(want) ? 'ring' : want === 'farblast' || want === 'rollblast' || want === 'blasttime' || want === 'playblast' || want === 'handblast' ? 'blast' : want}.json`);
   // (Which sun, from the file; its hour from its own book as it is now: when a galaxy lights is others' to change, 2026-12-24.)
   if (fs.existsSync(file)) { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (today) return c; const book = NOW.livedBy(enter({ dot: c.dot }, 30).galaxy)?.book; if (!book) throw new Error(`no book for ${want}`); const k = c.sun, late = /cast-late/.test(file); if (book.end[k] !== c.end) throw new Error(`${file}: that sun ends otherwise now (${c.end}, ${book.end[k]}): delete the file, and one is looked for`); return { ...c, born: book.born[k], dies: late ? book.late[k] : book.dies[k], first: book.dies[k], mass: book.mass[k] / 1000, metal: book.metal[k], years: book.years[k], marks: book.marks[k] }; }
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
@@ -101,6 +99,10 @@ function planOf(c) {
   // The same moment from farther and farther off (HAND=mine, HAND=its, or both as the page has them).
   if (want === 'handfar') return { secs: 8, steps: [[0, d + 44], [8, d + 46]], near: [[0, 1.25], [1, 1.25], [2, 60], [3, 150], [4, 200], [5, 260], [6, 360], [7, 700], [8, 1500]] };
   if (want === 'handtime') return { secs: 8, steps: [[0, d - 2], [1, d - 1], [2, d + 2], [3, d + 5], [4, d + 9], [5, d + 14], [6, d + 25], [7, d + 42], [8, d + 57]], near: [[0, 420], [8, 420]] };
+  if (want === 'farblast') return { secs: 8, steps: [[0, d + 20], [8, d + 22]], near: [[0, 2.8], [1, 2.8], [2, 60], [3, 150], [4, 200], [5, 260], [6, 360], [7, 700], [8, 1500]] };
+  // Out to where its galaxy is seen, and in again, at his own speed (forty steps in twenty seconds).
+  if (want === 'rollring') return { secs: 20, steps: [[0, d + 14], [20, d + 54]], near: [[0, 1.25], [1.5, 1.25], [9.5, 1500], [10.5, 1500], [18.5, 1.25], [20, 1.25]] };
+  if (want === 'rollblast') return { secs: 20, steps: [[0, d + 8], [20, d + 48]], near: [[0, 2.8], [1.5, 2.8], [9.5, 1500], [10.5, 1500], [18.5, 2.8], [20, 2.8]] };
   // (At his own speed, a step in half a second: the first ten seconds of each, from outside.)
   if (want === 'playring') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 420], [10, 420]] };
   if (want === 'playblast') return { secs: 10, steps: [[0, d - 1], [10, d + 19]], near: [[0, 1100], [10, 1100]] };
@@ -159,11 +161,11 @@ const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0
   if (mode === 'stills') {
     const sharp = require('sharp');
     const whole = planOf(c).secs;
-    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 2, 3.4, 3.9, 4.15, 4.6, 5.6, 7] : want === 'quiet' ? [1, 4, 7, 11] : ['handfar', 'handtime', 'blasttime'].includes(want) ? [1, 2, 3, 4, 5, 6, 7, 8] : want === 'hand' || want === 'handblast' ? [1, 3.5, 5, 6.5, 8, 10, 12.5, 15.5] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
-    const cols = c.view !== undefined || want === 'quiet' ? 2 : ['birth', 'hand', 'handblast', 'handfar', 'handtime', 'blasttime'].includes(want) ? 4 : 5;
+    const at = c.view !== undefined ? [0.2, 2, 4, 5.9].map((q) => q * c.secs / 6) : want === 'life' ? [1.2, 3.2, 4.6, 6.2, 9.6, 12.4, 13.4, 14.4, 16.3, 19, 27, 28.7, 32, 35.5, 40.8] : want === 'birth' ? [0.6, 2, 3.4, 3.9, 4.15, 4.6, 5.6, 7] : want === 'quiet' ? [1, 4, 7, 11] : ['handfar', 'farblast', 'handtime', 'blasttime'].includes(want) ? [1, 2, 3, 4, 5, 6, 7, 8] : want === 'hand' || want === 'handblast' ? [1, 3.5, 5, 6.5, 8, 10, 12.5, 15.5] : [1, 4, 6.5, 8.2, 10.6, 11.6, 12.6, 13.6, 15, 17.8].map((q) => (q * whole) / 18);
+    const cols = c.view !== undefined || want === 'quiet' ? 2 : ['birth', 'hand', 'handblast', 'handfar', 'farblast', 'handtime', 'blasttime'].includes(want) ? 4 : 5;
     const v = shot(c, at[0]); const tiles = []; let last = at[0]; const ms = [];
-    for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); if (want.startsWith('hand') || want === 'blasttime') { const g = v.g, u = g.systems[c.sun], cam = K.at('starfieldplus/whereabouts').galaxyCameraOf(g), D1 = K.at('starfieldplus/draw-ends'), off = Math.hypot(u.x - cam.x, u.y - cam.y, u.z - cam.z); console.log(`HANDFAR ${at[k]}: ${off.toFixed(1)} units off, gear ${(g.gear?.[c.sun] ?? NaN).toFixed(2)}, ${JSON.stringify(D1.endsDrawn)} ${JSON.stringify(globalThis.__debaserDriveSeen?.nebulae ?? null)} system ${c.sun}`); } tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
-    await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}${process.env.EMBER ? `-${process.env.EMBER.replaceAll(',', '_')}` : ''}.png`));
+    for (let k = 0; k < at.length; k += 1) { const f = v.frame(at[k], 40, last); last = at[k]; ms.push(f.ms.toFixed(0)); if (want.startsWith('hand') || want === 'blasttime' || want === 'farblast') { const g = v.g, u = g.systems[c.sun], cam = K.at('starfieldplus/whereabouts').galaxyCameraOf(g), D1 = K.at('starfieldplus/draw-ends'), off = Math.hypot(u.x - cam.x, u.y - cam.y, u.z - cam.z); console.log(`HANDFAR ${at[k]}: ${off.toFixed(1)} units off, gear ${(g.gear?.[c.sun] ?? NaN).toFixed(2)}, ${JSON.stringify(D1.endsDrawn)} ${JSON.stringify(globalThis.__debaserDriveSeen?.nebulae ?? null)} system ${c.sun}`); } tiles.push({ input: await sharp(bytes(f.cells), { raw: { width: PW, height: PH, channels: 3 } }).resize(PW * 2, PH * 2, { kernel: 'nearest' }).png().toBuffer(), left: (k % cols) * (PW * 2 + 4), top: Math.floor(k / cols) * (PH * 2 + 4) }); }
+    await sharp({ create: { width: cols * (PW * 2 + 4), height: Math.ceil(at.length / cols) * (PH * 2 + 4), channels: 3, background: '#888' } }).composite(tiles).png().toFile(path.join(folder, `stills-${want}${today ? '-today' : ''}.png`));
     console.log(want, c.name, `born with ${c.mass}, gas ${c.metal}, ${c.years / 1e3} million years, end ${c.end}, marks ${c.marks}; step ${c.born} to ${c.dies}; ms a picture ${ms.join(' ')}`);
     return;
   }

@@ -257,12 +257,14 @@ export const shellMade = (which: number): boolean => KEPT.get(which)?.view?.side
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 const STEPS = 11;
 const SMALL = 9;
+/** Under this many cells to its rim there is room for a warm speck with something blue in it, and no more. */
+const TINY = 3;
 /**
  * What a blast throws ahead of itself: clumps of the sun's own metal, the most of them to the side it is lopsided to, faster than the shell, each with the streak it leaves. They fade as they thin.
  * (Real ones: Cassiopeia A's knots and its jet.)
  */
 function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ways: Ways, ground: number, hot: number): void {
-  const fades = much * (1 - smooth(0.25, 0.75, moment.age));
+  const fades = much * (1 - smooth(0.25, 0.75, moment.age)) * smooth(SMALL, 2 * SMALL, r);
   if (fades < 0.03 || r < SMALL) return;
   const l0 = [lot(form.seed, 9, 2) - 0.5, lot(form.seed, 9, 3) - 0.5, lot(form.seed, 9, 4) - 0.5];
   const ll = 1 / Math.hypot(l0[0], l0[1], l0[2]);
@@ -328,19 +330,46 @@ export type Out = { readonly wide: number; readonly lit: number; readonly age: n
 type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; made: number; ref: number };
 /** What was shown last (`seen`): a jump in time is told by that, not by what is kept, which is always a little behind. */
 /** (Light on it, red green blue as it is laid, and how much it covers: 0 to 1 for one shell.) `base`: how far the last whole one has dissolved into the newest. */
-type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array };
+type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array; /** `now` made smaller, by halves (`smaller`): how many of them are of what is shown. */ halves: Half[]; ready: number };
+/** A plate of `side` places, and from where to where each of its rows has anything. */
+type Half = { readonly side: number; readonly data: Float32Array; readonly lo: Int16Array; readonly hi: Int16Array };
 const SUMS = new Map<number, Sum>();
 function sumOf(id: number): Sum {
   let sum = SUMS.get(id);
   if (sum === undefined) {
     const { side } = PLATE;
     const empty = (): Float32Array => new Float32Array(side * side * 4);
-    sum = { seen: null, was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, glow0: 0, glow1: 0, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side) };
+    sum = { seen: null, was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, glow0: 0, glow1: 0, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side), halves: [], ready: 0 };
   }
   SUMS.delete(id);
   if (SUMS.size >= KEEP) SUMS.delete(SUMS.keys().next().value as number);
   SUMS.set(id, sum);
   return sum;
+}
+/**
+ * What is shown, `times` halved: each place the middle of the four it stands for. FROM AFAR a cell of the picture is many places of the plate wide: taken from between them one shell was met by a cell and missed by
+ * the next. So neighbouring shells run together, the thin outer ones first, till there is a small disc left, blue by the ember and warm at its rim; and it gives as much light as all of them did.
+ */
+function smaller(sum: Sum, times: number): Half {
+  let from: Half = { side: PLATE.side, data: sum.now, lo: sum.lo, hi: sum.hi };
+  for (let n = 0; n < times; n += 1) {
+    const side = from.side >> 1;
+    const to = (sum.halves[n] ??= { side, data: new Float32Array(side * side * 4), lo: new Int16Array(side), hi: new Int16Array(side) });
+    if (sum.ready <= n) {
+      const wide = from.side * 4;
+      for (let j = 0; j < side; j += 1) {
+        const first = Math.min(from.lo[2 * j], from.lo[2 * j + 1]) >> 1;
+        const last = Math.max(from.hi[2 * j], from.hi[2 * j + 1]) >> 1;
+        to.data.fill(0, j * side * 4, (j + 1) * side * 4);
+        to.lo[j] = last < 0 ? side : first;
+        to.hi[j] = last < 0 ? -1 : last;
+        for (let i = first; i <= last; i += 1) for (let c = 0, a = 2 * j * wide + 8 * i, o = (j * side + i) * 4; c < 4; c += 1) to.data[o + c] = (from.data[a + c] + from.data[a + 4 + c] + from.data[a + wide + c] + from.data[a + wide + 4 + c]) / 4;
+      }
+      sum.ready = n + 1;
+    }
+    from = to;
+  }
+  return from;
 }
 /** What each skin gives in this light, for one of the shells: its red, green and blue. */
 const inks = new Float32Array(8 * 3);
@@ -510,8 +539,8 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   const small = (): void => { for (const o of newest) drawSmall(pixels, w, h, cx, cy, o.wide * cells, form, o, o.much, ground, hot); };
   const begun = KEPT.get(which);
   // (Small, or one more than can be begun in this picture: its colours round its middle, and no more.)
-  if (r < SMALL || (!still && (begun === undefined || begun.name !== nameOf(form) || begun.view === null) && made.left <= 0)) {
-    if (r > 0.6 * SMALL) goOn(keptOf(which, form), ways);
+  if (r < TINY || (!still && (begun === undefined || begun.name !== nameOf(form) || begun.view === null) && made.left <= 0)) {
+    if (r > 0.6 * TINY) goOn(keptOf(which, form), ways);
     small();
     return;
   }
@@ -581,6 +610,7 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   const lift = known > 0.001 ? Math.min(1.9, glow / known) : 1;
   if (part !== sum.shown) {
     sum.shown = part;
+    sum.ready = 0;
     for (let j = 0; j < side; j += 1) {
       let first: number = side;
       let last = -1;
@@ -606,25 +636,27 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   const x1 = Math.min(w - 1, Math.ceil(cx + far));
   const y0 = Math.max(0, Math.floor(cy - far));
   const y1 = Math.min(h - 1, Math.ceil(cy + far));
-  const scale = side / (2 * far);
+  // (So many places of the plate to a cell of the picture: past one and a quarter, the plate made smaller.)
+  const { side: s1, data: plate, lo: from1, hi: to1 } = smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))));
+  const scale = s1 / (2 * far);
   if (across.i.length < w) across = { i: new Int16Array(w), p: new Float32Array(w) };
   const { i: atX, p: partX } = across;
   for (let x = x0; x <= x1; x += 1) {
     const fx = (x + 0.5 - cx + far) * scale - 0.5;
-    const i = fx < 0 || fx >= side - 1 ? -1 : fx | 0;
+    const i = fx < 0 || fx >= s1 - 1 ? -1 : fx | 0;
     atX[x] = i;
     partX[x] = fx - i;
   }
   for (let y = y0; y <= y1; y += 1) {
     const fy = (y + 0.5 - cy + far) * scale - 0.5;
-    if (fy < 0 || fy >= side - 1) continue;
+    if (fy < 0 || fy >= s1 - 1) continue;
     const j = fy | 0;
     const q = fy - j;
-    const first = Math.max(0, Math.min(lo[j], lo[j + 1]) - 1);
-    const last = Math.min(side - 1, Math.max(hi[j], hi[j + 1]) + 1);
+    const first = Math.max(0, Math.min(from1[j], from1[j + 1]) - 1);
+    const last = Math.min(s1 - 1, Math.max(to1[j], to1[j + 1]) + 1);
     if (last <= first) continue;
     // The plate's own row there, then along it. (Two short steps for each cell, not four.)
-    for (let at = first * 4, a = (j * side + first) * 4, c = a + side * 4, end = last * 4 + 3; at <= end; at += 1, a += 1, c += 1) line4[at] = now[a] + (now[c] - now[a]) * q;
+    for (let at = first * 4, a = (j * s1 + first) * 4, c = a + s1 * 4, end = last * 4 + 3; at <= end; at += 1, a += 1, c += 1) line4[at] = plate[a] + (plate[c] - plate[a]) * q;
     const line = (y & 3) << 2;
     const from = Math.max(x0, Math.floor((first + 0.5) / scale + cx - far - 0.5));
     const to = Math.min(x1, Math.ceil((last + 0.5) / scale + cx - far - 0.5));

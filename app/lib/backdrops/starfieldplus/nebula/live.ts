@@ -46,11 +46,11 @@ export type Stood = {
   readonly on: readonly boolean[];
   /** How it is made, in a word: another one, and it is made again. */
   readonly made: string;
-  /** How much of it is there, 0 to 1 (left out: all): a dead sun's, coming in after its end, and thinning away as you come to it. Its light and what it hides alike. One that has this is seen from outside only (`onlyFar`). */
+  /** How much of it is there yet, 0 to 1 (left out: all): a dead sun's, coming in as the ring its end drew goes out. Its light and what it hides alike. */
   readonly shown?: number;
 };
-/** What a galaxy has standing now, at `f` of the cycle (null: not known yet); asked for every picture, with the camera it is drawn with (`cyclical/nebula-hookup.ts` hands it in). */
-export type Source = (helper: Helper, camera: Camera) => { readonly f: number; readonly clouds: readonly Stood[] } | null;
+/** What a galaxy has standing now, at `f` of the cycle (null: not known yet); asked for every picture (`cyclical/nebula-hookup.ts` hands it in). */
+export type Source = (helper: Helper) => { readonly f: number; readonly clouds: readonly Stood[] } | null;
 const SOURCES = new WeakMap<object, Source>();
 export const standNebulae = (sky: object, source: Source): void => void SOURCES.set(sky, source);
 
@@ -222,8 +222,6 @@ const goalIn = ({ stood }: Cloud): { x: number; y: number; z: number } | null =>
   const g = held?.goal ?? null;
   return g && { x: (g.x - stood.x) / stood.size, y: (g.y - stood.y) / stood.size, z: (g.z - stood.z) / stood.size };
 };
-/** A cloud that thins away before you are in it (`Stood.shown`) is never one of those round you, nor in the sky made ready for your star: there is nothing of it there, and that whole sky would be as faint as it is. */
-const onlyFar = (c: Cloud): boolean => c.stood.shown !== undefined;
 /** Whether your star is in it. */
 const holdsGoal = (c: Cloud): boolean => {
   const g = goalIn(c);
@@ -407,7 +405,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const dt = Math.max(0, Math.min(0.1, how.now - held.at));
   held.at = how.now;
   held.dusty = [];
-  const standing = source(thread, camera);
+  const standing = source(thread);
   if (standing === null) return true;
   const tick = standing.f * TICKS;
   if (dt > 0) {
@@ -446,9 +444,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   // (Clouds lie into each other: coming into one with another just behind it, both are looked at together. The second was else still a flat sheet from outside when you stood in it, and you saw where the sheet ends.)
   const fast = Math.hypot(speed.x, speed.y, speed.z);
-  const among = [...clouds.values()].filter((c) => c.view.here && !onlyFar(c) && c.off < ROUND && !gone.has(c.stood.name)).length > 0;
+  const among = [...clouds.values()].filter((c) => c.view.here && c.off < ROUND && !gone.has(c.stood.name)).length > 0;
   const next = (c: Cloud): boolean => among && c.off < NEXT_TO && fast > 1e-3 && inside(c, fast) > 0 && inside(c, fast) < TOGETHER;
-  const inIt = (c: Cloud): boolean => c.view.here && !onlyFar(c) && !gone.has(c.stood.name) && (c.off < ROUND || next(c) || (round.members.includes(c) && (c.off < LET_GO || (c.ahead && c.off < HOLDS_ON && (c.view.risen < 1 || c.view.shown === null)))));
+  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || next(c) || (round.members.includes(c) && (c.off < LET_GO || (c.ahead && c.off < HOLDS_ON && (c.view.risen < 1 || c.view.shown === null)))));
   round.members = [...clouds.values()].filter(inIt).sort((p, q) => q.off * q.stood.size - p.off * p.stood.size);
   round.here = round.members.length > 0;
   const views: View[] = [];
@@ -714,7 +712,7 @@ function atHome(clouds: readonly Cloud[]): Cloud[] {
     const g = goalIn(c);
     return g === null ? Infinity : Math.hypot(g.x, g.y, g.z);
   };
-  return clouds.some((c) => c.view.here && !onlyFar(c) && holdsGoal(c)) ? clouds.filter((c) => c.view.here && !onlyFar(c) && far(c) < ROUND).sort((p, q) => far(q) * q.stood.size - far(p) * p.stood.size) : [];
+  return clouds.some((c) => c.view.here && holdsGoal(c)) ? clouds.filter((c) => c.view.here && far(c) < ROUND).sort((p, q) => far(q) * q.stood.size - far(p) * p.stood.size) : [];
 }
 /** The sky round your star that stands ready, where it is right still: from there, of these clouds with these suns, and not too many ticks old. */
 function homeReady(now: Now): Shot | null {

@@ -18,7 +18,7 @@
  */
 import { BORN_IN, BRIGHT, EATEN, HOT } from '../starfieldplus/nebula/makers';
 import type { NebulaKind } from '../starfieldplus/nebula/volume';
-import { GREAT_CROWD, STEPS } from './book';
+import { GREAT_CROWD } from './book';
 import { gatherings, shapeAt, uphill, type Gas } from './gas-there';
 import { END } from './sun-fate';
 import type { Lives } from './sun-lives';
@@ -60,27 +60,8 @@ export type Nebula = {
   axis: readonly [number, number, number];
 };
 
-/** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. (What a blast tore loose outlasts what a small sun breathed out, as the real ones do; quicker, and its thin sheet leaps farther in a tick of `live.ts` than it is thick: a comb of dots.) */
-export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.09 };
-/**
- * A DEAD SUN'S CLOUD, AS SEEN FROM ACROSS THE GALAXY. Close to the dead sun its shell is drawn by its end (`starfieldplus/shellnear.ts`), to its last; on the galaxy's own scale that is
- * hundreds of times smaller than this, and gone from sight long before you are out of the cloud: so the two are never seen at once, and neither takes the other's place.
- *   In TIME it comes in over so many steps after its sun's end: a shell has to be lit first, a blast only to be done with its flash.
- *   In SPACE it is there from outside, and thins away as you come into it (its own sizes, from its middle): gas so thin is nothing to see from within.
- */
-export const FROM_AFAR: Readonly<Partial<Record<NebulaKind, { readonly comes: readonly [number, number]; readonly thins: readonly [number, number] }>>> = {
-  planetary: { comes: [3, 12], thins: [1.15, 1.8] },
-  remnant: { comes: [1, 5], thins: [1.15, 1.8] },
-};
-const ease = (a: number, b: number, x: number): number => {
-  const t = hold((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
-/** How much of a cloud is there, 0 to 1: `since` steps after its beginning, from `off` of its own sizes away. (Every other kind: all of it.) */
-export function seenOf(kind: NebulaKind, since: number, off: number): number {
-  const how = FROM_AFAR[kind];
-  return how === undefined ? 1 : ease(how.comes[0], how.comes[1], since) * ease(how.thins[0], how.thins[1], off);
-}
+/** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. */
+export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 };
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
@@ -124,7 +105,7 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
   const own = (a: number, b: number): number => (Math.imul(seed ^ 0x3b9ac9ff, 31) + Math.imul(a + 1, 0x9e3779b1) + Math.imul(b, 0x27d4eb2f)) >>> 0;
   const plain = { waist: 0, axis: [0, 1, 0] as const };
   // (By THE BOOK it is the crowd a sun was born with that lights a cloud, not the one listed sun: so in the order they were born, and one born inside a cloud that stands joins it.)
-  const { crowd, end, late } = lives;
+  const { crowd, end } = lives;
   const order = suns.map((_, k) => k);
   if (crowd !== undefined) order.sort((a, b) => (lives.of(a)[0]?.born ?? 9) - (lives.of(b)[0]?.born ?? 9) || a - b);
   const joins = (s: DealSun, at: number): boolean => made.some((m) => m.kind === 'birth' && m.from <= at && at < m.to && Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z) < (0.95 * m.size) / BIRTH.wide);
@@ -154,12 +135,6 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
       const size = heavy ? hold(56 * (0.3 / (0.04 + thin)) ** 0.25, 48, 100) : 20 + 20 * hold((s.mass - 0.6) / 2.1, 0, 1);
       const lasts = heavy ? STANDS.remnant : STANDS.planetary;
       made.push({ kind: heavy ? 'remnant' : 'planetary', seed: own(k, n + 64), sun: k, x: s.x, y: s.y, z: s.z, size, along: 0, long: 1, thick: thin, ...(heavy ? plain : waistOf(s)), from: life.dies, to: life.dies + lasts, lasts });
-      // (And an ember its partner fed too much, long after.)
-      const again = late?.(k) ?? Infinity;
-      if (!heavy && Number.isFinite(again)) {
-        const thinned = gas.cold(s.x, s.y, s.z, again);
-        made.push({ kind: 'remnant', seed: own(k, n + 128), sun: k, x: s.x, y: s.y, z: s.z, size: hold(56 * (0.3 / (0.04 + thinned)) ** 0.25, 48, 100), along: 0, long: 1, thick: thinned, ...plain, from: again, to: again + STANDS.remnant, lasts: STANDS.remnant });
-      }
     });
   });
   // Where gas has gathered: dark, till a sun in it begins to eat it.
