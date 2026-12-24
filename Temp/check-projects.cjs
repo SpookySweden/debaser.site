@@ -53,7 +53,7 @@ const routeExists = (href) =>
 
 // 1. The project, its shelves, and that every shelf is a page.
 assert.equal(DEBASER_PROJECT.href, '/projects/debaser');
-assert.deepEqual(ARCHIVE_PROJECTS.map((project) => project.id), ['debaser'], 'one project listed today');
+assert.deepEqual(ARCHIVE_PROJECTS.map((project) => project.id), ['debaser', 'cyclical-omega'], 'DEBASER first, then CYCLICAL OMEGA (check-omega-project holds its pages)');
 assert.deepEqual(PROJECT_SECTIONS.map((section) => section.id), ['concepts', 'lore', 'music', 'notes', 'links']);
 assert.deepEqual(
   PROJECT_SECTIONS.map((section) => section.href),
