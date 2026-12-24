@@ -28,8 +28,8 @@ import { createHelper, nebulaThread, type Block, type Helper } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
-/** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (OFF for visitors till Luke has said yes to these clouds. Luke, 2026-12-23: "features that need work". On again: `true` here, and the line for `0.3/burning/gulf/still` out of `Temp/omega-laws/known.cjs`.) */
-export const NEBULAE = { on: false as boolean };
+/** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
+export const NEBULAE = { on: true as boolean };
 
 /** A cloud that stands somewhere: what it is made of, where, how big, and how old. */
 export type Stood = {
