@@ -20,7 +20,7 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
-import { AIR, grainTable } from './march';
+import { AIR, grainBySlices } from './march';
 import { lightVolume, type NebulaKind, type Volume } from './volume';
 import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
 
@@ -100,7 +100,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
   /** The blocks of a look, there and lit. (Of one look at a time to its end: two lightings would write over each other.) */
   function* readied(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Seen[], void> {
-    grainTable();
+    yield* grainBySlices();
     still();
     const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     const all: Seen[] = [];

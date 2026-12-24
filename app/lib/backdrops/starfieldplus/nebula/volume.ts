@@ -263,7 +263,7 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
           rays[at] = sum;
         }
       }
-      if ((q & 7) === 7) yield;
+      if ((q & 3) === 3) yield;
     }
   }
   const half = (wide - 1) / 2;
@@ -313,7 +313,7 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
         each(at, near + (next - near) * fr, r2);
       }
     }
-    if ((k & 7) === 7) yield;
+    if ((k & 3) === 3) yield;
   }
 }
 
@@ -331,7 +331,7 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     for (let j = 0; j < n; j += 1) {
       const y = placeOf(j, n);
       for (let i = 0; i < n; i += 1, at += 1) gas[at] = gasAt(placeOf(i, n), y, z);
-      if ((j & 7) === 7) yield;
+      if ((j & 1) === 1) yield;
     }
   }
   const front = new Float32Array(all).fill(Infinity);
@@ -384,11 +384,13 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
       upTo[by[at] >>> 14] += gas[at];
       total += gas[at];
     }
+    yield;
     let gone = 0;
     for (let b = 0; b < upTo.length; b += 1) upTo[b] = gone += upTo[b];
     // (A number's own bits, taken as a whole number, stand in the same order as the numbers: so no sorting. `>>> 14`: told apart to a five-hundredth.)
     for (let at = 0; at < all; at += 1) front[at] = upTo[by[at] >>> 14] / total;
     // (A lump no wider than a sample or two is told by too few to have a shape: it stood as a little hard diamond, like a hole cut in the glow. Eaten from every side at once, it goes soon after what is round it.)
+    yield;
     const was = front.slice();
     for (let k = 1; k < n - 1; k += 1) for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) {
       const at = (k * n + j) * n + i;
@@ -400,12 +402,15 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
   const m = Math.max(24, Math.round(n * LIGHT_SIDE));
   const cubes = Math.ceil(n / CUBE);
   const strong = lamps.map((_, k) => k).filter((k) => strips(kelvinOf(lamps[k].heat) + 700) > 0).sort((a, b) => lamps[b].power - lamps[a].power).slice(0, EATERS);
+  yield;
   const cells = new Uint16Array(all * 2);
   for (let at = 0; at < all; at += 1) {
     cells[at * 2] = Math.min(65535, Math.round(gas[at] / GAS_BY));
     cells[at * 2 + 1] = Math.min(65535, Math.round(front[at] / FRONT_BY));
   }
+  yield;
   const cold = bareOf(gas, n, cubes);
+  yield;
   return { kind, n, cells, straight: Uint8Array.from(straight, (v) => Math.round(v * 255)), lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: cold.slice(), cubes, cold, torn: new Float32Array(m ** 3), hard: new Float32Array(m ** 3 * 3), strong, falls: new Float32Array(m ** 3 * strong.length), ways: new Float32Array(m ** 3 * 3) };
 }
 
@@ -423,7 +428,7 @@ export const LEAST_TORN = 0.012;
 /** The wind of a sun at least so hot: how far it has swept at first (half blocks), how much farther by the end, and how much of the gas there it takes along. */
 export const WIND = { from: 0.7, at: 0.08, grows: 0.3, clears: 0.6 };
 /** What the front has torn apart by `age`, spread into the hollows (three times evened out along each way: as good as a drift). */
-function tearing(v: Volume, age: number): void {
+function* tearing(v: Volume, age: number): Generator<void, void, void> {
   const { n, m, cells, torn, bare, cold, cubes } = v;
   const by = n / m;
   torn.fill(0);
@@ -442,6 +447,7 @@ function tearing(v: Volume, age: number): void {
     const reach = Math.max(1, Math.round((SPREADS * m) / 2));
     const line = new Float32Array(m + 1);
     for (const step of [1, m, m * m, 1, m, m * m, 1, m, m * m]) for (let q = 0; q < m * m; q += 1) {
+      if (q % (8 * m) === 0) yield;
       const from = step === 1 ? q * m : step === m ? Math.floor(q / m) * m * m + (q % m) : q;
       for (let i = 0; i < m; i += 1) line[i + 1] = line[i] + torn[from + i * step];
       for (let i = 0; i < m; i += 1) torn[from + i * step] = (line[Math.min(m, i + reach + 1)] - line[Math.max(0, i - reach)]) / (2 * reach + 1);
@@ -456,6 +462,7 @@ function tearing(v: Volume, age: number): void {
       if (r2 < 6) torn[at] *= 1 - WIND.clears * Math.exp(-r2 * r2);
     }
   }
+  yield;
   for (let at = 0; at < bare.length; at += 1) bare[at] = cold[at] === 0 ? 0 : 255;
   // (A sample speaks for every cube it touches: between two of them it is somewhere between. Asked at each cube's middle alone, faint gas ended along the cubes' own flat sides, and you saw upright lines in it.)
   const [first, last] = [new Uint16Array(m), new Uint16Array(m)];
@@ -484,7 +491,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   ways.fill(0);
   falls.fill(0);
   yield;
-  tearing(v, age);
+  yield* tearing(v, age);
   yield;
   for (let l = 0; l < lamps.length; l += 1) {
     if (!on(l)) continue;
@@ -570,7 +577,7 @@ function* shineFrom(from: Lamp, v: Volume, cold: Float32Array, gives: number, gi
           rays[at + 2] = pale;
         }
       }
-      if ((q & 7) === 7) yield;
+      if ((q & 1) === 1) yield;
     }
   }
   const half = (wide - 1) / 2;
@@ -610,7 +617,7 @@ function* shineFrom(from: Lamp, v: Volume, cold: Float32Array, gives: number, gi
         each(at, got[0], got[1], got[2], r2, dx, dy, dz);
       }
     }
-    if ((k & 7) === 7) yield;
+    if ((k & 1) === 1) yield;
   }
 }
 /** How much of its heat (as it looks) starlight loses to so much dust. */

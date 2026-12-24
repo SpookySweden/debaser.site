@@ -162,7 +162,7 @@ export const ALIKE = { light: 0.09, jitter: 0 };
 /** How many dots tiles have had, and how many of those were looked at (the checks and the timings read it). */
 export const PAINTED = { dots: 0, looked: 0 };
 /**
- * One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. Every second dot each way is looked at; one between them only where they differ:
+ * One tile painted, of one cloud or of several, the farthest first. A `yield` every few dots. Every second dot each way is looked at; one between them only where they differ:
  * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
  */
 export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1): Generator<void, Tile, void> {
@@ -206,13 +206,22 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   };
   const whole = w < 24;
   for (let j = 0; j < h; j += 2) {
-    for (let i = 0; i < w; i += 2) one(i, j);
-    for (let i = 1; i < w; i += 2) if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
-    if ((j & 3) === 2) yield;
+    for (let i = 0; i < w; i += 2) {
+      one(i, j);
+      if ((i & 15) === 14) yield;
+    }
+    for (let i = 1; i < w; i += 2) {
+      if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
+      if ((i & 15) === 15) yield;
+    }
+    yield;
   }
   for (let j = 1; j < h; j += 2) {
-    for (let i = 0; i < w; i += 1) if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
-    if ((j & 3) === 3) yield;
+    for (let i = 0; i < w; i += 1) {
+      if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
+      if ((i & 15) === 15) yield;
+    }
+    yield;
   }
   const { ground } = inks;
   const TONES = INK.tones;

@@ -119,20 +119,17 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   for (const [slow, soon] of [[10, 12], [30, 30]]) { const p = on(), s = lived(p, 90, { slow }); ok(s.old === 0 && s.first !== null && s.first < soon && p.starts === 1, `a helper ${slow} times as slow as this machine: the cloud is there after ${s.first?.toFixed(1)} s (${soon} allowed), ${s.old} pictures of the old ones in a minute and a half, ${p.starts} helper started; asked for ${p.Y.NEBULAE_SEEN.less} of the dots by then`); }
 }
 { // One that never says a word: asked again after a pause, and again, then the page's own hand, a slice of each picture; and once helpers are well again, one of them.
-  const p = on(), whys = []; let last = ''; const s = lived(p, 260, { slow: 0, heals: p.now + 150, each: () => { const { why } = p.Y.NEBULAE_SEEN; if (why !== last) whys.push([p.now, (last = why)]); } });
+  const p = on(), whys = []; let last = ''; const s = lived(p, 330, { slow: 0, heals: p.now + 150, each: () => { const { why } = p.Y.NEBULAE_SEEN; if (why !== last) whys.push([p.now, (last = why)]); } });
   ok(s.old === 0 && s.first !== null && s.first < 120, `a helper that never says a word: ${s.old} pictures of the old clouds; the page's own is up after ${s.first?.toFixed(1)} s (120 allowed), by itself and small`);
   ok(/^a helper again/.test(last) && p.Y.NEBULAE_SEEN.less > 0.25 && p.starts >= 4, `once helpers are well again it is asked again: ${p.starts} started in all; ${whys.map(([at, why]) => `${(at - 100).toFixed(0)} s "${why}"`).join('; ')}`);
 }
-{ // How long a slice of the page's own hand is (it should end at 2 ms, and can only end where a piece of the work does).
+{ // How long a slice of the page's own hand is (it should end at 2 ms, and can only end where a piece of the work does): on a fresh page, with nothing made and nothing of the code made fast.
   const p = on(), K = p.L.of('starfieldplus/nebula/kept.ts'), t = []; let tiles = null;
-  const mine = p.HP.makeHelper((m) => { if (m.type === 'seen') tiles = m.tiles; }, () => performance.now(), true), look = (id) => mine.take({ type: 'look', id, parts: [{ block: { name: 'a', side: 32, making: p.stood[0].making }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
-  // (Once to be made fast, then measured; the longest but one in fifty: a tidying of the memory is no part of it.)
-  for (const [n, id] of [1, 2].entries()) { const h = n === 0 ? mine : null; if (h) { look(id); while (h.more()) h.goOn(2); } }
-  CLOCK.tell(1e6);
-  const again = p.HP.makeHelper(() => {}, () => performance.now(), true); again.take({ type: 'look', id: 3, parts: [{ block: { name: 'b', side: 32, making: { ...p.stood[0].making, seed: 9 } }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
-  while (again.more()) { const a = real.now(); again.goOn(2); t.push(real.now() - a); }
-  CLOCK.at = null; t.sort((a, b) => a - b); const near = t[Math.floor(t.length * 0.95)] ?? 0;
-  ok(tiles !== null && t.length > 5 && near < 5, `the page's own hand: a cloud made and looked at in ${t.length} slices, all but one in twenty within ${near.toFixed(1)} ms (2 asked, 5 allowed), the longest ${t.at(-1)?.toFixed(1)}`);
+  const mine = p.HP.makeHelper((m) => { if (m.type === 'seen') tiles = m.tiles; }, () => performance.now(), true);
+  mine.take({ type: 'look', id: 1, parts: [{ block: { name: 'a', side: 32, making: p.stood[0].making }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
+  CLOCK.tell(1e6); while (mine.more()) { const a = real.now(); mine.goOn(2); t.push(real.now() - a); } CLOCK.at = null;
+  const all = t.reduce((a, b) => a + b, 0), order = [...t].sort((a, b) => a - b), near = order[Math.floor(t.length * 0.95)] ?? 0;
+  ok(tiles !== null && t.length > 20 && near < 4 && order.at(-1) < 12, `the page's own hand, from nothing: a cloud made and looked at in ${t.length} slices (${all.toFixed(0)} ms in all), nineteen in twenty within ${near.toFixed(1)} ms (2 asked, 4 allowed), the longest ${order.at(-1)?.toFixed(1)} (12 allowed), the ${t.indexOf(order.at(-1)) + 1}th`);
 }
 { // One that cannot even be told anything: the page's own hand, the same.
   const p = on(); p.broken = true; const s = lived(p, 1, { slow: 1 }); ok(s.old === 0, 'a second with a quick helper: no old clouds');
@@ -313,7 +310,7 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const p = on(), { L } = p, S = L.of('cyclical/structure.ts'), P = L.of('cyclical/places.ts'), SL = L.of('cyclical/sun-lives.ts'), GT = L.of('cyclical/gas-there.ts'), N = L.of('cyclical/nebula-deal.ts');
   const g = S.homeBuilt(P.HOME_HEART), lives = SL.standInLives(g.systems, g.portrait.field, 0.25, 0.42); let all = null;
   const { kind, seed, radius } = g.portrait.field;
-  const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind, seed, radius, stage: 'young' }, suns: g.systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: g.systems.map((_, k) => lives.of(k)), seed }, (d) => { all = d; }); p.serve();
+  const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind, seed, radius, stage: 'young' }, suns: g.systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: g.systems.map((_, k) => lives.of(k)), seed }, (d) => { all = d; }); const began = real.now(); p.serve(); console.log(`     (a galaxy's clouds dealt, in one go: ${(real.now() - began).toFixed(0)} ms)`);
   const F = L.of('cyclical/field.ts').fieldFor(kind, seed, radius, 'young'), at = (l) => JSON.stringify(l.filter((n) => ['birth', 'dark', 'reflection'].includes(n.kind)));
   const gas = GT.standInGas(F, lives, g.systems.length); ok(all !== null && at(N.standingAt(all, g.systems, gas, 0.4)) === at(N.nebulaeAt(g.systems, gas, seed, lives, 0.4)), 'which clouds stand, worked out by the helper, is what the page would work out itself');
 }

@@ -18,7 +18,7 @@
  * through next to nothing. One law of how far off each bit of gas is: no switch as you fly in.
  */
 import { nothing, type Stuff } from '../../seeing/matter';
-import { foldsAt, foldsTable } from './folds';
+import { foldsAt, foldsBySlices, foldsTable } from './folds';
 import { HOT } from './makers';
 import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
 
@@ -94,6 +94,10 @@ const smooth = (a: number, b: number, x: number): number => {
 let folded: Uint8Array | null = null;
 /** The folds made (once: the helper makes them before they are needed). */
 export const grainTable = (): Uint8Array => (folded ??= foldsTable());
+/** ...the same, a piece at a time. */
+export function* grainBySlices(): Generator<void, void, void> {
+  folded ??= yield* foldsBySlices();
+}
 /** Its great folds alone, at the place `grainAt` was last asked for. (The small ones are lost in a wall's outline: a line of sight goes by many of them, and what is left is as smooth as if there were none.) */
 const greatest = new Float64Array(1);
 /** The gas's own grain at a place, about -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none); `close`: and with the smallest, a fourth of those again, which only one near by sees (0 to 1). */
