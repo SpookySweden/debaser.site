@@ -22,7 +22,7 @@ const MUTANTS = {
   always: [ROUTE, 'if (!details)', 'if (false)'],
   noicons: ['lib/web/icons/helper.js', 'CHANNEL_HOSTS.has(url.hostname) ||', 'true ||'],
   again: ['lib/web/icons/helper.js', '!held || (!held.key', 'true || (!held.key'],
-  blank: ['lib/web/icons/helper.js', 'next: now() + DAY });\n                    }\n', 'next: null });\n                    }\n'],
+  retry: ['lib/web/icons/helper.js', "typeof held.next === 'number'", 'false'],
   odd: ['lib/web/source-facts.js', "facts.badge === '4K' ||", 'true ||'],
   thousands: ['lib/search/row-details.js', '[1e3, \'K\']', "[1e3, 'k']"],
 };
