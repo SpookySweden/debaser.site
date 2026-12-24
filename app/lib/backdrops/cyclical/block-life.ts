@@ -1,5 +1,5 @@
 import { seeded } from '../starfieldplus/universe';
-import { D, foldsOf, makeFields, newRails3, P3, pushAt, railAt, webAt3, type Rails3 } from './block-fields';
+import { D, foldsOf, makeFields, newRails3, P3, pushAt, railAt, webAt3, type Fields, type Rails3 } from './block-fields';
 import { darkDateAt, darkOrHole } from './block-dark';
 import { WIDTH } from './cosmology';
 import { growthAt, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
@@ -105,9 +105,8 @@ function endsOf(m: Species): Float64Array {
 }
 
 /** The whole block of a cycle (made at HIGH). */
-export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
+export function makeLife(cycle: Cycle & HolePlaces, fields: Fields = makeFields(cycle)): BlockLife {
   const { u, n } = cycle;
-  const fields = makeFields(cycle);
   const { cols, rows, layers } = LAYOUT;
   const all = cols * rows * layers;
   const m = cycle.matter;
@@ -290,15 +289,29 @@ function comesIn(rails: Rails3, i: number, reach: number, end: number): boolean 
   return false;
 }
 
+/** What is in `P3` falling into a hole, `left` of its time to go: as on the map, winding in (`rails.ts` `fallInto`), and going to its hole's depth. */
+export function fallTo(hole: BlockHole, g: number, left: number): void {
+  const [hx, hy, hz] = [hole.x + g * hole.px, hole.y + g * hole.py, hole.z + g * hole.pz];
+  const v = 1 - left / FALL;
+  const k = 1 - v * v * (3 - 2 * v);
+  const c = Math.cos(v * 2.5);
+  const s = Math.sin(v * 2.5);
+  const dx = near(P3[0] - hx, W);
+  const dy = near(P3[1] - hy, H);
+  P3[0] = hx + (dx * c - dy * s) * k;
+  P3[1] = hy + (dx * s + dy * c) * k;
+  P3[2] = hz + near(P3[2] - hz, D) * k;
+}
+
 /**
  * The block at a moment: every galaxy still to be seen (x, y, z, and its reach; z from -D/2 to D/2), its step on the map's inks, how much of its
- * light the coming edge leaves it (255 all), its kind and its box; and the holes off the first cut (x, y, z, mass, how much of each is there).
+ * light the coming edge leaves it (255 all), its kind, its box and its number in `BlockLife`; and the holes off the first cut (x, y, z, mass, how much of each is there).
  */
-export type BlockPlaces = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; reach: Float32Array; ink: Uint8Array; light: Uint8Array; kind: Uint8Array; cell: Int32Array; holes: Float32Array };
+export type BlockPlaces = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; reach: Float32Array; ink: Uint8Array; light: Uint8Array; kind: Uint8Array; cell: Int32Array; who: Int32Array; holes: Float32Array };
 /** Numbers a hole has in `BlockPlaces.holes`. */
 export const HOLE_STRIDE = 5;
 /** The arrays of an answer, to be handed over whole. */
-export const arraysOf = ({ x, y, z, reach, ink, light, kind, cell, holes }: BlockPlaces): ArrayBuffer[] => [x, y, z, reach, ink, light, kind, cell, holes].map((each) => each.buffer as ArrayBuffer);
+export const arraysOf = (all: object): ArrayBuffer[] => Object.values(all).filter((each) => ArrayBuffer.isView(each)).map((each) => (each as Uint8Array).buffer as ArrayBuffer);
 
 /** At point `f` of the cycle; `share`: only the galaxies whose number is under it. */
 export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
@@ -314,6 +327,7 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
   const lights = new Uint8Array(life.count);
   const kinds = new Uint8Array(life.count);
   const cells = new Int32Array(life.count);
+  const who = new Int32Array(life.count);
   let count = 0;
   for (let i = 0; i < life.count; i += 1) {
     const left = swallow[i] - t;
@@ -337,17 +351,10 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
       if (out < reach[i] && Math.abs(rails.q[i * 3 + 2] - P3[2]) < D / 2) pz = (2 * reach[i] - out) * way;
     }
     if (left < FALL && !edged) {
-      const hole = holes[owner[i]];
-      const [hx, hy, hz] = [hole.x + g * hole.px, hole.y + g * hole.py, hole.z + g * hole.pz];
-      const v = 1 - left / FALL;
-      const k = 1 - v * v * (3 - 2 * v);
-      const c = Math.cos(v * 2.5);
-      const s = Math.sin(v * 2.5);
-      const dx = near(px - hx, W);
-      const dy = near(py - hy, H);
-      px = hx + (dx * c - dy * s) * k;
-      py = hy + (dx * s + dy * c) * k;
-      pz = near(hz + near(pz - hz, D) * k, D);
+      P3.set([px, py, pz]);
+      fallTo(holes[owner[i]], g, left);
+      [px, py] = P3;
+      pz = near(P3[2], D);
     }
     // Within its reach of the first cut on its way to a hole: dark already.
     if (Math.abs(pz) < reach[i]) continue;
@@ -360,6 +367,7 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
     lights[count] = Math.round(255 * light);
     kinds[count] = kind[i];
     cells[count] = cell[i];
+    who[count] = i;
     count += 1;
   }
   const deep: number[] = [];
@@ -373,5 +381,5 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
     const hy = hole.y + g * hole.py;
     deep.push(hx - Math.floor(hx), ((hy % H) + H) % H, near(hole.z + g * hole.pz, D), hole.mass0 + taken * life.unit, there);
   });
-  return { count, x: x.slice(0, count), y: y.slice(0, count), z: z.slice(0, count), reach: far.slice(0, count), ink: inks.slice(0, count), light: lights.slice(0, count), kind: kinds.slice(0, count), cell: cells.slice(0, count), holes: Float32Array.from(deep) };
+  return { count, x: x.slice(0, count), y: y.slice(0, count), z: z.slice(0, count), reach: far.slice(0, count), ink: inks.slice(0, count), light: lights.slice(0, count), kind: kinds.slice(0, count), cell: cells.slice(0, count), who: who.slice(0, count), holes: Float32Array.from(deep) };
 }

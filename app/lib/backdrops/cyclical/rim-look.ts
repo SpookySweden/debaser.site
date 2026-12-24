@@ -36,6 +36,8 @@ const leadOf = (date: number, lead: number): number => Math.min(lead, date - WID
 /** When each galaxy the edge takes begins to go, and when nothing of it is left (what a hole takes: Infinity and -Infinity). */
 export type Band = { from: Float32Array; until: Float32Array };
 const BANDS = new WeakMap<Cycle, Band | null>();
+/** A cut of THE BLOCK filled anew (`block-cut.ts`): its band is worked out again. */
+export const forgetBand = (cycle: Cycle): void => void BANDS.delete(cycle);
 /** The band of a cycle's galaxies at `f`, or null: there is none now. */
 export function bandAt(cycle: Cycle, f: number): Band | null {
   if (!(f > WIDTH.turn) || f >= STILL_FROM) return null;
