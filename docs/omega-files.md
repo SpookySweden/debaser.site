@@ -136,6 +136,7 @@ DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KIN
 | File | What it does | Whose next work is here |
 |---|---|---|
 | `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
+| `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
 | `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |
 
 ## What it is seen through

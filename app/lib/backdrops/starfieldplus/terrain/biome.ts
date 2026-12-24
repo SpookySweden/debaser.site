@@ -388,7 +388,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (w.hasSea && h < 0) {
     const warm = CLIMATE[0] + 15;
     if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) return BIOME.SEA_ICE;
-    if (laid === LIES.rim) return BIOME.REEF;
+    if (laid === LIES.rim || laid === LIES.coast) return BIOME.REEF;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;
     return h > -0.45 ? BIOME.SEA : BIOME.DEEP;
   }

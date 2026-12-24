@@ -74,7 +74,7 @@ if (process.argv.includes('--plants')) {
   D.switchOn(only !== 'OFF');
   const L = load({ plants });
   const { T, G_BIOME: B, REEFS } = L;
-  const { rim: RIM, hill: HILL, lagoon: LAGOON } = REEFS.LIES;
+  const { rim: RIM, hill: HILL, lagoon: LAGOON, coast: LINE } = REEFS.LIES;
   const N = 20000, PTS = T.fibonacci(N);
   const place = (k) => [PTS[k * 3], PTS[k * 3 + 1], PTS[k * 3 + 2]];
   const pct = (v) => `${(100 * v).toFixed(1)}%`;
@@ -200,7 +200,7 @@ if (process.argv.includes('--plants')) {
         asked += 1;
         if (h >= 0 !== b >= 0) moved += 1;
         if (b < 0 && h < b) dry += 1;
-        if (lies === RIM) reef += 1;
+        if (lies === LINE) reef += 1;
       }
     }
     claim(moved === 0 && dry === 0 && reef / asked > 0.006, `${moved} of ${asked} places by the coasts of 24 worlds changed from water to land or back; reef is seen on ${pct(reef / asked)} of them`);

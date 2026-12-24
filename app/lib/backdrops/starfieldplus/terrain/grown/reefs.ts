@@ -265,11 +265,22 @@ function tangent(c: readonly number[], a: number, b: number): number[] {
 
 /** What lies where the ground was last asked for (planet.ts's `sample` sets it ready; the finish's further readings of the ground leave it): 0 nothing of this, or one of LIES. */
 export const LAID = new Uint8Array(2);
-export const LIES = { hill: 1, rim: 2, lagoon: 3 } as const;
+export const LIES = { hill: 1, rim: 2, lagoon: 3, coast: 4 } as const;
 
 /** ...and whether it is the rim of one: sand lying low, no rock to be cut in planes (finish.ts). */
 export const onRim = (w: World): boolean => w.reefs !== undefined && LAID[0] === LIES.rim;
-export const onIsle = (w: World): boolean => w.reefs !== undefined && LAID[0] !== 0;
+export const onIsle = (w: World): boolean => w.reefs !== undefined && LAID[0] !== 0 && LAID[0] !== LIES.coast;
+/** Whether a place is near enough to a string's island to be part of it. */
+export function nearIsle(R: Reefs, x: number, y: number, z: number): boolean {
+  const I = R.isles;
+  for (let o = 0; o < I.length; o += STRIDE) {
+    const dx = x - I[o];
+    const dy = y - I[o + 1];
+    const dz = z - I[o + 2];
+    if (dx * dx + dy * dy + dz * dz < I[o + F.reach]) return true;
+  }
+  return false;
+}
 
 /** The highest so far at the place, its slope, and what it is. */
 const T = new Float64Array(4);
@@ -583,7 +594,7 @@ export function reefsAt(w: World, R: Reefs, x: number, y: number, z: number, fp:
     if (h >= T[0]) what = 0;
   }
   if (LAID[1] === 1) {
-    LAID[0] = what === 0 && coastal === 1 ? LIES.rim : what;
+    LAID[0] = what === 0 && coastal === 1 ? LIES.coast : what;
     LAID[1] = 0;
   }
   if (what === 0) return h;

@@ -19,7 +19,7 @@ import { tidy } from './grown/life';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
-import { LAID, onIsle } from './grown/reefs';
+import { LAID, nearIsle, onIsle } from './grown/reefs';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
@@ -366,16 +366,17 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       facePoint(t.face, a, b, P);
       const fp = footprintAt(t.level, a, b);
       const k = sj * TILE + si;
-      const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      let grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      if (grown && w.reefs !== undefined) {
+        // (REEFS AND RINGS, grown/reefs.ts: a string's island keeps its own shape, whose rim and lagoon are finer than the grown land's net; along a coast the reef lies on the grown floor.)
+        LAID[0] = 0;
+        if (nearIsle(w.reefs, P[0], P[1], P[2]) || (UNDER[0] < 0 && UNDER[0] > -0.2)) sample(w, P[0], P[1], P[2], fp, true);
+        if (onIsle(w)) grown = false;
+      }
       let h: number;
       if (grown) {
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
-        // (REEFS AND RINGS, grown/reefs.ts: what of it lies here is told by its own law; the land under it is the grown one, which began from the same islands.)
-        if (w.reefs !== undefined) {
-          LAID[0] = 0;
-          if (h > -0.2) sample(w, P[0], P[1], P[2], fp, true);
-        }
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);
       if (fine) MOVES[k * 5 + 3] = 0;
