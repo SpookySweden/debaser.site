@@ -30,7 +30,7 @@ export default async function LorePage({ params }: LorePageProps) {
   const address = decodeURIComponent(slug);
 
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / LORE]">
+    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / LORE]" active="home">
       <h1 className="sr-only">DEBASER.SITE // LORE</h1>
 
       <ProjectSectionNav current="lore" />
