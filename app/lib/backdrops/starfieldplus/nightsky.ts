@@ -10,7 +10,8 @@
  *
  * Seeded and pure: no clock of its own (the hour is handed to it). The site's own dots and dyes; nothing is loaded, traced or copied.
  */
-import { seenWays, waysOf } from './in-view';
+import { allOf, type Steps } from '../shared/slices';
+import { seenWays, waysOf, waySteps } from './in-view';
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
 import type { NightGalaxy } from '../cyclical/nightmap';
@@ -131,24 +132,32 @@ const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : 
 export const FIELD = { count: 30000, light: 0.66 };
 type FieldStars = { seed: number; way: Float32Array; rank: Float32Array; bright: Float32Array; heat: Float32Array; /** How much of the galaxy lies behind each, and for which sky that was worked out. */ behind: Float32Array; asked: Float64Array };
 let field: FieldStars | null = null;
-function fieldOf(seed: number): FieldStars {
-  if (field?.seed === seed) return field;
+const fieldOf = (seed: number): FieldStars => (field?.seed === seed ? field : allOf(dealField(seed)));
+/** The faint field of galaxy `seed`, and the small far galaxies, ahead of their first picture (NO HITCH). */
+export function* fieldSteps(seed: number): Steps<void> {
+  if (field?.seed !== seed) yield* dealField(seed);
+  if (field !== null) yield* waySteps(field.way, FIELD.count);
+  smallOf(seed);
+}
+function* dealField(seed: number): Steps<FieldStars> {
   const random = seeded((seed ^ 0x1f83d9ab) >>> 0);
   const n = FIELD.count;
-  field = { seed, way: new Float32Array(n * 3), rank: new Float32Array(n), bright: new Float32Array(n), heat: new Float32Array(n), behind: new Float32Array(n), asked: new Float64Array(n) };
+  const made: FieldStars = { seed, way: new Float32Array(n * 3), rank: new Float32Array(n), bright: new Float32Array(n), heat: new Float32Array(n), behind: new Float32Array(n), asked: new Float64Array(n) };
   for (let k = 0; k < n; k += 1) {
+    if (k % 4000 === 3999) yield;
     const y = random() * 2 - 1;
     const turn = random() * Math.PI * 2;
     const r = Math.sqrt(1 - y * y);
-    field.way[k * 3] = r * Math.cos(turn);
-    field.way[k * 3 + 1] = y;
-    field.way[k * 3 + 2] = r * Math.sin(turn);
-    field.rank[k] = random();
+    made.way[k * 3] = r * Math.cos(turn);
+    made.way[k * 3 + 1] = y;
+    made.way[k * 3 + 2] = r * Math.sin(turn);
+    made.rank[k] = random();
     // (Each step fainter there are more of them.)
-    field.bright[k] = 0.22 + 0.78 * random() ** 3;
-    field.heat[k] = random();
+    made.bright[k] = 0.22 + 0.78 * random() ** 3;
+    made.heat[k] = random();
   }
-  return field;
+  field = made;
+  return made;
 }
 /** `sky`: a number that changes whenever `through` would answer differently (while you stand still it does not, and each star keeps its answer).
  * `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */

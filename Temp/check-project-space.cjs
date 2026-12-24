@@ -1,0 +1,154 @@
+/*
+ * Members' projects (SPEC-new-projects.md), the rules and the mock store:
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   node Temp/check-project-space.cjs
+ *
+ *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
+ *   2. addresses: made from the name, `debaser` and `new` kept back, a taken one numbered;
+ *   3. what may be written: names, lines, colours, shelves, web addresses (never a script);
+ *   4. the mock store: it refuses through the same rules, hides a private project from others, keeps a renamed
+ *      project's address, deletes its rows with it and deletes nothing when a shelf is turned off.
+ *
+ * The database's own rules (change A) are asked live when that lands.
+ */
+const assert = require('node:assert/strict');
+
+const rules = require('./project-space-out/project-space/rules.js');
+const { createMockProjectRepository, MOCK_PROJECTS_KEY } = require('./project-space-out/project-space/mock-project-repository.js');
+const { NAME_COLOURS } = require('./project-space-out/profile/name-colours.js');
+
+const kept = new Map();
+global.window = { localStorage: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) } };
+
+const who = (id, more = {}) => ({ id, name: id.toUpperCase(), ...more });
+const OWNER = who('owner');
+const project = (visibility, shelves = ['notes', 'links']) => ({ ownerId: 'owner', visibility, shelves });
+const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, personName: id, role, credit: '', shelves });
+
+(async () => {
+  // 1. Every role against every action.
+  const rows = [
+    // [who, their row, can see (private, members, public), write notes, write links, settings, remove (public)]
+    ['the owner', OWNER, null, [true, true, true], true, true, true, true],
+    ['a manager', who('m'), person('m', 'manager'), [true, true, true], true, true, true, false],
+    ['an editor of every shelf', who('e'), person('e', 'editor'), [true, true, true], true, true, false, false],
+    ['an editor ticked for links', who('l'), person('l', 'editor', ['links']), [true, true, true], false, true, false, false],
+    ['a reader', who('r'), person('r', 'reader'), [true, true, true], false, false, false, false],
+    ['somebody else signed in', who('s'), null, [false, true, true], false, false, false, false],
+    ['a visitor', null, null, [false, false, true], false, false, false, false],
+    ['a moderator', who('mod', { moderator: true }), null, [false, true, true], false, false, false, true],
+    ['the owner, banned', who('owner', { banned: true }), null, [true, true, true], false, false, false, false],
+    ['a manager, banned', who('m', { banned: true }), person('m', 'manager'), [true, true, true], false, false, false, false],
+  ];
+  for (const [label, viewer, row, sees, notes, links, settings, removes] of rows) {
+    ['private', 'members', 'public'].forEach((visibility, i) => {
+      const p = project(visibility);
+      const role = rules.roleFor(p, row, viewer?.id ?? null);
+      assert.equal(rules.canRead(p, role, viewer), sees[i], `${label}: sees a ${visibility} project`);
+    });
+    const open = project('public');
+    const role = rules.roleFor(open, row, viewer?.id ?? null);
+    assert.equal(rules.canEditShelf(open, row, viewer, 'notes'), notes, `${label}: writes notes`);
+    assert.equal(rules.canEditShelf(open, row, viewer, 'links'), links, `${label}: writes links`);
+    assert.equal(rules.canManage(role, viewer), settings, `${label}: changes the settings`);
+    assert.equal(rules.canRemove(open, role, viewer), removes, `${label}: removes it`);
+  }
+  // Not set is every shelf; an empty list is none (the owner ticked nothing).
+  assert.equal(rules.canEditShelf(project('public'), person('z', 'editor', []), who('z'), 'notes'), false);
+  // A moderator gets no key into a private one.
+  assert.equal(rules.canRemove(project('private'), null, who('mod', { moderator: true })), false);
+  // A shelf that is off: nobody writes it, and only those who can turn it on again still see it.
+  const off = project('public', ['notes']);
+  assert.equal(rules.canEditShelf(off, null, OWNER, 'links'), false, 'an off shelf takes no new row, even from its owner');
+  assert.equal(rules.canReadShelf(off, 'owner', OWNER, 'links'), true);
+  assert.equal(rules.canReadShelf(off, null, who('s'), 'links'), false, 'and is hidden from everybody else');
+  assert.equal(rules.canReadShelf(off, null, null, 'notes'), true);
+
+  // 2. Addresses.
+  const none = () => false;
+  assert.equal(rules.projectAddress('Night Shift!', none), 'night-shift');
+  assert.equal(rules.projectAddress('CAFÉ', none), 'cafe');
+  assert.equal(rules.projectAddress('!!!', none), 'project');
+  assert.equal(rules.projectAddress('DEBASER', none), 'debaser-2', 'Luke\'s address is kept back');
+  assert.equal(rules.projectAddress('new', none), 'new-2');
+  assert.equal(rules.projectAddress('Twin', (slug) => slug === 'twin' || slug === 'twin-2'), 'twin-3');
+  const long = rules.projectAddress('a'.repeat(90), (slug) => slug === 'a'.repeat(60));
+  assert.equal(long, `${'a'.repeat(58)}-2`, 'a numbered long name still fits');
+
+  // 3. What may be written.
+  const input = { name: '  The   Glass  Comic ', line: ' one  line ', colour: NAME_COLOURS[2].hex, visibility: 'private', shelves: ['links', 'chat', 'notes', 'notes', 'junk'] };
+  const clean = rules.cleanProject(input);
+  assert.equal(clean.ok, true);
+  assert.deepEqual(clean.value, { name: 'The Glass Comic', line: 'one line', colour: NAME_COLOURS[2].hex, visibility: 'private', shelves: ['notes', 'links'] }, 'only built shelves, in order, once');
+  assert.equal(rules.cleanProject({ ...input, name: '   ' }).ok, false);
+  assert.equal(rules.cleanProject({ ...input, name: 'x'.repeat(61) }).ok, false);
+  assert.equal(rules.cleanProject({ ...input, line: 'x'.repeat(141) }).ok, false);
+  assert.equal(rules.cleanProject({ ...input, colour: '#123456' }).ok, false, 'no colour of their own making');
+  assert.equal(rules.cleanProject({ ...input, visibility: 'secret' }).ok, false);
+  assert.equal(rules.cleanProject({ ...input, colour: '' }).ok, true);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'file:///c:/x', 'mailto:a@b.com', 'not a site', 'localhost', '', `https://a.com/${'x'.repeat(2001)}`]) {
+    assert.equal(rules.webAddress(bad), null, `refused: ${bad.slice(0, 40)}`);
+  }
+  assert.equal(rules.webAddress('debaser.site/forum'), 'https://debaser.site/forum');
+  assert.equal(rules.webAddress('HTTP://Example.com'), 'http://example.com/');
+  assert.equal(rules.cleanItem('links', { title: '', body: '', url: 'https://www.example.com/a' }).value.title, 'example.com', 'a link with no name takes its site');
+  assert.equal(rules.cleanItem('notes', { title: '', body: 'x', url: '' }).ok, false);
+  assert.equal(rules.cleanItem('notes', { title: 'T', body: 'a\r\nb', url: 'https://x.com' }).value.body, 'a\nb');
+  assert.equal(rules.cleanItem('notes', { title: 'T', body: 'x'.repeat(5001), url: '' }).ok, false);
+
+  // 4. The mock store.
+  kept.clear();
+  const owner = createMockProjectRepository(OWNER);
+  const stranger = createMockProjectRepository(who('s'));
+  const visitor = createMockProjectRepository(null);
+  await assert.rejects(visitor.create({ ...input, name: 'x' }), /SIGN IN/);
+  await assert.rejects(createMockProjectRepository(who('b', { banned: true })).create({ ...input, name: 'x' }), /SIGN IN/);
+  const made = await owner.create(input);
+  assert.equal(made.slug, 'the-glass-comic');
+  assert.equal(made.ownerId, 'owner');
+  assert.equal((await owner.create({ ...input, name: 'the glass comic' })).slug, 'the-glass-comic-2');
+  const notes = await owner.addItem(made.id, 'notes', { title: 'FIRST', body: 'words', url: '' });
+  const link = await owner.addItem(made.id, 'links', { title: '', body: '', url: 'example.com' });
+  assert.ok(link.position > notes.position);
+  // PRIVATE: nothing for anybody else, and no write.
+  for (const other of [stranger, visitor]) {
+    assert.equal(await other.open(made.slug), null);
+    assert.equal((await other.list()).some((row) => row.id === made.id), false);
+    assert.deepEqual(await other.listItems(made.id, 'notes'), []);
+    await assert.rejects(other.update(made.id, input));
+    await assert.rejects(other.remove(made.id));
+  }
+  await assert.rejects(stranger.addItem(made.id, 'notes', { title: 'x', body: '', url: '' }));
+  await assert.rejects(stranger.updateItem(notes.id, { title: 'x', body: '', url: '' }));
+  await assert.rejects(stranger.removeItem(notes.id));
+  // EVERYONE: seen by all, written by none but its people.
+  await owner.update(made.id, { ...input, name: 'Renamed', visibility: 'public' });
+  const opened = await visitor.open('the-glass-comic');
+  assert.equal(opened.project.name, 'Renamed', 'a rename keeps the address');
+  assert.equal(opened.role, null);
+  assert.deepEqual(opened.counts, { notes: 1, links: 1 });
+  assert.equal((await visitor.listItems(made.id, 'links')).length, 1);
+  await assert.rejects(stranger.addItem(made.id, 'notes', { title: 'x', body: '', url: '' }));
+  // Turning a shelf off hides it and deletes nothing.
+  await owner.update(made.id, { ...input, name: 'Renamed', visibility: 'public', shelves: ['notes'] });
+  assert.deepEqual(await visitor.listItems(made.id, 'links'), []);
+  assert.equal((await owner.listItems(made.id, 'links')).length, 1);
+  await assert.rejects(owner.addItem(made.id, 'links', { title: '', body: '', url: 'b.com' }));
+  await owner.update(made.id, { ...input, name: 'Renamed', visibility: 'public' });
+  assert.equal((await visitor.listItems(made.id, 'links')).length, 1, 'turned on again, the link is still there');
+  // A moderator can remove a public one; the rows go with it.
+  const mod = createMockProjectRepository(who('mod', { moderator: true }));
+  await assert.rejects(mod.update(made.id, input));
+  await mod.remove(made.id);
+  assert.equal(await owner.open(made.slug), null);
+  assert.equal(JSON.parse(kept.get(MOCK_PROJECTS_KEY)).items.length, 0);
+  // The most one person can make.
+  kept.clear();
+  for (let n = 0; n < rules.LIMITS.projectsPerPerson; n += 1) await owner.create({ ...input, name: `p${n}` });
+  await assert.rejects(owner.create({ ...input, name: 'one more' }), /MOST ONE PERSON/);
+
+  console.log('ok check-project-space: every role against every action, addresses, what may be written, and the mock store');
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

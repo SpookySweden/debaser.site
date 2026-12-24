@@ -1,5 +1,6 @@
 import type { GreatSky } from '../cyclical/great-sky';
 import { leanOnScreen } from './rim-lean';
+import { allOf, type Steps } from '../shared/slices';
 import { dye, mix, pixel, type Palette } from '../engine';
 import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
@@ -56,6 +57,10 @@ let band: Band | null = null;
 
 /** The band's stars, made once from a seed: clumped into star clouds, thinned in the dust lane, crowded toward the heart. */
 export function bandStars(): Band {
+  return band ?? allOf(bandSteps());
+}
+/** The same, some of them at a time (NO HITCH). */
+export function* bandSteps(): Steps<Band> {
   if (band !== null) return band;
   const random = seeded(31337);
   const gauss = () => {
@@ -68,7 +73,9 @@ export function bandStars(): Band {
   const tone = new Float32Array(MOST_BAND);
   const bucketOf = new Int32Array(MOST_BAND);
   let n = 0;
+  let tried = 0;
   while (n < MOST_BAND) {
+    if ((tried += 1) % 600 === 0) yield;
     let turn: number;
     let height: number;
     const pick = random();
@@ -103,6 +110,7 @@ export function bandStars(): Band {
   const fill = start.slice(0, BUCKETS);
   const [sd, sb, st] = [new Float32Array(MOST_BAND * 3), new Float32Array(MOST_BAND), new Float32Array(MOST_BAND)];
   for (let k = 0; k < MOST_BAND; k += 1) {
+    if (k % 4000 === 0) yield;
     const to = fill[bucketOf[k]]++;
     sd.set(dirs.subarray(k * 3, k * 3 + 3), to * 3);
     sb[to] = bright[k];
