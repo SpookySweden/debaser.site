@@ -1,6 +1,6 @@
 /*
  * THE MAP GATHERS GENTLY, filmed by the site's own engine (no browser): today on the left, gathering gently on the right, near-black, the minute in yellow.
- *   node Temp/gentle-map/film.cjs <out.mp4> --n 460 --minutes 10 --fast 4 --from 0 --to 60 --view whole|rest [--fps 12] [--crf 16]
+ *   node Temp/gentle-map/film.cjs <out.mp4> --n 460 --minutes 10 --fast 4 --from 0 --to 60 --view whole|rest [--fps 12] [--crf 16] [--parts 8,20,34]
  */
 'use strict';
 const fs = require('node:fs');
@@ -42,7 +42,11 @@ const run = (...args) => new Promise((done, fail) => spawn('ffmpeg', ['-y', '-lo
   const style = (name, size, colour, align) => `Style: ${name},DejaVu Sans Mono,${size},&H00${colour},&H00000000,&H00000000,1,1,0,0,${align},16,16,14`;
   const all = `0:00:00.00,${stamp(SECONDS)}`;
   fs.writeFileSync(ass, `[Script Info]\nScriptType: v4.00+\nPlayResX: ${row * 2}\nPlayResY: ${h * 2 + HEAD}\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\n${style('Minute', 72, '2CD8FF', 8)}\n${style('Left', 64, 'E0E0E0', 7)}\n${style('Right', 64, 'E0E0E0', 9)}\n\n[Events]\nFormat: Layer,Start,End,Style,Text\nDialogue: 0,${all},Left,TODAY\nDialogue: 0,${all},Right,NEW\n${words.map((v) => `Dialogue: 0,${stamp(v.from / FPS)},${stamp(v.to / FPS)},Minute,${v.text}`).join('\n')}\n`);
-  await run('-i', raw, '-vf', `scale=${row * 2}:${h * 2}:flags=neighbor,pad=${row * 2}:${h * 2 + HEAD}:0:${HEAD}:color=0x202020,ass=${ass}`, '-c:v', 'libx264', '-preset', 'slow', '-crf', arg('crf', '16'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT);
+  // (--parts 8,20,34: cut at these minutes, each a file of its own: a whole hour of twinkling dots is 74 MB at this quality.)
+  const cuts = [FROM * 60, ...arg('parts', '').split(',').filter(Boolean).map(Number), TO * 60];
+  const files = cuts.length === 2 ? [OUT] : cuts.slice(1).map((to, k) => OUT.replace('.mp4', `-${k + 1}-from-${cuts[k]}-to-${to}.mp4`));
+  const at = (m) => String((((m / 60 - FROM) * MINUTES * 60) / FAST).toFixed(3));
+  await Promise.all(files.map((file, k) => run('-i', raw, '-vf', `scale=${row * 2}:${h * 2}:flags=neighbor,pad=${row * 2}:${h * 2 + HEAD}:0:${HEAD}:color=0x202020,ass=${ass}`, '-ss', at(cuts[k]), '-to', at(cuts[k + 1]), '-c:v', 'libx264', '-preset', 'slow', '-crf', arg('crf', '16'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file)));
   for (const end of ['.raw.mkv', '.ass']) fs.rmSync(OUT + end, { force: true });
-  console.log(`${OUT}: ${SECONDS} s, ${(fs.statSync(OUT).size / 1e6).toFixed(1)} MB`);
+  for (const file of files) console.log(`${file}: ${(fs.statSync(file).size / 1e6).toFixed(1)} MB`);
 })();

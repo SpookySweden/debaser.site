@@ -258,7 +258,7 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
     for (let i = 0; i < m.n; i += 5) {
       if (state.rails.matterIn[i] === 1 || places.place[P.patchIndexOf(m.qx[i], m.qy[i])] !== placeCode) continue;
       let near = 0;
-      for (let j = 0; j < m.n; j += 13) if (Math.hypot(state.rails.matterX[j] - state.rails.matterX[i], (state.rails.matterY[j] - state.rails.matterY[i]) * 2) < 0.02) near += 1;
+      for (let j = 0; j < m.n; j += 13) if (Math.hypot(state.rails.matterX[j] - state.rails.matterX[i], (state.rails.matterY[j] - state.rails.matterY[i]) * 2) < (placeCode === 0 ? 0.035 : 0.02)) near += 1; // (a void as wide as the picture: at 16 it shows 0.03 to each side)
       const s = placeCode === 0 ? -near : near;
       if (best < 0 || s > score) {
         best = i;

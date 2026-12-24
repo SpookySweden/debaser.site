@@ -103,7 +103,7 @@ export const movesAt = (n: number, t: number): number => (gentleFrom(n) ? GENTLE
 /** Whether the loose ones are carried on past `share`, each until it comes to a thread (`landings`). */
 const carried = (n: number): boolean => gentleFrom(n) && GENTLE.far > GENTLE.share;
 /** How far along its way a galaxy or a grain is at `t`, if nothing has stopped it: as `movesAt`, but the loose ones are carried on to `far`. */
-const carriedAt = (n: number, t: number): number => {
+export const carriedAt = (n: number, t: number): number => {
   if (!carried(n)) return movesAt(n, t);
   const from = GENTLE.share * GENTLE.open;
   return from + (GENTLE.far - from) * growthAt(t);
