@@ -186,6 +186,7 @@ function look({ w, plant }) {
     // (How much light the glow adds, a degree at a time, all round it: by its own numbers, no picture.)
     const L = now;
     const sums = [];
+    const close = [];
     for (let high = 80; high >= 6; high -= 1) {
       const up = [0, 1, 0];
       const sun = { x: Math.cos(high * rad), y: Math.sin(high * rad), z: 0, ink: L.E.pixel(255, 250, 240), lit: 1 };
@@ -193,10 +194,13 @@ function look({ w, plant }) {
       let [sum, n] = [0, 0];
       for (let a = 1; a < 90; a += 2) for (let o = -90; o < 90; o += 2) { const c = Math.cos(a * rad); sum += L.Air.glowAt(0, c * Math.cos(o * rad), Math.sin(a * rad), c * Math.sin(o * rad)) * c; n += c; }
       sums.push(sum / n);
+      // (By day it is all close round the sun, too small a share of the sky to tell by that: 2 to 10 degrees off it.)
+      if (high >= 25) { let near = 0; for (let o = 2; o <= 10; o += 1) near += L.Air.glowAt(0, Math.cos(high * rad) * Math.cos(o * rad), Math.sin(high * rad) * Math.cos(o * rad), Math.sin(o * rad)) / 9; close.push(near); }
     }
     const steps = sums.slice(1).map((x, i) => x - sums[i]);
     said.push(`${w.name.padEnd(12)} glow over the whole of its side of the sky, in hundredths, at 80 60 40 25 20 15 12 9 6: ${[80, 60, 40, 25, 20, 15, 12, 9, 6].map((h) => (100 * sums[80 - h]).toFixed(1)).join(' ')}; the largest step for a degree ${(100 * Math.max(...steps)).toFixed(1)}`);
     if (Math.min(...steps) < -1e-3) fail('EVENLY', `it shrinks by ${(-100 * Math.min(...steps)).toFixed(2)} hundredths as the sun goes down a degree`);
+    if (close.some((x, i) => i > 0 && x < close[i - 1] - 1e-9)) fail('EVENLY', `round the sun it shrinks from ${close[0].toFixed(3)} at 80 up to ${close.at(-1).toFixed(3)} at 25`);
     if (Math.max(...steps) > 0.3 * (sums.at(-1) - sums[0])) fail('EVENLY', `one degree brings ${(100 * Math.max(...steps) / (sums.at(-1) - sums[0])).toFixed(0)}% of it`);
     const [thin, deep] = [0.35, 0.9].map((d) => L.Air.eveningOf(Math.sin(12 * rad), d));
     if (!(deep > thin + 0.03)) fail('DEEP', `at 12 up deep air has ${deep.toFixed(2)} of its evening, thin air ${thin.toFixed(2)}`);

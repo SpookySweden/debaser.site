@@ -2,7 +2,7 @@
 // and plants on (named in full so checks:changed picks it up): app/lib/backdrops/starfieldplus/terrain/sunair.ts, globe.ts, two.ts. The bench is Temp/terrain-readable/lib.cjs.
 //   AIMED   every plant's target text is still in its file
 //   CORE    by day a sun is white-hot, over many more cells than its disc
-//   LIFT    its glow by day is narrow: lighter close round it, and the open sky as it is with the sun behind you (SECOND SUNS 7; until then it lifted the whole sky, and noon went lilac)
+//   LIFT    its glow by day is narrow: lighter close round it, and the open sky as it is with no glow in it (SECOND SUNS 7; until then it lifted the whole sky, and noon went lilac)
 //   RED     the lower it stands the redder and the larger its glow, and low down it lies flat along the horizon; high up it is round
 //   LAYERS  layers of haze cut across a low sun's glow, none across a high one's
 //   FIRE    a cloud by a low sun takes its fire
@@ -136,10 +136,11 @@ if (process.argv.includes('--plants')) {
     const p = sunAt(s, [0.5, 0]);
     const hot = ring(s, p, 0, 20, (c) => (Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 225 ? 1 : 0)).reduce((a, b) => a + b, 0);
     if (wants('CORE')) claim('CORE', hot >= 12 && hot < 400 && mean(ring(s, p, 0, 1.5, lum)) > 235, `${hot} cells white-hot (12 to 400) round a disc of one, its middle ${mean(ring(s, p, 0, 1.5, lum)).toFixed(0)} of 255`);
-    const away = shot(UP, [0.5, 180]);
+    // (Beside the same sky with no sun given to the air: with the sun behind you instead, a lift of all of it alike was not seen.)
+    const away = shot(UP, [0.5, 0], null, {}, load({ plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] }));
     const more = (r0, r1) => mean(ring(s, p, r0, r1, lum)) - mean(ring(away, p, r0, r1, lum));
     const [near, mid, far] = [more(5, 12), more(20, 30), more(100, 140)];
-    if (wants('LIFT')) claim('LIFT', near > mid + 8 && mid < 12 && Math.abs(far) < 0.01, `with the sun in it the sky is ${near.toFixed(0)} lighter near it, ${mid.toFixed(1)} and ${far.toFixed(2)} farther out, than the same sky with the sun behind you`);
+    if (wants('LIFT')) claim('LIFT', near > mid + 8 && mid < 12 && Math.abs(far) < 0.01, `with the sun in it the sky is ${near.toFixed(0)} lighter near it, ${mid.toFixed(1)} and ${far.toFixed(2)} farther out, than the same sky with no glow in it`);
   }
   if (wants('RED')) {
     const at = [[0.5, UP], [0.1, {}], [-0.02, {}], [-0.09, {}]].map(([h, conf]) => { const s = shot(conf, [h, 0]); return { s, p: sunAt(s, [h, 0]) }; });
