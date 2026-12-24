@@ -11,15 +11,14 @@ import { BIOME, CLIMATE, LAPSE, climateAt, isSea, type Biome } from '../biome';
 import { snoise } from '../noise';
 import type { World } from '../planet';
 import { UNDER, facePoint } from '../tiles';
-import { CORE, EDGE, GROWS as N, KEEPS, PAD, SIZE, WHO, cellAt, netAt, onNet, whoAt, type Where } from './ball';
+import { CORE, EDGE, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, cellAt, netAt, onFace, onNet, whoAt, type Where } from './ball';
+import { GORGE, POINT, TONGUE, tongueAt, tonguesOf } from './flow';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
 import type { Piece, WorldLand } from './pieces';
 import { makeWay, wayOver, type Way } from './way';
 
-/** OFF: the land as LAND GROWN BY RAIN has it, number for number, and ice worlds keep today's ground. It asks for that land: `GROWN.rain` must be on too. */
-export const GROWN: { ice: boolean } = { ice: false };
-/** The worlds this law speaks on: the frozen and the green. (A sea's islands and the dry worlds keep today's snow line.) */
-export const isIced = (w: World): boolean => GROWN.ice && (w.kind === 'ice' || w.kind === 'temperate');
+// (Its one switch, `GROWN.ice`, is in `frost.ts`, with the colour of an ice world's rock: the page needs those two before any land is grown.)
+export { GROWN, isIced } from './frost';
 
 /* ------------------------------------------------------------------ the book */
 
@@ -136,8 +135,35 @@ const HIDES = 0.045;
 const DRIFTS = 0.8;
 const DRIFTS_ON = 4;
 
-/** The whole world's ice, on its own rivers: `order` its cells lowest first. */
-export function worldIce(w: World, world: WorldLand, order: Int32Array, count: number, size: Float32Array): void {
+/* A FROZEN WORLD'S ICE lies in sheets, with a dome where they are broad, and runs out of them in tongues (`flow.ts`) where there are valleys. */
+/** Where a sheet ends it ends in lobes, round toward the bare ground and with clefts between: how much its book is moved by them, and their waves (radians). */
+const LOBES = [0.085, 0.045];
+const LOBE_WAVE = [0.13, 0.052];
+const CLEFT = 0.32;
+export function lobeAt(w: World, x: number, y: number, z: number): number {
+  let sum = 0;
+  for (let k = 0; k < 2; k += 1) {
+    const v = 1 / LOBE_WAVE[k];
+    const n = snoise(k === 0 ? w.contNoise : w.warpNoise, x * v + 4.4, y * v - 2.9, z * v + 11.7);
+    sum += LOBES[k] * ((n < 0 ? -n : n) - CLEFT);
+  }
+  return sum;
+}
+/** A sheet's height goes by how far it is to its own edge: thickness times steepness is one number (heights squared a radian). It hides so much of what lies under it as it is thick. */
+const DOME = 0.62;
+const DROWNS = 0.07;
+const domeOf = (far: number): number => Math.sqrt(2 * DOME * Math.max(0, far));
+/** Near its edge a piece measures for itself how far that is: all of it to so many samples, none from so many on. */
+const OWN_FAR = [7, 13];
+/** A tongue is so thick in its middle, of what ice that bends under its own weight would be. */
+const TONGUE_THICK = 0.72;
+/** Its trough: so much of `deepOf`; the wall of rubble along each edge, how high (heights) and how wide (halves of its width). */
+const TROUGH = 0.62;
+const RIDGE = 0.022;
+const RIDGE_WIDE = 0.42;
+
+/** The whole world's ice, on its own rivers: `order` its cells lowest first; `next` and `far` each cell's eight neighbours and how far they are (steps). */
+export function worldIce(w: World, world: WorldLand, order: Int32Array, count: number, size: Float32Array, next: Int32Array, far: Float32Array): void {
   const { h, heat, at, rec } = world;
   const wet = new Float32Array(h.length);
   for (let c = 0; c < h.length; c += 1) if (h[c] > 0) wet[c] = snowAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
@@ -148,16 +174,29 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
   const iceQ = new Float32Array(cells);
   const iceWas = new Float32Array(cells);
   const ice = new Float32Array(cells);
+  const frozen = w.kind === 'ice';
   for (let k = count - 1; k >= 0; k -= 1) {
     const c = order[k];
     if (h[c] <= 0) continue;
     const t = heat[c] - LAPSE * h[c];
-    bal[c] = budget(t, wet[c], sky);
+    bal[c] = budget(t, wet[c], sky) + (frozen ? lobeAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]) : 0);
     iceQ[c] = leftOf(iceQ[c], bal[c], size[c] * s * s, s, sky);
     iceWas[c] = leftOf(iceWas[c], budget(t - COLDER, wet[c], sky), size[c] * s * s, s, sky);
     if (rec[c] < 0) continue;
     iceQ[rec[c]] += iceQ[c];
     iceWas[rec[c]] += iceWas[c];
+  }
+  if (frozen) {
+    const flow = tonguesOf(w, h, at, rec, bal, iceQ);
+    iceWas.set(iceQ);
+    const { deep, base } = sheetOf(h, bal, next, far);
+    for (let c = 0; c < cells; c += 1) {
+      if (h[c] <= 0) continue;
+      const t = domeOf(deep[c]);
+      ice[c] = bal[c] > 0 ? Math.max(0, h[c] + (base[c] - h[c]) * (t / (t + DROWNS)) + t - h[c]) : 0;
+    }
+    Object.assign(world, { sky, bal, iceQ, iceWas, ice, flow, deep, base });
+    return;
   }
   for (let k = 0; k < count; k += 1) {
     const c = order[k];
@@ -166,6 +205,45 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     ice[c] = thickOver(h[c], Math.max(0, h[j]) + ice[j], s) ;
   }
   Object.assign(world, { sky, bal, iceQ, iceWas, ice });
+}
+/** How far each cell in a sheet is from that sheet's edge or the sea (radians), and the land at large under it. */
+function sheetOf(h: Float32Array, bal: Float32Array, next: Int32Array, far: Float32Array): { deep: Float32Array; base: Float32Array } {
+  const cells = h.length;
+  const s = SIZE[0];
+  const deep = new Float32Array(cells);
+  for (let c = 0; c < cells; c += 1) deep[c] = h[c] > 0 && bal[c] > 0 ? 99 : 0;
+  for (let round = 0, moved = true; moved && round < 200; round += 1) {
+    moved = false;
+    for (let n = 0; n < cells; n += 1) {
+      const c = round % 2 === 0 ? n : cells - 1 - n;
+      if (deep[c] === 0) continue;
+      let least = deep[c];
+      for (let d = 0; d < 8; d += 1) {
+        const k = next[c * 8 + d];
+        if (k >= 0 && deep[k] + far[c * 8 + d] * s < least) least = deep[k] + far[c * 8 + d] * s;
+      }
+      if (least >= deep[c] - 1e-7) continue;
+      deep[c] = least;
+      moved = true;
+    }
+  }
+  const old = new Float32Array(cells);
+  const calmer = (g: Float32Array, times: number): void => {
+    for (let r = 0; r < times; r += 1) {
+      old.set(g);
+      for (let c = 0; c < cells; c += 1) {
+        let sum = 0;
+        for (let d = 0; d < 8; d += 1) sum += old[Math.max(0, next[c * 8 + d])];
+        g[c] = old[c] * 0.3 + (sum / 8) * 0.7;
+      }
+    }
+  };
+  // (The edge runs between two cells, not on one.)
+  for (let c = 0; c < cells; c += 1) if (deep[c] > 0) deep[c] = Math.min(deep[c], 2) - s / 2;
+  calmer(deep, 2);
+  const base = Float32Array.from(h, (v) => Math.max(0, v));
+  calmer(base, 4);
+  return { deep, base };
 }
 /** How thick ice lies on ground at `g`, `step` up its way from where its surface stands at `low`. */
 const thickOver = (g: number, low: number, step: number): number => {
@@ -186,6 +264,7 @@ const makeRoom = (): Room => {
 };
 const P = new Float64Array(3);
 const half = N / 2 + 1;
+const wetNone = new Float32Array(0);
 
 /** A square of samples read by a smooth curve (the quadratic spline of `ground.ts`): what a coarser piece hands down shows no facets. */
 export function curved(g: Float32Array, n: number, u: number, v: number): number {
@@ -302,6 +381,18 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
   /* 2. the book: what each place wins or loses, and what runs down */
   const two = new Float64Array(2);
   let any = false;
+  // (The lobes of a frozen world's sheets are smaller than the net its rain is asked on.)
+  const frozen = world.flow !== undefined;
+  const lobes = frozen ? new Float32Array(half * half) : wetNone;
+  if (frozen) {
+    for (let v = 0; v < half; v += 1) {
+      for (let u = 0; u < half; u += 1) {
+        facePoint(f, a0 + ((u * 2 - PAD) / CORE) * side, b0 + ((v * 2 - PAD) / CORE) * side, P);
+        lobes[v * half + u] = lobeAt(w, P[0], P[1], P[2]);
+      }
+    }
+    yield;
+  }
   const wet = new Float32Array(wide * wide);
   for (let y = 0; y < wide; y += 1) {
     for (let x = 0; x < wide; x += 1) {
@@ -329,7 +420,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       q[i] += two[0];
       was[i] += two[1];
     }
-    bal[i] = budget(t, snow, sky);
+    bal[i] = budget(t, snow, sky) + (frozen ? read(lobes, half, x / 2, y / 2) : 0);
     q[i] = leftOf(q[i], bal[i], cell, s, sky);
     was[i] = leftOf(was[i], budget(t - COLDER, snow, sky), cell, s, sky);
     if (was[i] > 0) any = true;
@@ -369,6 +460,22 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     yield;
   }
   if (!any && !handed) {
+    rooms.push(room);
+    return;
+  }
+  if (frozen) {
+    if (l === 1) yield* frozenOn(room, here, world, h);
+    else {
+      // (What the coarser land has laid is all of it: a tongue comes from the world's own lines.)
+      for (let i = 0; i < cells; i += 1) top[i] = b[i] + ice[i];
+      ease(top, by, 1, (i) => ice[i] > 0);
+      for (let i = 0; i < cells; i += 1) if (ice[i] > 0) ice[i] = Math.max(0, top[i] - b[i]);
+      q.fill(0);
+    }
+    yield;
+    tidySnow(room, h, l);
+    yield;
+    keep(p, room, h, l);
     rooms.push(room);
     return;
   }
@@ -555,7 +662,14 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     yield;
   }
 
-  /* 7. kept */
+  keep(p, room, h, l);
+  rooms.push(room);
+}
+
+/* 7. kept */
+function keep(p: Piece, room: Room, h: Float32Array, l: number): void {
+  const { q, was, bal, b, top, ice, by, far, level } = room;
+  const cells = N * N;
   // (A coarse lake's shore has the corners of its samples: they are rounded off.)
   if (l === 1) {
     for (let i = 0; i < cells; i += 1) top[i] = level[i] > 0 && far[i] < 2.5 ? clamp(level[i] - b[i], -POOL, far[i] === 0 ? POOL : -LIP) : -POOL;
@@ -587,7 +701,166 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
   }
   Object.assign(p, made, more ?? {});
   if (wets) p.level = waters;
-  rooms.push(room);
+}
+
+/** A frozen world's REGION piece: its sheets, and the tongues that lie in it, each in its trough. */
+function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): Generator<undefined, void> {
+  const { q, was, bal, b, top, ice, by, far, bed, eased, level } = room;
+  const { f, a0, b0, side } = here;
+  const s = SIZE[1];
+  const cells = N * N;
+  const lines = world.flow as Float32Array;
+  const [deep, base] = [level, bed];
+
+  /* the sheets: how thick by how far from their edge, and hills showing less the thicker they are */
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      const i = y * N + x;
+      facePoint(f, a0 + ((x - PAD) / CORE) * side, b0 + ((y - PAD) / CORE) * side, P);
+      netAt(P[0], P[1], P[2]);
+      deep[i] = onNet(world.deep as Float32Array);
+      base[i] = onNet(world.base as Float32Array);
+      far[i] = h[i] > 0 && bal[i] > 0 ? 99 : 0;
+    }
+  }
+  yield;
+  // (Read straight between the net's cells they have its corners.)
+  for (let n = 0; n < 3; n += 1) {
+    calm(deep, deep, by, N);
+    calm(base, base, by, N);
+  }
+  farIn(far);
+  for (let i = 0; i < cells; i += 1) {
+    ice[i] = 0;
+    if (far[i] === 0) continue;
+    const own = far[i] * s;
+    const t = domeOf(own + (Math.max(deep[i], OWN_FAR[0] * s) - own) * smooth(OWN_FAR[0], OWN_FAR[1], far[i])) * smooth(0, 3, far[i]);
+    ice[i] = Math.max(0, (base[i] - h[i]) * (t / (t + DROWNS)) + t);
+  }
+  yield;
+
+  /* the tongues: each point of a line in our samples, how high its bed lies there */
+  const n = lines.length / POINT;
+  const list: number[] = [];
+  let run = -1;
+  let low = 9;
+  const beds: number[] = [];
+  const flush = (): void => {
+    // (A bed is eased along its way, and falls all the way down it.)
+    const m = beds.length / 4;
+    for (let r = 0; r < 12; r += 1) for (let k = 1; k < m - 1; k += 1) beds[k * 4 + 3] = beds[k * 4 + 3] * 0.5 + (beds[k * 4 - 1] + beds[k * 4 + 7]) * 0.25;
+    for (let k = 0; k < m; k += 1) {
+      low = Math.min(low, beds[k * 4 + 3]);
+      list.push(beds[k * 4], beds[k * 4 + 1], beds[k * 4 + 2], Math.max(0.004, low));
+    }
+    beds.length = 0;
+    low = 9;
+  };
+  const mid = [0, 0, 0];
+  facePoint(f, a0 + side / 2, b0 + side / 2, P);
+  for (let v = 0; v < 3; v += 1) mid[v] = P[v];
+  const reach = side * 1.2;
+  for (let k = 0; k < n; k += 1) {
+    const o = k * POINT;
+    const [ex, ey, ez] = [lines[o] - mid[0], lines[o + 1] - mid[1], lines[o + 2] - mid[2]];
+    let [u, v] = [-1, -1];
+    if (ex * ex + ey * ey + ez * ez < reach * reach) {
+      onFace(f, lines[o], lines[o + 1], lines[o + 2]);
+      u = ((ON[0] - a0) / side) * CORE + PAD;
+      v = ((ON[1] - b0) / side) * CORE + PAD;
+    }
+    const inside = u >= 0 && v >= 0 && u <= N - 1 && v <= N - 1;
+    if (!inside || lines[o + 9] !== run) flush();
+    run = lines[o + 9];
+    if (inside) beds.push(k, u, v, Math.max(0, read(h, N, u, v)));
+  }
+  flush();
+  yield;
+  // (Each sample by the line it is nearest to, in halves of that one's width.)
+  const near = by.fill(9);
+  const at = eased;
+  const wide = top;
+  const walls = far;
+  walls.fill(0);
+  q.fill(0);
+  was.fill(0);
+  for (let k = 0; k + 8 <= list.length; k += 4) {
+    if (list[k + 4] !== list[k] + 1) continue;
+    const [o, x0, y0, low0, , x1, y1, low1] = list.slice(k, k + 8);
+    const [a, c] = [o * POINT, (o + 1) * POINT];
+    const [w0, w1] = [lines[a + 3] / s, lines[c + 3] / s];
+    const r = Math.max(w0, w1) * 1.6 + 7;
+    // (A sample is less than `s` toward a face's corner: ours are counted at the face's middle.)
+    const [ua, ub] = [a0 + ((x0 - PAD) / CORE) * side, b0 + ((y0 - PAD) / CORE) * side];
+    const m = 1 + ua * ua + ub * ub;
+    const grow = Math.sqrt(m);
+    const ways = Math.ceil(r * m);
+    const [lx, ly] = [x1 - x0, y1 - y0];
+    const ll = lx * lx + ly * ly || 1e-9;
+    for (let y = Math.max(0, Math.floor(y0) - ways); y <= Math.min(N - 1, Math.floor(y0) + ways + 1); y += 1) {
+      for (let x = Math.max(0, Math.floor(x0) - ways); x <= Math.min(N - 1, Math.floor(x0) + ways + 1); x += 1) {
+        const i = y * N + x;
+        if (h[i] <= 0) continue;
+        const t = clamp(((x - x0) * lx + (y - y0) * ly) / ll, 0, 1);
+        const [dx, dy] = [x - x0 - lx * t, y - y0 - ly * t];
+        const half0 = w0 + (w1 - w0) * t;
+        const d = Math.sqrt(dx * dx + dy * dy) / grow;
+        if (d / half0 >= near[i]) continue;
+        near[i] = d / half0;
+        wide[i] = half0;
+        q[i] = lines[a + 4] + (lines[c + 4] - lines[a + 4]) * t;
+        const left = Math.min(9, lines[a + 6] + (lines[c + 6] - lines[a + 6]) * t) / s;
+        const valley = lines[a + 8] + (lines[c + 8] - lines[a + 8]) * t;
+        const low = low0 + (low1 - low0) * t;
+        const fresh = smooth(0, 4, (lines[a + 7] + (lines[c + 7] - lines[a + 7]) * t) / (half0 * s));
+        at[i] = low - deepOf(q[i]) * TROUGH * smooth(0, GORGE, valley) * fresh;
+        walls[i] = Math.sqrt(clamp((left + half0) / (half0 * 3), 0, 1));
+      }
+    }
+  }
+  for (let i = 0; i < cells; i += 1) {
+    const a = near[i];
+    if (a >= 9) {
+      q[i] = 0;
+      continue;
+    }
+    const half0 = wide[i];
+    const floor = Math.max(0.003, at[i]);
+    const past = Math.max(0, a - 1.1) * half0 * s;
+    const side0 = floor + FLOOR * Math.min(1, a) + past * SIDE + past * past * STEEPENS;
+    if (bal[i] <= 0 || a < 1.1) b[i] = Math.min(b[i], side0);
+    // (A wall of rubble along each edge.)
+    const u = (a - 1.12) / RIDGE_WIDE;
+    if (bal[i] <= 0 && u > -1 && u < 1) b[i] += RIDGE * (1 - u * u) * (1 - u * u);
+    if (ice[i] > 0) ice[i] = Math.max(0, h[i] + ice[i] - b[i]);
+    if (a < 1) {
+      const t = TONGUE_THICK * Math.sqrt(2 * STIFF * half0 * s) * walls[i];
+      const to = Math.max(floor + FLOOR * a, floor + t * Math.sqrt(1 - a * a));
+      const lie = to - b[i];
+      if (lie > ice[i]) ice[i] = lie;
+    } else q[i] = 0;
+    was[i] = q[i];
+  }
+  yield;
+  for (let i = 0; i < cells; i += 1) top[i] = b[i] + ice[i];
+  ease(top, by, 2, (i) => h[i] > 0 && ice[i] > 0);
+  for (let i = 0; i < cells; i += 1) if (ice[i] > 0) ice[i] = Math.max(0.0005, top[i] - b[i]);
+  level.fill(0);
+  bed.fill(9);
+}
+/** How far each sample with something in it (99) is from one with none (0): two passes (samples). */
+function farIn(far: Float32Array): void {
+  const cells = N * N;
+  for (let i = N; i < cells; i += 1) {
+    const x = i % N;
+    if (far[i] === 0 || x === 0) continue;
+    far[i] = Math.min(far[i], far[i - 1] + 1, far[i - N] + 1, far[i - N - 1] + Math.SQRT2, x === N - 1 ? 99 : far[i - N + 1] + Math.SQRT2);
+  }
+  for (let i = cells - N - 1; i >= 0; i -= 1) {
+    const x = i % N;
+    if (far[i] === 0 || x === N - 1) continue;
+    far[i] = Math.min(far[i], far[i + 1] + 1, far[i + N] + 1, far[i + N + 1] + Math.SQRT2, x === 0 ? 99 : far[i + N - 1] + Math.SQRT2);
+  }
 }
 
 /** No crumbs: a patch of snow too small to be one goes, and a hole too small in it is filled. One that reaches the rim is left: a neighbour may see the rest of it. */
@@ -756,6 +1029,7 @@ const BY_SNOUT = 0.07;
 /** What lies at a place of an iced world, `UNDER` read just before, whose table says `biome`: `slope` as `biomeAt` has it, `fp` the sample. A river that is frozen is taken out of `UNDER`. */
 export function iceKind(w: World, x: number, y: number, z: number, h: number, slope: number, fp: number, biome: Biome): Biome {
   if (UNDER[10] === 0 || isSea(biome)) return biome;
+  if (UNDER[10] === 2) return frozenKind(w, x, y, z, slope, fp);
   const thick = UNDER[7];
   const bal = UNDER[8];
   let e = Math.max(bal, (thick - ICE_FROM) * ICE_COUNTS);
@@ -778,6 +1052,43 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
   if (biome !== BIOME.ICE && biome !== BIOME.SNOW) return e > -BY_SNOUT && heat < 6 && biome !== BIOME.ROCK && biome !== BIOME.SAND ? BIOME.TUNDRA : biome;
   if (slope > STEEP) return BIOME.ROCK;
   return wet + rag * 0.5 < 0.12 || (w.kind === 'ice' && e < -BY_SNOUT) ? BIOME.COLD_DESERT : BIOME.TUNDRA;
+}
+/** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; seen where a sample is so much narrower than it. */
+const RUBBLE = 0.86;
+const SEAM = 0.085;
+const RUBBLE_SEEN = 0.16;
+/** The edge of a tongue is a little uneven: a wave (radians) and how much (halves of its width). */
+const UNEVEN = 0.0042;
+const BY = 0.07;
+/** What lies on a frozen world: snow on its sheets, blue ice in a tongue between two lines of rubble, bare rock; and its cold ground, where nothing grows. */
+function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp: number): Biome {
+  const thick = UNDER[7];
+  let e = UNDER[8];
+  let a = UNDER[11];
+  if (e > -RAG_MOST && e < RAG_MOST) {
+    for (const [wave, much] of RAGS) {
+      if (wave < 4 * fp) break;
+      const v = 1 / wave;
+      e += much * 0.7 * Math.min(1, wave / (4 * fp) - 1) * snoise(w.hillNoise, x * v + 3.1, y * v - 8.7, z * v + 5.9);
+    }
+  }
+  if (e > 0) return slope > STEEP && thick < BURIED ? BIOME.ROCK : BIOME.SNOW;
+  if (a < 1.3) {
+    if (UNEVEN > 4 * fp) a += BY * snoise(w.hillNoise, x / UNEVEN, y / UNEVEN + 7.7, z / UNEVEN);
+    const seen = fp < UNDER[13] * RUBBLE_SEEN;
+    if (a < 1) return seen && (a > RUBBLE || Math.abs(UNDER[12]) < SEAM) ? BIOME.ROCK : BIOME.ICE;
+  }
+  return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
+}
+/** The tongue at a place, into `UNDER` (`ground.ts` asks it): how far out from its middle (9: none), how far from its seam (halves of its width), how wide half of it is. */
+export function tongueUnder(world: WorldLand, x: number, y: number, z: number, wide: number): void {
+  UNDER[11] = 9;
+  if (world.flow === undefined) return;
+  UNDER[10] = 2;
+  tongueAt(world.flow, x, y, z, wide);
+  UNDER[11] = TONGUE.a;
+  UNDER[12] = TONGUE.seam > 1 ? 9 : TONGUE.across - TONGUE.seam;
+  UNDER[13] = TONGUE.half;
 }
 /** Whether a lake at a place is frozen over. */
 export function lakeFrozen(w: World, x: number, y: number, z: number, h: number): boolean {

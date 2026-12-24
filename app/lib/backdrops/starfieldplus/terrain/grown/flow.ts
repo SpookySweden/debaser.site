@@ -1,0 +1,305 @@
+/**
+ * TONGUES (ICE, second session; the coordinator, 2026-12-24: "a tongue flows"): where the ice of a frozen world leaves its sheet and runs down a valley. Worked out once, for the whole world, as
+ * LINES on the ball, and read from there at every fineness: so a tongue is the same from orbit as from the ground, and no joint of two pieces lies in one.
+ *
+ * Its middle line is the river's way drawn smooth: no bend tighter than three of its own widths. Its width is what it carries (`iceQ`, the book), narrowing evenly to a round end, wider where it comes
+ * out on flat ground. Where there is no valley there is none: there the sheet ends (`ice.ts`, in lobes). Two that meet run on as one, with a seam of rubble between what each brought.
+ */
+import { snoise } from '../noise';
+import type { World } from '../planet';
+import { SIZE, cellAt, netAt, onNet } from './ball';
+import { clamp, smooth } from './grid';
+
+/** Numbers to a point of a line: where (x, y, z), half its width (radians), what it carries, where across it a seam runs (-1 to 1; 9: none), how far to its end and from its beginning (radians), how deep its valley (heights), its line's number. */
+export const POINT = 10;
+/** Points to a step of the world's net. */
+const PARTS = 6;
+/** Half a width where `UNIT` of ice runs (`ice.ts`), the least and the most (radians). */
+const UNIT = 2.2e-4;
+const HALF = 0.0118;
+const HALF_LEAST = 0.0065;
+const HALF_MOST = 0.02;
+/** It narrows to so much of the most it had; its foot on flat ground is so much wider, over so many of its widths. */
+const NARROWS = 0.5;
+const FOOT = 0.55;
+/** No bend tighter than this (in halves of a width: three widths). */
+const BEND = 6;
+/** Ground that rises so high to both sides (heights) within `SIDES` steps of the net is a valley; with so much, a deep one. */
+const VALLEY = 0.045;
+const SIDES = [1, 1.7, 2.5];
+export const GORGE = 0.16;
+/** A tongue shorter than so many steps of the net is none. */
+const SHORT = 2;
+/** So far into its sheet a tongue begins (steps). */
+const FROM_IN = 3;
+
+const away = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+const halfOf = (q: number): number => {
+  const r = Math.sqrt(Math.sqrt(q / UNIT));
+  const e = Math.sqrt(r);
+  return HALF * r * e * Math.sqrt(e);
+};
+
+/** How much the ground rises to the lesser side of a cell's way down (heights). */
+function valleyAt(h: Float32Array, at: Float32Array, c: number, to: number): number {
+  const [x, y, z] = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
+  const [ex, ey, ez] = [at[to * 3] - x, at[to * 3 + 1] - y, at[to * 3 + 2] - z];
+  let [px, py, pz] = [y * ez - z * ey, z * ex - x * ez, x * ey - y * ex];
+  const l = Math.sqrt(px * px + py * py + pz * pz) || 1;
+  [px, py, pz] = [(px / l) * SIZE[0], (py / l) * SIZE[0], (pz / l) * SIZE[0]];
+  let least = 9;
+  for (const side of [-1, 1]) {
+    let most = -9;
+    for (const r of SIDES) {
+      netAt(x + px * r * side, y + py * r * side, z + pz * r * side);
+      most = Math.max(most, onNet(h));
+    }
+    least = Math.min(least, most);
+  }
+  return least - h[c];
+}
+
+/** One line's places smoothed: each toward the middle of its two neighbours, its ends held. */
+function relax(q: Float64Array, n: number, on: ((k: number) => boolean) | null): boolean {
+  let moved = false;
+  let [ax, ay, az] = [q[0], q[1], q[2]];
+  for (let k = 1; k < n - 1; k += 1) {
+    const o = k * 3;
+    const [x, y, z] = [q[o], q[o + 1], q[o + 2]];
+    if (on === null || on(k)) {
+      q[o] = x * 0.5 + (ax + q[o + 3]) * 0.25;
+      q[o + 1] = y * 0.5 + (ay + q[o + 4]) * 0.25;
+      q[o + 2] = z * 0.5 + (az + q[o + 5]) * 0.25;
+      moved = true;
+    }
+    [ax, ay, az] = [x, y, z];
+  }
+  return moved;
+}
+/** How round a bend is at a place (its radius, radians), told over `r` places to either side. */
+function bendAt(q: Float64Array, n: number, k: number, r: number): number {
+  const s = Math.min(r, k, n - 1 - k);
+  if (s < 1) return 9;
+  const [a, b, c] = [(k - s) * 3, k * 3, (k + s) * 3];
+  let one = 0;
+  let two = 0;
+  let turn = 0;
+  for (let m = 0; m < 3; m += 1) {
+    const u = q[b + m] - q[a + m];
+    const v = q[c + m] - q[b + m];
+    one += u * u;
+    two += v * v;
+    turn += (v - u) * (v - u);
+  }
+  return ((one + two) / 2) / Math.sqrt(turn + 1e-18);
+}
+
+/**
+ * The tongues of a world: `bal` what each cell of the net wins or loses, `iceQ` what runs through it, `rec` where its water goes. Given back as points, line by line. `iceQ` is put to nothing where
+ * no ice runs after all: past a tongue's end, and on a plain.
+ */
+export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int32Array, bal: Float32Array, iceQ: Float32Array): Float32Array {
+  const cells = h.length;
+  const s = SIZE[0];
+  const least = UNIT * 0.04;
+  const runs = (c: number): boolean => c >= 0 && h[c] > 0 && bal[c] <= 0 && iceQ[c] > least;
+  const from = new Int32Array(cells).fill(-1);
+  for (let c = 0; c < cells; c += 1) if (rec[c] >= 0 && h[c] > 0 && iceQ[c] > 0 && (from[rec[c]] < 0 || iceQ[c] > iceQ[from[rec[c]]])) from[rec[c]] = c;
+  const deep = new Float32Array(cells);
+  for (let c = 0; c < cells; c += 1) if (runs(c) && rec[c] >= 0) deep[c] = valleyAt(h, at, c, rec[c]);
+
+  /* 1. the lines, cell by cell: each from its sheet down to where its book is used up, its valley ends, or it meets a greater */
+  type Line = { cells: number[]; meets: number; most: number; /** How much of the last step it gets. */ part: number; flat: boolean };
+  const lines: Line[] = [];
+  const kept = new Uint8Array(cells);
+  for (let c = 0; c < cells; c += 1) {
+    if (!runs(c) || (from[c] >= 0 && runs(from[c]))) continue;
+    const list = [c];
+    for (let k = from[c], n = 0; k >= 0 && n < FROM_IN; k = from[k], n += 1) list.unshift(k);
+    const head = list.length - 1;
+    let meets = -1;
+    let part = 1;
+    let flat = false;
+    let most = iceQ[c];
+    for (let k = c; ; ) {
+      const j = rec[k];
+      const valley = (deep[k] + (runs(j) ? deep[j] : deep[k])) / 2;
+      if (valley < VALLEY && k !== c) {
+        flat = true;
+        break;
+      }
+      if (j < 0) break;
+      if (!runs(j)) {
+        list.push(j);
+        part = h[j] <= 0 ? 0.6 : bal[j] > 0 ? 1 : clamp(iceQ[k] / Math.max(1e-12, iceQ[k] - iceQ[j]), 0.2, 1);
+        break;
+      }
+      list.push(j);
+      if (from[j] !== k) {
+        meets = j;
+        break;
+      }
+      most = Math.max(most, iceQ[j]);
+      k = j;
+    }
+    if (list.length - 1 - head < SHORT) continue;
+    lines.push({ cells: list, meets, most, part, flat });
+  }
+  // (The greatest first: a lesser one runs into a line that is there.)
+  lines.sort((a, b) => b.most - a.most || a.cells[0] - b.cells[0]);
+
+  /* 2. drawn smooth */
+  const where = new Map<number, number>();
+  const made: { q: Float64Array; n: number; half: Float64Array; carries: Float64Array; seam: Float64Array; deep: Float64Array }[] = [];
+  const wave = 1 / (s * 5);
+  const place = (c: number): number[] => {
+    const d = rec[c] < 0 ? c : rec[c];
+    const e = rec[d] < 0 ? d : rec[d];
+    const q = [0, 1, 2].map((k) => at[c * 3 + k] * 0.5 + at[d * 3 + k] * 0.35 + at[e * 3 + k] * 0.15);
+    const [a, b, g] = q.map((v) => v * wave);
+    // (As the finer land draws the river's way, `beds.ts`: so it lies in its valley.)
+    return [q[0] + 0.55 * s * snoise(w.warpNoise, a, b, g), q[1] + 0.55 * s * snoise(w.contNoise, a, b, g), q[2] + 0.55 * s * snoise(w.ridgeNoise, a, b, g)];
+  };
+  for (const line of lines) {
+    const m = line.cells.length;
+    const joins = line.meets >= 0 ? where.get(line.meets) : undefined;
+    const nodes = line.cells.map(place);
+    if (joins !== undefined) {
+      const o = made[Math.floor(joins / 65536)];
+      const k = joins % 65536;
+      nodes[m - 1] = [o.q[k * 3], o.q[k * 3 + 1], o.q[k * 3 + 2]];
+    } else nodes[m - 1] = nodes[m - 1].map((v, k) => nodes[m - 2][k] + (v - nodes[m - 2][k]) * line.part);
+    const n = (m - 1) * PARTS + 1;
+    const q = new Float64Array(n * 3);
+    const half = new Float64Array(n);
+    const carries = new Float64Array(n);
+    const valley = new Float64Array(n);
+    let most = 0;
+    for (let k = 0; k < n; k += 1) {
+      const i = Math.min(m - 2, Math.floor(k / PARTS));
+      const t = k / PARTS - i;
+      const [a, b] = [line.cells[i], line.cells[i + 1]];
+      for (let v = 0; v < 3; v += 1) q[k * 3 + v] = nodes[i][v] + (nodes[i + 1][v] - nodes[i][v]) * t;
+      carries[k] = iceQ[a] + ((i === m - 2 && joins !== undefined ? iceQ[a] : iceQ[b]) - iceQ[a]) * t;
+      valley[k] = Math.max(0, deep[a] + (deep[b] - deep[a]) * t);
+      most = Math.max(most, halfOf(carries[k]));
+      half[k] = clamp(Math.max(halfOf(carries[k]), most * NARROWS), HALF_LEAST, HALF_MOST);
+    }
+    for (let r = 0; r < 60; r += 1) relax(q, n, null);
+    // (A width is as wide as those beside it: no tongue swells from one place to the next.)
+    for (let r = 0; r < 40; r += 1) {
+      let was = half[0];
+      for (let k = 1; k < n - 1; k += 1) {
+        const v = half[k];
+        half[k] = v * 0.5 + (was + half[k + 1]) * 0.25;
+        was = v;
+      }
+    }
+    for (let r = 0; r < 700; r += 1) if (!relax(q, n, (k) => bendAt(q, n, k, 3) < half[k] * BEND * 1.15)) break;
+    // (Where its ends hold a bend that can't be eased it is narrower instead.)
+    for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], Math.max(HALF_LEAST * 0.6, bendAt(q, n, k, 3) / BEND));
+    for (let k = 0; k < n; k += 1) {
+      const l = away(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]);
+      for (let v = 0; v < 3; v += 1) q[k * 3 + v] /= l;
+    }
+    const number = made.length;
+    const seam = new Float64Array(n).fill(9);
+    for (let i = 0; i < m; i += 1) {
+      const c = line.cells[i];
+      if (!where.has(c) && c !== line.meets) where.set(c, number * 65536 + i * PARTS);
+      if (runs(c)) kept[c] = 1;
+    }
+    // (What it brings runs on beside the greater one's: a seam of rubble from here down, by how much of the whole each is.)
+    if (joins !== undefined) {
+      const o = made[Math.floor(joins / 65536)];
+      const k0 = joins % 65536;
+      const a = Math.max(0, k0 - 2) * 3;
+      const b = Math.min(o.n - 1, k0 + 2) * 3;
+      const [x, y, z] = [q[(n - PARTS) * 3] - q[(n - 1) * 3], q[(n - PARTS) * 3 + 1] - q[(n - 1) * 3 + 1], q[(n - PARTS) * 3 + 2] - q[(n - 1) * 3 + 2]];
+      const [ex, ey, ez] = [o.q[b] - o.q[a], o.q[b + 1] - o.q[a + 1], o.q[b + 2] - o.q[a + 2]];
+      const [cx, cy, cz] = [q[(n - 1) * 3], q[(n - 1) * 3 + 1], q[(n - 1) * 3 + 2]];
+      const side = (cy * ez - cz * ey) * x + (cz * ex - cx * ez) * y + (cx * ey - cy * ex) * z > 0 ? 1 : -1;
+      const share = clamp(iceQ[line.cells[m - 2]] / Math.max(1e-12, o.carries[Math.min(o.n - 1, k0 + 1)]), 0.14, 0.5);
+      for (let k = k0; k < o.n; k += 1) o.seam[k] = side * (1 - 2 * share);
+    }
+    made.push({ q, n, half, carries, seam, deep: valley });
+    // (Out on flat ground it spreads: a round foot.)
+    if (joins === undefined && line.part !== 0.6) {
+      let to = 0;
+      for (let k = n - 1; k > 0; k -= 1) {
+        const wide = half[k];
+        const u = to / (4 * wide);
+        if (u > 1) break;
+        half[k] = Math.min(HALF_MOST, wide * (1 + FOOT * (line.flat ? 1 : 1 - smooth(VALLEY, GORGE, valley[k])) * (1 - smooth(0.35, 1, u))));
+        to += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
+      }
+    }
+  }
+  for (let c = 0; c < cells; c += 1) if (bal[c] <= 0 && kept[c] === 0) iceQ[c] = 0;
+
+  /* 3. in a row */
+  const out = new Float32Array(made.reduce((t, o) => t + o.n, 0) * POINT);
+  let o = 0;
+  for (const [number, line] of made.entries()) {
+    const { q, n } = line;
+    const long = new Float64Array(n);
+    for (let k = 1; k < n; k += 1) long[k] = long[k - 1] + away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
+    const ends = lines[number].meets < 0 || where.get(lines[number].meets) === undefined;
+    for (let k = 0; k < n; k += 1, o += POINT) out.set([q[k * 3], q[k * 3 + 1], q[k * 3 + 2], line.half[k], line.carries[k], line.seam[k], ends ? long[n - 1] - long[k] : 9, long[k], line.deep[k], number], o);
+  }
+  return out;
+}
+
+/** The lines by the net's cell, made once by whoever reads them. */
+const nears = new WeakMap<Float32Array, Map<number, number[]>>();
+function nearOf(lines: Float32Array): Map<number, number[]> {
+  let near = nears.get(lines);
+  if (near !== undefined) return near;
+  near = new Map();
+  const r = HALF_MOST * 1.4;
+  for (let k = 0; k + POINT * 2 <= lines.length; k += POINT) {
+    if (lines[k + 9] !== lines[k + POINT + 9]) continue;
+    const [x, y, z] = [lines[k], lines[k + 1], lines[k + 2]];
+    // (Two ways across the ball there.)
+    const [ax, ay, az] = Math.abs(y) < 0.7 ? [z, 0, -x] : [0, z, -y];
+    const l = Math.sqrt(ax * ax + ay * ay + az * az);
+    const [bx, by, bz] = [(y * az - z * ay) / l, (z * ax - x * az) / l, (x * ay - y * ax) / l];
+    const met = new Set<number>();
+    for (let v = -2; v <= 2; v += 1) for (let u = -2; u <= 2; u += 1) met.add(cellAt(x + (((ax / l) * u + bx * v) * r) / 2, y + (((ay / l) * u + by * v) * r) / 2, z + (((az / l) * u + bz * v) * r) / 2));
+    for (const c of met) {
+      const list = near.get(c);
+      if (list === undefined) near.set(c, [k]);
+      else list.push(k);
+    }
+  }
+  nears.set(lines, near);
+  return near;
+}
+
+/** The tongue a place is in or beside, as `tongueAt` found it: how far out from its middle (1: its edge; 9: none near), to which side (-1 to 1 across it), half its width there, its seam, how far to its end and from its beginning. */
+export const TONGUE = { a: 9, across: 0, half: 0, seam: 9, left: 9, head: 0 };
+/** `wide`: a sample is so wide: a tongue narrower than one is drawn as wide as it. */
+export function tongueAt(lines: Float32Array, x: number, y: number, z: number, wide: number): void {
+  TONGUE.a = 9;
+  const list = nearOf(lines).get(cellAt(x, y, z));
+  if (list === undefined) return;
+  for (const k of list) {
+    const j = k + POINT;
+    const [px, py, pz] = [x - lines[k], y - lines[k + 1], z - lines[k + 2]];
+    const [ex, ey, ez] = [lines[j] - lines[k], lines[j + 1] - lines[k + 1], lines[j + 2] - lines[k + 2]];
+    let t = (px * ex + py * ey + pz * ez) / (ex * ex + ey * ey + ez * ez || 1e-12);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const [dx, dy, dz] = [px - ex * t, py - ey * t, pz - ez * t];
+    const half = lines[k + 3] + (lines[j + 3] - lines[k + 3]) * t;
+    if (half < wide * 0.3) continue;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const a = d / Math.max(half, wide * 0.6);
+    if (a >= TONGUE.a) continue;
+    TONGUE.a = a;
+    TONGUE.half = half;
+    TONGUE.across = (y * ez - z * ey) * dx + (z * ex - x * ez) * dy + (x * ey - y * ex) * dz > 0 ? a : -a;
+    TONGUE.seam = lines[k + 5];
+    TONGUE.left = Math.min(9, lines[k + 6] + (lines[j + 6] - lines[k + 6]) * t);
+    TONGUE.head = lines[k + 7] + (lines[j + 7] - lines[k + 7]) * t;
+  }
+}

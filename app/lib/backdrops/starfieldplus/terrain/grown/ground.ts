@@ -9,6 +9,7 @@ import { faceOf, facePoint, FA, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { read, smooth } from './grid';
+import { tongueUnder } from './ice';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
 /** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
@@ -246,6 +247,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     UNDER[7] = onNet(world.ice);
     UNDER[8] = onNet(world.bal);
   }
+  if (world.flow !== undefined) tongueUnder(world, x, y, z, wide);
   const want = levelFor(wide);
   let drawn = 0;
   for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
