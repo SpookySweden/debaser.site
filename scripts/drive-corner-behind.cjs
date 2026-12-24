@@ -174,6 +174,8 @@ const KEYS = { seen: '[data-seen-in]', show: '[data-omega-show-key]', real: '[da
     }
     say(reached.length === 3, `${place}: Tab reaches the three (${reached.join(', ') || 'none'})`);
     if (reached.length === 3) {
+      // (Round again to the one that opens the card: where Tab began decides which of the three came last.)
+      for (let k = 0; k < 160 && !(await page.evaluate((sel) => document.activeElement?.matches(sel) === true, KEYS.real)); k += 1) await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');
       await sleep(600);
       say((await page.locator(KEYS.real).getAttribute('aria-expanded')) === 'true', `${place}: Enter opens WHAT IS REAL`);
