@@ -79,6 +79,8 @@ export type Tile = {
   great?: Great;
   /** ...and what lies on it once the broader map's lakes are in it (ground-kinds.ts). */
   settled?: Settled;
+  /** ...and what lies on it by its own asking (there too), for this `biome`. */
+  lying?: { own: Uint8Array; kind: Uint8Array };
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */

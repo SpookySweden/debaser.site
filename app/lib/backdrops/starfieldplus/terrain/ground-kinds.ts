@@ -12,7 +12,7 @@
  */
 import { BIOME, BIOMES, isSea } from './biome';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
-import type { World } from './planet';
+import { OUT, sample, type World } from './planet';
 import type { RiverNet } from './rivers';
 import { FACES, FA, TILE, bakeHand, bakeTile, faceOf, facePoint, finest, makeTile, type Tile, type WorldTiles } from './tiles';
 
@@ -34,6 +34,51 @@ const FAMILY_OF = Uint8Array.from({ length: BIOMES }, (_, b) => (WET[b] === 1 ? 
 const plain = (w: World): Uint8Array => Uint8Array.from({ length: 256 }, (_, b) => (b === BIOME.ICE && w.kind !== 'ice' ? BIOME.SNOW : b));
 const PLAIN = new WeakMap<World, { of: Uint8Array; noise: Noise }>();
 const plainOf = (w: World): { of: Uint8Array; noise: Noise } => { let p = PLAIN.get(w); if (p === undefined) { p = { of: plain(w), noise: makeNoise(hash32(w.seed, 417)) }; PLAIN.set(w, p); } return p; };
+
+const middles = new WeakMap<World, number>();
+/** How steep the middle of a world's dry land lies (heights a radian), read as broadly as the map: once a world. */
+export function middleOf(w: World): number {
+  let m = middles.get(w);
+  if (m === undefined) {
+    const all: number[] = [];
+    for (let n = 0; n < MIDDLE_OF; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / MIDDLE_OF, out = Math.sqrt(1 - y * y);
+      const h = sample(w, Math.cos(n * 2.399963) * out, y, Math.sin(n * 2.399963) * out, 0.0019, true);
+      if (!w.hasSea || h > 0) all.push(Math.hypot(OUT[1], OUT[2], OUT[3]));
+    }
+    all.sort((p, q) => p - q);
+    m = all.length < 20 ? 0 : all[all.length >> 1];
+    middles.set(w, m);
+  }
+  return m;
+}
+const MIDDLE_OF = 600;
+/** ALL STEEP GROUND IS BARE ROCK: grass, wood and sand hold up to this slope (heights a radian). */
+const HOLDS = 10;
+const HOLDS_TIMES = 2.8;
+const holds = (w: World): number => Math.max(HOLDS, HOLDS_TIMES * middleOf(w));
+/** Never what lies on things or flows: snow, ice, dunes, water. */
+const LIES = Uint8Array.from({ length: BIOMES }, (_, b) => (isSea(b) || b === BIOME.SEA_ICE || b === BIOME.SNOW || b === BIOME.ICE || b === BIOME.DUNES || b === BIOME.LAVA || b === BIOME.MIRROR ? 1 : 0));
+const steepAt = (t: Tile, k: number): number => Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]);
+/** The finest tiles whose slope is asked for that (the map the light near the ground is read off, and the great steps). */
+const STEEP_LEVEL = 6;
+/** What lies at a tile's samples by its own asking, the steep ground bare; kept with it. */
+function lying(w: World, t: Tile): Uint8Array {
+  if (t.lying !== undefined && t.lying.own === t.biome) return t.lying.kind;
+  const { of } = plainOf(w), kind = new Uint8Array(TILE * TILE), most = holds(w);
+  let q = t;
+  while (q.level > STEEP_LEVEL && q.parent !== null) q = q.parent;
+  const on = t.side / q.side, x0 = ((t.a0 - q.a0) / q.side) * steps, y0 = ((t.b0 - q.b0) / q.side) * steps;
+  for (let j = 0, k = 0; j < TILE; j += 1) for (let i = 0; i < TILE; i += 1, k += 1) {
+    const b = (kind[k] = of[t.biome[k]]);
+    if (LIES[b] === 1 || b === BIOME.ROCK) continue;
+    if (q === t) { if (steepAt(t, k) > most) kind[k] = BIOME.ROCK; continue; }
+    const u = x0 + i * on, v = y0 + j * on, a = Math.min(steps - 1, u | 0), c = Math.min(steps - 1, v | 0), x = u - a, y = v - c, o = c * TILE + a;
+    if ((steepAt(q, o) * (1 - x) + steepAt(q, o + 1) * x) * (1 - y) + (steepAt(q, o + TILE) * (1 - x) + steepAt(q, o + TILE + 1) * x) * y > most) kind[k] = BIOME.ROCK;
+  }
+  t.lying = { own: t.biome, kind };
+  return kind;
+}
 
 /* ------------------------------------------------------------------ the rule */
 
@@ -140,6 +185,28 @@ function sides(maps: Uint8Array[], n: number): void {
 const LAKES = 1.25;
 /** ...and the place itself so much more than one beside it: by twice, what was two samples wide on the finer map was gone. */
 const MIDDLE = 3;
+/** BARE ROCK IN THE MIDDLE OF SNOW OR ICE is snow or ice: how a mountain lies is told by its light, and a patch of rock on a white one stood there like a block or a board. (Rock beside anything else stays: the steep ground under the snow.) */
+function bareInSnow(A: Uint8Array, n: number): void {
+  const seen = new Uint8Array(A.length), pile: number[] = [], piece: number[] = [];
+  for (let from = 0; from < A.length; from += 1) {
+    if (A[from] !== BIOME.ROCK || seen[from] === 1) continue;
+    let cold = 0, other = 0, as = BIOME.SNOW as number;
+    piece.length = 0;
+    pile.push(from);
+    seen[from] = 1;
+    while (pile.length > 0) {
+      const k = pile.pop() as number, x = k % n;
+      piece.push(k);
+      for (const o of [x > 0 ? k - 1 : -1, x < n - 1 ? k + 1 : -1, k - n, k + n]) {
+        if (o < 0 || o >= A.length) continue;
+        const b = A[o];
+        if (b === BIOME.ROCK) { if (seen[o] === 0) { seen[o] = 1; pile.push(o); } }
+        else if (b === BIOME.SNOW || b === BIOME.ICE) { cold += 1; as = b; } else other += 1;
+      }
+    }
+    if (cold > 1.5 * other) for (const k of piece) A[k] = as;
+  }
+}
 /**
  * NO FRAYS, NO CRUMBS: a sample of water that is in no square of four (a thread, a frayed shore) and a piece of anything of fewer than CRUMB samples take what most of the LAND round them is (by a plain count water, one kind among many, drowned every patchwork of woods and meadows). Twice, for what is left of a thread. Of the list's own fineness only: the broader maps are made from it.
  */
@@ -227,7 +294,7 @@ function small(fine: Uint8Array, fn: number, out: Uint8Array, m: number): void {
 const PIECE_MOST = 400;
 /** THE LIST of a world, in steps. */
 export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> {
-  const { of, noise } = plainOf(w);
+  const { noise } = plainOf(w), most = holds(w);
   const raw: Uint8Array[][] = Array.from({ length: LISTED + 1 }, (_, l) => Array.from({ length: 6 }, () => new Uint8Array(across(l) ** 2)));
   // 1. WHAT LIES THERE, at one fineness. (Where a tile of the level over it is of one kind from side to side, its four are not asked.)
   const n = across(LISTED), many = 2 ** (LISTED - 1), full = raw[LISTED];
@@ -235,19 +302,20 @@ export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> 
     const t = makeTile(face, LISTED - 1, i, j, null, w.eight), A = full[face];
     bakeTile(w, t, 0, net);
     yield;
+    const own = lying(w, t), first = own[0];
     let one = true;
-    const first = of[t.biome[0]];
-    for (let k = 1; k < TILE * TILE && one; k += 1) if (of[t.biome[k]] !== first) one = false;
+    for (let k = 0; k < TILE * TILE && one; k += 1) if (own[k] !== first || (LIES[first] === 0 && steepAt(t, k) > most / 2)) one = false;
     if (one) { for (let y = 0; y <= 2 * steps; y += 1) A.fill(first, (j * 2 * steps + y) * n + i * 2 * steps, (j * 2 * steps + y) * n + (i + 1) * 2 * steps + 1); continue; }
     for (let q = 0; q < 4; q += 1) {
       const c = makeTile(face, LISTED, i * 2 + (q & 1), j * 2 + (q >> 1), t, w.eight);
       bakeTile(w, c, 0, net);
-      for (let y = 0; y < TILE; y += 1) for (let x = 0; x < TILE; x += 1) A[(c.j * steps + y) * n + c.i * steps + x] = of[c.biome[y * TILE + x]];
+      const lies = lying(w, c);
+      for (let y = 0; y < TILE; y += 1) for (let x = 0; x < TILE; x += 1) A[(c.j * steps + y) * n + c.i * steps + x] = lies[y * TILE + x];
       yield;
     }
   }
   sides(full, n);
-  for (let face = 0; face < 6; face += 1) { clean(full[face], n); yield; }
+  for (let face = 0; face < 6; face += 1) { bareInSnow(full[face], n); clean(full[face], n); yield; }
   sides(full, n);
   // 2. THE BROADER MAPS, each out of the one under it: who has most of the ground about a place, its family first.
   const by = new Float32Array(BIOMES), fam = new Float32Array(5);
@@ -355,11 +423,11 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   if (!SETTLE.on) return t.biome;
   const was = t.settled;
   if (was !== undefined && was.seen === SETTLE.is && was.own === t.biome) return was.kind;
-  const list = wt.listing?.list ?? null, { of, noise } = plainOf(wt.world), baking = was !== undefined && was.own === t.biome && was.list === list;
+  const list = wt.listing?.list ?? null, { noise } = plainOf(wt.world), baking = was !== undefined && was.own === t.biome && was.list === list;
   if (list === null || t.level <= LISTED) {
     if (baking) { was!.seen = SETTLE.is; return was!.kind; }
     const kind = new Uint8Array(TILE * TILE);
-    if (list === null) for (let k = 0; k < kind.length; k += 1) kind[k] = of[t.biome[k]];
+    if (list === null) kind.set(lying(wt.world, t));
     else { const n = across(t.level), A = list.maps[t.level][t.face]; for (let y = 0; y < TILE; y += 1) { const o = (t.j * steps + y) * n + t.i * steps; kind.set(A.subarray(o, o + TILE), y * TILE); } }
     t.settled = { from: null, seen: SETTLE.is, kind, list, own: t.biome, rough: false, tries: 0, at: clock };
     return kind;
@@ -377,7 +445,7 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   its.set(there);
   ROUGH.is = false;
   round(wt, t, frame, rounds[0]);
-  for (let y = 0, k = 0; y < O; y += 1) for (let x = 0; x < O; x += 1, k += 1) mine[k] = of[reads(wt, t, rounds[0], x - OWN, y - OWN, frame, (q) => q.biome)];
+  for (let y = 0, k = 0; y < O; y += 1) for (let x = 0; x < O; x += 1, k += 1) mine[k] = reads(wt, t, rounds[0], x - OWN, y - OWN, frame, (q) => lying(wt.world, q));
   rough ||= ROUGH.is;
   const out = new Uint8Array(TILE * TILE);
   settle(out, noise, t.face, t.a0, t.b0, t.side, true, o.level > LISTED);

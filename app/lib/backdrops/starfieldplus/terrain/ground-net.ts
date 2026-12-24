@@ -24,7 +24,7 @@ import { hueOf, shareAt } from './hue';
 import { FRESH_AT, inksOf } from './ground-inks';
 import { DENSE, SETTLE, kindsOf, listSome } from './ground-kinds';
 import { TONES } from './palette';
-import { BED, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
+import { BED, blockAt, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
 
 /** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
@@ -548,8 +548,8 @@ function greatNet(b: Net): void {
   for (const [A, W1] of [[own, wet], [up, upWet]] as const) for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) {
     if (W1[k] > 8) { const less = 1 - smooth((W1[k] - 8) / 90); A[o + 2] *= less; A[o + 1] *= less + (1 - less) * smooth(A[o + WATERY] * 4); }
     // (Whole or not at all: a wall that stands a fifth is a row of crumbs. It ends within a short way.)
-    A[o + 1] = smooth((A[o + 1] - 0.2) / 0.55);
-    A[o + 2] = smooth((A[o + 2] - 0.2) / 0.55);
+    A[o + 1] = A[o + 1] < 0 ? 0 : A[o + 1] > 1 ? 1 : A[o + 1];
+    A[o + 2] = A[o + 2] < 0 ? 0 : A[o + 2] > 1 ? 1 : A[o + 2];
     if (A[o + 1] > 0 || A[o + 2] > 0) any = true;
   }
   if (!any) return;
@@ -1017,7 +1017,7 @@ function shadeNet(b: Net): void {
         const long = Math.sqrt((dx * dx + dy * dy + dz * dz) * Math.max(0.01, 1 - mu * mu));
         return long > 1e-12 ? (dx * (V.Px - mu * X) + dy * (V.Py - mu * Y) + dz * (V.Pz - mu * Z)) / long : NaN;
       };
-      const lean = leanStep(turned(0, -1)), wet = turned(WATERY, 1), shore = wet === wet ? leanStep(wet) : lean;
+      const id = (b.says as Float32Array)[o + 3] > IS_ROCK ? blockAt(X, Y, Z) : 0, lean = Math.max(-2, Math.min(2, leanStep(turned(0, -1)) + (id < -0.45 ? -1 : id > 0.45 ? 1 : 0))), wet = turned(WATERY, 1), shore = wet === wet ? leanStep(wet) : lean;
       if (lean !== b.lean[p] || shore !== b.shoreLean[p]) { b.lean[p] = lean; b.shoreLean[p] = shore; key[p] = -1; }
     }
     // (A wall's light: only where walls stand.)
@@ -1147,7 +1147,7 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   const mu = SUN_AT[sun];
   let c: number;
   if (what === 3) c = wallInk(kind, at, shaded);
-  else if (!wall) c = raw((kind * TINTS + at) * PARTS);
+  else if (!wall) c = inks !== null && kind % BIOMES === BIOME.ROCK ? stoneOf(at) : raw((kind * TINTS + at) * PARTS);
   else {
     const b1 = (kind * TINTS + 3) * PARTS;
     c = bare >= 1 ? 0 : toned(b1, tone);
@@ -1173,6 +1173,11 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
 }
 /** What ice goes toward, deep in it (red, green, blue 58 118 178: FITS.md's fresh water). */
 const ICE_DEEP = 0xffb2763a | 0;
+/** ONE STONE FOR A WORLD, open or in a wall: on a sand world half of it is the sand's own colour. */
+function stoneOf(at: number): number {
+  const c = raw((BIOME.ROCK * TINTS + at) * PARTS);
+  return V.world.kind === 'desert' ? C.blend(c, raw((BIOME.SAND * TINTS + at) * PARTS), 0.5) : c;
+}
 /** What a wall is made of: `part` 0 its lip, 1 its foot, 2 between, 3 to 5 the rock's other beds, 6 to 8 the same at its foot; bare rock where `code` says so (8), else the ground's own soil under its grass. */
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
@@ -1180,13 +1185,22 @@ function wallInk(kind: number, part: number, code: number): number {
   if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.3) : C.blend(ground, ICE_DEEP, part === 1 ? 0.5 : 0.3); // (Bluer downward.)
   // (One rock for a whole world, whatever lies on top of it.)
   if (part === 0) return C.blend(ground, V.white, 0.12);
-  const rock = raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
-  return bed === BED.soft ? rock : bed === BED.other ? C.blend(rock, 0xff000000, 0.13) : bed === BED.pale ? C.blend(rock, V.white, 0.24) : C.blend(rock, 0xff000000, 0.3);
+  const rock = stoneOf(PLAIN), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
+  return bed === BED.soft ? rock : bed === BED.other ? C.blend(rock, 0xff000000, 0.08) : bed === BED.pale ? C.blend(rock, V.white, 0.13) : C.blend(rock, 0xff000000, 0.17);
 }
 /** ...and its light: by how it stands to the sun, in five; its foot a fifth darker. */
 function wallLit(c: number, lean: number, part: number, day: number): number {
-  const out = lean === 0 ? cool(c, day) : lean === 1 ? cool(c, 0.6 * day) : sunlit(c, (lean === 2 ? 0.3 : lean === 3 ? 0.6 : 1) * day);
+  const out = lean === 0 ? kept(c, cool(c, day)) : lean === 1 ? cool(c, 0.6 * day) : sunlit(c, (lean === 2 ? 0.3 : lean === 3 ? 0.6 : 1) * day);
   return part === 1 || part >= 6 ? darker2(out) : out;
+}
+/** In shade a wall keeps this much of its stone's light, or it is a black block in the picture's corner. */
+const KEEPS = 0.6;
+function kept(c: number, dark: number): number {
+  const light = (v: number): number => 0.2126 * linear(v & 255) + 0.7152 * linear((v >>> 8) & 255) + 0.0722 * linear((v >>> 16) & 255);
+  const least = KEEPS * light(c);
+  let out = dark;
+  for (let n = 1; n <= 8 && light(out) < least; n += 1) out = C.blend(dark, c, n / 8);
+  return out;
 }
 const darker2 = (c: number): number => 0xff000000 | (((((c >>> 16) & 255) * 220) >>> 8) << 16) | (((((c >>> 8) & 255) * 216) >>> 8) << 8) | (((c & 255) * 212) >>> 8);
 /** THE SHADE, one tone, and this its one place (piece C makes three of it): how deep it is (a share of `cool`), about twice as dark as plain. */
@@ -1728,7 +1742,7 @@ function facesAway(A: Float32Array, at: number, count: number): boolean {
 }
 const PARTS_OF = new Int32Array(12);
 function wallPiece(A: Float32Array, at: number, count: number, z: number, from: number, to: number, kind: number, tint: number, shaded: number, tall: number, mu: number): void {
-  const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 || shaded > 3 ? 0 : tint >> 2;
+  const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 || shaded > 3 ? Math.max(0, (tint >> 2) - 1) : tint >> 2; // (In a shadow one step darker, no more: which way it faces says the rest, or a shadow's end stood in a lit wall as a black block.)
   const sun = mu <= NIGHT ? 0 : mu >= DAY ? SUNS : (((mu - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
   const own = drawnAs(kind, hueByHeight ? tint & 1 : hueSun === hueSun ? ownBySun(mu) : 0);
   const ground = inkFor(0, own, PLAIN, shaded, sun);
@@ -1766,7 +1780,7 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
   if (bedded > 0) {
     // (How high the wall's foot lies; all beds of a world tilt together, very slowly over the ground.)
     for (let n = 0, q = at; n < count; n += 1, q += CORNER) low += (A[q + 3] + A[q + 4] * PATCH.great - A[q + 5] * tall) / count;
-    low += 0.05 * Math.sin(3.7 * A[at] + 2.9 * A[at + 1] - 4.3 * A[at + 2] + (V.world.seed & 63)) + all;
+    low += 0.035 * blockAt(A[at], A[at + 1], A[at + 2]) + 0.05 * Math.sin(3.7 * A[at] + 2.9 * A[at + 1] - 4.3 * A[at + 2] + (V.world.seed & 63)) + all;
   }
   PARTS_OF.fill(0);
   cells(from, to, z, 3, WALL_LABEL, (x, y) => {

@@ -1,16 +1,18 @@
 // THE NEW GROUND, piece C: the great steps (NEAR.md). Four claims, each with its planted fault; about a minute, four at once.
 //   node Temp/new-ground/great.cjs [--only maps,share,kept,flat]
 // maps: two tiles that share a side say the same of every step on it. share: how much of a world's dry land carries a step, and how much of it is cut in rock (at most 5% of a green world, 15% of a sand one).
+// walls: none is a slab, none ends cut off. joints: no band in the rock runs on for more than 0.02 radii. rock: steep ground is bare, and how much of it there is.
 // flat: none stands where the land lies level (the broad slope under 2.1). kept: no cliff that is large enough to see (60 cells) is gone from half as high.
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path'), os = require('node:os'), fs = require('node:fs');
 const PLANTS = require('./plants.cjs');
 if (isMainThread) {
-  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : ['maps', 'share', 'kept', 'flat'];
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : ['maps', 'share', 'kept', 'flat', 'walls', 'joints', 'rock'];
   const jobs = [
     { job: 'maps' }, { job: 'maps', plant: 'maps alone' }, { job: 'share', kind: 'temperate' }, { job: 'share', kind: 'desert' }, { job: 'share', kind: 'ice' }, { job: 'flat' }, { job: 'flat', plant: 'steps everywhere' },
     { job: 'kept', world: 'temperate:0' }, { job: 'kept', world: 'desert:4' }, { job: 'kept', world: 'temperate:0', plant: 'steps by the slant' },
+    { job: 'walls' }, { job: 'walls', plant: 'every wall whole' }, { job: 'walls', plant: 'ends cut off' }, { job: 'joints' }, { job: 'joints', plant: 'no joints' }, { job: 'rock' }, { job: 'rock', plant: 'grass on cliffs' },
   ].filter((j) => only.includes(j.job));
   let red = 0;
   const lane = async () => { while (jobs.length) { const data = jobs.shift(); const m = await new Promise((done) => new Worker(__filename, { workerData: data }).on('message', done).on('error', (e) => done({ bad: true, say: String(e.stack) }))); const bad = data.plant ? !m.bad : m.bad; if (bad) red += 1; console.log(`${bad ? 'RED' : 'ok '} ${data.plant ? `planted "${data.plant}", ${m.bad ? 'seen' : 'NOT SEEN'}: ` : ''}${m.say}`); } };
@@ -26,20 +28,52 @@ if (isMainThread) {
     parentPort.postMessage({ bad: lost > 0 || of < 5, say: `cliffs gone from half as high, ${world}: ${lost} of ${of}` });
   } else {
     const { load, worldOf, TERRAIN } = require('../terrain-readable/lib.cjs');
-    const L = load({ plants: [...(PLANTS[plant] ?? []), ['ground-net.ts', "import { hueOf, shareAt } from './hue';", "import { hueOf, shareAt } from './hue';\nexport * from './ground-great';"]] });
+    const L = load({ plants: [...(PLANTS[plant] ?? []), ['ground-net.ts', "import { hueOf, shareAt } from './hue';", "import { hueOf, shareAt } from './hue';\nexport * from './ground-great';\nexport { middleOf, kindsOf, SETTLE as SETTLING } from './ground-kinds';"]] });
     const { TL, NET, PAPERS } = L, { GREAT, GREAT_LEVEL: G, SAYS, WIDE, greatOf, middleOf } = NET, REACH = (WIDE - TL.TILE) / 2;
     /** One map of a world, with the ground round it baked. */
     const open = (w) => {
       const wt = TL.makeWorldTiles(w, true);
       const bake = () => { for (let n = 0; n < 400 && (wt.wanted.length > 0 || !wt.rivers.baked || wt.stale.length > 0); n += 1) TL.bakeSome(wt, 1, 1e6, () => 0, 1); };
-      return (face, i, j) => {
+      return (face, i, j, tileToo = false) => {
         for (let turn = 0; turn < G + 2; turn += 1) { for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) { const a = -1 + (i + x + 0.5) * 2 / 2 ** G, b = -1 + (j + y + 0.5) * 2 / 2 ** G; if (Math.abs(a) < 1 && Math.abs(b) < 1) TL.finest(wt, face, a, b, G, 1); } bake(); }
         const t = TL.finest(wt, face, -1 + (i + 0.5) * 2 / 2 ** G, -1 + (j + 0.5) * 2 / 2 ** G, G, 1);
-        return greatOf(wt, t, PAPERS.FAMILY, 1, 1);
+        return tileToo ? { t, wt } : greatOf(wt, t, PAPERS.FAMILY, 1, 1);
       };
     };
     PAPERS.FAMILY.set(PAPERS.FAMILY.map((_, k) => k));
-    if (job === 'maps') {
+    const SPOTS = [['temperate', 0], ['temperate', 9], ['desert', 4], ['ice', 0]], places = [];
+    for (let m = 0; m < 14; m += 1) places.push([m % 6, 6 + ((m * 37) % 52), 6 + ((m * 23) % 52)]);
+    if (job === 'walls') {
+      // NO SLAB: a wall's lip lies no higher than the land it leads to (the highest within 0.024 radii), its foot no lower than the land before it. NO CUT END: from one sample of a wall to the next (0.002 radii) it loses no more than so much of a step.
+      let of = 0, slabs = 0, cut = 0, ends = 0;
+      for (const [k, n] of SPOTS) { const map = open(worldOf(L, k, n).w); for (const p of [...places, ...places.map(([f, i, j]) => [(f + 3) % 6, j, i]), [4, 30, 30], [4, 49, 52]]) {
+        const A = map(...p).of, at = (x, y, c) => A[(y * WIDE + x) * SAYS + c], step = (h) => Math.floor(h / GREAT + 0.5);
+        for (let y = REACH; y < REACH + 16; y += 1) for (let x = REACH; x < REACH + 16; x += 1) for (const [u, v] of [[1, 0], [0, 1]]) {
+          const a = at(x, y, 0), b = at(x + u, y + v, 0), s = Math.max(step(a), step(b));
+          if (step(a) === step(b) || at(x, y, 5) > 0 || at(x + u, y + v, 5) > 0) continue;
+          const up = at(x, y, 1), down = at(x, y, 2), tall = (up + down) / 2, wall = (s - 0.5) * GREAT;
+          if (tall < 0.05) continue;
+          of += 1;
+          let high = -9, low = 9, near = false;
+          for (let q = -12; q <= 12; q += 1) for (let r = -12; r <= 12; r += 1) if (q * q + r * r <= 144) { const h = at(x + r, y + q, 0); if (at(x + r, y + q, 5) > 0) near = true; if (h > high) high = h; if (h < low) low = h; }
+          if (!near && (wall + (up * GREAT) / 2 > high + 0.03 || wall - (down * GREAT) / 2 < low - 0.03)) slabs += 1;
+          // (The next place of the same wall: across the way it is crossed here.)
+          for (const w of [-1, 1]) { const X = x + v * w, Y = y + u * w; if (near || at(X, Y, 5) > 0 || step(at(X, Y, 0)) === step(at(X + u, Y + v, 0))) continue; ends += 1; if (tall - (at(X, Y, 1) + at(X, Y, 2)) / 2 > 0.45) cut += 1; }
+        }
+      } }
+      parentPort.postMessage({ bad: of < 100 || slabs > of * 0.02 || cut > ends * 0.05, say: `${of} places of walls: ${slabs} stand taller than the land climbs there; of ${ends} steps along a wall ${cut} lose over half its height at once` });
+    } else if (job === 'joints') {
+      let most = 0;
+      for (let line = 0; line < 200; line += 1) { const a = line * 2.4, z = 1 - (2 * line + 1) / 200, r = Math.sqrt(1 - z * z); let run = 0, was = NaN; for (let s = 0; s < 400; s += 1) { const b = a + (s * 0.0005) / r, id = NET.blockAt(Math.cos(b) * r, Math.sin(b) * r, z); if (id === was) { run += 0.0005; if (run > most) most = run; } else run = 0; was = id; } }
+      parentPort.postMessage({ bad: most > 0.02, say: `the longest way through one block of rock, where a band runs on unbroken: ${most.toFixed(4)} radii (at most 0.02)` });
+    } else if (job === 'rock') {
+      NET.SETTLING.on = true;
+      const out = []; let bad = false;
+      for (const [k, n] of SPOTS) { const { w } = worldOf(L, k, n), map = open(w), most = Math.max(10, 2.8 * middleOf(w)); let land = 0, rock = 0, steep = 0, soft = 0;
+        for (const p of [...places, [4, 30, 30], [4, 49, 52]]) { const { t, wt } = map(...p, true), K = (NET.SETTLING.is = 1, NET.kindsOf(wt, t, 1, 1)); for (let q = 0; q < 289; q += 1) { const b = K[q], B = L.G_BIOME; if (b <= B.SEA_ICE) continue; land += 1; if (b === B.ROCK) rock += 1; if (b === B.SNOW || b === B.ICE || b === B.DUNES) continue; if (Math.hypot(t.slope[q * 3], t.slope[q * 3 + 1], t.slope[q * 3 + 2]) > most) { steep += 1; if (b !== B.ROCK) soft += 1; } } }
+        out.push(`${k} ${n}: ${((100 * rock) / land).toFixed(1)}% of the land is bare rock; of ${steep} steep places ${soft} are soft`); if (soft > steep * 0.05) bad = true; }
+      parentPort.postMessage({ bad, say: out.join('; ') });
+    } else if (job === 'maps') {
       let worst = 0, sides = 0, stand = 0;
       for (const [k, n] of [['temperate', 0], ['temperate', 3], ['desert', 4], ['ice', 0]]) {
         const map = open(worldOf(L, k, n).w);

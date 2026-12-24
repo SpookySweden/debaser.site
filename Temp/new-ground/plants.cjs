@@ -28,8 +28,17 @@ module.exports = {
   'steps by the slant': [[N, 'smooth((cells - GREAT_NONE) / (GREAT_WHOLE - GREAT_NONE)) : 0;', 'smooth((GREAT * tTall[n] - 2.5) / 2.5) * smooth((tL[n] - 5.6) / 0.6) : 0;'], [N, 'if (GROUND.great && GROUND.light) tL[n] = Math.max(', 'if (n < 0) tL[n] = Math.max(']],
   // C. Each map by its own samples alone: past its edges it knows nothing, and two tiles say two things of the wall they share.
   'maps alone': [['ground-great.ts', 'const x = i - REACH, y = j - REACH;', 'const x = Math.min(TILE - 1, Math.max(0, i - REACH)), y = Math.min(TILE - 1, Math.max(0, j - REACH));']],
-  // C. A step wherever a height is passed, on level ground too.
-  'steps everywhere': [['ground-great.ts', 'let falls = smooth(from0, from1, slope);', 'let falls = 1;'], ['ground-great.ts', '    if (loose) falls *= hard;\n', '']],
+  // C. A step wherever a height is passed, on level ground too. (Since D2 a wall is no taller than the land climbs, which alone keeps level ground free: that must go too.)
+  'steps everywhere': [['ground-great.ts', 'smooth(from0, from1, slope); // (Only beside', '1; // (Only beside'], ['ground-great.ts', '    if (loose) falls *= hard;\n', ''], ['ground-great.ts', '    RAN[k * 2] = sharp(lift) * Math.min(1, ', '    RAN[k * 2] = sharp(lift) * Math.max(1, '], ['ground-great.ts', 'RAN[k * 2 + 1] = sharp(drop) * Math.min(1, ', 'RAN[k * 2 + 1] = sharp(drop) * Math.max(1, ']],
+  // D2. Every wall as tall as a whole step, however little the land climbs there; and cut off at its ends.
+  'every wall whole': [['ground-great.ts', '    RAN[k * 2] = sharp(lift) * Math.min(1, ', '    RAN[k * 2] = sharp(lift) * Math.max(1, '], ['ground-great.ts', 'RAN[k * 2 + 1] = sharp(drop) * Math.min(1, ', 'RAN[k * 2 + 1] = sharp(drop) * Math.max(1, ']],
+  'ends cut off': [['ground-great.ts', 'const least = smooth(0.3, 0.6, (RAN[k * 2] + RAN[k * 2 + 1]) / 2);', 'const least = (RAN[k * 2] + RAN[k * 2 + 1]) / 2 > 0.45 ? 1 / Math.max(RAN[k * 2], RAN[k * 2 + 1]) : 0;']],
+  // D2. One block for all the rock: its bands run on from end to end.
+  'no joints': [['ground-great.ts', 'const n = 170,', 'const n = 0.5,']],
+  // D2. Grass and wood on ground as steep as rock.
+  'grass on cliffs': [['ground-kinds.ts', 'const HOLDS = 10;', 'const HOLDS = 1e9;']],
+  // D2. Each broad map asks the land by itself again, and none holds to the one over it.
+  'no list': [['ground-kinds.ts', 'const list = wt.listing?.list ?? null, {', 'const list = null as List | null, {'], ['ground-kinds.ts', 'SETTLE.on ? (wt.listing?.list ?? null) : null', '(null as List | null)']],
   // D. Fresh water one blue for every world, whatever its leaves.
   'one water for all': [['ground-inks.ts', 'fresh: at(FRESH, best)', 'fresh: FRESH']],
   // D. Every world's leaves as under our own sun.
