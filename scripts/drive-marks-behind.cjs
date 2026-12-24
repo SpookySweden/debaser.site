@@ -9,8 +9,8 @@
  *   3. A mark no window covers says its words under the pointer, and a press on it flies there.
  *   4. The corner's words lie over the marks.
  *
- * The marks are the web's own (half way through a ten-minute cycle the holes are taking galaxies all the time), with their own words and their own
- * place to fly to. Where on the screen they come is the sky's luck, though, and there are few: so what the sky's thread says of their PLACE is
+ * The marks are the web's own , with their own words and their own place to fly to. Every run opens on the same moment of the same universe, one with many
+ * of them where the drive goes in (CYCLE 2822 of ten minutes: 16, near and far). Where on the screen they come is the sky's luck, though: so what the sky's thread says of their PLACE is
  * changed on its way to the page (`window.__markRow`), and they stand in a row where each part needs them. The layer they lie in is the page's.
  */
 const path = require('node:path');
@@ -40,7 +40,7 @@ const FRAME = '[data-site-window="frame"]';
 const MARK = '[data-crash-mark]';
 const EPOCH = Number(eval(/export const CYCLE_EPOCH = ([^;]+);/.exec(readFileSync(path.join(__dirname, '..', 'app/lib/backdrops/cyclical/cycle.ts'), 'utf8'))[1]));
 const CYCLE = 10 * 60_000;
-const clockBy = EPOCH + (Math.floor((Date.now() - EPOCH) / CYCLE) + 1.5) * CYCLE - Date.now();
+const clockBy = EPOCH + 2822.55 * CYCLE - Date.now();
 const shiftClock = (by) => {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
@@ -138,7 +138,7 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await sleep(3500);
   // In over the bare desk, beside the window, until the web marks its crashes.
-  await page.mouse.move(160, 480);
+  await page.mouse.move(240, 620);
   for (let k = 0; k < 14 && (await page.locator(MARK).count()) === 0; k += 1) {
     await page.mouse.wheel(0, -120);
     await sleep(700);
