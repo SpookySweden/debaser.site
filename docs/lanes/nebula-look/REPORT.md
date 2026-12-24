@@ -45,6 +45,17 @@ GASES and HEAT follow by themselves: GASES is gold, sulphur red and teal; HEAT s
 than elsewhere (`Eye.dusty`); everything else that asks `seeing/layers.ts` is as it was.
 
 ## What it costs now
+On the gaming PC, scaled to the laptop (by 1.39 and 1.36), three runs, the middle one (NEBULA BODY, 2026-12-24, on `09d4b0901`), ms a picture, middle / one in twenty; 14 / 18 allowed:
+
+| Flight | in | out |
+|---|---|---|
+| bright cloud | 12.0 / 17.3 | 11.5 / 15.8 |
+| dark cloud | 11.1 / 16.3 | 11.4 / 16.5 |
+| a dark cloud's edge | 9.7 / 15.6 | 9.6 / 15.5 |
+| beside the great hole | 16.5 / 24.2 (over) | 15.6 / 24.6 (over) |
+
+Beside the great hole today's page is over as well; the clouds alone take 0.4 ms there, today's old ones 1.6.
+
 On Luke's laptop, DOT SIZE 5, a zoom into the star cloud (galaxy 3, 3329552733) after a short stand, pictures over 16.7 ms of about 510 (NEBULA BODY, at 4c572c09c; today / allowed / these): in 17/42/12, 31/56/7, 4/29/90 (over; the whole page was slower in that run, why is not proved); out 4/29/7, 2/27/8, 7/32/27. The middle run counts.
 
 ## What it cost at 542ebd6e (older)
