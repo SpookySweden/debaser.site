@@ -130,7 +130,7 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   mine.take({ type: 'look', id: 1, parts: [{ block: { name: 'a', side: 32, making: p.stood[0].making }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
   CLOCK.tell(1e6); while (mine.more()) { const a = real.now(); mine.goOn(2); t.push(real.now() - a); } CLOCK.at = null;
   const all = t.reduce((a, b) => a + b, 0), order = [...t].sort((a, b) => a - b), near = order[Math.floor(t.length * 0.95)] ?? 0;
-  ok(tiles !== null && t.length > 20 && near < 4 && order.at(-1) < 16.7, `the page's own hand, from nothing: a cloud made and looked at in ${t.length} slices (${all.toFixed(0)} ms in all), nineteen in twenty within ${near.toFixed(1)} ms (2 asked, 4 allowed), the longest ${order.at(-1)?.toFixed(1)} (16.7 allowed: one picture), the ${t.indexOf(order.at(-1)) + 1}th`);
+  ok(tiles !== null && t.length > 20 && near < 4 && order.at(-1) < 12, `the page's own hand, from nothing: a cloud made and looked at in ${t.length} slices (${all.toFixed(0)} ms in all), nineteen in twenty within ${near.toFixed(1)} ms (2 asked, 4 allowed), the longest ${order.at(-1)?.toFixed(1)} (12 allowed); the three longest: ${order.slice(-3).reverse().map((d) => `${d.toFixed(1)} the ${t.indexOf(d) + 1}th`).join(', ')}`);
 }
 { // One that cannot even be told anything: the page's own hand, the same.
   const p = on(); p.broken = true; const s = lived(p, 1, { slow: 1 }); ok(s.old === 0, 'a second with a quick helper: no old clouds');
