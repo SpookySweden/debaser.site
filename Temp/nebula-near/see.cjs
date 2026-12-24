@@ -9,6 +9,9 @@ const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const opt = Object.fromEntries(args.slice(1).filter((a) => /^\w+=/.test(a)).map((a) => a.split(/=(.*)/s)));
 const pictures = args.slice(1).filter((a) => /^[\w. -]+:/.test(a)).map((a) => { const [, label, more] = /^([\w. -]+):(.*)$/s.exec(a); return { label, ...Object.fromEntries(more.split(',').filter(Boolean).map((q) => q.split(/=(.*)/s))) }; });
 const [W, H] = (opt.size ?? '600x323').split('x').map(Number);
+/** THE WAY IN, for the film: t from 0 (far off) to 1 (deep inside), one smooth line, and what is looked at on it. */
+const WAY = [[0, 2.05, 2.56], [0, 1.1, 1.37], [0, 0.593, 0.742], [-0.04, 0.32, 0.42], [-0.12, 0.12, 0.16], [-0.17, 0.0, -0.05]], LOOK = [[0, 0, 0.05], [-0.05, 0, 0.15], [-0.1, 0, 0.2], [-0.12, -0.02, 0], [-0.24, 0.0, -0.35], [-0.32, 0.02, -0.6]];
+const smoothly = (list, t) => { const at = Math.max(0, Math.min(list.length - 1.0001, t * (list.length - 1))), i = Math.floor(at), f = at - i, q = (k) => list[Math.max(0, Math.min(list.length - 1, k))]; return [0, 1, 2].map((c) => { const [a, b, d, e] = [q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c]]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f ** 3); }); };
 const nums = (s) => s.split('/').map(Number);
 if (!isMainThread) {
   const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
@@ -21,10 +24,10 @@ if (!isMainThread) {
   const stars = Array.from({ length: 5200 }, (_, k) => { const [a, z, r] = [random() * 2 * Math.PI, random() * 2 - 1, k < 700 ? 0.15 + 2.6 * random() : 40]; const c = Math.sqrt(1 - z * z), warm = random(); return { x: r * c * Math.cos(a), y: r * z, z: r * c * Math.sin(a), much: 0.25 + 0.75 * random() ** 3, hue: warm < 0.55 ? [1, 0.72, 0.5] : warm < 0.85 ? [1, 0.95, 0.86] : [0.66, 0.8, 1] }; });
   const hash = (a, b, c, k) => { let q = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647) + Math.imul(k, 1274126177)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
   /** Where slow slopes of light are all there is, the tones run into each other by scattered dots, not in steps; and the eye is set for so much light all round. */
-  const INSIDE = { expose: 0.6, even: 0.05, clear: 0.55 }, inkWas = { even: KP.INK.even, clear: KP.INK.clear };
+  const INSIDE = { expose: 0.52, even: 0.05, clear: 0.55 }, inkWas = { even: KP.INK.even, clear: KP.INK.clear };
   const draw = (p) => {
-    const at = nums(p.at ?? '0/0/0');
-    let eye = nums(p.eye);
+    const at = p.t !== undefined ? smoothly(LOOK, Number(p.t)) : nums(p.at ?? '0/0/0');
+    let eye = p.t !== undefined ? smoothly(WAY, Number(p.t)) : nums(p.eye);
     if (p.far !== undefined) eye = norm(eye).map((q, i) => q * Number(p.far) + (p.round === 'at' ? at[i] : 0));
     const f = norm(at.map((q, i) => q - eye[i])), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], off = Math.hypot(...eye);
     Object.assign(R.PHASE, base, { towers: [...base.towers], pixel: 1 / focal, to: Infinity });
@@ -94,15 +97,29 @@ if (!isMainThread) {
   parentPort.on('message', (k) => { if (k < 0) process.exit(0); const t = Date.now(), { px, say } = draw(pictures[k]); parentPort.postMessage({ k, px, say: `${say}; ${((Date.now() - t) / 1000).toFixed(1)} s` }); });
   parentPort.postMessage({ k: -1 });
 } else {
+  // (A film: `film=10 fps=30`, in for half of it and out again by the same way; straight into ffmpeg, picture by picture.)
+  if (opt.film !== undefined) { const N = Math.round(Number(opt.film) * Number(opt.fps ?? 30)); for (let n = 0; n < N; n += 1) { const u = n / (N - 1), go = u < 0.52 ? u / 0.52 : (1 - u) / 0.48, t = go < 0.5 ? 0.5 * (go / 0.5) ** 1.25 : 1 - 0.5 * ((1 - go) / 0.5) ** 1.35; pictures.push({ label: `f${n}`, law: opt.law ?? 'new', t: String(Math.max(0, Math.min(1, t))) }); } }
   const { OUT, told } = require('./cloud.cjs'), { png } = require('../NEBULAE/png.cjs');
   const hands = Math.min(pictures.length, Number(opt.hands ?? 4)), done = new Array(pictures.length);
-  let [next, left] = [0, pictures.length];
+  let [next, left] = [0, pictures.length], [laid, ff] = [0, null];
+  if (opt.film !== undefined) {
+    fs.mkdirSync(OUT, { recursive: true });
+    const big = Number(opt.big ?? 2);
+    ff = require('node:child_process').spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(opt.fps ?? 30), '-i', '-', '-vf', `scale=${W * big}:${Math.floor((H * big) / 2) * 2}:flags=neighbor`, '-c:v', 'libx264', '-crf', String(opt.crf ?? 20), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(OUT, `${args[0]}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
+    ff.on('close', (code) => { console.log(`film ${args[0]}: ${pictures.length} pictures, ffmpeg ${code}`); process.exit(code); });
+  }
   const said = told();
   for (let q = 0; q < hands; q += 1) {
     const w = new Worker(__filename, { workerData: { args, told: said } });
     w.on('error', (e) => { console.error(e); process.exit(1); });
     w.on('message', (m) => {
-      if (m.k >= 0) { done[m.k] = m.px; console.log(`SEE ${m.say}`); left -= 1; }
+      if (m.k >= 0) { done[m.k] = m.px; if (ff === null || m.k % 15 === 0) console.log(`SEE ${m.say}`); left -= 1; }
+      if (ff !== null) {
+        for (; laid < pictures.length && done[laid] !== undefined; laid += 1) { const b = Buffer.alloc(W * H * 3); done[laid].forEach((c, i) => { const q = (c & 0xffffff) === 0 ? 0x050703 : c; b[i * 3] = q & 255; b[i * 3 + 1] = (q >>> 8) & 255; b[i * 3 + 2] = (q >>> 16) & 255; }); ff.stdin.write(b); done[laid] = null; }
+        if (left === 0) { ff.stdin.end(); return; }
+        w.postMessage(next < pictures.length ? next++ : -1);
+        return;
+      }
       if (left === 0) {
         fs.mkdirSync(OUT, { recursive: true });
         const ground = (0xff000000 | (5 << 16) | (7 << 8) | 3) >>> 0;
