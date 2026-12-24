@@ -23,7 +23,7 @@ const views = VIEWS.map(([name, zoom]) => {
 });
 const mods = VERSIONS.map(([name, text]) => { const G = K.load(text)('starfieldplus/grand.ts'); G.setArms([0.4, 2.3, 4.4]); return { name, G }; });
 const px = new Uint32Array(W * H);
-const paint = (m, look) => { px.fill(0xff112233); m.G.setGrand(look.camera, ...at, W, H); const a = performance.now(); m.G.drawGrand(px, W, H, m.name === 'main' ? look : { ...look, page: p.env.ground }); return performance.now() - a; };
+const paint = (m, look) => { px.fill(0xff112233); m.G.setGrand(look.camera, ...at, W, H); const a = performance.now(); m.G.drawGrand(px, W, H, m.name === 'main' ? look : m.name.startsWith('grand') || m.name === 'hot' ? { ...look, page: p.env.ground, seed: undefined } : { ...look, page: p.env.ground, seed: 13968681, big: 1 }); return performance.now() - a; };
 const mid = (a, q = 0.5) => [...a].sort((x, y) => x - y)[Math.floor(a.length * q)];
 for (const { name, looks } of views) {
   const took = mods.map(() => []);

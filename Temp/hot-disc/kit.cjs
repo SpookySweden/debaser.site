@@ -14,6 +14,8 @@ const made = new Map();
 const plant = (text, from, to) => { if (text.split(from).length !== 2) throw new Error('plant: not there once: ' + from); return text.replace(from, () => to); };
 
 function load(grandText) {
+  // (An older `grand.ts` has no dark lanes: the files round it still ask for their ink.)
+  if (grandText && !grandText.includes('export const LANE_INK')) grandText += '\nexport const LANE_INK = { is: 0 };\n';
   const lib = path.join(ROOT, 'app', 'lib');
   const grandFile = path.join(lib, 'backdrops', 'starfieldplus', 'grand.ts');
   const clock = { t: 1000, dice: 7, real: false };
