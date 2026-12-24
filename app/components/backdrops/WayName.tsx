@@ -29,10 +29,10 @@ export default function WayName({ values, meters }: { values: Values; meters: re
   return (
     <div role="status" className="way-name z-sky-label max-sm:hidden" data-way-name="">
       {up ? (
-        <>
+        <div className="way-name-field frame bg-hardware">
           <div className="way-name-large">{wayOf(values).label}</div>
           <div className="way-name-line">{lineNow(values, meters)}</div>
-        </>
+        </div>
       ) : null}
     </div>
   );

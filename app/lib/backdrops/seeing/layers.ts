@@ -20,7 +20,7 @@ export const LAYERS: readonly LayerId[] = ['natural', 'gases', 'heat', 'weight']
 /** WHAT A GALAXY IS, five more ways to see one whole (HEARTH, `starfieldplus/hearth-ways.ts`; the key I). Nearer than that, what is there is seen through the layer beside it. */
 export type LensId = 'left' | 'happening' | 'goo' | 'sealed' | 'hot';
 export const LENS_UNDER: Readonly<Record<LensId, LayerId>> = { left: 'natural', happening: 'gases', goo: 'weight', sealed: 'natural', hot: 'heat' };
-export const isLens = (id: unknown): id is LensId => typeof id === 'string' && Object.hasOwn(LENS_UNDER, id);
+export const isLens = (id: unknown): id is LensId => (Object.keys(LENS_UNDER) as unknown[]).includes(id);
 
 /** The layer this picture is seen through; `off`: today's OMEGA, cell for cell. `lens`: one of the five over it. */
 export const SEEING: { layer: LayerId | 'off'; lens: LensId | null } = { layer: 'off', lens: null };
