@@ -82,9 +82,9 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
 /**
  * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), and creeps round its thin rim and through its veils, while
  * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon), and its thick lumps less than what lies between them (`lumps`); where suns are born all of it has `born`. More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
- * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) its dust has `plain` where it is thin and the less the more of it there is, down to `dim`: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) it was a flat patch still.
+ * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`, and more of it the farther it lies toward where most of the starlight comes from (`sided`), never less: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) a flat patch still.
  */
-export const SKYLIT = { much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.44, dim: 0.2 };
+export const SKYLIT = { much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -246,6 +246,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const ember = kind === 'planetary';
   // (How far outside you are: 0 in it, 1 from here on.)
   const outside = kind !== 'birth' ? 0 : smooth(0.98, 1.4, Math.sqrt(ox * ox + oy * oy + oz * oz));
+  // (A dark one so far off that it is small: 0 near, 1 from there on; and the way to most of the starlight, as long as one over its own length.)
+  const small = kind === 'dark' && sky !== undefined ? smooth(SKYLIT.far[0], SKYLIT.far[1], Math.sqrt(ox * ox + oy * oy + oz * oz)) : 0;
+  const leans = small > 0 && sky !== undefined ? (small * SKYLIT.sided) / Math.max(0.05, Math.sqrt(sky[0] * sky[0] + sky[1] * sky[1] + sky[2] * sky[2])) : 0;
   for (const s of out.slab) s.rich = ember ? 1 : 0;
   let before = -1;
   let deep = 0;
@@ -397,7 +400,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own. In both its thick lumps have less than what lies between them, so it has folds and is no flat patch.)
-        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
+        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
       }
@@ -410,8 +413,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   close();
   if (sky !== undefined && kind === 'dark') {
     const near = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
-    const off = SKYLIT.dim + (SKYLIT.plain - SKYLIT.dim) * Math.exp(-SKYLIT.thick * deep);
-    const left = near + (off - near) * smooth(SKYLIT.far[0], SKYLIT.far[1], Math.sqrt(ox * ox + oy * oy + oz * oz));
+    const left = near + (SKYLIT.plain - near) * small;
     for (let k = 0; k < out.n; k += 1) out.slab[k].lit *= left;
   }
   return out;
