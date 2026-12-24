@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const BACK = path.join(ROOT, 'app', 'lib', 'backdrops');
 const TERRAIN = path.join(BACK, 'starfieldplus', 'terrain');
 const WAS = [
-  ['globe.ts', 'width * height > EVERY_OTHER && ts.seen', 'width * height > BIG_SCREEN && ts.seen'],
+  ['globe.ts', '  if (warmed >= WARMS || ts.whole === true', '  if (warmed < 99 || ts.whole === true'],
   ['globe.ts', '  (ts.madeDetail ??= new Map()).set(world.key, clouds);\n', ''],
   ['globe.ts', '  for (let j = 0; j < DETAIL_H; j += DETAIL_SLICE) {', '  for (let j = DETAIL_H; j < DETAIL_H; j += DETAIL_SLICE) {'],
   ['new-stars.ts', '    ease: 0.5,\n', '    ease: 1,\n'],
@@ -31,7 +31,8 @@ function loader(which, more = [], clock = performance) {
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     const own = [TERRAIN, path.dirname(TERRAIN)].includes(path.dirname(file));
-    let code = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    // ('main', 'git:<commit>': the ground's own files as that has them, for whoever has git at hand; the laptop has no need of it.)
+    let code = (/^(main|git:)/.test(which) && own ? require('node:child_process').execFileSync('git', ['show', `${which === 'main' ? 'origin/main' : which.slice(4)}:${path.relative(ROOT, file).replace(/\\/g, '/')}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }) : fs.readFileSync(file, 'utf8')).replace(/\r\n/g, '\n');
     for (const [name, from, to] of plants) {
       if (!own || path.basename(file) !== name) continue;
       if (code.split(from).length !== 2) throw new Error(`the plant's line stands ${code.split(from).length - 1} times in ${name}: ${from}`);
@@ -89,7 +90,7 @@ async function till(t) {
 }
 
 /** The whole sky: HOME entered, a world of the kind followed, in orbit over it, its ground made and every tile there. */
-async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90, even = false } = {}) {
+async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 384, H = 216, helpers = true, settle = 90, even = false, flown = null } = {}) {
   // (`even`: a clock that goes on by the same bit each time it is read and nothing left to threads, so two runs draw the same.)
   let ticks = 1000;
   const L = loader(which, plants, even ? { now: () => (ticks += 0.001), mark() {}, measure() {} } : undefined);
@@ -160,7 +161,9 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
   p.found = found;
   g.terrain.sliced = !even; // (As in a browser.)
   SIM.goTo(g, found[0], O.galaxyValues(state, v), found[1]);
-  for (let n = 0; n < 900 && (n < 330 || g.visit?.arrive < 1); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
+  // (`flown`: the way there at the screen's own pace too, every picture of it drawn, and each told to it.)
+  if (flown !== null) for (let n = 0; n < 900 && (n < 60 || g.visit?.arrive < 1); n += 1) await play(p, 1, undefined, (_, ms) => flown(ms, p));
+  else for (let n = 0; n < 900 && (n < 330 || g.visit?.arrive < 1); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error('never arrived: ' + JSON.stringify([found, g.visit?.arrive, g.visit?.seconds]));
   await play(p, settle);
   if (settle > 0 && g.terrain.seen.size === 0) throw new Error(`the ground of ${kind} ${nth} (${found}) is not drawn`);
