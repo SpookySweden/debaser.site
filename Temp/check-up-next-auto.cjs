@@ -82,4 +82,43 @@ check('the bar says when it ran out, and forgets it when something plays again',
   assert.equal(barRanOutAt(), null);
 });
 
-console.log(`${passed} checks passed`);
+/* ---- a pick that will not take, or will not play (Luke, 2026-12-24) ---- */
+(async () => {
+  const picks = [{ ref: 'file:one' }, { ref: 'youtube:abcdefghijk', alsoAt: 'https://youtu.be/abcdefghijk' }, { ref: 'file:three' }];
+  const tried = [];
+  const took = await auto.pressInTurn(picks, async (card) => {
+    tried.push(card.ref);
+    if (card.ref === 'file:one') throw new Error('THAT ONE PLAYS IN A LIVE ROOM ONLY.');
+    return 'QUEUED';
+  });
+  check('a press that fails goes on to the next pick', () => {
+    assert.deepEqual(tried, ['file:one', 'youtube:abcdefghijk']);
+    assert.deepEqual([took.card.ref, took.words, took.rest.map((card) => card.ref)], ['youtube:abcdefghijk', 'QUEUED', ['file:three']]);
+  });
+  await assert.rejects(auto.pressInTurn(picks, async (card) => Promise.reject(new Error(card.ref))), /file:one/);
+  check('when none takes, the first failure is the one said', () => undefined);
+
+  const row = (link, mediaItemId = null) => ({ link: link === null ? null : { url: link }, mediaItemId });
+  check('a queue row is known as the pick that put it there, by its file or its address', () => {
+    assert.equal(auto.isThatPick(row(null, 'one'), picks[0]), true);
+    assert.equal(auto.isThatPick(row('https://www.youtube.com/watch?v=abcdefghijk'), picks[1]), true);
+    assert.equal(auto.isThatPick(row(null, 'two'), picks[0]), false);
+  });
+  auto.noteAutoStarted(picks[0], picks.slice(1));
+  check('what will not play gives way to the next, then the third, then nothing', () => {
+    assert.equal(auto.autoFallback(row(null, 'another')), null);
+    assert.equal(auto.autoFallback(row(null, 'one')).ref, 'youtube:abcdefghijk');
+    assert.equal(auto.autoFallback(row('https://youtu.be/abcdefghijk')).ref, 'file:three');
+    assert.equal(auto.autoFallback(row(null, 'three')), null);
+    assert.equal(auto.autoFallback(row(null, 'three')), null);
+  });
+  auto.noteAutoStarted(picks[0], picks.slice(1));
+  auto.autoPlayed(row(null, 'one'));
+  check('once it has played, a later failure is not the countdown\'s to answer', () => {
+    assert.equal(auto.autoFallback(row(null, 'one')), null);
+  });
+  console.log(`${passed} checks passed`);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
