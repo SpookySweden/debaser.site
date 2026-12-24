@@ -25,6 +25,8 @@ export type Sheet = {
   pool: Uint8Array;
   /** THE NEW GROUND: the kinds at its samples and those just past its edges, as they were laid from; and the net cut from it (ground-net.ts), once there is one. */
   about: Uint8Array;
+  /** ...and what its own kinds were (ground-kinds.ts). */
+  said: Uint8Array;
   net?: Net;
   /** ...and how its ground climbs, some way past its edges too (ground-net.ts `climbsOf`), once that is asked. */
   climbs?: Float32Array;
@@ -85,7 +87,7 @@ export function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet | nul
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
   const was = t.sheet;
   if (was !== null && was.seen === STAMP.is) return was;
-  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4 && roundIn(wt, t, frame, was, clock))) {
+  if (was !== null && was.said === kindsOf(wt, t, frame, clock) && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4 && roundIn(wt, t, frame, was, clock))) {
     was.seen = STAMP.is;
     return was;
   }
@@ -190,7 +192,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     const b = kind[k];
     flat[k] = b === kind[k + 1] && b === kind[k + PLACES] && b === kind[k + PLACES + 1] ? b : 255;
   }
-  const out: Sheet = { height, kind, flat, pool, about: kinds.slice(), single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
+  const out: Sheet = { height, kind, flat, pool, about: kinds.slice(), said: own, single, of: FAMILIES.id, baking: bakingOf(wt), rough, tries: (was?.tries ?? 0) + 1, at: clock, seen: STAMP.is };
   t.sheet = out;
   return out;
 }

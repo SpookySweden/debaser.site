@@ -31,6 +31,7 @@ export type Great = {
   any: boolean;
   /** Which baking of the world's ground and which families of kinds it was read from; some of the ground past its edges was not there in full: read again, so many times so far, last at this clock. */
   baking: number;
+  said: Uint8Array;
   family: number;
   rough: boolean;
   tries: number;
@@ -108,7 +109,7 @@ const P = new Float64Array(3);
 /** What one map says of tile `t` (of level GREAT_LEVEL); kept with it. */
 export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Great {
   const was = t.great, baking = bakingOf(wt);
-  if (was !== undefined && was.baking === baking && was.family === FAMILIES.id) {
+  if (was !== undefined && was.said === kindsOf(wt, t, frame, clock) && was.baking === baking && was.family === FAMILIES.id) {
     if (!was.rough || was.tries >= 4 || clock - was.at <= 0.4) return was;
     was.at = clock;
     if (!roundIn(wt, t, frame, null, clock)) return was;
@@ -218,7 +219,7 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     evened(TOPS, ALL, BOX, SPREAD);
     for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = SPREAD[k];
   }
-  const out = { of: at, any, baking, family: FAMILIES.id, rough: ROUGH.is, tries: (was?.tries ?? 0) + 1, at: clock };
+  const out = { of: at, any, baking, said: kindsOf(wt, t, frame, clock), family: FAMILIES.id, rough: ROUGH.is, tries: (was?.tries ?? 0) + 1, at: clock };
   t.great = out;
   return out;
 }

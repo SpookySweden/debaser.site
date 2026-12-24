@@ -381,7 +381,8 @@ function netOf(t: Tile): Net {
     const a = t.a0 + ((i | 1) / S) * t.side, c = t.b0 + ((j | 1) / S) * t.side;
     lk = levelAt(t, a, c, lk);
     LAKE_IN[g] = LAKE_UP[g] = 0;
-    if (lk <= 0.005) continue;
+    // (Water so little over the sea is the sea's: an inlet was half a lake and half not, in squares of two inks.)
+    if (lk <= (inks !== null && !pools ? 0.03 : 0.005)) continue;
     // (Which of its two a patch of water is, a lake or the sea, is one answer for both maps.)
     lake[p] = lk;
     upLake[p] = o === null ? lk : Math.max(0.005, levelAt(o, a, c, lk));
@@ -2567,6 +2568,7 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   SETTLE.on = GROUND.inks;
   familiesOf(v.pal, v.world, v.told, GROUND.water, inks);
   pools = GROUND.water && poolsOnly(v.world);
+  SETTLE.pools = pools;
   STAMP.is += 1;
   INK.fill(0);
   hueFor(v.world);
