@@ -94,7 +94,8 @@ So the click itself cost nothing: it was the first time the pointer was on the m
 2. `lump` and `another` are caught: all 13 are red.
 3. `check-omega-gaslight-real`, `check-omega-gasflow-real` and `check-starfieldplus-grand-speed` are green.
 
-Part 1 and the rest are the same few cures (the threads, the making in pieces, the warm-up), so they come home together.
+Part 1 and the rest are the same few cures (the threads, the making in pieces, the warm-up), so they come home together: 0b6eee6d8 (NO HITCH 1 READY) has all the code, and the last commit changes only this report.
+**For you to decide:** whether `check-omega-rolls` may be red over that old fault as this lands (first point at the top), or its way out is mended first.
 
 ## Checks
 From a fresh clone of the pushed branch, the newest `main` in it:
