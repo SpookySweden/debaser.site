@@ -230,6 +230,10 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       }
     }
     for (let r = 0; r < 900; r += 1) if (!relax(q, n, (k) => bendAt(q, n, k, AT_ONCE) < half[k] * BEND * 1.15)) break;
+    for (let k = 0; k < n; k += 1) {
+      const l = away(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]);
+      for (let v = 0; v < 3; v += 1) q[k * 3 + v] /= l;
+    }
     // (Where its ends hold a bend that can't be eased it is narrower instead.)
     const fits = Float64Array.from(half, (v, k) => Math.min(v, bendAt(q, n, k, AT_ONCE) / (BEND * 1.2)));
     for (let r = 0; r < 8; r += 1) {
@@ -237,10 +241,6 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       for (let k = 1; k < n - 1; k += 1) half[k] = half[k] * 0.5 + (half[k - 1] + half[k + 1]) * 0.25;
     }
     for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], fits[k]);
-    for (let k = 0; k < n; k += 1) {
-      const l = away(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]);
-      for (let v = 0; v < 3; v += 1) q[k * 3 + v] /= l;
-    }
     const number = made.length;
     const seam = new Float64Array(n).fill(9);
     for (let i = 0; i < m; i += 1) {

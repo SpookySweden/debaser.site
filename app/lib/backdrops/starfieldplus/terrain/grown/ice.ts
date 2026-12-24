@@ -735,25 +735,32 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
   const s = SIZE[1];
   const cells = N * N;
   const lines = world.flow as Float32Array;
-  const [deep, base] = [level, bed];
-
   /* the sheets: how thick by how far from their edge, and hills showing less the thicker they are */
+  // (Asked for at every second sample: read straight between the net's cells they have its corners, so they are eased.)
+  const [deep2, base2, by2] = [new Float32Array(half * half), new Float32Array(half * half), new Float32Array(half * half)];
+  for (let v = 0; v < half; v += 1) {
+    for (let u = 0; u < half; u += 1) {
+      facePoint(f, a0 + ((u * 2 - PAD) / CORE) * side, b0 + ((v * 2 - PAD) / CORE) * side, P);
+      netAt(P[0], P[1], P[2]);
+      deep2[v * half + u] = onNet(world.deep as Float32Array);
+      base2[v * half + u] = onNet(world.base as Float32Array);
+    }
+  }
+  for (let n = 0; n < 2; n += 1) {
+    calm(deep2, deep2, by2, half);
+    calm(base2, base2, by2, half);
+  }
+  const [deep, base] = [level, bed];
   for (let y = 0; y < N; y += 1) {
     for (let x = 0; x < N; x += 1) {
       const i = y * N + x;
-      facePoint(f, a0 + ((x - PAD) / CORE) * side, b0 + ((y - PAD) / CORE) * side, P);
-      netAt(P[0], P[1], P[2]);
-      deep[i] = onNet(world.deep as Float32Array);
-      base[i] = onNet(world.base as Float32Array);
       far[i] = h[i] > 0 && bal[i] > 0 ? 99 : 0;
+      if (far[i] === 0) continue;
+      deep[i] = read(deep2, half, x / 2, y / 2);
+      base[i] = read(base2, half, x / 2, y / 2);
     }
   }
   yield;
-  // (Read straight between the net's cells they have its corners.)
-  for (let n = 0; n < 3; n += 1) {
-    calm(deep, deep, by, N);
-    calm(base, base, by, N);
-  }
   farIn(far);
   for (let i = 0; i < cells; i += 1) {
     ice[i] = 0;
@@ -810,12 +817,16 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
   walls.fill(0);
   q.fill(0);
   was.fill(0);
-  for (let k = 0; k + 8 <= list.length; k += 4) {
-    if (list[k + 4] !== list[k] + 1) continue;
-    const [o, x0, y0, low0, , x1, y1, low1] = list.slice(k, k + 8);
-    const [a, c] = [o * POINT, (o + 1) * POINT];
+  // (Three steps of a line at once, but for its last: its points lie closer together than our samples.)
+  for (let k = 0, to = 0; k + 8 <= list.length; k = to) {
+    to = k + 4;
+    if (list[to] !== list[k] + 1) continue;
+    while (to < k + 12 && to + 4 < list.length && list[to + 4] === list[to] + 1 && lines[list[to + 4] * POINT + 9] === lines[list[k] * POINT + 9]) to += 4;
+    const [o, x0, y0, low0] = [list[k], list[k + 1], list[k + 2], list[k + 3]];
+    const [x1, y1, low1] = [list[to + 1], list[to + 2], list[to + 3]];
+    const [a, c] = [o * POINT, list[to] * POINT];
     const [w0, w1] = [lines[a + 3] / s, lines[c + 3] / s];
-    const r = Math.max(w0, w1) * 1.6 + 7;
+    const r = Math.max(w0, w1) * 1.7 + 4;
     // (A sample is less than `s` toward a face's corner: ours are counted at the face's middle.)
     const [ua, ub] = [a0 + ((x0 - PAD) / CORE) * side, b0 + ((y0 - PAD) / CORE) * side];
     const m = 1 + ua * ua + ub * ub;
@@ -830,6 +841,7 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
         const [dx, dy] = [x - x0 - lx * t, y - y0 - ly * t];
         const half0 = w0 + (w1 - w0) * t;
         const d = Math.sqrt(dx * dx + dy * dy) / grow;
+        if (d > r) continue;
         // (A pond in its way is under it, not beside it.)
         if (d / half0 >= near[i] || (h[i] <= 0 && d >= half0)) continue;
         near[i] = d / half0;
