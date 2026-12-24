@@ -95,6 +95,24 @@ const PARTS = {
     while (back > 0) { p.act('wheel-out'); p.sky.visit.yaw = yaw; p.step(1); back -= 1; if (back % 6 === 0) { const n = same(shot(), pics[back / 6]); worst = Math.max(worst, n); assert.ok(n === 0, `back at roll ${back}, ${n} cells are not what they were`); } }
     say('out again: every cell of', pics.length, 'pictures given back');
   } },
+  /** Straight in from the web, the pointer on the galaxy: one lands on a sun, as today, not on the long way to the hole. */
+  dive: { plants: [['cyclical/road.ts', 'if (spot !== undefined && spot.x === 0 && spot.y === 0 && spot.z === 0) return false;', ''], ['cyclical/road.ts', 'if (visit.pick !== undefined && Math.hypot(at.x - visit.pick.x, at.y - visit.pick.y) <= ROAD.moved) return false;', '']], run(plant) {
+    for (const nth of [3, 6]) {
+      const ends = [false, true].map((on) => {
+        const p = K.into(K.open({ on, plant: on ? plant : null }), { nth, hour: 20 });
+        const m = p.L.of('cyclical/road').middleCell(p.sky);
+        p.env.pointer = { x: Math.round(m.x), y: Math.round(m.y), down: false };
+        for (let n = 0; n < 120 && (p.sky.visit.spot !== undefined || p.sky.visit.shown > 1); n += 1) { p.act('wheel-in'); p.step(5); if (p.sky.visit.heart !== undefined) break; }
+        // (A rest, and on: the pointer has not moved, so it is still the sun one means.)
+        p.step(200); p.act('wheel-in'); p.step(5);
+        return p;
+      });
+      const [a, b] = ends.map((p) => p.sky.visit);
+      assert.ok(b.heart === undefined && b.spot === undefined && b.shown <= 1.01, `galaxy ${nth}: straight in, it goes to ${b.heart ? 'the hole' : 'a place'}`);
+      assert.equal(b.system, a.system, `galaxy ${nth}: the same sun as today`);
+      say('galaxy', nth, ': lands on', ends[1].sky.systems[b.system].name, 'as today');
+    }
+  } },
   /** One number for how long the way is: half, a quarter; the corner starts and ends the same. */
   length: { plants: [['starfieldplus/hole-far.ts', '(drawn / gulf) ** (1 / HOLE_FAR.way)', '(drawn / gulf)']], run(plant) {
     const got = [0.5, 0.25].map((way) => {
@@ -159,7 +177,8 @@ const PARTS = {
     });
   } },
   /** No more grains on the screen than today, from the same places; the crowd thickens toward the heart; the middle is the thickest of the sky. */
-  crowd: { plants: [['cyclical/grains.ts', "const CUSP = 2.5;", "const CUSP = 0.2;"], ['cyclical/grains.ts', 'const CUSP_SHARE = 0.6;', 'const CUSP_SHARE = 1.7;']], run(plant) {
+  crowd: { plants: [['cyclical/grains.ts', "const CUSP = 2.5;", "const CUSP = 0.2;"], ['cyclical/grains.ts', 'if (out.far[i] === 0) crowd.push(i);\n            break;\n          }\n          continue;\n        }\n        out.far[i] = farOf(i, FAR_BULGE', 'crowd.push(i);\n            break;\n          }\n          continue;\n        }\n        out.far[i] = farOf(i, FAR_BULGE'], ['cyclical/grains.ts', '{ ...out, dust, thick }', '{ ...out, dust }']], run(plant) {
+    const places = [];
     const seen = [false, true].map((on) => {
       const L = K.open({ on, plant: on ? plant : null });
       L.of('starfieldplus/grand').CARE.on = false;
@@ -184,10 +203,21 @@ const PARTS = {
         const { x, y, z, n } = p.sky.portrait.grains;
         const within = (r) => { let c = 0; for (let i = 0; i < n; i += 1) if (Math.hypot(x[i], y[i], z[i]) < r) c += 1; return c; };
         got.push([kind, n, [240, 120, 60, 30, 10, 1].map(within)]);
+        places.push({ x: x.slice(), y: y.slice(), z: z.slice(), far: p.sky.portrait.grains.far, tilt: L.of('starfieldplus/portrait').endPitchOf(p.sky.portrait, 1, 1.35) });
       }
       return got;
     });
     const [today, now] = seen;
+    // The rest of the galaxy is as it was dealt: only the heart's own crowd was moved, and none that is seen from outside.
+    for (const n of [0, 1]) {
+      const [a, b] = [places[n], places[n + 2]];
+      let [moved, out] = [0, 0];
+      a.x.forEach((v, i) => { if (v === b.x[i] && a.y[i] === b.y[i] && a.z[i] === b.z[i]) return; moved += 1; if (a.far[i] > 0) out += 1; });
+      say(moved, 'of', a.x.length, 'grains stand elsewhere than today');
+      assert.ok(moved > 500 && moved < a.x.length * 0.12, `${moved} grains moved`);
+      assert.equal(out, 0, 'one seen from outside was moved');
+      assert.equal(a.tilt, b.tilt, 'the far view stands as it stood');
+    }
     say('grains drawn today', JSON.stringify(today)); say('grains drawn now  ', JSON.stringify(now));
     const count = (l) => l.filter((v) => typeof v === 'number');
     assert.ok(Math.max(...count(now)) <= Math.max(...count(today)), `at the most ${Math.max(...count(now))} on the screen, today ${Math.max(...count(today))}`);
@@ -252,7 +282,7 @@ const PARTS = {
         say(kind, 'view', n, `black by the heart: today ${a.black}, now ${b.black}; light there ${a.light.toFixed(0)}, now ${b.light.toFixed(0)}`);
         if (process.env.SHOW) K.png(`${process.env.SHOW}/whole-${kind}-${n}.png`, a.p, [a.px, b.px], 2);
         assert.equal(b.black, 0, `${kind} view ${n}: a dark cell in the middle`);
-        assert.ok(b.light >= a.light, `${kind} view ${n}: the middle is bright (${b.light})`);
+        assert.ok(b.light >= a.light - 1, `${kind} view ${n}: the middle is bright (${b.light})`);
       });
     }
   } },

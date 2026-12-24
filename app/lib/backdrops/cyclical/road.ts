@@ -395,10 +395,12 @@ export function stopFlight(galaxy: StarState, visit: Visit, values: Values, from
 
 /**
  * THE HOLE IS FAR: the galaxy's heart, when that is what a roll in at the pointer means: it is under it (and no sun nearer it), or one is in the last gulf already,
- * where there is nothing else to go to. Followed from just where the camera is, as a sun is, so it stays under the pointer all the way in.
+ * where there is nothing else to go to. (Not straight in from the web: there the pointer is on the galaxy, so on its middle, whatever one came for, and it lands on a sun, as it did.) Followed from just where the camera is, as a sun is, so it stays under the pointer all the way in.
  */
 function chooseHeart(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): boolean {
   const heart = galaxy.holes.find((hole) => hole.giant === true);
+  const { spot } = visit;
+  if (spot !== undefined && spot.x === 0 && spot.y === 0 && spot.z === 0) return false;
   if (heart?.truly === undefined || (typeof values.heart === 'number' && values.heart <= 0)) return false;
   const camera = galaxyCam(galaxy);
   if (visit.heart !== undefined && awayFrom(galaxy, heart) < ROAD.within * heart.truly.gulf) return true;
@@ -411,10 +413,11 @@ function chooseHeart(galaxy: StarState, visit: Visit, values: Values, x: number,
   return visit.heart !== undefined || follow(galaxy, visit, visit.system, undefined, values, undefined, heart);
 }
 
-/** The same from beside a sun, with its whole system in view: the pointer on the heart, and on nothing of the system's. */
+/** The same from beside a sun, with its whole system in view: the pointer brought to the heart (not left there by the roll that came to this sun), and on nothing of the system's. */
 function heartFromSun(galaxy: StarState, values: Values, at: { x: number; y: number }): boolean {
   const { visit } = galaxy;
   if (!HOLE_FAR.on || visit === null || visit.planet >= 0 || visit.heart !== undefined || visit.spot !== undefined || visit.arrive < 1 || !hasRoad(galaxy) || Math.min(visit.zoom, visit.shown) < 0.5) return false;
+  if (visit.pick !== undefined && Math.hypot(at.x - visit.pick.x, at.y - visit.pick.y) <= ROAD.moved) return false;
   if (bodyUnder(galaxy, at.x, at.y)?.[0] === visit.system) return false;
   return chooseHeart(galaxy, visit, values, at.x, at.y);
 }

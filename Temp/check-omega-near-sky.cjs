@@ -19,11 +19,11 @@ const arg = (name) => (process.argv.includes(name) ? (process.argv[process.argv.
 const PLANTS = [
   ['far galaxies as large as they were (Luke\'s picture)', 'nightsky.ts', '    pixels[cell] = overPage(look.black, inks[', '    smudge(pixels, w, h, at.x, at.y, 9, 6, 0, inks[0], 0.5, look.black);\n    pixels[cell] = overPage(look.black, inks[', 0], // (one of the map\'s own drawn large: check-omega-sky-map, plant 4)
   ['the old universe\'s galaxies still there after the turn', 'draw-behind.ts', '(farSky.share ?? hour.galaxies)', '1', 1],
-  ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }', ' }', 5],
+  ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(was, grandRadius(was.r) * heartShare, gcam), away: holeAway(was, gcam) }', ' }', 5],
   ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));', 'farSky.list = web;', 2],
   ['the painted galaxies of a saved scene left at their size', 'draw-behind.ts', 'if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(),', 'if (along > 0 && web !== null) farSky.list = farDrawn(web,', 7],
   ['a painted galaxy in the ink of the web\'s drawn before it', 'draw-behind.ts', ', ink: list[n].ink }', ' }', 7],
-  ['plumes at their full length by a hole drawn far off', 'draw-behind.ts', ', away: holeAway(jetsOf, gcam) }', ' }', 8],
+  ['plumes at their full length by a hole drawn far off', 'draw-behind.ts', ', away: holeAway(was, gcam) }', ' }', 8],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;

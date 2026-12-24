@@ -1,6 +1,7 @@
 import { seeded } from '../starfieldplus/universe';
 import { drawnIn, HOLE_FAR } from '../starfieldplus/hole-far';
-import { armAngle, gulfOf, armsOf, RADIUS, type Arms, type Kind } from './layout';
+import { thickOf } from '../starfieldplus/portrait';
+import { armAngle, armsOf, gulfOf, RADIUS, type Arms, type Kind } from './layout';
 
 /**
  * OMEGA-STRUCTURE GALAXY-VIEW V1 GRAINS, made the galaxy's whole body by OMEGA GRAND part 2 (`GRAND.md`): a galaxy's systems are
@@ -43,11 +44,12 @@ export const SURROUND = 47;
 export const UNDER = 0.3;
 const CROWD_PAST = 1;
 /**
- * THE HOLE IS FAR: the crowd lies right up to the hole, thicker and thicker: of the `SURROUND` radii's stars, those within a share `s` of the way are
- * `s ** (1 / CUSP)` of them all (so each roll nearer leaves about one in twelve of those ahead behind. A true middle thins faster than that toward the hole, by about a quarter a roll: drawn so, few grains would be left after ten rolls).
+ * THE HOLE IS FAR: of the stars crowded round the heart (but for those seen from outside) this share lies right up to the hole, thicker and thicker: of the
+ * `SURROUND` radii's and as far again, those within a share `s` of the way are `s ** (1 / CUSP)` of them all, so each roll nearer leaves about one in twelve of those
+ * ahead behind. (A true middle's thin faster than that toward the hole, by about a quarter a roll: drawn so, few would be left after ten rolls.) They are moved there once
+ * the galaxy is dealt, by dice of their own: every other grain is where it always was.
  */
 const CUSP = 2.5;
-/** ...and of the crowd as it was, this share is in it (the rest lies out in the bulge, or a giant's swarm): so no more stars stand in one picture than did. */
 const CUSP_SHARE = 0.6;
 /**
  * From far outside the galaxy shows so many of them, no clusters and no crowd: crisp single stars, even along the arms, dark
@@ -88,6 +90,8 @@ export type Grains = {
   readonly glow?: Uint8Array;
   /** The grains the galaxy shows from far outside (`FAR_COUNT`): 1, or 2 for one between a spiral's arms, 3 for one on them; 0: seen only from within. */
   readonly far?: Uint8Array;
+  /** THE HOLE IS FAR: how tall it is for its width (`thickOf`, `portrait.ts`) as it was dealt, before its crowd was moved: the camera's far end goes by it. */
+  readonly thick?: number;
 };
 
 const PHI = 0.6180339887498949;
@@ -170,9 +174,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     return t >= 1 || (t > 0 && random() < (arm ? t : t * Math.sqrt(t)));
   };
   const g = radius / RADIUS[kind];
-  const farHole = HOLE_FAR.on && heartR > 0;
   const clear = HEART_CLEAR * heartR;
-  const gulf = gulfOf(heartR);
   const full = SURROUND * heartR;
   const arms = armsOf(kind, seed);
   const tan = Math.tan((arms.pitch * Math.PI) / 180);
@@ -217,10 +219,6 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   /** A place in the crowd round the heart, thickest nearest it (or, but for those seen from outside, half of them just past the stars of the hole's own). */
   const inCrowd = (fromFar: boolean): [number, number, number] => {
     const [dx, dy, dz] = ball();
-    if (farHole) {
-      const r = drawnIn(full * (fromFar ? 0.2 + 0.8 * random() : (1 + CROWD_PAST) * random() ** CUSP), gulf);
-      return [dx * r, dy * r * 0.6, dz * r];
-    }
     const r = fromFar || random() < 0.45 ? clear * (0.68 + CROWD_OUT * random() ** 2.6) : full * (0.95 + CROWD_PAST * random() ** 2);
     return [dx * r, dy * r * 0.6, dz * r];
   };
@@ -293,14 +291,15 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   inFar.arms = (ARMS - BULGE) * (1 - CLUSTERED.spiral);
   inFar.between = 1 - ARMS;
   inFar.crowd = kind === 'giant' ? CROWD_GIANT : BULGE * CROWD_BULGE;
+  /** THE HOLE IS FAR: the grains dealt to the crowd. */
+  const crowd: number[] = [];
   /** Its last try: a grain is never left out. */
   let sure = false;
-  // (`crowd`: of the far hole's own crowd, which alone lies within what was kept clear of it: every other grain is where it was dealt.)
-  const put = (i: number, x: number, y: number, z: number, heat: number, crowd = false): boolean => {
+  const put = (i: number, x: number, y: number, z: number, heat: number): boolean => {
     const d = Math.sqrt(x * x + y * y + z * z);
-    if ((!crowd && x * x + z * z + y * y * HEART_FLAT * HEART_FLAT < clear * clear) || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
+    if (x * x + z * z + y * y * HEART_FLAT * HEART_FLAT < clear * clear || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
     // (Coming in over a fifth of the way.)
-    if (!crowd && !sure && d < full && out.far[i] === 0 && random() > UNDER + (1 - UNDER) * Math.max(0, (d / full - 0.8) / 0.2)) return false;
+    if (!sure && d < full && out.far[i] === 0 && random() > UNDER + (1 - UNDER) * Math.max(0, (d / full - 0.8) / 0.2)) return false;
     out.x[i] = x;
     out.y[i] = y;
     out.z[i] = z;
@@ -329,10 +328,13 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
           continue;
         }
         const part = frac(u * 53 + i * 1e-4);
-        if (clear > 0 && part >= 1 - CROWD_GIANT * (farHole ? CUSP_SHARE : 1)) {
+        if (clear > 0 && part >= 1 - CROWD_GIANT) {
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           const [x, y, z] = inCrowd(out.far[i] > 0);
-          if (put(i, x, y, z, 0.12 + 0.33 * h, farHole)) break;
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) {
+            if (out.far[i] === 0) crowd.push(i);
+            break;
+          }
           continue;
         }
         if (part < SHELLED) {
@@ -370,10 +372,13 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         if (at !== null && put(i, at[0], at[1], at[2], 0.5 + 0.5 * random())) break;
       } else if (u < BULGE) {
         // The bulge: round, squashed, red to gold; half of it crowded close round the heart.
-        if (clear > 0 && frac(u * 37) < CROWD_BULGE * (farHole ? CUSP_SHARE : 1)) {
+        if (clear > 0 && frac(u * 37) < CROWD_BULGE) {
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           const [x, y, z] = inCrowd(out.far[i] > 0);
-          if (put(i, x, y, z, 0.12 + 0.33 * h, farHole)) break;
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) {
+            if (out.far[i] === 0) crowd.push(i);
+            break;
+          }
           continue;
         }
         out.far[i] = farOf(i, FAR_BULGE, inFar.bulge);
@@ -403,7 +408,23 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       }
     }
   }
-  if (kind !== 'spiral') return out;
+  const thick = HOLE_FAR.on && crowd.length > 0 ? thickOf({ grains: out }) : undefined;
+  if (thick !== undefined) {
+    const own = seeded((seed ^ 0x2f6e2b1) >>> 0);
+    const gulf = gulfOf(heartR);
+    for (const i of crowd) {
+      if (own() >= CUSP_SHARE) continue;
+      const up = own() * 2 - 1;
+      const turn = own() * Math.PI * 2;
+      const flat = Math.sqrt(1 - up * up);
+      const r = drawnIn(full * (1 + CROWD_PAST) * own() ** CUSP, gulf);
+      out.x[i] = flat * Math.cos(turn) * r;
+      out.y[i] = up * r * 0.6;
+      out.z[i] = flat * Math.sin(turn) * r;
+      out.rank[i] = Math.round(Math.min(1, r / radius) * 255);
+    }
+  }
+  if (kind !== 'spiral') return thick === undefined ? out : { ...out, thick };
 
   // The dust: clouds drawn out along the lanes inside the arms, and round the bulge; all close to the middle of the disc.
   const many = (LANE_CLOUDS + DISC_CLOUDS) * CLOUD_POINTS;
@@ -428,7 +449,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       dust.size[k] = (16 + 26 * random()) * g;
     }
   }
-  return { ...out, dust };
+  return thick === undefined ? { ...out, dust } : { ...out, dust, thick };
 }
 
 /** PART 9, COLOUR CARRIED OUTWARD: how far a sun's colour reaches the grains round it, in the galaxy's units. */
