@@ -40,7 +40,7 @@ function* spotsOf(L, kinds, many, round = 0.35) {
     for (let how = 0; how < 3; how += 1) { const list = []; for (let c = 0; c < world.h.length; c += 1) if (world.h[c] > 0.02) list.push([score(c, how) + ((Math.imul(c + 3, 73856093) >>> 0) / 4294967296) * 0.2, c]); list.sort((a, b) => b[0] - a[0]); let got = 0; for (const [, c] of list) { const q = [...world.at.subarray(c * 3, c * 3 + 3)]; if (out.some((o) => C.dot(o, q) > 0.995)) continue; out.push(q); got += 1; if (got === many) break; } }
     L.strata.GROWN.beds = true; for (const q of out) { land.kept.clear(); C.growRound(L, land, q, 0.01, round); L.strata.GROWN.beds = true; yield { w, land, q, of: `${kind} ${nth}` }; } } }
 const WORLDS = [['desert', 0], ['desert', 2], ['desert', 4], ['desert', 5], ['temperate', 0], ['temperate', 3]];
-const disc = (q, r) => { const [e, n] = C.axes(q); const out = [q]; for (const [m, k] of [[0.5, 6], [1, 10]]) for (let a = 0; a < k; a += 1) { const t = (a * 2 * Math.PI) / k + m; out.push(C.step(C.step(q, e, Math.cos(t) * r * m), n, Math.sin(t) * r * m)); } return out; };
+const disc = (q, r) => { const [e, n] = C.axes(q); const out = [q]; for (const [m, k] of [[0.25, 6], [0.5, 10], [0.75, 16], [1, 20]]) for (let a = 0; a < k; a += 1) { const t = (a * 2 * Math.PI) / k + m; out.push(C.step(C.step(q, e, Math.cos(t) * r * m), n, Math.sin(t) * r * m)); } return out; };
 
 const CLAIMS = {
   PLAIN(L) {
