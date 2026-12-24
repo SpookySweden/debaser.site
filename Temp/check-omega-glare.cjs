@@ -33,23 +33,24 @@ const HOOK = [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
   ],
+  // (SUNS LIVE AND DIE, 2026-12-23: a sun's width, heat and disc are its own of now, and a dead one has no cross.)
   [
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (halo > 0.02) {',
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n' +
       '    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and\n' +
       '    // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn\n' +
       '    // gearG times farther in the frame (`spread`: the gear on, not the followed sun); gear off, nothing here runs.\n' +
-      '    if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {\n' +
-      '      const cells = glareFor(stageR, k, gearG, state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);\n' +
+      '    if (BEACONS.on && state.features.omega && spread && sunInFront && !dead) {\n' +
+      '      const cells = glareFor(stageR, k, gearG, (state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(sun === null ? system.heat : heatNow * cool), GLARE_CELLS);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
       '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
-      '    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {\n' +
+      '    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && !dead) {\n' +
       '      // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross\n' +
       '      // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.\n' +
       '      // (And out of its system it fades to a SPARK as any sun does: from the far end of its galaxy no cross stands over it.)\n' +
-      '      const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;\n' +
+      '      const disc = (radiusNow * size * focal) / depth;\n' +
       '      const shown = 1 - sunTiers(stageR, k, gearG).spark;\n' +
-      '      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);\n' +
+      '      const cells = ownCrossFor((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(sun === null ? system.heat : heatNow * cool), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
       '      const keep = ownCrossWeight(disc) * shown;\n' +
       '      if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));\n' +
@@ -83,9 +84,9 @@ const PLANTS = {
   // The cross at the SPARK's weight, not the GLARE's.
   wrongtier: ['beacons.ts', 'return glareCross(out, g.arm, tiers.glare * g.light);', 'return glareCross(out, g.arm, tiers.spark * g.light);', /2\. THE GLARE: none while the sun is wholly/],
   // Rule 2's call not in the sky.
-  'own-unwired': ['HOOK', 'RATIOS.SUN !== 1 && sunInFront && how !== DWARF', 'false && sunInFront && how !== DWARF', /RT1 RULE 2 \(the sky\)/],
+  'own-unwired': ['HOOK', 'RATIOS.SUN !== 1 && sunInFront && !dead', 'false && sunInFront && !dead', /RT1 RULE 2 \(the sky\)/],
   // The hook not in the sky.
-  unwired: ['HOOK', 'spread && sunInFront && how !== DWARF', 'false && sunInFront && how !== DWARF', /3\. THE SKY: a plus/],
+  unwired: ['HOOK', 'spread && sunInFront && !dead', 'false && sunInFront && !dead', /3\. THE SKY: a plus/],
 };
 
 if (process.env.GLARE_CHILD !== '1') {
