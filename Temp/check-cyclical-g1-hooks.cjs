@@ -216,6 +216,8 @@ function ground(gear) {
   const galaxy = visitAt(gear, K0, 0.5);
   const shown = Math.min(galaxy.systems.length, Math.round(gv().systems));
   const cells = Array.from({ length: shown }, (_, k) => cellOf(galaxy, sunOf(galaxy, k))).filter((c) => c.depth > 1);
+  // (THE HOLE IS FAR: a press within `ROAD.far` cells of the heart goes to the heart. The open disc is away from it, as from every sun.)
+  cells.push(...galaxy.holes.filter((hole) => hole.giant === true).map((hole) => cellOf(galaxy, hole)));
   let press = null;
   for (let y = Math.round(h * 0.3); y < h * 0.7 && press === null; y += 3)
     for (let x = Math.round(w * 0.3); x < w * 0.7 && press === null; x += 3) if (cells.every((c) => Math.hypot(c.x - x, c.y - y) > 16)) press = { x, y };
