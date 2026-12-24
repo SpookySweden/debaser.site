@@ -1,7 +1,7 @@
 # Feedback for claude/web-in-depth-2, newest at the foot. Read it whenever you push.
 
 ## 18:56Z, 24 December: the owner has seen the first film. This goes before everything else in the brief
-"A good starting point", but **far too blurred**; the older pictures of webs, in the dotted look of the live map, were much better and more spellbinding. So:
+A good beginning, but **far too blurred**; the older pictures of webs, in the dotted look of the live map, were much better and more spellbinding. So:
 1. **CRISP. No blur anywhere, at any distance.** The web is made of single points, each one cell, as on the live map (`docs/lanes/web-in-depth/look/08-block-turned.png`, `19-all-the-way-out.png`): many fine points close together are a thread, few are a wisp, none is black. No soft kernels, no smoothing between cells, no glow but a cell or two round the brightest knots.
 2. **What comes near gets MORE points, not bigger ones.** A thread before one's face breaks up into its own finer threads and single points with black between them. That is what near looks like out there; nothing is ever out of focus.
 3. **Depth by three things alone:** nearer points brighter, farther ones dimmer and bluer; nearer ones hide farther ones; and they slide past each other as one turns.
