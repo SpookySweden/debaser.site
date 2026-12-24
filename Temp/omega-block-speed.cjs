@@ -33,7 +33,10 @@ for (const n of onlyPlain ? [424] : [424, 425, 426, 427]) {
 console.log(`making the block, four cycles, the first cold: ${making.map((t) => (t / 1000).toFixed(2)).join(', ')} s (up to ${most.toFixed(0)} MB of arrays just after)`);
 console.log(`placing every galaxy (every two seconds, on the helper): ${share(placing, 0.5).toFixed(0)} ms, at most ${Math.max(...placing).toFixed(0)}`);
 
-// (`--size 600x323`: his own window at 4 dots. `--plain`: one cut alone, nothing more let in.)
+// (`--size 600x323`: his own window at 4 dots. `--plain`: without all twelve cuts turning, which no picture asks for.)
+// (How deep it is is set here by hand; depth coming by itself is timed on its own.)
+const QUICK = B.DEPTH.quick;
+B.DEPTH.quick = 0;
 const sized = process.argv.includes('--size') ? process.argv[process.argv.indexOf('--size') + 1].split('x').map(Number) : null;
 const [w, h] = sized ?? [Math.ceil(1920 / 5), Math.ceil(1080 / 5)];
 const solids = [{ x0: 0, y0: h - 21, x1: w, y1: h }];
@@ -61,7 +64,7 @@ function time(name, one, set = () => undefined) {
   console.log(`| ${name} | ${share(took, 0.5).toFixed(1)} | ${share(took, 0.95).toFixed(1)} |`);
   return share(took, 0.5);
 }
-const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, more: 0, way: null, rested: -1e9 });
+const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, way: null, rested: -1e9 });
 /** (At rest the page draws its points one picture in fifteen; here, each time.) */
 const afresh = () => {
   b.room.of = '';
@@ -72,7 +75,7 @@ Object.assign(b, { angle: 0, cuts: 1, off: 0 });
 time('on the map, the block on', run);
 time('WHOLE again (the control)', plain);
 for (const cuts of [2, 4, 12]) {
-  Object.assign(b, { angle: 0, cuts, off: 0, more: 0, growing: 0 });
+  Object.assign(b, { angle: 0, cuts, off: 0 });
   time(`on the map, ${cuts} cuts let in, at rest`, run);
 }
 Object.assign(b, { angle: 0, cuts: 12, off: 0 });
@@ -91,11 +94,10 @@ for (const cuts of [1, 4, 12]) {
   run.step(30);
 }
 Object.assign(b, { angle: 0, cuts: 1.2, off: 0 });
-time('letting more in, held', run, (k) => {
-  if (k === 120) b.cuts = 1.2;
-  b.more = k < 419 ? 1 : 0;
+time('depth coming in', run, (k) => {
+  b.cuts = 1.2 + ((k % 300) / 300) * 5;
 });
-Object.assign(b, { angle: 0, cuts: 1, more: 0, growing: 0, off: 0 });
+Object.assign(b, { angle: 0, cuts: 1, off: 0 });
 time('WHOLE a third time', plain);
 at(45, 1);
 time('turned 45, as points at rest', run);
@@ -104,7 +106,20 @@ time('turning', run, (k) => {
   if (k === 0) at(20, 1);
   b.turn = 1;
 });
+for (const cuts of [4, 6]) time(`turning, ${cuts} cuts in`, run, (k) => {
+  if (k === 0) at(20, cuts);
+  b.turn = 1;
+});
 b.turn = 0;
+B.DEPTH.quick = QUICK;
+Object.assign(b, { angle: 0, cuts: 1, off: 0, bears: null, unread: true });
+time('at rest, as the page has it: depth by itself', run);
+time('turning, as the page has it', run, () => {
+  b.turn = 1;
+});
+console.log(`(${b.cuts.toFixed(1)} cuts in)`);
+b.turn = 0;
+B.DEPTH.quick = 0;
 if (!onlyPlain) {
   at(45, 12);
   time('all of it let in, at rest', run);

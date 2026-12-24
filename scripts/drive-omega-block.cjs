@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * CYCLICAL OMEGA's block in a real browser, on the page as a reader opens it: /forum?block=1 brings up the whole universe with the
- * large words under it, T held turns the cut, M lets more in, B goes home, 1 and 2 change their words, a key on the strip works by
+ * large words under it, T held turns the cut, depth comes in by itself (no key, no word of it), B goes home, 1 and 2 change their words, a key on the strip works by
  * mouse, W and ESC still do theirs, [ LEAVE ] puts everything back. With the music window open under it, ESC never closes that window:
  * turned, it goes home; on the map, it leaves the whole universe. And with motion off a press is one step. Without the ending of
  * the address there is nothing of it. `Temp/check-omega-block.cjs` holds what the block does; this holds that the page does it.
@@ -79,6 +79,20 @@ async function until(page, like, ms = 45000) {
   return now;
 }
 const degrees = (line) => Number(/TURNED (\d+)/.exec(line)?.[1] ?? 0);
+/** How much of the sky is lit, in 100 (by the page's own picture, over the strip). */
+const litIn = async (page) => {
+  const png = (await page.screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const paper = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    paper.drawImage(image, 0, 0);
+    const { data: of } = paper.getImageData(0, 0, image.width, Math.floor(image.height * 0.85));
+    const many = new Map();
+    for (let i = 0; i < of.length; i += 4) many.set((of[i] << 16) | (of[i + 1] << 8) | of[i + 2], (many.get((of[i] << 16) | (of[i + 1] << 8) | of[i + 2]) ?? 0) + 1);
+    // (The ground is the colour there is most of.)
+    return 100 * (1 - Math.max(...many.values()) / (of.length / 4));
+  }, png);
+};
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${name}.png`) });
 
 (async () => {
@@ -96,6 +110,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await page.waitForSelector('[data-block-words]', { timeout: 60000 });
   const first = await until(page, /YOUR MAP NOT TURNED/);
   say(/YOUR MAP NOT TURNED/.test(first), `the address alone opens it, made and ready: ${first}`);
+  const bare = await litIn(page);
   await sleep(1500);
   say(fetched().holds.length > 0, `asked for, it is (${fetched().holds.length} of ${fetched().files} files)`);
   await shot(page, '1-map');
@@ -103,6 +118,10 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   const size = await page.locator('[data-block-words] span').first().evaluate((el) => getComputedStyle(el).fontSize);
   say(box.height < 125 && box.y + box.height <= 1081 && parseFloat(size) >= 34, `its words are large (${size}) and it keeps to the foot (${Math.round(box.height)} high)`);
 
+  await sleep(12000);
+  const deep = await litIn(page);
+  await shot(page, '1-map-deep');
+  say(deep > bare * 1.15 && (await words(page)) === 'YOUR MAP NOT TURNED', `left alone, depth comes in by itself (${bare.toFixed(1)} in 100 of the sky lit, then ${deep.toFixed(1)}), and no word of it`);
   await page.keyboard.down('t');
   await sleep(2500);
   await page.keyboard.up('t');
@@ -112,13 +131,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await sleep(1000);
   say((await words(page)) === turned, 'let go, it rests');
   await shot(page, '2-turned');
-  await page.keyboard.down('m');
-  await sleep(3000);
-  await page.keyboard.up('m');
-  await sleep(900);
-  const more = await words(page);
-  say(/CUTS OF 12 LET IN$|ALL 12 CUTS LET IN$/.test(more), `M held lets more in, on the turned cut as it stands: ${more}`);
-  await shot(page, '3-more');
+  say((await page.locator('[data-block-key="more"], [data-block-key="less"]').count()) === 0 && !/CUT/.test(await page.locator('[data-omega-block]').innerText()), 'there is no key for it, and nothing counts cuts');
   await page.keyboard.press('1');
   await page.keyboard.press('2');
   await sleep(600);
@@ -170,21 +183,15 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
     });
     return { out: out.map((el) => el.textContent.trim()), tall: Math.round(document.querySelector('[data-omega-block]').getBoundingClientRect().height), size: getComputedStyle(document.querySelector('[data-block-words]')).fontSize };
   });
-  const bare = await laid();
-  await slim.page.keyboard.down('m');
-  await sleep(4000);
-  await slim.page.keyboard.up('m');
-  await sleep(900);
-  const quiet = await words(slim.page);
+  const before = await laid();
   await slim.page.keyboard.down('t');
   await sleep(1500);
   // (While it turns: then the words are longest.)
   const full = await laid();
   const long = await words(slim.page);
   await slim.page.keyboard.up('t');
-  say(/^NOT TURNED [4-9] CUTS OF 12 LET IN$/.test(quiet), `let in and let go, it is no slower, and says nothing of it: ${quiet}`);
   await shot(slim.page, 'narrow');
-  say(/DRAWS SLOWER/.test(long) && bare.out.length === 0 && full.out.length === 0 && full.tall === bare.tall && parseFloat(full.size) >= 26, `in a window 920 wide nothing is cut off: ${long} (${full.size}, strip ${bare.tall} and ${full.tall} high${full.out.length > 0 ? `, CUT: ${full.out.join(' ; ')}` : ''})`);
+  say(/^TURNED \d+°$/.test(long) && before.out.length === 0 && full.out.length === 0 && full.tall === before.tall && parseFloat(full.size) >= 26, `in a window 920 wide nothing is cut off: ${long} (${full.size}, strip ${before.tall} and ${full.tall} high${full.out.length > 0 ? `, CUT: ${full.out.join(' ; ')}` : ''})`);
   await slim.context.close();
 
   const calm = await open(browser, '/forum?block=1', { reducedMotion: 'reduce' });

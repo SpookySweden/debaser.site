@@ -643,7 +643,7 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
  * Where it is crowded both come out lower by themselves. In thicknesses, as `laySheet` has them. `map`: the picture before anything is laid under it.
  */
 export type Bears = { rest: number; turn: number };
-export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough. */ pays: 0.02 };
+export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough. */ pays: 0.01 };
 export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
   const { w, h } = env;
   const { tile, tries, depths, lucks, pays } = MEASURE;
