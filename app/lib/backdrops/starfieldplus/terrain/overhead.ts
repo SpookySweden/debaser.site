@@ -4,6 +4,7 @@
  * orange and the red; and in the world's own shadow there is none. So it stays blue, and goes with the light: overhead at 5 degrees up 0.8 as bright to the eye as in the afternoon, at sunset 0.6, 4 degrees under 0.2.
  *
  * Deep air loses it SOONER than thin: it takes more out of a low sun's light on its long way.
+ * LEFT TO THE NEW GROUND, where every ink asks its sun: under a red sun the high air is a little less blue, for there is less blue in its light; here every sun's light is ours.
  * LEFT OUT: light scattered twice. It carries a true dusk on, faintly, till the sun is some 12 degrees under; here it is over at about 8.
  */
 
