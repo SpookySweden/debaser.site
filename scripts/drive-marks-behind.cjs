@@ -9,9 +9,10 @@
  *   3. A mark no window covers says its words under the pointer, and a press on it flies there.
  *   4. The corner's words lie over the marks.
  *
- * The marks are the web's own , with their own words and their own place to fly to. Every run opens on the same moment of the same universe, one with many
- * of them where the drive goes in (CYCLE 2822 of ten minutes: 16, near and far). Where on the screen they come is the sky's luck, though: so what the sky's thread says of their PLACE is
- * changed on its way to the page (`window.__markRow`), and they stand in a row where each part needs them. The layer they lie in is the page's.
+ * The marks are the web's own, with their own words and their own place to fly to. Every run opens on the same moment of the same universe, one
+ * with many of them where the drive goes in (CYCLE 2822 of ten minutes: 16, near and far). Where on the screen they come is the sky's luck,
+ * though: so what the sky's thread says of their PLACE is changed on its way to the page (`window.__markRow`), and they stand in a row where
+ * each part needs them. The layer they lie in is the page's.
  */
 const path = require('node:path');
 const { mkdirSync, readFileSync } = require('node:fs');
