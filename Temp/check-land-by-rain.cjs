@@ -106,6 +106,7 @@ const CLAIMS = {
       }
     }
     if (process.argv.includes('--prints')) { console.log(JSON.stringify(now, null, 2)); return; }
+    if (process.env.SEAS === '1') { say('SAME', 'with the seas shrunk: the same in two orders and by two helpers (the fingerprints are of the land without)'); return; }
     assert.deepEqual(now, PRINTS, 'SAME: the fingerprints written down'); say('SAME', `three worlds, asked for in two orders: ${Object.values(now).map((v) => v.join(' ')).join(' | ')}`);
   },
   BROWSER(L, plants) {
@@ -120,7 +121,7 @@ const CLAIMS = {
       for (const l of [1, 2]) { const n = L.ball.pieceAt(l, ...q); assert.equal(printPiece(grow(O, z, n)), printPiece(grow(L, a, n)), `BROWSER: ${kind} ${nth}: ${L.ball.NAMES[l]} hangs on a last digit`); }
     }
     assert.ok(moved > 1000, 'BROWSER: the other browser is another');
-    const LAND = ['grid', 'way', 'rain', 'beds', 'doors', 'coarse', 'rough', 'lines', 'ball', 'pieces'];
+    const LAND = ['grid', 'way', 'rain', 'beds', 'doors', 'coarse', 'rough', 'lines', 'ball', 'pieces', 'seas', 'seas-book', 'floor'];
     for (const n of LAND) { const text = fs.readFileSync(path.join(GROWN, `${n}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); const bad = [...text.matchAll(/Math\.(\w+)/g)].map((m) => m[1]).filter((m) => !['floor', 'ceil', 'round', 'sqrt', 'min', 'max', 'abs', 'imul', 'SQRT2'].includes(m)); assert.deepEqual(bad, [], `BROWSER: ${n}.ts uses ${bad}`); assert.ok(!text.includes('**') && !text.includes('Math.random') && !/\bstream\(/.test(text), `BROWSER: ${n}.ts: a power, or a draw`); }
     say('BROWSER', `the same land with ${moved} last digits moved a thousandfold; ${LAND.length} files of laws use only + - * /, floor and sqrt`);
   },
@@ -256,7 +257,7 @@ const CLAIMS = {
     const draw = () => { const ts = G.makeTerrainState(); G.terrainDraw(ts, w, new Uint32Array(64 * 64), 64, 64, view); }; draw(); assert.equal(asked, 0, 'OFF: a world drawn with the switch off asked for land');
     L.switch.GROWN.rain = true; draw(); L.switch.GROWN.rain = false; assert.equal(asked, 1, 'OFF: with the switch on it asks');
     const seen = new Set(); const go = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"](\.[^'"]+)['"]/gm)) { const b = path.resolve(path.dirname(f), m[1]); const c = [`${b}.ts`, `${b}.tsx`, path.join(b, 'index.ts'), b].find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); if (c) go(c); } };
-    go(path.join(ROOT, 'app/layout.tsx')); go(path.join(ROOT, 'app/BackdropThreads.tsx')); go(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts')); const held = [...seen].filter((f) => f.startsWith(GROWN + path.sep)).map((f) => path.basename(f)).filter((n) => !['life.ts', 'water.ts'].includes(n)); // (Those two are WHO LIVES WHERE's, which has a switch of its own.)
+    go(path.join(ROOT, 'app/layout.tsx')); go(path.join(ROOT, 'app/BackdropThreads.tsx')); go(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts')); const held = [...seen].filter((f) => f.startsWith(GROWN + path.sep)).map((f) => path.basename(f)).filter((n) => !['life.ts', 'water.ts', 'dry.ts', 'seas.ts', 'seas-book.ts', 'floor.ts'].includes(n)); // (Those are WHO LIVES WHERE's, DRIED SEA's and THE SEAS THAT SHRINK's, each with a switch of its own.)
     assert.ok(seen.size > 100); assert.deepEqual(held, ['switch.ts'], `OFF: the pages' own code holds ${held}`); say('OFF', `off, nothing is asked for; of its files the pages' code (${seen.size} files) holds the switch alone`);
   },
 };

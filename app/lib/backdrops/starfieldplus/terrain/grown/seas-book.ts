@@ -132,9 +132,10 @@ function* waysOf(h: Float64Array, { next, at }: Net): Generator<undefined, Int32
       if (filled[c] > filled[j]) filled[j] = filled[c];
       push(j);
     }
-    if ((count & 1023) === 0) yield;
+    if ((count & 511) === 0) yield;
   }
   for (let c = 0; c < CELLS; c += 1) {
+    if ((c & 1023) === 1023) yield;
     if (to[c] < 0 || h[c] < filled[c]) continue;
     let best = 0;
     for (let d = 0; d < 8; d += 1) {
@@ -181,6 +182,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
   const of = new Int32Array(CELLS).fill(-1);
   const seas: (Sea & { holds: number })[] = [];
   for (let c = 0; c < CELLS; c += 1) {
+    if ((c & 1023) === 1023) yield;
     if (h[c] > 0 || of[c] >= 0) continue;
     const s = { at: [c], area: 0, warm: 0, gets: 0, sky: 0, stands: false, holds: 1 };
     of[c] = seas.length;
@@ -188,6 +190,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     let rain = 0;
     for (let k = 0; k < s.at.length; k += 1) {
       const e = s.at[k];
+      if ((k & 511) === 511) yield;
       s.area += size[e];
       const t = heat[e] <= 0 ? 0 : heat[e] >= TAKES.thaws ? 1 : heat[e] / TAKES.thaws;
       s.warm += size[e] * t * Math.min(TAKES.most, Math.max(TAKES.least, TAKES.from + TAKES.each * heat[e]));
@@ -262,7 +265,9 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     each[o + IS.LEFT] = s.area;
     each[o + IS.LESS] = 1;
     each.set(at.subarray(deep[0].c * 3, deep[0].c * 3 + 3), o + IS.X);
+    if ((n & 7) === 7) yield;
     if (s.holds === 1) continue;
+    yield;
     const gone = s.holds < GONE;
     const level = levelOf(gone ? LOWEST : s.holds);
     const left = water(level);
@@ -297,6 +302,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
       if (of[j] < 0 || seas[was[c]].area > seas[of[j]].area) of[j] = was[c];
     }
     edge = more;
+    yield;
   }
   const cells = 6 * RIMMED * RIMMED;
   const out: Seas = { fell: new Float32Array(cells), has: new Float32Array(cells), gone: new Float32Array(cells), of: new Int16Array(cells).fill(-1), near: new Uint8Array(cells), each };
@@ -330,6 +336,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     };
     for (let i = 0; i < N; i += 1) {
       const m = middle(i);
+      if ((i & 15) === 15) yield;
       copy(at2(-1, i), cellOf(...place(f, -past, m)));
       copy(at2(N, i), cellOf(...place(f, past, m)));
       copy(at2(i, -1), cellOf(...place(f, m, -past)));
@@ -344,6 +351,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     }
   }
   for (let f = 0; f < 6; f += 1) for (let j = 1; j <= N; j += 1) for (let i = 1; i <= N; i += 1) {
+    if (i === 1 && (j & 15) === 0) yield;
     const k = (f * RIMMED + j) * RIMMED + i;
     let any = 0;
     for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) if (out.has[k + y * RIMMED + x] > 0) any = 1;

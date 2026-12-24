@@ -170,4 +170,8 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 /** Straight after a world's `sample`: how much the place is the floor of a sea that fell, 0 to 1 (its last water too). What the rain must not lift. */
-export const floorShare = (w: World): number => (w.seas === undefined || FALLEN[1] < 0.2 ? 0 : smooth(0.2, 0.6, FALLEN[1]) * smooth(0.012, 0, FALLEN[9]));
+export const floorShare = (w: World): number => {
+  if (w.seas === undefined || FALLEN[1] < 0.2) return 0;
+  // (Rounded: a height's last digit differs between browsers, and the land must not hang on it.)
+  return Math.floor(smooth(0.2, 0.6, FALLEN[1]) * smooth(0.012, 0, FALLEN[9]) * 1024 + 0.5) / 1024;
+};
