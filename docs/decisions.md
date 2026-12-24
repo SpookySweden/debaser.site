@@ -160,7 +160,8 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   needs to sit behind the other windows"): the page's own window included, over the empty desk and the sky alone. Replaces "3b"
   (2026-12-06, above them). `--z-index-sky-corner`, `app/theme/tokens.css`. The same for all that is the sky's own: the crash marks, the
   storms' names (the coordinator's reading of the same wish). Left over the windows as they were, not asked of him: what he opens or calls
-  up himself (the EDIT card, SANDBOX, THE BLOCK, SHOW, WHAT IS REAL) and the pointer's own label.
+  up himself (the EDIT card, SANDBOX, THE BLOCK, SHOW, WHAT IS REAL) and the pointer's own label, a crash
+  mark's words among it.
 - **OMEGA's AUTO detail steps down on slow machines** (Luke, 2026-12-18, D5, the same answer): when the frame rate drops, AUTO lowers the
   detail by itself again (ONE LOOK had made it start at HIGH and never step down). A card after GL6b and G1 (governor.ts may come back).
 

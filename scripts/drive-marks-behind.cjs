@@ -6,7 +6,7 @@
  *
  *   1. The page's own window over some: the window is what is there, and it gets the press.
  *   2. The same with a docked window, the page's own put away, and with the player's bar.
- *   3. A mark no window covers says its words under the pointer, and a press on it flies there.
+ *   3. A mark no window covers says its words under the pointer, whole, over the window beside it too, and a press on it flies there.
  *   4. The corner's words lie over the marks.
  *
  * The marks are the web's own, with their own words and their own place to fly to. Every run opens on the same moment of the same universe, one
@@ -118,7 +118,11 @@ const free = (page) => page.evaluate((mark) => {
   const one = all.find((a) => document.elementFromPoint(a.x, a.y)?.closest(mark) === a.el && all.every((b) => b === a || Math.hypot(a.x - b.x, a.y - b.y) > 30));
   return one === undefined ? null : { x: one.x, y: one.y };
 }, MARK);
-const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data-ruler-at]')?.getAttribute('data-ruler-at') ?? NaN));
+/** How much of the universe is in view, in billions of light-years, by the corner's own line. */
+const inView = (page) => page.evaluate(() => {
+  const said = /IN VIEW ([\d.]+) (OF|BILLION|MILLION)/.exec(document.querySelector('[data-cyclical-readout]')?.textContent ?? '');
+  return said === null ? NaN : Number(said[1]) / (said[2] === 'MILLION' ? 1000 : 1);
+});
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--hide-scrollbars'] });
@@ -204,15 +208,27 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
   }
   say(spot !== null, 'one is there to be reached');
   say(/TAKE|TOOK|IN \d|AGO/.test(words), `it says its words under the pointer (${words.replace(/\n/g, ' / ').slice(0, 90)})`);
+  // (The words take no press themselves, so what is on top is asked with them taking one for a moment.)
+  const whole = await page.evaluate((sel) => {
+    const said = document.querySelector('[data-crash-words]');
+    if (said === null) return null;
+    said.style.pointerEvents = 'auto';
+    const b = said.getBoundingClientRect();
+    const f = document.querySelector(sel).getBoundingClientRect();
+    const tops = [0.1, 0.5, 0.95].map((k) => (said.contains(document.elementFromPoint(b.left + b.width * k, b.top + b.height / 2)) ? 'words' : 'covered'));
+    said.style.pointerEvents = '';
+    return { tops, over: Math.round(b.right - f.left) };
+  }, FRAME);
+  say(whole !== null && whole.over > 20 && whole.tops.every((each) => each === 'words'), `whole, though the window beside it begins under them (${whole?.over} px in; ${whole?.tops.join(' ')})`);
   await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
-  const before = await ruler(page);
+  const before = await inView(page);
   const target = (await free(page)) ?? spot;
   if (target !== null) {
     const heard = await pressed(page, target, FRAME);
     say(heard === 'mark', `a press on it is the mark's (${heard})`);
     await sleep(5000);
-    const after = await ruler(page);
-    say(Number.isFinite(after) && Math.abs(after - before) > 0.02, `and flies there (the ruler from ${before.toFixed(3)} to ${after.toFixed(3)})`);
+    const after = await inView(page);
+    say(after < before / 2, `and flies there (in view: ${before}, then ${after} billion light-years)`);
   }
 
   console.log("\n4. The corner's words");
