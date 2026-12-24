@@ -1,8 +1,8 @@
 /*
  * SOFT LANDING's bench: the site's own engine (OMEGA, HOME's galaxy), without a browser, played at its true pace, with the ground's two
  * helper threads as real threads. A fall: a world followed from orbit, the wheel rolled evenly for 2 or 3 seconds till the camera stands low.
- * Everything it needs is in this folder and in the repository's own code: `old/` holds the ground's files as they were before (their names
- * end in .txt, so nothing builds them).
+ * Everything it needs is in this folder and in the repository's own code. `old` is today's code with SOFT LANDING's lines put back as they were
+ * (WAS, in memory), so it stays true when others change the ground.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -14,18 +14,24 @@ const ts = require('typescript');
 const ROOT = path.join(__dirname, '..', '..');
 const BACK = path.join(ROOT, 'app', 'lib', 'backdrops');
 const TERRAIN = path.join(BACK, 'starfieldplus', 'terrain');
-const OLD = path.join(__dirname, 'old');
+const WAS = [
+  ['globe.ts', 'width * height > EVERY_OTHER && ts.seen', 'width * height > BIG_SCREEN && ts.seen'],
+  ['globe.ts', '  (ts.madeDetail ??= new Map()).set(world.key, clouds);\n', ''],
+  ['globe.ts', '  for (let j = 0; j < DETAIL_H; j += DETAIL_SLICE) {', '  for (let j = DETAIL_H; j < DETAIL_H; j += DETAIL_SLICE) {'],
+  ['new-stars.ts', '    ease: 0.5,\n', '    ease: 1,\n'],
+  ['sun-now.ts', 'light: 0, beat: 0.5,', 'light: 0, beat: 1,'],
+];
 const KEEP = path.join(os.tmpdir(), 'soft-landing-js');
 
-/** `which`: 'new' (the files as they are) or 'old' (those in old/ in their place). `plants`: [[file in terrain/, from, to]], in memory. */
-function loader(which, plants = [], clock = performance) {
+/** `which`: 'new' (the files as they are) or 'old' (with WAS put back). `plants`: [[file in terrain/, from, to]], in memory. */
+function loader(which, more = [], clock = performance) {
+  const plants = which === 'old' ? [...WAS, ...more] : more;
   fs.mkdirSync(KEEP, { recursive: true });
   const cache = new Map();
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
-    const was = path.join(OLD, path.basename(file) + '.txt');
     const own = [TERRAIN, path.dirname(TERRAIN)].includes(path.dirname(file));
-    let code = fs.readFileSync(which === 'old' && own && fs.existsSync(was) ? was : file, 'utf8').replace(/\r\n/g, '\n');
+    let code = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     for (const [name, from, to] of plants) {
       if (!own || path.basename(file) !== name) continue;
       if (code.split(from).length !== 2) throw new Error(`the plant's line stands ${code.split(from).length - 1} times in ${name}: ${from}`);
@@ -226,4 +232,4 @@ function said(ms) {
   const at = (f) => l[Math.min(l.length - 1, Math.floor(l.length * f))];
   return { mid: at(0.5), p95: at(0.95), worst: l[l.length - 1], over17: l.filter((x) => x > 16.7).length, over33: l.filter((x) => x > 33).length, n: l.length };
 }
-module.exports = { rise, said, loader, orbit, play, fall, high, ROOT, BACK, TERRAIN, OLD, FRAME, KINDS, sleep };
+module.exports = { rise, said, loader, orbit, play, fall, high, ROOT, BACK, TERRAIN, FRAME, KINDS, sleep };

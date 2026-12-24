@@ -52,7 +52,9 @@ before 13.9 / 31.0 / 49, over 16.7: 49, over 33: 7. Now 12.5 / 20.0 / 37, over 1
   **It caught a fault of mine** that `same-sky` had not: one to three cells of cloud left wrong by the practice.
 - `same-sky.cjs origin/main .`: all 27 scenes, 1,604 pictures the same, STARFIELDPLUS's among them.
 - All 15 `check-terrain-*` there were, `check-who-lives-where`, `check-omega-flight`: green. `check-omega-laws`: 710 hold, 16 red and known, none new.
-@@VERIFY@@
+- `npm run verify` passes. The check, its plants, `laptop.cjs` and `check-terrain-kept` ran in a fresh clone too.
+- **Then `main` came in** (second suns' new `sunair.ts`; no conflict). Run again on the merged code: the check and its plants, eight scenes of `same-sky` (407 pictures the same), nine of the `check-terrain-*`, `verify`. Not run again: the other `check-terrain-*`, the laws check, the fresh clone, the other scenes, the browser. The tables and the film are from before it.
+- "Before" in the scripts is today's code with this lane's lines put back as they were (`WAS` in `Temp/soft-landing/lib.cjs`), so it stays true when the ground changes. If one of those lines is rewritten, the scripts stop and name it. The tables here were made with copies of the true old files.
 - Tried and taken out again: practising while the world is still being made. No better in eight runs.
 
 ## The film

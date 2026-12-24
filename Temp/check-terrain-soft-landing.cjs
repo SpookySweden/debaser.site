@@ -4,8 +4,8 @@
  *   node Temp/check-terrain-soft-landing.cjs --plants   each claim on a planted fault, which must turn it red
  * 1. PRACTISED: what of the ground's drawing (globe.ts, raycast.ts) runs for the first time in a fall at 384 x 216, in characters of its code: under
  *    LEAST on green, sand, ocean and ice (before: 59,000 on green).
- * 2. THE SAME: six kinds of world, a fall and a second after it, every picture cell for cell the one the ground before drew
- *    (`Temp/soft-landing/old/`), and as many tiles asked for.
+ * 2. THE SAME: six kinds of world, a fall and a second after it, every picture cell for cell the one drawn with nothing
+ *    practised (`WAS` in soft-landing/lib.cjs), and as many tiles asked for.
  * 3. ITS SHAPE: the sky's state keeps its shape from orbit to the ground (code made fast in orbit for reading it is still good below).
  * 4. EVERY KIND: the ground it practises on has every kind of land and water, land at level, middling and steep, and tiles of a true tile's shape.
  * Ran in processes of their own, three at once.
