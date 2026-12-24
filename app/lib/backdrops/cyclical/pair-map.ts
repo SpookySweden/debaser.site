@@ -33,8 +33,8 @@ import type { Stamp } from './stamps';
  * At MEDIUM and LOW a galaxy with no dot has nothing to draw or click: its meeting is left out, and the others are where HIGH has them.
  */
 export const MEET = {
-  /** The one switch. */
-  on: false,
+  /** The one switch (on since 2026-12-24: Luke, "Yes to both"). */
+  on: true,
   /** Only meetings whose two stand this near each other as they begin, in the host's half lengths (at zoom `at`, on a screen `screen` cells big: the same for everybody). */
   within: 20,
   at: 24,
