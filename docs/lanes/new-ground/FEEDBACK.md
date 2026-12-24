@@ -125,3 +125,8 @@ A last commit **NEW GROUND D3 READY**, the times as in D2's table with D2 beside
 **Not cured:** the dark wall at the lower left on sand still ends blunt, with a dark scrap past it (perhaps the pond of one sample beside it: not looked into); on ice a thin pale line crosses the far hill (a wall under two cells: the ground's ink); a pale upright line in the far lake cliff, D's own.
 
 (Coordinator, 10:18Z: for D3 this is a reference, not more work: D2 has a way without a walk already. Take from it only what mends a fault you have, and keep the time first.)
+
+## 12:18Z, 24 December: the light has its yes
+Luke has seen the ten pictures of the hours (dusk under a red, an orange, a yellow and a hot sun; after sunset; a night without a moon; full moon; two suns; the red sun's day; its wine sea) and likes them. So part E is decided in its look: build what E.md says, with FITS.md part 8 as it stands NOW (corrected today: don't multiply the day sky by the old table, it turned a red sun's sky lavender).
+The order stays: D3 first (the time, then the four faults), then E, each light map's cost counted before it is built. One thing is still being mended in the sheet: after sunset the brightest place lies on the horizon, flat and wide, without a core.
+New and worth a read: docs/cosmology.md, the reasons behind this universe.
