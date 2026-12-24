@@ -321,7 +321,8 @@ export function drawBodies(f: AddBodies) {
   const bendAt = (k: number) => {
     if (lensDisc[k] === Infinity) return;
     if (lensDisc[k] <= 0) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
-    else if (holesShown > 0) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
+    // (HEARTH: from outside, the heart's light stands round its hole, not behind it: bent, it was hollow.)
+    else if (holesShown > 0 && f.hearth < 0.5) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
   };
   let lensNext = 0;
   // OMEGA's burning sun is not drawn where the planet followed will cover it (but whole if a hole between bends it).

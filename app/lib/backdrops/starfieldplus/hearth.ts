@@ -206,7 +206,8 @@ function between(A: number, B: number, C: number, w: number): void {
 
 /**
  * One picture of the disc and its heart, over what is there (`ground` where nothing is). `unit`: the galaxy's one, in the camera's units; `by`: how much of it there is, 0 to 1.
- * With no dress there is only the heart (a giant); with no heart only the disc (a dwarf).
+ * With no dress there is only the heart (a giant): laid on as light, the brighter of the two in each colour, for
+ * its own grains stand in it. With no heart there is only the disc (a dwarf).
  */
 export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, d: Dress | null, heart: Heart | null, by: number, ground: number): void {
   if (by <= 0) return;
@@ -244,8 +245,8 @@ export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Came
     const { from: h0, to: h1 } = span;
     if (h0 >= h1 || a + b * (h0 + h1) * 0.5 > 0) continue;
     const [e0, e1] = from < to ? [Math.min(h1, from), Math.max(h0, to)] : [h1, h1];
-    if (h0 < e0) heartAlone(pixels, heart, by, ground, (y & 3) << 2, y * w, h0, e0, ox, oy, oz, dx, dy, dz, sx, sy, sz);
-    if (e1 < h1) heartAlone(pixels, heart, by, ground, (y & 3) << 2, y * w, e1, h1, ox, oy, oz, dx, dy, dz, sx, sy, sz);
+    if (h0 < e0) heartAlone(pixels, heart, by, ground, d === null, (y & 3) << 2, y * w, h0, e0, ox, oy, oz, dx, dy, dz, sx, sy, sz);
+    if (e1 < h1) heartAlone(pixels, heart, by, ground, d === null, (y & 3) << 2, y * w, e1, h1, ox, oy, oz, dx, dy, dz, sx, sy, sz);
   }
 }
 
@@ -274,7 +275,7 @@ function laidOver(table: Float32Array, H: number, by: number, q: number, under: 
   return (0xff000000 | ((L > 255 ? 255 : L) << 16) | ((G > 255 ? 255 : G) << 8) | (R > 255 ? 255 : R)) >>> 0;
 }
 /** Cells `from` to `to` of a row where only the heart is. */
-function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
+function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: number, light: boolean, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
   const F2 = heart.flat * heart.flat;
   const OO = ox * ox + oy * oy * F2 + oz * oz;
   const steps = HEARTS / Math.sqrt(heart.reach);
@@ -291,14 +292,21 @@ function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: numbe
   for (let x0 = from; x0 < to; x0 += RUN) {
     const many = to - x0 < RUN ? to - x0 : RUN;
     const N1 = placeAt(x0 + many);
-    const even = N0 > MIDST && N1 > MIDST && N1 - N0 < EVEN && N0 - N1 < EVEN;
+    const even = N1 - N0 < EVEN && N0 - N1 < EVEN && Math.abs(placeAt(x0 + many * 0.5) - (N0 + N1) / 2) < BENT;
     const sN = (N1 - N0) / many;
     for (let x = x0, N = N0; x < x0 + many; x += 1, N += sN) {
       const H = even ? N | 0 : placeAt(x) | 0;
       const q = row + (x & 3);
       const under = pixels[start + x];
-      const cell = under === 0 ? bare[(H << 4) + q] : laidOver(heart.a, H * 3, by, q, under);
-      if (cell !== 0) pixels[start + x] = cell;
+      const cell = under === 0 || light ? bare[(H << 4) + q] : laidOver(heart.a, H * 3, by, q, under);
+      if (cell === 0) continue;
+      if (under === 0 || !light) pixels[start + x] = cell;
+      else {
+        const rr = Math.max(under & 0xff, cell & 0xff);
+        const gg = Math.max(under & 0xff00, cell & 0xff00);
+        const ll = Math.max(under & 0xff0000, cell & 0xff0000);
+        pixels[start + x] = (0xff000000 | ll | gg | rr) >>> 0;
+      }
     }
     N0 = N1;
   }
@@ -306,9 +314,9 @@ function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: numbe
 
 /** So many cells of a row between two places in the disc that are worked out whole: between them even steps are right to a tenth of a map's place. */
 const RUN = 8;
-/** The heart's light is taken evenly along a run too, but where it changes faster than this many steps of its table, or so near its middle (steps). */
+/** The heart's light is taken evenly along a run too, but where it changes faster than this many steps of its table, or half way along it is this far from the middle of the two ends (it passes the heart's own middle there, which would be left out). */
 const EVEN = 60;
-const MIDST = 110;
+const BENT = 4;
 /** So near that a place of the maps is wider than two cells, two cells side by side ask once (each still takes its own step of the pattern). */
 const WIDE = 0.45;
 /** (...and while both views are there, where nobody can tell, a good deal farther off.) */
@@ -347,7 +355,7 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
     const sv = (v1 - v) / many;
     const N1 = heart === null ? N0 : placeAt(ex, ey, ez);
     const none = N0 >= HEARTS - 1 && N1 >= HEARTS - 1;
-    const even = N0 > MIDST && N1 > MIDST && N1 - N0 < EVEN && N0 - N1 < EVEN;
+    const even = N1 - N0 < EVEN && N0 - N1 < EVEN && (none || Math.abs(placeAt(dx + sx * many * 0.5, dy + sy * many * 0.5, dz + sz * many * 0.5) - (N0 + N1) / 2) < BENT);
     let N = N0;
     const sN = (N1 - N0) / many;
     const pair = Math.abs(su) + Math.abs(sv) < (by < 1 ? WIDE_BOTH : WIDE);

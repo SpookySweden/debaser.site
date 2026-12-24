@@ -223,12 +223,18 @@ const placeOf = (d: Dress, x: number, z: number): number => {
   const [u, v] = [Math.round((x / BOX + 0.5) * d.n - 0.5), Math.round((z / BOX + 0.5) * d.n - 0.5)];
   return u < 0 || v < 0 || u >= d.n || v >= d.n ? 0xff000000 : d.cells[v * d.n + u];
 };
+/** How bright a place of the dress is. */
+function lightAt(d: Dress | null, x: number, z: number): number {
+  const c = d === null ? 0 : placeOf(d, x, z);
+  return Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+}
 function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, by: number, ground: number, palette: Palette): void {
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   // (From very far they would cover it: as many as its size on the screen has room for.)
   const wide = focal / Math.max(1e-6, Math.hypot(ox, oy, oz));
   const points = look.points as Point[];
+  const dwarf = look.kind === 'dwarf';
   const scale = HEATS.map((name) => dye(palette, name));
   const many = Math.min(points.length, Math.round(wide * wide * 0.06));
   for (let n = 0; n < many; n += 1) {
@@ -241,7 +247,9 @@ function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, u
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
     // (Behind the gas it is dimmed by it; before it, hardly.)
     const comes = look.dress === null ? 1 : Math.max(0, ((placeOf(look.dress, p.x, p.z) >>> 24) / 255 - 0.5) * 2);
-    const much = by * p.much * (p.y * oy > 0 ? 0.5 + 0.5 * comes : comes);
+    // (A dwarf thins out: so do its suns.)
+    const lit = dwarf ? Math.min(1, lightAt(look.dress, p.x, p.z) / 40) : 1;
+    const much = lit * by * p.much * (p.y * oy > 0 ? 0.5 + 0.5 * comes : comes);
     const i = Y * w + X;
     const under = pixels[i] === 0 ? ground : pixels[i];
     const hot = p.heat * (scale.length - 1);
@@ -276,11 +284,11 @@ export type Hearth = {
   readonly by: number; readonly body: number;
   /** What the body's grains wear meanwhile. */
   readonly tints: Uint32Array | null;
-  /** What lies under the body's grains (a giant's glow), and what comes over them. */
-  under(): void; draw(): void;
+  /** What comes over the body's grains; and over the jets as well (a giant's glow: seen from above they stand right in its middle, and it was a pattern of rings). */
+  draw(): void; last(): void;
 };
-const NONE: Hearth = { by: 0, body: 1, tints: null, under: () => undefined, draw: () => undefined };
-/** This picture's: asked before today's body is drawn, `under` before it and `draw` after it. */
+const NONE: Hearth = { by: 0, body: 1, tints: null, draw: () => undefined, last: () => undefined };
+/** This picture's: asked before today's body is drawn, `draw` after it, `last` after its jets. */
 export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, pixels: Uint32Array, w: number, h: number, ask: HearthAsk): Hearth {
   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
   if (!HEARTH.on || field?.kind === undefined) return NONE;
@@ -296,13 +304,13 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const look = lookOf(field.kind, field.seed);
   readied(look, camera, state.clock, unit, state, portrait, ask);
   look.last = by;
-  if (look.kind === 'giant') return { by, body: 1, tints: null, under: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground), draw: () => undefined };
+  if (look.kind === 'giant') return { by, body: 1, tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   look.points ??= pointsOf(portrait.grains, unit);
   return {
     by,
     body: 1 - by,
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
-    under: () => undefined,
+    last: () => undefined,
     draw() {
       drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, by, ask.ground);
       drawPoints(pixels, w, h, camera, unit, look, by, ask.ground, ask.palette);

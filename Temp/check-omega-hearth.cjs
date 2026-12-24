@@ -84,7 +84,7 @@ const test = {
     for (const kind of kinds) {
       const [plain, me] = [false, true].map((hearth) => side(ROOT, { hearth, plants })), [g0, g] = [plain, me].map((e) => into(e, dotOf(e, kind, Number(opt('--nth', 0))))), H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'), unit = me.L('cyclical/hearth-map.ts').unitOf(kind, g.portrait.radius), w = me.env.w, h = me.env.h;
       const light = (px, lit = px.length) => { let s = 0; for (const p of px) s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); return (s / lit / 255) * 100; }, both = (go) => { for (const e of [plain, me]) go(e); };
-      const alone = (camera) => { const px = new Uint32Array(w * h), it = H.hearthNow(g, g.portrait, camera, px, w, h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: 0.3, gas: 1, young: 1 }); it.under(); it.draw(); let lit = 0; for (const p of px) if (p !== 0) lit += 1; return { px: hash(px), own: lit > 200 ? light(px, lit) : null, by: it.by }; };
+      const alone = (camera) => { const px = new Uint32Array(w * h), it = H.hearthNow(g, g.portrait, camera, px, w, h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: 0.3, gas: 1, young: 1 }); it.draw(); it.last(); let lit = 0; for (const p of px) if (p !== 0) lit += 1; return { px: hash(px), own: lit > 200 ? light(px, lit) : null, by: it.by }; };
       for (let k = 0; k < 60 && g.outer.p > 0; k += 1) both((e) => { e.act('wheel-in'); for (let j = 0; j < 6; j += 1) e.step(); }); both((e) => { for (let j = 0; j < 140; j += 1) e.step(); });
       assert.equal(g0.outer.p, g.outer.p);
       const at = []; let worst = [0, 'nowhere'], before = null, was = 0;

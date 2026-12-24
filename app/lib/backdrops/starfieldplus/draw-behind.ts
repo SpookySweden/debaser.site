@@ -451,7 +451,6 @@ export function* drawBehind(f: OpenFrame) {
     // (HEARTH: as it comes, the grains go one by one as well as dimmer, or both views would be drawn whole at once.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * (1 - 0.85 * (1 - (asked?.body ?? 1)));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
-    asked?.under();
     const body = asked?.body ?? 1;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
@@ -476,6 +475,7 @@ export function* drawBehind(f: OpenFrame) {
     asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : holeTime(state), ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: (1 - 0.55 * settled(state.outer.p)) * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }); // (NIGHT SKY: they draw off with their hole, and go when it does.)
+    asked?.last();
   }
 
   yield;

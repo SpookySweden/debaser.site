@@ -40,6 +40,7 @@ function whole<T>(steps: Generator<void, T, void>): T {
     if (step.done === true) return step.value;
   }
 }
+const DIM = 0.36;
 /** The maps as the field alone has them (a pause every few rows: some sixty milliseconds in all). */
 export const coarseMap = (kind: Kind, seed: number): Float32Array => whole(coarseSteps(kind, seed));
 export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32Array, void> {
@@ -48,6 +49,7 @@ export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32A
   const field = fieldFor(kind, seed, R, 'young');
   const map = new Float32Array(SIDE * SIDE * MAPS);
   const o: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+  const clouds = rough(seed ^ 0x71d);
   for (let y = 0; y < SIDE; y += 1) {
     if (y % 4 === 3) yield;
     for (let x = 0; x < SIDE; x += 1) {
@@ -58,13 +60,18 @@ export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32A
       const out = Math.max(0, Math.min(1, (r - 0.9) / 0.4));
       map[q] = o.stars * (1 - out * out * (3 - 2 * out));
       map[q + 1] = o.young * o.young + o.arm * 0.2 * o.stars;
-      map[q + 2] = o.young * o.young;
-      map[q + 3] = o.young ** 6;
-      map[q + 4] = o.dust * Math.sqrt(o.dust);
+      // (Torn into clouds, or the arms are clean white bands, which the gas could only sharpen.)
+      const c = Math.max(0, (clouds(x / 8, y / 8) - 0.33) / 0.34);
+      map[q + 2] = o.young * o.young * (0.12 + 0.88 * c * c);
+      map[q + 3] = o.young ** 6 * c * c * c;
+      map[q + 4] = o.dust * Math.sqrt(o.dust) * (0.45 + 0.55 * c);
     }
   }
   yield;
-  return evened(map, kind);
+  evened(map, kind);
+  // (Fainter than what comes: it is the gas that lights the arms.)
+  for (let q = 0; q < map.length; q += MAPS) for (let k = 1; k < 4; k += 1) map[q + k] *= DIM;
+  return map;
 }
 
 /** A roughness 0 to 1 over the plane, of four sizes: the same for the same seed. */
@@ -116,13 +123,25 @@ export function* dwarfSteps(seed: number, radius: number, grains: Grains): Gener
   }
   let most = 1e-6;
   for (let i = 0; i < wide.length; i += 1) most = Math.max(most, wide[i]);
-  const [clouds, holes, knots] = [rough(seed ^ 0x3a7), rough(seed ^ 0x9e1), rough(seed ^ 0x55d)];
+  const [clouds, holes, knots, frays] = [rough(seed ^ 0x3a7), rough(seed ^ 0x9e1), rough(seed ^ 0x55d), rough(seed ^ 0x2b9)];
+  // (Its grains are dealt in a box, and as light the box showed: so it thins out round its own middle, by as much as it is wide, raggedly.)
+  let [all, mx, my, far] = [1e-9, 0, 0, 0];
+  for (let i = 0; i < wide.length; i += 1) {
+    all += wide[i];
+    mx += wide[i] * (i % SIDE);
+    my += wide[i] * Math.floor(i / SIDE);
+  }
+  [mx, my] = [mx / all, my / all];
+  for (let i = 0; i < wide.length; i += 1) far += wide[i] * (((i % SIDE) - mx) ** 2 + (Math.floor(i / SIDE) - my) ** 2);
+  const reach = Math.sqrt(far / all);
   const map = new Float32Array(SIDE * SIDE * MAPS);
   for (let y = 0; y < SIDE; y += 1) {
     if (y % 4 === 3) yield;
     for (let x = 0; x < SIDE; x += 1) {
       const i = y * SIDE + x;
-      const here = wide[i] / most;
+      const off = Math.sqrt((x - mx) ** 2 + (y - my) ** 2) / reach + 1.9 * (frays(x / 26, y / 26) - 0.5) + 0.5 * (clouds(x / 7, y / 7) - 0.5);
+      const rim = Math.max(0, Math.min(1, (2.05 - off) / 1.7));
+      const here = (wide[i] / most) * rim * rim * rim;
       if (here < 0.004) continue;
       const c = Math.max(0, (clouds(x / 15, y / 15) - 0.36) / 0.4);
       // (Threads: where the roughness goes through its middle.)
@@ -132,7 +151,7 @@ export function* dwarfSteps(seed: number, radius: number, grains: Grains): Gener
       map[q] = here;
       map[q + 1] = lit;
       map[q + 2] = here * (0.12 + 1.5 * c * c) * (0.45 + 0.55 * lit);
-      map[q + 3] = here * Math.max(0, knots(x / 10, y / 10) - 0.7) ** 2 * c;
+      map[q + 3] = here * here * Math.max(0, knots(x / 10, y / 10) - 0.68) ** 2 * c;
       map[q + 4] = here * (0.25 + 0.7 * c + 1.5 * thread);
     }
   }
