@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
-import { blockEngine } from '../../lib/backdrops/cyclical/block';
+import { omegaDoor } from '../../lib/backdrops/cyclical/block-door';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
@@ -41,7 +41,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldEngine} stage />
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
-      <CanvasBackdrop engine={blockEngine} stage />
+      <CanvasBackdrop engine={omegaDoor} stage />
     </Contained>
   );
 }
@@ -54,7 +54,7 @@ export default function Backdrops() {
       <Contained name="the STARFIELD background"><CanvasBackdrop engine={starfieldEngine} /></Contained>
       <Contained name="the STARFIELDPLUS background"><CanvasBackdrop engine={starfieldplusEngine} /></Contained>
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
-      <Contained name="the OMEGA background"><CanvasBackdrop engine={blockEngine} /></Contained>
+      <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
