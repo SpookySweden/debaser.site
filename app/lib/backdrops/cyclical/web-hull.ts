@@ -1,3 +1,5 @@
+import { roomFor } from './web-room';
+
 /**
  * THE WEB IN DEPTH: WHERE IT GATHERS, IN ONE STEP. "What meets, sticks" (the adhesion model) has a closed form: with `T` the push's own
  * potential times the growth, the place of the cloth's point q is the slope of the convex hull of q²/2 + T(q). The hull of a whole grid is
@@ -86,20 +88,23 @@ function least3(a: Float64Array, { dim: [nx, ny, nz], round }: Grid, R: number):
 /** Where every point of a lattice lies: how far off its own place (three to a dot, `FINE` to a square), and the root of what it gave up where it stopped (`FINE` to a square). */
 export type Gathered = { off: Int16Array; hot: Uint16Array; /** The farthest any goes, in squares: near `R`, `R` was too small. */ far: number; /** How much of each dot's light there is, 0 to 255; none: all of it (`web-life.ts`). */ lit?: Uint8Array };
 
-/** `T`: growth times the push's potential, in squares². `keep`: the share of its way past its thread a dot still goes. */
-export function gatherAtOnce(T0: ArrayLike<number>, by: number, grid: Grid, R: number, keep: number): Gathered {
+/** `extra`: what is added to the potential at a square (the centre's mass), in squares². `into`: arrays to write in, of a moment that is done with. `T`: growth times the push's potential, in squares². `keep`: the share of its way past its thread a dot still goes. */
+export function gatherAtOnce(T0: ArrayLike<number>, by: number, grid: Grid, R: number, keep: number, extra: Float32Array | null = null, into: Gathered | null = null): Gathered {
   const [nx, ny, nz] = grid.dim;
   const { round } = grid;
   const n = nx * ny * nz;
   const flat = nx * ny;
-  const T = new Float64Array(n);
-  for (let i = 0; i < n; i += 1) T[i] = Math.round(T0[i] * by * GRAIN) / GRAIN;
-  const hull = new Float64Array(T);
+  const room = roomFor(n * 20);
+  const T = new Float64Array(room, 0, n);
+  const hull = new Float64Array(room, n * 8, n);
+  if (extra === null) for (let i = 0; i < n; i += 1) T[i] = Math.round(T0[i] * by * GRAIN) / GRAIN;
+  else for (let i = 0; i < n; i += 1) T[i] = Math.round((T0[i] * by + extra[i]) * GRAIN) / GRAIN;
+  hull.set(T);
   least3(hull, grid, R);
   for (let i = 0; i < n; i += 1) hull[i] = -hull[i];
   least3(hull, grid, R);
-  const off = new Int16Array(n * 3);
-  const hot = new Uint16Array(n);
+  const off = into?.off ?? new Int16Array(n * 3);
+  const hot = into?.hot ?? new Uint16Array(n);
   let far = 0;
   const over = round ? 1 : 0;
   for (let z = 0, i = 0; z < nz; z += 1) {

@@ -22,8 +22,7 @@ export function makeMoments(): (asked: { u: number; n: number; spread: number; m
     }
     const t1 = performance.now();
     const { ripples, centre, cloths } = kept;
-    if (cloths.length > 1) cloths.shift();
-    const cloth = clothAt(ripples, minute, centre);
+    const cloth = clothAt(ripples, minute, centre, cloths.length > 1 ? (cloths.shift() as Cloth) : null);
     cloths.push(cloth);
     const t2 = performance.now();
     const grains = READINGS.map((reading) => grainsOf(cloth, reading)) as [Grains, Grains, Grains];

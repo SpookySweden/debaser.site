@@ -1,6 +1,7 @@
 import { growthAt } from './cycle';
 import { FINE, gatherAtOnce, type Gathered } from './web-hull';
 import { LIFE } from './web-life';
+import { roomFor } from './web-room';
 import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from './web-ripples';
 
 /**
@@ -29,14 +30,15 @@ export const nearest = (d: number): number => d - SIDE * Math.round(d / SIDE);
 export type Cloth = { minute: number; at: readonly [Gathered, Gathered, Gathered] };
 
 /** One lattice gathered; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
-export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null): Gathered {
+export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, into: Gathered | null = null): Gathered {
   const l = LATTICES[k];
   const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
-  if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far);
-  const T = new Float64Array(ripples.at[k]);
-  const M = (CENTRE.mass * strength) / (l.cell * l.cell) / by;
+  if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far, null, into);
+  // (Its room is the last part of the gathering's own.)
+  const extra = new Float32Array(roomFor(sizeOf(l) * 20), sizeOf(l) * 16, sizeOf(l)).fill(0);
+  const M = (CENTRE.mass * strength) / (l.cell * l.cell);
   const [nx, ny, nz] = l.dim;
   const soft = CENTRE.soft * CENTRE.soft;
   const ways = [0, 1, 2].map((q) => Float64Array.from({ length: l.dim[q] }, (_, i) => {
@@ -53,14 +55,15 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
       }
       for (let x = 0; x < nx; x += 1, i += 1) {
         const q = far + DX[x];
-        if (q < 3) T[i] += (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
+        if (q < 3) extra[i] = (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
       }
     }
   }
-  return gatherAtOnce(T, by, l, l.reach, KEEP.far);
+  return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far, extra, into);
 }
-export function clothAt(ripples: Ripples, minute: number, centre: Centre | null): Cloth {
-  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre)) as [Gathered, Gathered, Gathered];
+/** `into`: a cloth that is done with, whose room is used again. */
+export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null): Cloth {
+  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre, into?.at[k])) as [Gathered, Gathered, Gathered];
   handOver(1, at[0], at[1]);
   handOver(2, at[1], at[2]);
   live(at, minute);

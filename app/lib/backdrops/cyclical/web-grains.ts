@@ -1,5 +1,6 @@
 import { FINE } from './web-hull';
 import { heldOf, type Cloth } from './web-cloth';
+import { roomFor } from './web-room';
 import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
 
 /**
@@ -17,7 +18,7 @@ export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes fill
 export const BRICK = 1 / 8;
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8, least: 2.6 },
+  { of: 0, per: 3, cube: 1 / 64, tall: 3, wide: 8, least: 2.6 },
   { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5, least: 4 },
   { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10, least: 7.5 },
 ];
@@ -50,11 +51,9 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
   const [bx, by, bz] = many;
   const deep = side * tall;
   const [cx, cy, cz] = [bx * side, by * side, deep];
-  const mass = new Float32Array(cx * cy * cz);
-  const px = new Float32Array(cx * cy * cz);
-  const py = new Float32Array(cx * cy * cz);
-  const pz = new Float32Array(cx * cy * cz);
-  const heat = new Float32Array(cx * cy * cz);
+  const cubes = cx * cy * cz;
+  const room = roomFor(cubes * 20);
+  const [mass, px, py, pz, heat] = [0, 1, 2, 3, 4].map((q) => new Float32Array(room, q * cubes * 4, cubes));
   const at: number[] = [];
   const much: number[] = [];
   const warm: number[] = [];
