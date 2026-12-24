@@ -5,12 +5,13 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-marks-behind.cjs
  *
  *   1. The page's own window over some: the window is what is there, and it gets the press.
- *   2. The same with a docked window, the page's own put away.
+ *   2. The same with a docked window, the page's own put away, and with the player's bar.
  *   3. A mark no window covers says its words under the pointer, and a press on it flies there.
  *   4. The corner's words lie over the marks.
  *
- * The marks are the web's own: half way through a ten-minute cycle the holes are taking galaxies all the time, and the ones marked are the nearest
- * the middle of the view, which is where the page's window is.
+ * The marks are the web's own (half way through a ten-minute cycle the holes are taking galaxies all the time), with their own words and their own
+ * place to fly to. Where on the screen they come is the sky's luck, though, and there are few: so what the sky's thread says of their PLACE is
+ * changed on its way to the page (`window.__markRow`), and they stand in a row where each part needs them. The layer they lie in is the page's.
  */
 const path = require('node:path');
 const { mkdirSync, readFileSync } = require('node:fs');
@@ -44,6 +45,42 @@ const shiftClock = (by) => {
   const real = Date.now.bind(Date);
   Date.now = () => real() + by;
 };
+
+/** The marks the sky's thread tells of, put in a row on the screen: `{ x, y, dx, dy }` in screen pixels, or as they come while there is none. */
+const placeMarks = () => {
+  window.__markRow = null;
+  const own = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+  Object.defineProperty(Worker.prototype, 'onmessage', {
+    configurable: true,
+    get() {
+      return own.get.call(this);
+    },
+    set(hear) {
+      own.set.call(this, typeof hear !== 'function' ? hear : (event) => {
+        const row = window.__markRow;
+        const list = event.data?.type === 'drawn' ? event.data.marks?.marks : undefined;
+        const cell = Number(document.querySelector('canvas[data-cell]')?.dataset.cell);
+        if (row !== null && Array.isArray(list) && cell > 0) {
+          list.forEach((mark, i) => {
+            mark.x = (row.x + i * row.dx) / cell;
+            mark.y = (row.y + i * row.dy) / cell;
+          });
+        }
+        return hear.call(this, event);
+      });
+    },
+  });
+};
+/** Has the marks stand in that row, and waits until one does: whether it came. */
+async function standAt(page, row) {
+  await page.evaluate((to) => {
+    window.__markRow = to;
+  }, row);
+  return page.waitForFunction(([mark, to]) => [...document.querySelectorAll(mark)].some((el) => {
+    const m = el.getBoundingClientRect();
+    return Math.hypot(m.left + m.width / 2 - to.x, m.top + m.height / 2 - to.y) < 3;
+  }), [MARK, row], { timeout: 40000 }).then(() => true, () => false);
+}
 
 /** The marks whose middle lies well inside `over`, and what is on top there, all read at one moment (they move with the web). */
 const under = (page, over) => page.evaluate(([mark, other]) => {
@@ -90,6 +127,7 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 3, minutes: 10, detail: 'low', pointer: 'ignore' }));
   });
   await context.addInitScript(shiftClock, clockBy);
+  await context.addInitScript(placeMarks);
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
@@ -110,8 +148,9 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
   say(count > 0, `the web marks its crashes (${count})`);
 
   console.log("\n1. The page's own window over them");
+  await standAt(page, { x: 800, y: 340, dx: 0, dy: 34 });
   const own = (await under(page, FRAME)) ?? [];
-  say(own.length > 0, `some lie where the window is (${own.length} of ${count})`);
+  say(own.length > 0, `some lie where the window is (${own.length})`);
   say(own.length > 0 && own.every((each) => each.hit === 'window'), `there the window is what is there (${own.map((each) => each.hit).join(' ')})`);
   await page.screenshot({ path: path.join(SHOTS, 'marks-1-window.png') });
   if (own.length > 0) {
@@ -135,14 +174,23 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
     document.documentElement.setAttribute('data-site-hidden', 'on');
   });
   await sleep(900);
+  await standAt(page, { x: 960, y: 260, dx: 0, dy: 34 });
   const docked = (await under(page, '[data-dock-window="other"]')) ?? [];
   say(docked.length > 0 && docked.every((each) => each.hit === 'window'), `the docked window is what is there (${docked.map((each) => each.hit).join(' ') || 'no mark under it'})`);
-  await page.evaluate(() => document.querySelector('[data-dock-window="other"]')?.remove());
+  await page.evaluate(() => {
+    document.querySelector('[data-dock-window="other"]')?.remove();
+    document.documentElement.removeAttribute('data-site-hidden');
+  });
+  const barred = await standAt(page, { x: 700, y: 1034, dx: 34, dy: 0 });
+  const bar = await page.evaluate((mark) => document.elementFromPoint(700, 1034)?.closest(mark) === null, MARK);
+  say(barred && bar, `and the player's bar is what is there (${barred ? (bar ? 'the bar' : 'a mark') : 'no mark came'})`);
+  await page.screenshot({ path: path.join(SHOTS, 'marks-2-player.png') });
 
   console.log('\n3. Where nothing covers them');
   let words = '';
   let spot = null;
-  // (A mark moves with the web, so one is looked for afresh for each try.)
+  // Over the bare desk, beside the page's window. (They come and go with the web, so one is looked for afresh for each try.)
+  await standAt(page, { x: 200, y: 200, dx: 0, dy: 34 });
   for (let k = 0; k < 6 && words === ''; k += 1) {
     spot = await free(page);
     if (spot === null) {
