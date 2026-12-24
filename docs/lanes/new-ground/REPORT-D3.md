@@ -43,4 +43,5 @@ Look at: **`film-D3.mp4`** (20 s at his real pace, the helper threads working be
 - `check-paper-land.cjs`, `check-terrain-bake2.cjs` (one line of it changed: it asked for the worker's start word for word).
 - **Switch off: the same sky as `main`** (2f37cca98), cell for cell: 1,604 pictures in 27 scenes. What changed after that run is in two files only the new ground reads.
 - Built with the switch ON in a throwaway clone (before the last change, the lakes' depth; typechecked after it); typecheck and lint without errors. All on this machine; GitHub's computers were not tried.
+- From a fresh clone of the pushed branch: `helper.cjs same`, `water.cjs` and `check-new-ground.cjs` pass. `main` has moved on since the last merge; it still merges without a conflict (tried, not joined).
 - `GROUND.on` is off.
