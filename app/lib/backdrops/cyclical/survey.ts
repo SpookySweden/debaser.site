@@ -1,4 +1,4 @@
-import { dye, mix, pixel, type Box, type Engine, type EngineEnv, type Palette } from '../engine';
+import { type Box, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { layerOfValues } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
@@ -7,7 +7,6 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
-import { leftAt } from './rim-look';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
@@ -36,10 +35,10 @@ import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot
 
 export const SURVEY_ACTION = 'survey';
 
-/** `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart. */
+/** (`dim`, `line`: THE BLOCK's alone, `block.ts`; here nothing is dimmed and no line is drawn.) `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart. */
 export const SURVEY = { least: 16, each: 7, most: 78, there: 8, dim: 0.36, line: 0.6, gone: 6 };
-/** What the strips beside the chart show: the map going round, dimmed (Luke, 2026-12-22: "A, it goes on round"), or nothing. */
-export const STRIPS_SHOW: { is: 'round' | 'bare' } = { is: 'round' };
+/** The most of a window's width or height that may show what stands on it already (the web going round, both sides together). Past it the chart comes nearer instead. */
+export const REPEATS = 0.12;
 
 type Mode = 'out' | 'on' | 'back' | 'there';
 type Survey = {
@@ -79,7 +78,12 @@ export const surveying = (state: OmegaState): boolean => {
 /** Whether the chart is what is on the screen, at rest (not on the way out, back or there). */
 export const charted = (state: OmegaState): boolean => SURVEYS.get(state)?.mode === 'on';
 
-/** The biggest box of the universe's own shape on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height. */
+/**
+ * Where the whole universe lies on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height: THE ONE
+ * place that says so (`block.ts` reads it too). It is the biggest box of its own shape that fits, unless more than `REPEATS` of the width or
+ * height were then left for the web to go round in: there it is as much bigger as leaves just that, so it reaches past the window's other two
+ * edges (`x0` or `y0` under 0), and a drag brings in what is there.
+ */
 export function fitBox(w: number, height: number, solids: readonly Box[] = []): { x0: number; y0: number; bw: number; bh: number } {
   let [top, foot] = [0, height];
   for (const each of solids) {
@@ -89,8 +93,8 @@ export function fitBox(w: number, height: number, solids: readonly Box[] = []): 
   }
   const h = foot - top;
   const tall = w / W <= h / H;
-  const bw = tall ? w : Math.max(1, Math.min(w, Math.round((h * W) / H)));
-  const bh = tall ? Math.max(1, Math.min(h, Math.round((w * H) / W))) : h;
+  const bw = tall ? Math.max(w, Math.round((Math.ceil(h * (1 - REPEATS)) * W) / H)) : Math.max(1, Math.ceil(w * (1 - REPEATS)), Math.min(w, Math.round((h * W) / H)));
+  const bh = tall ? Math.max(1, Math.ceil(h * (1 - REPEATS)), Math.min(h, Math.round((w * H) / W))) : Math.max(h, Math.round((bw * H) / W));
   return { x0: Math.floor((w - bw) / 2), y0: top + Math.floor((h - bh) / 2), bw, bh };
 }
 
@@ -362,17 +366,20 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 let box: Uint32Array = new Uint32Array(0);
 let chart: Uint32Array = new Uint32Array(0);
 
-/** The whole universe on the screen: in its box, and round it the map going on. */
-function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, shown = 1): void {
+/** The part of one side of the chart that is drawn: all of it, or, where it reaches past the window, no more than shows, about the same middle. */
+function shownOf(from: number, span: number, size: number): { from: number; span: number } {
+  const past = Math.max(0, Math.min(-from, from + span - size));
+  return { from: from + past, span: span - 2 * past };
+}
+
+/** The whole universe on the screen, to all four edges of it: in its box, and round it the web going on, in the same light. */
+function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
   const { w, h } = env;
   const { x0, y0, bw, bh } = boxOf(env);
   // (THE BLACK ENDING: its lights come up as the crunch is laid, so they are fitted as the crunch is.)
-  const { black, laid: f } = endingAt(cosmos, env);
+  const { laid: f } = endingAt(cosmos, env);
   const scale = shownScale(f);
-  const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  // (`shown`: on the way it comes with the fitting, so that a picture that fills the screen has none of it.)
-  const edge = edgeAt(f, fitShare(env)) * shown;
   if (scale < 1) {
     // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
     const { cam } = survey.own;
@@ -381,36 +388,20 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     survey.own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
     survey.own.cam = cam;
-  } else {
-    if (box.length !== bw * bh) box = new Uint32Array(bw * bh);
-    const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' ? boxEnv(env).pointer : null };
-    cyclicalEngine.render(cosmos, values, box, palette, inside);
-    drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
-    if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
-    for (let y = 0; y < h; y += 1) {
-      const from = fold(y - y0, bh) * bw;
-      for (let x = 0, bx = fold(-x0, bw); x < w; x += 1) {
-        pixels[y * w + x] = box[from + bx];
-        bx = bx + 1 === bw ? 0 : bx + 1;
-      }
-    }
+    return;
   }
-  if (edge <= 0) return;
-  const light = 1 - edge * (1 - (STRIPS_SHOW.is === 'round' ? SURVEY.dim : 0));
-  // (THE BLACK ENDING: its line goes with the last of what it is round.)
-  const left = black ? 0 : leftAt(cosmos.cycle, f);
-  const line = mix(floor, dye(palette, 'moon-ink'), SURVEY.line * edge * left);
+  const [across, down] = [shownOf(x0, bw, w), shownOf(y0, bh, h)];
+  if (box.length !== across.span * down.span) box = new Uint32Array(across.span * down.span);
+  const { pointer } = env;
+  const inside: EngineEnv = { ...boxEnv(env), w: across.span, h: down.span, pointer: survey.mode === 'on' && pointer !== null ? { ...pointer, x: pointer.x - across.from, y: pointer.y - down.from } : null };
+  cyclicalEngine.render(cosmos, values, box, palette, inside);
+  drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
+  if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
   for (let y = 0; y < h; y += 1) {
-    const off = y < y0 || y >= y0 + bh;
-    for (let x = 0; x < w; x += 1) {
-      if (!off && x >= x0 && x < x0 + bw) {
-        x = x0 + bw - 1;
-        continue;
-      }
-      const i = y * w + x;
-      const onLine = (off && (y === y0 - 1 || y === y0 + bh) && x % 2 === 0) || (!off && (x === x0 - 1 || x === x0 + bw) && y % 2 === 0);
-      if (onLine && left > 0) pixels[i] = line;
-      else if (pixels[i] !== 0) pixels[i] = mix(floor, pixels[i], light);
+    const from = fold(y - down.from, down.span) * across.span;
+    for (let x = 0, bx = fold(-across.from, across.span); x < w; x += 1) {
+      pixels[y * w + x] = box[from + bx];
+      bx = bx + 1 === across.span ? 0 : bx + 1;
     }
   }
 }
@@ -485,7 +476,7 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     // The last of the way, from filling the screen to fitting it.
     const share = fitShare(env);
     const fitted = share >= 1 ? 1 : Math.min(1, Math.log(size) / Math.log(share));
-    drawChart(state, survey, values, chart, palette, env, fitted);
+    drawChart(state, survey, values, chart, palette, env);
     // (In the crunch it may fill the screen already, all of it: then there is nothing left to grow.)
     const { laid } = endingAt(cosmos, env);
     const scale = shownScale(laid);
