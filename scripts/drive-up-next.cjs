@@ -1134,7 +1134,7 @@ async function archiveOn(browser, who, { clip = 'short', meta = () => ({ wait: 0
   });
   await other.close();
   await sleep(1500);
-  await page.locator(`${ROOM} button:has-text("▶▶")`).first().click();
+  await page.locator(`${ROOM} [data-bar-key="next"]`).first().click();
   // It runs in the room's own player, and to its end.
   await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('archive.org/download/drive-tape'), ROOM, { timeout: 60000 });
   await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 90000 });
@@ -1160,7 +1160,7 @@ async function stall(browser) {
       await run();
     } catch (failure) {
       failed.push(name);
-      console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 3).join(' | ')}`);
+      console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 14).join(' | ').slice(0, 900)}`);
       // What the room's player was doing, so a failure says where it stopped.
       for (const page of browser.contexts().flatMap((context) => context.pages())) {
         const state = await page.evaluate((room) => ({

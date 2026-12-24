@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { upcoming } from './rules';
-import { autoPlayed, stopAutoplay } from './up-next-auto';
+import { stopAutoplay } from './up-next-auto';
 import { gatherUpNext, learnEnding, type GatherInput, type Gathered } from './up-next-gather';
 import { endingStore } from './up-next-kept';
 import { endedEntry, type Candidate } from './up-next-pick';
@@ -68,10 +68,7 @@ export function useUpNextAhead(input: Omit<GatherInput, 'ended'> & { on: WatchQu
   const near = running && Number.isFinite(duration) && duration > 0 && duration - seconds <= AHEAD_SECONDS && upcoming(read.queue).length === 0;
   const gatherInput = (ended: WatchQueueEntry): GatherInput => ({ read, ended, userId, itemsById: input.itemsById, shelf: input.shelf });
   const learn = useEffectEvent(() => {
-    if (on === null) return;
-    // It runs, so it was no pick that would not play.
-    autoPlayed(on);
-    void learnEnding(gatherInput(on)).catch(() => undefined);
+    if (on !== null) void learnEnding(gatherInput(on)).catch(() => undefined);
   });
   const ahead = useEffectEvent(() => {
     if (on !== null) look(keyOf(read.room.id, on, userId), gatherInput(on));

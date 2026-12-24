@@ -120,7 +120,7 @@ import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
 import { noteRoomRanOut, roomRanOutAt } from '../lib/watch/use-up-next-auto';
-import { autoFallback } from '../lib/watch/up-next-auto';
+import { autoFallback, autoPlayed } from '../lib/watch/up-next-auto';
 import { useUpNext, useUpNextAhead } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { nextVersion } from '../lib/playlists/play-versions';
@@ -409,7 +409,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     itemsById,
     shelf: player.queue.slice(0, player.shelfSize),
     on: entry ?? null,
-    seconds: clock.seconds,
+    // A stopped clock is the last video's, not this one's: nothing is asked ahead off it.
+    seconds: clock.paused ? 0 : clock.seconds,
     duration: clock.duration,
     allowed: cardsAllowed({ radio: radio.on, loop: player.roomLoop, following: follow.hostId !== null }),
     ready: !catalogue.loading,
@@ -2609,7 +2610,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             }}
             onTime={onTime}
             onBlocked={blockedByPlayer}
-            onPlaying={() => setNeedsPress(false)}
+            onPlaying={() => {
+              setNeedsPress(false);
+              // It plays, so it was no pick that would not (up-next-auto.ts).
+              if (entry !== undefined) autoPlayed(entry);
+            }}
           />
         ) : link !== null && isEmbedKind(link.kind) ? (
           <EmbedStage
@@ -2626,6 +2631,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             onTime={onTime}
             onPlaying={(player) => {
               setNeedsPress(false);
+              if (entry !== undefined) autoPlayed(entry);
               setLiveEntry(player.isLive ? entryId : null);
               // It plays after all (the site's own RELOAD, a slow start): the room no longer calls it dead, so nothing skips it.
               setDeadEntry((dead) => (dead === entryId ? null : dead));
@@ -2663,7 +2669,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             onPlay={onTime}
             onPause={onTime}
             // Playing again (the next file after one that would not start) clears the JOIN PLAYBACK key.
-            onPlaying={() => setNeedsPress(false)}
+            onPlaying={() => {
+              setNeedsPress(false);
+              // It plays, so it was no pick that would not (up-next-auto.ts).
+              if (entry !== undefined) autoPlayed(entry);
+            }}
             onError={(event) => {
               // A host that turned down being asked so the sound could be heard: load it again plainly, and on, before
               // calling it dead.
