@@ -68,6 +68,18 @@ async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = nu
 
 const up = (page) => page.evaluate(() => document.documentElement.getAttribute('data-omega-show') === 'on');
 const waitUp = (page, want) => page.waitForFunction((want) => (document.documentElement.getAttribute('data-omega-show') === 'on') === want, want, { timeout: 15000 }).then(() => true, () => false);
+/** Whether a window lies over a key of the corner's (it is behind them all since 2026-12-24; on a small screen the page's own covers the three). */
+const covered = (page, key) => page.evaluate((key) => {
+  const el = document.querySelector(key);
+  const box = el.getBoundingClientRect();
+  return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== el;
+}, key);
+/** A key of the corner's pressed: with the pointer where it is free, else with the keyboard. */
+async function press(page, key) {
+  if (!(await covered(page, key))) return page.locator(key).click();
+  await page.locator(key).focus();
+  return page.keyboard.press('Enter');
+}
 /** SHOW's corner: what it says, and how much of the screen it covers. */
 const panel = (page) =>
   page.evaluate(() => {
@@ -116,7 +128,7 @@ async function onAndOff(browser, label, options, sizes) {
   const before = await seen(page);
   say(before.window?.shown === true && before.corner?.shown === true && before.words === null, 'before: a window open, the corner there, no large words');
 
-  await page.locator('[data-omega-show-key]').click();
+  await press(page, '[data-omega-show-key]');
   say(await waitUp(page, true), 'a press on [ SHOW ] puts it up');
   await sleep(1200);
   const during = await seen(page);
@@ -152,21 +164,24 @@ async function onAndOff(browser, label, options, sizes) {
   await page.keyboard.press('s');
   say(await waitUp(page, false), 'S takes it down');
   say(!(await up(page)) && (await seen(page)).window?.shown === true, 'and the window is there still');
-  await page.locator('[data-omega-real-key]').click();
+  await press(page, '[data-omega-real-key]');
   await page.waitForSelector('[data-what-real]', { timeout: 15000 });
   const card = await page.locator('[data-what-real]').boundingBox();
   say(card.x >= 0 && card.y >= 0 && card.x + card.width <= view.width + 1 && card.y + card.height <= view.height + 1 && (await page.locator('[data-what-real-column]').count()) === 3, `the card opens whole with three columns (${Math.round(card.width)} x ${Math.round(card.height)})`);
   await page.mouse.move(view.width / 2, 5);
   const key = await openKey(page);
   say(contrast(key.ink, key.ground) >= 4.5, `the open key reads at ${contrast(key.ink, key.ground).toFixed(1)} to 1 (${key.ink} on ${key.ground})`);
-  await page.locator('[data-omega-real-key]').hover();
-  const over = await openKey(page);
-  say(contrast(over.ink, over.ground) >= 4.5, `and under the pointer at ${contrast(over.ink, over.ground).toFixed(1)} to 1`);
+  // (Behind the window no pointer comes to it.)
+  if (!(await covered(page, '[data-omega-real-key]'))) {
+    await page.locator('[data-omega-real-key]').hover();
+    const over = await openKey(page);
+    say(contrast(over.ink, over.ground) >= 4.5, `and under the pointer at ${contrast(over.ink, over.ground).toFixed(1)} to 1`);
+  }
   await page.keyboard.press('Escape');
   await page.waitForSelector('[data-what-real]', { state: 'detached', timeout: 15000 });
   const shut = await seen(page);
   say(shut.window?.shown === true && (await page.evaluate(() => document.activeElement?.getAttribute('data-omega-real-key') === '')), 'ESC shuts the card alone: the window stays open, the keyboard back on its key');
-  await page.locator('[data-omega-real-key]').click();
+  await press(page, '[data-omega-real-key]');
   await page.waitForSelector('[data-what-real]', { timeout: 15000 });
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press('s');
@@ -208,7 +223,7 @@ function spiral(f) {
 async function inside(browser, wants, file) {
   const f = 0.45;
   const { page, context } = await open(browser, { f, detail: 'low', onPage: true });
-  await page.locator('[data-omega-show-key]').click();
+  await press(page, '[data-omega-show-key]');
   await waitUp(page, true);
   await sleep(2000);
   const place = () => page.evaluate(() => [...document.querySelectorAll('[data-show-line="place"]')].map((line) => line.textContent).join(' / '));
@@ -272,7 +287,7 @@ async function overBlock(browser) {
   console.log('over THE BLOCK');
   await page.waitForSelector('[data-block-words]', { timeout: 90000 });
   await sleep(4000);
-  await page.locator('[data-omega-show-key]').click();
+  await press(page, '[data-omega-show-key]');
   say(await waitUp(page, true), 'SHOW goes up over it');
   await sleep(500);
   say((await seen(page)).words?.shown === true && (await page.locator('[data-block-words]').isHidden()), "the block's strip is out of sight");
@@ -288,7 +303,7 @@ async function smallAt(browser) {
   console.log('the corner at the opening, the map and a long age, 1920 x 1080');
   for (const f of [0.0025, 0.045, 0.45]) {
     const { page, context } = await open(browser, { f });
-    await page.locator('[data-omega-show-key]').click();
+    await press(page, '[data-omega-show-key]');
     await waitUp(page, true);
     await sleep(2500);
     const at = await panel(page);
@@ -312,7 +327,7 @@ async function pictures(browser) {
   }
   const shown = async (name, title, f) => {
     const { page, context } = await open(browser, { f });
-    await page.locator('[data-omega-show-key]').click();
+    await press(page, '[data-omega-show-key]');
     await waitUp(page, true);
     await sleep(6000);
     console.log(name, JSON.stringify((await seen(page)).corner?.text));
@@ -335,7 +350,7 @@ async function pictures(browser) {
   }
   if (wants('7-card')) {
     const { page, context } = await open(browser, { f: 0.45 });
-    await page.locator('[data-omega-real-key]').click();
+    await press(page, '[data-omega-real-key]');
     await page.waitForSelector('[data-what-real]');
     await sleep(3000);
     await titled(browser, await page.screenshot(), 'THE CARD: WHAT IS REAL', file('7-card'));

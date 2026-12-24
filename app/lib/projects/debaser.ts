@@ -28,6 +28,8 @@ export type ArchiveProject = {
   title: string;
   href: string;
   summary: string;
+  /** Where its cover drawing goes (an art slot, never drawn by code), for a project whose row shows one. */
+  cover?: string;
 };
 
 export const DEBASER_PROJECT: ArchiveProject = {
@@ -37,13 +39,22 @@ export const DEBASER_PROJECT: ArchiveProject = {
   summary: 'The comic: sheets, lore, score, notes, links.',
 };
 
+/** The universe behind the site (Luke, 2026-12-24); its shelves are `lib/projects/omega.ts`. */
+export const CYCLICAL_OMEGA_PROJECT: ArchiveProject = {
+  id: 'cyclical-omega',
+  title: 'CYCLICAL OMEGA',
+  href: '/projects/cyclical-omega',
+  summary: 'The universe behind the site. What we look at while we build it.',
+  cover: '/assets/projects/cyclical-omega.png',
+};
+
 /**
  * The projects the archive holds, in the order the home page lists them.
  *
- * One entry today - the debaser project - and the home page is a map rather than a
- * fixed block, so a second project is one more entry here plus its own page.
+ * The home page is a map rather than a fixed block, so another project is one more entry here plus its own page. Its
+ * address is also kept from members' projects (`RESERVED_ADDRESSES`, lib/project-space/rules.ts).
  */
-export const ARCHIVE_PROJECTS: ArchiveProject[] = [DEBASER_PROJECT];
+export const ARCHIVE_PROJECTS: ArchiveProject[] = [DEBASER_PROJECT, CYCLICAL_OMEGA_PROJECT];
 
 export const PROJECT_SECTIONS: ProjectSection[] = [
   {
