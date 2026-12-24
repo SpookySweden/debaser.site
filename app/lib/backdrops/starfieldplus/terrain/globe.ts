@@ -3582,7 +3582,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
     const sky = pixel(Math.round(red / sum), Math.round(green / sum), Math.round(blue / sum));
     let [lr, lg, lb, n] = [0, 0, 0, 0];
-    for (let b = BIOME.SEA_ICE + 1; b < BIOMES; b += 1) if (GLOW_OF[b] === 0) {
+    // (Of the kinds there were before the grown lands: these mix two of them, and would only weigh those double.)
+    for (let b = BIOME.SEA_ICE + 1; b <= BIOME.SALT; b += 1) if (GLOW_OF[b] === 0) {
       const c = pal[b * TONES + 2];
       [lr, lg, lb, n] = [lr + (c & 255), lg + ((c >>> 8) & 255), lb + ((c >>> 16) & 255), n + 1];
     }

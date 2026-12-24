@@ -3033,7 +3033,7 @@ const MUTATIONS = [
   { name: 'a town close in thinned out to one light', file: 'globe.js', from: /if \(lit === 0\) \{\s*const own/, to: 'if (lit === 0 && false) { const own', red: ['TOWNS'] },
   { name: "a town's lights jumping about as the camera comes down", file: 'globe.js', from: /& 3\) !== \(\(cu & 1\)/, to: '& 7) !== ((cu & 1)', red: ['TOWNS'] },
   // T7 STREAMS: the small rivers close in.
-  { name: 'no small streams', file: 'tiles.js', from: /if \(fine\)\s*streams\(t, net\);/, to: '', red: ['STREAMS'] },
+  { name: 'no small streams', file: 'tiles.js', from: /if \(fine\)\s*streams\(t, wet\);/, to: '', red: ['STREAMS'] },
   { name: "a stream's valley cut as well as the river's", file: 'tiles.js', from: /SO\.carve - MOVES\[o \+ 4\]/, to: 'SO.carve', red: ['STREAMS'] },
   { name: 'a tile gathering its streams from too near', file: 'tiles.js', from: /Math\.sqrt\(far\)/, to: 'Math.sqrt(far) * 0.3', red: ['STREAMS'] },
   { name: 'streams down faces too steep to hold one', file: 'tiles.js', from: /if \(sx \* sx \+ sy \* sy \+ sz \* sz > FROZEN_STEEP \* FROZEN_STEEP\)\s*continue;/, to: '', red: ['STREAMS'] },

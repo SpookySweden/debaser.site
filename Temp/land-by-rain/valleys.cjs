@@ -1,6 +1,7 @@
 // VALLEYS SEEN FROM THE GROUND: from standing height beside a river (stand.cjs's own places), four ways round, in the site's own drawing: does a side valley lie there with one side in light and one in shade, at a tenth of the picture or more?
 //   node Temp/land-by-rain/valleys.cjs [--kind temperate --nth 3] [--who new,old] [--plants]
 // A row of the picture is read from left to right by the heights it hits: a VALLEY is a floor with a shoulder on either hand DEEP over it at the least, its SIDES the way from floor to shoulder. Lit and shaded: the light the drawing itself gave those samples (globe.ts sTv: one is one ink lighter), the two sides' means LIGHTS apart.
+// (The sun stands at 0.62: from there down the light goes evenly over gentle slopes, `terrain/nightlight.ts` EVEN_FROM, on main since 2026-12-24, and the same valleys are fainter: at 0.5 they are seen at 13 of 18 places, not 17.)
 // And THE RIVER ITSELF: over the ground straight across it, a flat floor, and to both hands a side that rises SIDE within ACROSS.
 const { withLand, readBy, bench } = require('./view.cjs'); const { places, turned, step } = require('./stand.cjs');
 const DEEP = 0.03, LIGHTS = 0.7, SIDE = 0.05, ACROSS = 0.03, W = 480, H = 270, AWAY = 1.003;
@@ -17,7 +18,7 @@ function tall(probe) {
 function look(L, land, { kind, nth, who = 'new', many = 3 }) {
   const out = []; for (const at of ['side', 'valley']) for (const p of places(L, land, at, many)) {
     for (const n of L.live.wantedAt(p.g, AWAY - 1, 1.6)) L.pieces.whole(L.pieces.pieceSteps(land, n)); let best = 0;
-    readBy(L, who === 'new' ? land : null); for (let a = 0; a < 4; a += 1) bench.fly(L, { kind, nth, path: 'still', frames: 1, away: AWAY, over: { g: p.g, t: turned(p.g, p.t, (a * Math.PI) / 2) }, clouds: false, W, H, sunHigh: 0.5 }, (f) => { best = Math.max(best, tall(f.probe)); });
+    readBy(L, who === 'new' ? land : null); for (let a = 0; a < 4; a += 1) bench.fly(L, { kind, nth, path: 'still', frames: 1, away: AWAY, over: { g: p.g, t: turned(p.g, p.t, (a * Math.PI) / 2) }, clouds: false, W, H, sunHigh: 0.62 }, (f) => { best = Math.max(best, tall(f.probe)); });
     const across = turned(p.g, p.t, Math.PI / 2); const h = (d) => { const q = step(p.g, across, d); if (who === 'new') { L.ground.groundAt(land, ...q, 0.0009); return L.TL.UNDER[0]; } return L.T.sample(land.w, ...q, 0.0009, false); };
     let low = Infinity; for (let d = -0.004; d <= 0.004; d += 0.0005) low = Math.min(low, h(d)); const rises = [-1, 1].map((s) => { let m = 0; for (let d = 0.002; d <= ACROSS; d += 0.001) m = Math.max(m, h(s * d) - low); return m; }); let floor = 0; for (let d = -0.012; d <= 0.012; d += 0.0005) if (h(d) - low < 0.012) floor += 0.0005;
     out.push({ at, wide: best, rises, floor });
