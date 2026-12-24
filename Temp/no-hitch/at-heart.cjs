@@ -1,6 +1,6 @@
 /*
  * STANDING AT A GALAXY'S HEART: where a picture's time goes, by function, after some seconds there at rest (hole-in.cjs rides there; this one stands).
- *   node Temp/no-hitch/at-heart.cjs [--screen 600x323] [--cell 4] [--pictures 500] [--plain: only the times]
+ *   node Temp/no-hitch/at-heart.cjs [--screen 600x323] [--cell 4] [--pictures 500] [--plain: only the times] [--lines grand.ts,draw-glow.ts: and line by line in these files]
  */
 'use strict';
 const { side, markAt } = require('./kit.cjs'), { Session } = require('node:inspector/promises'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, [w, h] = opt('screen', '600x323').split('x').map(Number), N = Number(opt('pictures', 500)), PLAIN = process.argv.includes('--plain');
@@ -12,4 +12,8 @@ const { side, markAt } = require('./kit.cjs'), { Session } = require('node:inspe
   if (PLAIN) { ms.sort((a, b) => a - b); console.log(`HEART ${require('node:os').cpus()[0].model.trim()}, ${w} x ${h}: middle ${ms[N >> 1].toFixed(1)}, one in twenty ${ms[Math.floor(N * 0.95)].toFixed(1)}, worst ${ms[N - 1].toFixed(1)}`); return; }
   const { profile: p } = await s.post('Profiler.stop'), by = new Map(p.nodes.map((n) => [n.id, `${n.callFrame.functionName || '-'} ${n.callFrame.url}`])), sums = new Map(); p.samples.forEach((id, i) => sums.set(by.get(id), (sums.get(by.get(id)) ?? 0) + p.timeDeltas[i] / 1e3)); const all = [...sums.values()].reduce((a, b) => a + b, 0);
   console.log(`HEART ${require('node:os').cpus()[0].model.trim()}, ${w} x ${h}: ${(all / N).toFixed(2)} ms a picture, by function`); for (const [f, v] of [...sums].sort((a, b) => b[1] - a[1]).slice(0, 26)) console.log(`HEART  ${(v / N).toFixed(2).padStart(5)}  ${f}`);
+  const FILES = opt('lines', '').split(',').filter(Boolean); if (FILES.length === 0) return; const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), lines = new Map(), took = new Map(), js = new Map(); p.samples.forEach((id, i) => took.set(id, (took.get(id) ?? 0) + p.timeDeltas[i] / 1e3));
+  for (const n of p.nodes) { const { url } = n.callFrame; if (!FILES.some((q) => url.endsWith(`/${q}`)) || !n.positionTicks) continue; const all2 = n.positionTicks.reduce((q, x) => q + x.ticks, 0); for (const { line, ticks } of n.positionTicks) lines.set(`${url}:${line}`, (lines.get(`${url}:${line}`) ?? 0) + ((took.get(n.id) ?? 0) * ticks) / all2); }
+  const text = (key) => { const at = key.lastIndexOf(':'), url = key.slice(0, at); if (!js.has(url)) js.set(url, ts.transpileModule(fs.readFileSync(path.join('app/lib/backdrops', url), 'utf8').replace(/\r\n/g, '\n'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText.split('\n')); return (js.get(url)[Number(key.slice(at + 1)) - 3] ?? '?').trim(); };
+  for (const [key, v] of [...lines].sort((a, b) => b[1] - a[1]).slice(0, 44)) console.log(`HEART  ${(v / N).toFixed(3)}  ${key.replace('starfieldplus/', '')}  ${text(key).slice(0, 120)}`);
 })().catch((e) => { console.log(`HEART failed: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); process.exit(1); });
