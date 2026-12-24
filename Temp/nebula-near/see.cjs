@@ -63,7 +63,7 @@ if (!isMainThread) {
       const A = 0.03, N = 13, [ei, ej, ek] = eye.map((q) => Math.floor(q / A));
       for (let c = -N; c <= N; c += 1) for (let b = -N; b <= N; b += 1) for (let a = -N; a <= N; a += 1) {
         const [i, j, k] = [ei + a, ej + b, ek + c];
-        if (hash(i, j, k, 1) > 0.5 * grains) continue;
+        if (hash(i, j, k, 1) > 0.4 * grains) continue;
         let [x, y, z] = [(i + hash(i, j, k, 2)) * A, (j + hash(i, j, k, 3)) * A, (k + hash(i, j, k, 4)) * A];
         const d = [x - eye[0], y - eye[1], z - eye[2]], deep = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], far = Math.hypot(...d);
         if (deep < 0.006 || far > A * N * 0.95) continue;
@@ -71,14 +71,14 @@ if (!isMainThread) {
         if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
         const c3 = airs(x, y, z), most = Math.max(...c3);
         if (most < 0.0006) continue;
-        const show = phase.inside * smooth(0.006, 0.03, deep) * (1 - smooth(0.2, 0.36, far)), hue = c3.map((q) => q / most), bright = 40 + 150 * Math.min(1, Math.sqrt(most) * 3.2);
+        const show = phase.inside * smooth(0.006, 0.03, deep) * (1 - smooth(0.2, 0.36, far)), hue = c3.map((q) => q / most), bright = 26 + 130 * Math.min(1, Math.sqrt(most) * 3.2);
         if (hash(i, j, k, 6) > show) continue;
         grained += 1;
         const wisp = hash(i, j, k, 5) < 0.45;
         if (!wisp) { const wide = far < 0.05 ? 2 : 1; for (let q = 0; q < wide; q += 1) for (let o = 0; o < wide; o += 1) add(Math.round(sx) + q, Math.round(sy) + o, hue.map((h) => Math.round(h * bright))); continue; }
         // (A wisp: a streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.)
         const t = [hash(i, j, k, 7) - 0.5, hash(i, j, k, 8) - 0.5, hash(i, j, k, 9) - 0.5], long = 0.03 + 0.05 * hash(i, j, k, 10), broad = 0.0022 + 0.004 * hash(i, j, k, 14), way = norm(t), side = norm([way[1], -way[0], 0.3]);
-        const steps = Math.min(700, Math.max(6, Math.round((long / deep) * focal * (broad / deep) * focal * 0.5)));
+        const steps = Math.min(700, Math.max(6, Math.round((long / deep) * focal * (broad / deep) * focal * 0.16)));
         for (let q = 0; q < steps; q += 1) {
           const e = hash(i + q, j, k, 15) - 0.5, r1 = (hash(i, j + q, k, 16) + hash(i, j, k + q, 17) + hash(i + q, j + q, k, 18) - 1.5) * broad * 1.6, r2 = (hash(i + q, j, k + q, 19) + hash(i, j + q, k + q, 20) - 1) * broad * 1.6, bend = 0.35 * long * Math.sin(e * 5 + 6 * hash(i, j, k, 11)), w = [0, 1, 2].map((m) => [x, y, z][m] + way[m] * e * long + side[m] * (bend + r1) + [side[1] * way[2] - side[2] * way[1], side[2] * way[0] - side[0] * way[2], side[0] * way[1] - side[1] * way[0]][m] * r2 - eye[m]), dz = w[0] * f[0] + w[1] * f[1] + w[2] * f[2];
           if (dz < 0.004 || hash(i + q, j, k, 12) > (1 - 4 * e * e) * 0.95) continue;

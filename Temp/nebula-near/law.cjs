@@ -9,15 +9,15 @@ const NEW = `
 /** THE THREE WAYS OF BEING SEEN (the bench's). */
 export const PHASE = { near: 0, inside: 0, pixel: 0.0034, to: Infinity, at: 1,
   /** Thin gas that lies between the threads (a share of what the hollow is filled with), and in a hollow that is all but empty. */
-  between: 0.6, least: 0.08,
+  between: 0.85, least: 0.08, drifts: 2.4,
   /** How much weaker the threads stand out against it. */
   calm: 0.5,
   /** Dust in the thin gas, and how strongly it throws light on the way it came (0: every way alike). */
-  dust: 0.42, forward: 0.68,
+  dust: 0.5, forward: 0.68, veils: 4.5,
   /** How much of the starlight such thin dust throws (against a wall's), and how much bluer it is than it came. */
-  shine: 5, blue: 1.35,
+  shine: 1.6, blue: 1.35,
   /** The skin of a wall right before the eye is a thin mist and no surface: whole from so far off (half blocks). */
-  skin: 0.3,
+  skin: 0.3, edge: 2.4,
   /** How far fresh shapes stand out of a wall (half blocks), by size: great towers, spurs, crumbs. */
   towers: [0.1, 0.024, 0.005] };
 const grown = new Float64Array(3);
@@ -60,21 +60,27 @@ const look = [
   [M, '    const thick = g * Math.exp(LOOK.threads * walled);', '    const thick = g * Math.exp(LOOK.threads * (walled + finer));'],
   [M, '        const hollow = spread * Math.exp(LOOK.folds * fine);', `        // (The threads, and between them what they came out of: thin, soft, everywhere. It ends where the cloud does.)
         const rim = PHASE.inside > 0 ? smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z)) : 0;
-        const fills_ = PHASE.inside * rim * (PHASE.least + PHASE.between * Math.min(0.6, spread) / 0.3) * (1 + 1.1 * greatest[0]);
+        const fills_ = PHASE.inside * rim * (PHASE.least + PHASE.between * Math.min(0.6, spread) / 0.3) * Math.exp(PHASE.drifts * greatest[0]);
         const hollow = spread * Math.exp(LOOK.folds * (1 - PHASE.calm * PHASE.inside) * (fine + 0.55 * finer)) + fills_;`],
   [M, '        haze = LOOK.haze * hollow * (1 - cold);\n      }', `        haze = LOOK.haze * hollow * (1 - cold);
       }
       if (PHASE.inside > 0 && !ember) {
         // (Dust in it, wherever it lies, hot or not: it is what is seen where nothing glows. It throws most of the light on the way it was going, so toward a hidden sun it is bright.)
         const rim = smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z));
-        haze += PHASE.inside * rim * PHASE.dust * (0.45 + 1.3 * Math.min(0.6, spread)) * Math.exp(2.6 * (greatest[0] + finer)) * (1 - cold) * (0.921 / dust);
+        haze += PHASE.inside * rim * PHASE.dust * (0.45 + 1.3 * Math.min(0.6, spread)) * Math.exp(PHASE.veils * (greatest[0] + 0.5 * finer)) * (1 - cold) * (0.921 / dust);
       }`],
   [M, '      sDust += stops;\n', `      let [thrown_, blue_] = [1, 1];
       if (PHASE.inside > 0 && cold < 0.5 && all > 0) {
-        wayAt(v, x, y, z);
-        const g_ = PHASE.forward * Math.min(1, way[3] / Math.max(1e-6, here[0]));
-        const cos = -(way[0] * dx + way[1] * dy + way[2] * dz);
-        thrown_ = 1 + PHASE.inside * (PHASE.shine * ((1 - g_ * g_) / Math.pow(1 + g_ * g_ - 2 * g_ * cos, 1.5)) - 1);
+        const g_ = PHASE.forward;
+        let [sums_, weights_] = [0, 1e-9];
+        for (let k_ = 0; k_ < v.lamps.length; k_ += 1) {
+          if (!on[k_]) continue;
+          const l_ = v.lamps[k_], [ax_, ay_, az_] = [l_.x - x, l_.y - y, l_.z - z], r2_ = ax_ * ax_ + ay_ * ay_ + az_ * az_ + 1e-6, w_ = l_.power / (r2_ + 0.06);
+          const cos_ = (ax_ * dx + ay_ * dy + az_ * dz) / Math.sqrt(r2_);
+          sums_ += (w_ * (1 - g_ * g_)) / Math.pow(1 + g_ * g_ - 2 * g_ * cos_, 1.5);
+          weights_ += w_;
+        }
+        thrown_ = 1 + PHASE.inside * (PHASE.shine * (sums_ / weights_) - 1);
         blue_ = 1 + PHASE.inside * (PHASE.blue / LOOK.warm - 1);
       }
       sDust += stops;\n`],
@@ -84,6 +90,7 @@ const look = [
   [M, '    const out = v.kind === \'planetary\' ? 0 : LOOK.fingers * greatest[0];', '    const out = v.kind === \'planetary\' ? 0 : LOOK.fingers * greatest[0] + (PHASE.near > 0 ? towersAt(px, py, pz, PHASE.at) : 0);'],
   [M, '  const by = 0.007;\n', '  const by = PHASE.near > 0 ? 0.007 + (Math.max(0.0012, PHASE.pixel * PHASE.at * 1.5) - 0.007) * PHASE.near : 0.007;\n'],
   [M, '      const back = ds * (1 - (age - before) / (f - before));\n', '      const back = ds * (1 - (age - before) / (f - before));\n      PHASE.at = s;\n'],
+  [M, '  const edge = Math.min(6, 1 /', '  const edge = Math.min(6 + (PHASE.edge - 6) * PHASE.inside, 1 /'],
   [K, 'const WHICH = scatter(', 'export const WHICH = scatter('],
 ];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
