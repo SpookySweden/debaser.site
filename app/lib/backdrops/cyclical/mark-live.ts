@@ -98,7 +98,7 @@ type Go = {
   last: Vec;
   /** How far out toward the galaxy's far end that view was (`outer.p`). */
   outer: number;
-  drift: { along: number; gaze: number };
+  drift: { along: number; gaze: number; back: number };
   /** The visit of the star, how far off it stands at the end (its zoom), and whether that is where he is. */
   there: Visit;
   zoom: number;
@@ -120,6 +120,8 @@ type Live = {
   left: Visit | null;
   /** The star's colour at its brightest since it was marked. */
   ink: number;
+  /** Whether a press was on as the sky was stepped: another visit after it may be his click's. */
+  pressed: boolean;
   /** The visit held still, and with none the drift: where it is set back to before each step, and where the step left it. */
   held: Visit | null;
   drift: { along: number; gaze: number; to: number; look: number } | null;
@@ -515,7 +517,7 @@ function setOff(live: Live, values: Values): boolean {
   };
   still(there);
   const go: Go = {
-    leg: planLeg(camera, camera), goal: 0, t: 0, home: visit, view: newCamera(), stood: { x: 0, y: 0, z: 0 }, pose: visit === null ? null : { ...visit.from }, aside: live.aside, speed: galaxy.velocity, look: { x: camera.fx, y: camera.fy, z: camera.fz }, last: pick(camera), outer: galaxy.outer.p, drift: { along: galaxy.along, gaze: galaxy.gaze },
+    leg: planLeg(camera, camera), goal: 0, t: 0, home: visit, view: newCamera(), stood: { x: 0, y: 0, z: 0 }, pose: visit === null ? null : { ...visit.from }, aside: live.aside, speed: galaxy.velocity, look: { x: camera.fx, y: camera.fy, z: camera.fz }, last: pick(camera), outer: galaxy.outer.p, drift: { along: galaxy.along, gaze: galaxy.gaze, back: galaxy.back },
     there, zoom: 1, arrived: false, far: false, round: [],
   };
   keepView(galaxy, go, camera);
@@ -567,6 +569,21 @@ function endGo(live: Live, values: Values): void {
   Object.assign(visit, { off: { x: 0, y: 0 }, trail: [] });
   // (And it stands, until a hand turns it: its slow turn would be round a star far off, and what he has just left would fly past him.)
   still(visit);
+}
+
+/**
+ * The world he set off from has ended on the way (its sun has it), and the sky went off to its sun by itself: he goes on to the star, from where he is,
+ * over the rolls still to come. (Rolling back out: he stops there, for there is no world to go back to.)
+ */
+function goOn(live: Live, values: Values): void {
+  const { galaxy } = live;
+  const go = live.go as Go;
+  const [left, end] = [go.goal - go.t, go.goal >= go.leg.rolls];
+  setGalaxyCamera(galaxy, { ...poseOn(galaxy, go, go.t, posed) });
+  endGo(live, values);
+  if (left <= 0 || !setOff(live, values)) return;
+  const next = live.go as unknown as Go;
+  next.goal = end ? next.leg.rolls : rollT(next.leg, 0, left);
 }
 
 /** The mark let go. The view stays where it is. */
@@ -672,6 +689,7 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
     } else if (live !== undefined && live.go !== null && !live.go.arrived && Math.hypot(hand.x - pending.x, hand.y - pending.y) >= CLICK) endGo(live, values);
   }
   if (live === undefined) return;
+  live.pressed = galaxy.pending !== null;
   if (live.star >= 0 && state.drift !== undefined) state.drift.alone = 0;
   const { go } = live;
   if (go === null) {
@@ -739,7 +757,7 @@ function click(state: Omega & object, galaxy: StarState, live: Live | undefined,
   }
   if (live !== undefined && live.star === k && live.go?.arrived !== true) return true;
   if (live !== undefined) letGo(live, values);
-  const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, held: null, drift: null };
+  const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, pressed: false, held: null, drift: null };
   Object.assign(mark, { star: k, back: false, ink: 0 });
   // (Another body's card is put away, now that it is a click and no drag; `editShut`: the page is told.)
   if (MARK_LIVE.quiet && state.edit) [state.edit, state.editShut] = [null, true];
@@ -768,6 +786,7 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   }
   if (go === null) return;
   if (galaxy.visit !== live.left && !go.arrived) {
+    if (!live.pressed && go.t > go.leg.turnRolls) return goOn(live, values);
     // A click in the step went somewhere: that flight has it, from where the camera was.
     free(go.home);
     free(go.there);
@@ -778,7 +797,7 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   const star = live.star;
   if (!go.far) {
     if (go.home === null) {
-      // (The drift goes by itself: stopped, and taken up again from there.)
+      // (The drift goes by itself, and the flight back to it: stopped, and taken up again from there.)
       Object.assign(galaxy, go.drift);
     } else {
       galaxyCameraOf(galaxy, posed);
@@ -820,6 +839,8 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   live.left = galaxy.visit;
   syncRuler(galaxy);
   setGalaxyCamera(galaxy, { ...pose });
+  // (A flight from here, a click's or the sky's own, sets off from the view as it is drawn, not from where the visit he left last looked: up to 80 degrees off.)
+  if (go.home !== null) delete go.home.looked;
   [go.look.x, go.look.y, go.look.z] = [pose.fx, pose.fy, pose.fz];
   go.last = pick(pose);
   // How far out toward the galaxy's far end the picture is drawn: from his view's own down to the star's, none.
