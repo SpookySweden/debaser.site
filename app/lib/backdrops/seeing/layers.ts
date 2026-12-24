@@ -17,8 +17,13 @@ import { dustKelvin, nothing, through, type SkyLight, type Stuff } from './matte
 export type LayerId = 'natural' | 'gases' | 'heat' | 'weight';
 export const LAYERS: readonly LayerId[] = ['natural', 'gases', 'heat', 'weight'];
 
-/** The layer this picture is seen through; `off`: today's OMEGA, cell for cell. */
-export const SEEING: { layer: LayerId | 'off' } = { layer: 'off' };
+/** WHAT A GALAXY IS, five more ways to see one whole (HEARTH, `starfieldplus/hearth-ways.ts`; the key I). Nearer than that, what is there is seen through the layer beside it. */
+export type LensId = 'left' | 'happening' | 'goo' | 'sealed' | 'hot';
+export const LENS_UNDER: Readonly<Record<LensId, LayerId>> = { left: 'natural', happening: 'gases', goo: 'weight', sealed: 'natural', hot: 'heat' };
+export const isLens = (id: unknown): id is LensId => typeof id === 'string' && Object.hasOwn(LENS_UNDER, id);
+
+/** The layer this picture is seen through; `off`: today's OMEGA, cell for cell. `lens`: one of the five over it. */
+export const SEEING: { layer: LayerId | 'off'; lens: LensId | null } = { layer: 'off', lens: null };
 
 /** What a layer makes of some stuff: the light it adds (0 to 1 and past, before `tone`), and how much of what is behind comes through, colour by colour. */
 export type Seen = { r: number; g: number; b: number; passR: number; passG: number; passB: number };

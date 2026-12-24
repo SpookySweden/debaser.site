@@ -26,9 +26,9 @@ function side(root, { hearth = null, plants = [], f = 0.3, hour = HOUR, w = 384,
   before(L);
   const me = { gas, L, E, S, O, C, H, env, v, px, palette, ground, state: O.omegaEngine.init(env, v),
     get now() { return now; }, set now(t) { now = t; },
-    step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, v, env); },
-    draw() { O.omegaEngine.render(me.state, v, px, palette, env); return px; },
-    act(a) { O.omegaEngine.action(me.state, a, v, env); } };
+    step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, me.v, env); },
+    draw() { O.omegaEngine.render(me.state, me.v, px, palette, env); return px; },
+    act(a) { O.omegaEngine.action(me.state, a, me.v, env); } };
   return me;
 }
 /** Lit galaxies of a kind, as the cycle has them now. */

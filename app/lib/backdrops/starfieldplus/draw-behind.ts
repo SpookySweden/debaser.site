@@ -445,7 +445,7 @@ export function* drawBehind(f: OpenFrame) {
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
-    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
+    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer }) : null;
     hearth = asked?.by ?? 0;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes, the grains go one by one as well as dimmer, or both views would be drawn whole at once.)

@@ -74,7 +74,7 @@ const SQUEEZE = (() => {
 })();
 const squeeze = (v: number): number => SQUEEZE[Math.min(SQUEEZES - 1, (Math.sqrt(v / TOP) * SQUEEZES) | 0)];
 /** A byte of a dress is worth this much of an ink (room is left over one: births and the heart are brighter than any ink). */
-const BYTE = 200;
+export const BYTE = 200;
 
 /** How much of its gas, and of its young suns and births, a galaxy has left at its age. */
 export type Left = { readonly gas: number; readonly young: number };
@@ -128,7 +128,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, l
 
 /** A round light in the middle: three numbers for each of `HEARTS` distances a line of sight may pass it at, by the root, out to `reach`; and how flat the ball is pressed. */
 export type Heart = { readonly a: Float32Array; readonly reach: number; readonly flat: number };
-const HEARTS = 1024;
+export const HEARTS = 1024;
 /** A disc's heart, and a giant, which is nothing else: how far out each goes, how flat, and how bright it is so far from its middle. */
 const BALLS = {
   disc: { reach: 0.8, flat: 1.612, much: 1.55, light: (d: number): number => Math.exp(-d / 0.052) * 42 + Math.exp(-d / 0.13) * 5 + Math.exp(-d / 0.011) * 420 },
