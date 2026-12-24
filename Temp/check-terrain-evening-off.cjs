@@ -97,8 +97,8 @@ if (process.argv.includes('--plants')) {
   let missed = 0;
   for (const [name, plants, evening, least] of [
     ['the switch on', [], true, 12],
-    ['the new air given its suns whatever the switch says', [[G, 'if (covered && EVENING.on) {', 'if (covered) {']], false, 12],
-    ["no glow round the sun, as the new sky wants it", [[G, 'const sunGlow = sunR > 0 && !(covered && EVENING.on)', 'const sunGlow = sunR > 0 && !covered']], false, 1],
+    ['the new air given its suns whatever the switch says', [[G, 'if (covered && (EVENING.on || hours)) {', 'if (covered) {']], false, 12],
+    ["no glow round the sun, as the new sky wants it", [[G, 'const sunGlow = sunR > 0 && !(covered && (EVENING.on || hours))', 'const sunGlow = sunR > 0 && !covered']], false, 1],
   ]) {
     const n = off(sums(load({ plants }), evening)).length;
     if (n < least) missed += 1;
