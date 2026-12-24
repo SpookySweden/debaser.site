@@ -109,6 +109,18 @@ On sand worlds, and a little on green ones, a sea is as large as its rain can pa
 | `floor.ts` | what lies on a dry floor: `biome.ts` asks it, in the words of `dry.ts` |
 | `lakes.ts` | the few large lakes of grown land that are paid for: one shore and one level for every piece and tile (needs `GROWN.rain` too) |
 
+## Galaxies meeting on the map (2026-12-23)
+
+The hour's great collisions, drawn where they happen, true to size. One switch: `MEET.on` in `cyclical/pair-map.ts` (off: the map as it was, cell for cell). What the
+rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (where a galaxy of a pair is drawn, and the camera for it), `oneWith` (the lighter, once it is one with the other).
+
+| File | What it does |
+|---|---|
+| `cyclical/great.ts` | which galaxies meet, and when |
+| `cyclical/pair-map.ts` | which of those the map shows, where the two stand, whose grains are made when, the mark, the ride |
+| `cyclical/pair-make.ts`, `tide.ts`, `fold.ts` | one pair made, in slices: `planPair` (its path: quick) and `makePair` (its grains: about half a second of work) |
+| `cyclical/pair-draw.ts`, `stamps.ts` | one moment of a pair drawn; the galaxy that is left |
+
 ## What moves
 
 | File | What it does | Whose next work is here |
@@ -175,6 +187,8 @@ A file that makes a thing never asks which layer is on: it fills the description
 | `cyclical/clearing.ts` | its end: when each place clears, the bright lip, the light that flies off, the web coming out of the dark |
 | `cyclical/soup-grid.ts` | the squares it is worked out on; where each cell looks: on the map a row at a time, from inside on coarse nets (`aimRound`, `readRound`, `rowRound`; how coarse: `stepOf`); `WORKED` counts it (`Temp/SOUP-FAST/work.cjs`); what GASES makes of its light |
 | `cyclical/darkmatter.ts` | `drawUnseen` lays it on the map, `soupSky` on a galaxy's own sky (`dive.ts` hands it to `draw-last.ts`); making it, and coming up after a jump |
+
+The opening before it (0:00 to 3:00) seen from inside, and who is taken in at the turn: `cyclical/opening-inside.ts` (`OPENING_INSIDE.on`, its one switch; what glides on after 0:14: `COAST` in `darkmatter.ts`) with `stayStep` and `waitStep` in `dive.ts`; its proof `Temp/check-omega-opening-inside.cjs`.
 
 Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `cost.cjs`).
 

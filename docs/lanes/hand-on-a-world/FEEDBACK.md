@@ -38,3 +38,14 @@ Word for word: "the hand on the world film shows a lot of problems with the terr
 6. Nothing is let in within 32 places of a hand that pours.
 The numbers are starting points, to be judged in the film.
 **One claim more:** he stands still over land whose end state differs by two sheets: from one picture to the next no height moves by more than the speed in 4, and none within 16 places of him. (Plant: let in all at once.)
+
+## 04:56Z, 24 December: the first session stands. **The second begins: steps 5, 6 and 7.**
+**The laptop** (97bca2fd, 384 x 216; middle / one in twenty / worst, ms): untouched 7.1 / 9.8 / 13 · while he pours **11.3 / 16.2 / 53** · a step of the land 1.2 (aim 1.7). It holds. Every run has single pictures of 46 to 56 while pouring: find them (land that comes in from the helper whole?) and share them over several pictures, none over 33.
+Order for this session:
+1. The newest `main` merged in. The hitch above.
+2. **ONE LAND AT EVERY HEIGHT** (Luke, of your film: "when zooming in a lot of structure changes and pops in"): a lake or a dam grows out of its place by the share of a sample it covers (`mean` in `shown.ts` keeps it), first a tint, then water; never from there to gone in one level. The claim at every height from 1.16 radii down.
+3. Steps 5, 6, 7 of the brief, with what is written above about them: strokes worked out in their ORDER, never added up; a change counts only for what starts after it; TAKE BACK and the world's key mean "this never was"; the land never jumps under him, it eases over.
+4. The store: two versions, memory and this browser (IndexedDB, BroadcastChannel). **No database, no table, no migration:** that waits for Luke's own yes.
+5. Heights through one door, tried on grown land: `claude/lands-together` joins all lands (its BASE stands since 24 December). Don't merge it in; give the helper the grown pieces behind `GROWN.rain` if they are there, and say what it takes.
+**No new film for Luke on today's ground.** Four stills for me at the end, and claims 6, 7, 8, 9 with their plants. `laptop.cjs` with everything in its own folder: the laptop's lane refuses a script that fetches a file from another branch or names an archive or film tool.
+Last commit's subject: **HAND ON A WORLD 2 READY**, off.

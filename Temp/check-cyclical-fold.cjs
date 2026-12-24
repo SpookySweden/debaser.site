@@ -6,7 +6,7 @@
  * Claims 1, 2 (on its home), 3 and 7 are read on an even SAMPLE of the grains (the printed counts), the homes themselves on every grain.
  *   1. THE JOIN: at `tide.fold` the fold's place IS `tideFated`'s (bit for bit; its light too) and the speed just after equals the speed it was drawn moving
  *      just before (a one-sided second-order difference, e 1e-7 against one at 3e-7; jump under 1e-3 of the outer circle speed a moment).
- *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, 45 degrees
+ *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, FOLD.shell.half (45 degrees until 2026-12-23: they read as brackets on the map)
  *      either side of the hearts' line at the last pass (outer on the visitor's side at 1.8 R, inner opposite at 1.2 R), they widen a tenth a
  *      third of the way through what is left and are home at the end; the swarm has half its grains within 0.3 R, none inside 110 or past
  *      1.4 R; the stream is an arc from its root (1.1 R, inside the edge), back within the remnant's edge by `fEnd`, faint until then; kept grains are at their dealt place, `deep` times as high.
@@ -19,6 +19,7 @@
  *   6. ARMS: KEPT 0.8's host grains at 1 show the arms, 0.1's none (ARMS_HIGH, ARMS_LOW times an even disc's share).
  *   7. NO JOLT: in the world (the hearts' own path included) every grain's speed just before and just after the join, the meeting, the breath's
  *      turn, the event's end and `fEnd` is the same, and at a true 60 frames a second of HOME's eight minutes no step is over 0.06 R (one pair of frames in 41).
+ *   8. NO WHIP: every grain close by its heart and fast at the join keeps under 0.06 R a frame to the meeting (all of them, no sample).
  *   Also: the short form has one shell and no stream; a tearing is refused with its named error; each grain's home and start take at most
  *   36 bytes; a lone read before `fold` is untouched. Printed: the least distance from the OTHER heart before `meet`, the fastest inward
  *   speed, the shortest swing, an unequal pair's figures.
@@ -302,12 +303,12 @@ for (const [name, ctx] of LIST) {
         const dot = (w[0] * axisW[0] + w[2] * axisW[2]) / rr;
         const want = ctx.form === 'short' ? 1.5 : kind === KIND.outer ? 1.8 : 1.2;
         assert.ok(rr <= (want + 1e-6) * R && rr >= 0.6 * (want - F.FOLD.shell.thick - 1e-6) * R, `${name}: shell grain at ${(rr / R).toFixed(3)} R (the ${want} R shell, squashed)`);
-        assert.ok(Math.acos(Math.max(-1, Math.min(1, ctx.form === 'short' || kind === KIND.outer ? dot : -dot))) <= Math.PI / 4 + 1e-6, `${name}: a shell grain lies within 45 degrees of its axis (cos ${dot.toFixed(3)}, kind ${kind})`);
+        assert.ok(Math.acos(Math.max(-1, Math.min(1, ctx.form === 'short' || kind === KIND.outer ? dot : -dot))) <= F.FOLD.shell.half + 1e-6, `${name}: a shell grain lies within its cap round its axis (cos ${dot.toFixed(3)}, kind ${kind})`);
         counts.shell[kind === KIND.outer ? 1 : 0] += 1;
         elev.push(Math.abs(w[1]) / rr);
         const uy = w[1] / F.FOLD.shell.squash;
         const cosT = Math.abs(w[0] * axisW[0] + w[2] * axisW[2]) / Math.hypot(w[0], uy, w[2]);
-        if ((1 - cosT) / (1 - Math.SQRT1_2) > 0.5) outerHalf += 1;
+        if ((1 - cosT) / (1 - Math.cos(F.FOLD.shell.half)) > 0.5) outerHalf += 1;
       }
       if (kind === KIND.swarm) {
         const w = d === 1 ? toWorld(ctx.b, home[0], home[1], home[2]) : toWorld(ctx.a, home[0], home[1], home[2]);
@@ -614,5 +615,28 @@ assert.ok(WITH.rem.stream[0].count > 0 && WITH.rem.stream[1].count > 0, 'a disc 
     if (Math.hypot(w[0] + hv[0], w[1] + hv[1], w[2] + hv[2]) < Math.hypot(w[0], w[1], w[2])) nearer += 1;
   }
   say(`UNEQUAL pair (visitor at half the radius and a third of the mass): ${(100 * nearer / n).toFixed(1)}% of the visitor's grains are nearer the host's heart than their own at the hand-over; the stream takes ${(100 * ctx.rem.stream[1].count / GRAINS[1].n).toFixed(1)}% of them`);
+}
+// ---- 8. NO WHIP: the grains that swing close by their heart at the join (2026-12-22, GALAXIES MEET: a sample had missed them) ----
+{
+  let worst = 0; let who = ''; let n = 0;
+  for (const [name, ctx, frames] of [['SHORT', SHORT, 14400], ['BOTH WITH', WITH, 28800]]) {
+    const meet = ctx.sw.moments.meet;
+    const p = [0, 0, 0]; const q = [0, 0, 0]; const st = new Float64Array(8);
+    for (const d of [0, 1]) for (let g = 0; g < ctx.grains[d].n; g += 1) {
+      F.startOf(ctx.rem, d, g, st);
+      if (Math.hypot(st[0], st[2]) > 0.16 * R || Math.hypot(st[3], st[5]) < 2 * circleSpeed(ctx)) continue;
+      n += 1;
+      grainAt(ctx, d, g, ctx.fold, p);
+      for (let k = 1; ctx.fold + k / 1920 <= meet; k += 1) {
+        grainAt(ctx, d, g, ctx.fold + k / 1920, q);
+        const s = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / R / (frames / 1920);
+        if (s > worst) { worst = s; who = `${name} disc ${d} grain ${g}`; }
+        p[0] = q[0]; p[1] = q[1]; p[2] = q[2];
+      }
+    }
+  }
+  assert.ok(n > 20, `8 NO WHIP: there are such grains (${n})`);
+  assert.ok(worst < 0.06, `8 NO WHIP: no grain that swung close by its heart moves over 0.06 R a frame (${worst.toFixed(3)}, ${who})`);
+  say(`8 NO WHIP: ${n} grains that swung close by their heart, at most ${worst.toFixed(3)} R a frame (${who})`);
 }
 say('check-cyclical-fold: ok');
