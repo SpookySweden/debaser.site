@@ -14,15 +14,22 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 
 ## What isn't right
 
-1. **At rest on the live map a hole can still be missed.** It is a tilted ring that turns, at 6 cells too, but made of dots among thousands of dots of the same colours. Today's ring is one bright colour and is found sooner. I made the small rings whiter and roomier; more would be a light that is nobody's.
-2. **It costs more, most in the ending** (table below): three and a half to four times as much at 46:00, when hundreds of galaxies go into each hole.
-3. **Now and then nearly a whole thin circle stands round a hole**, for about a second: something long (the red band, a thread) right behind a great hole. It is that thing's own light, bent as it should be, but it looks like the outlines that were taken out. A single galaxy is held to two short arcs.
-4. **Starved holes are only dark discs.** On near-black they can hardly be seen. The rule asks for that.
-5. **Near a hole on the live map the beam is a few faint lumps**, far less than today's white jet: little goes in there at a time.
-6. **A galaxy near enough to have a shape changes its look as its fall begins**: from the web's drawing of it to its own stars, in one picture. At rest, where it is one cell, nothing is seen of that.
-7. **Pointing:** a falling galaxy is pointed at where the rails have it, not where its stream is; and in the ending two holes that are one are still pointed at as two places. On the live map one that has become one with another is found where it stands.
-8. **In THE BLOCK** a hole is now a bare disc, without a ring. In **WEIGHT** the live map draws its holes as before.
-9. **In a galaxy, from very near, `grand.ts` still draws the matter**, passing over gradually: there light goes by its true ways, which a flat picture can't do. The ring keeps the plane it had there. The streams and shreds round that hole are as before and stand out more than the ring.
+1. **It still costs too much in the ending**: three to three and a half times as much at 46:00 (table below). A third of the dots are no longer worked out (those off the picture) and what never changes of a star is kept, but bending by the cell, which the thin dust and the broken circles need, took much of that back. The knobs: `STARS` in `one-hole-map.ts` (dots of a ring), then how many holes bend.
+2. **Starved holes are only dark discs.** On near-black they can hardly be seen. The rule asks for that.
+3. **A square corner in the dust** can still be made out beside one hole at rest at 32:00 (left of the middle): it is thinner now, but the web itself has a straight edge there.
+4. **The beam** near a hole on the live map is a few lumps, far less than today's white jet: little goes in there at a time.
+5. **Pointing:** a falling galaxy is pointed at where the rails have it, not where its stream is; and in the ending two holes that are one are still pointed at as two places. On the live map one that has become one with another is found where it stands.
+6. **In THE BLOCK** a hole is now a bare disc, without a ring. In **WEIGHT** the live map draws its holes as before.
+7. **In a galaxy, from very near, `grand.ts` still draws the matter**, passing over gradually: there light goes by its true ways, which a flat picture can't do. The streams and shreds round that hole are as before and stand out more than the ring.
+8. **The bent thread's faint second picture** under a great hole (see `bench.mp4`) is a half circle. It is the thread's own light, a third as bright.
+
+## Since the feedback of 20:17Z
+
+1. **Heat, by one law:** far out in the galaxy's own colour, then deep red, orange, gold, nearly white at the inner edge; hotter where much fell in lately, dull red where little does; the side that comes towards us brighter and a touch hotter. The small rings on the live map are found by it.
+2. **No whole circle:** every cell behind a hole is bent by its own place, and light is no longer made in bending: drawn out over more cells, it lights fewer. In the check nothing goes farther than 60 in 100 of the way round.
+3. **The dust** round the holes at rest was the same fault: bending filled it up. It is as thin as before now, or thinner, and thins out unevenly towards the hole.
+4. **Cost:** see 1 above and the table.
+5. **A near galaxy gives way to its own stars** over half a second, star by star.
 
 ## What was wrong in film-2
 
@@ -32,16 +39,16 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 
 ## How it goes
 
-- **The ring is nothing but what fell in.** A galaxy has one path, from its place on the web into the ring; each of its stars runs along it at its own time, the near side ahead. So it is itself, a stroke, a stream, the ring, with no change in between. Then slowly inward, whiter, and gone; where many go in together some are thrown out along the axis.
+- **The ring is nothing but what fell in.** A galaxy has one path, from its place on the web into the ring; each of its stars runs along it at its own time, the near side ahead. So it is itself, a stroke, a stream, the ring, with no change in between. Then slowly inward, hotter, and gone; where many go in together some are thrown out along the axis.
 - **How many dots:** by the hole's size and by how many galaxies it took lately; none after about 8 minutes of an hour without a meal. The great unseen matter that falls in gives no light, so it makes no ring.
-- **Far away a galaxy is 3 to 6 dots**, fewer where hundreds go in at once. (The brief says 6 to 10: with 10 it cost too much, and at that size looked the same.)
+- **Far away a galaxy is 6 dots**, down to 2 where hundreds go into one hole at once. (The brief says 6 to 10.)
 - **A small hole's ring and bend stand farther out for its size** than a big one's (3 cells: 1.8 times). Strictly that is untrue; without it nothing could be read.
 - **When two meet** goes by the rails alone, so it is the same for everybody.
 - **A record** in the edge is faintest nearest to it, and none begins or ends at once.
 
 ## Proof
 
-`node Temp/check-omega-one-hole.cjs` (about 2 minutes): green, and its 11 planted faults red.
+`node Temp/check-omega-one-hole.cjs` (about 2 minutes): green, and its 14 planted faults red.
 
 - **Off** is main cell for cell with today's ending, and `claude/drawing-out` with that one: 72 pictures. In a galaxy's heart: 50 pictures (`Temp/SPLIT-OMEGA/same-sky.cjs`).
 - **Steps**, 44:00 to 50:36 at 30 pictures a second. The most from one to the next:
@@ -50,7 +57,7 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 |---|---|---|
 | The edge of the dark, in any row | 1.65 cells | 10.13 |
 | A hole's place and size (cells by the root of its half width) | 1.14 | 25.06 |
-| The light of a ring | 10.3 in 100 | not measured |
+| The light of a ring wholly on the picture | 6.1 in 100 | not measured |
 
   (film-2's code was asked for the first 42 seconds of each quarter only.)
 
@@ -63,22 +70,34 @@ Milliseconds a picture, middle / 95th in 100, with and without in turns, DETAIL 
 
 | Size | Moment | Without (middle / 95th) | With |
 |---|---|---|---|
-| 384 x 216 | the map, resting, 33:00 | 7.8 / 14.0 | 15.4 / 25.0 |
-| 384 x 216 | the map, nearer, 33:00 | 8.8 / 17.3 | 17.4 / 26.7 |
-| 384 x 216 | the ending, whole, 46:00 | 16.9 / 25.0 | 65.8 / 92.7 |
-| 384 x 216 | the ending, whole, 47:48 | 15.1 / 23.5 | 45.2 / 66.4 |
-| 384 x 216 | the ending, whole, 50:12 | 10.4 / 15.7 | 31.1 / 42.6 |
-| 600 x 323 | the map, resting, 33:00 | 8.9 / 15.9 | 15.9 / 23.4 |
-| 600 x 323 | the map, nearer, 33:00 | 8.5 / 24.8 | 23.5 / 40.6 |
-| 600 x 323 | the ending, whole, 46:00 | 25.2 / 42.1 | 88.0 / 132.0 |
-| 600 x 323 | the ending, whole, 47:48 | 20.7 / 30.9 | 60.4 / 77.3 |
-| 600 x 323 | the ending, whole, 50:12 | 14.6 / 21.3 | 43.0 / 54.6 |
+| 384 x 216 | the map, resting, 33:00 | 7.2 / 15.4 | 15.1 / 25.3 |
+| 384 x 216 | the map, nearer, 33:00 | 7.8 / 18.6 | 15.1 / 23.7 |
+| 384 x 216 | the ending, whole, 46:00 | 23.4 / 26.6 | 80.9 / 88.8 |
+| 384 x 216 | the ending, whole, 47:48 | 16.0 / 23.9 | 42.5 / 60.7 |
+| 384 x 216 | the ending, whole, 50:12 | 11.2 / 13.2 | 31.4 / 35.8 |
+| 480 x 258 | the map, resting, 33:00 | 9.2 / 17.6 | 18.4 / 27.6 |
+| 480 x 258 | the map, nearer, 33:00 | 7.3 / 15.0 | 15.8 / 22.0 |
+| 480 x 258 | the ending, whole, 46:00 | 18.8 / 25.4 | 66.1 / 89.0 |
+| 480 x 258 | the ending, whole, 47:48 | 16.0 / 22.2 | 47.3 / 55.5 |
+| 480 x 258 | the ending, whole, 50:12 | 12.8 / 17.0 | 37.2 / 41.9 |
+| 600 x 323 | the map, resting, 33:00 | 9.3 / 21.0 | 17.9 / 34.7 |
+| 600 x 323 | the map, nearer, 33:00 | 7.5 / 15.9 | 18.3 / 25.7 |
+| 600 x 323 | the ending, whole, 46:00 | 26.1 / 30.7 | 76.3 / 92.5 |
+| 600 x 323 | the ending, whole, 47:48 | 21.7 / 31.3 | 56.6 / 71.9 |
+| 600 x 323 | the ending, whole, 50:12 | 17.7 / 27.7 | 45.9 / 66.0 |
 
 Finding out who meets whom (about 50 ms for the map, 240 for the ending) is done ahead, two steps a picture; whoever opens the page in the middle of a cycle has it at once.
 
 ## Other checks
 
-@@OTHER@@
+The 208 older OMEGA, galaxy and hole checks were run once, before the feedback's changes, with the switch off as it ships. 197 passed. The other 11:
+
+| Check | Why |
+|---|---|
+| `rolls`, `cyclical-dive`, `cyclical`, `starfieldplus`, `starfieldplus-descent`, `starfieldplus-grand` | red as well on the commit before this lane's work, on this machine (three of them are times) |
+| `cyclical-nbody`, `cyclical-prefetch` | a race between two sums and a count of memory, in code this lane doesn't touch; `nbody` was red here twice and green once on the old commit, `prefetch` was green when run again |
+| `cyclical-uv1a`, `brief` | could not run: they read old commits this clone hasn't got |
+| `seeing` | mine: a line it looks for stood twice. Mended, green |
 
 ## Not looked at
 
@@ -86,5 +105,4 @@ A real browser; HEAT and GASES; PARALLEL's panes; other universes' films (only t
 
 ## Questions for the owner
 
-1. At rest: is a ring in its galaxies' own colours, found a little later than today's, right?
-2. Should what is right behind a hole be kept from closing to a whole circle, though its light would?
+1. Should a hole that has eaten nothing for long be as hard to find as it is?

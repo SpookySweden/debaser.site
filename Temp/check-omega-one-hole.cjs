@@ -182,7 +182,7 @@ if (PART >= 5) {
     const ex = now.edge * W + now.at;
     const line = Float32Array.from(X.layLine(H, ex, now.edge > 0.02, darks, marks), (v) => v - ex);
     const discs = mine ? ones.shown.flatMap((one) => one.discs.map((d) => ({ x: now.side === 1 ? d.x : W - d.x, y: d.y, r: d.r, light: null, one }))) : darks.map((d) => ({ x: d.x, y: d.y, r: d.r }));
-    return { ex, line, discs, ones };
+    return { ex, line, discs, ones, side: now.side };
   };
   const walk = (mine) => {
     const worst = { line: 0, far: 0, light: 0, when: {} };
@@ -205,12 +205,15 @@ if (PART >= 5) {
         for (const a of was.discs) note('far', near(a, is.discs), m);
         for (const a of is.discs) note('far', near(a, was.discs), m);
       }
-      // The light of each ring, twice in turn every tenth picture.
+      // The light of each ring that is wholly on the picture, twice in turn every tenth picture.
       if (mine && k % 10 < 2) {
         const next = new Map();
         for (const one of is.ones.shown) {
           const [d] = one.discs;
-          if (d.x < -40 || d.x > W + 40 || d.y < -40 || d.y > H + 40) continue;
+          // (Wholly: one that comes in at the picture's rim as the view moves on brings its light bit by bit.)
+          const room = 3.8 * d.r * O.roomAt(d.r);
+          const along = is.side === 1 ? d.x : W - d.x;
+          if (along > W - room || (is.ex < 0 && along < room) || d.y < room || d.y > H - room) continue;
           O.DOTS.n = 0;
           for (const ring of one.rings) M.ringOf(cycle, is.ones.ask, ring);
           let sum = 0;
