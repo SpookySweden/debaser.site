@@ -99,7 +99,8 @@ const fakeFetch = (fail = {}) => async (input) => {
   if (url.hostname === 'api.themoviedb.org') return url.pathname.startsWith('/3/search') || url.pathname.startsWith('/3/discover') ? reply(HITS) : reply({ title: 'Nosferatu', genres: [], runtime: 94 });
   return reply('', 404);
 };
-const SERVERS = [{ id: 'test_server', label: 'TEST SERVER', base: 'https://films.example.test', listPath: '*', play: { movie: '/m/{tmdb}', tv: '/t/{tmdb}/{season}/{episode}' } }];
+// A server's rows are built from the configured list, so the fake one borrows a real id (media-servers.ts).
+const SERVERS = [{ id: 'luke_server', label: 'TEST SERVER', base: 'https://films.example.test', listPath: '*', play: { movie: '/m/{tmdb}', tv: '/t/{tmdb}/{season}/{episode}' } }];
 const deps = (more = {}) => ({ fetch: fakeFetch(more.fail), env: { TMDB_READ_TOKEN: 'test-token', YOUTUBE_API_KEY: 'test-key-0123456789012345' }, country: 'GB', now: NOW, servers: SERVERS, askServer: async (input) => reply('<p>', String(input).endsWith('/m/653') ? 200 : 404), ...more });
 const ask = (source, words = 'nosferatu', part = 'movies') => ({ source, part, words, page: null });
 
@@ -123,7 +124,7 @@ const ask = (source, words = 'nosferatu', part = 'movies') => ({ source, part, w
   same((await readFilms(ask('tmdb'), deps({ env: {} }))).problem, 'NOT SET UP', 'no token: TMDB says so');
 
   const jellyfin = await readFilms(ask('jellyfin'), deps());
-  same(jellyfin.items.map((row) => [row.platform, row.media.tmdbId]), [['test_server', 653]], 'a friend’s server: the titles it holds');
+  same(jellyfin.items.map((row) => [row.platform, row.media.tmdbId]), [['luke_server', 653]], 'a friend’s server: the titles it holds');
   same((await readFilms(ask('jellyfin', ''), deps())).searchOnly, ['TEST SERVER'], 'with no words it is named as search-only');
   const down = await readFilms(ask('jellyfin'), deps({ servers: [{ ...SERVERS[0], base: 'https://down.example.test' }], askServer: async () => reply('', 503) }));
   same([down.items.length, down.silent], [0, ['TEST SERVER']], 'a server that does not answer is named, not listed');

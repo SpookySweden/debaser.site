@@ -342,8 +342,6 @@ export default function WebStream() {
   /** MOVIES or SHOWS (`?part=`), and the words searched within it: the list's place is theirs while one is on. */
   const [films, setFilms] = useState<FilmPart | null>(() => (back !== undefined ? back.films : filmPartFrom(params.get('part'))));
   const [filmWords, setFilmWords] = useState(() => (back !== undefined ? back.filmWords : filmPartFrom(params.get('part')) === null ? '' : partWords(params.get('q') ?? '')));
-  // Opened on MOVIES or SHOWS, the address's words are that part's alone: the list underneath is not asked to search them.
-  const [searchParams] = useState(() => (filmPartFrom(params.get('part')) === null ? params : { get: () => null }));
   /** STREAM ART (SPEC-stream-art.md): the saved room canvases instead of the stream (`?art=1`). Any search leaves it. */
   const [art, setArt] = useState(() => back?.art ?? params.get('art') === '1');
   /** YOUR YOUTUBE's own view (Luke, 2026-11-14: "the youtube homepage as header options"), `?home=youtube`, and WATCH LATER's, `?home=later` (SPEC-bring-your-history.md step 2). Any search leaves it. */
@@ -396,9 +394,11 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(searchParams, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
     initial: back,
+    // Opened on MOVIES or SHOWS, the address's words are that part's alone.
+    opening: films === null ? undefined : '',
     onStart: (asked, next, current) => {
       setArt(false);
       setHome(false);
@@ -692,8 +692,8 @@ export default function WebStream() {
 
   /** PICKS (Luke, 2026-11-14: "the reccomended and discover need to also be filters"): ALL, RECOMMENDED or DISCOVER. */
   const choosePicks = (next: 'recommended' | 'discover' | null) => {
-    if (next === picked && !art && !home && films === null) return;
-    setFilms(null);
+    if (films !== null) setFilms(null);
+    else if (next === picked && !art && !home) return;
     // RECOMMENDED and DISCOVER are lists of their own: ORIGIN does not stand behind them.
     if (next !== null) setOrigin('all');
     setPicked(next);
@@ -1468,7 +1468,13 @@ export default function WebStream() {
           WEB IS ON, BUT NOT FOR THIS LIST. IT SHOWS BESIDE WHAT A SEARCH FINDS.
         </p>
       ) : null}
-      {films !== null ? (
+      {home === 'later' ? (
+        <WatchLaterShelf
+          page
+          listClass={viewListClass(view)}
+          renderCard={(item, _index, hosts) => <WebRow item={item} extraHosts={hosts} found onCreator={searchCreator} />}
+        />
+      ) : home ? youtubeHome() : films !== null ? (
         <FilmSections
           part={films}
           words={filmWords}
@@ -1476,13 +1482,7 @@ export default function WebStream() {
           renderCard={(item) => <WebRow key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} extraHosts={extraHosts} found onCreator={searchCreator} />}
           renderTitle={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)}
         />
-      ) : home === 'later' ? (
-        <WatchLaterShelf
-          page
-          listClass={viewListClass(view)}
-          renderCard={(item, _index, hosts) => <WebRow item={item} extraHosts={hosts} found onCreator={searchCreator} />}
-        />
-      ) : home ? youtubeHome() : originWaiting ? (
+      ) : originWaiting ? (
         <p role="status" className="text-label font-bold text-ink" data-origin-waiting>
           READING YOUR BROWSING...
         </p>

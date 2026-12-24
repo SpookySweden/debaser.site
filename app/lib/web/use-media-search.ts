@@ -48,6 +48,11 @@ export type MediaSearchOptions = {
   /** M14's kept search: the page starts as it was left and asks nothing. */
   initial?: KeptSearch;
   /**
+   * The box to open with in place of what the address says. A MOVIES or SHOWS address's words are that part's alone
+   * (WebStream.tsx), so the list underneath opens empty of them and asks no source about them.
+   */
+  opening?: string;
+  /**
    * A new search has started (`asked` is its number), after its sources are asked: what the screen clears or asks beside
    * it. `isCurrent(asked)` says later whether that search is still the one on screen, so the screen's own late answers
    * (the desktop's DID YOU MEAN) drop with the search's.
@@ -63,6 +68,7 @@ export type MediaSearchOptions = {
 /** MEDIA's search and live merge for one screen. */
 export function useMediaSearch(params: { get(name: string): string | null; getAll?(name: string): string[] }, options: MediaSearchOptions) {
   const { subscribed, initial: back } = options;
+  const [opened] = useState(() => options.opening ?? boxFromAddress(params));
   // What the screen does beside a new search, and where it writes the address: read when a search starts, as they stand then.
   const extras = useRef({ onStart: options.onStart, address: options.address });
   useEffect(() => {
@@ -76,10 +82,10 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
   const controller = useRef<AbortController | null>(null);
 
   /** What is in the field (the one truth for the filters too), and what the list shows. */
-  const [draft, setDraft] = useState(() => back?.draft ?? boxFromAddress(params));
-  const [shown, setShown] = useState<Shown>(() => back?.shown ?? requestFor(boxFromAddress(params)));
+  const [draft, setDraft] = useState(() => back?.draft ?? opened);
+  const [shown, setShown] = useState<Shown>(() => back?.shown ?? requestFor(opened));
   /** The rows, as they arrive from each source (live-merge.ts: once each, nothing moving under the reader). */
-  const [list, setList] = useState<LiveList>(() => back?.list ?? emptyLive(orderFor(requestFor(boxFromAddress(params)))));
+  const [list, setList] = useState<LiveList>(() => back?.list ?? emptyLive(orderFor(requestFor(opened))));
   /** By date, LOAD MORE keeps asking the source holding rows back until this many rows show (null: not loading). */
   const [target, setTarget] = useState<number | null>(null);
   /** Pages asked by date for this search (`MAX_PULLS` per LOAD MORE); `null` once the first top-up is spent. */
@@ -96,7 +102,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
   /** Each source's next page; a source with none has no more. */
   const [cursors, setCursors] = useState<Partial<Record<Source, string>>>(() => back?.cursors ?? {});
   /** The sources still being asked, in the order they were asked. */
-  const [asking, setAsking] = useState<Source[]>(() => (back !== undefined ? [] : sourcesFor(requestFor(boxFromAddress(params)))));
+  const [asking, setAsking] = useState<Source[]>(() => (back !== undefined ? [] : sourcesFor(requestFor(opened))));
   /** One plain line per live source that failed ("OPENVERSE: NO ANSWER"); a pasted link's outcome. */
   const [problems, setProblems] = useState<ProviderLine[]>(() => back?.problems ?? []);
   const [linkOutcome, setLinkOutcome] = useState<LinkOutcome | null>(() => back?.linkOutcome ?? null);

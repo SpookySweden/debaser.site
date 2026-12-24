@@ -80,7 +80,7 @@ function FilmSection({
         <p className="flex flex-wrap items-center gap-2 text-label font-bold text-ink" data-film-problem>
           <span role="status">{`${label}: ${list.problem}`}</span>
           {list.problem === 'NO ANSWER' || list.problem === 'COULD NOT READ' ? (
-            <button type="button" onClick={list.retry} className={PLATE} aria-label={`Retry ${label}`} {...explain(`Asks ${label} again.`, 'The other sources keep their rows.')}>
+            <button type="button" onClick={list.retry} className={PLATE} aria-label={`Retry ${label}`} {...explain(`Asks ${label} for this list once more.`, 'The other sources keep their rows.')}>
               [ RETRY ]
             </button>
           ) : null}
@@ -89,7 +89,7 @@ function FilmSection({
       {list.silent.length > 0 ? (
         <p className="flex flex-wrap items-center gap-2 text-label font-bold text-ink" data-film-silent>
           <span role="status">{`${list.silent.join(' AND ')} DID NOT ANSWER${rows.length > 0 ? ' ABOUT EVERY TITLE' : ''}.`}</span>
-          <button type="button" onClick={list.retry} className={PLATE} aria-label={`Retry ${label}`} {...explain(`Asks ${label} again.`, 'A server that was busy or switching on may answer the second time.')}>
+          <button type="button" onClick={list.retry} className={PLATE} aria-label={`Retry ${label}`} {...explain(`Asks ${label} for this list once more.`, 'A server that was busy or switching on may answer the second time.')}>
             [ RETRY ]
           </button>
         </p>
