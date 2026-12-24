@@ -47,7 +47,7 @@ const HARD_BY = 5;
 const DEW = 0.08;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
@@ -198,8 +198,16 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     to[c] = rec[c] < 0 || area[c] > 5 ? Math.max(0, h[c]) : to[rec[c]];
     up[c] = Math.max(0, h[c] - to[c]);
   }
+  // (`order` has the lowest first: so from its end every cell has all its land before it hands it on.)
+  const all = to.fill(0);
+  for (let k = way.count - 1; k >= 0; k -= 1) {
+    const c = order[k];
+    all[c] += size[c];
+    if (rec[c] >= 0) all[rec[c]] += all[c];
+  }
+  const fed = Float32Array.from(area, (v, c) => (all[c] > 0 ? Math.max(0, v / all[c] - DEW) : 0));
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
+  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at };
 }
 
 /* ------------------------------------------------------------------ a piece */

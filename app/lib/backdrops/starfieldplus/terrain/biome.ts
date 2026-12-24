@@ -21,7 +21,8 @@
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
 import { drownedGround } from './drowned';
-import { lives, type Water } from './grown/life';
+import { sandOf } from './dunes';
+import { lives, smooth, type Water } from './grown/life';
 import { bandsAt } from './grown/thirst';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
@@ -340,6 +341,8 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
  */
 export const BIOME_FOOTPRINT = 0.004;
 
+/** THIRST: roots hold no loose sand: with this much sand (`sandOf`) there are no bands. */
+const NO_BANDS = 0.2;
 /** How the jitter (0 to 1) moves the thresholds: degrees and wetness either way. */
 const JITTER_HEAT = 2.5;
 const JITTER_WET = 0.05;
@@ -415,12 +418,12 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (w.hasSea && h < 0.003 + 0.002 * j && t > 2) return w.kind === 'desert' ? BIOME.DUNES : BIOME.SAND;
 
   if (w.kind === 'desert') {
-    if (h < 0.06 + 0.04 * j && wet < 0.25) return BIOME.SALT;
-    if (wet < 0.35) return t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT;
+    if (h < 0.06 + 0.04 * j && wet < 0.25) return riverside(w, x, y, z, slope, water) ?? BIOME.SALT;
+    if (wet < 0.35) return riverside(w, x, y, z, slope, water) ?? (t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT);
   }
 
   // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
-  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, w.thirst ? bandsAt : null)];
+  if (w.grown) return BIOME[w.thirst ? lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, bandsAt, 1 - smooth(0, NO_BANDS, sandOf(w, h, slope))) : lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {
@@ -438,6 +441,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (wet < 0.42) return BIOME.SAVANNA;
   if (wet > 0.85 && h < 0.05 && slope < 0.08) return BIOME.WETLAND;
   return BIOME.JUNGLE;
+}
+
+/** WHO LIVES WHERE on a sand world: its sand and its pans are bare whatever the rain, but where a river waters them (and has washed the salt out of its banks); there who lives there is asked as anywhere. Undefined: nobody, it stays as it is. */
+function riverside(w: World, x: number, y: number, z: number, slope: number, water: Water | null): Biome | undefined {
+  if (!w.grown || water === null || (water.stream <= 0 && water.lake <= 0)) return undefined;
+  const who = BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
+  return who === BIOME.HOT_DESERT || who === BIOME.COLD_DESERT || who === BIOME.TUNDRA ? undefined : who;
 }
 
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);

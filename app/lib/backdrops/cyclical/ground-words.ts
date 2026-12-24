@@ -97,7 +97,8 @@ const HERE = { h: 0, slope: 0, biome: 0 };
 function read(w: World, net: RiverNet | null, [x, y, z]: Point): void {
   HERE.h = ground(w, x, y, z, FP, true);
   HERE.slope = slopeOfOut();
-  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1), 0.5, landUnder.read !== null && landUnder.read(w, x, y, z, FP) ? null : waterAt(w, net, x, y, z, HERE.h, FP));
+  landUnder.on = landUnder.read !== null && landUnder.read(w, x, y, z, FP);
+  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1), 0.5, !landUnder.on ? waterAt(w, net, x, y, z, HERE.h, FP) : w.grown && landUnder.water !== null ? landUnder.water(w, x, y, z, HERE.h, FP) : null);
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */

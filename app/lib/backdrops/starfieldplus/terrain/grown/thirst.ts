@@ -11,7 +11,8 @@
  */
 import { BRUSH_ROCK, RAW } from '../finish';
 import { hash32 } from '../noise';
-import { OUT, RELIEF, sample, type World } from '../planet';
+import { OUT, RELIEF, type World } from '../planet';
+import { UNDER, landUnder, lieOf } from '../under';
 import { GROWN, WHOLE, smooth } from './life';
 
 /** The switch. It works only where `GROWN.on` is on too, and a world keeps what it was made with (`World.thirst`). OFF: Luke sees a film first. */
@@ -30,6 +31,8 @@ const ONE_WAY = 0.7;
 const ONE_WAY_FULL = 0.92;
 /** The fineness the broad slope is read at, over several bands (coarser than `biome.ts` BIOME_FOOTPRINT): trains side by side then agree on the way, and bands run on. */
 const BROAD = 0.012;
+/** On land grown by rain: its middle fineness, whole (wherever a band is drawn the land is here finer still). */
+const GROWN_BROAD = 0.0062;
 /**
  * ONE LAND AT EVERY HEIGHT (Luke, 2026-12-23: "when zooming in a lot of structure changes and pops in"). How plainly the bands show, by how far apart a tile's samples are: from two and
  * a half a wave a soft streaking, from five bands half made, from ten whole. By the tile's depth, not the place on it. Farther off the belt is a middle tone (`life.ts` `lives`).
@@ -47,6 +50,8 @@ const MOST = 6000;
 const ONES = new Map<number, Trains | null>();
 const ROUNDS = new Map<number, Trains>();
 let of: World | null = null;
+/** Which land what is kept here was read off (-1: today's; else which of `landUnder.turn`). */
+let land = -1;
 
 /** The one train of a cell of space, if the sphere passes by it: a point of the cell, taken if it lies in a shell as thick as a cell, brought down to the ground (so they are as many everywhere). */
 function trainOf(w: World, key: number): Trains | null {
@@ -66,7 +71,7 @@ function trainOf(w: World, key: number): Trains | null {
     t[0] = x / l;
     t[1] = y / l;
     t[2] = z / l;
-    sample(w, t[0], t[1], t[2], BROAD, true);
+    lieOf(w, t[0], t[1], t[2], BROAD, GROWN_BROAD);
     const s = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]);
     t[7] = smooth(STEEP_NONE, STEEP_FULL, s * RELIEF);
     if (s > 0) for (let n = 0; n < 3; n += 1) t[3 + n] = OUT[1 + n] / s / LONG;
@@ -77,16 +82,18 @@ function trainOf(w: World, key: number): Trains | null {
 }
 
 /** The ground is read here in the middle of another place's own reading: what that left behind is kept, and put back. */
-const KEEP = new Float64Array(12);
+const KEEP = new Float64Array(12 + 7);
 function keep(): void {
   KEEP.set(OUT);
   KEEP.set(RAW, 8);
   KEEP[11] = BRUSH_ROCK[0];
+  KEEP.set(UNDER, 12);
 }
 function putBack(): void {
   for (let n = 0; n < OUT.length; n += 1) OUT[n] = KEEP[n];
   for (let n = 0; n < 3; n += 1) RAW[n] = KEEP[8 + n];
   BRUSH_ROCK[0] = KEEP[11];
+  for (let n = 0; n < UNDER.length; n += 1) UNDER[n] = KEEP[12 + n];
 }
 /** Every train that may reach into a cell of space, one after another. */
 function trainsBy(w: World, i: number, j: number, k: number): Trains {
@@ -133,13 +140,15 @@ export function bandsAt(w: World, x: number, y: number, z: number, fp: number): 
   for (const [most, plain] of PLAIN) if (apart <= most && plain > WHOLE[1]) WHOLE[1] = plain;
   if (WHOLE[1] === 0) {
     keep();
-    sample(w, x, y, z, BROAD, true);
+    lieOf(w, x, y, z, BROAD, GROWN_BROAD);
     WHOLE[0] = smooth(ALONE_NONE, ALONE_FULL, Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF);
     putBack();
     return 0;
   }
   WHOLE[0] = 0;
-  if (of !== w) {
+  const now = landUnder.on ? landUnder.turn : -1;
+  if (of !== w || land !== now) {
+    land = now;
     ONES.clear();
     ROUNDS.clear();
     of = w;

@@ -14,14 +14,18 @@
  */
 import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
-import { combedAt, groundUnder } from './grown/dunes';
-import { tidy } from './grown/life';
+import { COVER, combedAt, groundUnder } from './grown/dunes';
+import { smooth, tidy, type Water } from './grown/life';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
+import { UNDER, landUnder } from './under';
+
+// (Where the grown land and the tiles meet: by itself in under.ts, which asks nothing of this file, so that the laws of sand and life may read it too.)
+export { UNDER, landUnder };
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
 export const TILE = 17;
@@ -124,14 +128,6 @@ export type BakeHand = {
 /** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
-/**
- * LAND GROWN BY RAIN (grown/): the ground under a tile's samples, where a world has land of its own making. This is the one place the two meet: whatever draws or stands on the tiles
- * (either look of the ground, the camera, the lights, the weather) has the grown land by reading them, and nothing else asks for it. `read` answers for a place seen with samples so wide apart,
- * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
- */
-export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -340,7 +336,7 @@ function shoreAt(w: World, fp: number, jitter: number): number {
   return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
 }
 
-/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green. It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
+/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green (on a world where life settles by its own needs, `biomeAt` has said so already). It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
 function grownRiver(w: World, t: Tile, k: number, fp: number): void {
   const [, , , , off, half] = UNDER;
   if (half <= 0 || fp > RIVER_COARSE || frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) return;
@@ -348,7 +344,7 @@ function grownRiver(w: World, t: Tile, k: number, fp: number): void {
     t.biome[k] = BIOME.SHELF;
     t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
     if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
-  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && !w.grown && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
 }
 
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
@@ -364,6 +360,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const fp = footprintAt(t.level, a, b);
       const k = sj * TILE + si;
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      landUnder.on = grown;
       let h: number;
       if (grown) {
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
@@ -395,7 +392,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, grown ? null : waterAt(w, net, P[0], P[1], P[2], h, fp)); // (`waterAt` knows today's rivers, which do not run on grown land: `grown/ask.ts` has that land's own.)
+      // (`waterAt` knows today's rivers, which do not run on grown land: that has its own, read with it.)
+      const water = grown ? (w.grown && landUnder.water !== null ? landUnder.water(w, P[0], P[1], P[2], h, fp) : null) : waterAt(w, net, P[0], P[1], P[2], h, fp);
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, water);
       if (w.eight && !w.read && !w.grown) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
@@ -405,7 +404,10 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       if (sand > 0) {
         if (w.dunes) {
           // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)
+          const stays = drySand(grown, sand, water);
           combedAt(w, P[0], P[1], P[2], fp, sand);
+          if (stays < 1) for (let n = 0; n < 4; n += 1) DUNE[n] *= stays;
+          COVER[0] *= stays;
           biome = groundUnder(w, biome, h, sand);
         } else dunesAt(w, P[0], P[1], P[2], fp, sand);
         t.height[k] = h + DUNE[0];
@@ -463,6 +465,22 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   t.kinds = null;
   t.born = clock;
   t.asked = false;
+}
+
+/** No sand lies in a river that is grown, nor blows onto its bank: it is swept away for so far beside it (radians). And where a hill of the grown land is all but too steep or too high for sand, no dune runs up it. */
+const SWEPT = 0.0035;
+const THINS = 0.12;
+/** Water holds the ground it wets: so much of a stream's or a lake's own green, and no sand is loose there. */
+const DAMP_FROM = 0.03;
+const DAMP = 0.22;
+/** LANDS TOGETHER, the order at a place: water, then what a dried sea left, then loose sand, then who lives there. How much of its sand stays loose (0 to 1): water comes first, and what it wets. */
+function drySand(grown: boolean, sand: number, water: Water | null): number {
+  let stays = water === null ? 1 : 1 - smooth(DAMP_FROM, DAMP, Math.max(water.stream, water.lake));
+  if (grown) {
+    stays *= smooth(0, THINS, sand);
+    if (UNDER[5] > 0) stays *= smooth(0, SWEPT, UNDER[4] - UNDER[5]);
+  }
+  return stays;
 }
 
 /** GROWN.dunes: no dune stands in a lake or a river's bed: those of the last `combedAt` sink into the valley, `deep` its share of its deepest (gone from half way down). */

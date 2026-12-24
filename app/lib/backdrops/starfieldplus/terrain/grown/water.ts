@@ -11,20 +11,20 @@ import { FA } from '../tiles';
 import { smooth, type Water } from './life';
 
 /** How much rain a piece of its land must have had (cells of full rain, the mean of all it drains) for its water to feed anything, and to feed all it can: a river from wet hills is a river still in the desert. */
-const FED_NONE = 0.02;
-const FED_FULL = 0.2;
+export const FED_NONE = 0.02;
+export const FED_FULL = 0.2;
 /**
  * How far a stream waters (radians from its middle): so much and so many of its widths, less the worse it is fed, and never farther than the nine cells
  * asked can tell: a ribbon along a brook, a broad wood along a great river (the coordinator, 2026-12-23). Ground that rises from it is as good as farther off.
  */
-const REACH = 0.0008;
-const REACH_WIDTHS = 4;
-const REACH_MOST = 0.0115;
-const RISE = 0.1;
+export const REACH = 0.0008;
+export const REACH_WIDTHS = 4;
+export const REACH_MOST = 0.0115;
+export const RISE = 0.1;
 /** Of that way, trees' roots find water on the near part, and only grass on the rest: a real step of it between the wood and the bare ground. */
 const WOOD_TO = 0.65;
 const GRASS = 0.28;
-const across = (far: number): number => (1 - GRASS) * (1 - smooth(WOOD_TO - 0.2, WOOD_TO, far)) + GRASS * (1 - smooth(0.85, 1, far));
+export const across = (far: number): number => (1 - GRASS) * (1 - smooth(WOOD_TO - 0.2, WOOD_TO, far)) + GRASS * (1 - smooth(0.85, 1, far));
 /** A place this high over its water has nothing of it. */
 const UP_MOST = 0.1;
 /** The bends are read at one fineness however near one looks (as the biome's slope is), so the ribbon stays where it is. */

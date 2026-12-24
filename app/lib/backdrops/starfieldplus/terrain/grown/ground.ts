@@ -69,9 +69,11 @@ function curve(g: Float32Array, o: number, n: number, u: number, v: number, to: 
 
 /** The whole world's coarse land made ready to be read: its net with rims, and its great rivers as lines on the ball. */
 type Ready = { h: Float32Array; lines: Float64Array; near: Map<number, number[]> };
+/** Numbers to a line: from (x, y, z), to (x, y, z), its water, its cell. */
+const LINE = 8;
 const readied = new WeakMap<WorldLand, Ready>();
 /** Water in radians of ground squared, times rain (`pieces.ts`): what a REGION piece needs to draw a river, and what counts as a great one. */
-const UNIT = 1300 * 2.35e-4 * 2.35e-4;
+export const UNIT = 1300 * 2.35e-4 * 2.35e-4;
 const GREAT = 40 * UNIT;
 /** Half a river's width for its water (radians), true in size at every fineness; `pieces.ts` has lines in samples: what one of them is, at each. */
 const THIN = 0.34 * SIZE[2];
@@ -79,7 +81,7 @@ const widthOf = (water: number): number => {
   const r = Math.sqrt(water / (2.5 * UNIT));
   return THIN * Math.sqrt(r) * Math.sqrt(Math.sqrt(r));
 };
-const PER = [0, 1.47 * 0.45 * SIZE[2], 0.45 * SIZE[2]];
+export const PER = [0, 1.47 * 0.45 * SIZE[2], 0.45 * SIZE[2]];
 /** Its bends, as `beds.ts` has them, so that a river is where the finer land will have it. */
 const ASIDE = 0.55;
 const LONG = 5;
@@ -115,8 +117,8 @@ function readyOf(land: Land, world: WorldLand): Ready {
     if (area[c] < GREAT || rec[c] < 0 || world.h[c] <= 0) continue;
     const from = eased(c);
     const to = eased(rec[c]);
-    const n = list.length / 7;
-    list.push(...from, ...to, area[c]);
+    const n = list.length / LINE;
+    list.push(...from, ...to, area[c], c);
     const met = new Set<number>();
     for (let k = 0; k <= 4; k += 1) {
       const m = from.map((v, i) => v + ((to[i] - v) * k) / 4);
@@ -148,7 +150,7 @@ function greatRiver(r: Ready, x: number, y: number, z: number, wide: number): vo
   // (From far out only the greatest: as many as can be told apart.)
   const least = GREAT * Math.max(1, (wide / 0.008) * (wide / 0.008));
   for (const n of list) {
-    const o = n * 7;
+    const o = n * LINE;
     if (lines[o + 6] < least) continue;
     const [ax, ay, az] = [lines[o], lines[o + 1], lines[o + 2]];
     const [lx, ly, lz] = [lines[o + 3] - ax, lines[o + 4] - ay, lines[o + 5] - az];
@@ -159,6 +161,8 @@ function greatRiver(r: Ready, x: number, y: number, z: number, wide: number): vo
     if (off < UNDER[4]) {
       UNDER[4] = off;
       UNDER[5] = widthOf(lines[o + 6]);
+      RUNS.l = 0;
+      RUNS.at = lines[o + 7];
     }
   }
 }
@@ -202,6 +206,11 @@ function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: num
 /** Two pieces' rivers are one where they lie within so many samples. And a line's middle, read between samples, is too low by up to this much: given back, or a thin river has gaps. */
 const AGREE = 1.2;
 const BLUNT = 0.35;
+/**
+ * The river `UNDER` was last told of, for `banks.ts`: the fineness it was read from; the piece and the place in it (samples), and how far inside a great river that is there
+ * (samples), or (0, the whole world's land) the net's cell it comes from.
+ */
+export const RUNS = { l: 0, at: 0, u: 0, v: 0, great: -1e9 };
 /** A line field read between its samples. */
 const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
   const i = u | 0;
@@ -242,6 +251,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     let river = -1e9;
     let agree = 0;
     let half = 0;
+    let its = 0;
     // (COUNTRY has all its rivers from where it draws them at all: with its great ones alone, one that REGION had drawn from afar was gone as one came nearer.)
     const far = l < FINEST && wide > SIZE[l] * 1.3;
     for (let k = 0; k < n; k += 1) {
@@ -255,12 +265,18 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
       if ((inside > river && broad > 0) || river < -1e8) {
         river = inside;
         half = broad;
+        its = k;
       }
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
     if (t >= 0.5 && wide <= RIVERS_FROM[l]) {
       drawn = l;
+      RUNS.l = l;
+      RUNS.at = WHO.name[its];
+      RUNS.u = WHO.x[its];
+      RUNS.v = WHO.y[its];
+      RUNS.great = river <= -15 ? -1e9 : lineAt((kept.get(RUNS.at) as Piece).great, RUNS.u, RUNS.v) / LINES;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
       // (Nor is a river drawn that most of the say here knows nothing of: it would stand in their land alone.)
       UNDER[5] = half <= 0.15 || agree < 0.49 ? 0 : half * PER[l];

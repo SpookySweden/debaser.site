@@ -17,12 +17,13 @@
  * Not built: star dunes where two winds meet (there the horned ones sink and the ridges go on); dunes that wander; sand piled up before a mountain.
  * Nothing here draws from a world's own dice, and nothing is there or not there by a last digit: every "whether" is a height going to nothing.
  */
-import { BIOME, BIOME_FOOTPRINT, CLIMATE, beltWind, beltsOf, climateAt, slopeOfOut, type Biome } from '../biome';
+import { BELTS, BIOME, BIOME_FOOTPRINT, CLIMATE, beltWind, beltsOf, climateAt, slopeOfOut, type Biome } from '../biome';
 import { DRAA_F, DRAA_TALL, DUNE, DUNE_BEND, DUNE_CLEAR, DUNE_TALL, sandOf } from '../dunes';
 import { isEyed } from '../eye';
 import { BRUSH_ROCK, RAW } from '../finish';
 import { GRAD, hash32, snoise } from '../noise';
-import { OUT, sample, type World } from '../planet';
+import { OUT, type World } from '../planet';
+import { UNDER, landUnder, lieOf } from '../under';
 
 const TAU = Math.PI * 2;
 const smooth = (a: number, b: number, x: number): number => {
@@ -300,7 +301,13 @@ function placeOf(u: number, v: number, eyed: boolean): void {
   PLACE[2] = eyed ? su * sv : cv * su;
 }
 
-const KEEP = new Float64Array(OUT.length + 6);
+/**
+ * LANDS TOGETHER: whether what is kept here was read off land grown by rain (`landUnder.on`). The lie of the land, and whether sand lies where a horned dune would stand, are then
+ * read off the grown land: always the whole world's, coarsely, never a piece of it that may or may not be here yet, so a dune hangs on nothing but its place.
+ */
+let onGrown = false;
+const COARSE = 0.02;
+const KEEP = new Float64Array(OUT.length + 6 + 7);
 /** `sandOf` a place that is not the one being baked, or its broad height (what that one's reading left behind is put back). */
 function readThere(w: World, x: number, y: number, z: number, asSand: boolean): number {
   const n = OUT.length;
@@ -309,7 +316,8 @@ function readThere(w: World, x: number, y: number, z: number, asSand: boolean): 
   KEEP[n + 3] = BRUSH_ROCK[0];
   KEEP[n + 4] = CLIMATE[0];
   KEEP[n + 5] = CLIMATE[1];
-  let found = sample(w, x, y, z, asSand ? BIOME_FOOTPRINT : BROAD, asSand);
+  KEEP.set(UNDER, n + 6);
+  let found = lieOf(w, x, y, z, asSand ? BIOME_FOOTPRINT : BROAD, COARSE);
   if (asSand) {
     const slope = slopeOfOut() * (w.eight ? 3 : 1);
     climateAt(w, x, y, z, found);
@@ -320,6 +328,7 @@ function readThere(w: World, x: number, y: number, z: number, asSand: boolean): 
   BRUSH_ROCK[0] = KEEP[n + 3];
   CLIMATE[0] = KEEP[n + 4];
   CLIMATE[1] = KEEP[n + 5];
+  for (let k = 0; k < UNDER.length; k += 1) UNDER[k] = KEEP[n + 6 + k];
   return found;
 }
 
@@ -429,7 +438,8 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
   DUNE[3] = 0;
   COVER[0] = 0;
   if (sand <= 0) return;
-  if (of !== w || ofSpin !== w.spin || ofLocked !== w.locked) {
+  if (of !== w || ofSpin !== w.spin || ofLocked !== w.locked || onGrown !== landUnder.on) {
+    onGrown = landUnder.on;
     of = w;
     ofSpin = w.spin;
     ofLocked = w.locked;
@@ -591,10 +601,17 @@ export function combedAt(w: World, x: number, y: number, z: number, fp: number, 
 
 /** From how little sand (`sandOf`) the ground is the desert's own again, as it is where no sand can lie: no edge is drawn along the end of the sand's country. */
 const COUNTRY = 0.3;
+/** What sand buries: grass, thin or whole, and moss. (Woods stand only where it is wet.) */
+const SPARSE: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.TUNDRA, ...BELTS.map(([kind]) => kind)]);
 /** What lies at the place last asked, `given` the ground `biome.ts` has for it (its climate still in CLIMATE): sand, bare ground, or from afar the two tints between them. */
 export function groundUnder(w: World, given: Biome, h: number, sand: number): Biome {
   // (A desert's pans end where they end: `biome.ts` strews that edge with dots, which beside brown ground are loud.)
   const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
+  // (LANDS TOGETHER: where who lives there was asked, loose sand comes first: grass stands beside a dune and not on it.)
+  if (w.grown && SPARSE.has(was)) {
+    const lies = COVER[0] * smooth(0, COUNTRY, sand);
+    return lies < 1 / 2 ? was : lies < 5 / 6 ? BIOME.HALF_SAND : BIOME.LOOSE_SAND;
+  }
   if (was !== BIOME.DUNES && was !== BIOME.HOT_DESERT && was !== BIOME.COLD_DESERT && was !== BIOME.SALT) return was;
   const inside = smooth(0, COUNTRY, sand);
   if (was === BIOME.SALT) {

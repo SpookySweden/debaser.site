@@ -104,10 +104,10 @@ const BY_WATER = 0.0028;
 
 /**
  * Who lives at a place of a world: `heat` degrees and `rain` 0 to 1 as `climateAt` has them, `slope` as `biomeAt` is handed it. Judged alone, but for
- * its water, and for the pattern plants make where rain falls short (`bands`: thirst.ts, on a world made with it on). The answer is a kind of ground
+ * its water, and for the pattern plants make where rain falls short (`bands`: thirst.ts, on a world made with it on; `room`: how much of it loose sand leaves, 0 to 1). The answer is a kind of ground
  * `biome.ts` has today, by name.
  */
-export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' | (typeof BELT_COOL)[number] | (typeof BELT_HOT)[number] {
+export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null, room = 1): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' | (typeof BELT_COOL)[number] | (typeof BELT_HOT)[number] {
   const at = water ?? UNKNOWN;
   const s = (slope * SLOPE) / (w.eight ? 3 : 1);
   const { wet, soil } = groundOf(rain * RAIN, s, at);
@@ -136,7 +136,7 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
     if (Math.abs(better) < BELT) {
       const pattern = bands(w, x, y, z, at.fp);
       // (The river is asked for last: most ground too flat for bands never comes to it.)
-      const dry = WHOLE[0] > 0 ? (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;
+      const dry = WHOLE[0] > 0 && room > 0 ? room * (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;
       const whole = dry * WHOLE[0];
       if (whole > 0) {
         const q = better / BELT;
