@@ -34,6 +34,8 @@ const MUTANTS = {
   plus: [SECTIONS, "more || asking ? '+' : ''", "''"],
   greyed: ['components/search/SearchTabs.js', '(0, sections_1.isEmpty)(count)', 'false'],
   held: [SECTIONS, "held > 0 ?", "held < 0 ?"],
+  tabstop: ['components/search/SearchRow.js', 'pick.tabbable ? 0 : -1', '0'],
+  queue: ['lib/search/row-actions.js', 'return picture === null ? null :', 'return null; picture === null ? null :'],
 };
 
 if (process.argv.includes('--prove')) {
@@ -150,6 +152,14 @@ assert.equal(moreWords(3, false), '[ MORE (3) ]');
 assert.equal(moreWords(14, true), '[ MORE (14+) ]');
 assert.equal(moreWords(0, true), '[ MORE ]', 'the source has another page, of a size nobody knows');
 
+/* Q and + QUEUE ------------------------------------------------------------------------------------------ */
+const { queueLink } = require(path.join(OUT, 'lib/search/row-actions.js'));
+const yt = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+assert.equal(queueLink(item({ platform: 'youtube', url: yt, canonicalUrl: yt }))?.url, yt, 'a video can be queued');
+assert.equal(queueLink(item({ platform: 'books', kind: 'text' })), null, 'a book cannot');
+assert.equal(queueLink(item({ platform: 'kino', media: film })), null, 'nor a film page');
+assert.ok(queueLink(item({ platform: 'openverse', kind: 'image', url: 'https://openverse.org/image/0aff3595-8168-440b-83ff-7a80b65dea42', thumbnailUrl: 'https://api.openverse.org/v1/images/0aff3595-8168-440b-83ff-7a80b65dea42/thumb/' })) !== null, 'a picture goes in as a picture');
+
 /* The window --------------------------------------------------------------------------------------------- */
 const find = (words) => renderToStaticMarkup(el(SearchBody, { initial: words, onLeave: () => undefined }));
 const sitesPart = (markup) => (markup.split('data-search-group="SITES"')[1] ?? '').split('</section>')[0];
@@ -175,6 +185,10 @@ assert.equal(said(drawn, 'all'), '[ ALL 12+ ]', 'a + while more may still come')
 assert.match(tabKey(drawn, 'people'), / disabled=""/, 'an empty tab is greyed');
 assert.doesNotMatch(tabKey(drawn, 'sites'), / disabled=""/);
 assert.match(tabKey(drawn, 'all'), /aria-pressed="true"/, 'ALL first');
+// One tab stop among the rows: the arrows walk the rest.
+assert.equal((drawn.match(/data-search-row="[^"]*" tabindex="0"/gi) ?? []).length, 1, 'one row is the tab stop');
+assert.ok((drawn.match(/tabindex="-1"/gi) ?? []).length > 3, 'the others are walked to');
+assert.doesNotMatch(drawn, /data-search-preview/, 'no PREVIEW until the window is wide');
 assert.match(sitesPart(drawn), /VIA <!-- -->MARGINALIA|VIA MARGINALIA/, 'and which search found them');
 assert.match(sitesPart(drawn), /target="_blank"[^>]*href="https:\/\/site0\.org\/a"|href="https:\/\/site0\.org\/a"[^>]*target="_blank"/, 'BROWSER not on the bar: a new tab');
 assert.match(sitesPart(drawn), /↗/, 'marked as leaving');

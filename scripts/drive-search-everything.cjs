@@ -8,6 +8,7 @@
  *   4. a busy search says so and TRY AGAIN asks again; an address is never sent
  *   5. a post titled <script> stays words; 390 wide has no sideways scroll
  *   6. the tabs' counts equal their rows; MORE opens a section's tab, then asks MEDIA for its next page
+ *   7. the arrows walk the rows and the tabs; a wide window shows PREVIEW; Q queues, L saves for later, Esc goes back then shuts
  */
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -39,7 +40,7 @@ const media = () => {
   const row = (platform, n, extra) => ({ id: `${platform}:drive-${n}`, platform, externalId: `drive-${n}`, kind: 'video', url: `https://example.test/${platform}/${n}`, canonicalUrl: `https://example.test/${platform}/${n}`, fetchedAt, ...extra });
   return {
     items: [
-      row('youtube', 1, { title: 'Corridor, a long film about it', creator: 'Drive Channel', publishedAt: new Date(Date.now() - 3 * 365 * day).toISOString(), durationSeconds: 602 }),
+      row('youtube', 1, { title: 'Corridor, a long film about it', creator: 'Drive Channel', publishedAt: new Date(Date.now() - 3 * 365 * day).toISOString(), durationSeconds: 602, description: 'Walking the length of a very long corridor.', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }),
       row('internet_archive', 2, { title: 'Corridor reel', creator: 'Drive Archive', publishedAt: '2010-05-04T12:00:00.000Z', durationSeconds: 3700 }),
       row('books', 3, { kind: 'text', title: 'The Corridor', creator: 'A. Writer', publishedAt: '1965-01-01T00:00:00.000Z' }),
       row('openverse', 4, { kind: 'image', title: 'Corridor photograph', publishedAt: '2020-02-02T00:00:00.000Z' }),
@@ -201,6 +202,72 @@ const sideways = (page) => page.evaluate(() => {
     await tabKey('all').click();
     await sleep(300);
     await page.screenshot({ path: join(OUT, 'all-tabs.png') });
+
+    console.log('2c. keys and PREVIEW');
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-search-row') ?? document.activeElement?.id ?? '');
+    const box2 = page.locator('#site-search-box');
+    await box2.focus();
+    await page.keyboard.press('ArrowDown');
+    const first = await focused();
+    check(first.startsWith('POSTS & REPLIES|'), 'down from the box enters the results', first);
+    check((await page.locator('[data-search-row][tabindex="0"]').count()) === 1, 'one tab stop among the rows');
+    await page.keyboard.press('ArrowDown');
+    check((await focused()).startsWith('DOCS & LORE|'), 'down walks to the next row', await focused());
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    check((await focused()) === 'site-search-box', 'up from the first row goes back to the box', await focused());
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await sleep(400);
+    check((await tabKey('posts').getAttribute('aria-pressed')) === 'true' && (await focused()).startsWith('POSTS'), 'right goes to the next tab with something, its first row picked', await focused());
+    await page.keyboard.press('ArrowLeft');
+    await sleep(400);
+    check((await tabKey('all').getAttribute('aria-pressed')) === 'true', 'left goes back');
+    await page.keyboard.press('Escape');
+    check((await focused()) === 'site-search-box' && (await page.locator('#site-search-box').count()) === 1, 'Esc from a row goes back to the box, the window stays', await focused());
+
+    check((await page.locator('[data-search-preview]').count()) === 0, 'no PREVIEW at the window\'s own width');
+    const frame = await page.locator('[data-dock-window="search"]').boundingBox();
+    await page.mouse.move(frame.x - 1, frame.y + frame.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(frame.x - 380, frame.y + frame.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await sleep(600);
+    const preview = page.locator('[data-search-preview]');
+    check((await preview.count()) === 1, 'dragged wider, PREVIEW stands beside the results');
+    await group(page, 'MEDIA').locator('a').first().focus();
+    await sleep(400);
+    const shownThere = await words(preview);
+    check(/Corridor, a long film about it/.test(shownThere) && /3 yr ago · 10:02/.test(shownThere) && /very long corridor/.test(shownThere), 'PREVIEW: the title, facts and the source\'s words', shownThere.slice(0, 200));
+    check(/\[ OPEN ↗ \]/.test(shownThere) && /\[ \+ QUEUE \]/.test(shownThere) && /WATCH LATER/.test(shownThere), 'and the keys that apply', shownThere.slice(-120));
+    await page.screenshot({ path: join(OUT, 'preview.png') });
+    const status = page.locator('[data-search-said]');
+    await page.keyboard.press('q');
+    await page.waitForFunction(() => /QUEUE|ROOM/.test(document.querySelector('[data-search-said]')?.textContent ?? '') && !/Q QUEUES/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
+    check(/✓/.test(await words(status)), 'Q queues it, and says so', await words(status));
+    await sleep(1500);
+    await page.keyboard.press('l');
+    await page.waitForFunction(() => /WATCH LATER/.test(document.querySelector('[data-search-said]')?.textContent ?? '') && !/L SAVES/.test(document.querySelector('[data-search-said]')?.textContent ?? ''), null, { timeout: 15_000 }).catch(() => null);
+    check(/SAVED TO WATCH LATER/.test(await words(status)), 'L saves it for later', await words(status));
+    await sleep(800);
+    await page.keyboard.press('l');
+    await sleep(800);
+    check(/TAKEN OUT/.test(await words(status)), 'L again takes it out', await words(status));
+    await group(page, 'SITES').locator('a').first().hover();
+    await sleep(300);
+    check(!/QUEUE/.test(await words(preview)) && /synth\.museum/.test(await words(preview)), 'a site: its own words, no queue key', (await words(preview)).slice(0, 120));
+    await group(page, 'POSTS & REPLIES').locator('a').first().hover();
+    await sleep(300);
+    check((await words(preview)).includes('<script>window.stolen=1</script>') && (await page.evaluate(() => window.stolen)) === undefined, "PREVIEW shows somebody's words as words too");
+    await box2.focus();
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    check((await page.locator('#site-search-box').count()) === 0, 'Esc from the box shuts the window');
+    await page.keyboard.press('Control+k');
+    await page.locator('#site-search-box').waitFor();
+    await page.locator('#site-search-box').fill('corridor');
+    await page.locator('#site-search-box').press('Enter');
+    await group(page, 'SITES').locator('a').first().waitFor();
 
     console.log('3. pressing a site');
     const first = group(page, 'SITES').locator('a').first();
