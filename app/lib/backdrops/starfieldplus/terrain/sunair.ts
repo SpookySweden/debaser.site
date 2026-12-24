@@ -310,7 +310,9 @@ function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: num
     near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
-  return 1 - (1 - g.lit * g.lift) * (1 - g.lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
+  // (What it lays over the whole sky is the sun's own light: all of it within 45 degrees of the sun, less to the side, none at one's back, which only grows darker as the sun goes down.)
+  const lit = g.lit * (c >= 0.7 ? 1 : c <= -0.1 ? 0 : smooth((c + 0.1) / 0.8));
+  return 1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
 }
 /** ...of sun `n`, toward one way. */
 export function glowAt(n: number, x: number, y: number, z: number): number {
