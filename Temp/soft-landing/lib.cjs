@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const BACK = path.join(ROOT, 'app', 'lib', 'backdrops');
 const TERRAIN = path.join(BACK, 'starfieldplus', 'terrain');
 const WAS = [
-  ['globe.ts', '  if (warmed >= WARMS || left', '  if (warmed < 99 || left'],
+  ['globe.ts', '  if (warmed >= WARMS || ts.whole === true', '  if (warmed < 99 || ts.whole === true'],
   ['globe.ts', '  (ts.madeDetail ??= new Map()).set(world.key, clouds);\n', ''],
   ['globe.ts', '  for (let j = 0; j < DETAIL_H; j += DETAIL_SLICE) {', '  for (let j = DETAIL_H; j < DETAIL_H; j += DETAIL_SLICE) {'],
   ['new-stars.ts', '    ease: 0.5,\n', '    ease: 1,\n'],

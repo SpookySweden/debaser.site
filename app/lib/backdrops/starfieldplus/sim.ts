@@ -76,7 +76,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
 function drawStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   // (SOFT LANDING: the ground's drawing practised out of sight, on the way to a world: `terrain/globe.ts`.)
   const { visit } = state;
-  if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, (1 - visit.arrive) * visit.seconds, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
+  if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
   const open = openFrame(state, values, pixels, palette, env);
   const behind = { ...open, ...drawBehind(open) };
   const holed = { ...behind, ...listHoles(behind) };
