@@ -1,0 +1,218 @@
+/**
+ * What the panels read. The engine (`engine.ts`) does the work and writes here; each panel reads only the bit it draws, so a stroke or a
+ * playing frame doesn't re-render the page (the same rule as the site's windows).
+ */
+import { create } from 'zustand';
+import { DEFAULT_BRUSHES, LINEAR_CURVE, type BrushSettings, type PressureCurve } from './brushes';
+import { DEFAULT_INK } from './colours';
+import { createProject } from './project';
+import type { BrushShape, DitherPattern } from './pixel';
+import type { BrushId, PlaneName, Project } from './types';
+
+/** PIXEL MODE's own tools (SPEC-pixel-mode.md): only in a pixel project. PICK and HAND are shared with drawing projects. */
+export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval' | 'pxselect' | 'pxlasso' | 'pxwand' | 'pxshade';
+export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval', 'pxselect', 'pxlasso', 'pxwand', 'pxshade'];
+
+export type ToolId = BrushId | PixelToolId | 'lasso' | 'rect' | 'pick' | 'hand' | 'shift';
+
+export function isPixelTool(tool: ToolId): tool is PixelToolId {
+  return (PIXEL_TOOLS as readonly string[]).includes(tool);
+}
+
+/** How the pixel tools are set: kept with the settings, so they are the same next visit. */
+export type PixelToolSettings = {
+  size: number;
+  shape: BrushShape;
+  /** PIXEL PERFECT: a 1-pixel line never doubles up at a turn. */
+  perfect: boolean;
+  /** BOX and OVAL: FILLED, or OUTLINE when off. */
+  filled: boolean;
+  /** BUCKET: EVERY pixel of that colour, or only those TOUCHING when off. */
+  every: boolean;
+  /** BUCKET: how far a colour may differ and still count as the same, 0 to 255. */
+  tolerance: number;
+  /** DITHER (push 3): PENCIL, LINE, BOX, OVAL and BUCKET lay MAIN and SECOND through this pattern; null lays MAIN alone. */
+  dither: DitherPattern | null;
+  /** BAYER's share of MAIN, in sixteenths. */
+  mix: number;
+  /** OUTLINE: on the drawing's own edge pixels, or round them outside. */
+  outlineInside: boolean;
+  /** OUTLINE: diagonal corners filled. */
+  outlineJoined: boolean;
+};
+
+export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0, dither: null, mix: 8, outlineInside: false, outlineJoined: false };
+
+export type Settings = {
+  uiScale: number;
+  full: boolean;
+  /** How big the brush ring and other marks over the drawing are. */
+  cursorScale: number;
+  pressure: PressureCurve;
+  tilt: boolean;
+  autosaveSeconds: number;
+  keepVersions: number;
+  /** New drawings on 1s, 2s, 3s. */
+  defaultHold: number;
+  showThumbnails: boolean;
+  leftHanded: boolean;
+  /** Action id to key, for every action the person has moved. */
+  shortcuts: Record<string, string>;
+  defaultGap: number;
+  bigBadge: boolean;
+  showLayers: boolean;
+  /** Stepping through frames plays each one's slice of sound. */
+  scrubSound: boolean;
+  /** How wide a frame is on the timeline. */
+  frameWidth: number;
+  /** How many layers the timeline shows at once. */
+  timelineRows: number;
+  /** The first-time hint has done its job. */
+  hintSeen: boolean;
+  /** PIXEL MODE's tools. */
+  pixelTools: PixelToolSettings;
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  uiScale: 1,
+  full: false,
+  cursorScale: 1,
+  pressure: LINEAR_CURVE,
+  tilt: true,
+  autosaveSeconds: 10,
+  keepVersions: 3,
+  defaultHold: 1,
+  showThumbnails: true,
+  leftHanded: false,
+  shortcuts: {},
+  defaultGap: 8,
+  bigBadge: true,
+  showLayers: false,
+  scrubSound: true,
+  frameWidth: 24,
+  timelineRows: 1,
+  hintSeen: false,
+  pixelTools: DEFAULT_PIXEL_TOOLS,
+};
+
+const SETTINGS_KEY = 'debaser.animate.settings';
+export const UI_SCALES = [1, 1.25, 1.5, 2, 2.5, 3];
+
+function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw !== null) {
+      const stored = JSON.parse(raw) as Partial<Settings>;
+      return { ...DEFAULT_SETTINGS, ...stored, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
+    }
+  } catch {
+    // A blocked store: the defaults do.
+  }
+  return DEFAULT_SETTINGS;
+}
+
+export function saveSettings(settings: Settings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Settings just last this visit.
+  }
+}
+
+export type SaveState = 'saved' | 'saving' | 'failed' | 'waiting';
+/** Push 5: keeping the project on the server. off: not for this person (signed out shows its own words); full and failed keep the browser copy. */
+export type ServerState = 'off' | 'signedOut' | 'waiting' | 'saving' | 'kept' | 'full' | 'failed';
+export type Panel = 'none' | 'menu' | 'frames' | 'palette' | 'settings' | 'projects' | 'export' | 'tags' | 'onion' | 'sound' | 'pixelmode' | 'server' | 'replace' | 'hue' | 'opened';
+
+export type StudioState = {
+  project: Project;
+  ready: boolean;
+  frame: number;
+  layerId: string;
+  plane: PlaneName;
+  tool: ToolId;
+  colour: string;
+  /** PIXEL MODE's second colour: X swaps it with the colour in hand. */
+  colour2: string;
+  brushes: Record<BrushId, BrushSettings>;
+  settings: Settings;
+  /** The master toggle: smarts on or off. */
+  smartOn: boolean;
+  playing: boolean;
+  /** Getting frames ready for playback: 0 to 1, or null. */
+  readying: number | null;
+  lightTable: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  saveState: SaveState;
+  serverState: ServerState;
+  /** When the newest server version was made (ms), or null. */
+  serverKeptAt: number | null;
+  /** True when something has changed since the last project file was saved. */
+  fileDirty: boolean;
+  /** The one line of feedback under the stage. Faults stay until the next thing happens. */
+  notice: { text: string; fault: boolean } | null;
+  panel: Panel;
+  /** A view readout for the strip: percent. */
+  zoomPercent: number;
+  /** A selection exists. */
+  hasSelection: boolean;
+  /** Strokes picked by the selection, for MAKE SMART. */
+  selectedStrokes: number;
+  /** The tool pop-up, and where on the stage it opened. */
+  popup: { x: number; y: number } | null;
+  shiftTraceOn: boolean;
+  traceMode: 'move' | 'turn' | 'scale';
+  traceSide: 'prev' | 'next';
+  /** An export under way, in words, or null. */
+  exportProgress: string | null;
+  /** Counts up as sounds finish decoding, so what draws them can look again. */
+  soundReady: number;
+  /** What the Aseprite file just opened held that ANIMATE can't: said once, after opening. */
+  openedNotes: string[];
+};
+
+export const useStudio = create<StudioState>(() => ({
+  project: createProject('p_new'),
+  ready: false,
+  frame: 0,
+  layerId: 'n_1',
+  plane: 'line',
+  tool: 'ink',
+  colour: DEFAULT_INK,
+  colour2: '#ffffff',
+  brushes: DEFAULT_BRUSHES,
+  settings: DEFAULT_SETTINGS,
+  smartOn: true,
+  playing: false,
+  readying: null,
+  lightTable: false,
+  canUndo: false,
+  canRedo: false,
+  saveState: 'saved',
+  serverState: 'off',
+  serverKeptAt: null,
+  fileDirty: false,
+  notice: null,
+  panel: 'none',
+  zoomPercent: 100,
+  hasSelection: false,
+  selectedStrokes: 0,
+  popup: null,
+  shiftTraceOn: false,
+  traceMode: 'move',
+  traceSide: 'prev',
+  exportProgress: null,
+  soundReady: 0,
+  openedNotes: [],
+}));
+
+export function loadStoredSettings(): void {
+  useStudio.setState({ settings: loadSettings() });
+}
+
+export function updateSettings(change: Partial<Settings>): void {
+  const settings = { ...useStudio.getState().settings, ...change };
+  useStudio.setState({ settings });
+  saveSettings(settings);
+}

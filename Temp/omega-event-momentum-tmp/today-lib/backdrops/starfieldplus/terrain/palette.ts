@@ -1,0 +1,292 @@
+/**
+ * TERRAIN T1 (R1206-09, SPEC-starfield-terrain.md, "The look"): each world's colours. Every biome has a natural hue, mixed
+ * from the site's own dyes (never a written colour: a background is a simulation, and its colours are the dyes), then
+ * moved toward its world's own colour (the one the sky already draws it in) so two worlds never look alike and each sits
+ * in the theme. Each biome is a ramp of five tones: the shadow end leans cool (toward the world's night colour), the lit
+ * end warm (toward its sun's colour), so shading reads as light, not grey.
+ *
+ * Q2, Luke's answer (2026-12-06, SPEC 58e3fc65): "Natural, tinted (Recommended)": green forests, sand deserts, white ice,
+ * blue-teal seas, each shifted toward the world's own colour and the theme. One switch, `LAND_COLOURS`: 'natural' (his
+ * answer), 'world' (every biome a shade of the planet's colour) or 'wild' (each world its own invented hues).
+ */
+import { mix, pixel, shade, wheel, type Palette } from '../../engine';
+import { hash32 } from './noise';
+import { BIOME, BIOMES } from './biome';
+import type { HueWorld, World } from './planet';
+import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
+
+/** Q2's answer, Luke's (see the header). */
+export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
+
+/**
+ * How far each biome's natural hue moves toward its world's colour ('natural'). (T3b, coordinator-1206: "the tint as a
+ * lean, not a wash": T2's 0.24 and 0.12 paled every biome toward one colour.)
+ */
+const WORLD_TINT = 0.15;
+/** The seas less (water keeps its blue under any world). */
+const WATER_TINT = 0.08;
+/** How much further from grey each natural hue is pushed before the tint (T3b: the dyes' mixes are muted; greens, ochres, seas stronger). */
+const VIVID_LAND = 1.4;
+const VIVID_WATER = 1.2;
+
+/** `c` pushed away from its own grey by `k` (1 leaves it), each channel kept in 0..255. */
+const vivid = (c: number, k: number): number => {
+  const r = c & 255;
+  const g = (c >>> 8) & 255;
+  const b = (c >>> 16) & 255;
+  const l = (r + g + b) / 3;
+  const at = (v: number) => Math.max(0, Math.min(255, Math.round(l + (v - l) * k)));
+  return pixel(at(r), at(g), at(b));
+};
+/** Tones per biome: deep shadow, shadow, middle, lit, highlight. */
+export const TONES = 5;
+
+type DyeName = Parameters<typeof dyeOf>[1];
+/** A dye from the palette (the engine's names), black where it lacks one. */
+const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
+  palette[name] ?? 0;
+
+/**
+ * Each biome's natural hue: a dye, then up to two more mixed in, each by its share. Only dyes the STARFIELDPLUS theme does
+ * not repaint (`theme.ts`), so the land keeps its natural colours under every theme; the theme comes in through the world's
+ * colour and the sun's.
+ */
+const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, number?]> = {
+  [BIOME.DEEP]: ['royal-blue', 'nigrosine', 0.62],
+  [BIOME.SEA]: ['royal-blue', 'deep-green', 0.22, 'nigrosine', 0.25],
+  [BIOME.SHELF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
+  [BIOME.SEA_ICE]: ['moon-ink', 'royal-blue', 0.2],
+  [BIOME.SAND]: ['sepia-paper', 'sepia-ink', 0.18, 'flavine', 0.06],
+  [BIOME.GRASS]: ['deep-green', 'lime', 0.45, 'sepia-ink', 0.12],
+  [BIOME.SAVANNA]: ['sepia-paper', 'sepia-ink', 0.42, 'lime', 0.22],
+  [BIOME.HOT_DESERT]: ['sepia-paper', 'deep-red', 0.2, 'flavine', 0.1],
+  [BIOME.COLD_DESERT]: ['sepia-ink', 'sepia-paper', 0.45, 'moon-ink', 0.15],
+  [BIOME.FOREST]: ['deep-green', 'emerald', 0.22],
+  [BIOME.BOREAL]: ['deep-green', 'nigrosine', 0.35, 'royal-blue', 0.08],
+  [BIOME.JUNGLE]: ['deep-green', 'emerald', 0.42, 'lime', 0.08],
+  [BIOME.WETLAND]: ['deep-green', 'sepia-ink', 0.38, 'royal-blue', 0.12],
+  [BIOME.TUNDRA]: ['sepia-ink', 'moon-ink', 0.42, 'deep-green', 0.12],
+  [BIOME.ICE]: ['moon-ink', 'royal-blue', 0.1],
+  [BIOME.SNOW]: ['moon-ink', 'white', 0.5],
+  [BIOME.ROCK]: ['sepia-ink', 'nigrosine', 0.32, 'moon-ink', 0.16],
+  [BIOME.BASALT]: ['nigrosine', 'sepia-ink', 0.25],
+  [BIOME.LAVA]: ['rose', 'flavine', 0.42],
+  [BIOME.ASH]: ['nigrosine', 'moon-ink', 0.28],
+  [BIOME.METAL]: ['moon-ink', 'nigrosine', 0.45, 'royal-blue', 0.08],
+  [BIOME.MIRROR]: ['moon-ink', 'light-blue', 0.15],
+  [BIOME.RUST]: ['deep-red', 'sepia-ink', 0.4, 'light-red', 0.18],
+  // (T3b, coordinator-1206: "dark maria against bright highlands") Highlands light and a little warm; maria near black.
+  // (T3b2: the highlands a mid-light grey, not T3b's near-white, so their lit tones have room to step and crater rims and
+  // shadows read in them; the maria darker to keep them apart.)
+  [BIOME.REGOLITH]: ['nigrosine', 'moon-ink', 0.55, 'sepia-paper', 0.15],
+  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
+  [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
+  [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
+};
+
+/** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
+const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
+/**
+ * Ground with no colour of its own (an airless world's highlands and maria, a volcanic world's basalt and ash: a grey with a
+ * little of the world in it), whose lit tones take the sun's light as value, never its hue. TRUE COLOUR (coordinator-1211,
+ * 2026-12-13: "the body keeps its own hue up close and the sun's light changes value, not hue"): a fifth of a dim sun's colour
+ * was the whole hue of a near-grey rock, so a world blue from afar read purple close up, an orange one yellow-green. Every
+ * other biome's lit end still leans to its sun (SPEC-starfield-terrain).
+ */
+const SUN_AS_VALUE: ReadonlySet<number> = new Set([BIOME.REGOLITH, BIOME.MARE, BIOME.BASALT, BIOME.ASH]);
+
+/** Biomes that make their own light (drawn at full tone by night too). */
+export const GLOWS: ReadonlySet<number> = new Set([BIOME.LAVA]);
+
+export type Inks = {
+  /** The world's own colour, as the sky draws it now (sim.ts `planetColour`). */
+  world: number;
+  /** Its sun's colour (the lit end leans to it). */
+  sun: number;
+};
+
+/** A colour made lighter toward white by `by` (0 to 1), keeping its hue. */
+const lighter = (c: number, by: number, white: number): number => mix(c, white, by);
+/** How light a colour looks (0 to 255). */
+const lightness = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/**
+ * `c`, lightened toward white until it is at least as light as `than`: a lit tone tinted by a dim sun (a pale blue on white
+ * ice) must still be lighter than the tone below it.
+ */
+const atLeast = (c: number, than: number, white: number): number => {
+  let out = c;
+  for (let n = 0; n < 8 && lightness(out) < lightness(than); n += 1) out = lighter(out, 0.2, white);
+  return out;
+};
+/**
+ * `c` in the sun's light `by` of the way (`SUN_AS_VALUE`): as light as `c` mixed that far toward the sun, in `c`'s own hue
+ * (darkened or brightened, and past its brightest toward white, never toward the sun's colour).
+ */
+const litBy = (c: number, sun: number, by: number, white: number): number => {
+  const want = Math.round(lightness(mix(c, sun, by)));
+  // (Where brightening clips a channel, the rest of the way is toward white.)
+  return atLeast(shade(c, want / Math.max(1, lightness(c))), pixel(want, want, want), white);
+};
+
+/**
+ * SOFT SNOW (Luke, 2026-12-22, shown snow at its full white, he has poor eyesight: "Yes, softer snow"): a view full of sunlit snow is held a
+ * little below white: the light (of white's 1) its middle, lit and highest tones have at most, from orbit and near the ground. Close up a
+ * slope in the sun is told from one it only grazes, and both from the shaded one, which is as it was. Ice, the whole
+ * ground of an ice world and patches in snow elsewhere, and the frozen sea are held just under the snow close up (from orbit they already
+ * are), for the same eyes: or they would now be the brightest ground there is.
+ */
+const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number[] }> = new Map([
+  [BIOME.SNOW, { far: [0.83, 0.89, 0.91], near: [0.73, 0.79, 0.8] }],
+  [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],
+  [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],
+]);
+/** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
+const SOFT_COOL = 0.6;
+const SOFT_COOL_OWN = 0.45;
+/** ...and how much of that turn it has from orbit. */
+const SOFT_COOL_FAR = 0.4;
+/** The heights over the ground (radii) at which snow has all of its near tones, and none of them. */
+const SOFT_LOW = 0.05;
+const SOFT_HIGH = 0.8;
+/** How much of its near tones snow has, seen from `high` radii over the ground (Infinity: from far off). */
+export function softNear(high: number): number {
+  const t = Math.log(SOFT_HIGH / Math.max(1e-9, high)) / Math.log(SOFT_HIGH / SOFT_LOW);
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+/**
+ * `c` held to `most` of white's light and turned `by` of the way to `cool`'s hue: every tone by the same share, held or not, so the lit ones
+ * still lean to their sun more than the middle one, and no sun's pink is left in the ice beside blue snow.
+ */
+const heldTo = (c: number, most: number, cool: number, by: number): number => {
+  const want = Math.round(Math.min(lightness(c) / 255, most) * 255);
+  const grey = pixel(want, want, want);
+  return mix(keepLight(c, grey), keepLight(cool, grey), by);
+};
+
+/**
+ * A world's palette: `BIOMES x TONES` colours (biome b's tones at b*TONES .. b*TONES+4), from the dyes the sky is drawn with
+ * and the world's and sun's colours. Made once per world and theme, then read per cell. `near`: its snow as from the ground (SOFT).
+ */
+export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false): Uint32Array {
+  const out = new Uint32Array(BIOMES * TONES);
+  const white = dyeOf(palette, 'white');
+  const cool = mix(dyeOf(palette, 'light-blue'), white, 0.5);
+  const coolBy = mode === 'natural' ? SOFT_COOL : SOFT_COOL_OWN;
+  // The night colour: the deep blue of the sky's own night, a little of the world in it.
+  const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
+  for (let b = 0; b < BIOMES; b += 1) {
+    const [first, second, part, third, part3] = NATURAL[b];
+    let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
+    if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
+    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    else if (mode === 'world') {
+      // Every biome a shade of the world's colour, by how light its natural hue is.
+      const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
+      base = light < 0.5 ? shade(inks.world, 0.25 + light * 1.2) : mix(inks.world, white, (light - 0.5) * 1.2);
+    } else {
+      // Its own invented hue per biome, from the world's seed, at the natural hue's lightness.
+      const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
+      base = mix(shade(wheel(hash32(w.seed, b) / 4294967296), 0.35 + light * 0.6), base, 0.35);
+    }
+    const k = b * TONES;
+    if (GLOWS.has(b)) {
+      out[k] = shade(base, 0.55);
+      out[k + 1] = shade(base, 0.75);
+      out[k + 2] = base;
+      out[k + 3] = lighter(base, 0.2, white);
+      out[k + 4] = lighter(base, 0.4, white);
+      continue;
+    }
+    out[k] = mix(shade(base, 0.32), night, 0.4);
+    out[k + 1] = mix(shade(base, 0.62), night, 0.2);
+    out[k + 2] = base;
+    // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
+    const water = b <= BIOME.SEA_ICE;
+    // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
+    // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
+    // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
+    // and shade is all the relief they show.)
+    const steps = STEP_LIT.has(b);
+    const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
+    out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
+    const soft = SOFT.get(b)?.[near ? 'near' : 'far'];
+    // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
+    const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
+    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
+  }
+  return out;
+}
+
+/** Lightness (as the eye weighs red, green and blue). */
+const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/**
+ * `hued` at `natural`'s lightness, its hue kept: the hue rule changes a land's hue, never its light, so the shape that lightness
+ * carries (highland relief, far ground through the haze) reads the same on a hued world (coordinator-1211, 12-13: "Hue is
+ * allowed to change and lightness carries the shape"). Scaled, then lifted toward white where scaling alone tops out.
+ */
+export function keepLight(hued: number, natural: number): number {
+  const want = lumaOf(natural);
+  const have = lumaOf(hued);
+  let r = hued & 255;
+  let g = (hued >>> 8) & 255;
+  let b = (hued >>> 16) & 255;
+  if (have < 1) {
+    r = g = b = want;
+  } else {
+    const k = want / have;
+    r *= k;
+    g *= k;
+    b *= k;
+    const top = Math.max(r, g, b);
+    if (top > 255) {
+      r = (r * 255) / top;
+      g = (g * 255) / top;
+      b = (b * 255) / top;
+      const now = 0.3 * r + 0.59 * g + 0.11 * b;
+      const lift = now >= 255 ? 1 : Math.min(1, Math.max(0, (want - now) / (255 - now)));
+      r += (255 - r) * lift;
+      g += (255 - g) * lift;
+      b += (255 - b) * lift;
+    }
+  }
+  const q = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return ((hued & 0xff000000) | (q(b) << 16) | (q(g) << 8) | q(r)) >>> 0;
+}
+
+/**
+ * THE HUE RULE's palette (hue.ts): two halves of BIOMES x TONES, the natural one first (biomes 0 .. BIOMES-1) and the
+ * world's own colour second (biome + BIOMES). Which half a point takes is the globe's (shareAt). A fully hued world reads
+ * its hued half in both; a natural world its natural half in both. Water stays natural in either: the one contrast that
+ * keeps a hued world's shape. A graded world's hued half is drawn in an ink at least FROM_SEA degrees from its sea's hue,
+ * from a soft tint to its loudest dye by the world's seed (Luke: "Varies by world").
+ */
+/** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
+export const FROM_RING = 90;
+
+/** The palette's places that differ between a world seen from orbit and from near the ground (SOFT), in both its halves. */
+export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b + BIOMES].flatMap((h) => [2, 3, 4].map((n) => h * TONES + n)));
+
+export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false): Uint32Array {
+  const H = hueOf(w);
+  // (paletteOf reads only a world's seed.)
+  const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
+  let inksH = inks;
+  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;
+  const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number' && hot(c));
+  if (H.look === 'graded') {
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world].filter(hot), dyes(), H.loud) };
+  } else if (H.look === 'fully' && w.hasSea) {
+    // A fully hued world with seas keeps its land 60° or more from the sea's hue too (coordinator-1211, 12-13: a blue world
+    // with blue seas read the same as a natural one): its own ink if that is far enough, else the sun's, else the nearest dye.
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.world, inks.sun], dyes(), 0, TO_SEA) };
+  }
+  const b = paletteOf(w as World, palette, inksH, 'world', near);
+  for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
+  // Land: its own hue at the natural tone's lightness.
+  for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  const out = new Uint32Array(a.length * 2);
+  out.set(H.look === 'fully' ? b : a, 0);
+  out.set(H.look === 'not' ? a : b, a.length);
+  return out;
+}

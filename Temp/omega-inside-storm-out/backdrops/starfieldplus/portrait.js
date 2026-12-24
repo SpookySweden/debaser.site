@@ -1,0 +1,217 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.knotOf = exports.litShare = exports.systemLeast = exports.farEnd = exports.emberOf = exports.gasOnly = exports.settled = exports.aimOf = exports.bandOf = exports.waveOf = exports.outwards = exports.KNOT_SHARE = exports.KNOT_LEAST = exports.MOST_GRAINS = exports.UNLIT = exports.GRAIN_HUES = exports.EMBERS = exports.GAS_HEART = exports.GAS_GATHER = exports.GAS_DYE = exports.GAS_INK = exports.GRAIN_AGE = exports.GRAIN_INK = exports.GRAINS_A_CELL = exports.GRAIN_NEAR = exports.WAVE_FADE = exports.WAVE_AT = exports.RISE_PITCH = exports.RISE_TO = exports.RISE_FROM = exports.FAR_DIM = exports.BAND_TO = exports.OUT_TO = exports.OUT_FROM = void 0;
+exports.thickOf = thickOf;
+exports.endPitchOf = endPitchOf;
+exports.roadPitch = roadPitch;
+exports.pitchOf = pitchOf;
+exports.rollOf = rollOf;
+exports.rollCamera = rollCamera;
+exports.reachRatio = reachRatio;
+exports.grainCount = grainCount;
+exports.drawGrains = drawGrains;
+/**
+ * R12 PORTRAIT (OMEGA-STRUCTURE GALAXY-VIEW.md, V4; for CYCLICAL OMEGA): a galaxy seen from outside. A state made with
+ * `world.portrait` shows, as the wheel rolls out past its system view, the galaxy's other suns (its grains, heart first), and
+ * the camera lifts over the disc, turns to the galaxy's middle and settles to the size, flatness and tilt of the oval the
+ * cosmos draws for it, so the two pictures hand over without a jump. With none (STARFIELDPLUS's own sky) nothing here runs.
+ *
+ * Everything goes by `p`, how far out the wheel is: 0 at the system view, 1 at the far end, in even steps of the wheel. Below
+ * `OUT_FROM` the picture is as it always was. `sim.ts` calls these; nothing here knows the sky's state.
+ */
+const engine_1 = require("../engine");
+const stages_1 = require("./stages");
+/** Where the wave of grains starts and ends; where the camera starts to rise, is up, and has settled (at 1). */
+exports.OUT_FROM = 0.2;
+exports.OUT_TO = 0.55;
+/** Where the sky's own band is gone, and how much of the painted far galaxies' light the wave takes: the galaxy is the brightest thing there is from outside. */
+exports.BAND_TO = 0.5;
+exports.FAR_DIM = 0.6;
+exports.RISE_FROM = 0.35;
+exports.RISE_TO = 0.7;
+/** How high over the disc it rises. */
+exports.RISE_PITCH = (50 * Math.PI) / 180;
+/** A grain shows once the wave has passed this share of how far out it is, and is whole this much later. */
+exports.WAVE_AT = 0.85;
+exports.WAVE_FADE = 0.15;
+/** A grain nearer than this share of the camera's distance to the sun followed is not drawn. */
+exports.GRAIN_NEAR = 0.4;
+/** At most this many grains to a cell of the galaxy's oval on the screen. */
+exports.GRAINS_A_CELL = 0.6;
+/** How much of its ink a grain shows (`PortraitGrains.light`), and how much of it an age of 1 takes. */
+exports.GRAIN_INK = [0.28, 0.5, 0.85];
+exports.GRAIN_AGE = 0.5;
+/** On the way to the far end, where it is small: how much of the rest of its ink a grain gains, and how white the brightest tenth turn. */
+const GATHER = 0.4;
+const GATHER_WHITE = 0.45;
+/**
+ * A galaxy with no sun lit yet shows its gas instead: its grains in one quiet ink (the cosmos's own for a place that has not
+ * burned), this much of it; its heart this much dimmer; the first few of its suns, and the one followed, as embers.
+ */
+exports.GAS_INK = [0.2, 0.3, 0.42];
+exports.GAS_DYE = 'light-blue';
+/** How much of the light a lit galaxy's grains gain on the way to the far end its gas gains. */
+exports.GAS_GATHER = 0.25;
+exports.GAS_HEART = 0.85;
+exports.EMBERS = 5;
+const EMBER = 0.5;
+/** In a COLOURS of its own (RAINBOW, as OMEGA comes), a grain's hue still goes by its heat, over this much of the wheel: red and gold in a bulge, blue on the arms. */
+exports.GRAIN_HUES = 0.7;
+/** The least a real system shows once outside: this, and this much more when the wave is through. */
+const SYSTEM_LEAST = 0.12;
+const SYSTEM_MORE = 0.48;
+/** At this many systems shown, the SYSTEMS knob's least, no sun is lit: a galaxy with no grains. */
+exports.UNLIT = 20;
+/** The most grains a galaxy has (room for their cells). */
+exports.MOST_GRAINS = 12000;
+/** How far past the far end a system is still drawn. */
+const EDGE = 1.1;
+/** The least the heart's glow reaches from outside, in cells, and as a share of the galaxy's radius on the screen (it comes up with the wave). */
+exports.KNOT_LEAST = 3;
+exports.KNOT_SHARE = 0.12;
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const ease = (k) => k * k * (3 - 2 * k);
+/** `p`: how far out of its system view (`from`) a zoom is, on the way to the far end (`to`). */
+const outwards = (zoom, from, to) => (zoom <= from || to <= from ? 0 : clamp01(Math.log(zoom / from) / Math.log(to / from)));
+exports.outwards = outwards;
+/** The wave, 0 to 1. */
+const waveOf = (p) => clamp01((p - exports.OUT_FROM) / (exports.OUT_TO - exports.OUT_FROM));
+exports.waveOf = waveOf;
+/** How much of the sky's own band is left. */
+const bandOf = (p) => 1 - clamp01((p - exports.OUT_FROM) / (exports.BAND_TO - exports.OUT_FROM));
+exports.bandOf = bandOf;
+/** How far the camera's aim has gone from the sun followed to the galaxy's middle. */
+const aimOf = (p) => ease(clamp01((p - exports.RISE_FROM) / (exports.RISE_TO - exports.RISE_FROM)));
+exports.aimOf = aimOf;
+/** How far the view has settled to the far end's, 0 to 1. */
+const settled = (p) => ease(clamp01((p - exports.RISE_TO) / (1 - exports.RISE_TO)));
+exports.settled = settled;
+/** Whether what shows from outside is gas: no sun lit, and none ever burned (a swallowed galaxy has an age). */
+const gasOnly = (shown, all, age) => age === undefined && (0, exports.litShare)(shown, all) <= 0;
+exports.gasOnly = gasOnly;
+/** How much of its light sun `k` of such a galaxy keeps once outside: an ember, or (`ember` false) none. */
+const emberOf = (ember, wave) => 1 - wave * (ember ? 1 - EMBER : 1);
+exports.emberOf = emberOf;
+const thick = new WeakMap();
+/** How tall a galaxy is for its width, by where its grains are (0 to 0.95). */
+function thickOf({ grains }) {
+    let known = thick.get(grains);
+    if (known === undefined) {
+        let [wide, tall] = [0, 0];
+        for (let n = 0; n < grains.n; n += 1) {
+            wide += (grains.x[n] * grains.x[n] + grains.z[n] * grains.z[n]) / 2;
+            tall += grains.y[n] * grains.y[n];
+        }
+        known = wide > 0 ? Math.min(0.95, Math.sqrt(tall / wide)) : 0;
+        thick.set(grains, known);
+    }
+    return known;
+}
+/** The far end's pitch, on `side` of the disc: it looks as flat from there as the oval. */
+function endPitchOf(portrait, side, most) {
+    // The disc is a little thick, so it looks as flat as the oval from a little lower than a thin one would.
+    const t2 = thickOf(portrait) ** 2;
+    return side * Math.min(most, Math.asin(Math.sqrt(clamp01((portrait.endFlat ** 2 - t2) / (1 - t2)))));
+}
+/**
+ * The pitch on OMEGA's road (DIVE.md): its own all the way, settling to the far end's over the last stretch out. `turned`:
+ * how far settled it already was when what is followed last changed (that change never moves the camera).
+ */
+function roadPitch(portrait, p, own, side, most, turned) {
+    const s = turned >= 0.999 ? 0 : Math.max(0, ((0, exports.settled)(p) - turned) / (1 - turned));
+    return s <= 0 ? own : own + (endPitchOf(portrait, side, most) - own) * s;
+}
+/** The camera's pitch: its own, then up over the disc on `side` of it (-1: from above), then the oval's, held to `most`. */
+function pitchOf(portrait, p, own, side, most) {
+    if (p <= exports.RISE_FROM)
+        return own;
+    const up = own + (side * exports.RISE_PITCH - own) * (0, exports.aimOf)(p);
+    if (p <= exports.RISE_TO)
+        return up;
+    return up + (endPitchOf(portrait, side, most) - up) * (0, exports.settled)(p);
+}
+/** The camera's roll: none until it is up, then the oval's tilt, the short way round (an oval turned half round is itself). */
+function rollOf(portrait, p) {
+    if (p <= exports.RISE_TO)
+        return 0;
+    return (portrait.endTilt - Math.PI * Math.round(portrait.endTilt / Math.PI)) * (0, exports.settled)(p);
+}
+/** Turns the camera about the way it looks, so what it shows is turned `roll` clockwise on the screen. */
+function rollCamera(camera, roll) {
+    if (roll === 0)
+        return;
+    const [c, s] = [Math.cos(roll), Math.sin(roll)];
+    const [rx, ry, rz, ux, uy, uz] = [camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz];
+    [camera.rx, camera.ry, camera.rz] = [rx * c + ux * s, ry * c + uy * s, rz * c + uz * s];
+    [camera.ux, camera.uy, camera.uz] = [ux * c - rx * s, uy * c - ry * s, uz * c - rz * s];
+}
+/** How far off the far end is: where the galaxy's radius is as long on the screen as the oval's long half. */
+const farEnd = (portrait, focal) => (portrait.radius * focal) / Math.max(1, portrait.endCells);
+exports.farEnd = farEnd;
+/** The far stages' ratio (how many times longer than STARFIELDPLUS's their distances are): the span's, moved out with the wave to past the far end. */
+function reachRatio(portrait, wave, focal, span) {
+    const edge = (EDGE * (0, exports.farEnd)(portrait, focal) + portrait.radius) / stages_1.STAGE_FAR;
+    return edge > span ? span + (edge - span) * wave : span;
+}
+/** The least of its colour a real system shows, by the wave (none before it). */
+const systemLeast = (wave) => (wave > 0 ? SYSTEM_LEAST + SYSTEM_MORE * wave : 0);
+exports.systemLeast = systemLeast;
+/** The share of the galaxy's suns that are lit, by how many of them its stage shows. */
+const litShare = (shown, all) => (all <= exports.UNLIT ? (shown > 0 ? 1 : 0) : clamp01((shown - exports.UNLIT) / (all - exports.UNLIT)));
+exports.litShare = litShare;
+/** The least the glow of the galaxy's heart reaches, in cells (`StarState.heartKnot`): none before the wave. */
+const knotOf = (portrait, camera, wave) => wave > 0 ? Math.max(exports.KNOT_LEAST, (wave * exports.KNOT_SHARE * portrait.radius * camera.focal) / Math.max(1, Math.hypot(camera.x, camera.y, camera.z))) : 0;
+exports.knotOf = knotOf;
+/** How many grains are drawn: the lit share, and no more than fill `GRAINS_A_CELL` of the galaxy's oval as it stands on the screen. */
+function grainCount(portrait, camera, share) {
+    const away = Math.hypot(camera.x, camera.y, camera.z);
+    const lit = Math.round(portrait.grains.n * clamp01(share));
+    if (away <= portrait.radius)
+        return lit;
+    const long = (portrait.radius * camera.focal) / away;
+    const high = camera.y / away;
+    const flat = Math.sqrt(high * high + (1 - high * high) * thickOf(portrait) ** 2);
+    return Math.min(lit, Math.floor(exports.GRAINS_A_CELL * Math.PI * long * long * flat));
+}
+/** Each ink at each of `GRAIN_INK`'s lights, this frame. */
+const whole = new Uint32Array(exports.GRAIN_INK.length * 256);
+/**
+ * The grains, drawn under everything nearer as far cells (so AFTERGLOW leaves them alone), how many (`count`, `grainCount`'s)
+ * and how far the wave is. `sun`: the sun followed; `light`: 1, less for an old galaxy; `inks`: a sun's colour by its heat, 256 of them.
+ * `small`: how far it has settled to the far end (`settled`). Says how many it drew.
+ */
+function drawGrains(portrait, camera, w, h, pixels, cells, count, wave, sun, light, small, ground, white, inks, tones = exports.GRAIN_INK) {
+    if (wave <= 0 || light <= 0 || count <= 0)
+        return 0;
+    const { x, y, z, heat, rank, light: ink } = portrait.grains;
+    const { x: cx, y: cy, z: cz, rx, ry, rz, ux, uy, uz, fx, fy, fz, focal } = camera;
+    const nearest = (exports.GRAIN_NEAR * Math.hypot(sun.x - cx, sun.y - cy, sun.z - cz)) ** 2;
+    const halfW = w / 2;
+    const halfH = h / 2;
+    for (let n = 0; n < whole.length; n += 1) {
+        const share = tones[n >> 8];
+        const hue = n >> 8 === exports.GRAIN_INK.length - 1 ? (0, engine_1.mix)(inks[n & 255], white, GATHER_WHITE * small) : inks[n & 255];
+        whole[n] = (0, engine_1.mix)(ground, hue, (share + (1 - share) * GATHER * small) * light);
+    }
+    let drawn = 0;
+    for (let n = 0; n < count; n += 1) {
+        const shown = wave >= 1 ? 1 : (wave - (rank[n] / 255) * exports.WAVE_AT) / exports.WAVE_FADE;
+        if (shown <= 0)
+            continue;
+        const dx = x[n] - cx;
+        const dy = y[n] - cy;
+        const dz = z[n] - cz;
+        const depth = dx * fx + dy * fy + dz * fz;
+        if (depth <= 1 || dx * dx + dy * dy + dz * dz < nearest)
+            continue;
+        const scale = focal / depth;
+        const sx = Math.floor(halfW + (dx * rx + dy * ry + dz * rz) * scale);
+        const sy = Math.floor(halfH - (dx * ux + dy * uy + dz * uz) * scale);
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h)
+            continue;
+        const colour = whole[(ink[n] << 8) | heat[n]];
+        (0, stages_1.farCell)(cells, pixels, w, h, sx, sy, shown < 1 ? (0, engine_1.mix)(ground, colour, shown) : colour);
+        drawn += 1;
+    }
+    return drawn;
+}

@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "darkSight": 0.5,
+  "minChange": 0.5,
+  "bias": {"hate":2,"love":0.5},
+  "own": {
+    "wear": 2,
+    "wrongBelow": -0.15,
+    "abhorFrom": 60,
+    "lines": {
+      "wrong": ["THAT FELT WRONG.","I SHOULDN'T HAVE DONE THAT.","WHAT HAVE I DONE?","I DON'T LIKE WHAT I JUST DID."],
+      "refuse": ["NO. I WON'T DO THAT.","I CAN'T. NOT THAT.","DON'T ASK ME TO DO THAT.","NEVER. FIND ANOTHER WAY."]
+    }
+  },
+  "acts": {
+    "eat_person": {"label":"ATE {name}","values":{"LIFE":-1,"STRENGTH":0.3},"size":5,"lastsMs":864000000,"stack":5,"seenRadius":80},
+    "give_food": {"label":"SHARED FOOD WITH {name}","values":{"SHARING":1},"size":1.5,"lastsMs":172800000,"stack":3,"seenRadius":40},
+    "refuse_food": {"label":"WOULDN'T FEED {name}","values":{"SHARING":-0.5},"size":1.5,"lastsMs":172800000,"stack":3,"seenRadius":40},
+    "fight_beast": {"label":"FOUGHT A {name}","values":{"STRENGTH":1},"size":2,"lastsMs":432000000,"stack":3,"seenRadius":80},
+    "help_in_fight": {"label":"HELPED {name} IN A FIGHT","values":{"LOYALTY":1,"STRENGTH":0.5},"size":2,"lastsMs":432000000,"stack":3,"seenRadius":80},
+    "steal_food": {"label":"STOLE FOOD FROM {name}","values":{"SHARING":-1,"LOYALTY":-0.5},"size":2,"lastsMs":432000000,"stack":3,"seenRadius":40}
+  }
+}

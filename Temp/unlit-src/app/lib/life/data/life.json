@@ -1,0 +1,15 @@
+{
+  "order": ["purple","gold","pink","brown","silver"],
+  "colours": {
+    "pink": ["#d95763","#d77bba"],
+    "purple": ["#76428a"],
+    "gold": ["#fbf236"],
+    "brown": ["#8f563b"],
+    "silver": ["#9badb7"],
+    "lost": "#333c57",
+    "background": "#1a1c2c"
+  },
+  "player": {"purple":0,"gold":0,"brown":0,"silver":0},
+  "gold": {"maxShare":0.25},
+  "debug": {"step":1,"bigStep":10,"pixels":{"cloth":20,"metal":10}}
+}

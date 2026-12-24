@@ -1,0 +1,109 @@
+{
+  "fixture": "mulligans-10357.log.gz",
+  "about": "Two games of the same two players, each over after a mulligan. You are player 2: second in the first game, first in the second. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "matches": {
+    "expect": 2,
+    "source": {
+      "kind": "hand-checked",
+      "by": "CARDBOT builder session local_4b3917e3",
+      "date": "2026-12-06",
+      "lines": [
+        2,
+        1406
+      ],
+      "how": "two GameState CREATE_GAME lines (525 and 1932 are the PowerTaskList copies)"
+    }
+  },
+  "entries": [
+    {
+      "path": "you.player",
+      "expect": 2,
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          399,
+          404,
+          405
+        ],
+        "how": "named opening card EX1_112 with ZONE=HAND and CONTROLLER=2"
+      }
+    },
+    {
+      "path": "you.first",
+      "expect": false,
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          11,
+          15
+        ],
+        "how": "FIRST_PLAYER=1 under Player EntityID=2 (player 1)"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1378
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 2,
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1747,
+          1750,
+          1751
+        ],
+        "how": "named opening card CS1_113 with ZONE=HAND and CONTROLLER=2"
+      }
+    },
+    {
+      "path": "you.first",
+      "expect": true,
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1430,
+          1434
+        ],
+        "how": "FIRST_PLAYER=1 under Player EntityID=3 (player 2)"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          2766
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    }
+  ]
+}

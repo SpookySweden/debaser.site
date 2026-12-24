@@ -1,0 +1,183 @@
+"use strict";
+/**
+ * LIVING SKY part 9, THE SKY DIAL and THE GOVERNOR (`LIVING-SKY.md`, PART 9). Pure arithmetic: no clock, no Math.random, no engine.
+ *
+ * THE DIAL (Luke, 2026-12-11: "One SKY dial"): SPARSE (0) to RICH (100), 50 by default, saved like any knob. It scales HOW MUCH of
+ * the sky there is, never WHERE: everything it governs is dealt once with a RANK, and the dial only moves the line on that rank,
+ * so what shows at 30 shows at 70 in the same place, and the place still decides the rest. The functions here turn the dial into
+ * each thing's amount (`clouds`, `wisps`, `depth`, `suns`), the line on a rank (`lineOf`, `shownAt`), and the easing that makes
+ * turning it fade things in and out over half a second with nothing moving (`easeDial`).
+ *
+ * THE GOVERNOR: one place that watches the picture's time (as `CARE` does for the heart) and sheds, in the order the design gives:
+ * wisps to half, then none; the gas's flow and wake (part 7) off; the clouds' samples down a third; far stars over rank 0.7 out.
+ * It takes them back slower than it sheds. Suns, planets and the heart are never in it.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.shedOf = exports.GROUND_GOVERN = exports.GOVERN = exports.newGovernor = exports.easeDial = exports.shownAt = exports.lineOf = exports.coreOf = exports.setCore = exports.sunsShown = exports.sunCount = exports.RICH_SUNS = exports.starDepth = exports.wispPlaces = exports.cloudsFactor = exports.dialShare = exports.SKYDIAL = void 0;
+exports.pinsFor = pinsFor;
+exports.stepGovernor = stepGovernor;
+exports.SKYDIAL = { least: 0, dflt: 50, most: 100, step: 5 };
+/** The dial 0 to 100 as a share 0 to 1 (anything else is clamped; not a number: the default). */
+const dialShare = (dial) => {
+    const d = typeof dial === 'number' && Number.isFinite(dial) ? dial : exports.SKYDIAL.dflt;
+    return Math.max(0, Math.min(1, d / exports.SKYDIAL.most));
+};
+exports.dialShare = dialShare;
+/** A thing that runs `low` at 0, `mid` at 50, `high` at 100, straight between. */
+const threeStops = (dial, low, mid, high) => {
+    const s = (0, exports.dialShare)(dial);
+    return s <= 0.5 ? low + (mid - low) * (s / 0.5) : mid + (high - mid) * ((s - 0.5) / 0.5);
+};
+/** Clouds kept (part 2): 0.6 times at SPARSE, as designed at 50, 1.3 times at RICH, of the 400 candidates in their own order. */
+const cloudsFactor = (dial) => threeStops(dial, 0.6, 1, 1.3);
+exports.cloudsFactor = cloudsFactor;
+/** Wisp places (part 4): 48, 96, 144. The 14,000-cell cap stays. */
+const wispPlaces = (dial) => Math.round(threeStops(dial, 48, 96, 144));
+exports.wispPlaces = wispPlaces;
+/** Far stars' depth (part 3): 0.6 times, 1, 1.4 times; the same 7,200 directions and ranks. */
+const starDepth = (dial) => threeStops(dial, 0.6, 1, 1.4);
+exports.starDepth = starDepth;
+/** What a galaxy of each kind has at RICH (`MOST_SYSTEMS = 320`, `universe.ts`: a giant has no more to give). */
+exports.RICH_SUNS = { dwarf: 144, spiral: 320, giant: 320 };
+/** Suns (part 5): 0.6 times today's count at SPARSE, today's at 50, the RICH count at 100. Whole, and never above the RICH count. */
+const sunCount = (kind, today, dial) => {
+    const rich = Math.max(today, exports.RICH_SUNS[kind]);
+    return Math.round(threeStops(dial, today * 0.6, today, rich));
+};
+exports.sunCount = sunCount;
+/**
+ * The suns on show (LIVING SKY part 9, SKY). A galaxy's `systems` come in rank order (the layout's own seeded shuffle, then the
+ * extra suns only RICH shows, dealt last), so the suns shown are simply the first N: the dial moves a line along that order and
+ * never a place. `core` is how many the galaxy has of its own (HOME: all 320), `pool` how many it was dealt (core and the extras),
+ * `laid` what the phase's layer already asks (its youth and ash thin it). At 50 this is `laid` itself (as it was); the phase's
+ * thinning scales all three stops alike. Whole, at least 1, at most `pool`. The suns the dial must not hide are NOT in this
+ * count: they are a set beside it (`pinsFor`), shown as extras, so a visit to a far sun never fills the sky.
+ */
+const sunsShown = (kind, core, pool, laid, dial) => {
+    const c = Math.max(1, core);
+    const f = Math.max(0, Math.min(c, laid)) / c;
+    return Math.min(Math.max(1, pool), Math.max(1, Math.round(f * (0, exports.sunCount)(kind, c, dial))));
+};
+exports.sunsShown = sunsShown;
+/**
+ * The suns the dial must not hide, written into `out` (1 each; `out` is cleared first) and the highest index (-1: none): the system
+ * visited (`visit`, -1: none), `always` (HOME's five), any whose `how` is not `whole` (pushed, dwarfed or gone: the crash marks
+ * of today), and any that is `moving`. Beyond `n` systems nothing is pinned. Returns the top; a set, never a prefix.
+ */
+function pinsFor(out, n, visit, always, how, whole, moving) {
+    out.fill(0);
+    let top = -1;
+    const pin = (k) => {
+        if (k >= 0 && k < n && out[k] === 0)
+            out[k] = 1;
+        if (k >= 0 && k < n && k > top)
+            top = k;
+    };
+    pin(visit);
+    for (const k of always)
+        pin(k);
+    for (let k = 0; k < n; k += 1)
+        if (how[k] !== whole)
+            pin(k);
+    for (const k of moving)
+        pin(k);
+    return top;
+}
+/** How many of a galaxy's `systems` are its own (the first ones; the rest are RICH's extras): set when it is built, keyed by the array. */
+const CORES = new WeakMap();
+const setCore = (systems, core) => {
+    CORES.set(systems, core);
+};
+exports.setCore = setCore;
+const coreOf = (systems) => CORES.get(systems) ?? systems.length;
+exports.coreOf = coreOf;
+/**
+ * The line on a rank: a thing of rank `rank` (0 to 1: lower is richer, shown first) is shown while its rank is under the line.
+ * `have` of `total` things shown: the line is `have / total`. A rank is dealt once and never again when the dial moves.
+ */
+const lineOf = (have, total) => (total <= 0 ? 0 : Math.max(0, Math.min(1, have / total)));
+exports.lineOf = lineOf;
+/** How shown a thing of this rank is under `line`, 0 to 1, soft over `soft` of rank (so the edge of the line is a fade, not a cut). */
+const shownAt = (rank, line, soft = 0.04) => Math.max(0, Math.min(1, (line - rank) / soft + 0.5));
+exports.shownAt = shownAt;
+/** The dial's eased value: moves toward `target` so the whole range takes `over` seconds (0.5), and arrives exactly. */
+const easeDial = (cur, target, dt, over = 0.5) => {
+    const step = (exports.SKYDIAL.most - exports.SKYDIAL.least) * (dt / over);
+    return Math.abs(target - cur) <= step ? target : cur + Math.sign(target - cur) * step;
+};
+exports.easeDial = easeDial;
+const newGovernor = () => ({ took: 0, slowFor: 0, quickFor: 0, level: 0, ground: 0, groundSlowFor: 0, groundQuickFor: 0, groundTook: 0 });
+exports.newGovernor = newGovernor;
+/** Milliseconds a picture may take (`slow`) before it sheds, and under which (`quick`) it takes back; and for how long (seconds). */
+exports.GOVERN = { slow: 22, quick: 15, shedAfter: 0.4, backAfter: 4, most: 5, smooth: 0.15 };
+/**
+ * ROUND EIGHT's ground steps down on its own counters, in this same governor and at its thresholds (22 ms, 15 ms: measured on the gaming PC at 1920x1080 with round
+ * eight on, the whole picture takes 16 to 19 ms over the ground, so a lower trigger would take the PC's own ground away): over `slow` for `shedAfter` seconds while the
+ * camera is in the wide cell-by-cell band, the ground goes one step (0 as judged, 1 today's narrow band, 2 none; most 2); under `quick` for `backAfter` seconds, one step
+ * back (the climb costs about 3 ms, so it ends well under `slow`). The sky's own levels move on the same time, separately.
+ * It steps down only when the ground's OWN draw is at least `share` of the picture's time (smoothed like it): a picture slow because of other work on the machine
+ * (a build beside it) or because of the sky, not the ground, gains nothing from a plainer ground.
+ */
+exports.GROUND_GOVERN = { slow: exports.GOVERN.slow, quick: exports.GOVERN.quick, most: 2, share: 0.4 };
+const shedOf = (level) => ({
+    wisps: level >= 2 ? 0 : level >= 1 ? 0.5 : 1,
+    flow: level < 3,
+    samples: level >= 4 ? 2 / 3 : 1,
+    starRank: level >= 5 ? 0.7 : 1,
+});
+exports.shedOf = shedOf;
+/**
+ * One picture that took `ms` milliseconds, `dt` seconds after the last. Level goes up one when the smoothed time has been over
+ * `slow` for `shedAfter` seconds, and down one when it has been under `quick` for `backAfter` (slower than it sheds). Returns the level.
+ * `near`: the terrain's camera is in round eight's wide band this picture (DrawStats.near); the ground's step moves only then.
+ * `groundMs`: how long the terrain's draw alone took in this picture (-1: not told, the whole picture's time is judged).
+ */
+function stepGovernor(g, ms, dt, near = false, groundMs = -1) {
+    g.took += (Math.min(ms, 4 * exports.GOVERN.slow) - g.took) * (g.took === 0 ? 0.5 : exports.GOVERN.smooth);
+    if (groundMs >= 0)
+        g.groundTook += (Math.min(groundMs, 4 * exports.GOVERN.slow) - g.groundTook) * (g.groundTook === 0 ? 0.5 : exports.GOVERN.smooth);
+    if (near) {
+        const groundIsIt = groundMs < 0 || g.groundTook >= exports.GROUND_GOVERN.share * g.took;
+        if (g.took > exports.GROUND_GOVERN.slow && groundIsIt) {
+            g.groundSlowFor += dt;
+            g.groundQuickFor = 0;
+            if (g.groundSlowFor >= exports.GOVERN.shedAfter && g.ground < exports.GROUND_GOVERN.most) {
+                g.ground += 1;
+                g.groundSlowFor = 0;
+            }
+        }
+        else if (g.took < exports.GROUND_GOVERN.quick) {
+            g.groundQuickFor += dt;
+            g.groundSlowFor = 0;
+            if (g.groundQuickFor >= exports.GOVERN.backAfter && g.ground > 0) {
+                g.ground -= 1;
+                g.groundQuickFor = 0;
+            }
+        }
+        else {
+            g.groundSlowFor = 0;
+            g.groundQuickFor = 0;
+        }
+    }
+    if (g.took > exports.GOVERN.slow) {
+        g.slowFor += dt;
+        g.quickFor = 0;
+        if (g.slowFor >= exports.GOVERN.shedAfter && g.level < exports.GOVERN.most) {
+            g.level += 1;
+            g.slowFor = 0;
+        }
+    }
+    else if (g.took < exports.GOVERN.quick) {
+        g.quickFor += dt;
+        g.slowFor = 0;
+        if (g.quickFor >= exports.GOVERN.backAfter && g.level > 0) {
+            g.level -= 1;
+            g.quickFor = 0;
+        }
+    }
+    else {
+        g.slowFor = 0;
+        g.quickFor = 0;
+    }
+    return g.level;
+}

@@ -1,0 +1,67 @@
+{
+  "enabled": true,
+  "lessons": [
+    {
+      "id": "passive",
+      "when": "/^intent:(join|watch)$/",
+      "skipIfDone": "intent:passive",
+      "clearsOn": "intent:passive",
+      "title": "TIP: PICK YOUR INK COLOUR",
+      "text": "CHOOSE THE COLOUR OF INK YOU'D LIKE TO GAIN EACH DAY (IN THE INK WINDOW). IT COMES WHATEVER YOU DO."
+    },
+    {
+      "id": "dream",
+      "when": "intent:dream",
+      "only": {"accepted":true},
+      "title": "TIP: DREAMS THAT FIT",
+      "text": "DREAMS WORK BEST WHEN THEY FIT WHAT THE CHARACTER WANTS: ITS FRIENDS, ITS FOOD, ITS HOME. IT MAY ACT ON ONE NOW, LATER OR NEVER."
+    },
+    {
+      "id": "nudge",
+      "when": "intent:nudge",
+      "only": {"accepted":true},
+      "title": "TIP: A NUDGE IS NOT AN ORDER",
+      "text": "A NUDGE IS A PUSH TOWARDS ONE THING. THE CHARACTER WEIGHS IT AGAINST WHAT IT WANTS ITSELF, AND DECIDES."
+    },
+    {
+      "id": "noInk",
+      "when": "/^intent:(dream|nudge|unlock|babyRun)$/",
+      "onlyStarts": {"reason":"refused: not enough ink"},
+      "title": "TIP: SHORT OF INK",
+      "text": "YOU'RE SHORT OF INK IN THAT COLOUR: EACH COLOUR PAYS ONLY FOR ITSELF. YOUR DAILY COLOUR, AND NEW THINGS OTHERS SEE HAPPEN BECAUSE OF YOU, BRING MORE."
+    },
+    {
+      "id": "acted",
+      "when": "/^(dream|nudge)-acted$/",
+      "title": "TIP: THEY REMEMBER YOU",
+      "text": "{name} ACTED ON YOUR IDEA. CHARACTERS REMEMBER WHO GAVE THEM IDEAS THEY FOLLOWED: THAT IS YOUR INFLUENCE."
+    },
+    {
+      "id": "fades",
+      "when": "nudge-faded",
+      "title": "TIP: MEMORIES FADE",
+      "text": "{name} LET YOUR IDEA GO. IDEAS FADE, AND SO DOES WHAT THEY REMEMBER OF YOU: COME BACK AND KEEP IN TOUCH."
+    },
+    {
+      "id": "ink",
+      "when": "*",
+      "paid": "first",
+      "title": "TIP: WHERE INK COMES FROM",
+      "text": "YOU EARNED INK. IT COMES FROM WHAT OTHERS SEE HAPPEN BECAUSE OF YOU."
+    },
+    {
+      "id": "repeats",
+      "when": "*",
+      "paid": "repeat",
+      "title": "TIP: NEW DEEDS PAY",
+      "text": "THAT PAID LESS THAN THE FIRST TIME. DOING THE SAME THING AGAIN PAYS LESS EACH TIME: SOMETHING NEW PAYS MORE."
+    },
+    {
+      "id": "trust",
+      "when": "intent:unlock",
+      "only": {"accepted":false},
+      "title": "TIP: IT MUST KNOW YOU FIRST",
+      "text": "YOUR OWN CHARACTER MUST KNOW YOU BEFORE YOU CAN GUIDE IT: KEEP GIVING IT IDEAS IT FOLLOWS, THEN UNLOCK AN AREA. AN AREA LAPSES IF WHAT IT REMEMBERS OF YOU FADES."
+    }
+  ]
+}

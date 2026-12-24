@@ -59,11 +59,11 @@ function open({ on = false, way = 1, plant = null, root = process.env.HOLE_FAR_T
 }
 
 /** OMEGA in a galaxy: the nth of a kind at an hour of the cycle (0 to 60). `values`: the page's own knobs over the defaults. */
-function into(L, { hour = 24, kind = 'spiral', nth = 0, w = 384, h = 216, ground = 'brown', values = {}, still = false } = {}) {
+function into(L, { hour = 24, kind = 'spiral', nth = 0, w = 384, h = 216, ground = 'brown', values = {}, still = false, cycle = 144, suns = null } = {}) {
   const C = L.of('cyclical/cycle'), S = L.of('cyclical/sim'), O = L.of('cyclical/dive'), G = L.of('cyclical/galaxies');
   S.AUTO.on = false;
   const v = L.of('knobs').parseValues(L.of('cyclical/def').CYCLICAL_DEF, { minutes: 10, detail: 'high', cell: 4, ...values });
-  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((hour / 60) * 600_000);
+  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + cycle * 600_000 + Math.round((hour / 60) * 600_000);
   const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: L.grounds[ground] };
   const st = O.omegaEngine.init(env, v);
   const p = {
@@ -79,13 +79,14 @@ function into(L, { hour = 24, kind = 'spiral', nth = 0, w = 384, h = 216, ground
   let left = nth, dot = -1;
   for (let i = 0; i < m.n && dot < 0; i += 1) {
     if (st.cosmos.rails.matterIn[i] === 1) continue;
-    if (G.specOfDot(st.cosmos.cycle, m, i, G.galaxySeed(st.cosmos.u, st.cosmos.n, m, i)).kind === kind && left-- === 0) dot = i;
+    if (G.specOfDot(st.cosmos.cycle, m, i, G.galaxySeed(st.cosmos.u, st.cosmos.n, m, i)).kind === kind && (suns === null || Math.abs(S.heartNow(st.cosmos, i).suns / suns - 1) < 0.02) && left-- === 0) dot = i;
   }
   if (dot < 0) throw new Error('no ' + kind);
   O.dive(st, dot, v, env);
   for (let k = 0; k < 600 && st.rung !== 'galaxy'; k += 1) p.step();
   if (st.rung !== 'galaxy') throw new Error('never reached the galaxy');
   p.sky = st.galaxy;
+  p.dot = dot;
   p.heart = () => p.sky.holes.find((q) => q.giant);
   p.camera = () => L.of('starfieldplus/sim').galaxyCameraOf(p.sky);
   p.off = () => { const c = p.camera(), q = p.heart(); return Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z); };

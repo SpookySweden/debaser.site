@@ -1,0 +1,67 @@
+{
+  "enabled": true,
+  "below": 0.55,
+  "desperation": [[0.12,1],[0.55,0]],
+  "guilt": 1.2,
+  "eatWhenNoFood": 0.3,
+  "hopeFrom": 0.05,
+  "hopeMs": 43200000,
+  "giveUpMs": 1800000,
+  "checkMs": 600000,
+  "choices": {
+    "search": {"label":"SEARCH FURTHER","weight":0.85,"radius":2400,"distance":[[0,1],[400,0.75],[1600,0.35],[2400,0.2]]},
+    "move": {
+      "label": "MOVE HOUSE",
+      "weight": 0.8,
+      "candidates": 10,
+      "minSpare": 1,
+      "better": 2,
+      "attachment": {"partner":0.5,"friend":0.1,"most":0.8,"radius":80,"friendFrom":4}
+    },
+    "trade": {"label":"TRADE FOR FOOD","weight":0.9,"radius":320,"againAfterMs":3600000,"agree":{"base":0.35,"perImpression":0.05,"perLike":0.08}},
+    "plead": {
+      "label": "NEGOTIATE",
+      "weight": 0.7,
+      "radius": 320,
+      "againAfterMs": 3600000,
+      "askYou": true,
+      "agree": {"base":0.2,"perImpression":0.05,"perMember":0.12,"paidBack":0.15}
+    },
+    "steal": {"label":"STEAL FOOD","weight":1,"act":"steal_food","radius":320,"stash":true,"awake":0.35,"perWatcher":0.3,"caught":-4},
+    "band": {
+      "label": "BAND TOGETHER",
+      "weight": 0.6,
+      "radius": 140,
+      "likeFrom": 2,
+      "most": 5,
+      "near": 24,
+      "shareEveryMs": 1800000,
+      "breakAfterMs": 86400000,
+      "mate": 2,
+      "inBand": {"guilt":0.6,"chance":0.15}
+    }
+  },
+  "activity": {"search":"search","move":"move","trade":"trade","plead":"plead","steal":"steal","band":"band"},
+  "text": {
+    "moved": "{name} MOVED HOUSE, TO WHERE THE FOOD IS",
+    "banded": "{names} BANDED TOGETHER IN HARD TIMES",
+    "joined": "{name} JOINED {other}'S BAND",
+    "leftBand": "{name} LEFT {other}'S BAND (HARD TIMES ARE OVER)",
+    "stole": "{name} STOLE {item} FROM {other}{seen}",
+    "stoleStash": "{name} STOLE {item} FROM YOUR STASH{seen}",
+    "seenBy": " (SEEN BY {names})",
+    "unseen": " (NOBODY SAW)",
+    "traded": "{name} TRADED A {item} WITH {other} FOR FOOD",
+    "pleaded": "{other} GAVE {name} FOOD ({n} IN ITS BAND)",
+    "pleadRefused": "{other} WOULDN'T GIVE {name} FOOD"
+  },
+  "lines": {
+    "sayChance": 0.5,
+    "move": ["there's nothing to eat here. i'm moving.","maybe it's better over there"],
+    "search": ["i'll have to look further","there must be food somewhere"],
+    "trade": ["i'll give you my {item} for some food","please, my {item} for a bite"],
+    "plead": ["we're starving. please, share something","help us, {name}. we'll pay you back"],
+    "steal": ["nobody's looking...","i'm sorry. i'm so hungry"],
+    "band": ["we should stick together","safety in numbers"]
+  }
+}

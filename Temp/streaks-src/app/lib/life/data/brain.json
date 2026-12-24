@@ -1,0 +1,61 @@
+{
+  "enabled": true,
+  "drives": true,
+  "thinkEveryMs": 300000,
+  "minActionMs": 600000,
+  "commitBonus": 1.15,
+  "topWindow": 0.1,
+  "topMost": 3,
+  "queueMost": 5,
+  "values": {
+    "base": 0.75,
+    "per": 0.0025,
+    "baseFor": {"repay":0.3,"share":0.1},
+    "perFor": {"repay":0.012,"share":0.016},
+    "actions": {"repay":"SHARING","share":"SHARING","friend":"LOYALTY","feed":"LOYALTY","armour":"STRENGTH","band":"LOYALTY"}
+  },
+  "log": {"keep":500},
+  "duties": {
+    "fight": {"label":"FIGHT","priority":100},
+    "flee": {"label":"RUN FROM A BEAST","priority":100},
+    "hunted": {"label":"RUN FROM YOU","priority":95},
+    "talk": {"label":"TALK TO YOU","priority":90},
+    "order": {"label":"YOUR ORDER","priority":85},
+    "sent": {"label":"SENT BY DEV TOOLS","priority":86},
+    "quest": {"label":"THE BABY QUEST","priority":80},
+    "hunt": {"label":"HUNT","priority":75},
+    "leave": {"label":"LEAVE THE STAGE","priority":70},
+    "stash": {"label":"STASH THINGS","priority":60}
+  },
+  "actions": {
+    "eat": {"label":"EAT","weight":1},
+    "sleep": {"label":"SLEEP","weight":0.9},
+    "armour": {"label":"MAKE ARMOUR","weight":0.6,"tryMs":900000},
+    "friend": {"label":"SEEK A FRIEND","weight":0.6,"likedFrom":3,"radius":320,"near":22,"stayMs":1200000,"giveUpMs":900000},
+    "repay": {"label":"REPAY A KINDNESS","weight":0.7,"withinMs":259200000,"radius":320,"near":12,"giveUpMs":900000},
+    "share": {"label":"SHARE FOOD","weight":0.6,"below":0.55,"radius":200,"near":12,"giveUpMs":900000,"hateAt":-4},
+    "feed": {"label":"FEED A CHILD","weight":0.95,"below":0.7,"older":0.5,"near":12,"giveUpMs":1800000},
+    "mourn": {"label":"VISIT THE DEAD","weight":0.65,"near":12,"stayMs":1800000,"giveUpMs":900000},
+    "child": {"label":"LOOK AFTER MY CHILD","weight":0.7,"near":64,"far":240,"stayMs":1800000,"giveUpMs":900000},
+    "away": {"label":"KEEP AWAY","weight":0.85,"radius":72,"hateAt":-4},
+    "routine": {"label":"DAILY ROUTINE","weight":0.75},
+    "socialise": {"label":"SOCIALISE","weight":0.5},
+    "wander": {"label":"WANDER","weight":0.25},
+    "dream": {"label":"A DREAM","weight":0.6}
+  },
+  "needs": {
+    "hunger": {"curve":[[0,1],[0.3,1],[0.5,0.8],[0.75,0.6],[0.9,0.4],[1,0.3]]},
+    "company": {"lonelyAfterMs":43200000,"curve":[[0,0],[0.25,0.1],[0.5,0.35],[1,1]]},
+    "solitude": {"halfAfterDays":15,"easesInDays":5},
+    "distance": {"curve":[[0,1],[160,0.75],[320,0.45],[640,0.15]]}
+  },
+  "mood": {
+    "start": 0.6,
+    "everyMs": 600000,
+    "upPerHour": 0.08,
+    "downPerHour": 0.12,
+    "treatedFull": 10,
+    "factors": {"fed":2,"lookedAfter":1,"company":1,"safe":1,"rested":0.5,"treated":1},
+    "words": [[0,"MISERABLE"],[0.25,"LOW"],[0.45,"OKAY"],[0.65,"CONTENT"],[0.85,"HAPPY"]]
+  }
+}

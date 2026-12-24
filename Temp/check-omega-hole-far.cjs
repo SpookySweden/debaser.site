@@ -124,6 +124,23 @@ const PARTS = {
     assert.ok(most < 300 && p.sky.visit.shown <= 1.01 && p.sky.visit.arrive >= 1, `to the sun beside it from the way in: as far off as ${most.toFixed(0)} units`);
     say('and back to its sun from the way in: never farther than', most.toFixed(0), 'units', c.ahead ? '' : '');
   } },
+  /** On no way into a galaxy, at no roll, is more than half of the sky black (seen on the built page on 24 December: cycle 472, a giant, a click at 750, 450: all of it was). */
+  black: { plants: [['cyclical/structure.ts', 'HOLE_FAR.on && spec.heart !== null ? lay.holes', 'HOLE_FAR.on && spec.heart === null ? lay.holes']], run(plant) {
+    const L = K.open({ on: true, plant });
+    for (const [cycle, kind, suns, nth, pointers] of [[472, 'giant', 172e6, 0, [[187, 112], [240, 135], [200, 140], [280, 120]]], [471, 'giant', 172e6, 0, [[240, 135], [280, 120]]], [144, 'giant', null, 3, [[240, 135], [187, 112]]], [144, 'spiral', null, 3, [[240, 135], [187, 112]]]]) for (const [x, y] of pointers) {
+      const p = K.into(L, { cycle, kind, suns, nth, hour: 30, w: 480, h: 270 });
+      p.env.pointer = { x, y, down: false };
+      let worst = [0, 0];
+      for (let r = 1; r <= 60; r += 1) {
+        p.act('wheel-in');
+        for (let k = 0; k < 3; k += 1) { p.step(2); const share = K.blacks(p.draw(), p.w).n / p.px.length; if (share > worst[0]) worst = [share, r]; }
+        // (Once at a world or down at a sun the way into the galaxy is done.)
+        if (p.sky.visit === null || (p.sky.visit.spot === undefined && p.sky.visit.shown < 1)) break;
+      }
+      say(`cycle ${cycle}, ${kind}, pointer ${x}, ${y}: at the most ${(worst[0] * 100).toFixed(1)}% of the sky black`);
+      assert.ok(worst[0] <= 0.5, `cycle ${cycle}, ${kind}, pointer ${x}, ${y}: ${(worst[0] * 100).toFixed(1)}% of the sky black at roll ${worst[1]}`);
+    }
+  } },
   /** One number for how long the way is: half, a quarter; the corner starts and ends the same. */
   length: { plants: [['starfieldplus/hole-far.ts', '(drawn / gulf) ** (1 / HOLE_FAR.way)', '(drawn / gulf)']], run(plant) {
     const got = [0.5, 0.25].map((way) => {

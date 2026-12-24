@@ -1,0 +1,49 @@
+{
+  "fixture": "chromaggus-12574.log.gz",
+  "about": "An old Blackrock Mountain adventure fight: the opponent is the boss Chromaggus, a hero card of its own. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "you.player",
+      "expect": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          64,
+          66,
+          67
+        ],
+        "how": "named opening card AT_037 with ZONE=HAND and CONTROLLER=1"
+      }
+    },
+    {
+      "path": "you.hero",
+      "expect": "HERO_06",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          14,
+          464
+        ],
+        "how": "player 1's HERO_ENTITY=84 (14); FULL_ENTITY 84 HERO_06 (464)"
+      }
+    },
+    {
+      "path": "opponent.hero",
+      "expect": "BRMA12_1",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          28,
+          481
+        ],
+        "how": "player 2's HERO_ENTITY=86 (28); FULL_ENTITY 86 BRMA12_1 (481)"
+      }
+    }
+  ]
+}

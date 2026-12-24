@@ -1,0 +1,243 @@
+{
+  "fixture": "23576_debugprintgame.power.log.gz",
+  "about": "Three games in one log: a practice game against the Innkeeper, a ranked game won, and a ranked game cut off on turn 3. You are player 1 (Epix) in all three. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "matches": {
+    "expect": 3,
+    "source": {
+      "kind": "hand-checked",
+      "by": "CARDBOT builder session local_4b3917e3",
+      "date": "2026-12-06",
+      "lines": [
+        2,
+        1042,
+        4179
+      ],
+      "how": "three GameState CREATE_GAME lines"
+    }
+  },
+  "entries": [
+    {
+      "path": "you.player",
+      "expect": 1,
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          315,
+          316,
+          321
+        ],
+        "how": "SHOW_ENTITY 27 CS2_023 with CONTROLLER=1 and ZONE=HAND"
+      }
+    },
+    {
+      "path": "mode",
+      "expect": "PRACTICE",
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          467
+        ],
+        "how": "GameType=GT_VS_AI"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "WILD",
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          468
+        ],
+        "how": "FormatType=FT_WILD"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1002
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "result",
+      "expect": "LOST",
+      "match": 0,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          470,
+          994
+        ],
+        "how": "PlayerID=1 is Epix#2966 (470); Epix PLAYSTATE=LOST (994)"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 1,
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1411,
+          1412,
+          1417
+        ],
+        "how": "SHOW_ENTITY 24 LOOT_101 with CONTROLLER=1 and ZONE=HAND"
+      }
+    },
+    {
+      "path": "mode",
+      "expect": "RANKED",
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1538
+        ],
+        "how": "GameType=GT_RANKED"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "WILD",
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1539
+        ],
+        "how": "FormatType=FT_WILD"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          4144
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "result",
+      "expect": "WON",
+      "match": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1541,
+          4137
+        ],
+        "how": "PlayerID=1 is Epix#2966 (1541); Epix PLAYSTATE=WON (4137)"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 1,
+      "match": 2,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          4492,
+          4493,
+          4498
+        ],
+        "how": "SHOW_ENTITY 6 EX1_287 with CONTROLLER=1 and ZONE=HAND"
+      }
+    },
+    {
+      "path": "mode",
+      "expect": "RANKED",
+      "match": 2,
+      "source": {
+        "kind": "hslog test",
+        "file": "tests/test_logs.py (HearthSim/python-hslog, MIT; read on GitHub, not copied)",
+        "line": "70-76",
+        "how": "parser.game_meta (the last game read) has GameType GT_RANKED"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "WILD",
+      "match": 2,
+      "source": {
+        "kind": "hslog test",
+        "file": "tests/test_logs.py (HearthSim/python-hslog, MIT; read on GitHub, not copied)",
+        "line": "70-76",
+        "how": "parser.game_meta (the last game read) has FormatType FT_WILD"
+      }
+    },
+    {
+      "path": "over",
+      "expect": false,
+      "match": 2,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          4656,
+          7423
+        ],
+        "how": "no GameEntity STATE=COMPLETE between the third CREATE_GAME (4656) and the end of the log (7423)"
+      }
+    },
+    {
+      "path": "opponent.seen[how=secret]",
+      "expect": [
+        {
+          "card": null,
+          "entity": 40,
+          "turn": 3,
+          "cls": "ROGUE",
+          "triggered": null
+        }
+      ],
+      "match": 2,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          6824,
+          6914,
+          6917
+        ],
+        "how": "TURN=5 (6824); entity 40 of player 2 gets CLASS=ROGUE (6914) and ZONE=SECRET (6917); never shown before the log ends"
+      }
+    }
+  ]
+}

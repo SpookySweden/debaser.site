@@ -1,0 +1,14 @@
+{
+  "note": "ASK's mock (push 4): the 'also' phrases for the hand-made index's tags and the champions it holds; made up for the mock, not the patch's real words.",
+  "also": {
+    "burst": ["one shot", "nuke", "burst damage"],
+    "poke": ["harass", "chip damage"],
+    "pick-off": ["picks", "catch", "pick off"],
+    "roams": ["roaming", "roamer"],
+    "engage": ["initiate", "start the fight"],
+    "tanky": ["tank", "beefy", "durable"],
+    "easy-to-learn": ["easy", "beginner", "beginners", "new player", "simple"],
+    "hard-to-learn": ["hard", "difficult", "hard champ"]
+  },
+  "names": { "1": "Annie", "7": "LeBlanc", "84": "Akali", "86": "Garen", "103": "Ahri", "134": "Syndra" }
+}

@@ -1,0 +1,109 @@
+{
+  "fixture": "176014_opponent_sideboard.power.log.gz",
+  "about": "A ranked Standard game lost on turn 12. The opponent (player 2) starts with Prince Renathal, which shows itself from the deck at the start of the game: a card revealed on turn 1. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "mode",
+      "expect": "RANKED",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          503
+        ],
+        "how": "GameType=GT_RANKED"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "STANDARD",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          504
+        ],
+        "how": "FormatType=FT_STANDARD"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          390,
+          391,
+          398
+        ],
+        "how": "SHOW_ENTITY 14 TSC_823 with CONTROLLER=1 and ZONE=HAND"
+      }
+    },
+    {
+      "path": "opponent.hero",
+      "expect": "HERO_11e",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          25,
+          354
+        ],
+        "how": "player 2's HERO_ENTITY=79 (25); FULL_ENTITY 79 CardID=HERO_11e (354)"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          9324
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "result",
+      "expect": "LOST",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          506,
+          9316
+        ],
+        "how": "PlayerID=1 is AndrewIsLive#1973 (506); AndrewIsLive PLAYSTATE=LOST (9316)"
+      }
+    },
+    {
+      "path": "opponent.seen[how=revealed]",
+      "expect": [
+        {
+          "card": "REV_018",
+          "entity": 66,
+          "turn": 1
+        }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          570,
+          571,
+          595
+        ],
+        "how": "a TRIGGER of player 2's deck card 66 (570); SHOW_ENTITY 66 CardID=REV_018 while in DECK (571); hidden back into DECK (595); before TURN=2 (660)"
+      }
+    }
+  ]
+}
