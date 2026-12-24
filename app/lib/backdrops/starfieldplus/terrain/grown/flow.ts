@@ -13,7 +13,7 @@ import { clamp, smooth } from './grid';
 /** Numbers to a point of a line: where (x, y, z), half its width (radians), what it carries, where across it a seam runs (-1 to 1; 9: none), how far to its end and from its beginning (radians), how deep its valley (heights), its line's number. */
 export const POINT = 10;
 /** Points to a step of the world's net. */
-const PARTS = 6;
+const PARTS = 8;
 /** Half a width where `UNIT` of ice runs (`ice.ts`), the least and the most (radians). */
 const UNIT = 2.2e-4;
 const HALF = 0.0118;
@@ -199,6 +199,11 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       half[k] = clamp(most * (NARROWS + (1 - NARROWS) * share * share) * (1 + VARIES * odd) * opens, HALF_LEAST, HALF_MOST);
     }
     for (let r = 0; r < 60; r += 1) relax(q, n, null);
+    // (Its free end goes on as it came: held where the net has it, it was a hook.)
+    if (joins === undefined && n > PARTS * 2) {
+      const k0 = n - 1 - PARTS;
+      for (let k = k0 + 1; k < n; k += 1) for (let v = 0; v < 3; v += 1) q[k * 3 + v] = q[k0 * 3 + v] + ((q[k0 * 3 + v] - q[(k0 - 4) * 3 + v]) / 4) * (k - k0);
+    }
     // (A width is as wide as those beside it: no tongue swells from one place to the next.)
     for (let r = 0; r < 14; r += 1) {
       let was = half[0];
@@ -241,9 +246,9 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       let to = 0;
       for (let k = n - 1; k > 0; k -= 1) {
         const wide = half[k];
-        const u = to / (4 * wide);
+        const u = to / (7 * wide);
         if (u > 1) break;
-        half[k] = Math.min(HALF_MOST, wide * (1 + FOOT * (line.flat ? 1 : 1 - smooth(VALLEY, GORGE, valley[k])) * (1 - smooth(0.35, 1, u))));
+        half[k] = Math.min(HALF_MOST, wide * (1 + FOOT * (line.flat ? 1 : 1 - smooth(VALLEY, GORGE, valley[k])) * (1 - smooth(0.1, 1, u))));
         to += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
       }
     }
@@ -265,24 +270,31 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
 
 /** The lines by the net's cell, made once by whoever reads them. */
 const nears = new WeakMap<Float32Array, Map<number, number[]>>();
+const TOGETHER = 4;
 function nearOf(lines: Float32Array): Map<number, number[]> {
   let near = nears.get(lines);
   if (near !== undefined) return near;
   near = new Map();
-  const r = HALF_MOST * 1.4;
-  for (let k = 0; k + POINT * 2 <= lines.length; k += POINT) {
-    if (lines[k + 9] !== lines[k + POINT + 9]) continue;
+  // (A few steps of a line at once; asked closer together than the least of the net's cells, toward a corner of its face.)
+  const r = HALF_MOST * 1.4 + TOGETHER * 0.0032;
+  for (let k = 0; k + POINT <= lines.length; k += POINT) {
+    if (k > 0 && lines[k - 1] === lines[k + 9] && Math.floor(k / POINT) % TOGETHER !== 0) continue;
     const [x, y, z] = [lines[k], lines[k + 1], lines[k + 2]];
     // (Two ways across the ball there.)
     const [ax, ay, az] = Math.abs(y) < 0.7 ? [z, 0, -x] : [0, z, -y];
     const l = Math.sqrt(ax * ax + ay * ay + az * az);
     const [bx, by, bz] = [(y * az - z * ay) / l, (z * ax - x * az) / l, (x * ay - y * ax) / l];
     const met = new Set<number>();
-    for (let v = -2; v <= 2; v += 1) for (let u = -2; u <= 2; u += 1) met.add(cellAt(x + (((ax / l) * u + bx * v) * r) / 2, y + (((ay / l) * u + by * v) * r) / 2, z + (((az / l) * u + bz * v) * r) / 2));
+    for (let v = -5; v <= 5; v += 1) for (let u = -5; u <= 5; u += 1) if (u * u + v * v < 30) met.add(cellAt(x + (((ax / l) * u + bx * v) * r) / 5, y + (((ay / l) * u + by * v) * r) / 5, z + (((az / l) * u + bz * v) * r) / 5));
+    const steps: number[] = [];
+    for (let j = k; j + POINT * 2 <= lines.length && lines[j + 9] === lines[j + POINT + 9]; j += POINT) {
+      steps.push(j);
+      if (Math.floor(j / POINT) % TOGETHER === TOGETHER - 1) break;
+    }
     for (const c of met) {
       const list = near.get(c);
-      if (list === undefined) near.set(c, [k]);
-      else list.push(k);
+      if (list === undefined) near.set(c, [...steps]);
+      else list.push(...steps);
     }
   }
   nears.set(lines, near);

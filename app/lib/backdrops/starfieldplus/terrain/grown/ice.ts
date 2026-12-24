@@ -465,7 +465,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       for (let y = 0; y < N; y += 1) {
         for (let x = 0; x < N; x += 1) {
           const i = y * N + x;
-          if (h[i] <= 0) continue;
+          if (h[i] <= 0 && !(frozen && read(thick, half, x / 2, y / 2) > ICE_FROM * 2)) continue;
           const d = read(down, half, x / 2, y / 2);
           const e = read(bare, half, x / 2, y / 2);
           // (In a trough the ground is as the ice left it: the hills that the finer rain has made on its floor go.)
@@ -826,12 +826,12 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     for (let y = Math.max(0, Math.floor(y0) - ways); y <= Math.min(N - 1, Math.floor(y0) + ways + 1); y += 1) {
       for (let x = Math.max(0, Math.floor(x0) - ways); x <= Math.min(N - 1, Math.floor(x0) + ways + 1); x += 1) {
         const i = y * N + x;
-        if (h[i] <= 0) continue;
         const t = clamp(((x - x0) * lx + (y - y0) * ly) / ll, 0, 1);
         const [dx, dy] = [x - x0 - lx * t, y - y0 - ly * t];
         const half0 = w0 + (w1 - w0) * t;
         const d = Math.sqrt(dx * dx + dy * dy) / grow;
-        if (d / half0 >= near[i]) continue;
+        // (A pond in its way is under it, not beside it.)
+        if (d / half0 >= near[i] || (h[i] <= 0 && d >= half0)) continue;
         near[i] = d / half0;
         wide[i] = half0;
         q[i] = lines[a + 4] + (lines[c + 4] - lines[a + 4]) * t;
@@ -854,7 +854,8 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     const floor = Math.max(0.003, at[i]);
     const past = Math.max(0, a - 1.1) * half0 * s;
     const side0 = floor + FLOOR * Math.min(1, a) + past * SIDE + past * past * STEEPENS;
-    if (bal[i] <= 0 || a < 1.1) b[i] = Math.min(b[i], side0);
+    if (h[i] <= 0) b[i] = floor;
+    else if (bal[i] <= 0 || a < 1.1) b[i] = Math.min(b[i], side0);
     // (A wall of rubble along each edge.)
     const u = (a - 1.12) / RIDGE_WIDE;
     if (bal[i] <= 0 && u > -1 && u < 1) b[i] += RIDGE * (1 - u * u) * (1 - u * u);
@@ -1060,7 +1061,7 @@ const BY_SNOUT = 0.07;
 
 /** What lies at a place of an iced world, `UNDER` read just before, whose table says `biome`: `slope` as `biomeAt` has it, `fp` the sample. A river that is frozen is taken out of `UNDER`. */
 export function iceKind(w: World, x: number, y: number, z: number, h: number, slope: number, fp: number, biome: Biome): Biome {
-  if (UNDER[10] === 0 || isSea(biome)) return biome;
+  if (UNDER[10] === 0 || (isSea(biome) && !(UNDER[10] === 2 && UNDER[11] < 0.95 && h > 0))) return biome;
   if (UNDER[10] === 2) return frozenKind(w, x, y, z, slope, fp);
   const thick = UNDER[7];
   const bal = UNDER[8];
@@ -1089,8 +1090,8 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
 const RUBBLE = 0.86;
 const SEAM = 0.085;
 const RUBBLE_SEEN = 0.16;
-/** The bands across a tongue: one every so many halves of its width, so much of that white; how far they are bent down its middle (halves of its width); seen from where a sample is so much narrower than half of it. */
-const BAND_EVERY = 1.05;
+/** The bands across a tongue: one every so far (radians), so much of that white; how far they are bent down its middle (halves of its width); seen from where a sample is so much narrower than half of it. */
+const BAND_EVERY = 0.0125;
 const BAND_SHARE = 0.34;
 const BENT = 1.5;
 const BANDS_SEEN = 0.2;
@@ -1125,7 +1126,7 @@ function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp
     }
     // (Bands across it, bent down the middle where it runs fastest, a year's snow on each: they tell which way it flows.)
     if (fp < half0 * BANDS_SEEN) {
-      const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / (half0 * BAND_EVERY);
+      const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / BAND_EVERY;
       const at = along - Math.floor(along);
       const u = 1 / (half0 * 2.2);
       if (at < BAND_SHARE + 0.16 * snoise(w.warpNoise, x * u, y * u, z * u + 9.1)) return BIOME.SNOW;
