@@ -2,8 +2,9 @@
 import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { AIR, TILT, airDistance, descentOf } from './air';
-import { grandRadius, sunk } from './grand';
+import { sunk } from './grand';
 import { GROUND } from './ground';
+import { darkOf } from './hole-far';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
@@ -133,13 +134,16 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const bareward = road ? 1 - keptAt(visit) : 1;
   let [asideX, asideY] = [(bare.x - state.w / 2) * facing * bareward, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing * bareward];
   // GRAND: near enough, the hole's top edge is what is looked at (`sunk`).
-  if (visit.heart !== undefined && grandly(state)) asideY += sunk(grandRadius(visit.heart.r), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
+  if (visit.heart !== undefined && grandly(state)) asideY += sunk(darkOf(visit.heart), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
   // R12: the roll at the far end turns the screen about its middle, so it is put where the roll takes it to that patch.
   const roll = state.portrait === null ? 0 : rollOf(state.portrait, outside);
   if (roll !== 0) [asideX, asideY] = [asideX * Math.cos(roll) + asideY * Math.sin(roll), asideY * Math.cos(roll) - asideX * Math.sin(roll)];
   const [wantX, wantY] = [state.w / 2 + asideX, state.h / 2 + asideY];
+  // (THE HOLE IS FAR: come right to it, it is nearer than anything is ever placed: a place the same way, one off, is looked at instead.)
+  const off = visit.heart?.truly === undefined ? 0 : Math.hypot(lx, ly, lz);
+  const at = off > 0 ? { x: camera.x + lx / off, y: camera.y + ly / off, z: camera.z + lz / off } : target;
   for (let n = 0; n < 2 && facing > 0; n += 1) {
-    projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
+    projectNear(camera, at.x, at.y, at.z, state.w, state.h, aimAt);
     if (aimAt.depth <= NEAR_LEAST) break;
     camera.yaw += Math.atan((aimAt.sx - wantX) / camera.focal);
     camera.pitch = Math.max(-1.5, Math.min(1.5, camera.pitch - Math.atan((aimAt.sy - wantY) / camera.focal)));

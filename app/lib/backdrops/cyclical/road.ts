@@ -1,8 +1,10 @@
 import type { Values } from '../knobs';
+import { bodyUnder } from '../starfieldplus/hands-picks';
+import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
  * THE ROAD (OMEGA-STRUCTURE's DIVE.md, parts 1 and 2; Luke, 2026-12-11: "you pick a spot and you really feel yourself going to
@@ -18,7 +20,7 @@ import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected,
  *   heart, 800 off, was passed in one picture on the way to a star 2,600 off (SMOOTH ROLLS, 2026-12-22).
  * - One step, in and out (`ROAD.step`); the galaxy's way back to how the web draws it comes back by depth alone (`roadPitch`).
  */
-export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2, heart: 0.08 };
+export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2, heart: 0.08, /** THE HOLE IS FAR: the pointer this near the heart (cells) goes to it; and nearer it than this share of the way to its nearest sun, wherever the pointer is. */ far: 8, within: 0.7 };
 
 const seen: Projected = { sx: 0, sy: 0, depth: 0 };
 /**
@@ -314,13 +316,13 @@ function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
  * drawn at and as far off as it is. False when it is behind the camera, or out of the picture by more than its own width; but stepped out to
  * from its planet (`from`), wherever it is: it takes the cell the planet remembers for it, or with none the middle, turned to gently (`Visit.carry`).
  */
-function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefined, values: Values, from?: Visit): boolean {
+function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefined, values: Values, from?: Visit, heart?: Hole): boolean {
   const { camera, w, h, portrait } = galaxy;
   if (portrait === null || k < 0) return false;
-  const to = spot ?? sunAt(galaxy, k);
+  const to = heart ?? spot ?? sunAt(galaxy, k);
   const at = galaxyCam(galaxy);
   cellOf(at, to, w, h);
-  if (from === undefined && (seen.depth * nearBy(galaxy, spot === undefined ? k : -1) < 1 || Math.abs(seen.sx - w / 2) > w * 1.5 || Math.abs(seen.sy - h / 2) > h * 1.5)) return false;
+  if (from === undefined && (seen.depth * nearBy(galaxy, spot === undefined && heart === undefined ? k : -1) < (heart === undefined ? 1 : 1e-30) || Math.abs(seen.sx - w / 2) > w * 1.5 || Math.abs(seen.sy - h / 2) > h * 1.5)) return false;
   const { sx, sy } = seen;
   const [lx, ly, lz] = [to.x - at.x, to.y - at.y, to.z - at.z];
   const away = Math.hypot(lx, ly, lz);
@@ -331,7 +333,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   const off = { x: sx - galaxy.aim.x, y: sy - galaxy.aim.y };
   let trail: NonNullable<Visit['trail']> = [];
   if (visit.off !== undefined && visit.arrive >= 1) {
-    const wasAway = Math.max(1e-6, awayFrom(galaxy, followed(galaxy, visit)));
+    const wasAway = Math.max(1e-30, awayFrom(galaxy, followed(galaxy, visit)));
     const was = offAt(visit, wasAway);
     trail = (visit.trail ?? []).map((t) => {
       const left = Math.min(1, t.away / wasAway);
@@ -344,7 +346,8 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.planet = -1;
   if (spot === undefined) delete visit.spot;
   else visit.spot = spot;
-  delete visit.heart;
+  if (heart === undefined) delete visit.heart;
+  else visit.heart = heart;
   [visit.ox, visit.oy, visit.oz] = [0, 0, 0];
   visit.yaw = Math.atan2(lx, lz);
   visit.pitch = Math.atan2(ly, Math.hypot(lx, lz));
@@ -372,21 +375,53 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
     visit.carry = true;
   }
   galaxy.outer.slip = galaxy.outer.p - outOf(galaxy, visit, visit.shown, far);
-  if (!galaxy.visited.includes(k) && spot === undefined) galaxy.visited.push(k);
+  if (!galaxy.visited.includes(k) && spot === undefined && heart === undefined) galaxy.visited.push(k);
   return true;
 }
 
 /** A flight still playing, stopped where it is (what it was flying to stays what is followed). */
 export function stopFlight(galaxy: StarState, visit: Visit, values: Values, from?: Visit): void {
   if (visit.arrive >= 1 || !hasRoad(galaxy) || visit.planet >= 0) return;
+  if (visit.heart?.truly !== undefined) {
+    visit.zoom = visit.shown;
+    follow(galaxy, visit, visit.system, undefined, values, undefined, visit.heart);
+    return;
+  }
   const spot = visit.heart === undefined ? visit.spot : followed(galaxy, visit);
   // (Its own zoom, where it was flying to, is let go with it.)
   visit.zoom = visit.shown;
   follow(galaxy, visit, visit.system, spot, values, from);
 }
 
+/**
+ * THE HOLE IS FAR: the galaxy's heart, when that is what a roll in at the pointer means: it is under it (and no sun nearer it), or one is in the last gulf already,
+ * where there is nothing else to go to. Followed from just where the camera is, as a sun is, so it stays under the pointer all the way in.
+ */
+function chooseHeart(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): boolean {
+  const heart = galaxy.holes.find((hole) => hole.giant === true);
+  if (heart?.truly === undefined || (typeof values.heart === 'number' && values.heart <= 0)) return false;
+  const camera = galaxyCam(galaxy);
+  if (visit.heart !== undefined && awayFrom(galaxy, heart) < ROAD.within * heart.truly.gulf) return true;
+  cellOf(camera, heart, galaxy.w, galaxy.h);
+  const gap = Math.hypot(seen.sx - x, seen.sy - y);
+  if (!(seen.depth > 0) || gap > ROAD.far) return false;
+  // (A sun there is what is meant only when it stands before the heart: one straight across, beyond it, is on the same cell.)
+  const sun = sunUnder(galaxy, values, x, y, Math.min(gap, ROAD.sun));
+  if (sun >= 0 && awayFrom(galaxy, sunAt(galaxy, sun)) < awayFrom(galaxy, heart)) return false;
+  return visit.heart !== undefined || follow(galaxy, visit, visit.system, undefined, values, undefined, heart);
+}
+
+/** The same from beside a sun, with its whole system in view: the pointer on the heart, and on nothing of the system's. */
+function heartFromSun(galaxy: StarState, values: Values, at: { x: number; y: number }): boolean {
+  const { visit } = galaxy;
+  if (!HOLE_FAR.on || visit === null || visit.planet >= 0 || visit.heart !== undefined || visit.spot !== undefined || visit.arrive < 1 || !hasRoad(galaxy) || Math.min(visit.zoom, visit.shown) < 0.5) return false;
+  if (bodyUnder(galaxy, at.x, at.y)?.[0] === visit.system) return false;
+  return chooseHeart(galaxy, visit, values, at.x, at.y);
+}
+
 /** What a roll in at the pointer goes to, chosen: nothing moves. */
 function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): void {
+  if (chooseHeart(galaxy, visit, values, x, y)) return;
   const sun = sunUnder(galaxy, values, x, y, ROAD.sun);
   if (sun >= 0) {
     if (sun !== visit.system || visit.spot !== undefined) follow(galaxy, visit, sun, undefined, values);
@@ -411,6 +446,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   let visit = galaxy.visit;
   if (visit === null || Number.isNaN(galaxy.aim.x)) return false;
   stopFlight(galaxy, visit, values);
+  if (at !== null && heartFromSun(galaxy, values, at)) visit.pick = { x: at.x, y: at.y, at: now };
   visit = onRoad(galaxy);
   if (visit === null) return false;
   const held = visit.pick;

@@ -259,11 +259,14 @@ export function goToHeart(state: StarState, k: number, values: Values): void {
   // GRAND: from already nearer than it is come to, on in, not back out.
   const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r, 1);
   const zoom = grandly(state) ? Math.min(1, Math.max(zoomLeast(state, visit, values) * 1.5, (Math.hypot(dx, dy, dz) * 0.8) / unit)) : 1;
-  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom, shown: zoom, swing: 0, seconds: grandly(state) ? GRAND_SECONDS : HEART_SECONDS });
+  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom, shown: zoom, swing: 0, seconds: grandly(state) ? heart.truly === undefined ? GRAND_SECONDS : Math.min(FAR_MOST, Math.max(GRAND_SECONDS, Math.log(Math.hypot(dx, dy, dz) / (unit * zoom)) / Math.log(1.25) / FAR_ROLLS)) : HEART_SECONDS });
 }
 /** How long the flight to the heart takes. */
 const HEART_SECONDS = 3;
 const GRAND_SECONDS = 6;
+/** THE HOLE IS FAR: the key goes the wheel's own way, so many of its rolls a second, in no more than so many seconds. */
+const FAR_ROLLS = 9;
+const FAR_MOST = 10;
 
 /** Back to the wide view: the drift's loop (flown back to) or, in RUSH, on along the way the camera faces. */
 export function leaveVisit(state: StarState): void {

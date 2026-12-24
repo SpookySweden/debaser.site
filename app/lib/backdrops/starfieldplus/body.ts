@@ -48,6 +48,8 @@ export type BodyView = {
   bend?: number;
   /** The heart: its hole's `r` (0 or none: a galaxy with no heart); the crowd round it wheels by `clock` (seconds). */
   heart?: number;
+  /** THE HOLE IS FAR: stars lie right up to it, however near one comes, each at its true distance: none wheels, and one is seen as near as it is. */
+  near?: boolean;
   clock?: number;
   /** How far the galaxy is seen from outside (`waveOf`): there only its `far` grains show, sharp and single, in their own colours, with no haze at all. */
   outside?: number;
@@ -434,7 +436,7 @@ type Pass = {
   readonly count: number; readonly seen: Uint32Array; readonly camera: Camera; readonly w: number; readonly h: number; readonly tw: number; readonly th: number; readonly hw: number;
   readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly rank: Uint8Array; readonly light: Uint8Array; readonly heat: Uint8Array; readonly far: Uint8Array | undefined; readonly inkOf: Uint16Array;
   readonly shows: readonly number[]; readonly whites: readonly number[]; readonly tones: readonly number[]; readonly ground: number; readonly white: number; readonly groundRB: number; readonly groundG: number;
-} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
+} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside' | 'least1']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
 /** So many words of `seen` at a time. */
 const WORDS = 16;
 /**
@@ -442,7 +444,7 @@ const WORDS = 16;
  * fast once and stays so. As one loop in `drawBody` it was made fast part way through, and thrown away at its end, picture after picture.)
  */
 function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): number {
-  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white } = now;
+  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white, least1 } = now;
   let drawn = 0;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
@@ -470,7 +472,7 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
         const inv = 1 / length;
         // (Its twin, for the brighter ones.)
         if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], ground, shows[light[n]] / 256, tw, hw, TWIN_SOFT * between(n));
-        if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
+        if (outward && (ahead <= least1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
         // (`imageOf`, written out: there are tens of thousands of them.)
         const c = toward * inv;
         const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
@@ -491,7 +493,7 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
       }
     }
     const depth = dx * fx + dy * fy + dz * fz;
-    if (depth <= 1) continue;
+    if (depth <= least1) continue;
     const scale = focal / depth;
     const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
     const sx = Math.floor(atX);
@@ -583,7 +585,8 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   // (Nothing this far round from straight ahead can be bent into view.)
   const inView = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(halfW, halfH) / focal) + grand.ring + 0.03));
   // The crowd round the heart, wheeling: how far round each is by now, by how far out it is (`rank`).
-  const wheeling = wheelOf(portrait.radius, heart, view.clock ?? 0);
+  const wheeling = view.near === true ? 0 : wheelOf(portrait.radius, heart, view.clock ?? 0);
+  const least1 = view.near === true ? Math.min(1, near) : 1;
   const { rank } = grains;
   const twins = bend > 0 ? Math.cos(Math.min(Math.PI, grand.ring * 2.2 + 0.03)) : 2;
 
@@ -694,8 +697,8 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   // (Few of them, and every one makes some.)
   const hazeOf = count > 6000 ? HAZE_OF : 1;
   // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
-  const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins });
-  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white };
+  const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins, least: least1 });
+  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white, least1 };
   for (let word = 0, words = (count + 31) >> 5; word < words; word += WORDS) drawn += someGrains(pixels, now, word, Math.min(words, word + WORDS));
 
   // The haze.

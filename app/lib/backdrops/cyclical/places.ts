@@ -190,6 +190,12 @@ export const SUNS_PER_MASS = 1_000_000_000;
 /** A heart: its black disc's radius in the galaxy's own units, and its mass in suns. */
 export type Heart = { r: number; suns: number };
 
+/** A black hole's own radius for one sun's mass, in light-years (2.953 km); and its dark disc's, as it is seen, in those. */
+const LY_PER_SUN = 3.1215e-13;
+const DARK = Math.sqrt(27) / 2;
+/** THE HOLE IS FAR: how big the dark disc of a hole of so many suns truly is, its radius in the galaxy's units (`lyPerUnit` light-years each). */
+export const darkOfSuns = (suns: number, lyPerUnit: number): number => (DARK * LY_PER_SUN * suns) / lyPerUnit;
+
 /** Home's own heart: radius 10, 4 million suns, as our own galaxy's. */
 export const HOME_HEART: Heart = { r: 10, suns: 4_000_000 };
 

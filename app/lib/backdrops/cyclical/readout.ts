@@ -8,6 +8,7 @@ import { heartWords } from './places';
 import { distanceShare, trueShare, viewWidthLine, widthLine } from './width-words';
 import { scaleWords } from '../shared/time-scale';
 import { galaxyWords, systemWords } from './chart-lines';
+import { HOLE_FAR } from '../starfieldplus/hole-far';
 
 /**
  * CYCLICAL OMEGA's corner readout, in words (SPEC-starfield-2.md, "The phase readout", Luke's "CYCLICAL OMEGA + phase
@@ -212,6 +213,14 @@ export function lyWords(ly: number): string {
   if (ly >= 1e9) return `${figure(ly / 1e9)} BILLION LY`;
   if (ly >= 999_500) return `${figure(ly / 1e6)} MILLION LY`;
   return `${grouped(ly)} LY`;
+}
+
+/** THE HOLE IS FAR: what is left of the way in, however little: `5,520 LY`, `37 LY`, `0.62 LY`, `840 AU`, `1.2 AU`. */
+export function wayWords(ly: number): string {
+  if (ly >= 10) return lyWords(ly);
+  if (ly >= 0.1) return `${ly < 1 ? ly.toFixed(2) : ly.toFixed(1)} LY`;
+  const au = ly * 63_241;
+  return au >= 100 ? `${grouped(au)} AU` : auWords(au);
 }
 
 /** A distance in AU: `0.45 AU`, `1.3 AU`, `26 AU`. */
@@ -471,7 +480,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
   }
   if (scale === 2 || scale === 3) {
     const heart = of('heart-ly');
-    const from = heart === null || kind === null ? null : heart === 0 ? 'AT THE HEART' : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
+    const from = heart === null || kind === null ? null : heart === 0 ? 'AT THE HEART' : HOLE_FAR.on && kind !== 'DWARF' ? `${wayWords(heart)} TO THE HEART` : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
     if (scale === 3) {
       const au = of('sun-au');
       if (au === null || !(au >= 0)) return null;

@@ -212,7 +212,7 @@ export function* universeSteps(seed = UNIVERSE_SEED): Generator<void, StarSystem
  * (R1207-02, for CYCLICAL OMEGA's galaxies; none of THE universe's): a galaxy's supermassive heart, drawn from anywhere in it
  * (`heart.ts`).
  */
-export type Hole = { x: number; y: number; z: number; r: number; giant?: true; /** What `r` was before its galaxy aged (`ageStars`); none: it has not. */ born?: number };
+export type Hole = { x: number; y: number; z: number; r: number; giant?: true; /** THE HOLE IS FAR (`hole-far.ts`): the size its mass gives it; none: drawn by `r`, as it was. */ truly?: { readonly dark: number; readonly gulf: number }; /** What `r` was before its galaxy aged (`ageStars`); none: it has not. */ born?: number };
 /** BLACK HOLES at 100 has this many; 50, half; 0, none. */
 export const MOST_HOLES = 12;
 
