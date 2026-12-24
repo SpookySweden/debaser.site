@@ -41,7 +41,7 @@ const PLANTS = {
   // LET MORE IN: a dot going out as the cut comes to it; the map given up for points; a cell changing hands; the sheet never finished.
   fades: ['block-room.ts', 'let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));', 'let_[k] = 0.3 * ROOM.let * Math.exp(-off / ROOM.thick);'],
   points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;"],
-  shuffles: ['block-room.ts', 'const d = deep[i];\n      let colour = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n      let colour = 0;'],
+  shuffles: ['block-room.ts', 'const d = deep[i];\n    laid[i] = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n    laid[i] = 0;'],
   halfway: ['block-room.ts', 'while (whole && sheet.part < SHEET.parts);', 'while (whole && sheet.part < SHEET.parts - 1);'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],

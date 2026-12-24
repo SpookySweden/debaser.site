@@ -75,6 +75,13 @@ for (const cuts of [2, 4, 12]) {
   Object.assign(b, { angle: 0, cuts, off: 0, more: 0, growing: 0 });
   time(`on the map, ${cuts} cuts let in, at rest`, run);
 }
+Object.assign(b, { angle: 0, cuts: 12, off: 0 });
+time('12 cuts in, the helper answering every two seconds', run, (k) => {
+  if (k % 120 === 0) b.places = { ...b.places };
+});
+time('the sheet being made all the time', run, () => {
+  if (b.sheetAt === b.places) b.places = { ...b.places };
+});
 Object.assign(b, { angle: 0, cuts: 1.2, off: 0 });
 time('letting more in, held', run, (k) => {
   if (k === 120) b.cuts = 1.2;

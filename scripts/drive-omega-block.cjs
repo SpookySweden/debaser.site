@@ -117,7 +117,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await page.keyboard.up('m');
   await sleep(900);
   const more = await words(page);
-  say(/CUTS OF 12|ALL 12/.test(more), `M held lets more in: ${more}`);
+  say(/CUTS OF 12 LET IN$|ALL 12 CUTS LET IN$/.test(more), `M held lets more in, on the turned cut as it stands: ${more}`);
   await shot(page, '3-more');
   await page.keyboard.press('1');
   await page.keyboard.press('2');
@@ -174,12 +174,14 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await slim.page.keyboard.down('m');
   await sleep(3000);
   await slim.page.keyboard.up('m');
+  const still = await words(slim.page);
   await slim.page.keyboard.down('t');
   await sleep(1500);
-  await slim.page.keyboard.up('t');
-  await sleep(900);
+  // (While it turns: then the words are longest.)
   const full = await laid();
   const long = await words(slim.page);
+  await slim.page.keyboard.up('t');
+  say(/^NOT TURNED [4-9] CUTS OF 12 LET IN$/.test(still), `let in and let go, it is no slower, and says nothing of it: ${still}`);
   await shot(slim.page, 'narrow');
   say(/DRAWS SLOWER/.test(long) && bare.out.length === 0 && full.out.length === 0 && full.tall === bare.tall && parseFloat(full.size) >= 26, `in a window 920 wide nothing is cut off: ${long} (${full.size}, strip ${bare.tall} and ${full.tall} high${full.out.length > 0 ? `, CUT: ${full.out.join(' ; ')}` : ''})`);
   await slim.context.close();
