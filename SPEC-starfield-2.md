@@ -336,6 +336,7 @@ sesison run on the gaming pc").
   in the readout (`mutate-readout.cjs`, 5/5 with push 3's).
 
 ### Push 4b: the readout becomes a corner label (2026-12-06, CYCLICAL-OMEGA; Luke: "3b")
+**Replaced in one thing (Luke, 2026-12-24): it lies BEHIND every window now, the page's own included (`z-sky-corner`), not above them.**
 - **Files:** `cyclical/readout.ts` (a `status` line, five-cell strips with one-letter names), `CyclicalReadout.tsx`,
   its block in `globals.css`, one line in `app/theme/tokens.css` (`--z-index-sky-label: 99`, coordinator-1206's OK).
   Both checks, `mutate-readout.cjs`, the drive's step 8. None of the five hookup files.

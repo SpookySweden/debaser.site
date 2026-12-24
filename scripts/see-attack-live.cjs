@@ -30,7 +30,7 @@ const way = wayOut({});
 const ask = (address) => safeFetchAnySite(address, { way, accept: '*/*', maxBytes: 1_000_000, timeoutMs: 15_000, maxRedirects: 5, types: /./ });
 
 /** What answers on this machine or beside it (the audit's list), and the ports each is at. */
-const PORTS = { site: 3000, database: 8000, 'torrent page': 8080, jellyfin: 8096, 'jellyfin bridge': 8098, 'shadow proxy': 8787, engine: 8478, 'remote desktop gateway': 8479, 'remote desktop': 3389, sonarr: 8989, radarr: 7878, prowlarr: 9696, postgres: 5432, ssh: 22, 'windows files': 445 };
+const PORTS = { site: 3000, database: 8000, 'torrent page': 8080, jellyfin: 8096, 'jellyfin bridge': 8098, 'shadow proxy': 8787, engine: 8478, 'remote desktop gateway': 8479, 'remote desktop': 3389, sonarr: 8989, radarr: 7878, prowlarr: 9696, postgres: 5432, ssh: 22, 'windows files': 445, searxng: 8888 };
 
 (async () => {
   const home = await way.homeAddress();
