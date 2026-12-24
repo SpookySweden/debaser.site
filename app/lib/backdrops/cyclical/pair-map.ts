@@ -14,7 +14,7 @@ import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
 import {
-  coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
+  coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf, slidCam, slidPlace,
   SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
@@ -313,7 +313,8 @@ export function pairCam(state: CyclicalState, i: number, z: number, x: number, y
   const per = who === 0 ? hz * s : (hz * (1 - now.still) + vz * now.still) * s;
   const [h] = now.rails;
   const seen = seatOf(state, meet, who, { w: env.w, h: env.h, x: h.x, y: h.y, height, seen: z, k }, z);
-  return { x: fold(h.x + (seen.x - x) / per, W), y: fold(h.y + (seen.y - y) / per, H), z, lift };
+  const shown = slidPlace(state, h.x, h.y);
+  return { x: fold(shown.x + (seen.x - x) / per, W), y: fold(shown.y + (seen.y - y) / per, H), z, lift };
 }
 
 /** The galaxies of meetings put where they are drawn, in a list of placed ones (`placeDots`); not those in `omit`, nor one that is one with its host. */
@@ -616,7 +617,7 @@ export function rideEnd(root: object): boolean {
 }
 
 /** The view of the web as its camera has it. */
-const viewNow = (state: CyclicalState, env: EngineEnv, cam: Cam = state.root.cam): LiftView => ({ w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen: cam.z, k: spreadOf(state) });
+const viewNow = (state: CyclicalState, env: EngineEnv, cam: Cam = slidCam(state, state.root.cam)): LiftView => ({ w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen: cam.z, k: spreadOf(state) });
 
 /** The meeting whose mark a cell is in (not where another galaxy, named by the hover, is under it), or null. */
 export function markUnder(state: CyclicalState, x: number, y: number, env: EngineEnv): Meet | null {

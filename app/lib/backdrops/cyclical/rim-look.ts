@@ -1,6 +1,6 @@
 import { ease, STILL_FROM } from './cycle';
 import { WIDTH } from './cosmology';
-import { apart, BY_EDGE, coastWay, drawnIn, shownAt } from './drawing-in';
+import { apart, BY_EDGE, coastWay, drawnIn, GREAT, shownAt } from './drawing-in';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
@@ -97,7 +97,8 @@ export function goesOf(cycle: Cycle & HolePlaces): Float32Array | null {
     const { coast, heaviest } = drawn;
     const mass = Float64Array.from(cycle.holes, (hole) => hole.mass0);
     for (const h of owner) mass[h] += unit / 0.15;
-    goes = drawn.joins.map((at, h) => {
+    // (From one side every hole goes at its own joining: none is the dark's, so none is spared.)
+    goes = GREAT.on ? drawn.joins : drawn.joins.map((at, h) => {
       const away = apart(coast.x[h], coast.y[h], coast.x[heaviest], coast.y[heaviest]);
       return away <= discAcross(mass[h]) + discAcross(mass[heaviest]) ? Infinity : at;
     });

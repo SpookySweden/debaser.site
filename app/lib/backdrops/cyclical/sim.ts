@@ -14,11 +14,12 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
+import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, WIDTH, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
-import { BY_EDGE } from './drawing-in';
+import { BY_EDGE, slideOf } from './drawing-in';
+import { fainterOn, fainterStanding, faded, dotsOn, lightAt, type Slid } from './sight';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -422,6 +423,66 @@ export function viewAt(w: number, h: number, cam: Cam, k = 1): View {
 /** GL6b: how much further apart the galaxies are drawn now (`spreadAt`); 1 outside OUT AND BACK. */
 /** (And, riding a meeting, how much its lens draws everything apart and big: `lensOf`, pair-map.ts; 1 but there.) */
 export const spreadOf = (state: CyclicalState): number => spreadAt(state.rails.f) * lensOf(state);
+
+/**
+ * THE DARK FROM ONE SIDE (`drawing-in.ts` `GREAT`): after the turn everything the map draws stands `slideOf` along from where it would. Seen through a
+ * camera that is the same as the camera as far the other way: so what is pointed at and flown to goes by `slidCam`, and the picture by `slidView`, in
+ * whole cells, so that it slides as one and nothing in it boils.
+ */
+export const slidCam = (state: CyclicalState, cam: Cam): Cam => {
+  const by = slideOf(state.cycle, state.rails.f);
+  return by === null ? cam : { ...cam, x: fold(cam.x - by[0], W), y: fold(cam.y - by[1], H) };
+};
+/** Where a place of the map is shown now: `slidCam` the other way about. */
+export const slidPlace = (state: CyclicalState, x: number, y: number): { x: number; y: number } => {
+  const by = slideOf(state.cycle, state.rails.f);
+  return by === null ? { x, y } : { x: x + by[0], y: y + by[1] };
+};
+function slidView(state: CyclicalState, view: View): { view: View; nx: number; ny: number } | null {
+  const by = slideOf(state.cycle, state.rails.f);
+  if (by === null) return null;
+  const [nx, ny] = [Math.round(by[0] * view.s), Math.round(by[1] * view.s)];
+  if (nx === 0 && ny === 0) return { view, nx, ny };
+  const [ox, oy] = [fold(view.ox - nx, view.ws), fold(view.oy - ny, view.hs)];
+  return { nx, ny, view: { ...view, free: true, ox, oy, cx: view.cx - nx / view.s, cy: view.cy - ny / view.s, bx: (view.bx - nx) & 3, by: (view.by - ny) & 3, key: `${view.key} ${nx} ${ny}` } };
+}
+/** How long after the turn the edge of sight takes to come up in a view that has none of its own (WHOLE has). */
+const SIGHT_COMES = 0.01;
+/**
+ * The map as it hangs in a view, a plain oblong that does not go round after the turn, and the same moved by the slide: what is seen of a thing is the
+ * fainter of the two (`sight.ts`). Null: there is no slide.
+ */
+export function slidCharts(state: CyclicalState, env: EngineEnv, view: View = viewAt(env.w, env.h, state.root.cam, spreadOf(state))): { now: Slid; slid: Slid } | null {
+  const moved = slidView(state, view);
+  if (moved === null) return null;
+  const closed = ease(Math.min(1, (state.rails.f - WIDTH.turn) / SIGHT_COMES));
+  const chart = { x0: env.w / 2 - view.cx * view.s, y0: env.h / 2 - view.cy * view.s, bw: view.ws, bh: view.hs };
+  return { now: { chart, closed }, slid: { chart: { ...chart, x0: chart.x0 + moved.nx, y0: chart.y0 + moved.ny }, closed } };
+}
+/** The one universe on the screen, slid if it slides, its edge of sight laid over it (WHOLE lays its own: `survey.ts`). */
+function renderMain(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number): void {
+  const { w, h } = env;
+  const { root } = state;
+  const view = viewAt(w, h, camOf(state, 1), spreadOf(state));
+  const charts = slidCharts(state, env, view);
+  if (charts === null) return renderPane(state, pixels, palette, env, pulse, view, true);
+  const through = slidView(state, view)?.view ?? view;
+  const { now, slid } = charts;
+  // (Nothing of either edge on the screen, near in: nothing to lay.)
+  const clear = [now, slid].every(({ chart, closed }) => [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => lightAt(chart, x, y, closed) >= 1));
+  if (root.sight !== undefined || clear) return renderPane(state, pixels, palette, env, pulse, through, true);
+  root.sight = (x, y, r) => fainterStanding(now, slid, x, y, r);
+  try {
+    renderPane(state, pixels, palette, env, pulse, through, true);
+  } finally {
+    root.sight = undefined;
+  }
+  const left = fainterOn(w, h, now, slid);
+  const dots = dotsOn(w, h);
+  const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  const red = SEEING.layer === 'off' ? dye(palette, 'deep-red') : null;
+  for (let i = 0; i < pixels.length; i += 1) if (left[i] < 1 && pixels[i] !== 0) pixels[i] = faded(pixels[i], left[i], dots[i], floor, red);
+}
 
 /** The same view of what lies lowest of all, behind every galaxy: the web's haze and its black holes (`lift.ts`). */
 function lowView(w: number, h: number, view: View): View {
@@ -1381,7 +1442,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   const k = panesShown(state);
   for (let i = 1; i < k; i += 1) greatAhead(state.panes[i - 1].cycle);
   if (k === 1) {
-    renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state)), true);
+    renderMain(state, pixels, palette, env, pulse);
     watchFrame(state, values);
     return;
   }
@@ -2673,6 +2734,7 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
 /** `seen`: a galaxy in a meeting goes as the pass has it: the cells it is on, and is sent to. */
+/** (`x`, `y`: where it is shown, slid with the map.) */
 export type Followed = { dot: number; n: number; x: number; y: number; k: number; seen?: { env: EngineEnv; at: { x: number; y: number }; to: { x: number; y: number } } };
 
 /**
@@ -2700,7 +2762,7 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
   if (!aim.follow) return null;
   aim.at = now;
   const seen = MEET.on && inMeeting(state, aim.dot) ? { env, at: dotAt(state, aim.dot, env), to: sent } : undefined;
-  return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state), seen };
+  return { dot: aim.dot, n: state.n, ...slidPlace(state, rails.matterX[aim.dot], rails.matterY[aim.dot]), k: spreadOf(state), seen };
 }
 
 /** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
@@ -2715,7 +2777,8 @@ export function follow(state: CyclicalState, was: Followed): void {
     return;
   }
   const by = was.k / spreadOf(state);
-  const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
+  const shown = slidPlace(state, rails.matterX[was.dot], rails.matterY[was.dot]);
+  const moved = (cam: Cam): Cam => ({ ...cam, x: fold(shown.x - nearOn(was.x - cam.x, W) * by, W), y: fold(shown.y - nearOn(was.y - cam.y, H) * by, H) });
   root.cam = moved(root.cam);
   root.camTo = moved(root.camTo);
 }
@@ -2914,13 +2977,13 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   if (!start || AIM.reach <= 0 || scaleAt(rails.f) < 1) return null;
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
-  const { x: ux, y: uy } = cellToUniverse(viewAt(env.w, env.h, t, spreadOf(state)), px, py);
+  const { x: ux, y: uy } = cellToUniverse(viewAt(env.w, env.h, slidCam(state, t), spreadOf(state)), px, py);
   let best = -1;
   const hole = holeAt(state, env, px, py);
   if (hole) focusOn(root, LIFT.floor);
   else if (isDeep(t)) {
-    placeDots(placed, state.cycle, rails, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
-    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
+    placeDots(placed, state.cycle, rails, liftView(env.w, env.h, slidCam(state, t), t.z, spreadOf(state)), 0);
+    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, slidCam(state, t), t.z, spreadOf(state)), 0);
     best = pickDot(placed, px, py, AIM.reach);
   } else {
     let bestD = AIM.reach;
@@ -2964,7 +3027,7 @@ export function hoverDot(state: CyclicalState, x: number, y: number, env: Engine
 /** Whether a cell is on one of the cosmos's black holes. */
 function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): boolean {
   const { rails } = state;
-  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.camTo, spreadOf(state)));
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, slidCam(state, state.root.camTo), spreadOf(state)));
   const at = cellToUniverse(low, px, py);
   for (let k = 0; k < state.cycle.holes.length; k += 1) {
     if (!stands(state.cycle, rails, k)) continue;
@@ -2978,7 +3041,8 @@ function aimedAt(state: CyclicalState, env: EngineEnv): { x: number; y: number }
   const { aim, camTo } = state.root;
   if (aim === null || aim.dot < 0) return null;
   const s = Math.max(env.w / W, env.h / H) * camTo.z * spreadOf(state);
-  return { x: state.rails.matterX[aim.dot] - aim.dx / s, y: state.rails.matterY[aim.dot] - aim.dy / s };
+  const shown = slidPlace(state, state.rails.matterX[aim.dot], state.rails.matterY[aim.dot]);
+  return { x: shown.x - aim.dx / s, y: shown.y - aim.dy / s };
 }
 
 /** GALAXIES MEET: aimed at a galaxy in a meeting, the view is sent to where the pass has it at the new zoom (its rail is not where it is drawn). */
@@ -3101,7 +3165,7 @@ export function pressCyclical(state: CyclicalState, x: number, y: number, values
 function pressNow(state: CyclicalState, x: number, y: number, values: Values, env: EngineEnv): void {
   const root = state.root;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
-  const view = viewAt(env.w, env.h, root.cam, spreadOf(state));
+  const view = viewAt(env.w, env.h, slidCam(state, root.cam), spreadOf(state));
   const real = CYCLICAL_CLOCK.now();
   if (mode === 'hole') {
     if (values.showing === true) return; // (SHOW VIEW: a press drops no hole.)
@@ -3141,7 +3205,7 @@ export function lifeDotOf(state: CyclicalState, dot: number): number {
 /** Every black hole of the web as drawn now: its middle and its disc's radius, in cells (`light-way.ts` keeps its words off them). */
 export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y: number; r: number }[] {
   const { rails, cycle } = state;
-  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, slidCam(state, state.root.cam), spreadOf(state)));
   const at = cellToUniverse(low, env.w / 2, env.h / 2);
   const out: { x: number; y: number; r: number }[] = [];
   for (let k = 0; k < cycle.holes.length; k += 1) {
@@ -3319,7 +3383,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   // The act by the corner's own name for it (`cosmology.ts`), never another.
   const act = actAt(rails.f).name;
   if (scaleAt(rails.f) < 1) return act;
-  const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
+  const view = viewAt(env.w, env.h, slidCam(state, state.root.cam), spreadOf(state));
   const at = cellToUniverse(view, x, y);
   const real = CYCLICAL_CLOCK.now();
   // (The holes lie lowest of all: `lowView`.)
@@ -3426,11 +3490,11 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   const rails = state.rails;
   if (isDeep(state.root.cam)) {
     const traits = traitsOf(state.cycle);
-    placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
-    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+    placeDots(placed, state.cycle, rails, liftView(env.w, env.h, slidCam(state, state.root.cam), state.root.cam.z, spreadOf(state)), MARGIN);
+    if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, slidCam(state, state.root.cam), state.root.cam.z, spreadOf(state)), MARGIN);
     return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensFor(state, dot) : undefined);
   }
-  const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
+  const view = viewAt(env.w, env.h, slidCam(state, state.root.cam), spreadOf(state));
   const at = cellToUniverse(view, x, y);
   let best = -1;
   let bestD = reach;
@@ -3454,13 +3518,13 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
 export function dotsNear(state: CyclicalState, x: number, y: number, env: EngineEnv, reach: number, idx: Int32Array, sx: Float32Array, sy: Float32Array): number {
   if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return 0;
   const rails = state.rails;
-  const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
+  const view = viewAt(env.w, env.h, slidCam(state, state.root.cam), spreadOf(state));
   const at = cellToUniverse(view, x, y);
   const most = Math.min(idx.length, sx.length, sy.length);
   let n = 0;
   const deep = isDeep(state.root.cam);
-  if (deep) placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
-  if (deep && MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+  if (deep) placeDots(placed, state.cycle, rails, liftView(env.w, env.h, slidCam(state, state.root.cam), state.root.cam.z, spreadOf(state)), MARGIN);
+  if (deep && MEET.on) pairsInto(placed, state, liftView(env.w, env.h, slidCam(state, state.root.cam), state.root.cam.z, spreadOf(state)), MARGIN);
   const count = deep ? placed.n : state.cycle.matter.n;
   for (let m = 0; m < count; m += 1) {
     const i = deep ? placed.dot[m] : m;
@@ -3491,7 +3555,8 @@ export function dotsNear(state: CyclicalState, x: number, y: number, env: Engine
 
 /** The camera put round dot `i` at zoom `z` at once, no glide (push 2a: the climb back out of a galaxy lands on its dot). */
 export function centreOnDot(state: CyclicalState, i: number, z: number): void {
-  const cam = { x: state.rails.matterX[i], y: state.rails.matterY[i], z: Math.min(ZOOM.most, z), lift: pairLift(state, i) };
+  const shown = slidPlace(state, state.rails.matterX[i], state.rails.matterY[i]);
+  const cam = { x: fold(shown.x, W), y: fold(shown.y, H), z: Math.min(ZOOM.most, z), lift: pairLift(state, i) };
   state.root.cam = { ...cam };
   state.root.camTo = { ...cam };
   state.root.aim = null;
@@ -3502,7 +3567,8 @@ export function camForDot(state: CyclicalState, i: number, z: number, x: number,
   const own = pairCam(state, i, z, x, y, env);
   if (own !== null) return own;
   const s = Math.max(env.w / W, env.h / H) * z * spreadOf(state);
-  return { x: fold(state.rails.matterX[i] - (x - env.w / 2) / s, W), y: fold(state.rails.matterY[i] - (y - env.h / 2) / s, H), z, lift: liftsOf(state.cycle).lift[i] };
+  const shown = slidPlace(state, state.rails.matterX[i], state.rails.matterY[i]);
+  return { x: fold(shown.x - (x - env.w / 2) / s, W), y: fold(shown.y - (y - env.h / 2) / s, H), z, lift: liftsOf(state.cycle).lift[i] };
 }
 
 /** A roll in at the web's deepest zoom, on past it: the dive takes over once the picture is there (`dive.ts`). */
@@ -3541,7 +3607,8 @@ export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
 }
 
 /** The cell dot `i` is drawn at now, through the camera as drawn. */
-export function dotAt(state: CyclicalState, i: number, env: EngineEnv, cam: Cam = state.root.cam): { x: number; y: number } {
+export function dotAt(state: CyclicalState, i: number, env: EngineEnv, through: Cam = state.root.cam): { x: number; y: number } {
+  const cam = slidCam(state, through);
   const own = pairPlace(state, i, liftView(env.w, env.h, cam, cam.z, spreadOf(state)), cam.z);
   if (own !== null) return own;
   const s = Math.max(env.w / W, env.h / H) * dotZoom(state, i, cam) * spreadOf(state);

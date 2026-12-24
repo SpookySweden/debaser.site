@@ -37,9 +37,12 @@ export function standing(chart: Chart, x: number, y: number, r: number, closed =
   return lightAt(chart, x0 + (bw * (1 + u)) / 2, y0 + (bh * (1 + v)) / 2, closed);
 }
 
-let kept: { key: string; left: Float32Array } = { key: '', left: new Float32Array(0) };
-/** `lightAt` for every cell of a screen `w` by `h`; kept until something of it changes. */
-export function sightOn(w: number, h: number, chart: Chart, closed = 1): Float32Array {
+type Kept = { key: string; left: Float32Array };
+/** (Two: where a thing stands, and where it would had nothing slid.) */
+const KEPT: [Kept, Kept] = [{ key: '', left: new Float32Array(0) }, { key: '', left: new Float32Array(0) }];
+/** `lightAt` for every cell of a screen `w` by `h`; kept until something of it changes. `slot`: which of the two it is kept in. */
+export function sightOn(w: number, h: number, chart: Chart, closed = 1, slot: 0 | 1 = 0): Float32Array {
+  const kept = KEPT[slot];
   const { x0, y0, bw, bh } = chart;
   const key = `${w} ${h} ${x0} ${y0} ${bw} ${bh} ${closed}`;
   if (kept.key === key) return kept.left;
@@ -55,7 +58,7 @@ export function sightOn(w: number, h: number, chart: Chart, closed = 1): Float32
       left[i] = sum <= whole ? 1 : sum >= 1 ? 0 : clamp01((1 - sum ** (1 / p)) / Math.max(1e-6, 1 - from));
     }
   }
-  kept = { key, left };
+  KEPT[slot] = { key, left };
   return left;
 }
 
@@ -114,4 +117,22 @@ export function glowOf(pixels: Uint32Array, floor: number): number {
   }
   if (seen === 0) return floor;
   return ((255 << 24) | (Math.round(b / seen) << 16) | (Math.round(g / seen) << 8) | Math.round(r / seen)) >>> 0;
+}
+
+/**
+ * THE DARK FROM ONE SIDE (`drawing-in.ts` `GREAT`): after the turn a thing is as faint as the fainter of two places, where it stands and where it would
+ * stand had nothing slid. The second is the chart itself, moved with what it holds: so one rule reads both. `now`: the chart as it hangs, `slid`: moved.
+ */
+export type Slid = { chart: Chart; closed: number };
+export const fainterStanding = (now: Slid, slid: Slid | null, x: number, y: number, r: number): number =>
+  Math.min(standing(now.chart, x, y, r, now.closed), slid === null ? 1 : standing(slid.chart, x, y, r, slid.closed));
+let fainter = new Float32Array(0);
+/** The same for every cell of a screen. */
+export function fainterOn(w: number, h: number, now: Slid, slid: Slid | null): Float32Array {
+  const here = sightOn(w, h, now.chart, now.closed);
+  if (slid === null) return here;
+  const there = sightOn(w, h, slid.chart, slid.closed, 1);
+  if (fainter.length !== here.length) fainter = new Float32Array(here.length);
+  for (let i = 0; i < here.length; i += 1) fainter[i] = Math.min(here[i], there[i]);
+  return fainter;
 }

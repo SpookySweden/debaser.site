@@ -7,7 +7,7 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
-import { dotsOn, faded, glowOf, lightAt, SIGHT, sightOn, standing } from './sight';
+import { dotsOn, faded, fainterOn, fainterStanding, glowOf, lightAt, SIGHT, type Slid } from './sight';
 import { SEEING } from '../seeing/layers';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
@@ -15,7 +15,7 @@ import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, slidCharts, slidPlace, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -175,7 +175,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   const go = goOf(left);
   const dot = state.rung !== 'cosmos' ? -1 : go.to >= 0 ? go.to : left.aim?.follow === true ? left.aim.dot : -1;
   const { rails } = cosmos;
-  const picked = dot >= 0 && rails.matterIn[dot] !== 1 ? { dot, n: cosmos.n, x: rails.matterX[dot], y: rails.matterY[dot], k: spreadNow(cosmos) } : null;
+  const picked = dot >= 0 && rails.matterIn[dot] !== 1 ? { dot, n: cosmos.n, ...slidPlace(cosmos, rails.matterX[dot], rails.matterY[dot]), k: spreadNow(cosmos) } : null;
   const { n, detail } = cosmos;
   const from = { ...nearEnd(state, { left, picked: null, n, detail }, env) };
   // (The whole web already, dragged somewhere: the chart keeps its middle there.)
@@ -373,20 +373,25 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   own.camTo = { ...cam };
 }
 
+/** THE DARK FROM ONE SIDE: the map as it hangs in the chart's box, moved by its slide (in the box's cells); null: it stands still. */
+const slidIn = (cosmos: CyclicalState, env: EngineEnv): Slid | null => slidCharts(cosmos, boxEnv(env))?.slid ?? null;
+
 let box: Uint32Array = new Uint32Array(0);
 let chart: Uint32Array = new Uint32Array(0);
 
 /** Whether a cell of the chart is in the dark past the edge of sight: nothing to click, name or mark there. */
 export function darkAt(state: OmegaState, env: EngineEnv, x: number, y: number): boolean {
   const { f } = state.cosmos.rails;
-  return shownScale(f) >= 1 && lightAt(boxOf(env), x, y) < SIGHT.dark;
+  if (shownScale(f) < 1) return false;
+  const [{ x0, y0 }, slid] = [boxOf(env), slidIn(state.cosmos, env)];
+  return Math.min(lightAt(boxOf(env), x, y), slid === null ? 1 : lightAt(slid.chart, x - x0, y - y0, slid.closed)) < SIGHT.dark;
 }
 
 /** What the edge of sight does to a picture of the chart. `closed`: how far it has closed in (`sight.ts`). */
-function closeIn(pixels: Uint32Array, env: EngineEnv, f: number, closed: number, floor: number, palette: Palette, glow: number): void {
+function closeIn(pixels: Uint32Array, env: EngineEnv, f: number, closed: number, floor: number, palette: Palette, glow: number, slid: Slid | null): void {
   const { w, h } = env;
   const chart = boxOf(env);
-  const left = sightOn(w, h, chart, closed);
+  const left = fainterOn(w, h, { chart, closed }, slid === null ? null : { ...slid, chart: { ...slid.chart, x0: slid.chart.x0 + chart.x0, y0: slid.chart.y0 + chart.y0 } });
   const edge = edgeAt(f, fitShare(env));
   // (The other ways of seeing mean something by their colours: there it is only fainter.)
   const red = SEEING.layer === 'off' ? dye(palette, 'deep-red') : null;
@@ -412,6 +417,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
   const scale = shownScale(f);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   let glow = floor;
+  const slid = slidIn(cosmos, env);
   if (scale < 1) {
     // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
     const { cam } = survey.own;
@@ -423,7 +429,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
   } else {
     if (box.length !== bw * bh) box = new Uint32Array(bw * bh);
     const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' && env.pointer !== null && !darkAt(state, env, env.pointer.x, env.pointer.y) ? boxEnv(env).pointer : null };
-    survey.own.sight = (x, y, r) => standing({ x0: 0, y0: 0, bw, bh }, x, y, r, closed);
+    survey.own.sight = (x, y, r) => fainterStanding({ chart: { x0: 0, y0: 0, bw, bh }, closed }, slid, x, y, r);
     try {
       cyclicalEngine.render(cosmos, values, box, palette, inside);
     } finally {
@@ -436,7 +442,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     for (let y = 0; y < bh; y += 1) pixels.set(box.subarray(y * bw, (y + 1) * bw), (y + y0) * w + x0);
   }
   if (scale < 1 && edgeAt(f, fitShare(env)) <= 0) return;
-  closeIn(pixels, env, f, closed, floor, palette, glow);
+  closeIn(pixels, env, f, closed, floor, palette, glow, slid);
 }
 
 /** A cell's own luck, 0 to 1: which cells of the picture left behind go first as it draws away. */

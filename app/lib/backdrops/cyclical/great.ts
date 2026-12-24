@@ -1,4 +1,5 @@
 import { widthAt } from './cosmology';
+import { fitsIn, meetingRails } from './drawing-in';
 import { placesOf, PLACE_IDS, type PlaceId } from './places';
 import { SURROUND } from './surroundings';
 import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
@@ -145,7 +146,8 @@ export function meetingsOf(cycle: Cycle & HolePlaces, reach: number = GREAT.reac
 }
 
 function* searching(cycle: Cycle & HolePlaces, reach: number): Generator<void, Meetings, void> {
-  const rails = patchRailsOf(cycle);
+  const own = patchRailsOf(cycle);
+  const rails = meetingRails(cycle, own);
   const places = placesOf(cycle);
   const n = rails.n;
   const spacing = Math.sqrt((W * H) / n);
@@ -377,7 +379,7 @@ function* searching(cycle: Cycle & HolePlaces, reach: number): Generator<void, M
   }
   // Any still open at POINT B never reached its own length: not a meeting (nor a flyby).
   done.sort((a, b) => a.start - b.start || a.i - b.i || a.j - b.j);
-  return { meetings: done, flybys, unfit };
+  return { meetings: done.filter((m) => fitsIn(own, m)), flybys, unfit };
 }
 
 /** The widest the universe's true width gets in the steps searched (the most cells a grid has). */
