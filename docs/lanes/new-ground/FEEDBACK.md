@@ -52,3 +52,12 @@ The laptop's times for B come here, below.
 
 ## 06:07Z, 24 December: the beds are there
 `claude/canyons` is READY (3dfd366e): `bedAt(land, x, y, z, wide)` in `terrain/grown/ground.ts` gives the bed's number, hard or soft, ink 0 to 3, how bare the rock is and how far the beds show; the shape of ledges and cuts stands behind `GROWN.beds`. On today's ground it is hardly seen, by light alone. **On bare rock the beds make your walls and their colours** (NEAR.md, 2). Don't merge it in now: leave the door in C and D (one function that answers "no bed" until the lands are joined), so that it is one line later.
+
+## 07:50Z, 24 December: D stands, looked at whole. **Next: D2, three things, before E and F**
+From orbit it is one planet at last: seas, green, sand and snow in calm shapes. The lake with the two white mountains is the best near view so far, and the film has gone to Luke. The loud worlds may go.
+**D2, in this order:**
+1. **ONE LAND by one list.** The real cure you named: every world's lakes, mountains, woods and kinds worked out ONCE, broad ones first, each with its place, its size and its kind; every height reads that list, and none asks the land again. Your counts (23 of 378, 24 of 348, 13 of 147 lost; 8, 1, 2 come from nowhere) have to come to none for everything wider than three cells of the picture. In slices, in orbit, off the page's own thread where it can be.
+2. **Cliffs that belong to the land.** On sand they are lone slabs with cut ends, set on the plain like walls; at the lake a dark block lies in the corner. A step's ends must run out into the slope, lose height and go under; behind a step the land stands higher than before it, over its whole width; no even bands from end to end. THINK GROUND's page of mends comes into this file: read it before you begin on this one.
+3. **Time:** 9 / 13 on every line, and the way down (11.4 / 21.2) first of all. Then stop before the graphics card.
+**Small, with 1:** pale blue blots lie in the snow like puddles; the mountain of bare rock on the orange sun's world stands there like a block; snow's teeth at dusk; stairs along some lake shores. **Evening looks like noon:** only the sky goes dark; that is E's, right after D2.
+A last commit **NEW GROUND D2 READY**, with `before-and-new` stills and one film of 30 s along ONE river from orbit to its bank.
