@@ -20,5 +20,6 @@ module.exports = function sinceBefore(text) {
     if (!out.includes(from)) throw new Error(`since-before: not found in the older nebulae.ts: ${from.trim()}`);
     out = out.replace(from, to);
   }
-  return out;
+  // (NO HITCH: `clouds.ts` asks for the noise in pieces; the older copy has it whole.)
+  return `${out}\nexport function* cloudNoiseSteps(): Generator<void, Uint8Array, void> { return cloudNoise(); }\n`;
 };
