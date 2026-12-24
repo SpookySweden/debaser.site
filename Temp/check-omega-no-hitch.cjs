@@ -24,7 +24,7 @@ const PLANTS = {
   early: [DARK, '  for (; spent < pictures; spent += 1) yield;', '', '1'],
   lump: ['cyclical/structure.ts', 'const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);', 'const clouds = makeClouds(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);', '2'],
   forgets: ['cyclical/galaxies.ts', 'if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);', '', '2'],
-  waits: [DIVE, '    if (CYCLICAL_CLOCK.perf() >= until) return false;\n', '', '3'],
+  waits: [DIVE, '    if (n >= 20 && CYCLICAL_CLOCK.perf() >= until) return false;\n', '', '3'],
   another: [DIVE, 'else state.due = { aimed: due.aimed, dot };', 'else state.due = null;', '3'],
   asleep: [DIVE, 'WARM.drawn < WARM.most && workAhead(', 'WARM.drawn < 0 && workAhead(', '4'],
   paused: [DIVE, "speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM", 'WARM', '4'],

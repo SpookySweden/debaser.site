@@ -352,8 +352,9 @@ function askAhead(cosmos: CyclicalState, dot: number): number {
 function madeFor(cosmos: CyclicalState, dot: number): boolean {
   const seed = askAhead(cosmos, dot);
   const until = CYCLICAL_CLOCK.perf() + 2 * AHEAD_MS;
-  while (!galaxyMade(seed)) {
-    if (CYCLICAL_CLOCK.perf() >= until) return false;
+  // (Twenty pieces at least, some 3 ms of them: a machine whose clock says every budget is spent gets in too.)
+  for (let n = 0; !galaxyMade(seed); n += 1) {
+    if (n >= 20 && CYCLICAL_CLOCK.perf() >= until) return false;
     if (seed !== HOME_SEED) workAhead(0, CYCLICAL_CLOCK.perf);
   }
   return true;
@@ -1391,8 +1392,14 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
     if (dot >= 0) {
       // (One farther off than the rest is gone to first.)
       if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) return;
-      if (madeFor(state.cosmos, dot)) dive(state, dot, values, env);
-      else state.due = { aimed: due.aimed, dot };
+      if (madeFor(state.cosmos, dot)) {
+        if (due.dot !== undefined) zoomPast(state.cosmos, env, due.aimed);
+        dive(state, dot, values, env);
+      } else {
+        // (The web stands: rolled on past where the galaxy takes its place, it would leap back to it.)
+        root.camTo = { ...root.cam };
+        state.due = { aimed: due.aimed, dot };
+      }
       return;
     }
     pointOn(state, due.aimed, env);
@@ -1939,9 +1946,12 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       // (A galaxy farther off than the rest is gone to first, as the web goes: `lift.ts`.)
       const near = dot >= 0 && aimDot(state.cosmos, dot, env, aimCell(aimed, env));
       const past = env.still !== true && !drawnIn(state);
+      if (near && env.still !== true && !madeFor(state.cosmos, dot)) {
+        state.due = { aimed, dot };
+        return;
+      }
       if (near ? env.still !== true : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
-      if (near && env.still !== true && !madeFor(state.cosmos, dot)) state.due = { aimed, dot };
-      else if (near) dive(state, dot, values, env);
+      if (near) dive(state, dot, values, env);
       else if (dot < 0 && past) state.due = { aimed };
       else if (dot < 0) pointOn(state, aimed, env);
       return;

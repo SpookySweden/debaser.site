@@ -351,6 +351,8 @@ const rolledOut = (state, values, env, most = 80) => {
     engine.render(between, v, hintPx, palette, keyEnv);
     ok(between.hint === null, 'for a second');
     engine.action(between, 'zoom-in', v, keyEnv);
+    // (NO HITCH: a galaxy not made yet is made over the next few pictures, never in the one of the press.)
+    for (let n = 0; n < 200 && between.rung === 'cosmos'; n += 1) engine.step(between, v, keyEnv);
     ok(between.rung === 'in' && between.dot === nearest, `between dots the + key dives into the dot nearest the middle (${between.dot}, ${nearest})`);
   }
   // The + key alone from zoom 1, as a visitor presses it (the camera's height the web's, lift 0, not the galaxy's): it reads its zoom
