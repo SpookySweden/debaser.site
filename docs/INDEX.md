@@ -161,9 +161,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 69230 |
+| `docs/STATE.md` | State of the site (the one current picture) | 69238 |
 | `docs/commands.md` | Commands | 5835 |
-| `docs/decisions.md` | Luke's standing decisions | 9772 |
+| `docs/decisions.md` | Luke's standing decisions | 9857 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
 | `docs/sessions.md` | How sessions are run | 21095 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
@@ -190,7 +190,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 3467 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 6915 |
 | `SPEC-search-everything.md` | SEARCH, EVERYTHING (the SEARCH window grows: sites, details, logos, tabs, preview) | 1051 |
-| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9488 |
+| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9522 |
 | `SPEC-starfield-3.md` | CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06) | 22989 |
 | `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 4193 |
 | `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 14443 |
