@@ -24,8 +24,9 @@ const LINKS = 'lib/web/icons/page-links.js';
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
   pass: [HELPER, '!platform && passes[host] !== passOf(host)', 'false'],
-  once: [HELPER, '!store.notes.has(host)', 'true'],
-  forgets: [HELPER, ', Number.POSITIVE_INFINITY', ''],
+  once: [HELPER, 'note === undefined ||', 'true ||'],
+  nosecret: [HELPER, '/^[0-9a-f]{64}$/', '/^/'],
+  forgets: [HELPER, 'Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY', 'undefined, undefined'],
   share: [HELPER, '(platform || mayVisit())', 'true'],
   secretname: ['lib/web/pictures/store.js', '.update(salt)', ''],
   ending: [HELPER, "rest.includes('.') &&", ''],
@@ -212,6 +213,33 @@ async function main() {
   await later.idle();
   assert.equal(calls.length, 0, 'every site was visited at most once');
   assert.deepEqual(Object.keys(await later.asked(['synth.museum'], passes)), ['synth.museum'], 'and its copy is still here');
+  assert.deepEqual(Object.keys(await later.asked(['www.synth.museum'], await later.passes(['www.synth.museum']))), ['www.synth.museum'], 'with www or without, one site');
+
+  // Not reached (nobody answers): tried again a day later, and not before.
+  pages['https://asleep.org/'] = () => { throw new Error('no route'); };
+  pages['https://asleep.org/favicon.ico'] = () => { throw new Error('no route'); };
+  const asleep = await later.passes(['asleep.org']);
+  await later.asked(['asleep.org'], asleep);
+  await later.idle();
+  calls.length = 0;
+  clock += 3_600_000;
+  await later.asked(['asleep.org'], asleep);
+  await later.idle();
+  assert.equal(calls.length, 0, 'not again within the day');
+  clock += 24 * 3_600_000;
+  await later.asked(['asleep.org'], asleep);
+  await later.idle();
+  assert.ok(calls.length > 0, 'but the next day it is');
+  calls.length = 0;
+
+  // A secret file cut short by a power cut is made anew, never an empty one.
+  const cut = mkdtempSync(path.join(tmpdir(), 'debaser-icons-cut-'));
+  process.on('exit', () => rmSync(cut, { recursive: true, force: true }));
+  writeFileSync(path.join(cut, 'names.secret'), '');
+  const mended = createIconHelper({ way, dir: cut, now: () => clock, sleep: async () => undefined });
+  const forged = require('node:crypto').createHmac('sha256', '').update('pass:forged.org').digest('hex').slice(0, 32);
+  assert.notEqual((await mended.passes(['forged.org']))['forged.org'], forged, 'a pass nobody can make without the secret');
+  assert.match(readFileSync(path.join(cut, 'names.secret'), 'utf8'), /^[0-9a-f]{64}$/);
 
   // One visitor's share: the rest of their new sites wait for another day.
   let share = 1;

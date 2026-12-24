@@ -55,9 +55,9 @@ export type PictureStore = {
 /**
  * Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. `salt`:
  * mixed into each copy's name, so a name can't be worked out from the picture (the icons' store). `keptFor`: how long a note
- * stands (the icons' for good, so a site is asked once).
+ * stands, and `notesMost` how many (the icons' both for good, so a site is asked once).
  */
-export async function openStore(dir: string, now: () => number = Date.now, salt = '', keptFor: number = KEPT_FOR): Promise<PictureStore> {
+export async function openStore(dir: string, now: () => number = Date.now, salt = '', keptFor: number = KEPT_FOR, notesMost: number = NOTES_MOST): Promise<PictureStore> {
   const at = (...parts: string[]) => path.join(/* turbopackIgnore: true */ dir, ...parts);
   const list = at('notes.ndjson');
   await mkdir(at('files'), { recursive: true });
@@ -73,7 +73,7 @@ export async function openStore(dir: string, now: () => number = Date.now, salt 
       // A line cut short by a power cut: that item is looked for again.
     }
   }
-  const notes = new Map([...read.values()].filter((note) => now() - note.at < keptFor).sort((a, b) => a.at - b.at).slice(-NOTES_MOST).map((note) => [note.id, note]));
+  const notes = new Map([...read.values()].filter((note) => now() - note.at < keptFor).sort((a, b) => a.at - b.at).slice(-Math.min(notesMost, read.size)).map((note) => [note.id, note]));
   const counts = new Map<string, number>();
   for (const { key } of notes.values()) if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
 

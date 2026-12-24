@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { refusesSignIn } from '../../seeing/server/sign-ins';
@@ -17,12 +17,17 @@ import { iconCandidates } from './page-links';
  * for good as a small copy of our own, the way the picture helper keeps pictures. Nobody waits for it: an ask answers what is
  * held and the rest join a line. The browser names hosts, never an address. Logos are for every reader (Luke, 2026-12-24,
  * told that a site then sees the home address: "logos for everyone"), but a web site's only with the pass this server gave
- * when a search here found it, so nobody can ask which sites others found. A site is visited at most once, whatever it
- * answers. Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too), over https, on that site
+ * when a search here found it. (A reader who is given a site's pass can learn that its icon was already held, so that some
+ * earlier search here found the site, never whose.) A site that answers is visited once, whatever it says; one that could
+ * not be reached is tried again a day later, and a platform with no icon after a week. Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too), over https, on that site
  * alone. SERVER ONLY.
  */
 
 const DAY = 24 * 3_600_000;
+/** Our own secret: 64 hex letters, or it is made anew (a power cut can leave the file empty). */
+const SECRET = /^[0-9a-f]{64}$/;
+/** The request never got to the site: our line, the name lookup, or nobody answering. */
+const UNREACHED = /DID NOT ANSWER|TOO LONG|NO SUCH SITE|WHERE IT IS/;
 /** Every fetch this helper makes in a day, pages and icons together. */
 export const FETCHES_A_DAY = 1_500;
 const BETWEEN_VISITS_MS = 2_000;
@@ -71,19 +76,30 @@ export function createIconHelper(deps: IconDeps) {
   async function secret(): Promise<string> {
     const file = path.join(/* turbopackIgnore: true */ deps.dir, 'names.secret');
     await mkdir(/* turbopackIgnore: true */ deps.dir, { recursive: true });
-    await writeFile(/* turbopackIgnore: true */ file, randomBytes(32).toString('hex'), { flag: 'wx' }).catch(() => undefined);
-    return (await readFile(/* turbopackIgnore: true */ file, 'utf8')).trim();
+    const read = () => readFile(/* turbopackIgnore: true */ file, 'utf8').then((text) => text.trim(), () => '');
+    let kept = await read();
+    if (!SECRET.test(kept)) {
+      await writeFile(/* turbopackIgnore: true */ `${file}.new`, randomBytes(32).toString('hex'));
+      await rename(/* turbopackIgnore: true */ `${file}.new`, /* turbopackIgnore: true */ file);
+      kept = await read();
+    }
+    // Without a real secret anybody could make a pass: the store stays shut instead.
+    if (!SECRET.test(kept)) throw new Error('no secret');
+    return kept;
   }
   const open = (): Promise<PictureStore | null> =>
     (opening ??= secret()
-      .then((made) => openStore(deps.dir, now, (salt = made), Number.POSITIVE_INFINITY))
+      .then((made) => openStore(deps.dir, now, (salt = made), Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY))
       .then(
         (opened) => (store = opened),
         () => null,
       ));
 
-  /** Never visited: a note, with a copy or without, means it has been. */
-  const due = (host: string): boolean => store !== null && !store.notes.has(host);
+  /** Never visited, or not reached and its day is up. `www.` or not, it is one site. */
+  const due = (host: string): boolean => {
+    const note = store?.notes.get(bare(host));
+    return store !== null && (note === undefined || (note.key === undefined && typeof note.next === 'number' && note.next <= now()));
+  };
 
   /** One request for a site's icon: every hop counted, so the day's cap holds; null once the site has said to go away. */
   async function visit(site: string, address: string, types: RegExp, maxBytes: number, enough: boolean): Promise<AnySiteAnswer | null> {
@@ -110,28 +126,40 @@ export function createIconHelper(deps: IconDeps) {
   /** The site's front page names its icons; then they are tried in turn. One visit: what comes of it stands for good. */
   async function look(host: string): Promise<void> {
     const into = store as PictureStore;
+    const id = bare(host);
+    // Written before anything is asked: a rebuild or a crash part way still counts as the visit.
+    await into.write({ id, method: 'icon', at: now(), next: null });
+    let reached = false;
+    const heard = (error: unknown) => {
+      if (error instanceof AnySiteRefusal && !UNREACHED.test(error.message)) reached = true;
+    };
     let candidates = [`https://${host}/favicon.ico`];
     try {
       const page = await visit(host, `https://${host}/`, /^(?:text\/html|application\/xhtml\+xml)$/, PAGE_ENOUGH, true);
+      if (page !== null) reached = true;
       if (page !== null && page.status === 200) candidates = iconCandidates(wordsOf(page.body, page.charset), page.url);
-    } catch {
+    } catch (error) {
       // No page: its favicon is still tried.
+      heard(error);
     }
     for (const address of candidates) {
       try {
         const answer = await visit(host, address, ICON_TYPES, ICON_BYTES, false);
         // The site said to go away: nothing more is asked of it.
         if (answer === null) break;
+        reached = true;
         const copy = answer.status === 200 ? await keepableIcon(answer.body) : null;
         if (copy !== null) {
-          await into.write({ id: host, method: 'icon', at: now(), key: await into.put(copy) });
+          await into.write({ id, method: 'icon', at: now(), key: await into.put(copy) });
           return;
         }
-      } catch {
+      } catch (error) {
         // Not this one.
+        heard(error);
       }
     }
-    await into.write({ id: host, method: 'icon', at: now(), next: null });
+    if (!reached) await into.write({ id, method: 'icon', at: now(), next: now() + DAY });
+    else if (PLATFORM_ICON_HOSTS.has(host)) await into.write({ id, method: 'icon', at: now(), next: now() + 7 * DAY });
   }
 
   /** One at a time, so no site is visited twice at once. */
@@ -172,7 +200,7 @@ export function createIconHelper(deps: IconDeps) {
         if (!ICON_HOST.test(host)) continue;
         const platform = PLATFORM_ICON_HOSTS.has(host);
         if (!platform && passes[host] !== passOf(host)) continue;
-        const key = store.notes.get(host)?.key;
+        const key = store.notes.get(bare(host))?.key;
         if (key !== undefined) held[host] = key;
         if (due(host) && !waiting.has(host) && waiting.size < WAITING_MOST && (platform || mayVisit())) waiting.add(host);
       }
