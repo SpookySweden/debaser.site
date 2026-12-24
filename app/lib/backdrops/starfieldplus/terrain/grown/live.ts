@@ -15,6 +15,7 @@ import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
 import type { FromLand, ToLand } from './helper';
 import { levelFor } from './ask';
 import { groundAt } from './ground';
+import { GROWN, iceKind, lakeFrozen } from './ice';
 import { PIECE_BYTES, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
 import type { landHand, Over } from './switch';
 
@@ -276,6 +277,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     const k = lands.get(w);
     return k !== undefined && groundAt(k.land, x, y, z, wide);
   };
+
+  landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
 
   return {
     told,

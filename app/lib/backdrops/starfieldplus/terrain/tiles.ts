@@ -12,7 +12,7 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
+import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea, type Biome } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { tidy } from './grown/life';
 import { waterAt } from './grown/water';
@@ -128,9 +128,9 @@ export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } =
  * (either look of the ground, the camera, the lights, the weather) has the grown land by reading them, and nothing else asks for it. `read` answers for a place seen with samples so wide apart,
  * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
-export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
+export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null; /** ICE (`grown/ice.ts`), where `UNDER` says that law speaks: what lies at a place whose table says `biome`; and whether a lake there is frozen. */ ice: { kind(w: World, x: number, y: number, z: number, h: number, slope: number, fp: number, biome: Biome): Biome; frozen(w: World, x: number, y: number, z: number, h: number): boolean } | null } = { read: null, ice: null };
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); ICE: how thick it lies (heights), what the place wins or loses, how high a lake stands about here (0: none), and whether that law speaks at all. */
+export const UNDER = new Float64Array(11);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
@@ -149,7 +149,7 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
-  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0) * (UNDER[7] > 0 ? 1 / (1 + UNDER[7] * 60) : 1);
   UNDER[0] += (h - less) * much;
   UNDER[1] += (gx - OUT[1]) * much;
   UNDER[2] += (gy - OUT[2]) * much;
@@ -163,11 +163,14 @@ const GROWN_KINDS = 0.0014;
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
   if (fp >= GROWN_KINDS || landUnder.read === null) return own;
-  const [off, half] = [UNDER[4], UNDER[5]];
+  const [, , , , off, half, , ice, bal, lake] = UNDER;
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
+  UNDER[7] = ice;
+  UNDER[8] = bal;
+  UNDER[9] = lake;
   return steep * RELIEF * (w.eight ? 3 : 1);
 }
 
@@ -367,6 +370,11 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       if (grown) {
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
+        // (A lake's face is level, whatever its bed.)
+        if (h < UNDER[9] && h > 0) {
+          h = UNDER[9];
+          UNDER[1] = UNDER[2] = UNDER[3] = 0;
+        } else UNDER[9] = 0;
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);
       if (fine) MOVES[k * 5 + 3] = 0;
@@ -399,6 +407,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
+      if (grown && UNDER[10] > 0 && landUnder.ice !== null) biome = UNDER[9] > 0 ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
       const sand = sandOf(w, h, bs);
       if (sand > 0) {

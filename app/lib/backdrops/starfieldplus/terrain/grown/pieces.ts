@@ -13,7 +13,7 @@ import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt
 import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
-import { GROWN } from './ice';
+import { GROWN, iceOn, isIced, worldIce } from './ice';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
@@ -48,12 +48,16 @@ const HARD_BY = 5;
 const DEW = 0.08;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array } & Partial<WorldIce>;
+/** ICE (`ice.ts`), where that law speaks: how thick it lies, what each place wins or loses in a year, the ice that runs there and that ran in the colder time, the world's own sky. */
+export type WorldIce = { ice: Float32Array; bal: Float32Array; iceQ: Float32Array; iceWas: Float32Array; sky: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number };
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number } & Partial<PieceIce>;
+/** ICE: the ground as it is seen, ice and all (`h` is the ground before it); how thick it lies; what a place wins or loses; a lake's height on it and on its rim (0: none near). REGION has besides, for its children: how far ice has let it down, how deep its lakes are (and less than 0 how high their shores), and what runs and ran. */
+export type PieceIce = { pool: Float32Array; top: Float32Array; ice: Float32Array; bal: Float32Array; level: Float32Array; drop: Float32Array; iceQ: Float32Array; iceWas: Float32Array };
 export const UPS = 16384;
 export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
@@ -200,7 +204,9 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     up[c] = Math.max(0, h[c] - to[c]);
   }
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
+  const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
+  if (isIced(w)) worldIce(land, order, way.count, size);
+  return land;
 }
 
 /* ------------------------------------------------------------------ a piece */
@@ -458,6 +464,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       p.wet[y * SKIES + x] = cWet[(y + from) * WIDE + x + from];
     }
   }
+  if (world.sky !== undefined) yield* iceOn(p, here, world, kept, g, way, inflow, cHeat, cWet, WIDE, EVERY);
   land.spare.push(work);
   kept.set(name, p);
   return p;

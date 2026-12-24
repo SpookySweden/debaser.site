@@ -1,7 +1,686 @@
 /**
- * ICE (Luke, 2026-12-23, of the ten lands: "i like all"): where it lies on a world, and what it left. One book for all ice, told in `docs/lanes/ice/BRIEF.md`.
- * This is its switch; the laws follow.
+ * ICE (Luke, 2026-12-23, of the ten lands: "i like all"): where it lies on a world, and what it left. ONE BOOK FOR ALL ICE. Snow stays where it is cold and wet; the sun takes what is over
+ * no degrees, the dry wind takes from the driest ground. What is over runs down the rivers' own ways and is used up lower down: there the tongue ends. Today's climate gives the ice that LIES,
+ * one nine degrees colder the ice that CARVED. How thick it lies: ice bends under its own weight, so its thickness times the steepness of its surface is one number everywhere (Nye, 1951).
+ *
+ * It is a last step on each piece, after its rain. Rain and rivers never read the iced land: a piece's `h` stays the ground BEFORE ice, for its children and its neighbours; what is seen is its
+ * `top`. GREAT ICE BELONGS TO THE COARSER PIECE: a trough with a floor wider than `GREAT` is carved in REGION, whose margin is wide enough for it, and COUNTRY takes over how far it went down,
+ * how thick ice lies and how high a lake stands, and adds the small ones. No lake is put anywhere: it is a hollow of the new ground.
  */
+import { BIOME, CLIMATE, LAPSE, climateAt, isSea, type Biome } from '../biome';
+import { snoise } from '../noise';
+import type { World } from '../planet';
+import { UNDER, facePoint } from '../tiles';
+import { CORE, EDGE, GROWS as N, KEEPS, PAD, SIZE, WHO, cellAt, netAt, onNet, whoAt, type Where } from './ball';
+import { DX, DY, clamp, read, smooth } from './grid';
+import type { Piece, WorldLand } from './pieces';
+import { makeWay, wayOver, type Way } from './way';
 
 /** OFF: the land as LAND GROWN BY RAIN has it, number for number, and ice worlds keep today's ground. It asks for that land: `GROWN.rain` must be on too. */
 export const GROWN: { ice: boolean } = { ice: false };
+/** The worlds this law speaks on: the frozen and the green. (A sea's islands and the dry worlds keep today's snow line.) */
+export const isIced = (w: World): boolean => GROWN.ice && (w.kind === 'ice' || w.kind === 'temperate');
+
+/* ------------------------------------------------------------------ the book */
+
+/** How much colder the time was that carved (degrees). */
+const COLDER = 9;
+/** Rain is all snow in the colder, none in the warmer (degrees, a year's mean). */
+const SNOWS = [2, -6];
+/** What the sun takes for each degree, from which degree; what the dry wind takes where it is driest. */
+const MELTS = 0.13;
+const MELTS_FROM = -1;
+const SWEPT = 0.16;
+/** What ice a place wins in a year, or loses (under 0): rain as snow by the cold, less what melts, less what the wind takes. `much`, `dry`: the world's own sky. */
+export const budget = (heat: number, wet: number, much: number, dry: number): number => much * wet * smooth(SNOWS[0], SNOWS[1], heat) - MELTS * Math.max(0, heat - MELTS_FROM) - SWEPT * smooth(dry * 1.6, dry * 0.45, wet);
+/** A frozen world has little snow but keeps it for ages: there it is counted by the world's own mean, brought to `MEAN`, and the driest `DRIEST` of its land is swept bare. Elsewhere rain is what it is, and so dry the wind takes it. */
+const MEAN = 0.42;
+const DRIEST = 0.42;
+const DRY = 0.27;
+function skyOf(h: Float32Array, wet: Float32Array, heat: Float32Array): Float32Array {
+  const wets: number[] = [];
+  let warm = 0;
+  let sum = 0;
+  for (let c = 0; c < h.length; c += 7) {
+    if (h[c] <= 0) continue;
+    wets.push(wet[c]);
+    sum += wet[c];
+    warm += heat[c];
+  }
+  const n = Math.max(1, wets.length);
+  wets.sort((a, b) => a - b);
+  const icy = smooth(-2, -12, warm / n);
+  return Float32Array.of(1 + icy * (MEAN / Math.max(0.02, sum / n) - 1), DRY * (1 - icy) + icy * (wets[Math.floor(wets.length * DRIEST)] ?? DRY));
+}
+
+/** Ice that runs is counted in radians squared of snow. So much is one great valley's; its floor is half so wide (radians), and lies so far under the river's old bed (heights). */
+const UNIT = 2.2e-4;
+const WIDE = 0.0078;
+const WIDEST = 0.0145;
+const DEEP = 0.18;
+const DEEPEST = 0.3;
+const wideOf = (q: number): number => {
+  const r = Math.sqrt(Math.sqrt(q / UNIT));
+  const e = Math.sqrt(r);
+  return Math.min(WIDEST, WIDE * r * e * Math.sqrt(e));
+};
+const deepOf = (q: number): number => {
+  const r = Math.sqrt(Math.sqrt(q / UNIT));
+  return Math.min(DEEPEST, DEEP * r * Math.sqrt(r));
+};
+/** Thickness times steepness (heights squared a radian). */
+const STIFF = 0.34;
+/** A trough with a floor wider than this is the coarser piece's. */
+const GREAT = 0.0052;
+/** A floor narrower than so many samples can't be shown: neither its trough nor its tongue. */
+const SHOWN = [0, 0.7, 1.3];
+/** How far a trough reaches, in widths of its floor; how high its floor stands at its edge; how steep its sides begin (heights a radian) and how much they steepen. */
+const REACH = 2.4;
+const FLOOR = 0.02;
+const SIDE = 20;
+const STEEPENS = 3400;
+/** A bed is the mean of so many samples down its way. */
+const EASED = 10;
+const PLANED = 0.05;
+/** Where a tongue has shrunk to so much of the most it ever was, it ended: a wall of what it pushed, so high at the most (heights), so many of its widths about; and the river's gap in it. */
+const ENDED = 0.1;
+const WALL = 0.07;
+const WALL_WIDE = 1.5;
+const GAP = 0.35;
+/** Water less deep than this is no lake but a meadow, and so is a hollow that reaches more than so many samples (`LAKE_PAST`) into the ground of a piece that its way out is not in: no piece can see the whole of it. A meadow's floor is filled up level. */
+const LAKE = 0.012;
+const LAKE_LEAST = 7;
+const LAKE_PAST = 8;
+/** How deep a lake is, or how high its shore stands over it (heights), is handed down up to so much. */
+const POOL = 0.05;
+/** The least water a hollow has to be one; how far over the water its rim stands at the least. */
+const HOLLOW = 0.0015;
+const LIP = 0.0015;
+/** Snow lies in no patch smaller than so many samples, nor has a hole so small. */
+const PATCH = 24;
+/** Ice less thick than this is not seen as a body. */
+const THIN = 0.004;
+/** The surface of great ice is so often eased. */
+const BENDS = 10;
+/** Ice so thick hides the shape of the ground under it. */
+const HIDES = 0.07;
+
+/** The whole world's ice, on its own rivers: `order` its cells lowest first. */
+export function worldIce(world: WorldLand, order: Int32Array, count: number, size: Float32Array): void {
+  const { h, heat, wet, rec } = world;
+  const cells = h.length;
+  const s = SIZE[0];
+  const sky = skyOf(h, wet, heat);
+  const [much, dry] = sky;
+  const bal = new Float32Array(cells).fill(-1);
+  const iceQ = new Float32Array(cells);
+  const iceWas = new Float32Array(cells);
+  const ice = new Float32Array(cells);
+  for (let k = count - 1; k >= 0; k -= 1) {
+    const c = order[k];
+    if (h[c] <= 0) continue;
+    const t = heat[c] - LAPSE * h[c];
+    bal[c] = budget(t, wet[c], much, dry);
+    iceQ[c] = Math.max(0, iceQ[c] + bal[c] * size[c] * s * s);
+    iceWas[c] = Math.max(0, iceWas[c] + budget(t - COLDER, wet[c], much, dry) * size[c] * s * s);
+    if (rec[c] < 0) continue;
+    iceQ[rec[c]] += iceQ[c];
+    iceWas[rec[c]] += iceWas[c];
+  }
+  for (let k = 0; k < count; k += 1) {
+    const c = order[k];
+    if (h[c] <= 0 || rec[c] < 0 || (bal[c] <= 0 && wideOf(iceQ[c]) < s / 2)) continue;
+    const j = rec[c];
+    ice[c] = thickOver(h[c], Math.max(0, h[j]) + ice[j], s) ;
+  }
+  Object.assign(world, { sky, bal, iceQ, iceWas, ice });
+}
+/** How thick ice lies on ground at `g`, `step` up its way from where its surface stands at `low`. */
+const thickOver = (g: number, low: number, step: number): number => {
+  const m = (low + g) / 2;
+  const a = (low - g) / 2;
+  return Math.max(0, m + Math.sqrt(a * a + STIFF * step) - g);
+};
+
+/* ------------------------------------------------------------------ a piece */
+
+/** Where it is worked out: lent, as the rain's arrays are. */
+type Room = { q: Float64Array; was: Float64Array; most: Float64Array; bal: Float32Array; b: Float32Array; bed: Float32Array; eased: Float32Array; top: Float32Array; ice: Float32Array; by: Float32Array; far: Float32Array; level: Float32Array; out: Uint8Array; none: Float64Array; dry: Float32Array; seen: Uint8Array; way: Way };
+const rooms: Room[] = [];
+const makeRoom = (): Room => {
+  const f = (): Float32Array => new Float32Array(N * N);
+  const d = (): Float64Array => new Float64Array(N * N);
+  return { q: d(), was: d(), most: d(), bal: f(), b: f(), bed: f(), eased: f(), top: f(), ice: f(), by: f(), far: f(), level: f(), out: new Uint8Array(N * N), none: d(), dry: f(), seen: new Uint8Array(N * N), way: makeWay(N) };
+};
+const P = new Float64Array(3);
+const half = N / 2 + 1;
+
+/** A square of samples read by a smooth curve (the quadratic spline of `ground.ts`): what a coarser piece hands down shows no facets. */
+export function curved(g: Float32Array, n: number, u: number, v: number): number {
+  const most = n - 2;
+  let i = Math.floor(u + 0.5);
+  let j = Math.floor(v + 0.5);
+  i = i < 1 ? 1 : i > most ? most : i;
+  j = j < 1 ? 1 : j > most ? most : j;
+  const s = clamp(u - i, -0.5, 0.5);
+  const t = clamp(v - j, -0.5, 0.5);
+  const [a0, a1, a2] = [0.5 * (0.5 - s) * (0.5 - s), 0.75 - s * s, 0.5 * (0.5 + s) * (0.5 + s)];
+  const k = j * n + i;
+  return (g[k - n - 1] * a0 + g[k - n] * a1 + g[k - n + 1] * a2) * 0.5 * (0.5 - t) * (0.5 - t) + (g[k - 1] * a0 + g[k] * a1 + g[k + 1] * a2) * (0.75 - t * t) + (g[k + n - 1] * a0 + g[k + n] * a1 + g[k + n + 1] * a2) * 0.5 * (0.5 + t) * (0.5 + t);
+}
+
+/** The ice that comes in with a river over the rim: as much of the river's as the coarser land has there. */
+function comesIn(p: Where, world: WorldLand, kept: ReadonlyMap<number, Piece>, i: number, water: number, to: Float64Array): void {
+  facePoint(p.f, p.a0 + (((i % N) - PAD) / CORE) * p.side, p.b0 + ((Math.floor(i / N) - PAD) / CORE) * p.side, P);
+  to[0] = to[1] = 0;
+  let top = 0;
+  if (p.l === 1) {
+    const c = cellAt(P[0], P[1], P[2]);
+    for (const k of [c, world.rec[c]]) {
+      if (k < 0 || world.area[k] <= top) continue;
+      top = world.area[k];
+      to[0] = (world.iceQ as Float32Array)[k];
+      to[1] = (world.iceWas as Float32Array)[k];
+    }
+  } else {
+    whoAt(1, P[0], P[1], P[2]);
+    const o = kept.get(WHO.name[0]);
+    if (o?.iceQ === undefined || o.iceWas === undefined) return;
+    const x = Math.floor(WHO.x[0] + 0.5);
+    const y = Math.floor(WHO.y[0] + 0.5);
+    for (let v = Math.max(0, y - 2); v <= Math.min(KEEPS - 1, y + 2); v += 1) {
+      for (let u = Math.max(0, x - 2); u <= Math.min(KEEPS - 1, x + 2); u += 1) {
+        const k = v * KEEPS + u;
+        if (o.area[k] <= top || o.area[k] > water * 1.6) continue;
+        top = o.area[k];
+        to[0] = o.iceQ[k];
+        to[1] = o.iceWas[k];
+      }
+    }
+  }
+  const share = top > 0 ? Math.min(1.2, water / top) : 0;
+  to[0] *= share;
+  to[1] *= share;
+}
+
+/** Whatever lies within `r` samples of the middle of sample `i`: called with each and how far it is (squared). */
+function about(i: number, r: number, call: (j: number, d2: number) => void): void {
+  const x = i % N;
+  const y = (i - x) / N;
+  const k = Math.floor(r);
+  for (let b = Math.max(0, y - k); b <= Math.min(N - 1, y + k); b += 1) {
+    for (let a = Math.max(0, x - k); a <= Math.min(N - 1, x + k); a += 1) {
+      const d2 = (a - x) * (a - x) + (b - y) * (b - y);
+      if (d2 <= r * r) call(b * N + a, d2);
+    }
+  }
+}
+
+/** Each sample half its own and half its neighbours' mean, where `on` says. */
+function ease(g: Float32Array, old: Float32Array, times: number, on: (i: number) => boolean): void {
+  for (let r = 0; r < times; r += 1) {
+    old.set(g);
+    for (let y = 1; y < N - 1; y += 1) {
+      for (let i = y * N + 1; i < y * N + N - 1; i += 1) {
+        if (!on(i)) continue;
+        g[i] = old[i] * 0.25 + (old[i - 1] + old[i + 1] + old[i - N] + old[i + N]) * 0.125 + (old[i - N - 1] + old[i - N + 1] + old[i + N - 1] + old[i + N + 1]) * 0.0625;
+      }
+    }
+  }
+}
+
+/**
+ * Ice on a piece that is grown: `h` its ground, `way` its water, `inflow` what came in over its rim (samples of rain), `heat` and `wet` its sky (`every` samples a step, `wide` a side). What it
+ * leaves is put on `p`; nothing where no ice lies nor ever lay. `h` and `way` are read and never changed.
+ */
+export function* iceOn(p: Piece, here: Where, world: WorldLand, kept: ReadonlyMap<number, Piece>, h: Float32Array, way: Way, inflow: Float64Array, heat: Float32Array, wet: Float32Array, wide: number, every: number): Generator<undefined, void> {
+  const { l, f, a0, b0, side } = here;
+  const { rec, order, count } = way;
+  const s = SIZE[l];
+  const cells = N * N;
+  const room = rooms.pop() ?? makeRoom();
+  const { q, was, most, bal, b, bed, eased, top, ice, by, far, level, out, none, dry, seen } = room;
+  const [much, rainless] = world.sky as Float32Array;
+
+  /* 1. the book: what each place wins or loses, and what runs down */
+  const two = new Float64Array(2);
+  let any = false;
+  q.fill(0);
+  was.fill(0);
+  for (let k = count - 1; k >= 0; k -= 1) {
+    const i = order[k];
+    bal[i] = -1;
+    if (h[i] <= 0) continue;
+    const x = i % N;
+    const y = (i - x) / N;
+    const a = a0 + ((x - PAD) / CORE) * side;
+    const c = b0 + ((y - PAD) / CORE) * side;
+    const m = 1 + a * a + c * c;
+    const cell = (s * s) / (m * Math.sqrt(m));
+    const t = read(heat, wide, x / every, y / every) - LAPSE * h[i];
+    const w = read(wet, wide, x / every, y / every);
+    if (inflow[i] > 0) {
+      comesIn(here, world, kept, i, inflow[i] * s * s, two);
+      q[i] += two[0];
+      was[i] += two[1];
+    }
+    bal[i] = budget(t, w, much, rainless);
+    q[i] = Math.max(0, q[i] + bal[i] * cell);
+    was[i] = Math.max(0, was[i] + budget(t - COLDER, w, much, rainless) * cell);
+    if (was[i] > 0) any = true;
+    if (rec[i] < 0) continue;
+    q[rec[i]] += q[i];
+    was[rec[i]] += was[i];
+  }
+  yield;
+
+  /* 2. what the coarser land hands down: how far it went down, what it was before, how thick its ice lies on it, how high its lakes stand */
+  b.set(h);
+  ice.fill(0);
+  level.fill(0);
+  let handed = false;
+  if (l === 2) {
+    const [down, bare, thick] = [new Float32Array(half * half), new Float32Array(half * half), new Float32Array(half * half)];
+    for (let v = 0; v < half; v += 1) {
+      for (let u = 0; u < half; u += 1) {
+        facePoint(f, a0 + ((u * 2 - PAD) / CORE) * side, b0 + ((v * 2 - PAD) / CORE) * side, P);
+        const n = whoAt(1, P[0], P[1], P[2]);
+        const o = v * half + u;
+        for (let k = 0; k < n; k += 1) {
+          const r = kept.get(WHO.name[k]);
+          if (r === undefined) continue;
+          bare[o] += WHO.k[k] * curved(r.h, KEEPS, WHO.x[k], WHO.y[k]);
+          if (r.drop === undefined || r.ice === undefined) continue;
+          down[o] += WHO.k[k] * curved(r.drop, KEEPS, WHO.x[k], WHO.y[k]);
+          thick[o] += WHO.k[k] * curved(r.ice, KEEPS, WHO.x[k], WHO.y[k]);
+          handed = true;
+        }
+      }
+    }
+    if (handed) {
+      for (let y = 0; y < N; y += 1) {
+        for (let x = 0; x < N; x += 1) {
+          const i = y * N + x;
+          if (h[i] <= 0) continue;
+          const d = read(down, half, x / 2, y / 2);
+          const e = read(bare, half, x / 2, y / 2);
+          // (In a trough the ground is as the ice left it: the hills that the finer rain has made on its floor go.)
+          if (d > 0.0005 || d < -0.0005) b[i] = Math.max(0.002, h[i] - d - Math.max(0, h[i] - e) * smooth(0, 0.05, d));
+          const t = read(thick, half, x / 2, y / 2);
+          // (Thick ice evens out what lies under it; thin ice lies on it.)
+          if (t > 0.001) ice[i] = Math.max(0, t + (e - d - b[i]) * smooth(0, HIDES, t));
+        }
+      }
+    }
+    if (layLakes(here, kept, b, level)) handed = true;
+    yield;
+  }
+  if (!any && !handed) {
+    rooms.push(room);
+    return;
+  }
+
+  /* 3. CARVED: the river's bed let down by the ice that ran, eased along its way; round it a floor nearly level, and sides that steepen */
+  // (Between the two finenesses a trough goes over evenly: near `GREAT` both carve it, and the deeper has it. Else one that is a hair too narrow in one piece and a hair wide enough in its neighbour would end at their joint.)
+  const least = SHOWN[l] * s;
+  const part = (r: number): number => (r < least ? 0 : l === 1 ? smooth(GREAT * 0.7, GREAT, r) : 1 - smooth(GREAT, GREAT * 1.3, r));
+  const mine = (v: number): boolean => part(wideOf(v)) > 0;
+  let carved = 0;
+  for (let k = 0; k < count; k += 1) {
+    const i = order[k];
+    const own = h[i] > 0 ? part(wideOf(was[i])) : 0;
+    bed[i] = own > 0 ? Math.max(0.004, h[i] - deepOf(was[i]) * own) : 9;
+    if (bed[i] === 9) continue;
+    carved += 1;
+    let sum = 0;
+    let n = 0;
+    for (let j = i; n < EASED && j >= 0 && bed[j] < 9; j = rec[j]) {
+      sum += bed[j];
+      n += 1;
+    }
+    // (On a steep side a mean down its way lies far under it: a peak would be planed off.)
+    eased[i] = Math.max(sum / n, bed[i] - PLANED);
+  }
+  if (carved > 0) {
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      if (bed[i] === 9) continue;
+      const r = wideOf(was[i]) / s;
+      // (Every second sample along a wide one is enough.)
+      if (r > 2.5 && ((i % N) + Math.floor(i / N)) % 2 === 1) continue;
+      const floor = eased[i];
+      const reach = r * REACH;
+      about(i, reach, (j, d2) => {
+        if (h[j] <= 0) return;
+        const past = d2 <= r * r ? 0 : (Math.sqrt(d2) - r) * s;
+        const at = floor + (past === 0 ? FLOOR * (d2 / (r * r)) : FLOOR + past * SIDE + past * past * STEEPENS);
+        if (at < b[j]) b[j] = at;
+      });
+    }
+    yield;
+    // Where a tongue ended: a wall of what it pushed, and the river's gap in it.
+    most.fill(0);
+    const ends: number[] = [];
+    for (let k = count - 1; k >= 0; k -= 1) {
+      const i = order[k];
+      if (was[i] > most[i]) most[i] = was[i];
+      const j = rec[i];
+      if (j < 0) continue;
+      if (h[j] > 0 && mine(most[i]) && was[i] >= most[i] * ENDED && was[j] < Math.max(most[i], most[j]) * ENDED) ends.push(i);
+      if (most[i] > most[j]) most[j] = most[i];
+    }
+    for (const i of ends) {
+      const r = (wideOf(most[i]) * WALL_WIDE) / s;
+      const foot = bed[i] < 9 ? eased[i] : b[i];
+      const tall = WALL * Math.min(1, wideOf(most[i]) / WIDE + 0.25);
+      about(i, r, (j, d2) => {
+        if (h[j] <= 0) return;
+        const u = 1 - d2 / (r * r);
+        const at = foot + tall * u;
+        if (at > b[j]) b[j] = at;
+      });
+      // (Down the river's way through it.)
+      let j = i;
+      for (let n = 0; n < r + 2 && j >= 0; n += 1, j = rec[j]) about(j, 1.5, (m) => (b[m] = h[m] <= 0 ? b[m] : Math.min(b[m], foot + tall * GAP)));
+    }
+    ease(b, by, 1, (i) => h[i] > 0 && h[i - 1] > 0 && h[i + 1] > 0 && h[i - N] > 0 && h[i + N] > 0);
+    yield;
+  }
+
+  /* 4. LIES: from each tongue's end upward, as steep as its thickness asks; aside as far as the ground is lower; and to nothing at its edge */
+  let lies = 0;
+  if (l === 1) {
+    top.fill(-9);
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      if (h[i] <= 0 || !(bal[i] > 0 || wideOf(q[i]) >= least)) continue;
+      const j = rec[i];
+      if (j < 0) {
+        facePoint(f, a0 + (((i % N) - PAD) / CORE) * side, b0 + ((Math.floor(i / N) - PAD) / CORE) * side, P);
+        netAt(P[0], P[1], P[2]);
+        top[i] = b[i] + onNet(world.ice as Float32Array);
+      } else {
+        const step = (((j - i) % N === 0 || j - i === 1 || j - i === -1 ? 1 : Math.SQRT2) * s) as number;
+        top[i] = b[i] + thickOver(b[i], top[j] > -9 ? top[j] : Math.max(0, b[j]), step);
+      }
+      ice[i] = top[i] - b[i];
+      lies += 1;
+    }
+  } else {
+    // (Only the tongues that the coarser land could not show: each ends on its own, or on the great ice it runs into.)
+    top.fill(-9);
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      if (h[i] <= 0) continue;
+      if (ice[i] > THIN) {
+        top[i] = b[i] + ice[i];
+        continue;
+      }
+      if (bal[i] > 0 || !mine(q[i]) || rec[i] < 0) continue;
+      const j = rec[i];
+      const step = (((j - i) % N === 0 || j - i === 1 || j - i === -1 ? 1 : Math.SQRT2) * s) as number;
+      top[i] = b[i] + thickOver(b[i], top[j] > -9 ? top[j] : Math.max(0, b[j]), step);
+      ice[i] = top[i] - b[i];
+      lies += 1;
+    }
+  }
+  if (lies > 0) {
+    by.set(ice);
+    for (let k = 0; k < count; k += 1) {
+      const i = order[k];
+      if (top[i] <= -9 || bal[i] > 0 || q[i] <= 0) continue;
+      const r = (wideOf(q[i]) * 1.5) / s;
+      if (r < 1 || (l === 2 && !mine(q[i]))) continue;
+      const at = top[i];
+      about(i, r, (j, d2) => {
+        const t = at - 0.02 * (d2 / (r * r)) - b[j];
+        if (t > ice[j] && h[j] > 0) ice[j] = t;
+      });
+    }
+    // (How far each place is from where the ice ends: two passes.)
+    for (let i = 0; i < cells; i += 1) {
+      const x = i % N;
+      far[i] = ice[i] <= THIN ? 0 : x === 0 || i < N ? 99 : Math.min(far[i - 1] + 1, far[i - N] + 1, far[i - N - 1] + Math.SQRT2, x === N - 1 ? 99 : far[i - N + 1] + Math.SQRT2);
+    }
+    for (let i = cells - 1; i >= 0; i -= 1) {
+      const x = i % N;
+      if (x === N - 1 || i >= cells - N || far[i] === 0) continue;
+      far[i] = Math.min(far[i], far[i + 1] + 1, far[i + N] + 1, far[i + N + 1] + Math.SQRT2, x === 0 ? 99 : far[i + N - 1] + Math.SQRT2);
+    }
+    for (let i = 0; i < cells; i += 1) {
+      if (ice[i] <= 0 || (l === 2 && by[i] === ice[i] && top[i] > -9 && !mine(q[i]))) continue;
+      const cap = Math.sqrt(2 * STIFF * s * far[i]);
+      if (ice[i] > cap) ice[i] = cap;
+    }
+    // (Ice bends: no crease of the ways it came by is left in its surface.)
+    for (let i = 0; i < cells; i += 1) top[i] = b[i] + ice[i];
+    ease(top, by, l === 1 ? BENDS : 2, (i) => ice[i] > 0);
+    for (let i = 0; i < cells; i += 1) if (ice[i] > 0) ice[i] = Math.max(0, top[i] - b[i]);
+    yield;
+  }
+
+  tidySnow(room, h, l);
+  yield;
+
+  /* 5. LAKES: what stands in the hollows that ice has left, level, each with its one way out */
+  if (carved > 0) {
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) out[y * N + x] = b[y * N + x] <= 0 || level[y * N + x] !== 0 || x === 0 || y === 0 || x === N - 1 || y === N - 1 ? 1 : 0;
+    room.way.id.set(way.id);
+    wayOver(room.way, b, out, dry, none);
+    yield;
+    lakesOf(room, h);
+    yield;
+  }
+
+  /* 6. kept */
+  // (A coarse lake's shore has the corners of its samples: they are rounded off.)
+  if (l === 1) {
+    for (let i = 0; i < cells; i += 1) top[i] = level[i] > 0 ? clamp(level[i] - b[i], -POOL, POOL) : -POOL;
+    ease(top, by, 2, () => true);
+  }
+  const K2 = KEEPS * KEEPS;
+  const cut = PAD - EDGE;
+  const made = { top: new Float32Array(K2), ice: new Float32Array(K2), bal: new Float32Array(K2) };
+  const lakes = new Float32Array(K2);
+  const more = l === 1 ? { drop: new Float32Array(K2), pool: new Float32Array(K2), iceQ: new Float32Array(K2), iceWas: new Float32Array(K2) } : null;
+  let wets = false;
+  for (let y = 0; y < KEEPS; y += 1) {
+    for (let x = 0; x < KEEPS; x += 1) {
+      const i = (y + cut) * N + x + cut;
+      const k = y * KEEPS + x;
+      made.top[k] = b[i] + ice[i];
+      made.ice[k] = ice[i];
+      made.bal[k] = bal[i];
+      if (level[i] > 0) {
+        lakes[k] = level[i];
+        wets = true;
+      }
+      if (more === null) continue;
+      more.pool[k] = top[i];
+      more.drop[k] = h[i] > 0 ? h[i] - b[i] : 0;
+      more.iceQ[k] = q[i];
+      more.iceWas[k] = was[i];
+    }
+  }
+  Object.assign(p, made, more ?? {});
+  if (wets) p.level = lakes;
+  rooms.push(room);
+}
+
+/** No crumbs: a patch of snow too small to be one goes, and a hole too small in it is filled. One that reaches the rim is left: a neighbour may see the rest of it. */
+function tidySnow(room: Room, h: Float32Array, l: number): void {
+  const { bal, ice, seen } = room;
+  seen.fill(0);
+  const least = l === 1 ? PATCH / 4 : PATCH;
+  const white = (i: number): boolean => bal[i] > 0 || ice[i] > ICE_FROM;
+  const at: number[] = [];
+  for (let s0 = 0; s0 < N * N; s0 += 1) {
+    if (seen[s0] === 1 || h[s0] <= 0) continue;
+    const own = white(s0);
+    at.length = 0;
+    at.push(s0);
+    seen[s0] = 1;
+    let rim = false;
+    for (let n = 0; n < at.length; n += 1) {
+      const i = at[n];
+      const x = i % N;
+      if (x === 0 || x === N - 1 || i < N || i >= N * (N - 1)) {
+        rim = true;
+        continue;
+      }
+      for (let d = 0; d < 8; d += 2) {
+        const j = i + DX[d] + DY[d] * N;
+        if (h[j] <= 0) rim = true;
+        if (h[j] <= 0 || seen[j] === 1 || white(j) !== own) continue;
+        seen[j] = 1;
+        at.push(j);
+      }
+    }
+    if (at.length >= least || (rim && !own)) continue;
+    if (rim && at.some((i) => i % N < 2 || i % N > N - 3 || i < 2 * N || i >= N * (N - 2))) continue;
+    for (const i of at) {
+      if (own) {
+        bal[i] = Math.min(bal[i], -0.03);
+        ice[i] = 0;
+      } else bal[i] = Math.max(bal[i], 0.03);
+    }
+  }
+}
+
+/** After `wayOver` on the new ground: each hollow a lake (`level`: its water's height, on it and on a rim of two samples about it), or a meadow filled up level. */
+function lakesOf(room: Room, h: Float32Array): void {
+  const { b, ice, level, seen, way } = room;
+  const { filled, rec } = way;
+  seen.fill(0);
+  const low = PAD;
+  const high = N - PAD;
+  const at: number[] = [];
+  for (let s0 = 0; s0 < N * N; s0 += 1) {
+    if (seen[s0] === 1 || !(filled[s0] - b[s0] > HOLLOW) || b[s0] <= 0) continue;
+    at.length = 0;
+    at.push(s0);
+    seen[s0] = 1;
+    let deep = 0;
+    let tall = 0;
+    let iced = 0;
+    let [x0, x1, y0, y1] = [N, 0, N, 0];
+    for (let n = 0; n < at.length; n += 1) {
+      const i = at[n];
+      const x = i % N;
+      const y = (i - x) / N;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      deep = Math.max(deep, filled[i] - b[i]);
+      tall = Math.max(tall, filled[i]);
+      if (ice[i] > THIN) iced += 1;
+      if (x === 0 || y === 0 || x === N - 1 || y === N - 1) continue;
+      for (let d = 0; d < 8; d += 1) {
+        const j = i + DX[d] + DY[d] * N;
+        if (seen[j] === 1 || !(filled[j] - b[j] > HOLLOW) || b[j] <= 0) continue;
+        seen[j] = 1;
+        at.push(j);
+      }
+    }
+    if (iced === at.length) continue;
+    // (Its way out: the place outside it that its water goes to. The piece that has it on its own ground has the lake.)
+    let door = -1;
+    for (const i of at) if (rec[i] >= 0 && !(filled[rec[i]] - b[rec[i]] > HOLLOW) && (door < 0 || filled[rec[i]] > filled[door])) door = rec[i];
+    const past = Math.max(low - x0, low - y0, x1 - high + 1, y1 - high + 1);
+    const mine = door >= 0 && door % N >= low && door % N < high && door >= low * N && door < high * N;
+    const here = mine ? past <= LAKE_PAST : false;
+    // (Seen from the piece beside: it is the other's, unless it comes too far in for that.)
+    const into = Math.min(x1 - low + 1, high - x0, y1 - low + 1, high - y0);
+    if (!mine && past > 0 && into <= LAKE_PAST) continue;
+    if (here && deep >= LAKE && at.length >= LAKE_LEAST && iced * 2 < at.length) {
+      for (const i of at) level[i] = tall;
+      for (const i of at)
+        about(i, 2.3, (j) => {
+          if (level[j] === 0 && h[j] > 0) level[j] = tall;
+        });
+    } else for (const i of at) b[i] = filled[i];
+  }
+}
+
+/** The coarser land's lakes laid on a COUNTRY piece: the water's height, and their shores where the coarser land has them. */
+function layLakes(here: Where, kept: ReadonlyMap<number, Piece>, b: Float32Array, level: Float32Array): boolean {
+  let any = false;
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      const i = y * N + x;
+      if (b[i] <= 0) continue;
+      facePoint(here.f, here.a0 + ((x - PAD) / CORE) * here.side, here.b0 + ((y - PAD) / CORE) * here.side, P);
+      const n = whoAt(1, P[0], P[1], P[2]);
+      let deep = -POOL;
+      let at = 0;
+      for (let k = 0; k < n; k += 1) {
+        const r = kept.get(WHO.name[k]);
+        if (r?.level === undefined || r.pool === undefined) continue;
+        const v = r.level[Math.floor(WHO.y[k] + 0.5) * KEEPS + Math.floor(WHO.x[k] + 0.5)];
+        if (v <= 0) continue;
+        const d = curved(r.pool, KEEPS, WHO.x[k], WHO.y[k]);
+        if (at > 0 && d <= deep) continue;
+        deep = d;
+        at = v;
+      }
+      if (at === 0) continue;
+      any = true;
+      level[i] = at;
+      if (deep > 0) b[i] = Math.max(0.001, Math.min(b[i], at - deep * 0.5));
+      else b[i] = Math.max(b[i], at + LIP - deep * 0.3);
+    }
+  }
+  return any;
+}
+
+/* ------------------------------------------------------------------ what lies there */
+
+/** An edge of snow is ragged by a noise fixed to the place: its longest wave (radians), and how much it moves the book. */
+const RAGS = [
+  [0.022, 0.05],
+  [0.0085, 0.03],
+  [0.0033, 0.016],
+];
+const RAG_MOST = 0.1;
+/** How steep (`biomeAt`'s measure) bare rock comes through thin snow; and how thick ice hides any rock. */
+const STEEP = 0.55;
+const BURIED = 0.05;
+const ICE_FROM = 0.012;
+const ICE_COUNTS = 4;
+/** Colder than this (degrees) water is ice. */
+const FREEZES = -2;
+/** By a snout, so near in the book, there is moss, no wood. */
+const BY_SNOUT = 0.07;
+
+/** What lies at a place of an iced world, `UNDER` read just before, whose table says `biome`: `slope` as `biomeAt` has it, `fp` the sample. A river that is frozen is taken out of `UNDER`. */
+export function iceKind(w: World, x: number, y: number, z: number, h: number, slope: number, fp: number, biome: Biome): Biome {
+  if (UNDER[10] === 0 || isSea(biome)) return biome;
+  const thick = UNDER[7];
+  const bal = UNDER[8];
+  let e = Math.max(bal, (thick - ICE_FROM) * ICE_COUNTS);
+  let rag = 0;
+  if (e > -RAG_MOST - BY_SNOUT && e < RAG_MOST) {
+    for (const [wave, much] of RAGS) {
+      if (wave < 4 * fp) break;
+      const v = 1 / wave;
+      rag += much * Math.min(1, wave / (4 * fp) - 1) * snoise(w.hillNoise, x * v + 3.1, y * v - 8.7, z * v + 5.9);
+    }
+    e += rag;
+  }
+  if (e > 0) {
+    if (slope > STEEP && thick < BURIED) return BIOME.ROCK;
+    return bal + rag > 0 ? BIOME.SNOW : BIOME.ICE;
+  }
+  climateAt(w, x, y, z, h);
+  const [heat, wet] = CLIMATE;
+  if (heat < FREEZES) UNDER[5] = 0;
+  if (biome !== BIOME.ICE && biome !== BIOME.SNOW) return e > -BY_SNOUT && heat < 6 && biome !== BIOME.ROCK && biome !== BIOME.SAND ? BIOME.TUNDRA : biome;
+  if (slope > STEEP) return BIOME.ROCK;
+  return wet + rag * 0.5 < 0.12 || (w.kind === 'ice' && e < -BY_SNOUT) ? BIOME.COLD_DESERT : BIOME.TUNDRA;
+}
+/** Whether a lake at a place is frozen over. */
+export function lakeFrozen(w: World, x: number, y: number, z: number, h: number): boolean {
+  climateAt(w, x, y, z, h);
+  return CLIMATE[0] < FREEZES;
+}

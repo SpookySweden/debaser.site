@@ -6,9 +6,9 @@
  */
 import { snoise } from '../noise';
 import { faceOf, facePoint, FA, UNDER } from '../tiles';
-import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
+import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
-import { smooth } from './grid';
+import { read, smooth } from './grid';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
 /** Where a neighbour is missing a piece's say begins so many samples inside its side, and is whole at so many. */
@@ -92,7 +92,8 @@ function readyOf(land: Land, world: WorldLand): Ready {
     for (let y = 0; y < WIDE; y += 1) {
       for (let x = 0; x < WIDE; x += 1) {
         facePoint(f, ((x - RIM + 0.5) / NET) * 2 - 1, ((y - RIM + 0.5) / NET) * 2 - 1, P);
-        h[(f * WIDE + y) * WIDE + x] = world.h[cellAt(P[0], P[1], P[2])];
+        const c = cellAt(P[0], P[1], P[2]);
+        h[(f * WIDE + y) * WIDE + x] = world.h[c] + (world.ice === undefined ? 0 : world.ice[c]);
       }
     }
   }
@@ -202,6 +203,8 @@ function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: num
 /** Two pieces' rivers are one where they lie within so many samples. And a line's middle, read between samples, is too low by up to this much: given back, or a thin river has gaps. */
 const AGREE = 1.2;
 const BLUNT = 0.35;
+/** Ice so thick is a body of ice (heights). */
+const ICED = 0.012;
 /** A line field read between its samples. */
 const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
   const i = u | 0;
@@ -227,6 +230,13 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
   UNDER[4] = 9;
   UNDER[5] = 0;
   UNDER[6] = 0;
+  UNDER[7] = UNDER[9] = 0;
+  UNDER[10] = world.sky === undefined ? 0 : 1;
+  if (world.ice !== undefined && world.bal !== undefined) {
+    netAt(x, y, z);
+    UNDER[7] = onNet(world.ice);
+    UNDER[8] = onNet(world.bal);
+  }
   const want = levelFor(wide);
   let drawn = 0;
   for (let l = 1; l <= FINEST && want > l - 1; l += 1) {
@@ -242,12 +252,23 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     let river = -1e9;
     let agree = 0;
     let half = 0;
+    let ice = 0;
+    let bal = 0;
+    let lake = 0;
     // (COUNTRY has all its rivers from where it draws them at all: with its great ones alone, one that REGION had drawn from afar was gone as one came nearer.)
     const far = l < FINEST && wide > SIZE[l] * 1.3;
     for (let k = 0; k < n; k += 1) {
       const p = kept.get(WHO.name[k]);
       if (p === undefined) continue;
-      curve(p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
+      curve(p.top ?? p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
+      if (p.ice !== undefined && p.bal !== undefined) {
+        ice += (read(p.ice, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;
+        bal += (read(p.bal, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;
+      } else bal -= WHO.k[k] / all;
+      // (A lake is as high as whoever has it says: two that are one have one height.)
+      if (p.level !== undefined) {
+        lake = Math.max(lake, p.level[Math.floor(WHO.y[k] + 0.5) * KEEPS + Math.floor(WHO.x[k] + 0.5)]);
+      }
       // (A river is where any of those who have a say has it: two that lie a sample apart are one there, not a thinner one between.)
       const inside = lineAt(far ? p.great : p.line, WHO.x[k], WHO.y[k]) / LINES;
       const broad = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
@@ -259,6 +280,9 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
+    UNDER[7] += (ice - UNDER[7]) * t;
+    UNDER[8] += (bal - UNDER[8]) * t;
+    if (t >= 0.5) UNDER[9] = lake;
     if (t >= 0.5 && wide <= RIVERS_FROM[l]) {
       drawn = l;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
@@ -267,5 +291,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);
+  // (Under ice no river is seen: it begins at the snout.)
+  if (UNDER[7] > ICED) UNDER[5] = 0;
   return true;
 }

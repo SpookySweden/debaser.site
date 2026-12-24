@@ -7,6 +7,7 @@ import { makeSafeHelper, type ToBake } from '../bake-thread';
 import type { World } from '../planet';
 import { landUnder } from '../tiles';
 import { groundAt } from './ground';
+import { GROWN, iceKind, lakeFrozen } from './ice';
 import { isGrown, makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
 
 export type ToLand =
@@ -112,6 +113,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
         land = mine;
         // (The tiles this helper bakes read the land it holds.)
         landUnder.read = isGrown(world) ? (_, x, y, z, wide) => groundAt(mine, x, y, z, wide) : null;
+        landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
         jobs = [];
         doing = null;
       }
