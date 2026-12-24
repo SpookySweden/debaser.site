@@ -25,7 +25,7 @@ import { farNow, holeOff, nightOf } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
-import { CLOUDS_GONE, putBack } from './hearth';
+import { putBack } from './hearth';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
 import { heatSeen, livedBy, sunHere } from './sun-now';
@@ -277,7 +277,7 @@ export function* drawGas(f: OpenSystems) {
   const olden = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = olden.length > 0 && !rush;
   // HEARTH: seen from outside, the galaxy's gas is the disc's own; the clouds one flies among go as it comes (what lies under them is put back).
-  const left = f.hearth <= 0 ? 1 : Math.max(0, 1 - f.hearth / CLOUDS_GONE);
+  const left = f.hearth <= 0 ? 1 : f.cloudsLeft;
   const bare = left < 1 && left > 0 ? copyOf(pixels) : null;
   // (Gone, what keeps a state of its own goes on where nobody sees it: so it is there at once on the way back in.)
   if (left <= 0 && kept.length !== pixels.length) kept = new Uint32Array(pixels.length);

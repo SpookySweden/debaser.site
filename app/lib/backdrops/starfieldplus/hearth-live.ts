@@ -33,11 +33,13 @@ const coming = (by: number): number => Math.max(0, (by - CLOUDS_GONE) / (1 - CLO
  * The disc's own share meanwhile: a fifth of it quickly, as the light the clouds had goes with them, then slowly, then the rest; so that no roll of the wheel changes the light by much (evenly, one changed it by 6.1 in
  * 100). None while there are many clouds, all at 1.
  */
-const discShare = (by: number, from: number): number => (by >= 1 ? 1 : by <= from ? 0 : 0.22 * (1 - Math.exp((from - by) / 0.04)) + 0.78 * coming(by) ** 2);
-/** A spiral's begins as the last third of its clouds go; a dwarf's, which has few, once they have gone. */
+const discShare = (by: number, from: number, first: number): number => (by >= 1 ? 1 : by <= from ? 0 : first * (1 - Math.exp((from - by) / 0.04)) + (1 - first) * coming(by) ** 2);
+/** A spiral's begins as the last of its clouds go, a dwarf's when they have gone. (By the page as it is, with its nebulae: `Temp/hearth/browser-live.cjs`, 2026-12-24.) */
 const DISC_FROM = 0.1;
+/** How many of the clouds' dots are still there: slowly fewer at first. */
+const cloudsLeft = (by: number): number => (by >= CLOUDS_GONE ? 0 : 1 - (by / CLOUDS_GONE) ** 1.5);
 /** How much brighter a spiral's own grains are as the dust before them lifts: most when it has just gone, no more once the disc is there (else that was a dip in the light, of up to 6 in 100). */
-export const LIFTED = { most: 0.4, at: 0.12, until: 0.22 };
+export const LIFTED = { most: 0.2, at: 0.12, until: 0.22 };
 const lifted = (by: number): number => 1 + LIFTED.most * Math.max(0, Math.min(by / LIFTED.at, (LIFTED.until - by) / (LIFTED.until - LIFTED.at)));
 /** So many of its own suns are single points on a disc. */
 const POINTS = 700;
@@ -352,13 +354,13 @@ function* readying(look: Look, state: StarState, portrait: Portrait, unit: numbe
 
 export type Hearth = {
   /** How much of the galaxy is HEARTH's, 0 to 1; and how much of today's body is left beside it (a giant keeps its own: it is its glow and its grains). */
-  readonly by: number; readonly body: number; /** How much brighter what is left of it shines (`lifted`). */ readonly shines: number;
+  readonly by: number; readonly body: number; /** How much brighter what is left of it shines (`lifted`); how many of the clouds' dots are left (`cloudsLeft`). */ readonly shines: number; readonly clouds: number;
   /** What the body's grains wear meanwhile. */
   readonly tints: Uint32Array | null;
   /** What comes over the body's grains; and over the jets as well (a giant's glow: seen from above they stand right in its middle, and it was a pattern of rings). */
   draw(): void; last(): void;
 };
-const NONE: Hearth = { by: 0, body: 1, shines: 1, tints: null, draw: () => undefined, last: () => undefined };
+const NONE: Hearth = { by: 0, body: 1, shines: 1, clouds: 1, tints: null, draw: () => undefined, last: () => undefined };
 /** This picture's: asked before today's body is drawn, `draw` after it, `last` after its jets. */
 export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, pixels: Uint32Array, w: number, h: number, ask: HearthAsk): Hearth {
   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
@@ -381,13 +383,15 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const look = lookOf(field.kind, field.seed);
   readied(look, camera, state.clock, unit, state, portrait, ask);
   look.last = by;
-  if (look.kind === 'giant') return { by, body: 1, shines: 1, tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
+  if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   look.points ??= pointsOf(portrait.grains, unit);
-  const share = discShare(by, look.kind === 'spiral' ? DISC_FROM : CLOUDS_GONE);
+  const dwarf = look.kind === 'dwarf';
+  const share = dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
     body: Math.max(0, 1 - coming(by) / BODY_GONE),
-    shines: look.kind === 'spiral' ? lifted(by) : 1,
+    clouds: cloudsLeft(by),
+    shines: dwarf ? 1 : lifted(by),
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {

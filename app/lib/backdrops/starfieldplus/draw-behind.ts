@@ -351,6 +351,7 @@ export function* drawBehind(f: OpenFrame) {
   let mainSize = 0;
   // HEARTH (`./hearth-live.ts`): how much of the galaxy is drawn as one seen from outside.
   let hearth = 0;
+  let cloudsLeft = 1;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
@@ -414,7 +415,7 @@ export function* drawBehind(f: OpenFrame) {
     }
   };
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
-  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth };
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
   const shut = farSkyShut(state);
   const web = farSky.list;
@@ -450,6 +451,7 @@ export function* drawBehind(f: OpenFrame) {
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
     hearth = asked?.by ?? 0;
+    cloudsLeft = asked?.clouds ?? 1;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = asked?.body ?? 1;
@@ -567,7 +569,7 @@ export function* drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth };
+  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth, cloudsLeft };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & Made<typeof drawBehind>;
