@@ -17,16 +17,26 @@ export function scaleOf(amp: number): Scale {
   return { thick: SCALE.thick + more, hot: SCALE.hot + more };
 }
 
+/** What is made once a cycle. `ms`: how long it took. */
+export type Made = { ripples: Ripples; centre: Centre; ms: number };
+export function makeOnce({ u, n, spread }: { u: number; n: number; spread: number }, ripplesOf = (a: number, b: number, c: number): Ripples => makeRipples(makeCycle(a, b, { detail: 'low', spread: c }))): Made {
+  const t0 = performance.now();
+  const ripples = ripplesOf(u, n, spread);
+  const centre = chooseCentre(ripples);
+  return { ripples, centre, ms: performance.now() - t0 };
+}
+
 /** `ripplesOf`: for the checks, which have them ready. */
-export function makeMoments(ripplesOf = (u: number, n: number, spread: number): Ripples => makeRipples(makeCycle(u, n, { detail: 'low', spread }))): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null }) => Moment {
+export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null }) => Moment {
   let kept: { key: string; ripples: Ripples; centre: Centre; cloths: Cloth[] } | null = null;
-  return ({ u, n, spread, minute, places = null }) => {
+  return ({ u, n, spread, minute, places = null, made = null }) => {
     const key = `${u} ${n} ${spread}`;
-    const t0 = performance.now();
+    let once = 0;
     if (kept === null || kept.key !== key) {
       kept = null;
-      const ripples = ripplesOf(u, n, spread);
-      kept = { key, ripples, centre: chooseCentre(ripples), cloths: [] };
+      const its = made ?? makeOnce({ u, n, spread }, ripplesOf);
+      once = its.ms;
+      kept = { key, ripples: its.ripples, centre: its.centre, cloths: [] };
     }
     const t1 = performance.now();
     const { ripples, centre, cloths } = kept;
@@ -34,6 +44,6 @@ export function makeMoments(ripplesOf = (u: number, n: number, spread: number): 
     cloths.push(cloth);
     const t2 = performance.now();
     const grains = grainsAll(cloth);
-    return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : placesAt(cloth, places), ms: [t1 - t0, t2 - t1, performance.now() - t2] };
+    return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : placesAt(cloth, places), ms: [once, t2 - t1, performance.now() - t2] };
   };
 }

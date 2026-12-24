@@ -96,6 +96,7 @@ function hear(web: Web, reply: FromWebThread): void {
     web.helper?.end();
     return;
   }
+  if (reply.type !== 'moment') return;
   const m = reply.moment;
   // (What is made once a cycle doesn't count: the next one won't take that long.)
   web.took = Math.max(0, web.asked - m.ms[0] * 0.06);
