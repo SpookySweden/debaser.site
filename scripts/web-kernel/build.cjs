@@ -7,7 +7,7 @@ for (const [c, ts, name, words, base] of [
   ['grains.c', 'web-grains-kernel.ts', 'GRAINS_KERNEL', "the kernel of its helper ({} bytes). MADE, not written: from `scripts/web-kernel/grains.c` by `node scripts/web-kernel/build.cjs`.\n * What it does is `web-grains.ts`'s own `grainsOf`.", 16384],
 ]) {
   const out = path.join(os.tmpdir(), `web-kernel-${process.pid}.wasm`), from = path.join(__dirname, c);
-  execFileSync('clang', ['--target=wasm32', '-msimd128', '-mbulk-memory', '-O3', '-ffp-contract=off', '-nostdlib', '-fvisibility=hidden', '-Wl,--no-entry', '-Wl,--export-dynamic', '-Wl,--import-memory', '-Wl,-z,stack-size=8192', `-Wl,--global-base=${base}`, '-Wl,--strip-all', '-Wl,--export=__heap_base', '-o', out, from], { stdio: 'inherit' });
+  execFileSync('clang', ['--target=wasm32', '-msimd128', '-mbulk-memory', '-mnontrapping-fptoint', '-O3', '-ffp-contract=off', '-nostdlib', '-fvisibility=hidden', '-Wl,--no-entry', '-Wl,--export-dynamic', '-Wl,--import-memory', '-Wl,-z,stack-size=8192', `-Wl,--global-base=${base}`, '-Wl,--strip-all', '-Wl,--export=__heap_base', '-o', out, from], { stdio: 'inherit' });
   const code = fs.readFileSync(out); fs.rmSync(out);
   const sum = require('node:crypto').createHash('sha256').update(fs.readFileSync(from, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
   const lines = code.toString('base64').match(/.{1,160}/g).map((l) => `  '${l}',`).join('\n');

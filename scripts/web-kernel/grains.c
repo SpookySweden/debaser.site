@@ -9,7 +9,7 @@ typedef struct {
   short *off; u16 *hot; u8 *fold, *lit; u16 *more; short *span; float *cube, *extra;
   u32 *at; u8 *much, *warm, *folds; u32 *boxes;
   int nx, ny, nz, whole, per, side, cx, cy, deep, round_z, tall, wide, bx, by, room;
-  float each, turn, ox, oy, oz, share, edge, least, thin, back, far_from;
+  float each, turn, ox, oy, oz, share, edge, least, thread, thin, back, far_from;
   float far[256];
 } All;
 #define OUT __attribute__((visibility("default")))
@@ -129,9 +129,10 @@ OUT int emit(All *a, int box, int boxes) {
     for (int z = 0; z < S; z++) for (int y = 0; y < S; y++) { const u32 row = ((bz * S + z) * cy + by * S + y) * cx + bx * S; for (int x = 0; x < S; x++) {
       const float *q = a->cube + (row + x) * 4, *e = a->extra + (row + x) * 2, m = q[3]; if (m == 0) continue;
       const float X = x + q[0] / m, Y = y + q[1] / m, Z = z + q[2] / m;
-      if (m < a->least) { float *h = hm + (((z / w) * hs + y / w) * hs + x / w) * 5; h[0] += m; h[1] += m * X; h[2] += m * Y; h[3] += m * Z; h[4] += e[0]; continue; }
-      const u32 at = (clip(Z * to) << 20) | (clip(Y * to) << 10) | clip(X * to); const u8 mu = byte_of(m, -4, 16), wa = byte_of(e[0] / m * a->back + 1e-9f, -14, 20), fo = (u8)(e[1] / m + 0.5f);
-      if (mu + a->far[fo] > a->far_from) { a->at[n] = at; a->much[n] = mu; a->warm[n] = wa; a->folds[n++] = fo; } else { rest[others] = at; rm[others] = mu; rw[others] = wa; rf[others++] = fo; }
+      const u8 mu = byte_of(m, -4, 16), fo = (u8)(e[1] / m + 0.5f); const int seen = m >= a->thread && mu + a->far[fo] > a->far_from;
+      if (m < a->least && !seen) { float *h = hm + (((z / w) * hs + y / w) * hs + x / w) * 5; h[0] += m; h[1] += m * X; h[2] += m * Y; h[3] += m * Z; h[4] += e[0]; continue; }
+      const u32 at = (clip(Z * to) << 20) | (clip(Y * to) << 10) | clip(X * to); const u8 wa = byte_of(e[0] / m * a->back + 1e-9f, -14, 20);
+      if (seen) { a->at[n] = at; a->much[n] = mu; a->warm[n] = wa; a->folds[n++] = fo; } else { rest[others] = at; rm[others] = mu; rw[others] = wa; rf[others++] = fo; }
     } }
     u32 *said = a->boxes + box * 3; said[0] = n - begin;
     for (int i = 0; i < others; i++) { a->at[n] = rest[i]; a->much[n] = rm[i]; a->warm[n] = rw[i]; a->folds[n++] = rf[i]; }

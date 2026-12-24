@@ -1,6 +1,6 @@
 import { dye, type Palette } from '../engine';
 import { nearest } from './web-cloth';
-import { FOLD, FOLD_MOST, MUCH, PLACES, WARM, type Grains } from './web-grains';
+import { FOLD, FOLD_MOST, MUCH, PLACES, WARM, wallAt, type Grains } from './web-grains';
 import { ease, SIDE } from './web-ripples';
 
 /**
@@ -46,7 +46,7 @@ export type Falling = Float32Array;
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
   /** The shape's own: how steeply and how brightly light rises there, how much more of the thin counts, a knot's gold and from how much of a knot on, the mist. */
-  steep: 2, bright: 6, lift: 1, base: 0.08, rise: 0.25, gild: 0.75, knots: 0.45, knotted: 0.8, goldFrom: 0.4, goldOver: 0.4, glow: 0.2, cap: 0.75, mist: 0.06, young: 3,
+  steep: 2, bright: 6, lift: 1, base: 0.08, rise: 0.25, gild: 0.75, knots: 0.45, knotted: 0.8, goldFrom: 0.4, goldOver: 0.4, glow: 0.2, cap: 0.75, mist: 0.06, young: -0.6, dawn: 0.7, room: 1.2,
   gain: 3, hide: 0.9, least: [0.9, 0.7, 0.5], power: [2.3, 2.1, 1.9], hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
   finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
@@ -77,7 +77,7 @@ export function tablesOf(level: number, cube: number, scale: Scale, cap: number,
   if (had !== undefined && had.of === of) return had;
   // (The first 256 for grains of their own, the next for haze.)
   const out: Tables = { of, light: new Float32Array(512), hide: new Float32Array(512), ink: new Float32Array(512), heat: new Float32Array(256), gold: new Float32Array(256) };
-  const least = PAINT.least[level] - PAINT.lift * shut;
+  const least = PAINT.least[level] + PAINT.room * open - PAINT.lift * shut;
   const power = PAINT.power[level] + (PAINT.steep - PAINT.power[level]) * shut;
   const bright = PAINT.gain + (PAINT.bright - PAINT.gain) * shut;
   for (let i = 0; i < 256; i += 1) {
@@ -104,10 +104,11 @@ export function tablesOf(level: number, cube: number, scale: Scale, cap: number,
  */
 export const LIFT = new Int32Array(256);
 export const GILD = new Float32Array(256);
-export function foldTables(open: number): void {
+export function foldTables(open: number, minute: number): void {
   const shut = 1 - Math.max(0, Math.min(1, open));
+  const wall = wallAt(minute);
   for (let i = 0; i < 256; i += 1) {
-    const f = Math.max(FOLD.wall, (i / 255) * FOLD_MOST);
+    const f = Math.max(wall, (i / 255) * FOLD_MOST);
     LIFT[i] = Math.round(shut * MUCH.steps * Math.log2(f));
     GILD[i] = shut * PAINT.gild * ease((f - PAINT.knots) / PAINT.knotted);
   }
@@ -138,9 +139,13 @@ export function diceOf(x: number, y: number, z: number, brick: number): number {
   const [a, b, c] = [x, y, z].map((v) => Math.round(v / brick) & n);
   return (Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 0x9e3779b1) >>> 20) / 4096;
 }
-/** Nothing out there is out of focus: what is so near that its grains would show (a grain this share of half the picture wide) thins away. */
-export const SOFT = { from: 0.016, gone: 0.027 };
-const keenOf = (cube: number, d: number, lens: number): number => 1 - ease((cube / (Math.max(0.02, d) * lens) - SOFT.from) / (SOFT.gone - SOFT.from));
+/** Nothing out there is out of focus: what is so near that its grains would show thins away, and its gold (`gold`, `cold`) goes before its light does. All in shares of half a picture of 16 by 9: a cell of 384 is 0.0052. */
+export const SOFT = { from: 0.01, gone: 0.02, gold: 0.009, cold: 0.017, left: 0.45 };
+/** The lens as a picture of 16 by 9 has it, whatever the window. */
+const evenLens = (lens: number, w: number, h: number): number => (lens * h * 16) / (w * 9);
+const wideOf = (cube: number, d: number, lens: number): number => cube / (Math.max(0.02, d) * lens);
+const keenOf = (cube: number, d: number, lens: number): number => 1 - ease((wideOf(cube, d, lens) - SOFT.from) / (SOFT.gone - SOFT.from));
+export const goldOf = (cube: number, d: number, lens: number): number => 1 - (1 - SOFT.left) * ease((wideOf(cube, d, lens) - SOFT.gold) / (SOFT.cold - SOFT.gold));
 export const partOf = (level: number, held: number, d: number, cube: number, lens: number): number => keenOf(cube, d, lens) * (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
 /** Lays the web into `canvas.light` and `canvas.warm`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
@@ -153,8 +158,9 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const sideX = Math.sqrt(1 + eye.lens * eye.lens);
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
+  const even = evenLens(eye.lens, w, h);
   fadesOf(look);
-  foldTables(look.open);
+  foldTables(look.open, minute);
   const tables = shown.map(({ grains, level }) => tablesOf(level, grains.cube, scale, look.cap, look.open, minute));
   // The boxes in sight, near ones first.
   let boxes = 0;
@@ -180,7 +186,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       if (u - d * eye.lens > round * sideX) continue;
       const v = Math.abs(x * d0 + y * d1 + z * d2);
       if (v - d * lensY > round * sideY) continue;
-      const part = partOf(level, g.held[b], d, g.cube, eye.lens);
+      const part = partOf(level, g.held[b], d, g.cube, even);
       if (part <= 0.004) continue;
       nearestBox = Math.min(nearestBox, d);
       farthestBox = Math.max(farthestBox, d);
@@ -206,7 +212,8 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
     const d = (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2;
-    const part = partOf(level, g.held[b], d, g.cube, eye.lens);
+    const part = partOf(level, g.held[b], d, g.cube, even);
+    const warmth = goldOf(g.cube, d, even);
     const deep = Math.max(0, Math.min(DEEP - 1, Math.floor((Math.log(Math.max(0.05, d)) - low) * parts)));
     // (The corner and the three edges as the eye has them.)
     const U = X * r0 + Y * r1 + Z * r2;
@@ -283,7 +290,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
         const li = light[e];
         const gilt = pass === 0 ? GILD[fold[i]] * gold[e] : 0;
         const hi = hide[e];
-        const wi = (ink[e] + heat[warm[i]] + gilt) * COOL[s];
+        const wi = (ink[e] + heat[warm[i]] + gilt) * COOL[s] * warmth;
         // (A knot has a small glow about it, on the next coarser net: a body, and not one bright cell.)
         if (gilt > 0 && net < NETS - 1) {
           const { w: gw, at: M } = canvas.nets[deep][net + 1];
@@ -430,8 +437,8 @@ export function inksAt(palette: Palette, ground: number, minute: number): Uint32
 /** What was laid, in the site's dyes and dots. */
 /** Before the web has gathered it is cold and thin: it is seen all the same (more than twice the light at 5:00, its own from 15:00 on). */
 /** And the thin cloth itself, dim and even, before threads come out of it (by 10:00). */
-export const youngMist = (minute: number): number => 1 + PAINT.young * (1 - ease((minute - 4.5) / 6));
-const youngAt = (minute: number): number => 1 + 1.8 * (1 - ease((minute - 4) / 11));
+export const youngMist = (minute: number): number => 1 + PAINT.young * (1 - ease((minute - 4.5) / 13));
+const youngAt = (minute: number): number => 1 + PAINT.dawn * (1 - ease((minute - 4) / 11));
 export function ink(canvas: Canvas, pixels: Uint32Array, palette: Palette, ground: number, minute: number): void {
   const table = inksAt(palette, ground, minute);
   const { w, h, light, warm } = canvas;

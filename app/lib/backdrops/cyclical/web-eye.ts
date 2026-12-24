@@ -17,14 +17,18 @@ export type Stand = {
   size: number;
 };
 export const LENS = 0.42;
-/** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. */
-export const SIZES = { far: 3.9, web: 1.25, room: 0.75, least: 0.24 };
+/** `LENS` is for a window of 16 by 9. Another shows as much from top to foot and more or less at its sides: so the shape fills the same part of the height in every window. (One taller than it is wide: the shape still has room.) */
+export const lensFor = (w: number, h: number): number => LENS * Math.max(0.62, (w * 9) / (h * 16));
+/** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. (THE NEXT LANE TAKES OVER THE EYE HERE: where `size` comes to `least`, at `inAtLast` below, the flight to one galaxy begins.) */
+export const SIZES = { far: 3.7, web: 1.25, room: 0.75, least: 0.24 };
+/** Whether one has gone in as far as this web goes: the one place where the way on, to a galaxy, begins. */
+export const inAtLast = (s: Stand): boolean => s.size <= SIZES.least;
 const TIP = 1.45;
 /** The map's own piece: how far it reaches from its middle (map widths). */
 const PIECE = [0.49, 0.24, 0.24];
 
-export const eyeOf = (s: Stand): Eye => {
-  const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, LENS);
+export const eyeOf = (s: Stand, w = 16, h = 9): Eye => {
+  const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, lensFor(w, h));
   return { ...e, at: s.at };
 };
 /** The shape, from without: its middle in the middle. */
@@ -97,16 +101,16 @@ export function turned(s: Stand, held: V3, dTurn: number, dTip: number): Stand {
 
 /** The place under a spot of the picture (cells): where along that line of sight most of the web lies near before far; with nothing there, as far as one looks. */
 export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number, w: number, h: number): V3 {
-  const e = eyeOf(s);
+  const e = eyeOf(s, w, h);
   const look = lookOf(s);
-  const u = ((x - w / 2) / (w / 2)) * LENS;
-  const v = ((y - h / 2) / (w / 2)) * LENS;
+  const u = ((x - w / 2) / (w / 2)) * e.lens;
+  const v = ((y - h / 2) / (w / 2)) * e.lens;
   const way = [0, 1, 2].map((q) => e.ahead[q] + e.right[q] * u + e.down[q] * v);
   const steps = 96;
   const least = Math.max(0.03, look.near);
   const most = look.from + 2.5 * look.haze;
   const much = new Float64Array(steps);
-  const spread = (5 / (w / 2)) * LENS;
+  const spread = (5 / (w / 2)) * e.lens;
   for (const { grains: g, level, late } of shown) {
     if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
     const half = g.brick / 2;

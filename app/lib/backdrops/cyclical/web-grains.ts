@@ -13,13 +13,13 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how fine, and how wide its boxes are. */
-export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** How wide its boxes are (map widths): what stands nearer hides what is farther box by box. */ brick: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number; /** A cube with so many times the even share is a grain of its own; under it, haze. */ least: number };
+export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** How wide its boxes are (map widths): what stands nearer hides what is farther box by box. */ brick: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number; /** A cube with so many times the even share is a grain of its own; under it, haze. */ least: number; /** What is seen from far (`FAR_LEAST`) is one from here on: a thread is thin before it is thick. */ thread: number };
 /** A grain's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 128, brick: 1 / 16, tall: 4, wide: 8, least: 4 },
-  { of: 1, per: 2, cube: 1 / 192, brick: 1 / 16, tall: 2, wide: 6, least: 4.5 },
-  { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 1, wide: 10, least: 7.5 },
+  { of: 0, per: 3, cube: 1 / 128, brick: 1 / 16, tall: 4, wide: 8, least: 9, thread: 4 },
+  { of: 1, per: 2, cube: 1 / 192, brick: 1 / 16, tall: 2, wide: 6, least: 9, thread: 4.5 },
+  { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 1, wide: 10, least: 10, thread: 7.5 },
 ];
 
 /** Haze this thin is not kept. */
@@ -81,11 +81,14 @@ const byteOf = (v: number, { from, steps }: { from: number; steps: number }): nu
 
 /** Seen as the shape, only what has fallen in is light: a grain that by its thickness and its fold counts for less than this (on the logarithm, against cubes of a sixty-fourth) is not looked at there. */
 export const FAR_LEAST = 0.3;
+/** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it by 10:00. */
+export const YOUNG = { from: 5, to: 13, wall: 0.45 };
+export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
 /** What a grain's fold adds to its byte of thickness, for cubes of a size. */
-export const farOf = (cube: number): Float32Array => Float32Array.from({ length: 256 }, (_, i) => MUCH.steps * (Math.log2(cube * 64) + Math.log2(Math.max(FOLD.wall, (i / 255) * FOLD_MOST))));
+export const farOf = (cube: number, minute: number): Float32Array => Float32Array.from({ length: 256 }, (_, i) => MUCH.steps * (Math.log2(cube * 64) + Math.log2(Math.max(wallAt(minute), (i / 255) * FOLD_MOST))));
 
 /** The grains of one reading, in plain sums (what the helper runs is `web-grains-fast.ts`: the same, quicker). The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
-export function grainsPlain(cloth: Cloth, { of, per, cube, brick, tall, wide, least }: Reading): Grains {
+export function grainsPlain(cloth: Cloth, { of, per, cube, brick, tall, wide, least, thread }: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, hot, lit } = cloth.at[of];
   const folds = foldsOf(off, l.dim);
@@ -131,7 +134,7 @@ export function grainsPlain(cloth: Cloth, { of, per, cube, brick, tall, wide, le
   const first: number[] = [0];
   const dense: number[] = [];
   const seen: number[] = [];
-  const far1 = farOf(cube);
+  const far1 = farOf(cube, cloth.minute);
   const others: number[] = [];
   const held: number[] = [];
   const share = (l.cell / per / cube) * (l.cell / per / cube) * (l.cell / per / cube);
@@ -341,10 +344,11 @@ export function grainsPlain(cloth: Cloth, { of, per, cube, brick, tall, wide, le
             const X = x + px[i] / m;
             const Y = y + py[i] / m;
             const Z = z + pz[i] / m;
-            if (m >= least) {
+            const seenFar = m >= thread && byteOf(m, MUCH) + far1[Math.round(fell[i] / m)] > MUCH.steps * (FAR_LEAST - MUCH.from);
+            if (m >= least || seenFar) {
               const to = PLACES / side;
               const its = [((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0), byteOf(m, MUCH), byteOf((heat[i] / m) * back + 1e-9, WARM), Math.round(fell[i] / m)] as const;
-              if (its[1] + far1[its[3]] > MUCH.steps * (FAR_LEAST - MUCH.from)) add(...its);
+              if (seenFar) add(...its);
               else others.push(...its);
               continue;
             }

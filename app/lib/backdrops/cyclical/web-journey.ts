@@ -3,9 +3,10 @@ import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { newCaster, type Caster } from './web-cast';
-import { atShape, eyeOf, lookOf, pointed, SIZES, turned, zoomed, LENS, type Stand, type V3 } from './web-eye';
+import { atShape, eyeOf, inAtLast, lensFor, lookOf, pointed, SIZES, turned, zoomed, type Stand, type V3 } from './web-eye';
 import type { Moment } from './web-moment';
 import { fallingOf, type Look, type Shown } from './web-paint';
+import { placeOf, type Asked } from './web-places';
 import { startWebHelper, type FromWebThread, type WebHelper } from './web-thread';
 import { HOUR, WEB, type WebSays } from './web-words';
 
@@ -16,14 +17,23 @@ import { HOUR, WEB, type WebSays } from './web-words';
  * The wheel goes in to where one points, and out again; the last step out is the shape. The right button turns, about what one points at, with a
  * little glide; with SHIFT it moves a plane that cuts all before it away.
  */
-/** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `most`: the farthest a picture goes, however the wheel is spun (on the logarithm): so the light never jumps. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next. */
-export const TURNS = { step: 0.25, roll: 0.8, soft: 0.12, most: 0.016, glide: 0.93, come: 45, over: 180, wait: 900, again: 12 };
+/** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `most`: the farthest a picture goes, however the wheel is spun (on the logarithm): so the light never jumps. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next (fewer only where the hour itself runs quicker than that). `far`: moments farther apart than this many minutes are not run between. */
+export const TURNS = { step: 0.25, roll: 0.8, soft: 0.12, most: 0.016, glide: 0.93, come: 45, over: 180, far: 4, wait: 900, again: 12 };
 type Web = {
   helper: WebHelper | null;
   waited: number;
   failed: boolean;
   before: Moment | null;
   after: Moment | null;
+  /** The one after that, if it is made already: so that where the hour runs quicker than the helper works, the web still never stands. */
+  next: Moment | null;
+  /** How many steps the helper has been at the one asked for, and how many it took for the last; the minute at the last step, and minutes to a step. */
+  asked: number;
+  took: number;
+  minute: number;
+  pace: number;
+  /** Places to be told of with every moment (`web-places.ts`): none yet. */
+  places: Asked | null;
   turned: number;
   shown: Shown[];
   caster: Caster | null;
@@ -40,12 +50,23 @@ type Web = {
   of: string;
   age: number;
   told: string;
+  /** The window's own lens. */
+  lens: number;
   marks: object;
 };
 const WEBS = new WeakMap<OmegaState, Web>();
 /** For the checks, and for a page whose sky is one still picture. */
 export const webOf = (state: OmegaState): Web | undefined => WEBS.get(state);
 let said: WebSays | null = null;
+/** THE DOOR FOR PLACES: a list to be told of with every moment from the next on, and where its place `i` is now, in step with the picture (`placeOf`). */
+export function askPlaces(state: OmegaState, places: Asked | null): void {
+  const web = WEBS.get(state);
+  if (web !== undefined) web.places = places;
+}
+export function placeNow(state: OmegaState, i: number, out: Float32Array | number[]): boolean {
+  const web = WEBS.get(state);
+  return web !== undefined && web.places !== null && placeOf(web, web.places.id, i, out);
+}
 export const webHere = (): WebSays | null => said;
 const helping = new Set<WebHelper>();
 export function endWebHere(): void {
@@ -53,7 +74,7 @@ export function endWebHere(): void {
   helping.clear();
   said = null;
 }
-const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, picture: new Uint32Array(0), of: '', age: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
+const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
 
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
 const inHour = (minute: number): boolean => minute >= HOUR.from && minute <= HOUR.to;
@@ -76,15 +97,20 @@ function hear(web: Web, reply: FromWebThread): void {
     return;
   }
   const m = reply.moment;
-  const same = web.before !== null && web.before.n === m.n && web.before.u === m.u && web.before.spread === m.spread && Math.abs(m.minute - web.before.minute) < 1.5 && m.minute > web.before.minute;
+  // (What is made once a cycle doesn't count: the next one won't take that long.)
+  web.took = Math.max(0, web.asked - m.ms[0] * 0.06);
+  const last = web.after ?? web.before;
+  const same = last !== null && last.n === m.n && last.u === m.u && last.spread === m.spread && m.minute > last.minute && m.minute - last.minute <= TURNS.far;
   if (!same) {
     if (web.before === null || web.before.n !== m.n || web.before.u !== m.u) web.stand = null;
     web.before = m;
     web.after = null;
+    web.next = null;
     web.turned = 0;
+  } else if (web.after !== null) {
+    web.next = m;
+    return;
   } else {
-    // (One that came late, while another was still going over: that one is there now.)
-    if (web.after !== null) web.before = web.after;
     web.after = m;
     web.turned = 0;
   }
@@ -105,28 +131,42 @@ function ask(web: Web, state: OmegaState): void {
       return;
     }
   }
-  if (web.helper.busy()) return;
+  if (web.helper.busy()) {
+    web.asked += 1;
+    return;
+  }
+  if (web.next !== null) return;
   const now = Math.floor(minute / TURNS.step) * TURNS.step;
   const { cosmos } = state;
-  const say = (at: number): void => web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at });
+  const say = (at: number): void => {
+    web.asked = 0;
+    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, places: web.places });
+  };
   const last = web.after ?? web.before;
-  if (!ofNow(last, state) || Math.abs(last.minute - minute) > 1.5) say(now);
-  else if (last.minute <= minute && now + TURNS.step <= HOUR.to) say(now + TURNS.step);
+  if (!ofNow(last, state) || last.minute < minute - TURNS.far || last.minute > minute + 2 * TURNS.far) return say(now);
+  // (So far on as the hour runs while the helper works, and a little: where the hour runs quicker than it can follow, its moments lie farther apart.)
+  const long = Math.min(TURNS.far, Math.max(TURNS.step, Math.ceil((web.took * web.pace * 1.15) / TURNS.step) * TURNS.step));
+  const at = Math.min(HOUR.to, Math.max(last.minute, now) + long);
+  if (at > last.minute && at >= minute) say(at);
 }
 
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const web = WEBS.get(state);
+  if (web !== undefined) web.lens = lensFor(env.w, env.h);
   omegaDoor.step(state, values, web === undefined ? env : { ...env, pointer: null, trail: undefined });
   if (web === undefined) return;
   ask(web, state);
   const minute = minuteOf(state);
+  const ran = minute - web.minute;
+  if (ran > 0 && ran < 1) web.pace = web.pace === 0 ? ran : web.pace + (ran - web.pace) * 0.1;
+  web.minute = minute;
   const there = ofNow(web.before, state) && inHour(minute) && web.stand !== null;
   web.come = Math.max(0, Math.min(1, web.come + (there ? 1 : -1) / (env.still === true ? 1 : TURNS.come)));
   if (web.before !== null && web.after !== null) {
     const goal = Math.max(0, Math.min(1, (minute - web.before.minute) / (web.after.minute - web.before.minute)));
-    web.turned = Math.min(goal, env.still === true ? 1 : web.turned + 1 / TURNS.over);
+    web.turned = Math.min(goal, env.still === true ? 1 : web.turned + Math.max(1 / TURNS.over, (1.5 * web.pace) / (web.after.minute - web.before.minute)));
     if (web.turned >= 1) {
-      Object.assign(web, { before: web.after, after: null, turned: 0 });
+      Object.assign(web, { before: web.after, after: web.next, next: null, turned: 0 });
       hold(web);
     }
   }
@@ -136,8 +176,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
     Object.assign(web, zoomed(stand, web.to, Math.exp(by), before.centre.place));
-    const { size } = web.stand as Stand;
-    if ((by < 0 && size <= SIZES.least) || (by > 0 && size >= SIZES.far)) web.going = 0;
+    const now = web.stand as Stand;
+    if ((by < 0 && inAtLast(now)) || (by > 0 && now.size >= SIZES.far)) web.going = 0;
   }
   if (web.spin !== null && web.held === null) {
     const { spin } = web;
@@ -160,7 +200,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   // (At rest one picture in so many is made afresh, for what the web itself does.)
   if (of !== web.of || web.age >= TURNS.again) {
     if (web.picture.length !== w * h) web.picture = new Uint32Array(w * h);
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand), lookOf(stand, web.cut), web.before.scale, palette, BLACK, minuteOf(state));
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), lookOf(stand, web.cut), web.before.scale, palette, BLACK, minuteOf(state));
     web.of = of;
     web.age = 0;
   }
@@ -172,7 +212,7 @@ function saysOf(state: OmegaState, web: Web): WebSays {
   const size = web.stand?.size ?? SIZES.far;
   const view = !inHour(minuteOf(state)) ? 'rest' : web.failed ? 'failed' : web.come < 1 ? 'wait' : size > (SIZES.far + SIZES.web) / 2 ? 'shape' : size > SIZES.room ? 'web' : 'room';
   // (The whole is drawn many times too small: a width is told only where one is in the map's own piece of it. A map is 2 billion light-years.)
-  return { view, across: view === 'room' ? 2 * LENS * size * 2e9 : 0 };
+  return { view, across: view === 'room' ? 2 * web.lens * size * 2e9 : 0 };
 }
 
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {

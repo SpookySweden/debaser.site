@@ -1,9 +1,10 @@
 import { listsOf } from './web-grains';
 import { makeMoments, type Moment } from './web-moment';
+import type { Asked } from './web-places';
 import { installSame } from './web-same';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null };
 export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'failed'; id: number; message: string };
 
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */
@@ -13,7 +14,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   return ({ id, ...asked }) => {
     try {
       const moment = momentOf(asked);
-      return { reply: { type: 'moment', id, moment }, transfer: moment.grains.flatMap(listsOf) };
+      return { reply: { type: 'moment', id, moment }, transfer: [...moment.grains.flatMap(listsOf), ...(moment.places === null ? [] : [moment.places.at.buffer as ArrayBuffer])] };
     } catch (failure) {
       return { reply: { type: 'failed', id, message: failure instanceof Error ? failure.message : String(failure) }, transfer: [] };
     }

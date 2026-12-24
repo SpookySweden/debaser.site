@@ -7,7 +7,7 @@ import { SIDE } from './web-ripples';
  * THE WEB IN DEPTH, a picture as the page makes it: `web-paint.ts`'s sums done by the kernel (`web-kernel.ts`), with the grains lying in the
  * kernel's own memory. Where a browser can't run it, the same sums as written there: slower, the same web.
  */
-type Kernel = { size_of: () => number; look: (at: number) => number; lay: (at: number) => number; together: (at: number) => void; ink: (at: number) => void };
+type Kernel = { size_of: () => number; look: (at: number) => number; lay: (at: number) => number; ink: (at: number) => void };
 export type Caster = {
   /** The grains to show from now on (three, or six while one moment goes over into the next). */
   hold: (shown: readonly Shown[]) => void;
@@ -112,13 +112,13 @@ export function newCaster(): Caster {
       new Uint8Array(memory.buffer, at, v * nh[k] * 16).fill(0);
       return at;
     })).flat();
-    sized = { w, h, nets, nw, nh, sum: room(w * h * 16), pixels: room(w * h * 4) };
+    sized = { w, h, nets, nw, nh, sum: room(w * 16), pixels: room(w * h * 4) };
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number): number {
     size(w, h);
     fadesOf(look);
-    foldTables(look.open);
+    foldTables(look.open, minute);
     const inks = inksAt(palette, ground, minute);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
@@ -139,7 +139,7 @@ export function newCaster(): Caster {
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, PAINT.wide, STEPS / FARTHEST);
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from, SOFT.gone);
+    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from, SOFT.gone, SOFT.gold, SOFT.cold, SOFT.left);
     const bounds = at;
     real(0, 0, 0, 0, INKS, turned);
     whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
@@ -180,7 +180,6 @@ export function newCaster(): Caster {
       F[bounds + 1] = low * Math.pow(high / low, 2 / DEEP);
     }
     const drawn = its.lay(HEAD);
-    its.together(HEAD);
     its.ink(HEAD);
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return drawn;

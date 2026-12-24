@@ -9,8 +9,8 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
  * ripples, centre and minute give the same places.
  */
 
-/** Of the way past its thread a dot still goes: a knot has a body. From far, and in the room. */
-export const KEEP = { far: 0.12, room: 0.33 };
+/** Of the way past its thread a dot still goes: a knot has a body. From far; and in the room, which is the block's own lattice (it hands over to the coarser one at its faces, so nothing steps). */
+export const KEEP = { far: 0.12, room: 0.2 };
 /** How much farther this web gathers than the gentle map does: in three directions the cloth would else fold only once in most places, and there would be walls where the eye wants threads. One number for all three lattices: the whole is one web and one law. */
 export const GROW = 2;
 /** How far places have moved at a minute: the gentle map's law (a fifth of the growth, never quite nothing), `GROW` times. */
@@ -37,7 +37,7 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
   const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
-  if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far, null, into);
+  if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, l.name === 'C' ? KEEP.room : KEEP.far, null, into);
   // (Its room is the last part of the gathering's own.)
   const extra = new Float32Array(roomFor(sizeOf(l) * 20), sizeOf(l) * 16, sizeOf(l)).fill(0);
   const M = (CENTRE.mass * strength) / (l.cell * l.cell);
@@ -108,8 +108,8 @@ export function heldOf(l: Lattice, x: number, y: number, z: number): number {
   return ease(least / l.edge);
 }
 const fold = (v: number, n: number): number => ((v % n) + n) % n;
-/** A lattice's own word on the piece at a place: how far it has gone (map widths), and what it gave up, into `out`. */
-function read(l: Lattice, { off, hot }: Gathered, x: number, y: number, z: number, out: Float64Array): void {
+/** A lattice's own word on the piece at a place: how far it has gone (map widths), what it gave up, and how much of its light there is, into `out`. */
+function read(l: Lattice, { off, hot, lit }: Gathered, x: number, y: number, z: number, out: Float64Array): void {
   const [nx, ny, nz] = l.dim;
   const u = (x - l.from[0]) / l.cell;
   const v = (y - l.from[1]) / l.cell;
@@ -117,6 +117,7 @@ function read(l: Lattice, { off, hot }: Gathered, x: number, y: number, z: numbe
   const [a, b, c] = [Math.floor(u), Math.floor(v), Math.floor(w)];
   const [fu, fv, fw] = [u - a, v - b, w - c];
   out[0] = out[1] = out[2] = out[3] = 0;
+  let light = 0;
   for (let q = 0; q < 8; q += 1) {
     const part = (q & 1 ? fu : 1 - fu) * ((q >> 1) & 1 ? fv : 1 - fv) * (q >> 2 ? fw : 1 - fw);
     if (part === 0) continue;
@@ -125,9 +126,11 @@ function read(l: Lattice, { off, hot }: Gathered, x: number, y: number, z: numbe
     out[1] += part * off[i * 3 + 1];
     out[2] += part * off[i * 3 + 2];
     out[3] += part * hot[i];
+    light += part * (lit === undefined ? 1 : lit[i] / 255);
   }
   const by = l.cell / FINE;
   for (let q = 0; q < 4; q += 1) out[q] *= by;
+  if (out.length > 4) out[4] = light;
 }
 /** A lattice inside another says less and less to its faces, where it says what the coarser one does: so a thread runs from one into the other. */
 function handOver(k: number, coarse: Gathered, fine: Gathered): void {
@@ -159,8 +162,9 @@ function handOver(k: number, coarse: Gathered, fine: Gathered): void {
 }
 const inside = (l: Lattice, x: number, y: number, z: number): boolean => x >= l.from[0] && y >= l.from[1] && z >= l.from[2] && x <= l.from[0] + (l.dim[0] - 1) * l.cell && y <= l.from[1] + (l.dim[1] - 1) * l.cell && z <= l.from[2] + (l.dim[2] - 1) * l.cell;
 /**
- * CARRY: how far the piece of cloth that began at (x, y, z) has gone by now, and what it gave up, into `out` (map widths, four): out of the finest
- * lattice that holds it. The box goes round, so any place may be asked for; one side of the box and the other are the same place.
+ * CARRY: how far the piece of cloth that began at (x, y, z) has gone by now, and what it gave up, into `out` (map widths, four; a fifth, if there is room for it: how much of its light there is): out of the finest
+ * lattice that holds it. The box goes round, so any place may be asked for; one side of the box and the other are the same place. What comes back is
+ * UNFOLDED: the block goes round by itself where the box about it does not, so a piece that leaves the block's face goes on into the box and does not come in at the other side.
  */
 export function movedBy(cloth: Cloth, x: number, y: number, z: number, out: Float64Array): Float64Array {
   const X = MIDDLE[0] + nearest(x - MIDDLE[0]);

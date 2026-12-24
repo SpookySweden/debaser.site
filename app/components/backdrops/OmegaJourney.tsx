@@ -10,14 +10,14 @@ import { siteHidden } from '../../lib/ui/site-hidden';
 
 /**
  * THE WEB IN DEPTH (`../../lib/backdrops/cyclical/web-journey.ts`) on the page: its switch, the right button, and its few words. Off, this is nothing at all.
- * The windows step aside as they do for the block. No keys, no counts: the two lines at the shape, each once, and how wide the picture is once one is in the room.
+ * The windows step aside as they do for the block. No keys, no counts: the one line at the shape, once, and how wide the picture is once one is in the room.
  */
 const send = (action: string) => fireBackdropAction('cyclical', action);
 const noAsk = () => () => undefined;
 let wantedOnce = false;
 const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** How often the switch is said again until the sky answers, and how long each of the two lines stands. */
+/** How often the switch is said again until the sky answers, and how long the line stands. */
 const AGAIN_MS = 700;
 const LINE_MS = 6000;
 
@@ -101,7 +101,7 @@ function Journey() {
     };
   }, []);
 
-  // The two lines, once each, the first time the shape is there.
+  // The line, once, the first time the shape is there.
   const atShape = says?.view === 'shape';
   const [line, setLine] = useState(0);
   useEffect(() => {

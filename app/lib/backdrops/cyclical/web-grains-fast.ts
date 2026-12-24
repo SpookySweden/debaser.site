@@ -52,7 +52,7 @@ export function grainsOf(cloth: Cloth, reading: Reading): Grains {
   const got = kernel();
   if (got === null) return grainsPlain(cloth, reading);
   const { its, memory } = got;
-  const { of, per, cube, brick, tall, wide, least } = reading;
+  const { of, per, cube, brick, tall, wide, least, thread } = reading;
   const l = LATTICES[of];
   const { off, hot, lit } = cloth.at[of];
   const n = sizeOf(l);
@@ -82,8 +82,8 @@ export function grainsOf(cloth: Cloth, reading: Reading): Grains {
   const reals = new Float32Array(buffer);
   let o = HEAD / 4;
   for (const v of [offs, hots, foldsAt, lits, more, span, cubes, extra, at, much, warm, fold, boxes, ...l.dim, of === 0 ? 1 : 0, per, side, cx, cy, deep, bz * side, tall, wide, bx, by, OUT]) ints[o++] = v;
-  for (const v of [each, turn, ...[0, 1, 2].map((q) => (l.from[q] - from[q] * brick) / cube), each * each * each, l.edge / l.cell, least, THIN, l.cell / FINE, MUCH.steps * (FAR_LEAST - MUCH.from)]) reals[o++] = v;
-  reals.set(farOf(cube), o);
+  for (const v of [each, turn, ...[0, 1, 2].map((q) => (l.from[q] - from[q] * brick) / cube), each * each * each, l.edge / l.cell, least, thread, THIN, l.cell / FINE, MUCH.steps * (FAR_LEAST - MUCH.from)]) reals[o++] = v;
+  reals.set(farOf(cube, cloth.minute), o);
   its.folds(HEAD, FOLD.wall, FOLD.knot, FOLD.from, FOLD.soft);
   its.spans(HEAD, STRETCH);
   // (What comes out, slice by slice; joined at the end.)

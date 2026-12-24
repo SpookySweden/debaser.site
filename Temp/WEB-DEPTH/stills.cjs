@@ -5,7 +5,7 @@
 'use strict';
 const { lib, png, engine, opt, ripples, centre, grains } = require('./kit.cjs'), minute = Number(opt('minute', 27)), E = lib('cyclical/web-eye.ts'), P = lib('cyclical/web-paint.ts'), w = Number(opt('w', 384)), h = Number(opt('h', 216)), n = Number(opt('n', 456));
 for (const [q, v] of String(opt('set', '')).split(',').filter(Boolean).map((s) => s.split('='))) P.PAINT[q] = Number(v);
-if (opt('soft', '')) [P.SOFT.from, P.SOFT.gone] = opt('soft', '').split(',').map(Number);
+if (opt('soft', '')) [P.SOFT.from, P.SOFT.gone, P.SOFT.gold = P.SOFT.gold, P.SOFT.cold = P.SOFT.cold, P.SOFT.left = P.SOFT.left] = opt('soft', '').split(',').map(Number);
 if (opt('shape', '')) [P.SHAPE.full, P.SHAPE.out, P.SHAPE.uneven] = opt('shape', '').split(',').map(Number);
 const k = lib('cyclical/web-cast.ts').newCaster(), c = centre(n), g = grains(n, minute), px = new Uint32Array(w * h), { palette } = engine(), R = Math.PI / 180, own = lib('cyclical/web-moment.ts').scaleOf(ripples(n).amp);
 k.hold(g.map((q, level) => ({ grains: q, level, falling: P.fallingOf(q, c.place, (n * 2.39996) % 6.28318), late: false }))); const block = [0.5, 0.25, 0].map((v, q) => v + 2 * Math.round((c.place[q] - v) / 2)), more = opt('turn', '') === '' ? null : Number(opt('turn', 0));

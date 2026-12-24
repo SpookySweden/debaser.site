@@ -11,7 +11,7 @@ export const WEB = { on: 'journey-on', off: 'journey-off', look: 'journey-look',
 /** The part of the hour it is there for, in minutes. */
 export const HOUR = { from: 4.8, to: 36 };
 /** Said once, at the shape. */
-export const SAID = ['WEB DRAWN LARGER THAN LIFE', 'A MODEL. NOBODY CAN STAND HERE'] as const;
+export const SAID = ['A MODEL. NOBODY CAN STAND HERE'] as const;
 
 /** What it says of itself: `wait`: the web is being made, `failed`: it can't be, `rest`: this part of the hour is the map's. `across`: how wide the picture is, in light-years, or 0 where no true width can be told. */
 export type WebSays = { view: 'wait' | 'failed' | 'rest' | 'shape' | 'web' | 'room'; across: number };
