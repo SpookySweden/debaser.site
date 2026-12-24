@@ -12,7 +12,7 @@ import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/
 import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
@@ -1352,8 +1352,8 @@ function pastFarEnd(state: OmegaState, values: Values): boolean {
   if (state.galaxy === null || visit === null || visit.planet >= 0 || visit.arrive < 1) return false;
   const far = zoomMost(state.galaxy, visit, galaxyValues(state, values));
   if (!(visit.zoom > far * 1.0001 && visit.shown >= far)) return false;
-  // (Not while the view still comes round to what a flight cut short was going to: it stands at the far end till it has.)
-  if (!comingRound(visit)) return true;
+  // (Not while the view still comes round to what a flight cut short was going to, or back to how the web has it: it stands at the far end till it has.)
+  if (!comingRound(visit) && !stillSettling(visit)) return true;
   visit.shown = far;
   return false;
 }

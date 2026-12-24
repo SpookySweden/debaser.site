@@ -54,7 +54,7 @@ export {
 export { HEART_NEAREST, heartStep, ZOOM_SYSTEM, PULL_FAR, BRACKET, MOONS_FRAME, zoomMoons, zoomMost, outOf, SKYLINE, zoomLeast } from './framing';
 export { flightSeconds, goTo, goToHeart, leaveVisit } from './flights';
 export { actOn } from './keys';
-export { keptAt } from './step-visit';
+export { keptAt, stillSettling } from './step-visit';
 export { THROW, setOnOrbit } from './hands';
 export { deadSuns, heartVeils, unlitOff, unlitSeen, NOVAS_IN_GAS } from './draw-gas';
 export { FAR_PICK, heartAt, farStarsDrawn, pairDrawn, moonsDrawn, MOST_DOTS } from './draw-lists';

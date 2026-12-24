@@ -104,7 +104,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   if (road && settled(outside) <= 0) visit.turned = 0;
-  const pitch = state.portrait === null ? visit.pitch : road ? roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  const pitch = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
   const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
   const fy = Math.sin(pitch);
@@ -176,6 +176,22 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // How fast the camera moves, for the dust and the streaks (G1: in the galaxy's numbers, whichever ruler the camera is in).
   state.velocity = (Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60) / state.ruler.g;
 }
+
+/**
+ * The pitch on OMEGA's road, as it comes back to the far end's: no faster than a flight's view turns. Picked close to the far end and then dragged, all of that way back was
+ * squeezed into the last hundredths of the road: 45 degrees in three pictures, and the web took over in the middle of it (ROLL JUMP, 2026-12-24). A hand's own turn is as it was.
+ */
+function settling(visit: Visit, want: number, still: boolean): number {
+  const was = SETTLES.get(visit);
+  const own = was === undefined || still || visit.arrive < 1 || visit.pitch !== was.own || visit.turned !== was.turned;
+  const squeezed = (visit.turned ?? 0) > 0 && !own && Math.abs(want - was.at) > MOST_TURN;
+  const at = squeezed ? was.at + Math.sign(want - was.at) * MOST_TURN : want;
+  SETTLES.set(visit, { at, own: visit.pitch, turned: visit.turned, late: squeezed });
+  return at;
+}
+const SETTLES = new WeakMap<Visit, { at: number; own: number; turned: number | undefined; late: boolean }>();
+/** Whether it was held back so in the last picture: the web waits for it (`dive.ts`). */
+export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late === true;
 
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
