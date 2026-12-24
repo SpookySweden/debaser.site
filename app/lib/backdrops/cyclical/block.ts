@@ -101,7 +101,6 @@ export type Block = {
   sheet: Sheet;
   sheetOf: string;
   sheetAt: Places | null;
-  seatAt: string;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -133,7 +132,7 @@ const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', sheetAt: null, seatAt: '', told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', sheetAt: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -542,7 +541,7 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   const things = thingsOf(b, cosmos);
   const thicker = halfOf(b.cuts) - HALF_CUT;
   const look: Look = { ...lookOf(b, env, true), ...turn, x: cosmos.root.cam.x, thicker, open: openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), moving: 0 };
-  // (The first cut may be slid: the sheet is moved with it, and made anew a part a picture meanwhile.)
+  // (The first cut may be slid: all that is let in is kept, and laid for each place.)
   const of = `${first ? 'first' : `${turn.a} ${turn.y} ${turn.z} ${look.x}`} ${env.w} ${env.h} ${chart.x0} ${chart.y0} ${chart.bw} ${chart.bh} ${env.ground} ${cosmos.n} ${cosmos.u} ${palette['moon-ink']}`;
   // (Off the map it waits: at rest on it, it is kept ready for the hand.)
   const shows = !first || b.cuts > 1;
@@ -551,22 +550,16 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
     Object.assign(b.sheet, { part: 0, ready: false });
   }
   const seat = seatAt(cosmos, look.x, look.y, chart);
-  const slid = b.sheet.seat !== null && (Math.abs(b.sheet.seat.ox - seat.ox) > 0.01 || Math.abs(b.sheet.seat.oy - seat.oy) > 0.01);
-  const at = `${seat.ox.toFixed(2)} ${seat.oy.toFixed(2)}`;
-  const slides = at !== b.seatAt;
-  b.seatAt = at;
-  // (With nothing let in it waits until the map lies still.)
-  if (!shows && slides) b.sheet.part = 0;
   // (Made anew when the helper has told where everything is now: all else about it is the same as before.)
   const { places } = b;
-  if (places !== null && (shows || !slides) && (!b.sheet.ready || b.sheetAt !== places || slid) && growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready, first)) b.sheetAt = places;
+  if (places !== null && (!b.sheet.ready || b.sheetAt !== places) && growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready, first)) b.sheetAt = places;
   if (!shows) return;
   // (The holes off a turned cut first, however much is let in, so that nothing coming up shines through them. On the map there are only its own.)
   if (!first) {
     clearStrips(chart, pixels, env);
     layHoles(things, { ...look, thicker: 0 }, chart, pixels, env);
   }
-  laySheet(b.sheet, seat, thicker, look.open, pixels, env, !first);
+  laySheet(b.sheet, seat, thicker, look.open, pixels, env, chart, !first);
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {

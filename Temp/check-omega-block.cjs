@@ -43,7 +43,7 @@ const PLANTS = {
   points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;"],
   shuffles: ['block-room.ts', 'const d = deep[i];\n    laid[i] = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n    laid[i] = 0;'],
   // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
-  rigid: ['block-room.ts', 'let nx = x + 0.5 + dx * p;', 'let nx = x + 0.5 + dx;'],
+  rigid: ['block-room.ts', 'let from = (list.x[i] - ax) * p + mx;', 'let from = (list.x[i] - ax) * p + mx + ax * (p - 1);'],
   halfway: ['block-room.ts', 'while (whole && sheet.part < SHEET.parts);', 'while (whole && sheet.part < SHEET.parts - 1);'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
@@ -508,31 +508,36 @@ part('let', () => {
     root.cam = { ...root.cam, x: root.cam.x + 0.09, y: root.cam.y + 0.04 };
     root.camTo = { ...root.cam };
     const moved = one.draw();
-    for (let k = 0; k < 60; k += 1) one.draw();
-    const rested = one.draw();
     one.b.sheet = M.newSheet();
     one.b.sheetOf = '';
     const anew = one.draw();
-    ok(off(rested, anew) === 0, `the map slid and at rest, what is let in is as if looked for there (${off(rested, anew)} cells differ)`);
+    ok(off(moved, anew) === 0, `the map slid, what is let in is at once as if it were looked for there (${off(moved, anew)} cells differ)`);
+    // And it is the block's own: the same as the room paints, looked for galaxy by galaxy.
     const [w, h] = [one.env.w, one.env.h];
     const bare = new Uint32Array(w * h);
     V.surveyEngine.render(one.state, one.values, bare, e.palette, one.env);
-    // (To a cell either way: the moved ones are known to a cell.)
-    let [there, lit, far, farLit] = [0, 0, 0, 0];
-    for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) {
-      const i = y * w + x;
-      if (bare[i] !== 0 || moved[i] === 0) continue;
-      let same = false;
-      for (let dy = -1; dy <= 1 && !same; dy += 1) for (let dx = -1; dx <= 1 && !same; dx += 1) same = anew[i + dy * w + dx] === moved[i];
-      lit += 1;
-      if (same) there += 1;
-      if (x < 12 || y < 12 || x >= w - 12 || y >= h - 12) {
-        farLit += 1;
-        if (same) far += 1;
+    const box = V.fitBox(w, h, one.env.solids);
+    const cells = Math.max(box.bw / W, box.bh / H);
+    const { places } = one.b.places;
+    const seat = M.seatAt(one.state.cosmos, root.cam.x, root.cam.y, { ...box, cells });
+    const near1 = new Set();
+    for (let i = 0; i < places.count; i += 1) {
+      const full = places.reach[i] * (1 - L.EDGE);
+      const far = Math.abs(places.z[i]);
+      if (far < places.reach[i]) continue;
+      const p = 1 / (1 + (Math.sign(places.z[i]) * (far - full)) / M.ROOM.eye);
+      for (let a = -2; a <= 2; a += 1) for (let c = -2; c <= 2; c += 1) {
+        const x = (places.x[i] * cells - seat.ox + a * W * cells - box.bw / 2) * p + box.bw / 2 + box.x0;
+        const y = (seat.middle + (near(places.y[i] - root.cam.y, H) + c * H) * cells - box.bh / 2) * p + box.bh / 2 + box.y0;
+        if (x >= 0 && y >= 0 && x < w && y < h) near1.add(Math.floor(y) * w + Math.floor(x));
       }
     }
-    const count = (of) => of.reduce((n, v, i) => n + (bare[i] === 0 && v !== 0 ? 1 : 0), 0);
-    ok(there / lit > 0.9 && far / farLit > 0.8 && count(moved) > count(anew) * 0.88, `on the way it is moved with the map: ${((100 * there) / lit).toFixed(0)} in 100 are where they belong, at the rims ${((100 * far) / farLit).toFixed(0)}, and ${((100 * count(moved)) / count(anew)).toFixed(0)} in 100 are there`);
+    let [lit, there] = [0, 0];
+    for (let i = 0; i < w * h; i += 1) if (bare[i] === 0 && moved[i] !== 0 && one.b.sheet.is.much[i] === 255) {
+      lit += 1;
+      if (near1.has(i)) there += 1;
+    }
+    ok(lit > 5000 && there / lit > 0.995, `and each of them stands where the block has a galaxy (${there} of ${lit})`);
   }
   at.act(BLOCK.map);
   at.step(300, 0);

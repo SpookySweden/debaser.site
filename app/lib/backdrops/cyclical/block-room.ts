@@ -364,9 +364,21 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
 /** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), and by how much let in it can first be seen. */
 type Layer = { deep: Float32Array; first: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array };
 const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinity), first: new Float32Array(n).fill(Infinity), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n) });
-/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`). `seat`: where the cut lay when it was made, and (`lens`) where for the one in the making. `slid`, `rank`: the colours moved from there, when the map has been slid since. */
-export type Sheet = { seat: Seat | null; lens: Lens | null; slid: Uint32Array; rank: Float32Array; w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string };
-export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', seat: null, lens: null, slid: new Uint32Array(0), rank: new Float32Array(0) });
+/**
+ * All that lies off the first cut, as a list: where each is across and down (cells, unmoved), how its distance draws it together (`p`), and the rest as in a
+ * layer; `rank`: which of two on a cell has it. The map can be slid, and near and far then go by different ways: what stood behind another comes out.
+ * So it is all kept, and laid anew for each place (`layList`): that is quick, for nothing about any of them has to be worked out again.
+ */
+type List = { count: number; x: Float32Array; y: Float32Array; p: Float32Array; rank: Float32Array; deep: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array };
+const newList = (n: number): List => ({ count: 0, x: new Float32Array(n), y: new Float32Array(n), p: new Float32Array(n), rank: new Float32Array(n), deep: new Float32Array(n), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n) });
+
+/**
+ * ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how
+ * far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`).
+ * Of the first cut: `list` as last made, `next` in the making, `seat` where the cut lay when it was laid.
+ */
+export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; list: List; next: List; seat: Seat | null };
+export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', list: newList(0), next: newList(0), seat: null });
 
 /** Everything found by the last sweep, each on its cell unless something is there that comes first. */
 function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8Array, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void {
@@ -391,20 +403,21 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
   const { cosmos, places, order, dust } = things;
   if (places === null || order === null) return false;
   const size = env.w * env.h;
-  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false, laid: new Uint32Array(size), laidOf: '', slid: new Uint32Array(size), rank: new Float32Array(size) });
+  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false, laid: new Uint32Array(size), laidOf: '', seat: null });
   if (whole) sheet.part = 0;
-  // (All its parts from one place, wherever the map is slid to meanwhile.)
-  if (sheet.part === 0 || sheet.lens === null) {
-    sheet.part = 0;
-    sheet.lens = lensOf(cosmos, look, chart, env, true);
-  }
-  const { lens } = sheet;
   reaches(ROOM.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   webColours(cosmos, palette, ground);
   dwarfInks(cosmos.matterLut);
   const dyes = GRAINS.map((name) => dye(palette, name));
+  const inkOfBlock = (i: number): number => {
+    const plain = (places.kind[i] === 0 ? dwarfLut : cosmos.matterLut)[places.ink[i]];
+    return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
+  };
+  const muchOfDust = (tint: number): number => Math.round(255 * ROOM.dust * (0.45 + 0.55 * (tint / 255)));
+  if (first) return growList(sheet, blockSwarm(places, order), dust, dyes, chart.cells, whole, inkOfBlock, muchOfDust);
+  const lens = lensOf(cosmos, look, chart, env, true);
   const dwarfs = dwarfsOf(cosmos.cycle);
   do {
     if (sheet.part === 0) for (const layer of [sheet.stars, sheet.mist]) {
@@ -412,15 +425,10 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
       layer.first.fill(Infinity);
     }
     const block = blockSwarm(places, order);
-    if (!first) {
-      const own = ownSwarm(cosmos);
-      settle(sweep(lens, own, false, sheet.part, SHEET.parts), sheet.stars, own.luck, (i) => inkOf(cosmos, i, null, 0, dwarfs), () => 255);
-    }
-    settle(sweep(lens, block, false, sheet.part, SHEET.parts), sheet.stars, block.luck, (i) => {
-      const plain = (places.kind[i] === 0 ? dwarfLut : cosmos.matterLut)[places.ink[i]];
-      return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
-    }, () => 255);
-    if (dust !== null) settle(sweep(lens, dustSwarm(dust), false, sheet.part, SHEET.parts), sheet.mist, dust.order.luck, (i) => dyes[dust.tint[i] & 7], (i) => Math.round(255 * ROOM.dust * (0.45 + 0.55 * (dust.tint[i] / 255))));
+    const own = ownSwarm(cosmos);
+    settle(sweep(lens, own, false, sheet.part, SHEET.parts), sheet.stars, own.luck, (i) => inkOf(cosmos, i, null, 0, dwarfs), () => 255);
+    settle(sweep(lens, block, false, sheet.part, SHEET.parts), sheet.stars, block.luck, inkOfBlock, () => 255);
+    if (dust !== null) settle(sweep(lens, dustSwarm(dust), false, sheet.part, SHEET.parts), sheet.mist, dust.order.luck, (i) => dyes[dust.tint[i] & 7], (i) => muchOfDust(dust.tint[i]));
     sheet.part += 1;
   } while (whole && sheet.part < SHEET.parts);
   if (sheet.part < SHEET.parts) return false;
@@ -434,8 +442,80 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
     stars.luck[i] = mist.luck[i];
     stars.much[i] = mist.much[i];
   }
-  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '', seat: { ox: lens.ox, oy: lens.y * lens.cells - lens.middle, middle: lens.middle, ws: lens.ws, hs: H * lens.cells } });
+  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '' });
   return true;
+}
+
+/** The next list made a part further, or all of it; it takes the last one's place once it is done, and then it says so. */
+function growList(sheet: Sheet, block: Swarm, dust: RoomDust | null, dyes: readonly number[], cells: number, whole: boolean, inkOfBlock: (i: number) => number, muchOfDust: (tint: number) => number): boolean {
+  const grains = dust === null ? null : dustSwarm(dust);
+  const most = block.count + (grains?.count ?? 0);
+  if (sheet.part === 0) {
+    if (sheet.next.x.length < most) sheet.next = newList(Math.ceil(most * 1.1));
+    sheet.next.count = 0;
+  }
+  const { next } = sheet;
+  const add = ({ count, x, y, z, full, reach, luck }: Swarm, behindStars: number, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void => {
+    for (let i = Math.floor((count * sheet.part) / SHEET.parts); i < Math.floor((count * (sheet.part + 1)) / SHEET.parts); i += 1) {
+      const w = near(z[i], D);
+      const off = w < 0 ? -w : w;
+      // (What is on the cut the map has.)
+      if (off < reach[i] || off > SHEET.depth || next.count >= next.x.length) continue;
+      const d = w > 0 ? off - full[i] : full[i] - off;
+      const q = luck[i];
+      const at = next.count;
+      next.count += 1;
+      next.x[at] = x[i] * cells;
+      next.y[at] = y[i] * cells;
+      next.p[at] = 1 / (1 + d / ROOM.eye);
+      next.rank[at] = Math.max(0, d > 0 ? d - backTo[q] : -d - foreTo[q]) + behindStars + Math.abs(d) * 1e-4;
+      next.deep[at] = d;
+      next.ink[at] = inkOfOne(i);
+      next.luck[at] = q;
+      next.much[at] = muchOfOne(i);
+    }
+  };
+  do {
+    add(block, 0, inkOfBlock, () => 255);
+    // (A grain keeps a cell from a galaxy that comes much later.)
+    if (dust !== null && grains !== null) add(grains, SHEET.mist, (i) => dyes[dust.tint[i] & 7], (i) => muchOfDust(dust.tint[i]));
+    sheet.part += 1;
+  } while (whole && sheet.part < SHEET.parts);
+  if (sheet.part < SHEET.parts) return false;
+  Object.assign(sheet, { list: next, next: sheet.list, part: 0, ready: true, seat: null });
+  return true;
+}
+
+/** The list laid on the cells, for where the first cut lies now. It goes round: whatever leaves at a side comes in at the other, as near or as far as it is. */
+function layList(sheet: Sheet, seat: Seat, { x0, y0, bw, bh }: Chart): void {
+  const { list, w, h } = sheet;
+  const { deep, first, ink, luck, much } = sheet.is;
+  first.fill(Infinity);
+  deep.fill(Infinity);
+  const [mx, my] = [bw / 2 + x0, bh / 2 + y0];
+  const [ax, ay] = [seat.ox + bw / 2, seat.oy + bh / 2];
+  for (let i = 0; i < list.count; i += 1) {
+    const p = list.p[i];
+    const [wide, tall] = [seat.ws * p, seat.hs * p];
+    let fy = (list.y[i] - ay) * p + my;
+    fy -= Math.floor(fy / tall) * tall;
+    let from = (list.x[i] - ax) * p + mx;
+    from -= Math.floor(from / wide) * wide;
+    const rank = list.rank[i];
+    for (; fy < h; fy += tall) {
+      const row = (fy | 0) * w;
+      for (let fx = from; fx < w; fx += wide) {
+        const at = row + (fx | 0);
+        if (rank >= first[at]) continue;
+        first[at] = rank;
+        deep[at] = list.deep[i];
+        ink[at] = list.ink[i];
+        luck[at] = list.luck[i];
+        much[at] = list.much[i];
+      }
+    }
+  }
+  Object.assign(sheet, { seat, laidOf: '' });
 }
 
 /** The light of a thing so far beyond the cut's face (`d`, either way), with so much let in on either side: it only ever rises as more is. */
@@ -485,35 +565,11 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
   }
 }
 
-/**
- * The sheet's colours moved: the map has been slid by (dx, dy) cells since it was made, and each thing on it by that as its own depth has it. One that
- * goes out at a side comes in at the other: the first cut goes round.
- */
-function slide({ is: { deep, first }, laid, slid, rank, w, h, seat }: Sheet, dx: number, dy: number): void {
-  slid.fill(0);
-  rank.fill(Infinity);
-  const { ws, hs } = seat as Seat;
-  for (let y = 0, i = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1, i += 1) {
-      const v = laid[i];
-      if (v === 0) continue;
-      const p = 1 / (1 + deep[i] / ROOM.eye);
-      let nx = x + 0.5 + dx * p;
-      let ny = y + 0.5 + dy * p;
-      if (nx < 0 || nx >= w) nx -= Math.floor(nx / (ws * p)) * (ws * p);
-      if (ny < 0 || ny >= h) ny -= Math.floor(ny / (hs * p)) * (hs * p);
-      if (nx >= w || ny >= h) continue;
-      const to = (ny | 0) * w + (nx | 0);
-      if (first[i] >= rank[to]) continue;
-      rank[to] = first[i];
-      slid[to] = v;
-    }
-  }
-}
-
 /** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. `seat`: where the cut lies now. */
-export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
+export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, chart: Chart, strips: boolean): void {
   if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
+  // (Of the first cut, slid since or made anew: laid for where it is now. Less than a hundredth of a cell is the sums' own rounding.)
+  if (!strips && (sheet.seat === null || Math.abs(sheet.seat.ox - seat.ox) > 0.01 || Math.abs(sheet.seat.oy - seat.oy) > 0.01)) layList(sheet, seat, chart);
   const { laid } = sheet;
   const ground = env.ground ?? 0;
   const of = `${thicker} ${open} ${ground} ${strips}`;
@@ -521,13 +577,7 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
     sheet.laidOf = of;
     dyeSheet(sheet, thicker, open, ground, strips);
   }
-  const from = sheet.seat ?? seat;
-  const [dx, dy] = [near(from.ox - seat.ox, seat.ws), near(from.oy - seat.oy, seat.hs)];
-  // (Less than a hundredth of a cell is the sums' own rounding.)
-  const moved = Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01;
-  if (moved) slide(sheet, dx, dy);
-  const shown = moved ? sheet.slid : laid;
-  for (let i = 0; i < shown.length; i += 1) if (pixels[i] === 0) pixels[i] = shown[i];
+  for (let i = 0; i < laid.length; i += 1) if (pixels[i] === 0) pixels[i] = laid[i];
 }
 
 /**
