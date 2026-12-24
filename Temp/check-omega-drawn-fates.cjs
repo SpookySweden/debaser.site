@@ -187,7 +187,7 @@ function claims(e, only, say) {
       claim(7, k === heaviest || joins[k] > 0.69 || S.grownOf(c, 0.7, k) === (goes[k] === Infinity ? S.grownOf(c, 0.6, k) : 0), `cycle ${n}: hole ${k}'s disc at 42:00`);
     });
     void st;
-    if (n === 9) claim(7, twins === 1, `cycle 9 has ${twins} twins`);
+    if (n === 9) claim(7, twins === (R.gentleFrom(n) ? 0 : 1), /* (gathering gently its holes stand elsewhere: none is so near the heaviest) */ `cycle 9 has ${twins} twins`);
   }
   const GROUND = e.lib('theme.ts').themeGround('signal', true);
   /** The web as the site draws it at share `f`, the whole of it, after a few steps. */
