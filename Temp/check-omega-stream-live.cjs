@@ -29,7 +29,7 @@ const PLANTS = {
 };
 if (process.argv.includes('--plant')) {
   const runs = Object.keys(PLANTS).map((name) => [name, spawnSync(process.execPath, [__filename], { env: { ...process.env, STREAM_LIVE_PLANT: name }, encoding: 'utf8' })]);
-  for (const [name, run] of runs) console.log(run.status === 0 ? 'MISSED ' : 'caught ', name, (run.stderr.match(/AssertionError[^\n]*/) ?? [''])[0].slice(0, 140));
+  for (const [name, run] of runs) console.log(run.status === 0 ? 'MISSED ' : 'caught ', name, (run.stderr.match(/AssertionError \[[^\n]*/) ?? [''])[0].slice(0, 140));
   process.exit(runs.some(([, run]) => run.status === 0 || !/AssertionError/.test(run.stderr)) ? 1 : 0);
 }
 const plant = PLANTS[process.env.STREAM_LIVE_PLANT];
