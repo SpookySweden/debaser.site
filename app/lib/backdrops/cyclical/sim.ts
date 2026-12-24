@@ -1,4 +1,4 @@
-import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';
+import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, practiseWeb, readWeb, webOf } from './deepfield';
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
@@ -2312,9 +2312,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
+  const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
+  if (view.z <= DEEP.from && env.still !== true) practiseWeb({ n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
   if (view.z > DEEP.from) {
     const web = webOf(cycle);
-    const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
     readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
     // (Seen through a ride's lens there are as many of them as ever: the sky behind is not left bare.)
     drawDeepField(pixels, w, h, lensOf(state) === 1 ? view : { ...view, z: view.z * lensOf(state) }, web, state.ground, skyBehind(state));

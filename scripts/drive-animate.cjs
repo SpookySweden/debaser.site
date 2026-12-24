@@ -1608,7 +1608,8 @@ phases.phase6 = async (page, shot) => {
     });
     return { fills: Math.round(stage.height + line.height) === innerHeight && stage.width === innerWidth, stray: stray.map((el) => el.textContent.trim().slice(0, 16)), corners: [[2, 2], [innerWidth - 3, 2], [2, innerHeight - 3], [innerWidth - 3, innerHeight - 3]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('[aria-label="Animation studio"]') != null) };
   }, ALL_KEYS);
-  check('full screen: nothing but the sheet and the timeline', fullScreen.fills && fullScreen.corners && fullScreen.stray.length === 0, JSON.stringify(fullScreen));
+  // (And the way out, since 2026-12-23: with nothing at all there, ANIMATE could be stuck in it.)
+  check('full screen: the sheet, the timeline and one key out, nothing else', fullScreen.fills && fullScreen.corners && fullScreen.stray.join() === '[ LEAVE FULL ]', JSON.stringify(fullScreen));
   await shot('phase6-full');
   await penStroke(page, Array.from({ length: 20 }, (_, i) => [300 + i * 8, 700, 0.8]));
   await page.waitForTimeout(60);
@@ -1781,13 +1782,16 @@ phases.pixel = async (page, shot) => {
   await page.locator('[data-animate-kind="pixel"]').click();
   await page.locator('[data-animate-pixel-size="32"]').click();
   await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  check('PROJECTS closes itself once the new project is there', (await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0);
   await shot('pixel-new');
+  if ((await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0) await menuItem(page, 'file.projects');
+  await page.locator('[data-animate-kind="pixel"]').click();
   const form = await page.evaluate(() => ({
     wide: document.querySelector('[data-animate-new-pixel] input[aria-label="WIDE in pixels"]').value,
     tall: document.querySelector('[data-animate-new-pixel] input[aria-label="TALL in pixels"]').value,
-    lit: document.querySelector('[data-animate-pixel-size="32"]').getAttribute('aria-pressed'),
   }));
-  check('[ 32 ] fills WIDE and TALL with 32 and stays lit', form.wide === '32' && form.tall === '32' && form.lit === 'true', JSON.stringify(form));
+  check('WIDE and TALL are there to type any other size', Number(form.wide) > 0 && Number(form.tall) > 0, JSON.stringify(form));
   await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
   check('DRAW FOR A SLOT lists the slots with their sizes', (await page.locator('[data-animate-slot]').count()) > 10);
   await shot('pixel-slots');
@@ -2195,6 +2199,8 @@ phases.pixel3 = async (page, shot) => {
   await waitSaved(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  // The page is there before the project is back from the browser's storage.
+  await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 20000 });
   await page.waitForTimeout(500);
   check('TILED is kept with the project after a reload', (await pixelField(page))?.tiled === true);
   await page.keyboard.press('Shift+X');
@@ -2357,6 +2363,8 @@ phases.server5 = async (page, shot) => {
   await menuItem(page, 'file.server');
   const panel = page.getByRole('dialog', { name: 'ON THE SERVER' });
   await panel.waitFor();
+  // The list is fetched once the panel is open.
+  await panel.locator('[data-animate-server-version]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
   check('MENU > ON THE SERVER lists this project\'s version', (await panel.locator('[data-animate-server-version]').count()) === 1);
   await panel.locator('[data-animate-server-keep]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-animate-server-version]').length === 2, null, { timeout: 20000 });
@@ -3202,6 +3210,323 @@ phases.luke = async (page, shot) => {
   }
   check('every frame has its line on the timeline', lines.frames > 10 && missing.length === 0, `${lines.frames} frames, ${missing.length === 0 ? 'none missing' : `missing at ${missing.join(', ')}`}`);
   if (!REAL) await page.setViewportSize({ width: WIDTH, height: 900 });
+  await page.waitForTimeout(300);
+};
+
+// Luke's view, the other half (F2, F5, F6): PLAY and STOP keep the drawing in sight, a window that changes size mid-mark leaves the mark and
+// the sheet alone, and full screen is never a place ANIMATE opens in.
+phases.lukeplay = async (page, shot) => {
+  console.log(`Luke's view: play, stop, full screen at ${arg('scale', '1')}`);
+  await page.setViewportSize({ width: 2400, height: 1290 });
+  await page.evaluate(() => {
+    window.showSaveFilePicker = undefined;
+  });
+  const dark = (x, y) =>
+    page.evaluate(
+      ([px, py]) => {
+        const engine = window.__animate;
+        const p = engine.viewMatrix(true).transformPoint(new DOMPoint(px, py));
+        const d = document.querySelector('canvas[data-animate="below"]').getContext('2d').getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
+        return d[0] < 60 && d[1] < 60 && d[2] < 60;
+      },
+      [x, y],
+    );
+  const drawings = () => page.evaluate(() => Object.values(window.__animate.project.drawings).filter((d) => d.planes.line.length > 0).length);
+  const frameNow = () => state(page, () => window.__animate.frame);
+  const fresh = async (kind) => {
+    if (kind === 'pixel') await page.evaluate(() => window.__animate.newPixelProject('PLAY', 64, 64));
+    else await page.evaluate(() => window.__animate.newProject());
+    await page.waitForFunction((pixel) => window.__animate.isPixel === pixel && Object.keys(window.__animate.project.drawings).length === 0, kind === 'pixel', { timeout: 10000 });
+    await page.waitForTimeout(300);
+  };
+  const strokes = { pixel: [[8.5, 8.5, 0.5], [40.5, 8.5, 0.5]], drawing: Array.from({ length: 30 }, (_, i) => [400 + i * 20, 400, 1]) };
+  const spot = { pixel: [20.5, 8.5], drawing: [700, 400] };
+  for (const kind of ['pixel', 'drawing']) {
+    await fresh(kind);
+    await pickColour(page, 'BLACK');
+    await page.keyboard.press('Escape');
+    await penStroke(page, strokes[kind]);
+    await page.waitForTimeout(200);
+    check(`${kind}: the drawing is there to begin with`, await dark(...spot[kind]));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    let shown = 0;
+    for (let i = 0; i < 14; i += 1) {
+      if (await dark(...spot[kind])) shown += 1;
+      await page.waitForTimeout(70);
+    }
+    check(`${kind}: PLAY keeps the one drawing on the sheet`, shown === 14, `seen in ${shown} of 14 looks`);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(250);
+    check(`${kind}: STOP leaves the drawing in sight, on the frame PLAY was pressed on`, (await frameNow()) === 0 && (await dark(...spot[kind])), `frame ${await frameNow()}`);
+    await penStroke(page, strokes[kind].map(([x, y, p]) => [x, y + (kind === 'pixel' ? 10 : 100), p]));
+    await page.waitForTimeout(200);
+    check(`${kind}: drawing again lands on the same drawing`, (await drawings()) === 1 && (await frameOps(page)) === 2, `${await drawings()} drawings`);
+
+    // A GIF of one drawing is one picture.
+    await page.keyboard.press('Control+e');
+    await page.waitForTimeout(150);
+    const gif = await downloadFrom(page, () => page.getByRole('button', { name: '[ GIF ]' }).click());
+    const pictures = gif.bytes.reduce((n, byte, i) => n + (byte === 0x21 && gif.bytes[i + 1] === 0xf9 && gif.bytes[i + 2] === 4 ? 1 : 0), 0);
+    check(`${kind}: a GIF of it is one picture`, pictures === 1, `${pictures}`);
+    await page.keyboard.press('Control+e');
+
+    // Two drawings: STOP goes back to where PLAY was pressed; ONCE, ending by itself, stays on the last drawing.
+    await page.evaluate(() => window.__animate.goToFrame(4));
+    await penStroke(page, strokes[kind]);
+    await page.waitForTimeout(150);
+    await page.evaluate(() => window.__animate.goToFrame(2));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(130);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const back = await frameNow();
+    await page.evaluate(() => {
+      window.__animate.tweak((p) => ({ ...p, playMode: 'once' }));
+      window.__animate.goToFrame(0);
+    });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1800);
+    check(`${kind}: STOP goes back to the frame PLAY was pressed on; ONCE ends on the last drawing`, back === 2 && (await frameNow()) === 4, `back to ${back}, ended on ${await frameNow()}`);
+
+    // The window changes size with the pen down (the installed app going full screen on its first click).
+    await fresh(kind);
+    await penStroke(page, strokes[kind], { end: 'hold' });
+    const viewBefore = await page.evaluate(() => JSON.stringify(window.__animate.view));
+    await page.setViewportSize({ width: 2000, height: 1000 });
+    await page.waitForTimeout(400);
+    const held = await page.evaluate(() => {
+      const c = document.querySelector('canvas[data-animate="live"]');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n += 1;
+      return { view: JSON.stringify(window.__animate.view), ink: n };
+    });
+    check(`${kind}: a window changing size with the pen down leaves the sheet still and the mark showing`, held.view === viewBefore && held.ink > 0, `${held.ink} pixels of the mark; ${held.view === viewBefore ? 'still' : 'the sheet moved'}`);
+    await penLift(page);
+    await page.waitForTimeout(250);
+    const landed = await page.evaluate(() => {
+      const engine = window.__animate;
+      const { w, h } = engine.stageSize();
+      const m = engine.viewMatrix(false).transformPoint(new DOMPoint(engine.project.width / 2, engine.project.height / 2));
+      return { marks: Object.values(engine.project.drawings).reduce((n, d) => n + d.planes.line.length, 0), off: Math.max(Math.abs(m.x - w / 2), Math.abs(m.y - h / 2)) };
+    });
+    check(`${kind}: and once it lifts, the mark is where it was drawn and the sheet fits its new room`, landed.marks === 1 && (await dark(...spot[kind])) && landed.off < 2, JSON.stringify(landed));
+    await page.setViewportSize({ width: 2400, height: 1290 });
+    await page.waitForTimeout(250);
+  }
+
+  // Full screen: a key out, and never where ANIMATE opens.
+  const out = page.getByRole('button', { name: '[ LEAVE FULL ]' });
+  await page.keyboard.press('`');
+  await page.waitForTimeout(250);
+  check('full screen shows a key out of it', (await out.count()) === 1);
+  await shot(`luke-full-${arg('scale', '1')}`);
+  if ((await out.count()) === 1) {
+    await out.click();
+    await page.waitForTimeout(200);
+    check('and it leads out', (await page.locator('[data-animate-menu-key]').count()) === 1);
+    await page.keyboard.press('`');
+    await page.waitForTimeout(200);
+  }
+  await waitSaved(page).catch(() => undefined);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
+  await page.waitForTimeout(600);
+  check('the next visit opens with its keys, not in full screen', (await page.locator('[data-animate-menu-key]').count()) === 1);
+  await page.setViewportSize({ width: WIDTH, height: 900 });
+  await page.waitForTimeout(300);
+};
+
+// The way in (F3), words that are true (F7), and a palette file with repeats (F8).
+phases.start = async (page, shot) => {
+  console.log('The way in');
+  const box = page.locator('[data-animate-start]');
+  const reopen = async () => {
+    await waitSaved(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
+    await page.waitForTimeout(900);
+  };
+  const wayIn = async () => {
+    await freshProject(page);
+    await reopen();
+    check('over a blank sheet ANIMATE opens with a small choice', (await box.count()) === 1);
+    await shot('start');
+    if ((await box.count()) === 0) return;
+    // From opening the page to the first pixel in 3 presses.
+    await page.getByRole('button', { name: '[ PIXEL ART ]' }).click();
+    await shot('start-pixel');
+    check('the keyboard goes on from the first size', await page.evaluate(() => document.activeElement?.getAttribute('data-animate-pixel-size') === '16'));
+    await box.locator('[data-animate-pixel-size="32"]').click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    await page.waitForTimeout(300);
+    check('PIXEL ART and a size, and the choice is gone', (await box.count()) === 0);
+    await penStroke(page, [[10.5, 10.5, 0.5], [14.5, 10.5, 0.5]]);
+    await page.waitForTimeout(200);
+    check('the first pixel lands on the third press', (await frameOps(page)) === 1 && (await state(page, () => window.__animate.project.width)) === 32);
+    await reopen();
+    check('with something drawn, ANIMATE opens straight on it', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+    await freshProject(page);
+    await reopen();
+    const last = await box.locator('[data-animate-start-project]').allTextContents();
+    check('the last projects are offered, not the blank one', last.length >= 1 && last.length <= 4 && last.some((word) => word.includes('PIXEL 32')), last.join(' | '));
+    await box.locator('[data-animate-start-project]').filter({ hasText: 'PIXEL 32' }).first().click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    check('one press opens it', (await frameOps(page)) === 1 && (await box.count()) === 0);
+
+    await freshProject(page);
+    await reopen();
+    await page.getByRole('button', { name: '[ DRAWING ]' }).click();
+    check('DRAWING leaves the white sheet, ready', (await box.count()) === 0 && !(await page.evaluate(() => window.__animate.isPixel)));
+    await reopen();
+    await page.keyboard.press('i');
+    await penStroke(page, line(200, 200, 500, 300));
+    await page.waitForTimeout(200);
+    check('a press on the sheet closes it, and that press already draws', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+  };
+  await wayIn();
+
+  // The hint, TOOLS and LAYERS name the keys that really do it, in both kinds and after a remap.
+  const words = () =>
+    page.evaluate(() => ({
+      hint: document.querySelector('[data-animate-hint]')?.textContent.trim() ?? '',
+      tools: document.querySelector('[data-animate-tools-key]').title,
+      layers: document.querySelector('[data-animate-layers-key]').title,
+    }));
+  const setUp = async (change) => {
+    await page.evaluate((c) => {
+      const settings = JSON.parse(localStorage.getItem('debaser.animate.settings') ?? '{}');
+      localStorage.setItem('debaser.animate.settings', JSON.stringify({ ...settings, hintSeen: false, ...c }));
+    }, change);
+    await reopen();
+  };
+  for (const [kind, shortcuts] of [['drawing', {}], ['pixel', {}], ['pixel', { 'tools.popup': 'y', 'layer.panel': 'j' }]]) {
+    if (kind === 'pixel') await page.evaluate(() => window.__animate.newPixelProject('WORDS', 32, 32));
+    else await freshProject(page);
+    await page.waitForTimeout(300);
+    await penStroke(page, [[5.5, 5.5, 0.5], [9.5, 5.5, 0.5]]);
+    await page.waitForTimeout(150);
+    await setUp({ shortcuts });
+    const said = await words();
+    const named = / OR (.+) FOR TOOLS/.exec(said.hint)?.[1] ?? null;
+    const what = `${kind}${shortcuts['tools.popup'] ? ', remapped' : ''}`;
+    if (named !== null) await page.keyboard.press(named.toLowerCase());
+    else await page.locator('[data-animate-stage]').click({ button: 'right', position: { x: 300, y: 300 } });
+    await page.waitForTimeout(150);
+    check(`${what}: the hint's way to the tools really opens them`, said.hint.startsWith('DRAW HERE') && (await page.locator('[data-animate-popup]').count()) === 1, said.hint);
+    await page.keyboard.press('Escape');
+    check(`${what}: TOOLS names the same key`, named === null ? !/\bOR\b/.test(said.tools) : said.tools.startsWith(`${named}, OR`), said.tools);
+    const opened = async () => (await page.locator('[data-animate-layers-fold]').count()) === 1;
+    const was = await opened();
+    if (said.layers !== '') await page.keyboard.press(said.layers.toLowerCase());
+    await page.waitForTimeout(150);
+    check(`${what}: LAYERS names a key that opens the layers, or none`, said.layers === '' || (await opened()) !== was, said.layers || 'none');
+    if ((await opened()) !== was) await page.locator('[data-animate-layers-key]').click();
+  }
+
+  // A palette file that repeats itself.
+  const file = path.join(os.tmpdir(), `animate-palette-${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify({ animatePalette: 1, swatches: [{ name: 'A', colour: '#112233' }, { name: 'A', colour: '#445566' }, { name: 'B', colour: '#112233' }] }));
+  await menuItem(page, 'palette.panel');
+  await page.setInputFiles('input[aria-label="Palette file"]', file);
+  await page.waitForTimeout(300);
+  const squares = await page.getByRole('dialog', { name: 'COLOURS' }).locator('[aria-label="Palette"] button').count();
+  const kept = await page.evaluate(() => window.__animate.project.palette.map((s) => s.colour).join());
+  check('a palette file with repeats gives one square a colour', squares === 2 && kept === '#112233,#445566', `${squares} squares: ${kept}`);
+  fs.unlinkSync(file);
+  await page.keyboard.press('Shift+Escape');
+};
+
+// PIXEL MODE in the hand (F4): the colour strip and the tool words beside a pixel sheet.
+phases.strip = async (page, shot) => {
+  console.log(`The colour strip and the tool words at ${arg('scale', '1')}`);
+  if (arg('scale', '1') === '0.8') await page.setViewportSize({ width: 2400, height: 1290 });
+  const tools = page.locator('[data-animate-pixel-tools]');
+  const strip = page.locator('[data-animate-strip]');
+  await freshProject(page);
+  check('a drawing project keeps its bare sheet', (await tools.count()) === 0 && (await strip.count()) === 0);
+  await shot(`strip-drawing-${arg('scale', '1')}`);
+  await page.evaluate(() => window.__animate.newPixelProject('STRIP', 64, 64));
+  await page.waitForFunction(() => window.__animate.project.name === 'STRIP', null, { timeout: 10000 });
+  await page.waitForTimeout(500);
+  check('a pixel project has both', (await tools.count()) === 1 && (await strip.count()) === 1);
+  if ((await tools.count()) === 0) return;
+
+  const popups = () => page.locator('[data-animate-popup]').count();
+  const now = () => page.evaluate(() => ({ tool: document.querySelector('[data-animate-pixel-tools] [aria-pressed="true"]')?.textContent.trim() ?? '', main: document.querySelector('[data-animate-main]').getAttribute('data-animate-main'), second: document.querySelector('[data-animate-second]').getAttribute('data-animate-second') }));
+  await tools.getByRole('button', { name: 'BUCKET', exact: true }).click();
+  check('one press takes up a tool, and nothing opens', (await now()).tool === 'BUCKET' && (await toolWord(page)) === 'BUCKET' && (await popups()) === 0);
+  await strip.locator('[data-animate-strip-colour="#28c745"]').click();
+  check('one press takes a colour as MAIN, and nothing opens', (await now()).main === '#28c745' && (await popups()) === 0);
+  await strip.locator('[data-animate-strip-colour="#ff00a0"]').click({ button: 'right' });
+  check('the right button takes one as SECOND', (await now()).second === '#ff00a0' && (await now()).main === '#28c745' && (await popups()) === 0, JSON.stringify(await now()));
+  await strip.locator('[data-animate-second]').click();
+  check('a press on SECOND swaps the two', (await now()).main === '#ff00a0' && (await now()).second === '#28c745');
+  await page.keyboard.press('x');
+  check('X swaps them back, straight after a press', (await now()).main === '#28c745');
+  await tools.getByRole('button', { name: 'PENCIL', exact: true }).click();
+  await penStroke(page, [[10.5, 10.5, 0.5], [30.5, 20.5, 0.5]]);
+  await page.waitForTimeout(150);
+  check('and the mark is in that colour', hexAt(await planeBytes(page), 64, 10, 10) === '#28c745');
+  for (let y = 0; y < 5; y += 1) await penStroke(page, [[12.5 + y, 30.5 + y * 4, 0.5], [50.5 - y, 30.5 + y * 4, 0.5]]);
+  await page.waitForTimeout(150);
+  await shot(`strip-${arg('scale', '1')}`);
+
+  // Nothing covers the sheet: they stand beside it, and it is fitted to the room between.
+  const apart = () =>
+    page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const engine = window.__animate;
+      const stage = box('[data-animate-stage]');
+      const t = box('[data-animate-pixel-tools]');
+      const s = box('[data-animate-strip]');
+      const m = engine.viewMatrix(false);
+      const a = m.transformPoint(new DOMPoint(0, 0));
+      const b = m.transformPoint(new DOMPoint(engine.project.width, engine.project.height));
+      const clear = (one) => one.right <= stage.left + 0.5 || one.left >= stage.right - 0.5;
+      return { clear: clear(t) && clear(s), sides: `${t.left < stage.left ? 'tools left' : 'tools right'}, ${s.left > stage.left ? 'colours right' : 'colours left'}`, whole: a.x >= 0 && a.y >= 0 && b.x <= stage.width && b.y <= stage.height, centred: Math.abs(a.x + b.x - stage.width) < 3 };
+    });
+  let place = await apart();
+  check('neither covers the sheet, which sits whole in the room between', place.clear && place.whole && place.centred, JSON.stringify(place));
+
+  const setting = async (change) => {
+    await page.evaluate((c) => localStorage.setItem('debaser.animate.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('debaser.animate.settings') ?? '{}'), ...c })), change);
+    await waitSaved(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__animate?.stage != null && window.__animate.isPixel, null, { timeout: 60000 });
+    await page.waitForTimeout(700);
+  };
+  // At twice the size every key can still be reached.
+  await setting({ uiScale: 2 });
+  const lost = [];
+  for (const selector of ['[data-animate-pixel-tools] button', '[data-animate-strip] button']) {
+    for (const button of await page.locator(selector).all()) {
+      await button.scrollIntoViewIfNeeded();
+      const hit = await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return on === el || el.contains(on);
+      });
+      if (!hit) lost.push(await button.evaluate((el) => el.getAttribute('aria-label') ?? el.textContent.trim()));
+    }
+  }
+  place = await apart();
+  check('at 200% every one of them can be reached, and the sheet is still clear', lost.length === 0 && place.clear && place.whole, `${lost.join(', ') || 'all'}; ${JSON.stringify(place)}`);
+  await shot(`strip-200-${arg('scale', '1')}`);
+  await setting({ uiScale: 1, leftHanded: true });
+  place = await apart();
+  check('left-handed: the tools stand on the right', place.sides === 'tools right, colours left' && place.clear, place.sides);
+  await setting({ leftHanded: false, pixelBars: false });
+  check('the switch in SETTINGS hides both', (await tools.count()) === 0 && (await strip.count()) === 0);
+  await setting({ pixelBars: true });
+  await page.keyboard.press('`');
+  await page.waitForTimeout(250);
+  check('full screen is the sheet and the timeline, as before', (await tools.count()) === 0 && (await strip.count()) === 0);
+  await page.keyboard.press('`');
+  await page.setViewportSize({ width: WIDTH, height: 900 });
   await page.waitForTimeout(300);
 };
 

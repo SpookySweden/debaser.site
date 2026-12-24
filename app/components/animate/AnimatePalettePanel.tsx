@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { inkOn, readPalette } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
 import { readPaletteFile, writeGpl, writeHex, writePaintNet, writePal } from '../../lib/animate/palette-formats';
-import { markUsed } from '../../lib/animate/palette-library';
+import { markUsed, uniqueSwatches } from '../../lib/animate/palette-library';
 import { saveBlobAs } from '../../lib/animate/project-file';
 import type { Swatch } from '../../lib/animate/types';
 import AnimatePaletteLibrary from './AnimatePaletteLibrary';
@@ -42,9 +42,9 @@ export default function AnimatePalettePanel() {
         />
       </label>
       <div role="group" aria-label="Palette" className="mb-2 grid grid-cols-8 gap-1">
-        {palette.map((swatch) => (
+        {palette.map((swatch, at) => (
           <button
-            key={swatch.name}
+            key={`${swatch.colour} ${at}`}
             type="button"
             aria-label={swatch.name}
             aria-pressed={colour === swatch.colour}
@@ -109,9 +109,10 @@ export default function AnimatePalettePanel() {
             event.target.value = '';
             if (chosen === undefined) return;
             void chosen.text().then((text) => {
-              const swatches = chosen.name.toLowerCase().endsWith('.json') ? readPalette(text) : readPaletteFile(chosen.name, text);
-              if (swatches === null) engine.notify('THAT IS NOT A PALETTE FILE', true);
+              const read = chosen.name.toLowerCase().endsWith('.json') ? readPalette(text) : readPaletteFile(chosen.name, text);
+              if (read === null) engine.notify('THAT IS NOT A PALETTE FILE', true);
               else {
+                const swatches = uniqueSwatches(read);
                 engine.edit('PALETTE', (project) => ({ ...project, palette: swatches }));
                 markUsed(swatches);
               }
