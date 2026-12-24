@@ -3,6 +3,7 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
+import { BY_HOLE, byEdgeOrHole, drawnFrom, drawnIn, type DrawnIn } from './drawing-in';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -246,8 +247,14 @@ export type Cycle = {
   /** The same for the goo, used only when the goo is swallowed. */
   gooOwner: Int16Array;
   gooSwallow: Float32Array;
-  /** Each hole's swallowing times, sorted, and the mass each dot adds. */
+  /** THE DRAWING IN (`drawing-in.ts`): whether a hole or the dark's edge takes each dot, and when the edge is at each hole (Infinity: never, as in every cycle before it). */
+  by: Uint8Array;
+  gooBy: Uint8Array;
+  joins: Float32Array;
+  /** Each hole's swallowing times, sorted, and the mass each dot adds. What the edge takes comes to its hole's weight too, never before the hole has joined. */
   takes: Float32Array[];
+  /** Those of them that fall into it (all, before THE DRAWING IN): what a hole's light, its pull and its words go by. */
+  feeds: Float32Array[];
   unit: number;
   /** The highest FRICTION this cycle reaches, so its meter reads 0 to 1. */
   frictionMost: number;
@@ -668,12 +675,9 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     dy = dy > H / 2 ? dy - H : dy < -H / 2 ? dy + H : dy;
     return Math.sqrt(dx * dx + dy * dy);
   };
-  /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. */
-  const when = (owner: number, distance: number, from: number, r: number): number => {
-    const start = Math.max(from, holes[owner].fall + FALL);
-    const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
-    return start + (LAST_SWALLOW - start) * s;
-  };
+  /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. From when it may be, and how much of the way from there it has. */
+  const startOf = (owner: number, from: number): number => Math.max(from, holes[owner].fall + FALL);
+  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
 
   // A dot lives the life of the galaxy it holds, its patch's: one life for one galaxy at every DETAIL, on the web, in the words and inside.
   PUSHES.set(ripples, push);
@@ -682,18 +686,22 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const tau = new Float32Array(matter.n);
   const owner = new Int16Array(matter.n);
   const swallow = new Float32Array(matter.n);
+  const by = new Uint8Array(matter.n);
+  const drawn = lives.drawn;
   for (let i = 0; i < matter.n; i += 1) {
     const patch = patchAt(matter.qx[i], matter.qy[i]);
     ignite[i] = lives.ignite[patch];
     tau[i] = lives.tau[patch];
     owner[i] = lives.owner[patch];
     swallow[i] = lives.swallow[patch];
+    by[i] = lives.by[patch];
   }
 
   // (The goo is taken by the law it always was; its seeded spread is dealt anew, as the galaxies no longer draw from this stream before it.)
   const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
+  const gooBy = new Uint8Array(gooSwallow.length);
   if (gooAtPointB === 'swallowed') {
     // The goo's hole is read from a coarse map of which hole pulls hardest at each cell's middle (the goo is drawn as
     // density, so a dot right on a border going to the other hole shows nothing), then its distance is measured exactly.
@@ -712,23 +720,21 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
       const h = map[r * OWN_W + c];
       gooOwner[i] = h;
-      gooSwallow[i] = when(h, distanceTo(h, atX, atY), 0.6, fates());
+      const start = startOf(h, 0.6);
+      const distance = distanceTo(h, atX, atY);
+      const s = shareOf(distance, fates());
+      if (drawn === null) gooSwallow[i] = start + (LAST_SWALLOW - start) * s;
+      else {
+        const [date, how] = byEdgeOrHole(drawn, h, wrapX(atX), wrapY(atY), distance, start, s);
+        gooSwallow[i] = date;
+        gooBy[i] = how;
+      }
     }
   }
 
-  // Each hole's swallowing times, sorted: counted per hole first, then filled into one typed array (no growing lists).
-  const counts = new Int32Array(holeCount);
-  for (let i = 0; i < matter.n; i += 1) counts[owner[i]] += 1;
-  for (let i = 0; i < gooOwner.length; i += 1) counts[gooOwner[i]] += 1;
-  const all = new Float32Array(matter.n + gooOwner.length);
-  const takes: Float32Array[] = [];
-  const fill = new Int32Array(holeCount);
-  for (let h = 0, start = 0; h < holeCount; start += counts[h], h += 1) {
-    takes.push(all.subarray(start, start + counts[h]));
-  }
-  for (let i = 0; i < matter.n; i += 1) takes[owner[i]][fill[owner[i]]++] = swallow[i];
-  for (let i = 0; i < gooOwner.length; i += 1) takes[gooOwner[i]][fill[gooOwner[i]]++] = gooSwallow[i];
-  for (const list of takes) list.sort();
+  const joins = drawn?.joins ?? new Float32Array(holeCount).fill(Infinity);
+  const takes = listsOf(holeCount, [[owner, swallow, by], [gooOwner, gooSwallow, gooBy]], joins, false);
+  const feeds = drawn === null ? takes : listsOf(holeCount, [[owner, swallow, by], [gooOwner, gooSwallow, gooBy]], joins, true);
 
   const cycle: Cycle & HolePlaces = {
     u,
@@ -746,7 +752,11 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     swallow,
     gooOwner,
     gooSwallow,
+    by,
+    gooBy,
+    joins,
     takes,
+    feeds,
     unit: (2 * holes.length) / matter.n,
     frictionMost: 1,
     hx,
@@ -773,6 +783,31 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   cycle.frictionMost = frictionMost || 1;
   return cycle;
 }
+
+/**
+ * Each hole's swallowing times, sorted: counted per hole first, then filled into one typed array (no growing lists). What the edge takes
+ * is its hole's from the hole's own joining on, so every hole ends as heavy as it ever did; `fed`: only what falls into a hole.
+ */
+function listsOf(holes: number, kinds: [owner: Int16Array, swallow: Float32Array, by: Uint8Array][], joins: Float32Array, fed: boolean): Float32Array[] {
+  const counts = new Int32Array(holes);
+  let most = 0;
+  for (const [owner, , by] of kinds) for (let i = 0; i < owner.length; i += 1) if (!fed || by[i] === BY_HOLE) {
+    counts[owner[i]] += 1;
+    most += 1;
+  }
+  const all = new Float32Array(most);
+  const lists: Float32Array[] = [];
+  const fill = new Int32Array(holes);
+  for (let h = 0, start = 0; h < holes; start += counts[h], h += 1) lists.push(all.subarray(start, start + counts[h]));
+  for (const [owner, swallow, by] of kinds) for (let i = 0; i < owner.length; i += 1) if (!fed || by[i] === BY_HOLE) {
+    const h = owner[i];
+    lists[h][fill[h]++] = by[i] === BY_HOLE ? swallow[i] : weighedAt(swallow[i], joins[h]);
+  }
+  for (const list of lists) list.sort();
+  return lists;
+}
+/** When what the edge takes at `date` comes to the weight of its hole, which joins at `joins` (the heaviest never does: the edge is its own). */
+const weighedAt = (date: number, joins: number): number => (joins < Infinity ? Math.max(date, joins) : date);
 
 /** How many times through the cycle FRICTION's top is sampled (every 1% of it). */
 const METER_SAMPLES = 85;
@@ -879,7 +914,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
   const gooY = state.gooY;
   for (let i = part; i < goo.n; i += parts) {
     // A dot already taken sits at its hole (the holes' places are wrapped already): no need to find its place on the web.
-    if (swallowed && cycle.gooSwallow[i] <= t) {
+    if (swallowed && cycle.gooSwallow[i] <= t && cycle.gooBy[i] === BY_HOLE) {
       const h = cycle.gooOwner[i];
       gooX[i] = state.holeX[h];
       gooY[i] = state.holeY[h];
@@ -899,11 +934,9 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     if (swallowed) {
       const left = cycle.gooSwallow[i] - t;
       const h = cycle.gooOwner[i];
-      if (left <= 0) {
-        inside = 1;
-        x = state.holeX[h];
-        y = state.holeY[h];
-      } else if (left < FALL) {
+      // (What the edge takes goes where it stands: nothing of it falls.)
+      if (left <= 0) inside = 1;
+      else if (left < FALL && cycle.gooBy[i] === BY_HOLE) {
         fallInto(x, y, state.holeX[h], state.holeY[h], left);
         x = atX;
         y = atY;
@@ -922,6 +955,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
   for (let i = 0; i < matter.n; i += 1) {
     const left = cycle.swallow[i] - t;
     const h = cycle.owner[i];
+    const falls = cycle.by[i] === BY_HOLE;
     if (left <= 0) {
       // Taken: it sits at its hole, all of it hidden, so it adds nothing to what is left outside. Its potential and burn are still worked out for the arrays.
       const since = t - cycle.ignite[i];
@@ -929,8 +963,15 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
       state.potential[i] = since >= 0 ? leftAt(since * inverse) : 1;
       state.friction[i] = since >= 0 ? burnAt(since * inverse) * TAU_REF * inverse : 0;
       state.matterIn[i] = 1;
-      state.matterX[i] = state.holeX[h];
-      state.matterY[i] = state.holeY[h];
+      if (falls) {
+        state.matterX[i] = state.holeX[h];
+        state.matterY[i] = state.holeY[h];
+      } else {
+        // (By the edge: it goes where it stands.)
+        webAt(matter, i, gm);
+        state.matterX[i] = wrapX(atX);
+        state.matterY[i] = wrapY(atY);
+      }
       continue;
     }
     webAt(matter, i, gm);
@@ -947,7 +988,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     state.potential[i] = p;
     state.friction[i] = rate;
     state.matterIn[i] = 0;
-    if (left < FALL) {
+    if (left < FALL && falls) {
       fallInto(x, y, state.holeX[h], state.holeY[h], left);
       x = atX;
       y = atY;
@@ -1036,9 +1077,18 @@ export function rippleAt(cycle: Cycle, x: number, y: number): number {
  * the same at every DETAIL. A dot is not: LOW's dots are fewer and jittered. The life here (when it lights, how long it burns, its
  * hole and when that takes it) is the galaxy's one life, and every dot in the patch lives it (`makeCycle`). Made once, with the cycle.
  */
-export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number; ignite: Float32Array; tau: Float32Array };
+export type PatchRails = Species & {
+  owner: Int16Array;
+  swallow: Float32Array;
+  unit: number;
+  ignite: Float32Array;
+  tau: Float32Array;
+  /** THE DRAWING IN: what takes each, and the law it goes by (null: the even law of the cycles before it). */
+  by: Uint8Array;
+  drawn: DrawnIn | null;
+};
 /** What a galaxy's life is worked out from: nothing here goes by DETAIL. */
-type Ripples = Pick<Cycle & HolePlaces, 'u' | 'n' | 'ripples' | 'constants' | 'holes' | 'hx' | 'hy'>;
+export type Ripples = Pick<Cycle & HolePlaces, 'u' | 'n' | 'ripples' | 'constants' | 'holes' | 'hx' | 'hy'>;
 
 /** The index (row * columns + column) of the patch a starting place falls in. */
 export function patchAt(qx: number, qy: number): number {
@@ -1049,6 +1099,7 @@ export function patchAt(qx: number, qy: number): number {
 }
 
 const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
+const EVEN_RAILS = new WeakMap<Float64Array, PatchRails>();
 
 /**
  * HOME's patches (the few whose middle lies in LOW's middle patch: `galaxies.ts` isHomePatch, by the same rule) hold one galaxy, so they
@@ -1086,6 +1137,20 @@ export function webPlaceAt(cycle: Pick<Cycle, 'ripples' | 'constants'>, x: numbe
 export function patchRailsOf(cycle: Ripples): PatchRails {
   const kept = PATCH_RAILS.get(cycle.ripples);
   if (kept) return kept;
+  let rails = evenRailsOf(cycle);
+  if (drawnFrom(cycle.n) && cycle.holes.length > 0) {
+    const drawn = drawnIn(cycle);
+    rails = { ...rails, swallow: drawn.date.slice(), by: drawn.by.slice(), drawn };
+    if (HOME.on) for (const i of HOME_LIFE) for (const life of [rails.swallow, rails.by]) life[i] = life[HOME_LIFE[0]];
+  }
+  PATCH_RAILS.set(cycle.ripples, rails);
+  return rails;
+}
+
+/** The galaxies' lives with every hole taking them at an even pace, as all cycles were until THE DRAWING IN: what its law reads each galaxy's share of the way from. */
+export function evenRailsOf(cycle: Ripples): PatchRails {
+  const kept = EVEN_RAILS.get(cycle.ripples);
+  if (kept) return kept;
   const push = pushOf(cycle);
   const amp = AMP.base * cycle.constants.gravity;
   const [cols, rows] = LATTICES.high.matter;
@@ -1109,6 +1174,8 @@ export function patchRailsOf(cycle: Ripples): PatchRails {
     unit: (2 * holes.length) / n,
     ignite: new Float32Array(n),
     tau: new Float32Array(n),
+    by: new Uint8Array(n),
+    drawn: null,
   };
   for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) railInto(s, r * cols + c, ((c + 0.5) / cols) * W, ((r + 0.5) / rows) * H, push, amp);
   // GL2a: when each patch's galaxy lights and how long it burns: a knot or thread first, fast and bright; a sheet a little later,
@@ -1126,7 +1193,7 @@ export function patchRailsOf(cycle: Ripples): PatchRails {
     s.tau[i] = (second <= STILL_FROM ? 0.035 + 0.025 * long : first <= STILL_FROM ? 0.07 + 0.05 * long : 0.12 + 0.08 * long) / cycle.constants.burn;
   }
   if (holes.length === 0) {
-    PATCH_RAILS.set(cycle.ripples, s);
+    EVEN_RAILS.set(cycle.ripples, s);
     return s;
   }
   const spacing = Math.sqrt((W * H) / holes.length);
@@ -1150,20 +1217,20 @@ export function patchRailsOf(cycle: Ripples): PatchRails {
       }
     }
     const start = Math.max(0, holes[best].fall + FALL);
-    // (Near ones first, the last just before POINT B, as `when` has the goo.)
+    // (Near ones first, the last just before POINT B, as `makeCycle` has the goo.)
     const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * (0.75 + 0.25 * fates()));
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
   if (HOME.on) for (const i of HOME_LIFE) for (const life of [s.ignite, s.tau, s.owner, s.swallow]) life[i] = life[HOME_LIFE[0]];
-  PATCH_RAILS.set(cycle.ripples, s);
+  EVEN_RAILS.set(cycle.ripples, s);
   return s;
 }
 
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
 export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
 
-export function patchesAt(cycle: Cycle & HolePlaces, rails: PatchRails, f: number): PatchPlaces {
+export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
   const t = universeTime(f);
   const g = growthAt(t);
   const gm = growthAt(Math.max(0, t - LAG));
@@ -1185,17 +1252,20 @@ export function patchesAt(cycle: Cycle & HolePlaces, rails: PatchRails, f: numbe
   for (let i = 0; i < rails.n; i += 1) {
     const left = rails.swallow[i] - t;
     const h = rails.owner[i];
+    const falls = rails.by[i] === BY_HOLE;
     if (left <= 0) {
       out.gone[i] = 1;
-      out.x[i] = out.holeX[h];
-      out.y[i] = out.holeY[h];
-      taken[h] += 1;
-      continue;
+      if (falls || t >= weighedAt(rails.swallow[i], rails.drawn?.joins[h] ?? Infinity)) taken[h] += 1;
+      if (falls) {
+        out.x[i] = out.holeX[h];
+        out.y[i] = out.holeY[h];
+        continue;
+      }
     }
     webAt(rails, i, gm);
     let x = atX;
     let y = atY;
-    if (left < FALL) {
+    if (falls && left < FALL) {
       fallInto(x, y, out.holeX[h], out.holeY[h], left);
       x = atX;
       y = atY;
@@ -1206,3 +1276,23 @@ export function patchesAt(cycle: Cycle & HolePlaces, rails: PatchRails, f: numbe
   for (let h = 0; h < holes.length; h += 1) out.holeMass[h] = t < holes[h].born ? 0 : holes[h].mass0 + taken[h] * rails.unit;
   return out;
 }
+
+/**
+ * GALAXIES MEET: where HIGH's dot of a patch starts (HIGH has one a patch, each a little off its patch's middle). The same dice as
+ * `makeCycle`'s for its matter, so at MEDIUM and LOW a meeting is where HIGH draws it. `webPlaceAt` says where it stands later.
+ */
+export function highStarts(cycle: Pick<Cycle, 'u' | 'n'>, patches: Iterable<number>): Map<number, { x: number; y: number }> {
+  const [cols, rows] = LATTICES.high.matter;
+  const wanted = new Set(patches);
+  const last = Math.max(-1, ...wanted);
+  const out = new Map<number, { x: number; y: number }>();
+  const random = seeded(hash(CYCLICAL_SEED, 9, cycle.u, cycle.n));
+  for (let i = 0; i <= last; i += 1) {
+    const x = (((i % cols) + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
+    const y = ((Math.floor(i / cols) + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
+    if (wanted.has(i)) out.set(i, { x, y });
+  }
+  return out;
+}
+/** Where such a dot stands at the universe's time `t`, as `place` has it (a dot runs a little behind the web, `LAG`). */
+export const highPlaceAt = (cycle: Pick<Cycle, 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));

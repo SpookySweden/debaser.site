@@ -1,5 +1,6 @@
 import { mix } from '../engine';
 import { STILL_FROM } from './cycle';
+import { BY_HOLE } from './drawing-in';
 import { LIT_FROM } from './hole-look';
 import { hash } from './rails';
 import type { UniverseFrame } from './web-bend';
@@ -218,6 +219,7 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
   for (let i = 0; i < n; i += 1) {
     const left = swallow[i] - t;
     if (!(left > 0) || left > LEAD * (STAGE_S.lean / STAGE_S.lead)) continue;
+    if (cycle.by[i] !== BY_HOLE) continue; // (What the edge takes falls into no hole.)
     const k = cycle.owner[i];
     if (!(rails.holeMass[k] > 0)) continue;
     if (skip !== undefined && skip(i)) continue;

@@ -124,7 +124,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.clock += 1 / 60;
   if (state.features.omega) {
     // (Paused, the view's own turn comes to rest over a second or so, and goes on as softly.)
-    const turns = timeStands(state) ? 0 : 1;
+    const turns = timeStands(state) || state.waits === true ? 0 : 1;
     const off = turns - (state.turns ?? turns);
     state.turns = env.still === true || Math.abs(off) < 0.004 ? turns : turns - off * 0.94;
     // ONE WORLD CLOCK: the days and the weather go the way time goes, at TIME's pace (R1205-19); run back they stop at the cycle's start, the air too.

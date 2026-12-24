@@ -11,6 +11,9 @@ const TEMP = path.join(__dirname, '..');
 const OUT = path.join(TEMP, 'one-story-out');
 const CHECK = path.join(TEMP, 'check-omega-one-story.cjs');
 const C = 'backdrops/cyclical/';
+// KNOWN, NOT SEEN (2026-12-24; so on main 3992234e too): 'WHOLE over the turn forgets its cycle' and "the last universe's bars said as this one's", since 70e64affc
+// (2026-12-22) restated the check to the new law, a galaxy that is gone is left and the web is kept over the turn, and these two were not aimed again;
+// 'a knot counts only its brightest', from where is not known.
 const PLANTS = [
   ['the hover names the moment by another set of names', `${C}sim.js`, 'const act = (0, cosmology_1.actAt)(rails.f).name', "const act = require('./cycle').phaseAt(rails.f).word", 'the corner'],
   ['a knot not lit yet said to have gone out', `${C}sim.js`, ': lit ?', ': rails.t >= 0.25 ?', 'ever lit'],
@@ -20,7 +23,8 @@ const PLANTS = [
   ["the last universe's bars said as this one's", `${C}readout.js`, 'other ?', 'false ?', 'entropy'],
   ["the screen's shape left out of the view", `${C}sim.js`, 'Math.min(1, aspect / (rails_1.W / rails_1.H))', '1', 'off the sides'],
   ['its years where the universe has none', `${C}readout.js`, '!(0, cosmology_1.measuresAt)(moment.f).age ||', 'false ||', 'no years where'],
-  ['suns counted before they light', `${C}readout.js`, "=== 'unlit' ? null : of('next-ly')", "=== 'never' ? null : of('next-ly')", 'before they light'],
+  // (Since 2026-12-24 the corner says nothing at all of a galaxy not lit yet: the fault is that it does.)
+  ['a galaxy spoken of before it lights', `${C}readout.js`, "if (scale >= 1 && fate_1.STAGES[of('galaxy-stage') ?? -1] === 'unlit')", 'if (false)', 'not lit yet'],
   ['a colour no galaxy comes to', `${C}map-key.js`, 'exports.LEAST_LEFT = 0.1', 'exports.LEAST_LEFT = 0', 'comes to'],
   ['WHOLE over the turn forgets its cycle', `${C}dive.js`, '?? phase.of ??', '??', 'WHOLE over the turn'],
   ['its place on the web that is gone is still said', `${C}dive.js`, '(life.n === n && state.cosmos.n === n)', 'true', 'a web that is gone'],

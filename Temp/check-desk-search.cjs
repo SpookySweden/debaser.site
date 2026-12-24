@@ -43,6 +43,9 @@ stub(path.join(OUT, 'lib/docs/repository.js'), { getDocsRepository: () => ({ lis
 stub(path.join(OUT, 'lib/media/catalogue.js'), { useCatalogue: () => ({ items: [], entries: [], answered: true, loading: false }) });
 stub(path.join(OUT, 'lib/web/everywhere-client.js'), { searchEverywhere: async () => ({ items: [], problems: [], nextCursor: null, link: null }) });
 stub(path.join(OUT, 'lib/settings/account-settings.js'), { accountSettingsLoaded: () => true, serverAccountSettingsLoaded: () => false, subscribeToAccountSettingsLoaded: () => () => undefined });
+// SITES and BROWSER in the search (SPEC-search-everything.md): driven by Temp/check-search-everything.cjs; here they are only quiet.
+stub(path.join(OUT, 'components/ModerationProvider.js'), { useModeration: () => ({ role: { moderator: false, owner: false } }) });
+stub(path.join(OUT, 'components/media-card/use-sites.js'), { useSites: () => ({ answer: null, slow: false, retry: () => undefined }) });
 stub('next/navigation', { useSearchParams: () => new URLSearchParams(''), usePathname: () => '/forum', useRouter: () => ({ replace: () => undefined, push: () => undefined }) });
 
 const { default: DeskWindow, DeskBody, deskFitRect } = require('./desk-search-out/components/DeskWindow.js');

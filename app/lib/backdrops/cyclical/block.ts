@@ -7,7 +7,9 @@ import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
 import type { OmegaState } from './dive';
+import { BY_HOLE } from './drawing-in';
 import { FALL, H, W, type Detail } from './rails';
+import { holeThere } from './rim-look';
 import { CYCLICAL_CLOCK, discOf, minutesOf, panesShown, viewAt, type CyclicalState } from './sim';
 import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from './survey';
 
@@ -403,7 +405,7 @@ function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: P
   const { cycle } = cosmos;
   const { depth, reach, full } = standsOf(cosmos);
   if (onHole.length !== depth.length) onHole = new Float32Array(depth.length);
-  for (let i = 0; i < depth.length; i += 1) onHole[i] = Math.min(1, Math.max(0, (cycle.swallow[i] - rails.t) / FALL));
+  for (let i = 0; i < depth.length; i += 1) onHole[i] = cycle.by[i] === BY_HOLE ? Math.min(1, Math.max(0, (cycle.swallow[i] - rails.t) / FALL)) : 1;
   gather(cut, depth.length, rails.matterX, rails.matterY, depth, reach, { full, gone: rails.matterIn, part: onHole });
   if (places !== null) gather(cut, places.places.count, places.places.x, places.places.y, places.places.z, places.places.reach, null);
 
@@ -453,8 +455,9 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
   const { c, s, cells, bh, bw, ox, y0, hs } = cut;
   const half = HALF_CUT + cut.thicker;
   const middle = fold(b.middle.y * cells - cut.oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
-  const hole = (x: number, y: number, z: number, mass: number): void => {
-    if (!(mass > 0)) return;
+  // (`there`: a hole the edge of the dark has reached goes, as on the map, `rim-look.ts`.)
+  const hole = (x: number, y: number, z: number, mass: number, there = 1): void => {
+    if (!(mass > 0) || !(there > 0)) return;
     const [dy, dz] = [near(y - b.middle.y, H), near(z - b.middle.z, D)];
     let [v, off] = [0, Infinity];
     for (const py of [dy, dy - Math.sign(dy) * H]) for (const pz of [dz, dz - Math.sign(dz) * D]) {
@@ -463,8 +466,8 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
     }
     const on = off <= half;
     if (!on && (!b.rings || off > half + reach)) return;
-    const r = Math.max(2.5, discOf(mass, cells / k));
-    const strong = clear * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
+    const r = Math.max(2.5, discOf(mass, cells / k) * there);
+    const strong = clear * there * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
     const cy = y0 + middle + v * cells;
     const cx = x0 + fold(x * cells - ox, cut.ws);
     const outer = r + 2.2;
@@ -474,12 +477,12 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
         const px = x0 + fold(qx - x0, bw);
         if (px < 0 || px >= w) continue;
         const i = py * w + px;
-        if (on && d <= r) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], pixel(0, 0, 0), clear);
+        if (on && d <= r) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], pixel(0, 0, 0), clear * there);
         else if (Math.abs(d - r - 1.4) < 0.7 && (px + py) % 2 === 0) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], ink, strong);
       }
     }
   };
-  for (let n = 0; n < rails.holeX.length; n += 1) hole(rails.holeX[n], rails.holeY[n], 0, rails.holeMass[n]);
+  for (let n = 0; n < rails.holeX.length; n += 1) hole(rails.holeX[n], rails.holeY[n], 0, rails.holeMass[n], holeThere(state.cosmos.cycle, rails.f, n));
   const deep = places?.places.holes;
   if (deep !== undefined) for (let n = 0; n < deep.length; n += 4) hole(deep[n], deep[n + 1], deep[n + 2], deep[n + 3]);
 }

@@ -384,6 +384,8 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
 {
   SR.trueSun(true);
   SR.trueMoons(true);
+  /** Into it, one of its worlds struck, and a second of marks. */
+  const strike = () => {
   const galaxy = visitAt(true, K0, 0, 'system');
   state.crashes = 'all';
   const home = sunOf(galaxy, K0);
@@ -407,6 +409,16 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
   const drawn = U.project(galaxy.camera, world.x, world.y, world.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
   const compact = U.project(galaxy.camera, met.x, met.y, met.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
   const mark = marks.find((m) => !m.soon && m.key.startsWith('c'));
+  return { marks, mark, drawn, compact, stage: state.phase.place.stage };
+  };
+  // (THE OPENING FROM INSIDE, 2026-12-24: a galaxy not lit yet has nothing in it to crash, and no marks. This spiral is not lit at 0.3, where the check stands: so there
+  // the crash is held to show none, and its mark is asked for later in the same cycle, when it is lit.)
+  const early = strike();
+  ok(early.stage === 'unlit' && early.marks.length === 0, `7. before it lights (${early.stage}) a crash has no mark (${early.marks.length})`);
+  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.45 * LENGTH);
+  step(5);
+  const { marks, mark, drawn, compact, stage } = strike();
+  ok(stage !== 'unlit' && stage !== 'swallowed', `7. (and at 0.45 it is lit: ${stage})`);
   say(`crash mark: ${JSON.stringify(marks.map((m) => [m.key, m.x, m.y]))}; drawn ${JSON.stringify(drawn)}; compact ${JSON.stringify(compact)}`);
   ok(Math.hypot(drawn.sx - compact.sx, drawn.sy - compact.sy) > 10, '7. (the world is drawn well away from its compact place)');
   ok(mark !== undefined && Math.hypot(mark.x - drawn.sx, mark.y - drawn.sy) < 1, `7. A CRASH'S MARK is over the world it struck, where it is drawn (${mark?.x}, ${mark?.y}; the world at ${drawn.sx.toFixed(2)}, ${drawn.sy.toFixed(2)})`);

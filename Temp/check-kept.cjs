@@ -139,6 +139,17 @@ function freshKept() {
   assert.deepEqual([...data.keys()].sort(), ['guest:forum.board']);
   ok("forgetKept takes every copy of that account and nobody else's");
 
+  // 4b. What a list showed last (in memory only): per account, never stored, and forgotten with the copies, IndexedDB or none.
+  kept.remember('u1', 'docs:recent', ['mine']);
+  kept.remember('u2', 'docs:recent', ['theirs']);
+  assert.deepEqual(kept.recall('u1', 'docs:recent'), ['mine']);
+  assert.equal(kept.recall('u1', 'docs:mine'), null);
+  assert.equal(data.has('u1:docs:recent'), false);
+  await kept.forgetKept('u1');
+  assert.equal(kept.recall('u1', 'docs:recent'), null);
+  assert.deepEqual(kept.recall('u2', 'docs:recent'), ['theirs']);
+  ok('what a list showed last is remembered per account, never stored, and forgotten with the account');
+
   // 5. A browser that refuses IndexedDB.
   for (const mode of ['no-open', 'reject']) {
     idbMode = mode;
