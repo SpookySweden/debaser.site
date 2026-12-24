@@ -1,7 +1,7 @@
 # SOFT LANDING: falling onto a world without a stutter, on the ground that is live today
 Branch `claude/soft-landing`, cut from the newest `main`. No switch if every picture at rest stays `main`'s, cell for cell; whatever changes a picture stands behind one, off.
 
-**What Luke will feel:** he rolls onto a world and it comes up evenly; no picture hangs. Today, on his laptop at 384 x 216, a fall of 2 seconds has one picture in twenty over **55 ms** and a worst one of 74; a fall of 3 s 36.6 and 76; onto sand at 600 x 323 one in twenty is 33. At rest it is 13.4. The bar for everything: 16.7, one in twenty a little over. His standing words: smooth on the laptop before anything new on top.
+**What Luke will feel:** he rolls onto a world and it comes up evenly; no picture hangs. Today, on his laptop at 384 x 216, a fall of 2 seconds has one picture in twenty over **55 ms** and a worst one of 74; a fall of 3 s 36.6 and 76; onto sand at 600 x 323 one in twenty is 33. At rest it is 13.4. The bar for everything: 16.7, one in twenty a little over. The order (the coordinator's, not a quote): smooth on his laptop before anything new on top.
 
 ## First find out, then mend
 1. **Where do the long pictures come from?** A trace of a fall (green, sand, ocean, ice; 2 s and 3 s): for every picture over 20 ms what it spent, in named parts: tiles taken over from the helpers, tiles made on the page's own thread because none was there, clouds, sky, the change from the star's ball to the ground, garbage collected, waiting for a helper. Write the table into the report before you change a line.
