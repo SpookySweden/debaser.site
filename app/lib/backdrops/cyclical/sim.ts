@@ -2500,7 +2500,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     if (main && state.root.round !== undefined && state.root.round.places.length === 0) keepBare(state.root.round, pixels);
     // Yours (POINTER's BLACK HOLE) are holes like any other, and have eaten nothing.
     if (main && !dropsHidden) for (const poke of state.root.pokes) {
-      const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+      if (poke.kind !== 'hole') continue;
+      const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
       if (!(mass > 0)) continue;
       const hole = { ...holes.cell(poke.x, poke.y), r: holes.disc(mass, 1), plane: planeOf(poke.at) };
       shown.push({ id: -1, mass, rings: [], discs: [discAt(hole.x, hole.y, hole.r)], neck: 0, lenses: [hole], near: 0 });
@@ -2508,7 +2509,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     bendRound(pixels, holes, shown);
     if (bents !== null) layBehinds(pixels, holes, bents);
     drawBodies(pixels, cycle, holes, shown);
-    if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+    if (SEEING.layer !== 'weight') return;
+    weighLight(pixels, w, palette, state.ground);
     return;
   }
   const born = bornBySize(cycle, rails);
