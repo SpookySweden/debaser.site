@@ -1,0 +1,9 @@
+/* Pictures two by two on near-black with large words, and lines beneath: node Temp/WHOLE/beside.cjs <out.png> <picture width> "TITLE" "LABEL|file" ... --- "line" ... */
+'use strict';
+const sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd(), 'C:/DRIVES/G/debaser.site'] })), [, , out, width, title, ...rest] = process.argv, cut = rest.indexOf('---'), items = cut < 0 ? rest : rest.slice(0, cut), lines = cut < 0 ? [] : rest.slice(cut + 1), P = Number(width), H = Math.round((P * 9) / 16), pad = 28, esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'), text = (t, w, h, size, fill, bold) => Buffer.from(`<svg width="${w}" height="${h}"><text x="2" y="${h * 0.7}" font-family="Verdana, Arial" font-weight="${bold ? 700 : 400}" font-size="${size}" fill="${fill}">${esc(t)}</text></svg>`);
+(async () => {
+  const all = [{ input: text(title, 2 * P + pad, 96, 58, '#ffd27a', true), left: pad, top: 14 }]; let y = 116;
+  for (let i = 0; i < items.length; i += 2) { for (let k = 0; k < 2 && i + k < items.length; k += 1) { const [label, file] = items[i + k].split('|'), left = pad + k * (P + pad), m = await sharp(file).metadata(); all.push({ input: text(label, P, 62, 38, '#ffffff', true), left, top: y }, { input: await sharp(file).resize(P, H, { fit: 'cover', kernel: m.width > P ? 'lanczos3' : 'nearest' }).png().toBuffer(), left, top: y + 62 }); } y += 62 + H + 26; }
+  for (const l of lines) { const [head, tail] = l.split('|'); all.push({ input: Buffer.from(`<svg width="${2 * P + pad}" height="62"><text x="2" y="44" font-family="Verdana, Arial" font-size="36" fill="#f3eee4"><tspan font-weight="700" fill="#ffd27a">${esc(head)}</tspan>${tail ? `<tspan dx="16">${esc(tail)}</tspan>` : ''}</text></svg>`), left: pad, top: y }); y += 62; }
+  await sharp({ create: { width: 2 * P + 3 * pad, height: y + 20, channels: 3, background: '#0b0a10' } }).composite(all).png({ compressionLevel: 9 }).toFile(out);
+})();
