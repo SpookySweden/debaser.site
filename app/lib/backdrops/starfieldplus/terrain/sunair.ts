@@ -2,7 +2,7 @@
  * SECOND SUNS 4: WHAT AIR DOES TO A SUN (Luke, 2026-12-12: "imagine tattoine with two suns"), one sun or several, on every world with air, seen from inside that air.
  *
  * A sun's disc is its true size, a cell or two. What makes it a sun is the light the air throws round it:
- *  - HIGH, it can't be looked at: a white-hot core that spills over its cells, in a wide soft glow that lifts the whole sky.
+ *  - HIGH, it can't be looked at: a white-hot core that spills over its cells, in a narrow pale glow. The open sky away from it is as blue as with no glow at all (SECOND SUNS 7).
  *  - LOW, its light comes through as much as forty times the air: blue goes first, then green, so it reddens (`through`); the glow grows wide and flat along the horizon, redder the farther
  *    from it, layers of haze cut across it, and the clouds over it take its fire.
  *  - The AIR decides how much: thin, a small hard sun in a dark sky; deep or dusty, a great soft one.
@@ -48,6 +48,22 @@ const airmass = (up: number): number => 1 / (Math.max(0, up) + 0.025);
 const LOW_FROM = 0.42;
 /** How far under the horizon (sine) the last of its glow goes. */
 const GONE = 0.2;
+
+/**
+ * SECOND SUNS 7: A GLOW ONLY WHERE THE AIR MAKES ONE. How strong, wide and coloured a sun's glow is goes by how much air its light comes through (`airmass` of its height, times the world's depth of air):
+ * from HIGH up (25 degrees, as a sine) there is only a narrow pale one, from LOW down (6 degrees) it is the whole evening's, and between them it grows with the way through the air.
+ */
+const HIGH = 0.4226;
+const LOW = 0.1045;
+/** How soon a deep air's evening begins, and a thin one's: how far its growing bends from a straight line. */
+const SOONER = 0.2;
+/** How much of the evening's glow a sun `up` high has in air `depth` deep: 0 from HIGH up, 1 from LOW down. */
+export function eveningOf(up: number, depth: number): number {
+  if (up >= HIGH) return 0;
+  if (up <= LOW) return 1;
+  const by = (mass: number): number => 1 - Math.exp(-SOONER * depth * (mass - airmass(HIGH)));
+  return depth > 0 ? by(airmass(up)) / by(airmass(LOW)) : 0;
+}
 
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -149,12 +165,20 @@ function takeSuns(f: AirFrame): void {
     const up = s.x * f.up[0] + s.y * f.up[1] + s.z * f.up[2];
     // (Its height over the horizon that is seen, which from high up is lower than level.)
     const over = up - f.dip;
-    const low = 1 - smooth(over / LOW_FROM);
-    SUNS.push({ ...s, red: low, depth: LOOK.depth, plain: f.plain });
+    const red = 1 - smooth(over / LOW_FROM);
+    // (How far its evening has come: by its height over level, which is what the way through the air goes by. Until it is all there its glow goes in a straight line from the day's to the one it has at LOW.)
+    const evening = eveningOf(up, LOOK.depth);
+    const atLow = evening < 1 ? 1 - smooth((LOW - f.dip) / LOW_FROM) : red;
+    const low = evening * atLow;
+    SUNS.push({ ...s, red, depth: LOOK.depth, plain: f.plain });
     if (!f.unseen) SUNLIGHT.push(SUNS[SUNS.length - 1]);
     const lit = f.within * s.lit * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2);
     if (lit < 0.01) continue;
     const between = (high: number, down: number): number => high + (down - high) * low;
+    /** ...of the glow in the air: `day` with the sun high, then what an evening makes of `high` and `down`. */
+    const grown = (day: number, high: number, down: number): number => day + (high + (down - high) * atLow - day) * evening;
+    // (By day: from two thirds of a small glow with the sun overhead to all of it at HIGH.)
+    const day = 0.65 + (0.35 * (airmass(Math.max(up, HIGH)) - airmass(1))) / (airmass(HIGH) - airmass(1));
     const ahead = s.x * f.cam[9] + s.y * f.cam[10] + s.z * f.cam[11];
     const coreBy = between(0.007 + 0.011 * soft, 0.008 + 0.007 * soft);
     // (A core goes with its disc: as the disc sinks behind the edge of the world.)
@@ -176,8 +200,8 @@ function takeSuns(f: AirFrame): void {
     const [toRight, toDown] = [s.x * f.cam[3] + s.y * f.cam[4] + s.z * f.cam[5], s.x * f.cam[6] + s.y * f.cam[7] + s.z * f.cam[8]];
     GLOWS.push({
       x: s.x, y: s.y, z: s.z, up, flat: Math.sqrt(Math.max(1e-9, 1 - up * up)), low, lit, litMid: f.within * s.lit ** 0.6 * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 3), litCore: f.within * Math.min(1, s.lit * 2.2),
-      lift: between(0.04 + 0.26 * soft, 0.05 * soft), wide: between(0.08 + 0.42 * soft, 0.2 + 0.55 * soft), wideBy: between(0.16 + 0.26 * soft, 0.13 + 0.13 * soft),
-      mid: between(0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: between(0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
+      lift: grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: grown(0, 0.08 + 0.42 * soft, 0.2 + 0.55 * soft), wideBy: grown(0.13 + 0.13 * soft, 0.16 + 0.26 * soft, 0.13 + 0.13 * soft),
+      mid: grown((0.3 + 0.3 * soft) * day, 0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: grown((0.02 + 0.03 * soft) * day, 0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
       sx: ahead > 0.05 ? toRight / ahead / f.camK : Infinity, sy: ahead > 0.05 ? toDown / ahead / f.camK : Infinity, reach: (coreBy * 3 + 0.01) / f.camK, ahead, right: toRight * f.camK, down: toDown * f.camK,
       ramp, fire: mix(own, f.white, between(0.6, 0.04) * cool),
     });
