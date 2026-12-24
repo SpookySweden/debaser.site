@@ -3,7 +3,7 @@
  * NO HITCH, for the laptop: every flight over the map, the code before this lane beside it now, each picture timed. Engine alone (a browser adds to it), 384 x 216, CYCLE 10, hour 414.
  *   node Temp/no-hitch/laptop.cjs                 about two minutes
  *       --old <commit or folder>  (the last main before this lane, e6fb2f761: read out of this repository, nothing fetched)   --roads meeting,galaxy,wheel
- *       --meet on,off     --screen 384x216     --long 33 (names each picture over it)
+ *       --meet on,off  (the galaxy road: off alone, for with it on a click there rides the meeting)     --screen 384x216     --long 33 (names each picture over it)
  * For each road and each MEET.on: a process of its own, the two versions taking turns, 30 pictures each. ms: the middle picture / one in twenty is slower / the worst (how many over 33).
  * It judges nothing. All it needs is in its own folder.
  */
@@ -36,7 +36,7 @@ if (argv[0] === '--one') {
   sides.forEach((s, n) => s.long.forEach((line) => console.log(`    ${n === 0 ? 'before' : 'now'}: ${line}`)));
 } else {
   const mark = kit.markAt(ROOT, f, { w, h });
-  for (const road of opt('--roads', 'meeting,galaxy,wheel').split(',')) for (const meet of opt('--meet', 'on,off').split(',')) {
+  for (const road of opt('--roads', 'meeting,galaxy,wheel').split(',')) for (const meet of opt('--meet', road === 'galaxy' ? 'off' : 'on,off').split(',')) {
     const r = spawnSync(process.execPath, [__filename, '--one', road, meet, '--mark', JSON.stringify(mark), ...argv], { encoding: 'utf8' });
     process.stdout.write(r.status === 0 ? r.stdout : `${road}, MEET.on ${meet}: failed\n${r.stderr.slice(-900)}\n`);
   }

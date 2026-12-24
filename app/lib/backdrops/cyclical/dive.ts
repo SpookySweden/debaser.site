@@ -296,7 +296,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
     resetPrefetch(a.pf);
     a.px = Number.NaN;
     // (NO HITCH: only the warm-up, once for the page, while the map is looked at: begun with the pointer's first touch, it all fell into the flight after the click.)
-    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM.drawn < WARM.most && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
+    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM.drawn < WARM.most) aheadNow(state, values, env, AHEAD_MS);
     return;
   }
   // Nothing is made ahead while the web is dragged or glides: those frames are all its own.
@@ -307,7 +307,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   if (going >= 0) askAhead(cosmos, going);
   const sure = going >= 0 || (state.due ?? null) !== null;
   const wanted = sure || state.wanted === true;
-  if ((wanted || !state.odd) && workAhead(wanted ? WANTED_MS : AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
+  if (wanted || !state.odd) aheadNow(state, values, env, wanted ? WANTED_MS : AHEAD_MS);
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
   for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
   a.cols.n = n;
@@ -338,6 +338,14 @@ function clickedAhead(cosmos: CyclicalState): number {
   const dot = clickedTo(cosmos.root);
   if (dot < 0 || dot >= cosmos.cycle.matter.n || cosmos.rails.matterIn[dot] === 1) return -1;
   return galaxyMade(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)) ? -1 : dot;
+}
+/** What the last picture took without what was made ahead in it, and what this one's has taken (ms); how long the two may be together, and the least that is made ahead in one. */
+const BESIDE = { own: 0, took: 0, most: 13, least: 2 };
+/** The work of one picture that is not for it: what is asked for ahead, then the warm-up, for up to `ms`, less where the pictures themselves are heavy (NO HITCH). */
+function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number): void {
+  const from = CYCLICAL_CLOCK.perf();
+  if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
+  BESIDE.took += CYCLICAL_CLOCK.perf() - from;
 }
 /** Dot `dot`'s galaxy asked for ahead: its seed. */
 function askAhead(cosmos: CyclicalState, dot: number): number {
@@ -781,8 +789,10 @@ function frameDone(state: OmegaState, values: Values): void {
   else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES, timeHeld(state.cosmos.root.sandbox.clock));
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
+    BESIDE.own = Math.max(0, cost - BESIDE.took);
     PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;
   }
+  BESIDE.took = 0;
   PACE_METER.from = -1;
   const clock = state.cosmos.root.sandbox.clock;
   if (!clock.own || !(clock.pace > 0)) {

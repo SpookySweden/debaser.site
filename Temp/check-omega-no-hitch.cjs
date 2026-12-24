@@ -26,7 +26,7 @@ const PLANTS = {
   forgets: ['cyclical/galaxies.ts', 'if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);', '', '2'],
   waits: [DIVE, '    if (n >= 20 && CYCLICAL_CLOCK.perf() >= until) return false;\n', '', '3'],
   another: [DIVE, 'else state.due = { aimed: due.aimed, dot };', 'else state.due = null;', '3'],
-  asleep: [DIVE, 'WARM.drawn < WARM.most && workAhead(', 'WARM.drawn < 0 && workAhead(', '4'],
+  asleep: [DIVE, 'WARM.drawn < WARM.most) aheadNow(', 'WARM.drawn < 0) aheadNow(', '4'],
   paused: [DIVE, "speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM", 'WARM', '4'],
   goeson: ['starfieldplus/sim.ts', '      if (PICTURES.n !== n) return;\n', '', '4'],
   onepiece: [DIVE, '    yield* renderSteps(sky, values, pixels, {}, small);', '    starfieldplusEngine.render(sky, values, pixels, {}, small);', '5'],
