@@ -102,6 +102,9 @@ function reaches(light: number): void {
   }
 }
 
+/** Whether a thing of luck `q`, so far beyond the cut's face, is seen with all of it let in. If not it is never seen, and keeps no cell from another. */
+const everSeen = (d: number, q: number): boolean => q < let_[Math.min(FALLS, ((d < 0 ? -d : d) * step) | 0)] * (256 * SPARE);
+
 /** What a sweep found: which thing, on which cell, how strongly. */
 /** (`hitDeep`: for the sheet, how far beyond the cut's face it is: behind it above 0, before it under.) */
 let [hitWho, hitCell, hitForce, hitDeep] = [new Int32Array(0), new Int32Array(0), new Float32Array(0), new Float32Array(0)];
@@ -377,8 +380,8 @@ const newList = (n: number): List => ({ count: 0, x: new Float32Array(n), y: new
  * far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`).
  * Of the first cut: `list` as last made, `next` in the making, `seat` where the cut lay when it was laid.
  */
-export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; list: List; next: List; seat: Seat | null };
-export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', list: newList(0), next: newList(0), seat: null });
+export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; list: List; next: List; seat: Seat | null; /** By how much let in the last of those laid can be seen. */ upTo: number };
+export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', list: newList(0), next: newList(0), seat: null, upTo: 0 });
 
 /** Everything found by the last sweep, each on its cell unless something is there that comes first. */
 function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8Array, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void {
@@ -387,6 +390,7 @@ function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8
     const cell = hitCell[h];
     const d = hitDeep[h];
     const q = lucks[i];
+    if (!everSeen(d, q)) continue;
     const comes = d > 0 ? Math.max(0, d - backTo[q]) : Math.max(0, -d - foreTo[q]);
     // (Two that can be seen from the start: the nearer to the cut.)
     if (comes > first[cell] || (comes === first[cell] && Math.abs(d) >= Math.abs(deep[cell]))) continue;
@@ -463,6 +467,7 @@ function growList(sheet: Sheet, block: Swarm, dust: RoomDust | null, dyes: reado
       if (off < reach[i] || off > SHEET.depth || next.count >= next.x.length) continue;
       const d = w > 0 ? off - full[i] : full[i] - off;
       const q = luck[i];
+      if (!everSeen(d, q)) continue;
       const at = next.count;
       next.count += 1;
       next.x[at] = x[i] * cells;
@@ -486,8 +491,8 @@ function growList(sheet: Sheet, block: Swarm, dust: RoomDust | null, dyes: reado
   return true;
 }
 
-/** The list laid on the cells, for where the first cut lies now. It goes round: whatever leaves at a side comes in at the other, as near or as far as it is. */
-function layList(sheet: Sheet, seat: Seat, { x0, y0, bw, bh }: Chart): void {
+/** The list laid on the cells, for where the first cut lies now. It goes round: whatever leaves at a side comes in at the other, as near or as far as it is. `upTo`: only what can be seen by so much let in: while the map is being slid, no more is wanted. */
+function layList(sheet: Sheet, seat: Seat, { x0, y0, bw, bh }: Chart, upTo: number): void {
   const { list, w, h } = sheet;
   const { deep, first, ink, luck, much } = sheet.is;
   first.fill(Infinity);
@@ -495,13 +500,14 @@ function layList(sheet: Sheet, seat: Seat, { x0, y0, bw, bh }: Chart): void {
   const [mx, my] = [bw / 2 + x0, bh / 2 + y0];
   const [ax, ay] = [seat.ox + bw / 2, seat.oy + bh / 2];
   for (let i = 0; i < list.count; i += 1) {
+    const rank = list.rank[i];
+    if (rank > upTo) continue;
     const p = list.p[i];
     const [wide, tall] = [seat.ws * p, seat.hs * p];
     let fy = (list.y[i] - ay) * p + my;
     fy -= Math.floor(fy / tall) * tall;
     let from = (list.x[i] - ax) * p + mx;
     from -= Math.floor(from / wide) * wide;
-    const rank = list.rank[i];
     for (; fy < h; fy += tall) {
       const row = (fy | 0) * w;
       for (let fx = from; fx < w; fx += wide) {
@@ -515,7 +521,7 @@ function layList(sheet: Sheet, seat: Seat, { x0, y0, bw, bh }: Chart): void {
       }
     }
   }
-  Object.assign(sheet, { seat, laidOf: '' });
+  Object.assign(sheet, { seat, laidOf: '', upTo });
 }
 
 /** The light of a thing so far beyond the cut's face (`d`, either way), with so much let in on either side: it only ever rises as more is. */
@@ -569,7 +575,13 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
 export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, chart: Chart, strips: boolean): void {
   if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
   // (Of the first cut, slid since or made anew: laid for where it is now. Less than a hundredth of a cell is the sums' own rounding.)
-  if (!strips && (sheet.seat === null || Math.abs(sheet.seat.ox - seat.ox) > 0.01 || Math.abs(sheet.seat.oy - seat.oy) > 0.01)) layList(sheet, seat, chart);
+  // (One of those that come later can still keep a grain of dust from its cell: `SHEET.mist`, twice for the grains' own.)
+  const upTo = thicker + 2 * SHEET.mist;
+  if (!strips) {
+    const moved = sheet.seat !== null && (Math.abs(sheet.seat.ox - seat.ox) > 0.01 || Math.abs(sheet.seat.oy - seat.oy) > 0.01);
+    if (moved) layList(sheet, seat, chart, upTo);
+    else if (sheet.seat === null || sheet.upTo < upTo) layList(sheet, seat, chart, Infinity);
+  }
   const { laid } = sheet;
   const ground = env.ground ?? 0;
   const of = `${thicker} ${open} ${ground} ${strips}`;

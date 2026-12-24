@@ -44,7 +44,7 @@ const PLANTS = {
   shuffles: ['block-room.ts', 'const d = deep[i];\n    laid[i] = 0;', 'const d = deep[(i + Math.round(thicker * 900)) % deep.length];\n    laid[i] = 0;'],
   // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
   rigid: ['block-room.ts', 'let from = (list.x[i] - ax) * p + mx;', 'let from = (list.x[i] - ax) * p + mx + ax * (p - 1);'],
-  halfway: ['block-room.ts', 'while (whole && sheet.part < SHEET.parts);', 'while (whole && sheet.part < SHEET.parts - 1);'],
+  halfway: ['block-room.ts', '{ list: next, next: sheet.list, part: 0, ready: true, seat: null }', '{ list: next, next: sheet.list, part: 0, seat: null }'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
