@@ -201,10 +201,14 @@ const PARTS = {
     const M = open(Infinity);
     const P = M.at('cyclical/pair-map.js');
     P.MEET.on = true;
-    const at = K.stage(M, { hour: 412, f: 0.4353 });
-    const meets = P.pairsAt(at.cos);
-    const meet = meets?.on.find((m) => m.now.f < 0.9 && at.cos.rails.matterIn[m.host] !== 1);
-    ok(meet !== undefined, 'no meeting is on');
+    // (Two past their first pass and not yet one: the first there is.)
+    let at = null;
+    let meet;
+    for (let f = 0.36; f < 0.6 && meet === undefined; f += 0.01) {
+      at = K.stage(M, { hour: 412, f });
+      meet = P.pairsAt(at.cos)?.on.find((m) => m.now.still < 0.05 && m.now.f < m.plan.swing.moments.meet - 0.05 && at.cos.rails.matterIn[m.host] !== 1);
+    }
+    ok(meet !== undefined, 'no two are circling each other');
     if (meet === undefined) return '';
     let apart = 0;
     let marks = 0;
