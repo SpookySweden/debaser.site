@@ -82,6 +82,14 @@ time('12 cuts in, the helper answering every two seconds', run, (k) => {
 time('the sheet being made all the time', run, () => {
   if (b.sheetAt === b.places) b.places = { ...b.places };
 });
+for (const cuts of [1, 4, 12]) {
+  Object.assign(b, { angle: 0, cuts, off: 0 });
+  time(`the map slid by the hand, ${cuts} cut${cuts > 1 ? 's' : ''} in`, run, (k) => {
+    run.env.pointer = { x: 60 + (k % 200), y: 80, down: k % 200 !== 199 };
+  });
+  run.env.pointer = null;
+  run.step(30);
+}
 Object.assign(b, { angle: 0, cuts: 1.2, off: 0 });
 time('letting more in, held', run, (k) => {
   if (k === 120) b.cuts = 1.2;
