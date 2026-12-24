@@ -225,18 +225,32 @@ ok(I >= 0, `a galaxy to click (${I})`);
 }
 
 // 7. Its drawn size: pointing well inside its oval, off its dot.
+// (On a side of it where no other galaxy is drawn nearer the pointer, as that one is meant then: the first galaxy from `I` on that has such a side.
+// In the threads of the map that gathers gently they stand closer, and to the right of `I` there is one.)
 {
   const state = fresh(I);
   const cosmos = state.cosmos;
   const z = 30;
-  const cam = S.camForDot(cosmos, I, z, w / 2, h / 2, env);
-  cosmos.root.cam = { ...cam };
-  cosmos.root.camTo = { ...cam };
-  const half = S.webOvalOf(cosmos, I, S.dotZoom(cosmos, I)).half;
-  const at = S.dotAt(cosmos, I, env);
-  const dx = Math.max(GO.GO.still + 1.5, half * 0.6);
-  const picked = S.goDotAt(cosmos, at.x + dx, at.y, env);
-  ok(dx < half && picked === I, `pointing ${dx.toFixed(1)} cells off its dot, inside its oval (half ${half.toFixed(1)}), means it (${picked})`);
+  const { n } = cosmos.cycle.matter;
+  let [mine, dx, half, side, tried] = [-1, 0, 0, undefined, 0];
+  for (let i = I; i < n && side === undefined && tried < 60; i += 1) {
+    if (cosmos.rails.matterIn[i] === 1) continue;
+    tried += 1;
+    const cam = S.camForDot(cosmos, i, z, w / 2, h / 2, env);
+    cosmos.root.cam = { ...cam };
+    cosmos.root.camTo = { ...cam };
+    mine = i;
+    half = S.webOvalOf(cosmos, i, S.dotZoom(cosmos, i)).half;
+    const at = S.dotAt(cosmos, i, env);
+    dx = Math.max(GO.GO.still + 1.5, half * 0.6);
+    if (!(dx < half)) continue;
+    const near = [];
+    for (let d = 0; d < n; d += 1) if (d !== i && cosmos.rails.matterIn[d] !== 1) { const p = S.dotAt(cosmos, d, env); if (Math.hypot(p.x - at.x, p.y - at.y) < 3 * dx + 8) near.push(p); }
+    side = Array.from({ length: 16 }, (_, k) => ({ x: at.x + Math.cos((k * Math.PI) / 8) * dx, y: at.y + Math.sin((k * Math.PI) / 8) * dx })).find((c) => near.every((p) => Math.hypot(p.x - c.x, p.y - c.y) > dx + 1));
+  }
+  ok(side !== undefined, `a galaxy with a side to itself (${tried} looked at)`);
+  const picked = S.goDotAt(cosmos, side.x, side.y, env);
+  ok(dx < half && picked === mine, `pointing ${dx.toFixed(1)} cells off its dot, inside its oval (half ${half.toFixed(1)}), means it (${mine}: ${picked})`);
 }
 
 console.log(`MAP GO: ${passed} claims held`);

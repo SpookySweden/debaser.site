@@ -322,6 +322,7 @@ function straight(sim, v = low) {
       const on = [y, (((y + dy) % h) + h) % h].some((at) => at < r || at > h - r);
       if (rails.holeMass[k] > 0 && on) cut.push({ x: rails.holeX[k] * view.s - view.ox + dx, y: y + dy, r });
     }
+    // (How much is left to look at goes by where the holes stand: 47 in 100 at least on the map that gathers gently, over half on today's.)
     const byHole = (x, y) => cut.some((c) => Math.hypot(near(x, c.x, view.ws), near(y, c.y, h)) < c.r);
     for (let y = 2; y < h - 2; y += 1) {
       const fromY = (((y - dy) % h) + h) % h;
@@ -333,7 +334,7 @@ function straight(sim, v = low) {
         wrong += 1;
       }
     }
-    assert.ok(seen > cells / 2 && wrong < seen * 0.01, `dragged ${dx}, ${dy} the picture is home's moved over (${wrong} of ${seen} cells differ)`);
+    assert.ok(seen > cells * 0.45 && wrong < seen * 0.01, `dragged ${dx}, ${dy} the picture is home's moved over (${wrong} of ${seen} cells differ)`);
     let blank = 0;
     for (let y = 0; y < h; y += 1) blank += s.pixels.subarray(y * w, y * w + w).some((p) => p !== 0) ? 0 : 1;
     assert.equal(blank, 0, 'with no bare row anywhere: no edge');
@@ -496,7 +497,10 @@ function straight(sim, v = low) {
   let many = 0;
   for (let i = 0; bursts !== null && i < s.state.cycle.matter.n; i += 1) if (LB.blueAt(bursts, i, s.state.rails.f) > 0) { many += 1; blue.add(S.inkOf(s.state, i, s.state.root.heat)); }
   const own = new Set([...s.state.gooLut, ...s.state.matterLut, HOLE, 0]);
-  const foreign = s.pixels.reduce((sum, p) => sum + (own.has(p) || blue.has(p) ? 0 : 1), 0);
+  // (Nor what a black hole that feeds lights round itself, its hot disc: on the map that gathers gently one does at this moment, on today's none.)
+  const lit = S.holesWhole(s.state, s.e, s.state.root);
+  const byHole = (i) => lit.some((t) => Math.hypot((i % w) + 0.5 - t.x, Math.floor(i / w) + 0.5 - t.y) <= t.reach + 1);
+  const foreign = s.pixels.reduce((sum, p, i) => sum + (own.has(p) || blue.has(p) || byHole(i) ? 0 : 1), 0);
   assert.ok(many > 0 && many < s.state.cycle.matter.n * 0.05, `(a few galaxies have just met: ${many})`);
   assert.equal(foreign, 0, `and it burns in the matter's own colours (${foreign} cells do not; ${poked.other} are of another colour, the others in the blue of galaxies that have just met)`);
   // A minute on it is fading; past its fade it is gone from the timeline: the picture is as it was. (At moments between the
@@ -516,9 +520,12 @@ function straight(sim, v = low) {
   S.cyclicalEngine.press(t.state, 30, 30, t.v, t.e);
   frame(t, real + 1000);
   const one = count(t).hole;
+  // (Its own cells: the universe's other holes may show a few fewer a minute on, with their light over them.)
+  const itsOwn = () => t.pixels.reduce((sum, p, i) => sum + (p === HOLE && Math.hypot((i % w) - 30, Math.floor(i / w) - 30) < 12 ? 1 : 0), 0);
+  const young = itsOwn();
   assert.ok(one > holes, `BLACK HOLE: a press drops a hole (${one - holes} cells)`);
   frame(t, real + 60_000);
-  assert.ok(count(t).hole >= one, 'it grows like the others');
+  assert.ok(young > 0 && itsOwn() >= young, `it grows like the others (${young} to ${itsOwn()} cells)`);
   frame(t, quietAfter(real + S.POKE.fade + 81_000));
   assert.equal(count(t).hole, holes, 'and past its fade it is gone');
 

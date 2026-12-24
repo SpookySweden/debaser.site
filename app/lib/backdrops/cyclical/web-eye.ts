@@ -20,7 +20,7 @@ export const LENS = 0.42;
 /** `LENS` is for a window of 16 by 9. Another shows as much from top to foot and more or less at its sides: so the shape fills the same part of the height in every window. (One taller than it is wide: the shape still has room.) */
 export const lensFor = (w: number, h: number): number => LENS * Math.max(0.62, (w * 9) / (h * 16));
 /** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. (THE NEXT LANE TAKES OVER THE EYE HERE: where `size` comes to `least`, at `inAtLast` below, the flight to one galaxy begins.) */
-export const SIZES = { far: 3.8, web: 1.25, room: 0.75, least: 0.24 };
+export const SIZES = { far: 3.5, web: 1.25, room: 0.75, least: 0.24 };
 /** Whether one has gone in as far as this web goes: the one place where the way on, to a galaxy, begins. */
 export const inAtLast = (s: Stand): boolean => s.size <= SIZES.least;
 const TIP = 1.45;

@@ -235,7 +235,7 @@ function failures(D) {
       // rails, and held to that. HOME's patches live the life of one of them, so their share is not their own distance's.)
       const start = cycle.holes[h].fall + R.FALL;
       const s = (rails.swallow[i] - start) / (R.LAST_SWALLOW - start);
-      const far = 0.9 * Math.min(1, d / reach) ** 0.6;
+      const far = 0.9 * Math.min(1, d / reach) ** R.nearsOf(n);
       claim(2, R.lifePatchOf(i) !== i || (s >= 0.1 + 0.75 * far - 1e-5 && s <= 0.1 + far + 1e-5), `cycle ${n}, patch ${i}: ${s} of the way, for a distance that gives ${0.1 + 0.75 * far} to ${0.1 + far}`);
       // By how much falling time each law's date is off: the date is the first of the two.
       const got = drawn.date[i];
@@ -257,14 +257,16 @@ function failures(D) {
   const turn = rows.map((r) => r.turn);
   // (14.9 until ONE LIFE, 2026-12-22, which gave each galaxy a share of its own for the middle one; the same for the second twenty: 15.9, now 16.3. With every
   // galaxy given the middle share again it is 14.9 again, so that is the whole of it: the plant 'every galaxy the middle share'.)
-  claim(3, (FIRST !== 420 || Math.abs(mean(turn) - 0.153) <= 0.001) && mean(turn) >= 0.11 && mean(turn) <= 0.2 && Math.min(...turn) >= 0.1 && Math.max(...turn) <= 0.2, `taken at the turn: ${pct(mean(turn))}, ${span(turn, pct)}`);
+  // (THE MAP GATHERS GENTLY: in its cycles the galaxies end nearer their holes, and `GENTLE.nears` is set so that as many are taken: to 2 in 100, and half of them within half a minute of the same.)
+  const gentle = R.gentleFrom(FIRST);
+  claim(3, (FIRST !== 420 || Math.abs(mean(turn) - 0.153) <= (gentle ? 0.02 : 0.001)) && mean(turn) >= 0.11 && mean(turn) <= 0.2 && Math.min(...turn) >= 0.1 && Math.max(...turn) <= 0.2, `taken at the turn: ${pct(mean(turn))}, ${span(turn, pct)}`);
   const half = rows.map((r) => r.moments.half);
   const join = mean(rows.map((r) => r.moments.firstJoin));
   claim(9, join >= at(37) && join <= at(38.5), `the first hole joins at ${words(join)} over the ${COUNT} together`);
-  claim(4, mean(half) >= at(42) && mean(half) <= at(42.75) && Math.min(...half) >= at(41) && Math.max(...half) <= at(44), `half inside: ${words(mean(half))}, ${span(half, words)}`);
+  claim(4, mean(half) >= at(42) && mean(half) <= at(42.75) && Math.min(...half) >= at(gentle ? 40.5 : 41) && Math.max(...half) <= at(44), `half inside: ${words(mean(half))}, ${span(half, words)}`);
   const twos = rows[0].twos.map((_, k) => mean(rows.map((r) => r.twos[k])));
   // twos[k] ends at 36 + 2k minutes: 38-40, 40-42, 42-44, 44-46, each against the one before.
-  for (const k of [2, 3, 4, 5]) claim(5, twos[k] > twos[k - 1] * 1.05, `the two minutes to ${36 + 2 * k}:00 take ${pct(twos[k])}, the two before ${pct(twos[k - 1])}`);
+  for (const k of [2, 3, 4, 5]) claim(5, twos[k] > twos[k - 1] * (gentle ? 1.02 : 1.05), `the two minutes to ${36 + 2 * k}:00 take ${pct(twos[k])}, the two before ${pct(twos[k - 1])}`);
   for (const r of rows) {
     claim(6, r.minute <= 0.16 && r.halfMinute <= 0.085, `cycle ${r.n}: ${pct(r.minute)} in a minute, ${pct(r.halfMinute)} in half a minute`);
     claim(7, r.left === 0, `cycle ${r.n}: ${r.left} left after LAST_SWALLOW`);

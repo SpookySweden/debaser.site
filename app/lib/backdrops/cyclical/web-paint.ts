@@ -295,14 +295,14 @@ export function rollOf(minute: number): Float32Array {
 }
 
 /** The shape: how much of the cloth is drawn falls off softly with distance from its middle, by an uneven measure: no rim, no line, sharp nowhere, on no side. */
-export const SHAPE = { full: 0.6, out: 0.82, uneven: 0.16 };
+export const SHAPE = { full: 0.6, out: 0.76, uneven: 0.08 };
 export function fallingAt(x: number, y: number, z: number, u: number): number {
   const r = Math.sqrt(x * x + y * y + z * z);
   const [a, b, c] = r < 1e-6 ? [0, 0, 0] : [x / r, y / r, z / r];
   // (A few slow waves over the directions.)
   const wave = 0.5 * Math.sin(2.3 * a + 1.7 * b + u) + 0.35 * Math.sin(3.1 * b - 2.2 * c + 2 * u) + 0.3 * Math.sin(2.7 * c + 1.9 * a + 3.3 * u) + 0.22 * Math.sin(4.9 * a - 3.8 * c + 5 * u) + 0.18 * Math.sin(5.3 * b + 4.1 * a + 7 * u);
   const reach = SHAPE.out * (1 + SHAPE.uneven * wave);
-  return 1 - ease((r / Math.min(0.94, reach) - SHAPE.full) / (1 - SHAPE.full));
+  return 1 - ease((r / Math.min(0.86, reach) - SHAPE.full) / (1 - SHAPE.full));
 }
 /** That, for every box of a reading, about the shape's middle: straight along each box. */
 export function fallingOf(g: Grains, middle: readonly [number, number, number], u: number): Falling {
