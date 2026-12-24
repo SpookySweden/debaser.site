@@ -50,7 +50,7 @@ const BEDS = [
 const S = 'paper-sheet.ts';
 const ROCKY = [
   [S, "import { BIOMES, isSea } from './biome';", "import { BIOME, BIOMES, isSea } from './biome';"],
-  [S, 'export function sheetOf(', `const rockFrom = Number((globalThis as any).ROCK_FROM ?? 9);
+  [S, 'export function sheetOf(', `const rockFrom = Number((globalThis as any).ROCK_FROM ?? 10);
 function rocky(t: Tile, a: number, b: number, kind: number, family: Uint8Array): number {
   const own = kind % BIOMES;
   if (WATER[kind] === 1 || own === BIOME.SNOW || own === BIOME.ICE || own === BIOME.SEA_ICE || own === BIOME.DUNES) return kind;
@@ -63,11 +63,15 @@ function rocky(t: Tile, a: number, b: number, kind: number, family: Uint8Array):
 export function sheetOf(`],
   [S, '        kinds[n] = family[t.biome[k]];', '        kinds[n] = rocky(t, t.a0 + ((i - 1) / STEPS) * t.side, t.b0 + ((j - 1) / STEPS) * t.side, family[t.biome[k]], family);'],
   [S, 'kinds[n] = family[q.biome[k + (x > 0.5 ? 1 : 0) + (y > 0.5 ? TILE : 0)]];', 'kinds[n] = rocky(q, FA[1], FA[2], family[q.biome[k + (x > 0.5 ? 1 : 0) + (y > 0.5 ? TILE : 0)]], family);'],
-  [N, '  const rock = raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), bed =', '  const rock = C.blend(raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), ground, b === BIOME.ROCK ? 0 : V.world.kind === "desert" ? 0.5 : 0.15), bed ='],
+  [N, '  const rock = raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), bed =', '  const rock = stoneOf(PLAIN), bed ='],
+  [N, 'function wallInk(', '/** One stone for a world, open or in a wall: on a sand world half of it is the sand. */\nconst stoneOf = (at: number): number => { const c = raw((BIOME.ROCK * TINTS + at) * PARTS); return V.world.kind === "desert" ? C.blend(c, raw((BIOME.SAND * TINTS + at) * PARTS), 0.5) : c; };\nfunction wallInk('],
+  [N, '  else if (!wall) c = raw((kind * TINTS + at) * PARTS);', '  else if (!wall) c = kind % BIOMES === BIOME.ROCK ? stoneOf(at) : raw((kind * TINTS + at) * PARTS);'],
 ];
-const WAYS = { rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
+// 5. The pale tops of a world that is no ice world are land ice, not snow: they lie on things too, and are never cut.
+const TOPS = [[G, 'if (h <= 0 || kind === BIOME.SNOW || WATER[kind] === 1) continue;', "if (h <= 0 || kind === BIOME.SNOW || (kind === BIOME.ICE && w.kind !== 'ice') || WATER[kind] === 1) continue;"]];
+const WAYS = { tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
 const VIEWS = { green: ['temperate', 0, 1.006, 0.38], stand: ['temperate', 0, 1.0009, 0.95, 0.0125], sand: ['desert', 4, 1.006, 0.38], sandhigh: ['desert', 4, 1.02, 0.62], ice: ['ice', 2, 1.006, 0.38], high: ['temperate', 0, 1.02, 0.62], place: ['temperate', 0, 1.01, 0.62], down: ['temperate', 0, 1.006, 0.62] };
-const [name, asked = 'C,slow,rocky,all'] = process.argv.slice(2);
+const [name, asked = 'C,tops,rocky,best'] = process.argv.slice(2);
 const OUT = path.resolve('Temp/ground-styles/out');
 fs.mkdirSync(OUT, { recursive: true });
 const [W, H] = [480, 270];
