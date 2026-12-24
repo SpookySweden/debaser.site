@@ -8,7 +8,7 @@ export { D, H, W };
  */
 export type Tile = { /** A potential for a growth of 1, in map widths² (its slope is the push). */ at: Float32Array; dim: readonly [number, number, number]; cell: number };
 /** `side`: squares each way. `cell`: how wide a tile's squares are; 0 is the block's own lattice. `more`: by how much every doubling adds to how strongly it is rippled (0: every size falls in at about the same time). `strong`: against the block's own at `at` waves a map. */
-export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / 2 ** k, more: 0.5, strong: 1, at: 40 };
+export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / 2 ** k, more: 0.8, strong: 2, at: 40 };
 const TAU = 2 * Math.PI;
 /** The block's own law, as `web-ripples.ts` has it for the finest. */
 const block = (k: number): number => (1.0e-3 * (1 + 2 * (k / TAU / 25) ** 2) * power(k)) / k;

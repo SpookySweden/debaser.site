@@ -38,7 +38,7 @@ export function newRoom(pages = 2048): Room {
 }
 
 /** How it falls. `stick`: how strongly what meets is slowed to one speed; `steps`: from `first` (a share of the last growth) on. `soft`: where a finer run takes over the pull from a coarser one, in the coarser's squares. */
-export const FALL = { steps: 20, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 1 };
+export const FALL = { steps: 20, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.5 };
 export const growths = (top: number): number[] => Array.from({ length: FALL.steps + 1 }, (_, s) => top * FALL.first ** (1 - s / FALL.steps));
 
 type Dim = readonly [number, number, number];

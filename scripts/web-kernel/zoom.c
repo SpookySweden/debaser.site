@@ -255,7 +255,7 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
       const float s = e[12] / D, u = (qx * e[3] + qy * e[4] + qz * e[5]) * s + w * 0.5f, v = (qx * e[6] + qy * e[7] + qz * e[8]) * s + h * 0.5f;
       if (!(u >= 0 && v >= 0 && u < w && v < h)) continue;
       const float t = (D - e[14]) * e[15]; const float g = share / many * s * s * fade[t <= 0 ? 0 : t >= 255 ? 255 : (int)t] * (off > 0.6f ? (1 - off) * 2.5f : 1);
-      float *o = lit + ((int)v * w + (int)u) * 3; o[0] += g; o[1] += g * hot; if (unit(dice(id, k * 5 + 3)) < bright) o[2] += g / share * many; drawn += 1;
+      float *o = lit + ((int)v * w + (int)u) * 3; o[0] += g; o[1] += g * hot; if (unit(dice(id, k * 5 + 3)) < bright) o[2] += 1; drawn += 1;
     }
   }
   return drawn;

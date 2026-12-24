@@ -33,10 +33,10 @@ function rope(run, place, ball, cell, which = 0) {
 }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16), mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), clamp = (v) => Math.max(0, Math.min(1, v));
 const [DEEP, VIOLET, ROSE, GOLD, AMBER, PALE] = ['royal-blue', 'orchid', 'light-red', 'daffodil', 'tangerine', 'vellum'].map(hex), BLACK = [3, 7, 5];
-const INKS = [mix(DEEP, VIOLET, 0.42), mix(DEEP, VIOLET, 0.78), mix(VIOLET, ROSE, 0.45), mix(ROSE, AMBER, 0.45), mix(AMBER, GOLD, 0.7), mix(GOLD, PALE, 0.5), PALE];
+const INKS = [mix(DEEP, VIOLET, 0.42), mix(DEEP, VIOLET, 0.78), mix(VIOLET, ROSE, 0.5), mix(ROSE, AMBER, 0.2), mix(ROSE, AMBER, 0.75), mix(AMBER, GOLD, 0.75), mix(GOLD, PALE, 0.6), PALE];
 const soft = (a, w, h, r) => { let from = a; for (let p = 0; p < 2; p += 1) for (const [n, step, rows, wide] of [[w, 1, h, w], [h, w, w, 1]]) { const to = new Float32Array(w * h); for (let o = 0; o < rows; o += 1) for (let i = 0; i < n; i += 1) { let s = 0; for (let k = -r; k <= r; k += 1) s += from[o * wide + Math.max(0, Math.min(n - 1, i + k)) * step]; to[o * wide + i * step] = s / (2 * r + 1); } from = to; } return from; };
 /** Runs about a place, seen from `turn`, `tip` with `wide` of it across the picture. */
-function paint(room, run, file, { wide, place = run.middle, turn = 0, tip = 0, w = 384, by = 4, ball = 0.62, many = 2, low = 0.3, full = 400, bright = 0, deep = 1, stand = 0.6 } = {}) {
+function paint(room, run, file, { wide, place = run.middle, turn = 0, tip = 0, w = 384, by = 4, ball = 0.62, many = 2, low = 0.3, full = 400, bright = 0, deep = 1, stand = 0.6, warm = 1.5 } = {}) {
   const h = Math.round(w * 9 / 16), m = room.mark(), at = room.take(run.count * 16), F = () => new Float32Array(room.memory.buffer); F().set(run.dots, at / 4);
   run.beside ??= Z.besideOf(run.q); const b = room.take(run.beside.length * 4); new Int32Array(room.memory.buffer).set(run.beside, b / 4);
   const e = room.take(80), lit = room.take(w * h * 12), fade = room.take(1024); F().fill(0, lit / 4, lit / 4 + w * h * 3);
@@ -47,10 +47,18 @@ function paint(room, run, file, { wide, place = run.middle, turn = 0, tip = 0, w
   const drawn = room.run.cast(at, b, run.q.length / 3, run.r, many, (run.d ** 3) / (wide), e, w, h, lit, fade, bright, 1), a = F().slice(lit / 4, lit / 4 + w * h * 3), px = new Uint32Array(w * h); room.back(m);
   // (Matter in a cell, against what an even web of a picture's own width would have there: 1.)
   const mass = Float32Array.from({ length: w * h }, (_, i) => a[i * 3]), mean = soft(mass, w, h, 3), lo = Math.log2(low), hi = Math.log2(full); let on = 0; const sorted = Float32Array.from({ length: w * h }, (_, i) => a[i * 3]).sort();
-  for (let i = 0; i < px.length; i += 1) { const own = Math.log2(mass[i] + 1e-6), t0 = clamp((own - lo) / (hi - lo)), hair = clamp((own - Math.log2(mean[i] + 1e-6) + 0.25) / 1.4), t = clamp(t0 * (1 - stand * (1 - hair) * (1 - t0 ** 1.5)) + 0.12 * hair * (t0 > 0 ? 1 : 0) * (1 - t0)), x = t ** 1.1 * (INKS.length - 1), k = Math.min(INKS.length - 2, Math.floor(x)), ink = mix(INKS[k], INKS[k + 1], x - k), part = Math.floor(Math.min(1, 1.1 * t ** 1.25) * 20 + BAYER[(((i / w) | 0) & 3) * 4 + (i % w & 3)]) / 20, v = mix(BLACK, ink, clamp(part)); if (part > 0) on += 1; px[i] = ((255 << 24) | (Math.round(v[2]) << 16) | (Math.round(v[1]) << 8) | Math.round(v[0])) >>> 0; }
+  // (Its light by how much lies there and how far that stands out from what is about it; gold only where most lies. A galaxy is one cell: pale in a thread, bluer alone.)
+  for (let i = 0; i < px.length; i += 1) {
+    const own = Math.log2(mass[i] + 1e-6), t0 = clamp((own - lo) / (hi - lo)), hair = clamp((own - Math.log2(mean[i] + 1e-6) + 0.25) / 1.4), t = clamp(t0 * (1 - stand * (1 - hair) * (1 - t0 ** 1.5)) + 0.1 * hair * (t0 > 0.02 ? 1 : 0) * (1 - t0));
+    const x = t ** warm * (INKS.length - 1), k = Math.min(INKS.length - 2, Math.floor(x)); let ink = mix(INKS[k], INKS[k + 1], x - k), part = t < 0.07 ? 0 : Math.floor(Math.min(1, 1.12 * t ** 1.05) * 20 + BAYER[(((i / w) | 0) & 3) * 4 + (i % w & 3)]) / 20;
+    if (a[i * 3 + 2] > 0) { ink = t0 > 0.12 ? PALE : mix(hex('light-blue'), PALE, 0.35); part = t0 > 0.12 ? 0.5 + 0.5 * Math.min(1, t0 * 1.5 + 0.12 * a[i * 3 + 2]) : 0.45; }
+    const v = mix(BLACK, ink, clamp(part)); if (part > 0) on += 1; px[i] = ((255 << 24) | (Math.round(v[2]) << 16) | (Math.round(v[1]) << 8) | Math.round(v[0])) >>> 0;
+  }
   if (file) png(file, px, w, h, by);
   return { drawn, lit: on / px.length, half: sorted[(w * h) >> 1], top: sorted[Math.floor(w * h * 0.995)], px, a };
 }
 module.exports = { lib, png, opt, Z, L, C, R, P, lawFor, thickest, rope, wrapped, paint };
 /** The whole block's run, kept beside (`Temp/WEB-DEPTH/kept`, never committed). */
 module.exports.keptWhole = (law, top, many, n) => { const fs = require('node:fs'), v8 = require('node:v8'), path = require('node:path'), h = require('node:crypto').createHash('sha1'); for (const f of ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-ripples.ts']) h.update(fs.readFileSync(path.join(__dirname, '../../app/lib/backdrops/cyclical', f))); h.update(JSON.stringify([Z.FALL, L.TILE, top, many, n])); const f = path.join(__dirname, '../WEB-DEPTH/kept', `whole-${h.digest('hex').slice(0, 12)}`); if (fs.existsSync(f)) return v8.deserialize(fs.readFileSync(f)); const r = Z.wholeRun(law, top, many), one = `${f}.${process.pid}`; fs.writeFileSync(one, v8.serialize(r)); fs.renameSync(one, f); return r; };
+/** A run and all that led to it, kept beside by a name of its own settings. */
+module.exports.keep = (key, make) => { const fs = require('node:fs'), v8 = require('node:v8'), path = require('node:path'), h = require('node:crypto').createHash('sha1'); for (const f of ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-ripples.ts']) h.update(fs.readFileSync(path.join(__dirname, '../../app/lib/backdrops/cyclical', f))); h.update(JSON.stringify([Z.FALL, L.TILE, key])); const f = path.join(__dirname, '../WEB-DEPTH/kept', `run-${h.digest('hex').slice(0, 12)}`); if (fs.existsSync(f)) return v8.deserialize(fs.readFileSync(f)); const r = make(), one = `${f}.${process.pid}`; fs.writeFileSync(one, v8.serialize(r)); fs.renameSync(one, f); return r; };
