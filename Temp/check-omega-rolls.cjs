@@ -55,6 +55,7 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
+const FL = require(path.join(OUT, 'starfieldplus/flights.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 S.AUTO.on = false;
 
@@ -357,7 +358,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170], [270, 110], [200, 150]]) { // (four places of the pointer, two till the map that gathers gently; seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
@@ -453,6 +454,9 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
     if (dead && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
   }
   if (O.scaleOf(go.state) !== 2) bad('10. motion off, never got to a star', `galaxy ${dot}`);
+  // (FOLLOW passes over a world that skims its sun, and a star with no other has none to go to: the next star's, then. Galaxy 1825 of the map that gathers gently.)
+  const none = () => { const { galaxy: g } = go.state; const { systems, visit } = g; const gv = O.galaxyValues(go.state, go.v); return systems[visit.system].planets.every((_, n) => FL.swallowed(g, visit.system, n, gv, 1.1, FL.FOLLOW_SKIM_SIZE)); };
+  for (let n = 0; n < 6 && none(); n += 1) still('next');
   still('follow');
   if (O.scaleOf(go.state) !== 3) bad('10. motion off, a key to a world did not get there', `galaxy ${dot}`);
   // What is followed is in the middle of the bare desk, not still being turned to.

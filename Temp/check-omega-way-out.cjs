@@ -103,8 +103,9 @@ const inside = (dot, f, e = env) => {
   return state;
 };
 const spirals = [];
+// (By a hole that is still there when the web comes back: one the dark has reached by then has nothing to hover.)
 // (That a hole takes: one the edge of the dark takes is put out over where it stood, check-omega-drawn-fates.)
-for (let i = 0; i < cycle.matter.n && spirals.length < 2; i += 1) if (places.kind[i] === 1 && cycle.by[i] === 0 && places.home[i] === 0 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6 && cycle.swallow[i] < 0.8) spirals.push(i);
+for (let i = 0; i < cycle.matter.n && spirals.length < 2; i += 1) if (places.kind[i] === 1 && cycle.by[i] === 0 && places.home[i] === 0 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6 && cycle.swallow[i] < 0.8 && cycle.joins[cycle.owner[i]] > cycle.swallow[i] + 0.03) spirals.push(i);
 const dot = spirals[0];
 const taken = cycle.swallow[dot];
 const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state.cosmos.root.cam; return at0 !== null && Math.hypot(c.x - at0.x, c.y - at0.y) * w * c.z < 3; };

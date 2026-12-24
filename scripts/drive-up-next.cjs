@@ -16,6 +16,11 @@
  *   7. AUTOPLAY (`--only auto`; the steps above run with it switched off): it starts ON; the first card counts down ten
  *      seconds and plays; a key press, the switch or the close key stops it; without a crown there is none.
  *
+ *   8. AUTOPLAY GOES ON (`--only stall`; Luke, 2026-12-24: the cards stopped coming after a few videos). An Internet Archive
+ *      video plays in your room's own player: with the Archive answering after 8 s the cards still come and the first
+ *      plays; asked while it plays, they are there as it ends; an answer that fails is asked again; one that never comes
+ *      leaves one line and [ LOOK AGAIN ], never silence; and a first card that will not play gives way to the second.
+ *
  *   node scripts/drive-up-next.cjs --base http://localhost:3337
  *
  * Start the server with every NEXT_PUBLIC_*_DATA_SOURCE on mock and the Supabase address empty. The browser reaches
@@ -65,9 +70,12 @@ function toneWav(seconds, rate = 8000) {
   for (let n = 0; n < samples; n += 1) data[44 + n] = 128 + Math.round(20 * Math.sin((n * 440 * 2 * Math.PI) / rate));
   return data;
 }
-const TONES = { short: toneWav(4), live: toneWav(30), long: toneWav(60) };
+const TONES = { short: toneWav(4), live: toneWav(30), long: toneWav(60), mid: toneWav(16) };
+/** File names this server says it does not have (step 8: a card that will not play). */
+const BROKEN = new Set();
 function fileHost() {
   const server = createServer((request, response) => {
+    if (BROKEN.has(request.url.split('?')[0].slice(1))) return void response.writeHead(404, { 'Access-Control-Allow-Origin': '*' }).end();
     const name = request.url.split('?')[0].slice(1).split('-')[0];
     const body = TONES[name] ?? TONES.long;
     const base = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
@@ -264,7 +272,7 @@ async function ownRoom(browser) {
   // The cards' place is there from the moment the queue ends, before anything is looked for.
   await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 60000 });
   const place = await keyPlace(page);
-  assert.equal(await page.locator(`${ROOM} [data-up-next-card]`).count(), 0, 'measured before the cards came');
+  if ((await page.locator(`${ROOM} [data-up-next-card]`).count()) > 0) note('the cards were there as the queue ended: looked for while it played');
   const ended = Date.now();
   const first = await waitCards(page, 'own');
   note(`the cards came ${((Date.now() - ended) / 1000).toFixed(1)} s after the queue ended`);
@@ -1088,11 +1096,164 @@ async function reader(browser) {
   await context.close();
 }
 
+/* --- autoplay goes on ----------------------------------------------------------------------------- */
+
+const CORS = { 'Access-Control-Allow-Origin': '*' };
+/**
+ * Your room with an Internet Archive video on, as MEDIA files one (its embed; the room plays the item's own file through
+ * the series route). `meta(n)` says how archive.org answers its n-th ask: `{ wait, status }`.
+ */
+async function archiveOn(browser, who, { clip = 'short', meta = () => ({ wait: 0, status: 200 }) } = {}) {
+  const context = await newContext(browser, { autoplay: true });
+  const asks = { count: 0 };
+  await context.route(/\/api\/web\/series/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ title: 'THE DRIVE TAPE', episodes: [{ kind: 'file', title: 'THE DRIVE TAPE', seconds: null, url: `https://archive.org/download/drive-tape/${clip}.wav` }] }) }));
+  await context.route(/^https:\/\/archive\.org\/download\/drive-tape\//, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: CORS, body: TONES[clip] }));
+  await context.route(/^https:\/\/archive\.org\/metadata\/drive-tape/, async (route) => {
+    asks.count += 1;
+    const { wait, status } = meta(asks.count);
+    if (wait > 0) await sleep(wait);
+    await route.fulfill({ status, contentType: 'application/json', headers: CORS, body: status === 200 ? JSON.stringify({ metadata: { mediatype: 'movies', creator: 'THE DRIVE' } }) : '{}' }).catch(() => undefined);
+  });
+  const page = await newPage(context, who);
+  await visit(page, '/files?kind=video');
+  await pressRow(page, 'KESTREL LIVE', '[+] VIDEOS');
+  await page.waitForFunction((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.5;
+  }, ROOM, { timeout: 60000 });
+  // The Archive's video is queued behind what is on, as another tab of yours would add it; NEXT moves the room on to it,
+  // as it moved from one to the next in Luke's room.
+  const other = await newPage(context, `${who}, adding`);
+  await other.goto(`${BASE}/files?kind=video`, { waitUntil: 'domcontentloaded' });
+  await other.evaluate(() => {
+    const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const room = tables.rooms.find((one) => one.origin === 'music' && one.originalHostId === 'drive-user' && one.endedAt === null);
+    const on = tables.queue.find((one) => one.id === room.currentEntryId);
+    tables.queue.push({ ...on, id: 'drive-tape-row', position: on.position + 1, inQueue: true, playedAt: null, playIndex: null, mediaItemId: null, webRef: undefined, series: null, link: { url: 'https://archive.org/embed/drive-tape', kind: 'embed', title: 'THE DRIVE TAPE' } });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+  });
+  await other.close();
+  await sleep(1500);
+  // NEXT only if the room has not moved on by itself (the key is greyed with nothing left to go to).
+  const next = page.locator(`${ROOM} [data-bar-key="next"]`).first();
+  const moved = await page.evaluate((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('drive-tape'), ROOM);
+  if (!moved && (await next.isEnabled().catch(() => false))) await next.click({ timeout: 5000 }).catch(() => undefined);
+  // It runs in the room's own player, and to its end.
+  await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.getAttribute('src') ?? '').includes('archive.org/download/drive-tape'), ROOM, { timeout: 60000 });
+  await page.waitForSelector(`${ROOM} [data-up-next-place]`, { timeout: 90000 });
+  return { context, page, asks, ended: Date.now() };
+}
+/** What plays once the first pick has been pressed by the countdown. */
+async function playedNext(page, who, timeout = 60000) {
+  await page.waitForFunction((room) => {
+    const element = document.querySelector(`${room} video[data-watch-video]`);
+    return element !== null && !element.paused && element.currentTime > 0.5 && !(element.getAttribute('src') ?? '').includes('drive-tape');
+  }, ROOM, { timeout }).catch(() => {
+    throw new Error(`${who}: nothing played after it`);
+  });
+  const room = await openRoomOf(page);
+  return (await rowsOf(page)).find((row) => row.id === room.currentEntryId);
+}
+
+async function stall(browser) {
+  console.log('AUTOPLAY GOES ON');
+  let failed = [];
+  const part = async (name, run) => {
+    try {
+      await run();
+    } catch (failure) {
+      failed.push(name);
+      console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 14).join(' | ').slice(0, 900)}`);
+      // What the room's player was doing, so a failure says where it stopped.
+      for (const page of browser.contexts().flatMap((context) => context.pages())) {
+        const state = await page.evaluate((room) => ({
+          room: document.querySelector(room) !== null,
+          blank: document.querySelector(`${room} [data-blank-key]`) !== null,
+          upNext: document.querySelector(`${room} [data-up-next]`)?.getAttribute('data-up-next') ?? null,
+          media: [...document.querySelectorAll('video, audio')].map((m) => ({ in: m.closest(room) !== null, src: String(m.currentSrc || m.getAttribute('src')).slice(-40), paused: m.paused, at: Math.round(m.currentTime), of: Math.round(m.duration), ended: m.ended, error: m.error?.code ?? null })),
+          says: (document.querySelector(room)?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 240),
+        }), ROOM).catch(() => null);
+        console.log(`  FAIL   state: ${JSON.stringify(state)}`);
+        await page.screenshot({ path: join(SHOTS, `fail-stall-${name}.png`) }).catch(() => undefined);
+      }
+      for (const context of browser.contexts()) await context.close();
+    }
+  };
+  await part('slow', async () => {
+    const { context, page, ended } = await archiveOn(browser, 'stall, 8 s', { meta: () => ({ wait: 8000, status: 200 }) });
+    const list = await waitCards(page, 'stall, 8 s', 45000);
+    note(`cards ${((Date.now() - ended) / 1000).toFixed(1)} s after the end`);
+    const on = await playedNext(page, 'stall, 8 s');
+    assert.equal(`file:${on.mediaItemId}`, list[0].ref, 'the first card plays by itself');
+    pass('the Archive answering after 8 s: the cards still came and the first played by itself');
+    await context.close();
+  });
+  await part('early', async () => {
+    const { context, page, ended } = await archiveOn(browser, 'stall, asked early', { clip: 'mid', meta: () => ({ wait: 8000, status: 200 }) });
+    await waitCards(page, 'stall, asked early', 45000);
+    const took = (Date.now() - ended) / 1000;
+    assert.ok(took < 4, `asked while it played: the cards are there as it ends (${took.toFixed(1)} s)`);
+    pass(`a 16 s video, the Archive 8 s slow: asked while it played, cards ${took.toFixed(1)} s after the end`);
+    await context.close();
+  });
+  await part('fails', async () => {
+    const { context, page, asks } = await archiveOn(browser, 'stall, fails twice', { meta: (n) => ({ wait: 0, status: n <= 2 ? 500 : 200 }) });
+    await waitCards(page, 'stall, fails twice', 60000);
+    assert.ok(asks.count >= 3, `asked again (${asks.count} asks)`);
+    pass(`two failed answers are not "nothing": asked again, ${asks.count} asks, cards`);
+    await context.close();
+  });
+  await part('nothing', async () => {
+    let up = false;
+    const { context, page } = await archiveOn(browser, 'stall, never answers', { meta: () => ({ wait: 0, status: up ? 200 : 500 }) });
+    await page.waitForSelector(`${ROOM} [data-up-next="nothing"]`, { timeout: 120000 }).catch(() => {
+      throw new Error('stall, never answers: silence, no line');
+    });
+    const line = (await page.locator(`${ROOM} [data-up-next-nothing]`).textContent()).trim();
+    assert.match(line, /COULD NOT READ/, 'it says why');
+    await page.screenshot({ path: join(SHOTS, '8-nothing.png') });
+    up = true;
+    await page.locator(`${ROOM} [data-up-next-again]`).click();
+    await waitCards(page, 'stall, looked again', 30000);
+    pass(`never answering: "${line}" and [ LOOK AGAIN ], which finds them`);
+    await context.close();
+  });
+  await part('next', async () => {
+    const { context, page } = await archiveOn(browser, 'stall, first will not play');
+    const list = await waitCards(page, 'stall, first will not play', 45000);
+    const src = (ref) => VIDEOS.find((one) => `file:${one.id}` === ref).src.split('/').pop();
+    BROKEN.add(src(list[0].ref));
+    context.on('close', () => BROKEN.clear());
+    // The second pick may be another site's video, which this drive does not let play: what is held is that the room is on it.
+    const tube = /(?:youtube[\w.-]*\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{11})/;
+    const peer = /\/videos\/(?:embed|watch)\/([\w-]+)/;
+    const refOf = (row) => {
+      const url = row.link?.url ?? '';
+      if (row.mediaItemId) return `file:${row.mediaItemId}`;
+      if (row.webRef) return row.webRef;
+      if (tube.test(url)) return `youtube:${tube.exec(url)[1]}`;
+      return peer.test(url) ? `peertube:${peer.exec(url)[1]}` : url;
+    };
+    let onRef = '';
+    for (let i = 0; i < 120 && onRef !== list[1].ref; i += 1) {
+      await sleep(500);
+      const room = await openRoomOf(page);
+      const row = (await rowsOf(page)).find((one) => one.id === room.currentEntryId);
+      onRef = row ? refOf(row) : '';
+    }
+    assert.equal(onRef, list[1].ref, 'the room moved on to the second card');
+    assert.match(await page.locator(ROOM).textContent(), /WOULDN'T PLAY/, 'and says why');
+    pass(`the first card (${list[0].ref}) would not play: the room moved to the second (${list[1].ref}) by itself`);
+    await context.close();
+  });
+  assert.equal(failed.length, 0, `parts failed: ${failed.join(', ')}`);
+}
+
 (async () => {
   const host = await fileHost();
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output'] });
   const only = opt('--only', null);
-  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, thumbs, learnt, reader };
+  const steps = { own: ownRoom, ownsong: ownSongs, window: ownWindow, door: ownDoor, songs, live: liveRoom, never: neverEnds, auto: autoplay, stall, thumbs, learnt, reader };
   let failed = 0;
   for (const [name, step] of Object.entries(steps)) {
     if (only !== null && !only.split(',').includes(name)) continue;
@@ -1101,6 +1262,10 @@ async function reader(browser) {
     } catch (failure) {
       failed += 1;
       console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 6).join('\n')}`);
+      for (const page of browser.contexts().flatMap((context) => context.pages())) {
+        const state = await page.evaluate((room) => ({ upNext: [...document.querySelectorAll('[data-up-next]')].map((node) => `${node.getAttribute('data-up-next')}: ${node.textContent.replace(/\s+/g, ' ').slice(0, 160)}`), media: [...document.querySelectorAll(`${room} video`)].map((m) => ({ paused: m.paused, at: Math.round(m.currentTime), of: Math.round(m.duration), ended: m.ended })) }), ROOM).catch(() => null);
+        console.log(`  FAIL   screen: ${JSON.stringify(state)}`);
+      }
       for (const [index, page] of browser.contexts().flatMap((context) => context.pages()).entries()) await page.screenshot({ path: join(SHOTS, `fail-${name}-${index}.png`) }).catch(() => undefined);
       for (const context of browser.contexts()) await context.close();
     }

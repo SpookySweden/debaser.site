@@ -2,11 +2,11 @@ import { seeded } from '../starfieldplus/universe';
 import { D, foldsOf, makeFields, newRails3, P3, pushAt, railAt, webAt3, type Fields, type Rails3 } from './block-fields';
 import { darkDateAt, darkOrHole } from './block-dark';
 import { WIDTH } from './cosmology';
-import { ease, growthAt, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
+import { ease, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
 import { BY_EDGE, BY_HOLE, shownAt } from './drawing-in';
 import { burnAt, leftAt } from './fate';
 import { KIND_IDS, KNOT_GROWTH, THREAD_GROWTH } from './places';
-import { CYCLICAL_SEED, FALL, H, hash, IGNITE, LAG, LAST_SWALLOW, patchRailsOf, TAU_REF, W, type Cycle, type HolePlaces, type Species } from './rails';
+import { carriedAt, CYCLICAL_SEED, FALL, H, hash, IGNITE, LAG, LAST_SWALLOW, movesAt, nearsOf, patchRailsOf, TAU_REF, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { BAND, GOING, JOINED } from './rim-look';
 
 /**
@@ -19,6 +19,9 @@ import { BAND, GOING, JOINED } from './rim-look';
  *
  * Each has the map's own kind of life: it lights and burns by where it folds, and is taken by the hole that pulls it hardest or, in a cycle
  * that is drawn in, by the edge of the dark, whichever is first (`block-dark.ts`).
+ *
+ * In a cycle that gathers gently (`rails.ts` GENTLE) all of it goes by the map's own growths, `movesAt` and `carriedAt`. Nothing has to be stopped at a thread
+ * here as the map's loose ones are (`landInto`): a galaxy folds three ways in a block, so most come to one by themselves (`Temp/gentle/block-bench.cjs`).
  */
 
 /** The steps of the map's inks (`sim.ts` `inkOf`): how much light it has left by how hard it burns; and what counts as a full burn. */
@@ -92,8 +95,8 @@ export type BlockLife = {
 };
 
 /** Where each of the map's own ends: x, y, one after another. */
-function endsOf(m: Species): Float64Array {
-  const g = growthAt(STILL_FROM - LAG);
+function endsOf(n: number, m: Species): Float64Array {
+  const g = carriedAt(n, STILL_FROM - LAG);
   const out = new Float64Array(m.n * 2);
   for (let i = 0; i < m.n; i += 1) {
     const first = Math.min(g, m.d1[i]);
@@ -135,7 +138,9 @@ export function makeLife(cycle: Cycle & HolePlaces, fields: Fields = makeFields(
   const known = holes.length;
   const patches = patchRailsOf(cycle);
   const { drawn } = patches;
-  const ends = endsOf(patches);
+  const ends = endsOf(n, patches);
+  // (How much of its push a hole has gone by the end: all of it, or, where THE MAP GATHERS GENTLY, a share.)
+  const whole = movesAt(n, STILL_FROM);
   let held = 0;
   let stopped = 0;
   for (const hole of fields.deep) {
@@ -143,16 +148,16 @@ export function makeLife(cycle: Cycle & HolePlaces, fields: Fields = makeFields(
     const deep = near(hole.qz, D);
     const room = Math.abs(deep) - HALF_CUT - CLEAR;
     const way = Math.sign(deep);
-    if (push[2] * way < -room) {
-      push[2] = -way * room;
+    if (whole * push[2] * way < -room) {
+      push[2] = (-way * room) / whole;
       stopped += 1;
     }
-    const [ex, ey, ez] = [hole.qx + push[0], hole.qy + push[1], hole.qz + push[2]];
+    const [ex, ey, ez] = [hole.qx + whole * push[0], hole.qy + whole * push[1], hole.qz + whole * push[2]];
     let pull = hole.mass0 + 0.5;
     for (let i = 0; i < patches.n; i += 1) {
       const own = holes[patches.owner[i]];
       const [x, y] = [ends[i * 2], ends[i * 2 + 1]];
-      const theirs = near(own.x + own.px - x, W) ** 2 + near(own.y + own.py - y, H) ** 2 + 1e-5;
+      const theirs = near(own.x + whole * own.px - x, W) ** 2 + near(own.y + whole * own.py - y, H) ** 2 + 1e-5;
       const its = near(ex - x, W) ** 2 + near(ey - y, H) ** 2 + near(ez, D) ** 2 + 1e-5;
       pull = Math.min(pull, (SPARE * own.pull * its) / theirs);
     }
@@ -172,11 +177,12 @@ export function makeLife(cycle: Cycle & HolePlaces, fields: Fields = makeFields(
   const kind = new Uint8Array(all);
   let count = 0;
   const fates = seeded(hash(CYCLICAL_SEED, 63, u, n));
-  const last = growthAt(STILL_FROM - LAG);
+  const last = carriedAt(n, STILL_FROM - LAG);
+  const nears = nearsOf(n);
   const many = holes.length;
-  const hx = Float64Array.from(holes, (hole) => wrapped(hole.x + hole.px, W));
-  const hy = Float64Array.from(holes, (hole) => wrapped(hole.y + hole.py, H));
-  const hz = Float64Array.from(holes, (hole) => wrapped(hole.z + hole.pz, D));
+  const hx = Float64Array.from(holes, (hole) => wrapped(hole.x + whole * hole.px, W));
+  const hy = Float64Array.from(holes, (hole) => wrapped(hole.y + whole * hole.py, H));
+  const hz = Float64Array.from(holes, (hole) => wrapped(hole.z + whole * hole.pz, D));
   const pulls = Float64Array.from(holes, (hole) => hole.pull);
   for (let i = 0; i < all; i += 1) {
     if (Math.abs(rails.q[i * 3 + 2]) < reach[i]) continue;
@@ -214,12 +220,12 @@ export function makeLife(cycle: Cycle & HolePlaces, fields: Fields = makeFields(
     }
     owner[i] = best;
     const from = Math.max(0, holes[best].fall + FALL);
-    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(away) / fields.spacing), 0.6) * (0.75 + 0.25 * fates()));
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(away) / fields.spacing), nears) * (0.75 + 0.25 * fates()));
     if (drawn === null) swallow[i] = from + (LAST_SWALLOW - from) * share;
     else [swallow[i], by[i]] = darkOrHole(drawn, holes[best].joins, x, y, near(z, D), Math.sqrt(away), from, share);
     // (Its road is straight between folds, so it is looked at where it folds.)
     luck[i] = luckOf(u, n, i + m.n, 67);
-    const crosses = comesIn(rails, i, reach[i], growthAt(Math.max(0, Math.min(STILL_FROM, swallow[i]) - LAG)));
+    const crosses = comesIn(rails, i, reach[i], carriedAt(n, Math.max(0, Math.min(STILL_FROM, swallow[i]) - LAG)));
     if (crosses && luckOf(u, n, i + m.n, 65) >= 0.5) continue;
     turned[i] = crosses ? 1 : 0;
     kept[count] = i;
@@ -321,8 +327,8 @@ export const arraysOf = (all: object): ArrayBuffer[] => Object.values(all).filte
 export function placesAt(life: BlockLife, f: number, share = 1, fallen = true): BlockPlaces {
   const { rails, holes, owner, swallow, side, turned, luck, reach, by, tau, ignite, kind, cell } = life;
   const t = universeTime(f);
-  const g = growthAt(t);
-  const gm = growthAt(Math.max(0, t - LAG));
+  const g = movesAt(life.n, t);
+  const gm = carriedAt(life.n, Math.max(0, t - LAG));
   const x = new Float32Array(life.count);
   const y = new Float32Array(life.count);
   const z = new Float32Array(life.count);
