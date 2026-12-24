@@ -121,6 +121,7 @@ const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'token
 assert.match(/\.cyclical-readout \{[^}]*\}/.exec(css)?.[0] ?? '', /pointer-events: none;/, 'the readout lets every click through');
 const layer = (name) => Number(new RegExp(`--z-index-${name}: (\\d+);`).exec(tokens)?.[1]);
 assert.ok(layer('sky-corner') === 0 && layer('sky-name') === 0, 'the corner\'s words and the storms\' names are on the sky\'s own layer, over the empty desk and under every menu and window');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'backdrops', 'CyclicalMarks.tsx'), 'utf8'), /className="crash-marks z-sky-corner /, 'and so are the crash marks (the drive, drive-marks-behind.cjs, holds what that does)');
 assert.match(css, /\n\[data-site-window='frame'\] \{\s*position: relative;\s*\}/, 'the page\'s own window is positioned, with no layer number, so it lies over them and its menus are not shut in');
 assert.ok(!/\[data-site-window='frame'\] \{[^}]*z-index/.test(css), 'and none is given it anywhere');
 assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'OMEGA\'s controls share the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over them');
