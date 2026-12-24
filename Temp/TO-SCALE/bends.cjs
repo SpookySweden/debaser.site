@@ -24,6 +24,7 @@ const BENDS = [
   ['starfieldplus/grand.ts', 'export const grandRadius = (r: number): number => 5.6 * r;', `export const grandRadius = (r: number): number => 5.6 * r * (${T}?.hole ?? 1);`],
   ['starfieldplus/draw-holes.ts', 'Math.min((hole.r * (hole.giant === true ? heartShare : 1) * focal)', `Math.min((hole.r * (${T}?.hole ?? 1) * (hole.giant === true ? heartShare : 1) * focal)`],
   ['cyclical/nebula-hookup.ts', 'z: n.z, size: n.size, ageAt', `z: n.z, size: n.size * (${T}?.cloud ?? 1), ageAt`],
+  ['cyclical/nebula-hookup.ts', '    return { f: mine.f, clouds: stand.map(', `    ${T}?.told?.(stand);\n    return { f: mine.f, clouds: stand.map(`],
   // A SYSTEM: how big a world and a moon are against their sun, and the least width of a sun's glow.
   ['starfieldplus/draw-worlds.ts', 'let rad = terra ? h / 2 : (planet.radius * size * focal) / where.depth;', `const own = ${T}?.world ?? 1;\n    let rad = terra ? h / 2 : (planet.radius * own * size * focal) / where.depth;`],
   ['starfieldplus/draw-worlds.ts', 'pz - camera.z) / (planet.radius * size) : Infinity;', `pz - camera.z) / (planet.radius * own * size) : Infinity;`],

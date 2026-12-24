@@ -105,19 +105,90 @@ function crowd(p, { n, reach, flat, light, seed = 5 }) {
     if (c !== null) lay(p, Math.floor(c.x), Math.floor(c.y), inks[Math.floor(tone * inks.length)], light * (0.25 + 0.75 * own * own));
   }
 }
+/** The clouds of the galaxy now, as the sky's own list has them (`told`: `bends.cjs`). */
+const clouds = {};
+ways.galaxy = ways.heart = (TS) => { TS.told = (stand) => { clouds.now = stand; }; };
+const noise = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
+/** Smooth noise along a line. */
+const wave = (x, seed) => { const i = Math.floor(x), t = x - i, k = t * t * (3 - 2 * t); return noise(i, seed) * (1 - k) + noise(i + 1, seed) * k; };
+
 after.galaxy = (p, way) => {
   if (way !== 'readable') return;
-  const c = eye(p)(...['x', 'y', 'z'].map((k) => heartOf(p)[k]));
-  crowd(p, { n: 1500, reach: 520, flat: 0.6, light: 0.55 });
-  // The light of the crowd, falling off with no edge.
-  for (let dy = -26; dy <= 26; dy += 1) for (let dx = -34; dx <= 34; dx += 1) soft(p, Math.floor(c.x) + dx, Math.floor(c.y) + dy, p.dye('vellum'), 0.95 / (1 + (dx * dx * 0.75 + dy * dy * 1.3) / 14) - 0.05, 7);
-  glint(p, c.x, c.y, p.dye('white'), 2, 1);
+  const see = eye(p), c = see(...['x', 'y', 'z'].map((k) => heartOf(p)[k]));
+  // Each cloud where suns are born is a spark of its own rose light, as such places are in a photograph of a whole galaxy: no wider than a cell or two.
+  for (const { n } of clouds.now ?? []) {
+    if (n.kind !== 'birth') continue;
+    const at = see(n.x, n.y, n.z);
+    if (at === null) continue;
+    const [x, y] = [Math.floor(at.x), Math.floor(at.y)];
+    lay(p, x, y, p.dye('candy'), 1);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) lay(p, x + dx, y + dy, p.dye('brilliant-pink'), 0.6);
+  }
+  crowd(p, { n: 1700, reach: 700, flat: 0.6, light: 0.6 });
+  // The light of the crowd, climbing to a point with no edge anywhere.
+  for (let dy = -30; dy <= 30; dy += 1) for (let dx = -40; dx <= 40; dx += 1) soft(p, Math.floor(c.x) + dx, Math.floor(c.y) + dy, p.dye('vellum'), 0.95 / (1 + (dx * dx * 0.75 + dy * dy * 1.3) / 10) - 0.05, 7);
+  glint(p, c.x, c.y, p.dye('white'), 1, 1);
 };
 after.heart = (p, way) => {
   if (way !== 'readable') return;
-  const c = eye(p)(...['x', 'y', 'z'].map((k) => heartOf(p)[k]));
-  crowd(p, { n: 1900, reach: 150, flat: 0.55, light: 0.6 });
+  const see = eye(p), c = see(...['x', 'y', 'z'].map((k) => heartOf(p)[k])), out = see(...['x', 'y', 'z'].map((k, n) => heartOf(p)[k] + [60, 0, -60][n]));
   const [X, Y] = [Math.floor(c.x), Math.floor(c.y)];
-  for (let dy = -30; dy <= 30; dy += 1) for (let dx = -60; dx <= 60; dx += 1) soft(p, X + dx, Y + dy, p.dye('vellum'), 0.9 / (1 + (dx * dx * 0.5 + dy * dy * 1.6) / 9) - 0.045, 8);
-  glint(p, X, Y, p.dye('white'), 1, 1);
+  // The disc of the galaxy seen from inside: a river of light the whole width of the sky, that swells and brightens slowly toward one place.
+  const lean = out === null ? 0 : Math.max(-0.4, Math.min(0.4, (out.y - c.y) / (out.x - c.x)));
+  for (let y = 0; y < p.H; y += 1) for (let x = 0; x < p.W; x += 1) {
+    const dx = x - c.x, dy = y - c.y - lean * dx, far = Math.abs(dx);
+    const thick = 5 + 13 * Math.exp(-((far / 46) ** 2)) + 3 * wave(x / 17, 3);
+    const river = (0.13 + 0.3 * Math.exp(-far / 62)) * Math.exp(-((dy / thick) ** 2));
+    const swell = 0.42 / (1 + (dx * dx * 0.55 + dy * dy * 1.5) / 60), core = 0.75 / (1 + (dx * dx + dy * dy * 1.6) / 2.2);
+    // The dust of all the arms between, in front of it: a ragged gap along the middle where the light does not come through.
+    const lane = dy - 2.5 + 5 * (wave(x / 23, 9) - 0.5) + 2 * (wave(x / 7, 11) - 0.5), gap = Math.exp(-((lane / (1.3 + 1.6 * wave(x / 13, 5))) ** 2)) * (1 - 0.75 * Math.exp(-((far / 3) ** 2)));
+    // (Redder the more dust it has come through, white only at the very middle.)
+    const ink = mix(p.dye('salmon'), p.dye('vellum'), Math.min(1, swell * 1.6 + core + 0.25));
+    soft(p, x, y, ink, (river + swell) * (1 - 0.92 * gap) + core, 8);
+  }
+  crowd(p, { n: 2600, reach: 190, flat: 0.5, light: 0.5 });
+  lay(p, X, Y, rgb(255, 255, 255), 1);
+  // The bending: a few suns right behind it drawn into threads round it, three cells off, no more.
+  for (const [from, to, r] of [[0.5, 1.5, 3.2], [3.5, 4.7, 3.2], [2.2, 2.7, 4.6]]) for (let a = from; a <= to; a += 0.12) lay(p, Math.round(X + r * Math.cos(a)), Math.round(Y + r * Math.sin(a)), rgb(255, 255, 255), 0.75);
 };
+
+/* ---- a system and a world */
+/** Where a system's world is drawn `back` of its way round behind where it is, in cells. */
+function rail(p, k, n) {
+  const { state } = { state: p.sky }, W = p.L.of('starfieldplus/whereabouts.ts'), U = p.L.of('starfieldplus/universe.ts'), T = p.L.of('starfieldplus/state.ts');
+  const s = state.systems[k], q = s.planets[n], off = state.sb.off, at = { x: 0, y: 0, z: 0 }, put = { x: 0, y: 0, z: 0 }, c = state.camera;
+  return (back) => {
+    U.placeOnOrbit(q, T.simTime(state) - (back * 2 * Math.PI) / Math.abs(q.n), at);
+    W.inFrameDrawn(state, s.x + off[k * 3] + at.x, s.y + off[k * 3 + 1] + at.y, s.z + off[k * 3 + 2] + at.z, k, put);
+    const [dx, dy, dz] = [put.x - c.x, put.y - c.y, put.z - c.z], d = dx * c.fx + dy * c.fy + dz * c.fz;
+    return d <= 1e-6 ? null : [p.W / 2 + ((dx * c.rx + dy * c.ry + dz * c.rz) * c.focal) / d, p.H / 2 - ((dx * c.ux + dy * c.uy + dz * c.uz) * c.focal) / d];
+  };
+}
+/** A world's way round its sun in dots: strong where it has just been, fading back along the way it came. */
+function wake(p, k, n, ink, k0 = 0.95) {
+  const at = rail(p, k, n);
+  let last = null, run = 0;
+  for (let b = 0; b < 1; b += 0.0008) {
+    const c = at(b);
+    if (c === null) continue;
+    if (last !== null && (run += Math.hypot(c[0] - last[0], c[1] - last[1])) < 2.4) { last = c; continue; }
+    run = 0; last = c;
+    lay(p, Math.floor(c[0]), Math.floor(c[1]), ink, k0 * (0.2 + 0.8 * (1 - b) ** 3));
+  }
+}
+const inkOfWorld = (q, p) => p.dye(['light-blue', 'salmon', 'mint', 'candy', 'vellum', 'daffodil'][Math.floor(q.tone * 6) % 6]);
+after.system = (p, way) => {
+  const { visit, systems, pickX, pickY } = p.sky, s = systems[visit.system];
+  if (way !== 'readable') return;
+  s.planets.forEach((q, n) => { if (q.gone !== true && q.lost !== true) wake(p, visit.system, n, inkOfWorld(q, p)); });
+  s.planets.forEach((q, n) => { if (Number.isFinite(pickX[n])) glint(p, Math.floor(pickX[n]), Math.floor(pickY[n]), inkOfWorld(q, p), q.radius > 0.36 ? 2 : 1, 1); });
+  void s;
+};
+after.arrive = (p, way) => {
+  if (way !== 'readable') return;
+  const { visit, systems, pickX, pickY, pickR } = p.sky, n = visit.planet, q = systems[visit.system].planets[n];
+  wake(p, visit.system, n, inkOfWorld(q, p), 0.8);
+  corners(p, Math.floor(pickX[n]), Math.floor(pickY[n]), Math.ceil(pickR[n]) + 5, p.dye('white'), 0.8);
+};
+ways.orbit = (TS, way) => { if (way === 'readable') TS.shadow = 1; };
+ways.ground = (TS, way) => { if (way === 'readable') TS.lit = 5; };

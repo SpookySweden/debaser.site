@@ -151,17 +151,17 @@ const PLACES = {
       for (let j = 0; j < m.n; j += 2) if (gone[j] !== 1 && Math.abs(X[i] - X[j]) < R.W * 0.03 && Math.abs(Y[i] - Y[j]) < R.H * 0.05) near += 1;
       if (near > most) [dot, most] = [i, near];
     }
-    Z.centreOnDot(st.cosmos, dot, Z.ZOOM.most * 0.9);
+    Z.centreOnDot(st.cosmos, dot, Number(process.env.ZOOM ?? 14));
     p.dot = dot;
     p.skip(30);
     return p;
   } },
   galaxy: { bends: ['hole', 'cloud'], minute: 24, go: (p) => {
-    into(p, { kind: 'spiral', nth: Number(process.env.NTH ?? 0) });
+    into(p, { kind: 'spiral', nth: Number(process.env.NTH ?? 6) });
     const g = p.sky;
     stand(p, best(g, (s) => -Math.hypot(s.x, s.z) / 400 - Math.abs(s.y) / 200), 1, HUB);
     g.visit.pitch = Number(process.env.PITCH ?? -0.95);
-    g.visit.zoom = g.visit.shown = p.L.of('starfieldplus/framing.ts').zoomMost(g, g.visit, p.gv()) * Number(process.env.OUT ?? 0.1);
+    g.visit.zoom = g.visit.shown = p.L.of('starfieldplus/framing.ts').zoomMost(g, g.visit, p.gv()) * Number(process.env.OUT ?? 0.22);
     p.skip(60);
     return p;
   } },
@@ -171,7 +171,7 @@ const PLACES = {
     const near = g.systems.map((s, k) => [Math.hypot(s.x, s.y, s.z), k]).filter(([, k]) => shines(g, k)).sort((a, b) => a[0] - b[0]);
     const [off, k] = near[Number(process.env.FROM ?? 0)];
     p.said = `${near.length} suns; from the ${Number(process.env.FROM ?? 0) + 1}th nearest, ${(off * p.S.LY_PER_UNIT).toFixed(0)} light-years off the heart`;
-    return stand(p, k, Number(process.env.ZOOM ?? 0.02), HUB, Number(process.env.TURN ?? 0.16), Number(process.env.RISE ?? 0.06));
+    return stand(p, k, Number(process.env.ZOOM ?? 0.02), HUB, Number(process.env.TURN ?? -0.42), Number(process.env.RISE ?? 0.06));
   } },
   gulf: { bends: ['hole', 'cloud'], minute: 24, go: (p) => {
     into(p);
@@ -182,12 +182,12 @@ const PLACES = {
     into(p);
     const g = p.sky;
     const k = best(g, (s) => (s.companions?.length ? -1e9 : Math.min(6, s.planets.length) * 0.3 + (s.planets.some((q) => q.ring) ? 0.3 : 0) - Math.abs(Math.hypot(s.x, s.z) / g.portrait.radius - 0.5)));
-    stand(p, k, Number(process.env.ZOOM ?? 0.42), HUB, 1.2, -0.45);
+    stand(p, k, Number(process.env.ZOOM ?? 1), HUB, 1.2, -0.45);
     return p;
   } },
   arrive: { bends: ['world', 'thin', 'cloud', 'hole'], minute: 24, go: (p) => {
     into(p);
-    const all = worlds(p).filter((o) => o.q.moons.length > 0 && !/molten|dead/.test(o.kind));
+    const all = worlds(p).filter((o) => o.q.moons.length > 0 && /temperate|ocean|ice/.test(o.kind));
     const it = all.sort((a, b) => b.q.moons.length - a.q.moons.length || b.q.radius - a.q.radius)[Number(process.env.NTH ?? 0)] ?? worlds(p)[0];
     p.said = `a ${it.kind} world, ${(it.q.radius * 12.5).toFixed(1)} Earths across, ${it.q.moons.length} moons`;
     p.P.goTo(p.sky, it.k, p.gv(), it.n);
