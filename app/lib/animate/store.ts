@@ -151,6 +151,8 @@ export type StudioState = {
   serverKeptAt: number | null;
   /** True when something has changed since the last project file was saved. */
   fileDirty: boolean;
+  /** The choice ANIMATE opens with (PIXEL ART, DRAWING, OPEN A FILE, the last projects) is wanted: see `startShown`. */
+  startOpen: boolean;
   /** The one line of feedback under the stage. Faults stay until the next thing happens. */
   notice: { text: string; fault: boolean } | null;
   panel: Panel;
@@ -194,6 +196,7 @@ export const useStudio = create<StudioState>(() => ({
   serverState: 'off',
   serverKeptAt: null,
   fileDirty: false,
+  startOpen: false,
   notice: null,
   panel: 'none',
   zoomPercent: 100,
@@ -207,6 +210,16 @@ export const useStudio = create<StudioState>(() => ({
   soundReady: 0,
   openedNotes: [],
 }));
+
+/** Nothing has been drawn in it, and it has no sound. */
+export function isBlank(project: Project): boolean {
+  return project.audio === null && Object.values(project.drawings).every((drawing) => drawing.planes.line.length === 0 && drawing.planes.colour.length === 0);
+}
+
+/** The opening choice shows only over a blank sheet, so nothing that puts something on the sheet has to remember to close it. */
+export function startShown(state: StudioState): boolean {
+  return state.startOpen && isBlank(state.project);
+}
 
 export function loadStoredSettings(): void {
   useStudio.setState({ settings: loadSettings() });

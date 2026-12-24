@@ -1,6 +1,6 @@
 'use client';
 
-import { toggleFramesMenu, toggleFull, toggleMenu, toggleTools } from '../../lib/animate/actions';
+import { allActions, keyLabel, keyOf, toggleFramesMenu, toggleFull, toggleMenu, toggleTools } from '../../lib/animate/actions';
 import { BRUSH_LABELS } from '../../lib/animate/brushes';
 import { getEngine } from '../../lib/animate/engine';
 import { togglePlaying } from '../../lib/animate/playback';
@@ -107,9 +107,21 @@ export function FramesKey() {
   );
 }
 
+/** The key an action answers to now, as it reads on screen: it is different in a pixel project, and after a remap. '' for none. */
+export function useActionKey(id: string): string {
+  useStudio((state) => state.settings.shortcuts);
+  useStudio((state) => state.project.pixel !== undefined);
+  const action = allActions().find((candidate) => candidate.id === id);
+  return action === undefined ? '' : keyLabel(keyOf(action));
+}
+
+/** A key's name in brackets after what it does, or nothing where it has none. */
+const inBrackets = (key: string) => (key === '' ? '' : ` (${key})`);
+
 export function ToolsKey() {
+  const key = useActionKey('tools.popup');
   return (
-    <button type="button" className={PLATE_MEDIUM} title="X, OR THE PEN'S RIGHT BUTTON" onClick={toggleTools} data-animate-tools-key {...explain('Opens the tool pop-up: tools, undo, colours and brush size (X).', "The pen's right button opens it too, where the pen is.")}>
+    <button type="button" className={PLATE_MEDIUM} title={`${key === '' ? '' : `${key}, OR `}THE PEN'S RIGHT BUTTON`} onClick={toggleTools} data-animate-tools-key {...explain(`Opens the tool pop-up: tools, undo, colours and brush size${inBrackets(key)}.`, "The pen's right button opens it too, where the pen is.")}>
       [ TOOLS ]
     </button>
   );
@@ -117,8 +129,9 @@ export function ToolsKey() {
 
 export function LayersKey() {
   const shown = useStudio((state) => state.settings.showLayers);
+  const key = useActionKey('layer.panel');
   return (
-    <button type="button" className={shown ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={shown} title="L" onClick={() => updateSettings({ showLayers: !shown })} data-animate-layers-key {...explain(shown ? 'Hides the layer list (L).' : 'Shows the layer list (L).', 'For more room to draw, or for working with layers.')}>
+    <button type="button" className={shown ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={shown} title={key === '' ? undefined : key} onClick={() => updateSettings({ showLayers: !shown })} data-animate-layers-key {...explain(`${shown ? 'Hides' : 'Shows'} the layer list${inBrackets(key)}.`, 'For more room to draw, or for working with layers.')}>
       [ LAYERS ]
     </button>
   );

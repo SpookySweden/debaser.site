@@ -1782,13 +1782,16 @@ phases.pixel = async (page, shot) => {
   await page.locator('[data-animate-kind="pixel"]').click();
   await page.locator('[data-animate-pixel-size="32"]').click();
   await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  check('PROJECTS closes itself once the new project is there', (await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0);
   await shot('pixel-new');
+  if ((await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0) await menuItem(page, 'file.projects');
+  await page.locator('[data-animate-kind="pixel"]').click();
   const form = await page.evaluate(() => ({
     wide: document.querySelector('[data-animate-new-pixel] input[aria-label="WIDE in pixels"]').value,
     tall: document.querySelector('[data-animate-new-pixel] input[aria-label="TALL in pixels"]').value,
-    lit: document.querySelector('[data-animate-pixel-size="32"]').getAttribute('aria-pressed'),
   }));
-  check('[ 32 ] fills WIDE and TALL with 32 and stays lit', form.wide === '32' && form.tall === '32' && form.lit === 'true', JSON.stringify(form));
+  check('WIDE and TALL are there to type any other size', Number(form.wide) > 0 && Number(form.tall) > 0, JSON.stringify(form));
   await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
   check('DRAW FOR A SLOT lists the slots with their sizes', (await page.locator('[data-animate-slot]').count()) > 10);
   await shot('pixel-slots');
@@ -3329,6 +3332,107 @@ phases.lukeplay = async (page, shot) => {
   check('the next visit opens with its keys, not in full screen', (await page.locator('[data-animate-menu-key]').count()) === 1);
   await page.setViewportSize({ width: WIDTH, height: 900 });
   await page.waitForTimeout(300);
+};
+
+// The way in (F3), words that are true (F7), and a palette file with repeats (F8).
+phases.start = async (page, shot) => {
+  console.log('The way in');
+  const box = page.locator('[data-animate-start]');
+  const reopen = async () => {
+    await waitSaved(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
+    await page.waitForTimeout(900);
+  };
+  const wayIn = async () => {
+    await freshProject(page);
+    await reopen();
+    check('over a blank sheet ANIMATE opens with a small choice', (await box.count()) === 1);
+    await shot('start');
+    if ((await box.count()) === 0) return;
+    // From opening the page to the first pixel in 3 presses.
+    await page.getByRole('button', { name: '[ PIXEL ART ]' }).click();
+    await shot('start-pixel');
+    await box.locator('[data-animate-pixel-size="32"]').click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    await page.waitForTimeout(300);
+    check('PIXEL ART and a size, and the choice is gone', (await box.count()) === 0);
+    await penStroke(page, [[10.5, 10.5, 0.5], [14.5, 10.5, 0.5]]);
+    await page.waitForTimeout(200);
+    check('the first pixel lands on the third press', (await frameOps(page)) === 1 && (await state(page, () => window.__animate.project.width)) === 32);
+    await reopen();
+    check('with something drawn, ANIMATE opens straight on it', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+    await freshProject(page);
+    await reopen();
+    const last = await box.locator('[data-animate-start-project]').allTextContents();
+    check('the last projects are offered, not the blank one', last.length >= 1 && last.length <= 4 && last.some((word) => word.includes('PIXEL 32')), last.join(' | '));
+    await box.locator('[data-animate-start-project]').filter({ hasText: 'PIXEL 32' }).first().click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    check('one press opens it', (await frameOps(page)) === 1 && (await box.count()) === 0);
+
+    await freshProject(page);
+    await reopen();
+    await page.getByRole('button', { name: '[ DRAWING ]' }).click();
+    check('DRAWING leaves the white sheet, ready', (await box.count()) === 0 && !(await page.evaluate(() => window.__animate.isPixel)));
+    await reopen();
+    await page.keyboard.press('i');
+    await penStroke(page, line(200, 200, 500, 300));
+    await page.waitForTimeout(200);
+    check('a press on the sheet closes it, and that press already draws', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+  };
+  await wayIn();
+
+  // The hint, TOOLS and LAYERS name the keys that really do it, in both kinds and after a remap.
+  const words = () =>
+    page.evaluate(() => ({
+      hint: document.querySelector('[data-animate-hint]')?.textContent.trim() ?? '',
+      tools: document.querySelector('[data-animate-tools-key]').title,
+      layers: document.querySelector('[data-animate-layers-key]').title,
+    }));
+  const setUp = async (change) => {
+    await page.evaluate((c) => {
+      const settings = JSON.parse(localStorage.getItem('debaser.animate.settings') ?? '{}');
+      localStorage.setItem('debaser.animate.settings', JSON.stringify({ ...settings, hintSeen: false, ...c }));
+    }, change);
+    await reopen();
+  };
+  for (const [kind, shortcuts] of [['drawing', {}], ['pixel', {}], ['pixel', { 'tools.popup': 'y', 'layer.panel': 'j' }]]) {
+    if (kind === 'pixel') await page.evaluate(() => window.__animate.newPixelProject('WORDS', 32, 32));
+    else await freshProject(page);
+    await page.waitForTimeout(300);
+    await penStroke(page, [[5.5, 5.5, 0.5], [9.5, 5.5, 0.5]]);
+    await page.waitForTimeout(150);
+    await setUp({ shortcuts });
+    const said = await words();
+    const named = / OR (.+) FOR TOOLS/.exec(said.hint)?.[1] ?? null;
+    const what = `${kind}${shortcuts['tools.popup'] ? ', remapped' : ''}`;
+    if (named !== null) await page.keyboard.press(named.toLowerCase());
+    else await page.locator('[data-animate-stage]').click({ button: 'right', position: { x: 300, y: 300 } });
+    await page.waitForTimeout(150);
+    check(`${what}: the hint's way to the tools really opens them`, said.hint.startsWith('DRAW HERE') && (await page.locator('[data-animate-popup]').count()) === 1, said.hint);
+    await page.keyboard.press('Escape');
+    check(`${what}: TOOLS names the same key`, named === null ? !/\bOR\b/.test(said.tools) : said.tools.startsWith(`${named}, OR`), said.tools);
+    const opened = async () => (await page.locator('[data-animate-layers-fold]').count()) === 1;
+    const was = await opened();
+    if (said.layers !== '') await page.keyboard.press(said.layers.toLowerCase());
+    await page.waitForTimeout(150);
+    check(`${what}: LAYERS names a key that opens the layers, or none`, said.layers === '' || (await opened()) !== was, said.layers || 'none');
+    if ((await opened()) !== was) await page.locator('[data-animate-layers-key]').click();
+  }
+
+  // A palette file that repeats itself.
+  const file = path.join(os.tmpdir(), `animate-palette-${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify({ animatePalette: 1, swatches: [{ name: 'A', colour: '#112233' }, { name: 'A', colour: '#445566' }, { name: 'B', colour: '#112233' }] }));
+  await menuItem(page, 'palette.panel');
+  await page.setInputFiles('input[aria-label="Palette file"]', file);
+  await page.waitForTimeout(300);
+  const squares = await page.getByRole('dialog', { name: 'COLOURS' }).locator('[aria-label="Palette"] button').count();
+  const kept = await page.evaluate(() => window.__animate.project.palette.map((s) => s.colour).join());
+  check('a palette file with repeats gives one square a colour', squares === 2 && kept === '#112233,#445566', `${squares} squares: ${kept}`);
+  fs.unlinkSync(file);
+  await page.keyboard.press('Shift+Escape');
 };
 
 (async () => {

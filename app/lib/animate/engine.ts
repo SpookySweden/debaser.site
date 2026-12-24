@@ -246,6 +246,7 @@ export class AnimateEngine {
       hasSelection: false,
       selectedStrokes: 0,
       openedNotes: [],
+      startOpen: false,
     });
     this.lastSaved = project;
     for (const told of this.onProjectSwap) told();
