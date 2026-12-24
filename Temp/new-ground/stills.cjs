@@ -13,7 +13,7 @@ if (isMainThread) {
 } else {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const png = (px, w, file) => execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${H}`, '-i', '-', '-vf', `scale=${w * Z}:${H * Z}:flags=neighbor`, '-frames:v', '1', file], { input: Buffer.from(px.buffer) });
-  const libs = ways.map((way) => { const L = load({ plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; if (way !== 'paper') L.GROUND.on = true; if (way === 'A') L.GROUND.light = false; return L; });
+  const libs = ways.map((way) => { const L = load({ plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; if (L.Air?.EVENING) L.Air.EVENING.on = false; /* (The sky that is live, not the new evening's, which waits for Luke.) */ if (way !== 'paper') L.GROUND.on = true; if (way === 'A') L.GROUND.light = false; return L; });
   for (const job of workerData) {
     const [name, spec] = job.split('='), [kind, nth, away, sun = '0.62', way = 'drag', at = '0', seconds = '10'] = spec.split(':');
     const got = libs.map((L) => {

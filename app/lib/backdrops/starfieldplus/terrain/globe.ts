@@ -5012,7 +5012,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const stands = paper !== null && paper.lift > 0;
   if (stands) {
     for (let bj = 0; bj < GH - 1; bj += 1) {
+      if (glowing > 0) SKY_ROW.is.fill(0);
       blockRow(bj);
+      if (glowing > 0) glowRow(bj);
       glintRow(bj);
     }
     paperStand(paper);

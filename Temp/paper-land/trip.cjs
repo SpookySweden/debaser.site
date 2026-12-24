@@ -20,6 +20,7 @@ if (isMainThread) {
   const L = load();
   L.FIN.READ.on = true;
   L.PAPER.on = true;
+  if (args.includes('--net') && L.Air?.EVENING) L.Air.EVENING.on = false; // (The sky that is live.)
   if (args.includes('--net')) L.GROUND.on = true; // (THE NEW GROUND.)
   const [kind, nth, seconds = '12.5', sun = '0.62'] = workerData.w.split(':');
   const frames = Math.round(Number(seconds) * 60);
