@@ -252,7 +252,7 @@ const OUT = path.resolve('Temp/ground-styles/out');
 fs.mkdirSync(OUT, { recursive: true });
 const [W, H] = [480, 270];
 const ways = asked.split(',').map((way) => {
-  const L = load({ bare: true, plants: [...WAYS[way], [N, 'function greatNet(', 'export const GREAT_IS = { WIDE, SAYS, middleOf: (w: any) => MIDDLE(w) };\nfunction greatNet('], [N, 'greatOf, pieceAt', 'middleOf as MIDDLE, greatOf, pieceAt']] });
+  const L = load({ bare: true, plants: [...WAYS[way], [N, 'function greatNet(', 'export const GREAT_IS = { WIDE, SAYS, standsOver, pieceAt, middleOf: (w: any) => MIDDLE(w) };\nfunction greatNet('], [N, 'greatOf, pieceAt', 'middleOf as MIDDLE, greatOf, pieceAt']] });
   L.GREAT = L.NET.GREAT_IS;
   L.FIN.READ.on = L.PAPER.on = L.GROUND.on = true;
   if (L.Air?.EVENING) L.Air.EVENING.on = false;
@@ -280,6 +280,21 @@ async function mapOf(L, at, file) {
     b[p] = c[0]; b[p + 1] = c[1]; b[p + 2] = c[2]; b[q] = b[q + 1] = b[q + 2] = s; if (g?.any && g.of[k + 5] > 0) b[q + 2] = 255;
   }
   await sharp(b, { raw: { width: w * 2, height: h, channels: 3 } }).resize(w * 6, h * 3, { kernel: 'nearest' }).png().toFile(path.join(OUT, `map-${file}.png`));
+  // DO TWO TILES SAY THE SAME of the samples they share? How much higher a place stands by each (heights), where it lies, and where the two differ the most.
+  const by = new Map(tiles.filter((t) => t.great).map((t) => [t.face + ':' + t.i + ':' + t.j, t])), lift = (g, k) => (g.any ? L.GREAT.standsOver(L.GREAT.pieceAt(g.of[k]), g.of[k], g.of[k + 1], g.of[k + 2]) : 0);
+  const apart = []; let shared = 0;
+  for (const t of by.values()) for (const [di, dj] of [[1, 0], [0, 1]]) {
+    const q = by.get(t.face + ':' + (t.i + di) + ':' + (t.j + dj));
+    if (!q || (!t.great.any && !q.great.any)) continue;
+    for (let n = 0; n <= 16; n += 1) {
+      const [x, y, u, v] = di ? [16, n, 0, n] : [n, 16, n, 0], a = ((y + R) * WIDE + x + R) * SAYS, b = ((v + R) * WIDE + u + R) * SAYS;
+      const A = lift(t.great, a), B = lift(q.great, b);
+      shared += 1; apart.push([Math.abs(A - B), A, B, t, q, a, b]);
+    }
+  }
+  apart.sort((p, q) => q[0] - p[0]);
+  console.log(JSON.stringify({ file, shared, over001: apart.filter((p) => p[0] > 0.01).length, over005: apart.filter((p) => p[0] > 0.05).length }));
+  for (const [, A, B, t, q, a, b] of apart.slice(0, 6)) console.log(JSON.stringify({ file, stands: [+A.toFixed(3), +B.toFixed(3)], tile: [t.i, t.j], any: [t.great.any, q.great.any], rough: [t.great.rough, q.great.rough], tries: [t.great.tries, q.great.tries], says: [[...t.great.of.slice(a, a + 6)].map((v) => +v.toFixed(3)), [...q.great.of.slice(b, b + 6)].map((v) => +v.toFixed(3))] }));
   console.log(file, 'face', face, 'tiles', w / 16, 'x', h / 16, 'middle slope', L.GREAT.middleOf(ts.seen.values().next().value.tiles.world));
 }
 (async () => {
