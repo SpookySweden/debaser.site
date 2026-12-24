@@ -19,7 +19,7 @@ export default async function DocPage({ params }: DocPageProps) {
   const address = decodeURIComponent(id);
 
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [DOCS]">
+    <SiteWindow title="DEBASER_OS - v1.0 [DOCS]" active="docs">
       <h1 className="sr-only">DEBASER.SITE // DOCS</h1>
       {isDocId(address) ? (
         <DocView target={{ id: address }} />

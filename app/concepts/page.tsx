@@ -12,6 +12,7 @@ export default function Concepts() {
   return (
     <SiteWindow
       title="DEBASER_OS - v1.0 [CONCEPT ARCHIVE]"
+      active="home"
       tip="Concept sheets."
     >
     <h1 className="sr-only">DEBASER.SITE // CONCEPT ARCHIVE</h1>

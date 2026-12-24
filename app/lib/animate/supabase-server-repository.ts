@@ -203,13 +203,19 @@ export function createSupabaseServerRepository(owner: string, client: SupabaseCl
         return rows === null ? failed : { ok: true, value: rows.map(toProject) };
       }),
 
+    projectOf: (localId: string) =>
+      asOwner(async () => {
+        const { data, error } = await client.from('animate_projects').select(PROJECT_COLUMNS).eq('local_id', localId).eq('owner', owner).maybeSingle();
+        return error !== null ? failed : { ok: true, value: data === null ? null : toProject(data as ProjectRow) };
+      }),
+
     upsertProject: (facts: ProjectFacts) =>
       asOwner(async () => {
         const row = { owner, local_id: facts.localId, name: facts.name, width: facts.width, height: facts.height, frames: facts.frames, fps: facts.fps, pixel: facts.pixel, updated_at: at() };
         return changed<ProjectRow, ServerProject>(await client.from('animate_projects').upsert(row, { onConflict: 'owner,local_id' }).select(PROJECT_COLUMNS).single(), toProject, 'PROJECT');
       }),
 
-    changeProject: (id: string, change: ProjectChange) =>
+    changeProject: (id: string, change: ProjectChange, expectedHead?: string | null) =>
       asOwner(async () => {
         const row = Object.fromEntries(
           Object.entries({
@@ -225,11 +231,14 @@ export function createSupabaseServerRepository(owner: string, client: SupabaseCl
             binned_at: change.binnedAt,
           }).filter(([, value]) => value !== undefined),
         );
-        return changed<ProjectRow, ServerProject>(
-          await client.from('animate_projects').update({ ...row, updated_at: at() }).eq('id', id).eq('owner', owner).select(PROJECT_COLUMNS).maybeSingle(),
-          toProject,
-          change.headVersion != null ? 'VERSION' : 'PROJECT',
-        );
+        // The newest version is part of what is asked for, so the database itself lets only one of two browsers move it.
+        const mine = client.from('animate_projects').update({ ...row, updated_at: at() }).eq('id', id).eq('owner', owner);
+        const still = expectedHead === undefined ? mine : expectedHead === null ? mine.is('head_version', null) : mine.eq('head_version', expectedHead);
+        const done = changed<ProjectRow, ServerProject>(await still.select(PROJECT_COLUMNS).maybeSingle(), toProject, change.headVersion != null ? 'VERSION' : 'PROJECT');
+        if (done.ok || done.why !== SERVER_WORDS.gone || expectedHead === undefined) return done;
+        // No row back: moved by somebody else, or really gone.
+        const { data } = await client.from('animate_projects').select('id').eq('id', id).eq('owner', owner).maybeSingle();
+        return data === null ? gone : { ok: false, why: SERVER_WORDS.newer };
       }),
 
     deleteProject: (id: string) =>

@@ -13,7 +13,7 @@ export default function NotesPage() {
   const section = projectSection('notes');
 
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / NOTES]" tip={section?.note}>
+    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / NOTES]" active="home" tip={section?.note}>
     <h1 className="sr-only">DEBASER.SITE // NOTES</h1>
 
     <NotesBody />
