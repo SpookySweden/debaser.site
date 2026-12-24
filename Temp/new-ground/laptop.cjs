@@ -1,6 +1,6 @@
 // THE NEW GROUND: what the ground costs, whole pictures at DOT SIZE 5 (384 x 216), the lines of BRIEF.md part 0: the net as it is, the net of piece B (A: --ways A), and the readable ground (paper as it was: --ways paper), in turns, in ONE run, with the helper
 // threads baking as on the site and the site's own budgets a picture. About a minute and a half. Nothing else should run beside it.
-//   node Temp/new-ground/laptop.cjs [--parts] [--rounds 2] [--views 0,4] [--ways net,A,great,paper,readable] [--size 384x216]
+//   node Temp/new-ground/laptop.cjs [--parts] [--rounds 2] [--views 0,4] [--ways net,C,B,A,paper,readable] [--size 384x216]
 // AIM on Luke's laptop: 9 ms in the middle, 13 for one in twenty, on every line.
 const { performance } = require('node:perf_hooks');
 const { load, worldOf, paletteOf, placeOf } = require('../terrain-readable/lib.cjs');
@@ -8,7 +8,7 @@ const { makeShim } = require('../terrain-bake2/shim.cjs');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const [W, H] = opt('size', '384x216').split('x').map(Number);
 const VIEWS = [['green 1.012', 'temperate', 0, 1.012], ['green 1.05', 'temperate', 0, 1.05], ['green 2.2', 'temperate', 0, 2.2], ['sand 1.012', 'desert', 4, 1.012], ['sand 1.5', 'desert', 4, 1.5], ['coming down, green', 'temperate', 0, 1.006, true]];
-const WAYS = { net: { ground: true }, B: { ground: true, off: ['great', 'folds', 'inks'] }, C: { ground: true, off: ['inks'] }, A: { ground: true, light: false, off: ['great', 'folds', 'inks'] }, great: { ground: true, plant: 'great steps' }, paper: { paper: true }, readable: {} };
+const WAYS = { net: { ground: true }, B: { ground: true, off: ['great', 'folds', 'inks'] }, C: { ground: true, off: ['inks'] }, A: { ground: true, light: false, off: ['great', 'folds', 'inks'] }, paper: { paper: true }, readable: {} };
 const ways = opt('ways', 'net,B,readable').split(','), views = opt('views', '0,1,2,3,4,5').split(',').map(Number);
 const at = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], fine = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
@@ -74,6 +74,6 @@ function say(rows) {
   for (let r = 0; r < Number(opt('rounds', 2)); r += 1) for (const v of views) for (const w of r % 2 ? ways.slice().reverse() : ways) { const f = await flight(lib[w], VIEWS[v]), k = (got[v] ??= {})[w] ??= { times: [], pieces: [], late: [], nets: [], draws: [] }; for (const n of Object.keys(k)) k[n].push(...f[n]); }
   const two = (x) => `${at(x, 0.5).toFixed(1)} / ${at(x, 0.95).toFixed(1)}`;
   console.log(`${require('node:os').cpus()[0].model}; ${W} x ${H}; ms a whole picture, the middle one / one in twenty`);
-  console.table(views.map((v) => ({ view: VIEWS[v][0], ...Object.fromEntries(ways.map((w) => [w, two(got[v][w].times)])), ...(got[v].great ? { 'pieces with great steps': `${at(got[v].great.pieces, 0.5)} / ${at(got[v].great.pieces, 1)}` } : {}), ...(got[v].net ? { 'pieces, middle / most': `${at(got[v].net.pieces, 0.5)} / ${at(got[v].net.pieces, 1)}`, 'of it setting the net down': two(got[v].net.draws), 'cutting new tiles': two(got[v].net.nets), 'late tiles': got[v].net.late.reduce((a, b) => a + b, 0), aim: at(got[v].net.times, 0.5) <= 9 && at(got[v].net.times, 0.95) <= 13 ? 'inside' : 'OVER' } : {}) })));
+  console.table(views.map((v) => ({ view: VIEWS[v][0], ...Object.fromEntries(ways.map((w) => [w, two(got[v][w].times)])), ...(got[v].net ? { 'pieces, middle / most': `${at(got[v].net.pieces, 0.5)} / ${at(got[v].net.pieces, 1)}`, 'of it setting the net down': two(got[v].net.draws), 'cutting new tiles': two(got[v].net.nets), 'late tiles': got[v].net.late.reduce((a, b) => a + b, 0), aim: at(got[v].net.times, 0.5) <= 9 && at(got[v].net.times, 0.95) <= 13 ? 'inside' : 'OVER' } : {}) })));
   process.exit(0);
 })();

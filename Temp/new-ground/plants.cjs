@@ -22,15 +22,12 @@ module.exports = {
   // A tone to every so much of height: the rings back.
   'rings back': [[N, 'const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);', 'const ink = inkFor(what, k, what === 0 ? Math.max(0, Math.min(9, (z / 0.12 + 1) | 0)) : tint, shaded, sun);']],
   'not asked ahead': [[N, 'const AHEAD = 0.3;', 'const AHEAD = 0;']],
-  // NOT A FAULT, A MEASUREMENT (FEEDBACK.md, B's point 6): great steps, one to every 0.36 of height, only where the land falls (slope 2.1, whole at 3.6) and from 2.5 cells tall on (whole at 5). By whole patches, without their lip, foot or peaks: for the clock and the count, not for the eye.
-  'great steps': [
-    [N, 'const stand = above ? 0 : tStand[n], flat = stand <= 0;', 'const stand = above ? 0 : smooth((b.broad[p] * m + b.upBroad[p] * (1 - m) - 2.1) / 1.5) * smooth((0.36 * tTall[n] - 2.5) / 2.5), flat = stand <= 0;'],
-    [N, '  if (!flat && (how !== 1 || b.lake[p] > 0)) {', '  if (flat && !flat) {'],
-    [N, 'const thin = flat ? SMOOTH : POWER[whole + 20];', 'const thin = flat ? SMOOTH : 0.36;'],
-    [N, 'const rise = flat ? 0 :', 'const rise = flat ? 0 : 1 > 0 ? 1 :'],
-    [N, 'const stepped = (): boolean => !GROUND.light || GROUND.steps;', 'const stepped = (): boolean => true;'],
-    [N, '  if (stepped()) return one > 1;', ''],
-  ],
+  // C. A great step stands by how tall it is SEEN, and where the ground's own map happens to be fine enough: cliffs sink into the plain as one comes down toward them.
+  'steps by the slant': [[N, 'smooth((cells - GREAT_NONE) / (GREAT_WHOLE - GREAT_NONE)) : 0;', 'smooth((GREAT * tTall[n] - 2.5) / 2.5) * smooth((tL[n] - 5.6) / 0.6) : 0;'], [N, 'if (GROUND.great && GROUND.light) tL[n] = Math.max(', 'if (n < 0) tL[n] = Math.max(']],
+  // C. Each map by its own samples alone: past its edges it knows nothing, and two tiles say two things of the wall they share.
+  'maps alone': [['ground-great.ts', 'const x = i - REACH, y = j - REACH;', 'const x = Math.min(TILE - 1, Math.max(0, i - REACH)), y = Math.min(TILE - 1, Math.max(0, j - REACH));']],
+  // C. A step wherever a height is passed, on level ground too.
+  'steps everywhere': [['ground-great.ts', 'let falls = smooth(from0, from1, slope);', 'let falls = 1;'], ['ground-great.ts', '    if (loose) falls *= hard;\n', '']],
   // The land's light read off the tile's own fine slope.
   'light read finely': [[N, 'const LIGHT_UP = 1;', 'const LIGHT_UP = -1;'], [N, 'const LIGHT_FINEST = 6;', 'const LIGHT_FINEST = 14;']],
   // The night by a switch.

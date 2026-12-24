@@ -1,7 +1,7 @@
 // THE NEW GROUND, piece A (docs/lanes/new-ground/BRIEF.md part 7): the net draws film 4's three flights calmly, stands still at rest, and stays within its number of pieces. Under a minute.
 //   node Temp/check-new-ground.cjs            the net as it is (three flights, at rest, the pieces)
 //   node Temp/check-new-ground.cjs --plants   ...and each planted fault (Temp/new-ground/plants.cjs), which must be seen red
-// POP and BLINK in % of the land, WALKED in % of the edges, by STEADY's meter (Temp/new-ground/meter.cjs). `ALLOWED`: where the net misses the brief's limit today; written in REPORT-B.md, and here so that it gets no worse.
+// POP and BLINK in % of the land, WALKED in % of the edges, by STEADY's meter (Temp/new-ground/meter.cjs). `ALLOWED`: where the net misses the brief's limit today; written in the newest REPORT, and here so that it gets no worse.
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const path = require('node:path');
 const PLANTED = process.argv.includes('--plants');
@@ -9,8 +9,7 @@ const LIMIT = [[0.9, 0.05, 3.5], [1.0, 0.1, 4], [0.8, 0.1, 2], [0.25, 0.03, 2]];
 const ALLOWED = require('./new-ground/allowed.json');
 // (And no worse than it was when this was written: `now.json`, from `--mark`; the drawing is the same every time. By a tenth, at least a tenth of a point.)
 const NOW = require('./new-ground/now.json');
-// (Since B no level line is drawn: A had 13 and 11 on green, 7 and 8.5 on sand, half of it rings.)
-const DRAWN = { green: [5.5, 3.7], sand: [1.2, 0.7] }; // (Near the ground, moving and sliding: an empty picture must not pass.)
+const DRAWN = { green: [7.5, 6], sand: [6.3, 6] }; // (Near the ground, moving and sliding: an empty picture must not pass. With C's steps and dunes: B had 6.3 and 4.3 on green, 1.4 and 1.0 on sand.)
 const MOST_PIECES = 12000;
 const LINE = 18; // (Rows: a line one cell wide on the ground longer than this is a seam. A cliff seen from its edge gives 15; the planted seam 70.)
 // (Since B: the plants of walls and of steps that split are gone with the steps; the light's own plants are in new-ground/crumbs.cjs.)

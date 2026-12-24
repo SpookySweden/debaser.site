@@ -2,13 +2,13 @@
 // taken from half as high: its cells' own places on the land, and whether the same kind lies there, give or take a cell. A piece is LOST when under half of it is; KEPT is the share of all their cells. Walls apart:
 // a wall's cell is kept when a wall stands within four cells of its place (the wall is twice as tall by then); one hidden behind a hill counts as gone, so read those as "at most".
 // (PAPER STEADY's kept.cjs, for THE NEW GROUND's net. ONE LAND's limits are a gate from piece C on; here it is counted.)
-//   node Temp/new-ground/kept.cjs outdir kind:nth[,kind:nth...]
+//   node Temp/new-ground/kept.cjs outdir kind:nth[,kind:nth...] [plant]
 const { load, fly } = require('../terrain-readable/lib.cjs');
 const { whereIn, seenIn, OUT } = require('./meter.cjs');
 const fs = require('node:fs');
 const [out, worlds] = process.argv.slice(2), name = 'net';
 const [W, H] = [480, 270], LEAST = 60;
-const L = load();
+const L = load({ plants: require('./plants.cjs')[process.argv[4]] ?? [] });
 L.FIN.READ.on = true; L.GROUND.on = true; L.G.NOTED.on = true;
 const places = () => { const P = new Float32Array(W * H * 3).fill(NaN), at = [0, 0, 0]; for (let i = 0; i < W * H; i += 1) if (L.NET.placeOf(i, at)) { P[i * 3] = at[0]; P[i * 3 + 1] = at[1]; P[i * 3 + 2] = at[2]; } return P; };
 const NAMES = Object.fromEntries(Object.entries(L.G_BIOME).map(([k, v]) => [v, k.toLowerCase()]));

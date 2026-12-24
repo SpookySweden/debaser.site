@@ -20,7 +20,7 @@ export const GREAT = 0.36;
 export const HALF_WALL = 0.0008;
 export const GREAT_LEVEL = 6;
 /** How far past its tile's edges the map is worked out (samples), and what it says at each: the land's height; how far a step stands that lifts, and one that lets down; how hard the ground is; how steep it lies; whether water is there. */
-const REACH = 10;
+const REACH = 12;
 export const WIDE = TILE + 2 * REACH;
 export const SAYS = 6;
 /** Which of them says how much water there is about. */
