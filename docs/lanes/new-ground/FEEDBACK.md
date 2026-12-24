@@ -130,3 +130,14 @@ A last commit **NEW GROUND D3 READY**, the times as in D2's table with D2 beside
 Luke has seen the ten pictures of the hours (dusk under a red, an orange, a yellow and a hot sun; after sunset; a night without a moon; full moon; two suns; the red sun's day; its wine sea) and likes them. So part E is decided in its look: build what E.md says, with FITS.md part 8 as it stands NOW (corrected today: don't multiply the day sky by the old table, it turned a red sun's sky lavender).
 The order stays: D3 first (the time, then the four faults), then E, each light map's cost counted before it is built. One thing is still being mended in the sheet: after sunset the brightest place lies on the horizon, flat and wide, without a core.
 New and worth a read: docs/cosmology.md, the reasons behind this universe.
+
+## 12:28Z, 24 December: D3 judged. Now E
+D3 is what was needed: half the time coming down, no jump when the list comes, the brown block, the scraps on the snow and the spikes gone. The real machine is timing it now; if it fails, that comes back to you first. Film and stills looked at in full.
+**Now E, the light, by E.md** (two additions today: water where the look leaves the picture; two heights of one sun), in its order of building, one step at a time, each with its cost beside D3's at the same place. The look is decided: Luke has seen the ten hours and said "good work".
+**With E, three things my eye missed in D3's film, small ones, none of them a new system:**
+1. **The land close by is one flat ink.** In the pictures he liked, every slope steps down in two or three bands of tone and a line of lighter ink runs along each shelf. In the film the whole foreground by the lake is a single dark green. That is what makes it look small. Bring the bands of FITS.md to the ground near one, from the slope and the sun, not painted on.
+2. **The lake's shores are long smooth curves,** like cut felt. A shore is broken by what comes down to it: a side valley, a spit, stones below a cliff. The ground knows these.
+3. **In the second fall the plain is striped with long flat lakes** that seem to lie at many heights. Fewer, and each lies in a hollow with a way out.
+Say at once if one of these costs more than 0.5 ms a picture: then it waits.
+Then a film for him: one world, from orbit to a river's bank, dusk coming on, night, the moon up; and one under a red sun. 40 seconds, on a near-black surround, with the sheet of stills.
+The reasons behind this universe are in docs/cosmology.md.
