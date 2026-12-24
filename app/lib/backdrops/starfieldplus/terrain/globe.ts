@@ -1954,10 +1954,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (!highOn || HIGH === null || mu >= HIGH_FROM) return topOf(mu);
     highAt(HIGH, mu, HIGH_NOW);
     const day = topOf(HIGH_FROM);
-    const part = (n: number): number => Math.min(255, Math.round(((day >>> (8 * n)) & 255) * HIGH_NOW[1 + n]));
     // (As its light goes the night's own comes through; at 25 degrees there is none of that yet.)
     const [full, left] = [lightAt(air, HIGH_FROM), lightAt(air, HIGH_FROM) * HIGH_NOW[0]];
-    return mix(topOf(-0.4), pixel(part(0), part(1), part(2)), Math.min(1, ((left / (left + 0.08)) * (full + 0.08)) / full));
+    const much = Math.min(1, ((left / (left + 0.08)) * (full + 0.08)) / full);
+    // (From 8 degrees under to 12 over into the very night there was.)
+    const deep = Math.min(1, Math.max(0, (mu + 0.208) / 0.07));
+    const night = deep >= 1 ? topOf(-0.4) : mix(topOf(mu), topOf(-0.4), deep);
+    // (Rounded once: twice, and its cells trembled by a step as the sun sank.)
+    const part = (n: number): number => Math.min(255, Math.round(((night >>> (8 * n)) & 255) * (1 - much) + ((day >>> (8 * n)) & 255) * HIGH_NOW[1 + n] * much));
+    return pixel(part(0), part(1), part(2));
   };
   let skyTop = skyIn > 0 ? highInk(mu1) : 0;
   // (GRAND part 6: the dusk's red goes out of it as the sun goes on down, so the galaxy rises over a clear dark horizon.)
@@ -2000,10 +2005,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   // (OVERHEAD: ...and how much more of the day there is up there than down here, at 25 degrees nothing: the sky's strength straight overhead, and against what is behind it.)
   const highDay = (mu: number): number => (mu >= HIGH_FROM ? dayAt(mu) : dayAt(HIGH_FROM) * highEye(mu));
-  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * ((second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
+  // (Never less than there was: from about 8 degrees under what is left of the old dusk stands for the light scattered twice, which this law leaves out.)
+  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
   const highLit = (1 - nightLift) * highMore;
-  // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture.)
-  const fine = highOn && muCam < HIGH_FROM ? Math.min(1, (HIGH_FROM - muCam) / 0.07) : 0;
+  // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture. And go out again so, from 8 degrees under to 12: the night is as it was.)
+  const fine = highOn && muCam < HIGH_FROM ? Math.max(0, Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam + 0.208) / 0.07)) : 0;
   /** How many of the fine tones one tone of this block is: 1, or (coarse) as many as make one of the five. */
   const toneOf = (bi: number, bj: number): number => (fine >= 1 || (fine > 0 && ((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(bj + 1, 0x85ebca6b)) >>> 24) < fine * 256) ? 1 : SKY_FINE / SKY_STEPS);
   // SECOND SUNS 4: what the air does to each of its suns (`sunair.ts`), and their light for the land.
