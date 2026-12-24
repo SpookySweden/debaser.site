@@ -1,0 +1,128 @@
+// ONE VALLEY: what is at a place. Every asker (the picture, the shadows, a stone, a tuft, the camera's feet) asks here, so there is one land.
+const { rnd, hash, clamp, smooth, lerp, noise, line, curve } = require('./num.cjs');
+const { WIDE, WD, FINE, bedOf } = require('./make.cjs');
+const HALF = FINE / 2;
+/** What can lie on top. */
+const ON = { ROCK: 0, GRAVEL: 1, SCREE: 2, SAND: 3, SOIL: 4, GRASS: 5, DRY: 6, HEATH: 7, SEDGE: 8, REED: 9, SNOW: 10, MOSS: 11 };
+
+module.exports = function land(L) {
+  const { seed, wide } = L, f = FINE, w = WIDE, offX = L.ox / WD, offY = L.oy / WD;
+  const W = { Z: wide.Z };
+  /** How much of the valley's own columns there is (1), against the wide land's (0). */
+  const share = (x, y) => smooth((HALF - 12 - Math.max(Math.abs(x), Math.abs(y))) / 110);
+
+  // THE RUNNING WATER, found quickly: every metre of every reach in the squares it can touch.
+  const SQ = 8, squares = new Map(), key = (i, j) => (i + 4096) * 8192 + j + 4096;
+  L.reaches.forEach((r, n) => { const step = r.name === 'above' || r.name === 'below' || r.name === 'other' ? 4 : 1; r.step = step; r.P.forEach((p, q) => { if (q === r.P.length - 1) return; const R = r.half + 4 + step; for (let j = Math.floor((p.y - R) / SQ); j <= Math.floor((p.y + R) / SQ); j += 1) for (let i = Math.floor((p.x - R) / SQ); i <= Math.floor((p.x + R) / SQ); i += 1) { const k = key(i, j); let s = squares.get(k); if (!s) squares.set(k, (s = [])); s.push(n, q); } }); });
+  /** The nearest reach: which, how far along (`s`), how far to the left (`n`), half its width; `reach` -1 where there is none near. */
+  const C = { reach: -1, s: 0, n: 0, half: 0, ws: 0, deep: 0, turn: 0, fall: 0 };
+  function channel(x, y) {
+    C.reach = -1;
+    const s = squares.get(key(Math.floor(x / SQ), Math.floor(y / SQ)));
+    if (s === undefined) return C;
+    let best = 1e9;
+    for (let m = 0; m < s.length; m += 2) {
+      const r = L.reaches[s[m]], q = s[m + 1], a = r.P[q], b = r.P[q + 1], dx = b.x - a.x, dy = b.y - a.y, LL = dx * dx + dy * dy, t = clamp(((x - a.x) * dx + (y - a.y) * dy) / LL), ex = x - a.x - dx * t, ey = y - a.y - dy * t, d = ex * ex + ey * ey, mark = Math.sqrt(d) - r.half;
+      if (mark < best) { best = mark; C.reach = s[m]; C.s = (q + t) * r.step; C.n = (dx * ey - dy * ex > 0 ? 1 : -1) * Math.sqrt(d); C.half = r.half; C.ws = lerp(a.ws, b.ws, t); C.deep = lerp(a.deep, b.deep, t); C.turn = lerp(a.turn, b.turn, t); C.fall = lerp(a.fall, b.fall, t); }
+    }
+    return C;
+  }
+  /** How high the bed or the bank of that reach is at (x, y): far over the ground where the reach does not cut. */
+  function bedAt(c) {
+    const b = Math.abs(c.turn), out = (c.turn < 0 ? 1 : -1) * c.n, big = c.half > 2.2;
+    // (The outer bank is bitten unevenly.)
+    const bite = (big ? 0.42 : 0.12) * noise(c.s / 2.3, c.reach + (out > 0 ? 0.5 : 7.5), seed + 201) + (big ? 0.16 : 0.05) * noise(c.s / 0.62, c.reach + (out > 0 ? 3.5 : 9.5), seed + 202);
+    const e = (out + bite) / c.half, sharp = smooth(b * 1.3);
+    if (!big) { const o = Math.abs(e); return o < 1 ? c.ws - c.deep * (1 - 1.3 * o * o) : c.ws + c.deep * 0.3 + (o - 1) * c.half * 1.3; }
+    const k = c.deep / 0.26, deep = (g) => c.ws - (sharp > 0 ? g * (sharp * Math.max(0.55, c.deep / 1.21) + (1 - sharp) * k) : g * k);
+    if (e > 1) return deep(bedOf(1, b)) + wall((e - 1) * c.half, sharp);
+    if (e < -1) return deep(bedOf(-1, b)) + (-1 - e) * c.half * lerp(1.1, 0.26, sharp);
+    return deep(bedOf(e, b));
+  }
+  /** ...the bank over it: what has fallen from it lies at its foot, over that it stands steep. */
+  const wall = (d, sharp) => (sharp < 0.3 ? d * 1.1 : Math.max(d * 1.25, (d - 0.42) * 6.5));
+
+  /** What was dug, or moved, by hands since the valley was made (matter.cjs): its own columns, asked first. */
+  const M = { dug: null };
+
+  const O = { z: 0, cut: 0, soil: 0, sand: 0, gravel: 0, wet: 0, sun: 0, snow: 0, worn: 0, slope: 0 };
+  /** Rock breaks along its joints: a place on bare steep rock is read a little to one side, by blocks. */
+  const J = { x: 0, y: 0 };
+  function joints(x, y, bare) {
+    J.x = x; J.y = y;
+    if (bare <= 0) return;
+    const a = noise(x / 7.3, y / 7.3, seed + 211), b = noise(x / 7.3 + 9, y / 7.3 - 4, seed + 212), c = noise(x / 1.9, y / 1.9, seed + 213), d = noise(x / 1.9 + 5, y / 1.9 + 8, seed + 214);
+    J.x += bare * 1.6 * a + bare * 0.4 * c; J.y += bare * 1.6 * b + bare * 0.4 * d;
+    // (Blocks: a piece of the face stands forward or back as a whole.)
+    for (let n = 0; n < 2; n += 1) { const s = n === 0 ? 4.6 : 1.5, u = (x * 0.8 + y * 0.6) / s + 0.3 * a, v = (y * 0.8 - x * 0.6) / s + 0.3 * b, i = Math.floor(u), j = Math.floor(v); J.x += bare * s * 0.5 * (rnd(i, j, seed + 221 + n) - 0.5); J.y += bare * s * 0.5 * (rnd(i, j, seed + 225 + n) - 0.5); }
+  }
+  const at = (A, x, y) => line(A, f, x + HALF, y + HALF);
+  /** The ground at (x, y): its height, and how much of its uncut top is gone there (`cut`). */
+  function ground(x, y, o = O) {
+    if (M.dug !== null && M.dug.has(x, y)) return M.dug.ground(x, y, o);
+    const s = share(x, y);
+    let z = 0, rough = 0.03;
+    if (s > 0) {
+      const Zs = at(L.Z, x, y), depth = Zs - at(L.R, x, y);
+      const bare = clamp(1 - depth / 0.5);
+      let slope = 0;
+      if (bare > 0) { const i = clamp(Math.round(x + HALF), 2, f - 3), j = clamp(Math.round(y + HALF), 2, f - 3), k = j * f + i, gx = (L.Z[k + 2] - L.Z[k - 2]) / 4, gy = (L.Z[k + 2 * f] - L.Z[k - 2 * f]) / 4; slope = Math.sqrt(gx * gx + gy * gy); }
+      const b = bare * smooth((slope - 0.6) / 0.7);
+      joints(x, y, b);
+      z = curve(L.Z, f, J.x + HALF, J.y + HALF);
+      // (Bare rock stands in ledges where its beds are; soil lies in low hummocks, gravel in shallow waves.)
+      if (b > 0) { const t = (z + 0.05 * J.x) / 1.7 + 0.35 * noise(x / 11, y / 11, seed + 215), n = Math.floor(t), u = t - n; z += b * 1.7 * (smooth((u - 0.3) / 0.45) - u) * 0.75; }
+      rough = 0.05 + 0.13 * bare;
+    }
+    if (s < 1) { const zw = curve(W.Z, w, x / WD + offX, y / WD + offY) + 2.2 * noise(x / 31, y / 31, seed + 216) + 0.8 * noise(x / 9, y / 9, seed + 217); z = z * s + zw * (1 - s); }
+    z += rough * (noise(x / 1.7, y / 1.7, seed + 218) + 0.5 * noise(x / 0.55, y / 0.55, seed + 219));
+    o.cut = 0;
+    const c = channel(x, y);
+    if (c.reach >= 0) { const b = bedAt(c); if (b < z) { o.cut = z - b; z = b + 0.02 * noise(x / 0.4, y / 0.4, seed + 220); } }
+    o.z = z;
+    return o;
+  }
+  /** Its height alone, roughly and quickly (for light that goes far, and for what is mirrored). */
+  function high(x, y) { const s = share(x, y); let z = 0; if (s > 0) z = at(L.Z, x, y); if (s < 1) z = z * s + line(W.Z, w, x / WD + offX, y / WD + offY) * (1 - s); return z; }
+  /** The matter there: how deep each kind lies (uncut), how wet, how much sun. */
+  function matter(x, y, o = O) {
+    if (M.dug !== null && M.dug.has(x, y)) return M.dug.matter(x, y, o);
+    const s = share(x, y);
+    if (s > 0) {
+      const X = x + HALF, Y = y + HALF, i = clamp(X | 0, 0, f - 2), j = clamp(Y | 0, 0, f - 2), k = j * f + i, u = X - i, v = Y - j, a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v, q = k + f;
+      const R = L.R[k] * a + L.R[k + 1] * b + L.R[q] * c + L.R[q + 1] * d, G = L.G[k] * a + L.G[k + 1] * b + L.G[q] * c + L.G[q + 1] * d, S = L.S[k] * a + L.S[k + 1] * b + L.S[q] * c + L.S[q + 1] * d, Z = L.Z[k] * a + L.Z[k + 1] * b + L.Z[q] * c + L.Z[q + 1] * d;
+      o.gravel = G - R; o.sand = S - G; o.soil = Z - S;
+      o.wet = (L.wet[k] * a + L.wet[k + 1] * b + L.wet[q] * c + L.wet[q + 1] * d) / 255; o.sun = (L.sun[k] * a + L.sun[k + 1] * b + L.sun[q] * c + L.sun[q + 1] * d) / 255; o.snow = (L.snow[k] * a + L.snow[k + 1] * b + L.snow[q] * c + L.snow[q + 1] * d) / 100; o.worn = L.worn[k] > 0 ? 1 : 0;
+    } else { o.gravel = o.sand = o.soil = 0; o.wet = o.sun = o.snow = o.worn = 0; }
+    if (s < 1) { const X = x / WD + offX, Y = y / WD + offY, r = 1 - s; o.soil = o.soil * s + (line(wide.soil, w, X, Y) / 255) * r; o.wet = o.wet * s + (line(wide.wet, w, X, Y) / 255) * r; o.sun = o.sun * s + (line(wide.sun, w, X, Y) / 255) * r; o.snow = o.snow * s + (line(wide.snow, w, X, Y) / 100) * r; o.gravel *= s; o.sand *= s; }
+    return o;
+  }
+  /** What grows on open soil: by how deep it is, how wet, how much sun; uneven at its edges (`fine`: how small a thing the eye can still tell there, in metres). */
+  function grows(o, x, y, fine) {
+    let e = 0.15 * noise(x / 6.1, y / 6.1, seed + 231);
+    if (fine < 1) e += 0.1 * noise(x / 1.6, y / 1.6, seed + 232);
+    if (fine < 0.25) e += 0.07 * noise(x / 0.43, y / 0.43, seed + 233);
+    const wt = o.wet + e;
+    if (o.soil < 0.07 + 0.12 * e) return ON.SOIL;
+    if (wt > 0.93) return ON.REED;
+    if (wt > 0.74) return ON.SEDGE;
+    if (o.soil + e * 0.9 + 0.2 * noise(x / 17, y / 17, seed + 234) < 0.17 && wt < 0.55) return ON.HEATH;
+    return wt > 0.36 ? ON.GRASS : ON.DRY;
+  }
+  /** What is on top there. `cut`: how far the ground has been cut in; `steep`: its slope. */
+  function top(o, x, y, cut, steep, fine) {
+    let e = fine < 0.5 ? 0.05 * noise(x / 0.9, y / 0.9, seed + 235) : 0;
+    if (fine < 0.12) e += 0.035 * noise(x / 0.21, y / 0.21, seed + 236);
+    if (o.snow > 0.3 + 2 * e && cut < 0.1) return ON.SNOW;
+    if (cut < 0.06 + e * 0.5) { if (o.soil > (o.worn ? 0.13 : 0.05) + e) return steep > 1.15 + 4 * e ? ON.SOIL : grows(o, x, y, fine); }
+    // (A film of silt between the stones is not soil yet.)
+    const film = o.worn && o.soil < 0.13 && cut < 0.06 + e * 0.5;
+    let c = cut + e;
+    if (!film && c < o.soil) return ON.SOIL;
+    c -= cut < 0.06 + e * 0.5 ? cut : Math.max(0, o.soil); if (c < o.sand - 0.05 + 2 * e) return ON.SAND;
+    c -= Math.max(0, o.sand); if (c < o.gravel - 0.03) return o.worn ? ON.GRAVEL : ON.SCREE;
+    return cut > 0.1 && o.worn ? ON.GRAVEL : ON.ROCK;
+  }
+  return { L, M, ground, high, matter, grows, top, channel, share, ON, seed };
+};
+module.exports.ON = ON;
