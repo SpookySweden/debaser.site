@@ -156,6 +156,8 @@ if (on('2')) {
 }
 if (on('3')) {
   const f = (() => { const yaw = 0.6, p = -0.45, d = [Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p)], r = [Math.cos(yaw), 0, -Math.sin(yaw)], u = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]]; return { fx: d[0], fy: d[1], fz: d[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2] }; })();
+  // (All of it is measured and said before any of it is asked.)
+  const asked = [], ask = (cond, what) => void asked.push([cond, what]);
   const [w, h] = [240, 240];
   for (const kind of ['ring', 'torn']) {
     const form = { seed: 11, kind, axis: [0.3, 0.9, 0.3], waist: kind === 'ring' ? 0.2 : 0, uneven: kind === 'ring' ? 0.2 : 0.7 };
@@ -172,13 +174,14 @@ if (on('3')) {
       const off = Math.max(against(r, 0, 0), against(r, 0.5, 0.5), against(r, 0.3, 0.7));
       said[said.length - 1] += ` off ${off.toFixed(3)}`;
       // (Measured: 0.092 and 0.130 at six cells; taken from between the places of the plate, not averaged, 0.144 and 0.243.)
-      if (r === 6) ok(off < (kind === 'ring' ? 0.12 : 0.19), `3: a ${kind} of ${r} cells is the large one seen smaller, cell by cell (${off.toFixed(3)} off)`);
-      ok(most / least < (r < 9 ? 1.3 : 1.12), `3: a ${kind} of ${r} cells: as bright wherever it falls between the cells (${lights.map((q) => q.toFixed(0)).join(' ')})`);
-      ok(mean > 0.75 * large.light && mean < 1.3 * large.light, `3: a ${kind} of ${r} cells: a cell of it as bright as when it is large (${(mean / large.light).toFixed(2)})`);
-      if (kind === 'ring') ok(falls.every((q) => (q.blues[0] + q.blues[1]) / 2 > (q.blues[3] + q.blues[4]) / 2 + 0.1), `3: a ${kind} of ${r} cells: bluer in its middle than at its rim`);
+      if (r === 6) ask(off < (kind === 'ring' ? 0.12 : 0.19), `3: a ${kind} of ${r} cells is the large one seen smaller, cell by cell (${off.toFixed(3)} off)`);
+      ask(most / least < (r < 9 ? 1.3 : 1.12), `3: a ${kind} of ${r} cells: as bright wherever it falls between the cells (${lights.map((q) => q.toFixed(0)).join(' ')})`);
+      ask(mean > 0.75 * large.light && mean < 1.3 * large.light, `3: a ${kind} of ${r} cells: a cell of it as bright as when it is large (${(mean / large.light).toFixed(2)})`);
+      if (kind === 'ring') ask(falls.every((q) => (q.blues[0] + q.blues[1]) / 2 > (q.blues[3] + q.blues[4]) / 2 + 0.1), `3: a ${kind} of ${r} cells: bluer in its middle than at its rim`);
     }
     console.log(`3: ${kind}, by its size: ${said.join('; ')}`);
   }
+  for (const [cond, what] of asked) ok(cond, what);
 }
 if (on('3')) {
   const ways = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 }, px = new Uint32Array(400);
