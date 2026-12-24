@@ -19,19 +19,22 @@ function blur(a, M, times = 1) {
   return a;
 }
 
+/** How long the maps' one is, in the galaxy's own units: its radius; a dwarf's smear is longer than what it is dealt as. */
+const unitOf = (kind) => lib('cyclical/layout.ts').RADIUS[kind] * (kind === 'dwarf' ? 1.5 : 1);
 /** `opts`: the numbers above; `each(step, maps)`: asked at the steps in `keep`. */
 function make(g, opts = {}) {
-  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
+  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
   const { M } = o, N = o.dots, rnd = random((g.seed ^ 0x51f3) | 0), { fft2 } = lib('cyclical/fft.ts'), L = lib('cyclical/layout.ts'), F = lib('cyclical/field.ts');
-  const spiral = g.kind === 'spiral', arms = g.arms, RU = L.RADIUS[g.kind], cell = BOX / M, at = (v) => ((v / BOX + 0.5) * M);
+  const spiral = g.kind === 'spiral', arms = g.arms, RU = unitOf(g.kind), cell = BOX / M, at = (v) => ((v / BOX + 0.5) * M);
   const normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(rnd() * TAU);
   const speed = (r) => r / Math.sqrt(r * r + o.core * o.core);
   // (A dwarf turns like a wheel, slowly.)
-  const vc = spiral ? speed : (r) => 0.55 * r / Math.sqrt(r * r + 0.5 * 0.5);
+  const vc = spiral ? speed : (r) => 0.35 * r;
   // The arms turn as one piece; out to `turnOver` the gas goes round faster than they do, so it runs into their inner edge.
-  const wheel = spiral ? vc(o.turnOver) / o.turnOver : 0, W = -wheel;
+  const wheel = spiral ? vc(o.turnOver) / o.turnOver : 0.35, W = -wheel;
   // What stays where it is, seen from the arms: their pull and the old suns' light.
   const pot = new Float32Array(M * M), old = new Float32Array(M * M), armMap = new Float32Array(M * M);
+  const lump = (() => { const w = Array.from({ length: 26 }, () => { const a = rnd() * TAU, k = 7 + 34 * rnd(); return [Math.cos(a) * k, Math.sin(a) * k, rnd() * TAU, 1 / Math.sqrt(k)]; }); return (x, z) => w.reduce((s, [a, b, c, m]) => s + m * Math.sin(a * x + b * z + c), 0) / 1.4; })();
   const lines = [];
   if (spiral) { for (let k = 0; k < arms.arms; k += 1) lines.push({ k, sin: Math.sin((arms.each[k].pitch * Math.PI) / 180), bright: arms.each[k].bright, reach: arms.each[k].reach, from: Math.max(0.16, arms.bar) }); }
   const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -47,22 +50,22 @@ function make(g, opts = {}) {
     }
     let bar = 0;
     if (arms.bar > 0) { const c = Math.cos(arms.turn), s = Math.sin(arms.turn), u = (X * c + Z * s) / arms.bar, v = ((Z * c - X * s) / arms.bar) * 2.6; bar = Math.exp(-(u * u + v * v) * 1.6); }
-    pot[i] = -o.arm * pull - 0.05 * bar; armMap[i] = bump;
+    pot[i] = -o.arm * pull - 0.05 * bar - (spiral ? 0 : 0.03 * field.at(X * RU, 0, Z * RU, read).stars / 0.35); armMap[i] = bump;
     const s = field.at(X * RU, 0, Z * RU, read).stars;
-    old[i] = spiral ? Math.exp(-r / 0.3) * (0.62 + 0.75 * bump) * (1 - ease(0.95, 1.3, r)) + 0.5 * bar : s;
+    const heap = spiral ? 1 : 0.35 + 1.1 * Math.max(0, 0.5 + 0.5 * Math.tanh(1.5 * lump(X * 0.6, Z * 0.6)));
+    old[i] = spiral ? Math.exp(-r / 0.3) * (0.62 + 0.75 * bump) * (1 - ease(0.95, 1.3, r)) + 0.5 * bar : s * heap;
   }
   const ax = new Float32Array(M * M), az = new Float32Array(M * M);
   for (let y = 1; y < M - 1; y += 1) for (let x = 1; x < M - 1; x += 1) { const i = y * M + x; ax[i] = -(pot[i + 1] - pot[i - 1]) / (2 * cell); az[i] = -(pot[i + M] - pot[i - M]) / (2 * cell); }
 
   // The gas as it comes: a thin sheet, uneven as clouds are, none in the very middle of a grown one.
   const px = new Float32Array(N), pz = new Float32Array(N), vx = new Float32Array(N), vz = new Float32Array(N);
-  const lump = (() => { const w = Array.from({ length: 26 }, () => { const a = rnd() * TAU, k = 7 + 34 * rnd(); return [Math.cos(a) * k, Math.sin(a) * k, rnd() * TAU, 1 / Math.sqrt(k)]; }); return (x, z) => w.reduce((s, [a, b, c, m]) => s + m * Math.sin(a * x + b * z + c), 0) / 1.4; })();
   for (let i = 0; i < N; i += 1) {
     for (;;) {
       let x, z;
       if (spiral) { const r = Math.sqrt(rnd()) * 1.16, t = rnd() * TAU; x = r * Math.cos(t); z = r * Math.sin(t); if (rnd() > Math.exp(-((r / 0.72) ** 2)) * ease(0.05, 0.2, r) + 0.1 * ease(0.1, 0.3, r) * (1 - ease(1, 1.16, r))) continue; }
       else { x = (rnd() - 0.5) * 2.4; z = (rnd() - 0.5) * 2.4; if (rnd() > field.at(x * RU, 0, z * RU, read).gas * 1.2) continue; }
-      if (rnd() > 0.55 + 0.45 * Math.tanh(1.6 * lump(x, z))) continue;
+      if (rnd() > (spiral ? 0.55 + 0.45 * Math.tanh(1.6 * lump(x, z)) : Math.max(0.02, 0.5 + 0.5 * Math.tanh(2.6 * lump(x, z) - 0.7)))) continue;
       px[i] = x; pz[i] = z; break;
     }
     const r = Math.hypot(px[i], pz[i]) || 1e-6, v = -(vc(r)) - W * r;
@@ -120,8 +123,8 @@ function make(g, opts = {}) {
     for (let i = 0; i < M * M; i += 1) to.gas[i] = (rho[i] * each) / area;
     blur(to.gas, M, 1);
     const put = (a, x, z, m) => { const u = at(x) - 0.5, v = at(z) - 0.5, X = Math.floor(u), Y = Math.floor(v); if (X < 0 || Y < 0 || X >= M - 1 || Y >= M - 1) return; const fx = u - X, fy = v - Y, k = Y * M + X; a[k] += m * (1 - fx) * (1 - fy); a[k + 1] += m * fx * (1 - fy); a[k + M] += m * (1 - fx) * fy; a[k + M + 1] += m * fx * fy; };
-    for (let i = 0; i < Math.min(suns, MOST); i += 1) { const age = time - born[i]; put(to.blue, sx[i], sz[i], Math.exp(-age / 0.16)); if (age < 0.05) put(to.spark, sx[i], sz[i], 1 - age / 0.05); put(to.mid, sx[i], sz[i], Math.exp(-age / 0.9)); }
-    blur(to.blue, M, 1); blur(to.mid, M, 3); blur(to.spark, M, 1);
+    for (let i = 0; i < Math.min(suns, MOST); i += 1) { const age = time - born[i]; put(to.blue, sx[i], sz[i], ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine)); if (age < 0.05) put(to.spark, sx[i], sz[i], 1 - age / 0.05); put(to.mid, sx[i], sz[i], Math.exp(-age / 0.9)); }
+    blur(to.blue, M, 2); blur(to.mid, M, 5); blur(to.spark, M, 1);
     return to;
   }
   for (let step = 0; step < o.steps; step += 1) {
@@ -161,6 +164,7 @@ function make(g, opts = {}) {
   const flowX = Float32Array.from(mx), flowZ = Float32Array.from(mz), many = Float32Array.from(rho); blur(flowX, M, 3); blur(flowZ, M, 3); blur(many, M, 3);
   for (let i = 0; i < M * M; i += 1) { const w = 1 / Math.max(1e-6, many[i]); flowX[i] *= w; flowZ[i] *= w; if (many[i] < 0.02) { const x = ((i % M) + 0.5) * cell - BOX / 2, z = (Math.floor(i / M) + 0.5) * cell - BOX / 2; flowX[i] = z; flowZ[i] = -x; } }
   const H = 2 * M, grain = new Float32Array(H * H); for (let i = 0; i < grain.length; i += 1) grain[i] = rnd() < 0.16 ? rnd() : 0;
+  blur(grain, H, 2);
   const hair = new Float32Array(H * H);
   if (o.hair) for (let y = 0; y < H; y += 1) for (let x = 0; x < H; x += 1) {
     let sum = 0, w = 0;
@@ -172,10 +176,10 @@ function make(g, opts = {}) {
 const NAMES = ['gas', 'blue', 'spark', 'mid', 'old', 'arm'];
 function save(file, m) { const f16 = (a) => { let top = 0; for (const v of a) if (v > top) top = v; const b = Buffer.alloc(4 + a.length * 2); b.writeFloatLE(top, 0); for (let i = 0; i < a.length; i += 1) b.writeUInt16LE(Math.round(Math.sqrt(Math.max(0, a[i]) / (top || 1)) * 65535), 4 + i * 2); return b; }; const head = Buffer.alloc(8); head.writeUInt32LE(m.M, 0); head.writeUInt32LE(m.H, 4); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, zlib.gzipSync(Buffer.concat([head, ...NAMES.map((k) => f16(m[k])), f16(m.hair)]), { level: 5 })); }
 function read(file) { const b = zlib.gunzipSync(fs.readFileSync(file)), M = b.readUInt32LE(0), H = b.readUInt32LE(4), m = { M, H, box: BOX }; let p = 8; for (const k of [...NAMES, 'hair']) { const n = k === 'hair' ? H * H : M * M, top = b.readFloatLE(p); p += 4; const a = (m[k] = new Float32Array(n)); for (let i = 0; i < n; i += 1, p += 2) { const v = b.readUInt16LE(p) / 65535; a[i] = v * v * top; } } return m; }
-module.exports = { make, save, read, blur, BOX };
+module.exports = { unitOf, make, save, read, blur, BOX };
 if (require.main === module) {
   const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
   const t = Date.now(), g = who(Number(opt('n', 456)), Number(opt('patch', 5974))), over = {};
-  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver']) if (opt(k, null) !== null) over[k] = Number(opt(k));
+  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver', 'hidden', 'shine']) if (opt(k, null) !== null) over[k] = Number(opt(k));
   const t1 = Date.now(), m = make(g, over); save(process.argv[2], m); console.log(`${g.kind} ${g.seed}: known in ${t1 - t} ms, run in ${Date.now() - t1} ms, ${m.suns} suns born, ${m.bubbles} bubbles`);
 }

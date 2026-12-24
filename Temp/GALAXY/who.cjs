@@ -12,6 +12,7 @@ function who(n, patch) {
 module.exports = { who, cycleOf };
 if (require.main === module) {
   const [, , n = '456', ...patches] = process.argv;
+  if (patches[0] === 'giants') { const S = lib('cyclical/places.ts'), pl = S.placesOf(cycleOf(Number(n))); patches.length = 0; pl.kind.forEach((k, i) => { if (S.KIND_IDS[k] === 'giant' && patches.length < 12) patches.push(i); }); }
   const all = patches.length ? patches.map(Number) : Array.from({ length: 60 }, (_, k) => 5974 + k);
   for (const p of all) { const g = who(Number(n), p), a = g.arms; console.log(p, g.kind, g.seed, `arms ${a.arms} pitch ${a.pitch.toFixed(1)} bar ${a.bar}`, a.each.map((e) => `${e.bright.toFixed(2)}/${e.reach.toFixed(2)}/${e.wander}`).join(' '), `spurs ${a.spurs.length}`, 'lit', (g.fate.ignite * 60).toFixed(1), 'tau', (g.fate.tau * 60).toFixed(1), 'taken', (g.fate.swallow * 60).toFixed(1)); }
 }
