@@ -472,6 +472,10 @@ export function darkDot(state: CyclicalState, env: EngineEnv | null = null): num
   const { root, rails } = state;
   const to = root.toward;
   if (!BETWEEN.on || to === undefined || to.n !== state.n || root.camTo.z <= ZOOM.most * 0.98 || rails.matterIn[to.dot] === 1) return -1;
+  // (Nor one the view has gone by, or left far behind, on its way to somewhere else.)
+  const { z, lift } = root.camTo;
+  // (However far past its far end a flick is sent, it is still the one: only one that lies above the view is gone by.)
+  if (zoomOf(heightOf(z, lift ?? 0), pairLift(state, to.dot), 0) < z * 0.3) return -1;
   if (env === null) return to.dot;
   const at = dotAt(state, to.dot, env);
   return at.x >= 0 && at.y >= 0 && at.x < env.w && at.y < env.h ? to.dot : -1;
@@ -500,7 +504,7 @@ function darkStep(state: CyclicalState): void {
     root.cam = { ...root.cam, z: Math.min(root.cam.z, ZOOM.most) };
     root.camTo = { ...root.camTo, z: Math.min(root.camTo.z, ZOOM.most) };
     root.lag = 0;
-  } else if (root.toward === undefined || rails.matterIn[root.toward.dot] === 1) root.camTo = { ...root.camTo, z: Math.min(root.camTo.z, BETWEEN.from) };
+  } else if (root.toward !== undefined && rails.matterIn[root.toward.dot] === 1) root.camTo = { ...root.camTo, z: Math.min(root.camTo.z, BETWEEN.from) };
 }
 const isDeep = (cam: Cam): boolean => openAt(heightOf(cam.z, cam.lift ?? 0)) > 0;
 const placed = newLifted();
@@ -2705,7 +2709,9 @@ function heatUp(root: Root, real: number): void {
 /** The camera eased toward where it was sent (`camTo`): a share of the way each step, the zoom on its logarithm. */
 function easeCam(root: Root): void {
   const ease = root.ease ?? ZOOM.ease;
-  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ease);
+  // (THE DARK BETWEEN: from one galaxy to another far beyond it the reading may be thousands of times other: no faster than twice a roll's pace.)
+  const gone = BETWEEN.on ? Math.sign(root.lag) * Math.min(Math.abs(root.lag) * ease, 2 * ROLL_PACE) : root.lag * ease;
+  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : BETWEEN.on ? root.lag - gone : root.lag * (1 - ease);
   const c = root.cam;
   // (Where it is sent is read from the same galaxy it is, whoever sent it: `focusOn` changes the two together.)
   const t = (root.camTo.lift ?? 0) === (c.lift ?? 0) ? root.camTo : (root.camTo = { ...root.camTo, lift: c.lift });
@@ -2820,7 +2826,9 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   const ux = dx / per;
   const uy = dy / per;
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
-  root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
+  // (THE DARK BETWEEN: a hand moves both by the same cells, or what the view is on its way to, many times nearer, would be thousands off.)
+  const less = BETWEEN.on && Math.max(root.cam.z, root.camTo.z) > ZOOM.most ? root.cam.z / root.camTo.z : 1;
+  root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux * less, W), y: fold(root.camTo.y - uy * less, H) };
   root.roamed = true;
 }
 
@@ -2993,7 +3001,8 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   const rails = state.rails;
   const now = CYCLICAL_CLOCK.now();
   const aim = root.aim;
-  if (aim !== null) {
+  // (Rolling at nothing, and come to where there is only one: at that one.)
+  if (aim !== null && !(aim.dot < 0 && darkDot(state, env) >= 0)) {
     if (Math.hypot(px - aim.px, py - aim.py) <= AIM.moved && now - aim.at <= AIM.hold && (aim.dot < 0 || rails.matterIn[aim.dot] !== 1)) {
       aim.at = now;
       return aimedAt(state, env);
@@ -3031,15 +3040,19 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   if (named >= 0) best = named;
   // (Over the flat map a height changes nothing yet.)
   if (best >= 0) {
-    focusDot(state, best);
-    setToward(state, best);
+    const near = focusDot(state, best);
+    if (near) setToward(state, best);
+    // (Sent back out past it but not there yet, the view is still beyond it: it can be aimed at when it is not.)
+    else if (BETWEEN.on) return null;
   }
   else if (!hole) {
+    // (And the one gone to before is not where this roll is going.)
+    if (start) root.toward = undefined;
     // None there: the zoom is read from the web's own height round that place (not when that is all but gone by).
     const lift = webLiftAt(state.cycle, rails, ux, uy);
     if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
   }
-  const off = named >= 0 ? dotAt(state, named, env, root.camTo) : null;
+  const off = named >= 0 ? sentAt(state, named, env) : null;
   root.aim = { dot: best, px, py, at: now, dx: off === null ? 0 : off.x - px, dy: off === null ? 0 : off.y - py };
   return aimedAt(state, env);
 }
@@ -3067,12 +3080,18 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   return false;
 }
 
+/** The cell dot `i` is on its way to; in the dark between, where that is off the screen, the one it is on. */
+function sentAt(state: CyclicalState, i: number, env: EngineEnv): { x: number; y: number } {
+  const to = dotAt(state, i, env, state.root.camTo);
+  return !BETWEEN.on || (to.x >= 0 && to.y >= 0 && to.x < env.w && to.y < env.h) ? to : dotAt(state, i, env);
+}
+
 /** The one there in the dark, for a roll out: the cell it is sent to, which it keeps, and its place. */
 function inDark(state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null {
-  const { root, rails } = state;
+  const { rails } = state;
   const dot = darkDot(state, env);
   if (dot < 0 || (MEET.on && inMeeting(state, dot))) return null;
-  return { at: dotAt(state, dot, env, root.camTo), place: { x: rails.matterX[dot], y: rails.matterY[dot] } };
+  return { at: sentAt(state, dot, env), place: { x: rails.matterX[dot], y: rails.matterY[dot] } };
 }
 
 /** The place that the pointer's cell stands for while the aim holds: what keeps the dot aimed at where it is wanted; null: none. */
@@ -3103,7 +3122,7 @@ export function aimDot(state: CyclicalState, i: number, env: EngineEnv, p: { x: 
   const root = state.root;
   setToward(state, i);
   if (aimHeld(state, p.x, p.y) !== i) {
-    const at = dotAt(state, i, env, root.camTo);
+    const at = sentAt(state, i, env);
     root.aim = { dot: i, px: p.x, py: p.y, at: CYCLICAL_CLOCK.now(), dx: at.x - p.x, dy: at.y - p.y };
   }
   return root.camTo.z >= deepestOf(state, i) * 0.999;
@@ -3159,7 +3178,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     const middle = lone >= 0 ? lone : viewAt(env.w, env.h, root.cam, spreadOf(state)).z >= ZOOM.smudgeFrom ? dotUnder(state, mid.x, mid.y, env, keyReach(env), true) : -1;
     if (middle >= 0 && focusDot(state, middle)) {
       setToward(state, middle);
-      const at = dotAt(state, middle, env, root.camTo);
+      const at = sentAt(state, middle, env);
       zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] }, deepestOf(state, middle), spreadOf(state), state);
       if (inMeeting(state, middle)) root.camTo = camForDot(state, middle, root.camTo.z, at.x, at.y, env);
     } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state), state);
