@@ -52,7 +52,11 @@ export function* foldsBySlices(): Generator<void, Uint8Array, void> {
   if (made !== null) return made;
   const n = FOLDS_SIDE;
   const random = seeded(90210);
-  const dice = Array.from({ length: 5 }, () => Float32Array.from({ length: DICE ** 3 }, () => random()));
+  const dice = Array.from({ length: 5 }, () => new Float32Array(DICE ** 3));
+  for (const die of dice) for (let at = 0; at < die.length; at += 1) {
+    if ((at & 8191) === 8191) yield;
+    die[at] = random();
+  }
   // Where the gas now at each place was: back through the small eddies, then the great ones (at every second place each way: between them it is as good as straight).
   const h = n / 2;
   const was = new Float32Array(h ** 3 * 3);

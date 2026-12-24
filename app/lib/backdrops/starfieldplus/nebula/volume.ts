@@ -76,11 +76,23 @@ export const SIDE = 0.05;
 
 const SIDE_OF = 64;
 let table: Float32Array | null = null;
-function tableOf(): Float32Array {
+/** (A piece at a time: in one go it is a halt where the page makes its clouds itself.) */
+function* tableBySlices(): Generator<void, Float32Array, void> {
   if (table !== null) return table;
   const random = seeded(4711);
-  table = Float32Array.from({ length: SIDE_OF ** 3 }, () => random());
-  return table;
+  const out = new Float32Array(SIDE_OF ** 3);
+  for (let at = 0; at < out.length; at += 1) {
+    if ((at & 8191) === 8191) yield;
+    out[at] = random();
+  }
+  return (table = out);
+}
+function tableOf(): Float32Array {
+  const work = tableBySlices();
+  for (;;) {
+    const step = work.next();
+    if (step.done === true) return step.value;
+  }
 }
 /** Smooth seeded noise, 0 to 1. */
 export function noise(x: number, y: number, z: number): number {
@@ -324,6 +336,7 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
  * Every `yield` is a row done.
  */
 export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lamps: readonly Lamp[], makers: readonly Lamp[], dust: number, n = VOLUME_SIDE): Generator<void, Volume, void> {
+  yield* tableBySlices();
   const all = n ** 3;
   const gas = new Float32Array(all);
   for (let k = 0, at = 0; k < n; k += 1) {
