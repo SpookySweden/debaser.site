@@ -766,6 +766,13 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
         if (wet[i] === 1) break;
       }
       if (path.length < 4) continue;
+      // (Into the sea it runs on a little, as the arms do.)
+      const [last, back] = [path[path.length - 1], path[path.length - 4]];
+      if (wet[last[1] * M + last[0]] === 0) {
+        const [dx, dy] = [last[0] - back[0], last[1] - back[1]];
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        path.push([last[0] + (dx / l) * 1.5, last[1] + (dy / l) * 1.5], [last[0] + (dx / l) * 3, last[1] + (dy / l) * 3]);
+      }
       for (let pass = 0; pass < 5; pass += 1) for (let m = 1; m < path.length - 1; m += 1) for (let q = 0; q < 2; q += 1) path[m][q] = path[m][q] * 0.5 + (path[m - 1][q] + path[m + 1][q]) * 0.25;
       const first = lines.length;
       for (let m = 1; m < path.length; m += 1) lines.push(path[m - 1][0], path[m - 1][1], g.wide, path[m][0], path[m][1], g.wide);
