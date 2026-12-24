@@ -1,0 +1,34 @@
+'use client';
+// @ts-nocheck
+/* eslint-disable */
+// THROWAWAY, in a checkout on GitHub only: hands out what a visitor's browser really makes of HEARTH, from the built code. (Temp/FAST/hearth-three.cjs asks.)
+import { useEffect } from 'react';
+import * as Map_ from '../lib/backdrops/cyclical/hearth-map';
+import * as Hearth from '../lib/backdrops/starfieldplus/hearth';
+import * as Helper from '../lib/backdrops/starfieldplus/hearth-helper';
+import * as Layout from '../lib/backdrops/cyclical/layout';
+import * as Rails from '../lib/backdrops/cyclical/rails';
+import * as Galaxies from '../lib/backdrops/cyclical/galaxies';
+import * as Structure from '../lib/backdrops/cyclical/structure';
+const mark = async (a) => { const b = a instanceof Uint8Array ? a : new Uint8Array(a.buffer, a.byteOffset, a.byteLength), d = new Uint8Array(await crypto.subtle.digest('SHA-1', b.slice().buffer)); return Array.from(d, (v) => v.toString(16).padStart(2, '0')).join('').slice(0, 16); };
+const parts = async (map) => { const o = {}; for (let k = 0; k < Hearth.MAPS; k += 1) { const one = new Float32Array(map.length / Hearth.MAPS); let top = 0; for (let i = 0; i < one.length; i += 1) { one[i] = map[i * Hearth.MAPS + k]; if (one[i] > top) top = one[i]; } o[['old', 'while', 'young', 'births', 'gas'][k]] = [await mark(one), +top.toFixed(2)]; } return o; };
+export default function Page() {
+  useEffect(() => {
+    let cycle = null;
+    const who = (kind, nth) => { cycle ??= Rails.makeCycle(0, 456); const m = cycle.matter; let left = nth; for (let i = 0; i < m.n; i += 1) { const seed = Galaxies.galaxySeed(0, 456, m, i), spec = Galaxies.specOfDot(cycle, m, i, seed); if (spec.kind === kind && (left -= 1) < 0) return { seed, spec, made: Structure.buildGalaxy(seed, spec) }; } throw new Error('none'); };
+    window.hearthThree = {
+      // Its own helper thread, as built.
+      gas: async (seed) => { await import('../lib/backdrops/starfieldplus/hearth-boot'); const t = performance.now(), map = await new Promise((ok, no) => { const out = setTimeout(() => no(new Error('the gas never came')), 150000); Helper.askGas(seed, (a) => { clearTimeout(out); ok(a); }); }); return { mark: await mark(map), ms: Math.round(performance.now() - t), parts: await parts(map), arms: Layout.armsOf('spiral', seed).arms }; },
+      smooth: async (seed) => mark(Map_.coarseMap('spiral', seed)),
+      three: async () => { for (let s = 100; ; s += 1) if (Layout.armsOf('spiral', s).arms === 3) return s; },
+      // A dwarf as the visitor's own browser deals it: the cycle, its grains, its maps, its suns' light on them.
+      dwarf: async (nth) => { const g = who('dwarf', nth), q = g.made.portrait, map = Map_.dwarfMap(g.seed, q.radius, q.grains); return { seed: g.seed, grains: await mark(Float32Array.from(q.grains.x.subarray(0, q.grains.n))), mark: await mark(map), lit: await mark(Map_.withSuns(map, Map_.unitOf('dwarf', q.radius), g.made.systems)), parts: await parts(map) }; },
+      spiralLit: async (nth) => { const g = who('spiral', nth), q = g.made.portrait, map = Map_.coarseMap('spiral', g.seed); return { seed: g.seed, mark: await mark(map), lit: await mark(Map_.withSuns(map, Map_.unitOf('spiral', q.radius), g.made.systems)) }; },
+      // A round one has no maps: only its glow's table. As it is, and as the 256 steps a screen has.
+      round: async () => { const inks = Hearth.inksAt((n) => ({ }[n] ?? 0xff70a0f0), 0.3), o = {}; for (const kind of ['giant', 'disc']) { const { a } = Hearth.heartTable(inks, kind); o[kind] = [await mark(a), await mark(Uint8Array.from(a, (v) => Math.round(v)))]; } return o; },
+      // The control: do this browser's own sums differ from another's at all?
+      raw: async () => { const N = 60000, x = Float64Array.from({ length: N }, (_, i) => 0.0007 + i * 0.000731), o = {}; const all = { sin: Math.sin, cos: Math.cos, exp: (v) => Math.exp(v / 9), log: Math.log, tanh: (v) => Math.tanh(v / 9), atan: Math.atan, hypot: (v) => Math.hypot(v, 0.3), power: (v) => v ** 1.8, pow: (v) => Reflect.apply(Math.pow, Math, [v, 1.8]), square: (v) => v ** 2, sqrt: Math.sqrt }; for (const [k, f] of Object.entries(all)) o[k] = await mark(x.map((v) => f(v))); return o; },
+    };
+  }, []);
+  return <p id="hearth-three">ready</p>;
+}
