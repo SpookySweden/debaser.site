@@ -13,8 +13,8 @@ e.S.centreOnDot(st.cosmos, dot, e.S.ZOOM.most); en.action(st, 'wheel-in', values
 for (let k = 0; k < 400 && st.rung !== 'galaxy'; k += 1) step(1);
 step(30); for (let k = 0; k < 12; k += 1) { step(1); px.fill(0); en.render(st, values, px, e.palette, env); }
 // A roll (1.25 times) as often as the fall before it comes 1.25 times nearer.
-const roll = Math.log(1.25) / (Math.log(FILM.from / FILM.to) / (FILM.fall - 1 - FILM.still)), last = 960 - 48; let next = 0;
-for (let k = FILM.fall - 12; k < 960; k += 1) {
+const roll = Math.log(1.25) / (Math.log(FILM.from / FILM.to) / (FILM.fall - 1 - FILM.still)), last = FILM.last - 48; let next = 0;
+for (let k = FILM.fall - 12; k < FILM.last; k += 1) {
   if (k >= FILM.fall && k < last && k - FILM.fall >= next) { en.action(st, 'wheel-in', values, env); next += roll; }
   owed += 60 / fps; step(Math.floor(owed)); owed -= Math.floor(owed);
   px.fill(0); en.render(st, values, px, e.palette, env);

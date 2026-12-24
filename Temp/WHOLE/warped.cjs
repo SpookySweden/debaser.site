@@ -13,7 +13,7 @@ const B = require('./fabric.cjs');
 const P = require('./paint.cjs');
 const F = lib('cyclical/fate.ts');
 const opt = (name, or) => { const at = process.argv.indexOf(`--${name}`); return at === -1 ? or : process.argv[at + 1]; };
-const out = process.argv[2], minute = Number(opt('minute', 27)), n = Number(opt('n', 456)), span = Number(opt('span', 1)), [cx, cy] = opt('center', '0.5:0.25').split(':').map(Number), w = Number(opt('cells', 600)), h = Math.round(w * Number(opt('tall', 0.5))), look = opt('look', 'lived'), around = Number(opt('around', 1)), NX = Number(opt('dots', 1024)), NY = NX / 2;
+const out = process.argv[2], minute = Number(opt('minute', 27)), n = Number(opt('n', 456)), span = Number(opt('span', 1)), [cx, cy] = opt('center', '0.5:0.25').split(':').map(Number), w = Number(opt('cells', 600)), h = Math.round(w * Number(opt('tall', 0.5))), look = opt("look", "lived"), around = Number(opt('around', 1)), NX = Number(opt('dots', 1024)), NY = NX / 2;
 const law = opt('law', '') ? require(path.resolve(opt('law', ''))) : (x, y) => ({ x, y });
 const cycle = B.R.makeCycle(0, n); B.KNOT.on = false;
 let fine = null; B.gather(cycle, { NX, steps: 16, when: [0.18], hairs: { only: true, more: 2.2, from: 25 }, stick: 8 }, (_, d) => { fine = { NX, NY, x: d.x, y: d.y }; });

@@ -13,20 +13,21 @@ const { gatherAt, middle } = require('./nested.cjs');
 const opt = (name, or) => { const at = process.argv.indexOf(`--${name}`); return at === -1 ? or : process.argv[at + 1]; };
 
 /**
- * The way down, 24 pictures a second: everything (to `out`), the map's dots coming out of it (to `map`), the map as it is on opening (to `still`), then every second the same share nearer, until
+ * The way down, 24 pictures a second. THE WHOLE, a chart (to `whole`); nearer, until only what can be seen from one place is left (to `sight`); that ball (to `out`); into it at true widths to the map's
+ * own (to `near`: `film-out.cjs`), its dots coming out of the cloth on the last of the way (to `map`); the map as it is on opening (to `still`); then every second the same share nearer, until
  * the site's own engine takes over (`film-inside.cjs`). The map's own pictures: `film-map.cjs`; they are put together in `film-all.cjs` by `lightsAt`.
  */
-const FILM = { fps: 24, out: 60, map: 108, still: 168, fall: 812, ly: 93e9, from: 8 / 9, to: 1.4e-5, w: 384, h: 216, minute: 20, patch: 7682 };
+const FILM = { fps: 24, whole: 60, sight: 156, out: 192, near: 324, map: 336, still: 372, fall: 804, last: 864, ly: 2e9, from: 8 / 9, to: 1.2e-3, w: 384, h: 216, minute: 20, patch: 7682 };
 const spanAt = (k) => FILM.from * (FILM.to / FILM.from) ** Math.max(0, Math.min(1, (k - FILM.still) / (FILM.fall - 1 - FILM.still)));
 const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 /**
  * THE HAND-OVER between the weave and the map, by the width alone once one moves: how much of each one sees. The map stands alone from the whole width to a third of it (five rolls),
- * and its dots stay on top while the weave comes up beneath, where the map grows empty (five rolls); then the loose dots go into the crowd they stand for.
+ * and its dots, each one galaxy, stay on top to the end while the weave comes up beneath, where the map grows empty.
  */
 const between = (span, from, to) => ease((Math.log(from) - Math.log(span)) / (Math.log(from) - Math.log(to)));
 function lightsAt(k) {
-  if (k < FILM.still) { const t = ease((k - FILM.out) / (FILM.map - FILM.out)); return { weave: 1 - t, map: ease((k - FILM.out) / (0.7 * (FILM.map - FILM.out))) }; }
-  const span = spanAt(k); return { weave: between(span, 0.3, 0.09), map: 1 - between(span, 0.06, 0.02) };
+  if (k < FILM.still) { const t = (k - FILM.near + 24) / (FILM.map - FILM.near + 24); return { weave: 1 - ease(t), map: ease(t / 0.7) }; }
+  const span = spanAt(k); return { weave: between(span, 0.42, 0.13), map: 1 };
 }
 /** Two pictures as one: the weave dimmed towards the page, the map's dots over it. */
 function together(weave, map, { weave: a, map: b }, ground = [3, 7, 5]) {
@@ -41,7 +42,7 @@ const out = process.argv[2], part = Number(opt('part', 0)), parts = Number(opt('
 fs.mkdirSync(out, { recursive: true });
 const t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 const cycle = B.R.makeCycle(0, n), place = { x: ((patch0 % 190) + 0.5) / 190, y: ((Math.floor(patch0 / 190) + 0.5) / 95) * 0.5 };
-const M = Number(opt('M', 512)), NX = Number(opt('dots', 1024)), deep = Number(opt('deep', 9));
+const M = Number(opt('M', 512)), NX = Number(opt('dots', 1024)), deep = Number(opt('deep', 5));
 const only = opt('only', ''), wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.fall }, (_, k) => k).filter((k) => k >= FILM.still && Math.floor(((k - FILM.still) * parts) / (FILM.fall - FILM.still)) === part);
 gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('steps', 32)), when: [0.2 * (0.4 + 0.6 * B.C.growthAt(f))], stick: Number(opt('stick', 3)), hairs: { more: Number(opt('more', 1.9)), from: 25 } }, (_, levels) => {
   say('gathered');
@@ -67,7 +68,7 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   const about = (x, y, d) => { const n = Math.ceil(d / 1.6e6); let c = 0; for (let j = -n; j <= n; j += 1) for (let q = -n; q <= n; q += 1) { const b = boxes.get(keyOf(x + q * box, y + j * box)); if (!b) continue; if (n > 2) { c += b.length; continue; } for (const i of b) if (Math.hypot(crowd[i] - x, crowd[i + 1] - y) * ly < d) c += 1; } return c; };
   say(`${crowd.length / 2} galaxies about it`); const stride = 2 * Math.max(1, Math.ceil(crowd.length / 2 / 40000));
   let pick = null; for (let i = 0; i < crowd.length; i += stride) { const x = crowd[i], y = crowd[i + 1], close = about(x, y, 1.6e6) - 1, group = about(x, y, 9e6), score = group / (1 + (group / 14) ** 2) / (1 + 6 * close) / (1 + (Math.hypot(B.near(x - goal.x, 1), B.near(y - goal.y, 0.5)) * ly) / 40e6); if (pick === null || score > pick.score) pick = { x, y, score, close, group }; }
-  say(`the patch's middle: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}`); goal.x = pick.x; goal.y = pick.y;
+  say(`the patch's middle: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}`); void pick; // (since a dot is one galaxy, one goes to the dot itself)
   say(`the goal: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}: ${pick.close} within 1.6 million light-years, ${pick.group} within 9`);
 
   /** Where the middle of the picture is: the goal stays under the hand, and comes to the middle over the first third of the way. */
@@ -121,7 +122,7 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   }
   /** The small galaxies: many more than the bright ones, seen only from near: one for every four million light-years square. */
   function small(px, { span, cx, cy }) {
-    const lit = along(span, [[0.0026, 0], [0.0008, 0.5], [0.0002, 0.95], [1e-5, 1.1]]); if (lit <= 0) return;
+    const lit = along(span, [[0.09, 0], [0.03, 0.5], [0.01, 0.95], [1e-4, 1.1]]); if (lit <= 0) return;
     const G = (4e6 / FILM.ly) ** 2;
     levels.forEach((l, k) => { const each = l.area / G, open = k > 0 ? 1 : 0; for (let r = 0; r < l.NY - open; r += 1) for (let c = 0; c < l.NX - open; c += 1) {
       const a = r * l.NX + c; if (says[k].there[a] <= 0 || l.skip[a]) continue;
@@ -172,14 +173,14 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   // The galaxy one falls to: smaller than where the site's engine takes it over by as much as one is further off; from far a point that never goes out.
   function goalOn(px, { span, cx, cy }) {
     if (span > 0.02) return;
-    const k = FILM.to / span, gx = (B.near(goal.x - cx, 1) / span + 0.5) * w, gy = (B.near(goal.y - cy, 0.5) / span) * w + h / 2, spark = clamp((0.02 - span) / 0.012) * (1 - ease((k - 0.06) / 0.3));
+    const k = FILM.to / span, gx = (B.near(goal.x - cx, 1) / span + 0.5) * w, gy = (B.near(goal.y - cy, 0.5) / span) * w + h / 2, spark = clamp((0.02 - span) / 0.006) * (1 - ease((k - 0.06) / 0.3));
     if (k > 0.01) firstOn(px, gx, gy, k, clamp((k - 0.01) / 0.02));
     const add = (u, v, m) => { if (u < 0 || v < 0 || u >= w || v >= h) return; const q = v * w + u; px[q] = ((255 << 24) | [2, 1, 0].reduce((o, z) => o | (Math.min(255, Math.round(Math.max((px[q] >>> (z * 8)) & 255, WHITE[z] * m))) << (z * 8)), 0)) >>> 0; };
     const U = Math.floor(gx), V = Math.floor(gy); add(U, V, spark); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(U + i, V + j, spark * 0.42);
   }
   for (const k of wanted) {
-    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'lived', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.88], [0.0039, 0.72], [0.00098, 0.4], [0.0002, 0.1], [0.00005, 0]]) });
-    small(px, view); galaxiesSeen(px, view); goalOn(px, view);
+    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'left', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.06, 1], [0.03, 0.88], [0.012, 0.6], [0.006, 0.3], [0.0028, 0.06], [0.0018, 0]]) });
+    small(px, view); void goalOn; // (`galaxiesSeen` dealt bright ones when a dot was a crowd: the map's own dots are the bright ones now)
     // Where he points: four corners round the goal, before one sets off.
     const mark = 0;
     if (mark > 0) { const gx = Math.round((B.near(goal.x - view.cx, 1) / view.span + 0.5) * w), gy = Math.round((B.near(goal.y - view.cy, 0.5) / view.span) * w + h / 2), R = 9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 4; i += 1) for (const [u, v] of [[gx + a * (R - i), gy + b * R], [gx + a * R, gy + b * (R - i)]]) if (u >= 0 && v >= 0 && u < w && v < h) { const q = v * w + u, m = [0, 8, 16].map((s) => Math.round(((px[q] >>> s) & 255) * (1 - mark) + 245 * mark)); px[q] = ((255 << 24) | (m[2] << 16) | (m[1] << 8) | m[0]) >>> 0; } }

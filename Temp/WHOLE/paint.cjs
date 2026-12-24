@@ -99,6 +99,12 @@ const LOOKS = {
     const cold = mixed(ink, mixed(DEEP, VIOLET, 0.8), 0.42), fire = along([mixed(GOLD, PALE, 0.7), GOLD, AMBER, ROSE, mixed(ROSE, hex('deep-red'), 0.5)], old * 1.05);
     return [mixed(mixed(cold, ink, clamp(lit * 1.6)), fire, clamp(1.25 * lit) * (0.25 + 0.75 * part) * (1 - 0.8 * clamp((part - 0.88) / 0.12))), Math.min(1, part * (0.84 + 0.5 * lit))];
   },
+  // As `lived`, its fire by the rule "colour is what is left, brightness what is happening now": blue while nearly all is left, then white, gold, and red as it runs out.
+  left: (c, i, at) => {
+    const [ink, part] = LOOKS.woven(c, i, at), lit = clamp(Math.log2(1 + 6 * c.light[i]) / 5), old = c.mass[i] > 0 ? 1 - clamp(c.left[i] / c.mass[i]) : 0;
+    const cold = mixed(ink, mixed(DEEP, VIOLET, 0.8), 0.42), fire = along([hex('light-blue'), mixed(hex('light-blue'), PALE, 0.5), mixed(GOLD, PALE, 0.25), mixed(GOLD, AMBER, 0.3), AMBER, ROSE, mixed(ROSE, hex('deep-red'), 0.5)], old * 1.02);
+    return [mixed(mixed(cold, ink, clamp(lit * 1.6)), fire, clamp(1.25 * lit) * (0.25 + 0.75 * part) * (1 - 0.8 * clamp((part - 0.88) / 0.12))), Math.min(1, part * (0.84 + 0.5 * lit))];
+  },
   // The same fabric by its own light as well: the cold of it only just shows, and where suns burn it is lit; an old one glows low and red.
   living: (c, i, at) => {
     const t = clamp((Math.log2(c.mass[i] + 0.02) - at.thin) / (at.thick - at.thin)), warm = clamp((Math.log2(c.heat[i] + 1e-12) - at.cold) / (at.hot - at.cold));
