@@ -478,7 +478,10 @@ for (const on of [true, false])
       u.step(0);
       const cosmos = (u.cosmos = u.s.cosmos);
       u.dot = 5000;
-      while (cosmos.rails.matterIn[u.dot] === 1) u.dot += 1;
+      // (One whose own rail takes it well across the screen in the two minutes: on the map that gathers gently most only creep along their threads.)
+      const later = R.stateAt(cosmos.cycle, cosmos.rails.f + 2 / 60);
+      const goes = (i) => { const near = (d, span) => d - span * Math.round(d / span); return Math.hypot(near(later.matterX[i] - cosmos.rails.matterX[i], R.W), near(later.matterY[i] - cosmos.rails.matterY[i], R.H)) * 4 * w; };
+      while (cosmos.rails.matterIn[u.dot] === 1 || later.matterIn[u.dot] === 1 || goes(u.dot) < 7) u.dot += 1;
       const cam = S.camForDot(cosmos, u.dot, 4, P.x, P.y, u.env);
       cosmos.root.cam = { ...cam };
       cosmos.root.camTo = { ...cam };
