@@ -382,6 +382,8 @@ export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
 export const WARM = { most: 8, drawn: 0 };
+/** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
+const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
 
 /**
  * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
@@ -442,6 +444,12 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     yield;
   }
   while (WARM.drawn < WARM.most) {
+    // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
+    // first time in one picture on the way in to it, of 50 to 110 ms.)
+    const near = WARM_HOLE[WARM.drawn % WARM_HOLE.length];
+    if (near === 0 || !sky.holes.some((hole) => hole.giant === true)) goTo(sky, 0, values);
+    else goToHeart(sky, 0, values);
+    if (sky.visit !== null) Object.assign(sky.visit, near === 0 ? { arrive: 1 } : { arrive: 1, zoom: near, shown: near });
     starfieldplusEngine.step(sky, values, small);
     yield;
     holdFar(sky, values);
