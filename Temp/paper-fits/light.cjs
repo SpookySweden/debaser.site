@@ -20,12 +20,12 @@ const AIR = [0.661, 1, 1.957]; // (How readily the air scatters each: one over t
 /** The sky's own hue under a sun; `thick` the world's air (0 to 1, World.thick). */
 function scattered(heat, thick = 0.5) { const { light, violet } = raw(heat), eye = third(light), depth = 0.35 * (0.5 + thick); const s = light.map((l, i) => l * (1 - Math.exp(-depth * AIR[i]))); s[0] += 0.1 * (violet - 1) * (violet > 1 ? 1 : 0); const m = Math.max(...s); return s.map((v, i) => (v / m) ** 1.65 / eye[i]); }
 /** How bright: a cool sun that warms as much as ours gives far less light one can see. */
-const brightOf = (heat) => (heat < OURS ? 0.72 + 0.28 * smooth(-0.04, 0.24, heat) : 1 + 0.12 * smooth(OURS, 1, heat));
+const brightOf = (heat) => (heat < OURS ? 0.72 + 0.28 * smooth(-0.05, 0.13, heat) : 1 + 0.12 * smooth(OURS, 1, heat));
 /** What today's day sky is multiplied by, overhead: [red, green, blue]. */
 function skyTimes(heat, thick) { const a = scattered(heat, thick), b = scattered(OURS, thick); const t = a.map((v, i) => v / b[i]); return t; }
 const setY = (c, y) => { const k = y / Math.max(1e-6, Y(c)); let v = c.map((z) => z * k); const m = Math.max(...v); if (m > 1) { const f = (m - 1) / (m - y); v = v.map((z) => z + (y - z) * f); } return v; };
 /** Today's sky colour (linear) under another sun; `low` 0 overhead to 1 at the horizon, where the haze is pale in the sun's own light. */
-function skyUnder(base, heat, low = 0, thick = 0.5) { const t = skyTimes(heat, thick), y = Y(base) * brightOf(heat) * (heat < OURS ? 1 - 0.3 * (1 - low) * (1 - smooth(0, 0.3, heat)) : 1); const c = setY(base.map((v, i) => v * t[i]), y); const far = smooth(0, 0.3, Math.abs(heat - OURS)); const white = setY(lightOf(heat), y); return c.map((v, i) => v + (white[i] - v) * (heat < OURS ? 0.55 : 0.3) * low * far); }
+function skyUnder(base, heat, low = 0, thick = 0.5) { const t = skyTimes(heat, thick), y = Y(base) * brightOf(heat) * (heat < OURS ? 1 - 0.3 * (1 - low) * (1 - smooth(0, 0.3, heat)) : 1); /* (A sky with less blue in it is a paler one: its lightness goes half by the light it has, half by its strongest colour staying as strong.) */ const raw3 = base.map((v, i) => v * t[i]), a = setY(raw3, y), strong = Math.max(...base) / Math.max(...a); const c = setY(raw3, y * Math.max(1, strong) ** 0.55); const far = smooth(0, 0.3, Math.abs(heat - OURS)); const white = setY(raw(heat).light, Y(c)); return c.map((v, i) => v + (white[i] - v) * (heat < OURS ? 0.6 : 0.3) * low * far); }
 /** Today's day sky over a mild world, overhead and at the horizon, as the bench has it: what the table is worked out on. */
 const TODAY = { top: [88, 115, 175].map(lin), low: [135, 170, 235].map(lin) };
 /** The hue of water: four parts the sky it mirrors, one part what its own depth sends back of the light (little red). */
