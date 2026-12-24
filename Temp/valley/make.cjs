@@ -25,7 +25,7 @@ function bedsOf(seed) {
     // (A hard bed is not hard all along: here it is sound, there it is crumbled.)
     return lerp((here.hard + next) / 2, here.hard, clamp(edge)) * smooth(noise(x / 610, y / 610, seed + 73) * 2.2 + 0.42);
   };
-  return { beds, pile, hard };
+  return { beds, pile, hard, tx, ty };
 }
 
 // ---- WATER, finding its way: every column hands its water to one lower than itself (hollows fill until they spill), in an order in which the lower always comes first.
@@ -441,16 +441,20 @@ function bedOf(e, b) {
 
 // ---- Kept on disk between runs (made from the number alone, so it may always be thrown away).
 /** Where a valley made by these very causes is kept; made first if it is not there. */
-const nameOf = (seed) => path.join(KEPT, `${seed}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).digest('hex').slice(0, 10)}.bin`);
+const nameOf = (seed) => path.join(KEPT, `${seed}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'make.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'sums.wasm.cjs'))).digest('hex').slice(0, 10)}.bin`);
 const keptFile = (seed) => { const f = nameOf(seed); if (!fs.existsSync(f)) kept(seed); return f; };
-function kept(seed = 1, say = () => {}) {
-  const file = nameOf(seed);
-  if (!fs.existsSync(file)) {
-    const L = make(seed, say); fs.mkdirSync(KEPT, { recursive: true });
+/** A valley written down as one row of bytes. */
+function save(L, file) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     const big = [L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.wide.Z, L.wide.soil, L.wide.wet, L.wide.sun, L.wide.snow], head = Buffer.from(JSON.stringify({ ...L, R: 0, G: 0, S: 0, Z: 0, worn: 0, wet: 0, sun: 0, snow: 0, wide: 0, rolled: [...L.rolled] }));
     const fd = fs.openSync(`${file}.part`, 'w'), len = Buffer.alloc(4); len.writeUInt32LE(head.length); fs.writeSync(fd, len); fs.writeSync(fd, head);
     for (const a of big) { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); for (let at = 0; at < b.length;) at += fs.writeSync(fd, b, at, Math.min(1 << 26, b.length - at)); }
     fs.closeSync(fd); fs.renameSync(`${file}.part`, file);
+}
+function kept(seed = 1, say = () => {}) {
+  const file = nameOf(seed);
+  if (!fs.existsSync(file)) {
+    const L = require('./quick/make.cjs').make(seed, say); save(L, file);
     return L;
   }
   const fd = fs.openSync(file, 'r'), len = Buffer.alloc(4); fs.readSync(fd, len); const head = Buffer.alloc(len.readUInt32LE()); fs.readSync(fd, head);
@@ -462,5 +466,5 @@ function kept(seed = 1, say = () => {}) {
   L.rolled = Float64Array.from(L.rolled); fs.closeSync(fd);
   return L;
 }
-module.exports = { make, kept, keptFile, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
+module.exports = { make, kept, keptFile, save, soften, pace, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
 if (typeof process !== 'undefined' && require.main === module) { const t = performance.now(), L = kept(Number(process.argv[2] ?? 1), console.log); console.log({ ox: L.ox, oy: L.oy, km2: (L.water / 1e6).toFixed(1), arms: L.arms, reaches: L.reaches.map((r) => `${r.name} ${r.half.toFixed(2)} ${r.P.length}`), rolled: L.rolled.length / 4, ms: Math.round(performance.now() - t) }); }

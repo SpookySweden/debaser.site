@@ -30,9 +30,9 @@ const SCENES = {
     };
   } },
   // A ditch from the river into the meadow, 10 seconds; the valley goes eight times as fast as we look.
-  dig: { seconds: 10, make: (land) => {
-    const L = land.L, M = require('./matter.cjs')(land, DITCH); land.M.dug = M; const c = M.place(DITCH.end + 5, M.middle(DITCH.end - 9) - 0.9), z = land.ground(c[0], c[1]).z + 1.7, to = M.place(12, M.middle(12) + 0.7), yaw = Math.atan2(to[1] - c[1], to[0] - c[0]); void L;
-    return (t) => { M.till(t * 8); return { cam: { x: c[0], y: c[1], z, yaw, pitch: -15 * DEG, wide: 74 }, sun: toSun(...DITCH.sun) }; };
+  dig: { seconds: 10, make: (land, given = null) => { // (`given`: the page works its ditch in a helper and hands it over.)
+    const L = land.L, M = given ?? require('./matter.cjs')(land, DITCH); if (!given) land.M.dug = M; const c = M.place(DITCH.end + 5, M.middle(DITCH.end - 9) - 0.9), z = land.ground(c[0], c[1]).z + 1.7, to = M.place(12, M.middle(12) + 0.7), yaw = Math.atan2(to[1] - c[1], to[0] - c[0]); void L;
+    return (t) => { if (!given) M.till(t * 8); return { cam: { x: c[0], y: c[1], z, yaw, pitch: -15 * DEG, wide: 74 }, sun: toSun(...DITCH.sun) }; };
   } },
   // From the river's edge to 3 km up in one going, always toward the same bend.
   up: { seconds: 24, make: (land) => {

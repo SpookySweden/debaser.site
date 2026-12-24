@@ -245,8 +245,8 @@ void main() {
 /** The running water: its skin over what lies under it. */
 const waterV = `
 layout(location=0) in vec4 aW; layout(location=1) in vec4 aX; /* x, y, z, along; across, fall, how deep, and how far its true edge lies from here */
-out vec3 vR; out vec2 vP; out vec4 vX;
-void main() { vec3 r = vec3(aW.xy, aW.z) - uEye; float d = length(r), far = smooth1((d - 45.0) / 40.0); vX = vec4(aW.w, aX.xyz); vP = aW.xy; vR = r; gl_Position = place(r);
+out vec3 vR; out vec2 vP; out vec4 vX; out float vMud;
+void main() { vec3 r = vec3(aW.xy, aW.z) - uEye; float d = length(r), far = smooth1((d - 45.0) / 40.0); vMud = aX.w < -1.0 ? -1.0 - aX.w : 0.0; vX = vec4(aW.w, aX.xyz); vP = aW.xy; vR = r; gl_Position = place(r);
   /* (Far off the mesh of the ground is coarser than the bank: there the water's face ends where the water does, and lies a little nearer to the eye than the ground.) */
   gl_Position.z -= far * (0.35 + d * 0.004) * 2.0 * uLens.z / max(gl_Position.w, 1.0) * 1.0; }`;
 const MIRROR = `
@@ -264,7 +264,7 @@ vec3 mirrored(vec3 p, vec3 v) {
   return skyAt(vec3(v.xy, max(0.01, v.z)), 0.5, vec2(0), false);
 }`;
 const waterF = `
-in vec3 vR; in vec2 vP; in vec4 vX; layout(location=0) out vec4 oC; uniform sampler2D uUnder, uDepth; uniform vec2 uSize; /* the picture without the water, and its depth */
+in vec3 vR; in vec2 vP; in vec4 vX; in float vMud; layout(location=0) out vec4 oC; uniform sampler2D uUnder, uDepth; uniform vec2 uSize; /* the picture without the water, and its depth */
 const vec3 DEEP = ${v3([20, 58, 74])}, FOAM = ${v3([226, 236, 240])};
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); float d = length(vR), wd = dot(vR, uAhead), px = d / uLens.w * 1.3; vec3 v = vR / d; float s2 = vX.x, n2 = vX.y, fall = vX.z, farK = smooth1((d - 45.0) / 40.0);
@@ -273,6 +273,7 @@ void main() {
   ivec2 bent = clamp(at + ivec2(m * uLens.w / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float z = texelFetch(uDepth, bent, 0).r * 2.0 - 1.0, deep = 2.0 * uLens.z / max(1e-7, 1.0 - z); if (deep < wd) { bent = at; z = texelFetch(uDepth, at, 0).r * 2.0 - 1.0; deep = 2.0 * uLens.z / max(1e-7, 1.0 - z); }
   vec4 below = texelFetch(uUnder, bent, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02); float own = max(0.03, vX.w); under = mix(under, own, farK); goes = mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK);
   vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)); float li = uGlow.y + uGlow.x * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0); vec3 c = below.rgb * k * vec3(0.93, 0.95, 0.96) + DEEP * li * (1.0 - k);
+  if (vMud > 0.0) { float t = 1.0 - exp(-goes * vMud * 14.0); t = floor(t * 6.0 + 0.5) / 6.0; c = mix(c, vec3(0.50, 0.39, 0.28) * li, t); } /* (Water that carries earth.) */
   float dt = dot(v.xy, m) + v.z, up = max(0.02, v.z - 2.0 * dt), away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 1.5 * min(0.5, fall * 3.0)), 0.0, 0.9);
   if (f0 > 0.03) c = mix(c, mirrored(vec3(vP, vR.z + uEye.z), normalize(vec3(v.xy - 2.0 * dt * m, up))), f0);
   float br = fall > 0.012 ? smooth1((fall - 0.012) / 0.05) * smooth1((0.55 - under) / 0.4) : 0.0;

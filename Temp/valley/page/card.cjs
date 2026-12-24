@@ -45,6 +45,8 @@ module.exports = function card(canvas, seed) {
   }
   /** The running water: one row of corners for all of it, and where each stretch begins. */
   function water(b, parts) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, n: parts.length, parts: parts.map((p) => ({ box: p.slice(2), n: p[1], v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 32, p[0] * 32); attr(1, 4, gl.FLOAT, false, 32, p[0] * 32 + 16); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.water); }) })) }; }
+  /** ...and in a ditch: its face as the helper has it, three corners at a time. */
+  function pool(b) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, tri: b.byteLength / 32, v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 32, 0); attr(1, 4, gl.FLOAT, false, 32, 16); }) }; }
   function drop(o) { if (!o) return; bytes -= o.size; if (o.g) gl.deleteBuffer(o.g); for (const v of [o.v, o.few, o.far, ...(o.parts ?? []).map((p) => p.v)]) if (v) gl.deleteVertexArray(v); }
 
   // ---- What it draws into: the picture's looks (each four times asked along an edge), and the sun's two squares.
@@ -95,7 +97,7 @@ module.exports = function card(canvas, seed) {
     // (What is near and stands before the rest first: what lies behind it is then never lit.)
     use('stone', e, 0); set.f2('uSpan', 5, 1e9); drawStones(e, S.stones); use('blade', e, 0); drawTufts(e, S.tufts); if (S.more) S.more(e, 0, null); use('ground', e, 0); drawGround(e, S.ground); use('pebble', e, 0); set.f2('uSpan', 0, 5); drawPebbles(e, S.pebbles);
     if (!probe) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.fr); gl.blitFramebuffer(0, 0, F.w, F.h, 0, 0, F.w, F.h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, F.t[0]); gl.activeTexture(gl.TEXTURE0 + 15); gl.bindTexture(gl.TEXTURE_2D, F.t[1]); gl.bindFramebuffer(gl.FRAMEBUFFER, F.fm); }
-    if (S.water.length) { use('water', e, 0); for (const w of S.water) { gl.bindVertexArray(w.v); gl.drawElements(gl.TRIANGLES, w.n * 36, gl.UNSIGNED_SHORT, 0); tri(w.n * 36); } }
+    if (S.water.length) { use('water', e, 0); for (const w of S.water) { gl.bindVertexArray(w.v); if (w.tri) { gl.drawArrays(gl.TRIANGLES, 0, w.tri); tri(w.tri); continue; } gl.drawElements(gl.TRIANGLES, w.n * 36, gl.UNSIGNED_SHORT, 0); tri(w.n * 36); } }
     if (probe) { const px = new Float32Array(F.w * F.h * 4); gl.readPixels(0, 0, F.w, F.h, gl.RGBA, gl.FLOAT, px); if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); gl.deleteQuery(q); } return px; }
     gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.fr); gl.blitFramebuffer(0, 0, F.w, F.h, 0, 0, F.w, F.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, F.t[0]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.W, F.H); gl.disable(gl.DEPTH_TEST); use('cell', e, 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
@@ -106,5 +108,5 @@ module.exports = function card(canvas, seed) {
   const took = () => { if (!asks.length || !gl.getQueryParameter(asks[0], gl.QUERY_RESULT_AVAILABLE)) return null; const q = asks.shift(), v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, bad = gl.getParameter(clock.GPU_DISJOINT_EXT); gl.deleteQuery(q); return bad ? null : v; };
   /** The cells as they stand, from the top left. */
   function cells() { const { W, H } = F, px = new Uint8Array(W * H * 4), out = new Uint8Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let y = 0; y < H; y += 1) out.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); return out; }
-  return { name, ready, field, hand, ground, list, water, drop, size, draw, took, cells, counts, clocked: Boolean(clock), get bytes() { return bytes; }, waits: () => jobs.length, finish: () => gl.finish(), SM };
+  return { name, ready, field, hand, ground, list, water, pool, drop, size, draw, took, cells, counts, clocked: Boolean(clock), get bytes() { return bytes; }, waits: () => jobs.length, finish: () => gl.finish(), SM };
 };

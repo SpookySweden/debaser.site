@@ -99,10 +99,11 @@ function lists(land) {
       const I = i * n + d, J = j * n + b, rank = rnd(I, J, seed + 405); if (rank >= hi || rank < low) continue;
       const x = (I + rnd(I, J, seed + 401)) * TNET, y = (J + rnd(I, J, seed + 402)) * TNET, taken = rnd(I, J, seed + 403);
       if (taken > clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
-      land.ground(x, y, G); const z = G.z, cut = G.cut; if (cut > 0.3) continue; land.matter(x, y, G); const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy), on = land.top(G, x, y, cut, steep, 0.05), kind = GROW[on];
+      land.ground(x, y, G); const z = G.z, cut = G.cut; const down = M.dug === null ? 0 : M.dug.turf(x, y); if (cut > 0.3 && down < 0.4) continue; land.matter(x, y, G); if (down >= 0.4) { G.loose = 0; }
+      const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy), on = down >= 0.4 ? (taken < 0.5 && steep < 1.1 ? ON.GRASS : -1) : land.top(G, x, y, cut, steep, 0.05), kind = GROW[on]; // (What came down with its bank goes on growing where it lies, bent over.)
       if (kind === undefined || taken > kind.all * clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
       const c = land.channel(x, y); if (c.reach >= 0 && c.ws > z + (on === ON.REED ? 0.5 : 0.03)) continue;
-      const tall = kind.tall * (0.7 + 0.6 * rnd(I, J, seed + 406) + 0.25 * noise(x / 3.1, y / 3.1, seed + 407));
+      const tall = kind.tall * (0.7 + 0.6 * rnd(I, J, seed + 406) + 0.25 * noise(x / 3.1, y / 3.1, seed + 407)) * (down >= 0.4 ? 0.6 : 1);
       if (z < a.lo) a.lo = z; if (z + tall > a.hi) a.hi = z + tall;
       a.push(x - x0, y - y0, z, on, rank, tall, hash(I, J, seed + 408) & 0xffffff);
     }
