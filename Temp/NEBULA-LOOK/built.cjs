@@ -22,7 +22,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   const { chromium } = require('playwright-core');
   const browser = await chromium.launch({ executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-  const length = 3_600_000, share = (Date.now() - Date.UTC(2026, 11, 5)) / length, by = (Math.floor(share) + 1 + at - share) * length;
+  const length = 3_600_000, share = (Date.now() - Date.UTC(2026, 11, 5)) / length, cycle = process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : Math.floor(share) + 1, by = (cycle + at - share) * length;
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
   /** In the sky's own thread: the clock, and what its helpers say. */
   const inside = (ms) => {
@@ -33,11 +33,13 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
     self.Worker = class extends Real {
       constructor(...args) {
         super(...args);
-        const one = { from: String(args[0]).slice(-60), said: {}, tiles: 0 };
+        const one = { from: String(args[0]).slice(-60), asked: {}, said: {}, tiles: 0, clouds: 0 };
+        this.__one = one;
         told.push(one);
-        this.addEventListener('message', (e) => { const word = e.data?.type ?? '?'; one.said[word] = (one.said[word] ?? 0) + 1; one.tiles += e.data?.tiles?.length ?? 0; });
+        this.addEventListener('message', (e) => { const word = e.data?.type ?? '?'; one.said[word] = (one.said[word] ?? 0) + 1; one.tiles += e.data?.tiles?.length ?? 0; one.clouds = e.data?.all?.length ?? one.clouds; });
         this.addEventListener('error', (e) => { one.error = e.message || 'an error with no words'; });
       }
+      postMessage(...all) { const word = all[0]?.type ?? '?'; this.__one.asked[word] = (this.__one.asked[word] ?? 0) + 1; return super.postMessage(...all); }
     };
   };
   await context.addInitScript(shift, by);
@@ -97,7 +99,10 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   for (const h of all) { if (h.error) errors.push(h.error); if (h.said.failed) errors.push('a helper said it had failed'); }
   for (const e of errors.slice(0, 6)) console.log('  the page said: ' + e.slice(0, 300));
   if (errors.length > 0) stop(`${errors.length} errors`);
-  if (!off && (first < 1 || second <= first)) stop(`the clouds' helper gave ${first} pictures on the way in and ${second} by the star: it is not at work`);
+  // (A small galaxy with few clouds asks for few: then the helper is well if it has answered all it was asked. One question may be under way.)
+  const open = all.reduce((n, h) => n + (h.asked.look ?? 0) - (h.said.seen ?? 0) + (h.asked.make ?? 0) - (h.said.made ?? 0), 0);
+  if (!off) console.log(`asked and not answered at the end: ${open}`);
+  if (!off && (first < 1 || (second <= first && open > 1))) stop(`the clouds' helper gave ${first} pictures on the way in and ${second} by the star, ${open} questions open: it is not at work`);
   site.kill();
   console.log(`ok NEBULAE ${off ? 'off' : 'on'}: builds, starts, ridden in and on; the helper gave ${first} pictures, then ${second}; no error`);
   process.exit(0);

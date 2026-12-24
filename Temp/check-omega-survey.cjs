@@ -1,7 +1,7 @@
 /*
  * WHOLE (SURVEY in the code: `cyclical/survey.ts`), run through OMEGA's own engine in plain node:
- *  1. the whole universe is on the screen: every place of it, at every window shape;
- *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and the strips are it going round;
+ *  1. the whole universe is on the screen, every place of it, at every window shape where no more than 12 in 100 is then there twice; at others it is as much nearer (NO BARS 2: `check-omega-no-bars-2.cjs`);
+ *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and round it, to the window's edges, it goes on in the same light;
  *  3. back is the same place: from inside a galaxy (its picture dot for dot), from the web zoomed in (the same camera), and with a
  *     galaxy picked (on the same cell though its thread has moved it);
  *  4. the chart does not move while you look, as the universe spreads and draws in;
@@ -24,13 +24,13 @@ const PLANTS = {
   early: [/  if \(survey\.mode === 'on'\) \{\n    settle\(survey, cosmos\);/, "  if (survey.mode === 'on') {\n    if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n    settle(survey, cosmos);"],
   blank: [/\(survey\.mode === 'out' \|\| state\.rung === 'galaxy'\)\) drawShot/, "survey.mode === 'out') drawShot"],
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
-  sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
+  sink: [/\* \(scale < 1 \? edgeAt\(laid, share\) : 1\)/, '* 1'],
   jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
   bars: [/else if \(each\.y1 >= height/, 'else if (each.y1 > height'],
   fill: [/const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
-  round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
+  round: [/const from = fold\(y - down\.from, down\.span\) \* across\.span;/, 'const from = Math.min(down.span - 1, Math.max(0, y - down.from)) * across.span;'],
   seen: [/  seen\(state, values, pixels, env, \(\) => \{/, '  ((_a: unknown, _b: unknown, _c: unknown, _d: unknown, run: () => void) => run())(state, values, pixels, env, () => {'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
   // (Its last picture grown back out of the chart, its universe gone.)
@@ -111,12 +111,28 @@ const same = (a, b) => {
   return off;
 };
 
+/** The cells where a black hole stands, or would (it is there once, so its two places differ), or HOME's ring and word. */
+function spare({ state, env }) {
+  const { w, h } = env;
+  const { x0, y0, bw, bh } = V.fitBox(w, h, env.solids);
+  const out = new Uint8Array(w * h);
+  const inside = { ...env, w: bw, h: bh };
+  const home = S.dotAt(state.cosmos, S.homeDotOf(state.cosmos.cycle), inside);
+  for (const t of [...S.holesWhole(state.cosmos, inside).map((t) => ({ ...t, tall: t.reach })), { ...home, reach: 50, tall: 16 }]) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
+    const [cx, cy] = [t.x + x0 + i * bw, t.y + y0 + j * bh];
+    for (let y = Math.max(0, Math.floor(cy - t.tall - 1)); y < Math.min(h, cy + t.tall + 1); y += 1) for (let x = Math.max(0, Math.floor(cx - t.reach - 1)); x < Math.min(w, cx + t.reach + 1); x += 1) out[y * w + x] = 1;
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- 1. every shape of window */
 part('shapes', () => {
 for (const [w, h] of [[600, 323], [480, 270], [860, 360], [320, 320], [98, 211], [161, 90], [1000, 200], [301, 160]]) {
   const { x0, y0, bw, bh } = V.fitBox(w, h);
-  ok(x0 >= 0 && y0 >= 0 && x0 + bw <= w && y0 + bh <= h, `${w} by ${h}: the chart is on the screen (${x0}, ${y0}, ${bw} by ${bh})`);
-  ok(bw === w || bh === h, `${w} by ${h}: as big as it goes`);
+  // (Never less than fits, and where that leaves more than 12 in 100 of a side for the web to go round in, just so much bigger.)
+  const [most, tall] = [Math.max(Math.min(w, 2 * h), 0.88 * w, 1.76 * h), w <= 2 * h];
+  ok(Math.abs(bw - most) <= 2, `${w} by ${h}: as big as it goes, and as is asked (${x0}, ${y0}, ${bw} by ${bh})`);
+  if (most === Math.min(w, 2 * h)) ok(x0 >= 0 && y0 >= 0 && x0 + bw <= w && y0 + bh <= h && (tall ? bw === w : bh === h), `${w} by ${h}: all of it is on the screen`);
   const view = S.viewAt(bw, bh, { x: W / 2, y: H / 2, z: 1 }, 1);
   ok(view.ws - bw <= 1.01 && view.hs - bh <= 1.01, `${w} by ${h}: all of it, within a cell (${view.ws.toFixed(1)} by ${view.hs.toFixed(1)} in ${bw} by ${bh})`);
 }
@@ -127,8 +143,9 @@ part('bars', () => {
   for (const [w, h, bar] of [[480, 270, 23], [600, 323, 23], [320, 320, 30]]) {
     const solids = [{ x0: 0, y0: h - bar, x1: w, y1: h }, { x0: 180, y0: h - bar - 20, x1: 300, y1: h - bar }];
     const { y0, bw, bh } = V.fitBox(w, h, solids);
+    // (A square window: nearer, past its two sides, but never behind the bar.)
     ok(y0 >= 0 && y0 + bh <= h - bar, `${w} by ${h}: the whole chart is above the bar (rows ${y0} to ${y0 + bh} of ${h - bar})`);
-    ok(bw === w || bh === h - bar, 'as big as that leaves room for');
+    ok(bw === w || bh === h - bar || (bw > w && Math.abs(bh - 0.88 * (h - bar)) <= 1), 'as big as that leaves room for');
   }
   const run = sky(0.5, 240, 135);
   run.env.solids = [{ x0: 0, y0: 123, x1: 240, y1: 135 }];
@@ -136,8 +153,9 @@ part('bars', () => {
   const { y0, bw, bh } = V.fitBox(240, 135, run.env.solids);
   const a = run.draw();
   let wrong = 0;
-  for (let y = 0; y + bh < 135; y += 1) for (let x = (240 - bw) >> 1; x < ((240 - bw) >> 1) + bw; x += 1) if (y !== y0 - 1 && y + bh !== y0 + bh && (a[y * 240 + x] === 0) !== (a[(y + bh) * 240 + x] === 0)) wrong += 1;
-  ok(wrong === 0, `drawn there (${wrong} cells are not)`);
+  const once = spare(run);
+  for (let y = 0; y + bh < 135; y += 1) for (let x = 0; x < 240; x += 1) if (once[y * 240 + x] === 0 && a[y * 240 + x] !== a[(y + bh) * 240 + x]) wrong += 1;
+  ok(wrong === 0 && y0 + bh <= 123, `drawn there, and it goes on behind the bar (${wrong} cells are not)`);
   // The crunch takes over from the chart with no jump: the last picture before it and the first of it.
   clock.now = e.moment(N, 0.9199);
   run.step(2);
@@ -188,18 +206,20 @@ for (const f of ACTS) {
     if (at.x < -1 || at.y < -1 || at.x > bw + 1 || at.y > bh + 1) out += 1;
   }
   ok(out === 0, `f ${f}: every galaxy is on the chart (${out} off it)`);
-  // The strips: the box's far rows, dimmer, never something of their own.
+  // Round it: the box's far rows, in their own light (NO BARS 2; until 2026-12-24 dimmed, with a line), never something of their own.
+  const once = spare(run);
   let wrong = 0;
   let lit = 0;
-  for (let y = 0; y < y0 - 1; y += 1) {
+  for (let y = 0; y < y0; y += 1) {
     for (let x = 0; x < 240; x += 1) {
       const strip = shown[y * 240 + x];
       const there = shown[(y + bh) * 240 + x];
       if (strip !== 0) lit += 1;
-      if (y + bh >= y0 && y + bh < y0 + bh && (strip === 0) !== (there === 0)) wrong += 1;
+      if (y + bh >= y0 && y + bh < y0 + bh && once[y * 240 + x] === 0 && strip !== there) wrong += 1;
     }
   }
-  ok(wrong === 0, `f ${f}: the strips are the map going round (${wrong} cells are not)`);
+  // (The opening's glowing places are there once too, till the pour is everywhere: `check-omega-no-bars-2.cjs`.)
+  ok(f < 0.03 || wrong === 0, `f ${f}: the web goes round to the window's edges in one light (${wrong} cells are not)`);
   if (f > 0.02 && f < 0.7) ok(lit > 0, `f ${f}: and they show`);
 }
 });
@@ -207,7 +227,8 @@ for (const f of ACTS) {
 /* ---------------------------------------------------------------- the crunch: whole without a box, and at the end the picture it always was */
 part('shrink', () => {
 for (const [w, h] of [[240, 129], [240, 135], [98, 211]]) {
-  const share = Math.min(w / W, h / H) / Math.max(w / W, h / H);
+  const { bw, bh } = V.fitBox(w, h);
+  const share = Math.min(1, Math.max(bw / W, bh / H) / Math.max(w / W, h / H));
   for (let f = 0.92; f < 0.9999; f += 0.0007) {
     const scale = C.scaleAt(f);
     const size = scale * V.shrinkZoom(share, scale);
