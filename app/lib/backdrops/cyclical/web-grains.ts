@@ -1,0 +1,222 @@
+import { FINE } from './web-hull';
+import { heldOf, type Cloth } from './web-cloth';
+import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
+
+/**
+ * THE WEB IN DEPTH, made ready to be seen: the cloth of one moment as grains of light, each the matter of one small cube, standing where that matter's
+ * middle is. Made by the helper once a moment; a picture only turns them, casts them and lets the near ones hide the far (`web-paint.ts`).
+ * So nothing is laid anew while one turns, and near passes before far at every angle, by itself.
+ *
+ * Between a lattice's dots the cloth is one sheet: it is read `per` times between them each way, or near threads would turn to crumbs. What is thin (the hollows' haze) is
+ * gathered in cubes several times as wide (`wide`).
+ */
+
+/** One reading of the web: of which lattice, how fine, and how wide its boxes are. */
+export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number };
+/** Boxes are this wide (map widths); a grain's place in its box is kept in ten bits each way. */
+export const BRICK = 1 / 8;
+export const PLACES = 1024;
+export const READINGS: readonly [Reading, Reading, Reading] = [
+  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8 },
+  { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5 },
+  { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10 },
+];
+/** A cube with this many times the even share is a grain of its own; under it, haze. */
+const DENSE = 3;
+/** Haze this thin is not kept. */
+const THIN = 0.25;
+
+/**
+ * `at`: a grain's place in its box, three times ten bits. `much`: how thick it lies, sixteen steps to a doubling, from 2 to the -4 on. `warm`: what it gave up where it stopped, likewise from 2 to the -14 (map widths) on.
+ * Boxes: `box` their corner (three each), `first` where their grains begin (one more than boxes), `dense` how many of them are grains of their own: these come first, then the haze. `held`: how much a finer reading says of the box.
+ */
+export type Grains = { cube: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
+
+export const MUCH = { from: -4, steps: 16 };
+export const WARM = { from: -14, steps: 20 };
+const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
+
+/** The grains of one reading. The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
+export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide }: Reading): Grains {
+  const l: Lattice = LATTICES[of];
+  const { off, hot } = cloth.at[of];
+  const [nx, ny, nz] = l.dim;
+  const side = Math.round(BRICK / cube);
+  /** How far a dot can go (map widths): the slices read that much more. */
+  const far = cloth.at[of].far * l.cell + l.cell;
+  const margin = l.round && of === 0 ? 0 : Math.ceil(far / BRICK);
+  // The boxes this reading may fill.
+  const from = [0, 1, 2].map((q) => Math.floor(l.from[q] / BRICK + 1e-6) - margin);
+  const many = [0, 1, 2].map((q) => (of === 0 ? Math.round(SIDE / BRICK) : Math.ceil((l.from[q] + l.dim[q] * l.cell) / BRICK - 1e-6) + margin - from[q]));
+  const [bx, by, bz] = many;
+  const deep = side * tall;
+  const [cx, cy, cz] = [bx * side, by * side, deep];
+  const mass = new Float32Array(cx * cy * cz);
+  const px = new Float32Array(cx * cy * cz);
+  const py = new Float32Array(cx * cy * cz);
+  const pz = new Float32Array(cx * cy * cz);
+  const heat = new Float32Array(cx * cy * cz);
+  const at: number[] = [];
+  const much: number[] = [];
+  const warm: number[] = [];
+  const box: number[] = [];
+  const first: number[] = [0];
+  const dense: number[] = [];
+  const held: number[] = [];
+  const share = (l.cell / per / cube) * (l.cell / per / cube) * (l.cell / per / cube);
+  const back = l.cell / FINE;
+  const origin = from.map((v) => v * BRICK);
+  const finer = of < 2 ? LATTICES[of + 1] : null;
+  const w = wide;
+  const hs = side / w;
+  const hm = new Float64Array(hs * hs * hs * 5);
+  const [ox, oy, oz] = origin;
+  const rows = [new Float64Array(nx + 1), new Float64Array(nx + 1), new Float64Array(nx + 1)];
+  const [RX, RY, RZ] = rows;
+  const whole = of === 0;
+  const last = whole ? nx : nx - 1;
+  // How much of a dot this reading shows: to its faces less and less, as the coarser one shows more (each way by itself; the least of them counts).
+  const faces = [0, 1, 2].map((q) => (l.edge === 0 ? null : Float64Array.from({ length: l.dim[q] * per }, (_, i) => {
+    const v = ((i + 0.5) / per) * l.cell;
+    return Math.min(v, l.dim[q] * l.cell - v) / l.edge;
+  })));
+  const HX = faces[0];
+  const HY = faces[1];
+  const HZ = faces[2];
+  const each = l.cell / cube;
+  const turn = back / cube;
+  for (let slice = 0; slice < bz; slice += tall) {
+    mass.fill(0);
+    px.fill(0);
+    py.fill(0);
+    pz.fill(0);
+    heat.fill(0);
+    const z0 = origin[2] + slice * BRICK;
+    // The rows of dots that can reach this slice.
+    const low = Math.floor((z0 - far - l.from[2]) / l.cell) - 1;
+    const high = Math.ceil((z0 + BRICK * tall + far - l.from[2]) / l.cell) + 1;
+    for (let zz = low; zz <= high; zz += 1) {
+      if (!whole && (zz < 0 || zz >= nz - 1)) continue;
+      const z = ((zz % nz) + nz) % nz;
+      const zu = (z + 1) % nz;
+      const baseZ = (l.from[2] + zz * l.cell - oz - slice * BRICK) / cube;
+      for (let k = 0; k < per; k += 1) {
+        const fz = (k + 0.5) / per;
+        for (let y = 0; y < (whole ? ny : ny - 1); y += 1) {
+          const yu = (y + 1) % ny;
+          const p = (z * ny + y) * nx * 3;
+          const q = (z * ny + yu) * nx * 3;
+          const r = (zu * ny + y) * nx * 3;
+          const s = (zu * ny + yu) * nx * 3;
+          const rowH = (z * ny + y) * nx;
+          for (let j = 0; j < per; j += 1) {
+            const fy = (j + 0.5) / per;
+            const w0 = (1 - fy) * (1 - fz) * turn;
+            const w1 = fy * (1 - fz) * turn;
+            const w2 = (1 - fy) * fz * turn;
+            const w3 = fy * fz * turn;
+            const Z0 = baseZ + fz * each;
+            const Y0 = (l.from[1] + (y + fy) * l.cell - oy) / cube;
+            const X0 = (l.from[0] - ox) / cube;
+            const hz = HZ === null || HY === null ? 1 : Math.min(HZ[zz * per + k], HY[y * per + j]);
+            // One row of the sheet, between its four rows of dots: first how deep, for most rows never come here.
+            let some = false;
+            for (let x = 0, t = 2; x < nx; x += 1, t += 3) {
+              const v = Z0 + w0 * off[p + t] + w1 * off[q + t] + w2 * off[r + t] + w3 * off[s + t];
+              RZ[x] = v;
+              if (v > -each && v < deep + each) some = true;
+            }
+            if (!some) continue;
+            for (let x = 0, t = 0; x < nx; x += 1, t += 3) {
+              RX[x] = w0 * off[p + t] + w1 * off[q + t] + w2 * off[r + t] + w3 * off[s + t];
+              RY[x] = Y0 + w0 * off[p + t + 1] + w1 * off[q + t + 1] + w2 * off[r + t + 1] + w3 * off[s + t + 1];
+            }
+            RX[nx] = RX[0];
+            RY[nx] = RY[0];
+            RZ[nx] = RZ[0];
+            for (let x = 0; x < last; x += 1) {
+              const za = RZ[x];
+              const zb = RZ[x + 1];
+              if ((za < 0 && zb < 0) || (za >= deep && zb >= deep)) continue;
+              const h = hot[rowH + x];
+              for (let i = 0; i < per; i += 1) {
+                const fx = (i + 0.5) / per;
+                const Z = za + (zb - za) * fx;
+                if (Z < 0 || Z >= deep) continue;
+                let u = X0 + (x + fx) * each + RX[x] + (RX[x + 1] - RX[x]) * fx;
+                let v = RY[x] + (RY[x + 1] - RY[x]) * fx;
+                if (whole) {
+                  if (u < 0) u += cx;
+                  else if (u >= cx) u -= cx;
+                  if (v < 0) v += cy;
+                  else if (v >= cy) v -= cy;
+                }
+                const a = Math.floor(u);
+                const b = Math.floor(v);
+                if (a < 0 || b < 0 || a >= cx || b >= cy) continue;
+                let m = share;
+                if (HX !== null && (hz < 1 || HX[x * per + i] < 1)) m *= ease(Math.min(hz, HX[x * per + i]));
+                const c = Math.floor(Z);
+                const o = (c * cy + b) * cx + a;
+                mass[o] += m;
+                px[o] += m * (u - a);
+                py[o] += m * (v - b);
+                pz[o] += m * (Z - c);
+                heat[o] += m * h;
+              }
+            }
+          }
+        }
+      }
+    }
+    // The slice's boxes, one after another.
+    for (let e = 0; e < Math.min(tall, bz - slice); e += 1) for (let b = 0; b < by; b += 1) {
+      for (let a = 0; a < bx; a += 1) {
+        const before = at.length;
+        hm.fill(0);
+        for (let z = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) {
+          const row = ((e * side + z) * cy + b * side + y) * cx + a * side;
+          for (let x = 0; x < side; x += 1) {
+            const i = row + x;
+            const m = mass[i];
+            if (m === 0) continue;
+            const X = x + px[i] / m;
+            const Y = y + py[i] / m;
+            const Z = z + pz[i] / m;
+            if (m >= DENSE) {
+              const to = PLACES / side;
+              at.push(((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0));
+              much.push(byteOf(m, MUCH));
+              warm.push(byteOf((heat[i] / m) * back + 1e-9, WARM));
+              continue;
+            }
+            const h = (((z / w) | 0) * hs + ((y / w) | 0)) * hs + ((x / w) | 0);
+            hm[h * 5] += m;
+            hm[h * 5 + 1] += m * X;
+            hm[h * 5 + 2] += m * Y;
+            hm[h * 5 + 3] += m * Z;
+            hm[h * 5 + 4] += heat[i];
+          }
+        }
+        const own = at.length - before;
+        for (let h = 0; h < hs * hs * hs; h += 1) {
+          const m = hm[h * 5];
+          const v = m / (w * w * w);
+          if (v < THIN) continue;
+          const to = PLACES / side;
+          at.push(((Math.min(PLACES - 1, (hm[h * 5 + 3] / m) * to) | 0) << 20) | ((Math.min(PLACES - 1, (hm[h * 5 + 2] / m) * to) | 0) << 10) | (Math.min(PLACES - 1, (hm[h * 5 + 1] / m) * to) | 0));
+          much.push(byteOf(v, MUCH));
+          warm.push(byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM));
+        }
+        if (at.length === before) continue;
+        const corner = [origin[0] + a * BRICK, origin[1] + b * BRICK, z0 + e * BRICK];
+        box.push(...corner);
+        dense.push(own);
+        first.push(at.length);
+        held.push(finer === null ? 0 : heldOf(finer, corner[0] + BRICK / 2, corner[1] + BRICK / 2, corner[2] + BRICK / 2));
+      }
+    }
+  }
+  return { cube, haze: cube * wide, count: at.length, at: Uint32Array.from(at), much: Uint8Array.from(much), warm: Uint8Array.from(warm), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
+}
+export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.warm, grains.box, grains.first, grains.dense, grains.held].map((list) => list.buffer as ArrayBuffer);

@@ -94,7 +94,7 @@ export function gatherAtOnce(T0: ArrayLike<number>, by: number, grid: Grid, R: n
   const flat = nx * ny;
   const T = new Float64Array(n);
   for (let i = 0; i < n; i += 1) T[i] = Math.round(T0[i] * by * GRAIN) / GRAIN;
-  const hull = Float64Array.from(T);
+  const hull = new Float64Array(T);
   least3(hull, grid, R);
   for (let i = 0; i < n; i += 1) hull[i] = -hull[i];
   least3(hull, grid, R);

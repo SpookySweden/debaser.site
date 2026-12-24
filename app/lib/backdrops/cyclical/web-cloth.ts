@@ -34,25 +34,36 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
   if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far);
-  const T = Float64Array.from(ripples.at[k]);
+  const T = new Float64Array(ripples.at[k]);
   const M = (CENTRE.mass * strength) / (l.cell * l.cell) / by;
   const [nx, ny, nz] = l.dim;
   const soft = CENTRE.soft * CENTRE.soft;
+  const ways = [0, 1, 2].map((q) => Float64Array.from({ length: l.dim[q] }, (_, i) => {
+    const d = nearest(l.from[q] + i * l.cell - centre.from[q]);
+    return d * d;
+  }));
+  const [DX, DY, DZ] = ways;
   for (let z = 0, i = 0; z < nz; z += 1) {
-    const dz = nearest(l.from[2] + z * l.cell - centre.from[2]);
     for (let y = 0; y < ny; y += 1) {
-      const dy = nearest(l.from[1] + y * l.cell - centre.from[1]);
-      const far = dz * dz + dy * dy;
+      const far = DZ[z] + DY[y];
+      if (far >= 3) {
+        i += nx;
+        continue;
+      }
       for (let x = 0; x < nx; x += 1, i += 1) {
-        const dx = nearest(l.from[0] + x * l.cell - centre.from[0]);
-        const q = far + dx * dx;
+        const q = far + DX[x];
         if (q < 3) T[i] += (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
       }
     }
   }
   return gatherAtOnce(T, by, l, l.reach, KEEP.far);
 }
-export const clothAt = (ripples: Ripples, minute: number, centre: Centre | null): Cloth => ({ minute, at: [gatherLattice(ripples, 0, minute, centre), gatherLattice(ripples, 1, minute, centre), gatherLattice(ripples, 2, minute, centre)] });
+export function clothAt(ripples: Ripples, minute: number, centre: Centre | null): Cloth {
+  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre)) as [Gathered, Gathered, Gathered];
+  handOver(1, at[0], at[1]);
+  handOver(2, at[1], at[2]);
+  return { minute, at };
+}
 
 /** How much a lattice says of a piece of cloth: all of it inside, less and less to its faces, where the coarser one takes over. */
 export function heldOf(l: Lattice, x: number, y: number, z: number): number {
@@ -86,7 +97,35 @@ function read(l: Lattice, { off, hot }: Gathered, x: number, y: number, z: numbe
   const by = l.cell / FINE;
   for (let q = 0; q < 4; q += 1) out[q] *= by;
 }
-const ONE = new Float64Array(4);
+/** A lattice inside another says less and less to its faces, where it says what the coarser one does: so a thread runs from one into the other. */
+function handOver(k: number, coarse: Gathered, fine: Gathered): void {
+  const l = LATTICES[k];
+  const [nx, ny, nz] = l.dim;
+  const wide = l.edge / l.cell;
+  const { off, hot } = fine;
+  const out = new Float64Array(4);
+  const by = FINE / l.cell;
+  for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) {
+    const row = Math.min(z, nz - z, y, ny - y);
+    for (let x = 0; x < nx; x += 1, i += 1) {
+      const least = Math.min(row, x, nx - x);
+      if (least >= wide) {
+        // (On to the row's other end.)
+        const on = nx - 2 * Math.ceil(wide);
+        if (x === Math.ceil(wide) && on > 1) {
+          x += on - 1;
+          i += on - 1;
+        }
+        continue;
+      }
+      const own = ease(least / wide);
+      read(LATTICES[k - 1], coarse, l.from[0] + x * l.cell, l.from[1] + y * l.cell, l.from[2] + z * l.cell, out);
+      for (let q = 0; q < 3; q += 1) off[i * 3 + q] = Math.round(off[i * 3 + q] * own + out[q] * by * (1 - own));
+      hot[i] = Math.min(65535, Math.round(hot[i] * own + out[3] * by * (1 - own)));
+    }
+  }
+}
+const inside = (l: Lattice, x: number, y: number, z: number): boolean => x >= l.from[0] && y >= l.from[1] && z >= l.from[2] && x <= l.from[0] + (l.dim[0] - 1) * l.cell && y <= l.from[1] + (l.dim[1] - 1) * l.cell && z <= l.from[2] + (l.dim[2] - 1) * l.cell;
 /**
  * CARRY: how far the piece of cloth that began at (x, y, z) has gone by now, and what it gave up, into `out` (map widths, four): out of the finest
  * lattice that holds it. The box goes round, so any place may be asked for; one side of the box and the other are the same place.
@@ -95,16 +134,8 @@ export function movedBy(cloth: Cloth, x: number, y: number, z: number, out: Floa
   const X = MIDDLE[0] + nearest(x - MIDDLE[0]);
   const Y = MIDDLE[1] + nearest(y - MIDDLE[1]);
   const Z = MIDDLE[2] + nearest(z - MIDDLE[2]);
-  out[0] = out[1] = out[2] = out[3] = 0;
-  let left = 1;
-  for (let k = 2; k >= 0 && left > 0; k -= 1) {
-    const l = LATTICES[k];
-    const part = left * heldOf(l, X, Y, Z);
-    if (part === 0) continue;
-    read(l, cloth.at[k], X, Y, Z, ONE);
-    for (let q = 0; q < 4; q += 1) out[q] += part * ONE[q];
-    left -= part;
-  }
+  const k = inside(LATTICES[2], X, Y, Z) ? 2 : inside(LATTICES[1], X, Y, Z) ? 1 : 0;
+  read(LATTICES[k], cloth.at[k], X, Y, Z, out);
   return out;
 }
 const CARRIED = new Float64Array(4);
