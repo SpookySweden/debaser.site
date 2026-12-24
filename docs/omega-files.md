@@ -98,7 +98,7 @@ green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry
 goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
 Who asks whom: every life, dune and fire asks the land that is drawn through `terrain/under.ts` (`landUnder`, `lieOf`: height, water, slope; a file of its own so that nothing loads in a ring). `grown/banks.ts` says where a grown
 river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper thread grow the same land. One order in a sample (`tiles.ts` `bakeSample`): water, dried floor and salt, damp banks, loose sand, who lives there, bands.
-`grown/live.ts` grows the land early (from orbit, the middle of the picture first, kept for three worlds); no world is shown before its coarse land is in. Checks: `check-lands-together.cjs`; the laptop's: `Temp/lands-together/fall.cjs`, `laptop.cjs`.
+`grown/live.ts` grows the land early (from orbit, the middle of the picture first, kept for three worlds); no world is shown before its coarse land is in. By a low sun (`nightlight.ts` `lowBy`, `toneNear`; `globe.ts` `broadSlopes`) only the broad lie of the country is evened out. Checks: `check-lands-together.cjs`; the laptop's: `Temp/lands-together/fall.cjs`, `laptop.cjs`.
 
 ## Galaxies meeting on the map (2026-12-23)
 
