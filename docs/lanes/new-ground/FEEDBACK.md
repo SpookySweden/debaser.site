@@ -86,3 +86,7 @@ Marked TRIED: put into C's own code, in memory, and looked at beside it (`Temp/g
 - *Rock:* no grass, wood or sand on ground over the limit, and the same places are rock at every height. Say how much of a world it is.
 - *By eye:* sand at 0.02 and 0.004 radii up, the lake's corner, the ice cliff: before beside new, at full size.
 **Order:** 1, then 2 and 3 with the one list, then 4 and 5, then 6. If 1 doesn't look right after an honest try, say so with a still, and go on with 2.
+
+## 08:28Z, 24 December: FITS.md has a new part 8 (and a changed part 2): everything one sees is lit by its sun
+Sky, water, snow, sand, rock, shade and the haze between hills, by one table with twelve columns for the sun's heat; the old fixed water table is gone. **Not in D2: it comes with E,** which opens after D2 READY. For D2 only this: don't build anything on the old fixed inks for water, snow and ice; let every ink be asked by kind AND sun at one door, so that the table can go in by itself.
+Salt water and fresh water under a red sun are both rose: salt water is the dark pool inside a white ring, with nothing green beside it.
