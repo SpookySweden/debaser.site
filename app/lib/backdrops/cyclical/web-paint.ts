@@ -119,7 +119,7 @@ export function diceOf(x: number, y: number, z: number, brick: number): number {
 /** Nothing out there is out of focus: what is so near that its grains would show (a grain this share of half the picture wide) thins away. */
 export const SOFT = { from: 0.016, gone: 0.027 };
 const keenOf = (cube: number, d: number, lens: number): number => 1 - ease((cube / (Math.max(0.02, d) * lens) - SOFT.from) / (SOFT.gone - SOFT.from));
-const partOf = (level: number, held: number, d: number, cube: number, lens: number): number => keenOf(cube, d, lens) * (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
+export const partOf = (level: number, held: number, d: number, cube: number, lens: number): number => keenOf(cube, d, lens) * (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
 /** Lays the web into `canvas.light` and `canvas.warm`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
 export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {

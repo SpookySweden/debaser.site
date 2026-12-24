@@ -55,9 +55,27 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
   const cubes = cx * cy * cz;
   const room = roomFor(cubes * 20);
   const [mass, px, py, pz, heat] = [0, 1, 2, 3, 4].map((q) => new Float32Array(room, q * cubes * 4, cubes));
-  const at: number[] = [];
-  const much: number[] = [];
-  const warm: number[] = [];
+  // (Lists of their own kind that grow by half: plain ones that grow a number at a time are slow, and heavy, in Safari.)
+  let at = new Uint32Array(400_000);
+  let much = new Uint8Array(400_000);
+  let warm = new Uint8Array(400_000);
+  let count = 0;
+  const add = (place: number, m: number, h: number): void => {
+    if (count === at.length) {
+      const longer = <L extends Uint32Array | Uint8Array>(from: L, to: L): L => {
+        to.set(from);
+        return to;
+      };
+      const size = Math.ceil(count * 1.5);
+      at = longer(at, new Uint32Array(size));
+      much = longer(much, new Uint8Array(size));
+      warm = longer(warm, new Uint8Array(size));
+    }
+    at[count] = place;
+    much[count] = m;
+    warm[count] = h;
+    count += 1;
+  };
   const box: number[] = [];
   const first: number[] = [0];
   const dense: number[] = [];
@@ -245,7 +263,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
     // The slice's boxes, one after another.
     for (let e = 0; e < Math.min(tall, bz - slice); e += 1) for (let b = 0; b < by; b += 1) {
       for (let a = 0; a < bx; a += 1) {
-        const before = at.length;
+        const before = count;
         hm.fill(0);
         for (let z = 0; z < side; z += 1) for (let y = 0; y < side; y += 1) {
           const row = ((e * side + z) * cy + b * side + y) * cx + a * side;
@@ -258,9 +276,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
             const Z = z + pz[i] / m;
             if (m >= least) {
               const to = PLACES / side;
-              at.push(((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0));
-              much.push(byteOf(m, MUCH));
-              warm.push(byteOf((heat[i] / m) * back + 1e-9, WARM));
+              add(((Math.min(PLACES - 1, Z * to) | 0) << 20) | ((Math.min(PLACES - 1, Y * to) | 0) << 10) | (Math.min(PLACES - 1, X * to) | 0), byteOf(m, MUCH), byteOf((heat[i] / m) * back + 1e-9, WARM));
               continue;
             }
             const h = (((z / w) | 0) * hs + ((y / w) | 0)) * hs + ((x / w) | 0);
@@ -271,25 +287,23 @@ export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least
             hm[h * 5 + 4] += heat[i];
           }
         }
-        const own = at.length - before;
+        const own = count - before;
         for (let h = 0; h < hs * hs * hs; h += 1) {
           const m = hm[h * 5];
           const v = m / (w * w * w);
           if (v < THIN) continue;
           const to = PLACES / side;
-          at.push(((Math.min(PLACES - 1, (hm[h * 5 + 3] / m) * to) | 0) << 20) | ((Math.min(PLACES - 1, (hm[h * 5 + 2] / m) * to) | 0) << 10) | (Math.min(PLACES - 1, (hm[h * 5 + 1] / m) * to) | 0));
-          much.push(byteOf(v, MUCH));
-          warm.push(byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM));
+          add(((Math.min(PLACES - 1, (hm[h * 5 + 3] / m) * to) | 0) << 20) | ((Math.min(PLACES - 1, (hm[h * 5 + 2] / m) * to) | 0) << 10) | (Math.min(PLACES - 1, (hm[h * 5 + 1] / m) * to) | 0), byteOf(v, MUCH), byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM));
         }
-        if (at.length === before) continue;
+        if (count === before) continue;
         const corner = [origin[0] + a * brick, origin[1] + b * brick, z0 + e * brick];
         box.push(...corner);
         dense.push(own);
-        first.push(at.length);
+        first.push(count);
         held.push(finer === null ? 0 : heldOf(finer, corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2));
       }
     }
   }
-  return { cube, brick, haze: cube * wide, count: at.length, at: Uint32Array.from(at), much: Uint8Array.from(much), warm: Uint8Array.from(warm), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
+  return { cube, brick, haze: cube * wide, count, at: at.slice(0, count), much: much.slice(0, count), warm: warm.slice(0, count), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
 }
 export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.warm, grains.box, grains.first, grains.dense, grains.held].map((list) => list.buffer as ArrayBuffer);
