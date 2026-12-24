@@ -1,4 +1,4 @@
-// THE NEW GROUND: what the ground costs, whole pictures at DOT SIZE 5 (384 x 216), the lines of BRIEF.md part 0: the net as it is (B), the net of piece A, and the readable ground (paper as it was: --ways paper), in turns, in ONE run, with the helper
+// THE NEW GROUND: what the ground costs, whole pictures at DOT SIZE 5 (384 x 216), the lines of BRIEF.md part 0: the net as it is, the net of piece B (A: --ways A), and the readable ground (paper as it was: --ways paper), in turns, in ONE run, with the helper
 // threads baking as on the site and the site's own budgets a picture. About a minute and a half. Nothing else should run beside it.
 //   node Temp/new-ground/laptop.cjs [--parts] [--rounds 2] [--views 0,4] [--ways net,A,great,paper,readable] [--size 384x216]
 // AIM on Luke's laptop: 9 ms in the middle, 13 for one in twenty, on every line.
@@ -8,8 +8,8 @@ const { makeShim } = require('../terrain-bake2/shim.cjs');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const [W, H] = opt('size', '384x216').split('x').map(Number);
 const VIEWS = [['green 1.012', 'temperate', 0, 1.012], ['green 1.05', 'temperate', 0, 1.05], ['green 2.2', 'temperate', 0, 2.2], ['sand 1.012', 'desert', 4, 1.012], ['sand 1.5', 'desert', 4, 1.5], ['coming down, green', 'temperate', 0, 1.006, true]];
-const WAYS = { net: { ground: true }, A: { ground: true, light: false }, great: { ground: true, plant: 'great steps' }, paper: { paper: true }, readable: {} };
-const ways = opt('ways', 'net,A,readable').split(','), views = opt('views', '0,1,2,3,4,5').split(',').map(Number);
+const WAYS = { net: { ground: true }, B: { ground: true, off: ['great', 'folds', 'inks'] }, C: { ground: true, off: ['inks'] }, A: { ground: true, light: false, off: ['great', 'folds', 'inks'] }, great: { ground: true, plant: 'great steps' }, paper: { paper: true }, readable: {} };
+const ways = opt('ways', 'net,B,readable').split(','), views = opt('views', '0,1,2,3,4,5').split(',').map(Number);
 const at = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], fine = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const Shim = makeShim();
@@ -30,6 +30,7 @@ function open(way) {
   L.FIN.READ.on = true;
   L.PAPER.on = WAYS[way].paper === true;
   if (WAYS[way].ground) L.GROUND.on = true;
+  for (const n of WAYS[way].off ?? []) L.GROUND[n] = false; // (The pieces as they were before.)
   if (WAYS[way].light === false) L.GROUND.light = false; // (The net as it was before the three lights: piece A.)
   globalThis.Worker ??= Shim;
   L.BAKE.registerBakeThreads({ bake: () => new Shim() });

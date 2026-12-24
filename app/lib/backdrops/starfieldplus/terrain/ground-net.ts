@@ -19,6 +19,7 @@ import { FA, MOST_LEVEL, TILE, faceOf, facePoint, finest, type Tile, type WorldT
 import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, poolsOnly, reliefOf, risesOf, type PaperView } from './paper';
 import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
+import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
 import { GREAT, GREAT_LEVEL, SAYS, WATERY, WIDE, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
@@ -145,6 +146,9 @@ export type Net = {
   /** ...and the shore's own wall, which faces the water. */
   shoreLean: Float32Array;
   greatBy: Great | null;
+  /** THE FOLDS of a dune field on it (null: none): over nought on the steep side of a ridge, and on the upper half of its long one. */
+  slip: Float32Array | null;
+  rise: Float32Array | null;
   dark: Float32Array;
   lit: Float32Array;
   /** ...and the shadow thrown on it alone, by which its water goes. */
@@ -300,7 +304,7 @@ function netOf(t: Tile): Net {
   const oj = o === null ? 0 : (t.j & 1) * (N - 1);
   const on = o === null ? EVERY : 1;
   b = {
-    t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
+    t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: null, slip: null, rise: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
     pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame,
@@ -419,6 +423,7 @@ function netOf(t: Tile): Net {
     upBroad[p] = q2 === q ? broad[p] : Math.max(1e-6, inTile(R2, 1, 0, q2, am, cm));
   }
   if (GROUND.great && GROUND.light && t.level >= GREAT_LEVEL) greatNet(b);
+  if (GROUND.folds && GROUND.light && t.level >= FOLDS_FROM && t.biome.includes(BIOME.DUNES)) foldNet(b);
   for (let g = 0; g < N2 / 4; g += 1) gBend[g] = Math.max(bendOver(h, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1), bendOver(up, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1));
   for (let g = 0; g < 16; g += 1) bBend[g] = Math.max(bendOver(h, (g >> 2) * 8 * N + (g & 3) * 8, 2), bendOver(up, (g >> 2) * 8 * N + (g & 3) * 8, 2));
   // (Only sheets that stand ask how far the land comes over their cut.)
@@ -523,6 +528,41 @@ function greatNet(b: Net): void {
   }
 }
 const WGT = new Float64Array(4);
+/** The ridges of a dune field are drawn from tiles this fine (their samples 0.001 apart, a ridge 0.005 long): none on the map over it, so they grow in as a line and then a band. */
+const FOLDS_FROM = 7;
+/**
+ * DUNES ARE TOLD BY THEIR LIGHT ALONE (NEAR.md, 9; FITS.md, 3): the land has the ridges already (dunes.ts); the map the light near the ground is read off is too broad for them. So the light of each side is cut along
+ * the crest itself. (GROWN.dunes, once it is on, has its own crests: its law goes in here, in the place of `ridgeAt`.)
+ */
+function foldNet(b: Net): void {
+  const { at, t } = b, K = t.biome, on = (N - 1) / (TILE - 1);
+  const slip = new Float32Array(NN), rise = new Float32Array(NN);
+  let any = false;
+  for (let k = 0; k < NN; k += 1) {
+    // (Off the land's own kinds, for on some worlds dunes and gravel are drawn as one.)
+    const x = (k % N) / on, y = ((k / N) | 0) / on, i = Math.min(TILE - 2, x | 0), j = Math.min(TILE - 2, y | 0), fx = x - i, fy = y - j, o = j * TILE + i;
+    const is = (q: number): number => (K[q] === BIOME.DUNES ? 1 : 0);
+    const sand = (is(o) * (1 - fx) + is(o + 1) * fx) * (1 - fy) + (is(o + TILE) * (1 - fx) + is(o + TILE + 1) * fx) * fy;
+    if (sand < 0.2) { slip[k] = rise[k] = -0.2; continue; }
+    ridgeAt(V.wt.world, at[k * 3], at[k * 3 + 1], at[k * 3 + 2]);
+    const s = RIDGE[0], half = 0.14;
+    // (How far inside its band a place lies, in waves; no more than the field has room for, so a ridge runs out in a point.)
+    const field = 0.4 * (Math.min(RIDGE[1], sand) - 0.4);
+    const d = Math.abs(s - DUNE_STOSS - half), e = Math.abs(s - 0.56);
+    slip[k] = Math.min(field, half - Math.min(d, 1 - d));
+    rise[k] = Math.min(field, 0.2 - Math.min(e, 1 - e));
+    if (slip[k] > 0) any = true;
+  }
+  if (any) { b.slip = slip; b.rise = rise; }
+}
+const FOLD = new Float32Array(NN);
+/** The folds' light laid into a net's: `A` how far a place lies in the sun (or in the shade), `F` its band, `thin` how much narrower it is drawn on this map, `every` 2 for its parent's places. */
+function foldIn(A: Float32Array, F: Float32Array, thin: number, every: number): void {
+  if (every === 1) { for (let k = 0; k < NN; k += 1) { const f = F[k] - thin; if (f > A[k]) A[k] = f; } return; }
+  for (let j = 0; j < N; j += 2) for (let i = 0, k = j * N; i < N; i += 2, k += 2) { const f = F[k] - thin; FOLD[k] = f > A[k] ? f : A[k]; }
+  asDrawn(FOLD);
+  A.set(FOLD);
+}
 /** The shore's own bank: from the water's edge to where the ground about is so wet (0 to 255), land that a step lifts stands down to the water as a wall. */
 const BANK_WET = 62;
 /** Whether sheets stand as steps anywhere (off with the three lights, until the great ones come). */
@@ -817,6 +857,18 @@ function shadeNet(b: Net): void {
       asDrawn(upLit);
       asDrawn(UP_DARK);
     } else lightOf(t, lieOf(t, o.level), o.level, upLit, UP_DARK);
+  }
+  if (light && b.slip !== null && b.rise !== null) {
+    // (Which of its two sides is turned to the sun: the steep one falls to the east.)
+    const c = (NN >> 1) * 3, X = at[c], Y = at[c + 1], Z = at[c + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, r = Math.sqrt(X * X + Z * Z + 1e-9);
+    const east = (Z * (V.Px - mu * X) - X * (V.Pz - mu * Z)) / (r * Math.sqrt(Math.max(0.01, 1 - mu * mu)));
+    const away = -east, weak = 0.06 * (1 - smooth(Math.abs(away) / 0.35));
+    // (Straight over them there is no side to tell.)
+    for (const [L1, D1, level, every] of [[lit, b.dark, t.level, 1], [upLit, UP_DARK, t.level - 1, 2]] as const) {
+      const thin = weak + (level < FOLDS_FROM ? 0.3 : 0);
+      foldIn(away > 0 ? D1 : L1, b.slip, thin, every);
+      foldIn(away > 0 ? L1 : D1, b.rise, thin + 0.05, every);
+    }
   }
   const DARK = b.dark;
   const gone = light ? shadowGone(t.level) : 0, upGone = light && o !== null ? shadowGone(o.level) : gone;

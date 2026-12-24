@@ -148,3 +148,21 @@ export function dunesAt(w: World, x: number, y: number, z: number, fp: number, s
   DUNE[2] -= out * y;
   DUNE[3] -= out * z;
 }
+
+/** What the last `ridgeAt` found: how far along its wave a place lies (0 to 1, the crest at DUNE_STOSS), and how much of a dune field there is (0 to 1). */
+export const RIDGE = new Float64Array(2);
+/** Ridges round the world as THE NEW GROUND lights them (0.0052 radii apart: NEAR.md, 9), and how many of them one bend spans. */
+const FOLD_F = 1208;
+const FOLD_BEND = 34;
+/**
+ * THE NEW GROUND (ground-net.ts): where a place lies on the ridges its light tells. Long and even, across the zonal winds like the draa; but bent slowly: the draa's own bend is so quick that its crests fold back on
+ * themselves, which nobody saw while they were a few heights in the shading, and which lit as folds came out as curls and rings.
+ */
+export function ridgeAt(w: World, x: number, y: number, z: number): void {
+  const fb = FOLD_F / FOLD_BEND, fm = FOLD_F / 60;
+  const bend = snoise(w.warpNoise, x * fb + 317.3, y * fb - 317.3, z * fb + 222.1, false);
+  const mt = Math.min(1, Math.max(0, (snoise(w.ridgeNoise, x * fm - 412.5, y * fm + 126.9, z * fm + 317.3, false) + 0.5) / 0.6));
+  const u = (FOLD_F * Math.atan2(z, x)) / TAU + 1.4 * bend;
+  RIDGE[0] = u - Math.floor(u);
+  RIDGE[1] = mt * mt * (3 - 2 * mt) * smooth(0.25, 0.5, Math.sqrt(x * x + z * z));
+}
