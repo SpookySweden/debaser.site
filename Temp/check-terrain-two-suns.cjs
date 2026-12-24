@@ -47,6 +47,7 @@ const PLANTS = [
 ];
 PLANTS.push(
   { n: 21, red: 'STARS', what: "the second's light by its dye over the first's: clouds green under a red and a yellow sun", at: [[T, 'if (s.heats === undefined) {', 'if (s.ink >= 0) {']] },
+  { n: 23, red: 'STARS', what: 'the same, by the clouds alone', at: [[T, 'if (s.heats === undefined) {', 'if (s.ink >= 0) {']] },
   { n: 22, red: 'STARS', what: 'the hotter sun the redder', at: [[T, 'const [a, b] = [lightOf(s.heats[0]), lightOf(s.heats[1])];', 'const [b, a] = [lightOf(s.heats[0]), lightOf(s.heats[1])];']] },
 );
 const PLANT = Number(process.env.TWO_PLANT ?? 0);
@@ -168,18 +169,18 @@ if (process.argv.includes('--plants')) {
       if (h2 > h1 ? !(b > r) : !(r > b)) wrong += 1;
       most = Math.max(most, off([r, g, b]));
     }
-    claim('STARS', wrong === 0 && most <= 6, `white in the second's light, ${pairs} pairs of suns: ${wrong} where the hotter is not the bluer, green out of the way from red to blue by ${most} of 255 at most (6)`);
-    // The clouds themselves: a red sun low, a yellow one higher, and the other way round, against the same sky by the one sun.
-    const greens = [[0.03, 0.42], [0.42, 0.03]].map(([h1, h2]) => {
+    if (PLANT !== 23) claim('STARS', wrong === 0 && most <= 6, `white in the second's light, ${pairs} pairs of suns: ${wrong} where the hotter is not the bluer, green out of the way from red to blue by ${most} of 255 at most (6)`);
+    // The clouds themselves, against the same sky by the one sun: under a red one and a yellow none goes green, under a yellow one and a red none goes blue. (A rosy sky and a pale blue cloud run together to a little violet, and may.)
+    const cast = [[0.03, 0.42, ([r, g, b]) => g - Math.max(r, b)], [0.42, 0.03, ([r, , b]) => b - r]].map(([h1, h2, by]) => {
       const conf = { kind: 'ocean', away: 1.006, clouds: true, sunInk: inkAt(h1) };
       const s = shot(conf, [0.09, -25], [0.37, 25], { ink: inkAt(h2), heats: [h1, h2] });
       const alone = shot(conf, [0.09, -25]);
       const ground = groundOf(s);
-      let n = 0;
-      for (let i = 0; i < W * H; i += 1) if (!ground[i] && off(rgb(s.px[i])) > 12 && off(rgb(alone.px[i])) <= 12) n += 1;
-      return n;
+      let [n, sky] = [0, 0];
+      for (let i = 0; i < W * H; i += 1) if (!ground[i]) { sky += 1; if (by(rgb(s.px[i])) > 12 && by(rgb(alone.px[i])) <= 12) n += 1; }
+      return [n, sky];
     });
-    claim('STARS', greens.every((n) => n < 60), `cells of the sky and its clouds gone green or purple, red then yellow ${greens[0]}, yellow then red ${greens[1]} (under 60 of ${W * H})`);
+    claim('STARS', cast.every(([n, sky]) => sky > 5000 && n < 0.01 * sky), `cells of the sky and its clouds gone green under a red sun and a yellow one: ${cast[0].join(' of ')}; gone blue under a yellow one and a red: ${cast[1].join(' of ')} (under one in a hundred)`);
   }
   if (wants('SLOPES')) {
     // The suns either side of the way: a red second one on the left. A cell's own colour under it against a white one: how much of its light is the second's.
