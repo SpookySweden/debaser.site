@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":30,"keep":"","name":"node Temp/check-omega-laws.cjs --only 0.45/burning","command":"node Temp/check-omega-laws.cjs --only 0.45/burning"}]
