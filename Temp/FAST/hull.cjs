@@ -49,8 +49,9 @@ function least(a, w, h, R, round = true) {
  * Where every point of the sheet lies. `T`: g times the push's potential, in squares² (its slope a square is the way in squares). `keep`: how much of the way past its
  * thread a point still goes (0: threads as thin as a hair). Hands places in squares off their own (`dx`, `dy`), and `hot`: what of its way it gave up, squared.
  */
-function gatherAtOnce(T, w, h, { R = 48, keep = 0, round = true } = {}) {
-  const n = w * h, up = least(T, w, h, R, round), down = new Float64Array(n);
+function gatherAtOnce(T0, w, h, { R = 48, keep = 0, round = true } = {}) {
+  // (Two browsers, or Windows and Linux, differ in the last digit of what comes in: seen, 24 December. So it is rounded once, to a 65,536th of a square².)
+  const T = Float64Array.from(T0, (v) => Math.round(v * 65536) / 65536), n = w * h, up = least(T, w, h, R, round), down = new Float64Array(n);
   for (let i = 0; i < n; i += 1) down[i] = -up[i];
   const hull = least(down, w, h, R, round);
   const dx = new Float32Array(n), dy = new Float32Array(n), hot = new Float32Array(n);

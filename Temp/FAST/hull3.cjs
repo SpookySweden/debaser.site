@@ -14,8 +14,8 @@ function least3(a, dim, R) {
   return a;
 }
 /** Where every point of the block lies: `T` = growth x the push's potential, in squares². Hands how far each goes (squares, three arrays) and what it gave up (squares²). */
-function gatherAtOnce3(T, dim, { R = 32, keep = 0 } = {}) {
-  const [nx, ny, nz] = dim, n = T.length, hull = least3(Float64Array.from(T), dim, R); for (let i = 0; i < n; i += 1) hull[i] = -hull[i]; least3(hull, dim, R);
+function gatherAtOnce3(T0, dim, { R = 32, keep = 0 } = {}) {
+  const T = Float64Array.from(T0, (v) => Math.round(v * 65536) / 65536), [nx, ny, nz] = dim, n = T.length, hull = least3(Float64Array.from(T), dim, R); for (let i = 0; i < n; i += 1) hull[i] = -hull[i]; least3(hull, dim, R);
   const d = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], hot = new Float32Array(n), own = [0, 0, 0], to = [0, 0, 0];
   for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
     const e = [[x < nx - 1 ? i + 1 : i + 1 - nx, x > 0 ? i - 1 : i - 1 + nx], [y < ny - 1 ? i + nx : i + nx - nx * ny, y > 0 ? i - nx : i - nx + nx * ny], [z < nz - 1 ? i + nx * ny : i + nx * ny - n, z > 0 ? i - nx * ny : i - nx * ny + n]], off = T[i] + hull[i], free = off < 0.02 ? 1 - off * 50 : 0, k = free + (1 - free) * keep; let h = 0;
