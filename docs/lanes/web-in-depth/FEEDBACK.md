@@ -1,0 +1,7 @@
+# Feedback 1: the shape has been drawn from one true web, and two things in the brief change
+Pictures: `look/true-shape.png`, `look/true-shape-turned.png` (20 degrees on), `look/true-room.png`. Bench: `Temp/WHOLE/room.cjs` on `claude/think-whole-1224-c49399` (newer than `start/room.cjs.txt`), `--views shape,room --turn 0,20 --set side=2`.
+
+1. **The box: 2 map widths a side, not 4.** Tried at 4, 3 and 2: at 4 and 3 there are so many hollows that the shape is a busy haze at 216 cells high; at 2 it has long threads and real hollows. So two lattices will do: `A` the whole box, 128 a side (try 256: look and time); `B` the block and a margin about it, 256 x 128 x 128. Without `B` the room is out of focus: `true-room.png` is `A` alone, at 256.
+2. **A deep web turns into violet fog.** Added up over its whole depth, the thin stuff between the threads outshines the threads. In the shape a layer's light must rise steeply with how much lies there (about the third power of the look's own scale), and each layer must hide much of what is behind: `steep`, `bright`, `veil` in the bench. `true-shape.png` is still about a third too bright: gold belongs to the knots alone, and hollows must be dark. The look to reach is still `look/21`.
+
+What held, in one universe, at 27:00: one web, no repeat, no line at the edge, thinning out all round; it turns as a thing with depth; the centre hardly shows. At 36:00 it shows as a dim glow. Not tried: the block's own ripples inside the box (the bench deals free ones), cut open, 6 ms, a browser.
