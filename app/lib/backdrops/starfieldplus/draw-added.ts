@@ -187,8 +187,7 @@ function freeTrail(f: DrawSystems, camera: Camera, b: Free, ink: number, disc: n
   const on = { pixels, w, h, camera, black, ink: trailInk(ink), light: trailLeft(disc), picked: false, bentX: 0, bentY: 0, farthest: far * gearG };
   pastTrail(on, state, b, { x: b.x - sx, y: b.y - sy, z: b.z - sz }, FREE_ROUND, (from) => {
     seenAt(state, from.x + sx, from.y + sy, from.z + sz, place);
-    if (rf !== null) freeInFrame(state, b, place, rf, gearG, rulerSun);
-    return place;
+    return rf === null ? place : (freeInFrame(state, b, place, rf, gearG, rulerSun), place);
   });
 }
 

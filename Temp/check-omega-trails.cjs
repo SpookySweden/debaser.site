@@ -9,7 +9,7 @@ const T = 'starfieldplus/trails.ts';
 require('./TRUE-SIZES/claims-kit.cjs')(__filename, {
   'a ring turned a little': [T, 'const E = (d / n) * TURN;\n    const cos = Math.cos(E);', 'const E = (d / n) * TURN;\n    const cos = Math.cos(E) * 0.8;', 1],
   'as bright all round': [T, '(1 - behind) ** 2', '1', 2],
-  'as if it had never sunk': [T, 'orbit.sunk === undefined ? 1', 'orbit !== undefined ? 1', 3],
+  'as if it had never sunk': [T, 'const sunk = orbit.sunk;', 'const sunk = undefined as Orbit["sunk"];', 3],
   'never goes': [T, '1 - soft(TRAIL_FULL, TRAIL_GONE, disc)', '1 + 0 * disc', 4],
   'none picked': [T, 'picked ? [PICKED.head, PICKED.tail]', 'false ? [PICKED.head, PICKED.tail]', 5],
   'places kept wrong': [T, 'z.push(at.z);\n    t.push(now);', 'z.push(at.z + 0.3 * far);\n    t.push(now);', 6],

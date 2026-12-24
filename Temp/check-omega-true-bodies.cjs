@@ -9,7 +9,7 @@ process.env.TS_W = '240'; process.env.TS_H = '136';
 const T = 'starfieldplus/true-bodies.ts', S = 'starfieldplus/small-world.ts';
 require('./TRUE-SIZES/claims-kit.cjs')(__filename, {
   'a tenth too big': [T, '12.5 / 109.2', '13.8 / 109.2', 1],
-  'come to no nearer than before': ['starfieldplus/flights.ts', '/ nearer) * worldShare(state));', '/ nearer));', 2],
+  'come to no nearer than before': ['starfieldplus/flights.ts', 'const distance = share * Math.min(usual / share,', 'const distance = Math.min(usual,', 2],
   'moons left out where they were': ['starfieldplus/whereabouts.ts', 'STRETCH_RATIOS.WORLD = worldShare(state);', '', 2],
   'the old way there': ['starfieldplus/step-visit.ts', "visit.planet >= 0 && worldShare(state) !== 1) flyToWorld", "visit.planet >= 0 && worldShare(state) === 0) flyToWorld", 3],
   'the ruler by the sun': ['cyclical/dive.ts', 'const d = toGround(galaxy) ??', 'const d = null ??', 4],

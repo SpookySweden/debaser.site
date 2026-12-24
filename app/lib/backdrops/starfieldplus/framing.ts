@@ -100,7 +100,8 @@ function zoomSunward(state: StarState, visit: Visit, values: Values): number {
   return (SUNWARD * planet.a * sunIn(state)) / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
 }
 /** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
-export const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0, worldShare(state) === 1 ? 0 : zoomSunward(state, visit, values));
+export const planetMost = (state: StarState, visit: Visit, values: Values): number =>
+  Math.max(worldShare(state) === 1 ? 0 : zoomSunward(state, visit, values), Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0));
 
 /** How far out the wheel may take this visit: `planetMost` for a planet, the PULL-BACK's end for a sun. */
 export function zoomMost(state: StarState, visit: Visit, values: Values): number {

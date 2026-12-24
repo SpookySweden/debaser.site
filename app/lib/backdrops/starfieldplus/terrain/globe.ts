@@ -1525,7 +1525,8 @@ function grainOf(u: number, v: number, g0: number, rise: number): number {
 function shadeTwo(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, p: readonly [number, number, number], k: number, sunLon: number, drift: number, low = false): number {
   const mu = qx * p[0] + qy * p[1] + qz * p[2];
   const high = mu <= 0 ? 0 : mu >= 0.1 ? 1 : mu / 0.1;
-  return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift, low ? thrown(mu, SHADOW_STEP) : 1) * high * k;
+  if (low && high * k > 0) return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift, thrown(mu, SHADOW_STEP)) * high * k;
+  return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;
 }
 /** ...and the second sun's reflection on the sea at (hx, hy, hz), seen along (dx, dy, dz): the first's own (GLINT_MOST). */
 function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz: number): number {
@@ -5315,7 +5316,7 @@ function shellAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: n
   const x = (CE[0] + dx * t) / R;
   const y = (CE[1] + dy * t) / R;
   const z = (CE[2] + dz * t) / R;
-  return shellCover(g, detail, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, t, sunLon, drift);
+  return shellCover(g, detail, x * M[0] + y * M[1] + z * M[2], x * M[3] + y * M[4] + z * M[5], x * M[6] + y * M[7] + z * M[8], t, sunLon, drift);
 }
 
 /** T7 CLOUDS: the samples that took no deck of their own (DECK_BETWEEN): the middle of the two beside them (or above and below). */

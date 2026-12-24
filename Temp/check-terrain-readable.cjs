@@ -60,7 +60,7 @@ const PLANTS = [
   { n: 19, red: 'SPIN', what: 'the inks stay when SPIN or AXIS is edited', at: [[G, ':${w.locked}:${w.spin}:${w.axis}`;', ':${w.locked}`;']] },
   { n: 20, red: 'NIGHT', what: 'shadows with the sun under the horizon', at: [[G, 'if (mu < SHADOW_NONE) return -1;', ''], [G, 'if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;', ''], [G, 'shade > SHADOW_FROM && mu > 0)', 'shade > SHADOW_FROM)'], [G, 'mu < SHADOW_LOW ? 256 -', 'mu < -9 ? 256 -']] },
   { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (stands && !sameWeather(f.to, g))', '']] },
-  { n: 26, red: 'CLOCK', what: "the clouds drift on the screen's clock", at: [[G, 'const drift = (v.airClock ?? v.clock) * 0.004;', 'const drift = v.clock * 0.004;']] },
+  { n: 26, red: 'CLOCK', what: "the clouds drift on the screen's clock", at: [[G, ' : (v.airClock ?? v.clock)) * 0.004;', ' : v.clock) * 0.004;']] },
   { n: 27, red: 'CLOCK', what: "between two steps of the weather they go by the screen's clock", at: [[G, 'flowOf(seen, now.weather, now.airClock ?? now.clock)', 'flowOf(seen, now.weather, now.clock)']] },
   { n: 28, red: 'CLOCK', what: 'time run back is taken for time gone by', at: [[G, 'const gone = f === undefined ? 0 : Math.abs(air - f.air);', 'const gone = f === undefined ? 0 : air < f.air ? 9 : air - f.air;']] },
   { n: 29, red: 'STANDS', what: "a standing clock's trembling is taken for time", at: [[G, 'const stands = gone < 1e-9;', 'const stands = gone === 0;']] },

@@ -109,13 +109,14 @@ export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec,
   const ro = Math.sqrt(orbit.x * orbit.x + orbit.y * orbit.y + orbit.z * orbit.z);
   const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);
   const rm = Math.sqrt(moon.x * moon.x + moon.y * moon.y + moon.z * moon.z);
-  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS) * (k.WORLD ?? 1);
+  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);
+  const world = k.WORLD ?? 1;
   const px = sun.x + (orbit.x * s) / shrink;
   const py = sun.y + (orbit.y * s) / shrink;
   const pz = sun.z + (orbit.z * s) / shrink;
-  out.x = px + (moon.x * m) / shrink;
-  out.y = py + (moon.y * m) / shrink;
-  out.z = pz + (moon.z * m) / shrink;
+  out.x = px + (moon.x * m * world) / shrink;
+  out.y = py + (moon.y * m * world) / shrink;
+  out.z = pz + (moon.z * m * world) / shrink;
   return out;
 }
 
