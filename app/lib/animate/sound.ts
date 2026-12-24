@@ -33,6 +33,13 @@ export function newAssetId(): string {
   return `a_${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
 }
 
+/** The frame after the sound's last one: how far PLAY and EXPORT go for it. 0 with no sound; the whole shot while it is still being read. */
+export function soundEnd(project: Project): number {
+  if (project.audio === null) return 0;
+  const buffer = soundBuffer(project.audio);
+  return buffer === null ? project.frames : Math.ceil(project.audio.frame + buffer.duration * project.fps);
+}
+
 /** The sound decoded, however long that takes: an export waits for it rather than leaving it out. */
 export function ensureSound(projectId: string, track: AudioTrack): Promise<AudioBuffer | null> {
   return decode(projectId, track.assetId);
@@ -156,6 +163,7 @@ export function installSound(): void {
     if (project.audio !== null && buffer !== null) playing = playFrom(project, project.audio, buffer, frame);
   };
   clockHooks.stop = stopSound;
+  clockHooks.end = soundEnd;
 
   const loadForProject = (project: Project) => {
     if (project.audio !== null) void decode(project.id, project.audio.assetId);

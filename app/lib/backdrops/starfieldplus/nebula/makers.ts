@@ -7,7 +7,7 @@
  * - `remnant`: the thin, lumpy gas between the suns, which a dying sun's blast sweeps up.
  */
 import { seeded } from '../universe';
-import { carried, makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
+import { type SkyLight, carried, makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
 
 /** How hot a sun must be for its light to tear gas apart, so that it glows of itself (a real one: hotter than about B1); under it, dust only throws its light back. */
 export const HOT = 0.7;
@@ -56,28 +56,26 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
   const [ca, sa] = [Math.cos(along), Math.sin(along)];
   // The heaps it is made of: a few, strung along it.
   const heaps = Array.from({ length: 3 + Math.floor(random() * 3) }, (_, n) => ({ l: (random() - 0.5) * 1.1 * how.long, s: (random() - 0.5) * 0.7, u: (random() - 0.5) * 0.5, r: (n === 0 ? 0.5 : 0.28 + 0.24 * random()) }));
-  // How far the push below has drawn the gas out, a layer of steps at a time as the block is filled.
+  // How far the push below has drawn the gas out, a row of steps at a time as the block is filled. (A whole layer at once was a halt where the page makes its clouds itself.)
   const side = STEPS + 1;
-  const layers: (Float32Array | undefined)[] = [];
-  const layerOf = (k: number): Float32Array => {
-    const layer = new Float32Array(side * side);
+  const slopes = new Float32Array(side ** 3);
+  const known = new Uint8Array(side * side);
+  const rowOf = (k: number, j: number): void => {
+    known[k * side + j] = 1;
     const z = (k / STEPS) * 2 - 1;
     const by = 0.02;
-    for (let j = 0, at = 0; j < side; j += 1) {
-      const y = (j / STEPS) * 2 - 1;
-      for (let i = 0; i < side; i += 1, at += 1) {
-        const x = (i / STEPS) * 2 - 1;
-        // (Far from the ball the gas is in: never read.)
-        if (x * x + y * y + z * z > 1.4) continue;
-        const push = (a: number, b: number, c: number, much: number, dx: number, dy: number, dz: number): [number, number, number] => {
-          const here = noise(x * 1.6 + a, y * 1.6 + b, z * 1.6 + c);
-          return [dx + (much * (noise((x + by) * 1.6 + a, y * 1.6 + b, z * 1.6 + c) - here)) / by, dy + (much * (noise(x * 1.6 + a, (y + by) * 1.6 + b, z * 1.6 + c) - here)) / by, dz + (much * (noise(x * 1.6 + a, y * 1.6 + b, (z + by) * 1.6 + c) - here)) / by];
-        };
-        // (The three ways its crinkles are carried: `ql + wx / 2.6` and so on.)
-        layer[at] = leastSlope(...push(ox, oy, oz, 0.55 + 1 / 2.6, ca, 0, sa), ...push(oy, oz, ox, 0.5 + 1 / 2.6, 0, 1, 0), ...push(oz, ox, oy, 0.55 + 1 / 2.6, -sa, 0, ca));
-      }
+    const y = (j / STEPS) * 2 - 1;
+    for (let i = 0, at = (k * side + j) * side; i < side; i += 1, at += 1) {
+      const x = (i / STEPS) * 2 - 1;
+      // (Far from the ball the gas is in: never read.)
+      if (x * x + y * y + z * z > 1.4) continue;
+      const push = (a: number, b: number, c: number, much: number, dx: number, dy: number, dz: number): [number, number, number] => {
+        const here = noise(x * 1.6 + a, y * 1.6 + b, z * 1.6 + c);
+        return [dx + (much * (noise((x + by) * 1.6 + a, y * 1.6 + b, z * 1.6 + c) - here)) / by, dy + (much * (noise(x * 1.6 + a, (y + by) * 1.6 + b, z * 1.6 + c) - here)) / by, dz + (much * (noise(x * 1.6 + a, y * 1.6 + b, (z + by) * 1.6 + c) - here)) / by];
+      };
+      // (The three ways its crinkles are carried: `ql + wx / 2.6` and so on.)
+      slopes[at] = leastSlope(...push(ox, oy, oz, 0.55 + 1 / 2.6, ca, 0, sa), ...push(oy, oz, ox, 0.5 + 1 / 2.6, 0, 1, 0), ...push(oz, ox, oy, 0.55 + 1 / 2.6, -sa, 0, ca));
     }
-    return layer;
   };
   const slopeAt = (x: number, y: number, z: number): number => {
     const gx = (x + 1) * 0.5 * STEPS;
@@ -88,13 +86,17 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     const k = gz | 0;
     const fx = gx - i;
     const fy = gy - j;
-    const p = (layers[k] ??= layerOf(k));
-    const q = (layers[k + 1] ??= layerOf(k + 1));
-    const o = j * side + i;
-    const a = p[o] + (p[o + 1] - p[o]) * fx;
-    const b = p[o + side] + (p[o + side + 1] - p[o + side]) * fx;
-    const c = q[o] + (q[o + 1] - q[o]) * fx;
-    const d = q[o + side] + (q[o + side + 1] - q[o + side]) * fx;
+    const row = k * side + j;
+    if (known[row] === 0) rowOf(k, j);
+    if (known[row + 1] === 0) rowOf(k, j + 1);
+    if (known[row + side] === 0) rowOf(k + 1, j);
+    if (known[row + side + 1] === 0) rowOf(k + 1, j + 1);
+    const o = row * side + i;
+    const next = o + side * side;
+    const a = slopes[o] + (slopes[o + 1] - slopes[o]) * fx;
+    const b = slopes[o + side] + (slopes[o + side + 1] - slopes[o + side]) * fx;
+    const c = slopes[next] + (slopes[next + 1] - slopes[next]) * fx;
+    const d = slopes[next + side] + (slopes[next + side + 1] - slopes[next + side]) * fx;
     const e = a + (b - a) * fy;
     return e + (c + (d - c) * fy - e) * (gz - k);
   };
@@ -180,7 +182,16 @@ export type Making = {
   waist?: number;
   axis?: readonly [number, number, number];
   side?: number;
+  /** What the galaxy's suns round it shine on its cold dust. */
+  sky?: SkyLight;
 };
+
+/** The same block, and the galaxy's light with it. */
+function* under(sky: SkyLight | undefined, work: Generator<void, Volume, void>): Generator<void, Volume, void> {
+  const made = yield* work;
+  if (sky !== undefined) made.sky = sky;
+  return made;
+}
 
 /** One nebula's block, by its kind: which gas, and which of its suns eat it. */
 export function makeNebula(m: Making): Generator<void, Volume, void> {
@@ -191,5 +202,5 @@ export function makeNebula(m: Making): Generator<void, Volume, void> {
   const drawn = Math.max(0, Math.min(1, ((m.long ?? 1.5) - 1) / 1.5));
   const gas = Math.max(0, Math.min(1, m.thick ?? 0.5));
   const shape = { long: 0.95 + 0.5 * drawn, thick: 0.9 - 0.3 * drawn, threads: 2 + 2.5 * drawn, sharp: 14 + 5 * gas };
-  return makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side);
+  return under(m.sky, makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side));
 }

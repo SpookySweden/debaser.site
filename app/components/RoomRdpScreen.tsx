@@ -10,6 +10,7 @@ import { ROUTE_WORDS, type NetRoute } from '../lib/screens/net-route';
 import { askRdpPass, doorIsOpen, readRdpWayNow, saveServerSignIn, switchRdp } from '../lib/screens/rdp-client';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { ROOM_TOP_KEYS_ASLEEP } from '../lib/watch/room-frame';
 
 /** Holding Esc this long lets go of the server, as with the PC's engine (control.ts, LET_GO_HOLD_MS). */
 const LET_GO_HOLD_MS = 1000;
@@ -396,13 +397,14 @@ export default function RoomRdpScreen() {
         ref={box}
         tabIndex={0}
         aria-label="The server's screen, by Remote Desktop"
+        data-room-keys-elsewhere=""
         className={`absolute inset-0 flex items-center justify-center overflow-hidden outline-none ${engaged && state === 'showing' ? 'cursor-none' : ''}`}
       >
         <div ref={holder} data-room-rdp-display />
       </div>
       {/* Kept short, so a small room's picture stays clickable: the way in always in sight, the rest behind OPTIONS,
           which opens by itself when the remote is off or the server is not named yet. */}
-      <div className="absolute right-1 top-8 z-30 flex flex-col items-end gap-1 max-sm:top-14">
+      <div className={`absolute right-1 top-8 z-30 flex flex-col items-end gap-1 max-sm:top-14 ${ROOM_TOP_KEYS_ASLEEP}`} data-room-top-keys="">
         <div className="flex max-w-full flex-wrap items-center justify-end gap-1 bg-ink-plate px-1 font-mono">
           <span>WAY IN</span>
           <button

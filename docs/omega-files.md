@@ -109,6 +109,13 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+## The whole universe on the screen (WHOLE, the key W)
+
+`cyclical/survey.ts`: the way out and back, and the chart. `fitBox` is the ONE function that says where the whole universe lies on the window (`x0` or `y0` under 0
+where it is larger than the window; `REPEATS`: how much may be there twice before it comes nearer). `drawChart` lays the web round its box to every edge; `standing` and
+`leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
+`darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
@@ -138,6 +145,14 @@ A file that makes a thing never asks which layer is on: it fills the description
 The opening before it (0:00 to 3:00) seen from inside, and who is taken in at the turn: `cyclical/opening-inside.ts` (`OPENING_INSIDE.on`, its one switch; what glides on after 0:14: `COAST` in `darkmatter.ts`) with `stayStep` and `waitStep` in `dive.ts`; its proof `Temp/check-omega-opening-inside.cjs`.
 
 Its proofs: `Temp/SOUP-2/` (`clearing.cjs`, `jumps.cjs`, `film.cjs --prove`, `cost.cjs`).
+
+## No hitch: work over many pictures (2026-12-24)
+
+What takes long is written once as steps with a pause between (`shared/slices.ts`: `...Steps`, a generator), and used two ways: a few steps a picture ahead of time, or all at once by
+whoever needs it now (the plain name). What comes out is the same. So are a galaxy's making (`structure.ts` `buildSteps` and all it calls), the map's threads (`darkmatter.ts` `nextThreads`,
+its bites counted, not timed) and the warm-up (`dive.ts` `warming`; one small picture a stage at a time: `sim.ts` `renderSteps`, which is why `drawBehind` and `drawGas` have pauses).
+Who is worked for, and how much a picture: `dive.ts` `lookAhead`, `aheadNow`, `madeFor` (a galaxy is never made whole in the picture of the dive). A new long piece of work goes the same way.
+Its proof: `Temp/check-omega-no-hitch.cjs`; its times, old beside new: `Temp/no-hitch/laptop.cjs`; which function a long picture is: `Temp/no-hitch/prof.cjs`.
 
 ## Rules that keep it working
 

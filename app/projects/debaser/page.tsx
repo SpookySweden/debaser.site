@@ -13,6 +13,7 @@ export default function DebaserProjectPage() {
   return (
     <SiteWindow
       title="DEBASER_OS - v1.0 [PROJECTS / DEBASER]"
+      active="home"
       tip={DEBASER_PROJECT.summary}
     >
     <h1 className="sr-only">DEBASER.SITE // {DEBASER_PROJECT.title}</h1>

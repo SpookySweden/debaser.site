@@ -364,8 +364,23 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 
 /* ---------------------------------------------------------------- the picture */
 
+/** A round thing of a picture: its middle, its body, its light, and as far as anything of it is drawn (cells). */
+export type Thing = { id: number; x: number; y: number; r: number; ring: number; reach: number };
+/**
+ * A picture that is laid again beside itself (WHOLE's, `survey.ts`): what crosses an edge of it comes in at the other. `bare`: the picture as it
+ * was before what must be there only once was drawn on it, the black holes, or in the opening its glowing `places` (`kept`: this picture has one);
+ * `hold`: how far a place left out stays out, 1, to 0 as the pour's light is everywhere.
+ */
+export type Round = { bare: Uint32Array; kept: boolean; places: Thing[]; hold: number };
+/** (`Round`.) */
+export function keepBare(round: Round, pixels: Uint32Array): void {
+  if (round.bare.length !== pixels.length) round.bare = new Uint32Array(pixels.length);
+  round.bare.set(pixels);
+  round.kept = true;
+}
+
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -812,7 +827,7 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
 /**
  * At the widest view the galaxies, a cell each, hide most of the far light, so there the threads have more of their own: the
  * light bent right along them, close and drawn out. It lies on the thread that bends it, so it goes with the web: it is made
- * once each of the field's moments (a twelfth of it a frame), over the whole universe at its widest size, and drawn by looking up.
+ * once each of the field's moments (a piece of it a frame), over the whole universe at its widest size, and drawn by looking up.
  * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
 /** `wide` by `tall`: the grid it was laid on (GL6c: drawn on it, whatever the grid the next is laid on). */
@@ -840,68 +855,127 @@ function copyField(to: Field, from: Field): void {
 }
 
 /**
+ * NO HITCH: what a picture gives to finding the twins (`pairLaid`), in older cells looked at: so many for each there is (about 2 ms at 384 x 216), between two
+ * bounds. Counted, not timed, so that the same picture is the same on every machine.
+ */
+export const TWINS = { each: 6, least: 330_000, most: 700_000 };
+/** The twins being found: the two sets, the older's places on the newer's grid, the older by square and dye (`start`, `order`). */
+type Twins = { now: Laid; was: Laid; wide: number; tall: number; pair: Int32Array; taken: Uint8Array; wx: Float64Array; wy: Float64Array; G: number; gw: number; gh: number; start: Int32Array; order: Int32Array; left: number };
+
+/** The older cells still free, put in squares of `G`, by dye. */
+function twinSquares(t: Twins, G: number): void {
+  const { was, taken, wx, wy, wide, tall } = t;
+  const dyes = FAR_DYES.length;
+  const gw = Math.ceil(wide / G);
+  const gh = Math.ceil(tall / G);
+  const start = new Int32Array(gw * gh * dyes + 1);
+  const at = new Int32Array(was.n);
+  for (let j = 0; j < was.n; j += 1) {
+    if (taken[j] !== 0) continue;
+    const square = Math.max(0, Math.min(gh - 1, Math.floor(wy[j] / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(wx[j] / G)));
+    at[j] = square * dyes + ((was.ink[j] / TONES) | 0);
+    start[at[j] + 1] += 1;
+  }
+  for (let c = 1; c < start.length; c += 1) start[c] += start[c - 1];
+  const fill = start.slice(0, start.length - 1);
+  const order = new Int32Array(start[start.length - 1]);
+  for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[at[j]]++] = j;
+  Object.assign(t, { G, gw, gh, start, order });
+}
+
+/** How many older cells the last `twinOf` looked at. */
+let looked = 0;
+/** The nearest free older cell to the newer cell (`X`, `Y`) in its own square and the eight round it, of its dye; -1: none. */
+function twinOf(X: number, Y: number, dye: number, t: Twins): number {
+  const { wide, tall, taken, wx, wy, G, gw, gh, start, order } = t;
+  const gx = Math.min(gw - 1, Math.floor(X / G));
+  const gy = Math.min(gh - 1, Math.floor(Y / G));
+  // (The nearest there could be in the squares to each side.)
+  const toLeft = X - gx * G;
+  const toRight = Math.max(0, Math.min((gx + 1) * G, wide - 0.5) - X);
+  const toTop = Y - gy * G;
+  const toFoot = Math.max(0, Math.min((gy + 1) * G, tall - 0.5) - Y);
+  let best = -1;
+  let rank = -1;
+  let near = G * G + 1;
+  looked = 9;
+  // (Its own square first; of two as near, the one that comes first reading the nine row by row: `turn`.)
+  for (let n = 0; n < 9; n += 1) {
+    const turn = n === 0 ? 4 : n <= 4 ? n - 1 : n;
+    const oy = ((turn / 3) | 0) - 1;
+    const ox = (turn % 3) - 1;
+    const ex = ox < 0 ? toLeft : ox > 0 ? toRight : 0;
+    const ey = oy < 0 ? toTop : oy > 0 ? toFoot : 0;
+    if (ex * ex + ey * ey > near) continue;
+    const c = (((gy + oy + gh) % gh) * gw + ((gx + ox + gw) % gw)) * FAR_DYES.length + dye;
+    const end = start[c + 1];
+    looked += end - start[c];
+    for (let q = start[c]; q < end; q += 1) {
+      const j = order[q];
+      if (taken[j] === 1) continue;
+      let dx = X - wx[j];
+      let dy = Y - wy[j];
+      if (dx > wide / 2) dx -= wide;
+      else if (dx < -wide / 2) dx += wide;
+      if (dy > tall / 2) dy -= tall;
+      else if (dy < -tall / 2) dy += tall;
+      const d = dx * dx + dy * dy;
+      if (d < near || (d === near && turn < rank)) {
+        near = d;
+        best = j;
+        rank = turn;
+      }
+    }
+  }
+  return best;
+}
+/** One bite: twins for the newer cells from `i` on, `spent` of the bite gone already; the cell it got to, and in `bitten` how much is gone. */
+let bitten = 0;
+function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
+  const { now, pair, taken } = t;
+  for (; i < now.n && spent < bite; i += 1) {
+    if (pair[i] >= 0) continue;
+    const best = twinOf(now.x[i], now.y[i], (now.ink[i] / TONES) | 0, t);
+    spent += looked;
+    if (best < 0) continue;
+    pair[i] = best;
+    taken[best] = 1;
+    t.left -= 1;
+  }
+  bitten = spent;
+  return i;
+}
+
+/**
  * Which of the older set's cells each of the newer set's is the same speck as (-1: none): the nearest cell of the same dye, in
  * widening rounds (10, 30, 60 cells), each older cell taken once. So a set slides into the next rather than swapping.
+ * A bite at a time (NO HITCH: it was 70 ms in one picture, and more after a while away). The older are kept by square AND dye, the square the speck is in
+ * is looked at first, and a square all of which is farther than the nearest yet is left out: the same twins, for a fifth of the looking.
  */
-function pairLaid(now: Laid, was: Laid, wide: number, tall: number): void {
+function* pairLaid(now: Laid, was: Laid, wide: number, tall: number): Generator<void, void> {
   now.pair = null;
   now.taken = null;
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
-  const pair = new Int32Array(now.n).fill(-1);
-  const taken = new Uint8Array(was.n);
   // (GL6c: the one before may be on another grid: read on this one.)
   const [rx, ry] = [wide / was.wide, tall / was.tall];
-  const wx = (j: number): number => (was.x[j] + 0.5) * rx - 0.5;
-  const wy = (j: number): number => (was.y[j] + 0.5) * ry - 0.5;
-  let left = now.n;
-  for (const G of [6, 18, 54]) {
-    const gw = Math.ceil(wide / G);
-    const gh = Math.ceil(tall / G);
-    const start = new Int32Array(gw * gh + 1);
-    const cellOf = (x: number, y: number): number => Math.max(0, Math.min(gh - 1, Math.floor(y / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(x / G)));
-    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) start[cellOf(wx(j), wy(j)) + 1] += 1;
-    for (let c = 0; c < gw * gh; c += 1) start[c + 1] += start[c];
-    const fill = start.slice(0, gw * gh);
-    const order = new Int32Array(start[gw * gh]);
-    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[cellOf(wx(j), wy(j))]++] = j;
-    for (let i = 0; i < now.n; i += 1) {
-      if (pair[i] >= 0) continue;
-      const gx = Math.min(gw - 1, Math.floor(now.x[i] / G));
-      const gy = Math.min(gh - 1, Math.floor(now.y[i] / G));
-      const dye = Math.floor(now.ink[i] / TONES);
-      let best = -1;
-      let near = G * G + 1;
-      for (let oy = -1; oy <= 1; oy += 1) {
-        const cy = (gy + oy + gh) % gh;
-        for (let ox = -1; ox <= 1; ox += 1) {
-          const c = cy * gw + ((gx + ox + gw) % gw);
-          for (let q = start[c]; q < start[c + 1]; q += 1) {
-            const j = order[q];
-            if (taken[j] === 1 || Math.floor(was.ink[j] / TONES) !== dye) continue;
-            let dx = now.x[i] - wx(j);
-            let dy = now.y[i] - wy(j);
-            if (dx > wide / 2) dx -= wide;
-            else if (dx < -wide / 2) dx += wide;
-            if (dy > tall / 2) dy -= tall;
-            else if (dy < -tall / 2) dy += tall;
-            const d = dx * dx + dy * dy;
-            if (d < near) {
-              near = d;
-              best = j;
-            }
-          }
-        }
-      }
-      if (best >= 0) {
-        pair[i] = best;
-        taken[best] = 1;
-        left -= 1;
-      }
-    }
-    if (left * 50 < now.n) break;
+  const [wx, wy] = [new Float64Array(was.n), new Float64Array(was.n)];
+  for (let j = 0; j < was.n; j += 1) {
+    wx[j] = (was.x[j] + 0.5) * rx - 0.5;
+    wy[j] = (was.y[j] + 0.5) * ry - 0.5;
   }
-  now.pair = pair;
-  now.taken = taken;
+  const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
+  const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each));
+  let spent = was.n;
+  for (const G of [6, 18, 54]) {
+    // (Putting them in squares is as much work as looking at so many.)
+    twinSquares(t, G);
+    spent += was.n;
+    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;
+    spent = bitten;
+    if (t.left * 50 < now.n) break;
+  }
+  now.pair = t.pair;
+  now.taken = t.taken;
 }
 
 /** Every speck slid by `e` (0 to 1) of the way from where it was to where it is; the ones with no twin come in and go out by their luck. */
@@ -960,6 +1034,28 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   }
 }
 
+/** The rows of the web's threads on this grid. */
+const rowsOf = (most: number): number => Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2))) >> 1;
+
+/**
+ * NO HITCH: the next set laid and its twins in the one before it found, over as many pictures as the laying alone was given (some thirteen: it takes the old one's
+ * place at the very moment it always did), or more if there is more to find (the web seen again after a while away): the old set stands till then.
+ */
+function* nextThreads(out: Laid, was: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
+  const rows = rowsOf(wide * tall);
+  const pictures = Math.ceil(rows / Math.ceil(rows / 12)) + 1;
+  let spent = 1;
+  for (const _ of layThreads(out, field, wide, tall)) {
+    spent += 1;
+    yield _;
+  }
+  for (const _ of pairLaid(out, was, wide, tall)) {
+    spent += 1;
+    yield _;
+  }
+  for (; spent < pictures; spent += 1) yield;
+}
+
 function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
   const most = wide * tall;
   if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
@@ -975,7 +1071,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
   const longer = grownBy(1);
   const shift = HOW.most * longer * WIDE.shift;
   const cols = Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2)));
-  const rows = cols >> 1;
+  const rows = rowsOf(most);
   const [px, py] = [wide / cols, tall / rows];
   const lay = (x: number, y: number, ink: number, luck: number): void => {
     const cx = fold(Math.floor(x), wide);
@@ -993,7 +1089,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.luck[k] = luck;
   };
   for (let r = 0; r < rows; r += 1) {
-    if (r > 0 && r % Math.ceil(rows / 12) === 0) yield;
+    if (r > 0 && r % Math.ceil(rows / 6) === 0) yield;
     for (let c = 0; c < cols; c += 1) {
       const seed = dealt(c, r, 11);
       const luck = dealt(seed, 11, 7);
@@ -1039,6 +1135,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.luck[k] = lucks[was];
     k += 1;
   }
+  yield;
 }
 
 /**
@@ -1076,15 +1173,14 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     // (GL6c: and when the grid has moved on within one moment, so no set is drawn stretched past an eighth.)
     const regrid = own.shown.bucket >= 0 && (own.shown.wide !== wide || own.shown.tall !== tall);
     if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
-      // From a copy: the live field is rebuilt from its next moment while this is still being laid (a twelfth a frame), into the buffer being read.
+      // From a copy: the live field is rebuilt from its next moment while this is still being laid (a sixth a frame), into the buffer being read.
       copyField(own.snap, field);
-      own.making = layThreads(own.next, own.snap, wide, tall);
+      own.making = nextThreads(own.next, own.shown, own.snap, wide, tall);
     }
-    // At once the first time; then a twelfth a frame.
+    // At once the first time; then a piece a frame.
     while (own.making !== null) {
       if (own.making.next().done === true) {
         [own.shown, own.next, own.making, own.from] = [own.next, own.shown, null, own.shown.bucket < 0 ? -1 : f];
-        pairLaid(own.shown, own.next, own.shown.wide, own.shown.tall);
       }
       if (own.shown.bucket >= 0) break;
     }
@@ -1830,23 +1926,40 @@ let handBloom = new Uint32Array(0);
 export const SEAMS = { blur: false };
 const HANDOVER = new WeakMap<object, { bloomed: boolean; since: number }>();
 
-/** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. */
-function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1): void {
+const ONCE: readonly number[] = [0];
+const ROUND: readonly number[] = [0, -1, 1];
+/** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. `pour`: made, and its own distances are gone by (`view.round`); `glows`: how much of its light each place has. */
+function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1, pour: Pour | null = null, glows: Float32Array | null = null): void {
   const reach = lit.length;
   for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
   if (bloomStep.length !== w * h) bloomStep = new Uint8Array(w * h);
   else bloomStep.fill(0);
   const per = (view.s * W) / PW;
   const out = Math.min(260, spread * 4 * per + 6);
-  for (let k = 0; k < places.length; k += 1) {
+  const beside = view.round !== undefined ? ROUND : ONCE;
+  for (let k = 0; k < places.length; k += 1) for (const i of beside) for (const j of beside) {
+    const glow = glows === null ? 1 : glows[k];
+    if (glow <= 0) continue;
     let [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
     if (coastF < COAST.out[1]) [px, py] = coastKnot(px - w / 2, py - h / 2, w / 2, h / 2, coastLeft(coastF, Math.min(1, (2 * Math.hypot(px - w / 2, py - h / 2)) / w)));
+    // (The pour's square under the place, and whose it is.)
+    const [gx, gy] = [fold(places[k].x / W, 1) * PW, fold(places[k].y / H, 1) * PH];
+    const who = pour === null ? -1 : pour.places.findIndex((p) => p.x === places[k].x && p.y === places[k].y);
+    px += i * view.ws;
+    py += j * view.hs;
     if (px < -out || px > w + out || py < -out || py > h + out) continue;
     for (let cy = Math.max(0, Math.floor(py - out)); cy <= Math.min(h - 1, Math.ceil(py + out)); cy += 1) {
+      const row = pour === null ? 0 : ((Math.floor(gy + (cy + 0.5 - py) / per) + PH) % PH) * PW;
       for (let cx = Math.max(0, Math.floor(px - out)); cx <= Math.min(w - 1, Math.ceil(px + out)); cx += 1) {
-        const d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
+        let d = 0;
+        if (pour === null) d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
+        else {
+          const g = row + (((gx + (cx + 0.5 - px) / per + PW) | 0) % PW);
+          if (pour.owner[g] !== who) continue;
+          d = pour.far[g];
+        }
         const v = lit[d < reach ? d | 0 : reach - 1];
-        const n = v * 4 + ditherOf[cy * w + cx];
+        const n = v * glow * 4 + ditherOf[cy * w + cx];
         const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
         const c = cy * w + cx;
         if (step === 0 || step <= bloomStep[c]) continue;
@@ -1994,6 +2107,30 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const coastF = COAST.on && !calm ? f : 1;
   const [mx, my] = [w / 2, h / 2];
 
+  // (`Round`: the picture without its places, and where each of them is.)
+  const { round } = view;
+  if (round !== undefined && t < 0.25) {
+    keepBare(round, pixels);
+    const { bare } = round;
+    const mf = openingMatter(flight);
+    if (mf <= 0) bare.fill(floor);
+    else for (let c = 0; c < bare.length; c += 1) if (bare[c] === 0 || (mf < 1 && ((luckOf[c] >>> 20) & 4095) / 4096 >= mf)) bare[c] = floor;
+    round.hold = 1 - ease(t / 0.25);
+    const per = (view.s * W) / PW;
+    const wide = openingSwell(infant) * per;
+    round.places = places.map((place, id) => {
+      const [px, py] = screenOf(place.x, place.y, view, w, h);
+      const [dx, dy] = [px - mx, py - my];
+      const lead = Math.min(1, Math.hypot(dx, dy) / mx);
+      const head = openingHead(flight, lead);
+      const at = (back: number): [number, number] => (coastF < 1 ? coastKnot(dx, dy, mx, my, Math.min(1, coastLeft(f, Math.min(1, (2 * Math.hypot(dx, dy)) / w)) + back)) : openingKnot(dx, dy, mx, my, clamp01(head - back)));
+      const [x, y] = at(0);
+      // (On its way, its streak too.)
+      const [tx, ty] = flight < 1 ? at(3 * (0.03 + 0.07 * (1 - head) ** 2)) : [x, y];
+      return { id: 1000 + id, x, y, r: wide / 2, ring: wide, reach: Math.max(Math.min(260, wide * 4 + 6 + 36 * per * ease(t)), Math.hypot(tx - x, ty - y) + 4) };
+    });
+  }
+
   // The pulsing areas (the infant minute's picture); `glows` (per place, 0 to 1) only while the flight's last knots arrive: a preview of its first frame, no state kept.
   const areas = (glows: Float32Array | null): void => {
     // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
@@ -2014,7 +2151,15 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     // way to it over `OPENING.handover` frames, scattered cell by cell (never the whole picture in one frame).
     let hand = HANDOVER.get(cycle);
     if (hand === undefined && glows === null) HANDOVER.set(cycle, (hand = { bloomed: false, since: -1 }));
-    if (pour === null || pour.places.length === 0) {
+    // (Laid again beside itself, `view.round`: turning about its middle as one sheet the pour would not meet itself at the edges. So until it runs, each place
+    // comes in whole, by the pour's own distances; then the hand-over as ever.)
+    const apart = view.round !== undefined && coastF < OPENING.pour;
+    if (pour === null || pour.places.length === 0 || apart) {
+      const [by, own] = apart && pour !== null && pour.places.length > 0 ? [pour, lit] : [null, bloomLit];
+      if (glows !== null && view.round !== undefined) {
+        drawBloom(pixels, w, h, view, places, ramp, own, bloomSpread, floor, coastF, by, glows);
+        return;
+      }
       if (glows !== null) {
         // The flight's preview, the pour not made: each place's plain bloom at its own glow (nothing of the hand-over touched).
         for (let k = 0; k < places.length; k += 1) {
@@ -2025,7 +2170,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         return;
       }
       if (hand !== undefined) hand.bloomed = true;
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
+      drawBloom(pixels, w, h, view, places, ramp, own, bloomSpread, floor, coastF, by);
       return;
     }
     // The hand-over's frames count only after the flight (a scrub back into the flight must not spend them).
@@ -2126,11 +2271,12 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       for (let tail = 3; tail >= 0; tail -= 1) {
         const u = clamp01(head - tail * gap * goes);
         const [x, y] = coastF < 1 ? coastKnot(dx, dy, mx, my, Math.min(1, coastLeft(f, lead) + tail * gap * goes)) : openingKnot(dx, dy, mx, my, u);
+        const beside = view.round !== undefined ? ROUND : ONCE;
         const size = goes * fade * (tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat));
-        for (let cy = Math.floor(y - size); cy <= y + size; cy += 1) {
-          for (let cx = Math.floor(x - size); cx <= x + size; cx += 1) {
+        for (const i of beside) for (const j of beside) for (let cy = Math.floor(y + j * view.hs - size); cy <= y + j * view.hs + size; cy += 1) {
+          for (let cx = Math.floor(x + i * view.ws - size); cx <= x + i * view.ws + size; cx += 1) {
             if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
-            const d = Math.sqrt((cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2);
+            const d = Math.sqrt((cx + 0.5 - x - i * view.ws) ** 2 + (cy + 0.5 - y - j * view.hs) ** 2);
             if (d > size) continue;
             pixels[cy * w + cx] = ramp[k * 5 + (tail > 0 ? 2 : d < size * 0.5 ? 4 : 3)];
           }

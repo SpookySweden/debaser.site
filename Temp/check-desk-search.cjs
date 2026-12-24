@@ -43,6 +43,9 @@ stub(path.join(OUT, 'lib/docs/repository.js'), { getDocsRepository: () => ({ lis
 stub(path.join(OUT, 'lib/media/catalogue.js'), { useCatalogue: () => ({ items: [], entries: [], answered: true, loading: false }) });
 stub(path.join(OUT, 'lib/web/everywhere-client.js'), { searchEverywhere: async () => ({ items: [], problems: [], nextCursor: null, link: null }) });
 stub(path.join(OUT, 'lib/settings/account-settings.js'), { accountSettingsLoaded: () => true, serverAccountSettingsLoaded: () => false, subscribeToAccountSettingsLoaded: () => () => undefined });
+// SITES and BROWSER in the search (SPEC-search-everything.md): driven by Temp/check-search-everything.cjs; here they are only quiet.
+stub(path.join(OUT, 'components/ModerationProvider.js'), { useModeration: () => ({ role: { moderator: false, owner: false } }) });
+stub(path.join(OUT, 'components/media-card/use-sites.js'), { useSites: () => ({ answer: null, slow: false, retry: () => undefined }) });
 stub('next/navigation', { useSearchParams: () => new URLSearchParams(''), usePathname: () => '/forum', useRouter: () => ({ replace: () => undefined, push: () => undefined }) });
 
 const { default: DeskWindow, DeskBody, deskFitRect } = require('./desk-search-out/components/DeskWindow.js');
@@ -105,8 +108,9 @@ assert.doesNotMatch(desk, /FROM PEOPLE YOU TALK TO/, 'nobody close yet, no secti
 const find = renderToStaticMarkup(el(SearchBody, { initial: 'marmalade', onLeave: () => undefined }));
 assert.match(find, /id="site-search-box"/, 'a box, labelled');
 assert.match(find, /data-search-group="POSTS &amp; REPLIES"[\s\S]*Marmalade sketches/, 'POSTS & REPLIES finds the post');
-assert.match(find, /data-search-group="OUTSIDE"[\s\S]*ASKING THE OUTSIDE PLATFORMS/, 'OUTSIDE is asked after, and says so meanwhile');
-assert.ok(find.indexOf('POSTS &amp; REPLIES') < find.indexOf('data-search-group="OUTSIDE"'), "the site's own come first (S1B)");
+// Renamed on purpose 2026-12-24 (SPEC-search-everything.md, the SEARCH design): OUTSIDE is MEDIA, its tab's name.
+assert.match(find, /data-search-group="MEDIA"[\s\S]*ASKING THE OUTSIDE PLATFORMS/, 'MEDIA is asked after, and says so meanwhile');
+assert.ok(find.indexOf('POSTS &amp; REPLIES') < find.indexOf('data-search-group="MEDIA"'), "the site's own come first (S1B)");
 assert.match(find, /href="\/media\?q=marmalade"/, 'and the whole of it is one press away in MEDIA');
 const people = renderToStaticMarkup(el(SearchBody, { initial: 'jo', onLeave: () => undefined }));
 assert.match(people, /data-search-group="PEOPLE"[\s\S]*href="\/profile\/jo"/, 'PEOPLE finds a person, to their profile');

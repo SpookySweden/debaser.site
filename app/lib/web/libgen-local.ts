@@ -3,25 +3,42 @@
  * built by `node scripts/libgen-import.cjs` from LibGen's SQL dumps. It replaces the broken
  * network-based LibGen JSON API and Anna's Archive searches.
  *
+ * Uses Node 24's built-in node:sqlite (no native addon needed).
+ *
  * The database has two tables (nonfiction, fiction) with FTS5 indexes for fast title+author search.
  * Each row carries: md5, title, author, year, extension, filesize, language.
  */
+import { existsSync } from 'fs';
 import path from 'path';
 import type { ShadowCopy, ShadowExtension } from './shadow-books';
 
-let _db: ReturnType<typeof import('better-sqlite3')> | null = null;
+type DatabaseSync = {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    all(...params: unknown[]): Record<string, unknown>[];
+    get(...params: unknown[]): Record<string, unknown> | undefined;
+  };
+  close(): void;
+};
+
+let _db: DatabaseSync | null = null;
 let _dbFailed = false;
 
 const DB_PATH = path.join('I:', 'DEBASER', 'libgen', 'libgen.db');
 
-function getDb(): ReturnType<typeof import('better-sqlite3')> | null {
+function getDb(): DatabaseSync | null {
   if (_dbFailed) return null;
   if (_db) return _db;
+  if (!existsSync(DB_PATH)) {
+    _dbFailed = true;
+    return null;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Database = require('better-sqlite3') as typeof import('better-sqlite3');
-    _db = new Database(DB_PATH, { readonly: true, fileMustExist: true });
-    _db.pragma('journal_mode = WAL');
+    const { DatabaseSync: DB } = require('node:sqlite');
+    _db = new DB(DB_PATH) as DatabaseSync;
+    _db!.exec('PRAGMA query_only = ON');
+    _db!.exec('PRAGMA journal_mode = WAL');
     return _db;
   } catch {
     _dbFailed = true;
@@ -38,6 +55,18 @@ type LocalRow = {
   filesize: number;
   language: string;
 };
+
+function toLocalRow(raw: Record<string, unknown>): LocalRow {
+  return {
+    md5: String(raw.md5 ?? ''),
+    title: String(raw.title ?? ''),
+    author: String(raw.author ?? ''),
+    year: String(raw.year ?? ''),
+    extension: String(raw.extension ?? ''),
+    filesize: Number(raw.filesize ?? 0),
+    language: String(raw.language ?? ''),
+  };
+}
 
 /** How well `candidate` carries `target`'s words: 0 to 1. */
 function wordOverlap(target: string, candidate: string): number {
@@ -63,9 +92,6 @@ function scoreRow(row: LocalRow, wantTitle: string, wantAuthor: string): number 
 /**
  * Search the local LibGen database for a book by title and author. Returns the best match as a
  * ShadowCopy, or null when the database isn't available or no match passes the title check.
- *
- * This replaces the network-based findShadowCopy for the search step. The download step (openShadowBook)
- * still needs a network path to fetch the actual file by MD5.
  */
 export function findLocalCopy(title: string, author: string): ShadowCopy | null {
   const db = getDb();
@@ -75,7 +101,6 @@ export function findLocalCopy(title: string, author: string): ShadowCopy | null 
   const wantAuthor = author.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 200);
   if (wantTitle.length < 3) return null;
 
-  // Build FTS5 query: quote each word to avoid FTS syntax errors from special chars
   const queryWords = wantTitle
     .split(/[^a-zA-Z0-9]+/)
     .filter((w) => w.length > 2)
@@ -86,7 +111,6 @@ export function findLocalCopy(title: string, author: string): ShadowCopy | null 
 
   const results: (LocalRow & { score: number })[] = [];
 
-  // Search both tables
   for (const table of ['nonfiction_fts', 'fiction_fts'] as const) {
     const baseTable = table.replace('_fts', '');
     try {
@@ -100,8 +124,9 @@ export function findLocalCopy(title: string, author: string): ShadowCopy | null 
            AND b.filesize > 0 AND b.filesize <= 83886080
            LIMIT 25`,
         )
-        .all(queryWords) as LocalRow[];
-      for (const row of rows) {
+        .all(queryWords);
+      for (const raw of rows) {
+        const row = toLocalRow(raw);
         const score = scoreRow(row, wantTitle, wantAuthor);
         if (score > 0) results.push({ ...row, score });
       }
@@ -155,18 +180,14 @@ export function searchLocal(query: string, limit: number): (ShadowCopy & { table
            ORDER BY rank
            LIMIT ?`,
         )
-        .all(words, limit) as (LocalRow & { rank: number })[];
-      for (const row of rows) {
+        .all(words, limit);
+      for (const raw of rows) {
+        const row = toLocalRow(raw);
         results.push({
-          md5: row.md5,
+          ...row,
           extension: row.extension as ShadowExtension,
-          filesize: row.filesize,
-          title: row.title,
-          author: row.author,
-          year: row.year,
-          language: row.language,
           table: tableBase,
-          score: -row.rank, // bm25 returns negative scores, more negative = better
+          score: -Number(raw.rank ?? 0),
         });
       }
     } catch {
@@ -183,8 +204,8 @@ export function isLocalDbAvailable(): boolean {
   const db = getDb();
   if (!db) return false;
   try {
-    const row = db.prepare('SELECT COUNT(*) as c FROM nonfiction').get() as { c: number } | undefined;
-    return (row?.c ?? 0) > 0;
+    const row = db.prepare('SELECT md5 FROM nonfiction LIMIT 1').get();
+    return row != null;
   } catch {
     return false;
   }
