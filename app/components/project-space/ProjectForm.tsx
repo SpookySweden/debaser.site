@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PICTURE_ACCEPT, smallCopy } from '../../lib/project-space/files';
 import { NAME_COLOURS, nameColourPairLabel, nameColourWearsEdge } from '../../lib/profile/name-colours';
 import { LIMITS, SHELVES, VISIBILITIES, VISIBILITY_WORDS, WORKING_SHELVES } from '../../lib/project-space/rules';
 import type { ProjectInput, ShelfId } from '../../lib/project-space/types';
 import { FIELD, KEY_FOCUS, PLATE, PLATE_MAIN, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
+import ChooseFileKey from '../ChooseFileKey';
 import { nameInkStyle } from '../NameColourWindow';
 import ProjectName, { CoverSlot } from './ProjectName';
 import { faultWords } from './use-project-space';
@@ -32,12 +34,17 @@ function Swatch({ hex, label, chosen, onChoose }: { hex: string; label: string; 
   );
 }
 
+/** What to do with the cover when the form is kept: a new small picture, null to take it away, undefined to leave it. */
+export type CoverChange = Blob | null | undefined;
+
 type ProjectFormProps = {
   initial: ProjectInput;
+  /** The cover it has now, as an address. */
+  cover?: string;
   /** The word on the key that keeps it: CREATE or SAVE. */
   submit: string;
   submitWhat: string;
-  onSubmit: (input: ProjectInput) => Promise<void>;
+  onSubmit: (input: ProjectInput, cover: CoverChange) => Promise<void>;
   onCancel: () => void;
   /** Told the first time something changes, so the window stops closing on a stray click. */
   onDirty?: () => void;
@@ -45,8 +52,27 @@ type ProjectFormProps = {
 };
 
 /** Name, one line, cover, ink colour, who sees it and which shelves: what making a project and its settings both ask. */
-export default function ProjectForm({ initial, submit, submitWhat, onSubmit, onCancel, onDirty, children }: ProjectFormProps) {
+export default function ProjectForm({ initial, cover = '', submit, submitWhat, onSubmit, onCancel, onDirty, children }: ProjectFormProps) {
   const [input, setInput] = useState(initial);
+  const [picked, setPicked] = useState<CoverChange>(undefined);
+  const [preview, setPreview] = useState('');
+  useEffect(() => () => {
+    if (preview !== '') URL.revokeObjectURL(preview);
+  }, [preview]);
+  const shownCover = picked === null ? '' : preview || cover;
+
+  /** The small copy is made as it is chosen, so a file that will not do is said at once, not after the project is made. */
+  async function choose(file: File): Promise<void> {
+    setError(null);
+    try {
+      const small = await smallCopy(file);
+      setPicked(small);
+      setPreview(URL.createObjectURL(small));
+      onDirty?.();
+    } catch (caught: unknown) {
+      setError(faultWords(caught, 'THAT PICTURE WOULD NOT DO.'));
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const change = (part: Partial<ProjectInput>) => {
@@ -60,7 +86,7 @@ export default function ProjectForm({ initial, submit, submitWhat, onSubmit, onC
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(input);
+      await onSubmit(input, picked);
     } catch (caught: unknown) {
       setError(faultWords(caught, 'IT WAS NOT KEPT.'));
       setBusy(false);
@@ -84,9 +110,26 @@ export default function ProjectForm({ initial, submit, submitWhat, onSubmit, onC
         <input id="project-line" value={input.line} onChange={(event) => change({ line: event.target.value })} maxLength={LIMITS.line} className={FIELD} autoComplete="off" />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <CoverSlot name={input.name || 'This project'} />
-        <span className="text-label font-bold text-ink">COVER PICTURE: UPLOADING IT COMES SOON.</span>
+      <div className="flex flex-wrap items-center gap-2" data-cover-field="">
+        <CoverSlot name={input.name || 'This project'} src={shownCover} />
+        <span className="text-label font-bold text-ink">COVER PICTURE</span>
+        <span {...explain('Picks the picture that stands for this project.', 'PNG, JPG, WEBP or GIF, up to 10 MB. It goes up when you press the key at the foot.')}>
+          <ChooseFileKey id="project-cover" accept={PICTURE_ACCEPT} label="Choose a cover picture" onChoose={(file) => void choose(file)} />
+        </span>
+        {shownCover === '' ? null : (
+          <button
+            type="button"
+            className={PLATE}
+            onClick={() => {
+              setPicked(null);
+              setPreview('');
+              onDirty?.();
+            }}
+            {...explain('Takes the cover picture away.', 'The empty slot comes back once you keep the change.')}
+          >
+            [ REMOVE PICTURE ]
+          </button>
+        )}
       </div>
 
       <fieldset>

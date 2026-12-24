@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall|crumbs]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall|crumbs|rows|bare]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -25,6 +25,8 @@ const PLANTS = {
   stones: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', '    const by = 1.6 * EDDY.finer;', '    const noise = (..._: number[]): number => 0.5;\n    const by = 1.6 * EDDY.finer;'],
   wall: ['app/lib/backdrops/starfieldplus/nebula/makers.ts', 'smooth(0.55, 0.95, off)', 'smooth(0.72, 0.98, off)'],
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
+  rows: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const scattered = how.scattered === true;', 'const scattered = false;'],
+  bare: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'SKYLIT = { much: 2000,', 'SKYLIT = { much: 0,'],
   crumbs: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'jitter: 0 }', 'jitter: 0.4 }'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
@@ -150,6 +152,32 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
     said.push(crumbs / inked);
   }
   ok(said.every((share) => share < 0.06), `in two of the page's own clouds the smoke before you is whole: ${said.map((share) => (share * 100).toFixed(1) + '%').join(' and ')} of its dots are crumbs (6 allowed; 9 and 12 with every line begun a little elsewhere)`);
+}
+{ // A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT (the coordinator, 2026-12-24, of the page as it is served: "a hole, not a cloud", with "stepped edges"): laid before a galaxy's glow, a pattern of dots, as the page draws it.
+  const KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));
+  // (Every second cell of every second row, and each such row a cell aside of the last: as the page has it, `shipper-shots`.)
+  const [w, h] = [240, 136], parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255], sky = [0.3, -0.07, 0.13, 7700, 0.9];
+  let [longest, faintest, asked] = [0, 255, 0];
+  for (const ground of [E.pixel(48, 20, 4), E.pixel(3, 7, 5), E.pixel(12, 16, 40)]) {
+    const inks = { eye: LY.eyeOf('natural', palette), ground, expose: 1 }, page = parts(ground), glow = E.pixel(160, 82, 40);
+    for (const [seed, off, dots, hides] of [[2952868236, 3, 60, 1], [1312336701, 1.5, 110, 0.65], [3340145153, 5, 40, 1], [2326240927, 2, 90, 0.75]]) {
+      const v = V.finish(M.makeNebula({ kind: 'dark', seed, along: 0.8, long: 2.7, thick: 0.5, dusty: 0.75, lamps: [], sky, side })); V.finish(V.lightVolume(v, 0.03));
+      const e = [0, 0.1 * off, -off], t = V.finish(KP.paint([{ v, on: [], x: e[0], y: e[1], z: e[2] }], KP.outside(...e, dots), inks)), l = Math.hypot(...e), f = e.map((q) => -q / l), focal = 122;
+      const c = { x: e[0], y: e[1], z: e[2], fx: f[0], fy: f[1], fz: f[2], rx: 1, ry: 0, rz: 0, ux: 0, uy: f[2], uz: -f[1], focal };
+      const px = new Uint32Array(w * h), lay = (how) => { const s = new Int32Array(w * h); KP.lay(s, w, h, c, [t], ...e, 0, 256, 0, 1, { light: 1, hides, ground, big: 0, ...how }); return s; };
+      for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) if ((j & 3) === 0 ? (i & 1) === 0 : (j & 3) === 2 && (i & 1) === 1) px[j * w + i] = glow;
+      const was = px.slice(); KP.putSheet(px, lay({ scattered: true }));
+      // (A dot of the glow is gone where the dust's own ink stands in its place: one let through, reddened or not, is far brighter than that.)
+      const bright = (q) => parts(q).reduce((a, b) => a + b, 0), kept = (at) => bright(px[at]) > bright(glow) * 0.6;
+      // Rows of the glow, two cells apart: how far one goes on being wholly gone where both beside it stand, or stands where both are gone.
+      for (let j = 2; j < h - 2; j += 2) { let run = [0, 0]; for (let i = 0; i < w; i += 2) { const row = (y) => { for (const x of [i, i + 1]) if (was[y * w + x] !== 0) return kept(y * w + x) ? 1 : 0; return -1; }, [a, b, d] = [row(j - 2), row(j), row(j + 2)]; run = b === 0 && a === 1 && d === 1 ? [run[0] + 2, 0] : b === 1 && a === 0 && d === 0 ? [0, run[1] + 2] : [0, 0]; longest = Math.max(longest, ...run); } }
+      // And its thickest places: patches of five cells in which all is hidden.
+      const dark = lay({ scattered: false, hides: 1 }), all = 0x01000000;
+      for (let y = 0; y < h - 5; y += 5) for (let x = 0; x < w - 5; x += 5) { let [n, sum] = [0, [0, 0, 0]]; for (let q = 0; q < 5; q += 1) for (let p = 0; p < 5; p += 1) { const at = (y + q) * w + x + p; if ((dark[at] & all) !== 0) n += 1; const ink = px[at] === 0 ? ground : px[at]; if (!kept(at) || was[at] === 0) parts(ink).forEach((one, k) => (sum[k] += one / 25)); else page.forEach((one, k) => (sum[k] += one / 25)); } if (n < 25) continue; asked += 1; faintest = Math.min(faintest, Math.max(...sum.map((one, k) => one - page[k]))); }
+    }
+  }
+  ok(longest <= 6, `before a galaxy's glow, a pattern of dots, no row of them goes or stays by itself beside a dark cloud for more than ${longest} cells (6 allowed)`);
+  ok(asked > 10 && faintest >= 6, `and its darkest places are never the bare page: ${faintest.toFixed(1)} of 255 off it at the least, on three pages (6 asked; ${asked} places)`);
 }
 const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), GT = L.of('cyclical/gas-there.ts'), gas = GT.standInGas(field, lives, home.systems.length), at = (h, l = lives, g = gas, seed = 1998) => N.nebulaeAt(home.systems, g, seed, l, h / 60);
 ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');

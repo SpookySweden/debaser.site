@@ -1,0 +1,9 @@
+/* Are a cloud's numbers those of another commit, to the last one? Every kind, three sizes, made and lit. node Temp/NEBULA-LOOK/same-numbers.cjs <commit> */
+const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { createHash } = require('node:crypto');
+const { loader } = require('../SPLIT-OMEGA/same-sky.cjs'), ROOT = path.join(__dirname, '..', '..'), old = fs.mkdtempSync(path.join(os.tmpdir(), 'same-numbers-')), tar = path.join(old, 'a.tar');
+execFileSync('git', ['archive', '-o', tar, process.argv[2], 'app/lib'], { cwd: ROOT }); execFileSync('tar', ['-xf', 'a.tar'], { cwd: old });
+const end = (work) => { for (;;) { const s = work.next(); if (s.done === true) return s.value; } };
+const print = (root) => { const L = loader(root), M = L.of('starfieldplus/nebula/makers.ts'), V = L.of('starfieldplus/nebula/volume.ts'), out = [];
+  for (const kind of ['birth', 'dark']) for (const seed of [3, 9, 71]) for (const side of [16, 32, 56]) { const v = end(M.makeNebula({ kind, seed, along: seed * 0.7, long: 1 + (seed % 3) * 0.6, thick: 0.6, lamps: kind === 'birth' ? [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }] : [], side })); end(V.lightVolume(v, 0.4, () => true)); const h = createHash('sha256'); for (const a of [v.cells, v.straight, v.lit, v.torn, v.hard, v.falls, v.ways, v.bare]) h.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); out.push([kind + ' ' + seed + ' ' + side, h.digest('hex').slice(0, 16)]); } return out; };
+const [a, b] = [print(old), print(ROOT)], other = a.filter(([, h], k) => h !== b[k][1]); fs.rmSync(old, { recursive: true, force: true });
+console.log(other.length === 0 ? `SAME NUMBERS: ${a.length} clouds, ${new Set(a.map(([, h]) => h)).size} different ones among them` : `FAIL other numbers: ${other.map(([n]) => n).join(', ')}`); process.exit(other.length === 0 ? 0 : 1);

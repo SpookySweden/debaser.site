@@ -14,7 +14,8 @@ import { faultWords } from './use-project-space';
 /** What goes with the project, in words: `3 NOTES, 1 LINK`. */
 export function removedWords(counts: OpenProject['counts']): string {
   const parts = (Object.entries(counts) as [ShelfId, number][])
-    .filter(([, count]) => count > 0)
+    // The people are not deleted: only their place on the project.
+    .filter(([shelf, count]) => count > 0 && shelf !== 'people')
     .map(([shelf, count]) => `${count} ${pluralise(count, shelfInfo(shelf).unit)}`);
   return parts.length === 0 ? 'THE PROJECT' : `THE PROJECT AND ${parts.join(', ')}`;
 }
@@ -47,12 +48,17 @@ export default function ProjectSettingsWindow({ open, viewer, repository, onSave
     <PopoutWindow title="PROJECT SETTINGS" rememberAs="PROJECT SETTINGS" onClose={onClose} maxWidth="max-w-2xl" dismissOnBackdrop={!dirty}>
       <ProjectForm
         initial={{ name: project.name, line: project.line, colour: project.colour, visibility: project.visibility, shelves: project.shelves }}
+        cover={project.cover === null ? '' : repository.pictureUrl(project.cover)}
         submit="SAVE"
         submitWhat="Keeps these settings for the project."
         onDirty={() => setDirty(true)}
         onCancel={onClose}
-        onSubmit={async (input) => {
+        onSubmit={async (input, cover) => {
           await repository.update(project.id, input);
+          if (cover !== undefined) {
+            const filed = cover === null ? null : (await repository.filePicture(project.id, 'cover', cover, cover)).file;
+            await repository.setCover(project.id, filed);
+          }
           onSaved();
           onClose();
         }}
