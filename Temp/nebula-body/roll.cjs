@@ -147,6 +147,28 @@ if (!isMainThread && workerData.load !== undefined) {
   const c = opt.star !== undefined ? chosen() : opt.by === 'hole' ? beside() : all.map((q) => ({ q, k: near(q), heart: Math.hypot(q.x, q.z) / q.r })).filter((q) => q.k >= 0 && (opt.cloud === undefined ? q.heart > 4 : q.q.seed === Number(opt.cloud))).sort((a, b) => b.q.r - a.q.r)[0];
   if (c === undefined) throw new Error(`no such cloud with a star in it: ${all.map((q) => q.seed).join(' ')}`);
   require('node:fs').writeSync(2, `FLIES TO cloud ${c.q.seed}, size ${c.q.r.toFixed(0)}, star ${c.k}\n`);
+  /**
+   * `marks=1`: a line a second. THE YARDSTICK: twice a second the same sum (no memory), and the same walk over 4 MB, neither of them any part of the page: slower too, and it is the machine that is slower, not the page.
+   */
+  const YARD = { v: new Float32Array(1 << 20).fill(0.5), q: 1, sums: [], walks: [], all: [], ours: [], from: now(), n: 0, dirt: 0, told: [0, 0, 0, 0] };
+  const yard = () => {
+    let s = 0.5, t = now();
+    for (let k = 0; k < 60000; k += 1) s = Math.sqrt(s * 0.999 + k * 1e-9);
+    const sum = now() - t; t = now();
+    let q = YARD.q;
+    for (let k = 0; k < 20000; k += 1) { q = (Math.imul(q, 1664525) + 1013904223) | 0; s += YARD.v[(q >>> 8) & (YARD.v.length - 1)]; }
+    YARD.q = q; YARD.v[0] = s * 1e-9;
+    return [sum, now() - t];
+  };
+  const second = (took, own) => {
+    YARD.all.push(took); YARD.ours.push(own); YARD.n += 1;
+    if (YARD.n % 30 === 0) { const [a, b] = yard(); YARD.sums.push(a); YARD.walks.push(b); }
+    const long = now() - YARD.from;
+    if (long < 1000) return;
+    const rest = YARD.all.map((q, k) => q - YARD.ours[k]);
+    require('node:fs').writeSync(1, `SECOND at ${(process.uptime()).toFixed(1)} untouched ${mid(rest).toFixed(2)} ${mid(rest, 0.95).toFixed(2)} clouds ${mid(YARD.ours).toFixed(2)} yard ${mid(YARD.sums).toFixed(3)} walk ${mid(YARD.walks).toFixed(3)} tidying ${((garbage - YARD.dirt) / long * 1000).toFixed(1)} helper ${((told[0] + told[2] - YARD.told[0] - YARD.told[2]) / long * 100).toFixed(0)}% ${sets === null ? 'before' : 'flight'}\n`);
+    Object.assign(YARD, { sums: [], walks: [], all: [], ours: [], from: now(), dirt: garbage, told: [...told] });
+  };
   let last = thread.now(), held = null;
   const frame = async () => {
     const t = thread.now(), ms = Math.max(1, Math.min(50, t - last));
@@ -161,6 +183,7 @@ if (!isMainThread && workerData.load !== undefined) {
     const took = thread.now() - t;
     if (SPLIT.on && sets !== null) SPLIT.all.push([took, SPLIT.now]);
     if (sets !== null) { sets.all.push(took); sets.ours.push(ours); }
+    if (opt.marks) second(took, ours);
     deepest = Math.min(deepest, globalThis.__deep ?? 9);
     least = Math.min(least, Y.NEBULAE_SEEN.less ?? 1);
     if (Y.NEBULAE_SEEN.why) whys.add(Y.NEBULAE_SEEN.why);
