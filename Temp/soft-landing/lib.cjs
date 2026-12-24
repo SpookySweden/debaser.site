@@ -172,7 +172,8 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
 
 /** Plays `n` pictures at the screen's own pace; `before(i)` acts, `after(i, ms, late)` hears what each took. */
 async function play(p, n, before = () => {}, after = () => {}) {
-  let next = performance.now();
+  // (Going on from the picture before, also when they are asked for one at a time.)
+  let next = Math.max(performance.now(), p.next ?? 0);
   for (let i = 0; i < n; i += 1) {
     if (!p.even) await till(next);
     const from = performance.now();
@@ -184,6 +185,7 @@ async function play(p, n, before = () => {}, after = () => {}) {
     after(i, to - from, mid - from);
     // (The next one on the screen's next sixtieth after this one is done.)
     next = Math.max(next + FRAME, next + Math.ceil((to - next) / FRAME) * FRAME);
+    p.next = next;
   }
 }
 
