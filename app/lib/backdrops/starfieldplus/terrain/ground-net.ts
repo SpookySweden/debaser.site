@@ -1278,7 +1278,11 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
   if (gap > 0) {
     const own = (z - under) * PATCH.tall, rises = what !== 2 && own > 0.3 * (end + 1 - LOW[x]), tall = rises ? wallOf(own, end + 1 - LOW[x]) : 0;
     if ((!rises || PATCH.stand <= 0) && gap > MISSED && gap >= e - top) {
-      // (Something nearer is still to come under it: of the two gaps left, the longer stays open.)
+      // (Something nearer is still to come under it: of the two gaps left, the longer stays open; the other, a row or two over it, is this piece's.)
+      if (e > top) for (let y = e - 1, i = y * W + x, c = inkAt(x, e, 0); y >= top; y -= 1, i -= W) {
+        px[i] = c;
+        if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
+      }
       gapTop[x] = r + 1;
       gapOver[x] = z;
       gapTall[x] = PATCH.tall;
