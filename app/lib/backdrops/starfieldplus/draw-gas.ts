@@ -25,7 +25,7 @@ import { farNow, holeOff, nightOf } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
-import { putBack } from './hearth';
+import { CLOUDS_GONE, putBack } from './hearth';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
 import { heatSeen, livedBy, sunHere } from './sun-now';
@@ -248,11 +248,6 @@ const copyOf = (pixels: Uint32Array): Uint32Array => {
   kept.set(pixels);
   return kept;
 };
-/**
- * HEARTH's hand-over: the clouds one flies among leave dot by dot, each whole till it goes, and are all gone when the disc has this much of the galaxy: mixed with it to the end they hung before it as dim
- * patches (the coordinator, 2026-12-24: "murky"), and were drawn in full to be wiped out again.
- */
-export const CLOUDS_GONE = 0.35;
 /** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
 const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: Camera): Camera => {
   const by = holeOff(hole, camera);

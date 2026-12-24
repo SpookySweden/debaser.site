@@ -9,6 +9,7 @@
  *   5 the maps are the same to the last place where every built-in sine, exponential and power is a hair off, and at every DETAIL; and the gas's own two files, where a last place grows into
  *     another galaxy, use none of them at all (shaken three ways; in those by up to a ten-thousandth, so that one left in is seen)
  *   7 what the helper thread loads never leads back to the file that starts it: the site's bundler then goes round for ever (it did, 2026-12-24)
+ *   8 while it comes, the kernel draws it (a disc with its heart, one without, a giant's glow), by squares of 12 cells within 7 of 255 of the plain way in every colour, whatever the window's size; and without one the plain way does
  *   (6, no long picture in a real browser: Temp/hearth/browser.cjs; the times: Temp/hearth/laptop.cjs)
  * Run: node Temp/check-omega-hearth.cjs [--only 1,3] [--rolls: claim 3, roll by roll]    node Temp/check-omega-hearth.cjs --plants (each planted fault must be caught)
  */
@@ -26,6 +27,9 @@ const PLANTS = {
   drags: [LIVE, '    if (look.dress !== null && look.worn === now.name) return;', '    if (look.dress !== null && Math.abs(Number(look.worn.split(`|`)[0]) - step) < 8) return;', '3'],
   atonce: [LIVE, 'export const ARRIVES = { all: 2,', 'export const ARRIVES = { all: 0,', '4'],
   builtin: [GAS, '1 - expOf(-RUN.brake * dt)', '1 - Math.exp(-RUN.brake * dt)', '5'],
+  unasked: ['starfieldplus/hearth.ts', '  if (by < 1 && drawComing(', '  if (by < 0 && drawComing(', '8'],
+  sideways: ['starfieldplus/hearth-coming.ts', 'camera.rx * inv, camera.ry * inv, camera.rz * inv, camera.ux', '-camera.rx * inv, camera.ry * inv, camera.rz * inv, camera.ux', '8'],
+  green: ['starfieldplus/hearth-coming.ts', 'r.table[i * 4 + c] = heart.a[i * 3 + c];', 'r.table[i * 4 + c] = heart.a[i * 3 + (c === 1 ? 0 : c)];', '8'],
   round: ['starfieldplus/hearth.worker.ts', "from './hearth-hand';", "from './hearth-hand';\nimport './hearth-helper';", '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
@@ -132,6 +136,19 @@ const test = {
     assert.ok(seen[0] !== null); assert.deepEqual(seen[0], seen[1], `DETAIL changes the maps: ${seen}`);
     return `gas ${a.gas}, smooth ${a.smooth}`;
   },
+  8() {
+    const open = () => { const L = loader(ROOT, plants); return [L('starfieldplus/hearth.ts'), L('starfieldplus/hearth-coming.ts')]; }, [H, C] = open(), inks = H.inksAt((n) => ({ 'light-red': 0xff5050f0, tangerine: 0xff3090ff, vellum: 0xffb0e0f0 })[n] ?? 0xff70a0f0, 0.3), d = H.newDress(H.SIDE); let worst = 0, spot = '', cases = 0;
+    for (let y = 0; y < 256; y += 1) for (let x = 0; x < 256; x += 1) { const r = Math.hypot(x - 128, y - 128) / 92, m = r < 1 ? (1 - r) * (0.5 + 0.5 * Math.sin(x / 9 + y / 14)) : 0; d.cells[y * 256 + x] = ((200 << 24) | ((m * 210) << 16) | ((m * 120) << 8) | (m * 170)) >>> 0; }
+    const seen = (w, down, far, turn) => ({ x: far * Math.cos(down) * Math.sin(turn), y: far * Math.sin(down), z: -far * Math.cos(down) * Math.cos(turn), yaw: 0, pitch: -down, focal: w * 0.62, fx: -Math.cos(down) * Math.sin(turn), fy: -Math.sin(down), fz: Math.cos(down) * Math.cos(turn), rx: Math.cos(turn), ry: 0, rz: Math.sin(turn), ux: -Math.sin(down) * Math.sin(turn), uy: Math.cos(down), uz: Math.sin(down) * Math.cos(turn) });
+    for (const [w, h] of [[384, 216], [600, 323], [601, 97], [131, 60]]) for (const by of [0.12, 0.33, 0.49, 0.8, 0.97]) for (const [what, dress, heart] of [['a disc', d, H.heartTable(inks, 'disc')], ['a disc with no heart', d, null], ['a glow', null, H.heartTable(inks, 'giant')]]) for (const [down, far, turn] of [[0.2, 1.35, 0.4], [0.45, 2.2, 2.6]]) {
+      const under = Uint32Array.from({ length: w * h }, (_, i) => (Math.imul(i + 7, 0x9e3779b1) >>> 29 === 0 ? 0xff406080 : 0)), draw = (on) => { const px = under.slice(); C.KERNEL.on = on; H.drawDisc(px, w, h, seen(w, down, far, turn), 1, dress, heart, by, 0xff050703); return { px, last: C.KERNEL.last }; }, [K, P] = [draw(true), draw(false)]; cases += 1;
+      assert.equal(K.last, 'kernel', `${what}: the kernel is not the one that draws`); assert.equal(P.last, 'plain');
+      for (let Y = 0; Y + 12 <= h; Y += 12) for (let X = 0; X + 12 <= w; X += 12) for (const c of [0, 8, 16]) { let [a, b] = [0, 0]; for (let y = Y; y < Y + 12; y += 1) for (let x = X; x < X + 12; x += 1) { a += (K.px[y * w + x] >>> c) & 255; b += (P.px[y * w + x] >>> c) & 255; } const off = Math.abs(a - b) / 144; if (off > worst) { worst = off; spot = `${what} on ${w} x ${h} at ${by}, square ${X}, ${Y}, ${['red', 'green', 'blue'][c / 8]}`; } }
+    }
+    assert.ok(worst <= 7, `${worst.toFixed(1)} of 255 from the plain way (${spot})`);
+    const real = globalThis.WebAssembly; try { globalThis.WebAssembly = undefined; const [h2, c2] = open(), px = new Uint32Array(384 * 216); h2.drawDisc(px, 384, 216, seen(384, 0.3, 1.5, 0), 1, d, null, 0.4, 0xff050703); assert.equal(c2.KERNEL.last, 'plain'); assert.ok(px.some((p) => p !== 0), 'without a kernel nothing is drawn'); } finally { globalThis.WebAssembly = real; }
+    return `${cases} views, ${worst.toFixed(1)} of 255 at most from the plain way (${spot}); without a kernel the plain way draws`;
+  },
   7() {
     const fs = require('node:fs'), lib = path.join(ROOT, 'app/lib/backdrops'), seen = new Set(), queue = ['starfieldplus/hearth.worker.ts'];
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); let text = fs.readFileSync(path.join(lib, f), 'utf8'); for (const [file, from, to] of plants) if (file === f) text = text.replace(from, () => to); for (const m of text.matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) { const at = path.posix.join(path.posix.dirname(f), m[1]); const hit = [`${at}.ts`, `${at}/index.ts`].find((x) => fs.existsSync(path.join(lib, x))); if (hit) queue.push(hit); } }
@@ -140,7 +157,7 @@ const test = {
   },
 };
 // What is run side by side: a claim, or a part of one.
-const JOBS = [['1'], ['2', '--part', '0/2'], ['2', '--part', '1/2'], ['3', '--kind', 'spiral'], ['3', '--kind', 'dwarf'], ['3', '--kind', 'giant'], ['4'], ['5'], ['7']];
+const JOBS = [['1'], ['2', '--part', '0/2'], ['2', '--part', '1/2'], ['3', '--kind', 'spiral'], ['3', '--kind', 'dwarf'], ['3', '--kind', 'giant'], ['4'], ['5'], ['7'], ['8']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs], hands = Math.max(1, Math.min(4, require('node:os').cpus().length)); await Promise.all(Array.from({ length: hands }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {

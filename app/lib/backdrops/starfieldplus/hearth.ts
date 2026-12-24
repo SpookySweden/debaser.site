@@ -206,6 +206,11 @@ function between(A: number, B: number, C: number, w: number): void {
 }
 
 /**
+ * HEARTH's hand-over: the clouds one flies among leave first, dot by dot, each whole till it goes, over the galaxy as it is from among its arms; when this much of the way is gone they all are, and only then does the
+ * disc begin to come. Mixed with it to the end they hung before it as dim patches (the coordinator, 2026-12-24: "murky"); leaving while it came, a quarter of the pictures had both to draw, and those were the slow ones.
+ */
+export const CLOUDS_GONE = 0.15;
+/**
  * IN WHICH ORDER THE CLOUDS' DOTS LEAVE as the disc comes (`draw-gas.ts`): the places of a square of 32 by 32, each next one as far as may be from those gone before it, from a first uneven sowing. So a share
  * of them is that share of the light whatever pattern the clouds are drawn in, and no pattern of its own is seen (an even one, 4 by 4 in 4 by 4, looked knitted). Once for the page, some milliseconds: made ahead.
  */

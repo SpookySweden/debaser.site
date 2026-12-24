@@ -460,7 +460,7 @@ export function* drawBehind(f: OpenFrame) {
       stands: 1 / kept,
       haze: body * (1 - NIGHT_BODY.haze * along),
       sun: state.outer.sun,
-      light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,

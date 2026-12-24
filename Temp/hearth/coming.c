@@ -57,9 +57,11 @@ static inline v128_t heartOn(v128_t c, i32 N) {
   const i32 R = (i32)(r + h[0] * comes * (1 - r * (1 / 420.0f))), G = (i32)(g + h[1] * comes * (1 - g * (1 / 420.0f))), B = (i32)(b + h[2] * comes * (1 - b * (1 / 420.0f)));
   return wasm_i16x8_make(R, G, B, 0, R, G, B, 0);
 }
+/** How near the middle a way must pass, squared, for every cell to be asked by itself: within some sixteen cells of it on the screen, however far off one is. */
+static f64 coreOf(void) { const f64 a = 16 * __builtin_sqrt((P[6] * P[6] + P[7] * P[7] + P[8] * P[8]) * (P[0] * P[0] + P[1] * P[1] * P[12] * P[12] + P[2] * P[2])); return a * a; }
 /** A giant's glow, which is all there is of it: smooth, so four cells and two rows have one place of it; but for its core, which has every cell its own. */
 static void glowDraw(i32 w, i32 h, i32 end, f32 limit) {
-  const f64 ox = P[0], oy = P[1], oz = P[2], flat = P[12], by = P[14]; const f32 share = (f32)(by * 0.994), steps = (f32)(HEARTS / __builtin_sqrt(P[13])), core = (f32)(0.012 * P[13] * P[13]); const v128_t ground = wasm_i32x4_splat((i32)(u32)P[15]), none = wasm_i16x8_const(0, 0, 0, 255, 0, 0, 0, 255);
+  const f64 ox = P[0], oy = P[1], oz = P[2], flat = P[12], by = P[14]; const f32 share = (f32)(by * 0.994), steps = (f32)(HEARTS / __builtin_sqrt(P[13])), core = (f32)coreOf(); const v128_t ground = wasm_i32x4_splat((i32)(u32)P[15]), none = wasm_i16x8_const(0, 0, 0, 255, 0, 0, 0, 255);
   for (i32 y = 0; y < h; y += 1) {
     const f64 up = h / 2.0 - y - 0.5, left = 0.5 - w / 2.0, dx = P[3] + up * P[9] + left * P[6], dy = P[4] + up * P[10] + left * P[7], dz = P[5] + up * P[11] + left * P[8];
     const f64 fy = dy * flat, gy = P[7] * flat, py = oy * flat, cx = py * dz - oz * fy, cy = oz * dx - ox * dz, cz = ox * fy - py * dx, ex = py * P[8] - oz * gy, ey = oz * P[6] - ox * P[8], ez = ox * gy - py * P[6], a0 = ox * dx + py * fy + oz * dz, a1 = ox * P[6] + py * gy + oz * P[8];
@@ -96,7 +98,7 @@ __attribute__((export_name("draw"))) void draw(i32 w, i32 h, i32 n) {
   const f64 far_ = (f64)end / HEARTS, reach2 = far_ * far_ * far_ * far_ * P[13] * P[13];
   // (Closer than this it changes from one row to the next.)
   if (P[17] <= 0) { if (end > 0) glowDraw(w, h, end, (f32)reach2); return; }
-  const v128_t close = F(0.012 * P[13] * P[13]); const v128_t near_ = F(reach2), steps = F(HEARTS / __builtin_sqrt(heart ? P[13] : 1)), most_ = F(HEARTS - 1);
+  const v128_t close = F(coreOf()); const v128_t near_ = F(reach2), steps = F(HEARTS / __builtin_sqrt(heart ? P[13] : 1)), most_ = F(HEARTS - 1);
   const v128_t lanes = wasm_f32x4_const(0, 1, 2, 3), Oy = F(-oy), Kx = F(ox * k + half), Kz = F(oz * k + half), K = F(k), Ox = F(ox), Oz = F(oz);
   i32 had = 1;
   for (i32 y = 0; y < h; y += 1) {
