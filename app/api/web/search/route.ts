@@ -1,4 +1,6 @@
 import { attributesOf, hasAttributes, matchesAttributes } from '../../../lib/web/attribute-filters';
+import { iconHelper } from '../../../lib/web/icons/helper';
+import type { SourceFacts } from '../../../lib/web/source-facts';
 import { looksLikeLink } from '../../../lib/web/link-shape';
 import { filterLanguage } from '../../../lib/web/language';
 import { compareItems } from '../../../lib/web/paging';
@@ -29,6 +31,7 @@ import { wildcardSearch } from '../../../lib/web/wildcard-search';
  * `live=1` (SPEC-live-streams.md, the `[ ● LIVE ]` key): only what is on now, from the providers that can say (Twitch,
  * YouTube), kept a minute on the server instead of a day. Twitch's keys are read here, like YouTube's, and never answered.
  * A count or rating may decide the order on the server; none is ever part of an answer.
+ * `typing=1` (SEARCH, as you type): no YouTube key, and no source that keeps a daily allowance.
  *
  * The page asks each provider on its own (`provider=youtube`, ...), all at once, so each one's results show
  * the moment they arrive instead of waiting for the slowest. Without `provider` every provider is asked.
@@ -57,6 +60,14 @@ const perAddress = makeRateLimiter(60, 60_000);
 const perInstance = makeRateLimiter(600, 60_000);
 const dailyBudgets = makeDailyBudgets(SEARCH_PROVIDERS);
 
+const hostOf = (address: string): string => {
+  try {
+    return new URL(address).hostname;
+  } catch {
+    return '';
+  }
+};
+
 function json(body: Record<string, unknown>, status: number, cacheable = false): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -82,13 +93,21 @@ export async function GET(request: Request): Promise<Response> {
   const cursor = params.get('cursor');
   const only = params.get('provider');
   // Without `provider`, every source an ALL search asks: KINO only ever when named (web-filters.ts `sourcesToAsk`).
-  const providers = only === null ? SEARCH_PROVIDERS.filter((provider) => !ASKED_ONLY_WHEN_CHOSEN.includes(provider.platform)) : SEARCH_PROVIDERS.filter((provider) => provider.platform === only);
+  const named = only === null ? SEARCH_PROVIDERS.filter((provider) => !ASKED_ONLY_WHEN_CHOSEN.includes(provider.platform)) : SEARCH_PROVIDERS.filter((provider) => provider.platform === only);
+  // `typing=1`, sent by SEARCH while the words are still being typed: they may be half a word, so nobody's allowance for the
+  // day is spent on them. YouTube is asked without its key (InnerTube only), and a source with a daily limit of its own
+  // (Openverse) waits for Enter.
+  const typing = params.get('typing') === '1';
+  const providers = typing ? named.filter((provider) => !provider.dailyBudget || provider.spendsOwnBudget) : named;
   if (providers.length === 0) return json({ error: 'There is no such source.' }, 400);
   if (q.length > MAX_Q_LENGTH || (cursor !== null && cursor.length > 1500)) {
     return json({ error: 'That search is too long.' }, 400);
   }
   // `vibe=on`: mood and tag words (search-intent.ts). `keyword=<number>`: KINO only, a TMDB keyword from /api/web/related.
   const vibe = params.get('vibe') === 'on';
+  // `details=1`, sent by SEARCH alone: what the sources also said (views, size, the maker's icon), beside the items. Without
+  // it the answer is as it always was (MEDIA shows no counts).
+  const details = params.get('details') === '1';
   const keywordParam = params.get('keyword');
   const keyword = keywordParam !== null && /^[1-9][0-9]{0,8}$/.test(keywordParam) ? Number(keywordParam) : undefined;
   const order = SEARCH_ORDERS.find((value) => value === params.get('order'));
@@ -101,7 +120,7 @@ export async function GET(request: Request): Promise<Response> {
     fetch: cachedFetch,
     liveFetch,
     env: {
-      YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY,
+      YOUTUBE_API_KEY: typing ? undefined : process.env.YOUTUBE_API_KEY,
       TMDB_READ_TOKEN: process.env.TMDB_READ_TOKEN,
       TWITCH_CLIENT_ID: process.env.TWITCH_CLIENT_ID,
       TWITCH_CLIENT_SECRET: process.env.TWITCH_CLIENT_SECRET,
@@ -174,5 +193,9 @@ export async function GET(request: Request): Promise<Response> {
   noteSeenLater(request, items);
   // The ids sent out here are the ones the picture helper may look for (pictures/guard.ts).
   pictureGuard().sent(items.map((item) => item.id));
-  return json({ items, statuses, nextCursor: result.nextCursor }, 200, complete);
+  if (!details) return json({ items, statuses, nextCursor: result.nextCursor }, 200, complete);
+  const facts: Record<string, SourceFacts> = { ...result.facts };
+  const pictured = items.flatMap((item) => (result.icons?.[item.id] ? [{ id: item.id, address: result.icons[item.id], itemHost: hostOf(item.url) }] : []));
+  for (const [id, ref] of Object.entries(await iconHelper().channelRefs(pictured))) facts[id] = { ...facts[id], makerIcon: ref };
+  return json({ items, statuses, nextCursor: result.nextCursor, facts }, 200, complete);
 }

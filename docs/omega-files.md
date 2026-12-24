@@ -15,6 +15,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-open.ts` | nothing: the colours, the camera, the sizes, how many systems | |
 | `draw-behind.ts` | the galaxy's own body, its jets, the far stars, the old nebulae, the moments | a galaxy torn by a collision (GL5, GL8), the visitor growing in the sky (GL9) |
 | `draw-holes.ts` | nothing: which black holes bend the sky | |
+| `hole-far.ts` | nothing: how big a galaxy's great hole is, by its mass (`HOLE_FAR.on`: its one switch, on since 2026-12-24), and how long the way in to it is (`HOLE_FAR.way`: 1, all of it) | what one meets on the way: a ring of gas, a dense crowd, the last whirling suns |
 | `faraway.ts` | nothing: NIGHT SKY's law, how much farther off every far thing is drawn as you come to a star (`AWAY.on`: its one switch) | |
 | `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |

@@ -97,12 +97,12 @@ assert.equal(SEEN.words, 'SEEN IN PICKED COLOURS', 'and in colours of the reader
 world.values = { readout: 'on', minutes: 60 };
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION, the act (${lines.title})`);
-// Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
-// screen field, hidden under 640 wide.
+// One box in the corner, behind every window (Luke, 2026-12-24; push 4b had it above them), on the player's screen field, hidden
+// under 640 wide.
 // The collapse-lag card (2026-12-13): it carries the moment it shows (`data-cyclical-moment`), which the cosmology drive sets
 // against the frame's own moment.
-const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
-assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide (${html.slice(0, 160)})`);
+const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-corner frame bg-hardware text-label max-sm:hidden" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
+assert.ok(html.startsWith(LABEL), `the label: its class, its layer behind the windows, the screen field, its type, hidden under 640 wide (${html.slice(0, 160)})`);
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
@@ -110,9 +110,9 @@ assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div
 assert.match(lines.age, /^AGE 8\.\d BILLION YEARS$/, `a third of the way round, the universe is 8 billion years old on the slow clock (${lines.age})`);
 assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, the age, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
-// R1205-12: while OMEGA's own settings window is open the label drops under the docked windows, and nothing else changes.
+// OMEGA's own settings window open or shut, it is the same label.
 world.settings = true;
-assert.equal(shown(NOW), html.replace('z-sky-label', 'z-menu'), 'the settings window open: the same label, under the docked windows');
+assert.equal(shown(NOW), html, 'the settings window open: the same label');
 world.settings = false;
 // The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
 const fs = require('node:fs');
@@ -120,8 +120,11 @@ const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'u
 const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
 assert.match(/\.cyclical-readout \{[^}]*\}/.exec(css)?.[0] ?? '', /pointer-events: none;/, 'the readout lets every click through');
 const layer = (name) => Number(new RegExp(`--z-index-${name}: (\\d+);`).exec(tokens)?.[1]);
-assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'the label shares the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over it');
-assert.ok(layer('menu') < layer('dock'), 'with the settings window open the label is under every docked window (70, they start at 90)');
+assert.ok(layer('sky-corner') === 0 && layer('sky-name') === 0, 'the corner\'s words and the storms\' names are on the sky\'s own layer, over the empty desk and under every menu and window');
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'backdrops', 'CyclicalMarks.tsx'), 'utf8'), /className="crash-marks z-sky-corner /, 'and so are the crash marks (the drive, drive-marks-behind.cjs, holds what that does)');
+assert.match(css, /\n\[data-site-window='frame'\] \{\s*position: relative;\s*\}/, 'the page\'s own window is positioned, with no layer number, so it lies over them and its menus are not shut in');
+assert.ok(!/\[data-site-window='frame'\] \{[^}]*z-index/.test(css), 'and none is given it anywhere');
+assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'OMEGA\'s controls share the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over them');
 
 // The CYCLE knob sets the clock's length; with none, the SPEC's default.
 world.values = { readout: 'on', minutes: 120 };
@@ -258,14 +261,20 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     [{ scale: 2, 'galaxy-stage': 0, kind: 2, 'heart-ly': 26_000, 'next-ly': 6_900, 'here-place': 1, 'here-count': 12 }, 'ON A THREAD OF 12'],
     [{ scale: 1, 'galaxy-stage': 0, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0 }, null],
     [{ scale: 1, 'galaxy-stage': 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0, 'here-place': 2, 'here-count': 22, 'near-galaxy-ly': 69e6 }, 'GIANT · 140,000 LY ACROSS · NO HEART YET · IN A KNOT OF 22 · NEAREST GALAXY 69 MILLION LY'],
-    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY TO THE HEART · NEAREST SUN 6,900 LY'],
     // SCALE-STRETCH M2 (§9 QUIET): crowded, quiet and between, by the visited sun's `lonely`.
-    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],
-    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 14_000, lonely: 0.9, 'near3-ly': 30_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 14,000 LY · NOTHING WITHIN 14,000 LY'],
-    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900, lonely: 0.5, 'near3-ly': 12_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY TO THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 14_000, lonely: 0.9, 'near3-ly': 30_000 }, '26,000 LY TO THE HEART · NEAREST SUN 14,000 LY · NOTHING WITHIN 14,000 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900, lonely: 0.5, 'near3-ly': 12_000 }, '26,000 LY TO THE HEART · NEAREST SUN 6,900 LY'],
     [{ scale: 2, kind: 1, 'heart-ly': 0 }, 'AT THE HEART'],
+    // THE HOLE IS FAR (2026-12-24): the corner counts the way down, from every sun to the hole's edge: 5,520 LY beside the nearest sun, tenths under ten, AU at the last, and only there AT THE HEART. A dwarf has no hole to go to.
+    [{ scale: 2, kind: 1, 'heart-ly': 5_520, 'next-ly': 6_900 }, '5,520 LY TO THE HEART · NEAREST SUN 6,900 LY'],
+    [{ scale: 2, kind: 2, 'heart-ly': 42 }, '42 LY TO THE HEART'],
+    [{ scale: 2, kind: 2, 'heart-ly': 4.2 }, '4.2 LY TO THE HEART'],
+    [{ scale: 2, kind: 1, 'heart-ly': 0.01 }, '632 AU TO THE HEART'],
+    [{ scale: 2, kind: 1, 'heart-ly': 0.0002 }, '13 AU TO THE HEART'],
     [{ scale: 2, kind: 0, 'heart-ly': 9_000, 'next-ly': 6_900 }, '9,000 LY FROM THE MIDDLE · NEAREST SUN 6,900 LY'],
-    [{ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }, '1.3 AU FROM ITS SUN · 26,000 LY FROM THE HEART'],
+    [{ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }, '1.3 AU FROM ITS SUN · 26,000 LY TO THE HEART'],
     [{ scale: 3, kind: 0, 'sun-au': 1.3, 'heart-ly': 9_000 }, '1.3 AU FROM ITS SUN · 9,000 LY FROM THE MIDDLE'],
   ];
   for (const [readings, want] of lines) assert.equal(O.whereLine(m(readings)), want, `the line for ${JSON.stringify(readings)}`);
@@ -281,10 +290,10 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
       [m({ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6, 'chart-suns': 171, 'chart-anchors': 7 }), 'SPIRAL · 100,000 LY ACROSS · HEART 4.0 MILLION SUNS · 171 CHARTED SUNS OF 200 BILLION · 7 ANCHORS'],
       [m({ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0, 'chart-suns': 0, 'chart-anchors': 0 }), 'DWARF · 32,000 LY ACROSS · NO HEART · 0 CHARTED SUNS OF 2 BILLION · NO ANCHORS'],
       [m({ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8, 'chart-suns': 1, 'chart-anchors': 1 }), 'GIANT · 140,000 LY ACROSS · HEART 600.0 MILLION SUNS · 1 CHARTED SUN OF 2 TRILLION · 1 ANCHOR'],
-      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 0, 'chart-to': 3, 'chart-lane': -1 }, 'KESH'), "26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · ON THE LEAD ARM'S TRUNK · 3 LANES TO KESH"],
-      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 2, 'chart-anchor': 0, 'chart-to': 1, 'chart-lane': -1 }, 'ORRO'), "26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · ON THE THIRD ARM'S TRUNK · 1 LANE TO ORRO"],
-      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 1, 'chart-to': -1, 'chart-lane': -1 }, ''), '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · AT AN ANCHOR'],
-      [named({ ...sys, 'chart-at': 1, 'chart-trunk': -1, 'chart-anchor': 0, 'chart-to': -1, 'chart-lane': 4_100 }, ''), '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · OFF THE LANES · NEAREST LANE 4,100 LY'],
+      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 0, 'chart-to': 3, 'chart-lane': -1 }, 'KESH'), "26,000 LY TO THE HEART · NEAREST SUN 6,900 LY · ON THE LEAD ARM'S TRUNK · 3 LANES TO KESH"],
+      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 2, 'chart-anchor': 0, 'chart-to': 1, 'chart-lane': -1 }, 'ORRO'), "26,000 LY TO THE HEART · NEAREST SUN 6,900 LY · ON THE THIRD ARM'S TRUNK · 1 LANE TO ORRO"],
+      [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 1, 'chart-to': -1, 'chart-lane': -1 }, ''), '26,000 LY TO THE HEART · NEAREST SUN 6,900 LY · AT AN ANCHOR'],
+      [named({ ...sys, 'chart-at': 1, 'chart-trunk': -1, 'chart-anchor': 0, 'chart-to': -1, 'chart-lane': 4_100 }, ''), '26,000 LY TO THE HEART · NEAREST SUN 6,900 LY · OFF THE LANES · NEAREST LANE 4,100 LY'],
       [named({ ...sys, 'chart-at': 2, 'chart-trunk': -1, 'chart-anchor': 0, 'chart-to': -1, 'chart-lane': -1 }, ''), 'UNCHARTED · NO FIX'],
       [named({ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000, 'chart-at': 2 }, ''), '1.3 AU FROM ITS SUN · UNCHARTED · NO FIX'],
     ];

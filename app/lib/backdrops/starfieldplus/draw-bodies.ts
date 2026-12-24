@@ -9,7 +9,8 @@ import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from '
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
 import { BIGGEST_DISC, bendRim, bendSky } from './lensing';
 import { HEART_LEAST, HEART_REACH, drawHeart } from './heart';
-import { CARE, grand, grandRadius } from './grand';
+import { CARE, grand } from './grand';
+import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
@@ -263,7 +264,7 @@ const airWeather = (state: StarState, climate: Climate, own: boolean): Climate =
 /** The list of bodies, drawn the farthest first. */
 export function drawBodies(f: AddBodies) {
   const {
-    state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, cool, sunColour, planetColour, white, size, glow, focal, portrait,
+    state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, cool, skyFor, layer, sunColour, planetColour, white, size, glow, focal, portrait,
     wave, gas, still, heartShare, grandHole, drawWhole, holesShown, drawn, visiting, followedPlanet, terrainNow, ahead, followedAway, sb,
     blooming, rf, solids,
   } = f;
@@ -398,12 +399,12 @@ export function drawBodies(f: AddBodies) {
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r) * heartShare, s.colour[n], 1 - wave);
+        if (grandHole !== null) drawWhole(grandHole, darkOf(grandHole) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
       }
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera: gcam, clock: holeTime(state), colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave, undark: state.holes.some((hole) => hole.giant === true && hole.truly !== undefined) }, laterAt.length > 0 ? heartInk : undefined);
       if (grand.drawn) giveBack(pixels, w, 1 - wave);
       continue;
     }
@@ -450,6 +451,14 @@ export function drawBodies(f: AddBodies) {
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
+    // (Both suns' heats as they are seen, for the light on its land: only where suns have the colour of their heat, not one from a set or a layer.)
+    const heatsHere = (at: number, dealt: number): { heats?: readonly [number, number] } => {
+      const k = s.system[at];
+      if (layer !== null || !skyFor(k)) return {};
+      const seen = (heat: number): number => heatSeen(state, k, heat, 0.7) * cool;
+      // (A white dwarf is drawn white: the heat that dye is for.)
+      return { heats: [state.sb.how[k] === DWARF ? 0.75 : heatSeen(state, k, dealt) * cool, seen(s.heat2[at]) * (1 - s.part3[at]) + seen(s.heat3[at]) * s.part3[at]] };
+    };
     // TWO SUNS: its other sun's light too, in that sun's own colour, close up and from low over its clouds; and the day there is by whichever is higher.
     const second = twoAt(n, (heat) => sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]));
     const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
@@ -491,7 +500,7 @@ export function drawBodies(f: AddBodies) {
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),

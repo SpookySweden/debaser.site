@@ -127,7 +127,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // WARP 0: no streaks, but a warp jump always streaks a little.
   const trail = Math.max((num(values, 'warp') / 100) * 8, warp * 3);
   return {
-    state, values, pixels, palette, w, h, realCamera, gcam, gearG, camera, black, picked, chosen, fromSet, cool, sunColour, planetColour,
+    state, values, pixels, palette, w, h, realCamera, gcam, gearG, camera, black, picked, chosen, fromSet, cool, skyFor, layer, sunColour, planetColour,
     planetInk, white, size, readable, orbitsShown, glow, twinkle, focal, rush, far, staged, portrait, wave, reach, least, gas, farSys, still,
     farGround, solids, starless, heartShare, clumpInk, streak, trail,
   };
