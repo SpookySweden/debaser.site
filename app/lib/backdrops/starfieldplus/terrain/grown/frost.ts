@@ -26,6 +26,9 @@ const QUIET = 0.4;
 /** Shade on snow and ice is the blue grey of the open sky; on a frozen world its lit tones lean to it too, so much. */
 const SHADE_ON_ICE = ['nigrosine', 'light-blue', 0.55] as const;
 export const COOLS = 0.7;
+/** The ice of a tongue: how much bluer than snow, and how light beside it. */
+export const TONGUE_BLUE = 0.13;
+export const TONGUE_DARK = 0.88;
 export function iceShade(palette: Palette): number {
   const [one, two, part] = SHADE_ON_ICE;
   const c = mix(palette[one] ?? pixel(60, 60, 80), palette[two] ?? pixel(150, 180, 230), part);

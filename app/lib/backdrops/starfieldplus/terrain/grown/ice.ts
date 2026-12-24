@@ -159,8 +159,8 @@ const OWN_FAR = [7, 13];
 const TONGUE_THICK = 0.72;
 /** Its trough: so much of `deepOf`; the wall of rubble along each edge, how high (heights) and how wide (halves of its width). */
 const TROUGH = 0.62;
-const RIDGE = 0.022;
-const RIDGE_WIDE = 0.42;
+const RIDGE = 0.016;
+const RIDGE_WIDE = 0.55;
 
 /** The whole world's ice, on its own rivers: `order` its cells lowest first; `next` and `far` each cell's eight neighbours and how far they are (steps). */
 export function worldIce(w: World, world: WorldLand, order: Int32Array, count: number, size: Float32Array, next: Int32Array, far: Float32Array): void {
@@ -842,8 +842,14 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     was[i] = q[i];
   }
   yield;
-  for (let i = 0; i < cells; i += 1) top[i] = b[i] + ice[i];
-  ease(top, by, 2, (i) => h[i] > 0 && ice[i] > 0);
+  // (A trough's wall is as steep as our samples can show, or it would be a row of dots.)
+  for (let i = 0; i < cells; i += 1) {
+    top[i] = b[i] + ice[i];
+    far[i] = near[i] < 9 ? 1 : 0;
+    base[i] = 0;
+  }
+  ease(b, base, 2, (i) => far[i] === 1 && h[i] > 0 && h[i - 1] > 0 && h[i + 1] > 0 && h[i - N] > 0 && h[i + N] > 0);
+  ease(top, base, 2, (i) => h[i] > 0 && (ice[i] > 0 || far[i] === 1) && h[i - 1] > 0 && h[i + 1] > 0 && h[i - N] > 0 && h[i + N] > 0);
   for (let i = 0; i < cells; i += 1) if (ice[i] > 0) ice[i] = Math.max(0.0005, top[i] - b[i]);
   level.fill(0);
   bed.fill(9);
@@ -1057,13 +1063,16 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
 const RUBBLE = 0.86;
 const SEAM = 0.085;
 const RUBBLE_SEEN = 0.16;
+/** The bands across a tongue: one every so many halves of its width, so much of that white; how far they are bent down its middle (halves of its width); seen from where a sample is so much narrower than half of it. */
+const BAND_EVERY = 1.05;
+const BAND_SHARE = 0.34;
+const BENT = 1.5;
+const BANDS_SEEN = 0.2;
 /** The edge of a tongue is a little uneven: a wave (radians) and how much (halves of its width). */
 const UNEVEN = 0.0042;
 const BY = 0.07;
 /** What lies on a frozen world: snow on its sheets, blue ice in a tongue between two lines of rubble, bare rock; and its cold ground, where nothing grows. */
 function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp: number): Biome {
-  // (No water runs there.)
-  UNDER[5] = 0;
   const thick = UNDER[7];
   let e = UNDER[8];
   let a = UNDER[11];
@@ -1077,8 +1086,25 @@ function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp
   if (e > 0) return slope > STEEP && thick < BURIED ? BIOME.ROCK : BIOME.SNOW;
   if (a < 1.3) {
     if (UNEVEN > 4 * fp) a += BY * snoise(w.hillNoise, x / UNEVEN, y / UNEVEN + 7.7, z / UNEVEN);
-    const seen = fp < UNDER[13] * RUBBLE_SEEN;
-    if (a < 1) return seen && (a > RUBBLE || Math.abs(UNDER[12]) < SEAM) ? BIOME.ROCK : BIOME.ICE;
+    if (a >= 1) return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
+    const half0 = UNDER[13];
+    if (fp < half0 * RUBBLE_SEEN) {
+      // (No line of rubble is ruled: it wanders, thins and thickens, and a seam runs out before the snout.)
+      const v = 1 / (half0 * 0.9);
+      const odd = snoise(w.ridgeNoise, x * v, y * v + 5.3, z * v);
+      if (a > RUBBLE + 0.07 * odd) return BIOME.ROCK;
+      const wide = SEAM * (1 + 0.9 * snoise(w.hillNoise, x * v * 1.7, y * v * 1.7, z * v * 1.7 + 3.1)) * smooth(half0 * 0.6, half0 * 2.5, UNDER[14]);
+      const off = UNDER[12] + 0.11 * odd;
+      if ((off < 0 ? -off : off) < wide) return BIOME.ROCK;
+    }
+    // (Bands across it, bent down the middle where it runs fastest, a year's snow on each: they tell which way it flows.)
+    if (fp < half0 * BANDS_SEEN) {
+      const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / (half0 * BAND_EVERY);
+      const at = along - Math.floor(along);
+      const u = 1 / (half0 * 2.2);
+      if (at < BAND_SHARE + 0.16 * snoise(w.warpNoise, x * u, y * u, z * u + 9.1)) return BIOME.SNOW;
+    }
+    return BIOME.ICE;
   }
   return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
 }
@@ -1091,6 +1117,8 @@ export function tongueUnder(world: WorldLand, x: number, y: number, z: number, w
   UNDER[11] = TONGUE.a;
   UNDER[12] = TONGUE.seam > 1 ? 9 : TONGUE.across - TONGUE.seam;
   UNDER[13] = TONGUE.half;
+  UNDER[14] = TONGUE.left;
+  UNDER[15] = TONGUE.head;
 }
 /** Whether a lake at a place is frozen over. */
 export function lakeFrozen(w: World, x: number, y: number, z: number, h: number): boolean {

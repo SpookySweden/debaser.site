@@ -11,7 +11,7 @@
  */
 import { mix, shade, type Palette } from '../../engine';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
-import { COOLS, iceShade, isIced } from './grown/frost';
+import { COOLS, TONGUE_BLUE, TONGUE_DARK, iceShade, isIced } from './grown/frost';
 import type { Hue } from './hue';
 import { GLOWS, TONES, isDried, keepLight, mixBelts } from './palette';
 import { sample, type World } from './planet';
@@ -126,6 +126,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     for (const b of COLD) for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) {
       const k = (b + half) * TONES + n;
       out[k] = n < 2 ? keepLight(cool, out[k]) : w.kind === 'ice' ? mix(out[k], keepLight(cool, out[k]), COOLS) : out[k];
+      // (The ice of a tongue is blue and a little darker than the snow about it; a frozen sea is bluer still.)
+      if (b === BIOME.ICE && w.kind === 'ice') out[k] = shade(mix(out[k], keepLight(blue, out[k]), TONGUE_BLUE), TONGUE_DARK);
     }
   }
   oldAndYoung(w, out, white);

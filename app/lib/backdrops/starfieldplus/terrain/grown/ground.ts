@@ -309,7 +309,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);
-  // (Under ice no river is seen: it begins at the snout.)
-  if (UNDER[7] > ICED) UNDER[5] = 0;
+  // (Under ice no river is seen: it begins at the snout. And on a frozen world none runs.)
+  if (UNDER[7] > ICED || UNDER[10] === 2) UNDER[5] = 0;
   return true;
 }

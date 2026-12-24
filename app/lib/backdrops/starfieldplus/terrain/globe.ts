@@ -1725,10 +1725,12 @@ const CLUMP_OVER = (() => {
 
 /** ...as this frame has it: what grows shows from any height, what only lies on bare ground comes in close to (else a desert from orbit is all specks). */
 const MARKS = new Float32Array(256).fill(9);
-function marksAt(near: number, clean: boolean): void {
+function marksAt(near: number, clean: boolean, icy: boolean): void {
   for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
   // (`clean`: a SHATTERED world's dark slabs, lit and shaded with nothing lying on them; the clumps there were laid anew where the close look begins.)
   if (clean) MARKS[BIOME.BASALT] = MARKS[BIOME.BASALT + BIOMES] = 9;
+  // (`icy`, ICE: nothing lies on snow or ice: near the ground a clump there was a grey blot with a hard edge.)
+  if (icy) for (const b of [BIOME.SNOW, BIOME.ICE]) MARKS[b] = MARKS[b + BIOMES] = 9;
 }
 /**
  * Per kind of ground, the first kind drawn as it is, by day (the same inks, the same clumps) and in the dark (no more than NIGHT_NEAR of 255 apart, which nobody can see):
@@ -2084,7 +2086,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   }
   if (read) {
-    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered');
+    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered', icedShade);
     CL.near = viaCam && D - 1 < CLUMP_NEAR;
     likesOf(pal, nightPal, starPal, starIn > 0, now.manmade, thirst);
   }
@@ -2603,7 +2605,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             if (tv > 3.7) tv += (3.7 - tv) * closeIn;
             // (Rock and snow have their own, a cell at a time, where CRISP draws them.)
             // (The floor of a dried sea is level mud and salt, grown/dry.ts: the grain laid pale spots on it.)
-            const soft = w.dry !== undefined ? 0 : read ? (ROCKY_OF[biome] === 1 ? 1.3 : 0.6) * (1 - crisp) : eight ? (ROCKY_OF[biome] === 1 ? (1 - crisp) * 1.3 : 0.6) : CRISP_OF[biome] === 1 ? 1 - crisp : 1;
+            const soft = w.dry !== undefined || (icedShade && COLD_OF[biome] === 1) ? 0 : read ? (ROCKY_OF[biome] === 1 ? 1.3 : 0.6) * (1 - crisp) : eight ? (ROCKY_OF[biome] === 1 ? (1 - crisp) * 1.3 : 0.6) : CRISP_OF[biome] === 1 ? 1 - crisp : 1;
             if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * (COMBED[biome] === 1 ? 0 : soft);
           }
           tv += shade * closeIn;

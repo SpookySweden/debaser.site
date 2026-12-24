@@ -20,7 +20,11 @@ const HALF = 0.0118;
 const HALF_LEAST = 0.0065;
 const HALF_MOST = 0.02;
 /** It narrows to so much of the most it had; its foot on flat ground is so much wider, over so many of its widths. */
-const NARROWS = 0.5;
+const NARROWS = 0.42;
+/** Its mouth, where it leaves the sheet, is so much wider; and its width varies so much with its valley, over so far (radians). */
+const OPENS = 0.55;
+const VARIES = 0.24;
+const VARIES_OVER = 0.055;
 const FOOT = 0.55;
 /** No bend tighter than this (in halves of a width: three widths). */
 const BEND = 6;
@@ -183,11 +187,20 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       carries[k] = iceQ[a] + ((i === m - 2 && joins !== undefined ? iceQ[a] : iceQ[b]) - iceQ[a]) * t;
       valley[k] = Math.max(0, deep[a] + (deep[b] - deep[a]) * t);
       most = Math.max(most, halfOf(carries[k]));
-      half[k] = clamp(Math.max(halfOf(carries[k]), most * NARROWS), HALF_LEAST, HALF_MOST);
+    }
+    // (As wide as what it carries, wider where it leaves its sheet and where its valley has room for it; and no valley is as wide all along.)
+    let gone = 0;
+    for (let k = 0; k < n; k += 1) {
+      if (k > 0) gone += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
+      const share = halfOf(carries[k]) / most;
+      const v = 1 / VARIES_OVER;
+      const odd = snoise(w.hillNoise, q[k * 3] * v + 2.3, q[k * 3 + 1] * v, q[k * 3 + 2] * v - 6.1);
+      const opens = 1 + OPENS * (1 - smooth(0, 5 * most, gone - (FROM_IN - 1) * s));
+      half[k] = clamp(most * (NARROWS + (1 - NARROWS) * share * share) * (1 + VARIES * odd) * opens, HALF_LEAST, HALF_MOST);
     }
     for (let r = 0; r < 60; r += 1) relax(q, n, null);
     // (A width is as wide as those beside it: no tongue swells from one place to the next.)
-    for (let r = 0; r < 40; r += 1) {
+    for (let r = 0; r < 14; r += 1) {
       let was = half[0];
       for (let k = 1; k < n - 1; k += 1) {
         const v = half[k];
