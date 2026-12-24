@@ -25,6 +25,7 @@ import { farNow, holeOff, nightOf } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
+import { putBack } from './hearth';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
 import { heatSeen, livedBy, sunHere } from './sun-now';
@@ -252,21 +253,6 @@ const copyOf = (pixels: Uint32Array): Uint32Array => {
  * patches (the coordinator, 2026-12-24: "murky"), and were drawn in full to be wiped out again.
  */
 export const CLOUDS_GONE = 0.35;
-/** In which order: by the dot's place on the screen, 16 by 16, each next one as far from those gone as may be. */
-const LEAVES = Uint8Array.from({ length: 256 }, (_, i) => {
-  const [x, y] = [i & 15, i >> 4];
-  let rank = 0;
-  for (let bit = 0; bit < 4; bit += 1) rank |= ((((x ^ y) >> bit) & 1) << (7 - 2 * bit)) | (((y >> bit) & 1) << (6 - 2 * bit));
-  return rank;
-});
-/** What was there before (`bare`), where the clouds' dots have left: `left` of them are still there. */
-function putBack(pixels: Uint32Array, bare: Uint32Array, w: number, left: number): void {
-  const most = left * 256;
-  for (let i = 0, y = 0; i < pixels.length; y += 1) {
-    const row = (y & 15) << 4;
-    for (let x = 0; x < w; x += 1, i += 1) if (LEAVES[row | (x & 15)] >= most) pixels[i] = bare[i];
-  }
-}
 /** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
 const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: Camera): Camera => {
   const by = holeOff(hole, camera);
@@ -303,7 +289,7 @@ export function* drawGas(f: OpenSystems) {
   const on = left > 0 ? pixels : kept;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
-  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, on, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
+  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, on, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, gone: left <= 0, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1));

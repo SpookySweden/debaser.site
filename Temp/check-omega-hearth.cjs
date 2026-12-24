@@ -1,6 +1,6 @@
 /**
  * HEARTH (docs/lanes/hearth/BRIEF.md): a galaxy seen from outside, step 1.
- *   1 off, every picture is the one the code before it drew: the map, into a galaxy, out of it, STARFIELDPLUS (against the commit this branch began at; `--base <commit>`; a shallow copy without it says so)
+ *   1 off, every picture is the one the code before it drew: the map, into a galaxy, out of it, STARFIELDPLUS (HEARTH switched off here, against the code it was joined to; `--base <commit>`; a shallow copy without it says so)
  *   2 lanes and young light lie on the arms the suns stand on: within two dots of `armAngle`, ten spirals, smooth maps and gas
  *   3 in and out, three kinds: while one view hands over to the other, what HEARTH adds to a picture's light changes by no more than 5 in 100 a roll (main's own clouds
  *     change it by up to 11, and a galaxy that fills the window loses a third of its light a roll by growing small: neither is HEARTH's doing), and once it is whole its own
@@ -10,7 +10,7 @@
  *     another galaxy, use none of them at all (shaken three ways; in those by up to a ten-thousandth, so that one left in is seen)
  *   7 what the helper thread loads never leads back to the file that starts it: the site's bundler then goes round for ever (it did, 2026-12-24)
  *   (6, no long picture in a real browser: Temp/hearth/browser.cjs; the times: Temp/hearth/laptop.cjs)
- * Run: node Temp/check-omega-hearth.cjs [--only 1,3]    node Temp/check-omega-hearth.cjs --plants (each planted fault must be caught)
+ * Run: node Temp/check-omega-hearth.cjs [--only 1,3] [--rolls: claim 3, roll by roll]    node Temp/check-omega-hearth.cjs --plants (each planted fault must be caught)
  */
 'use strict';
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n,
 const LIVE = 'starfieldplus/hearth-live.ts', GAS = 'cyclical/hearth-gas.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  on: ['starfieldplus/hearth.ts', 'export const HEARTH = { on: false };', 'export const HEARTH = { on: true };', '1'],
+  leaves: ['starfieldplus/draw-gas.ts', 'const left = f.hearth <= 0 ? 1 :', 'const left = f.hearth <= 0 ? 0.98 :', '1'],
   mirrored: [GAS, '    const [th, long] = [atan2Of(Z, X), logOf(r / from)];', '    const [th, long] = [atan2Of(-Z, X), logOf(r / from)];', '2'],
   cut: [LIVE, '  return evenly(LOG_NEAR, Math.log(Math.max(1e-6, near))) *', '  return (near > 0.4 ? 1 : 0) *', '3'],
   cutball: [LIVE, "  if (kind === 'giant') return evenly(LOG_BALL, Math.log(Math.max(1e-6, far)));", "  if (kind === 'giant') return far > 0.9 ? 3 : 0;", '3'],
@@ -41,7 +41,7 @@ const test = {
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
       tick = 1000;
-      const me = side(root, { plants: p }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
+      const me = side(root, { hearth: false, plants: p }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
       for (let k = 0; k < 6; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
       for (let k = 0; k < 12; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
@@ -88,7 +88,7 @@ const test = {
       for (let k = 0; k < 60 && g.outer.p > 0; k += 1) both((e) => { e.act('wheel-in'); for (let j = 0; j < 6; j += 1) e.step(); }); both((e) => { for (let j = 0; j < 140; j += 1) e.step(); });
       assert.equal(g0.outer.p, g.outer.p);
       const at = []; let worst = [0, 'nowhere'], before = null, was = 0;
-      const roll = (way, k) => { both((e) => { e.act(way); for (let j = 0; j < 14; j += 1) e.step(); }); if (me.state.rung !== 'galaxy') return; both((e) => e.draw()); const adds = light(me.px) - light(plain.px), by = H.outsideNow(kind, W.galaxyCameraOf(g), unit); if (before !== null && (by < 1 || was < 1) && Math.abs(adds - before) > Math.abs(worst[0])) worst = [adds - before, `${way} ${k}, p ${g.outer.p.toFixed(2)}`]; [before, was] = [adds, by]; };
+      const roll = (way, k) => { both((e) => { e.act(way); for (let j = 0; j < 14; j += 1) e.step(); }); if (me.state.rung !== 'galaxy') return; both((e) => e.draw()); const adds = light(me.px) - light(plain.px), by = H.outsideNow(kind, W.galaxyCameraOf(g), unit); if (argv.includes('--rolls')) console.log(`ROLL ${kind} ${way} ${k}: HEARTH ${by.toFixed(2)}, adds ${adds.toFixed(1)}${before === null ? '' : `, ${(adds - before).toFixed(1)}`}`); if (before !== null && (by < 1 || was < 1) && Math.abs(adds - before) > Math.abs(worst[0])) worst = [adds - before, `${way} ${k}, p ${g.outer.p.toFixed(2)}`]; [before, was] = [adds, by]; };
       for (let k = 0; k < 24 && g.outer.p < 0.8; k += 1) { roll('wheel-out', k); at.push({ ...W.galaxyCameraOf(g) }); }
       // (The gas here, and its smooth beginning gone by.)
       for (let j = 0; j < 150; j += 1) { me.step(); plain.step(); if (j % 6 === 0) me.draw(); }

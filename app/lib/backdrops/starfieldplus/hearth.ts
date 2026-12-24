@@ -205,6 +205,38 @@ function between(A: number, B: number, C: number, w: number): void {
 }
 
 /**
+ * IN WHICH ORDER THE CLOUDS' DOTS LEAVE as the disc comes (`draw-gas.ts`): the places of a square of 32 by 32, each next one as far as may be from those gone before it, from a first uneven sowing. So a share
+ * of them is that share of the light whatever pattern the clouds are drawn in, and no pattern of its own is seen (an even one, 4 by 4 in 4 by 4, looked knitted). Once for the page, some milliseconds: made ahead.
+ */
+export const LEAVES = 32;
+let leaving: Uint16Array | null = null;
+export function leavesNow(): Uint16Array {
+  if (leaving !== null) return leaving;
+  const n = LEAVES * LEAVES;
+  const full = Float32Array.from({ length: n }, (_, i) => ((Math.imul(Math.imul(i + 11, 0x9e3779b1) ^ (i >> 3), 0x85ebca6b) >>> 16) / 65536) * 0.35);
+  const near: { x: number; y: number; much: number }[] = [];
+  for (let y = -6; y <= 6; y += 1) for (let x = -6; x <= 6; x += 1) near.push({ x, y, much: Math.exp(-(x * x + y * y) / 4.5) });
+  leaving = new Uint16Array(n);
+  for (let turn = 0; turn < n; turn += 1) {
+    let at = 0;
+    for (let i = 1; i < n; i += 1) if (full[i] < full[at]) at = i;
+    leaving[at] = turn;
+    for (const { x, y, much } of near) full[(((at >> 5) + y) & 31) * LEAVES + ((at + x) & 31)] += much;
+    full[at] = Infinity;
+  }
+  return leaving;
+}
+/** What was there before (`bare`), where the clouds' dots have left: `left` of them are still there (`leavesNow`). */
+export function putBack(pixels: Uint32Array, bare: Uint32Array, w: number, left: number): void {
+  const order = leavesNow();
+  const most = left * order.length;
+  for (let i = 0, y = 0; i < pixels.length; y += 1) {
+    const row = (y % LEAVES) * LEAVES;
+    for (let x = 0; x < w; x += 1, i += 1) if (order[row + (x % LEAVES)] >= most) pixels[i] = bare[i];
+  }
+}
+
+/**
  * One picture of the disc and its heart, over what is there (`ground` where nothing is). `unit`: the galaxy's one, in the camera's units; `by`: how much of it there is, 0 to 1.
  * With no dress there is only the heart (a giant): laid on as light, the brighter of the two in each colour, for
  * its own grains stand in it. With no heart there is only the disc (a dwarf).
@@ -279,7 +311,8 @@ function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: numbe
   const F2 = heart.flat * heart.flat;
   const OO = ox * ox + oy * oy * F2 + oz * oz;
   const steps = HEARTS / Math.sqrt(heart.reach);
-  const bare = finish(heart, by, ground);
+  // (While it comes there is another share of it in every picture: worked out cell by cell then, not a whole table for each.)
+  const bare = by < 1 && !light ? null : finish(heart, by, ground);
   const placeAt = (x: number): number => {
     const X = dx + sx * x;
     const Y = dy + sy * x;
@@ -298,7 +331,7 @@ function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: numbe
       const H = even ? N | 0 : placeAt(x) | 0;
       const q = row + (x & 3);
       const under = pixels[start + x];
-      const cell = under === 0 || light ? bare[(H << 4) + q] : laidOver(heart.a, H * 3, by, q, under);
+      const cell = under !== 0 && !light ? laidOver(heart.a, H * 3, by, q, under) : bare === null ? laidOver(heart.a, H * 3, by, q, ground) : bare[(H << 4) + q];
       if (cell === 0) continue;
       if (under === 0 || !light) pixels[start + x] = cell;
       else {
@@ -314,6 +347,9 @@ function heartAlone(pixels: Uint32Array, heart: Heart, by: number, ground: numbe
 
 /** So many cells of a row between two places in the disc that are worked out whole: between them even steps are right to a tenth of a map's place. */
 const RUN = 8;
+/** (While both views are there, longer ones; and in the first half of it, where the dress is seen this near, four cells have one place of it, as two have further off.) */
+const RUN_BOTH = 16;
+const FOUR = 0.6;
 /** The heart's light is taken evenly along a run too, but where it changes faster than this many steps of its table, or half way along it is this far from the middle of the two ends (it passes the heart's own middle there, which would be left out). */
 const EVEN = 60;
 const BENT = 4;
@@ -343,8 +379,9 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
     return N < HEARTS - 1 ? N : HEARTS - 1;
   };
   let N0 = heart === null ? HEARTS - 1 : placeAt(dx, dy, dz);
-  for (let x0 = from; x0 < to; x0 += RUN) {
-    const many = to - x0 < RUN ? to - x0 : RUN;
+  const run = by < 1 ? RUN_BOTH : RUN;
+  for (let x0 = from; x0 < to; x0 += run) {
+    const many = to - x0 < run ? to - x0 : run;
     const ex = dx + sx * many;
     const ey = dy + sy * many;
     const ez = dz + sz * many;
@@ -358,12 +395,13 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
     const even = N1 - N0 < EVEN && N0 - N1 < EVEN && (none || Math.abs(placeAt(dx + sx * many * 0.5, dy + sy * many * 0.5, dz + sz * many * 0.5) - (N0 + N1) / 2) < BENT);
     let N = N0;
     const sN = (N1 - N0) / many;
-    const pair = Math.abs(su) + Math.abs(sv) < (by < 1 ? WIDE_BOTH : WIDE);
+    const step = Math.abs(su) + Math.abs(sv);
+    const shared = by < 1 ? (step < FOUR && by < 0.5 ? 3 : step < WIDE_BOTH ? 1 : 0) : step < WIDE ? 1 : 0;
     let r0 = 0;
     let g0 = 0;
     let l0 = 0;
     for (let x = x0, end = x0 + many; x < end; x += 1, u += su, v += sv, N += sN) {
-      if (!pair || ((x - x0) & 1) === 0) {
+      if (((x - x0) & shared) === 0) {
         const U = u | 0;
         const V = v | 0;
         if (u < 0 || v < 0 || U >= last || V >= last) {

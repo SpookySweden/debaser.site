@@ -10,7 +10,7 @@
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, HEARTH, SIDE, drawDisc, dress, heartTable, inksAt, newDress, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
+import { BOX, HEARTH, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -25,6 +25,10 @@ export const ARRIVES = { all: 2, each: 1.4 };
 /** A slant is reckoned with in steps of this share, a new dress for each; and the flattest. */
 const SLANT_STEP = 1.02;
 const FLATTEST = 0.14;
+/** Today's body has gone when the disc has this much of the galaxy: to the end, both were drawn. */
+export const BODY_GONE = 0.7;
+/** The disc's own share meanwhile: a little more of it at first and a little less in the middle, where the clouds that leave uncover it as well (else the light changed by 5.5 in 100 in one roll). None at 0, all at 1. */
+const discShare = (by: number): number => by + by * (1 - by) * (0.4 - by);
 /** So many of its own suns are single points on a disc. */
 const POINTS = 700;
 
@@ -44,6 +48,8 @@ type Look = {
   points: Point[] | null; tints: Uint32Array | null;
   /** How much of it the last picture had. */
   last: number;
+  /** What its first picture will need, a piece a picture (`readying`), and for which maps. */
+  readying: Generator<void, void> | null; readyFor: Float32Array | null;
 };
 /** By the galaxy: kept with it, for whoever looks at it again. */
 const LOOKS = new Map<number, Look>();
@@ -55,7 +61,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', points: null, tints: null, last: 0 };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', points: null, tints: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -75,6 +81,7 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
   const look = lookOf(kind, seed);
   look.map ??= withSuns(smooth, unitOf(kind, radius), made.systems);
   waitsNow();
+  leavesNow();
   yield;
   look.points ??= pointsOf(grains, unitOf(kind, radius));
 }
@@ -142,14 +149,19 @@ function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: numbe
   job.rows = to;
   return to === SIDE;
 }
+/** Its inks and its heart at this age. */
+function inkedAt(look: Look, age: number, palette: Palette): Inks {
+  if (look.inks === null || look.inked !== `${age}`) {
+    look.inked = `${age}`;
+    look.inks = inksAt((name) => dye(palette, name), age, look.kind === 'dwarf');
+    look.heart = look.kind === 'dwarf' ? null : heartTable(look.inks, look.kind === 'giant' ? 'giant' : 'disc');
+  }
+  return look.inks;
+}
 /** The maps, the dress and the heart brought up to this picture. */
 function readied(look: Look, camera: Camera, clock: number, unit: number, state: StarState, portrait: Portrait, ask: HearthAsk): void {
   const [age, gas, young] = [ask.age, ask.gas, ask.young].map((v) => Math.round(v * 50) / 50);
-  if (look.inks === null || look.inked !== `${age}`) {
-    look.inked = `${age}`;
-    look.inks = inksAt((name) => dye(ask.palette, name), age, look.kind === 'dwarf');
-    look.heart = look.kind === 'dwarf' ? null : heartTable(look.inks, look.kind === 'giant' ? 'giant' : 'disc');
-  }
+  inkedAt(look, age, ask.palette);
   if (look.kind === 'giant') return;
   if (look.kind === 'spiral' && look.gas === null) hearthAhead(look.kind, look.seed);
   // (The gas's maps, with the suns' light in them; as they came they are not needed any more.)
@@ -265,9 +277,12 @@ function tintsOf(look: Look, grains: PortraitGrains, unit: number): Uint32Array 
   const d = look.dress;
   if (d === null) return null;
   if (look.tints !== null && look.tints.length === grains.n) return look.tints;
-  const out = new Uint32Array(grains.n);
+  return (look.tints = tinted(look, d, grains, unit, new Uint32Array(grains.n), 0, grains.n));
+}
+/** Those of the grains `from` to `to`, into `out`. */
+function tinted(look: Look, d: Dress, grains: PortraitGrains, unit: number, out: Uint32Array, from: number, to: number): Uint32Array {
   const heart = look.inks === null ? 0 : pixel(255 * look.inks.amber[0], 255 * look.inks.amber[1], 255 * look.inks.amber[2]);
-  for (let n = 0; n < grains.n; n += 1) {
+  for (let n = from; n < to; n += 1) {
     const c = placeOf(d, grains.x[n] / unit, grains.z[n] / unit);
     const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
     const top = Math.max(r, g, b);
@@ -275,8 +290,54 @@ function tintsOf(look: Look, grains: PortraitGrains, unit: number): Uint32Array 
     const own = top < 6 ? pixel(120, 90, 150) : pixel((r * 255) / top, (g * 255) / top, (b * 255) / top);
     out[n] = near > 0 ? mix(own, heart, Math.min(1, near * 1.6)) : own;
   }
-  look.tints = out;
   return out;
+}
+
+/** A sheet to practise on, and a look at a disc from outside it; and for how many pictures. */
+const PRACTICE = { w: 96, h: 54, times: 24, done: 0 };
+/**
+ * WHAT ITS FIRST PICTURE NEEDS, a piece a picture while one is still among its arms: the suns' light in its maps, its inks, its grains' colours; and once for the page the drawing itself, practised on a small sheet
+ * nobody sees, for code is slow the first time it is gone through. (Without it that picture took 50 ms on the gaming PC: a hitch one saw, on the way out of every first galaxy.) Its own first dress is
+ * still made in it, for the slant it has there: so whatever was ready, the same is drawn.
+ */
+function* readying(look: Look, state: StarState, portrait: Portrait, unit: number, ask: HearthAsk): Generator<void, void> {
+  if (look.gas !== null && look.lit === null) {
+    look.gas = look.lit = withSuns(look.gas, unit, state.systems);
+    yield;
+  }
+  const map = look.lit ?? look.map;
+  if (map === null) return;
+  const inks = inkedAt(look, Math.round(ask.age * 50) / 50, ask.palette);
+  yield;
+  look.points ??= pointsOf(portrait.grains, unit);
+  yield;
+  // (Seen at ten degrees, as it will be: a grain's colour hardly goes by the slant.)
+  const like = look.spare ?? newDress(SIDE);
+  look.spare = null;
+  for (let row = 0; row < SIDE; row += ROWS / 2) {
+    dress(map, SIDE, 5.76, inks, { gas: ask.gas, young: ask.young }, like, row, row + ROWS / 2);
+    yield;
+  }
+  const { grains } = portrait;
+  const tints = new Uint32Array(grains.n);
+  for (let from = 0; from < grains.n; from += 3000) {
+    tinted(look, like, grains, unit, tints, from, Math.min(grains.n, from + 3000));
+    yield;
+  }
+  look.tints = tints;
+  const { w, h, times } = PRACTICE;
+  const [sheet, bare] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+  const [down, level] = [Math.sin(0.35), Math.cos(0.35)];
+  const from: Camera = { x: 0, y: 2 * down, z: -2 * level, yaw: 0, pitch: -0.35, focal: w * 0.7, fx: 0, fy: -down, fz: level, rx: 1, ry: 0, rz: 0, ux: 0, uy: level, uz: down };
+  for (; PRACTICE.done < times; PRACTICE.done += 1) {
+    const part = (PRACTICE.done + 1) / (times - 4);
+    sheet.fill(0);
+    drawDisc(sheet, w, h, from, 1, like, look.heart, Math.min(1, part), ask.ground);
+    drawPoints(sheet, w, h, from, 1, { ...look, dress: like }, Math.min(1, part), ask.ground, ask.palette);
+    putBack(sheet, bare, w, 1 - Math.min(1, part));
+    yield;
+  }
+  look.spare = like;
 }
 
 export type Hearth = {
@@ -299,6 +360,12 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (by <= 0) {
     if (kept !== undefined) kept.last = 0;
     else hearthAhead(field.kind, field.seed);
+    // (Motion off, there is no picture after this one to be ready for.)
+    if (kept !== undefined && kept.kind !== 'giant' && !ask.still) {
+      const needs = kept.lit ?? kept.gas ?? kept.map;
+      if (kept.readying === null && needs !== null && kept.readyFor !== needs) kept.readying = readying(kept, state, portrait, unit, ask);
+      if (kept.readying?.next().done === true) Object.assign(kept, { readying: null, readyFor: kept.lit ?? kept.map });
+    }
     return NONE;
   }
   const look = lookOf(field.kind, field.seed);
@@ -306,14 +373,15 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   look.last = by;
   if (look.kind === 'giant') return { by, body: 1, tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   look.points ??= pointsOf(portrait.grains, unit);
+  const share = discShare(by);
   return {
     by,
-    body: 1 - by,
+    body: Math.max(0, 1 - by / BODY_GONE),
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {
-      drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, by, ask.ground);
-      drawPoints(pixels, w, h, camera, unit, look, by, ask.ground, ask.palette);
+      drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
+      drawPoints(pixels, w, h, camera, unit, look, share, ask.ground, ask.palette);
     },
   };
 }
