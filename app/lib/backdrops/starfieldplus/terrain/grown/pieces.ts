@@ -11,6 +11,7 @@ import type { World } from '../planet';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { bankIn, bedsIn, heldIn } from './beds';
+import { cutIn } from './canyon';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
@@ -53,7 +54,7 @@ export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number };
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array };
 export const UPS = 16384;
 export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
@@ -312,6 +313,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const cLift = new Float32Array(WIDE * WIDE);
   const cOwn = new Float32Array(WIDE * WIDE);
   const cCrest = new Float32Array(WIDE * WIDE);
+  const cBare = new Float32Array(WIDE * WIDE);
   for (let y = 0; y < WIDE; y += 1) {
     for (let x = 0; x < WIDE; x += 1) {
       facePoint(f, a0 + ((x * EVERY - PAD) / CORE) * side, b0 + ((y * EVERY - PAD) / CORE) * side, P);
@@ -323,6 +325,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       cLift[c] = LIFT_ON * STRONG * onNet(world.lift);
       cOwn[c] = onNet(world.own);
       cCrest[c] = onNet(world.crest);
+      if (world.bare !== undefined) cBare[c] = onNet(world.bare);
     }
   }
   // (A sample toward a face's corner is less ground than one at its middle, and catches less rain: so a river's water is one amount in every piece.)
@@ -431,18 +434,24 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     to[c] = g[c] <= 0 ? 0 : area[c] >= stream ? g[c] : r < 0 ? g[c] - rimUp[c] : to[r];
     tall[c] = Math.max(0, g[c] - to[c]);
   }
-  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND);
+  const course: number[] | null = world.bare === undefined || !cBare.some((v) => v > 0) ? null : [];
+  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND, course);
+  yield;
+
+  /* 5b. what is done to the finished land and read by no rain */
+  const cutBy = course === null ? null : cutIn(g, way, cell, s, (x, y) => read(cBare, WIDE, x / EVERY, y / EVERY), course);
   yield;
 
   /* 6. kept: its own ground and a little round it */
   const K2 = KEEPS * KEEPS;
-  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), broad: new Uint8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors };
+  const p: Piece = { name, h: new Float32Array(K2), area: new Float32Array(K2), up: new Uint16Array(K2), rec: new Uint8Array(K2), line: new Int8Array(K2), great: new Int8Array(K2), broad: new Uint8Array(K2), heat: new Float32Array(SKIES * SKIES), wet: new Float32Array(SKIES * SKIES), doors, ...(cutBy === null ? {} : { cut: new Float32Array(K2) }) };
   const cut = PAD - EDGE;
   for (let y = 0; y < KEEPS; y += 1) {
     for (let x = 0; x < KEEPS; x += 1) {
       const c = (y + cut) * N + x + cut;
       const k = y * KEEPS + x;
       p.h[k] = g[c];
+      if (p.cut !== undefined && cutBy !== null) p.cut[k] = cutBy[c];
       p.area[k] = area[c] * cell;
       p.up[k] = Math.min(65535, Math.floor(tall[c] * UPS + 0.5));
       p.rec[k] = wayOut(rec[c] - c);

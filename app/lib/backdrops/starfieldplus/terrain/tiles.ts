@@ -58,6 +58,7 @@ export type Tile = {
   /** Round eight: the noise ground's own slope beside the planes' (empty on a world without it). */
   raw: Float32Array;
   biome: Uint8Array;
+  /** (Under 0: a wall the beds in the rock have made, `grown/strata.ts`: less so much is what the land falls there without them, and no rock's ink is laid on it.) */
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
@@ -367,6 +368,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const k = sj * TILE + si;
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
       let h: number;
+      // (CANYONS IN BEDS: where the beds have made the land steeper, how steep it is without them.)
+      const wall = grown && BEDS.beds && Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]) > UNDER[7] * 1.2 + 2 ? UNDER[7] * RELIEF * (w.eight ? 3 : 1) : -1;
       if (grown) {
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
@@ -388,7 +391,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
       // (On grown land it is asked of the land itself: of no parent, which may still have the ground of before.)
       const bs = grown ? biomeSlopeOn(w, fp, own) : fp >= BIOME_FOOTPRINT || t.parent === null ? own : readTile(t.parent, t.parent.biomeSlope, a, b);
-      t.biomeSlope[k] = bs;
+      t.biomeSlope[k] = wall < 0 ? bs : -wall;
       // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
       const gi = t.i * STEPS + si;
       const gj = t.j * STEPS + sj;
