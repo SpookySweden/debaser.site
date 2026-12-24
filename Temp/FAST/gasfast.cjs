@@ -53,9 +53,9 @@ function makeFast(g, opts = {}, took = {}) {
   for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const i = y * M + u, r = ring(y, u); limit[i] = once(o.thick * (1.45 - 0.75 * b.rich[i]) * Math.max(0.0015, usual[r] / Math.max(1, many[r]))); luck[i] = once(o.births * o.dt * 0.35 * (o.great ? 0.05 + 2.1 * b.rich[i] ** 1.8 : 0.25 + 1.35 * b.rich[i])); }
   mark('tables');
   // What changes with time is set anew every few steps.
-  const alive = o.gasTo || o.blowTo || o.fade || o.armsFrom || o.armsBy !== 0.4 || o.young, S0 = Float32Array.from(still), L0 = Float32Array.from(luck);
+  const S0 = Float32Array.from(still), L0 = Float32Array.from(luck);
   const setAt = (time) => { const part = ease(o.armsFrom * 0.5, o.armsBy * 0.8, time), A = ease(o.armsFrom, o.armsBy, time), f12 = new Float32Array(mem(), at + 28, 12); if (o.gasTo) f12[7] = (each / (cell * cell)) * (1 + (o.gasTo / o.gasy - 1) * part); if (o.blowTo) f12[9] = o.blow + (o.blowTo - o.blow) * part; const st = f(6, 2 * n), lk = f(8, n), old = o.fade ? once(Math.exp(-time / o.fade)) : 1; for (let i = 0; i < 2 * n; i += 1) st[i] = S0[i] * A; if (o.fade) for (let i = 0; i < n; i += 1) lk[i] = L0[i] * old; };
-  if (!alive) x.go(o.steps); else for (let k = 0; k < o.steps; k += 5) { setAt((k + 2.5) * o.dt); x.go(Math.min(5, o.steps - k)); } mark(`${o.steps} steps`);
+  for (let k = 0; k < o.steps; k += 5) { setAt((k + 2.5) * o.dt); x.go(Math.min(5, o.steps - k)); } mark(`${o.steps} steps`);
   const born = Math.min(260000, I()[3]), ox = x.room(born * 4), oz = x.room(born * 4); x.suns(ox, oz, o.longest); mark('where the suns have gone');
   const bx = f(18, born), bz = f(19, born), crowd = (u, v, t) => { let q = Math.imul(Math.floor(u / 0.055) + 911, 374761393) ^ Math.imul(Math.floor(v / 0.055) + 577, 668265263) ^ Math.imul(Math.floor(t / 0.16), 1274126177) ^ g.seed; q = Math.imul(q ^ (q >>> 13), 1103515245); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
   const X = new Float32Array(mem(), ox, born), Z = new Float32Array(mem(), oz, born), when = f(22, born), lies = f(4, 4 * n), time = new Float32Array(mem(), at + 28, 12)[10], to = { gas: new Float32Array(n), blue: new Float32Array(n), spark: new Float32Array(n), mid: new Float32Array(n) };
