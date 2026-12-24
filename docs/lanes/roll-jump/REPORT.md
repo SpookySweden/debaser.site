@@ -1,6 +1,6 @@
 # Three rare faults of the way in and out: report (branch `claude/roll-jump-2`, 2026-12-24)
 
-(The lane itself fell silent at 18:40Z with its work done; another session took its branch over for the last list in FEEDBACK.md. The code in `app/` is the lane's, unchanged since.)
+(Two sessions answered the last list in FEEDBACK.md at once and found the same causes: the lane itself, and one that took its branch over when it seemed silent. This is both, the better of each. The code in `app/` is the lane's, unchanged since its own last mend.)
 
 ## What isn't right, or isn't as the brief had it
 - **The third fault was not rare.** On `main` *every* long flight to a world ends with that world off the middle: 100 to 127 degrees off as you arrive, then about 50 pictures (most of a second) of turning back to it. So this mend is seen on ordinary flights, not only in galaxy 2015.
@@ -29,14 +29,16 @@
 
 ## The last list: five checks and a plant that asked nothing
 **One cause for three of the four that fly to a world:** they had looked at a view that was still turning. Of 24 flights (`node Temp/ROLL-JUMP/arrives.cjs <folder>`), 20 pictures after arrival the world is 62 to 97 degrees off the middle on `main`, and 1 degree now. The fourth has to do with it only in where he stood.
+And **the view is where it was:** on `same-sky`'s four flights its side of the world, its pitch, its nearness and whether it keeps to the day side are `main`'s to the last digit, 3, 6 and 9 seconds after arriving. What changed is when he arrives, and that he does so looking at the world.
 
 | check | what it met | what was done |
 |---|---|---|
-| `starfieldplus-omega`, nothing to point at | he comes to a world's day side, so his sun is behind him; before, other bodies were in the picture only because the view was not there yet | he looks round first |
-| the same, 5.02 and 5.40 s | the flight goes on round the world, no faster than the view can turn | up to 1.35 s more is allowed, and a new claim: the world is in the middle as he arrives (under 3 degrees) |
-| `starfieldplus-beacons` | from the day side the same three moons share two cells, twice: 4 where 5 were wanted | a third roll-out is looked at too |
+| `starfieldplus-omega`, nothing to point at | he comes to a world's day side, so his sun is behind him; before, other bodies were in the picture only because the view was not there yet | he turns the view to them first, as a hand would |
+| the same, 5.02 and 5.40 s | the flight goes on round the world, no faster than the view can turn | the new times pinned as closely as the old (5.02, 5.40, 8.28, 9.88), never over two seconds more; and a new claim: the world is in the middle as he arrives (under 3 degrees) |
+| `starfieldplus-beacons` | from the day side the same three moons share two cells, twice: 4 where 5 are asked. By nothing but the moment: `main` has 4, 5 or 6 as one looks 0 to 110 pictures later | a third distance looked from; 5 still asked |
 | `omega-true-moons` | cell for cell against `main`, but each sky at its own arrival: two moments of the worlds' clock | both are looked at 900 pictures after setting off; its five plants are seen red |
-| `omega-seeing`, the horizon in HEAT and in WEIGHT | **no fault in the picture:** drawn from twelve sides it is in one place in both. The check took HEAT's steepest step of light, which is a coast or a cloud from ten sides of the twelve, on `main`'s flights as well; it had stood on a good one | HEAT's horizon is the first rows that are ground right across; and he stands over noon |
+| `omega-seeing`, the horizon in HEAT and in WEIGHT | **no fault in the picture:** drawn from twelve sides it is in one place in both. The check took HEAT's steepest step of light, which is a coast or a cloud from ten sides of the twelve, on `main`'s flights as well; it had stood on a good one | HEAT's horizon is the first rows that are ground right across; and he stands over noon, told by its sun; still 3 rows; its plants all caught |
+| the law `0.45/burning/air/steady`, 27.12% | the known fault of the dither, at another landing place: he arrives later and the world has gone on. `main`'s own code has from 1.5% to 85% there as the way down is begun 0 to 900 pictures later | the cell goes back to the known ones of `terrain-readable`, which it was let out of by luck |
 
 **The plant "no cap on a world that sweeps by" never ran:** the runner took its claim's name, `3w`, for the part to run. Run at last it was still not seen, for in none of the nine ways does a world sweep by. Of 96 more ways two were added that have one (1.87 and 1.66 times nearer in a frame without the cap, 1.22 and 1.17 with it; 1.25 is allowed), and the check now fails if no world sweeps by at all.
 

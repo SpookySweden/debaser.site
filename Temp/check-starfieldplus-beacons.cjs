@@ -288,9 +288,8 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
     ok(strays === 0, `6. at ${zoom}: the BEACON lights no cell but the worlds' own (${strays})`);
     said.push(`at ${zoom}: ${places.size} small worlds, ${dark} dark side on, each lit in its own ink (least ${least.toFixed(2)})`);
   }
-  // THE MOON HALO, a world followed and rolled out from: its neighbour's moons (8), its own (60), and between them (20).
-  // (Between them since ROLL JUMP, 2026-12-24: he looks at the world from its day side now, where the view was still 60 degrees and more off it, and from there the same
-  // three moons share two cells at 8 and at 60: four in all, where the claim below wants five to have been seen.)
+  // THE MOON HALO, a world followed and rolled out from: its neighbour's moons (8), its own (60).
+  // (And 20 between: from two alone it was 4, 5 or 6 cells by nothing but the moment, as the moons go round, and 5 are asked for.)
   let moonCells = 0;
   for (const zoom of [8, 20, 60]) {
     const bare = without('moonHaloWeight', 0, () => sky(true, true, zoom, 3));

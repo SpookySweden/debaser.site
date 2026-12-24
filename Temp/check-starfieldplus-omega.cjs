@@ -98,11 +98,14 @@ ok(omega().features.omega === true && frozen().features.omega === false, 'OMEGA\
     if (state.systems[k].planets.length < 3) continue;
     ST.goTo(state, k, V, 0);
     arrive(state, envAt(null));
-    // (He is come to its day side now, his sun behind him (ROLL JUMP, 2026-12-24: before, the view was still 62 to 97 degrees off the world here, and by that
-    // alone other bodies were in the picture). So he looks round, as by a drag, to where its sun and the others are.)
-    state.visit.yaw += Math.PI;
-    run(state, envAt(null), 20);
     const kept0 = state.visit.first;
+    // (Arrived, the world is in the middle and its sun behind you: ROLL JUMP, 2026-12-24. Until then the view was still swinging back to it, up to 99 degrees off, and
+    // so had the sun in it by chance: 14 of 14 at 20 pictures, none from 40 on. Now it is turned to them, as a hand would.)
+    for (let turn = 1; turn < 24 && !(Number.isFinite(state.pickX[1]) && Number.isFinite(state.lastX[k])); turn += 1) {
+      state.visit.yaw += Math.PI / 12;
+      state.visit.pitch = 0.1;
+      run(state, envAt(null), 2);
+    }
     const own = (x, y) => Math.hypot(x - state.pickX[0], y - state.pickY[0]) < state.pickR[0] + 4;
     const at = [state.pickX[1], state.pickY[1]];
     const sun = [state.lastX[k], state.lastY[k]];
@@ -1005,15 +1008,15 @@ ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow
     return { took: frames / 60, jump, off };
   };
   const k = omega().systems.findIndex((s, i) => i < V.systems && s.planets.length > 1);
-  for (const [far, want] of [[60, 4], [300, 4.395], [1200, 7.393], [4000, 9], [20000, 9]]) {
+  // (To a world a little longer: its last stretch, past it and round to its day side, goes no faster than the view can turn, so the world stays in the middle. ROLL JUMP,
+  // 2026-12-24: as long as to a sun, the view was some 100 degrees behind as it arrived. Two seconds more is the most there can be.)
+  for (const [far, want, world] of [[60, 4, 5.02], [300, 4.395, 5.4], [1200, 7.393, 8.28], [4000, 9, 9.88], [20000, 9, 9.88]]) {
     const { took, jump } = flight(omega, k, -1, far);
     ok(Math.abs(took - want) < 0.03, `OMEGA: to a sun ${far} off in ${want} s (${took.toFixed(2)})`);
     ok(jump < far * 0.012, `... gliding there (${((jump / far) * 100).toFixed(2)} in a hundred of it in a frame at most)`);
-    // (Longer by what it goes round the planet to its day side, no faster than the view can turn: up to 80 pictures (ROLL JUMP, 2026-12-24). It took no longer
-    // before, and was there with the planet up to 127 degrees off the middle, the view still turning back to it for a second.)
-    const p = flight(omega, k, 1, far);
-    ok(p.took > want - 0.03 && p.took < want + 1.35, `... to a planet of another system as long, and up to 1.35 s more to come round it (${p.took.toFixed(2)})`);
-    ok(p.off < 3, `... and there it is in the middle (${p.off.toFixed(1)} degrees off)`);
+    const { took: p, off } = flight(omega, k, 1, far);
+    ok(off < 3, `... and a planet is in the middle as he arrives (${off.toFixed(1)} degrees off)`);
+    ok(Math.abs(p - world) < 0.03 && p >= want - 0.03 && p <= want + 2.03, `... to a planet of another system in ${world} s (${p.toFixed(2)})`);
   }
   // Within a system, quicker.
   for (const [far, want] of [[10, 2.56], [125, 3.25], [250, 4]]) {

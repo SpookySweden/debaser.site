@@ -465,7 +465,7 @@ function pictured(L, scene) {
     // 2026-12-24.)
     {
       const noon = L.of('starfieldplus/universe.ts').placeOnOrbit(g.systems[at[0]].planets[at[1]], L.of('starfieldplus/sim.ts').simTime(g), { x: 0, y: 0, z: 0 });
-      g.visit.yaw = Math.atan2(noon.x, noon.z);
+      Object.assign(g.visit, { yaw: Math.atan2(noon.x, noon.z), pitch: 0.08 });
     }
     g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (4 / f.SKYLINE);
     p.skip(3);
