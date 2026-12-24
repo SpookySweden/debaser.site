@@ -1,5 +1,6 @@
 /*
  * The block ridden on a page, as a visitor does: the whole universe, a turn, a rest, more let in, home. Pictures: Temp/shots/<name>-*.png.
+ *   node Temp/run-mock-drive.cjs Temp/BLOCK/ride.cjs    a page of our own, built here
  *   node Temp/BLOCK/ride.cjs [--look plain|his|both] [--url https://debaser.site/forum?block=1] [--name ride]
  * `his`: 2400 by 1290, CYCLE 10, DETAIL HIGH. The live site only through heavy-step's --live, once, and seldom.
  */
@@ -8,8 +9,16 @@ const fs = require('node:fs');
 const { chromium } = require('playwright-core');
 
 const opt = (name, fallback) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
-const url = opt('url', 'https://debaser.site/forum?block=1');
-const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find((file) => fs.existsSync(file));
+const base = opt('base', null);
+const url = base === null ? opt('url', 'https://debaser.site/forum?block=1') : `${base}/forum?block=1`;
+// (On a page of our own the clock is set to 45 in 100 of a cycle: a moment it can turn at.)
+const EPOCH = Date.UTC(2026, 11, 5);
+const clockBy = (minutes) => (base === null ? 0 : EPOCH + (Math.floor((Date.now() - EPOCH) / (minutes * 60_000)) + 1.42) * minutes * 60_000 - Date.now());
+const shift = (by) => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + by;
+};
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find((file) => fs.existsSync(file)) ?? require('../../scripts/browser.cjs').findChrome();
 
 async function ride(look) {
   const his = look === 'his';
@@ -23,7 +32,13 @@ async function ride(look) {
         localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high' }));
       }
     }, his);
+    const by = clockBy(his ? 10 : 60);
+    if (by !== 0) {
+      await context.addInitScript(shift, by);
+      await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    }
     const page = await context.newPage();
+    page.on('worker', (worker) => by !== 0 && worker.evaluate(shift, by).catch(() => {}));
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error).slice(0, 200)));
     await page.goto(url, { waitUntil: 'load', timeout: 40_000 });
@@ -44,11 +59,11 @@ async function ride(look) {
     await page.mouse.move(1000, 500);
     await page.keyboard.down('t');
     for (let k = 0; k < 4; k += 1) {
-      await wait(350);
+      await wait(base === null ? 350 : 700);
       await shot('turning');
     }
     await page.keyboard.up('t');
-    await wait(1500);
+    await wait(base === null ? 1500 : 5000);
     await shot('rest');
     // Into a galaxy one sees: a click, and a roll.
     await page.mouse.click(1000, 500);
@@ -56,6 +71,18 @@ async function ride(look) {
     await page.mouse.wheel(0, -600);
     await wait(1500);
     await shot('after-click-and-roll');
+    if (base !== null) {
+      for (let k = 0; k < 34; k += 1) {
+        await page.mouse.wheel(0, -120);
+        await wait(160);
+        if (k === 12) await shot('nearer');
+      }
+      await wait(3000);
+      await shot('in');
+      await page.keyboard.press('w');
+      await wait(3500);
+      await shot('whole-again');
+    }
     await page.keyboard.down('m');
     await wait(1500);
     await page.keyboard.up('m');
