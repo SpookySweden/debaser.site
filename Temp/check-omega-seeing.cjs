@@ -632,7 +632,7 @@ const PLANTS = [
   { name: 'one slice of the map with motion off', part: 14, file: 'seeing/weigh-web.ts', from: 'while (still && ', to: 'while (still && w < 0 && ' },
   { name: 'your own hole left off the map', part: 14, file: 'cyclical/sim.ts', from: "poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0", to: '0', scene: 'far' },
   { name: 'the end lit', part: 14, file: 'cyclical/sim.ts', from: '    if (weighs) weighLight(', to: '    if (weighs && w < 0) weighLight(', scene: 'ends' },
-  { name: 'a hole full grown as it is born', part: 14, file: 'cyclical/sim.ts', from: 'const r = holeDisc(cycle, rails, k, s / low.k, h);\n      if (!(r > 0))', to: 'const r = discOf(rails.holeMass[k], s / low.k, h);\n      if (!(r > 0))', scene: 'ends' },
+  { name: 'a hole full grown as it is born', part: 14, file: 'cyclical/sim.ts', from: 'const r = holeDisc(cycle, rails, k, (s / low.k) * holdAt(seen), h);\n      if (!(r > 0))', to: 'const r = discOf(rails.holeMass[k], (s / low.k) * holdAt(seen), h);\n      if (!(r > 0))', scene: 'ends' },
   { name: 'the opening lit', part: 14, file: 'cyclical/sim.ts', from: "  if (SEEING.layer === 'weight') weighLight(", to: "  if (SEEING.layer === 'weight' && w < 0) weighLight(", scene: 'ends' },
   { name: 'nothing past the view\'s own sheet', part: 14, file: 'seeing/weigh-web.ts', from: '      const { base } = kept;', to: '      const base = null as Laid | null;' },
   { name: 'far suns not marked', part: 14, file: 'seeing/weigh.ts', from: 'n < farPick.n; n += 1) put', to: 'n < 0; n += 1) put', scene: 'galaxy' },
