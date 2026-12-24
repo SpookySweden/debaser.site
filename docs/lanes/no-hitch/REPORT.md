@@ -1,12 +1,19 @@
 # NO HITCH: report (2026-12-24)
 
-@@NOT-RIGHT
+(In progress: part 1, the flight after the click on a meeting, stands; the last proofs are still running.)
 
 **What Luke will feel:** a click, and the flight goes at once and evenly; the map at rest no longer hangs every second and a half; ESC, and he is home without a jerk.
 **No switch:** every picture is `main`'s, cell for cell.
 
 ## Before and now
-@@TABLE
+Engine alone, 384 x 216, CYCLE 10, hour 414, this cloud machine, old and new by turns in one run (`Temp/no-hitch/laptop.cjs`); ms, middle / one in twenty / worst:
+
+| `MEET.on` on | before | now |
+|---|---|---|
+| the map at rest | 7.5 / 10.5 / **72** | 7.9 / 12.2 / 26 |
+| the click on a meeting and the flight there | 7.7 / 17.9 / **193** | 8.4 / 13.5 / 29 |
+| ESC, the ride lets go | 6.2 / 8.2 / 9 | 6.1 / 8.5 / 17 |
+| ESC again, home | 6.7 / 9.9 / **62** | 6.7 / 8.5 / 22 |
 
 ## What each long picture did (`main` at e6fb2f761, before a line was changed)
 Engine alone in Node, 384 x 216, CYCLE 10, hour 414, `Temp/no-hitch/prof.cjs` (the processor's own sampler; ms with what a function calls counted in).
@@ -39,4 +46,4 @@ So the click itself cost nothing: it was the first time the pointer was on the m
 - Two checks counted the chart's pauses exactly; they now ask for at least as many.
 
 ## Checks
-@@CHECKS
+(to come)
