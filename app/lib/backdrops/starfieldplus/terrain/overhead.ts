@@ -60,7 +60,7 @@ function waysThere(): Float64Array {
   return (WAYS = ways);
 }
 
-/** A world's own: at each height of its sun how bright it is overhead to the eye, against 25 degrees, and its red, green and blue against the ones there (the eye gets used to a third of the change). Four numbers a degree. */
+/** A world's own: at each height of its sun how bright it is overhead to the eye, against 25 degrees, and its red, green and blue against the ones there, as a screen has them. Four numbers a degree. */
 export type HighAir = { readonly depth: number; readonly ozone: number; readonly table: Float64Array };
 export function highAirOf(depth: number, ozone: number): HighAir {
   const ways = waysThere();
@@ -82,7 +82,7 @@ export function highAirOf(depth: number, ozone: number): HighAir {
   for (let d = 0; d < DEGREES; d += 1) {
     const all = lights[d * 4 + 3];
     table[d * 4] = Math.cbrt(all / lights[day + 3]);
-    for (let i = 0; i < 3; i += 1) table[d * 4 + 1 + i] = all > 0 ? (lights[d * 4 + i] / all / (lights[day + i] / lights[day + 3])) ** (2 / 3 / 2.2) : 1;
+    for (let i = 0; i < 3; i += 1) table[d * 4 + 1 + i] = all > 0 ? (lights[d * 4 + i] / all / (lights[day + i] / lights[day + 3])) ** (1 / 2.2) : 1;
   }
   return { depth, ozone, table };
 }

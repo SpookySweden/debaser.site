@@ -50,7 +50,7 @@ if (process.argv.includes('--plants')) {
   if (wants('LAW')) {
     const M = now.High ?? null; if (M === null) throw new Error('the bench does not hand out overhead.ts');
     let [light, ink, where] = [0, 0, ''];
-    for (const depth of [0.4, 0.7, 1]) { const mine = M.highAirOf(depth, 1), out = new Float64Array(4), top = overhead(25, depth); for (let up = 24; up >= -8; up -= 1.5) { M.highAt(mine, Math.sin((up * Math.PI) / 180), out); const it = overhead(up, depth), eye = Math.cbrt(it.sum / top.sum), d = Math.abs(out[0] - eye); if (d > light) [light, where] = [d, `${up} degrees, air ${depth}`]; if (eye > 0.06) for (let i = 0; i < 3; i += 1) ink = Math.max(ink, Math.abs(out[1 + i] - ((it.light[i] / it.sum) / (top.light[i] / top.sum)) ** (2 / 3 / 2.2))); } }
+    for (const depth of [0.4, 0.7, 1]) { const mine = M.highAirOf(depth, 1), out = new Float64Array(4), top = overhead(25, depth); for (let up = 24; up >= -8; up -= 1.5) { M.highAt(mine, Math.sin((up * Math.PI) / 180), out); const it = overhead(up, depth), eye = Math.cbrt(it.sum / top.sum), d = Math.abs(out[0] - eye); if (d > light) [light, where] = [d, `${up} degrees, air ${depth}`]; if (eye > 0.06) for (let i = 0; i < 3; i += 1) ink = Math.max(ink, Math.abs(out[1 + i] - ((it.light[i] / it.sum) / (top.light[i] / top.sum)) ** (1 / 2.2))); } }
     claim('LAW', light < 0.02 && ink < 0.03, `its light is ${light.toFixed(3)} from the working's at most (0.02; ${where}), its colours ${ink.toFixed(3)} (0.03)`);
   }
   if (wants('BLUE') || wants('LASTS') || wants('EVEN') || wants('GRAIN')) for (const depth of plant > 0 ? [0.7] : [0.4, 0.7, 1]) {
