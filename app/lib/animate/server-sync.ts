@@ -4,7 +4,7 @@
  * newer work is never pushed out (SERVER_WORDS.newer). Versions past the newest 10 that aren't KEPT fall out, with the files only they listed.
  * Opening a version builds an ordinary project file (`project-file.ts`), so it comes back through the same reader as a saved file.
  */
-import { buildServerCopy, filesOnlyIn, gunzip, manifestFingerprints, projectFileName, readManifest, versionsToDrop, type CopyReaders, type ServerManifest, type ServerPart } from './server-copy';
+import { buildServerCopy, CopyMemory, filesOnlyIn, gunzip, manifestFingerprints, projectFileName, readManifest, versionsToDrop, type CopyReaders, type ServerManifest, type ServerPart } from './server-copy';
 import type { AnimateServerRepository, ProjectFacts, Saved, ServerProject, ServerVersion } from './server-repository';
 import { filePath, SERVER_WORDS } from './server-repository';
 import { zipParts, type ZipEntry } from './zip';
@@ -46,10 +46,16 @@ async function sendParts(repo: AnimateServerRepository, project: string, parts: 
   let bytes = 0;
   for (let i = 0; i < missing.length; i += SENDING_AT_ONCE) {
     const batch = missing.slice(i, i + SENDING_AT_ONCE);
-    const put = await Promise.all(batch.map(([sha, part]) => repo.putFile(project, sha, part.blob, part.type)));
+    const put = await Promise.all(
+      batch.map(async ([sha, part]): Promise<Saved<true>> => {
+        const blob = await part.pack();
+        if (blob === null) return { ok: false, why: SERVER_WORDS.failed };
+        bytes += blob.size;
+        return repo.putFile(project, sha, blob, part.type);
+      }),
+    );
     const refused = put.find((one) => !one.ok);
     if (refused && !refused.ok) return refused;
-    bytes += batch.reduce((sum, [, part]) => sum + part.blob.size, 0);
   }
   return { ok: true, value: { sent: missing.length, bytes } };
 }
@@ -77,6 +83,8 @@ export type SaveOptions = {
   now?: number;
   /** Is this version of the project one this browser saved or opened? The server's newest must be, or the save is refused (SERVER_WORDS.newer). */
   knows?: (version: string) => boolean;
+  /** What earlier saves already read, so this one reads only what has changed since. */
+  memory?: CopyMemory;
   /** Told the new version's id just before the project is pointed at it. */
   onPointing?: (version: string) => Promise<void>;
 };
@@ -95,7 +103,7 @@ export async function saveToServer(repo: AnimateServerRepository, project: Proje
   const head = row.value.headVersion;
   if (head !== null && options.knows !== undefined && !options.knows(head)) return { ok: false, why: SERVER_WORDS.newer };
 
-  const copy = await buildServerCopy(project, readers, savedAt);
+  const copy = await buildServerCopy(project, readers, savedAt, options.memory);
   const versionId = crypto.randomUUID();
   const added = await addCopy(repo, row.value.id, versionId, copy, options.kept === true);
   if (!added.ok) return added;
@@ -104,7 +112,8 @@ export async function saveToServer(repo: AnimateServerRepository, project: Proje
   const pointed = await repo.changeProject(row.value.id, { ...facts, headVersion: versionId, totalBytes: bytesOf(copy.manifest) }, head);
   if (!pointed.ok) return pointed;
 
-  const dropped = await dropOldVersions(repo, pointed.value);
+  options.memory?.manifests.set(versionId, copy.manifest);
+  const dropped = await dropOldVersions(repo, pointed.value, options.memory);
   return { ok: true, value: { project: pointed.value, version: added.value.version, sent: added.value.sent, sentBytes: added.value.bytes, skipped: copy.parts.size - added.value.sent, dropped } };
 }
 
@@ -136,7 +145,13 @@ export async function keepOrLetGo(repo: AnimateServerRepository, version: Server
 }
 
 /** Versions past the newest 10 that aren't KEPT go, with every file no staying version lists. A version that can't be read stays. */
-export async function dropOldVersions(repo: AnimateServerRepository, project: ServerProject): Promise<number> {
+export async function dropOldVersions(repo: AnimateServerRepository, project: ServerProject, memory: CopyMemory = new CopyMemory()): Promise<number> {
+  // A version never changes once it is there, so its list is read once.
+  const listOf = async (version: ServerVersion): Promise<ServerManifest | null> => {
+    const manifest = memory.manifests.get(version.id) ?? (await readJson((path) => repo.readFile(path), version.manifestPath, readManifest));
+    if (manifest !== null) memory.manifests.set(version.id, manifest);
+    return manifest;
+  };
   const versions = await repo.listVersions(project.id);
   if (!versions.ok) return 0;
   const past = versionsToDrop(versions.value, project.headVersion);
@@ -150,14 +165,14 @@ export async function dropOldVersions(repo: AnimateServerRepository, project: Se
   const dropIds = new Set(drop.map((v) => v.id));
   const staying: ServerManifest[] = [];
   for (const version of versions.value.filter((v) => !dropIds.has(v.id))) {
-    const manifest = await readJson((path) => repo.readFile(path), version.manifestPath, readManifest);
+    const manifest = await listOf(version);
     if (manifest === null) return 0; // Can't tell what a staying version needs: remove nothing.
     staying.push(manifest);
   }
   const dropped: ServerManifest[] = [];
   let gone = 0;
   for (const version of drop) {
-    const manifest = await readJson((path) => repo.readFile(path), version.manifestPath, readManifest);
+    const manifest = await listOf(version);
     // One that would not go keeps its files.
     if (!(await repo.deleteVersion(version)).ok) {
       if (manifest === null) return 0;
@@ -165,6 +180,7 @@ export async function dropOldVersions(repo: AnimateServerRepository, project: Se
       continue;
     }
     gone += 1;
+    memory.manifests.delete(version.id);
     if (manifest !== null) dropped.push(manifest);
   }
   if (filesOnlyIn(dropped, staying).length === 0) return gone;
@@ -173,7 +189,7 @@ export async function dropOldVersions(repo: AnimateServerRepository, project: Se
   const now = await repo.listVersions(project.id);
   if (!now.ok) return gone;
   for (const version of now.value.filter((v) => !seen.has(v.id))) {
-    const manifest = await readJson((path) => repo.readFile(path), version.manifestPath, readManifest);
+    const manifest = await listOf(version);
     if (manifest === null) return gone;
     staying.push(manifest);
   }
