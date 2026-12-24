@@ -7,7 +7,8 @@
  *   5 the same moment is the same picture: paused, back in time, and for somebody who came another way
  *   6 three pairs at once, each in its grains, and never more
  *   7 LOW, MEDIUM and HIGH: a meeting begins at the same minute, and from the first pass on stands at the same place
- *   8 the marks: at most two, never round a black hole, none in a galaxy; its words; a click rides it, one slow flight, near enough that the two fill half the picture, to the end with both in view; ESC and a drag let go where you are
+ *   8 the marks: at most two, never round a black hole, none in a galaxy; its words; a click rides it, one slow flight, near enough that the two fill half the picture, to the end with both in view; ESC and a drag let go where you are; clicked once it rides, again it goes to the
+ *    galaxy, and once more in
  *   9 making: no slice over 3 ms, and what is left of a pair that is over is its one stamp
  *  10 a meeting's grains are drawn: tails and all, more cells than the two ovals, and the one that is left is not the old host's oval
  *  11 a ride at CYCLE 10, as Luke watches it, rests the eye: no body goes more than its own length in half a second, and the picture never changes by more than 4 in a
@@ -43,6 +44,7 @@ const PLANTS = {
   thin: [MAP, 'near: near ?? Math.min(1,', 'near: near ?? 0 * Math.min(1,', '8'],
   jolt: [MAP, '  steps: 300,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
+  circle: [SIM, 'const mark = again ? null : under;', 'const mark = under;', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],
   never: [MAP, '!holds.has(meet) && !over.has(meet) &&', '!holds.has(meet) &&', '9'],
   flat: [SIM, 'const met = MEET.on && inMeeting(state, i) ? dotAt(state, i, env) : null;', 'const met = null as { x: number; y: number } | null;', '3'],
@@ -478,12 +480,23 @@ function claims(which) {
       me.env.pointer = { x: c.x + 42, y: c.y, down: false };
       me.go(10);
       assert.ok(M.riding(me.c) === null, '8 a drag lets go');
+      // Click by click: the ride, the galaxy, in. (Till 2026-12-24 the mark took the third click too, and the ride began again.)
+      ride(0.3);
+      press(S.dotAt(me.c, meet.host, me.env));
+      me.go(200);
+      assert.ok(M.riding(me.c) === null && far(S.dotAt(me.c, meet.host, me.env), { x: W / 2, y: H / 2 }) < 1.5, '8 a second click ends the ride and goes to the galaxy');
+      assert.ok(M.marksShown(me.c).some((m) => m.meet === meet), '8 (its mark is there again)');
+      press(S.dotAt(me.c, meet.host, me.env));
+      for (let k = 0; k < 40 && me.state.rung === 'cosmos'; k += 1) me.go(20);
+      assert.ok(me.state.rung === 'galaxy' && me.state.dot === meet.host, `8 a third click goes in (${me.state.rung}${M.riding(me.c) === null ? '' : ', riding again'})`);
+      for (let k = 0; k < 12 && me.state.rung !== 'cosmos'; k += 1) { me.env.pointer = null; me.act('wide'); me.go(90, false); }
+      assert.equal(me.state.rung, 'cosmos', '8 (and out again)');
       me.env.pointer = null;
       me.look(meet.host, 47.9);
       for (let k = 0; k < 8 && me.state.rung === 'cosmos'; k += 1) { me.act('zoom-in'); me.go(20); }
       me.go(40);
       assert.ok(me.state.rung === 'galaxy' && M.marksShown(me.c).length === 0, '8 none is marked while a galaxy is entered');
-      console.log(`8 the marks: at most ${most} over 50 views, never round a hole; one says what it is, a click rides it, both in view to the end; ESC and a drag let go`);
+      console.log(`8 the marks: at most ${most} over 50 views, never round a hole; one says what it is, a click rides it, both in view to the end; ESC and a drag let go; clicked again it goes to the galaxy, and once more in`);
     },
     9() {
       const me = sky(412);
