@@ -12,7 +12,11 @@ import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { matterSteps, setArms } from '../starfieldplus/grand';
+import { waySteps } from '../starfieldplus/in-view';
+import { fieldSteps } from '../starfieldplus/nightsky';
+import { FARSKY, practiseSky } from '../starfieldplus/starsky';
 import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
@@ -345,27 +349,40 @@ function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
   yield;
   starfieldplusEngine.step(sky, values, small);
   yield;
-  const air = WEATHER.on ? conditionsOf(sky.systems, 0, 0) : null;
+  // (Its first world with air: with none held, every step below would work the weather out afresh.)
+  let air: ReturnType<typeof conditionsOf> = null;
+  for (let p = 0; WEATHER.on && air === null && p < sky.systems[0].planets.length; p += 1) {
+    air = conditionsOf(sky.systems, 0, p);
+    yield;
+  }
   if (air !== null) {
     const grid = startClimate(air, 0, 0);
     for (let n = 0; n < 96; n += 1) {
       stepClimate(grid, air, 0);
-      if (n % 8 === 7) yield;
+      if (n % 4 === 3) yield;
     }
-    stepWeather(sky.weather, sky.systems, 0, -1, sky.clock);
-    // (Taken as caught up with the clock, or every step after would work out a frame's most of it.)
-    for (const made of sky.weather.grids.values()) made.tick = tickAt(sky.clock, 0);
-    sky.weather.held = true;
+    // (That one alone, taken as caught up with the clock, or every step after would work out a frame's most of it.)
+    grid.tick = tickAt(sky.clock, 0);
+    sky.weather.system = 0;
+    sky.weather.grids.set(air.planet, grid);
     yield;
   }
+  sky.weather.held = true;
   goTo(sky, 0, values);
   if (sky.visit !== null) sky.visit.arrive = 1;
   const pixels = new Uint32Array(small.w * small.h);
+  // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
+  yield* matterSteps();
+  yield* waySteps(sky.stars, FARSKY.stars);
+  yield* fieldSteps(sky.portrait?.field?.seed ?? 0);
+  if (sky.sky !== null && sky.portrait?.skyField !== undefined) yield* practiseSky(sky.sky, sky.portrait.skyField(sky.age), sky.portrait.radius);
+  setArms([0, 2, 4]);
+  yield;
   while (WARM.drawn < WARM.most) {
     starfieldplusEngine.step(sky, values, small);
     yield;
     holdFar(sky, values);
-    starfieldplusEngine.render(sky, values, pixels, {}, small);
+    yield* renderSteps(sky, values, pixels, {}, small);
     WARM.drawn += 1;
     yield;
   }

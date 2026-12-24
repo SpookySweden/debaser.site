@@ -1,3 +1,4 @@
+import { grainLumpSteps } from '../starfieldplus/in-view';
 import { RICH_SUNS, setCore } from '../starfieldplus/skydial';
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { COUNTS, heartRadius, layoutSteps, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
@@ -148,6 +149,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   );
   yield;
   const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
+  yield* grainLumpSteps(grains);
   yield;
   const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
   yield;

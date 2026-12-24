@@ -14,6 +14,7 @@
  * and calls `stepSky` once a picture; at rest nothing is worked. The table is made again when the camera has moved a little
  * (a few directions a picture), and each star's light goes toward its aim by at most `ease` a picture, so nothing pops while you fly.
  */
+import type { Steps } from '../shared/slices';
 import { seeded } from './universe';
 
 /** Every number the sky is made of, in one place. */
@@ -249,6 +250,14 @@ export type SkyStep = {
   /** True for the first picture, a jump or a still frame: everything is made and shown at once. */
   snap?: boolean;
 };
+
+/** NO HITCH: a new sky's table worked out once beforehand, in pieces and for nobody (its first picture makes it whole, 11 ms in a browser that has never run it). */
+export function* practiseSky(sky: Sky, field: SkyField, radius: number): Steps<void> {
+  for (let c = 0; c < TABLE; c += 128) {
+    makeCells(sky, 0, 0, radius / 2, radius, field, c, Math.min(TABLE, c + 128));
+    yield;
+  }
+}
 
 const STARS_A_TIME = 512;
 /** Moves the light and the tint of the stars `from` to `to` on; twice how many are lit, and one more if any is still on its way. */

@@ -11,3 +11,5 @@ export function allOf<T>(steps: Steps<T>): T {
     if (step.done === true) return step.value;
   }
 }
+/** What such a piece of work hands over at its end. */
+export type Made<F extends (...given: never[]) => unknown> = ReturnType<F> extends Generator<void, infer T, void> ? T : never;

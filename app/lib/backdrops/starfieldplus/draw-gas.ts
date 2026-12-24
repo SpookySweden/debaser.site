@@ -1,4 +1,5 @@
 /* OMEGA's picture, 4: the great clouds, the near wisps, the novas in them, the heart's veils, an unlit galaxy's gas. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import type { Made } from '../shared/slices';
 import { mix, pixel } from '../engine';
 import { BLOOM, bloomStart } from './bloom';
 import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
@@ -254,7 +255,8 @@ const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: nu
 const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 
 /** The galaxy's gas, over its grains and under its systems. */
-export function drawGas(f: OpenSystems) {
+/** (The pauses: as `drawBehind`'s.) */
+export function* drawGas(f: OpenSystems) {
   const {
     state, values, pixels, palette, w, h, camera, chosen, sunColour, white, glow, rush, portrait, wave, still, farGround, starless, heartShare,
     count, visiting, airy, sb,
@@ -313,6 +315,7 @@ export function drawGas(f: OpenSystems) {
 
     // (Motion off, a picture is the only one there will be: its gas is worked out whole for it, never kept from a view a little way off.)
     if (!f.shut) drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
+    yield;
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -322,6 +325,7 @@ export function drawGas(f: OpenSystems) {
       const clock = ownTime(state);
       const gas = gasTime(state);
       const wisps = wispsFor(portrait, field.seed, state);
+      yield;
       const heart = state.visit?.heart;
       const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
       const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
@@ -346,6 +350,7 @@ export function drawGas(f: OpenSystems) {
       });
       wispClock.at = clock;
       wispClock.gas = gas;
+      yield;
       // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
       const hush = state.features.omega === true && !starless ? drawHeartVeils(state, pixels, w, h, camera, wisps, { seed: field.seed, clock, gas, still, ground: farGround, white }) : null;
       if (!f.shut) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
@@ -366,4 +371,4 @@ export function drawGas(f: OpenSystems) {
   return { groundNear, groundMs, blooming, clouded: made };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
-export type DrawGas = OpenSystems & ReturnType<typeof drawGas>;
+export type DrawGas = OpenSystems & Made<typeof drawGas>;
