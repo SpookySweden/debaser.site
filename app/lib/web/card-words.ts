@@ -1,6 +1,6 @@
 import { isReadingKind } from './brief/feeds';
 import { cardKind, type CardKind } from './card-kind';
-import { ageWords } from './media-age';
+import { ageFor } from './media-age';
 import { PLATFORM_LABELS, type WebItem } from './types';
 
 /**
@@ -50,7 +50,7 @@ export function cardWordsParts(item: WebItem, now: number = Date.now()): WordsPi
   if (from !== null) parts.push({ text: from, whole: false });
   if (item.live) parts.push({ text: '● LIVE', whole: true });
   else {
-    const age = ageWords(item.publishedAt, now);
+    const age = ageFor(item.platform, item.publishedAt, now);
     if (age !== null) parts.push({ text: age, whole: true });
   }
   return parts;

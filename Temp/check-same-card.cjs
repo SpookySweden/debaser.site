@@ -112,4 +112,8 @@ const hostile = station({ ...items[0], id: 'peertube:x', platform: 'peertube', t
 assert.ok(!hostile.includes('<img src=x') && !hostile.includes('<script>') && !hostile.includes('<b>note'), 'text is only ever text');
 assert.ok(!hostile.includes('evil.example') && !hostile.includes('javascript:'), 'a bad address draws nothing on the shut card');
 
+// 5. A YouTube card dated exactly "12 months ago" (360 days, as youtube-innertube.ts dates it) says 12 mo, on MEDIA's own card.
+const yearOld = { ...items.find((item) => item.platform === 'youtube'), publishedAt: new Date(Date.now() - 360 * 86_400_000).toISOString() };
+assert.match(media(yearOld), />12 mo<\/time>/, 'MEDIA\'s card: 12 months ago reads 12 mo');
+
 console.log(`check-same-card: all passed (${items.length} items, station beside MEDIA)`);
