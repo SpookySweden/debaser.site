@@ -452,6 +452,8 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
       while (blocks < wide && is[bi + blocks] === 3) blocks += 1;
       if (blocks < wide) blocks = 1;
     }
+    // (Three blocks of four are as the one before.)
+    let alike = later;
     if (later) {
       if (shades + 2 * wide > MOST_SHADES[suns]) shadeless();
       for (let k = 0; k < blocks; k += 1) {
@@ -460,6 +462,7 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
         first[k] = k > 0 && one === ones[bi + k - 1] ? first[k - 1] : shadeOf(one, bits);
         second[k] = one === two ? first[k] : k > 0 && two === twos[bi + k - 1] ? second[k - 1] : shadeOf(two, bits);
         turn[k] = Math.round(froms[bi + k] * 16 - 0.5);
+        if (k > 0 && (first[k] !== first[0] || second[k] !== second[0] || turn[k] !== turn[0])) alike = false;
       }
     }
     const next = suns * blocks;
@@ -477,6 +480,51 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
       const da = (a10 + (a11 - a10) * part - left) * per;
       if (suns === 1) {
         // (One sun, as nearly every world has: the same, with nothing asked about another.)
+        if (alike && blocks > 1) {
+          // (A run of one plain sky: the dither's four columns side by side, each with its own row of colours, nothing asked again from cell to cell.)
+          const one = first[0];
+          const two = second[0];
+          const turns = turn[0];
+          const d0 = (xs & 3) + row;
+          const d1 = ((xs + 1) & 3) + row;
+          const d2 = ((xs + 2) & 3) + row;
+          const d3 = ((xs + 3) & 3) + row;
+          const o0 = offs[d0];
+          const o1 = offs[d1];
+          const o2 = offs[d2];
+          const o3 = offs[d3];
+          const b0 = levels[d0] >= turns ? two : one;
+          const b1 = levels[d1] >= turns ? two : one;
+          const b2 = levels[d2] >= turns ? two : one;
+          const b3 = levels[d3] >= turns ? two : one;
+          for (const stop = i + size * blocks; i < stop; i += 4) {
+            const k0 = (a + o0) | 0;
+            a += da;
+            const k1 = (a + o1) | 0;
+            a += da;
+            const k2 = (a + o2) | 0;
+            a += da;
+            const k3 = (a + o3) | 0;
+            a += da;
+            const p0 = b0 + (k0 > most ? most : k0);
+            const p1 = b1 + (k1 > most ? most : k1);
+            const p2 = b2 + (k2 > most ? most : k2);
+            const p3 = b3 + (k3 > most ? most : k3);
+            let c0 = known[p0];
+            let c1 = known[p1];
+            let c2 = known[p2];
+            let c3 = known[p3];
+            if (c0 === 0) c0 = shaded(p0, bits);
+            if (c1 === 0) c1 = shaded(p1, bits);
+            if (c2 === 0) c2 = shaded(p2, bits);
+            if (c3 === 0) c3 = shaded(p3, bits);
+            pixels[i] = c0;
+            pixels[i + 1] = c1;
+            pixels[i + 2] = c2;
+            pixels[i + 3] = c3;
+          }
+          continue;
+        }
         if (later) {
           for (let k = 0, q = xs; k < blocks; k += 1) {
             const one = first[k];
@@ -725,6 +773,18 @@ export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: num
         // (One sun, as nearly every world has.)
         const glow = from[0];
         const more = step[0];
+        if (left >= most && left + by * size >= most) {
+          // (Thick from end to end: one tone.)
+          const through = comes[most - 1];
+          for (let j = 0; j < many; j += 1) {
+            const d = ((xs + j) & 3) + row;
+            const id = (most - 1) * 4 + ((haze + dither[d]) | 0);
+            const p = ((glow + more * j) * through + offs[d]) | 0;
+            const place = (id * 9 + (p > 8 ? 8 : p)) << 1;
+            pixels[i + j] = fired[place] === (inks[id] | 0) ? fired[place + 1] : fire(inks[id], place >> 1);
+          }
+          continue;
+        }
         for (let j = 0; j < many; j += 1) {
           const d = ((xs + j) & 3) + row;
           const bayer = dither[d];
