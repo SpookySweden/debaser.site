@@ -37,7 +37,7 @@ const at = (a, w, h, u, v) => {
  * `place`: where in the ripples (`x`, `y`). `deep`: how many finer lattices. `M`: a finer lattice's dots a side. `share`: how much
  * smaller each is. Hands the levels, each `{ NX, NY, x, y, vx, vy, skip, qx0, qy0, side }`, to `out(k, levels)` at each growth of `when`.
  */
-function gatherAt(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, steps = 70, first = 0.03, hairs = HAIRS, when, stick = 0, cool = 0.5 }, out) {
+function gatherAt(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wide = 1, steps = 70, first = 0.03, hairs = HAIRS, when, stick = 0, cool = 0.5 }, out) {
   const NY = NX / 2, amp = R.AMP.base * cycle.constants.gravity, L0 = finerRipples(cycle, NX, NY, hairs);
   const [px, py] = pull(L0.re, L0.im, NX, NY, W, H, () => 1);
   const pushes = [(x, y) => [at(px, NX, NY, (x / W) * NX - 0.5, (y / H) * NY - 0.5), at(py, NX, NY, (x / W) * NX - 0.5, (y / H) * NY - 0.5)]];
@@ -47,7 +47,7 @@ function gatherAt(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, steps
   const norm2 = n0 / sum;
   const levels = [{ NX, NY, side: W, sideY: H, qx0: 0, qy0: 0 }];
   for (let k = 1; k <= deep; k += 1) {
-    const side = W / share ** k, over = k === 1 ? Math.PI * NX / W : Math.PI * M / (side * share), n = M * M;
+    const side = W / share ** k / wide, over = k === 1 ? Math.PI * NX / W : Math.PI * M / (side * share), n = M * M;
     const re = new Float64Array(n), im = new Float64Array(n), r = random(R.hash(R.CYCLICAL_SEED, 42, cycle.u, cycle.n, k, Math.floor(place.x * 4096), Math.floor(place.y * 4096)));
     for (let i = 0; i < n; i += 1) re[i] = gauss(r);
     fft(re, im, M, M);

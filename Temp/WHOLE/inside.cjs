@@ -18,4 +18,4 @@ e.S.centreOnDot(st.cosmos, dot, e.S.ZOOM.most);
 en.action(st, 'wheel-in', values, env);
 for (let k = 0; k < 400 && st.rung !== 'galaxy'; k += 1) step(1);
 step(30); shot('in-00');
-for (let k = 1; k <= 28; k += 1) { en.action(st, 'wheel-in', values, env); step(40); if (k % 3 === 0) shot(`in-${String(k).padStart(2, '0')}`); }
+for (let k = 1; k <= Number(opt('rolls', 28)); k += 1) { en.action(st, 'wheel-in', values, env); step(40); if (k % 3 === 0) shot(`in-${String(k).padStart(2, '0')}`); }

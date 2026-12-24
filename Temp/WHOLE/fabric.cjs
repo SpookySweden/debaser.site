@@ -250,6 +250,24 @@ function lay(dots, what, w, h, { cx = W / 2, cy = H / 2, span = W, side = W, sid
  * finest ripples alone have gathered it a little with its neighbours. So the threads are the map's threads, and the galaxies stand on them. `hot`: the speed a dot
  * gave up where it stopped, squared (a dot that falls through has it as a crossing of streams instead).
  */
+/**
+ * A KNOT DRAWS IN. The map's law stops a dot where its patch has folded both ways, so what has folded twice lies about as a flat patch. It should go on
+ * falling, to the middle of its own knot. `hubsOf`: once a cycle, for every square of the map's grid, the square its knot's middle began in (downhill in
+ * the growth at which places fold the second way: the first to fold is the middle). Pure sums and comparisons: the same on every machine.
+ */
+const KNOT = { on: true, draw: 1.6, power: 1, least: 0.05 };
+const HUBS = new WeakMap();
+function hubsOf(cycle, F, amp) {
+  if (HUBS.has(cycle.ripples)) return HUBS.get(cycle.ripples);
+  const n = GW * GH, when = new Float64Array(n), even = new Float64Array(n), to = new Int32Array(n);
+  for (let i = 0; i < n; i += 1) { const a = amp * F.a[i], b = amp * F.b[i], d = amp * F.d[i], l2 = (a + d) / 2 + Math.sqrt(((a - d) / 2) ** 2 + b * b); when[i] = -l2; }
+  // (Run together over a square and its neighbours, twice: a knot has one middle, not five.)
+  for (let pass = 0; pass < 2; pass += 1) { for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) { let v = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) v += when[((y + j + GH) % GH) * GW + ((x + i + GW) % GW)] * (i === 0 ? 2 : 1) * (j === 0 ? 2 : 1); even[y * GW + x] = v / 16; } when.set(even); }
+  for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) { let best = y * GW + x; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) { const k = ((y + j + GH) % GH) * GW + ((x + i + GW) % GW); if (when[k] > when[best] || (when[k] === when[best] && k < best)) best = k; } to[y * GW + x] = best; }
+  for (let i = 0; i < n; i += 1) { let k = i; while (to[k] !== k) k = to[k]; to[i] = k; }
+  HUBS.set(cycle.ripples, to);
+  return to;
+}
 function onTheMap(cycle, dots, g) {
   const { NX, NY } = dots, N = NX * NY, amp = R.AMP.base * cycle.constants.gravity, f = C.timeOfGrowth(g);
   const re = new Float64Array(cycle.ripples), im = new Float64Array(GW * GH);
@@ -257,6 +275,9 @@ function onTheMap(cycle, dots, g) {
   const grid = (part) => { const a = new Float64Array(GW * GH), b = new Float64Array(GW * GH); for (let i = 1; i < a.length; i += 1) { if (i % GW === GW / 2 || ((i / GW) | 0) === GH / 2) continue; const [kx, ky] = waves(GW, GH, i), [p, q] = part(kx, ky, kx * kx + ky * ky); a[i] = p * re[i] - q * im[i]; b[i] = p * im[i] + q * re[i]; } fft(a, b, GW, GH, true); return a; };
   const F = { px: grid((kx, ky, k2) => [0, kx / k2]), py: grid((kx, ky, k2) => [0, ky / k2]), a: grid((kx, ky, k2) => [-kx * kx / k2, 0]), b: grid((kx, ky, k2) => [-kx * ky / k2, 0]), d: grid((kx, ky, k2) => [-ky * ky / k2, 0]) };
   const x = new Float32Array(N), y = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N), hot = new Float32Array(N), out = new Float64Array(5);
+  const hubs = KNOT.on ? hubsOf(cycle, F, amp) : null, where = new Map();
+  // Where a square of the map's grid has come to, by the same law.
+  const hubAt = (k) => { let p = where.get(k); if (!p) { const a = amp * F.a[k], b = amp * F.b[k], d = amp * F.d[k], px = amp * F.px[k], py = amp * F.py[k], m = (a + d) / 2, r = Math.sqrt(((a - d) / 2) ** 2 + b * b), d1 = m - r < 0 ? -1 / (m - r) : Infinity, d2 = m + r < 0 ? -1 / (m + r) : Infinity; let ex = b, ey = m + r - a; const l = Math.hypot(ex, ey); if (l > 1e-12) { ex /= l; ey /= l; } else { ex = a >= d ? 1 : 0; ey = 1 - ex; } const t = Math.min(g, d1), along = Math.max(0, Math.min(g, d2) - d1) * (px * ex + py * ey) || 0; p = { x: ((k % GW) / GW) * W + t * px + along * ex, y: (((k / GW) | 0) / GH) * H + t * py + along * ey }; where.set(k, p); } return p; };
   for (let i = 0; i < N; i += 1) {
     const u = fold(dots.x[i], W), v = fold(dots.y[i], H), X = (u / W) * GW, Y = (v / H) * GH, ix = Math.floor(X), iy = Math.floor(Y), fx = X - ix, fy = Y - iy;
     const xa = ix % GW, xb = (ix + 1) % GW, ya = (iy % GH) * GW, yb = ((iy + 1) % GH) * GW, wa = (1 - fx) * (1 - fy), wb = fx * (1 - fy), wc = (1 - fx) * fy, wd = fx * fy;
@@ -269,11 +290,49 @@ function onTheMap(cycle, dots, g) {
     const along = (Math.min(g, d2) - d1) * slide;
     x[i] = u + d1 * px + along * ex; y[i] = v + d1 * py + along * ey;
     hot[i] = px * px + py * py - slide * slide;
-    if (g < d2) { vx[i] = slide * ex; vy[i] = slide * ey; } else hot[i] += slide * slide;
+    if (g < d2) { vx[i] = slide * ex; vy[i] = slide * ey; } else {
+      hot[i] += slide * slide;
+      if (hubs !== null) {
+        const h = hubAt(hubs[(Math.round(Y) % GH) * GW + (Math.round(X) % GW)]), left = Math.max(KNOT.least, 1 / (1 + KNOT.draw * (g / d2 - 1)) ** KNOT.power);
+        x[i] = h.x + near(x[i] - h.x, W) * left; y[i] = h.y + near(y[i] - h.y, H) * left; hot[i] *= 1 + 2 * (1 - left);
+      }
+    }
   }
   for (let i = 0; i < N; i += 1) { x[i] = fold(x[i], W); y[i] = fold(y[i], H); }
   void f;
   return { NX, NY, x, y, vx, vy, hot };
 }
 
-module.exports = { onTheMap, R, C, W, H, fft, waves, HAIRS, finerRipples, gather, carried, lay, reader, near, fold };
+/**
+ * THREADS DRAW TOGETHER. The map's law stops each dot where its OWN patch folds, so a thread's dots stop beside one another and not on one line: a flat ribbon, and where threads
+ * meet a flat triangle. Here all of them take a few steps towards where most lies near by (each step: the thickness about it, run together over `reach`, and up its slope; the
+ * reach shrinks). Ridges become lines, their crossings become knots, hollows hardly move. The steps are a field over the map, so the galaxies take the very same steps.
+ * Only + - x / on a grid: the same on every machine.
+ */
+const DRAW = { on: true, grid: 512, reach: [8, 5, 5, 4], gain: 0.8, from: 1.2, full: 3, most: 0.9, /** How much of its own place each keeps: so a knot has room inside it, and a rope a body. */ keep: 0.33 };
+function runTogether(a, w, h, r, tmp) {
+  const n = 1 / (2 * r + 1);
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let y = 0; y < h; y += 1) { let s = 0; const o = y * w; for (let i = -r; i <= r; i += 1) s += a[o + ((i + w) % w)]; for (let x = 0; x < w; x += 1) { tmp[o + x] = s * n; s += a[o + ((x + r + 1) % w)] - a[o + ((x - r + w) % w)]; } }
+    for (let x = 0; x < w; x += 1) { let s = 0; for (let i = -r; i <= r; i += 1) s += tmp[((i + h) % h) * w + x]; for (let y = 0; y < h; y += 1) { a[y * w + x] = s * n; s += tmp[((y + r + 1) % h) * w + x] - tmp[((y - r + h) % h) * w + x]; } }
+  }
+}
+function drawTogether(dots, draw = DRAW) {
+  const w = draw.grid, h = w / 2, { x, y, hot } = dots, N = x.length, each = (w * h) / N, tmp = new Float64Array(w * h), fields = [], x0 = Float32Array.from(x), y0 = Float32Array.from(y);
+  for (const r of draw.reach) {
+    const a = new Float64Array(w * h), sx = new Float32Array(w * h), sy = new Float32Array(w * h);
+    for (let i = 0; i < N; i += 1) { const u = x[i] * w - 0.5, v = (y[i] / H) * h - 0.5, ix = Math.floor(u), iy = Math.floor(v), fx = u - ix, fy = v - iy, xa = (ix + w) % w, xb = (ix + 1) % w, ya = ((iy + h) % h) * w, yb = ((iy + 1) % h) * w; a[ya + xa] += each * (1 - fx) * (1 - fy); a[ya + xb] += each * fx * (1 - fy); a[yb + xa] += each * (1 - fx) * fy; a[yb + xb] += each * fx * fy; }
+    runTogether(a, w, h, r, tmp);
+    // Up the slope by as far as lies most (the spread of what was run together, squared, over the thickness), never further than its reach.
+    const wide = (2 * ((2 * r + 1) ** 2 - 1)) / 12;
+    for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const k = j * w + i, m = a[k], part = Math.min(1, Math.max(0, (m - draw.from) / (draw.full - draw.from))) * draw.gain; if (part <= 0) continue; let gx = (wide * (a[j * w + ((i + 1) % w)] - a[j * w + ((i + w - 1) % w)])) / 2 / m, gy = (wide * (a[((j + 1) % h) * w + i] - a[((j + h - 1) % h) * w + i])) / 2 / m; const long = Math.sqrt(gx * gx + gy * gy), top = r * draw.most; if (long > top) { gx *= top / long; gy *= top / long; } sx[k] = (gx * part) / w; sy[k] = (gy * part) / w; }
+    const X = (px, py) => at4(sx, w, h, px, py), Y = (px, py) => at4(sy, w, h, px, py);
+    for (let i = 0; i < N; i += 1) { const u = x[i] * w - 0.5, v = (y[i] / H) * h - 0.5, p = X(u, v), q = Y(u, v); x[i] = fold(x[i] + p, W); y[i] = fold(y[i] + q, H); if (hot) hot[i] *= 1 + Math.min(0.6, 60 * Math.sqrt(p * p + q * q)); }
+    fields.push([sx, sy]);
+  }
+  if (draw.keep > 0) for (let i = 0; i < N; i += 1) { x[i] = fold(x[i] + draw.keep * near(x0[i] - x[i], W), W); y[i] = fold(y[i] + draw.keep * near(y0[i] - y[i], H), H); }
+  return { w, h, fields };
+}
+const at4 = (a, w, h, u, v) => { const ix = Math.floor(u), iy = Math.floor(v), fx = u - ix, fy = v - iy, xa = (ix + w) % w, xb = (ix + 1) % w, ya = ((iy + h) % h) * w, yb = ((iy + 1) % h) * w; return (a[ya + xa] * (1 - fx) + a[ya + xb] * fx) * (1 - fy) + (a[yb + xa] * (1 - fx) + a[yb + xb] * fx) * fy; };
+
+module.exports = { DRAW, drawTogether, at4, KNOT, onTheMap, R, C, W, H, fft, waves, HAIRS, finerRipples, gather, carried, lay, reader, near, fold };

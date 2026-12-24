@@ -23,12 +23,14 @@ const t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).to
 const cycle = B.R.makeCycle(0, n);
 say(`cycle ${n} made: ${cycle.goo.n} dark dots, ${cycle.matter.n} galaxies, ${cycle.holes.length} holes`);
 const own = process.argv.includes('--own');
+B.KNOT.on = !process.argv.includes('--flat'); B.KNOT.draw = Number(opt('draw', B.KNOT.draw)); B.KNOT.power = Number(opt('power', B.KNOT.power));
 const fs_ = hours.map((m) => m / 60), gain = Number(opt('gain', 1)), early = Number(opt('early', 0)), when = fs_.map((f) => gain * (early + (1 - early) * B.C.growthAt(f)));
 // How far the site's own places (each stops where it first folds) are from those that fall by their own weight, at each hour.
 B.gather(cycle, { NX, when, hairs: { only: own, more: Number(opt('more', 1)), from: Number(opt('from', 40)) }, steps: Number(opt('steps', 60)), stick: Number(opt('stick', 0)), cool: Number(opt('cool', 0.5)) }, (k, fallen) => {
   // `--own`: the finest ripples alone have gathered it, and the map's own law puts it in its place.
   const dots = own ? B.onTheMap(cycle, fallen, process.argv.includes('--soft') ? when[k] : B.C.growthAt(fs_[k])) : fallen;
   const f = fs_[k], name = `n${n}-m${String(hours[k]).padStart(2, '0')}`, what = B.carried(cycle, f, dots.NX, dots.NY);
+  if (own && opt('reach', '')) { const from = Date.now(); B.drawTogether(dots, { ...B.DRAW, grid: Number(opt('grid', 512)), reach: opt('reach', '').split('-').map(Number), gain: Number(opt('pull', 0.8)), keep: Number(opt('keep', 0.33)) }); say(`drawn together in ${Date.now() - from} ms`); }
   say(`minute ${hours[k]}: growth ${when[k].toFixed(3)}`);
   const s = B.R.stateAt(cycle, f), { goo } = cycle, rx = B.reader, off = [];
   for (let i = 0; i < goo.n; i += 7) { const c = Math.floor((goo.qx[i] / B.W) * dots.NX) % dots.NX, r = Math.floor((goo.qy[i] / B.H) * dots.NY) % dots.NY, j = r * dots.NX + c; off.push(Math.hypot(B.near(dots.x[j] - s.gooX[i], B.W), B.near(dots.y[j] - s.gooY[i], B.H))); }
