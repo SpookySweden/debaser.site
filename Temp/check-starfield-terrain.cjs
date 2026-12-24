@@ -1504,8 +1504,7 @@ function claims(L) {
           starLight[i] = l;
         }
       }
-      const NOTHING = new Uint32Array(W * H);
-      const drawOver = (world, upP, D, el, depth, aurora = true, back = 1, behind = field) => {
+      const drawOver = (world, upP, D, el, depth, aurora = true, back = 1) => {
         const g = rig(upP);
         const was = { depth: SC.depth, aurora: SC.aurora };
         SC.depth = depth;
@@ -1519,23 +1518,19 @@ function claims(L) {
           const st = T.terrainDraw(s, world, pix, W, H, { ...v, clock: 100 + n });
           if (st.wanted === 0 && st.baked === 0) break;
         }
-        pix.set(behind);
+        pix.set(field);
         T.terrainDraw(s, world, pix, W, H, { ...v, clock: 400 });
         SC.depth = was.depth;
         SC.aurora = was.aurora;
-        // (With nothing behind it, the same sky: what shows is what is another colour for it. A sun's own light in the air lies over the moon as over the sky, so its colour is not the field's.)
-        const bare = behind === field ? drawOver(world, upP, D, el, depth, aurora, back, NOTHING).pix : pix;
-        return { pix, bare, lifts: g.lifts };
+        return { pix, lifts: g.lifts };
       };
       const EQ = [0.3, 0.5, 0.81];
       // What of the field shows: stars by height and light, the moon's cells.
-      const lit255 = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
-      const tally = ({ pix, bare, lifts }) => {
+      const tally = ({ pix, lifts }) => {
         const out = { day: 0, mid: 0, midShown: 0, highMid: 0, highShown: 0, lowMid: 0, lowShown: 0, moon: 0, moonShown: 0, brightShown: 0 };
         for (let i = 0; i < pix.length; i += 1) {
           if (Number.isNaN(lifts[i]) || field[i] === 0) continue;
-          // (A star: brighter than the sky without it by two fifths of its own light at least; the moon's cells: another colour.)
-          const shown = starLight[i] === 0 ? pix[i] !== bare[i] : lit255(pix[i]) - lit255(bare[i]) > starLight[i] * 102;
+          const shown = pix[i] === field[i];
           if (starLight[i] === 0) {
             out.moon += 1;
             if (shown) out.moonShown += 1;

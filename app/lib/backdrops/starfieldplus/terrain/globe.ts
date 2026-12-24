@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRun, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type PlainSky } from './sunair';
+import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRun, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -1556,7 +1556,7 @@ export const LEVEL_SUN = 0.5;
 export const TELL = 2;
 export const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
-const SHADOW_LOW = 0.24;
+const SHADOW_LOW = { evening: 0.24, plain: 0.05 };
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
 const SHADOW_NONE = -0.07;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
@@ -1940,8 +1940,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   // SECOND SUNS 4: what the air does to each of its suns (`sunair.ts`), and their light for the land.
+  // (`EVENING` off: no sun is handed to that air, nothing of it is worked out, and the sky is the one there was.)
   const airSuns: AirSun[] = [];
-  if (covered) {
+  const shadowLow = EVENING.on ? SHADOW_LOW.evening : SHADOW_LOW.plain;
+  if (covered && EVENING.on) {
     airSuns.push({ x: Lx, y: Ly, z: Lz, ink: v.sun, lit: second === undefined ? 1 : second.lit1 });
     if (second !== undefined) {
       // (Each where it truly is: of three suns the ground's second light can lie between two of them, a glow never.)
@@ -2712,7 +2714,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Its glow in the air round it, so many cells out, and how strong: none once it is well down.)
   const sunOut = sunR > 0 ? sunR + 24 + Math.min(sunR, 60) : 0;
   // (SURFACE SKY: from under the air its glow is a pale glare, half as strong: no blotches of the sun's own colour in the clouds' gaps.)
-  const sunGlow = sunR > 0 && !covered ? 0.6 * Math.min(1, Math.max(0, (mu1 + 0.16) / 0.2)) : 0;
+  const sunGlow = sunR > 0 && !(covered && EVENING.on) ? (covered ? 0.3 : 0.6) * Math.min(1, Math.max(0, (mu1 + 0.16) / 0.2)) : 0;
   const sunInk = mix(v.sun, white, 0.3);
   const sunPale = mix(v.sun, white, 0.75);
   // (A ringed sun has a dark gap inside its ring: space, so the air's light fills it like the rest of the sky.)
@@ -2840,7 +2842,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
   // (Kept small, so the block loop that calls it keeps the ground's own drawing inline: the sun's blocks are their own.)
   // SECOND SUNS: the other suns' discs, as they were put down before the sky, and the glow of each in the air, by its true size there and its light.
-  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (covered ? 0 : 0.7) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
+  const others = skyIn > 0 && second !== undefined ? discsOf(now.second?.discs, pixels, width, height, white, (d) => (!covered ? 0.7 : EVENING.on ? 0 : 0.45) * eyeOf(d.lit) * Math.min(1, Math.max(0, (d.dx * upX + d.dy * upY + d.dz * upZ + 0.16) / 0.2))) : null;
   const otherSuns = (xs: number, xe: number, ys: number, ye: number): void => {
     if (others === null) return;
     for (const o of others) {
@@ -2860,7 +2862,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         if (pixels[i] === 0) continue;
         const g = 1 - Math.max(0, Math.sqrt(dd) - o.r) / (o.out - o.r);
         const step = g <= 0 ? 0 : (o.glow * g * g * 6 + bayer) | 0;
-        if (step > 0) pixels[i] = mix(pixels[i], o.hue, step / 6);
+        if (step > 0) pixels[i] = mix(pixels[i], covered && !EVENING.on ? o.pale : o.hue, step / 6);
       }
     }
   };
@@ -4163,7 +4165,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     } else if (cover <= 0 && shade > SHADOW_FROM && mu > 0) {
       const k = shade < SHADOW_WHOLE ? shadowHalf : shadowFull;
       // (Going out with the light, never at a line.)
-      dim(i, mu < SHADOW_LOW ? 256 - (((256 - k) * shadowBy(mu)) | 0) : k);
+      dim(i, mu < shadowLow ? 256 - ((EVENING.on ? (256 - k) * shadowBy(mu) : ((256 - k) * mu) / shadowLow) | 0) : k);
     }
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
   };
@@ -4194,7 +4196,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const wild = sStorm[s00] > 0.05 || sStorm[s10] > 0.05 || sStorm[s01] > 0.05 || sStorm[s11] > 0.05;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
-      if (!wild && m00 > SHADOW_LOW && m10 > SHADOW_LOW && m01 > SHADOW_LOW && m11 > SHADOW_LOW) {
+      if (!wild && m00 > shadowLow && m10 > shadowLow && m01 > shadowLow && m11 > shadowLow) {
         // (Speed: a day's block, no storm: one cloud colour, one strength of light. What `cloudCell` gives each cell, without its sums.)
         const ink = !clouded || part < 0.04 ? cloudLit : plain ? blend(cloudLit, sky, part) : veil(cloudLit, sky, part);
         const whole = c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID;

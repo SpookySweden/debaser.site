@@ -70,6 +70,8 @@ function load({ rev, plants = [] } = {}) {
   fs.rmSync(dir, { recursive: true, force: true });
   // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
   if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
+  // (And of the evening sky that goes with it, which waits for Luke: EVENING in sunair.ts.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = true;
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;
