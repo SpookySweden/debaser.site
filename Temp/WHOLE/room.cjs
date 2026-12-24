@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.44, size: 0.41, soft2: 0.12, veil: 0.55, lift: 2.4, steep: 1.5, bright: 2.6, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.42, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.4, steep: 2.1, bright: 2.4, bloom: 0.5, gild: 0.9, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -154,13 +154,13 @@ function roomOf(c, centre, m, open, turn = 0, shape = false) {
 function painted(slabs, hits, disc, gain, open = false, lines = []) {
   const col = new Float32Array(W * H * 3), left = new Float32Array(W * H).fill(1), alone = slabs.length === 1, bare = alone || open;
   for (const a of slabs) {
-    const r = a.blur ?? 1, m = soften(a.mass, Math.min(9, r)), hot = soften(a.hot, Math.min(9, r)), red = soften(a.reds, Math.min(9, r)), glow = soften(a.mass, Math.min(24, 4 * r)), k = 1 / a.even;
+    const r = a.blur ?? 1, m = soften(a.mass, Math.min(9, r)), hot = soften(a.hot, Math.min(9, r)), red = soften(a.reds, Math.min(9, r)), glow = soften(a.lift ? a.hot : a.mass, Math.min(24, (a.lift ? 3 : 4) * r)), k = 1 / a.even;
     for (let i = 0; i < m.length; i += 1) {
       if (left[i] < 0.02 || (a.d !== undefined && a.d > hits(i % W, (i / W) | 0))) continue;
       const v = m[i] * k; if (v < (bare || a.lift ? 0.1 : 0.4) && glow[i] * k < 0.6) continue;
       // (Deep in, the brightest is a glow and no body: there is too much before it.)
-      const t = Math.min(a.cap ?? 1, 1 - 1.35 * (a.dim ?? 0), clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4 + (a.lift ?? 0)) / 6.2) * (1 - (a.dim ?? 0))), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * (a.lift ? SET.bright : 1) * t ** (a.lift ? SET.steep : bare ? 1.35 : 1.7) + (a.lift ? 0 : 0.3) * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
-      let ink = inkOf(a.lift ? 0.1 + 0.42 * t ** 1.3 + 0.55 * clamp(hot[i] / (m[i] + 1e-9)) * t : 0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
+      const t = Math.min(a.cap ?? 1, 1 - 1.35 * (a.dim ?? 0), clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4 + (a.lift ?? 0)) / 6.2) * (1 - (a.dim ?? 0))), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * (a.lift ? SET.bright : 1) * t ** (a.lift ? SET.steep : bare ? 1.35 : 1.7) + (a.lift ? SET.bloom : 0.3) * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
+      let ink = inkOf(a.lift ? 0.04 + 0.5 * t ** 1.5 + SET.gild * clamp(1.3 * hot[i] / (m[i] + 1e-9)) * t ** 0.8 : 0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
       col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - (a.veil ?? SET.thick) * part;
     }
   }
