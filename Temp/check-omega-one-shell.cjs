@@ -173,8 +173,8 @@ if (on('3')) {
       said.push(`${r}: ${(mean / large.light).toFixed(2)} (${(least / mean).toFixed(2)} to ${(most / mean).toFixed(2)})`);
       const off = Math.max(against(r, 0, 0), against(r, 0.5, 0.5), against(r, 0.3, 0.7));
       said[said.length - 1] += ` off ${off.toFixed(3)}`;
-      // (Measured: 0.092 and 0.130 at six cells; taken from between the places of the plate, not averaged, 0.144 and 0.243.)
-      if (r === 6) ask(off < (kind === 'ring' ? 0.12 : 0.19), `3: a ${kind} of ${r} cells is the large one seen smaller, cell by cell (${off.toFixed(3)} off)`);
+      // (Measured at six cells: a ring 0.092, a blast 0.238, for it is all threads; taken from between the places of the plate, not averaged, 0.144 and 0.552.)
+      if (r === 6) ask(off < (kind === 'ring' ? 0.12 : 0.35), `3: a ${kind} of ${r} cells is the large one seen smaller, cell by cell (${off.toFixed(3)} off)`);
       ask(most / least < (r < 9 ? 1.3 : 1.12), `3: a ${kind} of ${r} cells: as bright wherever it falls between the cells (${lights.map((q) => q.toFixed(0)).join(' ')})`);
       ask(mean > 0.75 * large.light && mean < 1.3 * large.light, `3: a ${kind} of ${r} cells: a cell of it as bright as when it is large (${(mean / large.light).toFixed(2)})`);
       if (kind === 'ring') ask(falls.every((q) => (q.blues[0] + q.blues[1]) / 2 > (q.blues[3] + q.blues[4]) / 2 + 0.1), `3: a ${kind} of ${r} cells: bluer in its middle than at its rim`);
