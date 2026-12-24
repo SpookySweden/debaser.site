@@ -649,7 +649,7 @@ function saysOf(state: OmegaState, b: Block): BlockSays {
   };
 }
 
-/** OMEGA as the page runs it: WHOLE's engine, with the block over it. */
+/** WHOLE's engine, with the block over it. The page runs it once the block has been asked for (`block-door.ts`). */
 export const blockEngine: Engine<OmegaState> = {
   ...surveyEngine,
   step,

@@ -51,12 +51,21 @@ async function open(browser, address, options = {}) {
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
+  // The code files it fetched, the sky's thread's too, that hold the block (a line of `block-thread.ts` that no other file has).
+  const holds = [];
+  let files = 0;
+  context.on('response', async (response) => {
+    if (!/\.js(\?|$)/.test(response.url())) return;
+    const text = await response.text().catch(() => '');
+    files += 1;
+    if (text.includes('its file did not load')) holds.push(response.url().split('/').pop());
+  });
   page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(`${BASE}${address}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
-  return { context, page, errors };
+  return { context, page, errors, fetched: () => ({ files, holds }) };
 }
 const words = (page) => page.locator('[data-block-words]').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
 /** The words once they match, or as they are after `ms`. */
@@ -79,13 +88,16 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await sleep(4000);
   say((await plain.page.locator('[data-omega-block]').count()) === 0 && (await plain.page.evaluate(() => document.documentElement.getAttribute('data-sandbox'))) === null, 'without the ending of the address there is nothing of it');
   await plain.page.evaluate(() => document.activeElement?.blur?.());
+  const none = plain.fetched();
+  say(none.files > 5 && none.holds.length === 0, `and none of its code is fetched (${none.files} files, with the block in ${none.holds.length})`);
   await plain.context.close();
 
-  const { page, errors, context } = await open(browser, '/forum?block=1');
+  const { page, errors, context, fetched } = await open(browser, '/forum?block=1');
   await page.waitForSelector('[data-block-words]', { timeout: 60000 });
   const first = await until(page, /YOUR MAP NOT TURNED/);
   say(/YOUR MAP NOT TURNED/.test(first), `the address alone opens it, made and ready: ${first}`);
   await sleep(1500);
+  say(fetched().holds.length > 0, `asked for, it is (${fetched().holds.length} of ${fetched().files} files)`);
   await shot(page, '1-map');
   const box = await page.locator('[data-omega-block]').boundingBox();
   const size = await page.locator('[data-block-words] span').first().evaluate((el) => getComputedStyle(el).fontSize);

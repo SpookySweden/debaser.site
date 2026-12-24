@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,6 +38,10 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
+  heavy: ['block-door.ts', "import { surveyEngine } from './survey';", "import { surveyEngine } from './survey';\nimport { D } from './block-fields';\nexport const depth = D;"],
+  early: ['block-door.ts', 'if (name === BLOCK.on) fetchBlock();', 'fetchBlock();'],
+  deaf: ['block-door.ts', 'block?.blockEngine ?? surveyEngine', 'surveyEngine'],
   leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
@@ -53,16 +57,15 @@ if (process.argv.includes('--plants')) {
   process.exit(missed === 0 ? 0 : 1);
 }
 const [only, plant] = [opt('only'), opt('plant')];
-const e = block(
-  plant === null
-    ? null
-    : (file, source) => {
-        const [name, from, to] = PLANTS[plant];
-        if (path.basename(file) !== name) return source;
-        assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
-        return source.replace(from, () => to);
-      },
-);
+const planted = (file, source) => {
+  if (plant === null || path.basename(file) !== PLANTS[plant][0]) return source;
+  const [, from, to] = PLANTS[plant];
+  assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
+  return source.replace(from, () => to);
+};
+/** Each time the door fetches the block. */
+globalThis.fetchedBlock = [];
+const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? planted(file, source).replace("[import('./block'), boot]", "[(globalThis.fetchedBlock.push('block.ts'), import('./block')), boot]") : planted(file, source)));
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
 const { PUT } = e.lib('cyclical/block-room.ts');
 PUT.all = true;
@@ -541,21 +544,87 @@ part('calm', () => {
   ok(B.blockHere().view === 'map' && B.blockOf(run.state).off === 0, 'and home at once');
 });
 
-/* ---------------------------------------------------------------- 8. the page */
+/* ---------------------------------------------------------------- 8. the door: nothing of the block until it is asked for */
+part('door', () => {
+  // What the page and the thread load with themselves, followed from file to file (what is only a type is not loaded, and `import()` comes later).
+  const BASE = path.join(REPO, 'app', 'lib', 'backdrops');
+  const seen = new Set();
+  const follow = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = planted(file, fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const [, what, from] of source.matchAll(/^(?:import|export)\s+(type\s|[^'";]*?\bfrom\s+)?['"](\.[^'"]+)['"]/gm)) {
+      if (what !== undefined && what.startsWith('type')) continue;
+      const base = path.resolve(path.dirname(file), from);
+      const there = [`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')].find((one) => fs.existsSync(one));
+      if (there !== undefined) follow(there);
+    }
+  };
+  ['app/lib/backdrops/backdrop.worker.ts', 'app/components/backdrops/Backdrops.tsx', 'app/BackdropThreads.tsx'].forEach((file) => follow(path.join(REPO, file)));
+  const loaded = [...seen].filter((file) => path.dirname(file) === path.join(BASE, 'cyclical')).map((file) => path.basename(file));
+  const ours = loaded.filter((name) => /^block/.test(name)).sort();
+  ok(loaded.includes('survey.ts') && ours.join() === 'block-door.ts,block-words.ts', `of the block the page and the thread load only the door and its words (${ours.join(', ')}; ${seen.size} files followed)`);
+});
+/** (Files are fetched, so this part waits: it runs after the others.) */
+async function door() {
+  const fetched = globalThis.fetchedBlock;
+  const { omegaDoor, blockHere } = e.lib('cyclical/block-door.ts');
+  const [run, plain] = [omegaDoor, V.surveyEngine].map((engine) => sky(e, { f: 0.45, w: 240, h: 135, engine }));
+  // (The same steps at the same moments: they have one clock between them.)
+  const both = (count) => {
+    const at = e.clock.now;
+    plain.step(count);
+    e.clock.now = at;
+    run.step(count);
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 50));
+  both(3);
+  Object.values(BLOCK).filter((name) => name !== BLOCK.on).forEach((name) => run.act(name));
+  await settle();
+  const before = B.blockOf(run.state);
+  run.act(BLOCK.turn);
+  ok(fetched.length === 0 && before === undefined && blockHere() === null, `none of its words but the first fetches it (fetched ${fetched.length} times)`);
+  [plain, run].forEach((one) => one.act('survey'));
+  both(90);
+  ok(off(run.draw(), plain.draw()) === 0, 'and the sky is as without it, dot for dot');
+  run.act(BLOCK.on);
+  ok(B.blockOf(run.state) === undefined, 'asked for, it is fetched first, and the sky goes on');
+  both(5);
+  await settle();
+  both(5);
+  ok(fetched.length === 1 && off(run.draw(), plain.draw()) === 0, `its file is there (fetched ${fetched.length} time) and nothing of it shows until it is asked for again`);
+  run.act(BLOCK.on);
+  run.step(110);
+  const b = B.blockOf(run.state);
+  ok(b !== undefined && omegaDoor.marks(run.state, run.values, run.env)?.block?.view === 'map', 'asked again, as the page does, it is on and says so');
+  run.act(BLOCK.turn);
+  run.step(60, 4);
+  run.act(BLOCK.turnStop);
+  ok(b !== undefined && b.angle > 1, `and it turns (${b?.angle.toFixed(1)} degrees)`);
+}
+
+/* ---------------------------------------------------------------- 9. the page */
 part('page', () => {
   const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
   const words = e.lib('cyclical/block-words.ts');
   ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
   ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');
-  ok(/import\('\.\/cyclical\/block-boot'\)/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /cyclical\/block-boot/.test(read('app/BackdropThreads.tsx')), 'both threads know where the helper is');
+  ok(/import\('\.\/block-boot'\)/.test(read('app/lib/backdrops/cyclical/block-door.ts')), 'whoever fetches the block knows where its helper is');
   const code = ['block.ts', 'block-life.ts', 'block-fields.ts', 'block-thread.ts', 'block-words.ts'].map((name) => read(`app/lib/backdrops/cyclical/${name}`)).join('\n');
   ok(!/Math\.random|Date\.now/.test(code), 'nothing in it is by chance or by its own clock');
 });
 
-console.log(`${claims} claims, ${wrong.length} red`);
-if (plant !== null) {
-  // (A plant is caught by a claim that ran and went red, never by a crash.)
-  console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
-  process.exit(wrong.length > 0 ? 0 : 1);
+async function end() {
+  if (only === null || only.split(',').includes('door')) await door();
+  console.log(`${claims} claims, ${wrong.length} red`);
+  if (plant !== null) {
+    // (A plant is caught by a claim that ran and went red, never by a crash.)
+    console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
+    process.exit(wrong.length > 0 ? 0 : 1);
+  }
+  if (claims === 0 || wrong.length > 0) process.exit(1);
 }
-if (claims === 0 || wrong.length > 0) process.exit(1);
+end().catch((failure) => {
+  console.error(failure);
+  process.exit(2);
+});
