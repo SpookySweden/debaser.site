@@ -148,7 +148,8 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
   const rock = BRUSH_ROCK[0];
   const less = sample(w, x, y, z, GROWN_FINE, true);
-  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  // (By the land without the beds in its rock: a cliff they made is clean, not rough.)
+  const steep = BEDS.beds ? UNDER[7] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
   const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);

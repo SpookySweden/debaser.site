@@ -104,7 +104,7 @@ const BARE = [0.285, 0.16];
 const FROST = [-14, -4];
 /** What the land must rise and fall by within so far of a place (radians) for its beds to come out: from this on (heights: no plain has it, 2 heights a radian over 0.02), and whole from as much as a great cliff climbs. */
 const ROUND = 0.0072;
-const FALLS = [0.041, 0.085];
+const FALLS = [0.045, 0.088];
 /** All beds are tilted by so much up or down (heights), in waves so long. */
 const TILT = 0.05;
 const WAVE = 1.6;
@@ -114,7 +114,7 @@ const SHORE = 0.3;
 /** Green worlds: their beds stand in dry foothills, not in high ranges (the world's own height there). */
 const FOOT = [0.42, 0.26];
 /** So deeply cut (heights), a place shows its beds wherever it is, a plain or not. */
-const WALLS = [0.03, 0.1];
+const WALLS = [0.041, 0.1];
 
 /** How bare the rock lies, 0 to 1, by rain, warmth and how high the world's own land stands there. */
 export const bareAt = (w: World, wet: number, heat: number, crest: number): number => smooth(BARE[0], BARE[1], wet) * smooth(FROST[0], FROST[1], heat) * (w.kind === 'desert' ? 1 : smooth(FOOT[0], FOOT[1], crest));

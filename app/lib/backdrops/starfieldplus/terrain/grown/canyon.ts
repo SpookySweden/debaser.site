@@ -13,7 +13,7 @@ import type { Way } from './way';
 const FROM = 5e-5;
 const SMALL = 6e-6;
 const MID = 1.2e-3;
-const DEEP = 0.3;
+const DEEP = 0.45;
 /** How steep the sides stand, and how steeply a side stream falls to the great one (heights a radian: a side steeper than that is a rope of dots on a piece's samples; its cliffs are the beds' own, `strata.ts`). */
 const SIDE = 48;
 const FALL = 20;
