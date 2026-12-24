@@ -347,13 +347,13 @@ const nightAt = (off: number, night: number): number => {
 };
 /**
  * How much of its dust a cloud's own picture still lays before you as you fly through it on your way to a star that is not in it (that one has the sky round you). The picture is of all of it, seen from without; what
- * is behind you hides nothing, and what is right before your eye next to nothing (`march.ts` NEAR): worked out along the line through its middle, all of it from 1.6 of its sizes on, three quarters at its edge, a fifth in
+ * is behind you hides nothing, and what is right before your eye next to nothing (`march.ts` NEAR): worked out along the line through its middle, all of it from 1.6 of its sizes on, three quarters at its edge, next to nothing in
  * its middle. (Till 2026-12-24 all of it: a dark cloud you came through put out the whole sky for half a second, and the great cloud you were on your way to.)
  */
 const passedBy = (c: Cloud | undefined): number => {
   if (c === undefined || c.off >= 1.6 || holdsGoal(c)) return 1;
   const t = c.off / 1.6;
-  return 0.2 + 0.8 * t * t * (3 - 2 * t);
+  return 0.08 + 0.92 * t * t * (3 - 2 * t);
 };
 /** How dark a dark cloud is, by how far off you are (its own sizes): what you stand close to you see into, so a large near one is paler than a small far one. */
 const paleBy = (c: Cloud | undefined): number => {
@@ -505,14 +505,15 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12);
   const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
-  // (A round of rows once begun is gone through to its end, or, where it now moves quicker, all of them at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
+  // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
   const begun = held.row + 1 < held.turns;
   const behind = begun && wants < held.turns;
-  const whole = behind || gives || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
+  const whole = gives || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
   const turns = begun && !whole ? held.turns : wants;
+  const from = begun ? held.row + 1 : 0;
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
-  Object.assign(held, { wide: w, swing, was: { ...camera }, turns, row: whole ? turns - 1 : (held.row + 1) % turns });
+  Object.assign(held, { wide: w, swing, was: { ...camera }, turns, row: whole || behind ? turns - 1 : from });
   const { sheet } = held;
   const flies = whole && swing + slide > ROWS.more;
   // (One gives way to another as you move: all of it every picture, in big dots: with every other row still as it was a picture ago, there and in how far it had given way, the cloud was combed in level hairs as you left it. Not where the view only turns on its place, by less than half a cell a picture, as it does by itself at a star: there are no hairs to see, and big dots are.)
@@ -541,7 +542,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const left = held.fines;
   const bands = big || whole ? 0 : Math.min(left, turns === 2 ? 2 : 1);
   held.fines = big ? 4 : whole ? 0 : left - bands;
-  const rows = big ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : [[held.row, turns]];
+  // (Those go over every row themselves.)
+  if (big || bands > 0) held.row = turns - 1;
+  const rows = big ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : Array.from({ length: held.row - from + 1 }, (_, n) => [from + n, turns]);
   for (const [first, every] of rows) for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const s of new Set([...views, held.home].flatMap((v) => [v.shown?.a, v.shown?.b, v.old?.a, v.old?.b, ...v.ready]))) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
   /** One picture laid whole over what is on a sheet. */
