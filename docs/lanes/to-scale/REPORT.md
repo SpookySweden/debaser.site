@@ -42,7 +42,7 @@ If I had to choose: READABLE for 1, 2, 3, 4, 6, 8 and 9; TODAY for 5 and 7.
 - With no flag set, the copy draws the very cells the site's own code draws, in all nine places (54,912 cells each); with one flag set in the row of the heart, 5,975 differ, so the check can fail.
 - Every brown picture looked at by itself at full size. That found four faults (a strip at an edge, stray dots, a heart too solid, a world in the wrong colour), all mended. On near-black the row of the heart was looked at that way, the rest in the sheets or beside each other.
 - Not checked: the site in a real browser (the bench runs the sky's code by itself), other galaxies, other hours, movement, speed. `npm run verify` was not run: no file of the site changed.
-- FRESHLINE
+- From a fresh clone of the pushed branch (with this machine's installed packages): all 54 pictures drawn again, and all ten sheets and the ladder come out byte for byte the same; the nine places the same as the site again.
 
 ## To make it again
 `node Temp/TO-SCALE/bends.cjs <copy>`, then `Temp/TO-SCALE/all.sh <copy> <out> brown`, then `node Temp/TO-SCALE/sheet.cjs <out> brown docs/lanes/to-scale`. The ladder: `node Temp/TO-SCALE/ladder.cjs <copy>`.
