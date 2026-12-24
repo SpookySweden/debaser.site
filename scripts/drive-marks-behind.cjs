@@ -96,15 +96,16 @@ const under = (page, over) => page.evaluate(([mark, other]) => {
     return [{ x, y, hit: top.contains(hit) ? 'window' : hit?.closest(mark) !== null ? 'mark' : `${hit?.tagName}` }];
   });
 }, [MARK, over]);
-/** Whose a press is, heard on its way down: at a mark as it stands now. */
-async function pressed(page, spot, inside) {
-  await page.evaluate(([sel, mark]) => {
+/** Whose a press is, heard on its way down: at a mark as it stands now. `only`: heard and no more (a mark's would fly off to it, and the marks be gone). */
+async function pressed(page, spot, inside, only = false) {
+  await page.evaluate(([sel, mark, held]) => {
     window.__heard = 'nothing';
+    if (held) window.addEventListener('click', (event) => event.stopImmediatePropagation(), { capture: true, once: true });
     window.addEventListener('pointerdown', (event) => {
       const { target } = event;
       window.__heard = !(target instanceof Element) ? 'nothing' : target.closest(sel) !== null ? 'window' : target.closest(mark) !== null ? 'mark' : target.tagName;
     }, { capture: true, once: true });
-  }, [inside, MARK]);
+  }, [inside, MARK, only]);
   await page.mouse.click(spot.x, spot.y);
   return page.evaluate(() => window.__heard);
 }
@@ -155,11 +156,9 @@ const ruler = (page) => page.evaluate(() => Number(document.querySelector('[data
   say(own.length > 0 && own.every((each) => each.hit === 'window'), `there the window is what is there (${own.map((each) => each.hit).join(' ')})`);
   await page.screenshot({ path: path.join(SHOTS, 'marks-1-window.png') });
   if (own.length > 0) {
-    const heard = await pressed(page, own[0], FRAME);
+    const heard = await pressed(page, own[0], FRAME, true);
     say(heard === 'window', `and a press there is the window's (${heard})`);
   }
-  // (That press may have opened something of the page's: none of it is wanted.)
-  await page.keyboard.press('Escape');
 
   console.log('\n2. A docked window over them');
   await page.evaluate(() => document.querySelector('[data-backdrop-key]')?.click());
