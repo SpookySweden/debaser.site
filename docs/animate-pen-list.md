@@ -19,8 +19,8 @@ The sheet and the timeline are all that stays on screen. Everything else comes f
 ## Phase 0: the line
 1. Draw with INK (`I`). Does a heavy press go thick and a light one thin, without a jump?
 2. Draw a fast scribble. Does the line keep up, or does it lag behind the nib?
-3. If the line flickers or shows gaps while drawing, tell me: the low-latency drawing mode is a browser hint and some graphics
-   drivers dislike it. It can be turned off.
+3. If the line flickers, shows gaps or lags behind the nib, tell me. (The browser's low-latency drawing mode is gone since 2026-12-23: on
+   Windows it turned the whole sheet black at the first stroke.)
 4. STEADY: press `[ + ]` beside STEADY in the tools, on INK, and draw a slow curve. Smoother, and not annoyingly late? OPACITY is just above it.
 5. The pen's eraser end, if it has one: does flipping it erase?
 6. Dragging the view is Space, or the middle button if the pen has one set. The barrel button now opens the tools (see above).

@@ -125,7 +125,7 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   one; opening one makes a copy), KEEP THIS VERSION, SHARE LINK and the person's other server projects. The link's secret stays in the
   browser that made it, so another browser can only make a NEW LINK. The share address sends `X-Robots-Tag: noindex, nofollow` and
   `Cache-Control: private, no-store` (next.config.ts, that address only; both read live, and /forum gets neither). Proof:
-  `Temp/check-animate-server.cjs`, `scripts/drive-animate.cjs --only server5,palettes5,share5`. The Supabase side is its own push.
+  `Temp/check-animate-server.cjs`, `scripts/drive-animate.cjs --only server5,palettes5,share5`. The Supabase side: live 5f8526cf, off behind the same switch.
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was

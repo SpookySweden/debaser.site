@@ -43,6 +43,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     mode = 'none';
     activePointer = null;
     toolInUse = null;
+    engine.setPenInHand(false);
   };
 
   const onDown = (event: PointerEvent) => {
@@ -104,6 +105,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     if (handlers !== undefined) {
       if (handlers.penDown(sample.x, sample.y, event)) {
         mode = 'tool';
+        engine.setPenInHand(true);
         toolInUse = handlers;
         activePointer = event.pointerId;
         root.setPointerCapture(event.pointerId);
@@ -114,6 +116,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     const simulated = event.pointerType !== 'pen';
     if (engine.beginStroke(sample.x, sample.y, event.pressure, sample.tilt, event.timeStamp, simulated, eraserEnd ? 'eraser' : null)) {
       mode = 'stroke';
+      engine.setPenInHand(true);
       activePointer = event.pointerId;
       root.setPointerCapture(event.pointerId);
     }

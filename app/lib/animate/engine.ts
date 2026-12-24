@@ -12,7 +12,7 @@ import { PIXEL_AXIS, PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } fro
 import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
 import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
-import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, stepZoom, type PixelMark } from './pixel';
+import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, snapZoom, stepZoom, type PixelMark } from './pixel';
 import { copySize, planeMarks, shrinkHard } from './pixel-export';
 import { planeFile, planeKey, PlaneStore } from './planes';
 import { addDrawing, addOp, celAt, createPixelProject, createProject, findNode, firstLayer, neighbourFrame } from './project';
@@ -267,16 +267,23 @@ export class AnimateEngine {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.stage = null;
+    this.penInHand = false;
+    this.refitOwed = false;
     cancelAnimationFrame(this.rafId);
     this.needsPaint = false;
   }
 
   private contexts = new Map<HTMLCanvasElement, CanvasRenderingContext2D>();
 
-  private ctxOf(canvas: HTMLCanvasElement, desynchronized = false): CanvasRenderingContext2D | null {
+  /**
+   * Never asks for `desynchronized` (low latency): on Windows with a graphics card the browser lays such a canvas on the screen by itself,
+   * and a see-through one under other things comes out solid black over the whole sheet (Luke, 2026-12-23: "when i drew the whole thing just
+   * went black"). The browser's own screenshots don't show it; `scripts/drive-animate-black.cjs` photographs the screen.
+   */
+  private ctxOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
     let ctx = this.contexts.get(canvas) ?? null;
     if (ctx === null) {
-      ctx = canvas.getContext('2d', { desynchronized });
+      ctx = canvas.getContext('2d');
       if (ctx !== null) this.contexts.set(canvas, ctx);
     }
     return ctx;
@@ -287,15 +294,47 @@ export class AnimateEngine {
     if (stage === null) return;
     const box = stage.root.getBoundingClientRect();
     this.dpr = window.devicePixelRatio || 1;
-    const w = Math.max(1, Math.round(box.width * this.dpr));
-    const h = Math.max(1, Math.round(box.height * this.dpr));
+    // As the browser puts it on the screen: from the screen pixel its left edge falls on to the one its right edge does. Its width alone is up
+    // to a pixel out at 80% zoom, and a canvas a pixel out is stretched to fit, which blurs every drawing pixel.
+    const w = Math.max(1, Math.round(box.right * this.dpr) - Math.round(box.left * this.dpr));
+    const h = Math.max(1, Math.round(box.bottom * this.dpr) - Math.round(box.top * this.dpr));
     for (const canvas of [stage.below, stage.live, stage.above, stage.ui]) {
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
     }
+    if (this.penInHand || this.live !== null) {
+      // Nothing moves the sheet while a mark is being drawn: it is shown again as it was, and the sheet takes its new room once the pen lifts.
+      this.refitOwed = true;
+      this.paintNow();
+      if (this.live !== null) this.drawLive();
+      else if (this.liveMarks !== null) this.drawLiveMarks(this.liveMarks);
+      return;
+    }
     // Until the person has moved the view themselves, the sheet stays fitted to whatever room it has (a fold-out opening, the window resized).
     if (!this.viewMoved) this.fitView();
+    else if (this.isPixel) {
+      // The page was zoomed with the sheet moved by hand: back onto a whole step, and whole screen pixels, about the middle.
+      const zoom = snapZoom(this.view.zoom, this.dpr);
+      if (Math.abs(zoom - this.view.zoom) > 1e-6) this.aroundCentre(() => (this.view.zoom = zoom));
+      else this.afterViewChange();
+    }
     this.paintNow();
+  }
+
+  private penInHand = false;
+  private refitOwed = false;
+
+  /** Told by the pen: a mark or a tool's drag is under way, or over. */
+  setPenInHand(on: boolean): void {
+    this.penInHand = on;
+    if (!on) this.settleView();
+  }
+
+  /** The window changed size during a mark: the sheet takes its new room now that the mark has landed. */
+  private settleView(): void {
+    if (!this.refitOwed || this.penInHand || this.live !== null) return;
+    this.refitOwed = false;
+    this.resize();
   }
 
   stageSize(): { w: number; h: number } {
@@ -311,7 +350,7 @@ export class AnimateEngine {
   fitView(): void {
     const { w, h } = this.stageSize();
     const { width, height } = this.project;
-    const zoom = this.isPixel ? fitZoom(w, h, width, height) : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min((w - 8) / width, (h - 8) / height)));
+    const zoom = this.isPixel ? fitZoom(w, h, width, height, this.dpr) : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min((w - 8) / width, (h - 8) / height)));
     this.view = { zoom, rot: 0, flip: false, x: 0, y: 0 };
     this.viewMoved = false;
     this.centreSheet();
@@ -349,7 +388,8 @@ export class AnimateEngine {
       this.view.x = Math.round(this.view.x * this.dpr) / this.dpr;
       this.view.y = Math.round(this.view.y * this.dpr) / this.dpr;
     }
-    useStudio.setState({ zoomPercent: Math.round(this.view.zoom * 100) });
+    // A pixel sheet's zoom is its step, in screen pixels a drawing pixel; a drawing's is the page's own.
+    useStudio.setState({ zoomPercent: Math.round(this.view.zoom * (this.isPixel ? this.dpr : 1) * 100) });
     this.invalidate();
   }
 
@@ -358,14 +398,21 @@ export class AnimateEngine {
 
   /** The zoom a pixel sheet moves to: a wheel notch or a key is one whole step; a pinch steps when it has gathered enough. */
   private pixelZoom(factor: number): number {
+    // Under one screen pixel a drawing pixel only for a sheet too big to fit at one: whole rows of the drawing wouldn't show.
+    const { w, h } = this.stageSize();
+    const lowest = Math.min(1 / this.dpr, fitZoom(w, h, this.project.width, this.project.height, this.dpr));
+    return Math.max(lowest, this.pixelStep(factor));
+  }
+
+  private pixelStep(factor: number): number {
     const zoom = this.view.zoom;
     if (Math.abs(factor - 1) >= 0.1) {
       this.pixelZoomWanted = 0;
-      return stepZoom(zoom, factor > 1 ? 1 : -1);
+      return stepZoom(zoom, factor > 1 ? 1 : -1, this.dpr);
     }
     this.pixelZoomWanted = (this.pixelZoomWanted > 0 ? this.pixelZoomWanted : zoom) * factor;
-    const up = stepZoom(zoom, 1);
-    const down = stepZoom(zoom, -1);
+    const up = stepZoom(zoom, 1, this.dpr);
+    const down = stepZoom(zoom, -1, this.dpr);
     if (this.pixelZoomWanted >= up && up !== zoom) return up;
     if (this.pixelZoomWanted <= down && down !== zoom) return down;
     return zoom;
@@ -538,27 +585,29 @@ export class AnimateEngine {
     ctx.fillRect(0, 0, this.project.width, this.project.height);
   }
 
-  /** The pixel grid (one line a drawing pixel, from 4x) and the tile grid (every `tileGrid` pixels), thin lines on whole pixels. */
+  /** The pixel grid (one line a drawing pixel, from 4x) and the tile grid (every `tileGrid` pixels), each line exactly one screen pixel. */
   private paintPixelGrid(ctx: CanvasRenderingContext2D): void {
     const { width, height, pixel } = this.project;
     if (pixel === undefined) return;
-    const thin = 1 / this.view.zoom;
+    const thin = 1 / (this.view.zoom * this.dpr);
+    // A line's middle is the middle of a screen pixel, or it would be two pale pixels wide.
+    const mid = thin / 2;
     const lines = (step: number, colour: string) => {
       ctx.beginPath();
       for (let x = step; x < width; x += step) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
+        ctx.moveTo(x + mid, 0);
+        ctx.lineTo(x + mid, height);
       }
       for (let y = step; y < height; y += step) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
+        ctx.moveTo(0, y + mid);
+        ctx.lineTo(width, y + mid);
       }
       ctx.lineWidth = thin;
       ctx.strokeStyle = colour;
       ctx.stroke();
     };
     ctx.save();
-    if (this.view.zoom >= GRID_FROM_ZOOM) lines(1, PIXEL_GRID);
+    if (this.view.zoom * this.dpr >= GRID_FROM_ZOOM - 1e-6) lines(1, PIXEL_GRID);
     if (pixel.tileGrid > 0) lines(pixel.tileGrid, PIXEL_TILE_GRID);
     // TILED: the real sheet's edge, so the copies round it read as copies.
     if (pixel.tiled === true) {
@@ -632,11 +681,15 @@ export class AnimateEngine {
     this.drawLiveMarks(runs === null ? null : [{ colour, runs }]);
   }
 
+  /** The pixel marks now on `live`, to draw them again if the window changes size under them. */
+  private liveMarks: PixelMark[] | null = null;
+
   /** Several pixel marks while the pen is down (DITHER's two colours), on every copy when TILED; null wipes them. */
   drawLiveMarks(marks: PixelMark[] | null): void {
+    this.liveMarks = marks;
     const stage = this.stage;
     if (stage === null) return;
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     if (marks === null) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -685,7 +738,7 @@ export class AnimateEngine {
     if (ctx === null) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, stage.ui.width, stage.ui.height);
-    // Hidden during a stroke, so the browser can put `live` on the screen with nothing on top of it.
+    // Hidden during a stroke: the ring and the grid would only be in the way of the mark.
     stage.ui.style.visibility = this.live === null ? 'visible' : 'hidden';
     if (this.live !== null) return;
     const m = this.viewMatrix();
@@ -906,7 +959,7 @@ export class AnimateEngine {
       return;
     }
 
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     ctx.save();
     this.prepare(ctx, stage.live);
@@ -922,7 +975,7 @@ export class AnimateEngine {
   private clearLiveCanvas(): void {
     const stage = this.stage;
     if (stage === null) return;
-    const ctx = this.ctxOf(stage.live, useStudio.getState().settings.lowLatency);
+    const ctx = this.ctxOf(stage.live);
     if (ctx === null) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, stage.live.width, stage.live.height);
@@ -934,6 +987,7 @@ export class AnimateEngine {
     this.live = null;
     this.paintNow();
     this.clearLiveCanvas();
+    this.settleView();
   }
 
   endStroke(): void {
@@ -991,6 +1045,7 @@ export class AnimateEngine {
       // The whole frame goes back on `below` before the live stroke is wiped, so nothing flickers off between the two.
       this.paintNow();
       this.clearLiveCanvas();
+      this.settleView();
       this.afterStroke(live.layerId, cel.drawingId, live.plane);
     };
     const land = () => {

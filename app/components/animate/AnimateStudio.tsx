@@ -18,7 +18,7 @@ import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
 import { installTrace } from '../../lib/animate/trace';
 import '../../lib/animate/timeline';
-import { FilePickers, LayersKey, MenuKey, StatusWords, ToolsKey, WhenItApplies } from './AnimateBars';
+import { FilePickers, LayersKey, LeaveFullKey, MenuKey, StatusWords, ToolsKey, WhenItApplies } from './AnimateBars';
 import AnimateFramesMenu from './AnimateFramesMenu';
 import AnimateLayers from './AnimateLayers';
 import AnimateNotice from './AnimateNotice';
@@ -98,7 +98,7 @@ export default function AnimateStudio() {
       <div className="relative flex min-h-0 flex-1">
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <AnimateStage />
-          {/* Full screen is the sheet and the timeline. Otherwise, the few keys float in the corners, over the grey round the sheet. */}
+          {/* Full screen is the sheet, the timeline and one key out. Otherwise, the few keys float in the corners, over the grey round the sheet. */}
           {!full && (
             <>
               <div className="absolute left-1 top-1 z-20 flex max-w-[60%] flex-wrap items-center gap-1" style={{ zoom: uiScale }}>
@@ -116,6 +116,11 @@ export default function AnimateStudio() {
                 <LayersKey />
               </div>
             </>
+          )}
+          {full && (
+            <div className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
+              <LeaveFullKey />
+            </div>
           )}
           <WhenItApplies />
           {!hintSeen && !full && (
