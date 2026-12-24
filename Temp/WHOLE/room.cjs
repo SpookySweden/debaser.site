@@ -1,6 +1,6 @@
 /*
  * THE WHOLE as a room and not a skin: one cloth with depth, seen three ways, at one or more minutes.
- *   node Temp/WHOLE/room.cjs <out folder> --minutes 27,42,46 [--views cut,room,open] [--w 384] [--by 4] [--turn 0,2,4 (degrees)] [--n 456] [--N 256] [--set gain=1.2,...]
+ *   node Temp/WHOLE/room.cjs <out folder> --minutes 27,42,46 [--views cut,room,open,shape] [--w 384] [--by 4] [--turn 0,2,4 (degrees)] [--n 456] [--N 256] [--set gain=1.2,...]
  * cut: a thin slice through the centre (the chart). room: seen into from a place within it, near web in front of far. open: the same with a wedge taken out down to the centre.
  * Where the dots lie: "what meets, sticks", in one step, as `hull.cjs` of the branch claude/think-fast-1224-e6a391 does it on the flat, here in all three ways.
  * The centre: the knot most threads lead to, in the cloth without any (`docs/cosmology.md`, The centre); from 20:00 on a mass gathers there.
@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.56, size: 0.44, soft2: 0.2, veil: 0.45 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -116,17 +116,19 @@ function cutOf(c, centre, m) {
 /**
  * (Opened: cut flat a little above the centre, a wedge taken out of it down to a floor a little below, looked down into: one sees mostly the skin of what is left.)
  */
-function roomOf(c, centre, m, open, turn = 0) {
-  const eye = (open ? SET.back : SET.eye) * L, first = open ? 0.12 * L : 0.07 * L, last = eye + (open ? 1.1 : 0.5) * L, focal = W / 2 / (open ? SET.lens : SET.look), slabs = Array.from({ length: SLABS }, () => ({ mass: new Float32Array(W * H), hot: new Float32Array(W * H), reds: new Float32Array(W * H) })), depth = (k) => first * (last / first) ** (k / SLABS), at = (d) => Math.floor((SLABS * Math.log(d / first)) / Math.log(last / first)), ca = Math.cos((turn * Math.PI) / 180), sa = Math.sin((turn * Math.PI) / 180), tan = Math.tan((SET.wedge * Math.PI) / 180), cos = Math.cos((SET.wedge * Math.PI) / 180), ct = open ? Math.cos((SET.tilt * Math.PI) / 180) : 1, st = open ? Math.sin((SET.tilt * Math.PI) / 180) : 0, top = SET.top * L, floor = SET.floor * L, skin = SET.skin * L;
+/** The whole as a shape in black: how much of a place is drawn, by its distance from the middle and an uneven measure over the directions: no rim, no line. */
+const shown = (x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, a = x / r, b = y / r, d = z / r, edge = SET.size * L * (1 + 0.1 * Math.sin(2.1 * a + 3.3 * b + 1.2) + 0.07 * Math.sin(4.3 * d - 2.7 * a + 0.4) + 0.05 * Math.sin(5.1 * b + 3.9 * d)); return Far.ease((edge - r) / (SET.soft2 * L)); };
+function roomOf(c, centre, m, open, turn = 0, shape = false) {
+  const eye = (shape ? SET.off : open ? SET.back : SET.eye) * L, first = shape ? eye - 0.56 * L : open ? 0.12 * L : 0.07 * L, last = eye + (shape ? 0.56 : open ? 1.1 : 0.5) * L, focal = W / 2 / (shape ? SET.frame : open ? SET.lens : SET.look), slabs = Array.from({ length: SLABS }, () => ({ mass: new Float32Array(W * H), hot: new Float32Array(W * H), reds: new Float32Array(W * H) })), depth = (k) => first * (last / first) ** (k / SLABS), at = (d) => Math.floor((SLABS * Math.log(d / first)) / Math.log(last / first)), ca = Math.cos((turn * Math.PI) / 180), sa = Math.sin((turn * Math.PI) / 180), tan = Math.tan((SET.wedge * Math.PI) / 180), cos = Math.cos((SET.wedge * Math.PI) / 180), ct = open ? Math.cos((SET.tilt * Math.PI) / 180) : 1, st = open ? Math.sin((SET.tilt * Math.PI) / 180) : 0, top = SET.top * L, floor = SET.floor * L, skin = SET.skin * L;
   /** How much of a place is left once it is opened: nothing in what was taken out, most at the skin, a little deeper in. */
   const left = (x, y, z) => { if (y < -top) return 0; const side = (Math.abs(x) + z * tan) * cos, inside = z < 0 && side < 0; if (inside && y < floor) return 0; const a = 0.5 * Math.exp(-(y + top) / skin), b = inside ? 0.55 * Math.exp(-(y - floor) / skin) : y < floor ? Math.exp(-(z < 0 ? side : Math.max(side, Math.hypot(x, z) * 0.6)) / skin) : 0; return 2.6 * Math.max(a, b) + 0.05; };
   const dark = walk(c, centre, m, (x0, y, z0, much, heat, red) => {
     const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st; if (d <= first || d >= last) return;
-    const face = open ? left(x, y, z) : 1; if (face === 0) return;
+    const face = shape ? shown(x0, y, z0) : open ? left(x, y, z) : 1; if (face <= 0.002) return;
     const t = focal / d, u = x * t + W / 2, v = Y * t + H / 2, k = at(d); if (u < 0 || v < 0 || u >= W || v >= H) return;
     const a = slabs[k], i = Math.floor(v) * W + Math.floor(u), e = much * face; a.mass[i] += e; a.hot[i] += e * heat; a.reds[i] += e * red;
-  }, (x0, y, z0, big) => { const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st, slack = big > 0.0101 || big < 0.0099 ? 0.05 : 0.14 * L; if (d <= first * 0.8 - slack || d >= last + slack) return 0; const t = focal / Math.max(first, d); if (Math.abs(x) - slack > (W * 0.53) / t || Math.abs(Y) - slack > (H * 0.55) / t) return 0; if (open && slack === 0.05) { if (y < -top - 0.05) return 0; const q = left(x, y, z); if (q < 0.06 && y > -top + 3 * skin && z < 0 && Math.abs(x) + z * tan > 0.3 * L) return 1; } return Math.min(90, 1 + Math.ceil((big * t) ** 1.5 * 0.08)); });
-  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open ? 0 : 0.3 * in2; a.near = !open && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open ? 0 : SET.haze * in2 ** 2))); });
+  }, (x0, y, z0, big) => { const x = x0 * ca + z0 * sa, z = -x0 * sa + z0 * ca, d = z * ct + y * st + eye, Y = y * ct - z * st, slack = big > 0.0101 || big < 0.0099 ? 0.05 : 0.14 * L; if (d <= first * 0.8 - slack || d >= last + slack) return 0; const t = focal / Math.max(first, d); if (Math.abs(x) - slack > (W * 0.53) / t || Math.abs(Y) - slack > (H * 0.55) / t) return 0; if (shape && x0 * x0 + y * y + z0 * z0 > (0.62 * L + slack) ** 2) return 0; if (open && slack === 0.05) { if (y < -top - 0.05) return 0; const q = left(x, y, z); if (q < 0.06 && y > -top + 3 * skin && z < 0 && Math.abs(x) + z * tan > 0.3 * L) return 1; } return Math.min(90, 1 + Math.ceil((big * t) ** 1.5 * 0.08)); });
+  slabs.forEach((a, k) => { const d0 = depth(k), d1 = depth(k + 1), mid = (d0 + d1) / 2, in2 = clamp((mid - 0.3 * eye) / (0.7 * eye)); a.even = (((mid / focal) ** 2) * (d1 - d0)) / cell ** 3; a.fade = shape ? 1 - 0.45 * clamp((mid - first) / (last - first)) : open ? Math.exp(-0.5 * Math.max(0, mid - eye) / L) : Math.exp((-SET.fog * Math.max(0, mid - 0.25 * eye)) / L); a.d = mid; a.dim = open || shape ? 0 : 0.3 * in2; a.veil = shape ? SET.veil : SET.thick; a.near = !open && !shape && mid < 0.6 * eye ? clamp((mid - first) / (0.35 * eye)) : 1; a.blur = Math.max(1, Math.round((focal / mid) * cell * 0.26 + (open || shape ? 0 : SET.haze * in2 ** 2))); });
   // Where a line of sight meets the dark: a ball round the centre.
   const hits = (u, v) => { const X = (u - W / 2) / focal, Y = (v - H / 2) / focal, a = X * X + Y * Y + 1, b = -2 * eye, q = eye * eye - dark * dark, D = b * b - 4 * a * q; return dark > 0 && D > 0 ? (-b - Math.sqrt(D)) / (2 * a) : Infinity; };
   // The edges of what was cut, as dotted lines.
@@ -143,7 +145,7 @@ function painted(slabs, hits, disc, gain, open = false, lines = []) {
       // (Deep in, the brightest is a glow and no body: there is too much before it.)
       const t = Math.min(1 - 1.35 * (a.dim ?? 0), clamp(bare ? (Math.log2(v + 0.02) + 1.4) / 7 : (Math.log2(v + 0.02) - 0.4) / 6.2) * (1 - (a.dim ?? 0))), warm = m[i] > 0 ? clamp(Math.log2(1 + hot[i] / m[i]) / 9) : 0, soft = clamp(Math.log2(1 + glow[i] * k) / 7), part = clamp(1.1 * t ** (bare ? 1.35 : 1.7) + 0.3 * soft ** 2.4) * (a.near ?? 1), lost = m[i] > 0 ? clamp(red[i] / m[i]) : 0;
       let ink = inkOf(0.24 * warm + 0.88 * t ** 1.3); if (lost > 0) ink = mixed(ink, mixed(RED, ROSE, 0.35 * t), Math.min(0.92, 1.2 * lost)); const e = part * gain * (a.fade ?? 1) * left[i] * (1 - 0.45 * lost);
-      col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - SET.thick * part;
+      col[i * 3] += e * ink[0]; col[i * 3 + 1] += e * ink[1]; col[i * 3 + 2] += e * ink[2]; if (!alone) left[i] *= 1 - (a.veil ?? SET.thick) * part;
     }
   }
   const px = new Uint32Array(w * h);
@@ -156,5 +158,5 @@ const centre = chooseCentre(); say(`the centre: ${centre.place.map((v) => v.toFi
 for (const m of opt('minutes', '27').split(',').map(Number)) {
   const c = { with: clothAt(Math.min(m, 36), centre), without: clothAt(Math.min(m, 36), null) }; say(`${m}:00 gathered`); const views = opt('views', 'cut,room,open').split(','), name = (v, t) => path.join(out, `${v}-${String(m).replace('.', '_')}${t === undefined ? '' : `-${String(t).padStart(3, '0')}`}.png`);
   if (views.includes('cut')) { png(name('cut'), cutOf(c, centre, m), w, h, by); say('cut'); }
-  for (const v of ['room', 'open']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open'), w, h, by); else turns.split(',').forEach((t) => png(name(v, String(Math.round(Number(t) * 100) + 5000)), roomOf(c, centre, m, v === 'open', Number(t)), w, h, by)); say(v); }
+  for (const v of ['room', 'open', 'shape']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open', 0, v === 'shape'), w, h, by); else turns.split(',').forEach((t) => png(name(v, String(Math.round(Number(t) * 100) + 5000)), roomOf(c, centre, m, v === 'open', Number(t), v === 'shape'), w, h, by)); say(v); }
 }
