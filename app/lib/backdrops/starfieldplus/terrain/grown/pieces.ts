@@ -63,6 +63,9 @@ export const LINES = 8;
 /** Half a river's width is kept in so many steps to a sample (`broad`). */
 export const BROADS = 32;
 export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1) + SKIES * SKIES * 8;
+/** What ICE adds to one, REGION and COUNTRY alike at the most. */
+export const ICE_BYTES = KEEPS * KEEPS * 4 * 4;
+export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.sky === undefined ? 0 : ICE_BYTES);
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };

@@ -47,7 +47,7 @@ function readAt(land: Land, l: number, x: number, y: number, z: number, wide: nu
   if (l === 0) {
     if (world === null) return false;
     netAt(x, y, z);
-    one.h = onNet(world.h);
+    one.h = onNet(world.h) + (world.ice === undefined ? 0 : onNet(world.ice));
     one.up = onNet(world.up);
     one.rain = onNet(world.wet);
     one.heat = onNet(world.heat);
@@ -67,7 +67,7 @@ function readAt(land: Land, l: number, x: number, y: number, z: number, wide: nu
     const share = WHO.k[k];
     const [u, v] = [WHO.x[k], WHO.y[k]];
     all += share;
-    one.h += share * read(p.h, KEEPS, u, v);
+    one.h += share * read(p.top ?? p.h, KEEPS, u, v);
     one.up += (share * read(p.up, KEEPS, u, v)) / UPS;
     const river = read(l < FINEST && wide > SIZE[l] * GREAT ? p.great : p.line, KEEPS, u, v);
     one.river += (share * river * SIZE[l]) / LINES;

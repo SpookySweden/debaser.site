@@ -1,0 +1,9 @@
+// STILLS: today's ground, the grown land without ice, and with it.  node Temp/ice/look.cjs out.png --kind ice --nth 0 [--at range|valley|side] [--spot 0] [--aways 3,1.3,1.05,1.0125,1.003] [--cols old,rain,ice] [--turn 0] [--g x,y,z --t x,y,z]
+const I = require('./lib.cjs'); const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
+const kind = opt('kind', 'ice'), nth = +opt('nth', 0), cols = opt('cols', 'old,rain,ice').split(','), aways = opt('aways', '3,1.3,1.05,1.0125,1.003').split(',').map(Number), turn = +opt('turn', 0);
+const L = I.withIce(true); const { w } = I.bench.worldOf(L, kind, nth); const lands = {}; for (const c of cols) { if (c === 'old') { lands[c] = null; continue; } lands[c] = 1; }
+// (`rain`: the same land with the ice's book taken out of it.)
+const make = (c) => { const land = I.landOf(L, w); if (c === 'rain') for (const k of ['ice', 'bal', 'iceQ', 'iceWas', 'sky']) delete land.world[k]; return land; };
+const t0 = performance.now(); const first = make('ice'); let over; if (opt('g', '')) { const g = I.unit(opt('g').split(',').map(Number)); over = { g, t: I.flatTo(g, opt('t', '0,1,0').split(',').map(Number)) }; } else { const p = I.places(L, first, opt('at', 'range'), +opt('spot', 0) + 1)[+opt('spot', 0)]; over = { g: p.g, t: p.t }; } over.t = I.turned(over.g, over.t, turn); console.log(`${kind} ${nth} g ${over.g.map((v) => v.toFixed(4))} t ${over.t.map((v) => v.toFixed(4))}`);
+const pics = cols.map((c) => { const land = c === 'old' ? null : c === 'ice' ? first : make(c); const out = aways.map((away) => I.still(L, land, { kind, nth, over, away, sunHigh: +opt('sun', 0.5) })); return out; });
+I.sheet(args[0], aways.map((_, r) => pics.map((p) => p[r])), { scale: +opt('scale', 1), words: cols }).then(() => console.log(`${((performance.now() - t0) / 1000).toFixed(1)} s`));

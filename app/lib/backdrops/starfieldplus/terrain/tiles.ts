@@ -371,7 +371,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
         // (A lake's face is level, whatever its bed.)
-        if (h < UNDER[9] && h > 0) {
+        if (h < UNDER[9]) {
           h = UNDER[9];
           UNDER[1] = UNDER[2] = UNDER[3] = 0;
         } else UNDER[9] = 0;
@@ -409,7 +409,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       }
       if (grown && UNDER[10] > 0 && landUnder.ice !== null) biome = UNDER[9] > 0 ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
-      const sand = sandOf(w, h, bs);
+      const sand = grown && UNDER[9] > 0 ? 0 : sandOf(w, h, bs);
       if (sand > 0) {
         dunesAt(w, P[0], P[1], P[2], fp, sand);
         t.height[k] = h + DUNE[0];
