@@ -44,6 +44,7 @@ const Y = require(OUT + '/cyclical/cosmology.js');
 const K = require(OUT + '/knobs.js');
 const E = require(OUT + '/engine.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
+const { inMeeting } = require(OUT + '/cyclical/pair-map.js');
 S.AUTO.on = false;
 
 // 1. The number.
@@ -92,6 +93,8 @@ for (const share of [0.6, 20 / 60]) {
   const cam = { x: cosmos.root.cam.x, y: cosmos.root.cam.y, z: 4 };
   let n = 0;
   for (let i = 0; i < cosmos.rails.matterX.length; i += 7) {
+    // (Two that are meeting are drawn by their pass, true to size, not by their own places: `pair-map.ts`.)
+    if (inMeeting(cosmos, i)) continue;
     const on = S.dotAt(cosmos, i, env, cam);
     const off = withSpread(false, () => S.dotAt(cosmos, i, env, cam));
     assert.ok(Math.abs(on.x - env.w / 2 - k * (off.x - env.w / 2)) < 1e-6 && Math.abs(on.y - env.h / 2 - k * (off.y - env.h / 2)) < 1e-6, `dot ${i} drawn k times as far from the middle`);
@@ -112,8 +115,9 @@ for (const zoom of [1.5, 6]) {
   const k = Y.spreadAt(cosmos.rails.f);
   let tried = 0;
   let same = 0;
-  for (let px = 20; px < env.w - 20; px += 9)
-    for (let py = 12; py < env.h - 12; py += 9) {
+  // (Close together: the middle of the map can be a hollow.)
+  for (let px = 20; px < env.w - 20; px += 4)
+    for (let py = 12; py < env.h - 12; py += 4) {
       const off = withSpread(false, () => S.dotUnder(cosmos, px, py, env, 3));
       if (off < 0) continue;
       const qx = env.w / 2 + (px - env.w / 2) * k;
@@ -371,10 +375,11 @@ for (const zoom of [1.5, 6]) {
     const view3 = { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, 3), seen: 1, tick: v0.tick };
     const [gridAt3] = D.threadGrid(view3);
     const [, , , cycle0, rails0, ...after] = cap.rest;
+    // (Sixty pictures: a clear web has more light along its threads to pair, and thirty are not always enough.)
     // (past a turn of the threads (a 500th) from the frame drawn, and short of the moment's end)
     const [lo, hi] = [rails0.f + 1 / 500 + 1e-6, (Math.floor(rails0.f * 400) + 1) / 400];
     assert.ok(hi - lo > 2e-4, `the moment has room past a turn (${rails0.f})`);
-    for (let n = 0; n < 30; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 31 }, ...after);
+    for (let n = 0; n < 60; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 61 }, ...after);
     assert.ok(D.DREW.grid === D.DREW.keeps && Math.abs(D.DREW.keeps / gridAt3 - 1) < 0.125, `within one moment the threads go in on the grid kept, an eighth of the screen's at most (${D.DREW.grid} shown, ${D.DREW.keeps} kept, the screen's ${gridAt3})`);
     console.log(`11. on to k 3 (${across.length} steps, the threads' grid an eighth off on the way): ${(worst * 100).toFixed(1)}% at worst; shown on grid ${D.DREW.grid} for ${gridAt3}`);
   } finally {
