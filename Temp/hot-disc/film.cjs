@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const K = require('./kit.cjs');
 const out = process.argv[2] ?? path.join(K.ROOT, 'docs', 'lanes', 'hot-disc', 'before-beside-new.mp4');
-const [w, h, SIZE, FPS, LONG] = [240, 132, 4, 12, 25];
+const [w, h, SIZE, FPS, LONG] = [240, 128, 4, 10, 25];
 const two = [K.BEFORE, undefined].map((text) => { const p = K.into(K.load(text), { dot: 11506, w, h }); p.grand.CARE.on = false; K.toHeart(p); return p; });
 const yaw = two[0].sky.visit.yaw, pitch = two[0].sky.visit.pitch;
 const ease = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -17,7 +17,7 @@ const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_
     const frame = Buffer.alloc(wide * high * 3, 255);
     two.forEach((p, side) => {
       Object.assign(p.sky.visit, { zoom, shown: zoom, yaw: yaw + 2.4 * ease(9, 23, t), pitch: pitch + 0.35 * ease(9, 16, t) - 0.5 * ease(17, 25, t) });
-      p.skip(4);
+      p.skip(6);
       Object.assign(p.sky.visit, { zoom, shown: zoom });
       p.draw();
       const px = p.px, left = side * (w * SIZE + 8);
