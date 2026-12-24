@@ -61,3 +61,28 @@ From orbit it is one planet at last: seas, green, sand and snow in calm shapes. 
 3. **Time:** 9 / 13 on every line, and the way down (11.4 / 21.2) first of all. Then stop before the graphics card.
 **Small, with 1:** pale blue blots lie in the snow like puddles; the mountain of bare rock on the orange sun's world stands there like a block; snow's teeth at dusk; stairs along some lake shores. **Evening looks like noon:** only the sky goes dark; that is E's, right after D2.
 A last commit **NEW GROUND D2 READY**, with `before-and-new` stills and one film of 30 s along ONE river from orbit to its bank.
+
+## D2, 2: cliffs that belong to the land (from the design's bench; looked at beside D's stills and film sheet)
+Marked TRIED: put into C's own code, in memory, and looked at beside it (`Temp/ground-styles/c-try.cjs` on `claude/ground-styles-1223-164dbc` has the lines: read, don't merge). Costs are C against the change in one run at 384 x 216 without helper threads. NOT TRIED means a design, no more.
+
+**Wrong in D's pictures.** On sand each cliff is a slab on a level plain, cut off at both ends. At the lake a near-black block lies in the corner, with wood or lawn right up to it. The far lake cliff is in pieces since snow lies above it. One pale band runs from end to end of every wall.
+
+**1. A WALL IS AS TALL AS THE LAND CLIMBS THERE, never taller. NOT TRIED; it is the cure for slabs and cut ends.** Today every wall is 0.36 tall. Where only a narrow strip is steep the land climbs far less than that. So the step pushes the plain down before the wall and lifts it behind, and both come back to where they were: a slab.
+*How:* on the one map go uphill from the wall until the land read broadly is gentler than where steps begin, or half a step is climbed; the same downhill; at most 0.05 radii each way. The lip stands at the height found above, the foot at the height found below. So in `greatOf` a step's two strengths are (above - the wall's line) / 0.18 and (the wall's line - below) / 0.18, at most 1. Toward its ends a steep strip climbs less and less, so the wall sinks into the slope by itself. For this the sharp end in `greatNet` (from 0.2 to 0.75) has to go: strength counts as it is, and sharp stays only the rule of the land's WIDTH beside water. A wall under two cells tall takes the ground's ink.
+**2. ALL STEEP GROUND IS BARE ROCK, not the walls alone. TRIED: it does the most of what I tried.** Grass, wood and sand hold up to a slope of 10 (heights a radian, or 2.8 times the land's middle slope, whichever is more); over that lies rock, in the same three lights and shades as all ground, read off the one map. Never on snow, ice, dunes or water. A kind like any other, so it goes into your one list. *Costs* 0.15 to 0.25 ms on green, 0.4 to 0.5 on sand.
+**3. ONE STONE FOR A WORLD, open or in a wall; on a sand world half of it is the sand's colour. TRIED.** The dark slabs become sandstone. In shade a wall keeps at least 0.6 of its stone's light: that is the black block in the corner (this last NOT TRIED in your code). No cost.
+**4. ROCK AND ICE IN FACES. TRIED: the ice cliff comes alive.** Uneven blocks fixed to the ground, about 0.006 radii each; a block turns its wall's light by one of the five steps, on ice by two. It goes into `b.lean`, once a tile. *Costs* under 0.2 ms. Don't bend the wall's line with it: beside a soft bank that left upright stripes.
+**5. BEDS half as strong, and broken at the blocks' joints. TRIED.** Every wall runs between the same two heights, so the same bands lie at the same place in all: that is the cake. Tones 0.08, 0.13, 0.17 (now 0.13, 0.24, 0.30); each block shifts its beds by up to 0.035 of height. No cost.
+**6. SNOW LIES ON A CLIFF'S LAND, it doesn't unmake the cliff. NOT TRIED.** "Never cut" is meant for snow slopes high up. Under 0.36 of height, and where the ground under the snow is as steep as rock, a wall stands and snow lies on its lip. On worlds that are no ice worlds count land ice as snow in the same way: calling it uncut at every height took the brown scraps off the peaks (TRIED), but most of the lake's cliff with them.
+
+**Tried, no good:** letting a step's strength fade slowly with steepness, without rule 1. The slabs stayed, and evened out carelessly it cut the mountains into drums. Peaks say no AFTER everything else.
+
+**In the bench:** faces `broken`, beds `hardBed`, the land's width `tooNarrow`, rock on steep ground the last part of `ink`, all in `terrain/ground-near.ts`. It has no rule 1: its cliffs mostly stand on broad slopes, where it isn't missed.
+
+**Proof, each with its plant:**
+- *No slab:* across every wall, 0.03 radii behind the lip the land lies no more than 0.03 of height under the lip, and as far before the foot no more than that over it. Plant: every wall 0.36 tall.
+- *No cut end:* over its last 0.02 radii a wall loses height evenly; none ends over three cells tall, but at water or behind a nearer hill. Plant: the sharp end back.
+- *No cake:* no band runs unbroken for more than 0.02 radii. Plant: the joints' shift at nought.
+- *Rock:* no grass, wood or sand on ground over the limit, and the same places are rock at every height. Say how much of a world it is.
+- *By eye:* sand at 0.02 and 0.004 radii up, the lake's corner, the ice cliff: before beside new, at full size.
+**Order:** 1, then 2 and 3 with the one list, then 4 and 5, then 6. If 1 doesn't look right after an honest try, say so with a still, and go on with 2.
