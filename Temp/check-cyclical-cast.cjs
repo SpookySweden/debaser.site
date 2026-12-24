@@ -21,7 +21,8 @@ const load = (file, extra) => {
 };
 const dir = path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical');
 const R = load(path.join(dir, 'rails.ts'), (n) => (n.startsWith('.') ? {} : require(n)));
-const P = load(process.env.PLACES_SRC || path.join(dir, 'places.ts'), (n) => (n === './rails' ? R : require(n)));
+const HOME = load(path.join(dir, 'home-switch.ts')); // (HOME's one switch, 2026-12-22, as shipped: no cast reads it)
+const P = load(process.env.PLACES_SRC || path.join(dir, 'places.ts'), (n) => (n === './rails' ? R : n === './home-switch' ? HOME : require(n)));
 
 const [cols, rows] = P.PATCHES_HIGH;
 const idx = (c, r) => r * cols + c;
