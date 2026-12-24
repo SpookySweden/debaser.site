@@ -220,8 +220,8 @@ const sideways = (page) => page.evaluate(() => {
     const box2 = page.locator('#site-search-box');
     await box2.focus();
     await page.keyboard.press('ArrowDown');
-    const first = await focused();
-    check(first.startsWith('POSTS & REPLIES|'), 'down from the box enters the results', first);
+    const firstRow = await focused();
+    check(firstRow.startsWith('POSTS & REPLIES|'), 'down from the box enters the results', firstRow);
     check((await page.locator('[data-search-row][tabindex="0"]').count()) === 1, 'one tab stop among the rows');
     await page.keyboard.press('ArrowDown');
     check((await focused()).startsWith('DOCS & LORE|'), 'down walks to the next row', await focused());

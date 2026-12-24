@@ -13,8 +13,11 @@ import { iconCandidates } from './page-links';
 /**
  * THE ICON HELPER (SPEC-search-everything.md, "Logos and channel icons"): each site's own logo, fetched once by SERVER and kept
  * as a small copy of our own, the way the picture helper keeps pictures. Nobody waits for it: an ask answers what is held and
- * the rest join a line. The browser names hosts, never an address, and only platforms' hosts and ones a search here just sent
- * are looked for. Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too). SERVER ONLY.
+ * the rest join a line. The browser names hosts, never an address. Anybody gets the platforms' logos; a web site's is looked
+ * for, and answered, only for the OWNER, and only for a host a search here just sent: SERVER fetches from the house, and a
+ * stranger must not be able to make it visit their site (they would read the home address), nor ask which sites others found.
+ * Every fetch goes through `safeFetchAnySite` (no house addresses, redirects judged too), over https, on that site alone.
+ * SERVER ONLY.
  */
 
 const HOUR = 3_600_000;
@@ -34,7 +37,16 @@ const REFUSALS = [401, 402, 403, 429, 451];
 const SENT_MOST = 2_000;
 const WAITING_MOST = 200;
 
-const refuses = (url: URL): string | null => (watcherAt(url.hostname)?.ad ? 'AN AD SERVER' : refusesSignIn(url));
+const bare = (host: string): string => host.toLowerCase().replace(/^www\./, '');
+/** A site's icon is asked of that site (or a name under it) and nowhere else, over https: a page can't send SERVER elsewhere. */
+export function refusesFor(site: string): (url: URL) => string | null {
+  const own = bare(site);
+  return (url) => {
+    const to = bare(url.hostname);
+    if (url.protocol !== 'https:' || (to !== own && !to.endsWith(`.${own}`))) return 'NOT THIS SITE';
+    return watcherAt(url.hostname)?.ad ? 'AN AD SERVER' : refusesSignIn(url);
+  };
+}
 
 /** SERVER's folder, unless `MEDIA_ICONS_DIR` names another; a dev server keeps its own, away from the live one. */
 export function iconsDir(env: Record<string, string | undefined> = process.env): string {
@@ -67,12 +79,18 @@ export function createIconHelper(deps: IconDeps) {
     return note.next !== null && note.next !== undefined && note.next <= now();
   };
 
-  /** One visit: counted first, so the day's cap holds through a rebuild; null when the cap is spent or the site is resting. */
-  async function visit(address: string, types: RegExp, maxBytes: number, enough: boolean): Promise<AnySiteAnswer | null> {
+  /** One visit for a site's icon: every hop counted, so the day's cap holds; null when it is spent or the site is resting. */
+  async function visit(site: string, address: string, types: RegExp, maxBytes: number, enough: boolean): Promise<AnySiteAnswer | null> {
     const into = store as PictureStore;
     const host = new URL(address).hostname;
     if ((into.rests.get(host) ?? 0) > now() || into.asksToday('icon', now()) >= cap) return null;
-    await into.spend('icon', now()).catch(() => undefined);
+    const barred = refusesFor(site);
+    const refuses = (url: URL): string | null => {
+      const why = barred(url);
+      // Asked once for every hop, the first and each redirect.
+      if (why === null) void into.spend('icon', now()).catch(() => undefined);
+      return why;
+    };
     try {
       const answer = await safeFetchAnySite(address, { way: deps.way as AnySiteWay, accept: enough ? 'text/html,application/xhtml+xml' : 'image/png,image/webp,image/*;q=0.8', maxBytes, enough, timeoutMs: TIMEOUT_MS, maxRedirects: REDIRECTS, types, refuses });
       if (REFUSALS.includes(answer.status)) await into.rest(host, now() + DAY).catch(() => undefined);
@@ -89,14 +107,14 @@ export function createIconHelper(deps: IconDeps) {
     let candidates = [`https://${host}/favicon.ico`];
     let quiet = false;
     try {
-      const page = await visit(`https://${host}/`, /^(?:text\/html|application\/xhtml\+xml)$/, PAGE_ENOUGH, true);
+      const page = await visit(host, `https://${host}/`, /^(?:text\/html|application\/xhtml\+xml)$/, PAGE_ENOUGH, true);
       if (page !== null && page.status === 200) candidates = iconCandidates(wordsOf(page.body, page.charset), page.url);
     } catch {
       // No page: its favicon is still tried.
     }
     for (const address of candidates) {
       try {
-        const answer = await visit(address, ICON_TYPES, ICON_BYTES, false);
+        const answer = await visit(host, address, ICON_TYPES, ICON_BYTES, false);
         if (answer === null) {
           // The cap or a rest: no verdict, so no note; it is asked again another time.
           return;
@@ -143,16 +161,18 @@ export function createIconHelper(deps: IconDeps) {
         sent.delete(host);
       }
     },
-    /** The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. */
-    async asked(hosts: readonly string[]): Promise<Record<string, string>> {
+    /** The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. `owner`: whose account asks. */
+    async asked(hosts: readonly string[], owner = false): Promise<Record<string, string>> {
       await open();
       const held: Record<string, string> = {};
       if (store === null) return held;
       for (const host of hosts) {
         if (!ICON_HOST.test(host)) continue;
+        const platform = PLATFORM_ICON_HOSTS.has(host);
+        if (!platform && !owner) continue;
         const key = store.notes.get(host)?.key;
         if (key !== undefined) held[host] = key;
-        if ((sent.has(host) || PLATFORM_ICON_HOSTS.has(host)) && due(host) && waiting.size < WAITING_MOST) waiting.add(host);
+        if ((platform || sent.has(host)) && due(host) && waiting.size < WAITING_MOST) waiting.add(host);
       }
       start();
       return held;

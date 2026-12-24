@@ -17,7 +17,7 @@ const attribute = (tag: string, name: string): string => {
 
 function named(html: string, page: string): Named[] {
   const icons: Named[] = [];
-  for (const [tag] of html.slice(0, LOOKED_AT).matchAll(/<link\b[^>]{0,3000}>/gi)) {
+  for (const [tag] of html.slice(0, LOOKED_AT).matchAll(/<link\b[^<>]{0,3000}>/gi)) {
     if (icons.length >= LINKS_MOST) break;
     if (!/(?:^|\s)(?:icon|apple-touch-icon(?:-precomposed)?)(?:\s|$)/i.test(attribute(tag, 'rel'))) continue;
     const href = attribute(tag, 'href');

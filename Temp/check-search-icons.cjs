@@ -4,8 +4,10 @@
  *   node Temp/check-search-icons.cjs
  *   node Temp/check-search-icons.cjs --prove   breaks the code one way at a time: each must go red
  *
- * Holds: a house address (the first hop or a redirect), SVG, a page, a huge file, a bomb of an .ico and a host nobody here sent
- * are all refused; a PNG is preferred; the day's cap and a refusing site's rest hold; only our own copies are answered.
+ * Holds: a house address (the first hop or a redirect), SVG (packed or not), a page, a huge file, an .ico that lies or lays
+ * its pictures over one another, and a host nobody here sent are all refused; only the owner makes SERVER visit a web site or
+ * learns which have icons; icons come from the site itself over https; a PNG is preferred; the day's cap (every hop counted)
+ * and a refusing site's rest hold.
  */
 const assert = require('node:assert/strict');
 const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
@@ -21,7 +23,11 @@ const LINKS = 'lib/web/icons/page-links.js';
 
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
-  unsent: [HELPER, '(sent.has(host) || hosts_1.PLATFORM_ICON_HOSTS.has(host)) &&', ''],
+  unsent: [HELPER, '(platform || sent.has(host)) &&', ''],
+  owner: [HELPER, 'if (!platform && !owner)', 'if (false)'],
+  elsewhere: [HELPER, 'to !== own &&', 'false &&'],
+  signature: [JUDGE, '!(isIco(body) || isPicture(body))', 'false'],
+  overlap: [JUDGE, 'from >= spans[n - 1][1]', 'true'],
   cap: [HELPER, "into.asksToday('icon', now()) >= cap", 'false'],
   rest: [HELPER, 'REFUSALS.includes(answer.status)', 'false'],
   big: [JUDGE, 'body.length > exports.ICON_BYTES ||', ''],
@@ -105,11 +111,17 @@ async function main() {
   assert.ok(bitmap !== null && (await sharp(bitmap).metadata()).width === 32, 'an .ico holding a bitmap');
   assert.equal(await keepableIcon(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"></svg>')), null, 'no SVG');
   assert.equal(await keepableIcon(Buffer.from('<?xml version="1.0"?><svg width="64" height="64"></svg>')), null, 'nor SVG with a preamble');
+  assert.equal(await keepableIcon(require('node:zlib').gzipSync(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"></svg>'))), null, 'nor SVG packed up');
   assert.equal(await keepableIcon(Buffer.from('<!doctype html><p>no</p>')), null, 'nor a page');
   assert.equal(await keepableIcon(Buffer.concat([good, Buffer.alloc(ICON_BYTES)])), null, 'nor a huge file');
   assert.equal(await keepableIcon(await sharp({ create: { width: 8, height: 32, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } }).png().toBuffer()), null, 'nor a sliver');
-  assert.equal(icoBounded(ico([{ side: 32, data: bmp(32, 100_000) }])), false, 'a bitmap claiming 100000 across is refused before it is decoded');
+  assert.equal(icoBounded(ico([{ side: 32, data: bmp(32, 600) }])), false, 'a bitmap claiming 600 across is refused before it is decoded');
   assert.equal(await keepableIcon(ico([{ side: 32, data: bmp(32, 100_000) }])), null);
+  const claim = (side) => { const data = bmp(16); data.writeUInt32LE(side, 4); data.writeUInt32LE(side * 2, 8); return data; };
+  assert.equal(icoBounded(ico([{ side: 0, data: claim(400) }, { side: 0, data: claim(400) }])), false, 'nor pictures that add up to too much');
+  const overlapped = ico([{ side: 16, data: bmp(16) }, { side: 16, data: bmp(16) }]);
+  overlapped.writeUInt32LE(overlapped.readUInt32LE(6 + 12), 6 + 16 + 12);
+  assert.equal(icoBounded(overlapped), false, 'nor two laid over one another');
   assert.equal(icoBounded(ico(Array.from({ length: 40 }, () => ({ side: 16, data: bmp(16) })))), false, 'nor a list of forty');
   assert.equal(icoBounded(ico([{ side: 32, data: bmp(32) }]).subarray(0, 100)), false, 'nor one cut short');
   assert.equal(icoBounded(ico([{ side: 32, data: bmp(32) }])), true);
@@ -141,6 +153,12 @@ async function main() {
     'https://unsent.org/favicon.ico': image(good),
     'https://shut.org/': () => new Response('no', { status: 403, headers: { 'content-type': 'text/html' } }),
     'https://shut.org/favicon.ico': image(good),
+    'https://points.org/': page('<link rel="icon" type="image/png" href="https://victim.org/x.png?q=1">'),
+    'https://points.org/favicon.ico': redirect('https://victim.org/y.png'),
+    'https://victim.org/x.png?q=1': image(good),
+    'https://victim.org/y.png': image(good),
+    'https://plain.org/favicon.ico': redirect('http://plain.org/favicon.png'),
+    'https://www.youtube.com/favicon.ico': image(good),
   };
   const way = {
     resolve: async (name) => (name === 'house.org' ? ['192.168.1.20'] : ['93.184.216.34']),
@@ -154,12 +172,22 @@ async function main() {
   let clock = Date.parse('2026-12-24T12:00:00Z');
   const make = (cap) => createIconHelper({ way, dir, cap, now: () => clock, sleep: async () => undefined });
   const helper = make();
-  const hosts = ['synth.museum', 'house.org', 'bounce.org', 'bounce2.org', 'big.org', 'vector.org', 'shut.org'];
+  const hosts = ['synth.museum', 'house.org', 'bounce.org', 'bounce2.org', 'big.org', 'vector.org', 'shut.org', 'points.org', 'plain.org'];
   helper.noteHosts(hosts);
-  assert.deepEqual(await helper.asked([...hosts, 'unsent.org']), {}, 'nothing held yet, and nobody waits');
+  // Somebody who is not the owner: no web site is visited for them, whatever a search sent.
+  await helper.asked(hosts);
   await helper.idle();
-  const held = await helper.asked([...hosts, 'unsent.org']);
+  assert.equal(calls.length, 0, 'no web site is visited for anybody but the owner');
+  assert.deepEqual(await helper.asked([...hosts, 'unsent.org'], true), {}, 'nothing held yet, and nobody waits');
+  await helper.idle();
+  const held = await helper.asked([...hosts, 'unsent.org'], true);
   assert.deepEqual(Object.keys(held), ['synth.museum'], 'only the good one is held');
+  assert.deepEqual(await helper.asked(['synth.museum']), {}, "and only the owner learns a web site's icon is held");
+  assert.ok(!calls.some((url) => url.includes('victim.org')), "a page can't send SERVER to another site, by a link or a redirect");
+  assert.ok(!calls.some((url) => url.startsWith('http://')), 'https only, redirects too');
+  await helper.asked(['www.youtube.com']);
+  await helper.idle();
+  assert.deepEqual(Object.keys(await helper.asked(['www.youtube.com'])), ['www.youtube.com'], "a platform's logo is anybody's");
   assert.ok(!calls.some((url) => url.includes('unsent.org')), 'a host nobody sent is never visited');
   assert.ok(!calls.some((url) => /127\.0\.0\.1|192\.168\./.test(url)), 'no house address is ever asked, by name or by redirect');
   assert.ok(!calls.includes('https://house.org/favicon.ico'), 'a name that resolves into the house is not asked');
@@ -172,7 +200,7 @@ async function main() {
   clock += 1000;
   const small = make(1);
   small.noteHosts(['fresh.org', 'fresh2.org']);
-  await small.asked(['fresh.org', 'fresh2.org']);
+  await small.asked(['fresh.org', 'fresh2.org'], true);
   await small.idle();
   assert.equal(calls.length, 0, "today's cap is spent: nothing more is fetched");
 

@@ -2,9 +2,11 @@
 
 /**
  * SERVER's own copies of the logos for these hosts (`/api/web/icon`). SERVER fetches one it hasn't got behind the scenes, so
- * the missing ones are asked for again a little later, twice. Only our own addresses are ever taken.
+ * the missing ones are asked for again a little later, twice. A signed-in reader's session goes with the ask (web sites'
+ * logos are the owner's alone). Only our own addresses are ever taken.
  */
 import { useEffect, useState } from 'react';
+import { webReaderHeaders } from '../web/web-session';
 
 const AGAIN_MS = [4_000, 15_000];
 const OURS = /^\/api\/web\/icon\/[0-9a-f]{32}$/;
@@ -20,7 +22,7 @@ export function useIcons(hosts: readonly string[]): Readonly<Record<string, stri
     const wanted = key.split(' ');
     const ask = async (turn: number): Promise<void> => {
       try {
-        const response = await fetch('/api/web/icon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hosts: wanted }), credentials: 'omit' });
+        const response = await fetch('/api/web/icon', { method: 'POST', headers: { ...(await webReaderHeaders()), 'Content-Type': 'application/json' }, body: JSON.stringify({ hosts: wanted }), credentials: 'omit' });
         const body = (await response.json()) as { icons?: Record<string, unknown> };
         const held = Object.fromEntries(Object.entries(body.icons ?? {}).filter((each): each is [string, string] => typeof each[1] === 'string' && OURS.test(each[1])));
         if (!live) return;
