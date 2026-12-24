@@ -72,9 +72,9 @@ const WAVE = 7;
 const BENT = 0.075;
 /**
  * ONE RIVER AT EVERY HEIGHT (LANDS TOGETHER 2). The river's main way over its delta is drawn from as far off as the river itself; all other arms come in together, as thin lines (no thinner than any river, tiles.ts RIVER_LEAST), from samples
- * so wide apart (radians: their ends lie over two such asunder). Each by its own width, as it was, a delta seen from between was a river that forked and ended in the land.
+ * so wide apart (radians: their ends lie some three such asunder). Each by its own width, as it was, a delta seen from between was a river that forked and ended in the land.
  */
-export const ARMS_FROM = 0.0042;
+export const ARMS_FROM = 0.0032;
 
 /** The two fields at (x, y) by a smooth curve through nine samples: 0 the land, 1 and 2 how it changes, 3 the rim. */
 export const F = new Float64Array(4);

@@ -1,0 +1,13 @@
+// Do borders of the climate run along the net its rain is known on?   node Temp/lands-together-2/straight.cjs [--worlds temperate:28,desert:2]
+// Along every line where the rain is some amount, step by step: of all runs of 0.045 radians, how many bend by less than a degree and a half (a coast of nature hardly ever does), and lie along that net.
+const B = require('./lib.cjs'); const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
+function straight(L, w) {
+  const C = L.T.CLIMATE; const wet = (la, lo) => { L.T.climateAt(w, Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo), 0); return C[1]; }; let runs = 0, ruled = 0;
+  for (const at of [0.14, 0.25, 0.35]) for (let s = 0; s < 500; s += 1) { let la = Math.asin(((s * 0.618034) % 1) * 1.5 - 0.75), lo = (s * 2.399963) % 6.283; // walk to the line, then along it
+    let ok = false; for (let k = 0; k < 40; k += 1) { const v = wet(la, lo) - at; if (Math.abs(v) < 1e-4) { ok = true; break; } const e = 1e-3, gx = (wet(la + e, lo) - wet(la - e, lo)) / 2 / e, gy = (wet(la, lo + e) - wet(la, lo - e)) / 2 / e, g = gx * gx + gy * gy; if (g < 1e-3) break; const m = Math.min(1, 0.05 * Math.sqrt(g) / Math.abs(v)); la -= (v * gx / g) * m; lo -= (v * gy / g) * m; if (Math.abs(la) > 1.1) break; } if (!ok) continue;
+    const way = []; for (let k = 0; k < 16; k += 1) { const e = 5e-4, gx = (wet(la + e, lo) - wet(la - e, lo)) / 2 / e, gy = (wet(la, lo + e) - wet(la, lo - e)) / 2 / e, g = Math.hypot(gx, gy); if (g < 0.03) break; way.push(Math.atan2(gy / Math.cos(la), gx)); la += (-gy / g) * 0.003; lo += (gx / g) * 0.003 / Math.cos(la); const v = wet(la, lo) - at; la -= (v * gx) / g / g; lo -= (v * gy) / g / g; }
+    if (way.length < 16) continue; runs += 1; const turn = Math.max(...way.map((a) => Math.abs(Math.atan2(Math.sin(a - way[0]), Math.cos(a - way[0]))))); const along = Math.abs(Math.atan2(Math.sin(2 * way[8]), Math.cos(2 * way[8]))); if (turn < 0.03 || (turn < 0.09 && Math.min(along, Math.PI - along) < 0.12)) ruled += 1; }
+  return { runs, ruled };
+}
+module.exports = { straight };
+if (require.main === module) for (const on of ['life', 'life|']) { const L = B.open('life', on === 'life' ? {} : { plants: [['biome.ts', 'const RAIN_ASIDE = 0.045;', 'const RAIN_ASIDE = 0;']] }); for (const name of opt('worlds', 'temperate:28,desert:2,temperate:3').split(',')) { const W = B.world(L, name); const r = straight(L, W.w); console.log(on === 'life' ? 'now   ' : 'before', name, `${r.ruled} of ${r.runs} runs of a border are ruled (${(100 * r.ruled / Math.max(1, r.runs)).toFixed(1)}%)`); } }

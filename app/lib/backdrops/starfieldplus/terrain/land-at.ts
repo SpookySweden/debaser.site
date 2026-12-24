@@ -27,7 +27,7 @@ export type Land = {
   frozen: boolean;
   /** How far off the middle of the nearest river runs (radians; 9: none near), in it or not. */
   river: number;
-  /** How thick ice lies (heights); and on a frozen world how far out from the middle of its tongue (1: the edge; 9: in none). */
+  /** How thick ice lies (heights); and how far out from the middle of a tongue of it (1: the edge; 9: in none). */
   ice: number;
   tongue: number;
   /** Whether its land is grown (rain, and all that comes of it), or the world's own. */
@@ -52,7 +52,7 @@ export function landAt(w: World, x: number, y: number, z: number, wide: number, 
   if (w.eight) to.steep /= 3;
   to.grown = landUnder.on;
   to.ice = to.grown ? UNDER[7] : 0;
-  to.tongue = to.grown && UNDER[10] === 2 ? UNDER[11] : 9;
+  to.tongue = to.grown && UNDER[10] > 0 ? UNDER[11] : 9;
   to.river = to.grown ? UNDER[4] : 9;
   to.frozen = kind === BIOME.SEA_ICE;
   to.water = WATER.none;

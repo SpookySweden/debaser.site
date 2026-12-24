@@ -348,6 +348,9 @@ function readMeans(grid: Float32Array, x: number, y: number, z: number): number 
   return top * (1 - ty) + bottom * ty;
 }
 
+/** How far aside (radians, for a noise of 1): some half of a cell of that net. */
+const RAIN_ASIDE = 0.045;
+
 /** The temperature and wetness at a point and height (the last `climateAt`), read straight after it. */
 export const CLIMATE = new Float64Array(2);
 
@@ -369,7 +372,19 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   if (w.hasSea && h < 0) t = t * 0.75 + m.global * 0.25;
   CLIMATE[0] = t - LAPSE * Math.max(0, h);
   // (An EYE world's wetness is worked out here, not read off the grid: its rings are rings, and its land wet and dry in patches.)
-  CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, x, y, z) + 0.08 * n));
+  // (LANDS TOGETHER 2: the rain is known on a net four degrees wide, and read straight between its cells, so a border by the rain ran dead straight along them for a way. Where who lives there is asked, it is read a little
+  // aside, by the noise that is there already.)
+  let [rx, ry, rz] = [x, y, z];
+  if (w.grown && !eyed) {
+    rx += RAIN_ASIDE * (n + 0.6 * fine);
+    ry += RAIN_ASIDE * (mid - 0.6 * fine);
+    rz += RAIN_ASIDE * (slow + 0.6 * fine);
+    const long = Math.sqrt(rx * rx + ry * ry + rz * rz);
+    rx /= long;
+    ry /= long;
+    rz /= long;
+  }
+  CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, rx, ry, rz) + 0.08 * n));
 }
 
 // (THE SEAS THAT SHRINK, grown/seas.ts: their book asks for it here.)

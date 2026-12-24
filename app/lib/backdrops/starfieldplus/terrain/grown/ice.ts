@@ -8,7 +8,7 @@
  * how thick ice lies and how high a lake stands, and adds the small ones. No lake is put anywhere: it is a hollow of the new ground.
  */
 import { BIOME, CLIMATE, LAPSE, climateAt, isSea, type Biome } from '../biome';
-import { snoise } from '../noise';
+import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { UNDER, facePoint } from '../tiles';
 import { CORE, EDGE, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, cellAt, netAt, onFace, onNet, whoAt, type Where } from './ball';
@@ -160,6 +160,8 @@ const OWN_FAR = [7, 13];
 const TONGUE_THICK = 1.05;
 /** Its trough: so much of `deepOf`; the wall of rubble along each edge, how high (heights) and how wide (halves of its width). */
 const TROUGH = 0.95;
+/** ...and on a green world, where a colder time has cut the valley it lies in. */
+const OWN_TROUGH = 0.2;
 /** Its trough's sides are gentler than a river valley's that ice has cut: so wide that our samples show one of them lit and the other in shade, and no row of dots. */
 const WALL_SIDE = 9;
 const WALL_STEEPENS = 700;
@@ -210,13 +212,15 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     Object.assign(world, { sky, bal, iceQ, iceWas, ice, flow, deep, base, large });
     return;
   }
+  // (LANDS TOGETHER 2: a green world's tongues are lines too, the same law's: cell by cell they were straight strips with corners. What runs where no line lies is no tongue.)
+  const flow = tonguesOf(w, h, at, rec, bal, iceQ);
   for (let k = 0; k < count; k += 1) {
     const c = order[k];
-    if (h[c] <= 0 || rec[c] < 0 || (bal[c] <= 0 && wideOf(iceQ[c]) < s / 2)) continue;
+    if (h[c] <= 0 || rec[c] < 0 || bal[c] <= 0) continue;
     const j = rec[c];
     ice[c] = thickOver(h[c], Math.max(0, h[j]) + ice[j], s) ;
   }
-  Object.assign(world, { sky, bal, iceQ, iceWas, ice });
+  Object.assign(world, { sky, bal, iceQ, iceWas, ice, flow });
 }
 /** Each cell of the net toward the mean of the eight about it, so often. */
 function calmer(g: Float32Array, next: Int32Array, times: number): void {
@@ -396,7 +400,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
   const two = new Float64Array(2);
   let any = false;
   // (The lobes of a frozen world's sheets are smaller than the net its rain is asked on.)
-  const frozen = world.flow !== undefined;
+  const frozen = world.deep !== undefined;
   const lobes = frozen ? new Float32Array(half * half) : wetNone;
   if (frozen) {
     for (let v = 0; v < half; v += 1) {
@@ -584,7 +588,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     top.fill(-9);
     for (let k = 0; k < count; k += 1) {
       const i = order[k];
-      if (h[i] <= 0 || !(bal[i] > 0 || wideOf(q[i]) >= least)) continue;
+      if (h[i] <= 0 || bal[i] <= 0) continue;
       const j = rec[i];
       if (j < 0) {
         facePoint(f, a0 + (((i % N) - PAD) / CORE) * side, b0 + ((Math.floor(i / N) - PAD) / CORE) * side, P);
@@ -598,36 +602,10 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       lies += 1;
     }
   } else {
-    // (Only the tongues that the coarser land could not show: each ends on its own, or on the great ice it runs into.)
-    top.fill(-9);
-    for (let k = 0; k < count; k += 1) {
-      const i = order[k];
-      if (h[i] <= 0) continue;
-      if (ice[i] > THIN) {
-        top[i] = b[i] + ice[i];
-        continue;
-      }
-      if (bal[i] > 0 || !mine(q[i]) || rec[i] < 0) continue;
-      const j = rec[i];
-      const step = (((j - i) % N === 0 || j - i === 1 || j - i === -1 ? 1 : Math.SQRT2) * s) as number;
-      top[i] = b[i] + thickOver(b[i], top[j] > -9 ? top[j] : Math.max(0, b[j]), step);
-      ice[i] = top[i] - b[i];
-      lies += 1;
-    }
+    // (What the coarser land has laid is all of it: a tongue comes from the world's own lines.)
+    q.fill(0);
   }
   if (lies > 0) {
-    by.set(ice);
-    for (let k = 0; k < count; k += 1) {
-      const i = order[k];
-      if (top[i] <= -9 || bal[i] > 0 || q[i] <= 0) continue;
-      const r = (wideOf(q[i]) * 1.5) / s;
-      if (r < 1 || (l === 2 && !mine(q[i]))) continue;
-      const at = top[i];
-      about(i, r, (j, d2) => {
-        const t = at - 0.02 * (d2 / (r * r)) - b[j];
-        if (t > ice[j] && h[j] > 0) ice[j] = t;
-      });
-    }
     // (How far each place is from where the ice ends: two passes.)
     for (let i = 0; i < cells; i += 1) {
       const x = i % N;
@@ -639,7 +617,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       far[i] = Math.min(far[i], far[i + 1] + 1, far[i + N] + 1, far[i + N + 1] + Math.SQRT2, x === 0 ? 99 : far[i + N - 1] + Math.SQRT2);
     }
     for (let i = 0; i < cells; i += 1) {
-      if (ice[i] <= 0 || (l === 2 && by[i] === ice[i] && top[i] > -9 && !mine(q[i]))) continue;
+      if (ice[i] <= 0) continue;
       const cap = Math.sqrt(2 * STIFF * s * far[i]);
       if (ice[i] > cap) ice[i] = cap;
     }
@@ -669,6 +647,12 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       }
     }
     yield;
+  }
+  if (l === 1 && (world.flow as Float32Array).length > 0) {
+    // (What ran in the colder time is asked for by the finer pieces: kept through this.)
+    const old = was.slice();
+    yield* tonguesOn(room, here, world, h, b.slice(), OWN_TROUGH);
+    was.set(old);
   }
   if (l === 2) {
     for (let i = 0; i < cells; i += 1) top[i] = b[i] + ice[i];
@@ -733,11 +717,10 @@ function keep(p: Piece, room: Room, h: Float32Array, l: number): void {
 
 /** A frozen world's REGION piece: its sheets, and the tongues that lie in it, each in its trough. */
 function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): Generator<undefined, void> {
-  const { q, was, bal, b, top, ice, by, far, bed, eased, level } = room;
+  const { bal, ice, far, bed, level } = room;
   const { f, a0, b0, side } = here;
   const s = SIZE[1];
   const cells = N * N;
-  const lines = world.flow as Float32Array;
   /* the sheets: how thick by how far from their edge, and hills showing less the thicker they are */
   // (Asked for at every second sample: read straight between the net's cells they have its corners, so they are eased.)
   const [deep2, base2, by2] = [new Float32Array(half * half), new Float32Array(half * half), new Float32Array(half * half)];
@@ -775,6 +758,21 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
   }
   yield;
 
+  yield* tonguesOn(room, here, world, h, h, TROUGH);
+  level.fill(0);
+  bed.fill(9);
+}
+/**
+ * The world's tongues that lie in a REGION piece, each in its trough: `h` the land before ice, `ground` the one they lie on (with the great troughs of a colder time cut into it), `trough` how deep each has cut its own. Lent for the
+ * work, and nothing after it: `q` (what each carries, kept), `was`, `top`, `by`, `far`, `bed`, `eased`.
+ */
+function* tonguesOn(room: Room, here: Where, world: WorldLand, h: Float32Array, ground: Float32Array, trough: number): Generator<undefined, void> {
+  const { q, was, bal, b, top, ice, by, far, bed, eased } = room;
+  const { f, a0, b0, side } = here;
+  const s = SIZE[1];
+  const cells = N * N;
+  const lines = world.flow as Float32Array;
+  const base = bed;
   /* the tongues: each point of a line in our samples, how high its bed lies there */
   const n = lines.length / POINT;
   const list: number[] = [];
@@ -808,7 +806,7 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     const inside = u >= 0 && v >= 0 && u <= N - 1 && v <= N - 1;
     if (!inside || lines[o + 9] !== run) flush();
     run = lines[o + 9];
-    if (inside) beds.push(k, u, v, Math.max(0, read(h, N, u, v)));
+    if (inside) beds.push(k, u, v, Math.max(0, read(ground, N, u, v)));
   }
   flush();
   yield;
@@ -854,7 +852,7 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
         const valley = lines[a + 8] + (lines[c + 8] - lines[a + 8]) * t;
         const low = low0 + (low1 - low0) * t;
         const fresh = smooth(0, 4, (lines[a + 7] + (lines[c + 7] - lines[a + 7]) * t) / (half0 * s));
-        at[i] = low - deepOf(q[i]) * TROUGH * smooth(0, GORGE, valley) * fresh;
+        at[i] = low - deepOf(q[i]) * trough * smooth(0, GORGE, valley) * fresh;
         walls[i] = Math.sqrt(clamp((left + half0) / (half0 * 3), 0, 1));
       }
     }
@@ -893,8 +891,6 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
   ease(b, base, 2, (i) => far[i] === 1 && h[i] > 0 && h[i - 1] > 0 && h[i + 1] > 0 && h[i - N] > 0 && h[i + N] > 0);
   ease(top, base, 2, (i) => h[i] > 0 && (ice[i] > 0 || far[i] === 1) && h[i - 1] > 0 && h[i + 1] > 0 && h[i - N] > 0 && h[i + N] > 0);
   for (let i = 0; i < cells; i += 1) if (ice[i] > 0) ice[i] = Math.max(0.0005, top[i] - b[i]);
-  level.fill(0);
-  bed.fill(9);
 }
 /** How far each sample with something in it (99) is from one with none (0): two passes (samples). */
 function farIn(far: Float32Array): void {
@@ -1090,6 +1086,11 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
     }
     e += rag;
   }
+  // (On a tongue, and in no snow of its own: what lies on a tongue anywhere.)
+  if (bal + rag <= 0 && UNDER[11] < 1.3) {
+    const on = tongueKind(w, x, y, z, fp);
+    if (on !== null) return on;
+  }
   if (e > 0) {
     if (slope > STEEP && thick < BURIED) return BIOME.ROCK;
     return bal + rag > 0 ? BIOME.SNOW : BIOME.ICE;
@@ -1106,20 +1107,47 @@ const RUBBLE = 0.86;
 const SEAM = 0.085;
 const RUBBLE_SEEN = 0.15;
 const RUBBLE_WHOLE = 0.085;
-/** The bands across a tongue: one every so far (radians), so much of that white; how far they are bent down its middle (halves of its width); they grow in from samples so wide, and are whole at such (radians). */
+/** The bands across a tongue: one about every so far (radians); how far they are bent down its middle (halves of its width); they grow in from samples so wide, and are whole at such (radians). */
 const BAND_EVERY = 0.0125;
-const BAND_SHARE = 0.34;
 const BENT = 1.5;
 const BANDS_SEEN = 0.0042;
 const BANDS_WHOLE = 0.0009;
 /** The edge of a tongue is a little uneven: a wave (radians) and how much (halves of its width). */
 const UNEVEN = 0.0042;
 const BY = 0.07;
+/** What lies on a tongue of ice at the place `UNDER` was last told of: rubble along its edges and its seam, blue ice, bands of old snow. Null: it is past the edge. */
+function tongueKind(w: World, x: number, y: number, z: number, fp: number): Biome | null {
+  let a = UNDER[11];
+  if (UNEVEN > 4 * fp) a += BY * snoise(w.hillNoise, x / UNEVEN, y / UNEVEN + 7.7, z / UNEVEN);
+  if (a >= 1) return null;
+  const half0 = UNDER[13];
+  const rubble = smooth(half0 * RUBBLE_SEEN, half0 * RUBBLE_WHOLE, fp);
+  if (rubble > 0) {
+    // (No line of rubble is ruled: it wanders, thins and thickens, and a seam runs out before the snout.)
+    const v = 1 / (half0 * 0.9);
+    const odd = snoise(w.ridgeNoise, x * v, y * v + 5.3, z * v);
+    if (a > 1 - (1 - RUBBLE - 0.07 * odd) * rubble) return BIOME.ROCK;
+    const wide = rubble * SEAM * (1 + 0.9 * snoise(w.hillNoise, x * v * 1.7, y * v * 1.7, z * v * 1.7 + 3.1)) * smooth(half0 * 0.6, half0 * 2.5, UNDER[14]);
+    const off = UNDER[12] + 0.11 * odd;
+    if ((off < 0 ? -off : off) < wide) return BIOME.ROCK;
+  }
+  // (Bands across it, bent down the middle where it runs fastest, a year's snow on each: they tell which way it flows. No two are alike: each has its own width, some years left none, along each it is thin here and
+  // gone there; and toward the sheet it comes from they fade, for up there snow lies on everything.)
+  const bands = smooth(BANDS_SEEN, BANDS_WHOLE, fp) * smooth(half0 * 0.8, half0 * 7, UNDER[15]);
+  if (bands > 0) {
+    const u = 1 / (half0 * 2.2);
+    const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / BAND_EVERY + 0.35 * snoise(w.warpNoise, x * u * 0.6 + 3.3, y * u * 0.6, z * u * 0.6);
+    const year = Math.floor(along);
+    const own = hash32(w.seed | 0, year, 0xba2d) / 4294967296;
+    const wide = own < 0.22 ? 0 : 0.12 + 0.5 * (own - 0.22);
+    if (wide > 0 && along - year < (wide + 0.2 * snoise(w.ridgeNoise, x * u * 1.9, y * u * 1.9, z * u * 1.9 + 9.1)) * bands) return BIOME.SNOW;
+  }
+  return BIOME.ICE;
+}
 /** What lies on a frozen world: snow on its sheets, blue ice in a tongue between two lines of rubble, bare rock; and its cold ground, where nothing grows. */
 function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp: number): Biome {
   const thick = UNDER[7];
   let e = UNDER[8];
-  let a = UNDER[11];
   if (e > -RAG_MOST && e < RAG_MOST) {
     for (const [wave, much] of RAGS) {
       if (wave < 4 * fp) break;
@@ -1128,29 +1156,9 @@ function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp
     }
   }
   if (e > 0) return slope > STEEP && thick < BURIED ? BIOME.ROCK : BIOME.SNOW;
-  if (a < 1.3) {
-    if (UNEVEN > 4 * fp) a += BY * snoise(w.hillNoise, x / UNEVEN, y / UNEVEN + 7.7, z / UNEVEN);
-    if (a >= 1) return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
-    const half0 = UNDER[13];
-    const rubble = smooth(half0 * RUBBLE_SEEN, half0 * RUBBLE_WHOLE, fp);
-    if (rubble > 0) {
-      // (No line of rubble is ruled: it wanders, thins and thickens, and a seam runs out before the snout.)
-      const v = 1 / (half0 * 0.9);
-      const odd = snoise(w.ridgeNoise, x * v, y * v + 5.3, z * v);
-      if (a > 1 - (1 - RUBBLE - 0.07 * odd) * rubble) return BIOME.ROCK;
-      const wide = rubble * SEAM * (1 + 0.9 * snoise(w.hillNoise, x * v * 1.7, y * v * 1.7, z * v * 1.7 + 3.1)) * smooth(half0 * 0.6, half0 * 2.5, UNDER[14]);
-      const off = UNDER[12] + 0.11 * odd;
-      if ((off < 0 ? -off : off) < wide) return BIOME.ROCK;
-    }
-    // (Bands across it, bent down the middle where it runs fastest, a year's snow on each: they tell which way it flows.)
-    const bands = smooth(BANDS_SEEN, BANDS_WHOLE, fp);
-    if (bands > 0) {
-      const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / BAND_EVERY;
-      const at = along - Math.floor(along);
-      const u = 1 / (half0 * 2.2);
-      if (at < (BAND_SHARE + 0.16 * snoise(w.warpNoise, x * u, y * u, z * u + 9.1)) * bands) return BIOME.SNOW;
-    }
-    return BIOME.ICE;
+  if (UNDER[11] < 1.3) {
+    const on = tongueKind(w, x, y, z, fp);
+    if (on !== null) return on;
   }
   return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
 }
@@ -1158,7 +1166,7 @@ function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp
 export function tongueUnder(world: WorldLand, x: number, y: number, z: number, wide: number): void {
   UNDER[11] = 9;
   if (world.flow === undefined) return;
-  UNDER[10] = 2;
+  UNDER[10] = world.deep === undefined ? 1 : 2;
   tongueAt(world.flow, x, y, z, wide);
   UNDER[11] = TONGUE.a;
   UNDER[12] = TONGUE.seam > 1 ? 9 : TONGUE.across - TONGUE.seam;

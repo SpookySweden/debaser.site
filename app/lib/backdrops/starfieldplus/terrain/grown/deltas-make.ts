@@ -428,15 +428,16 @@ function riverUp(land: Land, end: End): { line: { q: number[]; half: number }[];
   });
   return { line: eased, below: Math.min(below, eased.length - 1) };
 }
-/** The places in the lines from `first` on. */
+/** The places in the lines from `first` on, an arm and its two banks: thinner than this (samples to either side) it would have gaps on this net. */
+const WETS = 1.7;
 function wetten(wet: Uint8Array, arms: ArrayLike<number>, first: number): void {
   for (let m = first; m < arms.length; m += LINE) {
-    const r = Math.max(arms[m + 2], arms[m + 5]) + 1;
+    const r = Math.max(WETS, arms[m + 2], arms[m + 5]) + 1;
     for (let y = Math.max(0, Math.floor(Math.min(arms[m + 1], arms[m + 4]) - r)); y <= Math.min(M - 1, Math.max(arms[m + 1], arms[m + 4]) + r); y += 1) for (let x = Math.max(0, Math.floor(Math.min(arms[m], arms[m + 3]) - r)); x <= Math.min(M - 1, Math.max(arms[m], arms[m + 3]) + r); x += 1) {
       const [lx, ly] = [arms[m + 3] - arms[m], arms[m + 4] - arms[m + 1]];
       const t = clamp(((x - arms[m]) * lx + (y - arms[m + 1]) * ly) / (lx * lx + ly * ly || 1e-9), 0, 1);
       const [ex, ey] = [x - arms[m] - lx * t, y - arms[m + 1] - ly * t];
-      const wide = arms[m + 2] + (arms[m + 5] - arms[m + 2]) * t;
+      const wide = Math.max(WETS, arms[m + 2] + (arms[m + 5] - arms[m + 2]) * t);
       if (ex * ex + ey * ey < wide * wide) wet[y * M + x] = 1;
     }
   }
