@@ -1,0 +1,115 @@
+import { nearest } from './web-cloth';
+import { BRICK, MUCH, PLACES } from './web-grains';
+import { eyeAt, type Eye, type Look, type Shown } from './web-paint';
+import { ease } from './web-ripples';
+
+/**
+ * THE WEB IN DEPTH, the hand and the eye. TWO LAWS: letting go changes nothing; and what one took hold of stands still on the screen while everything
+ * goes round it, and it never tips sideways. Both are so by the way the eye is moved: about the place held, never about a middle of its own.
+ */
+export type V3 = readonly [number, number, number];
+export type Stand = {
+  at: V3;
+  /** Turned about the upright, and tipped over it (radians). It never leans. */
+  turn: number;
+  tip: number;
+  /** How large a piece one looks at: the distance, in map widths, at which the picture is `2 * LENS` of it wide. Only the wheel changes it. */
+  size: number;
+};
+export const LENS = 0.42;
+/** `far`: the shape. `web`: it fills the screen. `room`: from here in one is in it. `least`: here the glow has thinned and the way in ends. */
+export const SIZES = { far: 7, web: 2.4, room: 0.95, least: 0.24 };
+const TIP = 1.45;
+
+export const eyeOf = (s: Stand): Eye => {
+  const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, LENS);
+  return { ...e, at: s.at };
+};
+/** The shape, from without: its middle in the middle. */
+export function atShape(middle: V3, turn: number, tip: number): Stand {
+  const { ahead } = eyeAt([0, 0, 0], 0, turn, tip, LENS);
+  return { at: [middle[0] - ahead[0] * SIZES.far, middle[1] - ahead[1] * SIZES.far, middle[2] - ahead[2] * SIZES.far], turn, tip, size: SIZES.far };
+}
+/** How it is seen from there: all of it goes by `size` alone, so nothing changes but by the wheel. */
+export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
+  const { ahead } = eyeOf(s);
+  const from = 0.65 * s.size;
+  return {
+    about: [s.at[0] + ahead[0] * s.size, s.at[1] + ahead[1] * s.size, s.at[2] + ahead[2] * s.size],
+    open: 1 - ease((s.size - 1.9) / 1.3),
+    near: Math.min(0.24 * s.size, 1.6),
+    clear: Math.min(0.72 * s.size, 4.9),
+    from,
+    // (Nothing is seen from farther than the box reaches: its sides never show.)
+    haze: (s.size + 1.9 - from) / 3,
+    cut,
+  };
+}
+
+/** Nearer to `to` (`by` under 1) or farther from it: it stays where it is on the screen. Out at the last the shape's middle comes to the middle. */
+export function zoomed(s: Stand, to: V3, by: number, middle: V3): Stand {
+  const size = Math.max(SIZES.least, Math.min(SIZES.far, s.size * by));
+  const k = size / s.size;
+  let at: V3 = [to[0] + (s.at[0] - to[0]) * k, to[1] + (s.at[1] - to[1]) * k, to[2] + (s.at[2] - to[2]) * k];
+  if (k > 1) {
+    const whole = (v: number): number => ease(Math.log(v / SIZES.web) / Math.log(SIZES.far / SIZES.web));
+    const left = 1 - whole(s.size);
+    const part = left <= 1e-6 ? 1 : 1 - (1 - whole(size)) / left;
+    const home = atShape(middle, s.turn, s.tip).at;
+    const { ahead } = eyeOf(s);
+    const back = SIZES.far - size;
+    at = [0, 1, 2].map((q) => at[q] + nearest(home[q] + ahead[q] * back - at[q]) * part) as unknown as V3;
+  }
+  return { ...s, at, size };
+}
+/** Turned about `held`, which does not move on the screen. */
+export function turned(s: Stand, held: V3, dTurn: number, dTip: number): Stand {
+  const e = eyeOf(s);
+  const d = [held[0] - s.at[0], held[1] - s.at[1], held[2] - s.at[2]];
+  const in3 = [e.right, e.down, e.ahead].map((w) => w[0] * d[0] + w[1] * d[1] + w[2] * d[2]);
+  const next: Stand = { ...s, turn: s.turn + dTurn, tip: Math.max(-TIP, Math.min(TIP, s.tip + dTip)) };
+  const f = eyeOf(next);
+  return { ...next, at: [0, 1, 2].map((q) => held[q] - f.right[q] * in3[0] - f.down[q] * in3[1] - f.ahead[q] * in3[2]) as unknown as V3 };
+}
+
+/** The place under a spot of the picture (cells): where along that line of sight most of the web lies near before far; with nothing there, as far as one looks. */
+export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number, w: number, h: number): V3 {
+  const e = eyeOf(s);
+  const look = lookOf(s);
+  const u = ((x - w / 2) / (w / 2)) * LENS;
+  const v = ((y - h / 2) / (w / 2)) * LENS;
+  const way = [0, 1, 2].map((q) => e.ahead[q] + e.right[q] * u + e.down[q] * v);
+  const steps = 96;
+  const least = Math.max(0.03, look.near);
+  const most = look.from + 2.5 * look.haze;
+  const much = new Float64Array(steps);
+  const spread = (5 / (w / 2)) * LENS;
+  const half = BRICK / 2;
+  for (const { grains: g, level, late } of shown) {
+    if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
+    for (let b = 0; b < g.dense.length; b += 1) {
+      const c = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + half - look.about[q]) + look.about[q] - s.at[q]);
+      const d = c[0] * e.ahead[0] + c[1] * e.ahead[1] + c[2] * e.ahead[2];
+      if (d < least - half || d > most) continue;
+      const off = Math.hypot(c[0] - way[0] * d, c[1] - way[1] * d, c[2] - way[2] * d);
+      if (off > half * 1.8 + spread * d) continue;
+      for (let i = g.first[b]; i < g.first[b] + g.dense[b]; i += 1) {
+        const at = g.at[i];
+        const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + t * BRICK);
+        const z = p[0] * e.ahead[0] + p[1] * e.ahead[1] + p[2] * e.ahead[2];
+        if (z < least || z >= most) continue;
+        const far = Math.hypot(p[0] - way[0] * z, p[1] - way[1] * z, p[2] - way[2] * z);
+        if (far > spread * z) continue;
+        much[Math.floor((steps * Math.log(z / least)) / Math.log(most / least))] += 2 ** (MUCH.from + g.much[i] / MUCH.steps) * (g.cube / z) * (g.cube / z) * Math.exp(-Math.max(0, z - look.from) / look.haze);
+      }
+    }
+  }
+  let best = -1;
+  let top = 0;
+  for (let i = 0; i < steps; i += 1) {
+    const near = (much[i - 1] ?? 0) + much[i] + (much[i + 1] ?? 0);
+    if (near > top) [best, top] = [i, near];
+  }
+  const d = best < 0 ? s.size : least * (most / least) ** ((best + 0.5) / steps);
+  return [s.at[0] + way[0] * d, s.at[1] + way[1] * d, s.at[2] + way[2] * d];
+}

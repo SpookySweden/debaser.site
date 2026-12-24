@@ -84,7 +84,7 @@ function least3(a: Float64Array, { dim: [nx, ny, nz], round }: Grid, R: number):
 }
 
 /** Where every point of a lattice lies: how far off its own place (three to a dot, `FINE` to a square), and the root of what it gave up where it stopped (`FINE` to a square). */
-export type Gathered = { off: Int16Array; hot: Uint16Array; /** The farthest any goes, in squares: near `R`, `R` was too small. */ far: number };
+export type Gathered = { off: Int16Array; hot: Uint16Array; /** The farthest any goes, in squares: near `R`, `R` was too small. */ far: number; /** How much of each dot's light there is, 0 to 255; none: all of it (`web-life.ts`). */ lit?: Uint8Array };
 
 /** `T`: growth times the push's potential, in squares². `keep`: the share of its way past its thread a dot still goes. */
 export function gatherAtOnce(T0: ArrayLike<number>, by: number, grid: Grid, R: number, keep: number): Gathered {

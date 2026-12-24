@@ -17,7 +17,7 @@ export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes fill
 export const BRICK = 1 / 8;
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8, least: 2.8 },
+  { of: 0, per: 3, cube: 1 / 64, tall: 4, wide: 8, least: 2.6 },
   { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5, least: 4 },
   { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10, least: 7.5 },
 ];
@@ -38,7 +38,7 @@ const byteOf = (v: number, { from, steps }: { from: number; steps: number }): nu
 /** The grains of one reading. The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
 export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Reading): Grains {
   const l: Lattice = LATTICES[of];
-  const { off, hot } = cloth.at[of];
+  const { off, hot, lit } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
   const side = Math.round(BRICK / cube);
   /** How far a dot can go (map widths): the slices read that much more. */
@@ -138,6 +138,8 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
               const zb = RZ[x + 1];
               if ((za < 0 && zb < 0) || (za >= deep && zb >= deep)) continue;
               const h = hot[rowH + x];
+              const own = lit === undefined ? share : (share * lit[rowH + x]) / 255;
+              if (own === 0) continue;
               for (let i = 0; i < per; i += 1) {
                 const fx = (i + 0.5) / per;
                 const Z = za + (zb - za) * fx;
@@ -153,7 +155,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
                 const a = Math.floor(u);
                 const b = Math.floor(v);
                 if (a < 0 || b < 0 || a >= cx || b >= cy) continue;
-                let m = share;
+                let m = own;
                 if (HX !== null && (hz < 1 || HX[x * per + i] < 1)) m *= ease(Math.min(hz, HX[x * per + i]));
                 const c = Math.floor(Z);
                 const o = (c * cy + b) * cx + a;

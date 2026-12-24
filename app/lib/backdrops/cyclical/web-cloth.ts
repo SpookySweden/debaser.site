@@ -1,5 +1,6 @@
 import { growthAt } from './cycle';
 import { FINE, gatherAtOnce, type Gathered } from './web-hull';
+import { LIFE } from './web-life';
 import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from './web-ripples';
 
 /**
@@ -62,7 +63,33 @@ export function clothAt(ripples: Ripples, minute: number, centre: Centre | null)
   const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre)) as [Gathered, Gathered, Gathered];
   handOver(1, at[0], at[1]);
   handOver(2, at[1], at[2]);
+  live(at, minute);
   return { minute, at };
+}
+
+/** All of the cloth goes through its life (`web-life.ts`), which is nothing yet. */
+function live(at: readonly Gathered[], minute: number): void {
+  const life = LIFE.at;
+  if (life === null) return;
+  const out = new Float64Array(4);
+  at.forEach((g, k) => {
+    const l = LATTICES[k];
+    const lit = new Uint8Array(sizeOf(l));
+    for (let z = 0, i = 0; z < l.dim[2]; z += 1) for (let y = 0; y < l.dim[1]; y += 1) for (let x = 0; x < l.dim[0]; x += 1, i += 1) {
+      const began = [l.from[0] + x * l.cell, l.from[1] + y * l.cell, l.from[2] + z * l.cell];
+      const to = l.cell / FINE;
+      for (let q = 0; q < 3; q += 1) out[q] = began[q] + g.off[i * 3 + q] * to;
+      out[3] = 1;
+      life(out[0], out[1], out[2], minute, out);
+      for (let q = 0; q < 3; q += 1) {
+        const off = nearest(out[q] - began[q]) / to;
+        g.off[i * 3 + q] = Math.max(-32768, Math.min(32767, Math.round(off)));
+        g.far = Math.max(g.far, Math.abs(off) / FINE);
+      }
+      lit[i] = Math.round(255 * Math.max(0, Math.min(1, out[3])));
+    }
+    g.lit = lit;
+  });
 }
 
 /** How much a lattice says of a piece of cloth: all of it inside, less and less to its faces, where the coarser one takes over. */

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
-import { omegaDoor } from '../../lib/backdrops/cyclical/block-door';
+import { webDoor } from '../../lib/backdrops/cyclical/web-door';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
@@ -13,6 +13,7 @@ import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
+import OmegaJourney from './OmegaJourney';
 import SkySound from './SkySound';
 import StormTags from './StormTags';
 
@@ -41,7 +42,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldEngine} stage />
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
-      <CanvasBackdrop engine={omegaDoor} stage />
+      <CanvasBackdrop engine={webDoor} stage />
     </Contained>
   );
 }
@@ -54,10 +55,11 @@ export default function Backdrops() {
       <Contained name="the STARFIELD background"><CanvasBackdrop engine={starfieldEngine} /></Contained>
       <Contained name="the STARFIELDPLUS background"><CanvasBackdrop engine={starfieldplusEngine} /></Contained>
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
-      <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaDoor} /></Contained>
+      <Contained name="the OMEGA background"><CanvasBackdrop engine={webDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
+      <Contained name="OMEGA's web in depth"><OmegaJourney /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );
