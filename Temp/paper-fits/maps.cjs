@@ -71,8 +71,8 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     const wide = fp * 1.2, y = land.h(q, wide);
     if (y <= 0) return y > -0.014 ? K.SHALLOW : y > -0.24 ? K.SEA : K.DEEP;
     // (From high up a river is a line of the picture and not of its own width: the coarse pieces lay it down far too broad.)
-    const river = fp > 0.0012 ? land.main(q, wide) - 0.0013 : fp > 0.0004 ? land.great(q, wide) - 2.6e-4 : land.line(q, wide);
-    if (river > -(fp > 0.0012 ? 0.75 : 1.05) * fp) return K.WATER;
+    const river = fp > 0.0012 ? land.flow(q, fp) : fp > 0.0004 ? land.great(q, wide) - 2.6e-4 : land.line(q, wide);
+    if (river > -(fp > 0.0012 ? 0.5 : 1.05) * fp) return K.WATER;
     const m = land.kind(q, wide * 1.2); return m !== K.ROCK && m !== K.SNOW && land.slope(q, Math.max(wide * 2, 8e-4)) > 30 ? K.ROCK : m;
   };
   const shape = walls > 0 ? shaper(own, land, kindAt, CARVED) : null;

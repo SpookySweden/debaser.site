@@ -41,6 +41,11 @@ function landOf(R, own, w, finest = 2) { // (Two: the finest pieces made the lan
   const F = S[finest]; const noise = (x, y, z) => own.snoise(w.hillNoise, x, y, z);
   const h = (q, wide) => { let v = land(q, wide); if (v <= 0 || wide > F) return v; const k = smooth(F, F * 0.4, wide), st = Math.min(1, slope(q, wide) / 20), s = F * 5; return Math.max(1e-4, v + k * (0.003 + 0.013 * st) * (noise(q[0] / s, q[1] / s, q[2] / s) + 0.4 * noise((q[0] / s) * 2.3 + 7, (q[1] / s) * 2.3, (q[2] / s) * 2.3))); };
   const line = (name) => (q, wide) => { const [l, t] = level(wide); if (l === 0) return -1; const use = t < 0.5 && l > 1 ? l - 1 : l; let v = 0; for (const [p, x, y, k] of say(use, q)) v += k * G.read(p[use < l ? (name === 'main' ? 'main' : 'great') : name], N, x, y); return v * S[use] * 0.8; };
+  /**
+   * RIVERS BY SIZE (the law: what is too small to be seen grows in, it never appears): from orbit only the greatest of the coarse land's rivers, then all of the coarse land's, then the greater of the
+   * finer land's, then all: each step lets in rivers of some eight times less land. How far inside the river a place is, on the ground; a coarse river's width is pressed, it is a line up there.
+   */
+  const flow = (q, fp) => { const [l, name] = fp > 0.0045 ? [1, 'great'] : [1, 'line']; let v = 0; for (const [p, x, y, k] of R.sayAt(l, q)) v += k * G.read(p[name], N, x, y); return (v > 0 ? v * 0.3 : v) * S[l] * 0.8; };
   const sum = new Float64Array(KINDS); const Q = [0, 0, 0];
   const KIN = { k: 0 }, fs4 = new Float64Array(KINDS);
   /** The family that plainly holds a place in the land of level l (or -1), and its kind there (KIN). */
@@ -57,6 +62,6 @@ function landOf(R, own, w, finest = 2) { // (Two: the finest pieces made the lan
     if (l > 1) { const was = familyAt(l - 1, p0); if (was >= 0 && FAM[best] !== was) { let here = 0; for (const [p, x, y, k] of R.sayAt(l, p0)) { const m = shares(p, N)[2][was]; if (m !== null) here += k * G.read(m, N, x, y); } if (here < 0.58) { let b2 = -1; for (let i = 0; i < KINDS; i += 1) if (FAM[i] === was && (b2 < 0 || sum[i] > sum[b2])) b2 = i; best = sum[b2] > 0 ? b2 : KIN.k; } } }
     return best;
   };
-  return { h, slope, kind, line: line('line'), great: line('great'), main: line('main'), S, level };
+  return { h, slope, kind, flow, line: line('line'), great: line('great'), main: line('main'), S, level };
 }
 module.exports = { chain, landOf, KINDS };
