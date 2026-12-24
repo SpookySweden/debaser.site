@@ -1109,8 +1109,8 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
 /** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; it grows in from where a sample is so much of half its width, and is whole where one is so much. */
 const RUBBLE = 0.86;
 const SEAM = 0.085;
-const RUBBLE_SEEN = 0.15;
-const RUBBLE_WHOLE = 0.085;
+const RUBBLE_SEEN = 0.095;
+const RUBBLE_WHOLE = 0.055;
 /** The bands across a tongue: one about every so far (radians); how far they are bent down its middle (halves of its width); they grow in from samples so wide, and are whole at such (radians). */
 const BAND_EVERY = 0.0125;
 const BENT = 1.5;
