@@ -12,6 +12,7 @@ if (os.hostname().toUpperCase() === 'SERVER') {
 }
 const { block, sky } = require('./BLOCK/run.cjs');
 const ms = () => Number(process.hrtime.bigint()) / 1e6;
+const onlyPlain = process.argv.includes('--plain');
 const share = (list, at) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * at))];
 const e = block();
 const { B, BLOCK, V } = e;
@@ -34,7 +35,6 @@ console.log(`placing every galaxy (every two seconds, on the helper): ${share(pl
 
 // (`--size 600x323`: his own window at 4 dots. `--plain`: one cut alone, nothing more let in.)
 const sized = process.argv.includes('--size') ? process.argv[process.argv.indexOf('--size') + 1].split('x').map(Number) : null;
-const onlyPlain = process.argv.includes('--plain');
 const [w, h] = sized ?? [Math.ceil(1920 / 5), Math.ceil(1080 / 5)];
 const solids = [{ x0: 0, y0: h - 21, x1: w, y1: h }];
 const run = sky(e, { w, h, solids });
