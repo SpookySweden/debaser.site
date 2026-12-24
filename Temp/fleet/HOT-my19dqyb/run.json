@@ -1,0 +1,86 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51539147167",
+ "sha": "312eefd9c5412df6c5097abd6460e142e850d28a",
+ "jobs": [
+  {
+   "name": "echo DIVE; CYCLICAL_SPEED=off CHECK_SPEED=off npm run -s checks -- --names check-cyclical-",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo LAWS; node Temp/check-omega-laws.cjs --shard 1/4",
+   "conclusion": "success",
+   "seconds": 329
+  },
+  {
+   "name": "echo LAWS2; node Temp/check-omega-laws.cjs --shard 2/4",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo SAME; node Temp/SPLIT-OMEGA/same-sky.cjs 2d50bef50371ee1f22a8ff98e4435dabfe3afe3b . -",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 2 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo NOW; node Temp/hot-disc/built.cjs Temp/shots",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 3 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo LAWS3; node Temp/check-omega-laws.cjs --shard 3/4",
+   "conclusion": "success",
+   "seconds": 269
+  },
+  {
+   "name": "checks 8 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 1 of 8",
+   "conclusion": "success",
+   "seconds": 347
+  },
+  {
+   "name": "checks 5 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 4 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 6 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo WAS; node Temp/hot-disc/built.cjs Temp/shots --before",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "checks 7 of 8",
+   "conclusion": "cancelled",
+   "seconds": 626
+  },
+  {
+   "name": "echo LAWS4; node Temp/check-omega-laws.cjs --shard 4/4",
+   "conclusion": "cancelled",
+   "seconds": 626
+  }
+ ]
+}

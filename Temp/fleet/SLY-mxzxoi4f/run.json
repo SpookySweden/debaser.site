@@ -1,0 +1,21 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51298742578",
+ "sha": "0ff654c91cb9a12ec64bcb6b9e3cb06dcc822320",
+ "jobs": [
+  {
+   "name": "echo longer; node Temp/where-still.cjs 900 && node Temp/check-omega-laws.cjs --shard 1/4;",
+   "conclusion": "success",
+   "seconds": 365
+  },
+  {
+   "name": "echo noshells; node Temp/where-still.cjs && sed -i 's/  if (lived === null || seen.length",
+   "conclusion": "success",
+   "seconds": 258
+  },
+  {
+   "name": "echo asis; node Temp/where-still.cjs && node Temp/check-omega-laws.cjs --shard 1/4; true",
+   "conclusion": "success",
+   "seconds": 233
+  }
+ ]
+}

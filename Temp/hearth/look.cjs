@@ -1,0 +1,13 @@
+/* HEARTH: the disc alone, large, from a chosen slant, for the eye. node Temp/hearth/look.cjs <out.png> --seeds 2676856014,... [--up 38] [--far 3.6] [--coarse] [--age 0.4] */
+'use strict';
+const { side, png, ROOT } = require('./kit.cjs'); const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
+const { loader } = require('../no-hitch/kit.cjs'), L = loader(ROOT), H = L('starfieldplus/hearth.ts'), M = L('cyclical/hearth-map.ts'), G = L('cyclical/hearth-gas.ts'), E = L('engine.ts'), fs = require('node:fs');
+const css = fs.readFileSync(`${ROOT}/app/theme/tokens.css`, 'utf8'), dye = (n) => E.pixelFromHex(new RegExp(`--dye-${n}:\\s*(#[0-9a-fA-F]{6})`).exec(css)[1]);
+function camera(up, turn, far, roll, focal) { const c = Math.cos, s = Math.sin, x = far * c(up) * c(turn), y = far * s(up), z = far * c(up) * s(turn), l = Math.hypot(x, y, z), f = [-x / l, -y / l, -z / l]; let r = [f[2], 0, -f[0]]; const q = Math.hypot(...r); r = r.map((v) => v / q); const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], R = r.map((v, k) => v * c(roll) + u[k] * s(roll)), U = u.map((v, k) => v * c(roll) - r[k] * s(roll)); return { x, y, z, fx: f[0], fy: f[1], fz: f[2], rx: R[0], ry: R[1], rz: R[2], ux: U[0], uy: U[1], uz: U[2], focal }; }
+if (require.main === module) {
+  const seeds = opt('seeds', '2676856014').split(',').map(Number), ups = opt('up', '38').split(',').map(Number), w = 384, h = 216, far = Number(opt('far', 3.6)), all = new Uint32Array(w * ups.length * h * seeds.length);
+  seeds.forEach((seed, n) => { let t = performance.now(), map; if (process.argv.includes('--coarse')) map = M.coarseMap(opt('kind', 'spiral'), seed); else { const it = G.gasSteps(seed); let s, longest = 0; do { const a = performance.now(); s = it.next(); longest = Math.max(longest, performance.now() - a); } while (!s.done); map = s.value; console.log(`${seed}: ${(performance.now() - t).toFixed(0)} ms, the longest piece ${longest.toFixed(0)}`); }
+    ups.forEach((up, k) => { const cam = camera(up * Math.PI / 180, 0.35, far, -0.28, 0.345 * w * far * Number(opt('size', 1))), inks = H.inksAt(dye, Number(opt('age', 0.3))), d = H.dress(map, H.SIDE, 1 / Math.max(0.14, Math.sin(up * Math.PI / 180)), inks), px = new Uint32Array(w * h); H.drawDisc(px, w, h, cam, 1, d, opt('kind') === 'dwarf' ? null : H.heartTable(inks), 1, 0xff050703); for (let y = 0; y < h; y += 1) all.set(px.subarray(y * w, y * w + w), ((n * h + y) * ups.length + k) * w); }); });
+  png(process.argv[2], all, w * ups.length, h * seeds.length, Number(opt('by', 2)));
+}
+module.exports = { camera, dye, L };

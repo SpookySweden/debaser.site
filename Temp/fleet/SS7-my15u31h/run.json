@@ -1,0 +1,96 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51523766090",
+ "sha": "090ddda8872b2fab5e152191194a5d190b609ed9",
+ "jobs": [
+  {
+   "name": "node Temp/ground-built.cjs EVENING starfieldplus/terrain/sunair.ts 0.4",
+   "conclusion": "failure",
+   "seconds": 245
+  },
+  {
+   "name": "npm run lint",
+   "conclusion": "success",
+   "seconds": 131
+  },
+  {
+   "name": "node Temp/SPLIT-OMEGA/same-sky.cjs a4ed91efcb928fb8b76d1bd5333c37710e3f8853 . --jobs 3",
+   "conclusion": "success",
+   "seconds": 424
+  },
+  {
+   "name": "npm run build && node Temp/check-build-trace.cjs",
+   "conclusion": "success",
+   "seconds": 152
+  },
+  {
+   "name": "checks 4 of 8",
+   "conclusion": "success",
+   "seconds": 491
+  },
+  {
+   "name": "npm run typecheck",
+   "conclusion": "success",
+   "seconds": 71
+  },
+  {
+   "name": "node Temp/check-terrain-dusk-sea.cjs --plants",
+   "conclusion": "success",
+   "seconds": 116
+  },
+  {
+   "name": "node Temp/check-terrain-blue-noon.cjs --plants",
+   "conclusion": "success",
+   "seconds": 106
+  },
+  {
+   "name": "checks 1 of 8",
+   "conclusion": "success",
+   "seconds": 499
+  },
+  {
+   "name": "node Temp/check-terrain-sun-air.cjs --plants",
+   "conclusion": "success",
+   "seconds": 149
+  },
+  {
+   "name": "npm run -s tokens",
+   "conclusion": "success",
+   "seconds": 63
+  },
+  {
+   "name": "node Temp/check-terrain-evening-off.cjs --plants",
+   "conclusion": "success",
+   "seconds": 187
+  },
+  {
+   "name": "checks 7 of 8",
+   "conclusion": "success",
+   "seconds": 266
+  },
+  {
+   "name": "checks 2 of 8",
+   "conclusion": "failure",
+   "seconds": 603
+  },
+  {
+   "name": "checks 3 of 8",
+   "conclusion": "success",
+   "seconds": 275
+  },
+  {
+   "name": "checks 6 of 8",
+   "conclusion": "success",
+   "seconds": 159
+  },
+  {
+   "name": "checks 5 of 8",
+   "conclusion": "success",
+   "seconds": 363
+  },
+  {
+   "name": "checks 8 of 8",
+   "conclusion": "success",
+   "seconds": 318
+  }
+ ]
+}
