@@ -33,3 +33,5 @@ for (const [name, patch] of [['A', 5974], ['giant', 54], ['f', 5989]]) {
   // From 30 to 60 the glow comes in under the marks, cell by cell, by the page's own pattern; the marks stay.
   for (const [cells, much] of [[45, 0.5]]) { const px = new Uint32Array(w * h).fill(bare), glow = hearth(cells); for (let i = 0; i < px.length; i += 1) if (BAYER[(((i / w) | 0) & 3) * 4 + ((i % w) & 3)] < much) px[i] = glow[i]; put(px, w, h, viewAt(cells), cells, marks); png(`${out}/b-${patch}-${cells}.png`, px, w, h, 1, 0); }
 }
+// The sheet of them: node Temp/GALAXY/sheet.cjs <out>/sheet.png 2 <out>/sheet.json
+const row = (k, n, w) => [5974,54,5989].map((p,i)=>`${out}/${k}-${p}-${n}.png|${['A spiral','A giant','A dwarf'][i]}, ${w}`);fs.writeFileSync(`${out}/sheet.json`,JSON.stringify({columns:3,title:'A GALAXY SEEN SMALL: ONE MARK, ONE CELL',under:'The marks stand still in the galaxy. Nearer, there are more of them, never larger ones. The heart comes first.',rows:[row('m',3,'3 cells'),row('m',8,'8 cells'),row('m',30,'30 cells: THE SEAM'),row('b',45,'45 cells: its glow comes in'),row('h',30,'30 cells as HEARTH, no marks')].map(p=>({name:'',pictures:p}))}));
