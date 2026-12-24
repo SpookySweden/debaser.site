@@ -1,5 +1,6 @@
 /* OMEGA's picture, THE AFTERGLOW: the last picture, dimmed, laid under this one. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import type { Values } from '../knobs';
+import { layByKernel, PACKED, placeBeside, placeFor } from './packed';
 import { type StarState, num } from './state';
 
 /**
@@ -81,11 +82,15 @@ export function layGlow(from: Float32Array, into: Float32Array, pixels: Uint32Ar
  * OMEGA's glow: the same (`layGlow`), each dot's three colours kept in one number, in quarter steps (a third of the memory to
  * go through: at the heart of a galaxy the glow cost more than anything drawn there). `turn` (0 to 1, another each drawing) is
  * where the quarters are cut, so that a slow fade is neither quicker nor slower for being counted in them.
+ * Laid by a small kernel where `from` and `into` lie in one's memory (`packed.ts`), else cell by cell here: the same cells.
  * `ground`: the empty sky's own colour. A trail over empty sky fades as ever but is shown no darker than that, or its end is a black speck on a lighter page (`on-page.ts`).
  */
 export function layPacked(from: Uint32Array, into: Uint32Array, pixels: Uint32Array, fade: number, turn: number, ground = 0): void {
   const [gr, gg, gb] = [(ground & 255) << 2, ((ground >>> 8) & 255) << 2, ((ground >>> 16) & 255) << 2];
   for (let v = 0; v < 1024; v += 1) faded[v] = Math.max(0, Math.floor(4 * ((v / 4 + GLOW_SINK) * fade - GLOW_SINK) + turn));
+  const kernel = layByKernel(from, into, pixels, faded, fade, 4 * GLOW_SINK * (fade - 1) + turn, ground);
+  PACKED.last = kernel ? 'kernel' : 'plain';
+  if (kernel) return;
   const count = pixels.length;
   for (let i = 0; i < count; i += 1) {
     const now = pixels[i];
@@ -125,8 +130,7 @@ export function layPacked(from: Uint32Array, into: Uint32Array, pixels: Uint32Ar
 const faded = new Uint16Array(1024);
 
 /** A drawing as OMEGA's glow keeps it. */
-export function packedOf(pixels: Uint32Array): Uint32Array {
-  const kept = new Uint32Array(pixels.length);
+export function packedOf(pixels: Uint32Array, kept = placeFor(pixels.length)): Uint32Array {
   for (let i = 0; i < pixels.length; i += 1) kept[i] = ((pixels[i] & 0xff) << 2) | ((pixels[i] & 0xff00) << 4) | ((pixels[i] & 0xff0000) << 6);
   return kept;
 }
@@ -159,25 +163,27 @@ export function keepGlow(state: StarState, values: Values, pixels: Uint32Array, 
   }
   const packed = state.features.omega;
   const size = packed ? pixels.length : pixels.length * 3;
-  const keep = packed ? packedOf : glowOf;
+  // (OMEGA's is kept where the last was, if that has its size.)
+  const place = packed && state.glow instanceof Uint32Array && state.glow.length === size ? state.glow : undefined;
+  const keep = (): Float32Array | Uint32Array => (packed ? packedOf(pixels, place) : glowOf(pixels));
   const gap = state.clock - state.glowAt;
   // None kept yet, a new size of sky, or a long gap (the tab asleep): this drawing starts the glow.
   if (state.glow === null || state.glow.length !== size || gap < 0 || gap > GLOW_GAP) {
-    state.glow = keep(pixels);
+    state.glow = keep();
     state.glowAt = state.clock;
     state.glowBase = null;
     return;
   }
   if (gap > 0) {
     // A new instant: the drawing kept so far is what this one is laid on (its buffer reused for the new one).
-    const into = state.glowBase ?? (packed ? new Uint32Array(size) : new Float32Array(size));
+    const into = state.glowBase ?? (packed ? placeBeside(state.glow as Uint32Array) : new Float32Array(size));
     state.glowBase = state.glow;
     state.glowBaseAt = state.glowAt;
     state.glow = into;
     state.glowAt = state.clock;
   } else if (state.glowBase === null) {
     // The first instant drawn again: nothing earlier to lay under it.
-    state.glow = keep(pixels);
+    state.glow = keep();
     return;
   }
   const fade = 0.5 ** ((state.clock - state.glowBaseAt) / half);

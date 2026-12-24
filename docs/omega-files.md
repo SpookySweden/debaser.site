@@ -31,7 +31,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-added.ts` | loose bodies, the crowd's dots, sparks, flashes | crashes |
 | `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
 | `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
-| `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
+| `draw-glow.ts`, `packed.ts`, `draw-dust.ts` | the afterglow; its kernel (text in `packed-kernel.ts`); the near dust | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
 
