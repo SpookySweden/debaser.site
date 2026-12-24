@@ -21,6 +21,7 @@
  * Plain data and pure functions: a `World` is made once per planet (`makeWorld`) and is the same on every machine for the
  * same seed (only `+ - * /`, `Math.floor`, `Math.sqrt` and integer hashes inside the noise).
  */
+import { GROUND } from './ground-switch';
 import { GROWN } from './grown/life';
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
@@ -88,6 +89,8 @@ export type World = {
   eight: boolean;
   /** Made with TERRAIN READABLE's switch on (finish.ts READ; read.ts): its kinds' edges are drawn clean, its frames that way. */
   read: boolean;
+  /** THE NEW GROUND, piece E: a lake only in a true hollow, and its shore broken by what comes down to it (rivers.ts, tiles.ts). */
+  hollows?: boolean;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
 };
@@ -272,6 +275,7 @@ export function* worldSteps(
     eight: R8.on,
     read: R8.on && READ.on,
     grown: GROWN.on,
+    ...(GROUND.on && GROUND.shores && READ.on ? { hollows: true } : {}),
   };
   yield;
   yield* bakeLevels(world);

@@ -16,7 +16,7 @@ function lights(L, text) {
   return { heat: Number(heat), sunInk: inkOf(L, Number(heat)), suns: (_n, p) => { const at = (s) => { const [x, y, z] = wayTo(p, s[0], s[1] ?? 30); return { x, y, z }; }, one = at(all[0]), two = all[1] && at(all[1]); return { first: [one.x, one.y, one.z], ...(two ? { second: { ...two, lit1: all[0][2] ?? 1, lit2: all[1][2] ?? 0.6, ink: inkOf(L, all[1][3] ?? 0.2), discs: [], suns: [{ ...two, ink: inkOf(L, all[1][3] ?? 0.2), lit: all[1][2] ?? 0.6, heat: all[1][3] ?? 0.2 }] } } : {}), nights: m ? [{ ...at(m), ink: px3(168, 192, 240), strength: m[2] ?? 1 }] : [] }; } };
 }
 /** The ground's code with the hour on (`new`), as D had it (`D`), or with a fault planted. */
-function open(way, bare = false) { const { load } = require('../terrain-readable/lib.cjs'); const L = load({ bare, plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; L.GROUND.on = true; if (way === 'D') L.GROUND.hour = false; return L; }
+function open(way, bare = false) { const { load } = require('../terrain-readable/lib.cjs'); const L = load({ bare, plants: require('./plants.cjs')[way] ?? [] }); L.FIN.READ.on = L.PAPER.on = true; L.GROUND.on = true; if (way === 'D') L.GROUND.hour = L.GROUND.bands = L.GROUND.shores = false; if (way === 'light') L.GROUND.bands = L.GROUND.shores = false; return L; }
 /** One still. */
 function still(L, { kind, nth, away, hour, W, H, skip = 40, over = null, clouds = false }, each) { const { heat, ...l } = lights(L, hour); require('../terrain-readable/lib.cjs').fly(L, { kind, nth: Number(nth), away: Number(away), W, H, clouds, path: 'drag', frames: 1, skip, over, turn: [0, { sunHeat: heat }], ...l }, each); }
 module.exports = { lights, open, still, wayTo, inkOf };

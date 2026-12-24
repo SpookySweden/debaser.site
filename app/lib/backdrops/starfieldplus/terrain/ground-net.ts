@@ -66,6 +66,13 @@ const BEDS = 7;
  */
 const SUNNY = 1.17;
 const SHADY = 0.72;
+/** NEAR THE GROUND TWO MORE (piece E), one to either side of plain: what leans a little to the sun, and what leans a little from it. Off the same number, cut at two more places; none on maps broader than BANDS_FROM. */
+const HALF_LIT = 1.07;
+const HALF_DARK = 0.93;
+const BANDS_FROM = 7;
+/** ...so much of the full sun's step up, and of the shade's down. */
+const HALF_UP = 0.55;
+const HALF_DOWN = 0.46;
 const STEEP_NEAR = 2.5;
 const STEEP_FAR = 6;
 const SUN_MOST = 0.64;
@@ -984,6 +991,8 @@ function castAll(wt: WorldTiles, seen: Tile[], ms: number, now: () => number): v
   const s = C.hour?.of.suns[1];
   if (s !== undefined) castSome(wt, seen.filter((t) => otherOver(t) !== null), s.x, s.y, s.z, V.clock, ms, now, FAMILY, V.frame, null, otherCasts);
 }
+/** (Not on a sand world: dunes lay their own light into that number, a tile with them and one without, and the bands cut them apart in squares.) */
+const banded = (t: Tile): boolean => GROUND.bands && t.level >= BANDS_FROM && V.world.kind !== 'desert';
 const LEANS = new Int8Array(N2);
 const AMONG = new Int8Array(49);
 /** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
@@ -1092,6 +1101,8 @@ function sidesBy(b: Net, L: { Px: number; Py: number; Pz: number }, second: bool
         if (y > lh) lh = y;
       }
       is = ll >= 0 && how[p] === 2 ? 3 : lh >= 0 ? 2 : 0;
+      if (is === 0 && banded(t)) is = ll >= HALF_LIT - SUNNY ? 6 : lh < HALF_DARK - SUNNY ? 7 : ll >= HALF_DARK - SUNNY && lh < HALF_LIT - SUNNY ? 0 : 2;
+      if ((is === 6 || is === 7) && how[p] === 0) is = 2;
     }
     if (is === 1 && how[p] !== 1 && GROUND.great && light) {
       // (All in the shade: which of its three, or the border of two of them.)
@@ -1382,10 +1393,10 @@ function tellHelper(): void {
     for (let k = 0; k < m; k += 1) { const t = GIVEN[k]; g.height.set(t.height, k * n); g.slope.set(t.slope, k * n * 3); g.biome.set(t.biome, k * n); g.born[k] = t.born; t.given = h.id; }
     h.say({ type: 'tiles', ...g }, [g.at.buffer, g.height.buffer, g.slope.buffer, g.biome.buffer, g.born.buffer] as ArrayBuffer[]);
   }
-  const { night, net, water, light, steps, great, folds, hour } = GROUND, { width, height, SN, GW, Px, Py, Pz } = V, { focal, cx, cy, D, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart } = C, back = HELP.back;
+  const { night, net, water, light, steps, great, folds, hour, bands } = GROUND, { width, height, SN, GW, Px, Py, Pz } = V, { focal, cx, cy, D, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart } = C, back = HELP.back;
   HELP.back = null;
   camIn(CAM, C);
-  h.say({ type: 'see', frame: V.frame, clock: V.clock, again: wt.again ?? 0, whole: wt.stale.length === 0, family: FAMILY, id: FAMILIES.id, inks: inks as Uint32Array, pools, ground: { night, net, water, light, steps, great, folds, inks: GROUND.inks, hour }, hour: C.hour === null ? null : { in: C.hour.in, of: C.hour.of }, v: { width, height, SN, GW, Px, Py, Pz }, c: { focal, cx, cy, D, lift: C.lift, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart, light: Array.from(C.light) }, cam: CAM.slice(0, 12), back } satisfies See, back === null ? [] : [back]);
+  h.say({ type: 'see', frame: V.frame, clock: V.clock, again: wt.again ?? 0, whole: wt.stale.length === 0, family: FAMILY, id: FAMILIES.id, inks: inks as Uint32Array, pools, ground: { night, net, water, light, steps, great, folds, inks: GROUND.inks, hour, bands }, hour: C.hour === null ? null : { in: C.hour.in, of: C.hour.of }, v: { width, height, SN, GW, Px, Py, Pz }, c: { focal, cx, cy, D, lift: C.lift, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart, light: Array.from(C.light) }, cam: CAM.slice(0, 12), back } satisfies See, back === null ? [] : [back]);
 }
 /** So many tiles handed over a picture. */
 const GIVE_MOST = 48;
@@ -1603,7 +1614,8 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   }
   const plain = c;
   if (what === 3) c = wallLit(c, shaded & 7, at, sun === SUNS ? 1 : shadeBy(mu));
-  else if (shaded === 1 || shaded > 3) c = cool(c, (GROUND.light && what !== 1 ? SHADE_DEEP + (shaded === 4 ? -SHADE_LEVEL : shaded === 5 ? SHADE_MOST : 0) * PATCH.near : 1) * (sun === SUNS ? 1 : shadeBy(mu)));
+  else if (shaded === 6) c = sunlit(c, HALF_UP * PATCH.near * (sun === SUNS ? 1 : shadeBy(mu)));
+  else if (shaded === 1 || shaded > 3) c = cool(c, (GROUND.light && what !== 1 ? shadeOf(shaded) : 1) * (sun === SUNS ? 1 : shadeBy(mu)));
   else if (shaded === 2 && !wall) c = sunlit(c, sun === SUNS ? 1 : shadeBy(mu));
   if (sun < SUNS) {
     c = intoNight(c, kind, wall ? (tone > 0 ? 2 : 0) : 1, mu);
@@ -1630,11 +1642,11 @@ function inHour(plain: number, what: number, at: number, shaded: number, sun: nu
   STEPS[0] = sun;
   if (STEP_2 >= 0) { LITS[1] = PATCH.moon === 1 ? level : wall ? wallLit(plain, by2, at, 1) : sideInk(plain, by2); STEPS[1] = STEP_2; }
   let moon = MOON_ON[2] as number;
-  if (PATCH.moon === 1 && lamp !== null) moon += ((wall ? MOON_ON[shaded & 7] : shaded === 0 ? MOON_ON[2] : shaded === 2 ? MOON_ON[4] : MOON_ON[0]) - moon) * moonSides(mu) * lamp.lead;
+  if (PATCH.moon === 1 && lamp !== null) moon += ((wall ? MOON_ON[shaded & 7] : shaded === 0 ? MOON_ON[2] : shaded === 2 ? MOON_ON[4] : shaded === 6 ? MOON_ON[2] + (MOON_ON[3] - MOON_ON[2]) * PATCH.near : shaded === 7 ? MOON_ON[2] + (MOON_ON[1] - MOON_ON[2]) * PATCH.near : MOON_ON[0]) - moon) * moonSides(mu) * lamp.lead;
   return hourInk(level, LITS, STEPS, moon);
 }
-const sideInk = (plain: number, shaded: number): number => (shaded === 1 || shaded > 3 ? cool(plain, shadeOf(shaded)) : shaded === 2 ? sunlit(plain, 1) : plain);
-const shadeOf = (shaded: number): number => (GROUND.light ? SHADE_DEEP + (shaded === 4 ? -SHADE_LEVEL : shaded === 5 ? SHADE_MOST : 0) * PATCH.near : 1);
+const sideInk = (plain: number, shaded: number): number => (shaded === 6 ? sunlit(plain, HALF_UP * PATCH.near) : shaded === 1 || shaded > 3 ? cool(plain, shadeOf(shaded)) : shaded === 2 ? sunlit(plain, 1) : plain);
+const shadeOf = (shaded: number): number => (shaded === 7 ? HALF_DOWN * PATCH.near : GROUND.light ? SHADE_DEEP + (shaded === 4 ? -SHADE_LEVEL : shaded === 5 ? SHADE_MOST : 0) * PATCH.near : 1);
 /**
  * WATER IN THE HOUR: what the suns make of it, and over that the sky it mirrors, each cell by its own way of looking: the sky is asked at the corners of blocks of WET_W x WET_H cells, and goes evenly between them. `wetBy` takes a water in
  * hand (false: it is day on it, and it is one ink), `wetInk` says a cell of it.
@@ -1747,13 +1759,15 @@ function stoneOf(at: number): number {
   const c = raw((BIOME.ROCK * TINTS + at) * PARTS);
   return V.world.kind === 'desert' ? C.blend(c, raw((BIOME.SAND * TINTS + at) * PARTS), 0.5) : c;
 }
+/** The line of lighter ink along a shelf's edge: so much of it white. */
+const LIP_LIGHT = 0.21;
 /** What a wall is made of: `part` 0 its lip, 1 its foot, 2 between, 3 to 5 the rock's other beds, 6 to 8 the same at its foot; bare rock where `code` says so (8), else the ground's own soil under its grass. */
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
-  if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, 0.12) : ground;
+  if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, GROUND.bands ? LIP_LIGHT : 0.12) : ground;
   if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.3) : C.blend(ground, inks !== null ? inks[FRESH_AT] : ICE_DEEP, part === 1 ? 0.5 : 0.3); // (Bluer downward.)
   // (One rock for a whole world, whatever lies on top of it.)
-  if (part === 0) return C.blend(ground, V.white, 0.12);
+  if (part === 0) return C.blend(ground, V.white, GROUND.bands ? LIP_LIGHT : 0.12);
   const rock = stoneOf(PLAIN), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
   return bed === BED.soft ? rock : bed === BED.other ? C.blend(rock, 0xff000000, 0.08) : bed === BED.pale ? C.blend(rock, V.white, 0.13) : C.blend(rock, 0xff000000, 0.17);
 }
@@ -2349,7 +2363,7 @@ function facesAway(A: Float32Array, at: number, count: number): boolean {
 }
 const PARTS_OF = new Int32Array(12);
 function wallPiece(A: Float32Array, at: number, count: number, z: number, from: number, to: number, kind: number, tint: number, shaded: number, tall: number, mu: number): void {
-  const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, own1 = shaded & 7, own2 = shaded >> 3, two2 = tint >> 5, lean = own1 === 1 || own1 > 3 ? Math.max(0, ((tint >> 2) & 7) - 1) : (tint >> 2) & 7, lean2 = two2 === 0 ? 2 : own2 === 1 || own2 > 3 ? Math.max(0, two2 - 2) : two2 - 1; // (In a shadow one step darker, no more: which way it faces says the rest, or a shadow's end stood in a lit wall as a black block.)
+  const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, own1 = shaded & 7, own2 = shaded >> 3, two2 = tint >> 5, lean = own1 === 1 || own1 === 4 || own1 === 5 ? Math.max(0, ((tint >> 2) & 7) - 1) : (tint >> 2) & 7, lean2 = two2 === 0 ? 2 : own2 === 1 || own2 === 4 || own2 === 5 ? Math.max(0, two2 - 2) : two2 - 1; // (In a shadow one step darker, no more: which way it faces says the rest, or a shadow's end stood in a lit wall as a black block.)
   const sun = lightStep(mu);
   const own = drawnAs(kind, hueByHeight ? tint & 1 : hueSun === hueSun ? ownBySun(mu) : 0);
   const ground = inkFor(0, own, PLAIN, shaded, sun);
@@ -2389,11 +2403,13 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
     for (let n = 0, q = at; n < count; n += 1, q += CORNER) low += (A[q + 3] + A[q + 4] * PATCH.great - A[q + 5] * tall) / count;
     low += 0.035 * blockAt(A[at], A[at + 1], A[at + 2]) + 0.05 * Math.sin(3.7 * A[at] + 2.9 * A[at + 1] - 4.3 * A[at + 2] + (V.world.seed & 63)) + all;
   }
+  // (Seen from its edge a wall runs up the picture, and its lip with it: a pale line one cell wide, no shelf.)
+  const lips = seen > 4 && (!GROUND.bands || Math.abs(gx) < 1.6 * Math.abs(gy));
   PARTS_OF.fill(0);
   cells(from, to, z, 3, WALL_LABEL, (x, y) => {
     const w = g0 + gx * x + gy * y, u = w < least ? least : w > most ? most : w;
     const foot2 = u < 0.2 && seen > 7;
-    let part = seen > 4 && (1 - u) * seen < LIP ? 0 : foot2 ? 1 : 2;
+    let part = lips && (1 - u) * seen < LIP ? 0 : foot2 ? 1 : 2;
     // (THE BEDS, from nine cells tall: by how high in the rock a cell lies, so they run along a wall and through the next. One too thin to be drawn two cells tall is left out.)
     if (bedded > 0 && part !== 0) {
       const h = low + u * tall, z = h - all * Math.floor(h / all);
@@ -2475,7 +2491,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; edges: number; edges2: number; lean2: number; shoreLean2: number; wallLean2: number; great: number; lean: number; shoreLean: number; wallLean: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, edges: 0, edges2: -1, lean2: 0, shoreLean2: 0, wallLean2: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
+const CUT: { flat: boolean; own: number; peak: number; thin: number; lake: number; lakeMore: number; level: number; isLake: boolean; bands: boolean; edges: number; edges2: number; lean2: number; shoreLean2: number; wallLean2: number; great: number; lean: number; shoreLean: number; wallLean: number; piece: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { flat: false, own: 0, peak: 0, thin: 0, lake: 0, lakeMore: 0, level: 0, isLake: false, bands: false, edges: 0, edges2: -1, lean2: 0, shoreLean2: 0, wallLean2: 0, great: 0, lean: 0, shoreLean: 0, wallLean: 0, piece: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const KINDS_CUT = 3;
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
@@ -2539,7 +2555,11 @@ const underSteep: Next = (B, n) => {
   else if (lo >= SHADE_SLOPE) asSlope(B, n);
   else asLevel(B, n);
 };
-const inPlain: Next = (B, n) => { CUT.shaded = 0; CUT.after(B, n); };
+const asPlain: Next = (B, n) => { CUT.shaded = 0; CUT.after(B, n); };
+const asHalfLit: Next = (B, n) => { CUT.shaded = 6; CUT.after(B, n); };
+const asHalfDark: Next = (B, n) => { CUT.shaded = 7; CUT.after(B, n); };
+const underHalf: Next = (B, n) => both(B, n, second ? LIGHT_2 : LIGHT, HALF_DARK - SUNNY, asPlain, asHalfDark);
+const inPlain: Next = (B, n) => { if (CUT.bands) both(B, n, second ? LIGHT_2 : LIGHT, HALF_LIT - SUNNY, asHalfLit, underHalf); else asPlain(B, n); };
 const inSun: Next = (B, n) => { if (!GROUND.light) inPlain(B, n); else both(B, n, second ? LIGHT_2 : LIGHT, 0, inFull, inPlain); };
 function both(A: Float64Array, count: number, field: number, cut: number, over: Next, under: Next): void {
   const high = EF[field] >= cut;
@@ -2798,9 +2818,9 @@ function bit(b: Net, q: number, step: number, m: number, eu: number, ev: number,
     for (let k = 0; k < 4; k += 1) {
       const c = q + (k === 1 || k === 2 ? step : 0) + (k > 1 ? step * N : 0);
       Q[k * VERT + SHADE] = thrown[c] * m + upThrown[c] * l;
-      if (b.two != null) { Q[k * VERT + SHADE_2] = b.two.thrown[c] * m + b.two.upThrown[c] * l; Q[k * VERT + LIGHT_2] = -1; }
+      if (b.two != null) { Q[k * VERT + SHADE_2] = b.two.thrown[c] * m + b.two.upThrown[c] * l; Q[k * VERT + LIGHT_2] = 1 - SUNNY; }
       Q[k * VERT + STEEP] = SHADE_SLOPE + 1;
-      Q[k * VERT + LIGHT] = -1;
+      Q[k * VERT + LIGHT] = 1 - SUNNY;
     }
   };
   /** ...and land again. */
@@ -3225,6 +3245,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     CUT.level = level;
     CUT.isLake = b.lake[p] > 0;
     CUT.edges = b.edges[p];
+    CUT.bands = banded(b.t);
     CUT.edges2 = b.two == null ? -1 : b.two.edges[p];
     CUT.great = great;
     CUT.lean = great > 1 ? b.lean[p] : 0;

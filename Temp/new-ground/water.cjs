@@ -9,6 +9,8 @@ function look(plants, water) {
   const L = load({ plants });
   L.FIN.READ.on = L.GROUND.on = L.G.NOTED.on = true;
   L.GROUND.water = water;
+  // (The planted fault lay on the sand world's shallow pools, which run dry since piece E: with them back it is seen.)
+  if (!water) L.GROUND.shores = false;
   let pairs = 0, cells = 0, raised = 0, beds = 0;
   fly(L, { kind: 'desert', nth: 4, path: 'trip', away: 1.006, frames: 420, upto: 85, every: 12, W, H, clouds: false, pace: 3 }, (f) => {
     const at = L.NET.LAID.what;

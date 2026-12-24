@@ -152,7 +152,7 @@ export type NetHand = { id: number; say(msg: unknown, give?: Transferable[]): vo
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
-const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
+const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0, edge: 0 };
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
 /** How steep (heights a radian) is too steep for a frozen stream to show on. */
 const FROZEN_STEEP = 80;
@@ -262,6 +262,9 @@ const STREAM_LEVEL = 10;
 const MOVES = new Float64Array(TILE * TILE * 5);
 const SO: SubOut = { river: 0, flow: 0, width: 0, carve: 0, bank: 0 };
 
+/** Land so far over a lake's level, or under it (heights), has its whole say in where the shore runs; and how much that is. */
+const SHORE_RISE = 0.04;
+const SHORE_SAYS = 0.42;
 const P = new Float64Array(3);
 const NO_RAW = new Float32Array(0);
 /**
@@ -400,6 +403,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         }
         if (RO.carve > 0) t.height[k] -= RO.carve;
         const ground = t.height[k];
+        // (THE NEW GROUND, piece E: A SHORE IS BROKEN BY WHAT COMES DOWN TO IT. Where a lake may end, the land about its level says where: low ground lets the water on into a side valley, a rise pushes out into it as a spit.
+        // By the land's own height alone, so a finer map adds its smaller bays to the broader one's.)
+        if (w.hollows === true && RO.edge !== undefined && RO.edge > 0 && RO.edge < 1) { const low = (RO.level - ground) / SHORE_RISE, e = RO.edge + SHORE_SAYS * (low > 1 ? 1 : low < -1 ? -1 : low) * 4 * RO.edge * (1 - RO.edge); RO.lake = e <= 0.35 ? 0 : e >= 0.65 ? 1 : ((e - 0.35) / 0.3) ** 2 * (3 - (2 * (e - 0.35)) / 0.3); }
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
         const sunk = water > jitter && RO.lake <= 0.5 && frozenAt(w, t.biome[k], P[0], P[1], P[2], h) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;

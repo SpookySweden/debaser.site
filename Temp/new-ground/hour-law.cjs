@@ -6,6 +6,7 @@
 // nothing jumps: a sun going from 20 degrees over the horizon to 14 under it in 200 pictures, under its true sky: no ink of land moves more than 6 of 255 in one.   Planted: the land goes over at one height.
 // the river can be read: water at least 1.5 against open grass once the land is in the light that is left.       Planted: its floor left out.
 // two: under two suns one hill has two colours: the other sun gone to the other side, a tenth of the land at least is in another light.      Planted: the other sun without a map of its own.
+// table: under 201 suns, off the table the ground is drawn by: fresh water at least 1.6 from all that lives, and snow the lightest but for salt.      Planted: one lightness of water for all.
 // sky: the day sky's hue goes by the sun: warm under a red one, blue under ours.      Planted: one day air for all.
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const H = 'ground-hour.ts', N = 'ground-net.ts';
@@ -16,6 +17,7 @@ const PLANTS = {
   jumps: [[H, 'gone: duskLand(up)', 'gone: duskLand(up) > 0.5 ? 1 : 0']],
   two: [[N, '  if (s === undefined || s.lit < OTHER_LEAST) return null;', '  if (s !== null) return null;']],
   sky: [['atmosphere.ts', 'const blue = heat === undefined ?', 'const blue = heat !== null ?'], ['globe.ts', 'const paleBy = hours ?', 'const paleBy = hours === null ?']],
+  table: [['ground-inks.ts', '  out.fresh = at(out.fresh, best);', '  out.fresh = at(out.fresh, 0.17 + 0 * best);']],
   river: [[H, '0.0722 * B >= least)', '0.0722 * B >= least - 9)']],
 };
 if (isMainThread) {
@@ -46,6 +48,10 @@ if (isMainThread) {
     const shot = (side) => { let px1 = null, what = null; L.G.NOTED.on = true; const { heat, ...l } = lights(L, `-20/30;30/${side}/1`); fly(L, { kind: 'temperate', nth: 0, away: 1.012, W: 384, H: 216, clouds: false, path: 'drag', frames: 1, skip: 40, turn: [0, { sunHeat: heat }], ...l }, (f) => { px1 = f.px.slice(); what = L.NET.LAID.what.slice(0, px1.length); }); return { px1, what }; };
     const a = shot(-90), b = shot(90); let land = 0, other = 0; for (let i = 0; i < a.px1.length; i += 1) if (a.what[i] < 100 && b.what[i] < 100) { land += 1; if (con(a.px1[i], b.px1[i]) > 1.1) other += 1; }
     const share = (100 * other) / land; parentPort.postMessage({ bad: least < 2 || share < 10, say: `facing it ${least.toFixed(2)} times the light of its shadow (at least 2); the moon on the other side: ${share.toFixed(0)}% of the land in another light (at least 10)` });
+  } else if (job === 'table') {
+    let least = 9, snow = 9;
+    for (let n = 0; n <= 200; n += 1) { const T = INKS.litBy(n / 200); for (const k of ['grass', 'straw', 'moss', 'marsh', 'broad', 'needle']) { const c = con(px(T.fresh), px(T[k])); if (c < least) { least = c; at = `${k}, heat ${n / 200}`; } } for (const k of Object.keys(T)) if (k !== 'snow' && k !== 'salt') snow = Math.min(snow, (Y(px(T.snow)) + 0.05) / (Y(px(T[k])) + 0.05)); }
+    parentPort.postMessage({ bad: least < 1.6 || snow < 1.02, say: `fresh water against what lives at least ${least.toFixed(2)} (1.6; ${at}); snow against the next lightest ${snow.toFixed(2)}` });
   } else if (job === 'two' || job === 'sky') {
     const shot = (hour) => { let px1 = null, what = null; L.G.NOTED.on = true; const { heat, ...l } = lights(L, hour); fly(L, { kind: 'temperate', nth: 0, away: 1.012, W: 384, H: 216, clouds: false, path: 'drag', frames: 1, skip: 40, turn: [0, { sunHeat: heat }], ...l }, (f) => { px1 = f.px.slice(); what = L.NET.LAID.what.slice(0, px1.length); }); return { px1, what }; };
     if (job === 'two') {

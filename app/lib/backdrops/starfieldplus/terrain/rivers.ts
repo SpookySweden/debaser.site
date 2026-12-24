@@ -58,6 +58,10 @@ export const LINE_FP = 4e-3;
 export const LINE_W = 3;
 export const LINE_SHOW = 0.5;
 export const LINE_HALF = 0.15;
+/** ...and on a world of true hollows so many samples wide at the least: enough to run whole (FITS.md, 9: water with banks from 2.2). */
+const WORN_W = 2.2;
+/** The water (in cells of full rain) from which a channel shows there. */
+const WORN_FROM = 1.8;
 /** The deepest a valley is carved (height units), and how fast it deepens with sqrt(flow). */
 export const CARVE_MAX = 0.03;
 export const CARVE_K = 0.0025;
@@ -125,7 +129,7 @@ export type RiverNet = {
 export const DIRS = [-1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1];
 
 /** What `riverAt` found. */
-export type RiverOut = { river: number; flow: number; width: number; lake: number; level: number; carve: number };
+export type RiverOut = { river: number; flow: number; width: number; lake: number; level: number; carve: number; /** How far in a lake it lies before the land has its say (0 to 1, a half at its shore), on a world of true hollows (`World.hollows`). */ edge?: number };
 export const makeRiverOut = (): RiverOut => ({ river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 });
 
 const NP = new Float64Array(3);
@@ -340,6 +344,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       const d = net.down[c];
       if (d >= 0 && h >= 0 && net.height[d] < 0) net.tEnd[c] = Math.min(1, Math.max(0.15, h / (h - net.height[d])));
     }
+    if (net.world.hollows === true) dryShallows(net);
     for (let c = 0; c < cells; c += 1) net.flow[c] = net.rain[c];
     net.phase = 2;
     net.cursor = net.orderN - 1;
@@ -426,6 +431,27 @@ export function cellAt(net: RiverNet, x: number, y: number, z: number): number {
 }
 
 /**
+ * A LAKE LIES IN A HOLLOW (THE NEW GROUND, piece E; Luke's coordinator, 2026-12-24: "the plain is striped with long flat lakes that seem to lie at many heights. Fewer, and each lies in a hollow with a way out"): water held by a
+ * dip of less than HOLLOW anywhere in it runs off, and what it stood on is land. Its way out is the flood's own (`down`), as ever; the rivers run on over it.
+ */
+const HOLLOW = 0.055;
+function dryShallows(net: RiverNet): void {
+  const seen = new Uint8Array(net.lake.length), all: number[] = [];
+  for (let c = 0; c < seen.length; c += 1) {
+    if (net.lake[c] === 0 || seen[c] === 1) continue;
+    all.length = 0;
+    all.push(c);
+    seen[c] = 1;
+    let deep = 0;
+    for (let i = 0; i < all.length; i += 1) {
+      const a = all[i];
+      deep = Math.max(deep, net.filled[a] - net.height[a]);
+      for (let d = 0; d < 8; d += 1) { const to = net.nbr[a * 8 + d]; if (to >= 0 && net.lake[to] === 1 && seen[to] === 0 && Math.abs(net.filled[to] - net.filled[c]) < 1e-6) { seen[to] = 1; all.push(to); } }
+    }
+    if (deep < HOLLOW) for (const a of all) net.lake[a] = 0;
+  }
+}
+/**
  * The rivers and lakes at the unit point (x, y, z), seen with footprint `fp` radians, into `out`:
  *   river  0..1, inside a channel, soft at its banks, 0 for a channel under about a footprint wide
  *   flow   the accumulated rain at the strongest channel there (cells of full rain), 0 off any channel
@@ -441,6 +467,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   out.lake = 0;
   out.level = 0;
   out.carve = 0;
+  out.edge = 0;
   if (!net.baked || !net.active) return;
 
   // The lake: the nearest cell and its three neighbours toward the point, mask bilinear, a wobble in the shore.
@@ -475,8 +502,9 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     if (mask < 1) for (let f = 27; f * fp < 0.35 && f < 60000; f *= 2.7) wobble += (SHORE / f) * snoise(net.noise, x * f + 3.3, y * f - 1.9, z * f + 6.1);
     // (None of it where the grid's lake begins or ends: a wobble that still moved the shore there was cut off dead straight
     // along the grid's lines, with square corners.)
-    out.lake = smooth(0.35, 0.65, mask + wobble * 4 * mask * (1 - mask));
-    if (out.lake > 0) {
+    out.edge = mask + wobble * 4 * mask * (1 - mask);
+    out.lake = smooth(0.35, 0.65, out.edge);
+    if (out.lake > 0 || net.world.hollows === true) {
       // The level of the lake corner with the most weight: one lake, one surface.
       let best = -1;
       let bw = -1;
@@ -509,7 +537,9 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   const half = RIVER_SHOW * 0.5;
   // How far in the thin lines are: 1 under half of LINE_FP, 0 from LINE_FP.
   const low = 1 - smooth(LINE_FP * 0.5, LINE_FP, fp);
-  const least = low > 0 ? LINE_HALF : half;
+  // (THE NEW GROUND, piece E: only water that has worn itself a valley. On a smooth slope every cell of the grid had its own thin line, side by side and each three samples wide: the plain lay in stripes of flat water, no two at one height.)
+  const worn = net.world.hollows === true, lineHalf = worn ? WORN_FROM : LINE_HALF, lineShow = worn ? 2 * WORN_FROM : LINE_SHOW, lineWide = worn ? WORN_W : LINE_W;
+  const least = low > 0 ? lineHalf : half;
   let river = 0;
   let carve = 0;
   let bestScore = 0;
@@ -544,11 +574,11 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     const head = smooth(half, RIVER_SHOW, f);
     // Drawn: the real width, or close in at least the thin line's; shown by the real width against the footprint, or
     // close in as a thin line from a lower flow.
-    const lw = Math.max(width, LINE_W * fp * low) * 0.5;
+    const lw = Math.max(width, lineWide * fp * low) * 0.5;
     // Close in a footprint soft (half of one from LINE_FP out): a line about a sample wide with a harder edge would jump
     // between neighbouring points as the meander bends it (the seam claim, 3e-6 apart).
     const soft = Math.max(0.3 * lw, 0.5 * fp * (1 + low));
-    const thin = low * smooth(LINE_HALF, LINE_SHOW, f);
+    const thin = low * smooth(lineHalf, lineShow, f);
     const seen = Math.max(head * smooth(fp, 2 * fp, width), thin);
     const edge = 1 - smooth(lw - soft, lw + soft, dist);
     const cover = edge * Math.max(head, thin);

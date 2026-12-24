@@ -18,11 +18,11 @@ const hook = () => { if (!fs.existsSync(HOOK)) throw new Error('styles: Temp/gro
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** The files that only draw: a world's list is not made from them. */
-const DRAWS = /^(globe|paper|paper-sheet|paper-shadow|ground-net|ground-great|ground-inks|ground-hour|sun-hue|ground-on|camera|index|raycast|palette|hue|sunair|atmosphere|nightlight|seaglass|skycover|two|rest|read|bake-thread|bake-boot|bake-thread\.worker|dither|time|heights)\.ts$/;
+const DRAWS = /^(globe|paper|paper-sheet|paper-shadow|ground-net|ground-great|ground-inks|ground-hour|sun-hue|ground-on|ground-switch|camera|index|raycast|palette|hue|sunair|atmosphere|nightlight|seaglass|skycover|two|rest|read|bake-thread|bake-boot|bake-thread\.worker|dither|time|heights)\.ts$/;
 const LISTING = 'l.steps = listSteps(wt.world, wt.rivers);';
 let loads = 0;
 globalThis.KEPT_LIST = function* (from, world, steps) {
-  const file = path.join(os.tmpdir(), 'new-ground-lists', `${crypto.createHash('sha1').update(from + JSON.stringify([world.key, world.kind, world.seed, world.spin, world.axis])).digest('hex')}.bin`);
+  const file = path.join(os.tmpdir(), 'new-ground-lists', `${crypto.createHash('sha1').update(from + JSON.stringify([world.key, world.kind, world.seed, world.spin, world.axis, ...(world.hollows ? ['hollows'] : [])])).digest('hex')}.bin`);
   if (fs.existsSync(file)) {
     const b = fs.readFileSync(file);
     const read = (from) => { const maps = []; for (let l = 0, at = from; at < from + b.length / 2; l += 1) { const n = (16 * 2 ** l + 1) ** 2; maps.push(Array.from({ length: 6 }, () => { const A = new Uint8Array(b.subarray(at, at + n)); at += n; return A; })); } return maps; };
