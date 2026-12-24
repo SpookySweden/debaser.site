@@ -48,6 +48,20 @@ const media = () => {
   };
 };
 
+/** KINO's answer: a film and a show, shaped as TMDB's details come. */
+const kino = () => {
+  const fetchedAt = new Date().toISOString();
+  const title = (type, tmdbId, name, details, extra) => ({ id: `media:tmdb-${type}-${tmdbId}`, platform: 'kino', externalId: `tmdb-${type}-${tmdbId}`, kind: 'video', url: `https://www.themoviedb.org/${type}/${tmdbId}`, canonicalUrl: `https://www.themoviedb.org/${type}/${tmdbId}`, title: name, publishedAt: `${details.date}T00:00:00.000Z`, fetchedAt, media: { type, tmdbId, copies: [], details: { title: name, genres: [], ...details } }, ...extra });
+  return {
+    items: [
+      title('movie', 603, 'The Corridor Film', { date: '1999-03-31', runtimeMinutes: 136 }, { durationSeconds: 8160 }),
+      title('tv', 1396, 'Corridor', { date: '2004-10-05', seasons: [{ season: 1, episodes: 20 }, { season: 2, episodes: 21 }] }, {}),
+    ],
+    nextCursor: null,
+    statuses: [],
+  };
+};
+
 const ME = { id: 'search-me', name: 'DESKREADER' };
 
 function seed({ me, browserOn }) {
@@ -69,7 +83,7 @@ function seed({ me, browserOn }) {
 async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
   await context.addInitScript(seed, { me: ME, browserOn });
-  const log = { web: [], outside: [], answer: 'found' };
+  const log = { web: [], kino: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -81,7 +95,11 @@ async function open(browser, { browserOn = true, size = [1440, 900] } = {}) {
       log.web.push(request.postData());
       return route.fulfill({ json: log.answer === 'busy' ? { problem: 'busy' } : { source: 'MARGINALIA', sites: SITES } }).catch(() => {});
     }
-    if (url.pathname === '/api/web/search') return route.fulfill({ json: media() }).catch(() => {});
+    if (url.pathname === '/api/web/search') {
+      const only = url.searchParams.get('provider');
+      if (only === 'kino') log.kino.push(url.searchParams.get('q'));
+      return route.fulfill({ json: only === 'kino' ? kino() : media() }).catch(() => {});
+    }
     if (url.pathname.startsWith('/api/web/')) return route.fulfill({ json: { items: [], hosts: [] } });
     return route.continue().catch(() => {});
   });
@@ -126,6 +144,12 @@ const sideways = (page) => page.evaluate(() => {
     const photo = group(page, 'OUTSIDE').locator('a', { hasText: 'Corridor photograph' });
     check((await photo.locator('[data-row-details]').count()) === 0, 'a thing with nothing to say says nothing');
     check(!/unknown|undefined|NaN| — /i.test(outside), 'no dash, no "unknown"');
+    const films = await words(group(page, 'FILMS & SHOWS'));
+    check(/The Corridor Film· FILM1999 · 2:16:00/.test(films), 'a film: its release year and length', films.slice(0, 200));
+    check(/Corridor· SHOW2004 · 2 SEASONS · 41 EPISODES/.test(films), 'a show: its year, seasons and episodes');
+    check(log.kino.join(',') === 'corridor', 'asked once, for the words', log.kino.join(','));
+    check((await group(page, 'FILMS & SHOWS').locator('[data-tmdb-credit]').count()) === 1, "with TMDB's credit");
+    check((await group(page, 'FILMS & SHOWS').locator('a').first().getAttribute('href')) === '/media?q=The+Corridor+Film&in=kino', "a film opens MEDIA's KINO search for it");
     const posts = await words(group(page, 'POSTS & REPLIES'));
     check(posts.includes('<script>window.stolen=1</script> corridor'), 'a post titled <script> is shown as words', posts.slice(0, 120));
     check((await page.evaluate(() => window.stolen)) === undefined, 'and nothing of it, or of a site title, ran');
@@ -171,6 +195,7 @@ const sideways = (page) => page.evaluate(() => {
     await box.press('Enter');
     await sleep(1500);
     check(log.web.length === 2, 'an address is never sent to the web search', String(log.web.length));
+    check(!log.kino.some((q) => q.includes('bank.example')), 'nor to the film search', log.kino.join(','));
     check((await group(page, 'SITES').count()) === 0, 'and has no SITES section');
     await context.close();
 

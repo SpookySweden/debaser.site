@@ -49,6 +49,7 @@ import { PROBLEM_WORDS, canRetry } from './media-card/site-results';
 import { useSites } from './media-card/use-sites';
 import { useModeration } from './ModerationProvider';
 import SearchRow, { type Row } from './search/SearchRow';
+import TmdbCredit from './search/TmdbCredit';
 
 /**
  * The SEARCH window (SPEC-forum-v3.md, S1B and S2A): one box for the whole site, opened by `[ ⌕ SEARCH ]` on the top bar or
@@ -271,6 +272,22 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   }, [asked]);
   const outsideNow = outside !== null && outside.for === asked.trim() ? outside : null;
 
+  // FILMS & SHOWS: the plain search above never asks KINO (TMDB's films and shows), so it is asked on its own, for the
+  // release year and the seasons (Luke, 2026-12-23: "media needs its date attatched like rarbg does"). Never an address.
+  const [films, setFilms] = useState<{ for: string; items: WebStreamItem[]; failed: boolean } | null>(null);
+  useEffect(() => {
+    const query = asked.trim();
+    if (query.length === 0 || holdsAddress(query)) return;
+    let live = true;
+    searchEverywhere(query, null, 'kino')
+      .then((page) => live && setFilms({ for: query, items: page.items.slice(0, GROUP_LIMIT), failed: page.items.length === 0 && page.problems.length > 0 }))
+      .catch(() => live && setFilms({ for: query, items: [], failed: true }));
+    return () => {
+      live = false;
+    };
+  }, [asked]);
+  const filmsNow = films !== null && films.for === asked.trim() ? films : null;
+
   // SITES: web pages for the words, asked only once they are searched for (never while typing), and never an address.
   const siteWords = asked.trim().length === 0 || holdsAddress(asked) ? null : asked.trim();
   const sites = useSites(siteWords, turn);
@@ -342,6 +359,22 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
             onLeave={onLeave}
             empty={outsideNow === null ? 'ASKING THE OUTSIDE PLATFORMS...' : outsideNow.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.'}
           />
+          {siteWords === null ? null : (
+            <Group
+              title="FILMS & SHOWS"
+              rows={(filmsNow?.items ?? []).map((item) => ({
+                key: item.id,
+                // MEDIA's KINO search for the title, where the WATCH key lists every way to watch it.
+                href: `/media?${new URLSearchParams({ q: item.title, in: 'kino' })}`,
+                text: item.title,
+                source: item.media?.type === 'tv' ? 'SHOW' : 'FILM',
+                details: detailsLine(itemDetails(item)),
+              }))}
+              onLeave={onLeave}
+              empty={filmsNow === null ? 'ASKING FOR FILMS AND SHOWS...' : filmsNow.failed ? 'THE FILM SEARCH DID NOT ANSWER.' : 'NO FILMS OR SHOWS.'}
+              after={filmsNow !== null && filmsNow.items.length > 0 ? <TmdbCredit /> : null}
+            />
+          )}
           {siteWords === null ? null : (
             <Group
               title="SITES"
