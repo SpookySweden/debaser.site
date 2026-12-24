@@ -55,7 +55,14 @@
 The five cost less than NATURAL, for no light is worked out under them. The longest picture as a way is asked for: 4.7 ms (the least of six tries); none over 16.7. A single long one of 170 ms came once in GASES
 and in no other run. While one rolls between the two views both are drawn: that was not timed by itself. The gaming PC has not timed any of it.
 
-VERIFYLINES
+**In the real page** (a dev server with mock data and HEARTH switched on for it, everything outside blocked): I five times and on, V twice, each name up and gone after two seconds, no error. That was on the map, not
+at a galaxy seen whole: there only the engine was looked at.
+
+**Verify** in a fresh clone, the newest main merged in: green, the site builds. (It needs `npx next typegen` first and the kept fonts, as the fleet does it.)
+
+**The older checks:** the 96 of OMEGA, STARFIELDPLUS, the backgrounds, the worlds' ground and the settings, HEARTH off. 92 green, four red: `check-cyclical-dive`, `check-starfieldplus` (time limits, on this slow
+computer), `check-starfieldplus-descent` and `check-starfieldplus-grand` (one pinned number each). The same four are red at 62042e8ce here. They were run before the last merge of main,
+which brought a second sun's light and new marks behind the windows; the ten checks that read those files, this lane's and step 1's were run again after it: all green. Step 1's eight faults: caught. **The whole suite was not run.**
 
 ## For the coordinator
 - The sheet and the film again: `node Temp/hearth/ways-show.cjs <folder>` (35 s). One galaxy for the eye: `node Temp/hearth/ways-see.cjs <out.png> --kind dwarf`.
