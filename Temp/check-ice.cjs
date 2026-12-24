@@ -73,7 +73,7 @@ const CLAIMS = {
     say('SAME', `${n} iced pieces asked for in two orders, and one a kind grown by a helper thread: the same to the bit; only + - * /, floor and sqrt`);
   },
   BEFORE(L) {
-    let n = 0; for (const kind of KINDS) { const w = worldOf(L, kind, 0); const a = landOf(L, w), b = landOf(L, w); const [q] = spots(L, a, 1); for (const k of ['ice', 'bal', 'iceQ', 'iceWas', 'sky']) delete b.world[k]; let iced = 0; for (const m of L.live.wantedAt(q, 0.014)) { const x = grow(L, a, m), y = grow(L, b, m); assert.equal(printRain(x), printRain(y), `BEFORE: ${kind}: piece ${m}: its rain has read the iced land`); if (x.top !== undefined) iced += 1; n += 1; } assert.ok(iced > 5, `BEFORE: ${iced} pieces with ice`); } say('BEFORE', `${n} pieces with ice and without: the ground they hand down, its water and its rivers are the same to the bit`);
+    let n = 0; for (const kind of KINDS) { const w = worldOf(L, kind, 0); const a = landOf(L, w), b = landOf(L, w); const [q] = spots(L, a, 1); for (const k of ['ice', 'bal', 'iceQ', 'iceWas', 'sky', 'flow']) delete b.world[k]; let iced = 0; for (const m of L.live.wantedAt(q, 0.014)) { const x = grow(L, a, m), y = grow(L, b, m); assert.equal(printRain(x), printRain(y), `BEFORE: ${kind}: piece ${m}: its rain has read the iced land`); if (x.top !== undefined) iced += 1; n += 1; } assert.ok(iced > 5, `BEFORE: ${iced} pieces with ice`); } say('BEFORE', `${n} pieces with ice and without: the ground they hand down, its water and its rivers are the same to the bit`);
   },
   JOINTS(L, _, __, part) {
     // As it is read, blended, sample by sample over a joint, and the same between the joints. Ten worlds a kind, one place each.

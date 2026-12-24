@@ -1062,6 +1062,8 @@ const UNEVEN = 0.0042;
 const BY = 0.07;
 /** What lies on a frozen world: snow on its sheets, blue ice in a tongue between two lines of rubble, bare rock; and its cold ground, where nothing grows. */
 function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp: number): Biome {
+  // (No water runs there.)
+  UNDER[5] = 0;
   const thick = UNDER[7];
   let e = UNDER[8];
   let a = UNDER[11];

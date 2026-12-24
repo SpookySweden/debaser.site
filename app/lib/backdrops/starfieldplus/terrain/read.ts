@@ -11,8 +11,9 @@
  */
 import { mix, shade, type Palette } from '../../engine';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
+import { COOLS, iceShade, isIced } from './grown/frost';
 import type { Hue } from './hue';
-import { GLOWS, TONES, isDried, mixBelts } from './palette';
+import { GLOWS, TONES, isDried, keepLight, mixBelts } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -118,6 +119,14 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     if (w.kind === 'salt' || isDried(w) || kind === BIOME.CRUST) continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
+  }
+  // (ICE: its shade is the blue grey of the open sky, never the brown of a rock or of its world's own colour.)
+  if (isIced(w)) {
+    const cool = iceShade(palette);
+    for (const b of COLD) for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) {
+      const k = (b + half) * TONES + n;
+      out[k] = n < 2 ? keepLight(cool, out[k]) : w.kind === 'ice' ? mix(out[k], keepLight(cool, out[k]), COOLS) : out[k];
+    }
   }
   oldAndYoung(w, out, white);
   for (const half of [0, BIOMES]) mixBelts(out, half * TONES);

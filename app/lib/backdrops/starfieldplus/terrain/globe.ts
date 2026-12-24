@@ -39,6 +39,7 @@ import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
+import { isIced } from './grown/frost';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
@@ -1101,6 +1102,9 @@ for (const b of [BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.J
 const ROCKY_OF = new Uint8Array(256);
 for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) ROCKY_OF[b] = ROCKY_OF[b + BIOMES] = 1;
 /** Snow and ice of every kind (they stay light under a high sun, check-terrain-snow.cjs). */
+/** ICE (`grown/ice.ts`): how steep ice is, as it is drawn, up to where it has no shade, and from where all of it. */
+const ICE_EVEN = 0.05;
+const ICE_FALLS = 0.125;
 const COLD_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
 /** Round eight: snow and ice, where its few dark stones lie. */
@@ -1910,6 +1914,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // How tall the relief is drawn: from RELIEF_FAR out past 2.4 radii to RELIEF_NEAR at 1.1.
   const near = persp ? Math.min(1, Math.max(0, (2.4 - D) / 1.3)) : 0;
   const reliefFar = eight ? RELIEF_FAR_EIGHT : RELIEF_FAR;
+  const icedShade = read && isIced(w);
   const kRelief = RELIEF * (reliefFar + (RELIEF_NEAR - reliefFar) * near);
   const thick = air.thick;
   // (GRAND part 6: at least the lit edge's cells.)
@@ -2504,6 +2509,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           nx = qx - kRelief * (gx + (rx - gx) * 0.85);
           ny = qy - kRelief * (gy + (ry - gy) * 0.85);
           nz = qz - kRelief * (gz + (rz - gz) * 0.85);
+        }
+        if (icedShade && COLD_OF[biome] === 1) {
+          // (ICE: nearly level ice has no shade of its own: none where it falls less than one in twenty, all of it from one in eight.)
+          const [dx, dy, dz] = [nx - qx, ny - qy, nz - qz];
+          const falls = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (falls < ICE_FALLS) {
+            const u = falls <= ICE_EVEN ? 0 : (falls - ICE_EVEN) / (ICE_FALLS - ICE_EVEN);
+            const much = u * u * (3 - 2 * u);
+            nx = qx + dx * much;
+            ny = qy + dy * much;
+            nz = qz + dz * much;
+          }
         }
         const up = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
         const lit = (nx * Px + ny * Py + nz * Pz) * up;

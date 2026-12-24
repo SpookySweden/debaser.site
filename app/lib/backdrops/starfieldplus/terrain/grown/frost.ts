@@ -10,22 +10,35 @@ export const GROWN: { ice: boolean } = { ice: false };
 /** The worlds this law speaks on: the frozen and the green. (A sea's islands and the dry worlds keep today's snow line.) */
 export const isIced = (w: { kind: string }): boolean => GROWN.ice && (w.kind === 'ice' || w.kind === 'temperate');
 
-type Dye = 'nigrosine' | 'moon-ink' | 'royal-blue' | 'sepia-ink' | 'deep-red' | 'rose' | 'tangerine';
+type Dye = 'nigrosine' | 'moon-ink' | 'royal-blue' | 'sepia-ink' | 'light-blue' | 'rose' | 'tangerine';
 /**
  * GREEN MEANS ALIVE (the coordinator, 2026-12-24): nothing lives on a frozen world, so its bare ground has the hue of its own rock, by its seed: grey, blue grey, violet grey, rust. The one table for it.
  * (A dye, and up to two more mixed in, each by its share.)
  */
 const ROCKS: readonly (readonly [Dye, Dye, number, Dye?, number?])[] = [
-  ['nigrosine', 'moon-ink', 0.42, 'sepia-ink', 0.2],
-  ['nigrosine', 'moon-ink', 0.36, 'royal-blue', 0.24],
-  ['nigrosine', 'moon-ink', 0.38, 'rose', 0.15],
-  ['sepia-ink', 'deep-red', 0.36, 'moon-ink', 0.18],
+  ['nigrosine', 'moon-ink', 0.42, 'sepia-ink', 0.3],
+  ['nigrosine', 'moon-ink', 0.42, 'light-blue', 0.1],
+  ['nigrosine', 'moon-ink', 0.42, 'rose', 0.07],
+  ['sepia-ink', 'tangerine', 0.24, 'nigrosine', 0.3],
 ];
+/** Its grey, so that no hue of rock is loud: how much of its own. */
+const QUIET = 0.4;
+/** Shade on snow and ice is the blue grey of the open sky; on a frozen world its lit tones lean to it too, so much. */
+const SHADE_ON_ICE = ['nigrosine', 'light-blue', 0.55] as const;
+export const COOLS = 0.7;
+export function iceShade(palette: Palette): number {
+  const [one, two, part] = SHADE_ON_ICE;
+  const c = mix(palette[one] ?? pixel(60, 60, 80), palette[two] ?? pixel(150, 180, 230), part);
+  const l = Math.round(0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255));
+  return mix(c, pixel(l, l, l), 0.62);
+}
 /** The rock of a frozen world (null: any other world, or the law is off). */
 export function rockOf(w: { kind: string; seed: number }, palette: Palette): number | null {
   if (!GROWN.ice || w.kind !== 'ice') return null;
   const dye = (name: Dye): number => palette[name] ?? pixel(96, 96, 104);
   const [one, two, part, three, part3] = ROCKS[Math.floor((hash32(w.seed, 0x1ce) / 4294967296) * ROCKS.length)];
   const rock = mix(dye(one), dye(two), part);
-  return three === undefined || part3 === undefined ? rock : mix(rock, dye(three), part3);
+  const whole = three === undefined || part3 === undefined ? rock : mix(rock, dye(three), part3);
+  const l = Math.round(0.3 * (whole & 255) + 0.59 * ((whole >>> 8) & 255) + 0.11 * ((whole >>> 16) & 255));
+  return mix(whole, pixel(l, l, l), QUIET);
 }

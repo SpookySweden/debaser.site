@@ -30,5 +30,11 @@ function icePlaces(L, land, what, many = 1) {
   }
   list.sort((a, b) => b.mark - a.mark); const out = []; for (const p of list) { if (out.every((o) => dot(o.g, p.g) < 0.995)) out.push(p); if (out.length === many) break; } return out;
 }
-const allPlaces = (L, land, what, many) => (['snout', 'lake', 'edge'].includes(what) ? icePlaces(L, land, what, many) : S.places(L, land, what, many));
+/** A frozen world's tongues, off its own lines (`flow.ts`): the longest and widest in the deepest valleys, well apart. One stands a little below the snout, looking up it (`snout`), or over its middle, looking down it (`tongue`). */
+function tongues(L, land, what, many = 1) {
+  const F = land.world.flow, n = 10, lines = new Map(); for (let o = 0; o < F.length; o += n) { if (!lines.has(F[o + 9])) lines.set(F[o + 9], []); lines.get(F[o + 9]).push(o); } const at = (o) => [F[o], F[o + 1], F[o + 2]]; const list = [];
+  for (const l of lines.values()) { const end = l[l.length - 1]; if (F[end + 6] > 1e-3) continue; const c = L.ball.cellAt(...at(end)); if (land.world.h[c] <= 0.02 || Math.abs(F[end + 1]) > 0.8) continue; const bare = l.filter((o) => land.world.bal[L.ball.cellAt(...at(o))] <= 0); if (bare.length < 6) continue; const long = bare.length * 0.0035, wide = Math.max(...bare.map((o) => F[o + 3])), deep = bare.reduce((s, o) => s + Math.min(0.3, F[o + 8]), 0) / bare.length; const p = what === 'tongue' ? bare[bare.length >> 1] : end, before = l[Math.max(0, l.indexOf(p) - 5)]; let g = at(p), t = flatTo(g, at(before)); if (what === 'tongue') t = t.map((v) => -v); else g = step(g, t, -0.016); list.push({ g, t: what === 'tongue' ? t : flatTo(g, at(before)), mark: Math.min(long, 0.2) * 6 + wide * 40 + deep * 4 + (bare.some((o) => F[o + 5] < 2) ? 0.4 : 0), long, wide, deep }); }
+  list.sort((a, b) => b.mark - a.mark); const out = []; for (const p of list) { if (out.every((o) => dot(o.g, p.g) < 0.995)) out.push(p); if (out.length === many) break; } return out;
+}
+const allPlaces = (L, land, what, many) => (land.world.flow !== undefined && ['snout', 'tongue'].includes(what) ? tongues(L, land, what, many) : (L, land, what, many) => (['snout', 'lake', 'edge'].includes(what) ? icePlaces(L, land, what, many) : S.places(L, land, what, many)));
 Object.assign(module.exports, { places: allPlaces });
