@@ -28,12 +28,13 @@ Rolling in, the neighbours go out over the edges in about eight rolls and the th
 Six galaxies counted, of some 36 rolls each: 1, 1, 0, 1, 0 and 0 rolls with nothing new, never two together.
 
 ## Proof
-- `node Temp/check-omega-dark-between.cjs` (a minute), 6 of 6; `--plants`: 6 of 6 planted faults caught. No roll over 1.251 for dwarfs, spirals and giants on two screens (off: 935 at the worst); the galaxy never over 1.25 cells from its place; in, then out, 0 cells other; the map at zoom 8 and under the same on and off; clicks, + and -, ESC, a galaxy taken by its hole on the way, a new universe, galaxies that meet and their marks, the ways of seeing.
+(The check and its planted faults run again in a fresh clone.)
+- `node Temp/check-omega-dark-between.cjs` (a minute), 6 of 6; `--plants`: 6 of 6 planted faults caught. No roll over 1.251 for dwarfs, spirals and giants on two screens (off: 935 at the worst); the galaxy never over 1.25 cells from its place; in, then out, 0 cells other; the map at zoom 8 and under the same on and off; clicks, + and -, ESC, a galaxy taken by its hole on the way, a new universe, two galaxies that meet, still circling, and their marks, the ways of seeing.
 - Off against `main` (`same-sky.cjs`): 1,116 pictures in 22 scenes, all the same, STARFIELDPLUS among them.
 - `check-omega-rolls` off: 15 of 15. On, with longer loops for the longer way: its random rolls (above) and its fixed journeys, motion off among them.
 - **Cost** (`node Temp/dark-between/laptop.cjs`, 384 x 216, one minute, all in its own folder): the dark 4.4 ms at its dearest, the web today 8.1. Worst single picture on the way in: 52 ms on, 33 on `main`, 43 off, one run on this machine: the galaxy being made, which is NO HITCH's work.
-- `checks:changed`: CHECKS_LINE
-- `npm run verify`: VERIFY_LINE
+- `checks:changed`: 151 could be touched; 144 green in the side-by-side run. `check-omega-seeing`: its planted fault looked for a line changed here; mended, green. `check-floating-player`: green once the newest `main` was merged. `check-starfieldplus` (a timing) and `check-cyclical-prefetch` (memory counted; it was red again once beside other work): green run alone. **`check-starfieldplus-descent` and `check-starfieldplus-grand` are red on `main` too.** `check-build-trace` wants a build first: not judged.
+- `npm run verify`: ran to the end of the build, no errors (37 lint warnings, none from here).
 
 ## For whoever turns it on
 `BETWEEN.on = true`; `BETWEEN.rolls`: `12` or `Infinity`. By eye, in the same place: `kin` (the small ones), `glow`, `threads` (where they are gone), `left` and `dim` (the far ones). The map of files: `docs/omega-files.md`.
