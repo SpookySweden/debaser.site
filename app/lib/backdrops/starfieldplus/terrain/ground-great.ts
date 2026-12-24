@@ -12,6 +12,7 @@
 import { BIOME, BIOMES } from './biome';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
 import { OUT, sample, type World } from './planet';
+import { kindsOf } from './ground-kinds';
 import { FAMILIES, WATER, bakingOf, roundIn } from './paper-sheet';
 
 /** A step's height (heights). */
@@ -138,7 +139,7 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     at[o] = H[n] * w0 + H[n + 1] * w1 + H[d] * w2 + H[d + 1] * w3;
     const sx = S[n * 3] * w0 + S[n * 3 + 3] * w1 + S[d * 3] * w2 + S[d * 3 + 3] * w3, sy = S[n * 3 + 1] * w0 + S[n * 3 + 4] * w1 + S[d * 3 + 1] * w2 + S[d * 3 + 4] * w3, sz = S[n * 3 + 2] * w0 + S[n * 3 + 5] * w1 + S[d * 3 + 2] * w2 + S[d * 3 + 5] * w3;
     TOPS[k] = at[o + 4] = Math.sqrt(sx * sx + sy * sy + sz * sz);
-    KIND_AT[k] = family[q.biome[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
+    KIND_AT[k] = family[kindsOf(wt, q, frame, clock)[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
     if (WATER[KIND_AT[k]] === 1 && KIND_AT[k] % BIOMES !== BIOME.SEA_ICE) at[o + WATERY] = 1;
   }
   // HOW STEEP the land lies about each: the middle of the five by five samples round it (0.004 radii to every side). Sample by sample a wall was cut in short bits, one to every little rise.
@@ -174,7 +175,7 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS] = SPREAD[k];
   }
   if (any) longOnly(at);
-  if (any && readWater(wt, t, family, frame)) {
+  if (any && readWater(wt, t, family, frame, clock)) {
     // THE ROOM: water at the samples, HALF of them past the tile's edges; between them on the finer net; the dry land shrunk, and grown back.
     for (let j = 0; j < NET; j += 1) for (let i = 0; i < NET; i += 1) {
       const a = Math.min(SIDE - 2, i >> 1), b = Math.min(SIDE - 2, j >> 1), k = b * SIDE + a, fx = i / 2 - a, fy = j / 2 - b;
@@ -288,7 +289,7 @@ function about(wt: WorldTiles, t: Tile, frame: number): void {
   }
 }
 const besideAt = (x: number, y: number): Tile | null => BESIDE[(y < 0 ? 0 : y > TILE - 1 ? 6 : 3) + (x < 0 ? 0 : x > TILE - 1 ? 2 : 1)];
-function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array, frame: number): number {
+function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array, frame: number, clock: number): number {
   const steps = TILE - 1, by = besideAt(x, y);
   let q = t, u = x, v = y;
   if (by !== null) { q = by; u = x - ((x < 0 ? -1 : x > steps ? 1 : 0) * steps); v = y - ((y < 0 ? -1 : y > steps ? 1 : 0) * steps); }
@@ -299,13 +300,13 @@ function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array
     u = Math.min(TILE - 1, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * (TILE - 1))));
     v = Math.min(TILE - 1, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * (TILE - 1))));
   }
-  const kind = family[q.biome[v * TILE + u]];
+  const kind = family[kindsOf(wt, q, frame, clock)[v * TILE + u]];
   return WATER[kind] === 1 && kind % BIOMES !== BIOME.SEA_ICE ? 1 : 0;
 }
 /** Where water lies on the map and HALF samples past it; whether there is any. (All of it asked: looked for here and there, one tile knew of a pond and the next didn't, and the steps ended along the line between them.) */
-function readWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number): boolean {
+function readWater(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): boolean {
   let any = 0;
-  for (let j = 0, k = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1, k += 1) any |= WET_AT[k] = wetIn(wt, t, i - HALF, j - HALF, family, frame);
+  for (let j = 0, k = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1, k += 1) any |= WET_AT[k] = wetIn(wt, t, i - HALF, j - HALF, family, frame, clock);
   return any === 1;
 }
 /** Which piece of a stepped slope a height lies on: even, the ledge of that step (half of it); odd, the wall over it. */
@@ -330,6 +331,8 @@ export const upWall = (k: number, side: number): number => Math.min(1, Math.max(
  */
 export type Beds = { from: number; to: number; ink: number }[];
 /** A bed's inks: soft rock of two near tones by turns, a pale hard bed, a dark one. */
+/** THE BEDS' DOOR: CANYONS' `bedAt` (terrain/grown/ground.ts on claude/canyons) goes in here once the lands are joined: an ink of `BED` for a place of the rock so high, or -1, no bed there. Null: the list below. */
+export const ROCK: { bedAt: ((world: World, x: number, y: number, z: number, height: number) => number) | null } = { bedAt: null };
 export const BED = { soft: 0, other: 1, pale: 2, dark: 3 };
 const lists = new Map<number, { beds: Beds; all: number }>();
 export function bedsOf(seed: number): { beds: Beds; all: number } {

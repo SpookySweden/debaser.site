@@ -7,6 +7,7 @@
 import { BIOMES, isSea } from './biome';
 import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
+import { kindsOf } from './ground-kinds';
 import type { Net } from './ground-net';
 
 const STEPS = TILE - 1;
@@ -89,13 +90,14 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     return was;
   }
   let rough = false;
+  const own = kindsOf(wt, t, frame, clock);
   for (let j = 0; j < PAD; j += 1) {
     for (let i = 0; i < PAD; i += 1) {
       const n = j * PAD + i;
       if (i > 0 && j > 0 && i <= TILE && j <= TILE) {
         const k = (j - 1) * TILE + i - 1;
         heights[n] = t.height[k];
-        kinds[n] = family[t.biome[k]];
+        kinds[n] = family[own[k]];
         continue;
       }
       // (Past its edge: the next tile's, over a face's edge too. Not there yet: the coarser one's, and it is asked for.)
@@ -112,7 +114,7 @@ export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       const k = b * TILE + a;
       const H = q.height;
       heights[n] = (H[k] * (1 - x) + H[k + 1] * x) * (1 - y) + (H[k + TILE] * (1 - x) + H[k + TILE + 1] * x) * y;
-      kinds[n] = family[q.biome[k + (x > 0.5 ? 1 : 0) + (y > 0.5 ? TILE : 0)]];
+      kinds[n] = family[kindsOf(wt, q, frame, clock)[k + (x > 0.5 ? 1 : 0) + (y > 0.5 ? TILE : 0)]];
     }
   }
   // (One sample alone among others of another kind is a crumb, not a place: it takes its neighbours'.)

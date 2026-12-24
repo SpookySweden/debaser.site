@@ -21,7 +21,10 @@ import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './pape
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
-import { BED, GREAT, GREAT_LEVEL, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
+import { FRESH_AT, inksOf } from './ground-inks';
+import { SETTLE } from './ground-kinds';
+import { TONES } from './palette';
+import { BED, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
 
 /** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
@@ -1101,7 +1104,22 @@ const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY -
 const MEMO = new Int32Array(8192);
 const MEMO1 = new Int32Array(8192);
 const MEMO2 = new Int32Array(8192);
-const raw = (at: number): number => (INK[at] !== 0 ? INK[at] : inkOf(V, at));
+/** THE INKS of this world (null: the palette's, as they were: another way of seeing has its own). */
+let inks: Uint32Array | null = null;
+const raw = (at: number): number => {
+  if (inks !== null) {
+    const kind = (at / PARTS / TINTS) | 0;
+    // (The sea by its depth: a pale rim at the very shore, the sea, the deep. A lake is fresh water, a little deeper blue toward its middle.)
+    if (WATER[kind] === 1 && kind % BIOMES !== BIOME.SEA_ICE) {
+      const tint = ((at / PARTS) | 0) % TINTS;
+      return tint >= LAKE_TINT ? (tint === FRESH_TINT ? inks[FRESH_AT] : C.blend(inks[FRESH_AT], inks[BIOME.DEEP], tint === LAKE_TINT ? 0.1 : 0.2)) : tint === 0 ? C.blend(inks[BIOME.SEA], inks[BIOME.SHELF], 0.4) : tint < 3 ? inks[BIOME.SEA] : tint === 3 ? C.blend(inks[BIOME.SEA], inks[BIOME.DEEP], 0.5) : inks[BIOME.DEEP];
+    }
+    if (kind < BIOMES * 2) return inks[kind];
+  }
+  return INK[at] !== 0 ? INK[at] : inkOf(V, at);
+};
+/** A lake's own water at its shore (the sea's first sheet is another ink). */
+const FRESH_TINT = 7;
 /** What goes by the sun (hue.ts): from this height of it up, and whether the world's own colour is on that side. NaN: nothing does. */
 let hueSun = NaN;
 let hueUp = true;
@@ -1647,7 +1665,10 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
     // (THE BEDS, from nine cells tall: by how high in the rock a cell lies, so they run along a wall and through the next. One too thin to be drawn two cells tall is left out.)
     if (bedded > 0 && part !== 0) {
       const h = low + u * tall, z = h - all * Math.floor(h / all);
-      for (let n = 0; n < beds.length; n += 1) if (z < beds[n].to) {
+      if (ROCK.bedAt !== null) {
+        const is = ROCK.bedAt(V.world, A[at], A[at + 1], A[at + 2], h - all);
+        if (is >= 0) part = foot2 ? is + 5 : is + 2;
+      } else for (let n = 0; n < beds.length; n += 1) if (z < beds[n].to) {
         const { ink: is, from: b0, to: b1 } = beds[n];
         if (is === BED.other || (is >= BED.pale && (b1 - b0) * perHeight >= 1.6)) part = foot2 ? is + 5 : is + 2;
         break;
@@ -1941,7 +1962,7 @@ function sheets(A: Float64Array, count: number): void {
 let pools = false;
 /** Water by its depth: a sea's by how far down its bed lies, a lake's by how far out from its shore a place is. */
 function depths(A: Float64Array, count: number): void {
-  if (pools && !CUT.isLake) { give(A, count, 2, 0); return; }
+  if (pools && !CUT.isLake) { give(A, count, 2, inks !== null ? FRESH_TINT : 0); return; }
   const field = CUT.isLake ? POND : HEIGHT;
   const cuts = CUT.isLake ? LAKE_AT : SEA_AT;
   let lo = 999, hi = -999;
@@ -1958,7 +1979,7 @@ function depths(A: Float64Array, count: number): void {
   }
   if (s1 < s0) s1 = s0;
   // (The sea's sheets go darker downward; a lake's outward, the first of them the shallow sea's.)
-  const tint = (s: number): number => (CUT.isLake ? (s === 0 ? 0 : LAKE_TINT + s - 1) : cuts.length - s);
+  const tint = (s: number): number => (CUT.isLake ? (s === 0 ? (inks !== null ? FRESH_TINT : 0) : LAKE_TINT + s - 1) : cuts.length - s);
   if (s0 === s1) { give(A, count, 2, tint(s0)); return; }
   const many = s1 - s0 + 1;
   for (let q = 0; q < many; q += 1) {
@@ -2396,7 +2417,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     const s0 = flat || low < 0 ? 0 : (low / thin) | 0;
     let tint = -1;
     if (how === 2) { if ((flat || s0 === (top < 0 ? 0 : (top / thin) | 0)) && ownByHeight(low) === ownByHeight(top)) tint = ownByHeight(low); }
-    else if (b.lake[p] === 0) { if (pools || low >= SEA_AT[3]) tint = 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
+    else if (b.lake[p] === 0) { if (pools || low >= SEA_AT[3]) tint = pools && inks !== null ? FRESH_TINT : 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
     if (tint >= 0) {
       cFlat += 1;
       const odd = !flat && how === 2 && (s0 & 1) === 1;
@@ -2542,7 +2563,9 @@ function howFast(high: number): void {
 export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   V = v;
   C = c;
-  familiesOf(v.pal, v.world, v.told, GROUND.water);
+  inks = GROUND.inks && !v.told ? inksOf(v.world, v.pal, TONES) : null;
+  SETTLE.on = GROUND.inks;
+  familiesOf(v.pal, v.world, v.told, GROUND.water, inks);
   pools = GROUND.water && poolsOnly(v.world);
   STAMP.is += 1;
   INK.fill(0);
@@ -2560,7 +2583,9 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
     }
     hueUp = one;
   }
-  hueByHeight = HUE.by;
+  // (With an ink to each thing no land is in its world's own colour: what lives goes by its sun, and stone leans to it.)
+  if (inks !== null) hueSun = NaN;
+  hueByHeight = HUE.by && inks === null;
   for (let k = 0; k < 256; k += 1) { DRAWN_AS[k << 1] = LIKE[k]; DRAWN_AS[(k << 1) | 1] = LIKE[k < BIOMES && WATER[k] === 0 ? k + BIOMES : k]; }
   if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
     const seen = new Set<Tile>();
