@@ -21,6 +21,7 @@ Branch `claude/web-in-depth-2`. `JOURNEY.on` is **off**; to see it: `?journey=1`
 - **The shape's middle lies about a third of the way from the centre to the map's own block.** Before, 15 in 100 of the block was within the shape, now 69; and the centre is no longer dead in the middle. At 36:00 it is a dim glow, plain only when cut open.
 - **The growth** is the gentle map's own law from `rails.ts`, twice (`GROW`), for all three lattices. **The block's galaxies would stand 0.03 of a map from where the web had them before, 0.07 at the most** (58 and 140 million light-years); `carry` takes them along.
 - The block's own lattice keeps a little more body in its knots (`KEEP.room`, 0.2; at 0.33 the threads went thick).
+- **Two faults found on the way, both from the first round, both mended:** in the very picture in which a next moment had come but not begun, both moments were laid at once, a flash of one picture; and while the shape opened, a layer of the box leapt from behind to before the eye.
 - In any window the shape takes the same part of the height: 83 to 90 in 100 as it turns.
 
 ## What was asked
@@ -37,15 +38,25 @@ Branch `claude/web-in-depth-2`. `JOURNEY.on` is **off**; to see it: `?journey=1`
 ## Does the helper keep up at a cycle of 10 minutes?
 Yes, by laying its moments farther apart, and by always being one ahead. Here a moment takes about 6 s, and the hour runs on 0.6 minutes meanwhile; so its moments lie 0.75 apart instead of 0.25. A claim plays it with a helper of 10 s: the web shown is never behind the hour.
 
-SPEED_TABLE
+The page's own share, `speed.cjs` on this machine (Xeon, 2.1 GHz), middle / one in twenty, ms. In the first round a quick desktop took about half of what this one takes; so I expect 6 ms to hold in both windows, but that is a guess until it is run there (8 above).
+
+| | 384 x 216 | 600 x 323 |
+|---|---|---|
+| Today's map (old) | 4.1 / 5.1 | 5.4 / 7.5 |
+| The shape | 3.7 / 4.0 | 4.9 / 5.9 |
+| On the way in | 7.9 / 8.3 | 10.3 / 11.6 |
+| The filled screen | 8.1 / 8.8 | 10.3 / 11.5 |
+| The room | 7.1 / 8.1 | 8.7 / 10.5 |
+
+However much is in sight, about so many points are laid and no more (`PAINT.budget`), thinned evenly.
 
 ## Proof
-CLAIMS_LINE
-SAME_LINE
-VERIFY_LINE
+`node Temp/check-omega-web-depth.cjs`: CLAIMS claims, about a minute and a half; `--plants`: 38 faults put in on purpose, each seen red.  
+Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same.  
+`npm run verify` in a fresh clone (`87fadff6`; after it only a check and this report): passed.  
 SUITE_LINE
-RIDE_LINE
-The same for everybody: Chrome, Safari's engine and Firefox's engine hand the same numbers (marks ENGINE_MARKS).
+On the built page by hand (`Temp/WEB-DEPTH/ride.cjs`): in, the room, turned, let go, cut, out again, in the usual window and at 2400 x 1292 with a cycle of 10 minutes; and with motion off. No error.  
+The same for everybody: Chrome, Safari's engine and Firefox's engine hand the same numbers (marks `ecf9d2b6` and `3fa082f0`, the painted picture `e571ff91`; taken before the shape's middle moved, which no engine's sums depend on).
 
 ## Touched outside `web-*`
 `docs/omega-files.md`, `OmegaJourney.tsx` (one line said instead of two). New: `scripts/web-kernel/points.c`.

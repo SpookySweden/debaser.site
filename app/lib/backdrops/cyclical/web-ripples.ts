@@ -59,7 +59,7 @@ function dice(seed: number): () => number {
 const wavesOf = (n: number, size: number): Float64Array => Float64Array.from({ length: n }, (_, i) => (TAU * (i < n / 2 ? i : i - n)) / size);
 
 /** Random waves of a potential on a grid, `share(k²)` of the full strength each: `re`, `im` such that the way back's real part is the field. */
-function deal(re: Float64Array, im: Float64Array, dim: readonly [number, number, number], size: readonly [number, number, number], seed: number, share: (k2: number) => number, most: number): void {
+export function deal(re: Float64Array, im: Float64Array, dim: readonly [number, number, number], size: readonly [number, number, number], seed: number, share: (k2: number) => number, most: number): void {
   const [nx, ny, nz] = dim;
   const [KX, KY, KZ] = [wavesOf(nx, size[0]), wavesOf(ny, size[1]), wavesOf(nz, size[2])];
   const random = dice(seed);

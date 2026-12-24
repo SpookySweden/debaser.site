@@ -1,10 +1,11 @@
-/* Builds the two kernels of THE WEB IN DEPTH: kernel.c (the page's picture) and points.c (the helper's) into app/lib/backdrops/cyclical/. Needs clang and wasm-ld (Ubuntu: apt install clang lld): only for whoever changes them. node scripts/web-kernel/build.cjs */
+/* Builds the kernels of THE WEB IN DEPTH: kernel.c (the page's picture) and points.c (the helper's) into app/lib/backdrops/cyclical/. Needs clang and wasm-ld (Ubuntu: apt install clang lld): only for whoever changes them. node scripts/web-kernel/build.cjs */
 'use strict';
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 for (const [c, ts, name, words, base] of [
   ['kernel.c', 'web-kernel.ts', 'KERNEL', "the kernel of its picture ({} bytes). MADE, not written: from `scripts/web-kernel/kernel.c` by `node scripts/web-kernel/build.cjs`.\n * What it does is `web-paint.ts`'s own `lay` and `ink`, four sums at a time.", 16384],
   ['points.c', 'web-points-kernel.ts', 'POINTS_KERNEL', "the kernel of its helper ({} bytes). MADE, not written: from `scripts/web-kernel/points.c` by `node scripts/web-kernel/build.cjs`.\n * What it does is `web-points.ts`'s own `pointsPlain`.", 16384],
+  ['hairs.c', 'web-hairs-kernel.ts', 'HAIRS_KERNEL', "the kernel of its hairs ({} bytes). MADE, not written: from `scripts/web-kernel/hairs.c` by `node scripts/web-kernel/build.cjs`.\n * What it does is said there: a thin layer of the web before the eye, as fine as the picture can show.", 16384],
 ]) {
   const out = path.join(os.tmpdir(), `web-kernel-${process.pid}.wasm`), from = path.join(__dirname, c);
   execFileSync('clang', ['--target=wasm32', '-msimd128', '-mbulk-memory', '-mnontrapping-fptoint', '-O3', '-ffp-contract=off', '-nostdlib', '-fvisibility=hidden', '-Wl,--no-entry', '-Wl,--export-dynamic', '-Wl,--import-memory', '-Wl,-z,stack-size=8192', `-Wl,--global-base=${base}`, '-Wl,--strip-all', '-Wl,--export=__heap_base', '-o', out, from], { stdio: 'inherit' });
