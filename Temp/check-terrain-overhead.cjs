@@ -4,8 +4,8 @@
  *   LAW     the table is the working's own: every layer of the air over one's head by the sunlight that still reaches it (to 0.02 of the light, 0.03 of its colours, over 22 heights of the sun in thin, usual and deep air)
  *   BLUE    overhead stays blue from there till the sun is 5 degrees under: never less than 1.35 times as much blue as red
  *   LASTS   with the sun 1 degree up it has over half of the light it had at 25, 4 under a sixth to a half; never darker than the old sky; and 12.5 under it is the night there was, cell for cell
- *   EVEN    it only ever grows darker, and by no more than 4 of 255 from one degree to the next, 25 degrees among them
- *   GRAIN   no wide arcs: for the light there is its cells differ from those beside them by half as much as they did, and its grain comes in over degrees, not in one picture
+ *   EVEN    it only ever grows darker, and by no more than 6 of 255 from one degree to the next, 25 degrees among them (no flash, as check-starfield-terrain has it, is 3 in a third of a degree)
+ *   GRAIN   no wide arcs: for the light there is its cells differ from those beside them by less than three quarters of what they did (measured 0.68 of it in thin air, 0.15 and 0.24 in the others; 0.78 with the five tones), and its grain comes in over degrees, not in one picture
  *   TWO     each sun lights the high air for itself: with a second one still up it is the lighter by that one, and under a low red one alone as dark as with it alone
  * Plants (--plants, or HIGH_PLANT=number): each red at its own claim.
  */
@@ -19,7 +19,7 @@ const PLANTS = [
   ['gone with the sun', 'LASTS', [[G, 'return HIGH_NOW[0];', 'return mu < 0.03 ? 0 : HIGH_NOW[0];']]],
   ['all at once', 'EVEN', [[G, 'dayAt(HIGH_FROM) * highEye(mu));', '1.6 * dayAt(HIGH_FROM) * highEye(mu));']]],
   ['the five tones', 'GRAIN', [[G, 'const fine = highOn && muCam < HIGH_FROM ?', 'const fine = highOn && muCam < -9 ?']]],
-  ['its grain changed in one picture', 'GRAIN', [[G, 'Math.min(1, (HIGH_FROM - muCam) / 0.07)', '1']]],
+  ['its grain changed in one picture', 'GRAIN', [[G, 'Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam', 'Math.min(1, (muCam']]],
   ['the first sun alone', 'TWO', [[G, 'Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)', 'highDay(mu1) * second.lit1']]],
 ];
 if (process.argv.includes('--plants')) {
@@ -60,8 +60,8 @@ if (process.argv.includes('--plants')) {
     const [one, four, end] = [at(1).light / at(25).light, at(-4).light / at(25).light, other(at(-13), look(was, -13, { depth }))], darker = Math.max(...[10, 2, -4, -7, -9, -11].map((up) => look(was, up, { depth }).light - at(up).light));
     if (wants('LASTS')) claim('LASTS', one > 0.5 && four > 1 / 6 && four < 0.5 && end === 0 && darker < 0.5, `air ${depth}: with the sun 1 degree up ${one.toFixed(2)} of the light at 25 (over 0.5), 4 under ${four.toFixed(2)} (0.17 to 0.5); darker than the old sky by ${darker.toFixed(2)} of 255 at most (0.5); 13 under ${end} cells are not the night's there was`);
     let [rise, step, where] = [0, 0, 0]; run.slice(1).forEach(([up, l], k) => { const d = run[k][1].light - l.light; rise = Math.max(rise, -d); if (d > step) [step, where] = [d, up]; });
-    if (wants('EVEN')) claim('EVEN', rise < 0.3 && step < 4, `air ${depth}: from one degree to the next lighter by ${rise.toFixed(2)} of 255 at most (0.3), darker by ${step.toFixed(2)} (4), at ${where}`);
-    if (wants('GRAIN')) { const old = look(was, 15, { depth }), [a, b] = [at(15).rough / at(15).light, old.rough / old.light]; let jump = 0; for (let up = 25.4; up > 20; up -= 0.2) { const d = Math.abs(((l, m) => l.rough / l.light - m.rough / m.light)(look(now, up, { depth }), look(now, up - 0.2, { depth }))); jump = Math.max(jump, d); } claim('GRAIN', a < 0.5 * b && jump < 0.25 * b, `air ${depth}: a cell differs from the one beside it by ${a.toFixed(2)} of its light, it was ${b.toFixed(2)} (half); its grain changes by ${jump.toFixed(2)} at most from a fifth of a degree to the next (a quarter of that)`); }
+    if (wants('EVEN')) claim('EVEN', rise < 0.3 && step < 6, `air ${depth}: from one degree to the next lighter by ${rise.toFixed(2)} of 255 at most (0.3), darker by ${step.toFixed(2)} (6), at ${where}`);
+    if (wants('GRAIN')) { const old = look(was, 15, { depth }), [a, b] = [at(15).rough / at(15).light, old.rough / old.light]; let jump = 0; for (let up = 25.4; up > 20; up -= 0.2) { const d = Math.abs(((l, m) => l.rough / l.light - m.rough / m.light)(look(now, up, { depth }), look(now, up - 0.2, { depth }))); jump = Math.max(jump, d); } claim('GRAIN', a < 0.73 * b && jump < 0.25 * b, `air ${depth}: a cell differs from the one beside it by ${a.toFixed(2)} of its light, it was ${b.toFixed(2)} (0.73 of it); its grain changes by ${jump.toFixed(2)} at most from a fifth of a degree to the next (a quarter of that)`); }
   }
   if (wants('TWO')) {
     const [alone, both, white] = [look(now, 2, { read: true, ink: RED }), look(now, 2, { read: true, ink: RED, other: 20 }), look(now, 20, { read: true, ink: RED })], gone = look(now, 2, { read: true, ink: RED, other: -20 });

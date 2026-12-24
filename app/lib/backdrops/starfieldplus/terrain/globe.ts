@@ -1951,7 +1951,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     // (As its light goes the night's own comes through; at 25 degrees there is none of that yet.)
     const [full, left] = [lightAt(air, HIGH_FROM), lightAt(air, HIGH_FROM) * HIGH_NOW[0]];
     const much = Math.min(1, ((left / (left + 0.08)) * (full + 0.08)) / full);
-    const night = topOf(-0.4);
+    // (From 8 degrees under to 12 over into the very night there was.)
+    const deep = Math.min(1, Math.max(0, (mu + 0.208) / 0.07));
+    const night = deep >= 1 ? topOf(-0.4) : mix(topOf(mu), topOf(-0.4), deep);
     // (Rounded once: twice, and its cells trembled by a step as the sun sank.)
     const part = (n: number): number => Math.min(255, Math.round(((night >>> (8 * n)) & 255) * (1 - much) + ((day >>> (8 * n)) & 255) * HIGH_NOW[1 + n] * much));
     return pixel(part(0), part(1), part(2));
