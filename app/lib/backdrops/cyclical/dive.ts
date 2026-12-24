@@ -1407,7 +1407,11 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
       // (One farther off than the rest is gone to first.)
       if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) return;
       if (madeFor(state.cosmos, dot)) {
-        if (due.dot !== undefined) zoomPast(state.cosmos, env, due.aimed);
+        if (due.dot !== undefined) {
+          // (The hand may have moved while it was made: rolled on past at that same galaxy, not at whichever lies under the pointer now.)
+          aimDot(state.cosmos, dot, env, aimCell(due.aimed, env));
+          zoomPast(state.cosmos, env, due.aimed);
+        }
         dive(state, dot, values, env);
       } else {
         // (The web stands: rolled on past where the galaxy takes its place, it would leap back to it.)

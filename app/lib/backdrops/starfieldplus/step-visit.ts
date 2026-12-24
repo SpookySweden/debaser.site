@@ -124,7 +124,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const lz = target.z - camera.z;
   const lookYaw = Math.atan2(lx, lz);
   const lookPitch = Math.atan2(ly, Math.hypot(lx, lz));
-  const facing = ease(Math.min(1, visit.arrive / 0.3));
+  const facing = ease(Math.min(1, visit.arrive / FACED));
   camera.yaw = turnToward(from.yaw, lookYaw, facing);
   camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
   aimCamera(camera);
@@ -272,9 +272,19 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     side = Math.hypot(px, py, pz);
   }
   const angle = Math.acos(cos);
+  const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  const kept = WAYS.get(visit);
+  const goal: Vec = { x: ex / end, y: ey / end, z: ez / end };
+  let onward = kept !== undefined && kept.onward ? { ...kept.place } : null;
   const at = (a: number, out: Vec): Vec => {
     const k = ease(a);
     const far = Math.exp(Math.log(start) * (1 - k) + Math.log(end) * k);
+    if (onward !== null) {
+      const done = ease(before);
+      roundTo(onward, goal, done >= 1 ? 1 : (k - done) / (1 - done), out);
+      [out.x, out.y, out.z] = [sx + out.x * far, sy + out.y * far, sz + out.z * far];
+      return out;
+    }
     const [c, s] = [Math.cos(angle * k) * far, (Math.sin(angle * k) * far) / side];
     [out.x, out.y, out.z] = [sx + ux * c + px * s, sy + uy * c + py * s, sz + uz * c + pz * s];
     return out;
@@ -299,7 +309,17 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     }
     return true;
   };
-  const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  /** Whether the line to the world would turn, from the last picture's, by more than the view can (`mostTurn`), seen from `q`. */
+  const swung = (q: Vec): boolean => {
+    if (kept === undefined || before <= FACED) return false;
+    const [x, y, z] = [target.x - q.x, target.y - q.y, target.z - q.z];
+    return x * kept.look.x + y * kept.look.y + z * kept.look.z < Math.cos(MOST_TURN * 0.95) * Math.hypot(x, y, z);
+  };
+  // (Set off from right across the sun from where it ends, the way round flips over as the world goes on, by up to 19 degrees in a picture. Then, and from
+  // there to its end, it goes on round from where it is: the same way, were the world to stand still.)
+  if (kept !== undefined && onward === null && swung(at(before, flownWas))) onward = { ...kept.place };
+  // (Carried on with the world as far as it has come to it.)
+  if (kept !== undefined && onward !== null) roundWith(onward, kept.goal, goal, ease(before));
   const was = at(before, flownWas);
   // What earlier frames were held back is made up now where it may be (so a flight keeps its time when it can).
   visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
@@ -316,8 +336,65 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     visit.arrive = Math.max(lo, before + (visit.arrive - before) * 0.25);
     owed.set(visit, wanted - visit.arrive);
   }
+  // Nor goes by the world it flies to faster than the view can turn to keep it in the middle (`mostTurn`): it comes in past it, round to its day side, and
+  // the last few pictures of a long flight held so much of that way that the world was up to 110 degrees off as it arrived (ROLL JUMP, 2026-12-24).
+  let slowed = kept !== undefined && kept.slowed;
+  if (swung(at(visit.arrive, flownNow))) {
+    slowed = true;
+    let [lo, hi] = [before, visit.arrive];
+    for (let n = 0; n < 14; n += 1) {
+      const mid = (lo + hi) / 2;
+      if (swung(at(mid, flownNow))) hi = mid;
+      else lo = mid;
+    }
+    // (Straight through its middle no way is slow enough: on by a little all the same.)
+    const held = Math.max(lo, before + (visit.arrive - before) / 64);
+    owed.set(visit, (owed.get(visit) ?? 0) + visit.arrive - held);
+    visit.arrive = held;
+  }
   at(visit.arrive, camera);
+  // (One held so goes by no nearer than it ends: grazed, the world would sweep the view round by its own going.)
+  const passing = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z);
+  const least = kept !== undefined && slowed ? Math.min(distance, kept.away) : 0;
+  if (passing < least && passing > 1e-9) {
+    const by = least / passing;
+    [camera.x, camera.y, camera.z] = [target.x + (camera.x - target.x) * by, target.y + (camera.y - target.y) * by, target.z + (camera.z - target.z) * by];
+  }
+  const line = (x: number, y: number, z: number): Vec => {
+    const l = Math.max(1e-9, Math.hypot(x, y, z));
+    return { x: x / l, y: y / l, z: z / l };
+  };
+  WAYS.set(visit, { onward: onward !== null, slowed, away: Math.max(passing, least), place: line(camera.x - sx, camera.y - sy, camera.z - sz), goal, look: line(target.x - camera.x, target.y - camera.y, target.z - camera.z) });
 }
+/** Each flight to a planet as the last picture had it: the camera's side of the sun and the side it ends on, the line to the planet and how far off it is; whether it goes on from where it is, and whether it was held back so the view keeps up. */
+const WAYS = new WeakMap<Visit, { onward: boolean; slowed: boolean; away: number; place: Vec; goal: Vec; look: Vec }>();
+/** `part` of the way round from the line `from` to the line `to`, the short way (lengths 1), into `out`. */
+function roundTo(from: Vec, to: Vec, part: number, out: Vec): Vec {
+  const cos = Math.max(-1, Math.min(1, from.x * to.x + from.y * to.y + from.z * to.z));
+  let [x, y, z] = [to.x - from.x * cos, to.y - from.y * cos, to.z - from.z * cos];
+  let side = Math.hypot(x, y, z);
+  if (side < 1e-9) {
+    if (cos > 0) return Object.assign(out, to);
+    [x, y, z] = Math.abs(from.y) < 0.9 ? [-from.z, 0, from.x] : [0, from.z, -from.y];
+    side = Math.hypot(x, y, z);
+  }
+  const angle = Math.atan2(side, cos) * part;
+  const [c, s] = [Math.cos(angle), Math.sin(angle) / side];
+  [out.x, out.y, out.z] = [from.x * c + x * s, from.y * c + y * s, from.z * c + z * s];
+  return out;
+}
+/** The line `it` turned by `part` of the turn that takes `from` to `to`. */
+function roundWith(it: Vec, from: Vec, to: Vec, part: number): void {
+  const [x, y, z] = [from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x];
+  const side = Math.hypot(x, y, z);
+  if (side < 1e-12) return;
+  const angle = Math.atan2(side, from.x * to.x + from.y * to.y + from.z * to.z) * part;
+  const [c, s] = [Math.cos(angle), Math.sin(angle) / side];
+  const along = ((x * it.x + y * it.y + z * it.z) / (side * side)) * (1 - c);
+  [it.x, it.y, it.z] = [it.x * c + (y * it.z - z * it.y) * s + x * along, it.y * c + (z * it.x - x * it.z) * s + y * along, it.z * c + (x * it.y - y * it.x) * s + z * along];
+}
+/** From this share of a flight on it looks at where it goes (`visitStep`). */
+const FACED = 0.3;
 /** A flight's most closing on any body in a frame: the coordinator's 1.25 on the screen, less a margin for the view's own turn as it goes. */
 const CLOSING = 1.2;
 const flownWas: Vec = { x: 0, y: 0, z: 0 };
