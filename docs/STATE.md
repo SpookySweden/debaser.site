@@ -291,14 +291,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   edges, see-through by default, [ PNG ], a GIF in the drawing's exact colours, [ SPRITE SHEET ] (PNG + Aseprite-shape JSON in a zip),
   [ EXPORT FOR SLOT ] (download under the slot's file name and size); MENU > PIXEL MODE ON / OFF on drawings (to 512 at once; 513-2048
   asks MAKE A PIXEL COPY 1/2 1/4 1/8 or KEEP THIS SIZE; over 2048 only the copy). Drive `--only pixel4`. Push 5, the mock side, live 8a8ab525
-  (read 2026-12-11 05:52Z), SWITCHED OFF for everyone: `NEXT_PUBLIC_ANIMATE_DATA_SOURCE` is unset, and stays unset until the coordinator's
-  word (never "mock"), so no drawing is kept on the server yet, MENU > ON THE SERVER says it is not on for this account yet, and `/animate/share/<secret>` says SHARE
-  LINKS ARE NOT ON YET. Built behind it: every ANIMATE project kept on the server by itself when signed in, VERSIONS, MY PALETTES following
+  (read 2026-12-11 05:52Z). SWITCHED ON for everyone signed in (Luke, 2026-12-24: "OK both"; on `main` 2026-12-24, `.env.production`:
+  `NEXT_PUBLIC_ANIMATE_DATA_SOURCE=supabase`, never "mock"; take the line away and it stops). Its live test passed 2026-12-24 11:05Z and left nothing
+  behind. What it does: every ANIMATE project a signed-in person works on is kept on the server by itself, VERSIONS, MY PALETTES following
   you, SHARE LINK with a bare player (`X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`, read live). Its tables and
   private folder are live since 2026-12-06 (20261206185736). 98 database checks were not run before the push (no database change in it).
   Check `Temp/check-animate-server.cjs`, drive `--only server5,palettes5,share5`. The Supabase side is live too, 5f8526cf (read
-  2026-12-11 07:35Z), behind the same switch, its check `Temp/check-animate-door.cjs`. Next: its live proof (`Temp/live-animate-door.cjs`,
-  only with Luke's own yes), then the switch-on.
+  2026-12-11 07:35Z), its checks `Temp/check-animate-door.cjs` and `Temp/animate-two-browsers.cjs`, its live test `Temp/live-animate-door.cjs`
+  (only with Luke's own yes). A drawing open in two browsers: NEWER ON THE SERVER, OPEN IT or STAY HERE. Next (thinker ANIMATE-SAVING): S6 older
+  drawings come along, S7 versions that reach back, S8 a link shows only what plays.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
