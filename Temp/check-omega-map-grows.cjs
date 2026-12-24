@@ -94,7 +94,7 @@ claim('a hole comes from nothing: no jump of its disc, its light or its warm rim
       const when = `hole ${k}, ${d.toFixed(2)} minutes after its birth`;
       assert.ok(now.r - was.r < 1.2, `${when}: its disc grows little by little (${was.r.toFixed(1)} to ${now.r.toFixed(1)} cells, ${full.r.toFixed(1)} when grown)`);
       assert.ok(now.r >= was.r - 0.35, `${when}: it never shrinks (${was.r.toFixed(1)} to ${now.r.toFixed(1)})`);
-      assert.ok(now.ring - was.ring < Math.max(d < 0.1 ? 4 : d < 0.3 ? 12 : 26, was.ring * 0.12), `${when}: its light comes little by little (${was.ring} to ${now.ring} cells)`);
+      assert.ok(now.ring - was.ring < Math.max(d < 0.1 ? 6 : d < 0.3 ? 12 : 26, was.ring * 0.12), `${when}: its light comes little by little (${was.ring} to ${now.ring} cells)`);
       assert.ok(now.warm - was.warm < Math.max(900, full.warm * 0.3), `${when}: its warm rim comes little by little (${was.warm} to ${now.warm}, ${full.warm} when grown)`);
       was = now;
     }

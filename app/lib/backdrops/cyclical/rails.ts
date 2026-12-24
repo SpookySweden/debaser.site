@@ -83,6 +83,42 @@ export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpre
  */
 export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 
+/**
+ * THE ONE NUMBER TO SET AS THE MAP THAT GATHERS GENTLY LANDS: the first cycle that goes by it (as `SCARS.from`), counted in hours from `CYCLE_EPOCH`, 5 December 00:00 UTC. It has to
+ * begin at least an hour after the site has it, so that nobody's universe changes under them: `node Temp/check-omega-gentle-from.cjs` says which that is now, and is red if this one is too soon.
+ * 504: 26 December, 00:00 UTC. Once it has begun it is history: leave it.
+ */
+export const GENTLE_FROM = 504;
+
+/**
+ * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): where everything stands, so that the galaxies come to stand in their threads and stay
+ * there. WHEN each lights is not touched: the folds are still read against `growthAt`. Off: cell for cell as before.
+ * - `from`: the first cycle that goes by it (`GENTLE_FROM`).
+ * - `share`: how much of the web's growth the holes, and the threads they stand on, are moved by; `open` of that is there as the cycle opens (`movesAt`).
+ * - `far`: how far the loose ones are carried on, each until it comes to a thread at least `thick` (the average is 1) and stays (`landInto`): so the
+ *   hollows empty as they always did (Luke, 2026-12-24: "i dont necessarily want to lose our current view, and its style"). As `share`: none are.
+ * - `loose`, `crowd`, `widest`: how loosely they stand about it, in squares of the ripples' grid: `loose` and `crowd` times how thick it is there, to `widest`.
+ * - `drift`: how much of its way along the thread each still goes, once it has come to it: nothing ever quite stands.
+ * - `nears`: how a hole's taking goes by how near a thing ends (`nearsOf`).
+ */
+export const GENTLE = { on: true, from: GENTLE_FROM, share: 0.2, open: 0.4, far: 0.6, thick: 1.6, loose: 0.8, crowd: 0.5, widest: 8, drift: 0.3, nears: 0.41 };
+/** Whether cycle `n` gathers gently. */
+export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
+/** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
+export const movesAt = (n: number, t: number): number => (gentleFrom(n) ? GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(t)) : growthAt(t));
+
+/** Whether the loose ones are carried on past `share`, each until it comes to a thread (`landings`). */
+const carried = (n: number): boolean => gentleFrom(n) && GENTLE.far > GENTLE.share;
+/** How far along its way a galaxy or a grain is at `t`, if nothing has stopped it: as `movesAt`, but the loose ones are carried on to `far`. */
+export const carriedAt = (n: number, t: number): number => {
+  if (!carried(n)) return movesAt(n, t);
+  const from = GENTLE.share * GENTLE.open;
+  return from + (GENTLE.far - from) * growthAt(t);
+};
+
+/** How a hole's taking goes by how near a thing ends (the lower, the longer the near ones are left): gently, the holes stand on the knots, with far more beside them. */
+export const nearsOf = (n: number): number => (gentleFrom(n) ? GENTLE.nears : 0.6);
+
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
@@ -474,7 +510,7 @@ function makePush(field: Float64Array): { px: Float64Array; py: Float64Array; tx
 }
 
 /** Lays out one kind of dot on a jittered lattice and puts each on its rails. */
-function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<typeof makePush>, amp: number): Species {
+function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<typeof makePush>, amp: number, threads: Float32Array | null, grain = false): Species {
   const count = cols * rows;
   const s: Species = {
     n: count,
@@ -497,6 +533,7 @@ function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<
       const x = ((c + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
       const y = ((r + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
       railInto(s, i, x, y, push, amp);
+      if (threads !== null) landInto(s, i, threads, grain);
     }
   }
   return s;
@@ -538,6 +575,97 @@ function railInto(s: Species, i: number, x: number, y: number, push: ReturnType<
   s.ex[i] = ex;
   s.ey[i] = ey;
   s.slide[i] = px * ex + py * ey;
+}
+
+const TW = GW * 2;
+const TH = GH * 2;
+const THREADS = new WeakMap<Float64Array, Float32Array>();
+/**
+ * Where cycle's threads stand, as how thick it is there (1: the average), on the ripples' own grid: everything put down where `share` of its
+ * way has it, one from each square (so it goes by no DETAIL), then softened. null: nothing is carried on to them.
+ */
+function threadsOf(cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>): Float32Array | null {
+  if (!carried(cycle.n)) return null;
+  const kept = THREADS.get(cycle.ripples);
+  if (kept) return kept;
+  const push = pushOf(cycle);
+  const far = GENTLE.share * AMP.base * cycle.constants.gravity;
+  const thick = new Float64Array(GW * GH);
+  for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) {
+    const i = y * GW + x;
+    const gx = x + (far * push.px[i] * GW) / W;
+    const gy = y + (far * push.py[i] * GH) / H;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const xa = x0 & (GW - 1);
+    const xb = (x0 + 1) & (GW - 1);
+    const ya = (y0 & (GH - 1)) * GW;
+    const yb = ((y0 + 1) & (GH - 1)) * GW;
+    thick[ya + xa] += (1 - fx) * (1 - fy);
+    thick[ya + xb] += fx * (1 - fy);
+    thick[yb + xa] += (1 - fx) * fy;
+    thick[yb + xb] += fx * fy;
+  }
+  const soft = new Float64Array(GW * GH);
+  for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) soft[y * GW + x] = (thick[y * GW + ((x - 1) & (GW - 1))] + 2 * thick[y * GW + x] + thick[y * GW + ((x + 1) & (GW - 1))]) / 4;
+  for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) thick[y * GW + x] = (soft[((y - 1) & (GH - 1)) * GW + x] + 2 * soft[y * GW + x] + soft[((y + 1) & (GH - 1)) * GW + x]) / 4;
+  // (Twice as fine, so that it can be looked up a square at a time.)
+  const fine = new Float32Array(TW * TH);
+  for (let y = 0; y < TH; y += 1) for (let x = 0; x < TW; x += 1) fine[y * TW + x] = sample(thick, ((x + 0.5) / TW) * W, ((y + 0.5) / TH) * H);
+  THREADS.set(cycle.ripples, fine);
+  return fine;
+}
+
+/** How many steps of its way are looked at for the thread a thing comes to. */
+const LAND_STEPS = 20;
+/**
+ * Where on its way dot `i` comes to a thread: the first place from which it would go down into thinner again, where it is `thick`. There it stays,
+ * but for the `drift` along it: written into its rails as if it folded there, so finding where it is costs what it always did. (So its `d1` and
+ * `d2` are then of its WAY: when it lights is read from its folds before this, `evenRailsOf`.)
+ */
+function landInto(s: Species, i: number, threads: Float32Array, grain = false): void {
+  const from = GENTLE.share * GENTLE.open;
+  const step = (GENTLE.far - from) / LAND_STEPS;
+  const d1 = s.d1[i];
+  const d2 = s.d2[i];
+  // (As `webAt` goes, a step at a time, in squares; kept above 0, so that cutting off the fraction is the square it is in.)
+  const px = step * s.px[i] * (TW / W);
+  const py = step * s.py[i] * (TH / H);
+  const ex = step * s.slide[i] * s.ex[i] * (TW / W);
+  const ey = step * s.slide[i] * s.ey[i] * (TH / H);
+  webAt(s, i, from);
+  let x = atX * (TW / W) + 8 * TW;
+  let y = atY * (TH / H) + 8 * TH;
+  let was = threads[((y | 0) & (TH - 1)) * TW + ((x | 0) & (TW - 1))];
+  for (let k = 1; k <= LAND_STEPS; k += 1) {
+    const at = from + (k - 0.5) * step;
+    if (at < d1) {
+      x += px;
+      y += py;
+    } else if (at < d2) {
+      x += ex;
+      y += ey;
+    } else return;
+    const now = threads[((y | 0) & (TH - 1)) * TW + ((x | 0) & (TW - 1))];
+    if (was > GENTLE.thick && now < was) {
+      // Not all on one line, or the web is a net of wire: each stays a little short of it or a little past it, the farther the thicker it is
+      // there, so a knot is a crowd. (A galaxy's luck is its patch's, so its dot stands as its patch does, at every DETAIL, and two that meet by
+      // their patches are drawn together; a grain's is its own.)
+      const roll = hash(grain ? i : patchAt(s.qx[i], s.qy[i]), grain ? 32 : 31);
+      const luck = ((roll & 1023) + ((roll >>> 10) & 1023) + ((roll >>> 20) & 1023)) / 511.5 - 3;
+      const off = Math.min(GENTLE.widest, GENTLE.loose + GENTLE.crowd * was) * (W / GW) * luck;
+      const land = Math.max(from, from + (k - 1) * step + off / Math.max(1e-6, Math.hypot(s.px[i], s.py[i])));
+      if (land < d1) {
+        s.d1[i] = land;
+        s.d2[i] = Infinity;
+        s.slide[i] *= GENTLE.drift;
+      } else s.d2[i] = Math.min(d2, land);
+      return;
+    }
+    was = now;
+  }
 }
 
 /** The pushes of cycles whose folds were asked for (`foldsAt`), by the cycle's ripples: made once, on the first question. */
@@ -625,8 +753,10 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const push = makePush(ripples);
   const amp = AMP.base * constants.gravity;
   const lattice = latticeOf(detail, options.share ?? 1);
-  const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp);
-  const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp);
+  PUSHES.set(ripples, push);
+  const threads = threadsOf({ n, ripples, constants });
+  const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp, threads, true);
+  const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp, threads);
 
   // Each hole's place in its ripples, as an unscaled push (the picture and the swallowing both read it).
   const hx = new Float32Array(holes.length * 2);
@@ -642,7 +772,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const endY = new Float64Array(holeCount);
   const weight = new Float64Array(holeCount);
   for (let h = 0; h < holeCount; h += 1) {
-    const end = holeAt(push, amp, holes[h], 1);
+    const end = holeAt(push, amp, holes[h], movesAt(n, STILL_FROM));
     endX[h] = wrapX(end.x);
     endY[h] = wrapY(end.y);
     weight[h] = holes[h].mass0 + 0.5;
@@ -679,10 +809,9 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   };
   /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. From when it may be, and how much of the way from there it has. */
   const startOf = (owner: number, from: number): number => Math.max(from, holes[owner].fall + FALL);
-  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
+  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), nearsOf(n)) * (0.75 + 0.25 * r));
 
   // A dot lives the life of the galaxy it holds, its patch's: one life for one galaxy at every DETAIL, on the web, in the words and inside.
-  PUSHES.set(ripples, push);
   const lives = patchRailsOf({ u, n, ripples, constants, holes, hx, hy });
   const ignite = new Float32Array(matter.n);
   const tau = new Float32Array(matter.n);
@@ -717,7 +846,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       }
     }
     for (let i = 0; i < goo.n; i += 1) {
-      webAt(goo, i, 1);
+      webAt(goo, i, carriedAt(n, STILL_FROM));
       const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
       const h = map[r * OWN_W + c];
@@ -903,8 +1032,9 @@ function fallInto(webX: number, webY: number, holeX: number, holeY: number, left
 // With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
 // cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
 function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0, parts = 1): void {
-  const g = growthAt(t);
-  const gm = growthAt(Math.max(0, t - LAG));
+  const g = movesAt(cycle.n, t);
+  const gg = carriedAt(cycle.n, t);
+  const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
   for (let h = 0; h < cycle.holes.length; h += 1) {
     state.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
     state.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
@@ -923,7 +1053,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
       state.gooIn[i] = 1;
       continue;
     }
-    webAt(goo, i, g);
+    webAt(goo, i, gg);
     let x = atX;
     let y = atY;
     if (evenBy > 0) {
@@ -1130,11 +1260,13 @@ function pushOf(cycle: Pick<Cycle, 'ripples'>): ReturnType<typeof makePush> {
 }
 
 /** Where what started at (`x`, `y`) stands on the web at universe time `t`: the same at every DETAIL (a dot there is not). */
-export function webPlaceAt(cycle: Pick<Cycle, 'ripples' | 'constants'>, x: number, y: number, t: number): { x: number; y: number } {
+export function webPlaceAt(cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>, x: number, y: number, t: number): { x: number; y: number } {
   const one = (): Float32Array => new Float32Array(1);
   const s: Species = { n: 1, cols: 1, rows: 1, qx: one(), qy: one(), px: one(), py: one(), d1: one(), d2: one(), ex: one(), ey: one(), slide: one() };
   railInto(s, 0, x, y, pushOf(cycle), AMP.base * cycle.constants.gravity);
-  webAt(s, 0, growthAt(t));
+  const threads = threadsOf(cycle);
+  if (threads !== null) landInto(s, 0, threads);
+  webAt(s, 0, carriedAt(cycle.n, t));
   return { x: wrapX(atX), y: wrapY(atY) };
 }
 
@@ -1182,6 +1314,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     drawn: null,
   };
   for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) railInto(s, r * cols + c, ((c + 0.5) / cols) * W, ((r + 0.5) / rows) * H, push, amp);
+  const threads = threadsOf(cycle);
   // GL2a: when each patch's galaxy lights and how long it burns: a knot or thread first, fast and bright; a sheet a little later,
   // slower; a void late and slow, and some never. On streams of their own by patch, so the same at every DETAIL.
   const lights = seeded(hash(CYCLICAL_SEED, 13, cycle.u, cycle.n));
@@ -1196,24 +1329,30 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     const long = fates();
     s.tau[i] = (second <= STILL_FROM ? 0.035 + 0.025 * long : first <= STILL_FROM ? 0.07 + 0.05 * long : 0.12 + 0.08 * long) / cycle.constants.burn;
   }
+  if (threads !== null) for (let i = 0; i < n; i += 1) landInto(s, i, threads);
   if (holes.length === 0) {
     EVEN_RAILS.set(cycle.ripples, s);
     return s;
   }
   const spacing = Math.sqrt((W * H) / holes.length);
-  const endGrowth = growthAt(STILL_FROM - LAG);
+  const ends = carriedAt(cycle.n, STILL_FROM - LAG);
+  const holesEnd = movesAt(cycle.n, STILL_FROM);
+  // (Where each hole ends, worked out once and not for every galaxy again.)
+  const endX = Float64Array.from(holes, (_, h) => wrapX(cycle.hx[h * 2] + holesEnd * cycle.hx[h * 2 + 1]));
+  const endY = Float64Array.from(holes, (_, h) => wrapY(cycle.hy[h * 2] + holesEnd * cycle.hy[h * 2 + 1]));
+  const pulls = Float64Array.from(holes, (hole) => hole.mass0 + 0.5);
   for (let i = 0; i < n; i += 1) {
-    webAt(s, i, endGrowth);
+    webAt(s, i, ends);
     const x = wrapX(atX);
     const y = wrapY(atY);
     let best = 0;
     let bestPull = -1;
     let bestD2 = 0;
     for (let h = 0; h < holes.length; h += 1) {
-      const dx = nearX(wrapX(cycle.hx[h * 2] + cycle.hx[h * 2 + 1]) - x);
-      const dy = nearY(wrapY(cycle.hy[h * 2] + cycle.hy[h * 2 + 1]) - y);
+      const dx = nearX(endX[h] - x);
+      const dy = nearY(endY[h] - y);
       const d2 = dx * dx + dy * dy;
-      const pull = (holes[h].mass0 + 0.5) / (d2 + 1e-5);
+      const pull = pulls[h] / (d2 + 1e-5);
       if (pull > bestPull) {
         bestPull = pull;
         best = h;
@@ -1222,7 +1361,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     }
     const start = Math.max(0, holes[best].fall + FALL);
     // (Near ones first, the last just before POINT B, as `makeCycle` has the goo.)
-    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * (0.75 + 0.25 * fates()));
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), nearsOf(cycle.n)) * (0.75 + 0.25 * fates()));
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
@@ -1234,10 +1373,10 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
 export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
 
-export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
+export function patchesAt(cycle: Pick<Cycle & HolePlaces, 'n' | 'holes' | 'hx' | 'hy'>, rails: PatchRails, f: number): PatchPlaces {
   const t = universeTime(f);
-  const g = growthAt(t);
-  const gm = growthAt(Math.max(0, t - LAG));
+  const g = movesAt(cycle.n, t);
+  const gm = carriedAt(cycle.n, Math.max(0, t - LAG));
   const holes = cycle.holes;
   const out: PatchPlaces = {
     f,
@@ -1299,4 +1438,4 @@ export function highStarts(cycle: Pick<Cycle, 'u' | 'n'>, patches: Iterable<numb
   return out;
 }
 /** Where such a dot stands at the universe's time `t`, as `place` has it (a dot runs a little behind the web, `LAG`). */
-export const highPlaceAt = (cycle: Pick<Cycle, 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));
+export const highPlaceAt = (cycle: Pick<Cycle, 'n' | 'ripples' | 'constants'>, start: { x: number; y: number }, t: number): { x: number; y: number } => webPlaceAt(cycle, start.x, start.y, Math.max(0, t - LAG));

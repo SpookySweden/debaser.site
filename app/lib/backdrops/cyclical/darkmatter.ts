@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
-import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
+import { advance, gentleFrom, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { dustShown, risenAt } from './rim-look';
 import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
@@ -466,7 +466,7 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   drawClay(pixels, w, h, view, cycle, rails, palette, ground, come * thinned(near, THINS), rails.f < OPENING.gone, bare);
   if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
-    drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
+    drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light, gentleFrom(cycle.n) ? FINER : 1);
   }
   if (WELLS.on) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
   if (!still && light > 0.02) sparks(own.sparks, pixels, w, h, view, cycle, rails, field, inks, ground, clock, sparkInk);
@@ -952,7 +952,7 @@ function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
  * A bite at a time (NO HITCH: it was 70 ms in one picture, and more after a while away). The older are kept by square AND dye, the square the speck is in
  * is looked at first, and a square all of which is farther than the nearest yet is left out: the same twins, for a fifth of the looking.
  */
-function* pairLaid(now: Laid, was: Laid, wide: number, tall: number): Generator<void, void> {
+function* pairLaid(now: Laid, was: Laid, wide: number, tall: number, finer = 1): Generator<void, void> {
   now.pair = null;
   now.taken = null;
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
@@ -964,7 +964,7 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number): Generator<
     wy[j] = (was.y[j] + 0.5) * ry - 0.5;
   }
   const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
-  const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each));
+  const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each)) / finer;
   let spent = was.n;
   for (const G of [6, 18, 54]) {
     // (Putting them in squares is as much work as looking at so many.)
@@ -988,17 +988,14 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   const kept = light < FADES ? Math.floor(((light - LEAST) / (FADES - LEAST)) * 256) : 256;
   const cut = Math.floor(e * 256);
   const amp = scatterOf(view);
-  const put = (X: number, Y: number, ink: number, key: number): void => {
-    let cx = Math.floor((X + 0.5 + amp * (spot(key, 0) - 0.5)) * by - ox);
-    if (cx < 0) cx += ws;
-    let cy = Math.floor((Y + 0.5 + amp * (spot(key, 1) - 0.5)) * by - oy);
-    if (cy < 0) cy += hs;
-    if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1) return;
+  // (Written out, not asked of a function for each speck: with half as many specks again it was most of the slowest pictures. The same cells.)
+  const [left, top, right, foot] = [1, 1, w - 1, h - 1];
+  const put = (cx: number, cy: number, ink: number, key: number): void => {
     const i = cy * w + cx;
     if (pixels[i] !== 0) return;
     if (kept < 256 && Math.imul(key + 1, 0x85ebca6b) >>> 24 >= kept) return;
     if ((pixels[i - 1] !== 0 && mark[i - 1] === 0) || (pixels[i + 1] !== 0 && mark[i + 1] === 0) || (pixels[i - w] !== 0 && mark[i - w] === 0) || (pixels[i + w] !== 0 && mark[i + w] === 0)) return;
-    if (clearOf > 1 && crowded(pixels, w, h, i % w, Math.floor(i / w))) return;
+    if (clearOf > 1 && crowded(pixels, w, h, cx, cy)) return;
     const tone = ink % TONES;
     pixels[i] = inks.far[ink - tone + Math.floor(tone * light)];
     mark[i] = 1;
@@ -1006,57 +1003,80 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   };
   // (GL6c: the one before may be on another grid: read on this one.)
   const [rx, ry] = [wide / was.wide, tall / was.tall];
-  const wx = (j: number): number => (was.x[j] + 0.5) * rx - 0.5;
-  const wy = (j: number): number => (was.y[j] + 0.5) * ry - 0.5;
+  const [halfWide, halfTall] = [wide / 2, tall / 2];
+  const { n, x, y, ink, luck: lucks } = now;
+  const [wasX, wasY] = [was.x, was.y];
   const pair = now.pair as Int32Array;
-  for (let i = 0; i < now.n; i += 1) {
-    const luck = now.luck[i];
+  for (let i = 0; i < n; i += 1) {
+    const luck = lucks[i];
     if (luck >= share) continue;
     const j = pair[i];
-    let X = now.x[i];
-    let Y = now.y[i];
+    let X = x[i];
+    let Y = y[i];
     if (j >= 0) {
-      let dx = X - wx(j);
-      let dy = Y - wy(j);
-      if (dx > wide / 2) dx -= wide;
-      else if (dx < -wide / 2) dx += wide;
-      if (dy > tall / 2) dy -= tall;
-      else if (dy < -tall / 2) dy += tall;
-      X = fold(wx(j) + dx * e, wide);
-      Y = fold(wy(j) + dy * e, tall);
+      const X0 = (wasX[j] + 0.5) * rx - 0.5;
+      const Y0 = (wasY[j] + 0.5) * ry - 0.5;
+      let dx = X - X0;
+      let dy = Y - Y0;
+      if (dx > halfWide) dx -= wide;
+      else if (dx < -halfWide) dx += wide;
+      if (dy > halfTall) dy -= tall;
+      else if (dy < -halfTall) dy += tall;
+      X = X0 + dx * e;
+      Y = Y0 + dy * e;
+      // (`fold`, for what is never more than one width out.)
+      if (X < 0) X += wide;
+      else if (X >= wide) X -= wide;
+      if (Y < 0) Y += tall;
+      else if (Y >= tall) Y -= tall;
     } else if (luck >= cut) continue;
-    put(X, Y, now.ink[i], i);
+    let cx = Math.floor((amp === 0 ? X + 0.5 : X + 0.5 + amp * (spot(i, 0) - 0.5)) * by - ox);
+    if (cx < 0) cx += ws;
+    if (cx < left || cx >= right) continue;
+    let cy = Math.floor((amp === 0 ? Y + 0.5 : Y + 0.5 + amp * (spot(i, 1) - 0.5)) * by - oy);
+    if (cy < 0) cy += hs;
+    if (cy < top || cy >= foot) continue;
+    put(cx, cy, ink[i], i);
   }
   const taken = now.taken as Uint8Array;
   for (let j = 0; j < was.n; j += 1) {
     if (taken[j] === 1 || was.luck[j] < cut || was.luck[j] >= share) continue;
-    put(wx(j), wy(j), was.ink[j], j);
+    let cx = Math.floor(((wasX[j] + 0.5) * rx - 0.5 + 0.5 + amp * (spot(j, 0) - 0.5)) * by - ox);
+    if (cx < 0) cx += ws;
+    let cy = Math.floor(((wasY[j] + 0.5) * ry - 0.5 + 0.5 + amp * (spot(j, 1) - 0.5)) * by - oy);
+    if (cy < 0) cy += hs;
+    if (cx < left || cx >= right || cy < top || cy >= foot) continue;
+    put(cx, cy, was.ink[j], j);
   }
 }
+
+/** Where the map gathers gently half as many specks again lie in the threads: they are laid in so much smaller bites, and no picture has more of it to do than it had. */
+const FINER = 1.5;
 
 /** The rows of the web's threads on this grid. */
 const rowsOf = (most: number): number => Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2))) >> 1;
 
 /**
  * NO HITCH: the next set laid and its twins in the one before it found, over as many pictures as the laying alone was given (some thirteen: it takes the old one's
- * place at the very moment it always did), or more if there is more to find (the web seen again after a while away): the old set stands till then.
+ * place at the very moment it always did), or more if there is more to find (the web seen again after a while away): the old set stands till then. `finer`: how much smaller its bites
+ * are (THE MAP GATHERS GENTLY: `FINER`).
  */
-function* nextThreads(out: Laid, was: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
+function* nextThreads(out: Laid, was: Laid, field: Field, wide: number, tall: number, finer = 1): Generator<void, void> {
   const rows = rowsOf(wide * tall);
   const pictures = Math.ceil(rows / Math.ceil(rows / 12)) + 1;
   let spent = 1;
-  for (const _ of layThreads(out, field, wide, tall)) {
+  for (const _ of layThreads(out, field, wide, tall, finer)) {
     spent += 1;
     yield _;
   }
-  for (const _ of pairLaid(out, was, wide, tall)) {
+  for (const _ of pairLaid(out, was, wide, tall, finer)) {
     spent += 1;
     yield _;
   }
   for (; spent < pictures; spent += 1) yield;
 }
 
-function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
+function* layThreads(out: Laid, field: Field, wide: number, tall: number, finer = 1): Generator<void, void> {
   const most = wide * tall;
   if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
   out.on.fill(0);
@@ -1089,7 +1109,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.luck[k] = luck;
   };
   for (let r = 0; r < rows; r += 1) {
-    if (r > 0 && r % Math.ceil(rows / 6) === 0) yield;
+    if (r > 0 && r % Math.ceil(rows / (6 * finer)) === 0) yield;
     for (let c = 0; c < cols; c += 1) {
       const seed = dealt(c, r, 11);
       const luck = dealt(seed, 11, 7);
@@ -1157,7 +1177,7 @@ export function threadGrid(view: DarkView): [number, number] {
   return [Math.round((W * view.s) / view.z / keep), Math.round((H * view.s) / view.z / keep)];
 }
 
-function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
+function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number, finer: number): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
   let [wide, tall] = threadGrid(view);
@@ -1175,7 +1195,7 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
       // From a copy: the live field is rebuilt from its next moment while this is still being laid (a sixth a frame), into the buffer being read.
       copyField(own.snap, field);
-      own.making = nextThreads(own.next, own.shown, own.snap, wide, tall);
+      own.making = nextThreads(own.next, own.shown, own.snap, wide, tall, finer);
     }
     // At once the first time; then a piece a frame.
     while (own.making !== null) {

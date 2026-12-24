@@ -375,6 +375,8 @@ function run(lib) {
     const parts = [];
     const one = sky.start(sky.at(0.3));
     for (const f of [0.3, 0.36, 0.42, 0.5, 0.6, 0.7]) {
+      // (Twice: two galaxies that meet are made in the first picture after a jump, so that one differs from the next with no dwarf in it. On the map that gathers gently two meet at 0.3.)
+      one.frame(sky.at(f));
       one.frame(sky.at(f));
       let outside = 0;
       let mixed = 0;

@@ -96,7 +96,7 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
   const { cosmos } = open(24, 0.3);
   const f = cosmos.rails.f;
   const all = G.meetingsOf(cosmos.cycle);
-  const kept = new Set(G.keptOf(all));
+  const kept = new Set(G.keptOf(all, undefined, G.thinOf(cosmos.cycle.n)));
   const home = S.homeDotOf(cosmos.cycle);
   const places = P.placesOf(cosmos.cycle);
   const said = (d) => G.meetingWords(all, kept, patchOf(cosmos, d), f, cosmos.minutes, (p) => P.KIND_IDS[places.kind[p]], R.patchRailsOf(cosmos.cycle).swallow[patchOf(cosmos, d)], S.swallowWords(cosmos, d).knot);
