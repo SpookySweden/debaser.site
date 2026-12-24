@@ -25,7 +25,7 @@ const KEEP = path.join(os.tmpdir(), 'soft-landing-js');
 
 /** `which`: 'new' (the files as they are) or 'old' (with WAS put back). `plants`: [[file in terrain/, from, to]], in memory. */
 function loader(which, more = [], clock = performance) {
-  const plants = which === 'old' ? [...WAS, ...more] : more;
+  const plants = which.startsWith('old') ? [...WAS, ...more] : more;
   fs.mkdirSync(KEEP, { recursive: true });
   const cache = new Map();
   const load = (file) => {
