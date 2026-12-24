@@ -97,8 +97,8 @@ const asked = [];
 /** Set to fail the Archive's films answer. */
 let archiveDown = false;
 
-async function newPage(browser, { real = false, viewport = { width: 1920, height: 1080 } } = {}) {
-  const context = await browser.newContext({ viewport });
+async function newPage(browser, { real = false, viewport = { width: 1920, height: 1080 }, scale = 1 } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
   await context.addInitScript(seed);
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await context.route('**/api/web/search?*', (route) => {
@@ -347,7 +347,8 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
 
   console.log('pictures');
   const real = FIXTURES !== null;
-  const camera = await newPage(browser, { real });
+  // Saved 1300 wide, so they are read without shrinking.
+  const camera = await newPage(browser, { real, scale: 1300 / 1920 });
   // With real answers, the mock site's invented saved titles are kept out of the frame: the real site has none saved.
   const noInvented = (target) => (real ? target.addStyleTag({ content: '[data-film-words=""] [data-film-source="jellyfin"] ul { display: none }' }) : Promise.resolve());
   await openPage(camera);
@@ -392,7 +393,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
       await settle(() => cards(camera), (now) => now.length > 0);
     });
   }
-  const inDock = await newPage(browser, { real });
+  const inDock = await newPage(browser, { real, scale: 1300 / 1920 });
   await inDock.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 180000 });
   await inDock.waitForSelector(`${WIN} [data-media-parts]`, { timeout: 120000 });
   await noInvented(inDock);
