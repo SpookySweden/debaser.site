@@ -30,6 +30,7 @@ import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
 import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
 import { GROWN as DRIED, drySteps } from './grown/dry';
+import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -95,6 +96,8 @@ export type World = {
   read: boolean;
   /** A SALT world made with the dried sea's switch on (grown/dry.ts): what each of its seas left. */
   dry?: Float64Array;
+  /** Made with REEFS AND RINGS' switch on (grown/reefs.ts), and with something of it: its strings of islands, and how warm its seas are. */
+  reefs?: Reefs;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
 };
@@ -305,6 +308,10 @@ export function* worldSteps(
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
+  if (REEFS.reefs) {
+    const reefs = yield* reefSteps(world, (x, y, z, fp) => groundRaw(world, x, y, z, fp, false));
+    if (reefs !== undefined) world.reefs = reefs;
+  }
   return world;
 }
 
@@ -393,11 +400,18 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  if (w.reefs !== undefined) LAID[1] = 1;
   return w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
 }
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  const h = groundRaw(w, x, y, z, footprint, withSlope);
+  // (REEFS AND RINGS, grown/reefs.ts: islands and reefs on it, or the ground as it is.)
+  return w.reefs === undefined ? h : reefsAt(w, w.reefs, h, x, y, z, footprint, withSlope, OUT);
+}
+
+function groundRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope: boolean): number {
   if (w.dry !== undefined && !isBareUpland(w, x, y, z, footprint)) {
     // (THE DRIED SEA, grown/dry.ts: here the ground is a SALT world's own shape and nothing under it.)
     OUT[0] = saltAt(w, 0, x, y, z, footprint, true);

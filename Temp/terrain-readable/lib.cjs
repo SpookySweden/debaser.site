@@ -61,6 +61,7 @@ function load({ rev, plants = [] } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
+  if (over[path.join(TERRAIN, 'grown/reefs.ts')] !== undefined) L.REEFS = get(path.join(TERRAIN, 'grown/reefs.ts'));
   L.PLANET = get(path.join(TERRAIN, 'planet.ts'));
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   fs.rmSync(dir, { recursive: true, force: true });

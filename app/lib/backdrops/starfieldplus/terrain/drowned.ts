@@ -81,9 +81,9 @@ const RING_WIDE = 0.24;
 const TALLEST = 1.65;
 const CRAGS = 1.1;
 
-const FB = new Float64Array(4);
+export const FB = new Float64Array(4);
 /** Octaves of noise from frequency `f`, those the footprint can show (`ridged`: creased, 0 to about 1), with its slope, into FB. */
-function octaves(n: Noise, x: number, y: number, z: number, f: number, count: number, fall: number, fp: number, ridged: boolean, slope: boolean): void {
+export function octaves(n: Noise, x: number, y: number, z: number, f: number, count: number, fall: number, fp: number, ridged: boolean, slope: boolean): void {
   let sum = 0;
   let sx = 0;
   let sy = 0;

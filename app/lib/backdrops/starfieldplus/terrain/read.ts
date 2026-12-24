@@ -12,7 +12,7 @@
 import { mix, shade, type Palette } from '../../engine';
 import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
-import { GLOWS, TONES, isDried } from './palette';
+import { GLOWS, TONES, isDried, reefTones } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -114,6 +114,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
   oldAndYoung(w, out, white);
+  reefTones(out);
   return out;
 }
 
