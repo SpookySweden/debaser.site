@@ -9,3 +9,9 @@ A good beginning, but **far too blurred**; the older pictures of webs, in the do
 5. Points hold still on their matter as one turns: no shimmer, no new dice each picture. If the grains are cast afresh for every picture, give each its own seat for good.
 Put a still of the shape and one of the room beside `19-all-the-way-out.png` as your very next push, before the list of places, before Safari. If the look needs another way of casting, change it: the look decides.
 And one growth of 2 for all lattices is confirmed (measured: as many threads as the bench); its longer reach needs new limits, checked over a dozen cycles.
+
+## 19:32Z, 24 December: crisp now, and far better. What still falls short beside the live map
+1. **Yellow bands across the threads,** stacked like coils (top middle, left, bottom left of `room-27`): the cloth folded in steps, or our sampling of it. A thread runs along itself, never across. This comes first.
+2. **The big knot at the foot is one flat yellow lump.** A knot is a crowd of points: densest in the middle, single points at its edge, threads running into it.
+3. **More black.** The faint violet grain lies evenly over the hollows; hollows are empty but for a stray point.
+4. Fewer inks at once: gold belongs to the knots alone, rose to the strong threads, violet to the weak.
