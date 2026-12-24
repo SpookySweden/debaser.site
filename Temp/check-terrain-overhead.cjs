@@ -16,7 +16,7 @@ const PLANTS = [
   ['the day too', 'DAY', [[O, 'Math.sin((24.95 * Math.PI) / 180)', 'Math.sin((80 * Math.PI) / 180)']]],
   ['the high air loses the sun with the ground', 'LAW', [[O, 'if (s < 0 && r * c < GROUND) {', 'if (s < 0) {']]],
   ['no ozone, and dusk in its place', 'BLUE', [[G, 'const day = topOf(HIGH_FROM);', 'const day = topOf(mu);']]],
-  ['gone with the sun', 'LASTS', [[G, 'return HIGH_NOW[0];', 'return mu < 0.03 ? 0 : HIGH_NOW[0];']]],
+  ['gone with the sun', 'LASTS', [[O, 'if (at <= 0) {', 'if (at <= 11.5) {']]],
   ['all at once', 'EVEN', [[G, 'dayAt(HIGH_FROM) * highEye(mu));', '1.6 * dayAt(HIGH_FROM) * highEye(mu));']]],
   ['the five tones', 'GRAIN', [[G, 'const fine = highOn && muCam < HIGH_FROM ?', 'const fine = highOn && muCam < -9 ?']]],
   ['its grain changed in one picture', 'GRAIN', [[G, 'Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam', 'Math.min(1, (muCam']]],
