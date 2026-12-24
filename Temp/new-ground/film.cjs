@@ -1,4 +1,4 @@
-// THE NEW GROUND: the film for Luke, as it will be once it is on: from orbit down to the water's edge with a mountain behind it, along it and up again; then a world of a red sun, and sand. 30 seconds, 30 pictures a second, each cell four by four.
+// THE NEW GROUND: the film for Luke, as it will be once it is on: from orbit down to the water's edge with a mountain behind it, along it and up again; then a world of an orange sun, and sand. 30 seconds, 30 pictures a second, each cell four by four.
 //   node Temp/new-ground/film.cjs out.mp4 [--way new|paper]
 // The clips are drawn side by side (about a minute and a half), then joined.
 const { Worker, isMainThread, workerData } = require('node:worker_threads');
