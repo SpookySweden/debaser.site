@@ -307,7 +307,7 @@ export const NEAR_GROUND: Look = {
       const far = Math.max(2.4e-4, c.fp * 4);
       const near = wetAbout(c.face, c.a, c.b, far, 9, c.fp);
       const frozen = b === BIOME.SEA_ICE || S.w.kind === 'ice';
-      const ink = frozen ? (near < 0.9 ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : near < 0.9 && wetAbout(c.face, c.a, c.b, Math.max(8e-4, c.fp * 8), 9, Math.max(c.fp, 2.4e-4)) > 0.42 ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
+      const ink = frozen ? (near < 0.9 ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : near < 0.9 && wetAbout(c.face, c.a, c.b, Math.max(1.6e-3, c.fp * 10), 9, Math.max(c.fp, 4.8e-4)) > 0.4 ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
       return done(night && !frozen ? shade(lit(ink, 0, true), 0.45) : lit(ink, 0, true));
     }
     // A wall, a crag's face: turned by the land's own flat face, so each is one tone.
