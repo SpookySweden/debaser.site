@@ -96,7 +96,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
-    ease: 1,
+    ease: 0.5,
     // (What keeps its own pace, the twinkle and the like, still begins at nought.)
     heldT: 0 - now,
     heldClock: 0 - now,
@@ -126,6 +126,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stageAt: Number.NaN,
     terrain: makeTerrainState(),
   };
+  // (SOFT LANDING: said once to be any number, as terrain/globe.ts `loosen` does. Begun as a whole 1 it became a fraction as the ground's camera took
+  // over, and the engine threw away the quick code of all that reads the sky's state, some thirty functions, in the middle of a fall.)
+  state.ease = 1;
   placeCamera(state);
   loadAtlas(state);
   if (world.age !== undefined) ageStars(state, world.age);

@@ -24,7 +24,7 @@ function loader(which, plants = []) {
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     const was = path.join(OLD, path.basename(file) + '.txt');
-    const own = path.dirname(file) === TERRAIN;
+    const own = [TERRAIN, path.dirname(TERRAIN)].includes(path.dirname(file));
     let code = fs.readFileSync(which === 'old' && own && fs.existsSync(was) ? was : file, 'utf8').replace(/\r\n/g, '\n');
     for (const [name, from, to] of plants) {
       if (!own || path.basename(file) !== name) continue;
@@ -155,7 +155,7 @@ async function orbit({ which = 'new', plants = [], kind = 'green', nth = 0, W = 
   for (let n = 0; n < 900 && (n < 330 || g.visit?.arrive < 1); n += 1) { p.step(); if (n % 30 === 0) p.draw(); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error('never arrived: ' + JSON.stringify([found, g.visit?.arrive, g.visit?.seconds]));
   await play(p, settle);
-  if (g.terrain.seen.size === 0) throw new Error(`the ground of ${kind} ${nth} (${found}) is not drawn`);
+  if (settle > 0 && g.terrain.seen.size === 0) throw new Error(`the ground of ${kind} ${nth} (${found}) is not drawn`);
   return p;
 }
 

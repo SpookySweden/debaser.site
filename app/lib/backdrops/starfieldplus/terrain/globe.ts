@@ -44,7 +44,7 @@ import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenB
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, practiceTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -88,6 +88,8 @@ export type TerrainState = {
   /** Motion off: every picture stands alone, so a world is made, and its tiles and rivers baked, before it is shown (`terrainDraw`). */
   whole?: boolean;
   /** ...the one being made, and those made whose tiles no frame has drawn yet. */
+  /** SOFT LANDING: the clouds' detail map of a world made a slice a frame, made with it (all of it in the first picture was 25 ms). */
+  madeDetail?: Map<string, Float32Array>;
   making?: { key: string; steps: Generator<undefined, World | null>; at: number };
   made?: Map<string, WorldTiles>;
   /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
@@ -285,6 +287,12 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   const tiles = yield* tilesSteps(world);
   (ts.made ??= new Map()).set(world.key, tiles);
   yield;
+  const clouds = new Float32Array(DETAIL_W * DETAIL_H);
+  for (let j = 0; j < DETAIL_H; j += DETAIL_SLICE) {
+    detailRows(world, clouds, j, j + DETAIL_SLICE);
+    yield;
+  }
+  (ts.madeDetail ??= new Map()).set(world.key, clouds);
   return world;
 }
 
@@ -441,6 +449,8 @@ export function detailOf(w: World): Float32Array {
 }
 /** T7 SPEED: ...its rows from `from` to `to`: on a big screen a share a frame (a world's first frame was a long one). */
 const DETAIL_SHARES = 16;
+/** ...and rows of it at a time while its world is made. */
+const DETAIL_SLICE = 8;
 function detailRows(w: World, out: Float32Array, from: number, to: number): void {
   const n = makeNoise(hash32(w.seed, 77));
   for (let j = from; j < to; j += 1) {
@@ -498,7 +508,9 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
-    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, read, soft, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
+    const clouds = ts.madeDetail?.get(w.key);
+    ts.madeDetail?.delete(w.key);
+    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, read, soft, nightPal, starPal, air, made, detail: clouds ?? new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: clouds === undefined ? 0 : DETAIL_H };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
@@ -951,7 +963,8 @@ function loosen(name: string, numbers: object): void {
     n[key] = was;
   }
 }
-const BANKS: (ReturnType<typeof bankOut> | null)[] = [null, null];
+/** (The third: the small pictures' of `warmUp`, so that the drawn set is as it was after one.) */
+const BANKS: (ReturnType<typeof bankOut> | null)[] = [null, null, null];
 let inHand = 0;
 let whose: TerrainState | null = null;
 function takeBank(n: number): void {
@@ -1716,6 +1729,8 @@ const WHOLE_MOST = 24;
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
+  // (SOFT LANDING: before the picture, not after it: what the small one leaves behind the true one then writes over.)
+  if (warmed < WARMS * WARM_EVERY && !warming && ts.whole !== true && width * height > EVERY_OTHER && ts.seen.has(w.key) && !midSet(ts)) warmUp(ts, w, now);
   if (ts.whole !== true || warming) return drawOnce(ts, w, pixels, width, height, now);
   const behind = pixels.slice();
   for (let n = 1; ; n += 1) {
@@ -1733,7 +1748,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   ts.frame += 1;
   const frame = ts.frame;
   const seen = seenOf(ts, w, now);
-  const wt = seen.tiles;
+  // (SOFT LANDING: the small pictures out of sight are of the practice ground, tiles.ts.)
+  const wt = warming ? (practice ??= practiceTiles(w, now.clock - DISSOLVE / 2)) : seen.tiles;
   const { pal, nightPal, starPal, air, detail, read } = seen;
   const eight = w.eight;
   const crispOf = eight ? CRISP_OF_EIGHT : CRISP_OF;
@@ -1757,6 +1773,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
   const v = asked.weather !== null && isEyed(w) ? { ...asked, weather: eyeSky(asked.weather) } : asked;
   whose = ts;
+  const manmade = v.manmade;
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);
   let glint = mix(white, v.sun, 0.3);
@@ -2084,7 +2101,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     for (let c = 0; c < RC; c += 1) us[c] = (x0 + c * RAYCAST_COLS * SN + 0.5 - cx) / r;
     for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
     const groundOf = (x: number, y: number, z: number, fp: number): number =>
-      heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
+      heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, warming) * rayLift;
     raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
     RAY_CAM.set(CE);
     RAY_LAST.k = camK;
@@ -3888,7 +3905,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const star = (sTv[s00] * w00 + sTv[s10] * w10 + sTv[s01] * w01 + sTv[s11] * w11) / (w00 + w10 + w01 + w11) - 0.55 + bayer;
         c = starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)];
       }
-      if (v.manmade && sea === 0 && LIGHTS_OF[biome] === 1 && sH[s00] * w00 + sH[s10] * w10 + sH[s01] * w01 + sH[s11] * w11 < 0.07) {
+      if (manmade && sea === 0 && LIGHTS_OF[biome] === 1 && sH[s00] * w00 + sH[s10] * w10 + sH[s01] * w01 + sH[s11] * w11 < 0.07) {
         // Life's lights, tied to the ground (a hash of where it is, never a shape).
         const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
         const qy = sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11;
@@ -3946,7 +3963,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
    * A whole block inside the disc the way `general` draws each cell (the same choices, cell for cell), its four corners read
    * once and the smooth values carried along each row instead of summed from the corners per cell.
    */
-  const manmade = v.manmade;
   /** The ground a cell of the block at sample `s` covers, in radians (its two sides' mean: toward the horizon one is far the longer). */
   const lightFp = (s: number, GW: number): number => {
     const across = Math.hypot(sQx[s + 1] - sQx[s], sQy[s + 1] - sQy[s], sQz[s + 1] - sQz[s]);
@@ -4849,7 +4865,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             pixels[i + x] = TONE_INK[tv < least ? least : tv >= most ? most : tv | 0];
           }
         }
-      } else if (plain && dark && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
+      } else if (plain && dark && !(manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
         // A plain night block with no lights to show: its biome's night colour.
         const c = nightPal[b00];
         if (starIn > 0) {
@@ -4913,7 +4929,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (darkens) darkRow(bj);
     if (evening) warmRow(bj);
   }
-  if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);
   return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };
@@ -4922,11 +4937,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
 /**
  * T7 SPEED: the way down warmed up. Code run for the first time (the sky, the ground standing up, the night, the clouds
  * overhead) runs slowly for some frames, and on the way down each new thing cost one long frame. So when a world is first
- * drawn on a big screen, small pictures of it from every height, by day, dusk and night, are drawn out of sight, one every
+ * drawn, small pictures from every height, by day, dusk and night, are drawn out of sight, one every
  * other frame, WARMS of them in all, once a page.
+ * SOFT LANDING: on every screen but a thumbnail (it was only those over BIG_SCREEN, and a laptop at DOT SIZE 5 is under it: a fall had one
+ * picture in twenty over 55 ms), and of the practice ground (tiles.ts), which has every kind of land at every slope: over the world itself, whose
+ * fine tiles are not there yet, they met little of what the way down does. The samples being drawn stay (a bank of their own).
  */
-const WARM_HEIGHTS = [1.27, 1.1, 1.05, 1.025, 1.012, 1.006, 1.003, 1.0012];
-const WARMS = WARM_HEIGHTS.length * 6;
+const WARM_HEIGHTS = [1.028, 1.09, 1.35, 1.012, 1.04, 1.075, 1.022, 1.06, 2.3, 1.017, 1.006, 1.17];
+const WARMS = WARM_HEIGHTS.length * 3;
 const WARM_EVERY = 2;
 const WARM_W = 64;
 const WARM_H = 36;
@@ -4934,30 +4952,41 @@ const WARM_SUN = new Float64Array(3);
 let warmed = 0;
 let warming = false;
 let warmCells: Uint32Array | null = null;
+let practice: WorldTiles | null = null;
+/** A set of samples is being taken over some frames (rest.ts): what it is taken from must stay till it is whole. */
+const midSet = (ts: TerrainState): boolean => ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of;
 function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   warmed += 1;
   if (warmed % WARM_EVERY !== 0) return;
   const n = warmed / WARM_EVERY - 1;
-  // A place of its own each time, and the sun over it, under it or along its horizon.
+  // A place of its own each time, and the sun over it, along its horizon or under it.
   const y = 0.8 - 1.6 * ((n * 0.618) % 1);
   const flat = Math.sqrt(1 - y * y);
   const gx = Math.cos(n * 2.4) * flat;
   const gz = Math.sin(n * 2.4) * flat;
   const part = Math.floor(n / WARM_HEIGHTS.length) % 3;
   const c = makeCamera(gx, y, gz, 0, 1, 0, WARM_HEIGHTS[n % WARM_HEIGHTS.length], 0.00005);
-  toFacing(part === 0 ? gx : part === 1 ? -gx : -gz, part === 0 ? y : part === 1 ? -y : 0.05, part === 0 ? gz : part === 1 ? -gz : gx, WARM_SUN, 0);
+  if (v.frame !== undefined) M.set(v.frame);
+  else frameOf(v.spin, v.tilt);
+  toFacing(part === 0 ? gx : part === 1 ? -gz : -gx, part === 0 ? y : part === 1 ? 0.05 : -y, part === 0 ? gz : part === 1 ? gx : -gz, WARM_SUN, 0);
   if (warmCells === null) warmCells = new Uint32Array(WARM_W * WARM_H);
   else warmCells.fill(0);
   const camera = cameraBasis(c, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+  const [hand, owner] = [inHand, whose];
+  takeBank(2);
   warming = true;
   try {
     terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf: v.fovHalf ?? 0.5, camera });
   } finally {
     warming = false;
-    // (The samples in hand are the small picture's now: the next frame is drawn whole.)
-    whose = null;
+    takeBank(hand);
+    whose = owner;
   }
-  if (warmed >= WARMS * WARM_EVERY) warmCells = null;
+  if (warmed >= WARMS * WARM_EVERY) {
+    warmCells = null;
+    practice = null;
+    BANKS[2] = null;
+  }
 }
 
 /** The air's colour over a sun height, from its table. */

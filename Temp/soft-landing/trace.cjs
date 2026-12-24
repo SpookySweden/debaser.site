@@ -27,7 +27,7 @@ const PARTS = [
   ['the rest of the picture', /./],
 ];
 
-async function watched(p, seconds) {
+async function watched(p, seconds, orbit = false) {
   const s = new Session();
   s.connect();
   await s.post('Profiler.enable');
@@ -37,7 +37,9 @@ async function watched(p, seconds) {
   const sent0 = p.count.sent;
   const base = Number(process.hrtime.bigint() / 1000n) - performance.now() * 1000;
   const tiles = [];
-  const pictures = await B.fall(p, seconds, { each: (i, q) => { const to = performance.now(); spans.push([(to - q.ms) * 1000 + base, to * 1000 + base]); const wt = [...p.sky().terrain.seen.values()].pop()?.tiles; tiles.push(wt === undefined ? 0 : wt.count - wt.wanted.length); } });
+  const heard = (i, q) => { const to = performance.now(); spans.push([(to - q.ms) * 1000 + base, to * 1000 + base]); const wt = [...p.sky().terrain.seen.values()].pop()?.tiles; tiles.push(wt === undefined ? 0 : wt.count - wt.wanted.length); };
+  const seen = [];
+  const pictures = orbit ? (await B.play(p, 120, undefined, (i, ms, step) => { seen.push({ ms, step, high: B.high(p), down: false }); heard(i, seen[i]); }), seen) : await B.fall(p, seconds, { each: heard });
   const { profile } = await s.post('Profiler.stop');
   s.disconnect();
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
@@ -74,15 +76,17 @@ async function watched(p, seconds) {
 }
 
 (async () => {
-  const p = await B.orbit({ kind, which });
-  const one = await watched(p, Number(secs));
-  await B.rise(p);
-  const two = await watched(p, Number(secs));
+  // (`--orbit`: the first two seconds over a world in place of the fall: arriving there.)
+  const orbit = process.argv.includes('--orbit');
+  const p = await B.orbit({ kind, which, settle: orbit ? 0 : 90 });
+  const one = await watched(p, Number(secs), orbit);
+  if (!orbit) await B.rise(p);
+  const two = orbit ? one : await watched(p, Number(secs));
   const out = { kind, secs, which, one, two };
   const line = (r) => { const s = B.said(r.pictures.map((q) => q.ms)); return `middle ${s.mid.toFixed(1)}  one in twenty ${s.p95.toFixed(1)}  worst ${s.worst.toFixed(1)}  over 16.7: ${s.over17}  over 33: ${s.over33}  of ${s.n}; tiles sent ${r.sent}`; };
   if (process.env.JSON_OUT) require('node:fs').writeFileSync(process.env.JSON_OUT, JSON.stringify(out));
   console.log(`${kind}, a fall of ${secs} s, ${which}\n  first time   ${line(one)}\n  second time  ${line(two)}`);
-  for (const [name, r] of [['first time', one], ['second time', two]]) {
+  for (const [name, r] of orbit ? [['arriving', one]] : [['first time', one], ['second time', two]]) {
     const long = r.pictures.map((q, i) => i).filter((i) => r.pictures[i].ms > Number(over));
     console.log(`  ${name}: pictures over ${over} ms`);
     for (const i of long) {
