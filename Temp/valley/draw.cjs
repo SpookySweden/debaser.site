@@ -271,7 +271,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
         const t = pile / size + 0.9 * noise(pile / (size * 4.3), 0.5, seed + 513 + n), i = Math.floor(t), f = t - i, gone = noise(u / (size * 5), i * 7.7, seed + 515 + n);
         s += k * (rnd(i, n, seed + 517) - 0.5) * (n === 0 ? 0.75 : 0.5);
         if (f < 0.1 && gone > -0.25) s -= k * (n === 0 ? 1.1 : 0.7); else if (f > 0.9 && gone > -0.25) s += k * 0.45; // (Under a bed's lip it is dark, the lip itself catches the light.)
-        const w = size * (1.1 + 2.6 * rnd(i, 9 + n, seed + 519)), c = u / w + 0.35 * noise(z / size, i * 3.3, seed + 520), j = Math.floor(c), at = 0.15 + 0.7 * rnd(i, j, seed + 521), d = Math.abs(c - j - at) * w;
+        const w = size * (1.1 + 2.6 * rnd(i, 9 + n, seed + 519)), c = u / w + 0.07 * noise(z / size, i * 3.3, seed + 520), j = Math.floor(c), at = 0.15 + 0.7 * rnd(i, j, seed + 521), d = Math.abs(c - j - at) * w;
         if (d < size * 0.035 + px * 0.35 && rnd(i, j, seed + 522) < 0.7) s -= k * 0.9; else s += k * (rnd(i, c - j > at ? j : j - 1, seed + 523) - 0.5) * 0.5;
       }
       const k = seen(9, px); if (k > 0) s += k * 0.3 * noise(u / 9, z / 7, seed + 514);
@@ -381,13 +381,13 @@ module.exports = function drawer(land, W, H, ss = 3) {
     const walk = (l, i, j) => { const size = TL * FINEST * 2 ** l, x0 = i * size, y0 = j * size; if (outside(x0, y0, L.lowest - 5, x0 + size, y0 + size, L.highest + 5) && Math.sqrt((clamp(ex, x0, x0 + size) - ex) ** 2 + (clamp(ey, y0, y0 + size) - ey) ** 2) > 76) return; const d = dist(clamp(ex, x0, x0 + size), clamp(ey, y0, y0 + size)); if (l > 0 && d < range(l - 1)) { for (let b = 0; b < 2; b += 1) for (let a = 0; a < 2; a += 1) walk(l - 1, i * 2 + a, j * 2 + b); } else drawTile(l, i, j); };
     { const l = 9, size = TL * FINEST * 2 ** l; for (let j = Math.floor(-L.oy / size); j <= Math.floor((WIDE * WD - L.oy) / size); j += 1) for (let i = Math.floor(-L.ox / size); i <= Math.floor((WIDE * WD - L.ox) / size); i += 1) walk(l, i, j); }
     tick('ground');
-    // STONES: each size as far as it is a look and a half wide, growing in out of the ground's own tone.
-    let stones = 0;
+    // STONES: each size as far as it is some three quarters of a cell wide, growing in out of the ground's own tone.
+    let stones = 0; const LEAST = 0.75 * ss;
     const deepOf = (x, y, z) => (x - ex) * fx + (y - ey) * fy + (z - ez) * fz, cone = (x, y, r) => !outside(x - r, y - r, L.lowest - 5, x + r, y + r, L.highest + 5);
     const each = (net, reach, get, back) => { const i0 = Math.floor((ex - reach) / net), i1 = Math.floor((ex + reach) / net), j0 = Math.floor((ey - reach) / net), j1 = Math.floor((ey + reach) / net); for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) { const x = (i + 0.5) * net, y = (j + 0.5) * net, d = Math.sqrt((x - ex) ** 2 + (y - ey) ** 2); if (d > reach + net) continue; if (!cone(x, y, net * 0.71 + 0.5) && d > back) continue; get(i, j); } };
-    const laid = (a, reach) => { for (let q = 0; q < a.length; q += STR) { const X = a[q] - ex, Y = a[q + 1] - ey, Z = a[q + 2] - ez, d = Math.sqrt(X * X + Y * Y + Z * Z), px = (a[q + 3] * foc) / Math.max(0.3, d); if (px < 1.6 || d < 0.25) continue; void reach; const full = a[q + 3]; a[q + 3] = full * smooth((px - 1.6) / 2.4); if (a[q + 3] > 0) { stone(a, q, px); stones += 1; } a[q + 3] = full; } };
-    for (let c2 = 0; c2 < SIZES.length; c2 += 1) { const reach = Math.min((SIZES[c2] * 1.37 * foc) / 1.6, 420); if (reach > over) each(SIZES[c2] * 1.55 * CH, reach, (i, j) => laid(stonesIn(c2, i, j)), Math.min(reach, 5 + SIZES[c2] * 10)); }
-    each(32, Math.min(1400, (2.7 * foc) / 1.6), (i, j) => laid(rolledAt(i, j)), 40);
+    const laid = (a, reach) => { for (let q = 0; q < a.length; q += STR) { const X = a[q] - ex, Y = a[q + 1] - ey, Z = a[q + 2] - ez, d = Math.sqrt(X * X + Y * Y + Z * Z), px = (a[q + 3] * foc) / Math.max(0.3, d); if (px < LEAST || d < 0.25) continue; void reach; const full = a[q + 3]; a[q + 3] = full * smooth((px - LEAST) / (1.1 * ss)); if (a[q + 3] > 0) { stone(a, q, px); stones += 1; } a[q + 3] = full; } };
+    for (let c2 = 0; c2 < SIZES.length; c2 += 1) { const reach = Math.min((SIZES[c2] * 1.37 * foc) / LEAST, 420); if (reach > over) each(SIZES[c2] * 1.55 * CH, reach, (i, j) => laid(stonesIn(c2, i, j)), Math.min(reach, 5 + SIZES[c2] * 10)); }
+    each(32, Math.min(1400, (2.7 * foc) / LEAST), (i, j) => laid(rolledAt(i, j)), 40);
     L.reaches.forEach((r, n) => { if (r.step !== 1 || r.half < 2) return; for (let q = 0; q < r.P.length - 3; q += 2) { const p = r.P[q]; if (dist(p.x, p.y) > 45 || !cone(p.x, p.y, 7)) continue; for (const side of [0, 1]) laid(wallIn(n, q / 2, side)); } });
     tick('stones');
     // WHAT GROWS: all of it near by, fewer and fewer farther off (each has its own number: which go first is always the same), those that stay a little broader for those that went.

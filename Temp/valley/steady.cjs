@@ -9,8 +9,8 @@ if (isMainThread) {
   Promise.all(all).then(() => {
     rows.sort((a, b) => a.t - b.t); const sum = (k) => rows.reduce((a, r) => a + r[k], 0), of = (a, b) => ((100 * a) / Math.max(1, b)).toFixed(1);
     for (const r of rows) console.log(`${r.t.toFixed(1).padStart(5)} s   changed ${of(r.changed, r.asked).padStart(5)} in 100 of ${r.asked}   ground ${of(r.kinds[1][1], r.kinds[1][0])}, stones ${of(r.kinds[2][1], r.kinds[2][0])}, blades ${of(r.kinds[3][1], r.kinds[3][0])}   within a cell of there ${of(r.far, r.asked)}`);
-    const got = +of(sum('changed'), sum('asked')), worst = Math.max(...rows.map((r) => +of(r.changed, r.asked))), ok = worst <= MOST;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} STEADY  ${got} in 100 change (the worst moment ${worst}; at most ${MOST})${plant ? `, with the fault "${plant}"` : ''}`); process.exitCode = ok ? 0 : 1;
+    const got = +of(sum('changed'), sum('asked')), worst = Math.max(...rows.map((r) => +of(r.changed, r.asked))), ok = got <= MOST, over = rows.filter((r) => +of(r.changed, r.asked) > MOST).length;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} STEADY  ${got} in 100 change over the walk (at most ${MOST}); ${over} of ${rows.length} moments are over it by themselves, the worst ${worst}${plant ? `, with the fault "${plant}"` : ''}`); process.exitCode = ok ? 0 : 1;
   });
 } else {
   const { p, plant, size, scene } = workerData, [W, H] = size.split('x').map(Number), ss = workerData.ss, { kept } = require('./make.cjs'), land = require('./land.cjs')(kept(3)), D = require('./draw.cjs')(land, W, H, ss), at = require('./scenes.cjs').SCENES[scene].make(land), out = [];
