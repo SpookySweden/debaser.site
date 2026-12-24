@@ -812,7 +812,7 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
 /**
  * At the widest view the galaxies, a cell each, hide most of the far light, so there the threads have more of their own: the
  * light bent right along them, close and drawn out. It lies on the thread that bends it, so it goes with the web: it is made
- * once each of the field's moments (a twelfth of it a frame), over the whole universe at its widest size, and drawn by looking up.
+ * once each of the field's moments (a piece of it a frame), over the whole universe at its widest size, and drawn by looking up.
  * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
 /** `wide` by `tall`: the grid it was laid on (GL6c: drawn on it, whatever the grid the next is laid on). */
@@ -840,68 +840,123 @@ function copyField(to: Field, from: Field): void {
 }
 
 /**
+ * NO HITCH: what a picture gives to finding the twins (`pairLaid`), in older cells looked at: so many for each there is (about 2 ms at 384 x 216), between two
+ * bounds. Counted, not timed, so that the same picture is the same on every machine.
+ */
+export const TWINS = { each: 6, least: 330_000, most: 700_000 };
+/** The twins being found: the two sets, the older's places on the newer's grid, the older by square and dye (`start`, `order`). */
+type Twins = { now: Laid; was: Laid; wide: number; tall: number; pair: Int32Array; taken: Uint8Array; wx: Float64Array; wy: Float64Array; G: number; gw: number; gh: number; start: Int32Array; order: Int32Array; left: number };
+
+/** The older cells still free, put in squares of `G`, by dye. */
+function twinSquares(t: Twins, G: number): void {
+  const { was, taken, wx, wy, wide, tall } = t;
+  const dyes = FAR_DYES.length;
+  const gw = Math.ceil(wide / G);
+  const gh = Math.ceil(tall / G);
+  const start = new Int32Array(gw * gh * dyes + 1);
+  const at = new Int32Array(was.n);
+  for (let j = 0; j < was.n; j += 1) {
+    if (taken[j] !== 0) continue;
+    const square = Math.max(0, Math.min(gh - 1, Math.floor(wy[j] / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(wx[j] / G)));
+    at[j] = square * dyes + ((was.ink[j] / TONES) | 0);
+    start[at[j] + 1] += 1;
+  }
+  for (let c = 1; c < start.length; c += 1) start[c] += start[c - 1];
+  const fill = start.slice(0, start.length - 1);
+  const order = new Int32Array(start[start.length - 1]);
+  for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[at[j]]++] = j;
+  Object.assign(t, { G, gw, gh, start, order });
+}
+
+/** How many older cells the last `twinOf` looked at. */
+let looked = 0;
+/** The nearest free older cell to the newer cell (`X`, `Y`) in its own square and the eight round it, of its dye; -1: none. */
+function twinOf(X: number, Y: number, dye: number, t: Twins): number {
+  const { wide, tall, taken, wx, wy, G, gw, gh, start, order } = t;
+  const gx = Math.min(gw - 1, Math.floor(X / G));
+  const gy = Math.min(gh - 1, Math.floor(Y / G));
+  // (The nearest there could be in the squares to each side.)
+  const toLeft = X - gx * G;
+  const toRight = Math.max(0, Math.min((gx + 1) * G, wide - 0.5) - X);
+  const toTop = Y - gy * G;
+  const toFoot = Math.max(0, Math.min((gy + 1) * G, tall - 0.5) - Y);
+  let best = -1;
+  let rank = -1;
+  let near = G * G + 1;
+  looked = 9;
+  // (Its own square first; of two as near, the one that comes first reading the nine row by row: `turn`.)
+  for (let n = 0; n < 9; n += 1) {
+    const turn = n === 0 ? 4 : n <= 4 ? n - 1 : n;
+    const oy = ((turn / 3) | 0) - 1;
+    const ox = (turn % 3) - 1;
+    const ex = ox < 0 ? toLeft : ox > 0 ? toRight : 0;
+    const ey = oy < 0 ? toTop : oy > 0 ? toFoot : 0;
+    if (ex * ex + ey * ey > near) continue;
+    const c = (((gy + oy + gh) % gh) * gw + ((gx + ox + gw) % gw)) * FAR_DYES.length + dye;
+    const end = start[c + 1];
+    looked += end - start[c];
+    for (let q = start[c]; q < end; q += 1) {
+      const j = order[q];
+      if (taken[j] === 1) continue;
+      let dx = X - wx[j];
+      let dy = Y - wy[j];
+      if (dx > wide / 2) dx -= wide;
+      else if (dx < -wide / 2) dx += wide;
+      if (dy > tall / 2) dy -= tall;
+      else if (dy < -tall / 2) dy += tall;
+      const d = dx * dx + dy * dy;
+      if (d < near || (d === near && turn < rank)) {
+        near = d;
+        best = j;
+        rank = turn;
+      }
+    }
+  }
+  return best;
+}
+/** One bite: twins for the newer cells from `i` on; the cell it got to. */
+function twinsFrom(t: Twins, i: number, bite: number): number {
+  const { now, pair, taken } = t;
+  let spent = 0;
+  for (; i < now.n && spent < bite; i += 1) {
+    if (pair[i] >= 0) continue;
+    const best = twinOf(now.x[i], now.y[i], (now.ink[i] / TONES) | 0, t);
+    spent += looked;
+    if (best < 0) continue;
+    pair[i] = best;
+    taken[best] = 1;
+    t.left -= 1;
+  }
+  return i;
+}
+
+/**
  * Which of the older set's cells each of the newer set's is the same speck as (-1: none): the nearest cell of the same dye, in
  * widening rounds (10, 30, 60 cells), each older cell taken once. So a set slides into the next rather than swapping.
+ * A bite at a time (NO HITCH: it was 70 ms in one picture, and more after a while away). The older are kept by square AND dye, the square the speck is in
+ * is looked at first, and a square all of which is farther than the nearest yet is left out: the same twins, for a fifth of the looking.
  */
-function pairLaid(now: Laid, was: Laid, wide: number, tall: number): void {
+function* pairLaid(now: Laid, was: Laid, wide: number, tall: number): Generator<void, void> {
   now.pair = null;
   now.taken = null;
   if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
-  const pair = new Int32Array(now.n).fill(-1);
-  const taken = new Uint8Array(was.n);
   // (GL6c: the one before may be on another grid: read on this one.)
   const [rx, ry] = [wide / was.wide, tall / was.tall];
-  const wx = (j: number): number => (was.x[j] + 0.5) * rx - 0.5;
-  const wy = (j: number): number => (was.y[j] + 0.5) * ry - 0.5;
-  let left = now.n;
-  for (const G of [6, 18, 54]) {
-    const gw = Math.ceil(wide / G);
-    const gh = Math.ceil(tall / G);
-    const start = new Int32Array(gw * gh + 1);
-    const cellOf = (x: number, y: number): number => Math.max(0, Math.min(gh - 1, Math.floor(y / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(x / G)));
-    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) start[cellOf(wx(j), wy(j)) + 1] += 1;
-    for (let c = 0; c < gw * gh; c += 1) start[c + 1] += start[c];
-    const fill = start.slice(0, gw * gh);
-    const order = new Int32Array(start[gw * gh]);
-    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[cellOf(wx(j), wy(j))]++] = j;
-    for (let i = 0; i < now.n; i += 1) {
-      if (pair[i] >= 0) continue;
-      const gx = Math.min(gw - 1, Math.floor(now.x[i] / G));
-      const gy = Math.min(gh - 1, Math.floor(now.y[i] / G));
-      const dye = Math.floor(now.ink[i] / TONES);
-      let best = -1;
-      let near = G * G + 1;
-      for (let oy = -1; oy <= 1; oy += 1) {
-        const cy = (gy + oy + gh) % gh;
-        for (let ox = -1; ox <= 1; ox += 1) {
-          const c = cy * gw + ((gx + ox + gw) % gw);
-          for (let q = start[c]; q < start[c + 1]; q += 1) {
-            const j = order[q];
-            if (taken[j] === 1 || Math.floor(was.ink[j] / TONES) !== dye) continue;
-            let dx = now.x[i] - wx(j);
-            let dy = now.y[i] - wy(j);
-            if (dx > wide / 2) dx -= wide;
-            else if (dx < -wide / 2) dx += wide;
-            if (dy > tall / 2) dy -= tall;
-            else if (dy < -tall / 2) dy += tall;
-            const d = dx * dx + dy * dy;
-            if (d < near) {
-              near = d;
-              best = j;
-            }
-          }
-        }
-      }
-      if (best >= 0) {
-        pair[i] = best;
-        taken[best] = 1;
-        left -= 1;
-      }
-    }
-    if (left * 50 < now.n) break;
+  const [wx, wy] = [new Float64Array(was.n), new Float64Array(was.n)];
+  for (let j = 0; j < was.n; j += 1) {
+    wx[j] = (was.x[j] + 0.5) * rx - 0.5;
+    wy[j] = (was.y[j] + 0.5) * ry - 0.5;
   }
-  now.pair = pair;
-  now.taken = taken;
+  const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
+  const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each));
+  for (const G of [6, 18, 54]) {
+    twinSquares(t, G);
+    for (let i = twinsFrom(t, 0, bite); i < now.n; i = twinsFrom(t, i, bite)) yield;
+    if (t.left * 50 < now.n) break;
+    if (G < 54) yield;
+  }
+  now.pair = t.pair;
+  now.taken = t.taken;
 }
 
 /** Every speck slid by `e` (0 to 1) of the way from where it was to where it is; the ones with no twin come in and go out by their luck. */
@@ -960,6 +1015,28 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   }
 }
 
+/** The rows of the web's threads on this grid. */
+const rowsOf = (most: number): number => Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2))) >> 1;
+
+/**
+ * NO HITCH: the next set laid and its twins in the one before it found, over as many pictures as the laying alone was given (some thirteen: it takes the old one's
+ * place at the very moment it always did), or more if there is more to find (the web seen again after a while away): the old set stands till then.
+ */
+function* nextThreads(out: Laid, was: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
+  const rows = rowsOf(wide * tall);
+  const pictures = Math.ceil(rows / Math.ceil(rows / 12)) + 1;
+  let spent = 1;
+  for (const _ of layThreads(out, field, wide, tall)) {
+    spent += 1;
+    yield _;
+  }
+  for (const _ of pairLaid(out, was, wide, tall)) {
+    spent += 1;
+    yield _;
+  }
+  for (; spent < pictures; spent += 1) yield;
+}
+
 function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
   const most = wide * tall;
   if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
@@ -975,7 +1052,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
   const longer = grownBy(1);
   const shift = HOW.most * longer * WIDE.shift;
   const cols = Math.max(2, Math.round(Math.sqrt(((WIDE.more * HOW.count * most) / HOW.area) * 2)));
-  const rows = cols >> 1;
+  const rows = rowsOf(most);
   const [px, py] = [wide / cols, tall / rows];
   const lay = (x: number, y: number, ink: number, luck: number): void => {
     const cx = fold(Math.floor(x), wide);
@@ -993,7 +1070,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.luck[k] = luck;
   };
   for (let r = 0; r < rows; r += 1) {
-    if (r > 0 && r % Math.ceil(rows / 12) === 0) yield;
+    if (r > 0 && r % Math.ceil(rows / 6) === 0) yield;
     for (let c = 0; c < cols; c += 1) {
       const seed = dealt(c, r, 11);
       const luck = dealt(seed, 11, 7);
@@ -1039,6 +1116,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.luck[k] = lucks[was];
     k += 1;
   }
+  yield;
 }
 
 /**
@@ -1076,15 +1154,14 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     // (GL6c: and when the grid has moved on within one moment, so no set is drawn stretched past an eighth.)
     const regrid = own.shown.bucket >= 0 && (own.shown.wide !== wide || own.shown.tall !== tall);
     if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
-      // From a copy: the live field is rebuilt from its next moment while this is still being laid (a twelfth a frame), into the buffer being read.
+      // From a copy: the live field is rebuilt from its next moment while this is still being laid (a sixth a frame), into the buffer being read.
       copyField(own.snap, field);
-      own.making = layThreads(own.next, own.snap, wide, tall);
+      own.making = nextThreads(own.next, own.shown, own.snap, wide, tall);
     }
-    // At once the first time; then a twelfth a frame.
+    // At once the first time; then a piece a frame.
     while (own.making !== null) {
       if (own.making.next().done === true) {
         [own.shown, own.next, own.making, own.from] = [own.next, own.shown, null, own.shown.bucket < 0 ? -1 : f];
-        pairLaid(own.shown, own.next, own.shown.wide, own.shown.tall);
       }
       if (own.shown.bucket >= 0) break;
     }
