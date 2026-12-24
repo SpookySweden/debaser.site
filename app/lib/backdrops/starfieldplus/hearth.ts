@@ -9,6 +9,7 @@
  *
  * Lengths are in the galaxy's own one (`unitOf`), its heart at 0, 0, 0; the maps are `BOX` wide.
  */
+import { drawComing } from './hearth-coming';
 import type { Camera } from './universe';
 
 /** The one switch. Off: every picture is as it was, cell for cell. */
@@ -230,9 +231,12 @@ export function leavesNow(): Uint16Array {
 export function putBack(pixels: Uint32Array, bare: Uint32Array, w: number, left: number): void {
   const order = leavesNow();
   const most = left * order.length;
-  for (let i = 0, y = 0; i < pixels.length; y += 1) {
-    const row = (y % LEAVES) * LEAVES;
-    for (let x = 0; x < w; x += 1, i += 1) if (order[row + (x % LEAVES)] >= most) pixels[i] = bare[i];
+  // (Which columns of each of its rows have left, once; then only those are gone to.)
+  const cols: number[] = [];
+  for (let row = 0; row < LEAVES; row += 1) {
+    cols.length = 0;
+    for (let c = 0; c < LEAVES; c += 1) if (order[row * LEAVES + c] >= most) cols.push(c);
+    for (let start = row * w; start < pixels.length; start += LEAVES * w) for (const c of cols) for (let i = start + c, end = start + w; i < end; i += LEAVES) pixels[i] = bare[i];
   }
 }
 
@@ -247,6 +251,7 @@ export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Came
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const inv = 1 / camera.focal;
   const most = (BOX / 2) ** 2 * 0.97;
+  if (by < 1 && drawComing(pixels, w, h, camera, unit, d, heart, by, ground, STEP, BOX, most)) return;
   const [sx, sy, sz] = [rx * inv, ry * inv, rz * inv];
   const F2 = heart === null ? 1 : heart.flat * heart.flat;
   const past = heart === null ? 0 : ox * ox + oy * oy * F2 + oz * oz - heart.reach * heart.reach;
@@ -520,9 +525,7 @@ function cellsComing(pixels: Uint32Array, cells: Uint32Array, n: number, heart: 
         g += table[H + 1] * comes * (1 - g / 420);
         l += table[H + 2] * comes * (1 - l / 420);
       }
-      if (r > 255) r = 255;
-      if (g > 255) g = 255;
-      if (l > 255) l = 255;
+      // (Past a full one the pattern's step brings all three down together, so it keeps its hue: cut off one by one, the amber heart went green.)
       const most = r > g ? (r > l ? r : l) : g > l ? g : l;
       const level = (by * most) | 0;
       if (level < 1) continue;

@@ -4,7 +4,7 @@
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), { Session } = require('node:inspector/promises'), { side, dotOf, into, ROOT } = require('./kit.cjs'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
-const [w, h] = opt('screen', '384x216').split('x').map(Number), [LEAST, MOST] = [Number(opt('least', 0.1)), Number(opt('most', 0.9))], FILES = opt('files', 'hearth.ts,hearth-live.ts,body.ts,draw-gas.ts').split(',');
+const [w, h] = opt('screen', '384x216').split('x').map(Number), [LEAST, MOST] = [Number(opt('least', 0.1)), Number(opt('most', 0.9))], FILES = opt('files', 'hearth.ts,hearth-live.ts,hearth-coming.ts,body.ts,draw-gas.ts').split(',');
 (async () => {
   const me = side(ROOT, { hearth: true, real: true, w, h, over: { cell: Number(opt('cell', 5)) } }), H = me.L('starfieldplus/hearth-live.ts'), was = H.hearthNow; me.by = 0; H.hearthNow = (...a) => { const r = was(...a); me.by = r.by; return r; };
   const g = into(me, dotOf(me, 'spiral', Number(opt('nth', 6)))), spans = [], pic = () => { me.by = 0; const a = Number(process.hrtime.bigint()) / 1e3; me.step(); me.draw(); spans.push([a, Number(process.hrtime.bigint()) / 1e3, me.by]); };
