@@ -180,7 +180,7 @@ const ROUNDS = [
   [G, '    at[o + 1] = at[o + 2] = falls;', '    at[o + 1] = at[o + 2] = 1 - 0.9 * smooth(0.34, 0.56, h) * smooth(peak0, peak1, slope);'],
   [G, '    if (falls > 0.01) any = true;', ''],
   [G, '  // A LONE LOW TOP, or a pit', '  any = climbRound(wt, t, family, frame, clock, w.kind === "desert" ? [sand0, sand1] : [from0, from1], [sand0, sand1]);\n  // A LONE LOW TOP, or a pit'],
-  [G, '  const out = { of: at, any, baking, said:', '  if (any) for (let j = REACH - 2; j <= REACH + TILE + 1; j += 1) for (let i = REACH - 2; i <= REACH + TILE + 1; i += 1) { const o = (j * WIDE + i) * SAYS; at[o + 1] *= inG(HUP, i - REACH, j - REACH); at[o + 2] *= inG(HDOWN, i - REACH, j - REACH); }\n  const out = { of: at, any, baking, said:'],
+  [G, '  const out = { of: at, any, baking, said:', '  if (any) for (let j = REACH - 2; j <= REACH + TILE + 1; j += 1) for (let i = REACH - 2; i <= REACH + TILE + 1; i += 1) { const o = (j * WIDE + i) * SAYS; at[o + 1] *= inG(HUP, i - REACH, j - REACH); at[o + 2] *= inG(HDOWN, i - REACH, j - REACH); if (w.kind === "desert" || LOOSE.has(KIND_AT[j * WIDE + i] % BIOMES)) at[o + 3] = Math.max(at[o + 3], smooth(0.05, 0.25, Math.max(at[o + 1], at[o + 2]))); } // (Loose sand can't stand as a wall: where a step stands in it, there is rock.)\n  const out = { of: at, any, baking, said:'],
   [G, '/** Which piece of a stepped slope', `const G2 = 2, OFF = 28, GN = (TILE - 1 + 2 * OFF) / G2 + 1, FAR = 12;
 const HG = new Float32Array(GN * GN), HS = new Float32Array(GN * GN), HR = new Float32Array(GN * GN), HL = new Uint8Array(GN * GN), HUP = new Float32Array(GN * GN), HDOWN = new Float32Array(GN * GN);
 const DISCS: number[] = [], CONE: number[] = [];
@@ -228,13 +228,15 @@ function climbRound(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, 
       const h = HG[o] - m;
       if (h >= 0) { if (h < GREAT) up += s * CONE[n]; } else if (h > -GREAT) down += s * CONE[n];
     }
-    HUP[k] = Math.min(1, Math.max(0, up / need - 0.05) / 0.95);
-    HDOWN[k] = Math.min(1, Math.max(0, down / need - 0.05) / 0.95);
+    HUP[k] = Math.min(1, Math.max(0, up / need - 0.15) / 0.85);
+    HDOWN[k] = Math.min(1, Math.max(0, down / need - 0.15) / 0.85);
     if (HUP[k] > 0 || HDOWN[k] > 0) any = true;
   }
   return any;
 }
 /** Which piece of a stepped slope`],
+  // (Dunes keep off steep ground, not off all a step has a say in.)
+  [N, 'Math.min(1, 2 * Math.max(b.says[k * SAYS + 1], b.says[k * SAYS + 2], b.says[k * SAYS + 3] - 0.2))', 'Math.min(1, Math.max(0, b.says[k * SAYS + 4] - 2.4))'],
   ...CLIMB.slice(-3)];
 // (On D's files the kinds are asked in another way.)
 const onD = (list) => list.map(([f, a, b]) => f !== S ? [f, a, b] : a.startsWith('        kinds[n] = family[t.biome') ? [f, '        kinds[n] = family[own[k]];', b.replace('family[t.biome[k]]', 'family[own[k]]')] : a.startsWith('kinds[n] = family[q.biome') ? [f, a.replace('q.biome[', 'kindsOf(wt, q, frame, clock)['), b.replace('q.biome[', 'kindsOf(wt, q, frame, clock)[')] : [f, a, b]);
