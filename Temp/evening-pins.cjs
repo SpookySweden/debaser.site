@@ -1,0 +1,1 @@
+const fs=require('node:fs'); const f='Temp/check-terrain-evening-off.cjs'; let s=fs.readFileSync(f,'utf8'); const pins=JSON.parse(fs.readFileSync('/tmp/pins.json','utf8')); s=s.replace(/const PINS = \{[\s\S]*?\};/,()=>'const PINS = '+JSON.stringify(pins,null,2)+';'); fs.writeFileSync(f,s); console.log('PINS '+JSON.stringify(pins));

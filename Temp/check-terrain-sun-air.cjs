@@ -38,7 +38,7 @@ const PLANTS = [
   { n: 9, red: 'BOTH', what: 'one glow only', at: [[G, 'const glowing = glows();', 'const glowing = Math.min(1, glows());'], [A, 'n < GLOWS.length; n += 1) {\n    const p', 'n < 1; n += 1) {\n    const p']] },
   { n: 10, red: 'DIM', what: 'a dim one glows as a bright one', at: [[A, 'f.within * s.lit * (over', 'f.within * (over']] },
   { n: 11, red: 'THIN', what: 'every air the same', at: [[A, 'const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));', 'const soft = 0.8;']] },
-  { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
+  { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered && EVENING.on) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
   { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = offs[d];', 'const off = 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;'], [A, 'let key = (a + offs[d]) | 0;', 'let key = (a + 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT) | 0;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
   { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;', 'const lean = 0.34;']] },

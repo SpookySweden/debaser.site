@@ -1556,7 +1556,7 @@ export const LEVEL_SUN = 0.5;
 export const TELL = 2;
 export const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
-const SHADOW_LOW = { evening: 0.24, plain: 0.05 };
+const SHADOW_LOW = 0.24;
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
 const SHADOW_NONE = -0.07;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
@@ -1942,7 +1942,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // SECOND SUNS 4: what the air does to each of its suns (`sunair.ts`), and their light for the land.
   // (`EVENING` off: no sun is handed to that air, nothing of it is worked out, and the sky is the one there was.)
   const airSuns: AirSun[] = [];
-  const shadowLow = EVENING.on ? SHADOW_LOW.evening : SHADOW_LOW.plain;
   if (covered && EVENING.on) {
     airSuns.push({ x: Lx, y: Ly, z: Lz, ink: v.sun, lit: second === undefined ? 1 : second.lit1 });
     if (second !== undefined) {
@@ -4165,7 +4164,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     } else if (cover <= 0 && shade > SHADOW_FROM && mu > 0) {
       const k = shade < SHADOW_WHOLE ? shadowHalf : shadowFull;
       // (Going out with the light, never at a line.)
-      dim(i, mu < shadowLow ? 256 - ((EVENING.on ? (256 - k) * shadowBy(mu) : ((256 - k) * mu) / shadowLow) | 0) : k);
+      dim(i, mu < SHADOW_LOW ? 256 - (((256 - k) * shadowBy(mu)) | 0) : k);
     }
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
   };
@@ -4196,7 +4195,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const wild = sStorm[s00] > 0.05 || sStorm[s10] > 0.05 || sStorm[s01] > 0.05 || sStorm[s11] > 0.05;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
-      if (!wild && m00 > shadowLow && m10 > shadowLow && m01 > shadowLow && m11 > shadowLow) {
+      if (!wild && m00 > SHADOW_LOW && m10 > SHADOW_LOW && m01 > SHADOW_LOW && m11 > SHADOW_LOW) {
         // (Speed: a day's block, no storm: one cloud colour, one strength of light. What `cloudCell` gives each cell, without its sums.)
         const ink = !clouded || part < 0.04 ? cloudLit : plain ? blend(cloudLit, sky, part) : veil(cloudLit, sky, part);
         const whole = c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID;

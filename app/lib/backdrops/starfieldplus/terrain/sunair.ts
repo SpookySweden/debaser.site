@@ -14,8 +14,8 @@ import { mix, pixel } from '../../engine';
 import { BAYER4 } from './dither';
 
 /**
- * THE NEW EVENING SKY (SECOND SUNS 4 to 6), its one switch: each sun's glow, the haze's streaks, the light in the clouds, and cloud shadows going out sooner. Off: the sky over every
- * world is cell for cell the one there was, by day and by night (`check-omega-evening-off`). Off till Luke has judged its film.
+ * THE NEW EVENING SKY (SECOND SUNS 4 to 6), its one switch: each sun's glow, the haze's streaks, and the light in the clouds. Off: the sky over every
+ * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). Off till Luke has judged its film.
  */
 export const EVENING = { on: false as boolean };
 

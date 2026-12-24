@@ -71,11 +71,17 @@ function sums(L, evening) {
   const out = {};
   for (const kind of KINDS) for (const [hour, high] of Object.entries(HOURS)) for (const two of [false, true]) {
     if (two && (kind === 'airless' || hour === 'night')) continue;
-    const suns = (n, { g, t, right }) => {
+    const suns = (n, { g, t, right, px, W, H }) => {
       const first = at(high, g, t, right, 0.1);
-      if (!two) return { first };
+      // (Each sun's own disc in the sky, put down before the air, as the site does.)
+      const paint = (cx, cy, r, ink) => { for (let y = cy - r; y <= cy + r; y += 1) for (let x = cx - r; x <= cx + r; x += 1) if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) px[y * W + x] = ink; };
+      const sun = { x: Math.round(W * 0.4), y: Math.round(H * 0.3), r: 3 };
+      paint(sun.x, sun.y, 3, 0xffe8f4ff);
+      if (!two) return { first, sun };
       const [x, y, z] = at(high + 0.05, g, t, right, -0.3);
-      return { first, second: { x, y, z, lit1: 0.9, lit2: 0.4, ink: 0xff4060ff, discs: [] } };
+      const [dx2, dy2] = [Math.round(W * 0.68), Math.round(H * 0.26)];
+      paint(dx2, dy2, 3, 0xff4060ff);
+      return { first, sun, second: { x, y, z, lit1: 0.9, lit2: 0.4, ink: 0xff4060ff, discs: [{ x: dx2, y: dy2, r: 3, dx: x, dy: y, dz: z, ink: 0xff4060ff, lit: 0.4, shows: 1 }] } };
     };
     let sum = '';
     fly(L, { kind, path: 'still', frames: 2, W: 192, H: 108, away: 1.006, suns }, ({ px }) => { sum = crypto.createHash('sha1').update(Buffer.from(px.buffer, px.byteOffset, px.byteLength)).digest('hex').slice(0, 12); });
@@ -92,7 +98,8 @@ if (process.argv.includes('--plants')) {
   for (const [name, plants, evening, least] of [
     ['the switch on', [], true, 12],
     ['the new air given its suns whatever the switch says', [[G, 'if (covered && EVENING.on) {', 'if (covered) {']], false, 12],
-    ["the clouds' shadows going out sooner all the same", [[G, 'const shadowLow = EVENING.on ? SHADOW_LOW.evening : SHADOW_LOW.plain;', 'const shadowLow = SHADOW_LOW.evening;']], false, 1],
+    ["the second sun's glow gone, as the new sky wants it", [[G, '(d) => (!covered ? 0.7 : EVENING.on ? 0 : 0.45)', '(d) => (covered ? 0 : 0.7)']], false, 1],
+    ["the second sun's glow in its deeper colour", [[G, 'covered && !EVENING.on ? o.pale : o.hue', 'o.hue']], false, 1],
     ["no glow round the sun, as the new sky wants it", [[G, 'const sunGlow = sunR > 0 && !(covered && EVENING.on)', 'const sunGlow = sunR > 0 && !covered']], false, 1],
   ]) {
     const n = off(sums(load({ plants }), evening)).length;
