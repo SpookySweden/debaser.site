@@ -15,7 +15,7 @@ export const KEEP = { far: 0.12, room: 0.33 };
 export const movesAt = (minute: number): number => 0.2 * (0.4 + 0.6 * growthAt(minute / 60));
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
-export const CENTRE = { from: 20, seen: 27, part: 0.36, full: 36, mass: 0.007, soft: 0.07, wide: 0.5, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.75 };
+export const CENTRE = { from: 20, seen: 27, part: 0.36, full: 36, mass: 0.007, soft: 0.07, wide: 0.5, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.7, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 1.35 };
 export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** How many threads lead to it. */ threads: number };
 export function strengthAt(minute: number): number {
   if (minute <= CENTRE.from) return 0;
@@ -223,7 +223,7 @@ export function chooseCentre(ripples: Ripples): Centre {
     return now;
   };
   const lies = run(liesOf(early));
-  const last = run(liesOf(gatherLattice(ripples, 0, 50, null)));
+  const ending = run(liesOf(gatherLattice(ripples, 0, 50, null)));
   const id = (x: number, y: number, z: number): number => (fold(z, n) * n + fold(y, n)) * n + fold(x, n);
   const knots: { x: number; y: number; z: number; v: number; end: number; score: number; threads: number }[] = [];
   for (let z = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
@@ -233,9 +233,10 @@ export function chooseCentre(ripples: Ripples): Centre {
     for (let q = 0; q < 125 && top; q += 1) if (lies[id(x + (q % 5) - 2, y + (Math.floor(q / 5) % 5) - 2, z + Math.floor(q / 25) - 2)] > v) top = false;
     if (!top) continue;
     const off = [0, 1, 2].map((q) => Math.abs(nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q])) - (q === 0 ? 0.5 : 0.25));
-    if (Math.max(...off) < CENTRE.off) continue;
+    const way = Math.sqrt([0, 1, 2].reduce((sum, q) => sum + nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q]) * nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q]), 0));
+    if (Math.max(...off) < CENTRE.off || way > CENTRE.within) continue;
     let end = 0;
-    for (let q = 0; q < 125; q += 1) end = Math.max(end, last[id(x + (q % 5) - 2, y + (Math.floor(q / 5) % 5) - 2, z + Math.floor(q / 25) - 2)]);
+    for (let q = 0; q < 125; q += 1) end = Math.max(end, ending[id(x + (q % 5) - 2, y + (Math.floor(q / 5) % 5) - 2, z + Math.floor(q / 25) - 2)]);
     knots.push({ x, y, z, v, end, score: 0, threads: 0 });
   }
   knots.sort((p, q) => q.v - p.v || p.z - q.z || p.y - q.y || p.x - q.x);

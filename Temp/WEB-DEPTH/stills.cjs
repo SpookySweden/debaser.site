@@ -1,0 +1,5 @@
+/* The three stills, through the site's own eye: node Temp/WEB-DEPTH/stills.cjs <out> [--minute 27] */
+'use strict';
+const { lib, png, engine, opt, centre, grains } = require('./kit.cjs'), minute = Number(opt('minute', 27)), E = lib('cyclical/web-eye.ts'), P = lib('cyclical/web-paint.ts'), k = lib('cyclical/web-cast.ts').newCaster(), c = centre(456), g = grains(456, minute), px = new Uint32Array(384 * 216), { palette } = engine(), R = Math.PI / 180;
+k.hold(g.map((q, level) => ({ grains: q, level, falling: P.fallingOf(q, c.place, (456 * 2.39996) % 6.28318), late: false }))); const block = [0.5, 0.25, 0].map((v, q) => v + 4 * Math.round((c.place[q] - v) / 4));
+for (const [name, to, size, turn, tip] of [['shape', c.place, 7, 10, 12], ['fill', block, 2, 14, 6], ['room', block, 0.6, 60, 2]]) { const a = E.eyeOf({ at: [0, 0, 0], turn: turn * R, tip: tip * R, size }).ahead, s = { at: to.map((v, q) => v - a[q] * size), turn: turn * R, tip: tip * R, size }; k.paint(px, 384, 216, 0, E.eyeOf(s), E.lookOf(s), { thick: 5.5, hot: -5.5 }, palette, 0xff050703, minute); png(`${process.argv[2]}/${name}-${minute}.png`, px, 384, 216, 4); }

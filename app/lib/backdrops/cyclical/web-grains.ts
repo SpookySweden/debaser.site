@@ -32,6 +32,8 @@ const THIN = 0.25;
  */
 export type Grains = { cube: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
 
+/** Cloth stretched over more than this many cubes to a sample is read closer. */
+const STRETCH = 2;
 export const MUCH = { from: -4, steps: 16 };
 export const WARM = { from: -14, steps: 20 };
 const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
@@ -83,6 +85,34 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
   const HZ = faces[2];
   const each = l.cell / cube;
   const turn = back / cube;
+  // Where the cloth is stretched wide between its dots (about a knot it is), it is read closer: `more` times each way.
+  const more = new Uint8Array(nx * ny * nz);
+  const torn: number[] = [];
+  for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < last; x += 1) {
+    const i = (z * ny + y) * nx + x;
+    const a = i * 3;
+    let long = 0;
+    for (const b of [((z * ny + y) * nx + ((x + 1) % nx)) * 3, ((z * ny + ((y + 1) % ny)) * nx + x) * 3, ((((z + 1) % nz) * ny + y) * nx + x) * 3]) long = Math.max(long, Math.abs(off[a] - off[b]), Math.abs(off[a + 1] - off[b + 1]), Math.abs(off[a + 2] - off[b + 2]));
+    const wide1 = each + long * turn;
+    if (wide1 < STRETCH * per) continue;
+    more[i] = Math.min(8, Math.ceil(wide1 / 1.1));
+    torn.push(i);
+  }
+  /** One sample laid into the slice's cubes (places in cubes). */
+  const put = (u0: number, v0: number, Z: number, m: number, h: number): void => {
+    const u = whole ? u0 - cx * Math.floor(u0 / cx) : u0;
+    const v = whole ? v0 - cy * Math.floor(v0 / cy) : v0;
+    const a = Math.floor(u);
+    const b = Math.floor(v);
+    const c = Math.floor(Z);
+    if (a < 0 || b < 0 || c < 0 || a >= cx || b >= cy || c >= deep) return;
+    const o = (c * cy + b) * cx + a;
+    mass[o] += m;
+    px[o] += m * (u - a);
+    py[o] += m * (v - b);
+    pz[o] += m * (Z - c);
+    heat[o] += m * h;
+  };
   for (let slice = 0; slice < bz; slice += tall) {
     mass.fill(0);
     px.fill(0);
@@ -136,6 +166,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
               const za = RZ[x];
               const zb = RZ[x + 1];
               if ((za < 0 && zb < 0) || (za >= deep && zb >= deep)) continue;
+              if (more[rowH + x] > 0) continue;
               const h = hot[rowH + x];
               const own = lit === undefined ? share : (share * lit[rowH + x]) / 255;
               if (own === 0) continue;
@@ -167,6 +198,36 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
             }
           }
         }
+      }
+    }
+    for (const i of torn) {
+      const x = i % nx;
+      const y = Math.floor(i / nx) % ny;
+      const z = Math.floor(i / (nx * ny));
+      let baseZ = (l.from[2] + z * l.cell - oz - slice * BRICK) / cube;
+      if (whole) baseZ -= bz * side * Math.round((baseZ - deep / 2) / (bz * side));
+      const Za = baseZ + off[i * 3 + 2] * turn;
+      if (Za < -24 - each || Za > deep + 24) continue;
+      const xu = (x + 1) % nx;
+      const yu = ((y + 1) % ny) * nx;
+      const zu = ((z + 1) % nz) * nx * ny;
+      const at8 = [i, z * nx * ny + y * nx + xu, z * nx * ny + yu + x, z * nx * ny + yu + xu, zu + y * nx + x, zu + y * nx + xu, zu + yu + x, zu + yu + xu];
+      const k = more[i];
+      const own = (each * each * each * (lit === undefined ? 1 : lit[i] / 255)) / (k * k * k);
+      for (let c = 0; c < k; c += 1) for (let b = 0; b < k; b += 1) for (let a = 0; a < k; a += 1) {
+        const [fx, fy, fz] = [(a + 0.5) / k, (b + 0.5) / k, (c + 0.5) / k];
+        let [gx, gy, gz] = [0, 0, 0];
+        for (let q = 0; q < 8; q += 1) {
+          const w8 = (q & 1 ? fx : 1 - fx) * ((q >> 1) & 1 ? fy : 1 - fy) * (q >> 2 ? fz : 1 - fz);
+          const j = at8[q] * 3;
+          gx += w8 * off[j];
+          gy += w8 * off[j + 1];
+          gz += w8 * off[j + 2];
+        }
+        const Z = baseZ + fz * each + gz * turn;
+        if (Z < 0 || Z >= deep) continue;
+        const face = l.edge === 0 ? 1 : heldOf(l, l.from[0] + (x + fx) * l.cell, l.from[1] + (y + fy) * l.cell, l.from[2] + (z + fz) * l.cell);
+        put((l.from[0] - ox) / cube + (x + fx) * each + gx * turn, (l.from[1] - oy) / cube + (y + fy) * each + gy * turn, Z, own * face, hot[i]);
       }
     }
     // The slice's boxes, one after another.

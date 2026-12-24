@@ -33,15 +33,17 @@ export function atShape(middle: V3, turn: number, tip: number): Stand {
 /** How it is seen from there: all of it goes by `size` alone, so nothing changes but by the wheel. */
 export function lookOf(s: Stand, cut: Look['cut'] = null): Look {
   const { ahead } = eyeOf(s);
-  const from = 0.65 * s.size;
+  const open = 1 - ease((s.size - 1.9) / 1.3);
+  const from = (0.65 + 0.2 * (1 - open)) * s.size;
   return {
     about: [s.at[0] + ahead[0] * s.size, s.at[1] + ahead[1] * s.size, s.at[2] + ahead[2] * s.size],
-    open: 1 - ease((s.size - 1.9) / 1.3),
+    open,
     near: Math.min(0.24 * s.size, 1.6),
     clear: Math.min(0.72 * s.size, 4.9),
     from,
     // (Nothing is seen from farther than the box reaches: its sides never show.)
-    haze: (s.size + 1.9 - from) / 3,
+    // (The shape falls off by itself: it needs none of that.)
+    haze: (s.size + 1.9 - from) / 3 + 3 * (1 - open),
     cut,
   };
 }

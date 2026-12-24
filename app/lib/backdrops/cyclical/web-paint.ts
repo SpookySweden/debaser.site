@@ -43,8 +43,8 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: light; `hide`: how much of what is behind a full grain hides; `haze`: the hollows' share. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 3, hide: 0.9, least: [1.2, 0.6, 0.5], power: 1.9, hazeGain: 0.006, hazeHide: 0.005, wide: 1.5, tones: 24, roll: 1.15,
-  finer: [{ full: 3.2, gone: 5 }, { full: 0.9, gone: 1.5 }] as const,
+  gain: 3, hide: 0.9, least: [1.2, 0.6, 0.5], power: 1.9, hazeGain: 0.006, hazeHide: 0.005, wide: 1.4, tones: 24, roll: 1.15,
+  finer: [{ full: 1.7, gone: 2.7 }, { full: 0.9, gone: 1.5 }] as const,
 };
 export const DEEP = 3;
 export const NETS = 6;
