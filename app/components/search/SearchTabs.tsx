@@ -20,7 +20,7 @@ export default function SearchTabs({ sections, current, onPick }: { sections: re
             onClick={() => onPick(id)}
             className={on ? PLATE_PRESSED : PLATE}
             data-search-tab={id}
-            {...explain(`Shows ${holds}.`, 'The number is how many matched; a + means more can still be asked for.')}
+            {...explain('Shows only this kind of result from your search.', `This one holds ${holds}. The number is how many matched; a + means more can still be asked for.`)}
           >
             [ {label} {countWords(count)} ]
           </button>
