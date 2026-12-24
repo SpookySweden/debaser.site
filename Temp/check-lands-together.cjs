@@ -8,7 +8,7 @@
 //   FLOOR   nothing lies on a dried floor but what the sea left: a SALT world's pans are the same, sample for sample, with every other land on as off; and there is sand on its old shores
 //   LIE     sand and thirst go by the grown land's own height and slope, not by the hills that stood there before
 //   STRONG  thirst's bands are as strong as one is large in the picture: no step between two samples side by side, none drawn in a place whose tile knows no bands, all of them faint far off and whole near
-//   FEWER   straight across a belt eight bands at the most in the middle, and more than fourteen at one place in twenty at most
+//   FEWER   straight across a belt eight bands at the most in the middle, and more than ten at one place in twenty at most
 //   SEAMS   under 1.2% of the land in small patches with whole tiles laid together, 0.75% without those alone among water, rock and snow; two tiles never unlike on a sample they share
 //   FIRE    a fire's ground is the tiles': the same places can burn (nineteen in twenty), and a river drawn is water to it
 //   ALONE   every land alone, and every two of them, and all: tiles baked on four worlds without an error, no height or slope that is no number
@@ -19,6 +19,8 @@ const B = require('./lands-together/lib.cjs'); const ROOT = path.join(__dirname,
 const { find } = require('./lands-together/places.cjs'); const { grower } = require('./who-lives-where/measure.cjs');
 /** A place on temperate 28 where grass thins out down a long slope. */
 const BELT = { g: [-0.7732, 0.6077, 0.1812], t: [0.2327, 0.0061, 0.9725] };
+/** Where hot dry land has both loose sand's country and a slope for bands (the best of 9000 places). */
+const hotEdge = (L, W) => { const pts = L.T.fibonacci(9000); let best = null, top = 0; const { UNDER } = L.TL; for (let k = 0; k < 9000; k += 1) { const q = [pts[k * 3], pts[k * 3 + 1], pts[k * 3 + 2]]; L.TL.landUnder.read(W.w, ...q, 0.0062); const h = UNDER[0]; if (h < 0.01) continue; const s = Math.hypot(UNDER[1], UNDER[2], UNDER[3]) * L.T.RELIEF; if (s < 0.002) continue; L.T.climateAt(W.w, ...q, h); const wet = L.T.CLIMATE[1]; const sand = L.SANDS.sandOf(W.w, h, s * 3); const mark = Math.min(sand, 0.5) * Math.max(0, 1 - Math.abs(wet - 0.13) / 0.05) * Math.min(1, s / 0.004); if (mark > top) { top = mark; best = { g: q }; } } if (best === null) throw new Error('none'); return best; };
 /** Places strewn evenly over a square of ground, `half` radians each way. */
 const square = (g, half) => { const [e, n] = B.axes(g); return (k) => { const u = ((k * 0.7548776662) % 1) * 2 - 1, v = ((k * 0.5698402909) % 1) * 2 - 1; return B.unit(g.map((c, i) => c + (e[i] * u + n[i] * v) * half)); }; };
 const PLANTS = [
@@ -32,7 +34,7 @@ const PLANTS = [
   { red: 'LIE', what: 'the lie of the land is the old one', at: [['under.ts', 'if (!landUnder.on || ', 'if (landUnder.on || ']] },
   { red: 'STRONG', what: 'strong before the tiles know of them', at: [['grown/thirst.ts', 'const SMALL = 12;', 'const SMALL = 3;']] },
   { red: 'STRONG', what: 'all or nothing', at: [['grown/thirst.ts', 'return s <= 0 ? 0 : s >= 1 ? 1 : s;', 'return s <= 0.3 ? 0 : 1;']] },
-  { red: 'FEWER', what: 'bands on any ground', at: [['grown/thirst.ts', 'const EASY = 0.36;', 'const EASY = 3;']] },
+  { red: 'FEWER', what: 'bands on any ground', at: [['grown/thirst.ts', 'const EASY = 0.36;', 'const EASY = 9;']] },
   { red: 'SEAMS', what: 'nobody looks past the edge', at: [['tiles.ts', 'fine ? null : (i, j) => beside(w, t, i, j, wet)', 'null']] },
   { red: 'SEAMS', what: 'the ground past the edge told by a wrong slope', at: [['tiles.ts', 'SLOPE_BESIDE[0] = slopeBeside(w, t, a, b);', 'SLOPE_BESIDE[0] = 0;']] },
   { red: 'FIRE', what: 'a fire reads the old ground', at: [['grown/fire-land.ts', 'this.onGrown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], 1);', 'this.onGrown = false;'], ['grown/fire-land.ts', 'this.lands = this.onGrown || w.thirst || w.dunes;', 'this.lands = false;']] },
@@ -56,7 +58,7 @@ const CLAIMS = {
   },
   SAND(plants) {
     const L = B.open('all', { plants }); const K = L.T.BIOME; const loose = new Set([K.LOOSE_SAND, K.HALF_SAND]); const bands = new Set(L.G_BELTS.map(([k]) => k)); const n = { sand: 0, water: 0, damp: 0, tall: 0, bands: 0, on: 0 };
-    for (const [name, what] of [['desert:1', 'side'], ['desert:3', 'side'], ['temperate:28', 'belt'], ['temperate:3', 'side']]) { const W = B.world(L, name); let p; try { p = find(L, W, what, 0); } catch { continue; } B.grow(L, W.land, p.g, 0.01, 1.4); const G = grower(L, W.w, null); const { UNDER } = L.TL; const at = square(p.g, 0.07);
+    for (const [name, what] of [['desert:1', 'side'], ['desert:3', 'side'], ['temperate:28', 'belt'], ['temperate:3', 'side'], ['temperate:4', 'hot'], ['temperate:16', 'hot']]) { const W = B.world(L, name); let p; try { p = what === 'hot' ? hotEdge(L, W) : find(L, W, what, 0); } catch { continue; } B.grow(L, W.land, p.g, 0.01, 1.4); const G = grower(L, W.w, null); const { UNDER } = L.TL; const at = square(p.g, 0.07);
       for (let k = 0; k < 6000; k += 1) { const q = at(k); const kind = G.at(...q, 9); L.TL.faceOf(...q); const [f, a, b] = L.TL.FA; const g = [a, b].map((v) => (Math.round(((v + 1) / 2) * 8192) / 8192) * 2 - 1); const P = new Float64Array(3); L.TL.facePoint(f, ...g, P); const fp = L.TL.footprintAt(9, ...g); L.TL.landUnder.read(W.w, ...P, fp); const [h, off, half] = [UNDER[0], UNDER[4], UNDER[5]]; const slope = Math.hypot(UNDER[1], UNDER[2], UNDER[3]) * L.T.RELIEF * 3; const water = L.banks.banksAt(W.land, ...P, h, fp); const damp = water === null ? 0 : Math.max(water.stream, water.lake);
         if (loose.has(kind)) { n.sand += 1; if (half > 0 && off < half) n.water += 1; else if (damp > 0.25) n.damp += 1; } if (bands.has(kind)) { n.bands += 1; L.T.climateAt(W.w, ...P, h); if (L.SANDS.sandOf(W.w, h, slope) > 0.4) n.on += 1; } } }
     assert.ok(n.sand > 1500 && n.bands > 250 && n.water === 0 && n.damp === 0 && n.on <= n.bands * 0.01, `SAND: ${JSON.stringify(n)}`); say('SAND', `of ${n.sand} samples of loose sand none in a grown river, none on a bank it wets; of ${n.bands} in thirst's belts ${n.on} on sand`);
@@ -79,7 +81,7 @@ const CLAIMS = {
   FEWER(plants) {
     const L = B.open('rain,life,thirst', { plants }); const banded = new Map(L.G_BELTS.slice(6).map(([k, , , , own]) => [k, own])); const all = []; for (const name of ['temperate:28', 'temperate:3', 'temperate:11']) { const W = B.world(L, name); let p; try { p = name === 'temperate:28' ? BELT : find(L, W, 'belt', 0); } catch { continue; } B.grow(L, W.land, p.g, 0.01, 1.4); const G = grower(L, W.w, null); const [e, n] = B.axes(p.g);
       for (let r = 0; r < 24; r += 1) for (let turn = 0; turn < 4; turn += 1) { const c = Math.cos(turn * 0.785), s = Math.sin(turn * 0.785); const o = (r / 23 - 0.5) * 0.14; let [was, many, out] = [-1, 0, 0]; const end = () => { if (many >= 2) all.push(many); many = 0; was = -1; }; for (let k = 0; k < 420; k += 1) { const d = (k / 419 - 0.5) * 0.16; const q = B.unit(p.g.map((v, i) => v + e[i] * (d * c - o * s) + n[i] * (d * s + o * c))); const own = banded.get(G.at(...q, 9)); if (own === undefined) { out += 1; if (out > 6) end(); continue; } out = 0; if (own === 1 && was !== 1) many += 1; was = own; } end(); } }
-    all.sort((a, b) => a - b); const [mid, most] = [all[all.length >> 1], all[Math.floor(all.length * 0.95)]]; assert.ok(all.length > 40 && mid <= 8 && most <= 14, `FEWER: ${all.length} belts crossed, ${mid} bands in the middle, ${most} at 95%`); say('FEWER', `${all.length} belts crossed: ${mid} bands in the middle one, ${most} at 95 in 100`);
+    all.sort((a, b) => a - b); const [mid, most] = [all[all.length >> 1], all[Math.floor(all.length * 0.95)]]; assert.ok(all.length > 40 && mid <= 8 && most <= 10, `FEWER: ${all.length} belts crossed, ${mid} bands in the middle, ${most} at 95%`); say('FEWER', `${all.length} belts crossed: ${mid} bands in the middle one, ${most} at 95 in 100`);
   },
   SEAMS(plants) {
     const { measure } = require('./lands-together/seams.cjs'); const said = []; for (const on of ['life', 'rain,life']) { const L = B.open(on, { plants }); const all = { land: 0, bad: 0, lone: 0, unlike: 0, shared: 0 }; for (const name of ['temperate:0', 'temperate:1', 'ocean:0']) { for (const [k, v] of Object.entries(measure(L, name, 3))) all[k] += v; const near = measure(L, name, 6); all.unlike += near.unlike; all.shared += near.shared; } const [bad, own] = [all.bad / all.land, (all.bad - all.lone) / all.land]; assert.ok(all.unlike === 0 && bad <= 0.012 && own <= 0.0075, `SEAMS: ${on}: ${(100 * bad).toFixed(2)}%, ${(100 * own).toFixed(2)}% without the lone, unlike on ${all.unlike}`); said.push(`${on}: ${(100 * bad).toFixed(2)}% of ${all.land}, ${(100 * own).toFixed(2)}% without lone ones, ${all.shared} shared samples alike`); } say('SEAMS', said.join('; '));
