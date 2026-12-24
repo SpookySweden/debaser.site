@@ -13,3 +13,6 @@ The film is right: the steps, the gold only where threads meet, one straight edg
 3. **NO THREADS along the edge.** A hole's record: the pale dust at the spot where it went in lies a little thicker and stays a little longer, the heavier the more; nothing drawn as a strand.
 4. Copies stay out, as said. The same film again, 44:00 to 52:00, the same six stills.
 Last commit as before: DRAWING OUT READY.
+
+## 13:59Z, 24 December: a better picture: NO-LINE.png takes the place of TRUE-HOLES.png
+Beside the brief now: NO-LINE.png, six moments and three close ones, the ending as it should look: no line on the dark, holes by bent light and by what they eat, the band bending to a hole, then one dark, then the pale dust lying thicker where it went in. TRUE-HOLES.png had a mistake: some holes wore a thin even circle, because the light of galaxies standing AT a hole was bent too. Only what stands BEHIND a hole is bent: make a check of it. No hole wears an even circle.
