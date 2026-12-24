@@ -248,9 +248,9 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     for (let i = 0; i < cycle.matter.n; i += 1) {
       const left = cycle.swallow[i] - state.t;
       const k = cycle.owner[i];
-      // (Its stream still at the galaxy's end: in the last seconds it has left it, as the farthest one's had on the map that gathers gently.)
-      const whole = SL.LEAD * (SL.STAGE_S.stream / SL.STAGE_S.lead);
-      if (!(left > 0.6 * whole && left < whole) || !(state.holeMass[k] > 0)) continue;
+      // (Its stream whole and still at the galaxy's end, `showingAt`: in the last minute it draws in from there, and the farthest one's had on the map that gathers gently.)
+      const showing = SL.showingAt(left);
+      if (showing === null || showing.rear > 0.1 || showing.front < 0.9 || !(state.holeMass[k] > 0)) continue;
       const d = Math.hypot(state.matterX[i] - state.holeX[k], state.matterY[i] - state.holeY[k]) * s;
       if (d > far) { far = d; best = i; }
     }

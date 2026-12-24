@@ -116,6 +116,12 @@ where it is larger than the window; `REPEATS`: how much may be there twice befor
 `leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
 `darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
 
+## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
+
+`cyclical/rails.ts` `GENTLE`: from cycle `GENTLE_FROM` on, the galaxies come to stand in their threads and stay there. How far along its way a hole is: `movesAt(n, t)`; a galaxy or a grain:
+`carriedAt(n, t)`, never `growthAt` (that is WHEN things light). There a dot's `d1` and `d2` say where its way ends; its folds are `foldsAt`'s. The block goes by the same (`block-life.ts`). Proofs:
+`Temp/check-omega-gentle-map.cjs`, `-gentle-block.cjs`, `-gentle-from.cjs` (the number, as it lands); its times `Temp/gentle/laptop.cjs`.
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
