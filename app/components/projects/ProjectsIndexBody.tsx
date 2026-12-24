@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { explain } from '../../lib/ui/explain';
 import { PROJECTS_ON } from '../../lib/project-space/repository';
 import { ARCHIVE_PROJECTS } from '../../lib/projects/debaser';
 import MemberProjects from '../project-space/MemberProjects';
+import SpriteSlot from '../SpriteSlot';
 
 /**
  * The projects index's body, drawn by the desktop page (`app/projects/page.tsx`, inside its window) and by the phone's
@@ -19,12 +21,16 @@ export default function ProjectsIndexBody() {
           <li key={project.id} className="rule-pixel">
             <Link
               href={project.href}
-              className="block p-3 text-label font-bold hover:bg-pointed"
+              className={`${project.cover === undefined ? 'block' : 'flex gap-3'} p-3 text-label font-bold hover:bg-pointed`}
+              {...explain(`Opens the ${project.title} project's own page.`)}
             >
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-sm">{project.title}</span>
+              {project.cover === undefined ? null : <SpriteSlot src={project.cover} alt={`${project.title} cover`} width={64} height={64} title="Its cover drawing is not made yet." />}
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm">{project.title}</span>
+                </span>
+                <span className="mt-1 block max-w-prose font-normal text-ink">{project.summary}</span>
               </span>
-              <span className="mt-1 block max-w-prose font-normal text-ink">{project.summary}</span>
             </Link>
           </li>
         ))}
