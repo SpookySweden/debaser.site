@@ -86,9 +86,9 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 /**
  * THE ONE NUMBER TO SET AS THE MAP THAT GATHERS GENTLY LANDS: the first cycle that goes by it (as `SCARS.from`), counted in hours from `CYCLE_EPOCH`, 5 December 00:00 UTC. It has to
  * begin at least an hour after the site has it, so that nobody's universe changes under them: `node Temp/check-omega-gentle-from.cjs` says which that is now, and is red if this one is too soon.
- * 504: 26 December, 00:00 UTC. Once it has begun it is history: leave it.
+ * 476: 24 December, 20:00 UTC. Once it has begun it is history: leave it.
  */
-export const GENTLE_FROM = 504;
+export const GENTLE_FROM = 476;
 
 /**
  * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): where everything stands, so that the galaxies come to stand in their threads and stay
