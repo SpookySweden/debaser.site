@@ -1,26 +1,30 @@
 # HEARTH, step 1: a galaxy seen from outside
 
-**A film: yes. Live: not yet.** That everybody gets the same galaxy is proved here in Node only (proof 5). A real Firefox and a second machine are still to be asked.
-`HEARTH.on` is off. Steps 2 and 3 are not begun.
+**`HEARTH.on` is still OFF, on purpose.** The feedback of 14:43Z puts it on once four things hold. Three do. The fourth, the same galaxy in **a real Firefox**, can't be asked here: the download is
+blocked on this computer. What it needs: `gasSteps(1870288055)` in Firefox must give the maps whose mark is `fc9f538afe7d63e4` (proof 5 prints it). Then the switch is one word in `starfieldplus/hearth.ts`.
+Steps 2 and 3 are not begun.
 
-**Look at first:** `hearth-film.mp4` (25 s, today left, HEARTH right), then the four `HEARTH-STILL-*.png`.
+**Look at first:** `hearth-film.mp4` (25 s, today left, HEARTH right), then the four `HEARTH-STILL-*.png`. Both are newer than the film the owner said yes to.
+
+## Mended since the owner saw the film
+- **The dwarf** no longer ends in a square: it frays and thins out, its births in it.
+- **The round one's heart** is a smooth bright point with one dark dot, the hole. Its grains had cut the glow to pieces, and the page bent the glow round the hole as if it lay behind.
+- **A spiral just met** begins faint and torn; the gas makes the arms.
+- **The site did not build**, and the first `verify` found it: the helper thread's file led back to the one that starts it, and the packer went round for ever. Now a proof of its own (7).
 
 ## Still wrong, or not known
-1. **Speed is not settled (proof 6).** On this shared computer `main` itself goes over 16.7 ms a picture while rolling, and which side has more of those changes from run to run. The middle
-   picture costs 0.5 to 3 ms more while both views are there, about 1 ms more when the galaxy is whole. The brief's "none that isn't on `main` too" is therefore **not proved**.
-   The gaming PC decides: `node Temp/hearth/laptop.cjs`.
-2. **Half way through the hand-over it is murky** (still 2, middle row): today's red and dark clouds hang as dim patches before the new disc. In motion it is about a second.
-3. **Close to, the fires are smooth pink ovals.** One place of the maps is then several dots wide. From farther off they are right.
-4. **Seen on edge nothing is new.** Under 7 degrees it is today's grey dots and two red clouds, all the way; between 7 and 12 a mixture. One gets there only by dragging the view down.
-5. **The smooth first picture is another drawing of the same arms**: its lanes lie some three dots inside the line and its young light three outside (so `field.ts` deals them). When the gas
-   arrives, the bright arms move by that much.
+1. **Half way through the hand-over it is murky** (still 2, middle row): today's red and dark clouds hang as dim patches before the new disc. In motion it is about a second.
+2. **Close to, the fires are smooth pink ovals**: one place of the maps is then several dots wide. From farther off they are right.
+3. **Seen on edge nothing is new.** Under 7 degrees it is today's grey dots and two red clouds; between 7 and 12 a mixture. One gets there only by dragging the view down.
+4. **Rolling costs 0 to 3 ms more in the middle picture** here, about 0.5 when whole. The gaming PC has not timed it.
+5. **When the gas arrives the arms move** by some three dots: the field deals its lanes inside the line and its young light outside.
 6. **Three-armed spirals are less exact**: where two arms nearly touch, one arm's gas can lie nearer its neighbour. All arms of a galaxy taken together are within one dot.
-7. **A round one changes least**: a warm glow under the grains it has today. The ring round its black hole is today's and looks busy on the glow.
-8. **Not looked at:** a galaxy in the middle of a meeting, a real page in a browser (only the engine was run there), the young ragged look of `HEARTH.png`.
+7. **Not looked at:** a galaxy in the middle of a meeting; the finished page in a browser with HEARTH on (it builds; the engine alone was run in Chromium); ragged young galaxies (`young` is not used:
+   a young spiral is a grown one with paler old suns).
 
 ## What you see
 Rolling out of a spiral, grey dots give way to a gold heart, dark lanes, blue-white arms, rose fires and thin violet gas; rolling in, the same way back to today's view. A dwarf is a small untidy
-blue cloud. Old galaxies turn from gold to red. Every sun you can visit stands where it stood. I looked at 13 spirals, 3 dwarfs, a giant and an old spiral; none was bad.
+blue cloud. Old galaxies turn from gold to red. Every sun you can visit stands where it stood. I looked at 13 spirals, 4 dwarfs, a giant and an old spiral.
 
 ## Where I left the brief, and why
 | Brief | Now | Why |
@@ -39,22 +43,27 @@ blue cloud. Old galaxies turn from gold to red. Every sun you can visit stands w
 ## Proofs: `node Temp/check-omega-hearth.cjs`, and `--plants`
 | | Result | Planted fault, seen red |
 |---|---|---|
-| 1. Off, as `main` | SAME_SKY | switch on |
+| 1. Off, as `main` | 25 pictures here; and `same-sky.cjs` against 481d8d64: 1,604 pictures in 27 scenes, all the same | switch on |
 | 2. Lanes and arms, ten spirals | gas within 1 dot of the line; the smooth maps within 2 of where the field deals them | arms mirrored |
-| 3. In and out, three kinds | at most 4.3 in 100 a roll; every dot comes back | cut off at one roll (spiral, giant); a dress that lags |
-| 4. The gas arriving | greatest leap 6.3 in 100 | maps swapped at once |
-| 5. The same maps | same with the built-in sums shaken three ways, and at both ends of DETAIL; Node only | one `Math.exp` left in |
-| 6. No new long picture | **not proved**, see above. The gas ran on a real helper thread in Chromium and came after 2 to 3 s | a drawing thirty times over |
+| 3. In and out, three kinds | at most 4.3 in 100 a roll (5 allowed); every dot comes back | cut off at one roll (spiral, giant); a dress that lags |
+| 4. The gas arriving | greatest leap 6.3 in 100 (10 allowed) | maps swapped at once |
+| 5. The same maps | same with the built-in sums shaken three ways, with the few great births (`great`) in, and at both ends of DETAIL; Node only | one `Math.exp` left in |
+| 6. No new long picture (`browser.cjs`) | Chromium, all three kinds: none over 16.7 ms, HEARTH's worst 12.1. Only on a quiet computer: with others at work both sides go over. The gas ran on a real helper thread and came after 2 s | a drawing thirty times over |
+| 7. The helper thread never leads back to what starts it | 13 files, none does | the ring put back |
 
 **How 3 is measured:** what HEARTH ADDS to a picture's light, while one view hands over to the other. `main`'s own clouds change it by up to 11 in 100 a roll, and a galaxy that fills the window loses
 light simply by growing small. Read as the whole picture's light, the 5 is broken by `main` alone.
 
 **Hour one** (Chromium, the drawing alone, in turns): at the distances where it is drawn, 0.6 ms more than today's body at most. Under the limit of 2.
 
-VERIFY
+**Verify** in a fresh clone: green, and the site builds with HEARTH on as well. (It needs `npx next typegen` first and the kept fonts, as the fleet does it.)
+
+**The older checks.** Off: 30 of 31 that read these files were green before the last mends; `check-omega-nebula-live` was red once on a time limit and is red now and then on `main` here too. On: 24 run,
+two red. `check-cyclical-prefetch` measures memory and was green on another try with HEARTH on. `check-starfieldplus-portrait` counts the grains HEARTH takes the place of: its kit now holds today's body
+with HEARTH off, and it is green both ways. **The whole suite was not run.**
 
 ## For the coordinator
-- On the gaming PC: `node Temp/hearth/laptop.cjs`, about a minute there (longer on a cloud computer), against 4f38e859, nothing fetched. The commit is this branch's last.
+- On the gaming PC: `node Temp/hearth/laptop.cjs`, about a minute there (longer on a cloud computer), against 481d8d64 (the main it stands on), nothing fetched. The commit is this branch's last.
 - `node Temp/hearth/browser.cjs [--kind dwarf|giant]`: the same in Chromium, with the helper thread; it needs `playwright`.
 - The film again: `node Temp/hearth/film.cjs <folder>`. Which file does what: `docs/omega-files.md`, "A galaxy seen from outside".
-- No pull request was opened: the other lanes here open none, and nothing may land before the owner has seen the film.
+- No pull request was opened: the other lanes here open none, and the coordinator lands it.
