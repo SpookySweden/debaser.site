@@ -1,7 +1,7 @@
 # THE HOLE IS FAR: report
 
 Switch: `HOLE_FAR.on` in `app/lib/backdrops/starfieldplus/hole-far.ts`, **off**. How long the way in is: `HOLE_FAR.way` beside it, one number (1, 0.5, 0.25).
-Merged in: the newest `main`, HOT DISC and NO HITCH (both ready).
+Merged in: `main` of 11:38Z (HOT DISC is in it) and NO HITCH (ready). After that join: the nine claims, the 1,604 pictures and `verify` run again, all green.
 Films, 25 s: `film-brown.mp4`, `film-black.mp4` (TODAY, ALL OF IT, HALF, A QUARTER side by side). Four stills, BEFORE beside NEW: `still-1` to `still-4`.
 
 ## For Luke to choose: how long the way is
