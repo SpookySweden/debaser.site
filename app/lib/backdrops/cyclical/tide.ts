@@ -113,7 +113,7 @@ export type Tide = {
 };
 
 const TAU = Math.PI * 2;
-const PLAN_SLICE = 2; // walks of the path in the key plan's search between two hand-backs (8 gave a 7.3 ms slice at slice 36 on the PC, alone; 2 keeps each under about 2)
+const PLAN_SLICE = 1; // walks of the path in the key plan's search between two hand-backs (8 gave a 7.3 ms slice at slice 36 on the PC, alone; 2 keeps each under about 2)
 const STEP_UNIT = 74; // GL7's step count was a multiple of this: the new steps are never longer than those were.
 
 /** Rotate (x, y, z) about y so the angle atan2(z, x) grows by `a`. */
@@ -816,7 +816,7 @@ export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number; 
         w2[star] = Wf > W1 ? Math.round((Wf - W1) * 255) : 0;
       }
       done += 1;
-      if (ring % 4 === 3) yield done;
+      yield done;
     }
     fate.w1[side] = w1;
     fate.w2[side] = w2;
@@ -850,7 +850,7 @@ export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number; 
           split[(r0 * TIDE.round + ja) * 2 + b] = far > FATE.split * radius ? 1 : 0;
         }
       }
-      if (r0 % 3 === 2) yield done;
+      yield done;
     }
   }
   return fate;

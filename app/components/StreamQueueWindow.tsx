@@ -14,7 +14,8 @@ import { fetchEmbedTitle, isEmbedKind } from '../lib/watch/embeds';
 import { LINK_REFUSALS, LINK_TITLE_MAX, linkTitle, recognizeLink } from '../lib/watch/links';
 import { noteAddedHere } from '../lib/watch/outside-pictures';
 import { PICTURE_REFUSALS, isTrustedPicture, mayTakeOutPicture, recognizePicture } from '../lib/watch/pictures';
-import { keepsKind, mineRows, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable } from '../lib/watch/blank-screen';
+import { laterRepository } from '../lib/watch-later/repository';
+import { keepsKind, laterRows, mineRows, QUEUE_LATER_SOURCE, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_STREAM_SOURCE, queueSearchPlan, roomListable } from '../lib/watch/blank-screen';
 import { askToLinkYouTube } from '../lib/web/use-your-youtube';
 import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import YouTubeOwnListsKey from './YouTubeOwnListsKey';
@@ -527,6 +528,19 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
     // The filter words (a blank screen's keys, the filter rows, or typed: `type:video`, `in:youtube`, `from:`, `vibe:on`,
     // `sort:popular`) decide which of the site's files are listed and what the archive is asked (lib/watch/blank-screen.ts).
     const plan = queueSearchPlan(trimmed);
+    if (plan.source === QUEUE_LATER_SOURCE) {
+      // The person's own WATCH LATER, narrowed by the rest of the bar and drawn as any result is: nothing is searched.
+      if (userId === null) {
+        setSearch({ kind: 'failed', words: trimmed, reason: 'WATCH LATER IS KEPT ON YOUR ACCOUNT: LOG IN TO USE IT.' });
+        return;
+      }
+      setSearch({ kind: 'searching', words: trimmed });
+      const things = await laterRepository()?.list(userId).catch(() => null);
+      if (run !== searchRun.current) return;
+      if (things === undefined || things === null) setSearch({ kind: 'failed', words: trimmed, reason: 'YOUR WATCH LATER COULD NOT BE READ.' });
+      else setSearch({ kind: 'found', words: trimmed, ours: [], songs: [], web: oneRowPerTitle(laterRows(things, plan)), problems: [], next: null, loadingMore: false });
+      return;
+    }
     if (plan.source === QUEUE_MINE_SOURCE) {
       // Their own lists, narrowed where they are drawn: nothing is searched. Lists already on screen stay while read again.
       setSearch((current) => ({ kind: 'mine', owner: userId, words: trimmed, read: current.kind === 'mine' && current.owner === userId ? current.read : null, shown: MINE_PAGE }));

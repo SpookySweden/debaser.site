@@ -52,8 +52,7 @@ const nearest = (v: number, span: number): number => v - span * Math.round(v / s
  * `i`; `ovalOf(i, zoom)`: dot `i`'s oval as the web draws it at that zoom (long half in cells, short against long, tilt).
  * Holes of the web are not in it.
  */
-export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }): SkyGalaxy[] {
-  const { lift } = liftsOf(cycle);
+export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }, lift: Float32Array = liftsOf(cycle).lift): SkyGalaxy[] {
   const { matterX, matterY, matterIn } = rails;
   const count = Math.min(lift.length, matterX.length);
   if (dot < 0 || dot >= count) return [];

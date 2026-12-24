@@ -33,6 +33,7 @@ import AccountWindow from './components/AccountWindow';
 import SearchWindow from './components/SearchWindow';
 import PlayHistoryKeeper from './components/PlayHistoryKeeper';
 import TabWatchKeeper from './components/TabWatchKeeper';
+import WatchLaterDoneKeeper from './components/WatchLaterDoneKeeper';
 import NotificationsProvider from './components/NotificationsProvider';
 import LostAccountWindow from './components/LostAccountWindow';
 import ModulesWindow from './components/ModulesWindow';
@@ -209,6 +210,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="the play history"><PlayHistoryKeeper /></Contained>
                       {/* MEDIA IN ORDINARY TABS (SPEC-up-next.md step 8): what the extension noted, onto the account. Draws nothing. */}
                       <Contained name="the history from ordinary tabs"><TabWatchKeeper /></Contained>
+                      {/* WATCH LATER's DONE (SPEC-bring-your-history.md, step 2): a saved video watched to nine tenths or its end moves to DONE. Draws nothing. */}
+                      <Contained name="WATCH LATER's DONE"><WatchLaterDoneKeeper /></Contained>
                       <Contained name="PLAY FOR YOU"><ForYouRadio /></Contained>
                       {/* The site's two utility windows, drawn once and docked beside whatever is
                           being read rather than being pages of their own: the arcade (a post's

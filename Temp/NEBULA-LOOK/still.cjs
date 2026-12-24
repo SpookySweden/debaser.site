@@ -21,7 +21,7 @@ const dots = off > 1.06 ? Math.min(Number(opt.most ?? 640), Math.round((2 * K.BA
 const facing = (x, y, z) => x * f[0] + y * f[1] + z * f[2] > Math.cos(Math.atan(Math.hypot(W, H) / 2 / focal) + K.TILE_REACH);
 // (Which of the 54 round you a way is in is counted, so all of them are there; only those before you are painted.)
 const frames = off > 1.06 ? [K.outside(...eye, dots)] : K.within((x, y, z) => (facing(x, y, z) ? dots : 6));
-const pieces = frames.flatMap((t, n) => { if (off <= 1.06 && t.w === 6) return []; const cuts = off > 1.06 ? 16 : 1; return Array.from({ length: cuts }, (_, k) => { const [a, b] = [Math.floor((t.h * k) / cuts), Math.floor((t.h * (k + 1)) / cuts)]; return { n, a, f: { ...t, low: t.low + (a / t.h) * t.high, high: ((b - a) / t.h) * t.high, h: b - a } }; }); });
+const pieces = frames.flatMap((t, n) => { if (off <= 1.06 && t.w <= 8) return []; const cuts = off > 1.06 ? 16 : 1; return Array.from({ length: cuts }, (_, k) => { const [a, b] = [Math.floor((t.h * k) / cuts), Math.floor((t.h * (k + 1)) / cuts)]; return { n, a, f: { ...t, low: t.low + (a / t.h) * t.high, high: ((b - a) / t.h) * t.high, h: b - a } }; }); });
 if (!isMainThread) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts');
   const t0 = Date.now(), making = { kind: opt.kind ?? 'birth', seed: Number(opt.seed ?? 3), along: Number(opt.along ?? 0.5), lamps, waist: Number(opt.waist ?? 0), axis: norm(nums(opt.axis ?? '0.3,1,0.2')), long: Number(opt.stretch ?? 1.5), thick: Number(opt.thick ?? 0.5), dusty: Number(opt.dusty ?? 1), side: Number(opt.side ?? 96) };
@@ -38,7 +38,8 @@ if (!isMainThread) {
     const px = new Uint32Array(W * H), sheet = new Int32Array(W * H);
     // (Stars, so that what hides and what lets through is seen.)
     let s = 12345; const random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-    if (opt.stars !== '0') for (let k = 0; k < (W * H) / 170; k += 1) { const at = Math.floor(random() * px.length), much = 60 + 180 * random() ** 4, warm = random(); px[at] = E.pixel(...(warm < 0.6 ? [much, much * 0.6, much * 0.4] : warm < 0.8 ? [much, much, much * 0.95] : [much * 0.5, much * 0.65, much]).map(Math.round)); }
+    // (`stars=glow`: an even glow behind it, as the band of a galaxy's stars, so that all it hides is seen.)
+    if (opt.stars === 'glow') px.fill(E.pixel(150, 90, 50)); else if (opt.stars !== '0') for (let k = 0; k < (W * H) / 170; k += 1) { const at = Math.floor(random() * px.length), much = 60 + 180 * random() ** 4, warm = random(); px[at] = E.pixel(...(warm < 0.6 ? [much, much * 0.6, much * 0.4] : warm < 0.8 ? [much, much, much * 0.95] : [much * 0.5, much * 0.65, much]).map(Math.round)); }
     const c = { x: eye[0], y: eye[1], z: eye[2], fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal };
     K.lay(sheet, W, H, c, tiles, ...eye, 0, 256);
     K.putSheet(px, sheet);

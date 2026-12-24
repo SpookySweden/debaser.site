@@ -41,7 +41,7 @@ async function roomToAddTo(userId: string | null): Promise<{ roomId: string; inQ
 export const OWN_ROOM_LIVE = 'YOUR ROOM IS LIVE, SO ITS QUEUE IS SHARED. NOTHING WAS ADDED: PRESS ADD TO ROOM TO PUT IT THERE.';
 
 /** Asked fresh at the press. A room that cannot be read is treated as shared: nothing is added on a guess. */
-async function refuseIfOwnRoomIsShared(): Promise<void> {
+export async function refuseIfOwnRoomIsShared(): Promise<void> {
   const { roomId } = ownRoomState();
   if (roomId === null) return;
   const read = await getWatchRepository()
@@ -55,10 +55,11 @@ async function refuseIfOwnRoomIsShared(): Promise<void> {
  * Adds a thing to the end of the queue. `userId` is the signed-in account, or null for a visitor. Throws an Error whose
  * message is fit to show (a full queue, a kind that only plays in a live room).
  */
-export async function addToMyQueue(thing: QueueThing, userId: string | null, options?: { ownOnly?: boolean }): Promise<QueuedAs> {
+export async function addToMyQueue(thing: QueueThing, userId: string | null, options?: { ownOnly?: boolean; checked?: boolean }): Promise<QueuedAs> {
   // `ownOnly` (the PERSONAL SCREEN): what is on the personal bar reaches a room by ADD TO ROOM and no other key, so it goes to
-  // your own queue whatever room you are in, and not even there while your own room is open to others.
-  if (options?.ownOnly === true) await refuseIfOwnRoomIsShared();
+  // your own queue whatever room you are in, and not even there while your own room is open to others. `checked`: the caller has
+  // just asked that (QUEUE ALL asks once, then adds many).
+  if (options?.ownOnly === true && options.checked !== true) await refuseIfOwnRoomIsShared();
   const room = options?.ownOnly === true ? null : await roomToAddTo(userId).catch(() => null);
   if (room !== null && userId !== null) {
     const what = thing.link !== undefined ? { link: thing.link, ...(thing.webRef === undefined ? {} : { webRef: thing.webRef }) } : { mediaItemId: thing.mediaItemId };

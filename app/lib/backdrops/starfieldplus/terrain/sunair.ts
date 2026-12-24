@@ -1,0 +1,543 @@
+/**
+ * SECOND SUNS 4: WHAT AIR DOES TO A SUN (Luke, 2026-12-12: "imagine tattoine with two suns"), one sun or several, on every world with air, seen from inside that air.
+ *
+ * A sun's disc is its true size, a cell or two. What makes it a sun is the light the air throws round it:
+ *  - HIGH, it can't be looked at: a white-hot core that spills over its cells, in a wide soft glow that lifts the whole sky.
+ *  - LOW, its light comes through as much as forty times the air: blue goes first, then green, so it reddens (`through`); the glow grows wide and flat along the horizon, redder the farther
+ *    from it, layers of haze cut across it, and the clouds over it take its fire.
+ *  - The AIR decides how much: thin, a small hard sun in a dark sky; deep or dusty, a great soft one.
+ * Each sun by its own height, heat and brightness; where two glows cross, both colours. In clear steps of tone, the edge between two of them alone dithered.
+ *
+ * And what those suns give the land, as numbers any ground can use (`SUNLIGHT`, `sunlightAt`): nothing here knows how a ground is drawn.
+ */
+import { mix, pixel } from '../../engine';
+import { BAYER4 } from './dither';
+
+/**
+ * THE NEW EVENING SKY (SECOND SUNS 4 to 6), its one switch: each sun's glow, the haze's streaks, and the light in the clouds. Off: the sky over every
+ * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). Off till Luke has judged its film.
+ */
+export const EVENING = { on: false as boolean };
+
+/** A sun as the air is given it: the way to it (the facing frame, a unit vector), its own colour, how bright its light is there as the eye has it (0 to 1). */
+export type AirSun = { x: number; y: number; z: number; ink: number; lit: number };
+
+/**
+ * A sun's light, for a ground to use: the way to it in the facing frame (`GlobeView.lx`'s), how bright (0 to 1), and how much its light has reddened where the camera is (`red`: 0 high up, 1 on the
+ * horizon). Its colour and strength at another place, where it stands at another height: `sunlightAt`.
+ */
+export type SunLight = AirSun & { red: number; /** The air it comes through there (`sunlightAt` reads it), and whether colours are not light (HEAT). */ depth: number; plain: boolean };
+/** The most suns a world has. */
+export const MOST_SUNS = 3;
+/** The last picture's suns (none: no air, or from outside it), the world's first one first. */
+export const SUNLIGHT: SunLight[] = [];
+/** The suns of the picture being drawn: a small one out of sight has its own, and leaves SUNLIGHT as it was. */
+const SUNS: SunLight[] = [];
+/** Whether any sun stands low enough to redden: an evening, for the land. */
+export const evenings = (): boolean => SUNS.some((s) => s.red > 0);
+
+/** Steps of tone from the sky to a sun's core. */
+export const STEPS = 14;
+/** How much of a step is dithered into the next: the rest is flat. */
+const SOFT = 0.6;
+/** What each colour loses by each airmass, in deep air: red least, blue most. */
+const TAKEN = [0.004, 0.028, 0.065];
+/** The least air a sun's light comes through is 1; on the horizon some forty times that. */
+const airmass = (up: number): number => 1 / (Math.max(0, up) + 0.025);
+/** From this height (the sine of it) down a sun is a low one, and wholly so on the horizon. */
+const LOW_FROM = 0.42;
+/** How far under the horizon (sine) the last of its glow goes. */
+const GONE = 0.2;
+
+const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+/** A sun's colour once its light has come through `mass` of air `depth` deep: as bright as it was, only its colour changed. */
+export function through(ink: number, mass: number, depth: number): number {
+  const of = [0, 8, 16].map((k, i) => ((ink >>> k) & 255) * Math.exp(-TAKEN[i] * mass * depth));
+  // (A blue-white sun goes to yellow through white, as the eye has it, never through green.)
+  of[1] = Math.min(of[1], (of[0] + Math.max(of[0], of[2])) / 2);
+  const k = 255 / Math.max(1, ...of);
+  return pixel(Math.round(of[0] * k), Math.round(of[1] * k), Math.round(of[2] * k));
+}
+
+/** What of a sun `up` (its sine over level) falls on open ground there: its colour, how strong (0 night, 1 full), and how red (0 to 1). */
+export function sunlightAt(sun: SunLight, up: number, out: { ink: number; strength: number; red: number }): void {
+  out.red = 1 - smooth(up / LOW_FROM);
+  out.ink = sun.plain ? sun.ink : through(sun.ink, airmass(up), sun.depth);
+  out.strength = sun.lit * smooth((up + 0.01) / 0.1);
+}
+
+/** One sun's glow this frame. */
+type Glow = {
+  x: number; y: number; z: number; up: number; flat: number;
+  /** How low (0 high, 1 on the horizon or under it), and how much of its glow there is. */
+  low: number; lit: number;
+  /** How much of its middle and of its core there is: a dim sun is as hard to look at as a bright one, only its glow is less. */
+  litMid: number; litCore: number;
+  lift: number; wide: number; wideBy: number; mid: number; midBy: number; core: number; coreBy: number;
+  /** Where it stands on the screen (in half heights from the middle), and how far its core reaches there; none behind the camera. */
+  sx: number; sy: number; reach: number;
+  /** Its way by the camera's: ahead, and to the right and down by a half height's slope. */
+  ahead: number; right: number; down: number;
+  /** Its colours, a step each, and the clouds' over it. */
+  ramp: Uint32Array; fire: number;
+};
+const GLOWS: Glow[] = [];
+/** The frame's air: how deep, how soft it makes a sun (0 to 1), and what says which way is up, and where the horizon is. */
+const LOOK = { depth: 0, soft: 0, plain: false, ux: 0, uy: 0, uz: 0, dip: 0, ex: 0, ey: 0, ez: 0, nx: 0, ny: 0, nz: 0, turn: 0, wide: 0, along: 0, upward: 0 };
+/** The suns that have a glow to draw. */
+export const glows = (): number => GLOWS.length;
+
+export type AirFrame = {
+  suns: readonly AirSun[];
+  /** Up at the camera, and the world's own pole, both in the facing frame; the horizon's height (a sine, under level). */
+  up: readonly [number, number, number];
+  pole: readonly [number, number, number];
+  dip: number;
+  /** The camera's right, down and ahead there, and half its height as a slope. */
+  cam: ArrayLike<number>;
+  camK: number;
+  /** How deep the air is (`airDepth`), whether it is full of dust, how far into it the camera is (0 to 1), and its seed. */
+  depth: number;
+  dusty: boolean;
+  within: number;
+  seed: number;
+  /** The air's own colour by day, and what a dusty air makes of a low sun. */
+  sky: number;
+  dusk: number;
+  white: number;
+  /** Colours here are not light (HEAT): a sun's glow in its own ink alone. */
+  plain: boolean;
+  /** A picture nobody sees (`warmUp`): its suns are not handed on. */
+  unseen: boolean;
+};
+
+/** What the last picture's air was made of, a number each: the same again, and its glow stands as it was worked out. */
+let MADE_OF: number[] = [];
+/** The frame's suns taken: before any sky is drawn. Whether all of it is as it was for the picture before (a view at rest: three pictures of four). */
+export function airFrame(f: AirFrame): boolean {
+  const of = [f.within, f.dip, f.camK, f.depth, f.dusty ? 1 : 0, f.seed, f.sky, f.dusk, f.white, f.plain ? 1 : 0, ...f.up, ...f.pole, f.cam[3], f.cam[4], f.cam[5], f.cam[6], f.cam[7], f.cam[8], f.cam[9], f.cam[10], f.cam[11]];
+  for (const s of f.suns) of.push(s.x, s.y, s.z, s.ink, s.lit);
+  const same = of.length === MADE_OF.length && of.every((k, i) => k === MADE_OF[i]);
+  MADE_OF = of;
+  takeSuns(f);
+  if (!same) {
+    cloudFrame();
+    LAID.fill(0);
+    FIRED.fill(0);
+  }
+  return same;
+}
+function takeSuns(f: AirFrame): void {
+  GLOWS.length = 0;
+  SUNS.length = 0;
+  if (!f.unseen) SUNLIGHT.length = 0;
+  if (!(f.within > 0)) return;
+  const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));
+  [LOOK.ux, LOOK.uy, LOOK.uz] = f.up;
+  Object.assign(LOOK, { depth: f.depth + (f.dusty ? 0.15 : 0), soft, plain: f.plain, dip: f.dip, turn: (f.seed & 1023) * 0.0061, wide: f.camK * f.camK, along: (1 / (1 + 2.6 * soft)) ** 2, upward: (1 + 0.7 * soft) ** 2 });
+  // (The way of a cell: ahead, and by half heights to the right and down.)
+  for (let n = 0; n < 9; n += 1) CAM[n] = f.cam[n + 3] * (n < 6 ? f.camK : 1);
+  // (East and north there, for the haze's layers: they stand over the land, not on the screen.)
+  let [ex, ey, ez] = [f.pole[1] * f.up[2] - f.pole[2] * f.up[1], f.pole[2] * f.up[0] - f.pole[0] * f.up[2], f.pole[0] * f.up[1] - f.pole[1] * f.up[0]];
+  const el = Math.hypot(ex, ey, ez);
+  if (el < 1e-6) [ex, ey, ez] = [1, 0, 0];
+  else [ex, ey, ez] = [ex / el, ey / el, ez / el];
+  [LOOK.ex, LOOK.ey, LOOK.ez] = [ex, ey, ez];
+  [LOOK.nx, LOOK.ny, LOOK.nz] = [f.up[1] * ez - f.up[2] * ey, f.up[2] * ex - f.up[0] * ez, f.up[0] * ey - f.up[1] * ex];
+  for (const s of f.suns) {
+    const up = s.x * f.up[0] + s.y * f.up[1] + s.z * f.up[2];
+    // (Its height over the horizon that is seen, which from high up is lower than level.)
+    const over = up - f.dip;
+    const low = 1 - smooth(over / LOW_FROM);
+    SUNS.push({ ...s, red: low, depth: LOOK.depth, plain: f.plain });
+    if (!f.unseen) SUNLIGHT.push(SUNS[SUNS.length - 1]);
+    const lit = f.within * s.lit * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2);
+    if (lit < 0.01) continue;
+    const between = (high: number, down: number): number => high + (down - high) * low;
+    const ahead = s.x * f.cam[9] + s.y * f.cam[10] + s.z * f.cam[11];
+    const coreBy = between(0.007 + 0.011 * soft, 0.008 + 0.007 * soft);
+    // (A core goes with its disc: as the disc sinks behind the edge of the world.)
+    const core = 0.98 * smooth((over + 0.012) / 0.016);
+    const mass = airmass(over);
+    const of = (more: number): number => (f.plain ? s.ink : through(s.ink, mass * more, LOOK.depth));
+    const [own, far] = [mix(of(1), f.dusk, (f.dusty ? 0.35 : 0) * low), mix(of(1.7), f.dusk, (f.dusty ? 0.5 : 0.3) * low)];
+    // (By day its glow is the air's own colour, whitened by it; low down its light's, redder outwards.)
+    const outer = f.plain ? s.ink : mix(mix(mix(f.sky, f.white, 0.2), mix(own, f.white, 0.5), 0.2), far, low);
+    // (A red sun's middle is orange, never white: how white a sun is, by how much green there is to its red.)
+    const cool = 0.3 + 0.7 * smooth((((s.ink >>> 8) & 255) / Math.max(1, s.ink & 255) - 0.3) / 0.45);
+    const pale = f.plain ? mix(s.ink, f.white, 0.4) : mix(own, f.white, between(0.72, 0.15) * cool);
+    const hot = mix(own, f.white, between(0.96, 0.8) * cool);
+    const ramp = new Uint32Array(STEPS + 1);
+    for (let n = 0; n <= STEPS; n += 1) {
+      const k = n / STEPS;
+      ramp[n] = k < 0.45 ? mix(outer, own, smooth(k / 0.45) * (0.35 + 0.65 * low)) : k < 0.8 ? mix(mix(outer, own, 0.35 + 0.65 * low), pale, (k - 0.45) / 0.35) : mix(pale, hot, (k - 0.8) / 0.2);
+    }
+    const [toRight, toDown] = [s.x * f.cam[3] + s.y * f.cam[4] + s.z * f.cam[5], s.x * f.cam[6] + s.y * f.cam[7] + s.z * f.cam[8]];
+    GLOWS.push({
+      x: s.x, y: s.y, z: s.z, up, flat: Math.sqrt(Math.max(1e-9, 1 - up * up)), low, lit, litMid: f.within * s.lit ** 0.6 * (over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 3), litCore: f.within * Math.min(1, s.lit * 2.2),
+      lift: between(0.04 + 0.26 * soft, 0.05 * soft), wide: between(0.08 + 0.42 * soft, 0.2 + 0.55 * soft), wideBy: between(0.16 + 0.26 * soft, 0.13 + 0.13 * soft),
+      mid: between(0.3 + 0.35 * soft, 0.4 + 0.3 * soft), midBy: between(0.028 + 0.055 * soft, 0.045 + 0.055 * soft), core, coreBy,
+      sx: ahead > 0.05 ? toRight / ahead / f.camK : Infinity, sy: ahead > 0.05 ? toDown / ahead / f.camK : Infinity, reach: (coreBy * 3 + 0.01) / f.camK, ahead, right: toRight * f.camK, down: toDown * f.camK,
+      ramp, fire: mix(own, f.white, between(0.6, 0.04) * cool),
+    });
+  }
+}
+
+/** Which suns' cores reach within `more` of (u, v) on the screen (half heights from the middle), a bit each: there the core is asked for every cell. */
+export function coresNear(u: number, v: number, more: number): number {
+  let which = 0;
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const g = GLOWS[n];
+    if (Math.abs(u - g.sx) < g.reach + more && Math.abs(v - g.sy) < g.reach + more) which |= 1 << n;
+  }
+  return which;
+}
+
+/** Whether any does anywhere along that row of it. */
+export const coreAcross = (v: number, more: number): boolean => GLOWS.some((g) => Math.abs(v - g.sy) < g.reach + more);
+
+/** How strong the core of sun `n` alone is at (u, v) on the screen. */
+export function coreAt(u: number, v: number, n: number): number {
+  const g = GLOWS[n];
+  const out = (((u - g.sx) * (u - g.sx) + (v - g.sy) * (v - g.sy)) * 9.5) / (g.reach * g.reach);
+  return out < 9 ? g.litCore * g.core * Math.exp(-out) : 0;
+}
+
+/** How much the haze's layers cut out of a low sun's glow, the way (x, y, z), `over` the horizon: long flat streaks, standing over the land. */
+function layers(x: number, y: number, z: number, over: number): number {
+  if (over <= 0 || over > 0.24) return 0;
+  const e = x * LOOK.ex + y * LOOK.ey + z * LOOK.ez;
+  const n = x * LOOK.nx + y * LOOK.ny + z * LOOK.nz;
+  const t = LOOK.turn;
+  const bend = 0.5 * Math.sin(e * 5 + n * 3 + t * 9) + 0.35 * Math.sin(n * 9 - e * 4 + t * 17);
+  const cut = Math.sin(over * 105 + bend * 2.2 + t * 5) + 0.75 * Math.sin(over * 47 - bend * 3 + t * 11);
+  return smooth((cut - 0.35) / 0.7) * (1 - smooth((over - 0.05) / 0.19));
+}
+
+/** How strong the glow of sun `g` is toward the unit way (x, y, z), `v` its height, 0 to 1, without the core; `streak` how much the haze's layers cut there. */
+function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: number): number {
+  const c = x * g.x + y * g.y + z * g.z;
+  const round = Math.max(0, 2 - 2 * c);
+  let wide = round;
+  let near = round;
+  if (g.low > 0) {
+    // (Wide and flat: along the horizon it falls off slowly, upward fast.)
+    const h = Math.sqrt(Math.max(1e-9, 1 - v * v));
+    const across = Math.max(0, 2 - 2 * Math.min(1, (c - v * g.up) / (h * g.flat)));
+    const rise = v - g.up;
+    wide += (across * LOOK.along + rise * rise * LOOK.upward - wide) * g.low;
+    near += (across * 0.5 + rise * rise * 1.2 - near) * g.low;
+  }
+  const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
+  return 1 - (1 - g.lit * g.lift) * (1 - g.lit * g.wide * Math.exp(-Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * Math.exp(-Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
+}
+/** ...of sun `n`, toward one way. */
+export function glowAt(n: number, x: number, y: number, z: number): number {
+  const v = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
+  return glowOf(GLOWS[n], x, y, z, v, GLOWS[n].low > 0 ? layers(x, y, z, v - LOOK.dip) : 0);
+}
+/** ...of every sun, into `out` from `at` on: a place of the sky's net (globe.ts). Under the horizon the layers go on as they are on it, so that between two places on either side of it nothing jumps. */
+export function glowsAt(x: number, y: number, z: number, out: Float32Array, at: number): void {
+  const v = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
+  let streak = -1;
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    if (streak < 0 && GLOWS[n].low > 0) streak = layers(x, y, z, Math.max(1e-9, v - LOOK.dip));
+    out[at + n] = glowOf(GLOWS[n], x, y, z, v, streak);
+  }
+}
+
+/** How strong each sun's glow is on the cell being drawn: put here, then `lit`. */
+export const HERE = new Float64Array(MOST_SUNS);
+/** Colour `c` in the glows' steps `key`: four bits a sun. Each sun's colour by how much of the light is its. */
+function laid(c: number, key: number): number {
+  let [ink, sum, dark] = [0, 0, 1];
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const p = (key >>> (n * 4)) & 15;
+    if (p === 0) continue;
+    const k = p / STEPS;
+    sum += k;
+    dark *= 1 - k;
+    ink = sum === k ? GLOWS[n].ramp[p] : over(ink, GLOWS[n].ramp[p], k / sum);
+  }
+  return sum === 0 ? c : over(c, ink, 1 - dark);
+}
+/** Colour `c` in the glows HERE, its cell's dither `bayer`. */
+export function lit(c: number, bayer: number): number {
+  const off = 0.5 + (bayer - 0.47) * SOFT;
+  let key = 0;
+  for (let n = 0; n < GLOWS.length; n += 1) key |= Math.min(STEPS, (HERE[n] * STEPS + off) | 0) << (n * 4);
+  return laid(c, key);
+}
+/** Colours laid already, by colour and steps (a place each, the last to come there), four numbers a place: its glows' steps (0: none yet), what it was, and what came of the two. A sky has few of them, over and over. */
+const LAID = new Int32Array(512 * 4);
+const placeOf = (c: number, key: number): number => (Math.imul(c ^ (key << 19) ^ key, 0x9e3779b1) >>> 23) << 2;
+/** `laid`, from there. */
+function laidOnce(c: number, key: number): number {
+  const at = placeOf(c, key);
+  if (LAID[at] !== key || LAID[at + 1] !== (c | 0)) {
+    LAID[at] = key;
+    LAID[at + 1] = c;
+    LAID[at + 2] = laid(c >>> 0, key);
+  }
+  return LAID[at + 2];
+}
+/** What a cell's dither adds to its steps, by its place in the dither. */
+const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
+/** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
+export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
+/**
+ * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
+ * sun, from `at` on, and at its lower ones from `under` on; the row lies `part` of the way down. `wide`: over how many blocks,
+ * from every so-manieth on, the glows go in one straight line (1: not known): those of one plain sky are laid at one go. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
+ * which dither on a cell is of the second.
+ */
+export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, net: Float32Array, at: number, under: number, part: number, plain: PlainSky, bi: number, wide: number): void {
+  const row = (y & 3) << 2;
+  const suns = GLOWS.length;
+  const offs = OFFS;
+  const known = LAID;
+  let i = y * width + x;
+  let blocks = 1;
+  for (let xs = x; xs <= xe; xs += size * blocks, at += suns * blocks, under += suns * blocks, bi += blocks) {
+    const later = plain.is[bi] === 3;
+    const one = plain.one[bi];
+    const two = plain.two[bi];
+    const turns = plain.from[bi];
+    blocks = 1;
+    if (wide > 1 && later && bi % wide === 0 && xs + size * wide - 1 <= xe) {
+      while (blocks < wide && plain.is[bi + blocks] === 3 && plain.one[bi + blocks] === one && plain.two[bi + blocks] === two && plain.from[bi + blocks] === turns) blocks += 1;
+      if (blocks < wide) blocks = 1;
+    }
+    const end = xs + size * blocks - 1 < xe ? xs + size * blocks - 1 : xe;
+    const next = suns * blocks;
+    const per = STEPS / (size * blocks);
+    const first = net[at] + (net[under] - net[at]) * part;
+    let a = first * STEPS;
+    const da = (net[at + next] + (net[under + next] - net[at + next]) * part - first) * per;
+    if (suns === 1) {
+      // (One sun, as nearly every world has: the same, with nothing asked about another.)
+      for (let q = xs; q <= end; q += 1, i += 1, a += da) {
+        const d = (q & 3) + row;
+        let key = (a + offs[d]) | 0;
+        if (key > STEPS) key = STEPS;
+        const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
+        const place = placeOf(c, key);
+        pixels[i] = key === 0 ? c : known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+      }
+      continue;
+    }
+    const other = net[at + 1] + (net[under + 1] - net[at + 1]) * part;
+    let b = other * STEPS;
+    const db = (net[at + next + 1] + (net[under + next + 1] - net[at + next + 1]) * part - other) * per;
+    const third = suns > 2 ? net[at + 2] + (net[under + 2] - net[at + 2]) * part : 0;
+    for (let q = xs; q <= end; q += 1) {
+      const d = (q & 3) + row;
+      const off = offs[d];
+      let key = (a + off) | 0;
+      if (key > STEPS) key = STEPS;
+      a += da;
+      const p = (b + off) | 0;
+      key |= (p > STEPS ? STEPS : p) << 4;
+      b += db;
+      if (suns > 2) key |= Math.min(STEPS, ((third + ((net[at + next + 2] + (net[under + next + 2] - net[at + next + 2]) * part - third) * (q - xs)) / (size * blocks)) * STEPS + off) | 0) << 8;
+      const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
+      if (key === 0) pixels[i] = c;
+      else {
+        const place = placeOf(c, key);
+        pixels[i] = known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+      }
+      i += 1;
+    }
+  }
+}
+/**
+ * One cell of sky, its colour `c` and its place in the dither `d`: in the glows `t` of the way from `k`'s numbers at `at` to the next ones there, and the core of each of `cores` (`coresNear`) as it is at
+ * the cell's own place on the screen (`u`, `v`).
+ */
+export function litNear(c: number, d: number, k: Float64Array, at: number, t: number, cores: number, u: number, v: number): number {
+  const suns = GLOWS.length;
+  let key = 0;
+  for (let n = 0; n < suns; n += 1) {
+    const from = k[at + n];
+    let glow = from + (k[at + suns + n] - from) * t;
+    if ((cores >>> n) & 1) glow = nearGlow(GLOWS[n], glow, u, v);
+    const p = (glow * STEPS + OFFS[d]) | 0;
+    key |= (p > STEPS ? STEPS : p) << (n * 4);
+  }
+  return key === 0 ? c : laidOnce(c, key);
+}
+/** The way of the cell in hand, in the facing frame (`nearGlow`). */
+const CAM = new Float64Array(9);
+/** How far from a sun its glow is worked out for every cell (the square of it, in its core's widths). */
+const POINT = 2;
+/** A sun's glow at the place (u, v) of the screen, `glow` by the net. At the sun itself the glow comes to a point, which lies between the net's places: there it is worked out, and its core over it. */
+function nearGlow(g: Glow, glow: number, u: number, v: number): number {
+  const k = 1 / Math.sqrt(1 + (u * u + v * v) * LOOK.wide);
+  // (Three of the core's widths off and more there is nothing of it: a five-hundredth of a step.)
+  const out = (2 - 2 * (g.ahead + u * g.right + v * g.down) * k) / (g.coreBy * g.coreBy);
+  if (out >= 9) return glow;
+  const rest = 1 - g.litCore * g.core * Math.exp(-out);
+  if (out > POINT) return 1 - (1 - glow) * rest;
+  const x = (CAM[6] + u * CAM[0] + v * CAM[3]) * k;
+  const y = (CAM[7] + u * CAM[1] + v * CAM[4]) * k;
+  const z = (CAM[8] + u * CAM[2] + v * CAM[5]) * k;
+  const up = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
+  return 1 - (1 - glowOf(g, x, y, z, up, g.low > 0 ? layers(x, y, z, up - LOOK.dip) : 0)) * rest;
+}
+/** The same evenly, with no steps in it (what the sea mirrors is dithered there): `c` red, green and blue, changed in place. */
+export function litEven(c: Float64Array): void {
+  let [r, g, b, sum, dark] = [0, 0, 0, 0, 1];
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const k = Math.min(1, Math.max(0, HERE[n]));
+    const at = Math.min(STEPS - 1e-6, k * STEPS);
+    const [from, to, t] = [GLOWS[n].ramp[at | 0], GLOWS[n].ramp[(at | 0) + 1], at - (at | 0)];
+    r += k * ((from & 255) * (1 - t) + (to & 255) * t);
+    g += k * (((from >>> 8) & 255) * (1 - t) + ((to >>> 8) & 255) * t);
+    b += k * (((from >>> 16) & 255) * (1 - t) + ((to >>> 16) & 255) * t);
+    sum += k;
+    dark *= 1 - k;
+  }
+  if (sum <= 0) return;
+  c[0] = c[0] * dark + (r / sum) * (1 - dark);
+  c[1] = c[1] * dark + (g / sum) * (1 - dark);
+  c[2] = c[2] * dark + (b / sum) * (1 - dark);
+}
+/** `from` gone `t` of the way to `to` (0 to 1). */
+export function over(from: number, to: number, t: number): number {
+  const k = (t * 256) | 0;
+  const r = (from & 255) + ((((to & 255) - (from & 255)) * k) >> 8);
+  const g = ((from >>> 8) & 255) + ((((to >>> 8) & 255) - ((from >>> 8) & 255)) * k >> 8);
+  const b = ((from >>> 16) & 255) + ((((to >>> 16) & 255) - ((from >>> 16) & 255)) * k >> 8);
+  return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+}
+/** The clouds' inks (`id`, under FIRE_INKS), each by the steps of the fire on it (nine a sun), two numbers a place: the ink it was (0: not known yet), and what came of it. */
+const FIRE_INKS = 16;
+const FIRED = new Int32Array(FIRE_INKS * 9 ** MOST_SUNS * 2);
+/** How many tones a cloud has (globe.ts DECK_TONES), and for each sun and tone how much of its glow comes through as steps of fire: a low one sets its underside alight, a high one its edge. */
+const TONES = 4;
+const COMES = new Float64Array(MOST_SUNS * TONES);
+function cloudFrame(): void {
+  GLOWS.forEach((g, n) => {
+    for (let tone = 0; tone < TONES; tone += 1) COMES[n * TONES + tone] = 8 * (0.45 + 0.55 * g.low) * (1 - ((0.6 - 0.35 * g.low) * tone) / TONES);
+  });
+}
+/** A cloud's ink `c`, the `id`th of them, of tone `tone`, before its suns' glows (no core): between `k` from `at` on and the next place there, `t` of the way; `d` the cell's place in the dither. */
+export function alight(c: number, id: number, tone: number, k: Float64Array, at: number, t: number, d: number): number {
+  const suns = GLOWS.length;
+  const off = OFFS[d];
+  let key = id;
+  for (let n = 0; n < suns; n += 1) {
+    const from = k[at + n];
+    const p = ((from + (k[at + suns + n] - from) * t) * COMES[n * TONES + tone] + off) | 0;
+    key = (key * 9 + (p > 8 ? 8 : p)) | 0;
+  }
+  const place = key << 1;
+  return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
+}
+/** Each sun's glow at a block's edge, in steps of fire but for the cloud's tone, and how much more by the cell (`fireRun`). */
+const FIRE_FROM = new Float64Array(MOST_SUNS);
+const FIRE_STEP = new Float64Array(MOST_SUNS);
+/**
+ * Clouds before their sky, `alight`: a run of blocks `size` cells wide along row `y`, from cell `x` to `xe`. `deck`: how thick they are at the blocks' upper corners, from `up` on, and at the lower ones
+ * from `low` on, `per` tones to one of it; the row lies `part` of the way down. `far`, from `bi` on: how much of the horizon's haze is in each block's; their `inks`, four hazes a tone. `net`: the glows
+ * at the same corners, a number a sun.
+ */
+export function fireRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, deck: Float32Array, up: number, low: number, per: number, part: number, far: Float64Array, bi: number, inks: Uint32Array, net: Float32Array): void {
+  const row = (y & 3) << 2;
+  const suns = GLOWS.length;
+  const from = FIRE_FROM;
+  const step = FIRE_STEP;
+  for (let xs = x; xs <= xe; xs += size, up += 1, low += 1, bi += 1) {
+    const left = (deck[up] + (deck[low] - deck[up]) * part) * per;
+    const by = ((deck[up + 1] + (deck[low + 1] - deck[up + 1]) * part) * per - left) / size;
+    for (let n = 0; n < suns; n += 1) {
+      const a = up * suns + n;
+      const b = low * suns + n;
+      const glow = net[a] + (net[b] - net[a]) * part;
+      from[n] = glow;
+      step[n] = (net[a + suns] + (net[b + suns] - net[a + suns]) * part - glow) / size;
+    }
+    const haze = far[bi];
+    const i = y * width + xs;
+    const many = xs + size - 1 <= xe ? size : xe - xs + 1;
+    for (let j = 0; j < many; j += 1) {
+      const d = ((xs + j) & 3) + row;
+      const t = left + by * j + BAYER4[d];
+      if (t < 1) continue;
+      const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
+      const id = tone * 4 + ((haze + BAYER4[d]) | 0);
+      let key = id;
+      for (let n = 0; n < suns; n += 1) {
+        const p = ((from[n] + step[n] * j) * COMES[n * TONES + tone] + OFFS[d]) | 0;
+        key = (key * 9 + (p > 8 ? 8 : p)) | 0;
+      }
+      const c = inks[id];
+      pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+    }
+  }
+}
+/** ...worked out: an ink with each sun's fire over it, in turn. */
+function fire(c: number, key: number): number {
+  let ink = c >>> 0;
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const p = Math.floor(key / 9 ** (GLOWS.length - 1 - n)) % 9;
+    if (p > 0) ink = over(ink, GLOWS[n].fire, p / 8);
+  }
+  FIRED[key * 2] = c;
+  FIRED[key * 2 + 1] = ink;
+  return ink;
+}
+/** A cloud before a sun itself (`k` its core: `coreAt`): thin, it hardly dims it; thick, a pale place shows where it is. */
+export function burning(c: number, k: number, n: number, thick: number, bayer: number): number {
+  const t = k * (1 - 0.62 * thick);
+  const p = Math.min(STEPS, (t * STEPS + 0.5 + (bayer - 0.47) * SOFT) | 0);
+  return p === 0 ? c : over(c, GLOWS[n].ramp[p], p / STEPS);
+}
+
+/**
+ * THE LAND IN THAT LIGHT, for any ground that is drawn and then lit (globe.ts's): `warmth` is how much of a low sun's own light falls on a slope (0 to 1), `inWarmth` lays it over the drawn colour.
+ * `up` the sun's height over level there, `face` how squarely the slope looks at it (both sines). Long, warm, and on one side of every rise.
+ */
+export function warmth(n: number, up: number, face: number): number {
+  const s = SUNS[n];
+  if (s === undefined || up <= -0.01 || up >= 0.4) return 0;
+  // (The slope in steps, level ground and a gentle one alike; the light itself evenly, or a whole country would warm in one step.)
+  const d = (face - up) * 3.2;
+  const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;
+  return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1) * lean;
+}
+/** Steps of it: so fine that none is seen; the clear ones are the slope's (`warmth`). */
+export const WARMTHS = 16;
+/** For each sun and step: what the ground's red, green and blue are times (of 256), and what is added. */
+const WARM = [0, 1, 2].map(() => new Int32Array((WARMTHS + 1) * 6));
+/** The frame's tables, `within` how far into the air the camera is. */
+export function warmFrame(within: number): void {
+  const out = { ink: 0, strength: 0, red: 0 };
+  for (let n = 0; n < Math.min(WARM.length, SUNS.length); n += 1) {
+    const s = SUNS[n];
+    const up = s.x * LOOK.ux + s.y * LOOK.uy + s.z * LOOK.uz;
+    // (By its height over the horizon seen, as its own colour in the sky is.)
+    sunlightAt(s, Math.max(0.02, up - LOOK.dip), out);
+    for (let k = 0; k <= WARMTHS; k += 1) for (let i = 0; i < 3; i += 1) {
+      const c = ((out.ink >>> (i * 8)) & 255) / 255;
+      const w = (k / WARMTHS) * within;
+      WARM[n][k * 6 + i] = Math.round(256 * (1 + w * (1.9 * c - 0.35)));
+      WARM[n][k * 6 + 3 + i] = Math.round(46 * w * c);
+    }
+  }
+}
+/** What is bright already (snow) gets no brighter than its light allows, so it keeps its tones: over KNEE only a third of what more there would be. */
+const KNEE = 205;
+const bright = (v: number, was: number): number => {
+  const from = Math.max(KNEE, was & 255);
+  return v <= from ? v : Math.min(255, from + (((v - from) * 85) >> 8));
+};
+/** A drawn colour with `w` (0 to 1) of sun `n`'s low light on it. */
+export function inWarmth(c: number, w: number, n: number): number {
+  const k = Math.min(WARMTHS, (w * WARMTHS + 0.5) | 0) * 6;
+  if (k === 0) return c;
+  const t = WARM[n];
+  const [r, g, b] = [(((c & 255) * t[k]) >> 8) + t[k + 3], ((((c >>> 8) & 255) * t[k + 1]) >> 8) + t[k + 4], ((((c >>> 16) & 255) * t[k + 2]) >> 8) + t[k + 5]];
+  return (0xff000000 | (bright(b, c >>> 16) << 16) | (bright(g, c >>> 8) << 8) | bright(r, c)) >>> 0;
+}
