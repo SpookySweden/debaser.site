@@ -5,9 +5,9 @@
 ## What isn't right
 - **It is one step past the brief.** The brief's rule alone (0.2) loses what Luke wants kept: the hollows fill evenly with loose dots. So the loose galaxies are carried on, each until it comes to a thread, and stay about it. The brief's plain rule is still there: `GENTLE.far` = `GENTLE.share`.
 - **It is calmer than today.** From 5:00 to 27:00 a galaxy moves 14 cells of the screen's 480, today 44. Most of that is before 15:00; after it they only creep along their threads.
-- **A little dearer, and the brief asked for no dearer.** COST_LINE
+- **A little dearer, and the brief asked for no dearer.** With the switch ON a picture takes 1 to 8% longer than `main`'s in the middle (0.04 to 0.37 ms), up to 24% in the slowest twentieth; two equal things differ by up to 5% on this machine. The next cycle, made in one picture at 51:00 on a black screen, takes 151 ms against 143. OFF: `main`'s times.
 - **The block (`?block=1`) no longer matches the map while the switch is on,** until its lane takes the lines below.
-- **The whole-hour film is four files:** in one it is 74 MB at the quality asked for. Its first minutes (the opening and the hot soup) are in their own colours, not near-black, as on the site.
+- **The whole-hour film is four files:** in one it is 74 MB at the quality asked for. The films and stills still have the dim strips above and below the whole view, which `main` has taken away since. The film's first minutes (the opening and the hot soup) are in their own colours, not near-black, as on the site.
 - Not looked at: a real browser. Everything here is drawn by the site's own engine, with no page round it.
 
 ## The choice for Luke, in what he would see
@@ -19,7 +19,7 @@
 | 0.4 | 44% | 29% | 27% | 12 | threads double and blur, on the way to today's tangle |
 | **NEW (my pick)** | **60%** | **41%** | **29%** | **14** | the drift: today's great slow streams, and the wide loose clouds between the knots |
 
-**Why this one:** it is the only one with clearer threads than today AND hollows and crowds at least as strong. Same dots, inks, dust, rings. What it does lose is today's wildness: a web, not weather. If that is what he likes, today's should win.
+**Why this one:** it has the clearest threads, the emptiest hollows and the fullest crowds of them all. (0.4 also beats today on all three, by much less, and by eye its threads double.) Same dots, inks, dust, rings. What it does lose is today's wildness: a web, not weather. If that is what he likes, today's should win.
 
 Films (460, near-black, TODAY left, NEW right): `films/whole-hour-1` to `-4` (the hour at CYCLE 10, four times as fast), `films/rest-30s.mp4` (27:00, real pace). Stills: `stills/`, cycles 420 and 460, whole and resting, and 0.2, 0.3, 0.4 at 27:00.
 
@@ -37,7 +37,7 @@ I ran 101 of OMEGA's older checks with the switch ON. Nine are mended (above). T
 - **They pin today's pictures or shares, so they need new numbers:** `check-cyclical` (fingerprints of pictures), `-great` (the busiest minute), `-places` (it reads the folds off a dot's rails, which now say where it stops), `check-omega-seeds` (how near its hole a dot is taken).
 - **NOT traced to the end:** `check-omega-one-life`, `-mark-live` (its own helper asks for a galaxy it has been put out of), `-rolls`, `-seeing`, `-one-story`, `-unlit`, `-unlit-gas`, `-world-clock`, `check-cyclical-map-go`, `-sandbox`, `-prefetch`.
 - **`check-omega-block`:** red until `claude/block-2b` takes the numbers.
-- **Clocks, on a very busy machine:** `check-omega-no-hitch` (one piece 13 ms), `check-cyclical-dive` (33 ms): run them again on a quiet one. **Red on `main` too:** `check-cyclical-uv1a`.
+- **A clock, on a very busy machine:** `check-cyclical-dive` (33 ms where 12 is allowed); not run again on a quiet one. (`check-omega-no-hitch` was red the same way, and passes on a quiet one.) **Red on `main` too:** `check-cyclical-uv1a`.
 
 ## For `claude/block-2b`
 Take `movesAt(n, t)` for holes and `carriedAt(n, t)` for galaxies (both from `rails.ts`), in `block-life.ts`:
@@ -49,4 +49,8 @@ Take `movesAt(n, t)` for holes and `carriedAt(n, t)` for galaxies (both from `ra
 - On its branch also `block-dust.ts` (lines 66, 112) and `block-slice.ts` (87).
 
 ## Proof
-PROOF_LINE
+- `Temp/check-omega-gentle-map.cjs` (80 s): seven claims, eleven planted faults, each seen red at its own claim. The share of galaxies within two squares of a thread, middle of five cycles, today to new: 5:00 31 to 39%, 15:00 38 to 59%, 27:00 35 to 60%, 40:00 32 to 50%, 47:00 31 to 45%. (The threads are today's own at 5:00, where the brief found them clear; the squares are of a 256 by 128 grid. By 47:00 one cycle in five is no better than today.)
+- When each galaxy lights, how long it burns, its name, kind and place: `main`'s, galaxy by galaxy, five cycles of 18,050, by fingerprints taken from `main`.
+- Off = `main`, cell for cell: `same-sky.cjs` against today's `main`, 1,604 pictures in 27 scenes, STARFIELDPLUS among them. Planted (the switch on): the map's scene goes red, STARFIELDPLUS's stays the same. (`same-sky`'s own `--plant` no longer finds its line, on `main` too.)
+- `npm run verify` passes in a fresh clone, and so does the check above. (A fresh clone first needs `npx next typegen`, or the typecheck misses Next's own types.)
+- Tools: `Temp/gentle-map/` (`bench`, `sides`, `film`, `around`, `meetings`, `ride`, `cost`).
