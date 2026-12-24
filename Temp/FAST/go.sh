@@ -1,0 +1,3 @@
+# One job each on the workers (never SERVER), pictures back in Temp/shots: bash Temp/FAST/go.sh "<command>" ...
+D="C:/Users/lukek/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_4199eda8-86da-45a4-a7de-3c7b0c1c4383"
+k=0; for c in "$@"; do k=$((k+1)); (timeout 580 node "$D/heavy-step.cjs" "FAST$k" --not-speed --worker-only -- $c > "Temp/shots/fast-log-$k.txt" 2>&1; echo "[$k] exit $?"; grep -vE "npm|worker:|core-js|^$|packages in" "Temp/shots/fast-log-$k.txt" | cut -c1-300 | tail -${LAST:-24}) & done; wait
