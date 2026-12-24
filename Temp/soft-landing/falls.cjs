@@ -10,7 +10,7 @@ if (process.argv[2] === '--one' && require.main === module) {
   const B = require('./lib.cjs');
   const [W, H] = size.split('x').map(Number);
   (async () => {
-    const p = await B.orbit({ which, kind, W, H, settle: 0 });
+    const p = await B.orbit({ which, kind, W, H, settle: 0, flown: () => {} });
     const up = [];
     await B.play(p, Number(wait), undefined, (i, ms) => up.push(ms));
     const sent0 = p.count.sent;

@@ -6,7 +6,7 @@
 const { open, serve, sleep } = require('../omega-laws/page.cjs');
 const { said } = require('./lib.cjs');
 const OLD = [
-  [/width \* height > EVERY_OTHER && ts\.seen/, 'width * height > BIG_SCREEN && ts.seen'],
+  [/if \(warmed >= WARMS \|\|/, 'if (warmed < 99 ||'],
   [/ease: 0\.5,/, 'ease: 1,'],
   [/light: 0,(\s*)beat: 0\.5,/, 'light: 0,$1beat: 1,'],
 ];
@@ -26,7 +26,9 @@ const kindOf = (sky, to) => sky.ask(async ([k, p]) => {
 }, to);
 async function once(base, old) {
   let put = 0;
-  const sky = await open({ base, at: 0.4, cycle: CYCLE, cell: 5, more: (source) => (old ? OLD.reduce((s, [from, to]) => { const t = s.replace(from, to); if (t !== s) put += 1; return t; }, source) : source) });
+  const count = (source) => source.replace(/const n = warmed;(\s*)warmed \+= 1;/, (all) => `${all} globalThis.__practised = (globalThis.__practised ?? 0) + 1;`);
+  const sky = await open({ base, at: 0.4, cycle: CYCLE, cell: 5, more: (source) => count(old ? OLD.reduce((s, [from, to]) => { const t = s.replace(from, to); if (t !== s) put += 1; return t; }, source) : source) });
+  // (Where each small picture fell.)
   try {
     if (old && put < OLD.length) throw new Error(`only ${put} of ${OLD.length} old lines put back`);
     const list = same !== null ? [{ i: same.dot }] : (await sky.galaxies({ stage: 'burning' })).filter((g) => g.kind !== 'dwarf');
@@ -55,16 +57,17 @@ async function once(base, old) {
       let state = k.state;
       Object.defineProperty(k, 'state', { get: () => state, set: (s) => { state = s; if (from === 0) from = now(); } });
       const orbit = [];
+      const small = [];
       const fall = [];
       const wide = [];
       let last = 0;
       const pictures = 120;
-      k.told = { orbit, fall, wide, done: false };
+      k.told = { small, orbit, fall, wide, done: false };
       k.onFrame = () => {
         const ms = now() - from;
         from = 0;
         const v = state.galaxy.visit;
-        if (orbit.length < 150) { orbit.push(ms); k.first = v.shown; last = now(); return; }
+        if (orbit.length < 150) { orbit.push(ms); small.push(globalThis.__practised ?? 0); k.first = v.shown; last = now(); return; }
         fall.push(ms);
         wide.push(now() - last);
         last = now();
@@ -93,7 +96,7 @@ async function once(base, old) {
       const t = await once(server.base, old).catch((e) => e);
       if (t instanceof Error) { console.log(`${old ? 'before' : 'now   '} no fall: ${t.message}`); continue; }
       const line = (l) => { const s = said(l); return `${s.mid.toFixed(1)} / ${s.p95.toFixed(1)} / ${s.worst.toFixed(0)}, over 16.7: ${s.over17}, over 33: ${s.over33}`; };
-      console.log(`${old ? 'before' : 'now   '} world ${t.to} ${t.w} x ${t.h}, down to ${t.low.toFixed(4)}: the fall ${line(t.fall)}; between two pictures ${line(t.wide)}; in orbit ${line(t.orbit)}${t.errors.length > 0 ? `; ERRORS ${t.errors}` : ''}`);
+      console.log(`${old ? 'before' : 'now   '} world ${t.to} ${t.w} x ${t.h}, down to ${t.low.toFixed(4)}: the fall ${line(t.fall)}; between two pictures ${line(t.wide)}; in orbit ${line(t.orbit)}, second by second ${[0, 1].map((n) => { const x = said(t.orbit.slice(n * 60, n * 60 + 60)); return `${x.mid.toFixed(1)} / ${x.p95.toFixed(1)}`; }).join(', ')}, small pictures drawn by its start ${t.small[0]}, a second in ${t.small[60]}, at its end ${t.small[149]}${t.errors.length > 0 ? `; ERRORS ${t.errors}` : ''}`);
     }
   } finally {
     server.stop();

@@ -13,7 +13,7 @@ const [W, H, S, BAND] = [384, 216, 2, 44];
 if (process.argv[2] === '--shoot') {
   const [, , , which, kind, out] = process.argv;
   (async () => {
-    const p = await B.orbit({ which, kind, settle: 130 });
+    const p = await B.orbit({ flown: () => {}, which, kind, settle: 130 });
     const shots = [];
     const pictures = await B.fall(p, 2, { each: () => shots.push(p.pixels.slice()) });
     fs.writeFileSync(out, Buffer.concat(shots.map((s) => Buffer.from(s.buffer))));

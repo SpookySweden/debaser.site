@@ -78,7 +78,7 @@ async function watched(p, seconds, orbit = false) {
 (async () => {
   // (`--orbit`: the first two seconds over a world in place of the fall: arriving there.)
   const orbit = process.argv.includes('--orbit');
-  const p = await B.orbit({ kind, which, settle: orbit ? 0 : 90 });
+  const p = await B.orbit({ flown: () => {}, kind, which, settle: orbit ? 0 : 90 });
   const one = await watched(p, Number(secs), orbit);
   if (!orbit) await B.rise(p);
   const two = orbit ? one : await watched(p, Number(secs));
