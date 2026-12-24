@@ -7,8 +7,8 @@ let going = false;
 const guard = (work: () => void): void => {
   try {
     work();
-  } catch {
-    scope.postMessage({ type: 'failed' }, []);
+  } catch (e) {
+    scope.postMessage({ type: 'failed', why: e instanceof Error ? `${e.message} ${e.stack?.split('\n')[1]?.trim() ?? ''}` : String(e) }, []);
   }
 };
 const goOn = (): void => {

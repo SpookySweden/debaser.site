@@ -314,6 +314,13 @@ function pageWordRules(key: string, colourId: string): string {
   return [...byLook].map(([look, selectors]) => `${selectors.join(',')}{${look}}`).join('');
 }
 
+/** The pressed key's look, as `pageWordRules` would say it, for this reader's theme (known by now: somebody pressed). */
+function pressedLook(colourId: string | undefined, themeId: string, constitution: ReturnType<typeof useWornConstitution>): { style: CSSProperties } {
+  const mark = moduleMark(colourId, moduleBarColour(themeId, constitution), constitution === 'glass' ? glassBars(themeId).slice(1) : []);
+  if (mark === null) return { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties };
+  return { style: { '--module-ink': mark.word, '--module-word': mark.word, '--module-swipe': mark.swipe } as CSSProperties };
+}
+
 /**
  * VISITOR's four places on the bar, in the modules' own word keys. A component of its own so that nothing it asks for (the
  * router, the sign-in) is asked while the full bar is drawn.
@@ -353,6 +360,16 @@ export default function SiteNav({ active }: { active?: NavKey }) {
   // colour picked (or no page of the bar's) there are no rules and the stylesheet's own pair stands.
   // VISITOR (SPEC-visitor-operator.md): the four places in place of the modules.
   const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
+  // The key just pressed is lit at once, before its page is drawn, and the one you are leaving goes out (Luke, 2026-12-23:
+  // faster switching between pages). Said by the press itself: Next's useLinkStatus stays quiet for a page already fetched
+  // ahead, as these are. `from`: a bar that outlives the move goes back to saying where you are.
+  const [pressed, setPressed] = useState<{ key: NavKey; from: NavKey | undefined } | null>(null);
+  const lit = pressed !== null && pressed.from === active ? pressed.key : active;
+  const press = (key: NavKey, event: MouseEvent) => {
+    // A press that opens a new tab or window, or one already dealt with, takes this page nowhere.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setPressed({ key, from: active });
+  };
   const current = MODULES.find((module) => module.key === active && module.href !== null && (mode === 'visitor' ? visitorShowsModule(module.key) : moduleIsOn(module, choices)));
   const wordRules = current === undefined ? '' : pageWordRules(current.key, moduleColour(current, choices) ?? '');
 
@@ -377,13 +394,20 @@ export default function SiteNav({ active }: { active?: NavKey }) {
             </button>
           );
         }
-        const isActive = module.key === active;
+        const key = module.key as NavKey;
+        const isActive = key === lit;
+        const isHere = key === active;
         // The page you are on keeps its word's colour under the pointer too (`--module-ink` is what the hover rule reads; the rules set it).
-        const look = !isActive ? hover : wordRules === '' ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': module.key };
+        // Just pressed, its colours go on the key itself: a change to the rules above would have the browser restyle the whole
+        // page being left before it showed (measured: a third of a second on a slow processor).
+        const look = !isActive ? hover : !isHere ? pressedLook(moduleColour(module, choices), themeId, constitution) : wordRules === '' ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': module.key };
         // Inside the installed app, CARDBOT's key opens its own window beside the game (SPEC-cardbot.md, D1); in a tab, the link.
-        const ownWindow = module.key === 'cardbot' ? { onClick: (event: MouseEvent) => { if (openCardBotWindow()) event.preventDefault(); } } : {};
+        const onClick = (event: MouseEvent) => {
+          if (module.key === 'cardbot' && openCardBotWindow()) event.preventDefault();
+          press(key, event);
+        };
         return (
-          <Link key={module.key} href={module.href} aria-current={isActive ? 'page' : undefined} className={`${wordClass(isActive)} module-key`} {...ownWindow} {...look} {...explainFrom(isActive ? { ...MODULE_EXPLAIN[module.key], what: `You are on ${module.label} now. Pressing it takes you back to its first page.` } : MODULE_EXPLAIN[module.key])}>
+          <Link key={module.key} href={module.href} aria-current={isHere ? 'page' : undefined} className={`${wordClass(isActive)} module-key`} onClick={onClick} {...look} {...explainFrom(isHere ? { ...MODULE_EXPLAIN[module.key], what: `You are on ${module.label} now. Pressing it takes you back to its first page.` } : MODULE_EXPLAIN[module.key])}>
             {module.label}
             {module.wip ? <WipTag /> : null}
           </Link>
