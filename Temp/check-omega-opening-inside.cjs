@@ -17,8 +17,8 @@ const PLANTS = {
   'a tab asleep taken in too': [1, DIVE, 'real - stay.at < STAY_ASLEEP', 'true'],
   'the galaxy picked for another DETAIL': [1, DIVE, 'stay.of !== next.cycle', 'stay.of === null', DIVE, 'stay.of === cycle && stay.dot >= 0 ? stay.dot', 'stay.dot >= 0 ? stay.dot'],
   'the place lost with the DETAIL': [1, DIVE, '  if (kept !== undefined) return kept;\n', ''],
+  'who the edge took, sent where some hole stood': [1, DIVE, "why !== 'edge' && life.fate[SWALLOW_AT] <= 1 ? life.hole", 'life.fate[SWALLOW_AT] <= 1 ? life.hole'],
   'only who a hole put out': [1, DIVE, '  if (!OPENING_INSIDE.on) return;\n  // (Its hole', "  if (!OPENING_INSIDE.on || why !== 'hole') return;\n  // (Its hole"],
-  'who the edge of the dark put out, taken in by a hole': [1, DIVE, "const stood = why === 'edge' ? at : null;", 'const stood = null;'],
   'a map picture between': [2, DIVE, '  state.stay = null;\n  // (Any other cycle', '  if (rails.f < 0.0002) return;\n  state.stay = null;\n  // (Any other cycle'],
   'the pale flash kept': [2, IN, 'mix(black, dusk, ease(flight))', "mix(mix(black, dusk, ease(flight)), dye(palette, 'white'), 0.25 * (1 - flight))"],
   'the streaks run inward': [3, IN, 'const q = wayOn(u);', 'const q = wayOn(1 - u);'],
@@ -60,7 +60,7 @@ if (process.argv.includes('--plants')) {
     for (let name = todo.shift(); name !== undefined; name = todo.shift()) {
       const claim = String(PLANTS[name][0]);
       const said = await new Promise((done) => {
-        const run = spawn(process.execPath, [__filename, '--only', claim], { env: { ...process.env, OPENING_PLANT: name } });
+        const run = spawn(process.execPath, [__filename, '--only', claim, ...(name.includes('the edge') ? ['--cycle', '2660'] : [])], { env: { ...process.env, OPENING_PLANT: name } });
         let text = '';
         for (const s of [run.stdout, run.stderr]) s.on('data', (d) => (text += d));
         run.on('exit', (code) => done({ code, text }));
@@ -115,13 +115,15 @@ const patchOf = (state) => { const m = state.cosmos.cycle.matter; return b.Place
 if (asked(1)) {
   // Its hole took it.
   const state = b.inside();
-  const { hole } = state.phase.life;
+  const { hole, edge } = state.phase.life;
   go(state, N, 0.84);
   step(state, 400);
-  ok(state.rung === 'cosmos' && !state.dark, 'its hole has taken the galaxy: out on the map');
+  ok(state.rung === 'cosmos' && !state.dark, `${edge ? 'the edge of the dark' : 'its hole'} has taken the galaxy: out on the map`);
+  const { x: cx, y: cy } = state.cosmos.root.cam;
   go(state, N, 0.9999);
   const k = state.cosmos.cycle.holes.findIndex((one) => one.id === hole);
-  const [x, y] = [state.cosmos.rails.holeX[k], state.cosmos.rails.holeY[k]];
+  // (By the edge: the place the map put you over.)
+  const [x, y] = edge ? [cx, cy] : [state.cosmos.rails.holeX[k], state.cosmos.rails.holeY[k]];
   go(state, N + 1, 0.0005);
   const want = ruled(state.cosmos.cycle, x, y);
   ok(state.rung === 'galaxy' && patchOf(state) === want, `untouched to the turn: inside, in the galaxy that lights first there (patch ${state.rung === 'galaxy' ? patchOf(state) : '-'}, the rule says ${want})`);
@@ -156,7 +158,7 @@ if (asked(1)) {
     one.values.detail = is;
     one.go(s, N + 1, 0.0005);
     const at = s.rung === 'galaxy' ? s.dot : -1;
-    const fresh = one.I.dotToWatch(s.cosmos.cycle, ...(() => { const old = one.Rails.makeCycle(0, N, { detail: is }); const j = old.holes.findIndex((q) => q.id === one.heldBy); const r = one.Rails.stateAt(old, 0.9999, one.Rails.newState(old)); return [r.holeX[j], r.holeY[j]]; })());
+    const fresh = one.I.dotToWatch(s.cosmos.cycle, ...(() => { if (one.heldAt !== null) return [one.heldAt.x, one.heldAt.y]; const old = one.Rails.makeCycle(0, N, { detail: is }); const j = old.holes.findIndex((q) => q.id === one.heldBy); const r = one.Rails.stateAt(old, 0.9999, one.Rails.newState(old)); return [r.holeX[j], r.holeY[j]]; })());
     one.draw(s);
     ok(at === fresh && at < s.cosmos.cycle.matter.n, `DETAIL from ${was} to ${is} at 57:00: the galaxy its new map has first (${at}, ${fresh})`);
     if (at < 0) continue;

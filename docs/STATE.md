@@ -77,7 +77,7 @@ working sessions' status notes.
 - A PIECE THAT LANDS SWITCHED OFF is built and started once with its switch ON before anyone calls it ready (the packer throws switched-off code away, so a green build says nothing
   of it): on GitHub, `node Temp/switch-on.cjs <SWITCH> <file under app/lib/backdrops> [share of a cycle] [pictures]`, and look at its picture; the built picture beside the dev
   server's, dot by dot: `node Temp/built-beside-dev.cjs <SWITCH> <file> <share>,<share>`. What is new under Temp/ needs `git add -f`.
-- LEAGUE HOLD (2026-12-23): a file `server-game-hold.on` beside heavy-step.cjs keeps every heavy step off SERVER between matches too, `gaming-pc.off` the
+- LEAGUE HOLD (2026-12-23; NOT ON: lifted 2026-12-24 on his word): a file `server-game-hold.on` beside heavy-step.cjs keeps every heavy step off SERVER between matches too, `gaming-pc.off` the
   same for the PC: only on Luke's word, lifted on his word (the site's own build is not held, but never starts in a match). A watchman raises `MATCH-ON`
   in the sessions folder while a match runs on SERVER: every session ends its turn then. heavy-step.cjs changed for it that day (copy:
   heavy-step.before-hold.cjs), so the sum above is the older one.
@@ -497,7 +497,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE HOT SOUP and THE LIGHT ESCAPES (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
   THE OPENING FROM INSIDE and MOMENTUM (both ON, 2026-12-23, Luke: "Yes, both"; `cyclical/opening-inside.ts` `OPENING_INSIDE.on`, `darkmatter.ts` `COAST.on`; check-omega-opening-inside): who was inside a galaxy at its end and has not touched the map since is taken at the turn into the galaxy that
-  lights first where the hole that took it stood (or where it stood itself, if the edge of the dark took it), sees the opening rush out past, and waits there for its first light; on the map the opening's colours glide on instead of stopping dead. On the laptop at DOT 5 at most 11.4 ms.
+  lights first where the hole that took it stood (or where it stood itself, if the edge of the dark took it), sees the opening rush out past, and waits there for its first light. Before the fog has cleared (4:58) nothing of a galaxy is drawn for anybody inside one (`galaxyThere`); then its gas comes up over 7 s, and no crash is marked in it before it lights. On the map the opening's colours glide on instead of stopping dead. On the laptop at DOT 5 at most 11.4 ms.
   SHOW AND TRUE (2026-12-23, Luke: yes to the plan; `backdrops/show-view.ts`, `cyclical/show-words.ts`, `sky-temperature.ts`, `real-words.ts`): [ SHOW ] in OMEGA's corner or S sets the sky out for a room (windows out of sight, the act's
   name very large, the corner's few facts), ESC or S brings all back; the corner says the sky's temperature and, till the first suns, NOT TO SCALE; [ WHAT IS REAL ] says what is computed, chosen and drawn. No switch.
   INSIDE A STORM (on `main` and ON, 2026-12-23, Luke of its film: "looks good so far"; `INSIDE.on`, `starfieldplus/inside.ts`, `veil.ts`; on the laptop at DOT 5 the middle second 15.0 ms off and on over water, 8.0 / 8.9 over a giant; the first flash on a fresh page 22.4): dark and close in it, its eye, its lightning.
@@ -558,7 +558,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
   THE DRAWING IN (Luke, 2026-12-23, of its film: "new one looks good"; `cyclical/drawing-in.ts`, ON, first cycle `DRAWN.from` 456, counted from 5 December by each viewer's own CYCLE: at 60 minutes from 00:00 UTC on 24 December, at any shorter length at once; `rim-look.ts`;
   check-omega-drawing-in, check-omega-drawn-fates): after the turn one dark spreads from the heaviest hole with a soft, uneven edge. What it is coming for dims, thins and is
-  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`.
+  drawn out along it; a hole it reaches goes. Only what a hole takes falls in. Counts: `docs/lanes/drawing-in-fates/`. The corner says no place and no way in from the last galaxy's end to the next cycle (`readout.ts` `webWords`).
   THE BLACK ENDING (Luke, 2026-12-23: the holes stay gone, the crunch stays; `rim-look.ts` `leftAt`, `ENDS.rise`; check-omega-black-ending): the heaviest hole fades last, and
   from 51:00 nothing is on the screen (`POINT B: ONE HORIZON HOLDS EVERYTHING`). From 55:48 the crunch's own lights come up out of the black, few at first; from 58:41 the crunch and the opening are as they were.
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star

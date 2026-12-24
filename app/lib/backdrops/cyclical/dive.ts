@@ -438,10 +438,9 @@ function overHole(state: OmegaState, life: Life | null, why: Why): void {
   state.parked = at === null ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
   if (life !== null) holdsNow(cycle, life);
   if (!OPENING_INSIDE.on) return;
-  // (Its hole; none: where its dot last stood; that forgotten, its cycle being over: the middle of what you look at. No hole took it but the edge of the dark: where it stood.)
+  // (Its hole; none, or gone by the edge: where its dot last stood; that forgotten, its cycle being over: the middle of what you look at.)
   const had = life !== null && life.n === cosmos.n && state.dot >= 0 && state.dot < cycle.matter.n;
-  const stood = why === 'edge' ? at : null;
-  state.stay = { n: cosmos.n, hole: stood === null && life !== null && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: stood?.x ?? (had ? rails.matterX[state.dot] : root.cam.x), y: stood?.y ?? (had ? rails.matterY[state.dot] : root.cam.y), dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
+  state.stay = { n: cosmos.n, hole: life !== null && why !== 'edge' && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: why === 'edge' && at !== null ? at.x : had ? rails.matterX[state.dot] : root.cam.x, y: why === 'edge' && at !== null ? at.y : had ? rails.matterY[state.dot] : root.cam.y, dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
 }
 
 /** From this share of the cycle on the galaxy to be taken into is made ahead, `AHEAD_MS` of every other picture. */
