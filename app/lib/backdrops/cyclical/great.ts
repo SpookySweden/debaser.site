@@ -44,9 +44,9 @@ export const GREAT = {
    *  the worst is 37 at once, the median 25, at minute 23 to 28 (Temp/cyclical/gl2/thin-share2.cjs). Gas is the stand-in
    *  "lit under ten minutes" until UV1c; when FORM's gas comes in, this share is set again. */
   thin: 0.2,
-  /** The same for a cycle that gathers gently (`rails.ts` GENTLE): side by side in their threads, twice as many galaxies light as they meet
-   *  (the B's), so this share of them comes to today's number, about 41 an hour (Temp/gentle-map/meetings.cjs, ten cycles). */
-  thinGentle: 0.09,
+  /** The same for a cycle that gathers gently (`rails.ts` GENTLE): side by side in their threads, three times as many galaxies light as they meet
+   *  (the B's), so this share of them comes to today's number, about 40 an hour (Temp/gentle-map/meetings.cjs, nine cycles). */
+  thinGentle: 0.06,
   /** Steps a cycle (four a minute); the span searched, from THE SPREAD's end to POINT B. */
   steps: 240,
   from: 0.08,

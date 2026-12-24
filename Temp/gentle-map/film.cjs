@@ -1,7 +1,6 @@
 /*
  * THE MAP GATHERS GENTLY, filmed by the site's own engine (no browser): today on the left, gathering gently on the right, near-black, the minute in yellow.
- *   node Temp/gentle-map/film.cjs <out.mp4> --n 460 --minutes 10 --fast 4 --from 0 --to 60 --view whole|rest [--fps 12] [--crf 16] [--below]
- * --below: today above, new below (for a wide screen's whole width each).
+ *   node Temp/gentle-map/film.cjs <out.mp4> --n 460 --minutes 10 --fast 4 --from 0 --to 60 --view whole|rest [--fps 12] [--crf 16]
  */
 'use strict';
 const fs = require('node:fs');
@@ -20,7 +19,7 @@ const minute = (f) => { const s = Math.floor(f * 3600 + 1e-6); return `${Math.fl
 const run = (...args) => new Promise((done, fail) => spawn('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' }).on('close', (c) => (c === 0 ? done() : fail(new Error(`ffmpeg ${c}`)))));
 
 (async () => {
-  const sides = [0, 0.2].map((share) => side({ n: N, share, minutes: MINUTES, view: VIEW, from: Math.max(0, FROM) }));
+  const sides = [0, 1].map((share) => side({ n: N, share, minutes: MINUTES, view: VIEW, from: Math.max(0, FROM) }));
   if (FROM > 0) for (const s of sides) s.at(FROM, 60);
   const raw = `${OUT}.raw.mkv`;
   const child = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${row}x${h}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-threads', '1', raw], { stdio: ['pipe', 'inherit', 'inherit'] });

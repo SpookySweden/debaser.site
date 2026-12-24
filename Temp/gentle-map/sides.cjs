@@ -1,7 +1,7 @@
 /*
  * THE MAP GATHERS GENTLY: OMEGA drawn by the site's own engine (no browser), the map as today and gathering gently, on a near-black
  * ground. The cells are the page's own at GRID 4 on a 1920 by 1080 screen.
- *   node Temp/gentle-map/sides.cjs <folder> [--cycles 420,460] [--at 5,15,27,40,47] [--shares 0,0.2] [--views whole,rest] [--pair]
+ *   node Temp/gentle-map/sides.cjs <folder> [--cycles 420,460] [--at 5,15,27,40,47] [--shares 0,1] [--views whole,rest] [--pair]
  * One picture each, at full size; --pair: today beside new in one picture too.
  */
 'use strict';
@@ -9,12 +9,12 @@ const path = require('node:path');
 const { engine, png, random } = require('../THE-VIEW/load.cjs');
 const [w, h] = [480, 270];
 
-/** One side: `at(f)` draws the picture at share `f` of cycle `n`, going on from the one before. `share` 0: today. */
+/** One side: `at(f)` draws the picture at share `f` of cycle `n`, going on from the one before. `share` as `bench.cjs` has it: 0 today, 1 the switch's own. */
 function side({ n, share, minutes = 60, view = 'whole', from = 0, ground = 'signal', keepAs = null }) {
   const e = engine();
   const R = e.lib('cyclical/rails.ts');
   e.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
-  Object.assign(R.GENTLE, { on: share > 0, from: 0, share: share || 0.2 });
+  Object.assign(R.GENTLE, { on: share > 0, from: 0, ...(share === 1 ? {} : { share: share || 0.2, far: 0 }), ...JSON.parse(process.env.GENTLE ?? '{}') });
   if (keepAs !== null) e.lib('cyclical/great.ts').GREAT.thinGentle = keepAs;
   const GROUND = e.lib('theme.ts').themeGround(ground, true);
   const V = e.V.surveyEngine;
@@ -50,13 +50,13 @@ module.exports = { side, pair, w, h };
 if (require.main === module) {
   const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
   const folder = process.argv[2];
-  const shares = arg('--shares', '0,0.2').split(',').map(Number);
+  const shares = arg('--shares', '0,1').split(',').map(Number);
   for (const n of arg('--cycles', '420,460').split(',').map(Number)) for (const view of arg('--views', 'whole,rest').split(',')) for (const m of arg('--at', '5,15,27,40,47').split(',').map(Number)) {
     const both = shares.map((share) => {
       const s = side({ n, share, view, from: m / 60 });
       const px = s.at(m / 60, 60).slice();
       for (let i = 0; i < px.length; i += 1) if (px[i] === 0) px[i] = s.GROUND;
-      png(path.join(folder, `${n}-${view}-${String(m).padStart(2, '0')}-${share === 0 ? 'today' : `new${share === 0.2 ? '' : share}`}.png`), px, w, h, 4, s.GROUND);
+      png(path.join(folder, `${n}-${view}-${String(m).padStart(2, '0')}-${share === 0 ? 'today' : `new${share === 1 ? '' : `-${share}`}`}.png`), px, w, h, 4, s.GROUND);
       return px;
     });
     if (process.argv.includes('--pair')) { const [px, pw, ph] = pair(both[0], both[1]); png(path.join(folder, `pair-${n}-${view}-${String(m).padStart(2, '0')}.png`), px, pw, ph, 2); }

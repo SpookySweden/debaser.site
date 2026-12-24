@@ -1,12 +1,12 @@
 /*
  * THE MAP GATHERS GENTLY: how many great meetings an hour shows, today and gathering gently, by the thinning (`great.ts`).
- *   node Temp/gentle-map/meetings.cjs [--share 0.2] [--from 420] [--cycles 10] [--thins 0.2,0.1,0.08]
+ *   node Temp/gentle-map/meetings.cjs [--share 1] [--from 420] [--cycles 10] [--thins 0.2,0.1,0.08]
  * Shown: what `keptOf` keeps; ON THE MAP: those the map can draw (their two near enough: `pair-map.ts` MEET.within); MOST: at once.
  */
 'use strict';
 const { side } = require('./sides.cjs');
 const arg = (n, or) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : or);
-const [share, from, count] = [Number(arg('--share', 0.2)), Number(arg('--from', 420)), Number(arg('--cycles', 10))];
+const [share, from, count] = [Number(arg('--share', 1)), Number(arg('--from', 420)), Number(arg('--cycles', 10))];
 const rows = new Map();
 for (let k = 0; k < count; k += 1) {
   const n = from + 7 * k;
@@ -14,7 +14,7 @@ for (let k = 0; k < count; k += 1) {
   const G = s.e.lib('cyclical/great.ts');
   const cycle = s.state.cosmos.cycle;
   const all = G.meetingsOf(cycle);
-  for (const thin of arg('--thins', share === 0 ? '0.2' : '0.2,0.12,0.1,0.08').split(',').map(Number)) {
+  for (const thin of arg('--thins', share === 0 ? '0.2' : '0.09,0.07,0.05').split(',').map(Number)) {
     G.GREAT.thin = thin;
     G.GREAT.thinGentle = thin;
     const kept = G.keptOf(all, 'gassy', thin);

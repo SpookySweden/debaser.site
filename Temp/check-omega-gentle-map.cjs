@@ -1,7 +1,8 @@
 /**
  * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md; `rails.ts` GENTLE), by the site's own code:
  *   threads  the share of the galaxies within two squares of a thread (today's own at 5:00, when they stand clear: `gentle-map/bench.cjs` HOLD), at five minutes
- *            of five cycles: more of them gently at 15:00 and 27:00 in every cycle, and they move less than a fifth as far;
+ *            of five cycles: a third more of them gently at 15:00 and 27:00 in every cycle; and they still move, less than half as far;
+ *   style    what Luke keeps (24 December): the hollows are as empty and the crowds at the knots as full as today's at 27:00, to a fifth;
  *   lights   when each galaxy lights and how long it burns are `main`'s own, galaxy by galaxy (its fingerprints, taken from 17410caa6), and so are its name, kind and place;
  *   off      with the switch off, and in every cycle before `from`, where everything stands and when it goes are `main`'s own;
  *   shown    the great meetings of an hour are about as many as today (three quarters to one and a third of them over ten cycles);
@@ -17,19 +18,21 @@ const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
 const PLANTS = {
-  'places by the whole growth': ['threads', 'rails.ts', "GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(t)) : growthAt(t)", 'growthAt(t) : growthAt(t)'],
-  'the lights by the gentle way too': ['lights', 'rails.ts', 'const first = timeOfGrowth(s.d1[i]) + LAG;', 'const first = timeOfGrowth(gentleFrom(cycle.n) ? s.d1[i] / 2 : s.d1[i]) + LAG;'],
+  'nothing stops at a thread': ['threads', 'rails.ts', 'if (was > GENTLE.thick && now < was) {', 'if (false) {'],
+  'nothing drifts on': ['threads', 'rails.ts', 'drift: 0.3', 'drift: 0'],
+  'the loose ones not carried on': ['style', 'rails.ts', 'far: 0.6', 'far: 0.2'],
+  'the lights read after the landings': ['lights', 'rails.ts', '  const threads = threadsOf(cycle);\n  // GL2a', '  const threads = threadsOf(cycle);\n  if (threads !== null) for (let i = 0; i < n; i += 1) landInto(s, i, threads);\n  // GL2a'],
   'the switch not asked': ['off', 'rails.ts', 'GENTLE.on && n >= GENTLE.from', 'n >= GENTLE.from'],
   'the first cycle not asked': ['off', 'rails.ts', 'GENTLE.on && n >= GENTLE.from', 'GENTLE.on'],
   'thinned as today': ['shown', 'great.ts', 'gentleFrom(n) ? GREAT.thinGentle : GREAT.thin', 'GREAT.thin'],
-  'a hole that takes all but one': ['black', 'rails.ts', 'const startOf = (owner: number, from: number): number =>', 'const startOf = (owner: number, from: number): number => owner === 0 ? 0.9 :'],
+  'one grain taken too late': ['black', 'rails.ts', 'gooSwallow[i] = date;', 'gooSwallow[i] = i === 5 ? 0.9 : date;'],
   'a crunch without its black': ['black', 'rim-look.ts', '1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW))', '1'],
   'holes looked for where they would have ended': ['ends', 'rails.ts', 'const holesEnd = movesAt(cycle.n, STILL_FROM);', 'const holesEnd = 1;'],
   'the near ones taken as today': ['ends', 'rails.ts', 'gentleFrom(n) ? GENTLE.nears : 0.6', '0.6'],
 };
 const arg = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : null);
 const [only, plant] = [arg('--only'), arg('--plant')];
-const PARTS = ['threads', 'lights', 'off', 'shown', 'black', 'ends'];
+const PARTS = ['threads', 'style', 'lights', 'off', 'shown', 'black', 'ends'];
 const CYCLES = [420, 431, 460, 466, 470];
 /** `main`'s at 17410caa6, by `--print`: [the lights, everything else that a cycle is at five moments] of each of CYCLES. */
 const MAIN = {'420': ['18752342cb96', '832599c31742'], '431': ['fd8bd481c978', 'bd96055ad37a'], '460': ['9b19e04cb432', 'e6277517b51a'], '466': ['4243b3a205ba', 'd1a389e8f9ec'], '470': ['09a9c8752b28', '53a7f0808b02']};
@@ -94,7 +97,7 @@ if (only === null && plant === null && !process.argv.includes('--print')) {
     console.log(JSON.stringify(Object.fromEntries(CYCLES.map((n) => { const c = make(n, false); return [n, [lights(c), rest(c)]]; }))));
     process.exit(0);
   }
-  const { clear, MINUTES } = require('./gentle-map/bench.cjs');
+  const { clear, style, MINUTES } = require('./gentle-map/bench.cjs');
   const pct = (v) => `${(100 * v).toFixed(0)}%`;
   const taken = (L, m) => L.swallow.filter((s) => s <= m / 60).length / L.n;
 
@@ -112,10 +115,18 @@ if (only === null && plant === null && !process.argv.includes('--print')) {
           return MINUTES.map((m, k) => { const { hold } = clear(e, c, m); sums[j][k] += hold / CYCLES.length; return hold; });
         });
         console.log(`   cycle ${n}: ${MINUTES.map((m, k) => `${m}:00 ${pct(both[0][k])} -> ${pct(both[1][k])}`).join('   ')}`);
-        for (const k of [1, 2]) assert.ok(both[1][k] > both[0][k] + 0.03, `cycle ${n}, ${MINUTES[k]}:00: ${pct(both[1][k])} by a thread, today ${pct(both[0][k])}`);
+        for (const k of [1, 2]) assert.ok(both[1][k] > 1.33 * both[0][k], `cycle ${n}, ${MINUTES[k]}:00: ${pct(both[1][k])} by a thread, today ${pct(both[0][k])}`);
       }
       console.log(`   middle: ${MINUTES.map((m, k) => `${m}:00 ${pct(sums[0][k])} -> ${pct(sums[1][k])}`).join('   ')}; moved from 5:00 to 27:00 ${(480 * moved[0]).toFixed(1)} -> ${(480 * moved[1]).toFixed(1)} cells of 480`);
-      assert.ok(moved[1] < moved[0] / 5, 'they move less than a fifth as far');
+      assert.ok(moved[1] < moved[0] / 2, 'they move less than half as far');
+      assert.ok(480 * moved[1] > 13, `${(480 * moved[1]).toFixed(1)} cells: they still move`);
+    },
+    style() {
+      for (const n of CYCLES) {
+        const [was, now] = [false, true].map((gentle) => style(e, make(n, gentle), 27));
+        console.log(`   cycle ${n}: hollows ${pct(was.hollows)} -> ${pct(now.hollows)} of the map, in crowds ${pct(was.crowds)} -> ${pct(now.crowds)} of the galaxies`);
+        for (const k of ['hollows', 'crowds']) assert.ok(now[k] > 0.8 * was[k], `cycle ${n}: ${k} ${pct(now[k])}, today ${pct(was[k])}`);
+      }
     },
     lights() {
       for (const n of CYCLES) assert.equal(lights(make(n, true)), MAIN[n][0], `cycle ${n}: the lights, names, kinds and places are main's`);
