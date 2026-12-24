@@ -74,10 +74,11 @@ export const LOOK = {
 const SWEPT = { from: 0.29, grows: 5.6, tired: 0.58, out: 0.95 };
 const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math.min(SWEPT.tired, age) - SWEPT.from)) * (1 - smooth(SWEPT.tired, SWEPT.out, age));
 /**
- * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), less of it where the gas is thick (to `heart` of it; `thick`:
- * how soon), more on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it (`warm`, and `blue` from 7500 to 11500 kelvin).
+ * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), and creeps round its thin rim and through its veils, while
+ * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon). More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
+ * (`warm`, and `blue` from 7500 to 11500 kelvin).
  */
-export const SKYLIT = { much: 1200, heart: 0.5, thick: 2.2, side: 0.45, warm: 0.36, blue: 0.66 };
+export const SKYLIT = { much: 1500, heart: 0.36, rim: 0.7, thick: 0.8, side: 0.45, warm: 0.3, blue: 0.66 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -382,7 +383,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
       if (sky !== undefined) {
-        const falls = stops * SKYLIT.much * sky[4] * (SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * thick)) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
+        const falls = stops * SKYLIT.much * sky[4] * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
       }
@@ -393,6 +394,10 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
   }
   close();
+  if (sky !== undefined) {
+    const left = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
+    for (let k = 0; k < out.n; k += 1) out.slab[k].lit *= left;
+  }
   return out;
 }
 
