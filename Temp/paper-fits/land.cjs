@@ -45,7 +45,7 @@ function landOf(R, own, w, finest = 2) { // (Two: the finest pieces made the lan
    * RIVERS BY SIZE (the law: what is too small to be seen grows in, it never appears): from orbit only the greatest of the coarse land's rivers, then all of the coarse land's, then the greater of the
    * finer land's, then all: each step lets in rivers of some eight times less land. How far inside the river a place is, on the ground; a coarse river's width is pressed, it is a line up there.
    */
-  const flow = (q, fp) => { const [l, name] = fp > 0.0045 ? [1, 'great'] : [1, 'line']; let v = 0; for (const [p, x, y, k] of R.sayAt(l, q)) v += k * G.read(p[name], N, x, y); return (v > 0 ? v * 0.3 : v) * S[l] * 0.8; };
+  const flow = (q, fp) => { const [l, name] = fp > 0.0045 ? [1, 'great'] : [1, 'line']; let v = 0; for (const [p, x, y, k] of R.sayAt(l, q)) v += k * G.read(p[name], N, x, y); return (v > 0 ? v * 0.15 : v) * S[l] * 0.8; };
   const sum = new Float64Array(KINDS); const Q = [0, 0, 0];
   const KIN = { k: 0 }, fs4 = new Float64Array(KINDS);
   /** The family that plainly holds a place in the land of level l (or -1), and its kind there (KIN). */
