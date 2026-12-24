@@ -135,11 +135,16 @@ A file that makes a thing never asks which layer is on: it fills the description
 | `land.ts`, `step.ts` | the tiles awake, the book of every amount, sleeping and waking; one step |
 | `water.ts`, `slides.ts`, `lava.ts`, `fire.ts`, `weather.ts`, `heat.ts` | the laws, one file each |
 | `hands.ts` | the eight hands |
-| `look.ts` (the helper's side), `shown.ts` (the picture's) | the difference from the untouched ground, made calm, and laid on the picture's tiles (`Tile.bare` what a tile was baked as, `Tile.changed` how often) |
-| `helper.ts`, `hand.worker.ts`, `hand-boot.ts` | the helper thread, 90 steps a second |
-| `sky.ts`, `pick.ts` | the ring, the drops, the place under the pointer |
+| `look.ts` (the helper's side), `shown.ts`, `tint.ts` (the picture's) | the difference from the untouched ground, made calm, and laid on the picture's tiles (`Tile.bare` what a tile was baked as, `Tile.changed` how often); a thing smaller than a sample grows in as a tint; land worked out anew is eased into (`Lag`, `wear`) |
+| `stroke.ts`, `store.ts`, `well.ts` | a stroke: whole numbers, three seconds at most; the strokes in memory or in this browser (IndexedDB `debaser-cyclical-hand`, and a channel between windows); what is left to pour |
+| `past.ts` | the land worked out from the list of strokes, in its order: the truth for everybody. `LAWS` goes up whenever a law, or the ground under it, changes: land kept in a browser is worked out again then |
+| `answers.ts` | for FIRE AND TIME: what a cell of 4 x 4 places tells a fire, and since when (`answerAt`) |
+| `helper.ts`, `hand.worker.ts`, `hand-boot.ts` | the helper thread, 90 steps a second: the land he sees and the truth beside it |
+| `sky.ts`, `pick.ts` | the ring, the drops, the place under the pointer; where he stands and what he sees |
 
-Its keys: `components/backdrops/HandStrip.tsx`. Its proof: `node Temp/check-omega-hand.cjs` (`--plants` for the faults); in a browser `Temp/hand/browser.cjs`.
+Heights come through one door: `ground.ts` `groundsOf`, which asks `bakeTile`; land that has to be made first puts itself in `landFirst`.
+
+Its keys: `components/backdrops/HandStrip.tsx`. Its proof: `node Temp/check-omega-hand.cjs` (`--plants` for the faults); in a browser `Temp/hand/browser.cjs`, and `two-windows.cjs`; its speed `laptop.cjs`, `hitch.cjs`.
 
 ## The hot soup (3:00 to 4:58 of the hour)
 

@@ -1,60 +1,59 @@
-# A HAND ON A WORLD: report of the first session (2026-12-23, steps 1 to 4, film A)
+# A HAND ON A WORLD: report of the second session (2026-12-24, steps 5, 6 and 7)
 
-**It works in the site, and it is off** (`HAND.on` in `terrain/hand/switch.ts`; nothing Luke sees has changed). `film-a.mp4`, 72 s, is for him.
+**It stands, and it is off** (`HAND.on` in `terrain/hand/switch.ts`; nothing Luke sees has changed). No database, no table, no migration: memory and the browser's own store only.
 
-**What he will see:** near the ground of a world, `[ HAND ]` stands at the left. With it on: a dotted ring on the land under the pointer; left pours, right takes back; RAIN, SAND, RAISE ROCK, LOWER, LAVA, FROST, SEEDS, FIRE (keys 1 to 8); the wheel sets the width, the middle button and the arrows move the view, ESC ends it. Rain runs down the real slopes, a dam gathers a lake behind it, lava stiffens in the lake.
+**What he will see, new:** what he did to a world is there tomorrow, and in a second window, without a key touched there. `[ TAKE BACK LAST ]` and `[ TAKE BACK ALL MINE HERE ]`: the land heals as if it had never been. A white bar shows what is left to pour. From high up his lake first shows as a tint and then gathers; nothing is there and then gone. Raised rock is bare rock. The land never leaps under him.
 
-## What is not right yet, or is his to judge
-1. **From high up his lake is small.** At 1.02 radii it is plain; at 1.05 a lake 200 places long is a wide place in the river; at 1.16 it was gone: smaller than one sample of the picture, like the rivers there. The brief's "up to orbit: it is there" holds only for bigger works.
-2. **A dam takes patience.** The country there is gentle (3 whole amounts a place, the bench had 72), so a dam must be long, and the lake needs about a minute. The film shows that part five times as fast, and says so.
-3. Rock and heaps look steep: the ground is drawn five times as tall as it is. I made sand and soil lie three times flatter than on the bench for that.
-4. The ring climbs over a dam and looks like a tall hoop there.
-5. Poured water does not dry up in the sun and no rain falls by itself (the bench has both). With them no tile could ever sleep, and his lake would not be there tomorrow. What boils off is booked as "in the sky" and stays there.
-6. The river below a dam stays full.
+Four stills for the coordinator, on today's ground: `2-1` from the ground, `2-2` from 1.02 radii, `2-3` from 1.05, `2-4` taken back. No film, as asked.
 
-## Proved: `node Temp/check-omega-hand.cjs` (13 claims, about a minute), `--plants` (18 faults, each seen red)
+## 1. The hitch
+Two causes. A view at rest takes a quarter of its samples a picture, and the hand made every picture whole while he poured: its land comes in only where a set of samples begins now. And a tile's arrays, replaced for the first time, threw away the drawing's compiled code. Here, 384 x 216, ms:
+
+| | middle | worst of 360 |
+|---|---|---|
+| the first session's way | 14.0 | 47 |
+| now, three runs | 11.2 to 13.4 | 25, 29, 30 |
+
+At 600 x 323: middle 20 to 22, worst 38 to 40. **This is a cloud machine; the laptop has not run it.** `node Temp/hand/laptop.cjs` prints both ways; everything it needs is in this branch's `Temp/hand` and the site's code, and it fetches nothing.
+
+## 2. Proved: `node Temp/check-omega-hand.cjs` (27 parts, a minute and a half), `--plants` (30 faults)
 | Brief's claim | What came out | Fault seen red |
 |---|---|---|
-| 1 totals | water, sand, rock exact over 900 steps, eight hands; also with only five tiles that may wake; silt over a border grain for grain | a slide that loses a grain; an outflow not booked; another way of dividing |
-| 2 no stroke | 0 cells differ, six kinds of world, three heights, tiles awake under it | one unit |
-| 3 sleep | asleep till woken, and 145 tiles kept awake by force: the same number after 6,280 steps | a tile not woken by its neighbour |
-| 4 river | as deep after 3,000 steps, nothing runs over to the sleeping side | no water from the sleeping side |
-| 5 cube's edge | lakes over two edges and a corner lie level to 15 of 1024 over 65 places | the edge as a wall |
-| 8, half of it | a lake is seen from 1.05 radii where it was poured (12 cells differ). Closed and opened again: second session | the far levels left out |
-| 10 flicker | 0.000 cells in a hundred go to and fro after rain and lava, as on untouched ground. **Measured without clouds and with the sun's glitter held** | a height that jumps |
-| 11 work | nought tiles made or told once all sleeps, and the helper has no timer | (with 10) |
+| 6 one land | two windows shaping one place at once, news 50, 300, 1,500 ms late, and a third that has it from the store in another order: the same number at rest and while it moves | strokes counted as they arrive |
+| 7 alone | 100.00 places in 100 within a quarter of a sheet; **the middle one off by 2 of 1024, one in a hundred over 42, the worst 146** | waits left out. The brief's bound does not catch this on such gentle country, so the claim also asks for at most 4 in the middle (12 with the fault) |
+| 8 the lake | closed and opened: 4,034 of 4,035 places in the first word | the kept land forgotten |
+| 9 the well, taking back | a hand that never rests stops at empty; all taken back: 0 cells differ in both windows, nothing kept | no floor; one tile kept |
+| the order of strokes | rain, four minutes, a dam: no water at first sight | amounts added up |
+| one land at every height | a lake at 14 heights from 1.16 radii: a third of its strength at 1.07, there at every height below, in its place. Without the tint it came in whole at 1.018 | no tint |
+| the land never leaps | at most 0.250 sheets a second, nothing within 16 places of him | all at once |
+| fires | a cell taken back still answers a fire that began before | nothing written down |
 
-Beside these: a dam gathers a lake; heaps are round, dry ditches close, lava, frost and fire end; the same land wherever its tiles lie in memory; a wide hand drawn far never fills the pool; a picture that went away in the middle of a pour is told how it ended. Claims 6, 7 and 9 need strokes: second session.
+Also: a stroke is whole numbers (86 bytes packed), nothing with a letter in it is read as one.
 
-- **Off is `main`:** against today's `main`, 26 of the 27 scenes of `same-sky.cjs`, 1,555 pictures, cell for cell. The 27th (`edit`: "no card opened") fails on `main` against itself too, so it says nothing.
-- **In a real browser** (`Temp/hand/browser.cjs`, development server, switch on): all ten things pass: the key, the ring, pouring, the view standing still, wheel, middle button, ESC, no error. My first run of it was green over a picture with no ground in it (the harness had picked a world whose sun was dead); it now stops when there is no ground.
-- **Built with the switch on** (`Temp/switch-on.cjs`, here): it builds, starts, 31 pictures drawn, no error. That start does not open the hand; the hand itself was driven on the development server only.
-- `npm run verify` passes. `checks:changed`: 137 of 144 at first. Two were mine and are mended (three keys without an explanation; an exported list that slowed `facePoint`). Four are red on `main` on this machine too: `check-starfieldplus-descent`, `check-starfieldplus-grand`, `check-floating-player`, and `check-starfieldplus` (a speed bound this machine misses). `check-cyclical-prefetch` was red once under load and green run again.
-- **A fresh review, twice.** First three must-fix faults (a grain of sand made at a border; a wide hand drawn for three seconds broke the hand; a picture that went away kept a half-finished land). Then, of those mends it found nothing, but two more in the slides added since (the land hung on which tile woke first; a dent closed beside a tile awake and not beside one asleep). All five are mended, each with a claim and a fault. The last two mends, and a third cause I found behind them, have no second reader: only the claims.
-- FEEDBACK.md's three cures are in.
+- **Two real windows** (`Temp/hand/two-windows.cjs`, development server, the browser's own store and threads): all seven hold. His rock stood in the other window about a second after he let go; all taken back in 8 s; both closed, the land was there on coming back.
+- **Off is `main`:** `same-sky.cjs` against today's `main`, 27 scenes, 1,604 pictures, cell for cell.
+- **Built with the switch on** (`switch-on.cjs`, in a copy): builds, starts, 30 pictures, no error. That start does not open the hand. It was made before the last mends.
+- **A fresh reader** found two must-fix faults, both proved by it and mended, each with a claim and a fault now: a window whose timers come late took a few steps too many after all had come to rest, and another land grew from it after a long pause; and a first sight on a slow machine was shown half done. The mends have had no second reader.
+- The browser drive found one more: the easing went by pictures and not by the clock, so on a slow machine land took minutes to heal.
+VERIFYLINE
 
-## Speed: not on the laptop
-On this cloud machine, the bench's own land, 256 tiles awake: **about 1.0 ms a step, the bench about 3.1: 0.31 to 0.36 of it** in several runs (this land has 14% more wet places). By that share the laptop's 5 ms become about 1.7. Real country is cheaper: 0.1 to 0.4 ms after a stroke. No second helper was needed. What brought it: water, slides and slow laws take turns, one a step; rows without water are passed over; no division; the rims lie side by side in memory.
-**Please run on the laptop, alone:** `node Temp/hand/laptop.cjs` (a step, and what a picture costs while he pours, at 600 x 323). Here, by the scene's own drawing at that size, a picture in the middle took 7.7 ms untouched and 11.8 while he pours, the slowest 5% 19 and more, one 71 (I did not find out what that one was busy with). So whether pouring keeps 16.7 ms on the laptop is **not known, and I would not count on it.** The hand's own share of a picture is held to about 2 ms, but the ground is drawn whole while it changes, not a share at a time as at rest.
+## 3. Heights through one door, tried on grown land
+In a throwaway copy of `claude/lands-together` with `GROWN.rain` on: the hand's ground is a tile baked beside it, **off by 0**; untouched it lies still under every law; a dam there gathered 37,000 places of lake, for that land has real valleys (today's: 1,500). It takes two lines in the hand's helper: `readGrownLand()`, then `landFirst.ready = landFor.country` (`ground.ts`; also `landFirst.name`, so that kept land is not mistaken).
+**What is still to do there:** the helper makes the pieces itself, up to 1.2 s in one go at first, and pours nothing meanwhile; better handed over from the picture's helpers. The lines in `tiles.ts`, `globe.ts` and `bake-thread.ts` conflict with that branch and have to be laid in by hand: where a tile is taken in (`putIn` there) the hand's `came` belongs. Its land also comes in piece by piece, so the hand should open only when the finest is there. The picture was not tried on it.
 
-## Defaults I took
-- A place is the middle between four samples, not a sample: only so do both sides of a cube's edge have the same places.
-- Rivers and lakes stand still as they lie; only what is added or dug moves. A dammed river brings water all along the dam's drowned flank, and has an end.
-- The water steps 30 times a second, pushed accordingly; the land as a whole 90.
-- With a hand out the view does not wander by itself, and the hover name is silent.
-- When 256 tiles are awake no new one wakes: a hand on fresh land does nothing then. The film's lake reaches that number.
-- The shaped land is kept while the page is open. Each world shaped keeps about 28 MB in the helper; the store of step 5 should let go of it.
+## 4. Decided without asking
+- The land is worked out for the whole world at once, ten seconds after the last stroke anywhere on it, not place by place.
+- "Mine" is this browser. So the key that puts a world back is TAKE BACK ALL MINE HERE; a key for other people's strokes was not made.
+- Taking back gives nothing back to the well.
+- Groups of strokes are never laid down as amounts, long lists neither: they are lived through, up to twelve minutes after each stroke.
+- Something under a tenth of a sheet waits till he looks away: after TAKE BACK ALL a few places may stand a hair off until then.
+- Ground is held still 40 places round him, not 16: under his feet only coarse tiles are there, which are a mean of a wider stretch.
 
-## What the others have to know
-- **`land-by-rain-2`:** the hand bakes level 11 tiles in its own helper with `bakeTile`. When grown land is on, that helper needs the same pieces, or it stands on another ground than the picture. The difference is added where a tile is taken in (`handOn.came` in `tiles.ts`, twice in `bakeSome`, once in `bake-thread.ts`), never inside `bakeTile`.
-- **`paper-fast`:** `Tile.changed` goes up whenever the hand changed a tile, while he pours too. `height`, `slope`, `raw` and `biome` are then other arrays: read them from the tile each time.
-
-## For the second session
-The land is `land.ts` `makeLand`; a stroke is `hands.ts` `act`, once a step; `fingerprint` is one number for a land. Chance hangs on `L.t`, so a replay must set the step before it begins.
-
-**From FEEDBACK.md of 13:06Z, read at the end and not built yet:**
-- *One land at every height.* Half there: the claim `seen` holds a lake at 1.05 radii in its place, with a fault. **Not there:** a claim at every height, and growing in. A coarser level shows water only where at least half of a sample is water, so a thing goes from there to gone in one level. `shown.ts` `mean` keeps the share: that is what it could grow in by.
-- *Heights through one door.* The ground under the hand comes from `ground.ts` `groundsOf` alone, which asks `bakeTile`; the picture's side adds a difference and never asks what ground it is. So it can stand on `land-by-rain-3`, once the helper is given the grown pieces. Not tried.
-- The order of strokes, TAKE BACK as "this never was", and land that never jumps under him: steps 5 to 7. Today the picture takes each new look at once, for it is what he does himself.
-
-Proved against `main` as it was at 1204ecb1 (all scenes) and again at the end, against the newest, five scenes (338 pictures). The branch has not been merged with `main` since.
+## 5. Not right yet, or not known
+1. The laptop: not measured.
+2. The helper's memory: two lands of 27 MB a world, two worlds at most, and up to four snapshots each (a few MB mostly, 16 at the worst). Reckoned, not measured.
+3. Two windows pouring at the very same time each draw on their own copy of the well.
+4. From above a lake in a wood has a thin violet rim. The other tints tried came in late.
+5. When the world's own ground changes in an update, raise `LAWS` in `past.ts`, or a browser goes on with land kept on the old one.
+6. The same numbers on Windows: `same` prints and holds one (583ce730, Linux). Not run on Windows.
+7. On today's ground the rivers themselves still change from height to height; that is not the hand's.
