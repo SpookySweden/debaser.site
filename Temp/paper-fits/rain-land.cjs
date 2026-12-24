@@ -17,7 +17,8 @@ function rainLand(kind = 'temperate', nth = 11) {
   const R = { off: 9, half: 0 }; const river = (q, fp) => { const g = at(q, fp > 0.002 ? 0.0049 : 0.0016); R.off = g[4]; R.half = g[5]; return R; };
   const sky = (q) => { B.netAt(q[0], q[1], q[2]); return [B.onNet(land.world.wet), B.onNet(land.world.heat)]; };
   /** What lies there: by warmth, rain, how steep it is and how far from a river; its borders wander by the place's own noise, each wave only where it can be seen. */
-  const kind2 = (q, wide) => {
+  const kind2 = (q, wide) => { const k = kind3(q, wide); /* (A strip of meadow along every river with banks, as wide as the river: a wood to the water's edge hid it as one came down.) */ if (k !== K.NEEDLE && k !== K.BROADLEAF) return k; const r = river(q, wide); return r.half > wide * 0.5 && r.off < r.half * 3 ? K.GRASS : k; };
+  const kind3 = (q, wide) => {
     const y = Math.max(0, at(q, Math.max(wide, 1.2e-3))[0]), st = slope(q, Math.max(wide * 1.5, 1.2e-3)); const [rain, heat] = sky(q); let wander = 0; for (const [f, a] of [[9, 0.07], [27, 0.05], [80, 0.035], [240, 0.02]]) wander += a * smooth(0.5, 0.2, wide * f) * noise(q[0] * f + 3, q[1] * f, q[2] * f);
     const T = heat - 32 * y + wander * 18; const r = river(q, wide); const by = r.off < 1 ? smooth(0.02, 0.002, r.off - r.half) : 0; const wet = clamp((rain - 0.08) * 1.25 + wander * 1.6 + 0.22 * by - 0.006 * st, 0, 1);
     if (T < -4) return K.SNOW; if (st > 22 && T < 6) return K.ROCK;
