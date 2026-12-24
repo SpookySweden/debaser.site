@@ -14,3 +14,7 @@ Splendid: the spiral beside today's is another world, the hand-over holds, the g
 2. The round one's middle shows a small dotted pattern in the heart: a smooth bright point.
 3. In the first seconds of a spiral just met the arms are two clean white bands: let them begin fainter and rougher, so that the gas makes them, not sharpens them.
 Then the proofs and HEARTH READY. Steps 2 and 3 of the brief after his word.
+
+## 14:43Z, 24 December: the owner's YES
+Asked after your film whether the new galaxy may go live once its last faults are gone: yes. So HEARTH.on goes ON in your last commit of step 1, when: the dwarf's square is gone, the round one's heart is a smooth point, the arms of a spiral just met begin rougher; the same galaxy for everybody is proved with `great` and `young` (shaken with several numbers) and in a real Firefox; every older check that took today's body for granted holds on both, each change with its cause. Join the newest main first (soft landing 2; the evening comes next; the far hole touches the same way in: look at both ends of the hand-over again after it lands). HEARTH READY, then the gaming PC times it, then it goes live alone.
+After that, on a branch of its own, step 2 (the nine ways of seeing): the look is decided too.
