@@ -10,7 +10,8 @@ const opt = Object.fromEntries(args.slice(1).filter((a) => /^\w+=/.test(a)).map(
 const pictures = args.slice(1).filter((a) => /^[\w. -]+:/.test(a)).map((a) => { const [, label, more] = /^([\w. -]+):(.*)$/s.exec(a); return { label, ...Object.fromEntries(more.split(',').filter(Boolean).map((q) => q.split(/=(.*)/s))) }; });
 const [W, H] = (opt.size ?? '600x323').split('x').map(Number);
 /** THE WAY IN, for the film: t from 0 (far off) to 1 (deep inside), one smooth line, and what is looked at on it. */
-const WAY = [[0, 2.05, 2.56], [0, 1.1, 1.37], [0, 0.593, 0.742], [-0.04, 0.32, 0.42], [-0.12, 0.12, 0.16], [-0.17, 0.0, -0.05]], LOOK = [[0, 0, 0.05], [-0.05, 0, 0.15], [-0.1, 0, 0.2], [-0.12, -0.02, 0], [-0.24, 0.0, -0.35], [-0.32, 0.02, -0.6]];
+const WAYS = { bay: [[[0, 2.05, 2.56], [0, 1.1, 1.37], [0, 0.593, 0.742], [0.1, 0.3, 0.4], [0.1, 0.08, 0.1], [-0.08, 0.0, -0.1]], [[0, 0, 0.05], [-0.05, 0, 0.15], [-0.08, 0, 0.2], [-0.02, -0.05, 0.02], [-0.2, -0.02, -0.25], [-0.35, 0.04, -0.6]]], right: [[[0, 2.05, 2.56], [0, 1.1, 1.37], [0, 0.593, 0.742], [0.2, 0.28, 0.42], [0.22, 0.05, 0.15], [0.05, -0.04, -0.02]], [[0, 0, 0.05], [-0.05, 0, 0.15], [-0.06, 0, 0.2], [0.05, -0.1, 0], [-0.15, -0.05, -0.2], [-0.4, 0.02, -0.4]]] };
+const [WAY, LOOK] = WAYS[opt.way ?? 'bay'];
 const smoothly = (list, t) => { const at = Math.max(0, Math.min(list.length - 1.0001, t * (list.length - 1))), i = Math.floor(at), f = at - i, q = (k) => list[Math.max(0, Math.min(list.length - 1, k))]; return [0, 1, 2].map((c) => { const [a, b, d, e] = [q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c]]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f ** 3); }); };
 const nums = (s) => s.split('/').map(Number);
 if (!isMainThread) {
