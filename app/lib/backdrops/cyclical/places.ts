@@ -71,6 +71,8 @@ function lowPatchOf(x: number, y: number): [number, number] {
 }
 
 const CACHE = new WeakMap<Float64Array, Places>();
+/** The places of a cycle that is one cut of THE BLOCK (`block-cut.ts`), by its ripples: what `placesOf` says of it. */
+export const keepPlaces = (ripples: Float64Array, places: Places): void => void CACHE.set(ripples, places);
 
 /**
  * A cycle's places, made once and kept with it (a few milliseconds over 18,050 patches; the same for a cycle at every DETAIL,

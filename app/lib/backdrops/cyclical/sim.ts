@@ -6,8 +6,8 @@ import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lens
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
-import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
-import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
+import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, patchIndexOf, placesOf, seatHeart } from './places';
+import { galaxySeed, HOME_SEED, isHomePatch, patchOf } from './galaxies';
 import { HOME } from './home-switch';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
@@ -1444,7 +1444,7 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  * fading out over a few cells and dithered like the goo, so it reads as light, not a drawn line; it only lights empty sky.
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
-function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
+export function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
   if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
   // (`come`: a hole just born has its ring of light little by little, as its disc.)
@@ -3139,8 +3139,7 @@ export function heartSunsOf(state: CyclicalState, dot: number): number {
   if (kind === 'dwarf') return 0;
   if (places.home[patch] === 1) return HOME_HEART.suns;
   if (places.seat[patch] >= 0) return seatHeart(state.rails.holeMass[places.seat[patch]]).suns;
-  const [c, r] = highPatchOf(q.qx[dot], q.qy[dot]);
-  return heartOf(kind, patchSeed(cycle.u, cycle.n, c, r))?.suns ?? 0;
+  return heartOf(kind, galaxySeed(cycle.u, cycle.n, q, dot))?.suns ?? 0;
 }
 
 /**
@@ -3177,6 +3176,11 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
  * THE LAST BLUE ONES need it too, hover or no hover: `greatAhead` makes it from the first picture of the web on, in smaller bites.
  */
 const GREAT_LISTS = new WeakMap<Float64Array, { all: readonly Meeting[]; kept: ReadonlySet<Meeting> }>();
+/** THE BLOCK (`block-cut.ts`): a cycle that is one cut of it: its galaxies' looks, and no meetings (they are the map's). */
+export function keepCut(cycle: Cycle, traits: Uint16Array): void {
+  TRAITS.set(cycle, traits);
+  GREAT_LISTS.set(cycle.ripples, { all: [], kept: new Set() });
+}
 let greatBuilding: (Cycle & HolePlaces) | null = null;
 /** How long a bite of it takes in a worker (ms), 50 ms apart: made ahead of any question, and once the hover waits for it. */
 const GREAT_BITE = { ahead: 3, asked: 8 };

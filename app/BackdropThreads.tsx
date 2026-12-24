@@ -3,7 +3,6 @@
 import { registerBackdropThreads } from './lib/backdrops/threads';
 // TERRAIN BAKE2: the page's own engine (where there is no worker) bakes its ground on two helper threads too.
 import './lib/backdrops/starfieldplus/terrain/bake-boot';
-import './lib/backdrops/cyclical/block-boot';
 
 // FLUID's world on a thread of its own (PERF 1b), and STARFIELDPLUS's (STARFIELD DESCENT push 2; Luke, 2026-12-04: "Move all
 // to a worker first"). Kept out of the backgrounds' own files so the checks that compile them for Node never meet
